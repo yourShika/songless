@@ -30,12 +30,12 @@ public static partial class MediaMenus
         MixGlyph = "\uE8D6", PlaylistGlyph = "\uEC4F", AllPlaylistsGlyph = "\uE721";
 
     /// <summary>The menu for a card or a search suggestion. <paramref name="inLibrary"/>: shown in Library, so Remove
-    /// from Library (Unfollow) is offered.</summary>
-    public static MenuFlyout For(MediaItem item, bool inLibrary = false) => item switch
+    /// from Library (Unfollow) is offered. Null, for a playlist: that isn't known, nor whose it is, so neither is.</summary>
+    public static MenuFlyout For(MediaItem item, bool? inLibrary = false) => item switch
     {
         MediaItem.TrackItem t => ForTrack(t.Track),
-        MediaItem.AlbumItem a => ForAlbum(a.Album, inLibrary),
-        MediaItem.ArtistItem a => ForArtist(a.Artist, inLibrary),
+        MediaItem.AlbumItem a => ForAlbum(a.Album, inLibrary == true),
+        MediaItem.ArtistItem a => ForArtist(a.Artist, inLibrary == true),
         MediaItem.PlaylistItem p => ForPlaylist(p.Playlist, inLibrary),
         _ => new MenuFlyout(),
     };
@@ -75,11 +75,13 @@ public static partial class MediaMenus
             }));
             menu.Items.Add(PlayNextItem([track], track.DisplayTitle));
             menu.Items.Add(AddToQueueItem([track], track.DisplayTitle));
+            AddRemoteQueueItems(menu, [track]);
             if (caps.HasFlag(ProviderCapabilities.Radio))
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartTrackRadioAsync(track)));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(Item(T("Go to Album"), AlbumGlyph, "MenuGoToAlbum", () => _ = GoToAlbumAsync(track)));
             menu.Items.Add(Item(T("Go to Artist"), ArtistGlyph, "MenuGoToArtist", () => _ = GoToArtistAsync(track)));
+            menu.Items.Add(VersionsItem(track, inMix));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(AddToPlaylistMenu([track], service));
             if (signedIn && caps.HasFlag(ProviderCapabilities.Like)) menu.Items.Add(LikeItem(track, account));
@@ -89,7 +91,12 @@ public static partial class MediaMenus
                 menu.Items.Add(RemoveFromPlaylistItem(() => _ = RemoveAsync([track], playlist, account, removed)));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(TransitionMenu(track)); // win-flow
-            menu.Items.Add(CopyLinkItem(MediaItem.Of(track)));
+            AddAdjustItems(menu, track);
+            AddLyricsItem(menu, track);
+            if (StreamInfoItem(track) is { } info) menu.Items.Add(info);
+            AddLinkItems(menu, MediaItem.Of(track));
+            menu.Items.Add(ShareAsPictureItem(track));
+            menu.Items.Add(BlockItem(track));
         };
         return WithShellItems(menu, () => TrackShellItems([track]));
     }
@@ -105,6 +112,7 @@ public static partial class MediaMenus
             menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () => S.Player.Play(tracks, startAt: 0, context: context)));
             menu.Items.Add(PlayNextItem(tracks, count));
             menu.Items.Add(AddToQueueItem(tracks, count));
+            AddRemoteQueueItems(menu, tracks);
             menu.Items.Add(new MenuFlyoutSeparator());
             // A service's playlist holds only its own songs: offered when they're all from one service.
             var services = tracks.Select(t => t.Provider).Distinct().ToList();
@@ -131,9 +139,14 @@ public static partial class MediaMenus
     {
         if (S.Mixes.Get(mixId) is not { } mix) return;
         var before = mix.Tracks.ToList();
+        var takeBack = S.Smart.LeaveOut(mixId, [.. tracks.Select(t => t.Id)]);
         foreach (var track in tracks) S.Mixes.Remove(track, mixId);
         removed?.Invoke();
-        S.Undo.Register(T("Remove from Playlist"), () => RestoreMix(mixId, before));
+        S.Undo.Register(T("Remove from Playlist"), () =>
+        {
+            takeBack();
+            RestoreMix(mixId, before);
+        });
         var what = tracks.Count == 1 ? tracks[0].DisplayTitle : Strings.F("{0} songs", tracks.Count);
         Shell.ShowNotice(Strings.F("Removed “{0}” from {1}", what, mix.Title), InfoBarSeverity.Success, T("Undo"), () => Shell.Undo());
     }
@@ -161,6 +174,7 @@ public static partial class MediaMenus
             menu.Items.Add(Item(T("Shuffle"), ShuffleGlyph, "MenuShuffle", () => _ = StartAsync(true, run => WithTracks(album, run))));
             menu.Items.Add(Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () => _ = WithTracks(album, (t, c) => PlayNext(t, album.Title, c))));
             menu.Items.Add(Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () => _ = WithTracks(album, (t, c) => AddToQueue(t, album.Title, c))));
+            AddRemoteQueueItems(menu, run => WithTracks(album, (t, c) => _ = run(t)));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(Item(T("Go to Album"), AlbumGlyph, "MenuGoToAlbum", () => Shell.Navigate("album", AppServices.PageId(album.Provider, album.ProviderID))));
             if (album.Artists.FirstOrDefault(a => a.Id is not null) is { } artist)
@@ -168,8 +182,9 @@ public static partial class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(AddToPlaylistMenu([], P(album.Provider), album));
             AddLibraryItem(menu, MediaItem.Of(album), inLibrary);
+            AddPlaceItems(menu, ListedPlaylist.Of(album));
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(CopyLinkItem(MediaItem.Of(album)));
+            AddLinkItems(menu, MediaItem.Of(album));
         };
         return WithShellItems(menu, () => AlbumShellItems(album));
     }
@@ -185,12 +200,13 @@ public static partial class MediaMenus
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartArtistRadioAsync(artist)));
             AddLibraryItem(menu, MediaItem.Of(artist), inLibrary);
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(CopyLinkItem(MediaItem.Of(artist)));
+            menu.Items.Add(BlockItem(artist));
+            AddLinkItems(menu, MediaItem.Of(artist));
         };
         return menu;
     }
 
-    public static MenuFlyout ForPlaylist(Playlist playlist, bool inLibrary = false)
+    public static MenuFlyout ForPlaylist(Playlist playlist, bool? inLibrary = false)
     {
         var menu = new MenuFlyout();
         menu.Opening += (_, _) =>
@@ -200,11 +216,13 @@ public static partial class MediaMenus
             menu.Items.Add(Item(T("Shuffle"), ShuffleGlyph, "MenuShuffle", () => _ = PlayPlaylistAsync(playlist, shuffled: true)));
             menu.Items.Add(Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () => _ = WithTracks(playlist, (t, c) => PlayNext(t, playlist.Title, c))));
             menu.Items.Add(Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () => _ = WithTracks(playlist, (t, c) => AddToQueue(t, playlist.Title, c))));
+            AddRemoteQueueItems(menu, run => WithTracks(playlist, (t, c) => _ = run(t)));
             if (P(playlist.Provider).Capabilities.HasFlag(ProviderCapabilities.Radio))
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartSeedRadioAsync(playlist.ProviderID, playlist.Title, playlist.Artwork?.Url(300), provider: playlist.Provider)));
-            AddLibraryItem(menu, MediaItem.Of(playlist), inLibrary);
+            if (inLibrary is { } listed) AddLibraryItem(menu, MediaItem.Of(playlist), listed);
+            AddPlaceItems(menu, ListedPlaylist.Of(playlist));
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(CopyLinkItem(MediaItem.Of(playlist)));
+            AddLinkItems(menu, MediaItem.Of(playlist));
         };
         return WithShellItems(menu, () => PlaylistShellItems(playlist));
     }
@@ -339,6 +357,7 @@ public static partial class MediaMenus
             menu.Items.Add(Item(T("Shuffle"), ShuffleGlyph, "MenuShuffle", () => S.Player.Play(current.Tracks.ToList(), shuffled: true, context: current.Context)));
             menu.Items.Add(PlayNextItem(current.Tracks.ToList(), current.Title, current.Context));
             menu.Items.Add(AddToQueueItem(current.Tracks.ToList(), current.Title, current.Context));
+            AddRemoteQueueItems(menu, current.Tracks.ToList());
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(Item(T("Rename…"), RenameGlyph, "MenuRenameMix", () => _ = RenameMixAsync(current)));
             AddMixDetailsItems(menu, current); // win-n-data: Edit Details…, Pin to Top / Unpin
@@ -385,6 +404,7 @@ public static partial class MediaMenus
             var list = await tracks();
             if (list.Count == 0) return;
             await P(playlist.Provider).AddAsync(list, playlist.ProviderID, account);
+            S.Suggestions.Added(list);
             S.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
             Shell.ShowNotice(Strings.F("Added to {0}", playlist.Title), InfoBarSeverity.Success);
         }

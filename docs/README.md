@@ -8,6 +8,7 @@ Start with the [README](../README.md) for what Songless is and how to get it.
 - [Spotify](spotify.md): making your own Client ID, signing in on each app, and how Spotify songs play.
 - [Songless Hub](../hub/README.md): running the relay that connects your devices, and which TLS setup to use.
 - [Privacy](privacy.md): what stays on your devices and whom the apps talk to.
+- [Stream Deck, OBS and other programs](local-api.md): the local interface of the Windows app, its commands and the overlay.
 - [YouTube playback and your account](youtube-playback.md): why songs play without your Google account, and what the bot check is.
 - [Windows screenshots](windows-screenshots).
 
@@ -19,6 +20,8 @@ Start with the [README](../README.md) for what Songless is and how to get it.
 - [Maintainer notes](maintainers.md): releases, the IPA on Linux, the MSI, keeping private text out, screenshots.
 - [Hub protocol](../hub/PROTOCOL.md): the wire format between the hub and the apps.
 - [Backup file](backup.md): the format both apps write and read, and the settings it carries.
+- [Playlist files](songless-file.md): what is in a `.songless` file.
+- [Siri and Shortcuts](siri.md): what Siri can do in a sideloaded app, and the index the Linux build needs for it.
 - [First run](onboarding.md): the steps a new install shows.
 - [SECURITY.md](../SECURITY.md) and the [Code of Conduct](../CODE_OF_CONDUCT.md).
 

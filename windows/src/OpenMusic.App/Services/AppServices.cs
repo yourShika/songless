@@ -78,12 +78,19 @@ public sealed partial class AppServices
     public BrowseDiskCache DiskCache { get; } = new(Path.Combine(DataDirectory, "cache", "browse"));
     public PlayerViewModel PlayerViewModel { get; }
     public UndoStack Undo { get; } = new();
+    /// <summary>For a Stream Deck, OBS and own programs on this PC: off until switched on.</summary>
+    public LocalInterface LocalInterface { get; }
     public DpapiSecretStore Secrets { get; } = new(Dpapi.SecretsDirectory);
     /// <summary>What plays, for things that show it elsewhere (the local player; a remote device later).</summary>
     public INowPlayingSource NowPlaying { get; }
 
     /// <summary>Your other devices through the Songless Hub (Settings › Devices).</summary>
     public HubService Hub { get; }
+
+    /// <summary>Guests in the same Wi-Fi wish for songs and vote (Devices › Party).</summary>
+    public PartyService Party { get; }
+    /// <summary>This PC and other devices play the same song at the same time (Devices › Play in Sync).</summary>
+    public SyncService Sync { get; }
 
     /// <summary>Discord Status via Overtone.</summary>
     public OvertoneClient Overtone { get; }
@@ -96,10 +103,14 @@ public sealed partial class AppServices
 
     /// <summary>Every play, for Stats (play-log.json, the iPhone's format); shared with the other devices over the hub.</summary>
     public OpenMusic.Core.Library.PlayLog PlayLog { get; }
+    /// <summary>Listening histories from other services, counted in Stats and Recap.</summary>
+    public OpenMusic.Core.Library.PlayImports PlayImports { get; }
 
     /// <summary>Private Session: while on, plays stay out of History, Stats and the Recap, and Discord shows nothing
     /// (private-session.json keeps its end and the earlier private times).</summary>
     public OpenMusic.Core.Library.PrivateSession Private { get; }
+    /// <summary>A Private Session here, or on a device this PC plays in sync with: nothing is remembered or shown elsewhere.</summary>
+    public bool IsPrivateNow => Private.IsOn || Sync is { IsPrivate: true };
 
     /// <summary>The account requests are sent as changed (sign-in, sign-out, a switch). Raised
     /// on the UI thread after the caches were emptied.</summary>
@@ -228,13 +239,15 @@ public sealed partial class AppServices
         Engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);
         ApplyPlaybackSettings();
         Settings.Changed += ApplyPlaybackSettings;
-        Lyrics = new LyricsService(Player);
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
         ReportFileProblem("Playlists", Mixes.Problem);
         if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
         // Stats count every play (iOS AppModel: player.onTrackPlayed = log.record). History's Remove and Clear › History
         // and Statistics take them out (HistoryPage), their Undo (and a restored backup) brings them back.
         PlayLog = new OpenMusic.Core.Library.PlayLog(options.IsDemo ? null : Path.Combine(DataDirectory, "play-log.json"), TimeSpan.FromSeconds(2));
+        PlayImports = new OpenMusic.Core.Library.PlayImports(options.IsDemo ? null : Path.Combine(DataDirectory, "play-imports.json"), PlayLog);
+        PlayImports.ProblemFound += problem => ReportFileProblem("Imported Listening History", problem);
+        PlayImports.SaveError += message => Log.Info($"couldn't save the imported plays: {message}");
         PlayLog.SaveError += message => Log.Info($"couldn't save the play log: {message}");
         ReportFileProblem("Stats", PlayLog.Problem);
         Player.OnTrackPlayed = PlayLog.Record;
@@ -246,27 +259,54 @@ public sealed partial class AppServices
         if (Mock is not null) DemoPlays();
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
+        (SharedRecords, Folders) = OpenSharedRecords(options.IsDemo);
+        Smart = new SmartPlaylists(this, options.IsDemo ? null : DataDirectory);
+        Links = new PlaylistLinks(this, options.IsDemo ? null : DataDirectory);
+        Mixes.FillsItself = id => Smart.IsSmart(id) || Links.IsLinked(id);
+        Lyrics = new LyricsService(Player, SharedRecords, Settings, Private, Path.Combine(DataDirectory, options.IsDemo ? "lyrics-demo" : "lyrics"), options.IsDemo);
+        StartPlayerExtras();
+        Suggestions = new SuggestionCenter(this);
+        StartSharing();
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
         if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
         // Screenshots come from the demo: a made-up name there, never this PC's own.
         else if (options.IsDemo) HubService.NameOverride = DemoDeviceName;
         Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
-            Transitions);
+            Transitions, SharedRecords);
+        Hub.Follow(PlayerViewModel);
+        Party = new PartyService(Settings, Player, dispatcher, options.IsDemo);
+        Sync = new SyncService(Settings, Player, Hub, dispatcher);
+        Sync.Changed += PlayerViewModel.RefreshWishes;
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
+        if (!options.IsSnapshot) _ = new SpeechDucker(Player, Engine, Settings, dispatcher);
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
         Updater = new AppUpdater(Settings, options);
         // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.
         Player.IsPrivate = Private.IsOn;
-        Overtone.IsPrivate = () => Private.IsOn;
+        Overtone.IsPrivate = () => IsPrivateNow;
+        var inPrivateGroup = false;
+        Sync.Changed += () =>
+        {
+            if (Sync.IsPrivate == inPrivateGroup) return;
+            inPrivateGroup = Sync.IsPrivate;
+            if (!IsPrivateNow) TracklistStore.Shared.DropPrivate();
+            Overtone.PrivacyChanged();
+            LocalInterface?.PrivacyChanged();
+        };
+        TracklistStore.Shared = new TracklistStore(options.IsDemo ? null : Path.Combine(DataDirectory, "tracklists.json")) { IsPrivate = () => IsPrivateNow };
+        Lyrics.IsPrivate = () => IsPrivateNow;
         Private.Changed += () =>
         {
+            if (!IsPrivateNow) TracklistStore.Shared.DropPrivate();
             Player.IsPrivate = Private.IsOn;
+            Sync.SetPrivate(Private.IsOn);
             Overtone.PrivacyChanged();
             SchedulePrivateEnd();
             Log.Info(Private.IsOn ? $"private session until {Private.Until:u}" : "private session off");
         };
         SchedulePrivateEnd();
+        LocalInterface = new LocalInterface(this, dispatcher, allowed: !options.IsSnapshot);
         _identity = Provider.Session.Identity;
         Provider.PropertyChanged += (_, e) =>
         {
@@ -464,6 +504,7 @@ public sealed partial class AppServices
     {
         var values = Settings.Values;
         Player.CrossfadeDuration = Math.Clamp(values.CrossfadeSeconds, 0, PlayerController.MaxCrossfade);
+        Player.SoftNext = values.SoftNext;
         var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause, values.SkipSilence);
         if (Engine.Style != style) Engine.Style = style;
         // The speakers picked in the volume panel or Settings › Playback (null: Windows' default).
@@ -601,41 +642,6 @@ public sealed partial class AppServices
             Player.Resume();
         }
         Persistence?.Start();
-    }
-}
-
-/// <summary>Lyrics for the current song, from its provider (synced when the service or LRCLIB has them), cached per
-/// song for the session.</summary>
-public sealed class LyricsService(PlayerController player)
-{
-    private readonly Dictionary<string, Lyrics?> _cache = [];
-    private string? _failed;
-
-    /// <summary>The last request for this song's lyrics failed (no "no lyrics" then).</summary>
-    public bool Failed(Track track) => _failed == track.Id;
-
-    public Lyrics? Cached(Track track) => _cache.GetValueOrDefault(track.Id);
-
-    public async Task<Lyrics?> LoadAsync(Track track)
-    {
-        if (_cache.TryGetValue(track.Id, out var hit)) return hit;
-        var provider = player.Provider(track.Provider);
-        Lyrics? lyrics = null;
-        var failed = false;
-        try
-        {
-            if (provider is not null && provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) lyrics = await provider.LyricsAsync(track);
-        }
-        catch (Exception e)
-        {
-            Log.Error($"lyrics: {e.GetType().Name}: {e.Message}");
-            failed = true;
-        }
-        // A failure (offline) isn't remembered, so coming back to the song asks again.
-        if (!failed) _cache[track.Id] = lyrics;
-        if (failed) _failed = track.Id;
-        else if (_failed == track.Id) _failed = null;
-        return lyrics;
     }
 }
 

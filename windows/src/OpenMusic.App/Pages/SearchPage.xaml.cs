@@ -27,6 +27,7 @@ public sealed partial class SearchPage : Page, IRefreshable
         SizeChanged += (_, e) => Layout(e.NewSize.Width);
         BuildServices();
         AddYoursScope(); // win-n-data
+        AddLyricsHits();
     }
 
     /// <summary>The service searches go to; it stays chosen for the next search.</summary>
@@ -154,6 +155,8 @@ public sealed partial class SearchPage : Page, IRefreshable
         foreach (var shelf in ViewModel.Shelves) ShelfHost.Children.Add(new ShelfView { Shelf = shelf });
         Empty.Visibility = ViewModel.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
         Layout(ActualWidth);
+        if (!IsShelf && scope is SearchScope.All or SearchScope.Songs) _ = LoadLyricsHitsAsync(5);
+        else ClearLyricsHits();
     }
 
     private void ShowBusy(bool busy)

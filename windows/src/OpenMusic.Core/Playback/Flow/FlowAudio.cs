@@ -74,10 +74,27 @@ public sealed class FlowAnalyzer
     private readonly Dictionary<string, (DateTimeOffset At, bool Pause)> _failed = new(StringComparer.Ordinal);
     private static readonly TimeSpan FailedFor = TimeSpan.FromMinutes(30);
 
-    public FlowInfo? Cached(Track track)
+    /// <summary>Another device's beats for a song that wasn't measured here, good enough to mix on / to show the tempo
+    /// (<see cref="Library.MeasurementSharing"/>).</summary>
+    public Func<Track, FlowInfo?>? Others { get; set; }
+    public Func<Track, FlowInfo?>? OthersToShow { get; set; }
+    public Func<string, FlowInfo?>? OthersByAudio { get; set; }
+    /// <summary>A song was measured here (on the thread pool).</summary>
+    public Action<Track, FlowInfo>? OnMeasured { get; set; }
+
+    public FlowInfo? Cached(Track track) => Own(Key(track)) ?? Others?.Invoke(track);
+
+    /// <summary>What is known of the song's tempo, for a list.</summary>
+    public FlowInfo? Shown(Track track) => Cached(track) ?? OthersToShow?.Invoke(track);
+
+    /// <summary>What was measured on this PC itself, by <see cref="Key"/>.</summary>
+    public FlowInfo? Own(string key)
     {
-        lock (_lock) return _results.GetValueOrDefault(Key(track));
+        lock (_lock) return _results.GetValueOrDefault(key);
     }
+
+    /// <summary>What is known by the id of the audio, also from another device, for lists.</summary>
+    public FlowInfo? Shown(string audioId) => Own(audioId) ?? OthersByAudio?.Invoke(audioId);
 
     public bool IsMeasuring(Track track)
     {
@@ -95,6 +112,8 @@ public sealed class FlowAnalyzer
     public Task<FlowInfo?> InfoAsync(Track track)
     {
         var key = Key(track);
+        // Not under the lock: the shared measurements have their own, and ask this one's.
+        if (Own(key) is null && Others?.Invoke(track) is { } other) return Task.FromResult<FlowInfo?>(other);
         lock (_lock)
         {
             if (_results.TryGetValue(key, out var hit)) return Task.FromResult<FlowInfo?>(hit);
@@ -151,6 +170,7 @@ public sealed class FlowAnalyzer
         if (info is not null)
         {
             ScheduleSave();
+            OnMeasured?.Invoke(track, info);
             Measured?.Invoke(key, info);
         }
         return info;

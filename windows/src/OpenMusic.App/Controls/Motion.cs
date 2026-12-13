@@ -15,8 +15,11 @@ internal static class Motion
 {
     private static readonly Windows.UI.ViewManagement.UISettings Settings = new();
 
+    /// <summary>Animations may run: Windows allows them, and Game Mode isn't resting them.</summary>
+    public static bool Enabled => !Services.GameMode.Active && Allowed;
+
     /// <summary>Windows' Settings › Accessibility › Animation effects.</summary>
-    public static bool Enabled
+    public static bool Allowed
     {
         get
         {
@@ -81,14 +84,31 @@ internal static class Motion
     /// <summary>A record turning for as long as it's shown (6 s a turn), on the compositor.</summary>
     public static void Turn(FrameworkElement element)
     {
-        if (!Enabled) return;
+        if (!Allowed) return;
         var rotate = new RotateTransform();
         element.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         element.RenderTransform = rotate;
         var board = new Storyboard { RepeatBehavior = RepeatBehavior.Forever };
         Add(board, new DoubleAnimation { From = 0, To = 360, Duration = Seconds(6) }, rotate, "Angle");
         board.Begin();
-        element.Unloaded += (_, _) => board.Stop();
+        // Stands still while nobody sees it, and turns on from there.
+        void Sight()
+        {
+            if (Services.WindowSight.Rests) board.Pause();
+            else board.Resume();
+        }
+        element.Loaded += (_, _) =>
+        {
+            Services.WindowSight.Changed += Sight;
+            Services.WindowSight.Moves(board, true);
+            Sight();
+        };
+        element.Unloaded += (_, _) =>
+        {
+            Services.WindowSight.Changed -= Sight;
+            Services.WindowSight.Moves(board, false);
+            board.Stop();
+        };
     }
 
     /// <summary>A number that counts up to <paramref name="target"/> when it appears, fast at first and settling (ease

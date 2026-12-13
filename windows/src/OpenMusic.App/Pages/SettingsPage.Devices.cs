@@ -35,6 +35,7 @@ public sealed partial class SettingsPage
         if (!hub.IsAllowed)
         {
             Body.Children.Add(Card("", T("Devices"), hub.StatusText, null));
+            AddLockSection();
             return;
         }
         _devicesStatus = new StackPanel { Spacing = 4 };
@@ -56,6 +57,8 @@ public sealed partial class SettingsPage
 
         Body.Children.Add(Header(T("Run the Hub on This PC")));
         Body.Children.Add(HostCard());
+
+        AddLockSection();
     }
 
     private void BuildDevicesStatus()
@@ -88,10 +91,17 @@ public sealed partial class SettingsPage
         panel.Children.Add(Card("", hub.HubName.Length > 0 ? hub.HubName : T("Songless Hub"), details, forget, "HubStatus"));
         var share = Toggle(hub.SharesLibrary, on => hub.SetSharesLibrary(on), "HubShareLibrary");
         var shareText = hub.SharesLibrary
-            ? T("Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.")
-            : T("Your Songless playlists, your listening for Stats and your transitions stay on this PC.");
+            ? T("Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.")
+            : T("Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this PC.");
         if (hub.TooLargeToShare is { Count: > 0 } tooLarge) shareText += "\n" + F("Too large for the hub, only on this PC: {0}", string.Join(", ", tooLarge));
-        panel.Children.Add(Card("\uE8F1", T("Share Playlists, Plays and Transitions"), shareText, share, "HubShareCard"));
+        panel.Children.Add(Card("\uE8F1", T("Share Playlists, Plays and More"), shareText, share, "HubShareCard"));
+        panel.Children.Add(Card("\uE896", T("Get Downloads From Your Devices"),
+            T("At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads."),
+            Toggle(S.Settings.Values.SongsFromDevices, on =>
+            {
+                S.Settings.Values.SongsFromDevices = on;
+                S.Settings.Save();
+            }, "HubSongsSwitch"), "HubSongsCard"));
         var others = hub.OtherDevices;
         if (others.Count > 0)
         {
@@ -155,9 +165,9 @@ public sealed partial class SettingsPage
         // Shown after Check Hub: what pairing means, and the pairing it replaces.
         var confirm = new InfoBar { Severity = InfoBarSeverity.Warning, IsClosable = false, IsOpen = false };
         AutomationProperties.SetAutomationId(confirm, "HubPairConfirm");
-        var share = new CheckBox { Content = T("Share Playlists, Plays and Transitions"), IsChecked = false };
+        var share = new CheckBox { Content = T("Share Playlists, Plays and More"), IsChecked = false };
         AutomationProperties.SetAutomationId(share, "HubPairShare");
-        var shareNote = Caption(T("Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices."));
+        var shareNote = Caption(T("Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music go to this hub and stay the same on its other devices."));
         Uri? confirmedUrl = null;
         var found = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         string? checkedPin = null;

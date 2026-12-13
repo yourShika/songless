@@ -23,6 +23,9 @@ public sealed record DownloadedSong
     /// <summary>The loudness its stream had (<see cref="PlayableStream.LoudnessDb"/>, iOS <c>loudnessDB</c>), so Sound Check
     /// works with the file too. Null in older downloads.</summary>
     public double? LoudnessDb { get; init; }
+    /// <summary>The kind of the listener's device the file came from over the hub (<c>pc</c>, <c>iphone</c>); null when it was
+    /// downloaded from its service (iOS <c>fromDevice</c>).</summary>
+    public string? FromDevice { get; init; }
 
     public string Id => Track.Id;
 
@@ -32,12 +35,12 @@ public sealed record DownloadedSong
         get
         {
             if (Source is not { } stand) return Track;
-            var extra = new Dictionary<string, string>(stand.Extra)
+            var extra = WebLinks.SharedAs(Track, new Dictionary<string, string>(stand.Extra)
             {
                 ["substituteFor"] = Track.Id,
                 ["substituteFrom"] = Track.Provider.RawValue(),
                 ["downloaded"] = "1",
-            };
+            });
             return stand with { Title = Track.Title, Artwork = Track.Artwork ?? stand.Artwork, Extra = extra };
         }
     }
@@ -227,6 +230,7 @@ public sealed class DownloadStore
             if (s.Duration is { } d) node["duration"] = d;
             if (s.CanvasFile is { } canvas) node["canvasFile"] = canvas;
             if (s.LoudnessDb is { } loudness && double.IsFinite(loudness)) node["loudnessDB"] = loudness;
+            if (s.FromDevice is { } device) node["fromDevice"] = device;
             array.Add((JsonNode)node);
         }
         return array.ToJsonString(MixStore.Indented);
@@ -279,6 +283,7 @@ public sealed class DownloadStore
             Duration = node["duration"]?.GetValue<double>(),
             CanvasFile = node["canvasFile"]?.GetValue<string>(),
             LoudnessDb = node["loudnessDB"]?.GetValue<double>(),
+            FromDevice = node["fromDevice"]?.GetValue<string>(),
         };
     }
 }
@@ -314,12 +319,22 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         /// <summary>Asked for on its own, with nothing else waiting or running: only such a song gets its Canvas with
         /// the download (many at once would each cost a search and a player request).</summary>
         public bool Single { get; init; }
+
+        /// <summary>Saved by itself (<see cref="SmartDownloads"/>): behind whatever the listener asks for, and when it fails
+        /// it is simply left out.</summary>
+        public bool Smart { get; init; }
+
+        /// <summary>Its place in line: lower ones go first.</summary>
+        internal long Place { get; init; }
     }
 
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
     private readonly List<Job> _waiting = [];
+    /// <summary>The places (<see cref="Job.Place"/>) given last, at the front of the line and at its end.</summary>
+    private long _front, _back;
     private readonly Dictionary<string, Job> _running = [];
     private readonly Dictionary<string, string> _failed = [];
+    private readonly HashSet<string> _unplayable = [];
     private readonly Dictionary<string, int> _networkFailures = [];
 
     /// <summary>After a network failure nothing starts before this (a few seconds, longer each time).</summary>
@@ -332,6 +347,8 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     public IReadOnlyCollection<Job> Running => _running.Values;
     /// <summary>Songs that failed, with why (cleared when they're asked for again).</summary>
     public IReadOnlyDictionary<string, string> Failed => _failed;
+    /// <summary>The ones of <see cref="Failed"/> whose song itself was the reason (<see cref="IsAboutSong"/>).</summary>
+    public IEnumerable<KeyValuePair<string, string>> Unplayable => _failed.Where(f => _unplayable.Contains(f.Key));
 
     public bool IsQueued(string songId) => _running.ContainsKey(songId) || _waiting.Any(j => j.Id == songId);
 
@@ -339,19 +356,53 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     /// (downloaded) are left out. Returns how many were added.</summary>
     public int Enqueue(IEnumerable<Track> tracks, Func<Track, bool>? skip = null)
     {
-        var idle = _waiting.Count == 0 && _running.Count == 0;
+        var idle = _waiting.All(j => j.Smart) && _running.Values.All(j => j.Smart);
         var added = 0;
+        var last = -1;
         foreach (var track in tracks)
         {
             var job = new Job(track);
+            if (Claim(job.Id))
+            {
+                added++;
+                continue;
+            }
             if (IsQueued(job.Id) || skip?.Invoke(track) == true) continue;
             _failed.Remove(job.Id);
-            _waiting.Add(job);
+            var behind = _waiting.FindIndex(j => j.Smart);
+            _waiting.Insert(last = behind < 0 ? _waiting.Count : behind, job with { Place = ++_back });
             added++;
         }
         // One song into an empty queue: downloaded on its own (decided now, so the last song of a batch isn't).
-        if (added == 1 && idle) _waiting[^1] = _waiting[^1] with { Single = true };
+        if (added == 1 && idle && last >= 0) _waiting[last] = _waiting[last] with { Single = true };
         return added;
+    }
+
+    /// <summary>Puts a song in line that is saved by itself (<see cref="Job.Smart"/>), unless it's there already.</summary>
+    public bool EnqueueSmart(Track track)
+    {
+        var job = new Job(track) { Smart = true, Place = long.MaxValue }; // behind all others
+        if (IsQueued(job.Id)) return false;
+        _waiting.Add(job);
+        return true;
+    }
+
+    /// <summary>The song waiting or running that is saved by itself.</summary>
+    public Job? Smart => _running.Values.Concat(_waiting).FirstOrDefault(j => j.Smart);
+
+    public bool IsSmart(string songId) => Smart?.Id == songId;
+
+    /// <summary>The listener wants the song that was being saved by itself: it's a download like any other from now on.</summary>
+    private bool Claim(string songId)
+    {
+        if (_running.TryGetValue(songId, out var running) && running.Smart)
+        {
+            _running[songId] = running with { Smart = false, Place = ++_back };
+            return true;
+        }
+        var at = _waiting.FindIndex(j => j.Smart && j.Id == songId);
+        if (at >= 0) _waiting[at] = _waiting[at] with { Smart = false, Place = ++_back };
+        return at >= 0;
     }
 
     /// <summary>The next song to start, if one may start now (fewer than <see cref="MaxRunning"/> running, no bot pause).</summary>
@@ -373,6 +424,27 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         _running[job.Id] = job;
         return job;
     }
+
+    /// <summary>The first waiting song <paramref name="which"/> says yes to, started although a pause runs (it comes from
+    /// another device, not from YouTube). <see cref="PutBack"/> when that didn't work out.</summary>
+    public Job? TakeWaiting(Func<Job, bool> which)
+    {
+        if (_running.Count >= MaxRunning || _waiting.FindIndex(j => which(j)) is not (>= 0 and var at)) return null;
+        var job = _waiting[at];
+        _waiting.RemoveAt(at);
+        return _running[job.Id] = job;
+    }
+
+    /// <summary>A song <see cref="TakeWaiting"/> started waits again, where it was in line.</summary>
+    public void PutBack(Job job)
+    {
+        if (!_running.Remove(job.Id)) return;
+        var at = _waiting.FindIndex(j => j.Place > job.Place);
+        _waiting.Insert(at < 0 ? _waiting.Count : at, job);
+    }
+
+    /// <summary>It goes next.</summary>
+    private void PutFirst(Job job) => _waiting.Insert(0, job with { Place = --_front });
 
     public void Complete(string songId)
     {
@@ -412,14 +484,15 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     public void DismissFailure(string songId) => _failed.Remove(songId);
 
     /// <summary>A running song failed with <paramref name="message"/>. <paramref name="network"/>: because of the
-    /// connection (<see cref="IsNetworkFailure"/>).</summary>
-    public Outcome Fail(string songId, string message, bool network = false)
+    /// connection (<see cref="IsNetworkFailure"/>). <paramref name="aboutSong"/>: because of the song
+    /// (<see cref="IsAboutSong"/>).</summary>
+    public Outcome Fail(string songId, string message, bool network = false, bool aboutSong = false)
     {
         if (!_running.Remove(songId, out var job)) job = null;
         if (IsBotCheck(message))
         {
             YouTubeBotCheck.Note(message);
-            if (job is not null) _waiting.Insert(0, job);
+            if (job is { Smart: false }) PutFirst(job);
             PausedUntil ??= _clock() + BotPause;
             return Outcome.Paused;
         }
@@ -428,15 +501,23 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
             var failures = _networkFailures[songId] = _networkFailures.GetValueOrDefault(songId) + 1;
             if (failures < NetworkTries)
             {
-                _waiting.Insert(0, job);
+                if (job.Smart) _waiting.Add(job);
+                else PutFirst(job);
                 RetryAt = _clock() + TimeSpan.FromSeconds(failures == 1 ? 5 : 30);
                 return Outcome.Retrying;
             }
         }
         _networkFailures.Remove(songId);
-        _failed[songId] = message;
+        if (job is not { Smart: true }) _failed[songId] = message;
+        if (aboutSong && !network) _unplayable.Add(songId);
+        else _unplayable.Remove(songId);
         return Outcome.Failed;
     }
+
+    /// <summary>Whether <paramref name="error"/> says the song can't be played: it is gone, or the service refuses it. A lost
+    /// connection, a full disk and a server in trouble say nothing about the song.</summary>
+    public static bool IsAboutSong(Exception error) =>
+        error is ProviderException { Kind: ProviderErrorKind.NotFound or ProviderErrorKind.Unplayable } e && !IsBotCheck(e.Message);
 
     public static bool IsBotCheck(string message) => message.Contains("not a bot", StringComparison.OrdinalIgnoreCase);
 

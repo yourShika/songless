@@ -146,6 +146,12 @@ public class HotkeyTests
         foreach (var action in HotkeyGesture.Actions)
         {
             var g = HotkeyGesture.Default(action);
+            if (action >= HotkeyAction.WhatsPlaying)
+            {
+                // The later ones have no keys until the listener picks some.
+                Assert.True(g.IsEmpty);
+                continue;
+            }
             Assert.True(g.IsValid);
             Assert.Equal(g, HotkeyGesture.Parse(g.ToString()));
         }

@@ -90,6 +90,24 @@ internal static class SelfTestParity
                     Log.Info($"selftest: downloading {n} of {detail.Tracks.Count} songs of {album.Title}");
                 }
                 return true;
+            case "share-card":
+                // "share-card" opens Share as Picture for the playing song; "share-card <file.png>" writes the open card.
+                if (arg.Length == 0)
+                {
+                    if (services.Player.Current is { } onCard) _ = Controls.NowPlayingCardDialog.ShowAsync(onCard);
+                    return true;
+                }
+                if (Dialogs.Current?.Content is Microsoft.UI.Xaml.Controls.StackPanel panel && panel.Children.OfType<Microsoft.UI.Xaml.Controls.Grid>().SelectMany(g => g.Children.OfType<Microsoft.UI.Xaml.Controls.Canvas>()).FirstOrDefault()?.Children.FirstOrDefault() is Microsoft.UI.Xaml.FrameworkElement open
+                    && await Controls.LyricsShareDialog.PngAsync(open, Controls.NowPlayingCardDialog.PictureWidth) is { } png)
+                    await File.WriteAllBytesAsync(arg, png);
+                return true;
+            case "share-pick":
+                // Presses a choice of the open Share as Picture dialog ("share-pick PictureSquare").
+                if (Dialogs.Current?.Content is Microsoft.UI.Xaml.Controls.StackPanel choices)
+                    foreach (var choice in choices.Children.OfType<Microsoft.UI.Xaml.Controls.Grid>().SelectMany(g => g.Children.OfType<Microsoft.UI.Xaml.Controls.StackPanel>())
+                                 .SelectMany(s => s.Children.OfType<Microsoft.UI.Xaml.Controls.RadioButton>()))
+                        if (Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(choice) == arg) choice.IsChecked = true;
+                return true;
             case "share-first":
                 if (services.Mixes.Sorted.FirstOrDefault() is { } shared)
                     Log.Info("selftest: share text:\n" + MixSharing.ShareText(shared));
@@ -117,7 +135,7 @@ internal static class SelfTestParity
                 return true;
             case "backup-save":
                 // "backup-save <file>": writes what Save Backup… would.
-                await File.WriteAllTextAsync(arg, Pages.SettingsPage.MakeBackup().Encode());
+                await File.WriteAllTextAsync(arg, (await Pages.SettingsPage.MakeBackupAsync()).Encode());
                 Log.Info($"selftest: backup saved to {arg}");
                 return true;
             default:

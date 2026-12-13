@@ -72,39 +72,7 @@ internal static class LyricsShareDialog
         background.Children.Add(lightButton);
 
         var status = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, MaxWidth = 360 };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        actions.Children.Add(Action("\uE8C8", T("Copy"), "ShareCopy", async () =>
-        {
-            if (await PngAsync(cardHost, picked) is not { } png) return;
-            var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-            await stream.WriteAsync(png.AsBuffer());
-            stream.Seek(0);
-            var data = new DataPackage();
-            data.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromStream(stream));
-            Clipboard.SetContent(data);
-            status.Text = T("Picture copied");
-        }));
-        actions.Children.Add(Action("\uE74E", T("Save…"), "ShareSave", async () =>
-        {
-            if (await PngAsync(cardHost, picked) is not { } png) return;
-            var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = $"{track.DisplayTitle} – {T("Lyrics")}" };
-            picker.FileTypeChoices.Add("PNG", [".png"]);
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainWindow!.Hwnd);
-            var file = await picker.PickSaveFileAsync();
-            if (file is null) return;
-            await Windows.Storage.FileIO.WriteBytesAsync(file, png);
-            status.Text = F("Saved {0}", file.Name);
-        }));
-        actions.Children.Add(Action("\uE72D", T("Share…"), "ShareShare", async () =>
-        {
-            if (await PngAsync(cardHost, picked) is not { } png) return;
-            var folder = Path.Combine(Path.GetTempPath(), "Songless");
-            Directory.CreateDirectory(folder);
-            var path = Path.Combine(folder, "Lyrics.png");
-            await File.WriteAllBytesAsync(path, png);
-            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
-            ShareSheet.Show(App.MainWindow!.Hwnd, track.DisplayTitle, file);
-        }));
+        var actions = Actions(() => PngAsync(cardHost, picked), status, "Share", track.DisplayTitle, $"{track.DisplayTitle} – {T("Lyrics")}", "Lyrics.png");
 
         var side = new StackPanel { Spacing = 10 };
         side.Children.Add(background);
@@ -135,6 +103,50 @@ internal static class LyricsShareDialog
         await Dialogs.ShowAsync(dialog);
     }
 
+    /// <summary>Copy, Save… and Share… for a card (also Share as Picture). <paramref name="png"/> draws it; nothing happens
+    /// while it gives nothing.</summary>
+    internal static StackPanel Actions(Func<Task<byte[]?>> png, TextBlock status, string id, string title, string suggestedName, string sharedName)
+    {
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        actions.Children.Add(Action("\uE8C8", T("Copy"), id + "Copy", async () =>
+        {
+            if (await png() is not { } picture) return;
+            var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await stream.WriteAsync(picture.AsBuffer());
+            stream.Seek(0);
+            var data = new DataPackage();
+            data.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromStream(stream));
+            Clipboard.SetContent(data);
+            status.Text = T("Picture copied");
+        }));
+        actions.Children.Add(Action("\uE74E", T("Save…"), id + "Save", async () =>
+        {
+            if (await png() is not { } picture) return;
+            var picker = new Windows.Storage.Pickers.FileSavePicker 
+            {
+                // "AC/DC" can't be part of a file's name.
+                SuggestedFileName = string.Join(" ", suggestedName.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)),
+            };
+            picker.FileTypeChoices.Add("PNG", [".png"]);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainWindow!.Hwnd);
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+            await Windows.Storage.FileIO.WriteBytesAsync(file, picture);
+            status.Text = F("Saved {0}", file.Name);
+        }));
+        actions.Children.Add(Action("\uE72D", T("Share…"), id + "Share", async () =>
+        {
+            if (await png() is not { } picture) return;
+            var folder = Path.Combine(Path.GetTempPath(), "Songless");
+            Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, sharedName);
+            await File.WriteAllBytesAsync(path, picture);
+            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+            ShareSheet.Show(App.MainWindow!.Hwnd, title, file);
+        }));
+        return actions;
+    }
+
     private static Button Action(string glyph, string label, string id, Func<Task> run)
     {
         var button = new Button
@@ -150,7 +162,7 @@ internal static class LyricsShareDialog
             }
             catch (Exception e)
             {
-                Log.Error("share lyrics", e);
+                Log.Error("share a picture", e);
             }
         };
         return button;
@@ -195,19 +207,36 @@ internal static class LyricsShareDialog
     private static async Task<byte[]?> PngAsync(Border host, List<int> picked)
     {
         if (picked.Count == 0 || host.Child is not FrameworkElement card || card.ActualWidth <= 0) return null;
-        var bitmap = new RenderTargetBitmap();
         var scale = host.XamlRoot?.RasterizationScale ?? 1;
-        await bitmap.RenderAsync(card, (int)(card.ActualWidth * 3 * scale), (int)(card.ActualHeight * 3 * scale));
+        var bytes = await PngAsync(card, (int)(card.ActualWidth * 3 * scale), exact: false);
+        Log.Info($"share lyrics: {picked.Count} lines");
+        return bytes;
+    }
+
+    /// <summary>Any card as a PNG, <paramref name="width"/> pixels wide; <paramref name="exact"/>: also when Windows draws it
+    /// at another size (its display scale).</summary>
+    internal static async Task<byte[]?> PngAsync(FrameworkElement card, int width, bool exact = true)
+    {
+        if (card.ActualWidth <= 0) return null;
+        var bitmap = new RenderTargetBitmap();
+        var height = (int)Math.Round(width * card.ActualHeight / card.ActualWidth);
+        await bitmap.RenderAsync(card, width, height);
         var pixels = await bitmap.GetPixelsAsync();
         using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
         var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
         encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
             (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, pixels.ToArray());
+        if (exact && bitmap.PixelWidth != width)
+        {
+            encoder.BitmapTransform.ScaledWidth = (uint)width;
+            encoder.BitmapTransform.ScaledHeight = (uint)height;
+            encoder.BitmapTransform.InterpolationMode = Windows.Graphics.Imaging.BitmapInterpolationMode.Fant;
+        }
         await encoder.FlushAsync();
         var bytes = new byte[stream.Size];
         stream.Seek(0);
         await stream.ReadAsync(bytes.AsBuffer(), (uint)bytes.Length, Windows.Storage.Streams.InputStreamOptions.None);
-        Log.Info($"share lyrics: card {bitmap.PixelWidth}×{bitmap.PixelHeight}, {picked.Count} lines");
+        Log.Info($"share: card {bitmap.PixelWidth}×{bitmap.PixelHeight}, asked for {width}×{height}");
         return bytes;
     }
 }

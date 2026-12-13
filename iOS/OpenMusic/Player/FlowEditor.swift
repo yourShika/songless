@@ -30,16 +30,19 @@ final class FlowLab {
         return FlowAnalyzer.shared.cached(track)
     }
 
+    /// What another device measured counts for showing even while its beat isn't known well enough here to mix on.
+    func shown(_ track: Track) -> FlowInfo? { info(track) ?? FlowAnalyzer.shared.shown(track) }
+
     /// The song's tempo: the beat at its end, else at its start (only beats Flow trusts).
     func bpm(_ track: Track) -> Double? {
-        guard let info = info(track) else { return nil }
+        guard let info = shown(track) else { return nil }
         if let tail = info.tail, tail.isTrusted { return tail.bpm }
         if let intro = info.intro, intro.isTrusted { return intro.bpm }
         return nil
     }
 
     func request(_ track: Track, model: AppModel) {
-        guard info(track) == nil, !measuring.contains(track.id), !unmeasurable.contains(track.id),
+        guard shown(track) == nil, !measuring.contains(track.id), !unmeasurable.contains(track.id),
               !queue.contains(where: { $0.id == track.id }),
               notLoaded[track.id].map({ Date().timeIntervalSince($0) >= Self.askAgain }) ?? true else { return }
         queue.append(track)
@@ -198,7 +201,7 @@ struct FlowSongLine: View {
                     Text("\(Int(bpm.rounded())) BPM").monospacedDigit()
                 } else if lab.measuring.contains(track.id) {
                     ProgressView().controlSize(.mini)
-                } else if lab.info(track) != nil {
+                } else if lab.shown(track) != nil {
                     // Measured, and there is none. A song that couldn't be loaded or measured keeps the dash.
                     Text("No steady beat")
                 } else {
@@ -573,8 +576,9 @@ struct TransitionEditor: View {
 
     private var currentPlan: FlowPlan? {
         guard let infoA, let infoB else { return nil }
-        let end = infoA.length ?? a.duration ?? 0
-        guard end > 0 else { return nil }
+        let whole = infoA.length ?? a.duration ?? 0
+        guard whole > 0 else { return nil }
+        let end = model.player.trim(of: a).fitted(to: whole).end ?? whole
         if let plan = FlowPlanner.plan(a: infoA, b: infoB, aEnd: end, choice: choice) { return plan }
         // No beat to time it by: a plain fade over the last seconds, as in playback.
         let length = min(6, max(1, end / 4))
@@ -590,8 +594,10 @@ struct TransitionEditor: View {
         let lab = FlowLab.shared
         async let ia = lab.measure(a, model: model)
         async let ib = lab.measure(b, model: model)
-        infoA = await ia
-        infoB = await ib
+        // As in playback: up to the first song's own end, from the next one's own start.
+        let (measuredA, measuredB) = await (ia, ib)
+        infoA = measuredA?.ending(at: model.player.trim(of: a).fitted(to: measuredA?.length ?? a.duration).end)
+        infoB = measuredB?.starting(at: model.player.trim(of: b).fitted(to: measuredB?.length ?? b.duration).start)
         loading = false
         async let wa = lab.waveforms(a, model: model)
         async let wb = lab.waveforms(b, model: model)

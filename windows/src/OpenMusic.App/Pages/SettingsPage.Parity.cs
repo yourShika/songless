@@ -21,39 +21,74 @@ public sealed partial class SettingsPage
     /// <c>ShortcutsHelpPage</c>). Clicking one copies it.</summary>
     private void BuildShortcutsPage()
     {
-        foreach (var (link, what) in SonglessCommand.Help)
+        string[] titles = [T("Controls"), T("Play Music"), T("Switches")];
+        for (var section = 0; section < SonglessCommand.Help.Count; section++)
         {
-            var text = new StackPanel { Spacing = 2 };
-            text.Children.Add(new TextBlock { Text = T(what), TextWrapping = TextWrapping.Wrap });
-            text.Children.Add(new TextBlock
-            {
-                Text = link, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12,
-                Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), IsTextSelectionEnabled = true,
-            });
-            var row = new Button
-            {
-                Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(16, 10, 16, 10), CornerRadius = new CornerRadius(6),
-                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-                BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(1),
-            };
-            ToolTipService.SetToolTip(row, T("Copy"));
-            AutomationProperties.SetName(row, T(what));
-            AutomationProperties.SetAutomationId(row, "ShortcutLink-" + link.Split('?')[0].Replace("songless://", ""));
-            row.Click += (_, _) =>
-            {
-                var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
-                data.SetText(link);
-                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
-                ShellPage.Current.ShowNotice(T("Copied"), InfoBarSeverity.Success);
-            };
-            Body.Children.Add(row);
+            Body.Children.Add(Header(titles[section]));
+            foreach (var (link, what) in SonglessCommand.Help[section]) Body.Children.Add(LinkRow(link, T(what)));
         }
+        // Not in the list both apps share: on the iPhone the volume belongs to iOS.
+        Body.Children.Add(LinkRow("songless://volume?level=40", T("Set the volume, 0 to 100")));
         Body.Children.Add(new TextBlock
         {
-            Text = T("Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it."),
+            Text = T("Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Controls and switches leave the window where it is. Click a link to copy it."),
             Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8, 4, 0),
         });
+        Body.Children.Add(Header(T("Recipes")));
+        Body.Children.Add(Recipe("\uE787", T("Wake up with music"), "songless://liked?shuffle=1",
+            T("In Task Scheduler, create a basic task for the morning with “Start a program”. Program: explorer.exe, arguments: the link below in quotes.")));
+        Body.Children.Add(Recipe("\uE708", T("Fall asleep to music"), "songless://sleep?minutes=30",
+            T("Put the link in a desktop shortcut: right-click the desktop, New, Shortcut, and paste it as the location. A double-click starts the sleep timer.")));
+        Body.Children.Add(Recipe("\uE765", T("One key for your favorite playlist"), "songless://playlist?name=Road%20Trip&shuffle=1",
+            T("On a Stream Deck, add “Open” or “Website” and paste the link with your playlist's name (a space is %20).")));
+    }
+
+    /// <summary>A recipe: what it does, how to set it up, and its link to copy.</summary>
+    private static Grid Recipe(string glyph, string title, string link, string how)
+    {
+        var copy = new Button { Content = T("Copy Link") };
+        AutomationProperties.SetName(copy, $"{T("Copy Link")}: {title}");
+        AutomationProperties.SetAutomationId(copy, "Recipe-" + link.Split('?')[0].Replace("songless://", ""));
+        copy.Click += (_, _) => CopyLink(link);
+        var text = new StackPanel { Spacing = 2 };
+        text.Children.Add(new TextBlock { Text = how, Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock
+        {
+            Text = link, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12, TextWrapping = TextWrapping.Wrap,
+            Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), IsTextSelectionEnabled = true,
+        });
+        return Card(glyph, title, text, copy);
+    }
+
+    private static void CopyLink(string link)
+    {
+        var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        data.SetText(link);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+        ShellPage.Current.ShowNotice(T("Copied"), InfoBarSeverity.Success);
+    }
+
+    private static Button LinkRow(string link, string what)
+    {
+        var text = new StackPanel { Spacing = 2 };
+        text.Children.Add(new TextBlock { Text = what, TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock
+        {
+            Text = link, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12, TextWrapping = TextWrapping.Wrap,
+            Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), IsTextSelectionEnabled = true,
+        });
+        var row = new Button
+        {
+            Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(16, 10, 16, 10), CornerRadius = new CornerRadius(6),
+            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
+            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(1),
+        };
+        ToolTipService.SetToolTip(row, T("Copy"));
+        AutomationProperties.SetName(row, what);
+        AutomationProperties.SetAutomationId(row, "ShortcutLink-" + link.Split('?')[0].Replace("songless://", ""));
+        row.Click += (_, _) => CopyLink(link);
+        return row;
     }
 
     // MARK: Downloads
@@ -74,7 +109,14 @@ public sealed partial class SettingsPage
             T("Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved."),
             Toggle(center.DownloadLiked, on => center.DownloadLiked = on, "DownloadLikedSwitch")));
         var store = center.Store;
-        Body.Children.Add(Card("\uE8B7", T("Storage Used"), $"{DownloadCenter.FormatBytes(store.TotalBytes)} · {F("{0} songs", store.Count)}",
+        var stored = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
+        Button? removeAll = null;
+        Body.Children.Add(SmartDownloadsSection(() =>
+        {
+            stored.Text = $"{DownloadCenter.FormatBytes(store.TotalBytes)} · {F("{0} songs", store.Count)}";
+            if (removeAll is not null) removeAll.IsEnabled = store.Count > 0 || center.Pending.Count > 0;
+        }));
+        Body.Children.Add(Card("\uE8B7", T("Storage Used"), stored,
             Plain(T("Show Downloads"), "SettingsShowDownloads", () =>
             {
                 ShellPage.Current.Navigate("downloads");
@@ -102,7 +144,7 @@ public sealed partial class SettingsPage
                 Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 0),
             });
         }
-        var removeAll = Plain(T("Remove All Downloads"), "SettingsRemoveAllDownloads", async () =>
+        removeAll = Plain(T("Remove All Downloads"), "SettingsRemoveAllDownloads", async () =>
         {
             var dialog = new ContentDialog
             {
@@ -222,6 +264,7 @@ public sealed partial class SettingsPage
             GaplessAlbums = v.GaplessAlbums,
             FadeOnPause = v.FadeOnPause,
             SkipSilence = v.SkipSilence,
+            SoftNext = v.SoftNext,
             SleepTimerMinutes = v.SleepTimerMinutes,
             Volume = S.Player.Volume,
             OutputDevice = v.OutputDevice,
@@ -235,9 +278,25 @@ public sealed partial class SettingsPage
             SongColoredProgress = v.SongColoredProgress,
             CleanTitles = v.CleanTitles,
             LyricsStyle = v.LyricsStyle,
+            LyricsKeep = v.LyricsKeep,
+            LyricsTranslate = v.LyricsTranslate,
+            LyricsTranslateTo = v.LyricsTranslateTo,
+            SoundPicture = v.SoundPicture,
             Accent = v.Accent,
             Equalizer = v.Equalizer,
+            ContinueListening = v.ContinueListening,
+            DailyMix = v.DailyMix,
+            Finds = v.Finds,
+            ReleaseRadar = v.ReleaseRadar,
+            ReleaseNotices = v.ReleaseNotices,
+            SameEqualizer = v.SameEqualizer,
+            SongsFromDevices = v.SongsFromDevices,
             DownloadLiked = v.DownloadLiked,
+            HomeStats = v.HomeStats,
+            SmartDownloads = v.SmartDownloads,
+            SmartLimit = DownloadCenter.Shared.Smart.Limit,
+            SmartSources = [.. DownloadCenter.Shared.Smart.Sources],
+            SmartPlaylists = [.. v.SmartPlaylists],
             Kept = [.. v.KeptCollections],
             Language = v.Language,
             HistoryForgetting = v.HistoryForgetting,
@@ -259,6 +318,7 @@ public sealed partial class SettingsPage
         v.GaplessAlbums = state.GaplessAlbums;
         v.FadeOnPause = state.FadeOnPause;
         v.SkipSilence = state.SkipSilence;
+        v.SoftNext = state.SoftNext;
         v.SleepTimerMinutes = state.SleepTimerMinutes;
         v.OutputDevice = state.OutputDevice;
         v.SpotifyFallback = state.YouTubeStandIn;
@@ -269,19 +329,34 @@ public sealed partial class SettingsPage
         v.SongColoredProgress = state.SongColoredProgress;
         v.CleanTitles = state.CleanTitles;
         v.LyricsStyle = state.LyricsStyle;
+        v.LyricsKeep = state.LyricsKeep;
+        v.LyricsTranslate = state.LyricsTranslate;
+        v.LyricsTranslateTo = state.LyricsTranslateTo;
+        v.SoundPicture = state.SoundPicture;
         v.Accent = state.Accent;
+        v.ContinueListening = state.ContinueListening;
+        v.DailyMix = state.DailyMix;
+        v.Finds = state.Finds;
+        v.ReleaseRadar = state.ReleaseRadar;
+        v.ReleaseNotices = state.ReleaseNotices;
+        v.SameEqualizer = state.SameEqualizer;
+        v.SongsFromDevices = state.SongsFromDevices;
         v.Language = state.Language;
+        v.HomeStats = state.HomeStats;
         v.BackupCarried = state.Carried.Select(p => (p.Key, Value: CarriedElement(p.Value)))
             .Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!.Value, StringComparer.Ordinal);
         // Flow, the equalizer and History's forgetting were changed in place.
         CanvasVideos.TakeBackupChoices(state.CanvasChoices);
         DownloadCenter.Shared.DownloadLiked = state.DownloadLiked;
         DownloadCenter.Shared.RestoreKept(state.Kept);
+        DownloadCenter.Shared.Smart.Restore(state.SmartDownloads, state.SmartLimit, state.SmartSources, state.SmartPlaylists);
         S.Mixes.MergeRemoved(state.RemovedMixes);
         S.Settings.Save(); // the player's crossfade, the engine's style and speakers, the equalizer, Canvas, the tint
         v.Flow.Changed?.Invoke();
         Controls.LyricsView.NotifyLookChanged();
+        S.Lyrics.SetTranslates(v.LyricsTranslate);
         AccentColor.Apply();
+        S.Suggestions.SettingsChanged();
     }
 
     private static object? CarriedValue(JsonElement element) => element.ValueKind switch

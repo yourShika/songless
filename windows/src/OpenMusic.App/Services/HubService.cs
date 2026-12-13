@@ -18,7 +18,7 @@ namespace OpenMusic.App.Services;
 /// plays and Flow's transitions the same on every device (HubLibrarySync.swift on the iPhone; see the library region below).
 /// <para>Everything public is used on the UI thread; <see cref="Changed"/> is raised there.</para>
 /// </summary>
-public sealed class HubService
+public sealed partial class HubService
 {
     private readonly AppSettings _settings;
     private readonly PlayerController _player;
@@ -32,11 +32,15 @@ public sealed class HubService
     private readonly MixStore _mixes;
     private readonly PlayLog _playLog;
     private readonly TransitionLedger _transitions;
+    private readonly SharedRecordStore _shared;
     private readonly DispatcherQueueTimer _libraryTimer;
     private LibrarySync? _library;
     /// <summary>The library was fetched from the hub again after a damaged file (once per run).</summary>
     private bool _libraryStartedOver;
     private bool _catchingUp;
+    /// <summary>What the hub had in new collections is still to be read (<see cref="ReadSharedAsync"/>); these are sent after
+    /// that.</summary>
+    private bool _sharedWaits;
     private bool _catchUpAgain;
     private bool _pushing;
     private bool _pushAgain;
@@ -55,8 +59,9 @@ public sealed class HubService
     private string _lastPublished = "";
 
     public HubService(AppSettings settings, PlayerController player, Func<ProviderId, bool> canPlay, DispatcherQueue ui, DpapiSecretStore secrets, bool demo, bool allowed,
-        MixStore mixes, PlayLog playLog, TransitionLedger transitions)
+        MixStore mixes, PlayLog playLog, TransitionLedger transitions, SharedRecordStore shared)
     {
+        _shared = shared;
         _mixes = mixes;
         _playLog = playLog;
         _transitions = transitions;
@@ -93,8 +98,15 @@ public sealed class HubService
     public HubCredentials? Credentials => _credentials;
     public bool IsPaired => _credentials is not null;
     public HubConnectionState State => _client?.State ?? HubConnectionState.Stopped;
+    /// <summary>The connection was made anew, or given up (null).</summary>
+    internal event Action<HubClient?>? ClientChanged;
+
     public bool IsConnected => State == HubConnectionState.Connected;
-    public string? DeviceId => _credentials?.DeviceId;
+    public string? DeviceId =>
+#if DEBUG
+        TestDevices is not null ? "pc" :
+#endif
+        _credentials?.DeviceId;
     public string HubName => _client?.Hub?.Name ?? _credentials?.HubName ?? "";
     public SonglessHub? Host => _host;
     public string? HostError { get; private set; }
@@ -106,7 +118,11 @@ public sealed class HubService
     /// <summary>Why the last command or transfer failed, for the Devices list.</summary>
     public string? LastError { get; private set; }
 
-    public IReadOnlyList<H.DeviceView> Devices => _client?.Devices ?? [];
+    public IReadOnlyList<H.DeviceView> Devices =>
+#if DEBUG
+        TestDevices ??
+#endif
+        _client?.Devices ?? [];
     public IReadOnlyList<H.DeviceView> OtherDevices => [.. Devices.Where(d => d.Id != DeviceId)];
     public string? ActiveDeviceId => _client?.ActiveDeviceId;
 
@@ -163,9 +179,10 @@ public sealed class HubService
 #if DEBUG
         _testRemote is { } test ? test.Device :
 #endif
-        ActiveDeviceId is { } id && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } d && StateOf(id)?.Track is not null ? d : null;
+        // In sync this PC plays the same: the bar is its own.
+        App.Services?.Sync?.IsActive != true && ActiveDeviceId is { } id && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } d && StateOf(id)?.Track is not null ? d : null;
 
-    public double LivePosition(H.PlaybackState state) => (_client?.LivePositionMs(state) ?? state.PositionMs) / 1000.0;
+    public double LivePosition(H.PlaybackState state) => (_client?.LivePositionMs(state) ?? state.LivePositionMs(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())) / 1000.0;
 
     public string StatusText => !IsAllowed ? Strings.T("Off in demo runs.")
         : _credentials is null ? Strings.T("Not paired with a hub.")
@@ -188,6 +205,7 @@ public sealed class HubService
         Kind = H.DeviceKinds.Pc,
         Model = "Windows",
         AppVersion = ProductInfo.Version,
+        Commands = [.. H.CommandKinds.Announced, H.SongFiles.Gives],
     };
 
     // ---------------------------------------------------------------------------------------------------------
@@ -199,13 +217,15 @@ public sealed class HubService
         _player.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(PlayerController.Current) or nameof(PlayerController.State) or nameof(PlayerController.Volume)
-                or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue)) SchedulePublish();
+                or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue)
+                or nameof(PlayerController.Rate)) SchedulePublish();
             else if (e.PropertyName == nameof(PlayerController.CurrentTime) && Jumped()) SchedulePublish();
         };
         // A playlist, a play or a transition changed here: sent a moment later (changes in a row go together).
         _mixes.LocalChanged += ScheduleLibraryPush;
         _playLog.LocalChanged += ScheduleLibraryPush;
         _transitions.LocalChanged += ScheduleLibraryPush;
+        _shared.LocalChanged += ScheduleLibraryPush;
         _credentials = Load();
         if (_settings.Values.HubHost) _ = StartHostAsync();
         else if (IsPairedWithOwnHub)
@@ -315,6 +335,7 @@ public sealed class HubService
         {
             Device = ThisDevice(_settings),
             CommandHandler = HandleCommandAsync,
+            SongHandler = GiveSongAsync,
             // The hub's address changed: it is looked for by its id. Not for this PC's own hub, which is at loopback.
             Locate = credentials.HubUrl.IsLoopback || _demo ? null
                 : (wanted, stop) => HubDiscovery.FindAsync(wanted, TimeSpan.FromSeconds(3), stop),
@@ -342,7 +363,7 @@ public sealed class HubService
             _libraryStartedOver |= startOver;
             if (startOver) Log.Info("hub: fetching the whole library again: mixes.json or play-log.json was damaged");
             library = new LibrarySync(_mixes, _playLog, Path.Combine(AppServices.DataDirectory, _demo ? "hub-library-demo" : "hub-library", LibrarySync.StateFileName(credentials.HubId)), startOver,
-                _transitions, _settings.Values.Flow, credentials.DeviceId);
+                _transitions, _settings.Values.Flow, credentials.DeviceId, _shared, credentials.HubId);
         }
         _library = library;
         _tooLargeToShare = [];
@@ -351,6 +372,7 @@ public sealed class HubService
             _lastPublished = "";
             _ui.TryEnqueue(SchedulePublish);
             _ui.TryEnqueue(async () => await CatchUpAsync(client, library));
+            _ui.TryEnqueue(() => DownloadCenter.Shared.DevicesChanged());
             RaiseChanged();
         };
         // In the order the hub sent them: the dispatcher queue keeps it.
@@ -366,6 +388,7 @@ public sealed class HubService
         });
         client.Diagnostic += message => Log.Info($"hub: {message}");
         _client = client;
+        ClientChanged?.Invoke(client);
         client.Start();
     }
 
@@ -374,6 +397,8 @@ public sealed class HubService
         if (_client is { } client)
         {
             _client = null;
+            ClientChanged?.Invoke(null);
+            _library?.Close();
             _library = null;
             _libraryTimer.Stop();
             try { await client.DisposeAsync(); } catch (Exception e) { Log.Error("hub: disconnect", e); }
@@ -510,7 +535,7 @@ public sealed class HubService
     }
 
     /// <summary>Hub log lines into the app log (the hub logs no tokens).</summary>
-    private sealed class LogBridge : ILoggerFactory, ILoggerProvider
+    internal sealed class LogBridge : ILoggerFactory, ILoggerProvider
     {
         public ILogger CreateLogger(string categoryName) => new Logger(categoryName.StartsWith("Songless", StringComparison.Ordinal));
         public void AddProvider(ILoggerProvider provider) { }
@@ -540,7 +565,7 @@ public sealed class HubService
     private bool Jumped()
     {
         var now = DateTime.UtcNow;
-        var expected = _lastPosition + (_player.IsPlaying ? (now - _lastPositionAt).TotalSeconds : 0);
+        var expected = _lastPosition + (_player.IsPlaying ? (now - _lastPositionAt).TotalSeconds * _player.Rate : 0);
         var jumped = Math.Abs(_player.CurrentTime - expected) > 2.5;
         _lastPosition = _player.CurrentTime;
         _lastPositionAt = now;
@@ -559,7 +584,7 @@ public sealed class HubService
     {
         if (_client is not { State: HubConnectionState.Connected } client) return;
         var state = LocalState();
-        var key = state is null ? "" : $"{state.Track?.Provider}:{state.Track?.Id}|{state.IsPlaying}|{state.PositionMs / 1000}|{state.Volume:0.00}|{state.Repeat}|{state.Shuffle}|{state.Queue?.Total}|{state.Queue?.Index}";
+        var key = state is null ? "" : $"{state.Track?.Provider}:{state.Track?.Id}|{state.IsPlaying}|{state.PositionMs / 1000}|{state.Volume:0.00}|{state.Repeat}|{state.Shuffle}|{state.Queue?.Total}|{state.Queue?.Index}{DetailsKey(state)}";
         if (key == _lastPublished && state is not null && !state.IsPlaying) return;
         _lastPublished = key;
         try
@@ -578,17 +603,20 @@ public sealed class HubService
         if (_player.Current is not { } current) return null;
         var queue = _player.Queue;
         var index = _player.CurrentIndex ?? 0;
-        var start = Math.Max(0, index - 5);
-        var window = queue.Skip(start).Take(40).Select(e => HubTracks.ToHub(e.Track)).ToList();
+        var (start, count) = H.QueuePlaces.Window(queue.Count, index, before: 5, after: 100);
+        var window = queue.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track)).ToList();
         return new H.PlaybackState
         {
             Track = HubTracks.ToHub(current),
             PositionMs = (long)(_player.CurrentTime * 1000),
             IsPlaying = _player.IsPlaying,
+            Rate = _player.Rate == 1 ? null : _player.Rate,
             Volume = Math.Round(_player.Volume, 2),
             Shuffle = _player.Shuffle,
             Repeat = _player.RepeatMode switch { RepeatMode.All => "all", RepeatMode.One => "one", _ => "off" },
-            Queue = new H.QueueSnapshot { Tracks = window, Index = index - start, Total = queue.Count },
+            Queue = new H.QueueSnapshot { Tracks = window, Index = index - start, Total = queue.Count, Start = start },
+            Liked = LikedNow?.Invoke(),
+            Offered = OffersPlayback && !_player.IsPlaying ? true : null,
         };
     }
 
@@ -614,13 +642,20 @@ public sealed class HubService
         _catchingUp = true;
         try
         {
-            var since = library!.Revision;
+            _sharedWaits = library!.AdoptShared();
+            var since = library.Revision;
             var received = 0;
             var everything = false;
             while (true)
             {
                 var page = await client.LibrarySyncAsync(since);
                 if (!IsCurrent(client, library)) return;
+                if (library.Answered(since, page.Revision, page.Library))
+                {
+                    Log.Info("hub: library: the hub started over");
+                    since = 0;
+                    continue;
+                }
                 library.Apply(page.Records.Select(FromHub));
                 received += page.Records.Count;
                 since = page.Revision;
@@ -631,6 +666,7 @@ public sealed class HubService
                 everything = true;
                 since = 0;
             }
+            library.CaughtUp();
             if (library.GiveUpOnParts() is > 0 and var missing) Log.Info($"hub: library: {missing} playlist(s) without all of their parts");
             if (received > 0) Log.Info($"hub: library: took {received} change(s) from the other devices");
             await PushLibraryAsync(afterCatchUp: true);
@@ -648,6 +684,7 @@ public sealed class HubService
                 if (IsCurrent(client, library) && client.State == HubConnectionState.Connected) _ = CatchUpAsync(client, library);
             }
         }
+        if (_sharedWaits && !_catchingUp && IsCurrent(client, library)) await ReadSharedAsync(client, library!);
     }
 
     /// <summary>Another device changed something.</summary>
@@ -721,8 +758,10 @@ public sealed class HubService
         });
         var plays = await PutAsync(client, library, "plays", library.PendingPlays);
         var transitions = await PutAsync(client, library, "transitions", library.PendingTransitions);
-        if (mixes > 0 || plays > 0 || transitions > 0)
-            Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s) and {transitions} transition change(s)");
+        var shared = _sharedWaits ? 0 : await PutSharedAsync(client, library);
+        if (mixes > 0 || plays > 0 || transitions > 0 || shared > 0)
+            Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s), {transitions} transition change(s) and {shared} other change(s)");
+        SendBulkLater(library);
     }
 
     /// <summary>Sends records in order. One the hub refuses is left out and the rest go on. Returns how many it took.</summary>
@@ -787,9 +826,9 @@ public sealed class HubService
     private async Task<H.CommandResultData> HandleCommandAsync(H.CommandData data, CancellationToken ct)
     {
         var done = new TaskCompletionSource<H.CommandResultData>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!_ui.TryEnqueue(() =>
+        if (!_ui.TryEnqueue(async () =>
         {
-            try { done.TrySetResult(Run(data)); }
+            try { done.TrySetResult(data.Command.Kind == H.CommandKinds.Like ? await LikeAsync(data) : Run(data)); }
             catch (Exception e) { done.TrySetResult(Result(data, H.CommandFailureReasons.Failed, e.Message)); }
         })) return Result(data, H.CommandFailureReasons.Failed, "The app is closing.");
         var result = await done.Task.WaitAsync(ct);
@@ -824,6 +863,7 @@ public sealed class HubService
             case H.CommandKinds.PlayTrack:
                 return PlayTrack(data);
             default:
+                if (RunAnnounced(data) is { } result) return result;
                 return Result(data, H.CommandFailureReasons.Unsupported, $"Unknown command {command.Kind}.");
         }
         SchedulePublish();
@@ -863,23 +903,27 @@ public sealed class HubService
     // ---------------------------------------------------------------------------------------------------------
     // Controlling other devices
 
-    public Task<bool> RemoteAsync(string deviceId, string kind, long? positionMs = null, double? volume = null)
+    public Task<bool> RemoteAsync(string deviceId, string kind, long? positionMs = null, double? volume = null) =>
+        RemoteAsync(deviceId, new H.HubCommand { Kind = kind, PositionMs = positionMs, Volume = volume });
+
+    public Task<bool> RemoteAsync(string deviceId, H.HubCommand command)
     {
 #if DEBUG
         if (_testRemote is { } test)
         {
-            Log.Info($"selftest: remote got {kind} {positionMs}{volume:F2}");
-            var playing = kind == H.CommandKinds.Play || (kind != H.CommandKinds.Pause && test.State.IsPlaying);
-            TestRemote = (test.Device, test.State with { IsPlaying = playing, Volume = volume ?? test.State.Volume, PositionMs = positionMs ?? test.State.PositionMs });
+            Log.Info($"selftest: remote got {command.Kind} {command.PositionMs}{command.Volume:F2}{command.Index}{command.Tracks?.Count}");
+            if (test.Device.Model == "slow") return TestSlowAsync(command);
+            TestRemote = (test.Device, TestRun(test.State, command));
             return Task.FromResult(true);
         }
 #endif
-        return Try(() => _client!.SendCommandAsync(deviceId, new H.HubCommand { Kind = kind, PositionMs = positionMs, Volume = volume }), kind);
+        return Try(() => _client!.SendCommandAsync(deviceId, command), command.Kind, Devices.FirstOrDefault(d => d.Id == deviceId)?.Name);
     }
 
     /// <summary>Moves playback from one device to another at the live position; the first pauses.</summary>
     public async Task<bool> TransferAsync(string from, string to)
     {
+        if (App.Services.Sync is { } sync && await sync.InsteadOfTransferAsync(from, to) is { } done) return done;
         if (from == DeviceId)
         {
             _lastPublished = "";
@@ -888,8 +932,9 @@ public sealed class HubService
         return await Try(() => _client!.TransferAsync(from, to), "transfer");
     }
 
-    private async Task<bool> Try(Func<Task> action, string what)
+    private async Task<bool> Try(Func<Task> action, string what, string? device = null)
     {
+        LastProblem = LastReason = null;
         if (_client is null) return false;
         LastError = null;
         try
@@ -901,6 +946,8 @@ public sealed class HubService
         catch (Exception e)
         {
             LastError = e is HubException h ? h.Message : e.Message;
+            LastProblem = Explain(e, device);
+            LastReason = (e as HubException)?.Reason;
             Log.Info($"hub: {what} failed: {LastError}");
             RaiseChanged();
             return false;
@@ -931,8 +978,14 @@ public static class HubTracks
         Album = track.Album is { } album ? new H.AlbumRef { Title = album.Title, Id = album.Id } : null,
         ArtworkUrl = track.Artwork?.Url(544)?.ToString() is { } url && url.StartsWith("http", StringComparison.Ordinal) ? url : null,
         DurationMs = track.Duration is { } d ? (long)(d * 1000) : null,
-        Extra = track.Extra.Count > 0 ? new Dictionary<string, string>(track.Extra) : null,
+        // Within the hub's limits: one song with a long value would have it refuse the whole state.
+        Extra = track.Extra.Where(e => e.Key.Length is > 0 and <= 64 && e.Value is { Length: <= 1024 }).Take(16).ToDictionary(e => e.Key, e => e.Value) is { Count: > 0 } extra ? extra : null,
     };
+
+    /// <summary>The app's id of a song on the hub (<c>provider:id</c>).</summary>
+    public static string Key(H.Track track) => $"{track.Provider}:{track.Id}";
+
+    public static string Key(Track track) => $"{track.Provider.RawValue()}:{track.ProviderID}";
 
     public static Track? FromHub(H.Track track)
     {

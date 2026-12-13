@@ -26,6 +26,9 @@ internal sealed class HubSession(IHubPeer peer, string source, long openedAt)
     public long LastMessageAt { get; set; } = openedAt;
     /// <summary>Set once hello succeeded.</summary>
     public string? DeviceId { get; set; }
+    /// <summary>The commands beyond the first seven its app runs (hello). They belong to the connection: another app
+    /// version says them anew.</summary>
+    public List<string>? Commands { get; set; }
     /// <summary>The hub asked the peer to close; nothing more is sent.</summary>
     public bool Closing { get; set; }
 

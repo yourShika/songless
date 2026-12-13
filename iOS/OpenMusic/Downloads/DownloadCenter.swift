@@ -54,6 +54,12 @@ final class DownloadCenter {
         var single: Bool?
         /// The kept collection it was queued for (`KeptCollection.id`): Cancel All says when that would queue it again.
         var kept: String?
+        /// Saved by itself (`SmartDownloader`): behind all others, only on Wi-Fi, and left out when it fails.
+        var smart: Bool?
+        /// The kind of device its file came from (`DownloadedSong.fromDevice`).
+        var fromDevice: String?
+        /// Another device's file didn't play: from its service then.
+        var askedDevices: Bool?
 
         var id: String { track.id }
     }
@@ -120,6 +126,7 @@ final class DownloadCenter {
             for collection in collections {
                 guard !Task.isCancelled, let tracks = await hooks.keptTracks(collection) else { continue }
                 guard let self, self.isKept(collection) else { continue }
+                self.smart.claim(tracks)
                 let missing = tracks.filter { $0.isPlayable && !self.isDownloaded($0) && self.phase($0) == nil }
                 if !missing.isEmpty {
                     diag("downloads", "kept \(collection.id): \(missing.count) new songs")
@@ -129,6 +136,9 @@ final class DownloadCenter {
             }
         }
     }
+
+    /// Smart Downloads: what they saved and what they're doing.
+    let smart = SmartDownloader()
 
     var overCellular = UserDefaults.standard.bool(forKey: "downloads.cellular") {
         didSet {
@@ -143,7 +153,8 @@ final class DownloadCenter {
     var waiting: [Track] { jobs.map(\.track) }
     /// Songs asked for by hand that couldn't be downloaded, newest first, with why: Library › Downloads offers to
     /// try again. Liked songs aren't listed; they are tried again by themselves later.
-    private(set) var failures: [(track: Track, message: String)] = []
+    /// `isAboutSong`: the song itself was the reason (`isAboutSong(_:)`), not the connection or the space on the iPhone.
+    private(set) var failures: [(track: Track, message: String, isAboutSong: Bool)] = []
 
     @ObservationIgnored let store = DownloadStore.shared
     @ObservationIgnored var hooks: Hooks?
@@ -160,6 +171,16 @@ final class DownloadCenter {
     @ObservationIgnored private var likedSync: Task<Void, Never>?
     @ObservationIgnored private var restored = false
     @ObservationIgnored private var finishing: Set<String> = []
+    /// The listener's other devices, once this iPhone is paired with a hub.
+    @ObservationIgnored weak var hub: HubSession?
+    /// Songs coming from another device now, by `Job.token`: the device's kind.
+    private var deviceSources: [String: String] = [:]
+    /// The same songs' transfers, to end them (`devicesOutOfReach`).
+    @ObservationIgnored private var deviceTransfers: [String: Task<HubSession.DeviceSong?, Never>] = [:]
+    /// The time asked from iOS until the downloads go on without Songless.
+    @ObservationIgnored private var handover = UIBackgroundTaskIdentifier.invalid
+    /// Songs no other device had during this bot-check pause.
+    @ObservationIgnored private var askedInPause: Set<String> = []
 
     private var partsFolder: URL { store.folder.appendingPathComponent("parts", isDirectory: true) }
     private var jobsFile: URL { store.folder.appendingPathComponent("jobs.json") }
@@ -167,7 +188,8 @@ final class DownloadCenter {
     init() {
         refresh()
         if let data = try? Data(contentsOf: jobsFile), let saved = try? JSONDecoder().decode([Job].self, from: data) {
-            jobs = saved.filter { !downloadedIDs.contains($0.id) }
+            // One that was saving itself only goes on when its audio was being fetched already.
+            jobs = saved.filter { !downloadedIDs.contains($0.id) && ($0.smart != true || $0.plan != nil) }
             for job in jobs { phases[job.id] = .queued }
         }
         try? FileManager.default.createDirectory(at: partsFolder, withIntermediateDirectories: true)
@@ -231,15 +253,24 @@ final class DownloadCenter {
     func download(_ tracks: [Track], liked: Bool = false, kept: String? = nil) {
         // Nothing else waiting or running (liked songs held back for Wi-Fi don't count): one song queued now is
         // downloaded on its own and gets its Canvas.
-        let idle = !jobs.contains { !(isExpensive && !overCellular && $0.liked) }
+        let idle = !jobs.contains { $0.smart != true && !(isExpensive && !overCellular && $0.liked) }
         var added = 0
         var resting = 0
         var lastAdded: String?
+        smart.claim(tracks)
         for track in tracks where track.isPlayable {
             let (song, source) = Self.original(of: track)
             guard !downloadedIDs.contains(song.id) else { continue }
             if let at = jobs.firstIndex(where: { $0.id == song.id }) {
                 if let kept { jobs[at].kept = kept }
+                // It was saving itself: a download like any other from now on.
+                if jobs[at].smart == true {
+                    jobs[at].smart = nil
+                    jobs[at].liked = liked
+                    saveJobs()
+                    let job = jobs[at]
+                    if running.contains(job.id) { Task { await askAgain(job) } }
+                }
                 continue
             }
             // Liked songs that failed lately wait before the next try; asked for by hand they always go.
@@ -275,6 +306,7 @@ final class DownloadCenter {
     func remove(_ track: Track) {
         let id = Self.songID(track)
         cancelJob(id)
+        smart.decline(id)
         store.remove(id)
         phases[id] = nil
         refresh()
@@ -284,21 +316,50 @@ final class DownloadCenter {
     /// Stops a queued or running download.
     func cancel(_ track: Track) {
         let id = Self.songID(track)
+        if smartJob?.id == id { smart.decline(id) }
         cancelJob(id)
         phases[id] = nil
+    }
+
+    // MARK: Smart Downloads
+
+    /// The song that is saving itself.
+    var smartJob: Job? { jobs.first { $0.smart == true } }
+
+    func startSmart(_ track: Track) {
+        guard track.isPlayable, !downloadedIDs.contains(track.id), !jobs.contains(where: { $0.id == track.id }) else { return }
+        jobs.append(Job(track: track, liked: true, token: UUID().uuidString, smart: true))
+        phases[track.id] = .queued
+        saveJobs()
+        pump()
+    }
+
+    /// Stops the song that is saving itself; it may come again later.
+    func dropSmart(onlyWaiting: Bool = false) {
+        guard let job = smartJob, !onlyWaiting || !running.contains(job.id) else { return }
+        cancelJob(job.id)
+        phases[job.id] = nil
+    }
+
+    /// Removes songs that saved themselves to make room.
+    func evict(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        for id in ids { store.remove(id) }
+        refresh()
     }
 
     /// What would queue songs waiting now again after Cancel All: the kept collections they came from, and Download
     /// Liked Songs.
     var queueAgain: (kept: [KeptCollection], liked: Bool) {
         let ids = Set(jobs.compactMap(\.kept))
-        return (kept.filter { ids.contains($0.id) }, downloadLiked && jobs.contains { $0.liked && $0.kept == nil })
+        return (kept.filter { ids.contains($0.id) }, downloadLiked && jobs.contains { $0.liked && $0.kept == nil && $0.smart != true })
     }
 
     /// Stops every waiting and running download. Returns them for Undo (`putBack`).
     func cancelAll() -> [Job] {
         let stopped = jobs
         guard !stopped.isEmpty else { return [] }
+        smart.rest()
         let tokens = stopped.map(\.token)
         session?.getAllTasks { tasks in
             for task in tasks {
@@ -326,6 +387,8 @@ final class DownloadCenter {
             job.token = UUID().uuidString
             job.done = []
             job.attempts = 0
+            // What came from another device is gone with its part.
+            if job.fromDevice != nil { (job.plan, job.fromDevice, job.askedDevices) = (nil, nil, nil) }
             return job
         }
         guard !back.isEmpty else { return }
@@ -345,6 +408,7 @@ final class DownloadCenter {
         partProgress = [:]
         phases = [:]
         saveJobs()
+        smart.rest(removed: true)
         store.removeAll()
         try? FileManager.default.removeItem(at: partsFolder)
         try? FileManager.default.createDirectory(at: partsFolder, withIntermediateDirectories: true)
@@ -406,7 +470,7 @@ final class DownloadCenter {
     private func pump() {
         guard restored, isOnline, hooks != nil else { return }
         if let until = pausedUntil {
-            guard Date() >= until else { return }
+            guard Date() >= until else { return pumpFromDevices() }
             pausedUntil = nil
         }
         // YouTube's bot-check pause, whoever met it (a played song, a Canvas lookup): downloads wait it out without
@@ -418,13 +482,15 @@ final class DownloadCenter {
                 try? await Task.sleep(for: .seconds(until.timeIntervalSinceNow + 1))
                 self?.pump()
             }
-            return
+            return pumpFromDevices()
         }
+        askedInPause = []
         pinCoversOnce()
         while running.count < Self.maxRunning,
-              let job = jobs.first(where: { !running.contains($0.id) && !isFailed($0.id) }) {
+              let job = jobs.first(where: { !running.contains($0.id) && !isFailed($0.id) && $0.smart != true })
+                ?? jobs.first(where: { !running.contains($0.id) && !isFailed($0.id) }) {
             // On cellular only what was asked for by hand, unless Download over Cellular is on.
-            if isExpensive, !overCellular, job.liked { break }
+            if isExpensive, !overCellular || job.smart == true, job.liked { break }
             running.insert(job.id)
             Task { await run(job.id) }
         }
@@ -443,6 +509,12 @@ final class DownloadCenter {
     private func run(_ id: String) async {
         guard var job = jobs.first(where: { $0.id == id }), let hooks else { running.remove(id); return }
         phases[id] = .downloading(progress(of: job))
+        if job.plan == nil {
+            if await takeFromDevice(id) { return }
+            // As it is now: the other devices took a moment to answer.
+            guard let current = jobs.first(where: { $0.id == id }) else { return }
+            job = current
+        }
         if job.plan == nil || Date().timeIntervalSince(job.planned ?? .distantPast) > Self.planLifetime {
             let token = job.token
             do {
@@ -456,10 +528,11 @@ final class DownloadCenter {
                 job.planned = Date()
                 job.token = UUID().uuidString
                 job.done = []
+                job.fromDevice = nil
                 diag("downloads", "plan for \(job.track.title): \(plan.label), \(plan.parts.count) part(s)"
                      + (job.source.map { " from \($0.provider.displayName) \($0.providerID)" } ?? ""))
             } catch {
-                if isCurrent(id, token) { fail(id, error.localizedDescription) }
+                if isCurrent(id, token) { fail(id, error.localizedDescription, isAboutSong: isAboutSong(error)) }
                 return
             }
             update(job)
@@ -467,10 +540,20 @@ final class DownloadCenter {
         await enqueueMissingParts(of: job)
     }
 
-    private func enqueueMissingParts(of job: Job) async {
+    /// A song that was saving itself is the listener's now: its running requests may only use Wi-Fi, so the missing parts
+    /// are asked for again by the rules of every download.
+    private func askAgain(_ job: Job) async {
+        // Still being planned: its parts are asked for with the new rules anyway.
+        guard let session, job.plan != nil else { return }
+        for task in await session.allTasks where task.taskDescription?.hasPrefix(job.token + "|") == true { task.cancel() }
+        await enqueueMissingParts(of: job, all: true)
+    }
+
+    /// `all`: also parts that still seem to be on their way (just cancelled).
+    private func enqueueMissingParts(of job: Job, all: Bool = false) async {
         guard let session else { return }
         let (id, token) = (job.id, job.token)
-        let tasks = await session.allTasks
+        let tasks = all ? [] : await session.allTasks
         let busy = Set(tasks.compactMap(\.taskDescription))
         // As it is now: stopped meanwhile, or planned anew, there is nothing to fetch here.
         guard var job = jobs.first(where: { $0.id == id && $0.token == token }), let plan = job.plan else { return }
@@ -484,6 +567,11 @@ final class DownloadCenter {
             var request = URLRequest(url: part.url)
             for (name, value) in part.headers { request.setValue(value, forHTTPHeaderField: name) }
             request.allowsCellularAccess = overCellular || !job.liked
+            if job.smart == true {
+                request.allowsCellularAccess = false
+                request.allowsExpensiveNetworkAccess = false
+                request.allowsConstrainedNetworkAccess = false
+            }
             let task = session.downloadTask(with: request)
             task.taskDescription = key
             task.resume()
@@ -594,10 +682,22 @@ final class DownloadCenter {
             if (try? FileManager.default.copyItem(at: clip, to: target)) != nil { canvasFile = name }
         }
         await ArtworkPipeline.shared.pin(job.track.artwork)
-        await SilenceAnalyzer.shared.measureDownloaded(destination)
-        let song = DownloadedSong(track: job.track, source: job.source, file: file, bytes: bytes,
+        await SilenceAnalyzer.shared.measureDownloaded(destination, audioID: (job.source ?? job.track).id)
+        var song = DownloadedSong(track: job.track, source: job.source, file: file, bytes: bytes,
                                   loudnessDB: plan.loudnessDB, duration: plan.duration ?? length,
                                   lyrics: lyrics, lyricsSaved: lyricsSaved, canvasFile: canvasFile)
+        if job.smart == true, !jobs.contains(where: { $0.id == job.id }) {
+            // Stopped while it was finished (Smart Downloads turned off, the battery low, cancelled): nobody asked for it, and
+            // kept it would count as the listener's own.
+            if store.song(job.id) == nil {
+                for name in [file, canvasFile].compactMap(\.self) { try? FileManager.default.removeItem(at: store.fileURL(name)) }
+                SilenceAnalyzer.shared.forget("file:" + file)
+            }
+            return
+        }
+        // As it is now: the listener may have asked for it meanwhile.
+        if jobs.contains(where: { $0.id == job.id && $0.smart == true }) { smart.finished(job.id) }
+        song.fromDevice = job.fromDevice
         store.save(song)
         // Cancelled and put back meanwhile: that download isn't needed any more.
         if let again = jobs.first(where: { $0.id == job.id }), again.token != job.token {
@@ -613,9 +713,20 @@ final class DownloadCenter {
         refresh()
         diag("downloads", "saved \(job.track.title): \(bytes / 1024) KB, \(Int(length)) s, lyrics \(lyricsSaved ? (lyrics == nil ? "none" : "yes") : "?"), canvas \(canvasFile == nil ? "no" : "yes")")
         pump()
+        if job.smart == true { smart.look() }
     }
 
-    private func fail(_ id: String, _ message: String) {
+    /// Whether an error says the song can't be played: it is gone, or the service refuses it. Without a connection
+    /// nothing says so: no copy is found then either.
+    private func isAboutSong(_ error: any Error) -> Bool {
+        guard isOnline, let error = error as? ProviderError else { return false }
+        return switch error {
+        case .notFound, .unplayable: true
+        default: false
+        }
+    }
+
+    private func fail(_ id: String, _ message: String, isAboutSong: Bool = false) {
         guard let job = jobs.first(where: { $0.id == id }) else { running.remove(id); return }
         if message.localizedCaseInsensitiveContains("not a bot") {
             // Not this song's fault: it stays queued, and all downloads pause.
@@ -623,6 +734,13 @@ final class DownloadCenter {
             phases[id] = .queued
             cancelTasks(token: job.token)
             YouTubeBotCheck.note(message) // Canvas lookups wait too
+            if job.smart == true {
+                // Asked for by nobody: it isn't tried again for hours.
+                smart.failed(id, .botCheck)
+                dropSmart()
+            }
+            // The place is free for a song another device has.
+            defer { pumpFromDevices() }
             guard pausedUntil == nil else { return }
             pausedUntil = Date().addingTimeInterval(Self.botPause)
             diag("downloads", "YouTube asks to confirm this isn't a bot: downloads pause for \(Int(Self.botPause / 60)) min")
@@ -631,6 +749,11 @@ final class DownloadCenter {
                 self?.pump()
             }
             return
+        }
+        if job.smart == true {
+            if isOnline { smart.failed(id, DownloadFailureMemory.isLasting(message) ? .lasting : .passing) }
+            diag("downloads", "smart: left out \(job.track.title): \(message)")
+            return dropSmart()
         }
         failureMemory.note(id, message)
         diag("downloads", "failed \(job.track.title): \(message)")
@@ -642,7 +765,7 @@ final class DownloadCenter {
         saveJobs()
         if !job.liked {
             failures.removeAll { $0.track.id == job.track.id }
-            failures.insert((job.track, message), at: 0)
+            failures.insert((job.track, message, isAboutSong), at: 0)
             hooks?.report(String(localized: "Couldn't download \(job.track.displayTitle): \(message)", bundle: .app))
         }
         pump()
@@ -667,6 +790,8 @@ final class DownloadCenter {
         isOnline = online
         isExpensive = expensive
         onPathChange?(online)
+        // Its requests don't use this network and would only keep a place in the line.
+        if expensive { dropSmart() }
         pump()
         if cameOnline {
             syncKept()
@@ -678,6 +803,9 @@ final class DownloadCenter {
 
     private func update(_ job: Job) {
         guard let i = jobs.firstIndex(where: { $0.id == job.id }) else { return }
+        var job = job
+        // Asked for by the listener while it was saving itself.
+        if job.smart == true, jobs[i].smart != true { (job.smart, job.liked, job.kept) = (nil, jobs[i].liked, jobs[i].kept) }
         jobs[i] = job
         saveJobs()
     }
@@ -742,6 +870,110 @@ final class DownloadCenter {
     nonisolated private static func watch(_ monitor: NWPathMonitor, _ changed: @escaping @Sendable (Bool, Bool) -> Void) {
         monitor.pathUpdateHandler = { path in changed(path.status == .satisfied, path.isExpensive) }
         monitor.start(queue: DispatchQueue(label: "songless.downloads.network"))
+    }
+}
+
+// MARK: - Songs from the other devices
+
+/// A song another of the listener's devices has downloaded comes from there instead of from its service
+/// (`HubSession.fetchSong`). Not there: the usual way.
+extension DownloadCenter {
+    /// "From your PC" while a song comes from there.
+    func comesFrom(_ track: Track) -> String? {
+        guard !deviceSources.isEmpty, let job = jobs.first(where: { $0.id == Self.songID(track) }) else { return nil }
+        return HubSession.fromDevice(deviceSources[job.token])
+    }
+
+    /// The hub answered: songs waiting for YouTube's pause to end may be on another device.
+    func devicesChanged() {
+        if pausedUntil != nil { pumpFromDevices() }
+    }
+
+    /// True when the song came from another device (it is saved then) or isn't wanted any more.
+    private func takeFromDevice(_ id: String) async -> Bool {
+        guard let hub, hub.hasSongGivers, let job = jobs.first(where: { $0.id == id }), job.plan == nil, job.askedDevices != true else { return false }
+        let token = job.token
+        let file = partURL(token, 0)
+        let transfer = Task {
+            await hub.fetchSong(job.track, to: file) { [weak self] device, fraction in
+                guard let self, self.isCurrent(id, token) else { return false }
+                self.deviceSources[token] = device
+                if fraction >= 0 { self.phases[id] = .downloading(fraction) }
+                return true
+            }
+        }
+        deviceTransfers[token] = transfer
+        let found = await transfer.value
+        deviceTransfers[token] = nil
+        deviceSources[token] = nil
+        guard isCurrent(id, token), var job = jobs.first(where: { $0.id == id }) else {
+            try? FileManager.default.removeItem(at: file)
+            return true
+        }
+        guard let found, let address = URL(string: "songless:device") else { return false }
+        // Saved as any other download: one part, already here. If it doesn't play, the song is planned anew (`finish`).
+        job.plan = DownloadPlan(parts: [DownloadPlan.Part(url: address)], fileExtension: found.file.format, loudnessDB: found.file.loudnessDb,
+                                duration: found.file.durationMs.map { Double($0) / 1000 }, label: "from another device")
+        job.planned = Date()
+        job.source = found.source
+        job.done = [0]
+        job.fromDevice = found.device
+        job.askedDevices = true
+        update(job)
+        diag("downloads", "\(job.track.title) came from another device (\(found.device)), \(found.file.bytes / 1024) KB")
+        await finish(job)
+        return true
+    }
+
+    /// While YouTube's bot-check pause holds the downloads back, what another device has still comes: that asks YouTube
+    /// nothing. Each waiting song is asked for once.
+    private func pumpFromDevices() {
+        guard let hub, hub.hasSongGivers else { return }
+        while running.count < Self.maxRunning,
+              let job = jobs.first(where: { !running.contains($0.id) && !isFailed($0.id) && $0.plan == nil && !askedInPause.contains($0.id) }) {
+            let id = job.id
+            askedInPause.insert(id)
+            running.insert(id)
+            Task {
+                if await takeFromDevice(id) { return }
+                // The connection or the app went in the middle of it: once more when it is back.
+                if !hub.hasSongGivers { askedInPause.remove(id) }
+                running.remove(id)
+                phases[id] = .queued
+                pump()
+            }
+        }
+    }
+
+    /// Songless was left without music playing, or the hub's connection is let go: iOS suspends the app soon, and a file from
+    /// another device stops with it. Those songs come from their service now, as background downloads: they go on by
+    /// themselves, and iOS wakes Songless for the next ones. Until they run, iOS is asked for time.
+    func devicesOutOfReach() {
+        let isSaving = jobs.contains { running.contains($0.id) && $0.fromDevice != nil }
+        guard !deviceTransfers.isEmpty || isSaving else { return }
+        diag("downloads", "the other devices are out of reach, \(deviceTransfers.count) song(s) come from their service")
+        for transfer in deviceTransfers.values { transfer.cancel() }
+        guard handover == .invalid else { return }
+        handover = UIApplication.shared.beginBackgroundTask(withName: "Songless downloads") { [weak self] in
+            MainActor.assumeIsolated { self?.endHandover() }
+        }
+        Task {
+            while handover != .invalid, await !isHandedOver() { try? await Task.sleep(for: .milliseconds(500)) }
+            endHandover()
+        }
+    }
+
+    /// Every running download is one iOS goes on with by itself.
+    private func isHandedOver() async -> Bool {
+        let tasks = await session?.allTasks.compactMap(\.taskDescription) ?? []
+        return deviceTransfers.isEmpty
+            && jobs.allSatisfy { job in !running.contains(job.id) || tasks.contains { $0.hasPrefix(job.token + "|") } }
+    }
+
+    private func endHandover() {
+        guard handover != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(handover)
+        handover = .invalid
     }
 }
 
@@ -873,9 +1105,14 @@ struct DownloadFailureMemory {
         return Date().timeIntervalSince(entry.at) < (entry.long ? 3 * 86_400 : 6 * 3_600)
     }
 
+    /// No copy, age-restricted or removed: trying again soon doesn't help.
+    static func isLasting(_ message: String) -> Bool {
+        ["confirm your age", "not available", "Keine Kopie", "No copy", "No YouTube Music copy", "Nie znaleziono", "unavailable"]
+            .contains { message.localizedCaseInsensitiveContains($0) }
+    }
+
     mutating func note(_ id: String, _ message: String) {
-        let lasting = ["confirm your age", "not available", "Keine Kopie", "No copy", "no copy", "Nie znaleziono", "unavailable"]
-        entries[id] = Entry(at: Date(), long: lasting.contains { message.localizedCaseInsensitiveContains($0) })
+        entries[id] = Entry(at: Date(), long: Self.isLasting(message))
         save()
     }
 

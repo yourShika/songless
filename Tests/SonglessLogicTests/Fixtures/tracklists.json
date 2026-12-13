@@ -1,0 +1,328 @@
+{
+ "lists": [
+  {
+   "name": "few songs and a time past the end",
+   "duration": 3600,
+   "text": "My set from the old harbour\nhttps://example.com/set\n\n00:00 Mara Vale - Harbour Light\n12:34 Glass Harbor - Night Drive (Extended Mix)\n31:05 North Pier – Slow Water [Lantern Records]\n1:00:10 outside\n"
+  },
+  {
+   "name": "time first, fits",
+   "duration": 4200,
+   "text": "Tracklist:\n00:00 Mara Vale - Harbour Light\n12:34 Glass Harbor - Night Drive (Extended Mix)\n31:05 North Pier – Slow Water [Lantern Records]\n1:02:03 ID - ID\n\nFollow: https://example.com/1:23:45",
+   "songs": [
+    {
+     "start": 0,
+     "title": "Harbour Light",
+     "artist": "Mara Vale"
+    },
+    {
+     "start": 754,
+     "title": "Night Drive (Extended Mix)",
+     "artist": "Glass Harbor"
+    },
+    {
+     "start": 1865,
+     "title": "Slow Water [Lantern Records]",
+     "artist": "North Pier"
+    },
+    {
+     "start": 3723,
+     "title": "ID",
+     "artist": "ID"
+    }
+   ]
+  },
+  {
+   "name": "numbered, long times",
+   "duration": 7200,
+   "text": "01. 0:00:00 Mara Vale - One\n02. 0:20:30 Glass Harbor - Two\n03. 1:02:03 North Pier - Three",
+   "songs": [
+    {
+     "start": 0,
+     "title": "One",
+     "artist": "Mara Vale"
+    },
+    {
+     "start": 1230,
+     "title": "Two",
+     "artist": "Glass Harbor"
+    },
+    {
+     "start": 3723,
+     "title": "Three",
+     "artist": "North Pier"
+    }
+   ]
+  },
+  {
+   "name": "time in brackets, number after",
+   "duration": 5400,
+   "text": "[00:00] 1) Mara Vale - One\n[22:10] 2) Glass Harbor - Two\n(1:05:00) 3) North Pier - Three",
+   "songs": [
+    {
+     "start": 0,
+     "title": "One",
+     "artist": "Mara Vale"
+    },
+    {
+     "start": 1330,
+     "title": "Two",
+     "artist": "Glass Harbor"
+    },
+    {
+     "start": 3900,
+     "title": "Three",
+     "artist": "North Pier"
+    }
+   ]
+  },
+  {
+   "name": "time at the end",
+   "duration": 5400,
+   "text": "Mara Vale - One 0:00\nGlass Harbor - Two (22:10)\nNorth Pier - Three - 1:05:00",
+   "songs": [
+    {
+     "start": 0,
+     "title": "One",
+     "artist": "Mara Vale"
+    },
+    {
+     "start": 1330,
+     "title": "Two",
+     "artist": "Glass Harbor"
+    },
+    {
+     "start": 3900,
+     "title": "Three",
+     "artist": "North Pier"
+    }
+   ]
+  },
+  {
+   "name": "ranges",
+   "duration": 5400,
+   "text": "00:00 - 22:10 Mara Vale - One\n22:10 - 1:05:00 Glass Harbor - Two\n1:05:00 - 1:30:00 North Pier - Three",
+   "songs": [
+    {
+     "start": 0,
+     "title": "One",
+     "artist": "Mara Vale"
+    },
+    {
+     "start": 1330,
+     "title": "Two",
+     "artist": "Glass Harbor"
+    },
+    {
+     "start": 3900,
+     "title": "Three",
+     "artist": "North Pier"
+    }
+   ]
+  },
+  {
+   "name": "time and song on two lines",
+   "duration": 5400,
+   "text": "00:00\nMara Vale - One\n22:10\nGlass Harbor - Two\n1:05:00\nNorth Pier - Three",
+   "songs": [
+    {
+     "start": 0,
+     "title": "One",
+     "artist": "Mara Vale"
+    },
+    {
+     "start": 1330,
+     "title": "Two",
+     "artist": "Glass Harbor"
+    },
+    {
+     "start": 3900,
+     "title": "Three",
+     "artist": "North Pier"
+    }
+   ]
+  },
+  {
+   "name": "titles only, a number in a title",
+   "duration": 5400,
+   "text": "0:00 Intro\n10:00 99 Lanterns\n40:00 Closing",
+   "songs": [
+    {
+     "start": 0,
+     "title": "Intro"
+    },
+    {
+     "start": 600,
+     "title": "99 Lanterns"
+    },
+    {
+     "start": 2400,
+     "title": "Closing"
+    }
+   ]
+  },
+  {
+   "name": "minutes over an hour",
+   "duration": 6000,
+   "text": "0:00 A One - B\n45:00 A Two - B\n75:30 A Three - B",
+   "songs": [
+    {
+     "start": 0,
+     "title": "B",
+     "artist": "A One"
+    },
+    {
+     "start": 2700,
+     "title": "B",
+     "artist": "A Two"
+    },
+    {
+     "start": 4530,
+     "title": "B",
+     "artist": "A Three"
+    }
+   ]
+  },
+  {
+   "name": "no length known",
+   "text": "0:00 Mara Vale - One\n20:00 Glass Harbor - Two\n50:00 North Pier - Three",
+   "songs": [
+    {
+     "start": 0,
+     "title": "One",
+     "artist": "Mara Vale"
+    },
+    {
+     "start": 1200,
+     "title": "Two",
+     "artist": "Glass Harbor"
+    },
+    {
+     "start": 3000,
+     "title": "Three",
+     "artist": "North Pier"
+    }
+   ]
+  },
+  {
+   "name": "a short song",
+   "duration": 300,
+   "text": "0:00 a - b\n1:00 c - d\n2:00 e - f"
+  },
+  {
+   "name": "only two",
+   "duration": 3600,
+   "text": "0:00 a - b\n30:00 c - d"
+  },
+  {
+   "name": "all near the start",
+   "duration": 7200,
+   "text": "0:00 a - b\n1:00 c - d\n2:00 e - f"
+  },
+  {
+   "name": "times that don't rise",
+   "duration": 3600,
+   "text": "Doors 20:00\nMusic 22:00\nBar 18:00\nFood 17:30\nEnd 23:59"
+  },
+  {
+   "name": "no times",
+   "duration": 3600,
+   "text": "Thanks to everyone who came out.\nNext show on 12.04. at 8pm"
+  }
+ ],
+ "searches": [
+  {
+   "start": 0,
+   "title": "Slow Water [Lantern Records]",
+   "artist": "North Pier",
+   "search": "North Pier - Slow Water"
+  },
+  {
+   "start": 0,
+   "title": "ID",
+   "artist": "ID"
+  },
+  {
+   "start": 0,
+   "title": "ID",
+   "artist": "Mara Vale"
+  },
+  {
+   "start": 0,
+   "title": "Intro"
+  },
+  {
+   "start": 0,
+   "title": "Intro",
+   "artist": "Mara Vale",
+   "search": "Mara Vale - Intro"
+  },
+  {
+   "start": 0,
+   "title": "99 Lanterns",
+   "search": "99 Lanterns"
+  }
+ ],
+ "walk": {
+  "starts": [
+   0,
+   754,
+   1865
+  ],
+  "duration": 3000,
+  "at": [
+   [
+    0,
+    0
+   ],
+   [
+    753,
+    0
+   ],
+   [
+    753.8,
+    1
+   ],
+   [
+    2999,
+    2
+   ]
+  ],
+  "next": [
+   [
+    0,
+    754
+   ],
+   [
+    800,
+    1865
+   ],
+   [
+    2000,
+    null
+   ]
+  ],
+  "previous": [
+   [
+    10,
+    0
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    755,
+    0
+   ],
+   [
+    760,
+    754
+   ],
+   [
+    1866,
+    754
+   ]
+  ]
+ }
+}

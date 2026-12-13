@@ -13,7 +13,7 @@ public sealed partial class LyricsView : UserControl
     private readonly List<(DependencyObject Owner, long Token)> _watched = [];
     private static readonly List<WeakReference<LyricsView>> Instances = [];
 
-    public PlayerViewModel ViewModel { get; } = App.Services.PlayerViewModel;
+    public ILyricsSource ViewModel { get; }
 
     private string _type = "pane";
 
@@ -73,13 +73,19 @@ public sealed partial class LyricsView : UserControl
             _idPrefix = value;
             AutomationProperties.SetAutomationId(KaraokeButton, value + "KaraokeButton");
             AutomationProperties.SetAutomationId(ShareButton, value + "ShareLyricsButton");
+            AutomationProperties.SetAutomationId(OptionsButton, value + "LyricsOptionsButton");
+            AutomationProperties.SetAutomationId(ChooseButton, value + "ChooseLyricsButton");
         }
     }
 
     private string _idPrefix = "";
 
-    public LyricsView()
+    public LyricsView() : this(App.Services.PlayerViewModel) { }
+
+    /// <summary>Another device's lyrics (<see cref="RemoteLyrics"/>) have no karaoke: its words are timed on this PC's player.</summary>
+    internal LyricsView(ILyricsSource source)
     {
+        ViewModel = source;
         InitializeComponent();
         RetryButton.Content = Strings.T("Try Again");
         IdPrefix = "";
@@ -89,8 +95,10 @@ public sealed partial class LyricsView : UserControl
         var share = Strings.T("Share Lyrics");
         AutomationProperties.SetName(ShareButton, share);
         ToolTipService.SetToolTip(ShareButton, share);
+        PrepareTools();
         Loaded += (_, _) =>
         {
+            TimingChanged += UpdateMode;
             ViewModel.LyricIndexChanged += OnLyricIndexChanged;
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
             LookChanged += Refresh;
@@ -102,6 +110,7 @@ public sealed partial class LyricsView : UserControl
         };
         Unloaded += (_, _) =>
         {
+            TimingChanged -= UpdateMode;
             ViewModel.LyricIndexChanged -= OnLyricIndexChanged;
             ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
             LookChanged -= Refresh;
@@ -150,7 +159,7 @@ public sealed partial class LyricsView : UserControl
 
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) or nameof(PlayerViewModel.LyricsStatus)) UpdateMode();
+        if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) or nameof(PlayerViewModel.LyricsStatus) or nameof(PlayerViewModel.CurrentLyrics)) UpdateMode();
         // The next song's lines come in softly, once they lie where they belong.
         if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) && ViewModel.HasLyrics && Lines.Visibility == Visibility.Visible) Fade(Lines);
     }
@@ -158,10 +167,12 @@ public sealed partial class LyricsView : UserControl
     /// <summary>Karaoke (synced lyrics only) or the lines; the switch shows which.</summary>
     private void UpdateMode()
     {
-        var synced = ViewModel.CurrentLyrics is { IsSynced: true } && ViewModel.HasLyrics;
+        var synced = ViewModel.CurrentLyrics is { IsSynced: true } && ViewModel.HasLyrics && ViewModel is PlayerViewModel;
         KaraokeButton.Visibility = synced ? Visibility.Visible : Visibility.Collapsed;
         KaraokeButton.IsChecked = Karaoke.IsOn;
-        var karaoke = Karaoke.IsOn && synced;
+        UpdateTools();
+        // Moving the lyrics needs lines to click.
+        var karaoke = Karaoke.IsOn && synced && !IsTiming;
         var wasKaraoke = KaraokeStage.Visibility == Visibility.Visible;
         KaraokeStage.Visibility = karaoke ? Visibility.Visible : Visibility.Collapsed;
         Lines.Visibility = karaoke ? Visibility.Collapsed : Visibility.Visible;
@@ -187,7 +198,7 @@ public sealed partial class LyricsView : UserControl
 
     private void Share_Click(object sender, RoutedEventArgs e)
     {
-        if (App.Services.Player.Current is { } track && ViewModel.CurrentLyrics is { Lines.Count: > 0 } lyrics)
+        if (ViewModel.LyricsTrack is { } track && ViewModel.CurrentLyrics is { Lines.Count: > 0 } lyrics)
             _ = LyricsShareDialog.ShowAsync(XamlRoot, track, lyrics, ViewModel.CurrentLyricIndex);
     }
 
@@ -222,13 +233,15 @@ public sealed partial class LyricsView : UserControl
     /// <summary>Leaving the lyrics ends karaoke (iOS: leaving the full lyrics), once the layout settled.</summary>
     private void EndKaraokeIfHidden()
     {
-        if (!Karaoke.IsOn) return;
+        if (!Karaoke.IsOn && _timing is null) return;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            if (!Karaoke.IsOn) return;
+            if (!Karaoke.IsOn && _timing is null) return;
             List<LyricsView> views;
             lock (Instances) views = Instances.Select(w => w.TryGetTarget(out var v) ? v : null).OfType<LyricsView>().ToList();
-            if (!views.Any(v => v.IsShown)) Karaoke.IsOn = false;
+            if (views.Any(v => v.IsShown)) return;
+            Karaoke.IsOn = false;
+            SetTiming(null);
         });
     }
 
@@ -243,7 +256,9 @@ public sealed partial class LyricsView : UserControl
 
     private void Lines_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is LyricRow row) ViewModel.SeekToLyric(row);
+        if (e.ClickedItem is not LyricRow row) return;
+        if (IsTiming) SungNow(row);
+        else ViewModel.SeekToLyric(row);
     }
 
     private void OnLyricIndexChanged(int index)
@@ -279,7 +294,7 @@ public sealed partial class LyricsView : UserControl
 
     private void MoveTo(double target, bool animate)
     {
-        if (animate && Motion.Enabled) Glide(target);
+        if (animate && Motion.Enabled && WindowSight.IsSeenNow()) Glide(target);
         else
         {
             StopGlide();

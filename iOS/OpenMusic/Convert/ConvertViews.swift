@@ -14,6 +14,8 @@ struct ConvertSheet: View {
     @State private var path: [ConvertEditorRoute] = []
     @State private var asksToLeave = false
 
+    private var isList: Bool { if case .list = request.source { true } else { false } }
+
     var body: some View {
         NavigationStack(path: $path) {
             Group {
@@ -26,13 +28,15 @@ struct ConvertSheet: View {
                     Color.clear
                 }
             }
-            .navigationTitle("Convert Playlist")
+            .navigationTitle(isList ? LocalizedStringKey("Import Playlist") : LocalizedStringKey("Convert Playlist"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) {
                         if session?.phase == .filling {
                             session?.stopFilling()
+                        } else if session?.phase == .review, session?.pending != nil {
+                            session?.backToStopped()
                         } else if session?.phase == .review, session?.hasChanges == true {
                             asksToLeave = true
                         } else {
@@ -54,6 +58,7 @@ struct ConvertSheet: View {
         .onAppear {
             if session == nil {
                 session = ConvertSession(source: request.source, model: model)
+                if let target = request.target { session?.start(target) }
                 preview = PreviewPlayer(model: model)
             }
         }
@@ -74,7 +79,7 @@ struct ConvertSheet: View {
         guard let session else { return false }
         return switch session.phase {
         case .creating, .filling, .deleting: true
-        case .review: session.hasChanges
+        case .review: session.hasChanges || session.pending != nil
         default: false
         }
     }
@@ -258,10 +263,22 @@ private struct ConvertStopped: View {
                     }
                     .buttonStyle(.glassProminent)
                     .tint(Color.songless)
+                    if session.canCheckAgain {
+                        Button { session.checkAgain() } label: {
+                            Text("Check Songs Again").frame(maxWidth: 260, minHeight: 30)
+                        }
+                        .buttonStyle(.glass)
+                    }
                     Button { session.keepPending() } label: {
                         Text("Leave It as It Is").frame(maxWidth: 260, minHeight: 30)
                     }
                     .buttonStyle(.glass)
+                    if !session.canCheckAgain {
+                        Button { session.startAnew() } label: {
+                            Text("Leave It and Make a New Playlist").frame(maxWidth: 260, minHeight: 30)
+                        }
+                        .buttonStyle(.glass)
+                    }
                     Button("Delete Playlist", role: .destructive) { asksToDelete = true }
                         .frame(minHeight: 44)
                         .confirmationDialog("Delete “\(job.playlist.title)” from \(job.target.displayName)?", isPresented: $asksToDelete,
@@ -308,19 +325,23 @@ private struct ConvertReview: View {
         let missing = session.group(.notFound)
         let target = session.target ?? .youtubeMusic
         List {
-            Section {
+            // The playlist of a conversion that broke off has its name already.
+            if session.pending == nil { Section {
                 TextField("Playlist Name", text: $session.name)
-                Toggle(isOn: $session.namesOrigin) {
-                    Text(verbatim: session.finalName).lineLimit(1).foregroundStyle(.secondaryText)
+                if !session.isList {
+                    Toggle(isOn: $session.namesOrigin) {
+                        Text(verbatim: session.finalName).lineLimit(1).foregroundStyle(.secondaryText)
+                    }
                 }
             } header: {
                 Text("Name")
-            }
+            } }
             if !confident.isEmpty {
                 Section {
                     DisclosureGroup(isExpanded: $showsMatched) {
                         ForEach(confident) { row in
                             MatchedRow(row: row, target: target, preview: preview) { path.append(ConvertEditorRoute(row: row.id)) }
+                                .disabled(row.added)
                         }
                     } label: {
                         Label {
@@ -341,6 +362,7 @@ private struct ConvertReview: View {
                         UnsureRow(row: row, target: target, session: session, preview: preview) {
                             path.append(ConvertEditorRoute(row: row.id))
                         }
+                        .disabled(row.added)
                     }
                 } header: {
                     Label { Text("Check These (\(unsure.count))") } icon: { Image(systemName: "questionmark.circle.fill").foregroundStyle(.orange) }
@@ -356,16 +378,17 @@ private struct ConvertReview: View {
                         MissingRow(row: row, target: target, session: session, preview: preview) { other in
                             path.append(ConvertEditorRoute(row: row.id, otherService: other))
                         }
+                        .disabled(row.added)
                     }
                 } header: {
                     Label { Text("Not Found (\(missing.count))") } icon: { Image(systemName: "xmark.circle.fill").foregroundStyle(.red) }
                 }
             }
-            if session.foreignCount > 0 {
+            if session.pending == nil, session.isList ? !session.needsMix : session.foreignCount > 0 {
                 Section {
                     Toggle("Make a Songless Playlist", isOn: $session.saveAsMix)
                 } footer: {
-                    if session.saveAsMix {
+                    if session.saveAsMix || session.foreignCount == 0 {
                         Text("A Songless Playlist can hold songs from every service; each plays through its own.")
                     } else {
                         if session.foreignCount == 1 {
@@ -391,6 +414,8 @@ private struct ConvertReview: View {
                 Group {
                     if session.phase == .creating {
                         ProgressView()
+                    } else if session.pending != nil {
+                        Text("Keep Going")
                     } else if session.saveAsMix {
                         Text("Create Songless Playlist")
                     } else {
@@ -421,7 +446,7 @@ private struct SourceLine: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ServiceTag(provider: track.provider)
+            if !track.isListed { ServiceTag(provider: track.provider) }
             Text(verbatim: [track.displayTitle, track.artistLine].filter { !$0.isEmpty }.joined(separator: " — "))
                 .lineLimit(1)
             if let d = track.duration { Text(verbatim: clock(d)).monospacedDigit() }

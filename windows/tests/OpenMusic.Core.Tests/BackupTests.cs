@@ -30,7 +30,10 @@ public class BackupTests
         var player = new PlayerController();
         var log = new PlayLog(null);
         var state = new BackupState();
+        var shared = new SharedRecordStore(null, now: () => backup.Created.ToUnixTimeMilliseconds());
+        var folders = new PlaylistFolders(shared);
         mixes.Restore(backup.Playlists);
+        Assert.Equal(3, shared.Restore(backup.Shared));
         player.MergeHistory(backup.History);
         Assert.Equal(3, log.Restore(backup.Plays));
         Assert.Empty(BackupSettings.Read(backup.Settings, state));
@@ -43,6 +46,7 @@ public class BackupTests
         Assert.Equal(backup.History.Select(p => p.Track.Id), player.RecentlyPlayed.Select(p => p.Track.Id));
         Assert.False(state.Autoplay);
         Assert.False(state.SkipSilence); // Windows' own default is on: the iPhone's off comes over
+        Assert.True(state.SoftNext);
         Assert.Equal("gentle", state.CrossfadeCurve);
         Assert.Equal(45, state.SleepTimerMinutes);
         Assert.Equal(10, state.KeepScreenOnMinutes);
@@ -56,12 +60,26 @@ public class BackupTests
         Assert.Equal("rock", state.Equalizer.Preset);
         Assert.Equal(4.5, state.Equalizer.Gains[0]);
         Assert.Equal("glow", state.LyricsStyle);
+        Assert.True(state.SoundPicture);
+        Assert.False(state.LyricsKeep);
+        Assert.True(state.LyricsTranslate);
+        Assert.Equal("ja", state.LyricsTranslateTo);
         Assert.False(state.SongColoredProgress);
         Assert.False(state.CleanTitles);
         Assert.True(state.DownloadLiked);
+        Assert.False(state.HomeStats);
+        Assert.True(state.SmartDownloads);
+        Assert.Equal(5, state.SmartLimit);
+        Assert.Equal(["played", "playlists"], state.SmartSources);
+        Assert.Equal(["playlist:spotify:p9"], state.SmartPlaylists.Select(k => k.Id));
+        Assert.False(state.SongsFromDevices);
         Assert.Equal(["album:spotify:alb1", "playlist:youtubeMusic:PL123", "mix:6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162"], state.Kept.Select(k => k.Id));
         Assert.Equal("vid12345678", (string?)state.CanvasChoices["youtubeMusic:yt1"]["video"]!["id"]);
         Assert.NotNull(state.CanvasChoices["spotify:sp1"]["off"]);
+        var folder = Assert.Single(folders.All);
+        Assert.Equal("Unterwegs", folder.Name);
+        Assert.Equal(folder.Id, folders.FolderOf(PlaylistRef.Mix(Guid.Parse("6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162"))));
+        Assert.Equal("Wieczór", folders.PlaceOf(Assert.Single(folders.Pinned))!.Title);
         Assert.Equal("de", state.Language);
         Assert.Equal(1795514400, state.HistoryForgetting.ClearedAt);
         Assert.Equal(2, state.HistoryForgetting.Forgotten.Count);
@@ -78,6 +96,7 @@ public class BackupTests
             History = player.RecentlyPlayed,
             Plays = log.Plays,
             Settings = BackupSettings.Write(state),
+            Shared = shared.Backup(),
         };
         var written = again.Encode();
         AssertSameBackup(text, written, windowsOnly: ["playback.volume"]);
@@ -86,10 +105,25 @@ public class BackupTests
         var third = SonglessBackup.Decode(written);
         player.MergeHistory(third.History);
         Assert.Equal(0, log.Restore(third.Plays));
+        Assert.Equal(0, shared.Restore(third.Shared));
         Assert.Empty(BackupSettings.Read(third.Settings, state));
         Assert.Equal(written, (again with { History = player.RecentlyPlayed, Plays = log.Plays, Settings = BackupSettings.Write(state) }).Encode());
         return Task.CompletedTask;
     });
+
+    /// <summary>What a file says about collections this version doesn't know, or can't be read, is left out; a file from
+    /// before there were any restores as before.</summary>
+    [Fact]
+    public void SharedRecordsThatCantBeReadAreLeftOut()
+    {
+        static SonglessBackup Read(string shared) => SonglessBackup.Decode($$"""{"version":2,"playlists":[]{{shared}}}""");
+        var store = new SharedRecordStore(null);
+        Assert.Equal(0, store.Restore(Read("").Shared));
+        Assert.Equal(0, store.Restore(Read(""" ,"shared":[1] """).Shared));
+        Assert.Equal(1, store.Restore(Read(""" ,"shared":{"later":{"a":{"b":1}},"folder":{"F":{"name":"A","created":1},"G":"x"},"place":7} """).Shared));
+        Assert.Equal("A", store.Get(PlaylistFolders.Folders).Get("F")!.Name);
+        Assert.DoesNotContain("shared", Read("").Encode());
+    }
 
     /// <summary>A file without some keys (an older app's, or one written by hand) leaves this device's values alone,
     /// and this device's next backup carries them.</summary>

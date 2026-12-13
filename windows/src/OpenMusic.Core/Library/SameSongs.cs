@@ -1,0 +1,123 @@
+using OpenMusic.Core.Support;
+
+namespace OpenMusic.Core.Library;
+
+// Port of Sources/SonglessLogic/SameSongs.swift; both run Fixtures/same-songs.json.
+
+/// <summary>The same song more than once in a list, as Clean Up shows it and smart playlists count it.</summary>
+public static class SameSongs
+{
+    /// <summary>Lengths this close (seconds) are the same recording (services round and trim differently).</summary>
+    public const double SameLength = 3;
+
+    /// <summary>What a list holds more than once; places in the list, each group in its order.</summary>
+    /// <param name="Duplicates">The same recording: on several services, or released twice.</param>
+    /// <param name="Versions">The same song in different recordings (live, remix, another length): one place for each
+    /// recording.</param>
+    public sealed record Found(IReadOnlyList<IReadOnlyList<int>> Duplicates, IReadOnlyList<IReadOnlyList<int>> Versions)
+    {
+        public bool IsEmpty => Duplicates.Count == 0 && Versions.Count == 0;
+    }
+
+    /// <summary>How much a song is worth keeping (<see cref="Best"/>): one that plays before all, then one that is on this
+    /// device, then a liked one.</summary>
+    /// <param name="isFailed">It can't be played, whatever its service says of it: its download failed because of the
+    /// song.</param>
+    public static int Worth(Track track, bool isDownloaded, bool isFailed, bool isLiked) =>
+        (Plays(track, isDownloaded, isFailed) ? 4 : 0) + (isDownloaded ? 2 : 0) + (isLiked ? 1 : 0);
+
+    /// <summary>What is on this device plays, whatever became of it since.</summary>
+    public static bool Plays(Track track, bool isDownloaded, bool isFailed) => isDownloaded || track.IsPlayable && !isFailed;
+
+    public static Found Find(IReadOnlyList<Track> tracks)
+    {
+        var recordings = Recordings(tracks);
+        // The recordings again, by the song's name alone.
+        var names = recordings.Select(r => NameOf(tracks[r[0]])).ToList();
+        var groups = new List<List<int>>();
+        var byBase = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (var i = 0; i < names.Count; i++)
+        {
+            var name = names[i];
+            if (!name.IsKnown) continue;
+            if (!byBase.TryGetValue(name.Base, out var known)) byBase[name.Base] = known = [];
+            var group = known.FindIndex(g => names[groups[g][0]].Artists.Overlaps(name.Artists));
+            if (group >= 0)
+            {
+                groups[known[group]].Add(i);
+                continue;
+            }
+            known.Add(groups.Count);
+            groups.Add([i]);
+        }
+        return new Found([.. recordings.Where(r => r.Count > 1)],
+            [.. groups.Where(g => g.Count > 1).Select(g => (IReadOnlyList<int>)[.. g.Select(i => recordings[i][0])])]);
+    }
+
+    /// <summary>Every song of the list once, as the places where it is. A song whose name or artist says nothing is
+    /// alone.</summary>
+    public static IReadOnlyList<IReadOnlyList<int>> Recordings(IReadOnlyList<Track> tracks)
+    {
+        var groups = new List<List<int>>();
+        var firsts = new List<(HashSet<string> Artists, double? Duration)>();
+        var byKey = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        var byId = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < tracks.Count; i++)
+        {
+            var track = tracks[i];
+            var id = track.Id;
+            if (byId.TryGetValue(id, out var again))
+            {
+                groups[again].Add(i);
+                continue;
+            }
+            var name = NameOf(track);
+            var length = track.Duration is > 0 and var d ? d : (double?)null;
+            var same = -1;
+            if (name.IsKnown && byKey.TryGetValue(name.Key, out var candidates))
+            {
+                var at = candidates.FindIndex(g => firsts[g].Artists.Overlaps(name.Artists)
+                    && (firsts[g].Duration is not { } a || length is not { } b || Math.Abs(a - b) <= SameLength));
+                if (at >= 0) same = candidates[at];
+            }
+            if (same >= 0)
+            {
+                groups[same].Add(i);
+                byId[id] = same;
+                continue;
+            }
+            if (name.IsKnown)
+            {
+                if (!byKey.TryGetValue(name.Key, out var list)) byKey[name.Key] = list = [];
+                list.Add(groups.Count);
+            }
+            byId[id] = groups.Count;
+            groups.Add([i]);
+            firsts.Add((name.Artists, length));
+        }
+        return groups;
+    }
+
+    /// <summary>The place of the song to keep: the one worth most, the first of them when several are.</summary>
+    public static int Best(IReadOnlyList<int> places, Func<int, int> worth)
+    {
+        var (best, most) = (places[0], worth(places[0]));
+        foreach (var place in places.Skip(1))
+            if (worth(place) is var value && value > most) (best, most) = (place, value);
+        return best;
+    }
+
+    private readonly record struct Name(string Base, string Key, HashSet<string> Artists)
+    {
+        public bool IsKnown => Base.Length > 0 && Artists.Count > 0;
+    }
+
+    private static Name NameOf(Track track)
+    {
+        var parts = SongMatching.Parts(SongMatching.OwnName(track.Title, track.Artists));
+        var versions = string.Join(',', parts.Versions.Select(v => v.RawValue()).Order(StringComparer.Ordinal));
+        var artists = track.Artists.SelectMany(a => SongMatching.Upload.Split(a.Name).Append(a.Name))
+            .Select(n => SongMatching.Upload.Glued(SongMatching.Words(SongMatching.Fold(n)))).Where(n => n.Length > 0);
+        return new Name(parts.Base, parts.Base + "|" + versions, artists.ToHashSet(StringComparer.Ordinal));
+    }
+}

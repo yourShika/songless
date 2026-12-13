@@ -1,0 +1,1512 @@
+{
+ "texts": [
+  {
+   "name": "plain lines",
+   "text": "Blue Foxes - Paper Moon\r\nAnna Ö – Regen\n\nThe Nines — Stand by Me Now - Live\n",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "The Nines",
+     "title": "Stand by Me Now - Live",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "title first",
+   "text": "Paper Moon - Blue Foxes\nRegen - Anna Ö",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    }
+   ],
+   "titleFirst": true
+  },
+  {
+   "name": "numbered with a name",
+   "text": "Roadtrip 2026\n\n1. Blue Foxes - Paper Moon\n2) Anna Ö - Regen (3:45)\n#3 The Nines - 7 Days\n04 - Duo X - Nacht 1:02:03\n",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "duration": 225.0,
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "The Nines",
+     "title": "7 Days",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "duration": 3723.0,
+     "album": "",
+     "link": ""
+    }
+   ],
+   "listName": "Roadtrip 2026"
+  },
+  {
+   "name": "numbers without a mark",
+   "text": "1 Blue Foxes - Paper Moon\n2 Anna Ö - Regen\n3 99 Balloons - Sky\n",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "99 Balloons",
+     "title": "Sky",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "a number that belongs to the name",
+   "text": "7 Seasons - Autumn\n30 Minutes - Wait\nBlue Foxes - 1979",
+   "songs": [
+    {
+     "artist": "7 Seasons",
+     "title": "Autumn",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "30 Minutes",
+     "title": "Wait",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Blue Foxes",
+     "title": "1979",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "a mix's track list",
+   "text": "00:00 Blue Foxes - Paper Moon\n[04:12] Anna Ö - Regen\n1:02:33 - Duo X - Nacht",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "bullets and buttons",
+   "text": "Shuffle\nPlay\n• Blue Foxes - Paper Moon\n- Anna Ö - Regen\n* Duo X | Nacht\n12 songs, 45 min\n99%\n",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "by",
+   "text": "Paper Moon by Blue Foxes\nStand by Me Now by The Nines\nRegen by Anna Ö",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "The Nines",
+     "title": "Stand by Me Now",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "by only in titles",
+   "text": "Blue Foxes - Paper Moon\nStand by Me Now\nAnna Ö - Regen",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "",
+     "title": "Stand by Me Now",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "one line in quotes",
+   "text": "“Paper Moon” by Blue Foxes",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "quotes say which is the title",
+   "text": "\"Paper Moon\" - Blue Foxes\nAnna Ö - „Regen“",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "a title that looks like a time",
+   "text": "Duo X - 4:44\nAnna Ö - Regen 4:44",
+   "songs": [
+    {
+     "artist": "Duo X",
+     "title": "4:44",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "duration": 284.0,
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "two lines, empty ones between",
+   "text": "Paper Moon\nBlue Foxes\n\nRegen\nAnna Ö\n\nNacht\nDuo X",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "copied from a page",
+   "text": "1\nPaper Moon\nBlue Foxes\n3:05\n2\nRegen\nE Anna Ö\n2:50\n3\nNacht\nSong • Duo X • Night LP\n4:00",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "duration": 185.0,
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "duration": 170.0,
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "duration": 240.0,
+     "album": "Night LP",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "titles only",
+   "text": "Paper Moon\nRegen\nNacht\nSky",
+   "songs": [
+    {
+     "artist": "",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "",
+     "title": "Nacht",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "",
+     "title": "Sky",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "a table",
+   "text": "1\tPaper Moon\tBlue Foxes\tFoxes LP\t3:05\n2\tRegen\tAnna Ö\tWetter\t2:50",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "duration": 185.0,
+     "album": "Foxes LP",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "duration": 170.0,
+     "album": "Wetter",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "links",
+   "text": "https://open.spotify.com/track/abc123?si=1\nhttps://music.youtube.com/watch?v=xyz",
+   "songs": [
+    {
+     "artist": "",
+     "title": "",
+     "album": "",
+     "link": "https://open.spotify.com/track/abc123?si=1"
+    },
+    {
+     "artist": "",
+     "title": "",
+     "album": "",
+     "link": "https://music.youtube.com/watch?v=xyz"
+    }
+   ]
+  },
+  {
+   "name": "Songless's own shared text",
+   "text": "Nachtfahrt\n\nPaper Moon — Blue Foxes https://music.youtube.com/watch?v=a1\nRegen — Anna Ö https://open.spotify.com/track/b2",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": "https://music.youtube.com/watch?v=a1"
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": "https://open.spotify.com/track/b2"
+    }
+   ],
+   "listName": "Nachtfahrt"
+  },
+  {
+   "name": "shared text with versions and a song without a link",
+   "text": "Nachtfahrt\n\nPaper Moon - Live — Blue Foxes https://music.youtube.com/watch?v=a1\nRegen — Anna Ö\nNacht — Duo X https://open.spotify.com/track/b2",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon - Live",
+     "album": "",
+     "link": "https://music.youtube.com/watch?v=a1"
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "album": "",
+     "link": "https://open.spotify.com/track/b2"
+    }
+   ],
+   "listName": "Nachtfahrt"
+  },
+  {
+   "name": "title first with a version",
+   "text": "Paper Moon - Live - Blue Foxes\nRegen - Anna Ö",
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon - Live",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    }
+   ],
+   "titleFirst": true
+  },
+  {
+   "name": "nothing",
+   "text": "\n 3:45 \n...\n",
+   "songs": []
+  }
+ ],
+ "pictures": [
+  {
+   "name": "Spotify on a phone, German",
+   "lines": [
+    {
+     "text": "9:41",
+     "x": 0.08,
+     "y": 0.02,
+     "width": 0.1,
+     "height": 0.016
+    },
+    {
+     "text": "87%",
+     "x": 0.85,
+     "y": 0.02,
+     "width": 0.1,
+     "height": 0.016
+    },
+    {
+     "text": "Roadtrip 2026",
+     "x": 0.05,
+     "y": 0.3,
+     "width": 0.5,
+     "height": 0.034
+    },
+    {
+     "text": "Jemand",
+     "x": 0.1,
+     "y": 0.35,
+     "width": 0.2,
+     "height": 0.016
+    },
+    {
+     "text": "12 Titel • 45 Min.",
+     "x": 0.05,
+     "y": 0.38,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "Hinzufügen",
+     "x": 0.18,
+     "y": 0.44,
+     "width": 0.2,
+     "height": 0.016
+    },
+    {
+     "text": "Paper Moon",
+     "x": 0.18,
+     "y": 0.5,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "Blue Foxes",
+     "x": 0.18,
+     "y": 0.526,
+     "width": 0.4,
+     "height": 0.013
+    },
+    {
+     "text": "•••",
+     "x": 0.9,
+     "y": 0.512,
+     "width": 0.05,
+     "height": 0.008
+    },
+    {
+     "text": "Regen",
+     "x": 0.18,
+     "y": 0.575,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "Anna Ö, Duo X",
+     "x": 0.18,
+     "y": 0.601,
+     "width": 0.4,
+     "height": 0.013
+    },
+    {
+     "text": "•••",
+     "x": 0.9,
+     "y": 0.587,
+     "width": 0.05,
+     "height": 0.008
+    },
+    {
+     "text": "Nacht",
+     "x": 0.18,
+     "y": 0.65,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "Duo X",
+     "x": 0.18,
+     "y": 0.676,
+     "width": 0.4,
+     "height": 0.013
+    },
+    {
+     "text": "•••",
+     "x": 0.9,
+     "y": 0.662,
+     "width": 0.05,
+     "height": 0.008
+    },
+    {
+     "text": "1979",
+     "x": 0.18,
+     "y": 0.725,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "The Nines",
+     "x": 0.18,
+     "y": 0.751,
+     "width": 0.4,
+     "height": 0.013
+    },
+    {
+     "text": "•••",
+     "x": 0.9,
+     "y": 0.737,
+     "width": 0.05,
+     "height": 0.008
+    },
+    {
+     "text": "Home",
+     "x": 0.18,
+     "y": 0.8,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "Kim Sky",
+     "x": 0.18,
+     "y": 0.826,
+     "width": 0.4,
+     "height": 0.013
+    },
+    {
+     "text": "•••",
+     "x": 0.9,
+     "y": 0.812,
+     "width": 0.05,
+     "height": 0.008
+    },
+    {
+     "text": "Start",
+     "x": 0.1,
+     "y": 0.965,
+     "width": 0.08,
+     "height": 0.011
+    },
+    {
+     "text": "Suche",
+     "x": 0.35,
+     "y": 0.965,
+     "width": 0.08,
+     "height": 0.011
+    },
+    {
+     "text": "Bibliothek",
+     "x": 0.6,
+     "y": 0.965,
+     "width": 0.12,
+     "height": 0.011
+    }
+   ],
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö, Duo X",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "The Nines",
+     "title": "1979",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Kim Sky",
+     "title": "Home",
+     "album": "",
+     "link": ""
+    }
+   ],
+   "listName": "Roadtrip 2026"
+  },
+  {
+   "name": "explicit marks",
+   "lines": [
+    {
+     "text": "Paper Moon",
+     "x": 0.18,
+     "y": 0.2,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "E",
+     "x": 0.18,
+     "y": 0.226,
+     "width": 0.02,
+     "height": 0.013
+    },
+    {
+     "text": "Blue Foxes",
+     "x": 0.215,
+     "y": 0.226,
+     "width": 0.2,
+     "height": 0.013
+    },
+    {
+     "text": "Regen",
+     "x": 0.18,
+     "y": 0.275,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "E Anna Ö, Duo X",
+     "x": 0.18,
+     "y": 0.301,
+     "width": 0.3,
+     "height": 0.013
+    },
+    {
+     "text": "Nacht",
+     "x": 0.18,
+     "y": 0.35,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "Duo X",
+     "x": 0.18,
+     "y": 0.376,
+     "width": 0.4,
+     "height": 0.013
+    },
+    {
+     "text": "1979",
+     "x": 0.18,
+     "y": 0.425,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "The Nines",
+     "x": 0.18,
+     "y": 0.451,
+     "width": 0.4,
+     "height": 0.013
+    }
+   ],
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö, Duo X",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "The Nines",
+     "title": "1979",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "YouTube Music with lengths in the line",
+   "lines": [
+    {
+     "text": "Paper Moon",
+     "x": 0.2,
+     "y": 0.1,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "Song • Blue Foxes • 3:05",
+     "x": 0.2,
+     "y": 0.128,
+     "width": 0.4,
+     "height": 0.013
+    },
+    {
+     "text": "Regen",
+     "x": 0.2,
+     "y": 0.18,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "Song • Anna Ö • Wetter",
+     "x": 0.2,
+     "y": 0.208,
+     "width": 0.4,
+     "height": 0.013
+    },
+    {
+     "text": "Nacht",
+     "x": 0.2,
+     "y": 0.26,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "Video • Duo X • 1.2M views",
+     "x": 0.2,
+     "y": 0.288,
+     "width": 0.4,
+     "height": 0.013
+    },
+    {
+     "text": "Sky",
+     "x": 0.2,
+     "y": 0.34,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "Titel • Kim Sky • 2:10",
+     "x": 0.2,
+     "y": 0.368,
+     "width": 0.4,
+     "height": 0.013
+    }
+   ],
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "Wetter",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Kim Sky",
+     "title": "Sky",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "Spotify on a PC",
+   "lines": [
+    {
+     "text": "#",
+     "x": 0.2,
+     "y": 0.1,
+     "width": 0.01,
+     "height": 0.016
+    },
+    {
+     "text": "Titel",
+     "x": 0.24,
+     "y": 0.1,
+     "width": 0.05,
+     "height": 0.016
+    },
+    {
+     "text": "Album",
+     "x": 0.55,
+     "y": 0.1,
+     "width": 0.05,
+     "height": 0.016
+    },
+    {
+     "text": "Hinzugefügt am",
+     "x": 0.72,
+     "y": 0.1,
+     "width": 0.1,
+     "height": 0.016
+    },
+    {
+     "text": "1",
+     "x": 0.2,
+     "y": 0.172,
+     "width": 0.01,
+     "height": 0.016
+    },
+    {
+     "text": "Paper Moon",
+     "x": 0.24,
+     "y": 0.16,
+     "width": 0.2,
+     "height": 0.015
+    },
+    {
+     "text": "Blue Foxes",
+     "x": 0.24,
+     "y": 0.184,
+     "width": 0.2,
+     "height": 0.013
+    },
+    {
+     "text": "Foxes LP",
+     "x": 0.55,
+     "y": 0.172,
+     "width": 0.15,
+     "height": 0.014
+    },
+    {
+     "text": "vor 3 Tagen",
+     "x": 0.72,
+     "y": 0.172,
+     "width": 0.1,
+     "height": 0.014
+    },
+    {
+     "text": "3:05",
+     "x": 0.92,
+     "y": 0.172,
+     "width": 0.04,
+     "height": 0.014
+    },
+    {
+     "text": "2",
+     "x": 0.2,
+     "y": 0.242,
+     "width": 0.01,
+     "height": 0.016
+    },
+    {
+     "text": "Regen",
+     "x": 0.24,
+     "y": 0.23,
+     "width": 0.2,
+     "height": 0.015
+    },
+    {
+     "text": "Anna Ö, Duo X",
+     "x": 0.24,
+     "y": 0.254,
+     "width": 0.2,
+     "height": 0.013
+    },
+    {
+     "text": "Wetter",
+     "x": 0.55,
+     "y": 0.242,
+     "width": 0.15,
+     "height": 0.014
+    },
+    {
+     "text": "vor 3 Tagen",
+     "x": 0.72,
+     "y": 0.242,
+     "width": 0.1,
+     "height": 0.014
+    },
+    {
+     "text": "2:50",
+     "x": 0.92,
+     "y": 0.242,
+     "width": 0.04,
+     "height": 0.014
+    },
+    {
+     "text": "3",
+     "x": 0.2,
+     "y": 0.312,
+     "width": 0.01,
+     "height": 0.016
+    },
+    {
+     "text": "Nacht",
+     "x": 0.24,
+     "y": 0.3,
+     "width": 0.2,
+     "height": 0.015
+    },
+    {
+     "text": "Duo X",
+     "x": 0.24,
+     "y": 0.324,
+     "width": 0.2,
+     "height": 0.013
+    },
+    {
+     "text": "Night LP",
+     "x": 0.55,
+     "y": 0.312,
+     "width": 0.15,
+     "height": 0.014
+    },
+    {
+     "text": "vor 3 Tagen",
+     "x": 0.72,
+     "y": 0.312,
+     "width": 0.1,
+     "height": 0.014
+    },
+    {
+     "text": "4:00",
+     "x": 0.92,
+     "y": 0.312,
+     "width": 0.04,
+     "height": 0.014
+    },
+    {
+     "text": "4",
+     "x": 0.2,
+     "y": 0.382,
+     "width": 0.01,
+     "height": 0.016
+    },
+    {
+     "text": "1979",
+     "x": 0.24,
+     "y": 0.37,
+     "width": 0.2,
+     "height": 0.015
+    },
+    {
+     "text": "The Nines",
+     "x": 0.24,
+     "y": 0.394,
+     "width": 0.2,
+     "height": 0.013
+    },
+    {
+     "text": "Numbers",
+     "x": 0.55,
+     "y": 0.382,
+     "width": 0.15,
+     "height": 0.014
+    },
+    {
+     "text": "vor 3 Tagen",
+     "x": 0.72,
+     "y": 0.382,
+     "width": 0.1,
+     "height": 0.014
+    },
+    {
+     "text": "4:25",
+     "x": 0.92,
+     "y": 0.382,
+     "width": 0.04,
+     "height": 0.014
+    },
+    {
+     "text": "5",
+     "x": 0.2,
+     "y": 0.452,
+     "width": 0.01,
+     "height": 0.016
+    },
+    {
+     "text": "Home",
+     "x": 0.24,
+     "y": 0.44,
+     "width": 0.2,
+     "height": 0.015
+    },
+    {
+     "text": "Kim Sky",
+     "x": 0.24,
+     "y": 0.464,
+     "width": 0.2,
+     "height": 0.013
+    },
+    {
+     "text": "Home Again",
+     "x": 0.55,
+     "y": 0.452,
+     "width": 0.15,
+     "height": 0.014
+    },
+    {
+     "text": "vor 3 Tagen",
+     "x": 0.72,
+     "y": 0.452,
+     "width": 0.1,
+     "height": 0.014
+    },
+    {
+     "text": "2:10",
+     "x": 0.92,
+     "y": 0.452,
+     "width": 0.04,
+     "height": 0.014
+    }
+   ],
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "duration": 185.0,
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö, Duo X",
+     "title": "Regen",
+     "duration": 170.0,
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "duration": 240.0,
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "The Nines",
+     "title": "1979",
+     "duration": 265.0,
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Kim Sky",
+     "title": "Home",
+     "duration": 130.0,
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "a table with one line per song",
+   "lines": [
+    {
+     "text": "Paper Moon",
+     "x": 0.05,
+     "y": 0.1,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "Blue Foxes",
+     "x": 0.35,
+     "y": 0.101,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "LP A",
+     "x": 0.6,
+     "y": 0.1,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "3:00",
+     "x": 0.9,
+     "y": 0.1,
+     "width": 0.04,
+     "height": 0.014
+    },
+    {
+     "text": "Regen",
+     "x": 0.05,
+     "y": 0.13,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "Anna Ö, Duo X",
+     "x": 0.35,
+     "y": 0.131,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "LP B",
+     "x": 0.6,
+     "y": 0.13,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "3:01",
+     "x": 0.9,
+     "y": 0.13,
+     "width": 0.04,
+     "height": 0.014
+    },
+    {
+     "text": "Nacht",
+     "x": 0.05,
+     "y": 0.16,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "Duo X",
+     "x": 0.35,
+     "y": 0.161,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "LP C",
+     "x": 0.6,
+     "y": 0.16,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "3:02",
+     "x": 0.9,
+     "y": 0.16,
+     "width": 0.04,
+     "height": 0.014
+    },
+    {
+     "text": "1979",
+     "x": 0.05,
+     "y": 0.19,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "The Nines",
+     "x": 0.35,
+     "y": 0.191,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "LP D",
+     "x": 0.6,
+     "y": 0.19,
+     "width": 0.2,
+     "height": 0.014
+    },
+    {
+     "text": "3:03",
+     "x": 0.9,
+     "y": 0.19,
+     "width": 0.04,
+     "height": 0.014
+    }
+   ],
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "duration": 180.0,
+     "album": "LP A",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö, Duo X",
+     "title": "Regen",
+     "duration": 181.0,
+     "album": "LP B",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "duration": 182.0,
+     "album": "LP C",
+     "link": ""
+    },
+    {
+     "artist": "The Nines",
+     "title": "1979",
+     "duration": 183.0,
+     "album": "LP D",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "YouTube videos",
+   "lines": [
+    {
+     "text": "Blue Foxes - Paper Moon (Official",
+     "x": 0.42,
+     "y": 0.1,
+     "width": 0.5,
+     "height": 0.015
+    },
+    {
+     "text": "Music Video)",
+     "x": 0.42,
+     "y": 0.122,
+     "width": 0.5,
+     "height": 0.015
+    },
+    {
+     "text": "BlueFoxesVEVO",
+     "x": 0.42,
+     "y": 0.144,
+     "width": 0.3,
+     "height": 0.012
+    },
+    {
+     "text": "1,2 Mio. Aufrufe • vor 3 Jahren",
+     "x": 0.42,
+     "y": 0.164,
+     "width": 0.4,
+     "height": 0.012
+    },
+    {
+     "text": "Regen",
+     "x": 0.42,
+     "y": 0.3,
+     "width": 0.5,
+     "height": 0.015
+    },
+    {
+     "text": "Anna Ö - Topic",
+     "x": 0.42,
+     "y": 0.322,
+     "width": 0.3,
+     "height": 0.012
+    },
+    {
+     "text": "1,2 Mio. Aufrufe • vor 3 Jahren",
+     "x": 0.42,
+     "y": 0.342,
+     "width": 0.4,
+     "height": 0.012
+    },
+    {
+     "text": "Duo X - Nacht",
+     "x": 0.42,
+     "y": 0.5,
+     "width": 0.5,
+     "height": 0.015
+    },
+    {
+     "text": "Duo X Official",
+     "x": 0.42,
+     "y": 0.522,
+     "width": 0.3,
+     "height": 0.012
+    },
+    {
+     "text": "1,2 Mio. Aufrufe • vor 3 Jahren",
+     "x": 0.42,
+     "y": 0.542,
+     "width": 0.4,
+     "height": 0.012
+    },
+    {
+     "text": "Live at home with many",
+     "x": 0.42,
+     "y": 0.7,
+     "width": 0.5,
+     "height": 0.015
+    },
+    {
+     "text": "friends and dogs",
+     "x": 0.42,
+     "y": 0.722,
+     "width": 0.5,
+     "height": 0.015
+    },
+    {
+     "text": "Kim Sky",
+     "x": 0.42,
+     "y": 0.744,
+     "width": 0.3,
+     "height": 0.012
+    },
+    {
+     "text": "1,2 Mio. Aufrufe • vor 3 Jahren",
+     "x": 0.42,
+     "y": 0.764,
+     "width": 0.4,
+     "height": 0.012
+    }
+   ],
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon (Official Music Video)",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Kim Sky",
+     "title": "Live at home with many friends and dogs",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "written lines photographed",
+   "lines": [
+    {
+     "text": "Blue Foxes - Paper Moon",
+     "x": 0.1,
+     "y": 0.1,
+     "width": 0.6,
+     "height": 0.03
+    },
+    {
+     "text": "2. Anna Ö - Regen",
+     "x": 0.1,
+     "y": 0.15,
+     "width": 0.6,
+     "height": 0.03
+    },
+    {
+     "text": "Duo X - Nacht",
+     "x": 0.1,
+     "y": 0.2,
+     "width": 0.6,
+     "height": 0.03
+    }
+   ],
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Anna Ö",
+     "title": "Regen",
+     "album": "",
+     "link": ""
+    },
+    {
+     "artist": "Duo X",
+     "title": "Nacht",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "what is playing",
+   "lines": [
+    {
+     "text": "Paper Moon",
+     "x": 0.08,
+     "y": 0.7,
+     "width": 0.4,
+     "height": 0.028
+    },
+    {
+     "text": "Blue Foxes",
+     "x": 0.08,
+     "y": 0.735,
+     "width": 0.3,
+     "height": 0.02
+    },
+    {
+     "text": "1:05",
+     "x": 0.08,
+     "y": 0.8,
+     "width": 0.05,
+     "height": 0.012
+    },
+    {
+     "text": "-2:00",
+     "x": 0.85,
+     "y": 0.8,
+     "width": 0.05,
+     "height": 0.012
+    }
+   ],
+   "songs": [
+    {
+     "artist": "Blue Foxes",
+     "title": "Paper Moon",
+     "album": "",
+     "link": ""
+    }
+   ]
+  },
+  {
+   "name": "no text",
+   "lines": [
+    {
+     "text": "9:41",
+     "x": 0.1,
+     "y": 0.1,
+     "width": 0.4,
+     "height": 0.016
+    },
+    {
+     "text": "•••",
+     "x": 0.5,
+     "y": 0.5,
+     "width": 0.4,
+     "height": 0.016
+    }
+   ],
+   "songs": []
+  }
+ ]
+}

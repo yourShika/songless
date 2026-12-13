@@ -256,4 +256,85 @@ public class LibraryTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    [Fact]
+    public void A_library_keeps_its_id_until_its_file_is_lost()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "songless-hub-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var library = LibraryStore.Open(directory, now: 1_000_000);
+            var id = library.Since(0, 10).Library;
+            Assert.False(string.IsNullOrEmpty(id));
+            library.Apply([Play("a", 1000)], "d", now: 1_000_000);
+            library.Save();
+            Assert.Equal(id, LibraryStore.Open(directory, now: 1_000_000).Since(0, 10).Library);
+            File.Delete(Path.Combine(directory, LibraryStore.FileName));
+            Assert.NotEqual(id, LibraryStore.Open(directory, now: 1_000_000).Since(0, 10).Library);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>Devices close the connection over a message of more than 1 MiB, and that is in bytes: a page of Japanese,
+    /// Cyrillic or emoji titles is up to three times as long as its characters.</summary>
+    [Theory]
+    [InlineData("\u66f2")]
+    [InlineData("\u0416")]
+    [InlineData("\ud83c\udfb5")]
+    [InlineData("a")]
+    [InlineData("\\n")]
+    public async Task Pages_stay_under_the_message_limit_in_any_script(string letter)
+    {
+        using var hub = new EngineHarness();
+        var phone = await hub.ConnectAsync("Phone");
+        var pc = await hub.ConnectAsync("PC", DeviceKinds.Pc);
+        var title = string.Concat(Enumerable.Repeat(letter, 30_000));
+        for (var i = 0; i < 30; i += 5)
+        {
+            phone.Send(MessageTypes.LibraryPut, new LibraryPutData { Records = [.. Enumerable.Range(i, 5).Select(n => Mix($"m{n}", 1000 + n, title))] }, "p" + i);
+            Assert.Equal(5, (await phone.ReplyAsync("p" + i)).Data<LibraryPutResult>().Applied);
+        }
+
+        pc.Send(MessageTypes.LibrarySync, new LibrarySyncData { Since = 0 }, "s");
+        Assert.False((await pc.ReplyAsync("s")).Data<LibrarySyncResult>().Records.Count == 0);
+        Assert.All(pc.Peer.All, m => Assert.InRange(System.Text.Encoding.UTF8.GetByteCount(m.ToJson()), 1, HubProtocol.MaxMessageBytes));
+        Assert.Equal(30, pc.Peer.All.Where(m => m.Type == MessageTypes.LibraryChanged).Sum(m => m.Data<LibraryChangedData>().Records.Count));
+    }
+
+    [Fact]
+    public async Task A_records_data_is_limited_in_bytes()
+    {
+        using var hub = new EngineHarness();
+        var phone = await hub.ConnectAsync();
+        phone.Send(MessageTypes.LibraryPut, new LibraryPutData { Records = [Mix("a", 1000, new string('\u66f2', 200_000))] }, "p");
+        Assert.Equal(ErrorCodes.BadRequest, (await phone.ReplyAsync("p")).Data<ErrorData>().Code);
+        phone.Send(MessageTypes.LibraryPut, new LibraryPutData { Records = [Mix("a", 1000, new string('\u66f2', 170_000))] }, "q");
+        Assert.Equal(1, (await phone.ReplyAsync("q")).Data<LibraryPutResult>().Applied);
+    }
+
+    [Fact]
+    public void A_full_library_lets_removals_and_measurements_go_before_playlists()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "songless-hub-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var library = LibraryStore.Open(directory, now: 1_000_000);
+            LibraryRecord Beats(int n) => new() { Collection = "beats", Id = $"b{n}", UpdatedAt = 1000, Data = Json("{}") };
+            library.Apply([Mix("first", 1000, "First"), Mix("gone", 1000, "", deleted: true), Beats(1), Beats(2)], "d", now: 1_000_000);
+            library.Apply(Enumerable.Range(0, LibraryStore.MaxRecords - 2).Select(n => Mix($"m{n}", 1000, "")), "d", now: 1_000_000);
+            Assert.Equal(LibraryStore.MaxRecords, library.Count);
+            Assert.Equal(["first", "b2"], library.Since(0, 2).Records.Select(r => r.Id));
+            library.Apply([Mix("last", 1000, "")], "d", now: 1_000_000);
+            Assert.Equal(["first", "m0"], library.Since(0, 2).Records.Select(r => r.Id));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }

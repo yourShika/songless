@@ -332,6 +332,17 @@ public final class SoundCloudProvider: MusicProvider {
         )
     }
 
+    /// Albums and single uploads: on SoundCloud most songs come out alone. Two requests.
+    public func newReleases(artistID id: String) async throws -> [ArtistRelease] {
+        async let latest = client.userTracks("/users/\(id)/tracks", limit: 20)
+        async let sets = client.userPlaylists("/users/\(id)/albums", limit: 10)
+        let songs = try await latest.items.compactMap { song in
+            SCMap.track(song).map { ArtistRelease(item: .track($0), date: song.releaseDate ?? song.displayDate) }
+        }
+        let albums = ((try? await sets)?.items ?? []).map { ArtistRelease(item: .album(SCMap.album($0)), date: $0.releaseDate ?? $0.displayDate) }
+        return albums + songs
+    }
+
     /// The first `pageSize` tracks; the rest by id in the continuation (`ids:1,2,3`), fetched a page at a time.
     public func playlist(id: String) async throws -> PlaylistDetail {
         let set = try await client.playlist(id: id)

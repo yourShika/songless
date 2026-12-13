@@ -80,6 +80,17 @@ public final class HubClient {
     @ObservationIgnored public var onLibraryChanged: (@MainActor (HubLibraryChanged) -> Void)?
     /// Whether the connected hub keeps shared records.
     public private(set) var hasLibrary = false
+    /// What the connected hub can do beyond the core (`HubFeature`).
+    public private(set) var features: Set<String> = []
+    /// The party of this device on the hub (section 7b, HubParty.swift).
+    @ObservationIgnored public var onParty: (@MainActor (HubPartyEvent) -> Void)?
+    /// Who plays in sync now (section 7c, HubSync.swift); nil: nobody.
+    public internal(set) var sync: HubSyncState?
+    @ObservationIgnored public var onSync: (@MainActor (HubSyncState?) -> Void)?
+    /// Gives a part of a downloaded song to another device (section 7d). Without one the asking device gets `off`.
+    @ObservationIgnored public var songHandler: (@MainActor (SongAsked) async -> SongPart)?
+    /// Whether the connected hub passes song files on.
+    public var hasSongFiles: Bool { features.contains(HubFeature.songFiles) }
 
     @ObservationIgnored private let transport: any HubTransport
     @ObservationIgnored private let options: Options
@@ -131,10 +142,10 @@ public final class HubClient {
     public func livePositionMs(_ state: HubPlaybackState) -> Int64 { state.livePositionMs(at: hubNow()) }
 
     /// Where a `playTrack` should start once this device is ready: its position moved on by the time since the hub sent
-    /// it (only when it says to play), clamped to the duration.
+    /// it, at the song's tempo (only when it says to play), clamped to the duration.
     public func startPositionMs(_ command: HubCommand) -> Int64 {
         var position = command.positionMs ?? 0
-        if command.play != false, let at = command.positionAt { position += max(0, hubNow() - at) }
+        if command.play != false, let at = command.positionAt { position += HubPlaybackState.moved(hubNow() - at, rate: command.rate) }
         if let duration = command.track?.durationMs, duration > 0 { position = min(position, duration) }
         return max(0, position)
     }
@@ -361,6 +372,9 @@ public final class HubClient {
         self.states = states
         activeDeviceId = welcome.snapshot.activeDeviceId
         hasLibrary = welcome.features?.contains(HubFeature.library) == true
+        features = Set(welcome.features ?? [])
+        // When somebody plays together, the hub says so next.
+        sync = nil
         connectionState = .connected
         failures = 0
         lookedAt = nil
@@ -434,11 +448,14 @@ public final class HubClient {
         case HubMessageType.libraryChanged:
             guard let changed = envelope.data(as: HubLibraryChanged.self) else { return }
             onLibraryChanged?(changed)
+        case HubMessageType.songAsked:
+            guard let asked = envelope.data(as: SongAsked.self) else { return }
+            Task { [weak self] in await self?.give(asked, connection: current) }
         case HubMessageType.revoked:
             diagnostic("this device was removed from the hub: \(envelope.data(as: RevokedData.self)?.reason ?? "")")
         default:
             // Newer hubs may send types this client doesn't know.
-            break
+            if !dispatchSync(envelope) { dispatchParty(envelope) }
         }
     }
 
@@ -453,6 +470,16 @@ public final class HubClient {
         // A result for a connection that closed meanwhile is moot: the hub failed the command already.
         guard connection == current, connectionState == .connected else { return }
         send((try? HubEnvelope.encode(HubMessageType.commandResult, data: result)) ?? "")
+    }
+
+    private func give(_ asked: SongAsked, connection current: Int) async {
+        var part = await songHandler?(asked) ?? SongPart(reason: SongFileReason.off)
+        part.askId = asked.askId
+        let answer = part
+        // Half a megabyte of text: not on the main actor.
+        let text = await Task.detached { (try? HubEnvelope.encode(HubMessageType.songPart, data: answer)) ?? "" }.value
+        guard connection == current, connectionState == .connected else { return }
+        send(text)
     }
 
     private func diagnostic(_ message: String) { onDiagnostic?(message) }
@@ -526,6 +553,22 @@ public final class HubClient {
         return result
     }
 
+    /// One part of a song that is downloaded on another device. Throws `HubError`, with the other device's reason
+    /// (`SongFileReason`) when it doesn't give it.
+    public func askSong(_ ask: SongAsk) async throws -> SongPart {
+        // Cancelled, it doesn't wait for the answer.
+        let id = newRequestID()
+        let reply = try await withTaskCancellationHandler {
+            try await request(HubMessageType.songAsk, data: ask, timeout: options.requestTimeout, id: id)
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.pending.removeValue(forKey: id)?.resume(throwing: CancellationError()) }
+        }
+        guard let part = await Task.detached(operation: { reply.data(as: SongPart.self) }).value else {
+            throw HubError(HubErrorCode.internal, "empty song part")
+        }
+        return part
+    }
+
     /// A one-time code (and link) for pairing another device, to show on this one.
     public func createPairingCode() async throws -> HubPairingCodeData {
         let reply = try await request(HubMessageType.pairingCreate, data: nil as String?, timeout: options.requestTimeout)
@@ -549,10 +592,18 @@ public final class HubClient {
         return rtt
     }
 
-    private func request<T: Encodable>(_ type: String, data: T?, timeout: TimeInterval) async throws -> HubEnvelope {
-        guard connectionState == .connected, let socket else { throw HubError.disconnected }
+    func request<T: Encodable>(_ type: String, data: T?) async throws -> HubEnvelope {
+        try await request(type, data: data, timeout: options.requestTimeout)
+    }
+
+    private func newRequestID() -> String {
         nextRequestID += 1
-        let id = "r\(nextRequestID)"
+        return "r\(nextRequestID)"
+    }
+
+    private func request<T: Encodable>(_ type: String, data: T?, timeout: TimeInterval, id: String? = nil) async throws -> HubEnvelope {
+        guard connectionState == .connected, let socket else { throw HubError.disconnected }
+        let id = id ?? newRequestID()
         let text = try data.map { try HubEnvelope.encode(type, id: id, data: $0) } ?? HubEnvelope.encode(type, id: id)
         let timer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))

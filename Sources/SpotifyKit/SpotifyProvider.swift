@@ -424,6 +424,11 @@ public final class SpotifyProvider: MusicProvider {
         return try await service.artist(id: id)
     }
 
+    public func newReleases(artistID: String) async throws -> [ArtistRelease] {
+        try requireSignIn()
+        return try await service.newReleases(artistID: artistID)
+    }
+
     public func playlist(id: String) async throws -> PlaylistDetail {
         try requireSignIn()
         return try await service.playlist(id: id)

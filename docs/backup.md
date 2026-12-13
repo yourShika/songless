@@ -11,6 +11,14 @@ Code: `iOS/OpenMusic/Settings/BackupService.swift` (the page is `BackupPage.swif
 keys left out of a file keep the device's values and that the merges below keep what is on the device, and checks that
 the key list below, the iPhone's and Windows' are the same.
 
+## The weekly backup
+
+Off until switched on in Settings › Backup. A week after the last one, the app writes the same file into the folder the
+listener picked, as `Songless iPhone Backup 2026-12-12 18-30-05.json` or `Songless Windows Backup …`, and deletes the
+files this device wrote beyond the newest five; every other file in the folder stays, also another iPhone's or PC's.
+The iPhone does it when the app is opened or left (`AutoBackup.swift`, the folder is a security-scoped bookmark),
+Windows every hour while it runs (`Services/AutoBackup.cs`). The rules are `AutoBackupPlan` on both sides, tested with `Fixtures/auto-backup.json`.
+
 ## Format
 
 Written as Swift's `JSONEncoder` writes it: keys sorted, dates as ISO 8601 text in whole seconds, UUIDs uppercase.
@@ -22,14 +30,16 @@ Written as Swift's `JSONEncoder` writes it: keys sorted, dates as ISO 8601 text 
 | `playlists` | Songless playlists, as `mixes.json` holds them. A restored playlist replaces the one with the same id; the rest stay. What that changes counts as changed now, so the hub gives it to the other devices instead of bringing its own version back; the replaced version is kept for 30 days ("Restore Earlier Version"). Recently Deleted and earlier versions are not in the file. |
 | `history` | History (the last songs, one entry each): joins the device's. |
 | `plays` | Every play the Stats and the Recap count: `{"at", "seconds", "track"}`, oldest first. A restore adds the plays that aren't there yet (the same song within 90 s is the same play); whether a play is on the Songless Hub stays on the device, so restored plays are sent to the hub (it keeps one record per play). Plays that were taken out of the statistics come back with the restore, on the other devices too. |
+| `playImports` | The listening histories imported from Spotify and YouTube Music (Stats › Import Listening History), as one JSON text, left out when there are none: `[{"id", "added", "name", "songs", "plays"}]` with a song as `[service, id or "", title, artist, album]` and `plays` as one list of numbers, three per play: the song's place in `songs`, the start in Unix seconds, the seconds played. A restore adds the imports that aren't there yet (by `id`). They never go to the Songless Hub; a play that is in `plays` too counts once. |
 | `settings` | The settings below, each as Swift writes an enum with a value: `{"bool":{"_0":true}}`, `{"number":{"_0":6}}`, `{"text":{"_0":"gentle"}}`. |
+| `shared` | Every other collection that is the same on every device ([hub/PROTOCOL.md](../hub/PROTOCOL.md) 7a, "Further collections"): `{"<collection>": {"<id>": data}}`, e.g. `{"folder": {"3C0D…": {"created": 1795500000000, "name": "Road"}}, "place": {"spotify:37i9…": {"folder": "3C0D…"}}}`. Left out when there are none; a file from before December 2026 has none. The records join the device's; the backup's wins for the same id, and what that changes counts as changed now (as for playlists). Records removed since the backup come back. A collection the app doesn't know, and a record that isn't an object, is left out. |
 
 ## Settings
 
 The list is the same in both apps (`BackupService.keys` in Swift, `BackupKeys.All` in C#, between `backup-keys:begin`
 and `backup-keys:end`). Both apps write every key with the value in use, defaults included (a key left out would keep
 the other app's value, which would then come back in its backup); only `eq.preset` (when the gains were set by hand)
-and the keys that join (`canvas.choices.v1`, `downloads.kept`, `history.*`, `mixes.removed`, when there is nothing in
+and the keys that join (`canvas.choices.v1`, `downloads.kept`, `downloads.smartPlaylists`, `history.*`, `mixes.removed`, when there is nothing in
 them) may be missing. A key that isn't
 in a file leaves the device's value alone. Flow's transitions and playlists join the device's: the backup's wins for
 the same song, pair or playlist, and the ones only on the device stay. A value that can't be read is skipped (both
@@ -50,12 +60,20 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `playback.gaplessAlbums` | bool | | |
 | `playback.fadeOnPause` | bool | | |
 | `playback.skipSilence` | bool | | |
+| `playback.softNext` | bool | | Next blends into the next song when it is ready (off by default). |
 | `playback.sleepTimerMinutes` | number | | The sleep timer's last length. |
 | `playback.volume` | number | Windows | This PC's volume, 0 to 1. The iPhone neither writes nor takes it (its volume is the system's). |
 | `playback.outputDeviceUID` | text | Windows | This PC's speakers; taken only if it's a Windows device id. |
 | `playback.youtubeStandIn` | bool | | Play from YouTube Music instead. |
 | `playback.soundCloudStandIn` | bool | | Play from SoundCloud instead. |
 | `playback.keepScreenOn` | number | | Minutes; 0 off, -1 always (Windows: anything but 0 is on). |
+| `autoMode.opens` | bool | iPhone | Auto Mode opens when a chosen car or speaker connects. Off by default. Which ones stays on the iPhone. |
+| `autoMode.resumes` | bool | iPhone | The music goes on then. |
+| `autoMode.closes` | bool | iPhone | Auto Mode closes again when the car is gone. |
+| `autoMode.keepsScreenOn` | bool | iPhone | The screen stays on in Auto Mode while music plays. |
+| `autoMode.like` | bool | iPhone | Auto Mode shows the heart. |
+| `autoMode.button` | text | iPhone | Auto Mode's wide button: `downloads`, `liked`, `radio` or `none`. |
+| `autoMode.plainBackground` | bool | iPhone | Auto Mode on black instead of the cover's colors. |
 | `playback.canvas` | bool | | |
 | `canvas.choices.v1` | data | | The Canvases picked by hand, by song id: `{"off":{}}` or `{"video":{"id", "start", "length", "pan"}}`. The clips themselves are cut again when the song plays. Joins the device's; the backup's wins for the same song. |
 | `playback.flow` | bool | | Flow for every song. |
@@ -67,14 +85,31 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `nowPlaying.songColoredProgress` | bool | | |
 | `nowPlaying.cleanTitles` | bool | | Clean Up Song Titles: hides tags such as (Official Video) in shown titles. |
 | `nowPlaying.lyricsStyle` | text | | `classic`, `glow`, `focus`, `bounce` or `wave`. |
+| `nowPlaying.soundPicture` | bool | | Sound Picture: songs without a Canvas get a moving picture in their cover's colors. Off by default. |
+| `lyrics.keep` | bool | | The lyrics of songs heard stay on the device, for Search and without internet. On by default. The lyrics themselves aren't in a backup. |
+| `lyrics.translate` | bool | | A translation below each line. Off by default. |
+| `lyrics.translateTo` | text | | Into this language (`de`, `zh-Hans`, …); `""` is the app's. |
 | `app.accent` | text | | Accent Color: `auto` (from the color scheme on Windows, else from the playing song), `songless` (the sea green) or `#RRGGBB`. |
 | `eq.on` | bool | | |
 | `eq.preset` | text | | The preset the gains came from; missing when they were set by hand. Without `eq.gains`, the preset's gains are taken. |
 | `eq.gains` | numbers | | Ten gains in dB, 32 Hz to 16 kHz, taken within ±12 dB in half-dB steps. Gains that can't be read are skipped with their preset. |
+| `eq.allDevices` | bool | | Same Equalizer on All Devices (hub/PROTOCOL.md 7a, collection `setting`). |
 | `downloads.liked` | bool | | Download Liked Songs. |
+| `downloads.fromDevices` | bool | | Get Downloads From Your Devices (hub/PROTOCOL.md 7d); on when missing. |
 | `downloads.kept` | kept | | Keep Downloaded: `kind` is `album`, `playlist` (both with their service in `provider`) or `mix` (a Songless playlist, its UUID in `providerID`). Joins the device's; what is new starts to download. |
 | `downloads.cellular` | bool | iPhone | Download over Cellular. Windows keeps it as it came and writes it back. |
+| `downloads.smart` | bool | | Smart Downloads: songs saved by themselves, up to a limit. Off by default. The songs themselves and which ones were saved this way stay on the device. |
+| `downloads.smartLimit` | number | | What they may take, in GB: 1, 2, 5, 10, 20 or 50. |
+| `downloads.smartSources` | strings | | Where the songs come from: `next` (the queue), `played`, `liked`, `playlists`. Taken over as it is. |
+| `downloads.smartPlaylists` | kept | | The playlists for `playlists` (`playlist` or `mix`). Joins the device's. |
+| `home.stats` | bool | | Stats and the Recap of the last week and month on Home (Windows: only the Recap). On by default. |
 | `app.language` | text | | `""` (the system's), `en`, `de` or `pl`. |
+| `suggest.continueListening` | bool | | Continue Listening, first on Home. |
+| `suggest.dailyMix` | bool | | Your Mix on Home. Off, none is made. |
+| `suggest.finds` | bool | | Finds on Home. Off, nothing new is kept. |
+| `suggest.releaseRadar` | bool | | Release Radar on Home. Off, no artist is looked up. |
+| `suggest.releaseNotices` | bool | | A notification when Release Radar found something. Off by default. |
+| `spotlight.on` | bool | iPhone | Playlists, downloaded albums and the artists played most in the iPhone's search. On by default. |
 | `history.clearedAt` | number | | Unix seconds of the last Clear History (the later one wins). |
 | `history.forgotten` | strings | | Songs removed from History, `"<song id>@<unix seconds of the entry's play>"`, so Spotify's recently played doesn't bring them back: plays of the song up to then and 10 minutes after stay out, a later one comes in (both apps). Joins the device's (the last 300). |
 | `mixes.removed` | secondsByID | | Playlists deleted in the last month, so the hub doesn't bring them back. Joins the device's; a playlist that is on the device is left alone. |
@@ -83,12 +118,20 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 iPhone-only one in `settings.json` (`backupCarried`) and writes it into its next backup.
 
 Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), the downloaded songs, recent
-searches, the device's name, and Windows' own look (theme, color scheme, lyrics size and alignment, window, tray,
-hotkeys).
+searches, the device's name, what the iPhone's display for another device last showed, Windows' own look (theme,
+color scheme, lyrics size and alignment, window and its right pane's width, tray, hotkeys, the overlay at a song
+change, Game Mode), and what belongs to one device: the weekly backup's folder and dates, and on Windows what it does
+when it is locked or unlocked, starting with Windows, When Someone Speaks, and Stream Deck & OBS with its keys. The same goes for a
+party's rules (who needs an OK, how many wishes, votes, hours) and the device's delay in Play in Sync: it is its speaker's.
 
 Version 1 Windows backups also had `windows.flowSettings`, Windows' Flow settings as one JSON text
 (`{"flow", "flowDefault", "transitions", "pairTransitions", "flowPlaylists"}`). Both apps still read it (transitions
 and playlists join, as above); the keys above win when a file has both.
+
+## Adding a collection
+
+Nothing to do here: every collection declared for `SharedRecordStore` is in `shared`, unless its declaration says it
+isn't (`isInBackup: false`, for what can be fetched or measured again).
 
 ## Adding a setting
 

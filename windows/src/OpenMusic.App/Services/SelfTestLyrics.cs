@@ -46,6 +46,52 @@ internal static class SelfTestLyrics
                 failed.LyricsStatus = Strings.T("Lyrics couldn't be loaded");
                 failed.LyricsFailed = true;
                 return true;
+            case "lyrics-offset":
+                App.Services.Lyrics.SetOffset(App.Services.Player.Current!, int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            case "lyrics-timing":
+                LyricsView.SetTiming(arg == "off" ? null : App.Services.Player.Current?.Id);
+                return true;
+            case "lyrics-versions":
+                _ = LyricsVersionsDialog.ShowAsync(ShellPage.Current.XamlRoot, App.Services.Player.Current!);
+                return true;
+            case "lyrics-menu":
+                MediaMenus.ForTrack(App.Services.Player.Current!).ShowAt((Microsoft.UI.Xaml.FrameworkElement)ShellPage.Current.Content);
+                return true;
+            case "lyrics-tap":
+                // "lyrics-tap <line>": as a click on that line while the lyrics are being moved.
+                var tapped = App.Services.PlayerViewModel.LyricLines[int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)];
+                var song0 = App.Services.Player.Current!;
+                App.Services.Lyrics.Sync(song0, tapped.Line.Time ?? 0, App.Services.Player.ExactTime);
+                Log.Info($"selftest: tapped line {tapped.Index}, lyrics moved {App.Services.Lyrics.Offset(song0)} ms, ticked {App.Services.Player.CurrentTime:0.00}, exact {App.Services.Player.ExactTime:0.00}");
+                return true;
+            case "lyrics-none":
+                App.Services.Lyrics.Choose(App.Services.Player.Current!, arg == "off" ? null : OpenMusic.Core.LyricsChoice.Off);
+                return true;
+            case "translate":
+                // "note": wanted and not there; "on": as if an iPhone had made it.
+                App.Services.Lyrics.SetTranslates(arg != "off");
+                if (arg == "on" && App.Services.PlayerViewModel.FoundLyrics is { } found) App.Services.Lyrics.FakeTranslation(App.Services.Player.Current!, found);
+                return true;
+            case "sound-picture":
+                App.Services.Settings.Values.SoundPicture = arg != "off";
+                App.Services.Settings.Save();
+                return true;
+            case "lights-state":
+                foreach (var lights in All<SoundPictureView>(ShellPage.Current.XamlRoot.Content)) Log.Info($"selftest: lights {lights.DebugState}");
+                return true;
+            case "tracklist":
+                // As if the song playing were a set whose uploader listed its songs.
+                var length = App.Services.Player.Duration ?? App.Services.Player.Current!.Duration ?? 240;
+                var names = new (string Title, string? Artist)[] { ("Intro", null), ("First Test Song", "Sample Artist"), ("Second Test Song (Sample Remix)", "Another Artist"), ("ID", "ID"), ("Golden", null), ("A Test Song With a Rather Long Name to See Where It Ends", "Sample Artist"), ("Last Test Song", "Third Artist") };
+                OpenMusic.Core.Support.TracklistStore.Shared.Put(new([.. names.Select((s, i) => new OpenMusic.Core.Support.TracklistEntry(Math.Round(i * length / names.Length), s.Title, s.Artist))]), App.Services.Player.Current!.Id);
+                return true;
+            case "lyrics-search":
+                // "lyrics-search <words>": keeps neutral lines for two songs, then searches for the words.
+                foreach (var song in App.Services.Player.Queue.Select(q => q.Track).DistinctBy(t => t.Id).Take(2))
+                    await App.Services.Lyrics.Library.KeepAsync(song, new OpenMusic.Core.Lyrics { Lines = [new() { Time = 4, Text = "First test line" }, new() { Time = 9, Text = "The blue train leaves at nine" }, new() { Time = 15, Text = "Third test line" }], Source = "LRCLIB" }, null);
+                ShellPage.Current.Navigate("search", arg);
+                return true;
             case "lyrics-state":
                 Log.Info($"selftest: karaoke {(Karaoke.IsOn ? "on" : "off")}, vocals {VocalReduction.Amount:0.00}, style {Karaoke.Style}");
                 return true;
@@ -96,7 +142,7 @@ internal static class SelfTestLyrics
         }
     }
 
-    private static async Task GrabAsync(IntPtr hwnd, string path)
+    internal static async Task GrabAsync(IntPtr hwnd, string path)
     {
         GetClientRect(hwnd, out var rect);
         int w = rect.Right - rect.Left, h = rect.Bottom - rect.Top;

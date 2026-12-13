@@ -38,13 +38,21 @@ public struct Mix: Identifiable, Hashable, Codable, Sendable {
     }
 
     /// Pinned first (in the order pinned), then the newest change first: Library's order.
-    public static func libraryOrder(_ mixes: [Mix]) -> [Mix] {
+    /// - Parameter fillsItself: such a playlist (smart, linked) goes by when it was made: it would come to the top with
+    ///   every look.
+    public static func libraryOrder(_ mixes: [Mix], fillsItself: (UUID) -> Bool = { _ in false }) -> [Mix] {
+        let itself = Set(mixes.map(\.id).filter(fillsItself))
+        func date(_ mix: Mix) -> Date { itself.contains(mix.id) ? mix.created : mix.updated }
+        return listed(mixes, date)
+    }
+
+    private static func listed(_ mixes: [Mix], _ date: (Mix) -> Date) -> [Mix] {
         mixes.sorted { a, b in
             switch (a.pinned, b.pinned) {
             case let (x?, y?): x < y
             case (.some, nil): true
             case (nil, .some): false
-            case (nil, nil): a.updated > b.updated
+            case (nil, nil): date(a) > date(b)
             }
         }
     }
@@ -54,6 +62,9 @@ public struct Mix: Identifiable, Hashable, Codable, Sendable {
         var seen = Set<String>()
         return tracks.filter { seen.insert($0.id).inserted }
     }
+
+    /// What may go into a playlist: each song once, and none that is only a name still to be looked up.
+    public static func songs(_ tracks: [Track]) -> [Track] { unique(tracks.filter { !$0.isNameOnly }) }
 
     /// `tracks` with the songs at `source` moved to before `destination` (List's onMove).
     public static func moving(_ tracks: [Track], from source: IndexSet, to destination: Int) -> [Track] {

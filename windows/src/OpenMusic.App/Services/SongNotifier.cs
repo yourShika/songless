@@ -10,7 +10,7 @@ namespace OpenMusic.App.Services;
 /// registered the first time one is shown. Registering an unpackaged app writes its notification sender to the
 /// registry, so isolated, demo and snapshot runs never do it. If Windows refuses, notifications stay off for the run.
 /// </summary>
-internal sealed class SongNotifier
+internal sealed partial class SongNotifier
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
 
@@ -21,6 +21,8 @@ internal sealed class SongNotifier
     private bool? _registered;
     private string? _shownId;
     private int _generation;
+    /// <summary>What the button of the last question does.</summary>
+    private Action? _answer;
 
     public SongNotifier(PlayerController player, AppSettings settings, Func<bool> inBackground, bool allowed)
     {
@@ -28,6 +30,7 @@ internal sealed class SongNotifier
         _settings = settings;
         _inBackground = inBackground;
         _allowed = allowed;
+        Current = this;
         player.AddChangeHandler(change =>
         {
             if (change is PlayerChange.Track or PlayerChange.State) Changed();
@@ -59,7 +62,7 @@ internal sealed class SongNotifier
                 return (_registered = false).Value;
             }
             var manager = AppNotificationManager.Default;
-            manager.NotificationInvoked += (_, _) => App.Services.Dispatcher.TryEnqueue(() => App.MainWindow?.BringToFront());
+            manager.NotificationInvoked += (_, args) => Invoked(args);
             manager.Register();
             _registered = true;
             Log.Info("notifications: registered");
@@ -70,6 +73,48 @@ internal sealed class SongNotifier
             _registered = false;
         }
         return _registered.Value;
+    }
+
+    /// <summary>A question with one button, while the window isn't in front (continuing the music after unlocking).</summary>
+    public void Ask(string text, string button, Action run)
+    {
+        if (!Register()) return;
+        try
+        {
+            _answer = run;
+            var notification = new AppNotificationBuilder()
+                .AddText(text)
+                .AddButton(new AppNotificationButton(button).AddArgument("answer", "yes"))
+                .MuteAudio()
+                .BuildNotification();
+            notification.Tag = "continue";
+            notification.Group = "songless";
+            notification.ExpiresOnReboot = true;
+            notification.Expiration = DateTimeOffset.Now.AddMinutes(30);
+            AppNotificationManager.Default.Show(notification);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"notifications: couldn't ask ({e.GetType().Name}: {e.Message})");
+        }
+    }
+
+    /// <summary>Something new, told once; a click opens <paramref name="page"/> (Release Radar, off until switched on).</summary>
+    public void Tell(string title, string text, string page)
+    {
+        if (!Register()) return;
+        try
+        {
+            var notification = new AppNotificationBuilder().AddText(title).AddText(text).AddArgument("open", page).MuteAudio().BuildNotification();
+            notification.Tag = page;
+            notification.Group = "songless";
+            notification.Expiration = DateTimeOffset.Now.AddDays(1);
+            AppNotificationManager.Default.Show(notification);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"notifications: couldn't tell ({e.GetType().Name}: {e.Message})");
+        }
     }
 
     private async Task ShowAsync(Track track, int generation)
@@ -86,6 +131,7 @@ internal sealed class SongNotifier
                 .MuteAudio();
             if (cover is not null) builder.SetAppLogoOverride(cover, AppNotificationImageCrop.Default);
             if (track.Album?.Title is { Length: > 0 } album) builder.SetAttributionText(album);
+            AddButtons(builder, track);
             var notification = builder.BuildNotification();
             // One at a time: the next song replaces this one in Notification Center.
             notification.Tag = "now-playing";

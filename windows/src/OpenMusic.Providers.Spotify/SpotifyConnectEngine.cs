@@ -270,6 +270,8 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
 
     public void Seek(double seconds) => Command(async ct =>
     {
+        // At once: the progress told while Spotify is asked isn't the old place any more.
+        if (_last is { } before) _last = before with { Position = seconds, Timestamp = Now() };
         if (!_needsStart) await SendSeekAsync(seconds, ct).ConfigureAwait(false);
         if (_last is { } last) _last = last with { Position = seconds, Timestamp = Now() };
         Emit(new PlaybackEvent.Time(seconds, _duration));

@@ -77,6 +77,68 @@ public class FragmentedMp4Tests
         Assert.Equal((uint)layout.Header.Length, BinaryPrimitives.ReadUInt32BigEndian(moov.AsSpan(stco + 16)));
     }
 
+    /// <summary>A file from the iPhone: YouTube's as it came, and SoundCloud's pieces, which have no index.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFileOnDiskIsWrittenFlat(bool withoutIndex)
+    {
+        var fixture = Fixture();
+        var (head, fragments) = Parse(fixture);
+        var expected = Flatten(fixture, FragmentedMp4.Build(head, fragments));
+        var file = withoutIndex ? Without(fixture, "sidx") : fixture;
+        var folder = Directory.CreateTempSubdirectory("songless-fmp4-");
+        try
+        {
+            string source = Path.Combine(folder.FullName, "in"), target = Path.Combine(folder.FullName, "out");
+            File.WriteAllBytes(source, file);
+            Assert.True(FragmentedMp4File.Flatten(source, target));
+            Assert.Equal(expected, File.ReadAllBytes(target));
+            // Flat already.
+            Assert.False(FragmentedMp4File.Flatten(target, source + "2"));
+            Assert.False(File.Exists(source + "2"));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AFileThatWouldLoseSamplesStaysAsItIs()
+    {
+        var folder = Directory.CreateTempSubdirectory("songless-fmp4-");
+        try
+        {
+            string source = Path.Combine(folder.FullName, "in"), target = Path.Combine(folder.FullName, "out");
+            void Refused(byte[] file)
+            {
+                File.WriteAllBytes(source, file);
+                Assert.False(FragmentedMp4File.Flatten(source, target));
+                Assert.False(File.Exists(target));
+            }
+            var fixture = Fixture();
+            Refused(fixture[..(fixture.Length / 2)]); // cut off
+            Refused(Without(fixture, "moov"));
+            Refused("not an MP4 at all"u8.ToArray());
+            Refused([]);
+            // An mdat longer than its moof says: somebody else's samples are in it too.
+            var longer = fixture.ToList();
+            var last = TopLevel(fixture).Last(b => b.Type == "mdat");
+            longer.InsertRange((int)(last.Offset + last.Size), new byte[4]);
+            var bytes = longer.ToArray();
+            BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan((int)last.Offset), (uint)last.Size + 4);
+            Refused(bytes);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    static byte[] Without(byte[] file, string type) =>
+        [.. TopLevel(file).Where(b => b.Type != type).SelectMany(b => file.AsSpan((int)b.Offset, (int)b.Size).ToArray())];
+
     [Fact]
     public void SegmentIndexFindsEveryByte()
     {

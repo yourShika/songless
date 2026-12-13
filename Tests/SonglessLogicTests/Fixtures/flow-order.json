@@ -1,0 +1,25 @@
+{
+  "about": "Sort for Flow (FlowOrder), for both apps. A song: [artist, bpm at its start, bpm at its end, energy at its start, energy at its end, key], or null: not measured.",
+  "cases": [
+    { "name": "Nothing", "keepsStart": true, "songs": [], "order": [], "before": 0, "after": 0 },
+    { "name": "Tempo neighbors stand together", "keepsStart": true,
+      "songs": [["a", 100, 100, 0.2, 0.2, null], ["b", 130, 130, 0.2, 0.2, null], ["c", 102, 102, 0.2, 0.2, null], ["d", 128, 128, 0.2, 0.2, null], ["e", 105, 105, 0.2, 0.2, null]],
+      "order": [0, 2, 4, 3, 1], "before": 0, "after": 3 },
+    { "name": "Half and double tempo fit", "keepsStart": true,
+      "songs": [["a", 80, 80, 0.2, 0.2, null], ["b", 120, 120, 0.2, 0.2, null], ["c", 160, 160, 0.2, 0.2, null]], "order": [0, 2, 1], "before": 0, "after": 1 },
+    { "name": "Songs that weren't measured go last, as they were", "keepsStart": true,
+      "songs": [["a", 100, 100, 0.2, 0.2, null], null, ["c", 130, 130, 0.2, 0.2, null], null, ["e", 101, 101, 0.2, 0.2, null]],
+      "order": [0, 4, 2, 1, 3], "before": 0, "after": 1, "unmeasured": [1, 3] },
+    { "name": "Without a start song it begins quietly", "keepsStart": false,
+      "songs": [["a", 120, 120, 0.6, 0.2, null], ["b", 121, 121, 0.1, 0.5, null], ["c", 122, 122, 0.2, 0.6, null]], "order": [1, 0, 2], "before": 2, "after": 2 },
+    { "name": "Keys that fit come first", "keepsStart": true,
+      "songs": [["a", 120, 120, 0.2, 0.2, 0], ["b", 120, 120, 0.2, 0.2, 6], ["c", 120, 120, 0.2, 0.2, 21], ["d", 120, 120, 0.2, 0.2, 16]], "order": [0, 2, 3, 1], "before": 3, "after": 3 },
+    { "name": "Not the same artist twice in a row", "keepsStart": true,
+      "songs": [["a", 120, 120, 0.2, 0.2, null], ["a", 120, 120, 0.2, 0.2, null], ["b", 120, 120, 0.2, 0.2, null], ["b", 120, 120, 0.2, 0.2, null]],
+      "order": [0, 2, 1, 3], "before": 3, "after": 3 },
+    { "name": "Without a beat, by how loud they are", "keepsStart": true,
+      "songs": [["a", null, null, 0.2, 0.8, null], ["b", null, null, 0.1, 0.1, null], ["c", null, null, 0.8, 0.1, null]], "order": [0, 2, 1], "before": 0, "after": 0 }
+  ],
+  "long": { "about": "Forty songs: bpm 80 + (i * 37 % 97), energy (i * 13 % 10) / 10 and (i * 7 % 10) / 10, artist i % 7, every ninth without a beat.", "count": 40,
+    "order": [0, 10, 36, 21, 39, 31, 29, 34, 16, 24, 32, 11, 19, 14, 6, 1, 9, 38, 25, 12, 28, 15, 2, 18, 5, 13, 37, 3, 17, 23, 7, 33, 20, 4, 26, 27, 22, 30, 8, 35] }
+}

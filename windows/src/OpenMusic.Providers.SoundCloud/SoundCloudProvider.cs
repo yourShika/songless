@@ -387,6 +387,17 @@ public sealed class SoundCloudProvider : IMusicProvider
         return new AlbumDetail(SCMap.Album(set), tracks, set.Description is { Length: > 0 } d ? d : null, footnote);
     }
 
+    /// <summary>Albums and single uploads: on SoundCloud most songs come out alone. Two requests.</summary>
+    public async Task<IReadOnlyList<OpenMusic.Core.Suggestions.ArtistRelease>> NewReleasesAsync(string artistId, CancellationToken ct = default)
+    {
+        var sets = Try(_client.UserPlaylistsAsync($"/users/{artistId}/albums", 10, ct));
+        var songs = await _client.UserTracksAsync($"/users/{artistId}/tracks", 20, ct).ConfigureAwait(false);
+        var albums = ((await sets.ConfigureAwait(false))?.Items ?? [])
+            .Select(s => new OpenMusic.Core.Suggestions.ArtistRelease(MediaItem.Of(SCMap.Album(s)), s.ReleaseDate ?? s.DisplayDate));
+        return albums.Concat(songs.Items.Where(s => !s.IsStub).SelectMany(s => Tracks([s])
+            .Select(t => new OpenMusic.Core.Suggestions.ArtistRelease(MediaItem.Of(t), s.ReleaseDate ?? s.DisplayDate)))).ToList();
+    }
+
     public async Task<ArtistDetail> ArtistAsync(string id, CancellationToken ct = default)
     {
         var user = _client.UserAsync(id, ct);

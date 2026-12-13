@@ -60,6 +60,7 @@ public sealed class SystemMediaControls
         player.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(PlayerController.CurrentTime)) TimeAdvanced();
+            else if (e.PropertyName == nameof(PlayerController.Rate) && _smtc.PlaybackRate != _player.Rate) _smtc.PlaybackRate = _player.Rate;
         };
         Update(PlayerChange.Track);
         // Clean Up Song Titles: the media flyout shows the song's other title at once.

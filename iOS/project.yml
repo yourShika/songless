@@ -15,8 +15,8 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES
-    MARKETING_VERSION: "1.96.04"
-    CURRENT_PROJECT_VERSION: "84"
+    MARKETING_VERSION: "1.156.00"
+    CURRENT_PROJECT_VERSION: "151"
 targets:
   OpenMusic:
     type: application
@@ -62,10 +62,28 @@ targets:
           # Discord hands its sign-in back here (Settings › Discord; the app's ID in the Discord Developer Portal).
           - CFBundleURLName: com.discord.authorize
             CFBundleURLSchemes: [discord-1580950426822647970]
+        # Playlist files (docs/songless-file.md): Songless opens them from Files, Mail and messengers, where they lie.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.openmusic.songless-playlist
+            UTTypeDescription: Songless Playlist
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [songless]
+              public.mime-type: [application/x-songless-playlist]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Songless Playlist
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [dev.openmusic.songless-playlist]
+        LSSupportsOpeningDocumentsInPlace: true
         # Sign in through the Discord app when it's installed, instead of a web page.
         LSApplicationQueriesSchemes: [discord]
-        # Songless playlists offered to Siri Suggestions and Shortcuts (App/SiriSuggestions.swift).
-        NSUserActivityTypes: [dev.songless.play-playlist]
+        # What was played, offered to Siri Suggestions and Shortcuts (App/SiriSuggestions.swift).
+        NSUserActivityTypes: [dev.songless.play-playlist, dev.songless.play-link]
+        # What Siri may hear instead of "Songless" ("play music in …", OpenMusic/Intents).
+        INAlternativeAppNames:
+          - INAlternativeAppName: Song Less
+          - INAlternativeAppName: Songles
         # Plain http only to the listener's own Songless Hub on the local network; the app refuses http anywhere else
         # (HubAddress.isAllowed). Asked before the first connection to a local address or the first Bonjour search for
         # hubs (_songless._tcp). Texts in OpenMusic/*.lproj/InfoPlist.strings.
@@ -75,6 +93,8 @@ targets:
         NSBonjourServices: [_songless._tcp]
         # Scanning a hub's pairing QR code (Settings › Devices & Hub).
         NSCameraUsageDescription: Songless scans the QR code your Songless Hub shows, to pair this iPhone with it.
+        # "Save Image" when sharing a picture of a song or its lyrics; without it iOS ends the app there.
+        NSPhotoLibraryAddUsageDescription: Songless saves a picture you made of a song or its lyrics to your photos.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.openmusic.OpenMusicMobile

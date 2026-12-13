@@ -27,6 +27,8 @@ public sealed partial class LyricLineView : Grid
     /// blur's shape) carries the element's own opacity, and a fully hidden element isn't drawn at all.</summary>
     private readonly Border _textHost = new();
     private FlowPanel? _words;
+    /// <summary>The line in the listener's language, under it; made with the first one.</summary>
+    private TextBlock? _below;
     private string _kind = "pane";
     private LyricRow? _row;
     private string _shown = "";
@@ -54,6 +56,8 @@ public sealed partial class LyricLineView : Grid
 
     public LyricLineView()
     {
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Children.Add(_effects);
         _textHost.Child = _text;
         Children.Add(_textHost);
@@ -91,7 +95,8 @@ public sealed partial class LyricLineView : Grid
         }
     }
 
-    private static PlayerViewModel Player => App.Services.PlayerViewModel;
+    /// <summary>What sings the line: this PC's song, or another device's.</summary>
+    private ILyricsSource Player { get; set; } = App.Services.PlayerViewModel;
 
 #if DEBUG
     internal string DebugState => $"{_index} {_style} {_emphasis} blur {_blur:0.0} line {Opacity:0.00} text {_textHost.Opacity:0.00} a {_spriteA?.Opacity:0.00}/{_shadowA?.BlurRadius:0.0} {_spriteA?.Size} b {_spriteB?.Opacity:0.00}";
@@ -107,12 +112,15 @@ public sealed partial class LyricLineView : Grid
         _subscribed = on;
         if (on)
         {
+            if (_row is not null) _row.PropertyChanged += OnRowChanged;
+            ShowBelow();
             Player.LyricIndexChanged += OnIndexChanged;
             Player.PaletteChanged += OnPalette;
             Update(Player.CurrentLyricIndex, animate: false);
         }
         else
         {
+            if (_row is not null) _row.PropertyChanged -= OnRowChanged;
             Player.LyricIndexChanged -= OnIndexChanged;
             Player.PaletteChanged -= OnPalette;
         }
@@ -125,13 +133,47 @@ public sealed partial class LyricLineView : Grid
         if (_shadowA is not null && _emphasis == Emphasis.Active && _style == "glow") ApplyEffects();
     }
 
+    private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LyricRow.Below)) ShowBelow();
+    }
+
+    private void ShowBelow()
+    {
+        if (_row?.Below is not { } text)
+        {
+            if (_below is not null) _below.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (_below is null)
+        {
+            _below = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Opacity = 0.85, Margin = new Thickness(0, 3, 0, 0) };
+            SetRow(_below, 1);
+            Children.Add(_below);
+        }
+        if (_ink is not null) _below.Foreground = _ink;
+        _below.Text = text;
+        _below.Visibility = Visibility.Visible;
+        ApplyLook();
+    }
+
     private void Bind(LyricRow? row)
     {
+        if (_subscribed && _row is not null) _row.PropertyChanged -= OnRowChanged;
         _row = row;
         if (row is null) return;
+        if (_subscribed) row.PropertyChanged += OnRowChanged;
+        if ((row.Source ?? App.Services.PlayerViewModel) is var source && !ReferenceEquals(source, Player))
+        {
+            var listening = _subscribed;
+            Subscribe(false);
+            Player = source;
+            Subscribe(listening);
+        }
         _hover = false;
         _emphasis = null;
         SetText(row.Text, row.Index);
+        ShowBelow();
         Update(Player.CurrentLyricIndex, animate: false);
     }
 
@@ -212,7 +254,7 @@ public sealed partial class LyricLineView : Grid
     private void ApplyState()
     {
         Opacity = LineOpacity;
-        var focusScale = _style == "focus" && _emphasis != Emphasis.Active && Motion.Enabled ? 0.86f : 1f;
+        var focusScale = _style == "focus" && _emphasis != Emphasis.Active && Motion.Allowed ? 0.86f : 1f;
         var scale = _hover && Centered ? 1.03f : _hover ? 1f : focusScale;
         Scale = new Vector3(scale, scale, 1);
         Translation = _hover && !Centered ? new Vector3(8, 0, 0) : Vector3.Zero;
@@ -240,6 +282,12 @@ public sealed partial class LyricLineView : Grid
         var center = Centered;
         _text.TextAlignment = center ? TextAlignment.Center : TextAlignment.Left;
         _text.HorizontalAlignment = center ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        if (_below is not null)
+        {
+            _below.FontSize = Math.Max(13, _text.FontSize * 0.62);
+            _below.TextAlignment = _text.TextAlignment;
+            _below.HorizontalAlignment = _text.HorizontalAlignment;
+        }
         if (_words is not null)
         {
             _words.Centered = center;

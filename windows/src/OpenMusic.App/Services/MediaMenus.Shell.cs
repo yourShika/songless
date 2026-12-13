@@ -32,6 +32,12 @@ public static partial class MediaMenus
         var saved = playable.Where(center.IsDownloaded).ToList();
         if (saved.Count < playable.Count)
             yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => center.Download(playable, what));
+        if (saved.Where(center.Smart.IsSmart).ToList() is { Count: > 0 } smart)
+            yield return Item(T("Keep Download"), DownloadGlyph, "MenuKeepDownload", () =>
+            {
+                center.Smart.Keep(smart);
+                Shell.ShowNotice(Strings.F("“{0}” stays downloaded", smart.Count == 1 ? smart[0].DisplayTitle : Strings.F("{0} songs", smart.Count)), InfoBarSeverity.Informational);
+            });
         if (saved.Count > 0)
             yield return Item(T("Remove Download"), RemoveDownloadGlyph, "MenuRemoveDownload", () =>
             {
@@ -53,6 +59,8 @@ public static partial class MediaMenus
         foreach (var item in CollectionItems(KeptCollection.Of(playlist), () => AllTracksAsync(playlist))) yield return item;
         yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(playlist.Title, () => AllTracksAsync(playlist)));
         yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(playlist.Title, playlist.Id, playlist.Provider, () => AllTracksAsync(playlist)));
+        yield return KeepLinkedItem(playlist);
+        yield return Item(T("Sort for Flow…"), FlowOrderGlyph, "MenuFlowOrder", () => _ = SortForFlowAsync(playlist));
     }
 
     private static IEnumerable<MenuFlyoutItemBase> MixShellItems(Mix mix)
@@ -63,7 +71,7 @@ public static partial class MediaMenus
         yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => _ = DownloadAsync(current.Title, Tracks));
         foreach (var item in CollectionItems(KeptCollection.Of(current), Tracks, current.Tracks)) yield return item;
         yield return ShareMixItem(current);
-        yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(current.Title, Tracks));
+        yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(current.Title, Tracks, current));
         yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(current.Title, $"mix:{current.Id}", null, Tracks));
     }
 

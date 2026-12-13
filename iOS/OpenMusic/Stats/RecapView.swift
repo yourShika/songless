@@ -1,14 +1,11 @@
 import OpenMusicCore
 import SwiftUI
 
-/// The yearly Recap: the year's listening from every service as a story of full-screen pages that play on their own.
+/// The Recap of a year, a month or a week: its listening from every service as a story of full-screen pages that play on their own.
 /// Tap right for the next page, left for the last one, hold to pause, or stop it with the button at the top. With
 /// VoiceOver nothing turns on its own.
 struct RecapView: View {
-    enum Page: Hashable { case intro, minutes, services, topArtist, artists, topSong, songs, clock, discoveries, months, summary }
-
-    let year: Int
-    let stats: ListeningStats
+    let numbers: RecapNumbers
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
     @State private var index = 0
@@ -31,18 +28,13 @@ struct RecapView: View {
         [.green, .mint, .teal, .green, .teal, .cyan, .mint, .green, .blue],
     ]
 
-    private var pages: [Page] {
-        var pages: [Page] = [.intro, .minutes]
-        if stats.services.count > 0 { pages.append(.services) }
-        if !stats.topArtists.isEmpty { pages += [.topArtist, .artists] }
-        if !stats.topSongs.isEmpty { pages += [.topSong, .songs] }
-        pages += [.clock, .discoveries]
-        if stats.months.filter({ $0 > 0 }).count >= 2 { pages.append(.months) }
-        pages.append(.summary)
-        return pages
-    }
+    private var span: RecapSpan { numbers.span }
+    private var stats: ListeningStats { numbers.stats }
+    private var pages: [RecapPage] { numbers.pages }
+    private var page: RecapPage { pages[min(index, pages.count - 1)] }
 
-    private var page: Page { pages[min(index, pages.count - 1)] }
+    /// Not only songs an import names without an id.
+    private var hasPlayableSongs: Bool { stats.topSongs.contains { !$0.track.isImportedName } }
     private static let length: Double = 7
 
     var body: some View {
@@ -60,7 +52,7 @@ struct RecapView: View {
             VStack(spacing: 12) {
                 progressBars
                 HStack {
-                    Text(verbatim: "Songless · \(year)").font(.footnote.weight(.bold)).opacity(0.8)
+                    Text(verbatim: "Songless · \(span.title)").font(.footnote.weight(.bold)).opacity(0.8)
                     Spacer()
                     if !voiceOver {
                         Button { stopped.toggle() } label: {
@@ -133,7 +125,7 @@ struct RecapView: View {
     }
 
     @ViewBuilder
-    private func content(_ page: Page) -> some View {
+    private func content(_ page: RecapPage) -> some View {
         switch page {
         case .intro: intro
         case .minutes: minutes
@@ -145,6 +137,7 @@ struct RecapView: View {
         case .clock: clock
         case .discoveries: discoveries
         case .months: months
+        case .days: days
         case .summary: summary
         }
     }
@@ -154,14 +147,14 @@ struct RecapView: View {
     private var intro: some View {
         VStack(spacing: 18) {
             Spacer()
-            Rise(0) { Text("Your").font(.title.weight(.bold)) }
+            if span.kind != .week { Rise(0) { Text("Your").font(.title.weight(.bold)) } }
             Rise(0.15) {
-                Text(verbatim: String(year))
-                    .font(.system(size: 110, weight: .black, design: .rounded))
+                Text(verbatim: span.bigTitle)
+                    .font(.system(size: span.kind == .year ? 110 : 76, weight: .black, design: .rounded))
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
             }
-            Rise(0.35) { Text("in music").font(.title.weight(.bold)) }
+            Rise(0.35) { (span.kind == .week ? Text(verbatim: span.title) : Text("in music")).font(.title.weight(.bold)) }
             Spacer()
             Rise(0.7) {
                 Text("Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.")
@@ -175,7 +168,7 @@ struct RecapView: View {
     private var minutes: some View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
-            Rise(0) { Text("This year you listened for").font(.title2.weight(.bold)) }
+            Rise(0) { (span.kind == .year ? Text("This year you listened for") : Text("You listened for")).font(.title2.weight(.bold)) }
             Rise(0.2) {
                 CountUp(target: stats.minutes, duration: 2.2, delay: 0.3)
                     .font(.system(size: 84, weight: .black, design: .rounded))
@@ -183,12 +176,16 @@ struct RecapView: View {
                     .lineLimit(1)
             }
             Rise(0.4) { Text("minutes").font(.largeTitle.weight(.heavy)) }
-            Rise(1.6) {
-                let days = Double(stats.minutes) / 1440
-                (days >= 1 ? Text("That's \(days.formatted(.number.precision(.fractionLength(1)))) days of music.")
-                           : Text("That's \(stats.minutes / 60) hours of music."))
-                    .font(.title3.weight(.semibold))
-                    .opacity(0.85)
+            if span.kind == .year {
+                Rise(1.6) {
+                    let days = Double(stats.minutes) / 1440
+                    (days >= 1 ? Text("That's \(days.formatted(.number.precision(.fractionLength(1)))) days of music.")
+                               : Text("That's \(stats.minutes / 60) hours of music."))
+                        .font(.title3.weight(.semibold))
+                        .opacity(0.85)
+                }
+            } else if let compared = numbers.compared {
+                Rise(1.6) { Text(verbatim: compared).font(.title3.weight(.semibold)).opacity(0.85) }
             }
             Rise(2.0) {
                 Text("\(stats.plays) plays · \(stats.songs) different songs").font(.headline).opacity(0.75)
@@ -270,7 +267,7 @@ struct RecapView: View {
         let song = stats.topSongs[0]
         return VStack(spacing: 20) {
             Spacer()
-            Rise(0) { Text("Your song of the year").font(.title2.weight(.bold)).opacity(0.9) }
+            Rise(0) { Text(songTitle).font(.title2.weight(.bold)).opacity(0.9) }
             Vinyl(artwork: song.track.artwork, delay: 0.2)
             Rise(0.8) {
                 VStack(spacing: 6) {
@@ -285,17 +282,28 @@ struct RecapView: View {
             Rise(1.1) {
                 Text("You played it \(song.plays) times.").font(.headline).opacity(0.85)
             }
-            Rise(1.3) {
-                Button {
-                    stopped = true
-                    model.play([song.track], from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap", bundle: .app)))
-                } label: {
-                    Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 22).padding(.vertical, 12)
-                        .background(.white.opacity(0.2), in: .capsule)
+            // A song an import only names can't be played.
+            if !song.track.isImportedName {
+                Rise(1.3) {
+                    Button {
+                        stopped = true
+                        model.play([song.track], from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap", bundle: .app)))
+                    } label: {
+                        Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 22).padding(.vertical, 12)
+                            .background(.white.opacity(0.2), in: .capsule)
+                    }
+                    .buttonStyle(PressScale())
                 }
-                .buttonStyle(PressScale())
             }
             Spacer()
+        }
+    }
+
+    private var songTitle: LocalizedStringKey {
+        switch span.kind {
+        case .year: "Your song of the year"
+        case .month: "Your song of the month"
+        case .week: "Your song of the week"
         }
     }
 
@@ -317,16 +325,18 @@ struct RecapView: View {
                     }
                 }
             }
-            Rise(1.4) {
-                Button {
-                    stopped = true
-                    model.play(stats.topSongs.map(\.track),
-                               from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(String(year))", bundle: .app)))
-                } label: {
-                    Label("Play Your Top Songs", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
-                        .background(.white.opacity(0.2), in: .capsule)
+            if hasPlayableSongs {
+                Rise(1.4) {
+                    Button {
+                        stopped = true
+                        model.play(stats.topSongs.map(\.track),
+                                   from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(span.title)", bundle: .app)))
+                    } label: {
+                        Label("Play Your Top Songs", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
+                            .background(.white.opacity(0.2), in: .capsule)
+                    }
+                    .buttonStyle(PressScale())
                 }
-                .buttonStyle(PressScale())
             }
             Spacer()
         }
@@ -357,8 +367,9 @@ struct RecapView: View {
             Spacer()
             Rise(0) { Text("New to you").font(.largeTitle.weight(.heavy)) }
             bigFact(delay: 0.2, value: stats.discoveries, label: "songs you heard for the first time")
-            bigFact(delay: 0.5, value: stats.streak, label: "days in a row with music, your longest streak")
-            if let day = stats.busiestDay {
+            if span.kind == .year || stats.streak >= 2 { bigFact(delay: 0.5, value: stats.streak, label: "days in a row with music, your longest streak") }
+            // A week and a month have their own page for the days.
+            if span.kind == .year, let day = stats.busiestDay {
                 Rise(0.8) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(day.date, format: .dateTime.day().month(.wide)).font(.system(size: 36, weight: .black, design: .rounded))
@@ -398,38 +409,55 @@ struct RecapView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var days: some View {
+        let best = numbers.bestDay ?? 0
+        return VStack(alignment: .leading, spacing: 20) {
+            Spacer()
+            Rise(0) { (span.kind == .week ? Text("Your week, day by day") : Text("Your month, day by day")).font(.largeTitle.weight(.heavy)) }
+            Rise(0.2) {
+                Text("\(span.bestDayName(best)) was your biggest day: \(numbers.days[best]) minutes.").font(.title3.weight(.semibold)).opacity(0.85)
+            }
+            DayBars(values: numbers.days, best: best, label: span.dayLabel)
+                .frame(height: 200)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var summary: some View {
         VStack(spacing: 20) {
             Spacer(minLength: 0)
             Rise(0) {
-                RecapCard(year: year, stats: stats)
+                RecapCard(span: span, stats: stats)
                     .clipShape(.rect(cornerRadius: 26))
                     .shadow(color: .black.opacity(0.3), radius: 24, y: 12)
             }
             Rise(0.4) {
                 HStack(spacing: 12) {
                     if let shareImage {
-                        ShareLink(item: shareImage, preview: SharePreview(Text("Recap \(String(year))"), image: shareImage)) {
+                        ShareLink(item: shareImage, preview: SharePreview(Text("Recap \(span.title)"), image: shareImage)) {
                             Label("Share", systemImage: "square.and.arrow.up").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
                                 .background(.white, in: .capsule)
                                 .foregroundStyle(.black)
                         }
                     }
-                    Button {
-                        stopped = true
-                        model.play(stats.topSongs.map(\.track),
-                                   from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(String(year))", bundle: .app)))
-                    } label: {
-                        Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
-                            .background(.white.opacity(0.2), in: .capsule)
+                    if hasPlayableSongs || stats.topSongs.isEmpty {
+                        Button {
+                            stopped = true
+                            model.play(stats.topSongs.map(\.track),
+                                       from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(span.title)", bundle: .app)))
+                        } label: {
+                            Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
+                                .background(.white.opacity(0.2), in: .capsule)
+                        }
+                        .buttonStyle(PressScale())
                     }
-                    .buttonStyle(PressScale())
                 }
             }
-            if !stats.topSongs.isEmpty {
+            if hasPlayableSongs {
                 Rise(0.5) {
                     Button {
-                        model.saveTopSongs(stats, title: "\(String(localized: "Top Songs", bundle: .app)) \(String(year))")
+                        model.saveTopSongs(stats, title: "\(String(localized: "Top Songs", bundle: .app)) \(span.title)")
                     } label: {
                         Label("Save as Playlist", systemImage: "text.badge.plus").font(.subheadline.weight(.semibold))
                             .frame(minHeight: 44).padding(.horizontal, 12)
@@ -441,7 +469,7 @@ struct RecapView: View {
             Spacer(minLength: 0)
         }
         .task {
-            let renderer = ImageRenderer(content: RecapCard(year: year, stats: stats).frame(width: 360))
+            let renderer = ImageRenderer(content: RecapCard(span: span, stats: stats).frame(width: 360))
             renderer.scale = 3
             if let image = renderer.uiImage { shareImage = Image(uiImage: image) }
         }
@@ -464,16 +492,16 @@ struct RecapView: View {
 
 // MARK: Pieces
 
-/// The summary to keep and share: the year's numbers and top fives on the Recap's colors (no covers, so it renders
+/// The summary to keep and share: the numbers and top fives on the Recap's colors (no covers, so it renders
 /// at once into a picture).
 struct RecapCard: View {
-    let year: Int
+    let span: RecapSpan
     let stats: ListeningStats
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: String(year)).font(.system(size: 44, weight: .black, design: .rounded))
+                Text(verbatim: span.title).font(.system(size: span.kind == .year ? 44 : 30, weight: .black, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer()
                 Text(verbatim: "Songless").font(.headline.weight(.heavy)).opacity(0.8)
             }
@@ -620,6 +648,39 @@ struct Vinyl: View {
         .opacity(out ? 1 : 0)
         .onAppear { withAnimation(.spring(duration: 1.2, bounce: 0.3).delay(delay)) { out = true } }
         .accessibilityHidden(true)
+    }
+}
+
+/// A week's or a month's days, the biggest in full white.
+struct DayBars: View {
+    let values: [Int]
+    let best: Int
+    let label: (Int) -> String
+    @State private var grown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let most = Double(max(1, values.max() ?? 1))
+        let isWeek = values.count <= 7
+        HStack(alignment: .bottom, spacing: isWeek ? 10 : 3) {
+            ForEach(values.indices, id: \.self) { day in
+                VStack(spacing: 6) {
+                    GeometryReader { geo in
+                        RoundedRectangle(cornerRadius: isWeek ? 6 : 2)
+                            .fill(.white.opacity(day == best ? 1 : 0.45))
+                            .frame(height: max(3, geo.size.height * (grown || reduceMotion ? Double(values[day]) / most : 0)))
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
+                    // A month's number is wider than its bar; the neighbors' places are empty.
+                    Color.clear.frame(height: 16).overlay {
+                        Text(verbatim: label(day)).font(.caption.weight(.bold)).opacity(0.8).fixedSize()
+                    }
+                }
+                .animation(reduceMotion ? nil : .spring(duration: 0.9, bounce: 0.3).delay(0.4 + Double(day) * (isWeek ? 0.08 : 0.02)), value: grown)
+            }
+        }
+        .accessibilityHidden(true)
+        .onAppear { grown = true }
     }
 }
 

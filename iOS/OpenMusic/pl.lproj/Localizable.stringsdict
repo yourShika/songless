@@ -262,5 +262,145 @@
 			<string>Automatycznie · %1$lld bitów · %2$@ s</string>
 		</dict>
 	</dict>
+	<key>%lld new songs came in</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Nowe utwory: %lld</string>
+			<key>many</key>
+			<string>Nowe utwory: %lld</string>
+			<key>one</key>
+			<string>Nowe utwory: %lld</string>
+			<key>other</key>
+			<string>Nowe utwory: %lld</string>
+		</dict>
+	</dict>
+	<key>%lld songs were removed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Usunięte utwory: %lld</string>
+			<key>many</key>
+			<string>Usunięte utwory: %lld</string>
+			<key>one</key>
+			<string>Usunięte utwory: %lld</string>
+			<key>other</key>
+			<string>Usunięte utwory: %lld</string>
+		</dict>
+	</dict>
+	<key>%lld songs are no longer there.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld utworów już tam nie ma.</string>
+			<key>many</key>
+			<string>%lld utworów już tam nie ma.</string>
+			<key>one</key>
+			<string>%lld utworu już tam nie ma.</string>
+			<key>other</key>
+			<string>%lld utworów już tam nie ma.</string>
+		</dict>
+	</dict>
+	<key>%lld songs go</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld utwory do usunięcia</string>
+			<key>many</key>
+			<string>%lld utworów do usunięcia</string>
+			<key>one</key>
+			<string>%lld utwór do usunięcia</string>
+			<key>other</key>
+			<string>%lld utworów do usunięcia</string>
+		</dict>
+	</dict>
+	<key>%lld songs are replaced</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld utwory do zastąpienia</string>
+			<key>many</key>
+			<string>%lld utworów do zastąpienia</string>
+			<key>one</key>
+			<string>%lld utwór do zastąpienia</string>
+			<key>other</key>
+			<string>%lld utworów do zastąpienia</string>
+		</dict>
+	</dict>
+	<key>%lld songs aren't measured yet and stand at the end.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld utwory nie są jeszcze zmierzone i stoją na końcu.</string>
+			<key>many</key>
+			<string>%lld utworów nie jest jeszcze zmierzonych i stoi na końcu.</string>
+			<key>one</key>
+			<string>%lld utwór nie jest jeszcze zmierzony i stoi na końcu.</string>
+			<key>other</key>
+			<string>%lld utworów nie jest jeszcze zmierzonych i stoi na końcu.</string>
+		</dict>
+	</dict>
+	<key>%lld of them are downloaded and can be measured now, without the internet.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld z nich są pobrane i można je zmierzyć teraz, bez internetu.</string>
+			<key>many</key>
+			<string>%lld z nich jest pobranych i można je zmierzyć teraz, bez internetu.</string>
+			<key>one</key>
+			<string>%lld z nich jest pobrany i można go zmierzyć teraz, bez internetu.</string>
+			<key>other</key>
+			<string>%lld z nich jest pobranych i można je zmierzyć teraz, bez internetu.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

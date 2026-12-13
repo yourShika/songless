@@ -26,8 +26,14 @@ public sealed partial class ShellPage
     }
 
     /// <summary>The account menu's Windows extras, above Settings.</summary>
-    private static void AddShellMenuItems(MenuFlyout menu) =>
+    private static void AddShellMenuItems(MenuFlyout menu)
+    {
         menu.Items.Add(Item(Strings.T("Import Playlist File…"), "\uE8B5", () => _ = PlaylistTransfer.ImportAsync(), "MenuImportPlaylist"));
+        var palette = Item(Strings.T("Command Palette"), "\uE756", () => Current.TogglePalette(), "MenuPalette");
+        palette.KeyboardAcceleratorTextOverride = Shortcuts.KeysFor("palette");
+        menu.Items.Add(palette);
+        menu.Items.Add(Item(Strings.T("Playlist from Text or Picture…"), "\uE8C8", () => _ = SongListImport.ShowAsync(), "MenuImportSongList"));
+    }
 
     /// <summary>A conversion is done: its review page closes, and Back and Forward don't lead to it again.</summary>
     internal void CloseConvert(OpenMusic.Core.Library.ConvertSession session)
@@ -121,12 +127,15 @@ public sealed partial class ShellPage
             case JumpCommandKind.Previous: Transport.Previous(); break;
             case JumpCommandKind.Search:
                 _window.BringToFront();
-                Navigate("search");
-                FocusSearch();
+                OnceOpened(() =>
+                {
+                    Navigate("search");
+                    FocusSearch();
+                });
                 break;
             case JumpCommandKind.OpenMix when command.Mix is { } id && App.Services.Mixes.Get(id) is { } mix:
                 _window.BringToFront();
-                Navigate("mix", mix.Id.ToString());
+                OnceOpened(() => Navigate("mix", mix.Id.ToString()));
                 if (mix.Tracks.Count > 0) App.Services.Player.Play(mix.Tracks.ToList(), shuffled: false, context: mix.Context);
                 break;
             default:

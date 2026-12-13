@@ -439,6 +439,9 @@ func welcomeText(serverTime: Int64 = 1_765_396_800_000, active: String? = "pc", 
         let track = HubTrack(id: "t", provider: "spotify", title: "T", durationMs: 100_000)
         let moving = HubCommand(kind: HubCommandKind.playTrack, positionMs: 10_000, positionAt: now - 3000, track: track)
         #expect(abs(client.startPositionMs(moving) - 13_000) < 500)
+        var fast = moving
+        fast.rate = 2
+        #expect(abs(client.startPositionMs(fast) - 16_000) < 1000)
         var cued = moving
         cued.play = false
         #expect(client.startPositionMs(cued) == 10_000)

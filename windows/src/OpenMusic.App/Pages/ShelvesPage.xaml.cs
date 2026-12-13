@@ -37,6 +37,7 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         _refresh.View.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(_refresh.View, 1);
         HeadingRow.Children.Add(_refresh.View);
+        WatchRecap();
     }
 
     private readonly Services.RefreshButton _refresh;
@@ -48,6 +49,7 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         var kind = e.Parameter as string ?? Home;
         // The recent searches change between visits, even when the shelves don't.
         if (kind == Browse) DrawBrowseExtras();
+        Suggestions.Show(kind == Home);
         var accounts = ShelvesViewModel.Signature(kind);
         // Cached page, same screen and accounts: already drawn (when that failed, it's loaded like a new one). The greeting is the hour's, and shelves kept for long (or
         // not complete) are asked for again behind what's shown.
@@ -61,6 +63,7 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         _kind = kind;
         _version = App.Services.SessionVersion;
         _accounts = accounts;
+        DrawRecap();
         Heading.Text = kind switch
         {
             New => Services.Strings.T("New Releases"),

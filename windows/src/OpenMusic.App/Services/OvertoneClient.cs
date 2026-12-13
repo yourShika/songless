@@ -235,7 +235,7 @@ public sealed class OvertoneClient
                 await SendAsync(socket, "clear", new JsonObject { ["reason"] = "stopped" });
                 return;
             }
-            var key = $"{now.Track.Id}|{now.IsPlaying}|{now.IsBuffering}|{now.Repeats}|{Math.Round(now.Position)}";
+            var key = $"{now.Track.Id}|{now.IsPlaying}|{now.IsBuffering}|{now.Repeats}|{now.Rate}|{Math.Round(now.Position)}";
             if (!force && key == _lastSentKey) return;
             _lastSentKey = key;
             _cleared = false;
@@ -262,11 +262,11 @@ public sealed class OvertoneClient
             ["artist"] = track.ArtistLine,
             ["album"] = track.Album?.Title ?? "",
             ["channel"] = track.Artists.FirstOrDefault()?.Name ?? "",
-            ["url"] = WebLinks.For(MediaItem.Of(track))?.AbsoluteUri ?? "",
+            ["url"] = WebLinks.OfPlaying(track)?.AbsoluteUri ?? "",
             ["thumbnail"] = art is { Scheme: "http" or "https" } ? art.AbsoluteUri : "",
             ["duration"] = now.Duration ?? 0,
             ["position"] = Math.Max(0, now.Position),
-            ["playbackRate"] = 1,
+            ["playbackRate"] = now.Rate,
             ["paused"] = !now.IsPlaying && !now.IsBuffering,
             ["live"] = false,
             ["buffering"] = now.IsBuffering,

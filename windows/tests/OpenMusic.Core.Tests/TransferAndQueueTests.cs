@@ -155,6 +155,53 @@ public class DownloadQueueTests
         Assert.False(queue.Cancel("youtubeMusic:nothing"));
     }
 
+    /// <summary>What another of the listener's devices has comes during YouTube's bot-check pause too.</summary>
+    [Fact]
+    public void ASongFromAnotherDeviceNeedNotWaitForThePause()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var queue = new DownloadQueue(() => now);
+        queue.Enqueue([Song("a"), Song("b"), Song("c"), Song("d")]);
+        queue.PauseUntil(now + TimeSpan.FromMinutes(10));
+        Assert.Null(queue.TakeNext());
+        var a = queue.TakeWaiting(_ => true)!;
+        var c = queue.TakeWaiting(j => j.Id == "youtubeMusic:c")!;
+        Assert.Equal(("youtubeMusic:a", "youtubeMusic:c"), (a.Id, c.Id));
+        Assert.Null(queue.TakeWaiting(_ => true)); // two at a time, as always
+        // Not there: it waits again, in front. Cancelled meanwhile: it stays gone.
+        queue.PutBack(a);
+        queue.Cancel(c.Id);
+        queue.PutBack(c);
+        Assert.Equal(["youtubeMusic:a", "youtubeMusic:b", "youtubeMusic:d"], queue.Waiting.Select(j => j.Id));
+        Assert.Empty(queue.Running);
+        Assert.NotNull(queue.PausedUntil);
+    }
+
+    /// <summary>Every waiting song was asked for on another device that has none of them: the line is as it was.</summary>
+    [Fact]
+    public void SongsNoOtherDeviceHasKeepTheirPlaceInLine()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var queue = new DownloadQueue(() => now);
+        queue.Enqueue([Song("a"), Song("b"), Song("c"), Song("d"), Song("e")]);
+        queue.TakeNext();
+        queue.Fail("youtubeMusic:a", "Sign in to confirm you're not a bot"); // first again
+        var asked = new HashSet<string>();
+        DownloadQueue.Job? Next() => queue.TakeWaiting(j => asked.Add(j.Id));
+        for (var one = Next(); one is not null;)
+        {
+            // Two at a time, answered in either order.
+            var two = Next();
+            if (asked.Count % 4 == 0 && two is not null) (one, two) = (two, one);
+            queue.PutBack(one);
+            if (two is not null) queue.PutBack(two);
+            if (asked.Count == 4) queue.Enqueue([Song("f")]);
+            one = Next();
+        }
+        Assert.Equal(["a", "b", "c", "d", "e", "f"], queue.Waiting.Select(j => j.Track.ProviderID));
+        Assert.Equal(6, asked.Count);
+    }
+
     [Fact]
     public void CancelAllEmptiesTheLineButKeepsWhatFailed()
     {
@@ -172,6 +219,34 @@ public class DownloadQueueTests
         // A failure for a song no longer running is still noted.
         Assert.Equal(DownloadQueue.Outcome.Failed, queue.Fail("youtubeMusic:zzz", "gone"));
         Assert.True(queue.Failed.ContainsKey("youtubeMusic:zzz"));
+    }
+
+    /// <summary>Clean Up lists a song as one that can't be played only when its download failed because of the song.</summary>
+    [Fact]
+    public void AFailureSaysWhetherItWasTheSong()
+    {
+        Assert.True(DownloadQueue.IsAboutSong(ProviderException.NotFound()));
+        Assert.True(DownloadQueue.IsAboutSong(ProviderException.Unplayable("WEB: Video unavailable")));
+        Assert.False(DownloadQueue.IsAboutSong(ProviderException.Unplayable("Sign in to confirm you're not a bot")));
+        Assert.False(DownloadQueue.IsAboutSong(ProviderException.Network("timed out")));
+        Assert.False(DownloadQueue.IsAboutSong(ProviderException.Server(503, "busy")));
+        Assert.False(DownloadQueue.IsAboutSong(new IOException("There is not enough space on the disk.")));
+        Assert.False(DownloadQueue.IsAboutSong(new HttpRequestException("no answer")));
+
+        var queue = new DownloadQueue();
+        var songs = new[] { "a", "b", "c" }.Select(id => new Track { ProviderID = id, Provider = ProviderId.Spotify, Title = id }).ToList();
+        queue.Enqueue(songs);
+        queue.Fail(queue.TakeNext()!.Id, "gone", aboutSong: true);
+        queue.Fail(queue.TakeNext()!.Id, "disk full");
+        var last = queue.TakeNext()!.Id;
+        queue.Fail(last, "no answer", network: false, aboutSong: false);
+        Assert.Equal(3, queue.Failed.Count);
+        Assert.Equal("gone", Assert.Single(queue.Unplayable).Value);
+        // Asked for again, it starts over.
+        queue.Enqueue(songs);
+        Assert.Empty(queue.Unplayable);
+        queue.Fail(queue.TakeNext()!.Id, "disk full");
+        Assert.Empty(queue.Unplayable);
     }
 
     [Fact]

@@ -14,6 +14,8 @@ public partial class App : Application
     private static DispatcherQueue? _dispatcher;
     private static readonly Stopwatch Launch = Stopwatch.StartNew();
     private static readonly List<Uri> Pending = [];
+    /// <summary>Songless was opened by hand while it was still starting with Windows: the window shows.</summary>
+    private static bool _wanted;
 
     /// <summary>The app's services, created in <see cref="OnLaunched"/> on the UI thread.</summary>
     public static AppServices Services { get; private set; } = null!;
@@ -80,6 +82,8 @@ public partial class App : Application
             // The language from Settings › Language (or --lang for snapshots), before any page is made.
             Strings.Apply(options.Language ?? Services.Settings.Values.Language);
             if (!options.IsDemo) Program.RegisterUrlScheme();
+            if (!options.IsDemo) SonglessFiles.RegisterFileType();
+            if (!options.IsDemo) AutostartRegistry.Repair();
             await Services.StartAsync();
             Log.Info($"timing: services ready at {SinceLaunch:F0} ms");
 #if DEBUG
@@ -87,7 +91,10 @@ public partial class App : Application
             if (OpenMusic.Core.LaunchEnvironment.Get("OPENMUSIC_TEST_LAUNCH_FAILURE") == "1") throw new InvalidOperationException("test launch failure (OPENMUSIC_TEST_LAUNCH_FAILURE)");
 #endif
             _window = new MainWindow();
-            _window.Activate();
+            bool hidden;
+            lock (Pending) hidden = options.Autostart && !_wanted;
+            if (hidden) _window.StartHidden();
+            else _window.StartShown();
             _shown = true;
         }
         catch (Exception e)
@@ -104,7 +111,8 @@ public partial class App : Application
         }
         SpotifyHistory.Start(Services, _window);
         ScreenKeeper.Start(Services);
-        foreach (var link in early) _window.Shell.HandleLink(link);
+        foreach (var link in early) _window.Shell.HandleLinkOnceOpened(link);
+        if (options.Autostart && early.Count == 0 && Services.Settings.Values.AutostartPlay) _ = MainWindow.ResumeAfterAutostartAsync();
         if (OpenMusic.Core.Support.JumpCommand.Find(Environment.GetCommandLineArgs()) is { } jump) _window.Shell.HandleJump(jump);
         if (options.IsSnapshot) await new Snapshotter(_window, options.SnapshotDirectory!).RunAsync();
 #if DEBUG
@@ -148,22 +156,26 @@ public partial class App : Application
         if (activation.Kind == ExtendedActivationKind.Protocol && activation.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protocol)
             link = protocol.Uri;
         else if (activation.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch)
-            link = OpenMusic.Core.Support.SonglessCommand.FindLink(launch.Arguments);
+            link = OpenMusic.Core.Support.SonglessCommand.FindLink(launch.Arguments) ?? OpenMusic.Core.Support.SonglessCommand.FindFile(launch.Arguments);
+        // songless://next and the like work the player without bringing the window up.
+        var background = link is not null && OpenMusic.Core.Support.SonglessCommand.Parse(link) is { StaysInBackground: true };
+        var atSignIn = activation.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs { Arguments: var started }
+            && OpenMusic.Core.Support.Autostart.IsAutostart(started);
         lock (Pending)
         {
             if (_dispatcher is null || MainWindow is null)
             {
                 // Still starting: OnLaunched hands these over once the window is up.
                 if (link is not null) Pending.Add(link);
+                _wanted |= !background && !atSignIn;
                 return;
             }
         }
-        // songless://next and the like work the player without bringing the window up.
-        var background = link is not null && OpenMusic.Core.Support.SonglessCommand.Parse(link) is { StaysInBackground: true };
+        if (atSignIn) return; // it runs already: nothing to show
         _dispatcher.TryEnqueue(() =>
         {
             if (!background) MainWindow?.BringToFront();
-            if (link is not null) MainWindow?.Shell.HandleLink(link);
+            if (link is not null) MainWindow?.Shell.HandleLinkOnceOpened(link);
         });
     }
 }

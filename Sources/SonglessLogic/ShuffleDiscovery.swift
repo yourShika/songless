@@ -68,6 +68,11 @@ public struct ShuffleDiscovery: Sendable {
     /// True when the songs known so far have served enough places, or there are none.
     public var wantsRadio: Bool { candidates.isEmpty || takenSinceRadio >= Self.perRadio }
 
+    /// Drops the songs `unwanted` names from what radios brought so far (they aren't to be suggested any more).
+    public mutating func forget(where unwanted: (Track) -> Bool) {
+        candidates = candidates.filter { !unwanted($0.value.track) }
+    }
+
     /// The first of `seeds` whose radio wasn't asked yet, and remembers it as asked. Nil when all were; they may be
     /// asked again after that.
     public mutating func nextSeed(_ seeds: [Track]) -> Track? {

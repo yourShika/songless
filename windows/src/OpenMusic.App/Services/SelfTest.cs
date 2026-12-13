@@ -18,6 +18,7 @@ public static class SelfTest
     public static async Task RunAsync(string file)
     {
         Log.Info($"selftest: watching {file}");
+        WindowSight.Force(false); // its window lies behind the others, and its pictures should move all the same
         var done = 0;
         while (true)
         {
@@ -179,18 +180,31 @@ public static class SelfTest
                 break;
             case "scroll": await ScrollAsync(arg); break;
             case "remote":
-                // "remote on|off|view": pretends an iPhone is playing (no hub), or opens its large view.
+                // "remote on|off|view": pretends an iPhone is playing (no hub), or opens its large view. "remote queue": one
+                // that takes every command and plays this PC's queue; "remote pane queue|lyrics|off".
                 if (arg == "view") shell.ShowRemoteNowPlaying(true);
+                else if (arg.StartsWith("pane ", StringComparison.Ordinal)) shell.RemotePlayer?.ShowPane(arg[5..]);
+                else if (arg.StartsWith("queue", StringComparison.Ordinal)) services.Hub.TestRemote = SelfTestRemote.Queue(arg);
                 else services.Hub.TestRemote = arg == "off" ? null
                     : (new() { Id = "test-phone", Name = "iPhone", Kind = Songless.Hub.Protocol.DeviceKinds.IPhone, Online = true },
                         new() { Track = new() { Title = "Remote Song", DurationMs = 200000 }, IsPlaying = true, PositionMs = 30000, Volume = 0.8 });
+                break;
+            case "lock":
+                // "lock [keep|pause|offer|move]", "unlock [nothing|ask|continue]": as Windows says it, after choosing that setting.
+                if (arg.Length > 0) services.Settings.Values.WhenLocked = arg;
+                LockWatcher.Current!.Locked();
+                break;
+            case "unlock":
+                if (arg.Length > 0) services.Settings.Values.WhenUnlocked = arg;
+                LockWatcher.Current!.Unlocked();
                 break;
             case "key":
                 // "key mute": what the keyboard shortcut with that id does.
                 Shortcuts.All.First(s => s.Id == arg).Run();
                 await Task.Delay(150);
                 var phone = services.Hub.TestRemote?.State;
-                Log.Info($"selftest: key {arg} -> here {(services.Player.IsPlaying ? "playing" : "paused")} at {services.Player.CurrentTime:F0}, volume {services.Player.Volume:F2}; phone {(phone is null ? "-" : $"{(phone.IsPlaying ? "playing" : "paused")} at {phone.PositionMs / 1000}, volume {phone.Volume:F2}")}; remote view {(shell.IsRemoteNowPlayingOpen ? "open" : "closed")}, full screen {(shell.IsFullscreenLyricsOpen ? "open" : "closed")}");
+                Log.Info($"selftest: key {arg} -> here {(services.Player.IsPlaying ? "playing" : "paused")} at {services.Player.CurrentTime:F0}, volume {services.Player.Volume:F2}, {Modes(services.Player.Shuffle, services.Player.RepeatMode.ToString(), services.PlayerViewModel.IsLiked)}; phone {(phone is null ? "-" : $"{(phone.IsPlaying ? "playing" : "paused")} at {phone.PositionMs / 1000}, volume {phone.Volume:F2}, {Modes(phone.Shuffle, phone.Repeat, phone.Liked)}")}; remote view {(shell.IsRemoteNowPlayingOpen ? "open" : "closed")}, full screen {(shell.IsFullscreenLyricsOpen ? "open" : "closed")}");
+                static string Modes(bool? shuffle, string? repeat, bool? liked) => $"shuffle {shuffle?.ToString() ?? "-"}, repeat {repeat ?? "-"}, liked {liked?.ToString() ?? "-"}";
                 break;
             case "search-type": shell.TypeSearch(arg, submit: false); break;
             case "search-enter": shell.TypeSearch(arg, submit: true); break;
@@ -211,11 +225,21 @@ public static class SelfTest
                 return false;
             default:
                 if (await SelfTestData.Run(parts[0], arg)) break; // win-n-data
+                if (await SelfTestMore.Run(parts[0], arg)) break;
                 if (await SelfTestLists.Run(parts[0], arg)) break;
+                if (SelfTestSuggest.Run(parts[0], arg)) break;
                 if (await SelfTestFlow.Run(parts[0], arg)) break; // win-flow
                 if (await SelfTestParity.Run(parts[0], arg)) break; // win-parity-links
                 if (await SelfTestLyrics.Run(parts[0], arg)) break; // win-par-lyrics
                 if (await SelfTestPlayback.Run(parts[0], arg)) break;
+                if (SelfTestShared.Run(parts[0], arg)) break;
+                if (await SelfTestPlaylists.Run(parts[0], arg)) break;
+                if (await SelfTestHub.RunAsync(parts[0], arg)) break;
+                if (await SelfTestPlayer.Run(parts[0], arg)) break;
+                if (await SelfTestWindow.Run(parts[0], arg)) break;
+                if (await SelfTestTogether.Run(parts[0], arg)) break;
+                if (await SelfTestImports.Run(parts[0], arg)) break;
+                if (await SelfTestSystem.RunAsync(parts[0], arg)) break;
                 Log.Error($"selftest: unknown command {line}");
                 break;
         }
@@ -320,7 +344,7 @@ public static class SelfTest
         if (list?.Items.OfType<ViewModels.TrackRow>().ToList() is { Count: > 0 } rows) App.Services.Player.Play(rows.Select(r => r.Track).ToList(), startAt: 0);
     }
 
-    private static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject
     {
         var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)

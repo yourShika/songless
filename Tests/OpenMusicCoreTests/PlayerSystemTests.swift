@@ -409,6 +409,9 @@ struct NowPlayingTests {
         let paused = NowPlayingCenter.makeInfo(track: track, elapsed: 0, duration: nil, isPlaying: false, queueIndex: nil, queueCount: 0)
         #expect(paused[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 0)
         #expect(paused[MPMediaItemPropertyPlaybackDuration] as? Double == 200) // falls back to track metadata
+        // At another tempo the lock screen's position moves along at it.
+        let faster = NowPlayingCenter.makeInfo(track: track, elapsed: 0, duration: nil, isPlaying: true, rate: 1.25, queueIndex: nil, queueCount: 0)
+        #expect(faster[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 1.25)
     }
 
     @Test func playbackStateMapping() {

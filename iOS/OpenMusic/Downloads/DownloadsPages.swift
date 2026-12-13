@@ -66,6 +66,7 @@ struct DownloadsPage: View {
                     .foregroundStyle(.secondaryText)
                     .listRowBackground(Color.clear)
             }
+            SmartDownloadsRow()
             if !downloads.waiting.isEmpty {
                 Section {
                     ForEach(downloads.waiting) { track in
@@ -124,6 +125,18 @@ struct DownloadsPage: View {
                             SongRow(track: song.track, subtitle: song.track.artistLine, service: song.track.provider) { play(songs, from: index) }
                             if let source = song.source {
                                 Label(DownloadedSong.sourceLabel(source), systemImage: "arrow.triangle.swap")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondaryText)
+                                    .padding(.leading, 58)
+                            }
+                            if downloads.smart.isSmart(song.track) {
+                                Label("Smart Download", systemImage: "sparkles")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondaryText)
+                                    .padding(.leading, 58)
+                            }
+                            if let device = HubSession.fromDevice(song.fromDevice) {
+                                Label(device, systemImage: "arrow.down.circle")
                                     .font(.caption)
                                     .foregroundStyle(.secondaryText)
                                     .padding(.leading, 58)
@@ -234,6 +247,9 @@ private struct WaitingRow: View {
                 switch model.downloads.phase(track) {
                 case .downloading(let fraction)?:
                     ProgressView(value: fraction).tint(.green)
+                    if let device = model.downloads.comesFrom(track) {
+                        Text(device).font(.caption).foregroundStyle(.secondaryText)
+                    }
                 case .failed(let message)?:
                     Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
                 default:
@@ -316,6 +332,13 @@ struct DownloadsSettingsPage: View {
                 Toggle("Download over Cellular", isOn: $downloads.overCellular)
             } footer: {
                 Text("Download Liked Songs saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Without Download over Cellular they wait for Wi-Fi; songs you download yourself always start. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.")
+            }
+            Section {
+                NavigationLink { SmartDownloadsPage() } label: {
+                    LabeledContent("Smart Downloads") { Text(verbatim: String(localized: downloads.smart.isOn ? "On" : "Off", bundle: .app)) }
+                }
+            } footer: {
+                Text("Keep what you'll probably hear next offline, up to a limit")
             }
             Section {
                 LabeledContent("Storage Used", value: DownloadsFormat.size(downloads.totalBytes))

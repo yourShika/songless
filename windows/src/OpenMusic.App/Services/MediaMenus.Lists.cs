@@ -169,7 +169,7 @@ public static partial class MediaMenus
 
     private static List<Target> Targets(IMusicProvider? service) =>
     [
-        .. S.Mixes.Sorted.Select(m => new Target("mix:" + m.Id, m.Title, m, null)),
+        .. S.Mixes.Sorted.Where(m => TakesSongs(m.Id)).Select(m => new Target("mix:" + m.Id, m.Title, m, null)),
         .. service is null ? [] : LibraryPlaylists.Known(service.Id).Where(p => p.IsEditable)
             .Select(p => new Target(AppServices.PageId(p.Provider, p.ProviderID), p.Title, null, p)),
     ];
@@ -212,12 +212,13 @@ public static partial class MediaMenus
             if (target.Mix is not { } mix || list.Count == 0) return;
             Used(target);
             var added = S.Mixes.Add(list, mix.Id);
+            S.Suggestions.Added(list);
             Shell.ShowNotice(added == 0 ? Strings.F("Already in {0}", mix.Title) : Strings.F("Added to {0}", mix.Title), InfoBarSeverity.Success);
         });
     }
 
     /// <summary>All Playlists…: every playlist the songs can go into, with a search box; Enter takes the first match.</summary>
-    private static async Task PickPlaylistAsync(IMusicProvider? service, Func<Task<IReadOnlyList<Track>>> songs, string what, PlaylistWriteAccount? account)
+    private static async Task PickPlaylistAsync(IMusicProvider? service, Func<Task<IReadOnlyList<Track>>> songs, string what, PlaylistWriteAccount? account, bool offerNew = false)
     {
         var all = Targets(service);
         var find = new TextBox { PlaceholderText = T("Find a Playlist") };
@@ -238,6 +239,7 @@ public static partial class MediaMenus
         body.Children.Add(none);
         var dialog = new ContentDialog { Title = T("Add to Playlist"), Content = body, CloseButtonText = T("Cancel") };
         AutomationProperties.SetAutomationId(dialog, "PickPlaylist");
+        if (offerNew) dialog.PrimaryButtonText = T("New Playlist…");
 
         var recent = S.Settings.Values.RecentPlaylists;
         var order = recent.Select(key => all.FirstOrDefault(t => t.Key == key)).OfType<Target>().Concat(all).Distinct().ToList();
@@ -271,8 +273,9 @@ public static partial class MediaMenus
         list.ItemClick += (_, e) => Pick(e.ClickedItem);
         find.Loaded += (_, _) => find.Focus(FocusState.Programmatic);
         Fill();
-        await Dialogs.ShowAsync(dialog);
+        var button = await Dialogs.ShowAsync(dialog);
         if (picked is { } choice) await AddToAsync(choice, songs, what, account);
+        else if (button == ContentDialogResult.Primary) await Reported(what, async () => await Shell.NewMixAsync(await songs()));
 
         static FrameworkElement Row(Target target)
         {

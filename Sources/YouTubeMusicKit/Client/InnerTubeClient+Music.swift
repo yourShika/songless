@@ -375,7 +375,10 @@ extension InnerTubeClient {
             "contentCheckOk": true,
             "racyCheckOk": true,
         ], profile: profile, authenticated: false)
-        return PlayerInfo(root)
+        let info = PlayerInfo(root)
+        // A long set lists its songs there: nothing more is asked for.
+        TracklistStore.note(info.description, duration: info.lengthSeconds, for: "\(ProviderID.youtubeMusic.rawValue):\(videoId)")
+        return info
     }
 }
 

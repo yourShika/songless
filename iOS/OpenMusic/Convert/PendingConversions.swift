@@ -16,8 +16,10 @@ final class PendingConversions {
     private func load() -> [PendingConversion] {
         if let entries { return entries }
         let loaded = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([PendingConversion].self, from: $0) } ?? []
-        entries = loaded
-        return loaded
+        // After a month nobody goes on with one.
+        let kept = loaded.filter { $0.isKept(at: Date()) }
+        entries = kept
+        return kept
     }
 
     /// The unfinished ones of one source, newest first.
@@ -25,9 +27,16 @@ final class PendingConversions {
         load().filter { $0.source == source && !$0.isFinished }.sorted { $0.date > $1.date }
     }
 
-    /// Takes the place of an earlier one from the same source to the same service.
+    /// As it was last written down.
+    func latest(_ job: PendingConversion) -> PendingConversion { load().first { $0.playlist.id == job.playlist.id } ?? job }
+
+    /// Takes the place of an earlier one from the same source to the same service and account.
     func save(_ job: PendingConversion) {
-        let others = load().filter { $0.source != job.source || $0.target != job.target }
+        let others = load().filter {
+            $0.playlist.id != job.playlist.id && ($0.source != job.source || $0.target != job.target || ($0.account != nil && $0.account != job.account))
+        }
+        var job = job
+        job.date = Date()
         // The newest 20 are plenty.
         write(Array((others + [job]).suffix(20)))
     }

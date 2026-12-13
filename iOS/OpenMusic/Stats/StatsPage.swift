@@ -1,8 +1,8 @@
 import OpenMusicCore
 import SwiftUI
 
-/// Library › Stats & Recap, and the button in History: what was played, from every service, for a week, a month, a year or all time, with the yearly
-/// Recap on top.
+/// Library › Stats & Recap, and the button in History: what was played, from every service, for a week, a month, a year or all time, with the
+/// Recaps on top.
 struct StatsPage: View {
     enum Period: String, CaseIterable, Identifiable {
         case week, month, year, all
@@ -19,13 +19,15 @@ struct StatsPage: View {
 
     @Environment(AppModel.self) private var model
     @State private var period = Period.month
-    @State private var recapYear: RecapYear?
+    @State private var recap: RecapSpan?
+    @AppStorage(HomeStats.key) private var isOnHome = true
     /// Top Songs shows all 25, not the first 10.
     @State private var showsAllSongs = false
+    /// With imported plays (`PlayImports`): everything below is worked out from these, off the main thread.
+    @State private var counted: CountedPlays?
+    @State private var showsImport = false
 
-    struct RecapYear: Identifiable { let year: Int; var id: Int { year } }
-
-    private var stats: ListeningStats {
+    private var range: (start: Date, end: Date) {
         let calendar = Calendar.current
         let now = Date()
         let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
@@ -36,70 +38,113 @@ struct StatsPage: View {
         case .year: start = calendar.date(from: calendar.dateComponents([.year], from: now)) ?? .distantPast
         case .all: start = .distantPast
         }
-        return ListeningStats(model.playLog.plays, from: start, to: end, calendar: calendar)
+        return (start, end)
     }
 
-    /// Years with enough listening for a Recap, newest first.
-    private var recapYears: [Int] {
-        let calendar = Calendar.current
-        var counts: [Int: Int] = [:]
-        for play in model.playLog.plays { counts[calendar.component(.year, from: play.at), default: 0] += 1 }
-        return counts.filter { $0.value >= 10 }.keys.sorted(by: >)
+    private var stats: ListeningStats { ListeningStats(model.playLog.plays, from: range.start, to: range.end) }
+
+    /// The years, months and weeks with enough listening for a Recap.
+    private var recaps: RecapRows.Recaps { counted?.recaps ?? .init(model.playLog.plays) }
+
+    private struct CountKey: Hashable {
+        let source: CountedPlays.Source
+        let start: Date
+        let end: Date
+    }
+
+    private var countKey: CountKey {
+        let plays = model.playLog.plays
+        return CountKey(source: .init(imports: model.playImports.version, plays: plays.count, last: plays.last?.at), start: range.start, end: range.end)
+    }
+
+    /// The numbers with the imports; nothing to do without any.
+    private func count(_ key: CountKey) async {
+        guard !model.playImports.isEmpty else {
+            counted = nil
+            return
+        }
+        let plays = if let counted, counted.source == key.source { counted.plays } else { await model.playImports.counted(with: model.playLog).plays }
+        let (stats, recaps) = await CountedPlays.stats(plays, from: key.start, to: key.end)
+        guard !Task.isCancelled else { return }
+        counted = CountedPlays(source: key.source, start: key.start, end: key.end, plays: plays, stats: stats, recaps: recaps)
     }
 
     var body: some View {
-        let stats = stats
+        let isWaiting = !model.playImports.isEmpty && counted == nil
+        let stats = counted?.stats ?? self.stats
         List {
-            if let year = recapYears.first {
-                Section {
-                    RecapBanner(year: year) { recapYear = RecapYear(year: year) }
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                    ForEach(recapYears.dropFirst(), id: \.self) { older in
-                        Button {
-                            recapYear = RecapYear(year: older)
-                        } label: {
-                            Label { Text("Recap \(String(older))") } icon: { Image(systemName: "sparkles") }
-                        }
-                    }
+            if isWaiting {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                    Spacer()
                 }
+                .listRowBackground(Color.clear)
+            } else {
+                numbers(stats)
             }
             Section {
-                Picker("Period", selection: $period) {
-                    ForEach(Period.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                Button("Import Listening History…", systemImage: "square.and.arrow.down.on.square") { showsImport = true }
+            } footer: {
+                Text("Count what you played on Spotify and YouTube Music before Songless too.")
             }
-            if stats.isEmpty {
-                ContentUnavailableView("Nothing Played Yet", systemImage: "chart.bar",
-                                       description: Text("Songs you play from now on are counted here, from every service."))
-                    .listRowBackground(Color.clear)
-            } else {
-                Section {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        StatTile(value: stats.minutes, label: "Minutes", symbol: "clock.fill", color: .songless)
-                        StatTile(value: stats.songs, label: "Songs", symbol: "music.note", color: .pink)
-                        StatTile(value: stats.artists, label: "Artists", symbol: "music.mic", color: .orange)
-                        StatTile(value: stats.streak, label: "Days in a Row", symbol: "flame.fill", color: .red)
-                    }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
+            Section {
+                Toggle("Stats and Recap on Home", isOn: $isOnHome)
+            } footer: {
+                Text("Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there.")
+            }
+        }
+        .navigationTitle("Stats")
+        .animation(.snappy, value: period)
+        .task(id: countKey) { await count(countKey) }
+        .sheet(isPresented: $showsImport) { HistoryImportSheet().sheetToasts().environment(\.locale, model.locale) }
+        .fullScreenCover(item: $recap) { RecapScreen(span: $0, plays: counted?.plays).sheetToasts() }
+    }
+
+    @ViewBuilder private func numbers(_ stats: ListeningStats) -> some View {
+        let recaps = recaps
+        if !recaps.isEmpty {
+            Section { RecapRows(recaps: recaps) { recap = $0 } }
+        }
+        Section {
+            Picker("Period", selection: $period) {
+                ForEach(Period.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        }
+        if stats.isEmpty {
+            ContentUnavailableView("Nothing Played Yet", systemImage: "chart.bar",
+                                   description: Text("Songs you play from now on are counted here, from every service."))
+                .listRowBackground(Color.clear)
+        } else {
+            Section {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    StatTile(value: stats.minutes, label: "Minutes", symbol: "clock.fill", color: .songless)
+                    StatTile(value: stats.songs, label: "Songs", symbol: "music.note", color: .pink)
+                    StatTile(value: stats.artists, label: "Artists", symbol: "music.mic", color: .orange)
+                    StatTile(value: stats.streak, label: "Days in a Row", symbol: "flame.fill", color: .red)
                 }
-                if stats.services.count > 0 {
-                    Section("Services") {
-                        ServiceBars(services: stats.services)
-                    }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+            if stats.services.count > 0 {
+                Section("Services") {
+                    ServiceBars(services: stats.services)
                 }
-                Section("Top Artists") {
-                    ForEach(Array(stats.topArtists.prefix(5).enumerated()), id: \.element.id) { index, artist in
-                        StatsArtistRow(rank: index + 1, artist: artist)
-                    }
+            }
+            Section("Top Artists") {
+                ForEach(Array(stats.topArtists.prefix(5).enumerated()), id: \.element.id) { index, artist in
+                    StatsArtistRow(rank: index + 1, artist: artist)
                 }
-                Section("Top Songs") {
-                    let songs = Array(stats.topSongs.prefix(showsAllSongs ? 25 : 10))
-                    ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+            }
+            Section("Top Songs") {
+                let songs = Array(stats.topSongs.prefix(showsAllSongs ? 25 : 10))
+                ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+                    if song.track.isImportedName {
+                        ImportedSongRow(rank: index + 1, song: song)
+                    } else {
                         SongRow(track: song.track, leading: .rankedArtwork(index + 1),
                                 subtitle: [String(localized: "\(song.plays) plays", bundle: .app), song.track.artistLine]
                                     .filter { !$0.isEmpty }.joined(separator: " · ")) {
@@ -107,33 +152,27 @@ struct StatsPage: View {
                                        from: PlaybackContext(kind: .other, id: "stats", title: String(localized: "Top Songs", bundle: .app)))
                         }
                     }
-                    if stats.topSongs.count > 10 {
-                        Button {
-                            withAnimation { showsAllSongs.toggle() }
-                        } label: {
-                            if showsAllSongs { Text("Show Less") } else { Text("Show All \(stats.topSongs.count)") }
-                        }
-                    }
-                    Button("Save as Playlist", systemImage: "text.badge.plus") {
-                        model.saveTopSongs(stats, title: playlistName)
+                }
+                if stats.topSongs.count > 10 {
+                    Button {
+                        withAnimation { showsAllSongs.toggle() }
+                    } label: {
+                        if showsAllSongs { Text("Show Less") } else { Text("Show All \(stats.topSongs.count)") }
                     }
                 }
-                Section {
-                    HourChart(hours: stats.hours, color: .songless)
-                        .frame(height: 120)
-                        .padding(.vertical, 6)
-                } header: {
-                    Text("When You Listen")
-                } footer: {
-                    Text(listenerKind(stats.hours))
+                Button("Save as Playlist", systemImage: "text.badge.plus") {
+                    model.saveTopSongsLookingUp(stats, title: playlistName)
                 }
             }
-        }
-        .navigationTitle("Stats")
-        .animation(.snappy, value: period)
-        .fullScreenCover(item: $recapYear) { year in
-            RecapView(year: year.year, stats: ListeningStats.year(year.year, model.playLog.plays))
-                .sheetToasts()
+            Section {
+                HourChart(hours: stats.hours, color: .songless)
+                    .frame(height: 120)
+                    .padding(.vertical, 6)
+            } header: {
+                Text("When You Listen")
+            } footer: {
+                Text(listenerKind(stats.hours))
+            }
         }
     }
 
@@ -151,9 +190,9 @@ struct StatsPage: View {
 }
 
 extension AppModel {
-    /// A Songless playlist of the most played songs (up to 25).
+    /// A Songless playlist of the most played songs (up to 25), without those an import only names.
     func saveTopSongs(_ stats: ListeningStats, title: String) {
-        let mix = mixes.create(title: title, tracks: stats.topSongs.map(\.track))
+        let mix = mixes.create(title: title, tracks: stats.topSongs.map(\.track).filter { !$0.isImportedName })
         show(Toast(text: String(localized: "Saved as \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
     }
 

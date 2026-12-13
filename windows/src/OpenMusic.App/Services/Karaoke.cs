@@ -33,7 +33,7 @@ internal static class Karaoke
         {
             var style = App.Services.Settings.Values.LyricsStyle;
             if (style is not ("glow" or "focus" or "bounce" or "wave")) return "classic";
-            return !Controls.Motion.Enabled && style is "bounce" or "wave" ? "classic" : style;
+            return !Controls.Motion.Allowed && style is "bounce" or "wave" ? "classic" : style;
         }
     }
 

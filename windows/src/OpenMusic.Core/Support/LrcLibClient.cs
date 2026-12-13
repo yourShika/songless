@@ -108,6 +108,40 @@ public sealed class LrcLibClient
         };
     }
 
+    /// <summary>One record by its id (a version of the lyrics the listener chose). Null when it is gone.</summary>
+    public async Task<Record?> GetAsync(int id, CancellationToken ct = default)
+    {
+        var (status, body) = await _fetch(Request($"/api/get/{id.ToString(CultureInfo.InvariantCulture)}", []), ct).ConfigureAwait(false);
+        return status switch
+        {
+            200 => TryDecode(body, OpenMusicJsonContext.Default.Record),
+            404 => null,
+            429 => throw ProviderException.RateLimited(),
+            _ => throw ProviderException.Server(status, Source),
+        };
+    }
+
+    /// <summary>Every version that matches words typed by hand, in title, artist or album.</summary>
+    public async Task<IReadOnlyList<Record>> SearchAsync(string text, CancellationToken ct = default)
+    {
+        var (status, body) = await _fetch(Request("/api/search", [("q", text)]), ct).ConfigureAwait(false);
+        return status switch
+        {
+            200 => TryDecode(body, OpenMusicJsonContext.Default.ListRecord) ?? [],
+            404 => [],
+            429 => throw ProviderException.RateLimited(),
+            _ => throw ProviderException.Server(status, Source),
+        };
+    }
+
+    /// <summary>The versions to choose from: those with any text, the ones as long as the song first, synced before plain.</summary>
+    public static IReadOnlyList<Record> Choices(IEnumerable<Record> records, double? duration)
+    {
+        double Gap(Record r) => duration is { } d && r.Duration is { } length ? Math.Abs(length - d) : 0;
+        return [.. records.Where(r => HasText(r.SyncedLyrics) || HasText(r.PlainLyrics)).DistinctBy(r => r.Id)
+            .OrderBy(r => Gap(r) <= 3 ? 0 : Gap(r) <= 10 ? 1 : 2).ThenBy(r => HasText(r.SyncedLyrics) ? 0 : 1).ThenBy(Gap)];
+    }
+
     private static T? TryDecode<T>(byte[] body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> info) where T : class
     {
         try { return OpenMusicJson.Deserialize(body, info); }

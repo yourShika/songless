@@ -8,6 +8,8 @@ playback across devices, like Spotify Connect's "play on this device":
 - remote control of any device: play, pause, next, previous, seek, volume, play a track or queue;
 - **transfer**: move what one device plays to another, at the same position; the first one pauses;
 - which device is the active one;
+- a party: guests in the same Wi-Fi scan a QR code, wish for songs and vote on a small page the hub serves for the phone
+  that plays (the Windows app serves it itself);
 - if a device shares them: the same Songless playlists, plays and Flow transitions on every device.
 
 No accounts, no cloud, no telemetry, no third-party services. It replaces the hosted Convex + Clerk sync of OpenMusic
@@ -59,6 +61,8 @@ Each option can also come from an environment variable.
 | `--public-url URL` | `SONGLESS_HUB_PUBLIC_URL` | first LAN address | what pairing links point to |
 | `--trusted-proxy IP` | `SONGLESS_HUB_TRUSTED_PROXIES` | loopback | whose `X-Forwarded-For` counts for rate limits |
 | `--no-mdns` | `SONGLESS_HUB_MDNS=0` | on | LAN discovery as `_songless._tcp` |
+| `--no-party` | `SONGLESS_HUB_PARTY=0` | on; in a container off until set to `1` | no party pages for guests |
+| `--party-port N` | `SONGLESS_HUB_PARTY_PORT` | `7847` | open only while a party runs; a firewall may have to allow it |
 | `--log-level L` | `SONGLESS_HUB_LOG_LEVEL` | `Information` | |
 
 ## Which TLS setup?
@@ -128,6 +132,10 @@ docker compose exec hub dotnet Songless.Hub.Server.dll pair
 The image (`Dockerfile`) is multi-stage, runs as the non-root `app` user and keeps its data in the `/data` volume.
 Edit `compose.yaml`: in the default bridge network the container can't see the LAN, so set `SONGLESS_HUB_PUBLIC_URL` to
 the host's address, and mDNS is off; with `network_mode: host` (Linux) the hub finds the address itself and mDNS works.
+Parties (opened on an iPhone) need `SONGLESS_HUB_PARTY: "1"` and port 7847, both in `compose.yaml`; a file of your own from
+before needs the two lines added, and until then the phone doesn't offer parties. The QR code takes the address from
+`SONGLESS_HUB_PUBLIC_URL`, which has to name the machine's private IP address for it. Docker may show the hub its own gateway instead of the guests' addresses, so use the host's
+network if strangers could reach the machine.
 For Tailscale Serve or a reverse proxy set `SONGLESS_HUB_TLS: none` and publish the port on `127.0.0.1` only.
 
 ## Embedding (the Windows app)

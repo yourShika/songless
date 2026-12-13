@@ -44,7 +44,7 @@ struct HistoryTab: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 // Also without a History: plays can still count in Stats (cleared before, or from other devices).
-                if !model.player.recentlyPlayed.isEmpty || !model.playLog.isEmpty {
+                if !model.player.recentlyPlayed.isEmpty || !model.playLog.isEmpty || !model.playImports.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Clear", role: .destructive) {
                             statisticsOnly = model.player.recentlyPlayed.isEmpty
@@ -103,10 +103,15 @@ struct HistoryTab: View {
 
     private func clear(statistics: Bool) {
         HistoryForgetting.forgetAll()
-        if statistics { model.playLog.forgetAll() }
+        if statistics {
+            model.playLog.forgetAll()
+            model.playImports.clear()
+        }
         // Neither queue.json.bak nor play-log.json.bak keeps what was taken out on purpose.
         model.playback.persistence.historyRemoved()
         model.player.removeFromHistory(Set(model.player.recentlyPlayed.map(\.id)))
+        // The iPhone's search names the artists played most, and what was played here.
+        if statistics { model.forgetPlaysInSearch() }
     }
 
     private func remove(_ entries: [PlayedTrack]) {
@@ -114,6 +119,7 @@ struct HistoryTab: View {
         model.playLog.forget(entries)
         model.playback.persistence.historyRemoved()
         model.player.removeFromHistory(Set(entries.map(\.id)))
+        model.systemSearch.refreshSoon(model)
     }
 
     /// Plays from this song on in the order they were heard: the list shows the newest first, so what follows a

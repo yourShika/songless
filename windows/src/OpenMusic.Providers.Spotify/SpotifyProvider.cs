@@ -417,6 +417,14 @@ public sealed class SpotifyProvider : IMusicProvider
     private async Task<List<Artist>> RelatedArtistsAsync(string id, CancellationToken ct) =>
         (await Api.OptionalAsync($"artists/{id}/related-artists", "artists/related-artists", null, ct).ConfigureAwait(false))?.Prop("artists").Lossy(SpotifyMapping.Artist).Take(20).ToList() ?? [];
 
+    /// <summary>The newest singles and albums. Asked for apart: together Spotify lists all albums before the first single, so
+    /// an artist's new single would be on a later page. Two small requests.</summary>
+    public async Task<IReadOnlyList<OpenMusic.Core.Suggestions.ArtistRelease>> NewReleasesAsync(string artistId, CancellationToken ct = default)
+    {
+        var both = await Task.WhenAll(ArtistAlbumsAsync(artistId, "single", 10, 1, ct), ArtistAlbumsAsync(artistId, "album", 5, 1, ct)).ConfigureAwait(false);
+        return both.SelectMany(a => a).Select(OpenMusic.Core.Suggestions.ArtistRelease.Of).OrderByDescending(r => r.Date ?? "", StringComparer.Ordinal).ToList();
+    }
+
     private async Task<List<Album>> ArtistAlbumsAsync(string id, string groups, int limit, int pages, CancellationToken ct)
     {
         var page = await Api.GetAsync($"artists/{id}/albums", Q(("include_groups", groups), ("limit", N(limit)), ("market", "from_token")), ct).ConfigureAwait(false);

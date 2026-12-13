@@ -8,5 +8,6 @@ public sealed partial class DevicesPage : Page
     {
         InitializeComponent();
         OpenMusic.App.Services.Strings.Localize(this);
+        WatchTogether();
     }
 }

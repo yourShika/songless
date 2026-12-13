@@ -822,6 +822,8 @@ public class PlaybackReliabilityTests
     [InlineData("1 0 [~a1] ~a2", "0 1", "0 1 [a1] a2")]
     [InlineData("[0] +q1 2 1", "0 1 q1 2", "[0] q1 1 2")]
     [InlineData("+q1 [0] 2 1", "0 1 q1 2", "q1 [0] 1 2")]
+    [InlineData("[4] +q2 5 +q1 1 3 2", "1 2 q1 3 4 5", "1 2 3 [4] q2 q1 5")]
+    [InlineData("[2] 4 +q1 1 3", "1 2 3 q1 4", "1 [2] 3 q1 4")]
     public void TurningShuffleOffGoesOnAfterTheCurrentSong(string queue, string order, string expected) =>
         Assert.Equal(expected, Unshuffled(queue, order));
 

@@ -32,6 +32,14 @@ import Testing
         #expect(state.livePositionMs(at: 1765396795000 + 1_000_000) == 369000)
     }
 
+    @Test func livePositionMovesAtTheSongsTempo() throws {
+        let text = #"{"type":"state.changed","data":{"deviceId":"a","state":{"positionMs":2000,"positionAt":1000,"isPlaying":true,"rate":1.5}}}"#
+        var state = try #require(try HubEnvelope.parse(text).data(as: StateChangedData.self)?.state)
+        #expect(state.livePositionMs(at: 3000) == 5000)
+        state.rate = nil
+        #expect(state.livePositionMs(at: 3000) == 4000)
+    }
+
     @Test func nullStateAndActiveDeviceDecode() throws {
         let changed = try HubEnvelope.parse(#"{"type":"state.changed","data":{"deviceId":"9e41","state":null}}"#)
         let data = try #require(changed.data(as: StateChangedData.self))

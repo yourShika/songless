@@ -74,6 +74,8 @@ public sealed class ListeningStats
             if (p.Track.Artists.FirstOrDefault() is not { } artist) continue;
             var key = artist.Name.ToLowerInvariant();
             if (!artistPlays.TryGetValue(key, out var tally)) artistPlays[key] = tally = new ArtistTally(artist.Name, artist.Id, p.Track.Provider);
+            // The first play that names the artist's page; some plays come without it.
+            if (tally.Id is null && artist.Id is not null) (tally.Id, tally.Provider) = (artist.Id, p.Track.Provider);
             tally.Plays++;
             tally.Seconds += p.Seconds;
             tally.Songs[p.Track.Id] = tally.Songs.TryGetValue(p.Track.Id, out var song) ? (song.Track, song.Plays + 1) : (p.Track, 1);
@@ -134,8 +136,8 @@ public sealed class ListeningStats
     private sealed class ArtistTally(string name, string? id, ProviderId provider)
     {
         public string Name { get; } = name;
-        public string? Id { get; } = id;
-        public ProviderId Provider { get; } = provider;
+        public string? Id { get; set; } = id;
+        public ProviderId Provider { get; set; } = provider;
         public int Plays { get; set; }
         public double Seconds { get; set; }
         public Dictionary<string, (Track Track, int Plays)> Songs { get; } = [];
@@ -206,7 +208,7 @@ public sealed class ListeningStats
         return best;
     }
 
-    private static DateTimeOffset LocalMidnight(DateTime date, TimeZoneInfo zone)
+    internal static DateTimeOffset LocalMidnight(DateTime date, TimeZoneInfo zone)
     {
         var local = DateTime.SpecifyKind(date.Date, DateTimeKind.Unspecified);
         // A midnight that doesn't exist (a DST jump at 0:00) is taken an hour later.

@@ -71,11 +71,13 @@ public sealed record QueueSnapshot
     public int Index { get; init; }
     /// <summary>Length of the whole queue on the device, when the window is cut.</summary>
     public int? Total { get; init; }
+    /// <summary>The place of <c>tracks[0]</c> in the device's whole queue, for commands that name an entry.</summary>
+    public int? Start { get; init; }
 }
 
 /// <summary>
 /// What a device is playing. Position is an anchor: <c>positionMs</c> was true at hub time <c>positionAt</c>; while
-/// playing, the live position is <c>positionMs + (hubNow - positionAt)</c>, clamped to the track's duration.
+/// playing, the live position is <c>positionMs + (hubNow - positionAt) × rate</c>, clamped to the track's duration.
 /// </summary>
 public sealed record PlaybackState
 {
@@ -84,12 +86,18 @@ public sealed record PlaybackState
     /// <summary>Hub time (Unix ms) at which <see cref="PositionMs"/> was true. Set by the hub.</summary>
     public long? PositionAt { get; init; }
     public bool IsPlaying { get; init; }
+    /// <summary>How fast the position moves while playing (0.25…4), when the song plays at another tempo. Missing: 1.</summary>
+    public double? Rate { get; init; }
     /// <summary>0…1.</summary>
     public double? Volume { get; init; }
     public bool? Shuffle { get; init; }
     /// <summary><c>off</c>, <c>all</c> or <c>one</c>.</summary>
     public string? Repeat { get; init; }
     public QueueSnapshot? Queue { get; init; }
+    /// <summary>Whether the track is liked there; missing when the device can't like it.</summary>
+    public bool? Liked { get; init; }
+    /// <summary>The device paused and offers its playback to the others (its screen was locked).</summary>
+    public bool? Offered { get; init; }
     /// <summary>Hub time (Unix ms) of the publish. Set by the hub.</summary>
     public long? UpdatedAt { get; init; }
 
@@ -97,9 +105,16 @@ public sealed record PlaybackState
     public long LivePositionMs(long hubNow)
     {
         var position = PositionMs;
-        if (IsPlaying && PositionAt is { } at) position += Math.Max(0, hubNow - at);
+        if (IsPlaying && PositionAt is { } at) position += Moved(hubNow - at, Rate);
         if (Track?.DurationMs is { } duration && duration > 0) position = Math.Min(position, duration);
         return Math.Max(0, position);
+    }
+
+    /// <summary>How far a song playing at <paramref name="rate"/> gets in that much time.</summary>
+    public static long Moved(long milliseconds, double? rate)
+    {
+        var passed = Math.Max(0, milliseconds);
+        return rate is { } tempo ? (long)(passed * Math.Clamp(tempo, 0.25, 4)) : passed;
     }
 }
 
@@ -116,6 +131,13 @@ public sealed record DeviceView
     public long LastSeenAt { get; init; }
     /// <summary>Unix ms.</summary>
     public long PairedAt { get; init; }
+    /// <summary>The announced commands (<see cref="CommandKinds.Announced"/>) the device runs, while it's online. Missing
+    /// for a device or a hub that doesn't know them.</summary>
+    public List<string>? Commands { get; init; }
+
+    /// <summary>Whether the device runs <paramref name="kind"/>: everyone runs the first seven, the others only when it
+    /// said so.</summary>
+    public bool Runs(string kind) => CommandKinds.All.Contains(kind) || Commands?.Contains(kind) == true;
 }
 
 /// <summary>What a device says about itself when pairing.</summary>
@@ -125,6 +147,8 @@ public sealed record DeviceInfo
     public string Kind { get; init; } = DeviceKinds.Other;
     public string? Model { get; init; }
     public string? AppVersion { get; init; }
+    /// <summary>In hello: the commands beyond the first seven this device runs.</summary>
+    public List<string>? Commands { get; init; }
 }
 
 public sealed record HubInfo
@@ -142,15 +166,28 @@ public sealed record HubCommand
     public long? PositionMs { get; init; }
     /// <summary><c>playTrack</c>: hub time at which <see cref="PositionMs"/> was true (added by the hub on transfers).</summary>
     public long? PositionAt { get; init; }
+    /// <summary><c>playTrack</c>: how fast the position moved on since (0.25…4; added by the hub on transfers). Missing: 1.</summary>
+    public double? Rate { get; init; }
     /// <summary><c>setVolume</c>: 0…1.</summary>
     public double? Volume { get; init; }
-    /// <summary><c>playTrack</c>: the track to play.</summary>
+    /// <summary><c>playTrack</c>: the track to play. <c>like</c>: the song. <c>playIndex</c>, <c>queueRemove</c>: the song
+    /// expected at <see cref="Index"/>.</summary>
     public Track? Track { get; init; }
     /// <summary><c>playTrack</c>: the queue to load, with <see cref="Index"/> the track's place in it.</summary>
     public List<Track>? Queue { get; init; }
+    /// <summary><c>playTrack</c>: the track's place in <see cref="Queue"/>. <c>playIndex</c>, <c>queueRemove</c>: the
+    /// entry's place in the device's whole queue.</summary>
     public int? Index { get; init; }
     /// <summary><c>playTrack</c>: start playing (default true) or only cue paused.</summary>
     public bool? Play { get; init; }
+    /// <summary><c>setShuffle</c></summary>
+    public bool? Shuffle { get; init; }
+    /// <summary><c>setRepeat</c>: <c>off</c>, <c>all</c> or <c>one</c>.</summary>
+    public string? Repeat { get; init; }
+    /// <summary><c>like</c>: like the song, or take the like back.</summary>
+    public bool? Liked { get; init; }
+    /// <summary><c>queueNext</c>, <c>queueAdd</c>: the songs, in order.</summary>
+    public List<Track>? Tracks { get; init; }
     /// <summary>Set by the hub when the command is part of a transfer.</summary>
     public string? TransferId { get; init; }
 }
@@ -274,6 +311,9 @@ public sealed record LibrarySyncResult
     public long Revision { get; init; }
     /// <summary>More records follow: ask again from <c>revision</c>.</summary>
     public bool More { get; init; }
+    /// <summary>This library's id: another one than before means it was started again (its file was lost), also when the new
+    /// one's revisions have passed the old ones. Null from a hub from before.</summary>
+    public string? Library { get; init; }
 }
 
 public sealed record LibraryPutData
@@ -436,4 +476,19 @@ public sealed record HttpError
 [JsonSerializable(typeof(LibraryPutData))]
 [JsonSerializable(typeof(LibraryPutResult))]
 [JsonSerializable(typeof(LibraryChangedData))]
+[JsonSerializable(typeof(PartyOpenData))]
+[JsonSerializable(typeof(PartyUpdateData))]
+[JsonSerializable(typeof(PartyActData))]
+[JsonSerializable(typeof(PartyResultData))]
+[JsonSerializable(typeof(PartyChangedData))]
+[JsonSerializable(typeof(SyncStartData))]
+[JsonSerializable(typeof(SyncSetData))]
+[JsonSerializable(typeof(SyncQueueData))]
+[JsonSerializable(typeof(SyncReportData))]
+[JsonSerializable(typeof(SyncChangedData))]
+[JsonSerializable(typeof(PartySearchData))]
+[JsonSerializable(typeof(PartyEndedData))]
+[JsonSerializable(typeof(SongAskData))]
+[JsonSerializable(typeof(SongAskedData))]
+[JsonSerializable(typeof(SongPartData))]
 internal sealed partial class HubJsonContext : JsonSerializerContext;

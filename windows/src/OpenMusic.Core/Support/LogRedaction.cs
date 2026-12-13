@@ -14,6 +14,7 @@ public static partial class LogRedaction
     {
         if (text.Length == 0) return text;
         text = SecretArg().Replace(text, m => $"{m.Groups[1].Value}<redacted>{m.Groups[3].Value}");
+        text = UrlToken().Replace(text, "$1<redacted>");
         text = Bearer().Replace(text, "Bearer <redacted>");
         text = Cookie().Replace(text, m => $"{m.Groups[1].Value}=<redacted>");
         text = PairLink().Replace(text, "$1?<redacted>");
@@ -24,6 +25,10 @@ public static partial class LogRedaction
 
     [GeneratedRegex(@"(""?(?:token|jwt|sealed|secret|key|cookie|refreshToken|accessToken|clientToken|deviceKey|proposedKey)""?\s*[:=]\s*"")([^""]*)("")", RegexOptions.IgnoreCase)]
     private static partial Regex SecretArg();
+
+    /// <summary>The local interface's token in an address: ?token=…</summary>
+    [GeneratedRegex(@"([?&#]token=)[^&\s""#]+", RegexOptions.IgnoreCase)]
+    private static partial Regex UrlToken();
 
     [GeneratedRegex(@"Bearer\s+[A-Za-z0-9\-._~+/=]+")]
     private static partial Regex Bearer();

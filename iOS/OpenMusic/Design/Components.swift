@@ -59,11 +59,14 @@ struct Loader<Value: Sendable, Content: View>: View {
     @State private var generation = 0
     /// Shown while loading instead of the spinner (Home's shelves sketched out).
     private let placeholder: (() -> AnyView)?
+    /// Shown when it couldn't load, with the reason and what tries again, instead of `LoadFailedView` alone.
+    private let failed: ((String, @escaping () -> Void) -> AnyView)?
 
-    init(key: String, placeholder: (() -> AnyView)? = nil, load: @escaping () async throws -> Value,
+    init(key: String, placeholder: (() -> AnyView)? = nil, failed: ((String, @escaping () -> Void) -> AnyView)? = nil, load: @escaping () async throws -> Value,
          @ViewBuilder content: @escaping (Value) -> Content) {
         self.key = key
         self.placeholder = placeholder
+        self.failed = failed
         self.load = load
         self.content = content
     }
@@ -80,7 +83,11 @@ struct Loader<Value: Sendable, Content: View>: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             case .failed(let message):
-                LoadFailedView(message: message) { Task { await run(force: true) } }
+                if let failed {
+                    failed(message) { Task { await run(force: true) } }
+                } else {
+                    LoadFailedView(message: message) { Task { await run(force: true) } }
+                }
             case .loaded(let value):
                 content(value)
             }
@@ -186,6 +193,8 @@ struct LinkedSectionHeader: View {
 struct MediaCard: View {
     let item: MediaItem
     var width: CGFloat = Metrics.card
+    /// Under the title instead of the item's own subtitle.
+    var line: String?
 
     var body: some View {
         Group {
@@ -215,7 +224,7 @@ struct MediaCard: View {
                 .overlay { RoundedRectangle(cornerRadius: Metrics.artworkRadius).strokeBorder(.separator.opacity(0.4), lineWidth: 0.5) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.displayTitle).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
-                if let subtitle = item.subtitle, !subtitle.isEmpty {
+                if let subtitle = line ?? item.subtitle, !subtitle.isEmpty {
                     Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                 }
             }
@@ -330,24 +339,34 @@ struct PlayingIndicator: View {
 
 struct TrackMenu: View {
     let track: Track
+    /// Off where `AdjustMenu` stands beside it, which has Remove Start and End itself.
+    var removesTrim = true
     @Environment(AppModel.self) private var model
 
     var body: some View {
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(.track(track)) }
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(.track(track)) }
+        RemoteQueueItems(item: .track(track))
         AddToMixMenu(item: .track(track))
         if model.canLike(track) {
             let liked = model.isLiked(track)
             Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") { model.toggleLike(track) }
         }
         DownloadMenuItem(track: track)
+        if removesTrim { RemoveTrimButton(track: track) }
         Divider()
         if model.can(.radio, track.provider) {
             Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { model.startRadio(track) }
         }
         Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
         Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
-        ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine))
+        VersionsMenuItems(track: track)
+        if model.isPlayingHere(track) {
+            Button("Stream Info", systemImage: "info.circle") { model.isStreamInfoPresented = true }
+        }
+        ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine), item: .track(track))
+        Button("Share as Picture…", systemImage: "photo") { model.cardTrack = track }
+        BlockButton(what: .song(track))
     }
 }
 
@@ -355,6 +374,8 @@ struct TrackMenu: View {
 struct ShareItems: View {
     let url: URL?
     let title: String
+    /// A song, an album or a playlist with its links for all services.
+    var item: MediaItem?
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -364,6 +385,18 @@ struct ShareItems: View {
             ShareLink(item: url, subject: Text(title), preview: SharePreview(title)) {
                 Label("Share…", systemImage: "square.and.arrow.up")
             }
+        }
+        if let item, hasLinks(item) {
+            Button("Links for All Services…", systemImage: "link.badge.plus") { model.linksItem = item }
+        }
+    }
+
+    /// A playlist without a page (Liked Songs) has none to share.
+    private func hasLinks(_ item: MediaItem) -> Bool {
+        switch item {
+        case .track, .album: true
+        case .playlist: url != nil
+        case .artist: false
         }
     }
 }
@@ -384,10 +417,13 @@ struct ItemMenu: View {
             Divider()
             Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(item) }
             Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(item) }
+            RemoteQueueItems(item: item)
             if case .artist = item {} else {
                 AddToMixMenu(item: item)
                 ConvertMenuButton(source: .item(item))
+                ExportMenuButton(source: .item(item))
                 Button("Download", systemImage: "arrow.down.circle") { model.download(item) }
+                ListedItemMenu(item: item)
             }
             if let provider = model.provider(item.provider), provider.isSignedIn, provider.capabilities.contains(.library) {
                 Divider()
@@ -398,7 +434,8 @@ struct ItemMenu: View {
                     Button(saveTitle, systemImage: "plus") { model.setSaved(item, saved: true) }
                 }
             }
-            ShareItems(url: item.webURL, title: item.title)
+            ShareItems(url: item.webURL, title: item.title, item: item)
+            if case .artist(let artist) = item, !artist.name.isEmpty { BlockButton(what: .artist(artist.name)) }
         }
     }
 
@@ -483,6 +520,10 @@ extension View {
             case .deletedMixes: RecentlyDeletedPage()
             case .downloads: DownloadsPage()
             case .stats: StatsPage()
+            case .yourMix: YourMixPage()
+            case .finds: FindsPage()
+            case .releaseRadar: ReleaseRadarPage()
+            case .versions(let song, let mix): VersionsPage(song: song, mixID: mix)
             }
         }
     }

@@ -62,6 +62,7 @@
             <!-- The lyrics couldn't be asked for (offline, the service is down): not the same as a song without any. -->
             <Button x:Name="RetryButton" Content="Try Again" HorizontalAlignment="Center" Click="Retry_Click"
                     Visibility="{x:Bind ViewModel.LyricsFailed, Mode=OneWay}" />
+            <Button x:Name="ChooseButton" HorizontalAlignment="Center" Click="Choose_Click" Visibility="Collapsed" />
         </StackPanel>
         <!-- Karaoke and Share Lyrics, at the top right (iOS: over the full lyrics). -->
         <StackPanel x:Name="Tools" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,2,0" Spacing="2"
@@ -72,6 +73,14 @@
             <Button x:Name="ShareButton" Style="{StaticResource BarIconButtonStyle}" Width="36" Height="36" Click="Share_Click">
                 <FontIcon Glyph="&#xE72D;" FontSize="16" />
             </Button>
+            <Button x:Name="OptionsButton" Style="{StaticResource BarIconButtonStyle}" Width="36" Height="36" Click="Options_Click">
+                <FontIcon Glyph="&#xE712;" FontSize="16" />
+            </Button>
         </StackPanel>
+        <!-- Why there is no translation while one is wanted; the bar that moves the lyrics (LyricsView.Tools.cs). -->
+        <Border x:Name="NoteHost" MaxWidth="420" Padding="12,8,12,10" CornerRadius="10" BorderThickness="1"
+                Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="8,0,8,12" Visibility="Collapsed" />
+        <Border x:Name="TimingHost" MaxWidth="380" Padding="12,8,12,10" CornerRadius="10" BorderThickness="1"
+                Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="8,0,8,12" Visibility="Collapsed" />
     </Grid>
 </UserControl>

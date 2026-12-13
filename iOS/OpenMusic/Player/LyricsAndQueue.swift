@@ -9,6 +9,9 @@ struct LyricsPane: View {
     let track: Track
     /// The song's color (`ArtworkPalette.accent`): Glow and karaoke use it.
     var accent: Color = .white
+    /// Karaoke and Share at the top, and a tap on a line seeks: off while the remote display's controls are hidden (a
+    /// tap then only brings them back).
+    var showsButtons = true
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: LoadPhase<Lyrics?> = .loading
@@ -19,47 +22,66 @@ struct LyricsPane: View {
             case .loading:
                 ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let error):
-                message(title: "Lyrics Unavailable", detail: Text(error))
-            case .loaded(let lyrics?) where !lyrics.lines.isEmpty:
-                if lyrics.isSynced {
-                    Group {
-                        if model.karaoke {
-                            KaraokeLyrics(lyrics: lyrics, track: track, accent: accent)
-                                .padding(.top, 44)
-                                .transition(.opacity)
-                        } else {
-                            SyncedLyrics(lyrics: lyrics, style: model.lyricsStyle.calmed(reduceMotion), accent: accent)
-                                .transition(.opacity)
+                message(title: "Lyrics Unavailable", detail: Text(error)).overlay(alignment: .topTrailing) { menu(nil) }
+            case .loaded(let found?) where !found.lines.isEmpty:
+                let shown = model.withTranslation(found, of: track), lyrics = shown.lyrics
+                let timing = model.lyricsTools.timing == track.id && showsButtons
+                VStack(spacing: 0) {
+                    // Why there is no translation, while one is wanted; kept off the buttons.
+                    TranslationNotice(track: track, lyrics: found).padding(.trailing, 48)
+                    if lyrics.isSynced {
+                        Group {
+                            // Moving the lyrics needs lines to tap.
+                            if model.karaoke, !timing {
+                                KaraokeLyrics(lyrics: lyrics, below: shown.below, track: track, accent: accent)
+                                    .padding(.top, 44)
+                                    .transition(.opacity)
+                            } else {
+                                SyncedLyrics(lyrics: lyrics, below: shown.below, style: model.lyricsStyle.calmed(reduceMotion), accent: accent,
+                                             seeks: showsButtons, syncs: timing ? track : nil)
+                                    .transition(.opacity)
+                            }
                         }
+                        .overlay(alignment: .bottom) {
+                            if timing { LyricsTimingBar(track: track).transition(.opacity.combined(with: .offset(y: 16))) }
+                        }
+                    } else {
+                        PlainLyrics(lyrics: lyrics, below: shown.below)
                     }
-                    .overlay(alignment: .topTrailing) {
-                        VStack(spacing: 0) {
-                            KaraokeButton()
-                            ShareLyricsButton(track: track, lyrics: lyrics, accent: accent)
-                        }
-                        .offset(x: 8)
+                }
+                .overlay(alignment: .topTrailing) {
+                    VStack(spacing: 0) {
+                        if lyrics.isSynced { KaraokeButton() }
+                        ShareLyricsButton(track: track, lyrics: lyrics, accent: accent)
+                        LyricsMenuButton(track: track, lyrics: found)
                     }
-                } else {
-                    PlainLyrics(lyrics: lyrics)
-                        .overlay(alignment: .topTrailing) {
-                            ShareLyricsButton(track: track, lyrics: lyrics, accent: accent).offset(x: 8)
-                        }
+                    .opacity(showsButtons ? 1 : 0)
+                    .allowsHitTesting(showsButtons)
+                    .offset(x: 8)
                 }
             case .loaded:
-                message(title: "No Lyrics", detail: Text("Lyrics aren't available for this song."))
+                message(title: "No Lyrics", detail: Text("Lyrics aren't available for this song.")).overlay(alignment: .topTrailing) { menu(nil) }
             }
         }
         .frame(maxHeight: .infinity)
-        .task(id: track.id) {
-            if case .loaded = resolved { return }
+        // Again when the listener chose another version.
+        .task(id: model.lyricsID(track)) {
+            if model.knowsLyrics(track) { return }
+            phase = .loading
             do { phase = .loaded(try await model.lyrics(for: track)) } catch is CancellationError {} catch { phase = .failed(error.localizedDescription) }
         }
+        .onDisappear { if model.lyricsTools.timing == track.id { model.lyricsTools.timing = nil } }
     }
 
-    private var resolved: LoadPhase<Lyrics?> {
-        if case .loading = phase, let hit = model.cachedLyrics(track) { return .loaded(hit) }
-        return phase
+    private func menu(_ lyrics: Lyrics?) -> some View {
+        LyricsMenuButton(track: track, lyrics: lyrics)
+            .opacity(showsButtons ? 1 : 0)
+            .allowsHitTesting(showsButtons)
+            .offset(x: 8)
     }
+
+    /// What is known goes first: it moves with the timing the listener sets.
+    private var resolved: LoadPhase<Lyrics?> { model.cachedLyrics(track).map { .loaded($0) } ?? phase }
 
     private func message(title: LocalizedStringKey, detail: Text) -> some View {
         VStack(spacing: 8) {
@@ -81,21 +103,32 @@ struct LyricsPane: View {
 ///   fades in; only later line changes glide.
 private struct SyncedLyrics: View {
     let lyrics: Lyrics
+    /// The translation of each line.
+    let below: [String?]?
     let style: LyricsStyle
     let accent: Color
+    /// A tap on a line plays from there.
+    let seeks: Bool
+    /// Its lyrics are being moved: a tap on a line says that it is sung now instead.
+    let syncs: Track?
     /// Each timed line's index and time, in order, for the clock's lookup.
     private let cues: [LyricCue]
     @Environment(AppModel.self) private var model
+    /// Another device's song: its clock, and seeks go there.
+    @Environment(\.remoteClock) private var remote
     @State private var active: Int?
     /// After the listener scrolls by hand, following the song waits a few seconds.
     @State private var manualScrollAt: Date?
     /// The first line is placed by `onAppear`; its `onChange` must not glide there again during the transition.
     @State private var placedInstantly = false
 
-    init(lyrics: Lyrics, style: LyricsStyle, accent: Color) {
+    init(lyrics: Lyrics, below: [String?]?, style: LyricsStyle, accent: Color, seeks: Bool, syncs: Track?) {
         self.lyrics = lyrics
+        self.below = below
+        self.syncs = syncs
         self.style = style
         self.accent = accent
+        self.seeks = seeks
         cues = lyrics.lines.enumerated().compactMap { i, line in line.time.map { LyricCue(index: i, time: $0) } }
     }
 
@@ -107,12 +140,19 @@ private struct SyncedLyrics: View {
                 LazyVStack(alignment: .leading, spacing: 26) {
                     ForEach(lyrics.lines.indices, id: \.self) { i in
                         let line = lyrics.lines[i]
-                        LyricRow(text: line.text, emphasis: LyricRow.Emphasis(i, active: active),
+                        LyricRow(text: line.text, time: line.time, emphasis: LyricRow.Emphasis(i, active: active),
                                  blur: manualScrollAt == nil ? LyricRow.blur(distance: abs(i - (active ?? 0)), style: style) : 0,
-                                 style: style, accent: accent) {
-                            if let time = line.time { model.player.seek(to: time); setManualScroll(nil) }
+                                 style: style, accent: accent, below: below?[i], syncs: syncs != nil) {
+                            if let time = line.time {
+                                if let syncs {
+                                    model.syncLyrics(syncs, line: time, now: remote?.exactTime ?? model.player.exactTime)
+                                } else if let remote { remote.seek(to: time) } else { model.player.seek(to: time) }
+                                setManualScroll(nil)
+                            }
                         }
                         .equatable()
+                        // Outside `equatable`, so it counts at once; the tap then reaches the view around the lyrics.
+                        .allowsHitTesting(seeks)
                         .id(i)
                     }
                     if let source = lyrics.source {
@@ -136,7 +176,7 @@ private struct SyncedLyrics: View {
             }
             .onAppear {
                 // Read once here, not in `body`: the clock owns the per-tick updates.
-                let start = LyricsClock.line(in: cues, at: model.player.currentTime)
+                let start = LyricsClock.line(in: cues, at: remote?.currentTime ?? model.player.currentTime)
                 var instant = Transaction()
                 instant.disablesAnimations = true
                 withTransaction(instant) {
@@ -177,9 +217,10 @@ private struct LyricsClock: View {
     let cues: [LyricCue]
     @Binding var active: Int?
     @Environment(AppModel.self) private var model
+    @Environment(\.remoteClock) private var remote
 
     var body: some View {
-        let line = Self.line(in: cues, at: model.player.currentTime)
+        let line = Self.line(in: cues, at: remote?.currentTime ?? model.player.currentTime)
         Color.clear
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
@@ -224,10 +265,16 @@ struct LyricRow: View, Equatable {
     }
 
     let text: String
+    /// Not shown, but `seek` goes there: without it in `==`, a row would keep the old place after the lyrics were moved.
+    var time: TimeInterval?
     let emphasis: Emphasis
     let blur: CGFloat
     var style: LyricsStyle = .classic
     var accent: Color = .white
+    /// The line in the listener's language, smaller below it.
+    var below: String?
+    /// A tap says that the line is sung now (the lyrics are being moved).
+    var syncs = false
     /// Smaller, for the preview in Settings.
     var compact = false
     let seek: () -> Void
@@ -245,8 +292,8 @@ struct LyricRow: View, Equatable {
     }
 
     static func == (a: LyricRow, b: LyricRow) -> Bool {
-        a.text == b.text && a.emphasis == b.emphasis && a.blur == b.blur && a.style == b.style && a.accent == b.accent
-            && a.compact == b.compact
+        a.text == b.text && a.time == b.time && a.emphasis == b.emphasis && a.blur == b.blur && a.style == b.style && a.accent == b.accent
+            && a.compact == b.compact && a.below == b.below && a.syncs == b.syncs
     }
 
     private var scale: CGFloat {
@@ -262,11 +309,17 @@ struct LyricRow: View, Equatable {
         let shown = text.isEmpty ? "♪" : text
         let fontSize = compact ? size * 0.68 : size
         Button(action: seek) {
-            Group {
+            VStack(alignment: .leading, spacing: 4) {
                 if style == .wave {
                     WaveWords(text: shown, risen: emphasis != .upcoming, spacing: fontSize * 0.26)
                 } else {
                     Text(shown).multilineTextAlignment(.leading)
+                }
+                if let below {
+                    Text(verbatim: below)
+                        .font(.system(size: fontSize * 0.6, weight: .semibold))
+                        .multilineTextAlignment(.leading)
+                        .opacity(0.85)
                 }
             }
             .font(.system(size: fontSize, weight: .bold))
@@ -284,6 +337,7 @@ struct LyricRow: View, Equatable {
         .animation(.smooth(duration: 0.45), value: blur)
         .onChange(of: emphasis) { _, new in if new == .active { hops += 1 } }
         .accessibilityAddTraits(emphasis == .active ? .isSelected : [])
+        .accessibilityHint(syncs ? Text("Sets this line as the one sung right now") : Text(verbatim: ""))
     }
 }
 
@@ -333,12 +387,17 @@ private struct BounceModifier: ViewModifier {
 
 private struct PlainLyrics: View {
     let lyrics: Lyrics
+    let below: [String?]?
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { _, line in
-                    Text(line.text).font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+                ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { i, line in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(line.text).font(.title3.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+                        if let text = below?[i] { Text(verbatim: text).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.7)) }
+                    }
+                    .accessibilityElement(children: .combine)
                 }
                 if let source = lyrics.source {
                     Text(lyricsCredit(source)).font(.footnote).foregroundStyle(.white.opacity(0.5)).padding(.top, 12)
@@ -401,6 +460,7 @@ struct QueuePane: View {
                             let mix = model.mixes.create(title: title, tracks: tracks)
                             model.show(AppModel.Toast(text: String(localized: "Saved as \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
                         }
+                        EarlierQueuesMenu()
                         // In the menu, not a button beside it: a near miss no longer empties the queue.
                         if !upNext.isEmpty {
                             Button("Clear Queue", systemImage: "xmark.circle", role: .destructive) {
@@ -701,6 +761,7 @@ private struct QueueRow<Handle: Gesture>: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     // Shuffle & Discover put this song in, it isn't from the playlist.
                     if entry.isDiscovery { DiscoveryBadge().foregroundStyle(.white.opacity(0.85)) }
+                    WishBadge(entry: entry.uid)
                     Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 }
             }

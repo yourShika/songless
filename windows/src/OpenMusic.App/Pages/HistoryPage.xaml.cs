@@ -63,12 +63,14 @@ public sealed partial class HistoryPage : Page
         {
             App.Services.Player.PropertyChanged += Player_PropertyChanged;
             App.Services.PlayLog.Changed += ShowClear;
+            App.Services.PlayImports.Changed += ShowClear;
             ShowClear();
         };
         Unloaded += (_, _) =>
         {
             App.Services.Player.PropertyChanged -= Player_PropertyChanged;
             App.Services.PlayLog.Changed -= ShowClear;
+            App.Services.PlayImports.Changed -= ShowClear;
         };
     }
 
@@ -85,7 +87,7 @@ public sealed partial class HistoryPage : Page
     {
         var history = App.Services.Player.RecentlyPlayed.Count > 0;
         _clear.Content = history ? Strings.T("Clear History") : Strings.T("Clear Statistics");
-        _clear.Visibility = history || !App.Services.PlayLog.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+        _clear.Visibility = history || !App.Services.PlayLog.IsEmpty || !App.Services.PlayImports.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Draw()
@@ -154,6 +156,8 @@ public sealed partial class HistoryPage : Page
         ShellPage.Current.ShowNotice(Strings.F("Removed “{0}” from History", what), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 
+    private static async Task PutBackAsync(Task<IReadOnlyList<OpenMusic.Core.Library.ImportedHistory>> imported) => await App.Services.PlayImports.PutBackAsync(await imported);
+
     /// <summary>Clear History: the list only, or the statistics with it (iOS HistoryTab).</summary>
     private async Task AskClearAsync()
     {
@@ -200,11 +204,16 @@ public sealed partial class HistoryPage : Page
         var before = player.RecentlyPlayed.ToList();
         var plays = log.Plays.ToList();
         player.ClearHistory();
+        // Imported listening histories are statistics too.
+        var imports = App.Services.PlayImports;
+        var imported = statistics && !imports.IsEmpty ? imports.AllAsync() : null;
         if (statistics) log.ForgetAll();
+        if (imported is not null) _ = imports.ClearAsync();
         App.Services.Undo.Register(before.Count > 0 ? Strings.T("Clear History") : Strings.T("Clear Statistics"), () =>
         {
             player.MergeHistory(before);
             if (statistics) log.Restore(plays);
+            if (imported is not null) _ = PutBackAsync(imported);
         });
         ShellPage.Current.ShowNotice(before.Count > 0 ? Strings.T("Cleared History") : Strings.T("Cleared Statistics"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
     }

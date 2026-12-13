@@ -169,6 +169,8 @@ public struct PlayerSnapshot: Codable, Sendable, Equatable {
     public var originalOrder: [UUID]?
     public var recentlyPlayed: [PlayedTrack]
     public var savedAt: Date
+    /// The queue was started, or got songs, in a Private Session; only written then.
+    public var isPrivate: Bool?
 
     public init(
         queue: [QueueEntry],
@@ -179,7 +181,8 @@ public struct PlayerSnapshot: Codable, Sendable, Equatable {
         repeatMode: RepeatMode,
         originalOrder: [UUID]?,
         recentlyPlayed: [PlayedTrack],
-        savedAt: Date
+        savedAt: Date,
+        isPrivate: Bool? = nil
     ) {
         self.version = Self.currentVersion
         self.queue = queue
@@ -191,6 +194,7 @@ public struct PlayerSnapshot: Codable, Sendable, Equatable {
         self.originalOrder = originalOrder
         self.recentlyPlayed = recentlyPlayed
         self.savedAt = savedAt
+        self.isPrivate = isPrivate
     }
 }
 

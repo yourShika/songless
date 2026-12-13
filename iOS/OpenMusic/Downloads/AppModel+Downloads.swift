@@ -39,6 +39,7 @@ extension AppModel {
     func startDownloads() {
         // Songs added to a kept Songless playlist (here or on another device) download too.
         mixes.onSaved = { [weak self] in
+            if let self { self.systemSearch.refreshSoon(self) }
             guard let self, self.downloads.kept.contains(where: { $0.mix != nil }) else { return }
             self.downloads.syncKept(force: true)
         }
@@ -50,7 +51,7 @@ extension AppModel {
             },
             lyrics: { [weak self] track in
                 guard let self else { return nil }
-                do { return .some(try await self.lyrics(for: track)) } catch { return nil }
+                do { return .some(try await self.foundLyrics(for: track, heard: false).lyrics) } catch { return nil }
             },
             canvas: { [weak self] track in
                 if case .file(let url)? = await self?.canvas(for: track) { return url }
@@ -62,6 +63,7 @@ extension AppModel {
                 self?.show(Toast(text: text, symbol: "exclamationmark.triangle.fill"), seconds: 4)
             }
         ))
+        downloads.smart.start(center: downloads, model: self)
     }
 
     /// The audio to save for a song: its own (YouTube Music, SoundCloud), or its YouTube Music copy (Spotify, whose
@@ -90,7 +92,8 @@ extension AppModel {
         case .spotify:
             break
         }
-        guard let youtube, let match = await youtube.matchSong(track) else {
+        // Not found because YouTube couldn't be asked: that error, and the song is tried again sooner.
+        guard let youtube, let match = try await youtube.findSong(track) else {
             throw ProviderError.unplayable(String(localized: "No YouTube Music copy of this song was found.", bundle: .app))
         }
         let source = DownloadCenter.original(of: match).1 ?? match
@@ -98,7 +101,7 @@ extension AppModel {
     }
 
     /// Every liked song of every signed-in service, page by page (at most 50 pages each).
-    private func allLikedSongs() async -> [Track] {
+    func allLikedSongs() async -> [Track] {
         var all: [Track] = []
         for provider in libraryProviders where provider.capabilities.contains(.like) {
             // The hearts' index just read them.
@@ -183,6 +186,9 @@ struct CollectionDownloadRow: View {
         let playable = tracks.filter(\.isPlayable)
         let row = CollectionDownloads(playable.map(downloads.standing), isPartial: isPartial, total: total)
         let done = row.done
+        // Smart Downloads may take these away again.
+        let smartIDs = Set(downloads.smart.record.songs)
+        let smart = smartIDs.isEmpty ? [] : playable.filter { smartIDs.contains(DownloadCenter.songID($0)) }
         if !playable.isEmpty {
           VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
@@ -223,6 +229,24 @@ struct CollectionDownloadRow: View {
                 }
             }
             .font(.subheadline.weight(.semibold))
+            if !smart.isEmpty {
+                HStack(spacing: 8) {
+                    Label(smart.count == 1 ? String(localized: "1 song is a smart download and may be removed again", bundle: .app)
+                                           : String(localized: "\(smart.count) songs are smart downloads and may be removed again", bundle: .app),
+                          systemImage: "sparkles")
+                        .foregroundStyle(.secondaryText)
+                    Spacer()
+                    Button("Keep Download") {
+                        downloads.smart.claim(smart)
+                        let what = smart.count == 1 ? smart[0].displayTitle : String(localized: "\(smart.count) songs", bundle: .app)
+                        model.show(AppModel.Toast(text: String(localized: "“\(what)” stays downloaded", bundle: .app), symbol: "arrow.down.circle.fill"))
+                    }
+                        .fontWeight(.semibold)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .font(.subheadline)
+            }
             if row.failed > 0 {
                 HStack(spacing: 8) {
                     Label(row.failed == 1 ? String(localized: "1 song couldn't be downloaded", bundle: .app)
@@ -288,6 +312,12 @@ struct DownloadMenuItem: View {
     var body: some View {
         let downloads = model.downloads
         if downloads.isDownloaded(track) {
+            if downloads.smart.isSmart(track) {
+                Button("Keep Download", systemImage: "arrow.down.circle") {
+                    downloads.smart.claim([track])
+                    model.show(AppModel.Toast(text: String(localized: "“\(track.displayTitle)” stays downloaded", bundle: .app), symbol: "arrow.down.circle.fill"))
+                }
+            }
             Button("Remove Download", systemImage: "trash", role: .destructive) { downloads.remove(track) }
         } else {
             switch downloads.phase(track) {

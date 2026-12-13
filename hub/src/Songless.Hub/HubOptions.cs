@@ -38,6 +38,17 @@ public sealed class HubOptions
     /// <summary>Advertise <c>_songless._tcp</c> over mDNS.</summary>
     public bool Mdns { get; set; } = true;
 
+    /// <summary>Devices that can't serve a page themselves (the iPhone) may open a party on this hub: guests in the same
+    /// network wish for songs on a page it serves, on <see cref="PartyPort"/>, while the party runs.</summary>
+    public bool Party { get; set; } = true;
+
+    /// <summary>The hub runs in a container: the addresses it sees are the container's, so a party's page names only the one in
+    /// <see cref="PublicUrl"/>, when there is one.</summary>
+    public bool InContainer { get; set; }
+
+    /// <summary>The port of a party's page; taken, the next few are tried.</summary>
+    public int PartyPort { get; set; } = Songless.Hub.Party.PartyServer.DefaultPort;
+
     /// <summary>When no device is paired yet, keep a pairing code ready and log it.</summary>
     public bool PairingCodeWhenEmpty { get; set; } = true;
 
@@ -55,6 +66,9 @@ public sealed class HubOptions
 
     /// <summary>The machine's LAN addresses, the likeliest first. Tests name them themselves (also for a hub bound to loopback).</summary>
     internal Func<IReadOnlyList<IPAddress>>? LocalAddresses { get; set; }
+
+    /// <summary>Tests: a party's page only on this machine.</summary>
+    internal bool PartyOnLoopback { get; set; }
 
     /// <summary>The clock. Tests swap it.</summary>
     public TimeProvider TimeProvider { get; set; } = TimeProvider.System;

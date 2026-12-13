@@ -1,5 +1,6 @@
 import OpenMusicCore
 import Observation
+import SonglessHubKit
 import SoundCloudKit
 import SpotifyKit
 import SwiftUI
@@ -26,6 +27,10 @@ enum Route: Hashable {
     case downloads
     /// Library › Stats & Recap (also from History).
     case stats
+    /// Your Mix, Finds and Release Radar (Home).
+    case yourMix, finds, releaseRadar
+    /// A song's other versions, opened from a Songless playlist or not.
+    case versions(Track, mix: UUID?)
 }
 
 enum NowPlayingMode: Hashable {
@@ -55,8 +60,26 @@ final class AppModel {
     let downloads = DownloadCenter()
     /// Every play, for Stats and the yearly Recap (sample-data runs keep none).
     let playLog: PlayLog
+    /// Listening histories from other services, counted in Stats and Recap.
+    let playImports: PlayImports
     /// Private Session: no History, Stats or Discord status for a while.
     let privateSession = PrivateSession()
+    /// Everything small that is the same on every device (`AppModel+SharedRecords.swift`).
+    let sharedRecords: SharedRecordStore
+    /// Folders in Library and pinned service playlists.
+    let folders: PlaylistFolders
+    /// Continue Listening, Your Mix, Finds, Release Radar, and what isn't to be suggested.
+    let suggestions: SuggestionCenter
+
+    /// Smart and linked playlists, and Library's sheets for them (Lists/PlaylistLists.swift).
+    @ObservationIgnored private(set) lazy var lists = PlaylistLists(model: self)
+
+    /// Tempo, start and end, Canvas and equalizer on every device (`AppModel+Sharing.swift`).
+    @ObservationIgnored let sharing = SettingSharing()
+    /// The weekly backup into a folder (Settings › Backup).
+    let autoBackup = AutoBackup()
+    let autoMode = AutoMode()
+    let systemSearch = SystemSearch()
     /// Saved files that couldn't be read at launch (the playlists, the play log, the queue and History, the downloads
     /// index): each was set aside and its last good version used (`SafeJSONFile`). RootView's alert says so once.
     /// Windows: ShellPage.Files.cs.
@@ -99,6 +122,8 @@ final class AppModel {
     var isNowPlayingPresented = false
     var nowPlayingMode: NowPlayingMode = .artwork
     var isSettingsPresented = false
+    /// Stream Info (the playing song's menu): on Now Playing while that is open, else on the root.
+    var isStreamInfoPresented = false
     var settingsPath: [SettingsRoute] = []
     /// Settings was asked for under a full-screen cover or What's New (`openSettings`).
     @ObservationIgnored private var settingsAfterCover = false
@@ -168,6 +193,12 @@ final class AppModel {
     var songSelection: SongSelection?
     /// The "Convert Playlist" sheet's source.
     var convertRequest: ConvertRequest?
+    /// Playlists in and out as files, text and screenshots.
+    let transfer = PlaylistTransfer()
+    /// The song for Share as Picture.
+    var cardTrack: Track?
+    /// The song, album or playlist whose links for all services show (`ShareLinksHost`).
+    var linksItem: MediaItem?
     /// Bumped when sign-in state changes, so library pages reload.
     var refreshTick = 0
 
@@ -179,10 +210,14 @@ final class AppModel {
     private var likeAnswers: [String: (liked: Bool, date: Date)] = [:]
     /// See `hasNoLyrics`.
     private(set) var tracksWithoutLyrics: Set<String> = []
+    /// The listener's own timing and version of lyrics, what is kept of them, and their translation.
+    let lyricsTools: LyricsTools
     /// Like state the provider answered for this session, so Now Playing asks once per track.
     @ObservationIgnored private var likeChecked: Set<String> = []
     /// Lyrics by track id (nil: the song has none), most recent 60.
     @ObservationIgnored private var lyricsCache = LRUCache<String, Lyrics?>(limit: 60)
+    /// Those of `lyricsCache` shown because the service couldn't be reached: they are asked for again.
+    @ObservationIgnored private var lyricsStandIns: Set<String> = []
     @ObservationIgnored private var lyricsInflight: [String: LyricsRequest] = [:]
     @ObservationIgnored private var memoryWarning: NSObjectProtocol?
 
@@ -198,7 +233,7 @@ final class AppModel {
 
     /// A file that couldn't be read at launch, and what it holds.
     struct FileProblem: Identifiable {
-        enum Kind { case playlists, stats, history, downloads }
+        enum Kind { case playlists, stats, history, downloads, shared, earlierQueues, tempos, trims, imports }
         let id = UUID()
         let kind: Kind
         let problem: SafeJSONFile.Problem
@@ -210,6 +245,11 @@ final class AppModel {
             case .stats: String(localized: "Stats", bundle: .app)
             case .history: String(localized: "History", bundle: .app)
             case .downloads: String(localized: "Downloads", bundle: .app)
+            case .shared: String(localized: "Library", bundle: .app)
+            case .earlierQueues: String(localized: "Earlier Queues", bundle: .app)
+            case .tempos: String(localized: "Tempo & Pitch", bundle: .app)
+            case .trims: String(localized: "Start and End", bundle: .app)
+            case .imports: String(localized: "Imported Listening History", bundle: .app)
             }
             if problem.wasMissing {
                 return String(localized: "\(label): the file was missing. Songless went back to the last good copy.", bundle: .app)
@@ -254,6 +294,7 @@ final class AppModel {
         }
         for provider in providers { player.register(provider) }
         playLog = PlayLog(file: options.mock || options.demo ? nil : PlayLog.defaultURL)
+        playImports = PlayImports(file: options.mock || options.demo ? nil : PlayImports.defaultURL)
         // Sample-data runs keep their queue and settings apart, so a real launch never restores a mock song.
         let store = options.mock
             ? QueueStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("openmusic-mock-queue.json"))
@@ -261,6 +302,10 @@ final class AppModel {
         let settings = options.mock ? PlaybackSettings(defaults: UserDefaults(suiteName: "medley.mock") ?? .standard) : PlaybackSettings()
         playback = PlaybackSystem(player: player, settings: settings, store: store)
         mixes = MixStore(url: options.mock ? nil : MixStore.defaultURL)
+        sharedRecords = SharedRecordStore(directory: options.mock ? nil : SharedRecordStore.defaultDirectory, files: SafeRecordFiles())
+        folders = PlaylistFolders(sharedRecords)
+        suggestions = SuggestionCenter(sharedRecords)
+        lyricsTools = LyricsTools(directory: options.mock || options.demo ? nil : LyricsTools.defaultDirectory)
         recentSearches = options.demo ? ["Olivia Rodrigo", "Tate McRae", "the cure"] : options.mock
             ? ["Mara Vale", "Glass Harbor", "Night drive"]
             : UserDefaults.standard.stringArray(forKey: Keys.recentSearches) ?? []
@@ -270,26 +315,39 @@ final class AppModel {
         }
         installStandIns()
         installDownloads()
+        installSharedRecords()
+        suggestions.attach(to: self)
+        lists.install()
+        // Read when Stats asks for them, not at launch.
+        playImports.onProblem = { [weak self] in self?.report([FileProblem(kind: .imports, problem: $0)]) }
     }
 
     /// The stores' launch problems, logged and kept for RootView's alert (not in screenshot runs).
-    private func collectFileProblems() async {
+    private func collectFileProblems(_ playerExtras: [FileProblem]) async {
         var problems: [FileProblem] = []
         if let problem = mixes.loadProblem { problems.append(FileProblem(kind: .playlists, problem: problem)) }
         if let problem = playLog.loadProblem { problems.append(FileProblem(kind: .stats, problem: problem)) }
         if let problem = await playback.persistence.store.loadProblem { problems.append(FileProblem(kind: .history, problem: problem)) }
         if let problem = DownloadStore.shared.loadProblem { problems.append(FileProblem(kind: .downloads, problem: problem)) }
+        problems += sharedRecords.fileProblems.map { FileProblem(kind: .shared, problem: $0) }
+        problems += playerExtras
+        report(problems)
+    }
+
+    private func report(_ problems: [FileProblem]) {
         for item in problems {
             let problem = item.problem
             diag("files", "\(problem.file) couldn't be read in full (\(problem.error)); set aside: \(problem.brokenCopy ?? (problem.wasMissing ? "nothing, it was missing" : "nothing, left as it is")); from the .bak: \(problem.fromBackup)")
         }
-        if !options.isSnapshot { fileProblems = problems }
+        if !options.isSnapshot { fileProblems += problems }
     }
 
     /// Low memory: pages and lyrics reload on demand.
     func dropCaches() {
         cache.removeAll()
         lyricsCache.removeAll()
+        lyricsStandIns = []
+        lyricsTools.forgetIndex()
     }
 
     private enum Keys {
@@ -311,23 +369,35 @@ final class AppModel {
         // iOS volume is the system volume (buttons, Control Center, MPVolumeView); the player stays at full.
         playback.settings.volume = 1
         if options.mock { await playback.persistence.store.clear() }
+        // Before anything can play: what starts in a Private Session is private from its first song on.
+        player.isPrivate = privateSession.isOn
+        TracklistStore.shared.isPrivate = { [weak self] in self?.player.isPrivate == true }
+        privateSession.onChange = { [weak self] in
+            guard let self else { return }
+            self.player.isPrivate = self.privateSession.isOn
+            self.hub?.sync.privacyChanged()
+            self.discord?.privacyChanged()
+            if self.privateSession.isOn { self.hideFromSearch() } else {
+                self.lyricsTools.dropUnsaved()
+                if !self.player.isPrivate { TracklistStore.shared.dropPrivate() }
+            }
+        }
+        let extraProblems = await startPlayerExtras()
         await playback.start()
-        await collectFileProblems()
+        await collectFileProblems(extraProblems)
         // The lock screen and Control Center heart follow every track change, not only Now Playing.
         _ = player.addChangeHandler { [weak self] change in
             if change == .track { self?.currentTrackChanged() }
         }
         // Stats count every play from now on, starting with what History already holds.
         let log = playLog
-        player.onTrackPlayed = { log.record($0) }
-        log.merge(player.recentlyPlayed)
-        player.isPrivate = privateSession.isOn
-        privateSession.onChange = { [weak self] in
-            guard let self else { return }
-            self.player.isPrivate = self.privateSession.isOn
-            self.discord?.privacyChanged()
+        player.onTrackPlayed = { [weak self] played in
+            log.record(played)
+            self?.shareMeasurements(of: played.track)
         }
+        log.merge(player.recentlyPlayed)
         await resumeSessions()
+        playerIsReady()
         // All at once: one slow service doesn't hold up the others.
         let checks = providers.map { provider in Task { await provider.restoreSession() } }
         for check in checks { await check.value }
@@ -347,14 +417,32 @@ final class AppModel {
         let queued = pendingURLs
         pendingURLs = []
         for url in queued { handle(url: url) }
+        autoBackup.runIfDue(self)
         await refreshLibraryState(atLaunch: true)
         backfillSpotifyHistory()
         startDownloads()
+        lists.start()
         replaceLyricCanvases()
         restoreFoundUpdate()
-        showWhatsNew(usedBefore: usedBefore)
-        Task { await checkForUpdate() }
-        noteSignInCheck()
+        suggestions.startDay()
+        // Siri can start Songless without a window: what is said once waits until somebody can see it.
+        launchNotes = { [weak self] in
+            guard let self else { return }
+            showWhatsNew(usedBefore: usedBefore)
+            Task { await self.checkForUpdate() }
+            noteSignInCheck()
+        }
+        if UIApplication.shared.applicationState == .active { tellLaunchNotes() }
+    }
+
+    /// What `launch()` has to say to the listener, until it was said.
+    @ObservationIgnored private var launchNotes: (() -> Void)?
+
+    /// Songless is in front (the end of the launch, or `RootView` when it comes later).
+    func tellLaunchNotes() {
+        let notes = launchNotes
+        launchNotes = nil
+        notes?()
     }
 
     /// Once per run: YouTube didn't confirm the saved sign-in at launch. It stays; its page in Settings has Check Again.
@@ -413,21 +501,22 @@ final class AppModel {
         tab = .home
     }
 
-    /// Opens Settings at `path`. Now Playing (or What's New) closes first, and Settings comes once it, or the first
-    /// run, has really gone: a sheet asked for under another never shows.
+    /// Opens Settings at `path`. What is in front (Now Playing, Auto Mode, What's New) closes first, and Settings comes
+    /// once it, or what the listener is in the middle of, has really gone: a sheet asked for under another never shows.
     func openSettings(_ path: [SettingsRoute]) {
         settingsPath = path
-        guard isNowPlayingPresented || firstRun != nil || whatsNew != nil else {
+        // Already open (with a sheet of its own, perhaps): only the page changes.
+        guard !isSettingsPresented, isCovered || isCoverInUse else {
             isSettingsPresented = true
             return
         }
         settingsAfterCover = true
-        isNowPlayingPresented = false
-        whatsNew = nil
-        // Should the cover go without a word.
+        // A full-screen cover says when it has gone (`coverDismissed`), the two seconds are only in case; a sheet doesn't.
+        let pause: Duration = isNowPlayingPresented || autoMode.isPresented || firstRun != nil ? .seconds(2) : .milliseconds(700)
+        closeCovers()
         Task {
-            try? await Task.sleep(for: .seconds(2))
-            if !isNowPlayingPresented, firstRun == nil { coverDismissed() }
+            repeat { try? await Task.sleep(for: pause) } while settingsAfterCover && (isCovered || isCoverInUse)
+            coverDismissed()
         }
     }
 
@@ -467,6 +556,10 @@ final class AppModel {
     /// Pushes a page on the current tab. From Now Playing, closes it first.
     func open(_ route: Route) {
         if isNowPlayingPresented { isNowPlayingPresented = false }
+        leaveAutoMode()
+        // They would come up again over the page.
+        if isStreamInfoPresented { isStreamInfoPresented = false }
+        if cardTrack != nil { cardTrack = nil }
         paths[tab, default: []].append(route)
     }
 
@@ -509,8 +602,7 @@ final class AppModel {
                 case .track(_, let id):
                     let track = try await withLoadingHint(ticket) { try await provider.track(id: id) }
                     guard isCurrent(ticket) else { return }
-                    play([track], from: nil)
-                    show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
+                    playLinked(track)
                 case .album(let service, let id):
                     open(.album(Album(providerID: id, provider: service, title: "")))
                 case .playlist(let service, let id):
@@ -522,8 +614,7 @@ final class AppModel {
                     let item = try await withLoadingHint(ticket) { try await soundcloud.resolve(link: url) }
                     if case .track(let track) = item {
                         guard isCurrent(ticket) else { return }
-                        play([track], from: nil)
-                        show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
+                        playLinked(track)
                     } else {
                         open(item: item)
                     }
@@ -534,6 +625,13 @@ final class AppModel {
                 if isCurrent(ticket) { report(error) }
             }
         }
+    }
+
+    /// Plays a link's song and says so, unless that replaced a queue that can be taken back.
+    private func playLinked(_ track: Track) {
+        let before = toast?.id
+        play([track], from: nil)
+        say(CommandAnswer(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"), since: before)
     }
 
     /// "Go to Album" / "Go to Artist" for a track, filling in links the list left out.
@@ -575,38 +673,19 @@ final class AppModel {
     /// `openmusic://` links. Extension handlers get the first look. Links that arrive before
     /// `launch()` installed the handlers (a cold start from a link) wait for it.
     func handle(url: URL) {
-        guard isLaunched else {
+        // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, sleep?minutes=30 and the others
+        // (`SonglessCommand`, AppModel+Commands.swift). They only need the player and the saved sign-ins.
+        let command = SonglessCommand.parse(url)
+        guard isLaunched || (command != nil && isReadyToPlay) else {
             if pendingURLs.count < 8 { pendingURLs.append(url) }
             diag("links", "URL queued until launch finishes")
             return
         }
-        // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, pause, toggle, next, previous,
-        // like, and songless://playlist?name=<a Songless playlist> (shuffle=1 to shuffle).
-        if url.scheme == "songless" || url.scheme == "openmusic", let command = url.host() {
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            switch command {
-            case "play": return player.resume()
-            case "pause": return player.pause()
-            case "toggle", "playpause": return player.togglePlayPause()
-            case "next": return player.next()
-            case "previous", "back": return player.previous()
-            case "like":
-                if let track = player.current, !isLiked(track) { toggleLike(track) }
-                return
-            case "playlist":
-                let name = items.first { $0.name == "name" }?.value ?? ""
-                let shuffle = items.contains { $0.name == "shuffle" && $0.value == "1" }
-                if let mix = mixes.mixes.first(where: { $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame })
-                    ?? mixes.mixes.first(where: { $0.title.localizedCaseInsensitiveContains(name) && !name.isEmpty }) {
-                    play(mix, shuffled: shuffle)
-                } else {
-                    show(Toast(text: String(localized: "No Songless playlist called “\(name)”", bundle: .app), symbol: "music.note.list"))
-                }
-                return
-            default:
-                break
-            }
-        }
+        // A playlist file opened in Files or a messenger.
+        if url.isFileURL { return transfer.open(url, in: self) }
+        if let command, handle(command) { return }
+        // Share Links' songless:// link plays what it's about.
+        if let shared = ShareLinks.play(in: url), let link = ServiceLink.find(in: shared.page) { return play(link: link, words: shared.words) }
         // songless://open?url=<a Spotify, YouTube or SoundCloud link> (a Shortcut in the share sheet can send links here).
         if url.host() == "open", let shared = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
            let link = ServiceLink.find(in: shared) {
@@ -615,8 +694,24 @@ final class AppModel {
         for handler in extensions.urlHandlers where handler(url) { return }
     }
 
-    @ObservationIgnored private var isLaunched = false
+    @ObservationIgnored private(set) var isLaunched = false
     @ObservationIgnored private var pendingURLs: [URL] = []
+    /// The queue is back and the saved sign-ins are in place: songs can play, though the services weren't asked yet.
+    @ObservationIgnored private(set) var isReadyToPlay = false
+    /// Siri actions that came before that (`readyToPlay`).
+    @ObservationIgnored var waitingForPlayer: [CheckedContinuation<Void, Never>] = []
+    /// The one launch, also when Siri started the app in the background first (`launchOnce`).
+    @ObservationIgnored var launching: Task<Void, Never>?
+
+    /// Songs can play now: the commands that came meanwhile run, the other links wait for the rest of the launch.
+    private func playerIsReady() {
+        isReadyToPlay = true
+        for waiting in waitingForPlayer { waiting.resume() }
+        waitingForPlayer = []
+        let commands = pendingURLs.filter { SonglessCommand.parse($0) != nil }
+        pendingURLs.removeAll(where: commands.contains)
+        for url in commands { handle(url: url) }
+    }
 
     // MARK: Playback
 
@@ -626,6 +721,7 @@ final class AppModel {
         guard !tracks.isEmpty else { return }
         playGeneration += 1
         hideLoadingHint()
+        donate(context)
         player.play(tracks, startAt: index, shuffled: PlayStart.shuffle(asked: shuffled, index: index, count: tracks.count), from: context)
     }
 
@@ -715,6 +811,13 @@ final class AppModel {
             return
         }
         play(loaded, startAt: index, shuffled: shuffled, from: context)
+        await appendPlaylistPages(after: loaded, continuation: continuation, playlist: playlist)
+    }
+
+    /// The later pages of a playlist whose loaded part just started, while it is still what plays.
+    func appendPlaylistPages(after loaded: [Track], continuation: String, playlist: Playlist) async {
+        guard let provider = provider(playlist.provider) else { return }
+        let context = PlaybackContext.playlist(playlist)
         let generation = playGeneration, queue = player.queueGeneration
         var seen = Set(loaded.map(\.id))
         var token: String? = continuation
@@ -743,6 +846,12 @@ final class AppModel {
     func playLibrary(_ loaded: [Track], startAt index: Int? = nil, kind: LibraryKind, context: PlaybackContext,
                      continuations: [ProviderID: String], pagesDone: [ProviderID: Int], only: ProviderID?, maxPages: Int) async {
         play(loaded, startAt: index, from: context)
+        await appendLibraryPages(after: loaded, kind: kind, context: context, continuations: continuations, pagesDone: pagesDone, only: only, maxPages: maxPages)
+    }
+
+    /// The later pages of a Library list whose loaded part just started (`playLibrary`).
+    func appendLibraryPages(after loaded: [Track], kind: LibraryKind, context: PlaybackContext, continuations: [ProviderID: String],
+                            pagesDone: [ProviderID: Int] = [:], only: ProviderID? = nil, maxPages: Int) async {
         let generation = playGeneration, queue = player.queueGeneration
         var seen = Set(loaded.map(\.id))
         let order = ProviderID.allCases.filter { id in continuations[id] != nil && (only == nil || only == id) }
@@ -829,7 +938,8 @@ final class AppModel {
             do {
                 let tracks = try await withLoadingHint(ticket) { try await provider.radio(seed: track) }
                 guard isCurrent(ticket) else { return }
-                play([track] + tracks.filter { $0.id != track.id },
+                let blocks = suggestions.blocks
+                play([track] + tracks.filter { $0.id != track.id && !blocks.blocks($0) },
                      from: .radio(title: track.title, seedID: track.providerID, provider: track.provider))
             } catch {
                 if isCurrent(ticket) { report(error) }
@@ -844,7 +954,8 @@ final class AppModel {
             do {
                 let tracks = try await withLoadingHint(ticket) { try await provider.radio(seedID: seedID) }
                 guard isCurrent(ticket) else { return }
-                play(tracks, from: .radio(title: title, seedID: seedID, provider: id))
+                let blocks = suggestions.blocks, wanted = tracks.filter { !blocks.blocks($0) }
+                play(wanted.isEmpty ? tracks : wanted, from: .radio(title: title, seedID: seedID, provider: id))
             } catch {
                 if isCurrent(ticket) { report(error) }
             }
@@ -877,6 +988,7 @@ final class AppModel {
         do {
             try await provider.add(tracks, toPlaylist: playlist.providerID)
             lastPlaylist = .service(playlist.id)
+            suggestions.added(tracks)
             cache.invalidate(prefix: "playlist:\(playlist.id)")
             show(Toast(text: tracks.count == 1 ? String(localized: "Added to \(playlist.title)", bundle: .app)
                                                : String(localized: "Added \(tracks.count) songs to \(playlist.title)", bundle: .app),
@@ -968,9 +1080,14 @@ final class AppModel {
         let gone = mix.places(of: tracks)
         guard !gone.isEmpty else { return }
         mixes.remove(at: IndexSet(gone.map(\.offset)), from: id)
+        // A smart playlist doesn't find them again.
+        let takeBack = lists.smart.leaveOut(tracks.map(\.id), of: id)
         let mixes = mixes
         show(Toast(text: String(localized: "Removed from \(mix.title)", bundle: .app), symbol: "minus.circle",
-                   undo: { mixes.putBack(gone, in: id) }))
+                   undo: {
+                       takeBack()
+                       mixes.putBack(gone, in: id)
+                   }))
     }
 
     /// Adds a song, or everything behind an album, playlist or artist, to one of the listener's own playlists.
@@ -985,6 +1102,7 @@ final class AppModel {
         guard !tracks.isEmpty, let mix = mixes.mix(id) else { return }
         lastPlaylist = .mix(id)
         let added = mixes.add(tracks.map(\.chosen), to: id)
+        suggestions.added(tracks)
         if added == 0 {
             show(Toast(text: tracks.count == 1 ? String(localized: "Already in \(mix.title)", bundle: .app)
                                 : String(localized: "Already all in \(mix.title)", bundle: .app), symbol: "checkmark.circle"))
@@ -1036,6 +1154,7 @@ final class AppModel {
             }
             tracks = tracks.map(\.chosen)
             let mix = mixes.create(title: title, tracks: tracks)
+            suggestions.added(tracks)
             if !tracks.isEmpty { lastPlaylist = .mix(mix.id) }
             show(Toast(text: tracks.isEmpty ? String(localized: "Created \(mix.title)", bundle: .app)
                                 : String(localized: "Added to \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
@@ -1167,23 +1286,27 @@ final class AppModel {
         return provider.isSignedIn && provider.capabilities.contains(.like)
     }
 
-    func toggleLike(_ playing: Track) {
+    /// The heart changes at once. The task ends with the service's answer: nil, or what went wrong (a toast said it already).
+    @discardableResult
+    func toggleLike(_ playing: Track) -> Task<(any Error)?, Never>? {
         let track = playing.chosen
-        guard canLike(track), let provider = provider(track.provider) else { return }
+        guard canLike(track), let provider = provider(track.provider) else { return nil }
         let liked = !isLiked(track)
         likeAnswers[track.id] = (liked, Date())
         syncLikeCommand()
-        Task {
+        return Task {
             do {
                 try await provider.setLiked(track, liked: liked)
                 noteLibraryEdit(.track(track), added: liked)
                 likedSongs.note(track, liked: liked)
                 // Download Liked Songs: a new like is saved too.
                 if liked, downloads.downloadLiked { downloads.download([playing], liked: true) }
+                return nil
             } catch {
                 likeAnswers[track.id] = (!liked, Date())
                 syncLikeCommand()
                 report(error)
+                return error
             }
         }
     }
@@ -1199,6 +1322,8 @@ final class AppModel {
             playback.nowPlaying.onLike = nil
         }
         playback.nowPlaying.isCurrentTrackLiked = likeable && (track.map(isLiked) ?? false)
+        // The other devices on the hub show the heart too.
+        hub?.schedulePublish()
     }
 
     @ObservationIgnored private var likeLookup: Task<Void, Never>?
@@ -1366,14 +1491,19 @@ final class AppModel {
         guard let provider = provider(id) else { return }
         Task {
             // `trySignOut` deletes the saved sign-in first and throws (staying signed in) if that fails.
-            do { try await provider.trySignOut() } catch { report(error) }
+            do {
+                try await provider.trySignOut()
+                signedOutInSearch(id)
+            } catch { report(error) }
             await refreshLibraryState()
+            systemSearch.refreshSoon(self, after: .seconds(1))
         }
     }
 
     func signInFinished() {
         signInProvider = nil
         Task { await refreshLibraryState() }
+        systemSearch.refreshSoon(self)
     }
 
     // MARK: Search
@@ -1469,22 +1599,46 @@ final class AppModel {
 
     // MARK: Lyrics
 
-    func cachedLyrics(_ track: Track) -> Lyrics?? { lyricsCache.peek(track.id) }
+    /// What is known of the lyrics Songless finds by itself, or of the version the listener chose (`key`), as their
+    /// source times them. What is shown is `cachedLyrics` (AppModel+Lyrics.swift).
+    func peekLyrics(_ key: String) -> Lyrics?? { lyricsCache.peek(key) }
+
+    /// The same, unless they only stand in for an answer that didn't come.
+    func settledLyrics(_ key: String) -> Lyrics?? { lyricsStandIns.contains(key) ? nil : lyricsCache.value(for: key) }
+
+    func rememberLyrics(_ answer: LyricsLookup.Answer, for key: String) {
+        lyricsCache.set(answer.lyrics, for: key)
+        if answer.isStandIn { lyricsStandIns.insert(key) } else { lyricsStandIns.remove(key) }
+    }
 
     #if DEBUG
     /// `PerfSelfTest` gives a song realistic (long) lyrics.
     func seedLyricsForTesting(_ lyrics: Lyrics?, for track: Track) { lyricsCache.set(lyrics, for: track.id) }
     #endif
 
-    func lyrics(for track: Track) async throws -> Lyrics? {
-        if let hit = lyricsCache.value(for: track.id) { return hit }
+    /// The lyrics Songless finds by itself, as their source times them. `heard` false: for a download, so they aren't kept
+    /// among the songs listened to, and nothing stands in for them.
+    func foundLyrics(for track: Track, heard: Bool = true) async throws -> LyricsLookup.Answer {
+        if let hit = settledLyrics(track.id) { return .init(hit) }
         // Saved with a download: works offline and needs no lookup.
         if let saved = downloads.song(track), saved.lyricsSaved {
-            lyricsCache.set(saved.lyrics, for: track.id)
-            if saved.lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(track.id) } else { tracksWithoutLyrics.remove(track.id) }
-            return saved.lyrics
+            return noteLyrics(.init(saved.lyrics), for: track)
         }
-        guard let provider = provider(track.provider), provider.capabilities.contains(.lyrics) else { return nil }
+        let renews = heard && !player.isPrivate
+        guard let provider = provider(track.provider), provider.capabilities.contains(.lyrics) else {
+            guard let kept = await lyricsTools.library.usable(track.id, choice: nil, renews: renews) else { return .init(nil) }
+            return noteLyrics(.init(kept), for: track)
+        }
+        // Heard here before: kept on this iPhone. Else the service, and kept ones again when it can't be reached.
+        let answer = try await LyricsLookup.found(track.id, in: lyricsTools.library, renews: renews, standsIn: heard) {
+            let lyrics = try await askForLyrics(track, provider)
+            if heard { keepLyrics(lyrics, of: track) }
+            return lyrics
+        }
+        return noteLyrics(answer, for: track)
+    }
+
+    private func askForLyrics(_ track: Track, _ provider: any MusicProvider) async throws -> Lyrics? {
         // One request per song: the pane opening while Now Playing's prefetch runs waits for that one. The request
         // is cancelled once every caller waiting on it is cancelled (skipping songs quickly), so abandoned songs
         // don't keep fetching.
@@ -1501,19 +1655,19 @@ final class AppModel {
             request.waiters -= 1
             if request.waiters == 0, lyricsInflight[id] === request { lyricsInflight[id] = nil }
         }
-        let lyrics = try await withTaskCancellationHandler {
+        return try await withTaskCancellationHandler {
             try await request.task.value
         } onCancel: {
             Task { @MainActor in request.waiterCancelled() }
         }
-        lyricsCache.set(lyrics, for: id)
-        // Observed by Now Playing's lyrics button (crossed out when a song has none).
-        if lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(id) } else { tracksWithoutLyrics.remove(id) }
-        return lyrics
     }
 
-    /// Songs whose lyrics were looked up and the service has none. A failed lookup (no network) doesn't count.
-    func hasNoLyrics(_ track: Track) -> Bool { tracksWithoutLyrics.contains(track.id) }
+    private func noteLyrics(_ answer: LyricsLookup.Answer, for track: Track) -> LyricsLookup.Answer {
+        rememberLyrics(answer, for: track.id)
+        // Observed by Now Playing's lyrics button (crossed out when a song has none).
+        if answer.lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(track.id) } else { tracksWithoutLyrics.remove(track.id) }
+        return answer
+    }
 
     /// A lyrics request shared by everyone waiting for the same song.
     @MainActor private final class LyricsRequest {
@@ -1530,7 +1684,7 @@ final class AppModel {
     /// Fetches the song's lyrics ahead of time (Now Playing calls it when it opens and when the song changes), so
     /// opening the lyrics shows them on the first frame instead of a spinner that swaps mid-transition.
     func prefetchLyrics(_ track: Track) async {
-        guard can(.lyrics, track.provider), cachedLyrics(track) == nil else { return }
+        guard can(.lyrics, track.provider), !knowsLyrics(track) else { return }
         _ = try? await lyrics(for: track)
     }
 

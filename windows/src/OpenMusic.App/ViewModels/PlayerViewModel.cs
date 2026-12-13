@@ -43,6 +43,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         _player = player;
         _lyrics = lyrics;
+        lyrics.Changed += OnLyricsChanged;
         _player.PropertyChanged += OnPlayerChanged;
         // Settings › Now Playing › Clean Up Song Titles: the bar, Now Playing and the queue show the other title at once.
         TitleNoise.EnabledChanged += OnTitleNoiseChanged;
@@ -381,8 +382,18 @@ public sealed partial class PlayerViewModel : ObservableObject
             : Strings.T("Playing Next");
     }
 
+    /// <summary>A party's wishes came, went or got another name: the rows that show one, and where the song comes from.</summary>
+    internal void RefreshWishes()
+    {
+        foreach (var row in UpNext) row.Wish = App.Services.Party.WishLabel(row.Entry.Uid) ?? "";
+        SourceLabel = Source();
+    }
+
     /// <summary>Where the current song comes from; one of Shuffle &amp; Discover's isn't in the playlist at all.</summary>
-    private string Source() => _player.CurrentEntry is { IsDiscovery: true } ? Strings.T("Discovered for you") : ContextLabel(_player.CurrentContext);
+    /// <summary>Playing in sync with other devices; the services are still being made when the first song is shown.</summary>
+    private static string? InSync() => App.Services?.Sync?.Label;
+
+    private string Source() => InSync() is { } together ? together : _player.CurrentEntry is { } entry && App.Services.Party?.WishLabel(entry.Uid) is { } wish ? wish : _player.CurrentEntry is { IsDiscovery: true } ? Strings.T("Discovered for you") : ContextLabel(_player.CurrentContext);
 
     /// <summary>Changes only the rows that changed: rebuilding the whole list on every queue change made it blink, also
     /// when nothing in it was different.</summary>
@@ -429,6 +440,8 @@ public sealed partial class PlayerViewModel : ObservableObject
         _lyricsTrackId = track?.Id;
         var request = ++_lyricsRequest;
         _currentLyrics = null;
+        FoundLyrics = null;
+        _lyricsKey = track is null ? null : _lyrics.Key(track);
         LyricLines.Clear();
         CurrentLyricIndex = -1;
         HasLyrics = false;
@@ -449,17 +462,16 @@ public sealed partial class PlayerViewModel : ObservableObject
             LyricsFailed = true;
             return;
         }
-        _currentLyrics = lyrics;
         if (lyrics is null || lyrics.Lines.Count == 0)
         {
             LyricsStatus = Strings.T("No lyrics for this song");
             NoLyrics = true;
             return;
         }
-        for (var i = 0; i < lyrics.Lines.Count; i++) LyricLines.Add(new LyricRow(lyrics.Lines[i], i));
+        FoundLyrics = lyrics;
+        ShowLyrics(track, lyrics);
         HasLyrics = true;
         LyricsStatus = lyrics.IsSynced ? "" : Strings.T("These lyrics aren't synced");
-        UpdateLyricIndex();
     }
 
     /// <summary>Asks for the song's lyrics again after a failure (Try Again, or the connection is back).</summary>

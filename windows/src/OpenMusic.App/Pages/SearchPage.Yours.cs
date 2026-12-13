@@ -104,13 +104,14 @@ public sealed partial class SearchPage
         {
             Empty.Text = Strings.F("Nothing of Yours Matches “{0}”", _query);
             Empty.Visibility = Visibility.Visible;
-            ShelfHost.Children.Add(new TextBlock
+            if (_lyricsHits.Visibility == Visibility.Collapsed) ShelfHost.Children.Add(new TextBlock
             {
                 Text = Strings.T("Your Music looks through your playlists, downloads, liked songs and everything you played."),
                 Style = PageParts.Style("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 40, 0, -32),
             });
         }
         Layout(ActualWidth);
+        await LoadLyricsHitsAsync(50);
     }
 
     /// <summary>Back from Your Music to a scope: the services and the original order return.</summary>

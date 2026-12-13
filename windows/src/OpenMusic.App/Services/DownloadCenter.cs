@@ -29,6 +29,8 @@ public sealed partial class DownloadCenter
         public Track Track { get; } = track;
         public CancellationTokenSource Cts { get; } = cts;
         public double Progress { get; set; }
+        /// <summary>The kind of device it comes from, while it does.</summary>
+        public string? Device { get; set; }
     }
 
     public static DownloadCenter Shared => _shared ??= new DownloadCenter(App.Services);
@@ -43,10 +45,15 @@ public sealed partial class DownloadCenter
     public DateTimeOffset? PausedUntil => _queue.PausedUntil ?? (_queue.Waiting.Count > 0 ? YouTubeBotCheck.PausedUntil : null);
 
     public IReadOnlyDictionary<string, string> Failures => _queue.Failed;
+    /// <summary>The ones that failed because of the song itself.</summary>
+    public IEnumerable<KeyValuePair<string, string>> Unplayable => _queue.Unplayable;
 
     /// <summary>Waiting and running songs with their progress (0…1; waiting ones 0).</summary>
     public IReadOnlyList<(Track Track, double Progress, bool Running)> Pending =>
         [.. _active.Values.Select(a => (a.Track, a.Progress, true)), .. _queue.Waiting.Select(j => (j.Track, 0.0, false))];
+
+    /// <summary>"From your iPhone" while a song comes from there.</summary>
+    public string? ComesFrom(Track track) => FromDevice(_active.GetValueOrDefault(DownloadStore.SongId(track))?.Device);
 
     /// <summary>Remembers the failed songs themselves, for Retry.</summary>
     private readonly Dictionary<string, Track> _failedTracks = [];
@@ -61,6 +68,8 @@ public sealed partial class DownloadCenter
         _services = services;
         Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"));
         services.ReportFileProblem("Downloads", Store.Problem);
+        Smart = new SmartDownloader(this, services);
+        _ = ReceivedSong.CleanUp(Store.Folder); // what a song from another device left when Songless was closed
         Store.Changed += () => services.Dispatcher.TryEnqueue(Raise);
         ResumeQueue();
         WatchNetwork();
@@ -92,6 +101,7 @@ public sealed partial class DownloadCenter
             center.Pump(); // the songs still waiting when the app was closed
             center.SyncLiked();
             center.SyncKept(force: true);
+            center.Smart.Start();
         };
         later.Start();
         // A song whose own service can't play it now (Spotify offline or without Connect) plays its saved copy. Not a song
@@ -150,6 +160,7 @@ public sealed partial class DownloadCenter
     public int Download(IEnumerable<Track> tracks, string? what = null, bool auto = false)
     {
         var list = tracks.Where(t => t.IsPlayable).ToList();
+        Smart.Claim(list);
         if (auto) list = [.. list.Where(t => !_queue.Failed.ContainsKey(DownloadStore.SongId(t)))];
         else foreach (var t in list) _failedTracks.Remove(DownloadStore.SongId(t));
         var added = _queue.Enqueue(list, IsDownloaded);
@@ -169,6 +180,7 @@ public sealed partial class DownloadCenter
     public void Cancel(Track track)
     {
         var id = DownloadStore.SongId(track);
+        if (_queue.IsSmart(id)) Smart.Decline(track);
         if (_active.Remove(id, out var a)) a.Cts.Cancel();
         if (_queue.Cancel(id)) WriteQueue(); // at once: what was cancelled must not come back at the next start
         Pump();
@@ -180,6 +192,7 @@ public sealed partial class DownloadCenter
         foreach (var a in _active.Values) a.Cts.Cancel();
         _active.Clear();
         _queue.CancelAll();
+        Smart.Rest();
         WriteQueue();
         Raise();
     }
@@ -187,12 +200,14 @@ public sealed partial class DownloadCenter
     public void Remove(Track track)
     {
         Cancel(track);
+        Smart.Decline(track);
         Store.Remove(DownloadStore.SongId(track));
     }
 
     public void RemoveAll()
     {
         CancelAll();
+        Smart.Rest(removed: true);
         Store.RemoveAll();
     }
 
@@ -203,26 +218,31 @@ public sealed partial class DownloadCenter
         Raise();
     }
 
-    private void Raise() => Changed?.Invoke();
+    internal void Raise() => Changed?.Invoke();
 
     private void Pump()
     {
         // Offline: everything waits until the connection is back (CheckNetwork pumps then).
         if (!IsOnline) return;
+        // A full-screen game runs (Game Mode): the next ones start once it's over.
+        if (GameMode.HoldsBack(Pump)) return;
         // YouTube's bot-check pause, whoever met it (a played song, a Canvas lookup): downloads wait it out without asking.
         if (YouTubeBotCheck.PausedUntil is { } botPause)
         {
             if (PausedUntil != _savedPause) SaveQueue();
             ScheduleResume(botPause);
+            PumpFromDevices();
             return;
         }
+        if (_queue.PausedUntil is null) _askedInPause.Clear();
         while (_queue.TakeNext() is { } job)
         {
             var cts = new CancellationTokenSource();
             _active[job.Id] = new Active(job.Track, cts);
-            _ = RunAsync(job, cts.Token);
+            _ = StartAsync(job, cts.Token);
         }
         ScheduleResume();
+        if (_queue.PausedUntil is not null) PumpFromDevices();
     }
 
     /// <summary>After a bot check or a network failure: one timer for the end of the pause (nothing runs until then).</summary>
@@ -262,10 +282,7 @@ public sealed partial class DownloadCenter
             {
                 // Age-restricted or removed on YouTube: the SoundCloud copy is saved (Play from SoundCloud Instead).
                 if (await _services.SoundCloudCopyAsync(target, e, forDownload: true) is not { } copy) throw;
-                var clean = new Dictionary<string, string>(copy.Extra);
-                clean.Remove("substituteFor");
-                clean.Remove("substituteFrom");
-                source = copy with { Extra = clean };
+                source = WebLinks.AsItself(copy);
                 stream = await _services.Streams.ResolveStreamAsync(source, forceRefresh: false, ct);
             }
             var progress = new Progress<double>(p =>
@@ -295,6 +312,7 @@ public sealed partial class DownloadCenter
                 File.Delete(Path.Combine(Store.Folder, file));
                 return;
             }
+            if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
             Store.Save(new DownloadedSong
             {
                 Track = track,
@@ -320,17 +338,23 @@ public sealed partial class DownloadCenter
         catch (Exception e)
         {
             var message = e is ProviderException pe ? pe.Detail is { Length: > 0 } d ? $"{pe.Message} {d}" : pe.Message : e.Message;
-            switch (_queue.Fail(job.Id, message, DownloadQueue.IsNetworkFailure(e) || LostConnection(e)))
+            var smart = _queue.IsSmart(job.Id);
+            switch (_queue.Fail(job.Id, message, DownloadQueue.IsNetworkFailure(e) || LostConnection(e), DownloadQueue.IsAboutSong(e)))
             {
                 case DownloadQueue.Outcome.Paused:
                     Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for 30 min");
+                    if (smart) Smart.Failed(job.Id, SmartDownloader.Failure.BotCheck);
+                    if (smart && _queue.Waiting.Count == 0) break;
                     ShellPage.Current?.ShowNotice(Strings.T("YouTube asks to confirm this isn't a bot. Downloads wait 30 minutes."), InfoBarSeverity.Warning);
                     break;
                 case DownloadQueue.Outcome.Retrying:
                     Log.Info($"downloads: the network failed a {track.Provider.RawValue()} song, it's tried again: {Log.Redact(message)}");
                     break;
                 default:
-                    _failedTracks[job.Id] = track;
+                    if (smart)
+                        Smart.Failed(job.Id, e is IOException and not HttpIOException or UnauthorizedAccessException ? SmartDownloader.Failure.Disk
+                            : SmartDownloads.IsLasting(e) ? SmartDownloader.Failure.Lasting : SmartDownloader.Failure.Passing);
+                    else _failedTracks[job.Id] = track;
                     Log.Info($"downloads: couldn't save a {track.Provider.RawValue()} song: {Log.Redact(message)}");
                     break;
             }
@@ -342,6 +366,7 @@ public sealed partial class DownloadCenter
         SaveQueue();
         Pump();
         Raise();
+        if (job.Smart) Smart.Step();
     }
 
     /// <summary>The track whose audio is saved, and the YouTube Music copy when that isn't the song itself (Spotify
@@ -360,10 +385,7 @@ public sealed partial class DownloadCenter
             match = OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
         }
         if (match is null) throw ProviderException.Unplayable(Strings.T("No copy of this song on YouTube Music to download."));
-        var clean = new Dictionary<string, string>(match.Extra);
-        clean.Remove("substituteFor");
-        clean.Remove("substituteFrom");
-        var source = match with { Extra = clean };
+        var source = WebLinks.AsItself(match);
         return (source, source);
     }
 

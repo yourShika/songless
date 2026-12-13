@@ -39,6 +39,8 @@ struct NowPlayingView: View {
     @State private var awaitingEnd: Task<Void, Never>?
     /// The song whose Canvas is being chosen (Choose Canvas… in the menu).
     @State private var canvasChooser: Track?
+    /// The song whose lyrics are being chosen (Choose Lyrics… in the menu).
+    @State private var lyricsChooser: Track?
 
     var body: some View {
         // Another device plays (Songless Hub): its song, with controls that send it commands.
@@ -52,6 +54,7 @@ struct NowPlayingView: View {
         // The phone may turn while this song plays here: sideways shows its lyrics beside it.
         .onChange(of: model.hub?.remote == nil, initial: true) { _, local in PlayerOrientation.allowLandscape(local) }
         .onDisappear { PlayerOrientation.allowLandscape(false) }
+        .tempoSheet()
     }
 
     private var landscape: Bool { verticalSizeClass == .compact }
@@ -65,6 +68,11 @@ struct NowPlayingView: View {
             // Stays in place under Lyrics and Playing Next, hidden and paused, so it is back at once (and not a
             // black screen waiting for a new player) when the artwork returns.
             let shown = model.nowPlayingMode == .artwork && !landscape
+            // A song without a Canvas, when the listener wants a picture then.
+            if SoundPictureSetting.shared.isOn, shown, canvases.isEmpty, !model.canvasEnabled || canvasLookup == .none, let track = player.current {
+                SoundPictureLayer(track: track, palette: palette ?? ArtworkPalette.cached(track.artwork) ?? .neutral, isPlaying: player.isPlaying)
+                    .transition(.opacity)
+            }
             ForEach(canvases) { slot in
                 // A loop swiped away pauses (it is only waiting to be taken away), and isn't watched for stalls.
                 CanvasLayer(clip: slot.clip, isPlaying: player.isPlaying && shown && !canvasGone.contains(slot.id), isReady: slot.ready && shown,
@@ -221,6 +229,9 @@ struct NowPlayingView: View {
         .accessibilityAction(.escape) { dismiss() }
         .sheet(item: $canvasChooser) { song in
             CanvasChooser(song: song).sheetToasts()
+        }
+        .sheet(item: $lyricsChooser) { song in
+            LyricsVersionsSheet(track: song).sheetToasts()
         }
         // Karaoke (and its Reduce Vocals) belongs to the full lyrics: leaving them ends it.
         .onChange(of: model.nowPlayingMode) { _, mode in if mode != .lyrics { model.karaoke = false } }
@@ -445,9 +456,14 @@ struct NowPlayingView: View {
             }
             .frame(width: 44, height: 44)
             Menu {
-                TrackMenu(track: track)
+                TrackMenu(track: track, removesTrim: false)
                 Divider()
                 TransitionMenu(track: track)
+                AdjustMenu(track: track)
+                if model.can(.lyrics, track.provider) {
+                    Button("Choose Lyrics…", systemImage: "text.magnifyingglass") { lyricsChooser = track }
+                }
+                Button("Auto Mode", systemImage: "car") { model.openAutoMode() }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .bold))
@@ -934,7 +950,8 @@ private struct Controls: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Scrubber(accent: accent)
+            TracklistRow()
+            Scrubber(accent: accent).songAdjustments(gap: 14).tracklistMarks()
             Transport(accent: accent)
             BottomBar()
         }
@@ -1086,7 +1103,7 @@ private struct Transport: View {
 }
 
 /// A small on/off control beside the transport (shuffle, repeat): dim when off, a light disc behind it when on.
-private struct ModeToggle: View {
+struct ModeToggle: View {
     let symbol: String
     let isOn: Bool
     /// Shuffle & Discover: a sparkle beside the symbol.
@@ -1211,7 +1228,7 @@ private struct BottomBar: View {
 
 /// A thin arc around the play button while a song loads, turned by Core Animation (nothing re-renders in SwiftUI per
 /// frame). With Reduce Motion the whole ring pulses gently instead of turning.
-private struct LoadingRing: UIViewRepresentable {
+struct LoadingRing: UIViewRepresentable {
     let color: Color
     let active: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1357,7 +1374,7 @@ private struct LandscapePlayer: View {
                             .offset(x: 4, y: -4)
                         }
                     TitleRow(track: track, large: false)
-                    Scrubber(accent: progress)
+                    Scrubber(accent: progress).songAdjustments(gap: 8).tracklistMarks()
                     Transport(accent: progress)
                 }
                 .frame(width: column)

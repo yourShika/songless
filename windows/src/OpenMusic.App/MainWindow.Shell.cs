@@ -53,7 +53,7 @@ public sealed partial class MainWindow
         AppWindow.Changed += (_, e) =>
         {
             if (!e.DidPresenterChange && !e.DidVisibilityChange && !e.DidSizeChange) return;
-            Controls.CanvasLayer.InBackground = IsInBackground();
+            WindowSight.Look();
             if (!e.DidPresenterChange && !e.DidVisibilityChange) return;
             if (services.Settings.Values.MinimizeToTray && AppWindow.IsVisible
                 && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
@@ -66,7 +66,13 @@ public sealed partial class MainWindow
             _tray = null;
         };
 
+        // Before the hotkeys: the hook goes by the last listener's answer.
+        var locks = new LockWatcher(Hwnd, _hook, services, RegistersWithWindows);
+        Closed += (_, _) => locks.Dispose();
         _ = new GlobalHotkeys(Hwnd, _hook, services.Settings, RegistersWithWindows);
+        _ = new SongOverlayHost(services.Player, services.Settings);
+        WindowSight.Start(this, Hwnd, IsInBackground);
+        GameMode.Start(services.Player, services.Settings);
         _ = new SongNotifier(services.Player, services.Settings, IsInBackground, RegistersWithWindows);
         if (RegistersWithWindows)
         {
@@ -129,6 +135,8 @@ public sealed partial class MainWindow
         _hiddenToTray = false;
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         AppWindow.Show();
+        MaximizeIfWaiting();
+        _firstShow?.TrySetResult();
         UpdateTray();
     }
 

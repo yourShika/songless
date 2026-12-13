@@ -26,6 +26,12 @@ public final class FlowAnalyzer: @unchecked Sendable {
     private var unreached: Set<String> = []
     private let file: URL?
     private var saveScheduled = false
+    private var hooks: MeasurementHooks<FlowInfo>?
+
+    /// Other devices' measurements count where this one has none, and get this one's.
+    public func share(_ hooks: MeasurementHooks<FlowInfo>) {
+        lock.withLock { self.hooks = hooks }
+    }
 
     init(file: URL? = FlowAnalyzer.defaultURL) {
         self.file = file
@@ -43,8 +49,28 @@ public final class FlowAnalyzer: @unchecked Sendable {
     public static func key(for track: Track) -> String { track.id }
 
     public func cached(_ track: Track) -> FlowInfo? {
-        lock.withLock { results[Self.key(for: track)] }
+        let (own, hooks) = lock.withLock { (results[Self.key(for: track)], self.hooks) }
+        if let own { return own }
+        return hooks.flatMap { hooks in DownloadStore.shared.audioID(of: track).flatMap(hooks.others) }
     }
+
+    /// What is known by the id of the audio (`key(for:)`), also from another device, for lists.
+    public func shown(id: String) -> FlowInfo? {
+        let (own, hooks) = lock.withLock { (results[id], self.hooks) }
+        return own ?? hooks?.othersToShow(id)
+    }
+
+    /// How many songs are measured.
+    public var count: Int { lock.withLock { results.count } }
+
+    /// What is known of the song's tempo, for a list.
+    public func shown(_ track: Track) -> FlowInfo? {
+        if let known = cached(track) { return known }
+        return lock.withLock { hooks }.flatMap { hooks in DownloadStore.shared.audioID(of: track).flatMap(hooks.othersToShow) }
+    }
+
+    /// What was measured on this device itself, by `key(for:)`.
+    public func own(_ key: String) -> FlowInfo? { lock.withLock { results[key] } }
 
     /// The song couldn't be measured a little while ago (it isn't tried again for half an hour): Flow plans without its
     /// beat instead of waiting for one.
@@ -62,6 +88,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
 
     public func info(for track: Track, stream: PlayableStream) async -> FlowInfo? {
         let key = Self.key(for: track)
+        if let known = cached(track) { return known }
         let length = stream.duration ?? track.duration
         let title = track.title
         // `withLock`: plain lock()/unlock() aren't allowed in async code.
@@ -101,6 +128,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
             let tempo = { (g: BeatGrid?) in g.map { String(format: "%.1f BPM (%.0f %%)", $0.bpm, $0.confidence * 100) } ?? "no beat" }
             diag("flow", "\(track.title): start \(tempo(info.intro)), end \(tempo(info.tail))")
             scheduleSave()
+            if let hooks = lock.withLock({ hooks }), let id = DownloadStore.shared.audioID(of: track) { hooks.onMeasured(id, info) }
         }
         return info
     }

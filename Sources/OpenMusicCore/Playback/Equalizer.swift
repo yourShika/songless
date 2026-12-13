@@ -56,6 +56,8 @@ public final class Equalizer {
     public private(set) var preset: Preset?
 
     private let defaults: UserDefaults
+    /// Any of it changed, by the listener or by a restored backup ("Same Equalizer on All Devices").
+    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -74,7 +76,22 @@ public final class Equalizer {
         // Turning it on or off saves and refreshes the taps; either way the render thread gets the new word.
         isOn = defaults.bool(forKey: "eq.on")
         EQTap.publish(on: isOn, gains: gains)
+        onChange?()
     }
+
+    /// Another device's equalizer: the gains within range and in half-dB steps, a preset this version doesn't know as the one
+    /// the gains match. False (and nothing changed) without ten gains.
+    @discardableResult
+    public func take(isOn: Bool, gains: [Double], preset: String?) -> Bool {
+        guard gains.count == Self.frequencies.count, gains.allSatisfy(\.isFinite) else { return false }
+        self.gains = gains.map(Self.stepped)
+        self.preset = preset.flatMap { name in Preset(rawValue: name) ?? Preset.allCases.first { $0.gains == self.gains } }
+        self.isOn = isOn
+        save()
+        return true
+    }
+
+    private static func stepped(_ gain: Double) -> Double { min(range.upperBound, max(range.lowerBound, (gain * 2).rounded() / 2)) }
 
     public func apply(_ preset: Preset) {
         gains = preset.gains
@@ -84,7 +101,7 @@ public final class Equalizer {
 
     public func set(band: Int, to gain: Double) {
         guard gains.indices.contains(band) else { return }
-        gains[band] = min(Self.range.upperBound, max(Self.range.lowerBound, (gain * 2).rounded() / 2))
+        gains[band] = Self.stepped(gain)
         preset = Preset.allCases.first { $0.gains == gains }
         save()
     }
@@ -94,6 +111,7 @@ public final class Equalizer {
         defaults.set(gains, forKey: "eq.gains")
         defaults.set(preset?.rawValue, forKey: "eq.preset")
         EQTap.publish(on: isOn, gains: gains)
+        onChange?()
     }
 }
 

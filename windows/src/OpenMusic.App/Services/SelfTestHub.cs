@@ -1,0 +1,98 @@
+#if DEBUG
+using OpenMusic.Core;
+using OpenMusic.Core.Library;
+using Songless.Hub.Client;
+using H = Songless.Hub.Protocol;
+
+namespace OpenMusic.App.Services;
+
+/// <summary>Debug self-test commands for downloads over the hub (needs <c>--hub</c>): this run hosts a hub on loopback, and a
+/// made-up iPhone in the same process joins it.</summary>
+internal static class SelfTestHub
+{
+    private static HubClient? _phone;
+
+    public static async Task<bool> RunAsync(string command, string arg)
+    {
+        var services = App.Services;
+        switch (command)
+        {
+            case "hub-phone":
+            {
+                // "hub-phone <ms> [file]": hosts the hub and pairs the iPhone, which gives every song (or that file for each), each
+                // part after <ms>.
+                var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+                listener.Start();
+                services.Settings.Values.HubPort = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+                listener.Stop();
+                await services.Hub.SetHostingAsync(true);
+                for (var i = 0; i < 100 && !services.Hub.IsConnected; i++) await Task.Delay(100);
+                if (services.Hub.Host is not { } host)
+                {
+                    Log.Info($"selftest: failed, no hub: {services.Hub.HostError}");
+                    return true;
+                }
+                var words = arg.Split(' ', 2);
+                var pause = int.TryParse(words[0], out var ms) ? ms : 0;
+                var given = words.Length > 1 ? words[1] : null;
+                var audio = new MockAudioResolver();
+                var songs = services.Mock!.Catalog.AllTracks.DistinctBy(t => t.Id).ToDictionary(t => t.Id);
+                var giver = new SongFileGiver(id =>
+                {
+                    if (!songs.TryGetValue(id, out var track)) return null;
+                    if (given is not null) return new GivenSong(given, Path.GetExtension(given).TrimStart('.'), null, null, -9);
+                    var stream = audio.ResolveStreamAsync(track, false, CancellationToken.None).GetAwaiter().GetResult();
+                    return new GivenSong(stream.Url.LocalPath, "wav", null, (long)((stream.Duration ?? 0) * 1000), -9);
+                }, () => true);
+                var device = new H.DeviceInfo { Name = "iPhone", Kind = H.DeviceKinds.IPhone, Model = "iPhone17,1", AppVersion = "0", Commands = [H.SongFiles.Gives] };
+                var credentials = await HubPairing.PairAsync(host.LocalUrl, host.CreatePairingCode().Code, device, host.Fingerprint);
+                _phone = new HubClient(credentials, new HubClientOptions
+                {
+                    Device = device,
+                    SongHandler = async (ask, ct) =>
+                    {
+                        await Task.Delay(pause, ct);
+                        return await giver.AnswerAsync(ask, ct);
+                    },
+                });
+                _phone.Start();
+                await _phone.WaitUntilConnectedAsync();
+                await Task.Delay(500);
+                Log.Info($"selftest: the iPhone joined, songs from it: {services.Hub.HasGivers}");
+                return true;
+            }
+            case "hub-phone-fetch":
+            {
+                // What this PC has downloaded, fetched by the iPhone.
+                var target = _phone!.Devices.First(d => d.Kind == H.DeviceKinds.Pc);
+                foreach (var song in DownloadCenter.Shared.Store.All)
+                {
+                    var path = Path.Combine(AppPaths.Root, "selftest-fetched");
+                    try
+                    {
+                        var got = await SongFileFetcher.FetchAsync(_phone.AskSongAsync, target.Id, song.Id, ["m4a", "mp3", "wav"], path);
+                        Log.Info($"selftest: the iPhone got {got.Bytes} bytes of {song.Bytes}, {got.Format}");
+                    }
+                    catch (SongFileException e)
+                    {
+                        Log.Info($"selftest: the iPhone got nothing: {e.Reason}");
+                    }
+                }
+                return true;
+            }
+            case "hub-downloads":
+                Log.Info("selftest: downloads " + string.Join(", ", DownloadCenter.Shared.Store.All.Select(s => $"{s.Track.Title} ({s.Bytes} bytes, from {s.FromDevice ?? "its service"})")));
+                return true;
+            case "hub-share":
+                services.Hub.SetSharesLibrary(arg != "off");
+                return true;
+            case "hub-songs":
+                services.Settings.Values.SongsFromDevices = arg != "off";
+                services.Settings.Save();
+                return true;
+            default:
+                return false;
+        }
+    }
+}
+#endif

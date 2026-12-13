@@ -76,6 +76,14 @@ public sealed class ShuffleDiscovery
     /// <summary>True when the songs known so far have served enough places, or there are none.</summary>
     public bool WantsRadio => _candidates.Count == 0 || _takenSinceRadio >= PerRadio;
 
+    /// <summary>Drops the songs <paramref name="unwanted"/> names from what radios brought so far (they aren't to be
+    /// suggested any more).</summary>
+    public void Forget(Func<Track, bool> unwanted)
+    {
+        foreach (var (key, candidate) in _candidates.ToList())
+            if (unwanted(candidate.Track)) _candidates.Remove(key);
+    }
+
     /// <summary>The first of <paramref name="seeds"/> whose radio wasn't asked yet, and remembers it as asked. Null when
     /// all were; they may be asked again after that.</summary>
     public Track? NextSeed(IEnumerable<Track> seeds)

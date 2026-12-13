@@ -53,8 +53,10 @@
           <ShortcutProperty Key="System.AppUserModel.ID" Value="Songless" />
         </Shortcut>
         <RegistryValue Root="HKCU" Key="Software\Songless" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
-        <!-- What the app registers for itself on first start (songless: links, its name in the media flyout). -->
+        <!-- What the app registers for itself on first start (songless: links, .songless files, its name in the media flyout). -->
         <RemoveRegistryKey Root="HKCU" Key="Software\Classes\songless" Action="removeOnUninstall" />
+        <RemoveRegistryKey Root="HKCU" Key="Software\Classes\.songless" Action="removeOnUninstall" />
+        <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Songless.Playlist" Action="removeOnUninstall" />
         <RemoveRegistryKey Root="HKCU" Key="Software\Classes\AppUserModelId\Songless" Action="removeOnUninstall" />
         <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
         <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
@@ -82,6 +84,14 @@
         <FileSearch Id="PreviousDesktopShortcut" Name="Songless.lnk" />
       </DirectorySearch>
     </Property>
+
+    <!-- "Start with Windows" is switched on in the app, so the app takes the entry out again: at a real uninstall only, an
+         update keeps it. An entry of another copy of Songless stays. -->
+    <CustomAction Id="RemoveAutostart" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]Songless.exe&quot; --remove-autostart"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveAutostart" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
 
     <Feature Id="Main" Title="Songless" AllowAbsent="no">
       <ComponentGroupRef Id="AppFiles" />

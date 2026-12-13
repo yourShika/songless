@@ -136,6 +136,16 @@ public struct PlayRemovals: Codable, Hashable, Sendable {
         if cleared == before { clearedSynced = true }
     }
 
+    /// The hub's library was started again: what it hasn't got waits to be sent once more.
+    /// - Parameter has: whether the hub has the play record with this id.
+    public mutating func hubStartedOver(has: (String) -> Bool) {
+        for i in removed.indices where removed[i].synced == true && !has(removed[i].id) { removed[i].synced = nil }
+        if clearedSynced == true, !has(Self.clearedID) { clearedSynced = nil }
+    }
+
+    /// The record among the plays that clears the statistics.
+    public static let clearedID = "cleared"
+
     // MARK: Private
 
     private mutating func note(_ removal: Removal) {

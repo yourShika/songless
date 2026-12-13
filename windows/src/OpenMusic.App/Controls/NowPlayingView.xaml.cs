@@ -48,8 +48,13 @@ public sealed partial class NowPlayingView : UserControl
     {
         var lyrics = LyricsInMiddle;
         var note = ShowsLyrics && Player.NoLyrics ? Visibility.Visible : Visibility.Collapsed;
-        if (LyricsNote.Visibility != note) LyricsNote.Visibility = note;
-        if (lyrics == (LyricsPanel.Visibility == Visibility.Visible)) return;
+        var noted = LyricsNote.Visibility != note;
+        if (noted) LyricsNote.Visibility = note;
+        if (lyrics == (LyricsPanel.Visibility == Visibility.Visible))
+        {
+            if (noted) LayoutFor(Size);
+            return;
+        }
         animate = animate && _shown && Motion.Enabled;
         var stays = ArtPanel.Visibility == Visibility.Visible && Beside(Size);
         var from = stays ? ArtPanel.TransformToVisual(Layout).TransformPoint(default) : default;
@@ -106,7 +111,12 @@ public sealed partial class NowPlayingView : UserControl
         ShowCover(Player.Artwork, animate: false, forward: true);
         UpdateServiceMark();
         CoverHost.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        Canvas = new CanvasLayer(CanvasHost, CanvasCurtain, CanvasScrim, CanvasMark, CanvasMarkText);
+        SetHost.Child = _set;
+        _set.Toggled += () => LayoutFor(new Windows.Foundation.Size(ActualWidth, ActualHeight));
+        // Over the song's colors, under the Canvas' curtain with them.
+        var lights = new SoundPictureView();
+        CanvasCurtain.Children.Add(lights);
+        Canvas = new CanvasLayer(CanvasHost, CanvasCurtain, CanvasScrim, CanvasMark, CanvasMarkText) { Lights = lights };
         Canvas.FillsChanged += UpdateCanvasLayout;
         var close = Strings.T("Close Now Playing");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CloseButton, close);
@@ -114,12 +124,19 @@ public sealed partial class NowPlayingView : UserControl
         var fullscreen = Strings.T("Full-Screen Lyrics");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullscreenButton, fullscreen);
         ToolTipService.SetToolTip(FullscreenButton, Shortcuts.Tip(fullscreen, "fullscreenlyrics"));
+        ChooseLyricsText.Text = Strings.T("Choose Lyrics…").Replace(' ', '\u00a0');
         var more = Strings.T("More");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(MoreButton, more);
         ToolTipService.SetToolTip(MoreButton, more);
         ShowSourceTip();
         ToolTipService.SetToolTip(TitleLink, Strings.T("Go to Album"));
         ToolTipService.SetToolTip(ArtistLink, Strings.T("Go to Artist"));
+    }
+
+    /// <summary>The song has none, or the listener wanted none: the way to others, and back.</summary>
+    private void ChooseLyrics_Click(Microsoft.UI.Xaml.Documents.Hyperlink sender, Microsoft.UI.Xaml.Documents.HyperlinkClickEventArgs e)
+    {
+        if (App.Services.Player.Current is { } track) _ = LyricsVersionsDialog.ShowAsync(XamlRoot, track);
     }
 
     private void Fullscreen_Click(object sender, RoutedEventArgs e) => ShellPage.Current.ShowFullscreenLyrics(true);
@@ -169,6 +186,8 @@ public sealed partial class NowPlayingView : UserControl
 
     /// <summary>The music video's loop behind Now Playing.</summary>
     internal CanvasLayer Canvas { get; }
+
+    private readonly TracklistRow _set = new("NowPlaying") { Margin = new Thickness(0, 10, 0, 0) };
 
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -397,7 +416,9 @@ public sealed partial class NowPlayingView : UserControl
         var room = size.Width - margin * 2;
         var lyrics = LyricsInMiddle;
         var beside = lyrics && Beside(size);
-        _side = Math.Max(160, Math.Min(Math.Min(beside ? room * 0.34 : room, 580), size.Height - 260));
+        _side = Math.Max(160, Math.Min(Math.Min(beside ? room * 0.34 : room, 580), size.Height - 260 - (_set.IsShown ? 66 : 0)));
+        // Under a small cover the note about the lyrics takes two lines.
+        if (LyricsNote.Visibility == Visibility.Visible && _side is > 180 and < 300) _side -= 20;
         // The song's column is as wide as its cover, with a Canvas too: the lyrics keep their place when one starts.
         SongColumn.Width = beside ? new GridLength(_side) : new GridLength(1, GridUnitType.Star);
         LyricsColumn.Width = beside ? new GridLength(1, GridUnitType.Star) : new GridLength(0);

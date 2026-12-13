@@ -137,6 +137,22 @@ public sealed class PlayRemovals
         return true;
     }
 
+    /// <summary>The hub's library was started again: what it hasn't got waits to be sent once more. Whether that is
+    /// anything.</summary>
+    public bool HubStartedOver(Func<string, bool> has)
+    {
+        var changed = false;
+        for (var i = 0; i < _removed.Count; i++)
+        {
+            if (!_removed[i].Synced || has(_removed[i].Id)) continue;
+            _removed[i] = _removed[i] with { Synced = false };
+            changed = true;
+        }
+        if (!_clearedSynced || has(SharedRecords.PlaysClearedId)) return changed;
+        _clearedSynced = false;
+        return true;
+    }
+
     // MARK: Private
 
     private void Note(Removal removal)
@@ -163,6 +179,9 @@ public sealed class PlayRemovals
     }
 
     // MARK: JSON (the iPhone's shape)
+
+    /// <summary>As it is now, for work on another thread.</summary>
+    internal PlayRemovals Copy() => From(ToNode());
 
     internal JsonObject ToNode()
     {

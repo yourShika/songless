@@ -53,6 +53,20 @@ final class FixedAnswerProtocol: URLProtocol, @unchecked Sendable {
         #expect(try await check() == .unclear("no JSON object"))
     }
 
+    /// A song with no copy and a YouTube Music that can't be asked are two things: only the first is "no copy" for Smart
+    /// Downloads. `matchSong` says nil to both, as before.
+    @MainActor @Test func noCopyIsNotAnError() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FixedAnswerProtocol.self]
+        let provider = YouTubeMusicProvider(client: InnerTubeClient(configuration: config), validateAccount: { _ in AccountInfo(name: "A") })
+        let song = Track(providerID: "sp1", provider: .spotify, title: "Nothing Like It", artists: [ArtistRef(name: "Nobody")])
+        FixedAnswerProtocol.answer(403, "{}")
+        await #expect(throws: (any Error).self) { try await provider.findSong(song) }
+        #expect(await provider.matchSong(song) == nil)
+        FixedAnswerProtocol.answer(200, #"{"contents":{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[{"messageRenderer":{"text":{"runs":[{"text":"No results"}]}}}]}}]}}}"#)
+        #expect(try await provider.findSong(song) == nil)
+    }
+
     @Test func aClearSignOutIsOne() async throws {
         FixedAnswerProtocol.answer(401, "{}")
         #expect(try await check() == .signedOut)

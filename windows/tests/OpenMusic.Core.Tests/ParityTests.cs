@@ -313,4 +313,17 @@ public class ParityTests
         Assert.DoesNotContain("loudnessDB", old);
         Assert.Null(DownloadStore.Decode(old).Single().LoudnessDb);
     }
+
+    /// <summary>"From your iPhone" is still there after a restart; older downloads don't say.</summary>
+    [Fact]
+    public void DownloadsKeepWhichDeviceTheyCameFrom()
+    {
+        var song = new DownloadedSong { Track = Song("Given", "Artist", id: "g1"), File = "youtubeMusic_g1.m4a", Bytes = 5, Date = DateTimeOffset.UnixEpoch, FromDevice = "iphone" };
+        var json = DownloadStore.Encode([song]);
+        Assert.Contains("\"fromDevice\": \"iphone\"", json);
+        Assert.Equal("iphone", DownloadStore.Decode(json).Single().FromDevice);
+        var old = DownloadStore.Encode([song with { FromDevice = null }]);
+        Assert.DoesNotContain("fromDevice", old);
+        Assert.Null(DownloadStore.Decode(old).Single().FromDevice);
+    }
 }

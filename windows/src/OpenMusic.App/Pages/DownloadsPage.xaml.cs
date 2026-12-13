@@ -50,6 +50,7 @@ public sealed partial class DownloadsPage : Page
         header.Children.Add(_actions);
         _content.Children.Add(header);
         _content.Children.Add(_paused);
+        _content.Children.Add(SmartCard());
 
         _content.Children.Add(_pending);
 
@@ -73,6 +74,8 @@ public sealed partial class DownloadsPage : Page
         Content = new ScrollViewer { Content = _content };
         AutomationProperties.SetAutomationId(_content, "DownloadsPage");
         Loaded += (_, _) => Center.Changed += Redraw;
+        Loaded += (_, _) => GameMode.Changed += Redraw;
+        Unloaded += (_, _) => GameMode.Changed -= Redraw;
         Unloaded += (_, _) => Center.Changed -= Redraw;
     }
 
@@ -109,16 +112,23 @@ public sealed partial class DownloadsPage : Page
         _empty.Visibility = songs.Count == 0 && pending.Count == 0 && failed.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _savedHeading.Visibility = songs.Count > 0 && (pending.Count > 0 || failed.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
         _folder.Text = Strings.F("Saved in {0}", store.Folder);
+        DrawSmart();
         _paused.IsOpen = Center.PausedUntil is { } until;
         if (Center.PausedUntil is { } resume)
         {
             _paused.Title = Strings.T("Downloads are paused");
             _paused.Message = Strings.F("YouTube asks to confirm this isn't a bot. Downloads go on at {0}.", resume.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture));
         }
+        else if (GameMode.Active && pending.Any(p => !p.Running))
+        {
+            _paused.Title = Strings.T("Game Mode is on");
+            _paused.Message = Strings.T("The next downloads start when the game is over.");
+            _paused.IsOpen = true;
+        }
         DrawPending(pending, failed);
 
         // The saved list only changes when a song was saved or removed: keep it (and its scroll and selection) otherwise.
-        var shape = string.Join('|', songs.Select(s => s.Id));
+        var shape = string.Join('|', songs.Select(s => Center.Smart.IsSmart(s.Track) ? s.Id + "*" : s.Id));
         if (shape == _shape) return;
         _shape = shape;
         var rows = new ObservableCollection<TrackRow>();
@@ -127,8 +137,10 @@ public sealed partial class DownloadsPage : Page
         {
             var size = DownloadCenter.FormatBytes(song.Bytes);
             var album = song.Track.Album?.Title;
+            var mark = Center.Smart.IsSmart(song.Track) ? " · " + Strings.T("Smart Download") : "";
             var from = song.Source is null ? "" : " · " + Strings.F("from {0}", ProviderId.YouTubeMusic.DisplayName());
-            rows.Add(new TrackRow(song.Track, index++) { ShowArtist = true, HidesDownloaded = true, Album = (string.IsNullOrEmpty(album) ? size : $"{size} · {album}") + from });
+            if (DownloadCenter.FromDevice(song.FromDevice) is { } device) from += " · " + device;
+            rows.Add(new TrackRow(song.Track, index++) { ShowArtist = true, HidesDownloaded = true, Album = size + mark + (string.IsNullOrEmpty(album) ? "" : $" · {album}") + from });
         }
         _list.Rows = rows;
         _list.Visibility = songs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -179,7 +191,7 @@ public sealed partial class DownloadsPage : Page
         var shown = pending.Take(30).ToList();
         Sync(_pendingRows, _pendingById, shown.Select(p => p.Track).ToList(), PendingRow);
         foreach (var (track, progress, running) in shown)
-            _pendingById[DownloadStore.SongId(track)].Say(running ? $"{(int)Math.Round(progress * 100)} %" : Strings.T("Waiting"), progress, running);
+            _pendingById[DownloadStore.SongId(track)].Say(running ? string.Join(" · ", new[] { Center.ComesFrom(track), $"{(int)Math.Round(progress * 100)} %" }.OfType<string>()) : Strings.T("Waiting"), progress, running);
         _pendingMore.Visibility = pending.Count > 30 ? Visibility.Visible : Visibility.Collapsed;
         _pendingMore.Text = Strings.F("and {0} more", pending.Count - 30);
 

@@ -232,9 +232,12 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
     private FlowProcessor? _flow;
     /// <summary>Karaoke's Reduce Vocals, before the equalizer (as on the iPhone): the engine's players only, stereo only.</summary>
     private VocalReductionProcessor? _vocals;
+    /// <summary>"Pitch follows the tempo" (<see cref="PitchHost"/>), before everything else.</summary>
+    private PitchProcessor? _pitch;
     /// <summary>The player's Flow settings (from the configuration <see cref="EqualizerHost.Attach"/> passed).</summary>
     private FlowFXControl? _flowControl;
     private int _slot = -1;
+    private double _sampleRate;
     private SampleFormat _format;
     private float[] _scratch = [];
     private Meter? _meter;
@@ -281,6 +284,8 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         _eq = _format == SampleFormat.None ? null : new EqualizerProcessor(properties.SampleRate, (int)properties.ChannelCount);
         _flow = _format == SampleFormat.None ? null : new FlowProcessor(properties.SampleRate, (int)properties.ChannelCount);
         _vocals = _format == SampleFormat.None || properties.ChannelCount != 2 ? null : new VocalReductionProcessor(properties.SampleRate, 2);
+        _pitch = null;
+        _sampleRate = properties.SampleRate;
         _meter = EqualizerHost.Metering ? new Meter(properties.SampleRate * Math.Max(1, properties.ChannelCount), _slot) : null;
         Log.Info($"equalizer: effect on {properties.Subtype} {properties.BitsPerSample}-bit {properties.SampleRate} Hz, {properties.ChannelCount} ch, player {_slot}"
             + (_format == SampleFormat.None ? " (passes it through)" : ""));
@@ -299,7 +304,10 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         _flowBusy = control is { IsActive: true };
         var amount = VocalReduction.Amount;
         var vocals = _slot is 0 or 1 && _vocals is { } v && v.WouldProcess(amount) ? v : null;
-        if (meter is null && !eq.WouldProcess(bits) && fx is null && vocals is null) return;
+        var factor = PitchHost.Factor(_slot);
+        if (factor != 1) _pitch ??= new PitchProcessor(_sampleRate, eq.Channels);
+        var pitch = _pitch is { } p && p.WouldProcess(factor) ? p : null;
+        if (meter is null && !eq.WouldProcess(bits) && fx is null && vocals is null && pitch is null) return;
         using var buffer = context.InputFrame.LockBuffer(AudioBufferAccessMode.ReadWrite);
         using var reference = buffer.CreateReference();
         var data = EqualizerHost.Bytes(reference, out var capacity);
@@ -310,6 +318,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
             {
                 var samples = new Span<float>(data, bytes / 4);
                 meter?.Add(samples, input: true);
+                pitch?.Process(samples, factor);
                 vocals?.Process(samples, amount);
                 eq.Process(samples, bits);
                 if (fx is { } flowFx) _flow?.Process(samples, flowFx);
@@ -317,7 +326,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
                 break;
             }
             default:
-                RunInteger(eq, bits, fx, vocals, amount, meter, data, bytes);
+                RunInteger(eq, bits, fx, vocals, amount, meter, data, bytes, pitch, factor);
                 break;
         }
         meter?.Report(bits, fx);
@@ -327,7 +336,8 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
     private bool _flowBusy;
 
     /// <summary>Integer PCM: through float and back, clipped to the format's range.</summary>
-    private unsafe void RunInteger(EqualizerProcessor eq, ulong bits, FlowFX? fx, VocalReductionProcessor? vocals, float amount, Meter? meter, byte* data, int bytes)
+    private unsafe void RunInteger(EqualizerProcessor eq, ulong bits, FlowFX? fx, VocalReductionProcessor? vocals, float amount, Meter? meter, byte* data, int bytes,
+        PitchProcessor? pitch, double factor)
     {
         var format = _format;
         var count = bytes / (format == SampleFormat.Int16 ? 2 : format == SampleFormat.Int24 ? 3 : 4);
@@ -341,7 +351,8 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
                 _ => (float)(((int*)data)[i] / 2147483648.0),
             };
         meter?.Add(samples, input: true);
-        var changed = vocals?.Process(samples, amount) ?? false;
+        var changed = pitch?.Process(samples, factor) ?? false;
+        changed |= vocals?.Process(samples, amount) ?? false;
         changed |= eq.Process(samples, bits);
         if (fx is { } flowFx && _flow is { } flow) changed |= flow.Process(samples, flowFx);
         meter?.Add(samples, input: false);
@@ -372,6 +383,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         _eq = null;
         _flow = null;
         _vocals = null;
+        _pitch = null;
         _meter = null;
     }
 
@@ -381,6 +393,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         _eq?.Reset();
         _flow?.Reset();
         _vocals?.Reset();
+        _pitch?.Reset();
     }
 
     public void SetProperties(IPropertySet configuration)

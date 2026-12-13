@@ -105,6 +105,28 @@ public sealed partial class ShelvesViewModel : PageViewModel
     public static IReadOnlyList<IMusicProvider> ServicesFor(string kind) =>
         ServiceSets.Browse(kind == "home" ? ProviderCapabilities.Home : ProviderCapabilities.Explore);
 
+    /// <summary>The playlists on Home as it was shown last (nothing is asked for).</summary>
+    internal static IReadOnlyList<Playlist> KnownHomePlaylists() =>
+        Services.Cache.TryGet<List<ShelfModel>>(Key("home"), out var shelves)
+            ? shelves.SelectMany(s => s.Shelf.Items).OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist).ToList()
+            : [];
+
+    /// <summary>Home was shown before in this run.</summary>
+    internal static bool IsHomeKnown => Services.Cache.TryGet<List<ShelfModel>>(Key("home"), out _);
+
+    /// <summary>The playlists on Home, asked for now (a link that started the app is here before Home is). A service that
+    /// doesn't answer is left out.</summary>
+    internal static async Task<IReadOnlyList<Playlist>> AskHomePlaylistsAsync()
+    {
+        var found = new List<Playlist>();
+        foreach (var ask in ServicesFor("home").Select(p => p.HomeAsync()).ToList())
+        {
+            try { found.AddRange((await ask).SelectMany(s => s.Items).OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist)); }
+            catch (Exception e) when (e is not OperationCanceledException) { Log.Info($"home playlists: {Log.Redact(e.Message)}"); }
+        }
+        return found;
+    }
+
     /// <summary>Changes when the merged services or any of their accounts do: the page loads again then.</summary>
     public static string Signature(string kind) => ServiceSets.Accounts(ServicesFor(kind == "browse" ? "new" : kind));
 
@@ -797,10 +819,69 @@ public sealed partial class LibraryViewModel : PageViewModel
                 next = page.Continuation is { } c && used.Add(c) ? c : null;
             } while (next is not null && all.Count < 5000);
             // The hearts in every other list.
-            if (kind == LibraryKind.LikedSongs && service.Session == session) LikedSongs.NoteAll(service.Id, all.OfType<MediaItem.TrackItem>().Select(t => t.Track));
+            if (kind == LibraryKind.LikedSongs && service.Session == session) LikedSongs.NoteAll(service.Id, all.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList());
             return all;
         }
     }
+
+    /// <summary>Every liked song of every library service, from the lists kept when there are some. A service that fails
+    /// is left out; when none answers, its error is thrown.</summary>
+    internal static async Task<List<Track>> LikedSongsAsync()
+    {
+        var asks = ServiceSets.Library.Select(p => LoadAll(p, LibraryKind.LikedSongs)).ToList();
+        var all = new List<Track>();
+        Exception? failure = null;
+        foreach (var ask in asks)
+        {
+            try { all.AddRange((await ask).OfType<MediaItem.TrackItem>().Select(t => t.Track)); }
+            catch (Exception e) when (e is not OperationCanceledException) { failure ??= e; }
+        }
+        return all.Count == 0 && failure is not null ? throw failure : all;
+    }
+
+    /// <summary>A service's list without asking for much: all of it when it was loaded anyway, else its first pages until
+    /// there are <paramref name="enough"/> items, a second apart. They are kept, so it is asked once a day.</summary>
+    private static Task<List<MediaItem>> StartOfAsync(IMusicProvider service, LibraryKind kind, int enough, string day)
+    {
+        if (Services.Cache.TryGet<List<MediaItem>>(Key(kind, service), out var whole)) return Task.FromResult(whole);
+        return Services.Cache.GetAsync($"library:start:{kind}:{day}:{service.Id.RawValue()}", async () =>
+        {
+            var start = new List<MediaItem>();
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            string? next = null;
+            do
+            {
+                if (next is not null) await Task.Delay(1000);
+                var page = await service.LibraryAsync(kind, next);
+                start.AddRange(page.Items);
+                next = page.Continuation is { } c && used.Add(c) ? c : null;
+            } while (next is not null && start.Count < enough);
+            return start;
+        });
+    }
+
+    /// <summary>The liked songs as far as they are known, for what Songless does by itself: the whole lists when they were
+    /// loaded, else each service's first page (the newest), asked once on <paramref name="day"/>. A service that fails is left
+    /// out.</summary>
+    internal static async Task<List<Track>> KnownLikedSongsAsync(string day)
+    {
+        var all = new List<Track>();
+        foreach (var service in ServiceSets.Library)
+        {
+            try { all.AddRange((await StartOfAsync(service, LibraryKind.LikedSongs, 1, day)).OfType<MediaItem.TrackItem>().Select(t => t.Track)); }
+            catch (Exception e) when (e is not OperationCanceledException) { Log.Info($"your mix: no liked songs from {service.Id.RawValue()}: {Log.Redact(e.Message)}"); }
+        }
+        return all;
+    }
+
+    /// <summary>The artists followed on a service, as many as Release Radar looks at.</summary>
+    internal static async Task<IEnumerable<OpenMusic.Core.Suggestions.ReleaseRadar.Artist>> FollowedAsync(IMusicProvider service, string day) =>
+        (await StartOfAsync(service, LibraryKind.Artists, OpenMusic.Core.Suggestions.ReleaseRadar.ArtistLimit, day)).OfType<MediaItem.ArtistItem>()
+            .Select(a => new OpenMusic.Core.Suggestions.ReleaseRadar.Artist(a.Artist.Name, a.Artist.Provider, a.Artist.ProviderID));
+
+    /// <summary>One service's liked songs, from the list kept when there is one.</summary>
+    internal static async Task<IReadOnlyList<Track>> LikedSongsAsync(IMusicProvider service) =>
+        [.. (await LoadAll(service, LibraryKind.LikedSongs)).OfType<MediaItem.TrackItem>().Select(t => t.Track)];
 
     /// <summary>After Add to / Remove from Library: every library list asks again.</summary>
     public static void Forget() => App.Services.Cache.RemoveWhere(k => k.StartsWith("library:all:", StringComparison.Ordinal));

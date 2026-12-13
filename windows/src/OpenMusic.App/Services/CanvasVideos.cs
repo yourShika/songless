@@ -59,13 +59,26 @@ internal static class CanvasVideos
     /// <summary>A choice was set: Canvas views look again.</summary>
     public static event Action? ChoicesChanged;
 
+    /// <summary>The listener's other devices get it: the song whose Canvas was chosen here, and the choice (null: back to
+    /// automatic).</summary>
+    public static Action<string, JsonObject?>? ShareChoice { get; set; }
+    /// <summary>A restored backup brought choices.</summary>
+    public static Action? ShareRestored { get; set; }
+
     /// <summary>The listener's choice for <paramref name="track"/>: off, their stretch of a video, or null (automatic).</summary>
     public static CanvasChoice? Choice(Track track) => Choices.Choice(YouTubeMusicProvider.CanvasKey(track));
 
     public static void SetChoice(CanvasChoice? choice, Track track)
     {
-        Choices.Set(choice, YouTubeMusicProvider.CanvasKey(track));
+        var song = YouTubeMusicProvider.CanvasKey(track);
+        if (!Choices.Set(choice, song))
+        {
+            Log.Info("canvas: the file with the choices can't be read or written now");
+            ShellPage.Current?.ShowNotice(Strings.T("The Canvas couldn't be saved. Try again."), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
+            return;
+        }
         Log.Info($"canvas: {track.Title}: {choice switch { CanvasChoice.Off => "no Canvas", CanvasChoice.Video v => $"chosen {v.Id}", _ => "automatic" }}");
+        ShareChoice?.Invoke(song, choice is null ? null : Json(new Dictionary<string, CanvasChoice> { [song] = choice }).GetValueOrDefault(song));
         ChoicesChanged?.Invoke();
         var text = choice switch
         {
@@ -77,8 +90,10 @@ internal static class CanvasVideos
     }
 
     /// <summary>The choices as a backup carries them, each song's JSON as the iPhone writes it.</summary>
-    public static Dictionary<string, JsonObject> BackupChoices() =>
-        (JsonNode.Parse(CanvasChoices.Encode(Choices.All)) as JsonObject ?? []).Where(p => p.Value is JsonObject)
+    public static Dictionary<string, JsonObject> BackupChoices() => Json(Choices.All);
+
+    private static Dictionary<string, JsonObject> Json(Dictionary<string, CanvasChoice> choices) =>
+        (JsonNode.Parse(CanvasChoices.Encode(choices)) as JsonObject ?? []).Where(p => p.Value is JsonObject)
             .ToDictionary(p => p.Key, p => (JsonObject)p.Value!.DeepClone(), StringComparer.Ordinal);
 
     /// <summary>Takes a restored backup's choices; what plays shows its Canvas at once.</summary>
@@ -88,8 +103,24 @@ internal static class CanvasVideos
         var changed = Choices.Merge(CanvasChoices.Decode(Encoding.UTF8.GetBytes(all.ToJsonString())));
         if (changed == 0) return;
         Log.Info($"canvas: {changed} choices from the backup");
+        ShareRestored?.Invoke();
         ChoicesChanged?.Invoke();
     }
+
+    /// <summary>Choices made on another device; null: back to automatic. What plays shows its Canvas at once.</summary>
+    public static void TakeSharedChoices(IReadOnlyDictionary<string, JsonObject?> choices)
+    {
+        var all = new JsonObject(choices.Where(p => p.Value is not null).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)p.Value!.DeepClone())));
+        Choices.Merge(CanvasChoices.Decode(Encoding.UTF8.GetBytes(all.ToJsonString())));
+        foreach (var (song, choice) in choices)
+            if (choice is null) Choices.Set(null, song);
+        Log.Info($"canvas: {choices.Count} choices from another device");
+        ChoicesChanged?.Invoke();
+    }
+
+    /// <summary>Whether this version knows this kind of choice.</summary>
+    public static bool IsReadable(JsonObject choice) =>
+        CanvasChoices.Decode(Encoding.UTF8.GetBytes(new JsonObject { ["x"] = choice.DeepClone() }.ToJsonString())).Count == 1;
 
     /// <summary>Writes <paramref name="length"/> seconds from <paramref name="start"/> of <paramref name="source"/> to
     /// <paramref name="target"/>, exactly (re-encoded, silent), for a chosen Canvas.</summary>

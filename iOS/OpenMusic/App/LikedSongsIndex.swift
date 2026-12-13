@@ -34,9 +34,20 @@ final class LikedSongsIndex {
             .appendingPathComponent("OpenMusic", isDirectory: true).appendingPathComponent("liked.json")
     }
 
+    @ObservationIgnored private var restoring: Task<Void, Never>?
+
     /// Reads the file (off the main actor). A missing or damaged one is simply read from the services again.
     func restore(from url: URL) async {
         file = url
+        let reading = Task { await read(url) }
+        restoring = reading
+        await reading.value
+    }
+
+    /// Returns once the file was read.
+    func restored() async { await restoring?.value }
+
+    private func read(_ url: URL) async {
         let saved = await Task.detached(priority: .userInitiated) {
             (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(LikedIndex.self, from: $0) }
         }.value
@@ -57,6 +68,12 @@ final class LikedSongsIndex {
         guard let service = index[id], service.account == accounts[id] else { return false }
         return service.complete
     }
+
+    /// When the whole list of each service that is signed out now was last read here.
+    var signedOut: [Date] { ProviderID.allCases.compactMap { accounts[$0] == nil ? index[$0]?.read : nil } }
+
+    /// Waits for the readings under way.
+    func settled() async { for walk in walks.values { _ = await walk.task.value } }
 
     /// Who is signed in now: only their songs count.
     func use(_ accounts: [ProviderID: String]) {

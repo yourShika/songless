@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Songless.Hub.Client;
 using Songless.Hub.Discovery;
+using Songless.Hub.Engine;
 using Songless.Hub.Protocol;
 using Songless.Hub.Protocol.Dns;
 using Songless.Hub.Tests.Support;
@@ -22,6 +23,9 @@ public class ProtocolTests
         { MessageTypes.Welcome, new WelcomeData { Protocol = 1, DeviceId = "a", Hub = new HubInfo { Id = "h", Name = "Hub", Version = "0.1.0" }, ServerTime = 1, HeartbeatSeconds = 15, PresenceTimeoutSeconds = 45,
             Snapshot = new Snapshot { Devices = [new DeviceView { Id = "a", Name = "PC", Kind = DeviceKinds.Pc, Online = true }], States = [new DeviceStateEntry { DeviceId = "a", State = Samples.Playing() }], ActiveDeviceId = "a" } } },
         { MessageTypes.Command, new CommandData { CommandId = "c_1", From = "b", ExpiresAt = 9, Command = new HubCommand { Kind = CommandKinds.PlayTrack, Track = Samples.Track(), Queue = [Samples.Track()], Index = 0, PositionMs = 1000, PositionAt = 5, Play = true, TransferId = "t_1" } } },
+        { MessageTypes.CommandSend, new CommandSendData { Target = "abc", Command = new HubCommand { Kind = CommandKinds.QueueNext, Tracks = [Samples.Track()] } } },
+        { MessageTypes.CommandSend, new CommandSendData { Target = "abc", Command = new HubCommand { Kind = CommandKinds.Like, Track = Samples.Track(), Liked = false } } },
+        { MessageTypes.CommandSend, new CommandSendData { Target = "abc", Command = new HubCommand { Kind = CommandKinds.SetRepeat, Repeat = "one" } } },
         { MessageTypes.Error, new ErrorData { Code = ErrorCodes.RateLimited, Message = "slow down", RetryAfterMs = 1500 } },
     };
 
@@ -81,6 +85,19 @@ public class ProtocolTests
         Assert.Equal(10_000, state.LivePositionMs(60_000)); // clamped to the duration
         Assert.Equal(2_000, state.LivePositionMs(500));     // never runs backwards
         Assert.Equal(2_000, (state with { IsPlaying = false }).LivePositionMs(9_000));
+    }
+
+    [Fact]
+    public void Live_position_moves_at_the_songs_tempo()
+    {
+        var state = Envelope.Parse("""{"type":"state.changed","data":{"deviceId":"a","state":{"positionMs":2000,"positionAt":1000,"isPlaying":true,"rate":1.5}}}""")
+            .Data<StateChangedData>().State!;
+        Assert.Equal(5_000, state.LivePositionMs(3_000));
+        Assert.Equal(2_000, (state with { IsPlaying = false }).LivePositionMs(3_000));
+        Assert.Equal(4_000, (state with { Rate = null }).LivePositionMs(3_000));
+        Assert.Equal(1.5, Validation.State(state, 3_000).Rate);
+        Assert.Throws<HubRequestException>(() => Validation.State(state with { Rate = 0 }, 3_000));
+        Assert.Throws<HubRequestException>(() => Validation.State(state with { Rate = double.NaN }, 3_000));
     }
 
     [Fact]

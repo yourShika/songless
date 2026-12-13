@@ -71,6 +71,21 @@ public class ListeningStatsTests
     }
 
     [Fact]
+    public void AnArtistsPageComesFromTheFirstPlayThatNamesIt()
+    {
+        // Some plays come without it (an upload, a playlist file).
+        Track With(string id, string? artistId, ProviderId provider) => Song(id, "Alpha", provider) with { Artists = [new ArtistRef(artistId, "Alpha")] };
+        var stats = ListeningStats.Year(2026,
+        [
+            Play(With("a", null, ProviderId.YouTubeMusic), 2026, 1, 5, 10),
+            Play(With("b", "sp1", ProviderId.Spotify), 2026, 1, 6, 10),
+            Play(With("c", "yt1", ProviderId.YouTubeMusic), 2026, 1, 7, 10),
+        ], Utc, DayOfWeek.Monday);
+        var artist = Assert.Single(stats.TopArtists);
+        Assert.Equal(("sp1", ProviderId.Spotify, 3), (artist.ArtistId, artist.Provider, artist.Plays));
+    }
+
+    [Fact]
     public void TopSongsTieOnTitleAndStopAt25()
     {
         var log = Enumerable.Range(0, 30).Select(i => Play(Song($"s{i:00}", $"Artist {i}", title: $"Song {29 - i:00}"), 2026, 2, 1, 12)).ToList();
@@ -181,13 +196,17 @@ public class PrivateSessionTests
             Assert.Equal(start.AddHours(5), session.Windows[1].End);
             Assert.Equal(5, changes);
 
-            // Kept a month (31 days), then forgotten at the next change.
+            // Still there when a listening history comes weeks later; forgotten after 400 days, at the next change.
             clock.Now = start.AddDays(40);
             session.Start(PrivateSession.Length.Hour);
-            Assert.Single(session.Windows);
+            Assert.Equal(3, session.Windows.Count);
+            Assert.True(session.Covers(start.AddHours(1)));
+            clock.Now = start.AddDays(410);
+            session.Start(PrivateSession.Length.Hour);
+            Assert.Equal(2, session.Windows.Count);
             Assert.False(session.Covers(start.AddHours(1)));
             var reread = new PrivateSession(path, () => clock.Now, TimeZoneInfo.Utc);
-            Assert.Single(reread.Windows);
+            Assert.Equal(2, reread.Windows.Count);
         }
         finally
         {

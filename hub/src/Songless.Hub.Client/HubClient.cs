@@ -27,6 +27,9 @@ public sealed class HubClientOptions
     /// Runs on a thread-pool thread; marshal to the UI thread yourself.</summary>
     public Func<CommandData, CancellationToken, Task<CommandResultData>>? CommandHandler { get; set; }
 
+    /// <summary>Gives a part of a downloaded song to another device (<see cref="SongFileGiver"/>). Runs on a thread-pool thread.</summary>
+    public Func<SongAskedData, CancellationToken, Task<SongPartData>>? SongHandler { get; set; }
+
     public TimeSpan MinReconnectDelay { get; set; } = TimeSpan.FromMilliseconds(500);
     public TimeSpan MaxReconnectDelay { get; set; } = TimeSpan.FromSeconds(30);
     public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(10);
@@ -49,7 +52,7 @@ public sealed class HubClientOptions
 /// runs incoming commands through <see cref="HubClientOptions.CommandHandler"/>.
 /// Events fire on background threads.
 /// </summary>
-public sealed class HubClient : IAsyncDisposable
+public sealed partial class HubClient : IAsyncDisposable
 {
     private readonly object _gate = new();
     private HubCredentials _credentials;
@@ -62,6 +65,9 @@ public sealed class HubClient : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Channel<string>? _outbox;
+    private ClientWebSocket? _socket;
+    /// <summary>Ends the wait before the next connection (<see cref="EnsureConnectedAsync"/>).</summary>
+    private readonly SemaphoreSlim _wake = new(0, 1);
     private string? _activeDeviceId;
     private PlaybackState? _ownState;
     private bool _ownStateCleared;
@@ -87,6 +93,9 @@ public sealed class HubClient : IAsyncDisposable
     /// <summary>The hub keeps shared records (<see cref="HubFeatures.Library"/> in its welcome): Songless playlists, plays.
     /// Known from the last welcome; false before the first.</summary>
     public bool HasLibrary { get; private set; }
+
+    /// <summary>The hub passes song files on (<see cref="HubFeatures.SongFiles"/>).</summary>
+    public bool HasSongFiles { get; private set; }
 
     public HubConnectionState State
     {
@@ -133,11 +142,11 @@ public sealed class HubClient : IAsyncDisposable
     public long LivePositionMs(PlaybackState state) => state.LivePositionMs(ServerNow);
 
     /// <summary>Where a playTrack should start once this device is ready: the command's position moved on by the time since
-    /// the hub sent it (only when it says to play).</summary>
+    /// the hub sent it, at the song's tempo (only when it says to play).</summary>
     public long StartPositionMs(HubCommand command)
     {
         var position = command.PositionMs ?? 0;
-        if (command.Play != false && command.PositionAt is { } at) position += Math.Max(0, ServerNow - at);
+        if (command.Play != false && command.PositionAt is { } at) position += PlaybackState.Moved(ServerNow - at, command.Rate);
         if (command.Track?.DurationMs is { } duration && duration > 0) position = Math.Min(position, duration);
         return position;
     }
@@ -173,6 +182,63 @@ public sealed class HubClient : IAsyncDisposable
         Task task;
         lock (_gate) task = _connected.Task;
         return task.WaitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Completes once the connection is known to work, so <see cref="Devices"/>, <see cref="States"/> and
+    /// <see cref="ActiveDeviceId"/> are current: right away when the hub answers within <paramref name="answer"/>, else after
+    /// connecting again, which starts now instead of after the usual wait. For a computer that may have slept: its
+    /// connection can be dead without anyone having noticed. Throws when the client stops for good.
+    /// </summary>
+    public async Task EnsureConnectedAsync(TimeSpan answer, CancellationToken cancellationToken = default)
+    {
+        ClientWebSocket? socket;
+        lock (_gate) socket = _state == HubConnectionState.Connected ? _socket : null;
+        if (socket is not null)
+        {
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(answer);
+                await PingAsync(timeout.Token).ConfigureAwait(false);
+                return;
+            }
+            catch (Exception e) when (e is HubException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                Diagnostic?.Invoke("the hub doesn't answer; reconnecting");
+            }
+            lock (_gate)
+            {
+                // The wait below is for the next welcome, not the last one.
+                if (_socket == socket && _connected.Task.IsCompleted) _connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+            socket.Abort();
+        }
+        try
+        {
+            _wake.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Asked already.
+        }
+        await WaitUntilConnectedAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The device vanished while it played, less than half a minute ago: its connection broke (or the hub's
+    /// computer slept), and it is probably connecting again. One that paused first or left earlier isn't coming back by
+    /// itself.</summary>
+    public bool MayComeBack(string deviceId)
+    {
+        const long ReturnMs = 30_000;
+        lock (_gate)
+        {
+            // The hub freezes the state of a device that vanishes while playing: both times are that moment, and the device
+            // said nothing after it.
+            return _devices.TryGetValue(deviceId, out var device) && !device.Online
+                && _states.TryGetValue(deviceId, out var state) && state is { IsPlaying: false, PositionAt: { } at } && at == state.UpdatedAt && at >= device.LastSeenAt
+                && ServerNow - at < ReturnMs;
+        }
     }
 
     public async Task StopAsync()
@@ -296,6 +362,14 @@ public sealed class HubClient : IAsyncDisposable
         return reply.DataAs<LibraryPutResult>() ?? throw new HubException(ErrorCodes.Internal, "empty library put result");
     }
 
+    /// <summary>One part of a song that is downloaded on another device (<see cref="SongFileFetcher"/> asks for them all).
+    /// Throws <see cref="HubException"/>, with <see cref="SongFileReasons"/> as its reason when the device gives none.</summary>
+    public async Task<SongPartData> AskSongAsync(SongAskData ask, CancellationToken ct = default)
+    {
+        var reply = await RequestAsync(MessageTypes.SongAsk, ask, _options.RequestTimeout, ct).ConfigureAwait(false);
+        return reply.DataAs<SongPartData>() ?? throw new HubException(ErrorCodes.Internal, "empty song part");
+    }
+
     public async Task<long> PingAsync(CancellationToken ct = default)
     {
         var sent = Stopwatch.GetTimestamp();
@@ -393,7 +467,7 @@ public sealed class HubClient : IAsyncDisposable
             var delay = closeCode == CloseCodes.PresenceTimeout && attempt == 0 ? TimeSpan.Zero : Backoff(attempt++);
             try
             {
-                await Task.Delay(delay, stop).ConfigureAwait(false);
+                if (await _wake.WaitAsync(delay, stop).ConfigureAwait(false)) attempt = 0;
             }
             catch (OperationCanceledException)
             {
@@ -461,7 +535,11 @@ public sealed class HubClient : IAsyncDisposable
         var outbox = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var writer = WriteLoopAsync(socket, outbox, connection.Token);
-        lock (_gate) _outbox = outbox;
+        lock (_gate)
+        {
+            _outbox = outbox;
+            _socket = socket;
+        }
         outbox.Writer.TryWrite(Envelope.Create(MessageTypes.Hello, new HelloData
         {
             Token = _credentials.Token,
@@ -506,7 +584,8 @@ public sealed class HubClient : IAsyncDisposable
             lock (_gate)
             {
                 if (_outbox == outbox) _outbox = null;
-                if (_state == HubConnectionState.Connected) _connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                if (_socket == socket) _socket = null;
+                if (_state == HubConnectionState.Connected && _connected.Task.IsCompleted) _connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
             outbox.Writer.TryComplete();
             await connection.CancelAsync().ConfigureAwait(false);
@@ -575,6 +654,10 @@ public sealed class HubClient : IAsyncDisposable
         {
             Hub = welcome.Hub;
             HasLibrary = welcome.Features.Contains(HubFeatures.Library);
+            HasSync = welcome.Features.Contains(HubFeatures.Sync);
+            // When somebody plays together, the hub says so next.
+            _sync = null;
+            HasSongFiles = welcome.Features.Contains(HubFeatures.SongFiles);
             _devices.Clear();
             foreach (var device in welcome.Snapshot.Devices) _devices[device.Id] = device;
             _states.Clear();
@@ -651,8 +734,14 @@ public sealed class HubClient : IAsyncDisposable
             case MessageTypes.Command when envelope.DataAs<CommandData>() is { } command:
                 _ = RunCommandAsync(command, connection);
                 return;
+            case MessageTypes.SongAsked when envelope.DataAs<SongAskedData>() is { } asked:
+                _ = GiveSongAsync(asked, connection);
+                return;
             case MessageTypes.LibraryChanged when envelope.DataAs<LibraryChangedData>() is { } library:
                 LibraryChanged?.Invoke(library);
+                return;
+            case MessageTypes.SyncChanged:
+                OnSyncChanged(envelope.DataAs<SyncChangedData>()?.Sync);
                 return;
             case MessageTypes.Revoked:
                 Diagnostic?.Invoke("this device was removed from the hub: " + envelope.DataAs<RevokedData>()?.Reason);
@@ -681,6 +770,27 @@ public sealed class HubClient : IAsyncDisposable
         }
         result = result with { CommandId = command.CommandId };
         lock (_gate) _outbox?.Writer.TryWrite(Envelope.Create(MessageTypes.CommandResult, result).ToJson());
+    }
+
+    private async Task GiveSongAsync(SongAskedData asked, CancellationToken connection)
+    {
+        SongPartData part;
+        try
+        {
+            part = _options.SongHandler is { } handler
+                ? await Task.Run(() => handler(asked, connection), connection).ConfigureAwait(false)
+                : new SongPartData { Reason = SongFileReasons.Off };
+        }
+        catch (OperationCanceledException) when (connection.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception e)
+        {
+            Diagnostic?.Invoke($"couldn't give a song: {e.Message}");
+            part = new SongPartData { Reason = SongFileReasons.Failed };
+        }
+        lock (_gate) _outbox?.Writer.TryWrite(Envelope.Create(MessageTypes.SongPart, part with { AskId = asked.AskId }).ToJson());
     }
 
     private void FailRequests(HubException error)

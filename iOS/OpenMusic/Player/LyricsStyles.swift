@@ -328,19 +328,24 @@ enum KaraokeTiming {
 /// line below it. Follows the playback time smoothly between the player's half-second ticks.
 struct KaraokeLyrics: View {
     let lyrics: Lyrics
+    /// The translation of each line.
+    let below: [String?]?
     let track: Track
     let accent: Color
     private let timing: [KaraokeTiming.Line?]
     private let cues: [(index: Int, time: TimeInterval)]
     @Environment(AppModel.self) private var model
+    /// Another device's song: its clock, and no Reduce Vocals (the sound is there).
+    @Environment(\.remoteClock) private var remote
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The last time the player reported, and when.
     @State private var anchorTime: TimeInterval = 0
     @State private var anchorDate = Date()
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
 
-    init(lyrics: Lyrics, track: Track, accent: Color) {
+    init(lyrics: Lyrics, below: [String?]? = nil, track: Track, accent: Color) {
         self.lyrics = lyrics
+        self.below = below
         self.track = track
         self.accent = accent
         timing = KaraokeTiming.lines(lyrics)
@@ -348,20 +353,24 @@ struct KaraokeLyrics: View {
     }
 
     var body: some View {
-        let playing = model.player.state == .playing
+        let playing = remote?.isPlaying ?? (model.player.state == .playing)
         VStack(spacing: 0) {
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !playing)) { context in
                 let now = estimate(at: context.date, playing: playing)
                 stage(at: now)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            ReduceVocalsControl(track: track)
-                .padding(.bottom, 10)
+            if remote == nil {
+                ReduceVocalsControl(track: track)
+                    .padding(.bottom, 10)
+            }
         }
-        .onAppear { anchor(model.player.currentTime) }
-        .onChange(of: model.player.currentTime) { _, time in anchor(time) }
-        .onChange(of: playing) { _, _ in anchor(model.player.currentTime) }
+        .onAppear { anchor(time) }
+        .onChange(of: time) { _, time in anchor(time) }
+        .onChange(of: playing) { _, _ in anchor(time) }
     }
+
+    private var time: TimeInterval { remote?.currentTime ?? model.player.currentTime }
 
     private func anchor(_ time: TimeInterval) {
         anchorTime = time
@@ -371,7 +380,7 @@ struct KaraokeLyrics: View {
     /// The player's time moves in half-second steps; between them, the clock carries it on (at most a second).
     private func estimate(at date: Date, playing: Bool) -> TimeInterval {
         guard playing else { return anchorTime }
-        return anchorTime + min(1, max(0, date.timeIntervalSince(anchorDate)))
+        return anchorTime + min(1, max(0, date.timeIntervalSince(anchorDate))) * (remote?.rate ?? model.player.rate)
     }
 
     /// The line sung at `time`: a tenth of a second early, so its first word starts filling on the beat.
@@ -391,7 +400,15 @@ struct KaraokeLyrics: View {
         return VStack(spacing: 30) {
             ZStack {
                 if let index, let line = timing[index], !line.words.isEmpty {
-                    KaraokeLine(line: line, now: now, accent: accent, size: size)
+                    VStack(spacing: 10) {
+                        KaraokeLine(line: line, now: now, accent: accent, size: size)
+                        if let text = below?[index] {
+                            Text(verbatim: text)
+                                .font(.system(size: size * 0.55, weight: .semibold))
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.white.opacity(0.8))
+                        }
+                    }
                         .id(index)
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 24)))
                 } else {

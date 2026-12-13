@@ -10,6 +10,10 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The same cases as the iPhone app's (SyncClockTests.swift). -->
+    <Content Include="..\..\..\Tests\SonglessLogicTests\Fixtures\sync.json" Link="sync.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\Songless.Hub\Songless.Hub.csproj" />
     <ProjectReference Include="..\..\src\Songless.Hub.Client\Songless.Hub.Client.csproj" />

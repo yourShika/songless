@@ -1,11 +1,12 @@
 import Foundation
 import OpenMusicCore
+import SonglessHubKit
 import YouTubeMusicKit
 
 /// One file with everything Songless keeps on the phone: playlists, history, every play (Stats) and settings. Sign-ins
 /// are not in it (they stay in the Keychain), so the file can be kept anywhere without giving access to an account.
 /// Windows writes and reads the same file (docs/backup.md).
-struct SonglessBackup: Codable {
+nonisolated struct SonglessBackup: Codable, Sendable {
     /// 2 added `plays` and the settings beyond `playback.*` and `canvas.*`; 1 still restores.
     static let currentVersion = 2
 
@@ -15,12 +16,17 @@ struct SonglessBackup: Codable {
     var history: [PlayedTrack]
     /// Every play, oldest first, without whether it is on the hub (that belongs to the device). Nil in version 1.
     var plays: [PlayLog.Play]?
+    /// The imported listening histories (`ImportedHistories`) as a text; nil when there are none.
+    var playImports: String?
     /// The settings of `BackupService.keys`, by key.
     var settings: [String: SettingValue]
+    /// Every other collection that is the same on every device (`SharedRecordStore.backup`): the records' data by id, by
+    /// collection. Nil when there are none, and in a file from before there were any.
+    var shared: HubJSON?
 
     /// A setting's value. What isn't a bool, a number or a text (Flow's transitions, the equalizer's gains) is JSON in a
     /// text.
-    enum SettingValue: Codable, Equatable {
+    nonisolated enum SettingValue: Codable, Equatable, Sendable {
         case bool(Bool), number(Double), text(String)
     }
 }
@@ -71,12 +77,20 @@ enum BackupService {
         .init("playback.gaplessAlbums", .bool),
         .init("playback.fadeOnPause", .bool),
         .init("playback.skipSilence", .bool),
+        .init("playback.softNext", .bool),
         .init("playback.sleepTimerMinutes", .number),
         .init("playback.volume", .number, only: .windows),
         .init("playback.outputDeviceUID", .text, only: .windows),
         .init("playback.youtubeStandIn", .bool),
         .init("playback.soundCloudStandIn", .bool),
         .init("playback.keepScreenOn", .number),
+        .init("autoMode.opens", .bool, only: .iPhone),
+        .init("autoMode.resumes", .bool, only: .iPhone),
+        .init("autoMode.closes", .bool, only: .iPhone),
+        .init("autoMode.keepsScreenOn", .bool, only: .iPhone),
+        .init("autoMode.like", .bool, only: .iPhone),
+        .init("autoMode.button", .text, only: .iPhone),
+        .init("autoMode.plainBackground", .bool, only: .iPhone),
         .init("playback.canvas", .bool),
         .init("canvas.choices.v1", .data),
         .init("playback.flow", .bool),
@@ -88,14 +102,31 @@ enum BackupService {
         .init("nowPlaying.songColoredProgress", .bool),
         .init("nowPlaying.cleanTitles", .bool),
         .init("nowPlaying.lyricsStyle", .text),
+        .init("nowPlaying.soundPicture", .bool),
+        .init("lyrics.keep", .bool),
+        .init("lyrics.translate", .bool),
+        .init("lyrics.translateTo", .text),
         .init("app.accent", .text),
         .init("eq.on", .bool),
         .init("eq.preset", .text),
         .init("eq.gains", .numbers),
+        .init("eq.allDevices", .bool),
         .init("downloads.liked", .bool),
+        .init("downloads.fromDevices", .bool),
         .init("downloads.kept", .kept),
         .init("downloads.cellular", .bool, only: .iPhone),
+        .init("downloads.smart", .bool),
+        .init("downloads.smartLimit", .number),
+        .init("downloads.smartSources", .strings),
+        .init("downloads.smartPlaylists", .kept),
+        .init("home.stats", .bool),
         .init("app.language", .text),
+        .init("suggest.continueListening", .bool),
+        .init("suggest.dailyMix", .bool),
+        .init("suggest.finds", .bool),
+        .init("suggest.releaseRadar", .bool),
+        .init("suggest.releaseNotices", .bool),
+        .init("spotlight.on", .bool, only: .iPhone),
         .init("history.clearedAt", .number),
         .init("history.forgotten", .strings),
         .init("mixes.removed", .secondsByID),
@@ -108,14 +139,23 @@ enum BackupService {
     // MARK: Saving
 
     /// The whole backup as JSON, the way the file is written.
-    static func make(from model: AppModel, defaults: UserDefaults = .standard) throws -> Data {
+    static func make(from model: AppModel, defaults: UserDefaults = .standard) async throws -> Data {
+        try encode(await content(of: model, defaults: defaults))
+    }
+
+    static func content(of model: AppModel, defaults: UserDefaults = .standard) async -> SonglessBackup {
+        let imports = await model.playImports.backupText()
         let plays = model.playLog.plays.map { play in
             var play = play
             play.synced = nil
             return play
         }
-        let backup = SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, plays: plays,
-                                    settings: settings(of: model, defaults: defaults))
+        return SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, plays: plays, playImports: imports,
+                              settings: settings(of: model, defaults: defaults), shared: model.sharedRecords.backup())
+    }
+
+    /// Apart from `content`, so the automatic backup can encode off the main thread.
+    nonisolated static func encode(_ backup: SonglessBackup) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -143,21 +183,44 @@ enum BackupService {
             "playback.gaplessAlbums": .bool(playback.gaplessAlbums),
             "playback.fadeOnPause": .bool(playback.fadeOnPause),
             "playback.skipSilence": .bool(playback.skipSilence),
+            "playback.softNext": .bool(playback.softNext),
             "playback.sleepTimerMinutes": .number(Double(playback.sleepTimerMinutes)),
             "playback.youtubeStandIn": .bool(model.youtubeStandIn),
             "playback.soundCloudStandIn": .bool(model.soundCloudStandIn),
             "playback.keepScreenOn": .number(Double(model.keepScreenOnMinutes)),
+            "autoMode.opens": .bool(model.autoMode.opens),
+            "autoMode.resumes": .bool(model.autoMode.resumes),
+            "autoMode.closes": .bool(model.autoMode.closes),
+            "autoMode.keepsScreenOn": .bool(model.autoMode.keepsScreenOn),
+            "autoMode.like": .bool(model.autoMode.showsLike),
+            "autoMode.button": .text(model.autoMode.button.rawValue),
+            "autoMode.plainBackground": .bool(model.autoMode.plainBackground),
             "playback.canvas": .bool(model.canvasEnabled),
             "playback.flow": .bool(playback.flow),
             "playback.flowMarker": .bool(playback.flowMarker),
             "nowPlaying.songColoredProgress": .bool(model.songColoredProgress),
             "nowPlaying.cleanTitles": .bool(model.cleanTitles),
             "nowPlaying.lyricsStyle": .text(model.lyricsStyle.rawValue),
+            "nowPlaying.soundPicture": .bool(SoundPictureSetting.shared.isOn),
+            "lyrics.keep": .bool(model.lyricsTools.keeps),
+            "lyrics.translate": .bool(model.lyricsTools.translates),
+            "lyrics.translateTo": .text(model.lyricsTools.language),
             "app.accent": .text(AccentStore.shared.choice),
             "eq.on": .bool(eq.isOn),
+            "eq.allDevices": .bool(defaults.bool(forKey: SettingSharing.sameEqualizerKey)),
             "downloads.liked": .bool(model.downloads.downloadLiked),
+            "downloads.fromDevices": .bool(SongsFromDevices.isOn),
             "downloads.cellular": .bool(model.downloads.overCellular),
+            "downloads.smart": .bool(model.downloads.smart.isOn),
+            "downloads.smartLimit": .number(Double(model.downloads.smart.limit)),
+            "home.stats": .bool(defaults.object(forKey: HomeStats.key) as? Bool ?? true),
             "app.language": .text(model.language),
+            "suggest.continueListening": .bool(model.suggestions.showsContinue),
+            "suggest.dailyMix": .bool(model.suggestions.makesMix),
+            "suggest.finds": .bool(model.suggestions.keepsFinds),
+            "suggest.releaseRadar": .bool(model.suggestions.watchesReleases),
+            "suggest.releaseNotices": .bool(model.suggestions.tellsReleases),
+            "spotlight.on": .bool(model.systemSearch.isOn),
         ]
         settings["playback.flowDefault"] = encoded(playback.flowDefault)
         settings["playback.transitions"] = encoded(playback.transitions)
@@ -168,6 +231,8 @@ enum BackupService {
         if !canvases.isEmpty { settings["canvas.choices.v1"] = encoded(canvases) }
         let kept = model.downloads.kept.compactMap { $0.reference { model.mixes.mix($0)?.title } }
         if !kept.isEmpty { settings["downloads.kept"] = encoded(kept) }
+        settings["downloads.smartSources"] = encoded(model.downloads.smart.sources.map(\.rawValue))
+        if !model.downloads.smart.playlists.isEmpty { settings["downloads.smartPlaylists"] = encoded(model.downloads.smart.playlists) }
         if let preset = eq.preset { settings["eq.preset"] = .text(preset.rawValue) }
         if let cleared = defaults.object(forKey: "history.clearedAt") as? NSNumber, cleared.doubleValue > 0 {
             settings["history.clearedAt"] = .number(cleared.doubleValue)
@@ -205,6 +270,8 @@ enum BackupService {
         var canvases: [String: CanvasChoice] = [:]
         /// Keep Downloaded, for `DownloadCenter.restoreKept`.
         var kept: [KeptReference] = []
+        /// Smart Downloads' playlists, which join the ones here.
+        var smartPlaylists: [KeptReference] = []
     }
 
     /// Restores a backup: playlists replace the ones with the same id and join the rest, history and plays join (no
@@ -214,13 +281,17 @@ enum BackupService {
         model.mixes.restore(backup.playlists)
         model.player.mergePlays(backup.history)
         let plays = model.playLog.restore(backup.plays ?? [])
+        let shared = model.sharedRecords.restore(backup.shared)
+        model.sharedRecords.flush()
+        Task { await model.playImports.restore(backup.playImports, cleared: model.playLog.removals.cleared) }
         let applied = apply(backup.settings, to: defaults)
         model.mixes.mergeRemoved(applied.removedMixes)
         for key in applied.skipped { diag("backup", "\(key) unreadable, kept") }
         model.reloadSettings(defaults)
         model.restoreCanvasChoices(applied.canvases)
         model.downloads.restoreKept(applied.kept)
-        diag("backup", "restored \(backup.playlists.count) playlists, \(backup.history.count) history entries, \(plays) new plays, \(backup.settings.count) settings (version \(backup.version))")
+        if !applied.smartPlaylists.isEmpty { model.downloads.smart.set(model.downloads.smart.playlists + applied.smartPlaylists) }
+        diag("backup", "restored \(backup.playlists.count) playlists, \(backup.history.count) history entries, \(plays) new plays, \(shared) shared records, \(backup.settings.count) settings (version \(backup.version))")
         return plays
     }
 
@@ -275,7 +346,9 @@ enum BackupService {
             }
         case (.strings, .text(let json)):
             guard let list = parse(json) as? [String] else { return false }
-            if key.name == "history.forgotten" {
+            if key.name == "downloads.smartSources" {
+                defaults.set(list, forKey: key.name)
+            } else if key.name == "history.forgotten" {
                 var all = defaults.stringArray(forKey: key.name) ?? []
                 for id in list where !all.contains(id) { all.append(id) }
                 defaults.set(Array(all.suffix(300)), forKey: key.name)
@@ -294,7 +367,7 @@ enum BackupService {
             }
         case (.kept, .text(let json)):
             guard let kept = KeptReference.list(json) else { return false }
-            applied.kept = kept
+            if key.name == "downloads.smartPlaylists" { applied.smartPlaylists = kept } else { applied.kept = kept }
         default:
             return false
         }
@@ -388,13 +461,19 @@ extension AppModel {
         if cleanTitles != clean { cleanTitles = clean }
         let style = LyricsStyle(rawValue: defaults.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic
         if lyricsStyle != style { lyricsStyle = style }
+        lyricsTools.reload()
+        SoundPictureSetting.shared.reload()
         AccentStore.shared.reload()
+        autoMode.read()
+        systemSearch.read()
         let liked = defaults.bool(forKey: "downloads.liked")
         if downloads.downloadLiked != liked { downloads.downloadLiked = liked }
         let cellular = defaults.bool(forKey: "downloads.cellular")
         if downloads.overCellular != cellular { downloads.overCellular = cellular }
+        downloads.smart.restore(defaults)
         let stored = defaults.string(forKey: AppLanguage.defaultsKey) ?? ""
         let choice = AppLanguage.codes.contains(stored) ? stored : ""
         if language != choice { language = choice }
+        suggestions.readSwitches()
     }
 }

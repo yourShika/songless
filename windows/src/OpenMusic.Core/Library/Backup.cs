@@ -27,8 +27,13 @@ public sealed record SonglessBackup
     public IReadOnlyList<PlayedTrack> History { get; init; } = [];
     /// <summary>The play log (Stats, Recap), oldest first. Empty in a version 1 file.</summary>
     public IReadOnlyList<PlayLog.Play> Plays { get; init; } = [];
+    /// <summary>The imported listening histories (<see cref="ImportedHistories"/>) as a text; null when there are none.</summary>
+    public string? PlayImports { get; init; }
     /// <summary>bool, double or string values by key.</summary>
     public IReadOnlyDictionary<string, object> Settings { get; init; } = new Dictionary<string, object>();
+    /// <summary>Every other collection that is the same on every device (<see cref="SharedRecordStore.Backup"/>): the
+    /// records' data (JSON objects) by id, by collection. Empty in a file from before there were any.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Shared { get; init; } = new Dictionary<string, IReadOnlyDictionary<string, string>>();
 
     public string Encode()
     {
@@ -74,6 +79,8 @@ public sealed record SonglessBackup
             ["settings"] = settings,
             ["version"] = Version,
         };
+        if (Shared.Count > 0) root.Insert(root.IndexOf("version"), "shared", SharedRecordStore.BackupNode(Shared));
+        if (PlayImports is not null) root["playImports"] = PlayImports;
         return root.ToJsonString(MixStore.Indented);
     }
 
@@ -120,7 +127,9 @@ public sealed record SonglessBackup
             Playlists = MixStore.FromNode(playlists),
             History = history,
             Plays = [.. plays.OrderBy(play => play.At)],
+            PlayImports = root["playImports"] is JsonValue imports && imports.TryGetValue<string>(out var text) ? text : null,
             Settings = settings,
+            Shared = SharedRecordStore.FromBackupNode(root["shared"]),
         };
     }
 }
@@ -169,12 +178,20 @@ public static class BackupKeys
         new("playback.gaplessAlbums", BackupValueKind.Bool),
         new("playback.fadeOnPause", BackupValueKind.Bool),
         new("playback.skipSilence", BackupValueKind.Bool),
+        new("playback.softNext", BackupValueKind.Bool),
         new("playback.sleepTimerMinutes", BackupValueKind.Number),
         new("playback.volume", BackupValueKind.Number, BackupPlatform.Windows),
         new("playback.outputDeviceUID", BackupValueKind.Text, BackupPlatform.Windows),
         new("playback.youtubeStandIn", BackupValueKind.Bool),
         new("playback.soundCloudStandIn", BackupValueKind.Bool),
         new("playback.keepScreenOn", BackupValueKind.Number),
+        new("autoMode.opens", BackupValueKind.Bool, BackupPlatform.IPhone),
+        new("autoMode.resumes", BackupValueKind.Bool, BackupPlatform.IPhone),
+        new("autoMode.closes", BackupValueKind.Bool, BackupPlatform.IPhone),
+        new("autoMode.keepsScreenOn", BackupValueKind.Bool, BackupPlatform.IPhone),
+        new("autoMode.like", BackupValueKind.Bool, BackupPlatform.IPhone),
+        new("autoMode.button", BackupValueKind.Text, BackupPlatform.IPhone),
+        new("autoMode.plainBackground", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("playback.canvas", BackupValueKind.Bool),
         new("canvas.choices.v1", BackupValueKind.Data),
         new("playback.flow", BackupValueKind.Bool),
@@ -186,14 +203,31 @@ public static class BackupKeys
         new("nowPlaying.songColoredProgress", BackupValueKind.Bool),
         new("nowPlaying.cleanTitles", BackupValueKind.Bool),
         new("nowPlaying.lyricsStyle", BackupValueKind.Text),
+        new("nowPlaying.soundPicture", BackupValueKind.Bool),
+        new("lyrics.keep", BackupValueKind.Bool),
+        new("lyrics.translate", BackupValueKind.Bool),
+        new("lyrics.translateTo", BackupValueKind.Text),
         new("app.accent", BackupValueKind.Text),
         new("eq.on", BackupValueKind.Bool),
         new("eq.preset", BackupValueKind.Text),
         new("eq.gains", BackupValueKind.Numbers),
+        new("eq.allDevices", BackupValueKind.Bool),
         new("downloads.liked", BackupValueKind.Bool),
+        new("downloads.fromDevices", BackupValueKind.Bool),
         new("downloads.kept", BackupValueKind.Kept),
         new("downloads.cellular", BackupValueKind.Bool, BackupPlatform.IPhone),
+        new("downloads.smart", BackupValueKind.Bool),
+        new("downloads.smartLimit", BackupValueKind.Number),
+        new("downloads.smartSources", BackupValueKind.Strings),
+        new("downloads.smartPlaylists", BackupValueKind.Kept),
+        new("home.stats", BackupValueKind.Bool),
         new("app.language", BackupValueKind.Text),
+        new("suggest.continueListening", BackupValueKind.Bool),
+        new("suggest.dailyMix", BackupValueKind.Bool),
+        new("suggest.finds", BackupValueKind.Bool),
+        new("suggest.releaseRadar", BackupValueKind.Bool),
+        new("suggest.releaseNotices", BackupValueKind.Bool),
+        new("spotlight.on", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("history.clearedAt", BackupValueKind.Number),
         new("history.forgotten", BackupValueKind.Strings),
         new("mixes.removed", BackupValueKind.SecondsById),
@@ -216,6 +250,7 @@ public sealed class BackupState
     public bool GaplessAlbums { get; set; } = true;
     public bool FadeOnPause { get; set; }
     public bool SkipSilence { get; set; } = true;
+    public bool SoftNext { get; set; }
     public int SleepTimerMinutes { get; set; } = 30;
     /// <summary>0…1.</summary>
     public double Volume { get; set; } = 1;
@@ -234,11 +269,34 @@ public sealed class BackupState
     public bool SongColoredProgress { get; set; } = true;
     public bool CleanTitles { get; set; } = true;
     public string LyricsStyle { get; set; } = "classic";
+    public bool SoundPicture { get; set; }
+    public bool LyricsKeep { get; set; } = true;
+    public bool LyricsTranslate { get; set; }
+    public string LyricsTranslateTo { get; set; } = "";
     public string Accent { get; set; } = AccentShades.Automatic;
     public EqualizerSettings Equalizer { get; set; } = new();
+    /// <summary>Settings › Suggestions: what Home shows of Songless's own, and Release Radar's notification.</summary>
+    public bool ContinueListening { get; set; } = true;
+    public bool DailyMix { get; set; } = true;
+    public bool Finds { get; set; } = true;
+    public bool ReleaseRadar { get; set; } = true;
+    public bool ReleaseNotices { get; set; }
+
+    /// <summary>Stats and the Recap on Home.</summary>
+    public bool HomeStats { get; set; } = true;
+
+    public bool SameEqualizer { get; set; }
+    public bool SongsFromDevices { get; set; } = true;
     public bool DownloadLiked { get; set; }
     /// <summary>Keep Downloaded (a restore joins these).</summary>
     public List<KeptCollection> Kept { get; set; } = [];
+    public bool SmartDownloads { get; set; }
+    /// <summary>What Smart Downloads may take, in GB.</summary>
+    public int SmartLimit { get; set; } = Library.SmartDownloads.DefaultLimit;
+    /// <summary>Where their songs come from.</summary>
+    public List<string> SmartSources { get; set; } = [.. Library.SmartDownloads.AllSources];
+    /// <summary>Their playlists (a restore joins these).</summary>
+    public List<KeptCollection> SmartPlaylists { get; set; } = [];
     /// <summary>"" follows the system; else en, de or pl.</summary>
     public string Language { get; set; } = "";
     public HistoryForgetting HistoryForgetting { get; set; } = new();
@@ -269,6 +327,7 @@ public static class BackupSettings
             ["playback.gaplessAlbums"] = state.GaplessAlbums,
             ["playback.fadeOnPause"] = state.FadeOnPause,
             ["playback.skipSilence"] = state.SkipSilence,
+            ["playback.softNext"] = state.SoftNext,
             ["playback.sleepTimerMinutes"] = (double)state.SleepTimerMinutes,
             ["playback.volume"] = state.Volume,
             ["playback.youtubeStandIn"] = state.YouTubeStandIn,
@@ -284,10 +343,25 @@ public static class BackupSettings
             ["nowPlaying.songColoredProgress"] = state.SongColoredProgress,
             ["nowPlaying.cleanTitles"] = state.CleanTitles,
             ["nowPlaying.lyricsStyle"] = state.LyricsStyle,
+            ["nowPlaying.soundPicture"] = state.SoundPicture,
+            ["lyrics.keep"] = state.LyricsKeep,
+            ["lyrics.translate"] = state.LyricsTranslate,
+            ["lyrics.translateTo"] = state.LyricsTranslateTo,
             ["app.accent"] = AccentShades.Valid(state.Accent),
             ["eq.on"] = eq.IsOn,
             ["eq.gains"] = Numbers(eq.Gains),
+            ["suggest.continueListening"] = state.ContinueListening,
+            ["suggest.dailyMix"] = state.DailyMix,
+            ["suggest.finds"] = state.Finds,
+            ["suggest.releaseRadar"] = state.ReleaseRadar,
+            ["suggest.releaseNotices"] = state.ReleaseNotices,
+            ["downloads.smart"] = state.SmartDownloads,
+            ["downloads.smartLimit"] = (double)state.SmartLimit,
+            ["downloads.smartSources"] = Strings(state.SmartSources),
+            ["home.stats"] = state.HomeStats,
+            ["eq.allDevices"] = state.SameEqualizer,
             ["downloads.liked"] = state.DownloadLiked,
+            ["downloads.fromDevices"] = state.SongsFromDevices,
             ["app.language"] = state.Language,
         };
         if (state.OutputDevice is { Length: > 0 } device) d["playback.outputDeviceUID"] = device;
@@ -297,19 +371,8 @@ public static class BackupSettings
             foreach (var (song, choice) in state.CanvasChoices.OrderBy(p => p.Key, StringComparer.Ordinal)) choices[song] = choice.DeepClone();
             d["canvas.choices.v1"] = choices.ToJsonString(Compact);
         }
-        if (state.Kept.Count > 0)
-        {
-            var kept = new JsonArray();
-            foreach (var k in state.Kept)
-            {
-                var entry = new JsonObject { ["kind"] = k.Kind };
-                if (k.Kind != "mix") entry["provider"] = k.Provider;
-                entry["providerID"] = k.Kind == "mix" ? k.ProviderID.ToUpperInvariant() : k.ProviderID;
-                entry["title"] = k.Title;
-                kept.Add((JsonNode)entry);
-            }
-            d["downloads.kept"] = kept.ToJsonString(Compact);
-        }
+        if (state.Kept.Count > 0) d["downloads.kept"] = KeptText(state.Kept);
+        if (state.SmartPlaylists.Count > 0) d["downloads.smartPlaylists"] = KeptText(state.SmartPlaylists);
         // Left out when unset, as the iPhone has no value then.
         if (eq.Preset is { } preset) d["eq.preset"] = preset;
         if (state.HistoryForgetting.ClearedAt > 0) d["history.clearedAt"] = state.HistoryForgetting.ClearedAt;
@@ -370,6 +433,7 @@ public static class BackupSettings
                 case "playback.gaplessAlbums": ok = Bool(value, v => state.GaplessAlbums = v); break;
                 case "playback.fadeOnPause": ok = Bool(value, v => state.FadeOnPause = v); break;
                 case "playback.skipSilence": ok = Bool(value, v => state.SkipSilence = v); break;
+                case "playback.softNext": ok = Bool(value, v => state.SoftNext = v); break;
                 case "playback.sleepTimerMinutes": ok = Number(value, v => state.SleepTimerMinutes = (int)Math.Clamp(v, 1, 600)); break;
                 case "playback.volume": ok = Number(value, v => state.Volume = Math.Clamp(v, 0, 1)); break;
                 case "playback.outputDeviceUID":
@@ -406,18 +470,38 @@ public static class BackupSettings
                 case "playback.flowPlaylists": ok = ParseStrings(value) is { } lists && Apply(() => MergePlaylists(state.Flow.FlowPlaylists, lists)); break;
                 case "nowPlaying.songColoredProgress": ok = Bool(value, v => state.SongColoredProgress = v); break;
                 case "nowPlaying.cleanTitles": ok = Bool(value, v => state.CleanTitles = v); break;
+                case "nowPlaying.soundPicture": ok = Bool(value, v => state.SoundPicture = v); break;
+                case "lyrics.keep": ok = Bool(value, v => state.LyricsKeep = v); break;
+                case "lyrics.translate": ok = Bool(value, v => state.LyricsTranslate = v); break;
+                case "lyrics.translateTo": ok = Text(value, v => state.LyricsTranslateTo = v); break;
                 case "nowPlaying.lyricsStyle": ok = Text(value, v => state.LyricsStyle = v.Length > 0 ? v : "classic"); break;
                 case "app.accent": ok = Text(value, v => state.Accent = AccentShades.Valid(v)); break;
                 case "eq.on": ok = Bool(value, v => state.Equalizer.IsOn = v); break;
                 case "eq.preset": ok = Text(value, v => preset = v); break;
+                case "eq.allDevices": ok = Bool(value, v => state.SameEqualizer = v); break;
                 case "eq.gains": ok = (gains = ParseNumbers(value)) is not null; break;
+                case "suggest.continueListening": ok = Bool(value, v => state.ContinueListening = v); break;
+                case "suggest.dailyMix": ok = Bool(value, v => state.DailyMix = v); break;
+                case "suggest.finds": ok = Bool(value, v => state.Finds = v); break;
+                case "suggest.releaseRadar": ok = Bool(value, v => state.ReleaseRadar = v); break;
+                case "suggest.releaseNotices": ok = Bool(value, v => state.ReleaseNotices = v); break;
                 case "downloads.liked": ok = Bool(value, v => state.DownloadLiked = v); break;
+                case "home.stats": ok = Bool(value, v => state.HomeStats = v); break;
+                case "downloads.fromDevices": ok = Bool(value, v => state.SongsFromDevices = v); break;
                 case "downloads.kept":
                     ok = ParseKept(value) is { } kept && Apply(() =>
                     {
                         foreach (var k in kept)
                             if (state.Kept.All(here => here.Id != k.Id)) state.Kept.Add(k);
                     });
+                    break;
+                case "downloads.smart": ok = Bool(value, v => state.SmartDownloads = v); break;
+                case "downloads.smartLimit": ok = Number(value, v => state.SmartLimit = SmartDownloads.Limit(v is > 0 and < 1000 ? (int)v : null)); break;
+                case "downloads.smartSources":
+                    ok = ParseStrings(value) is { } sources && Apply(() => state.SmartSources = [.. SmartDownloads.ReadSources(sources)]);
+                    break;
+                case "downloads.smartPlaylists":
+                    ok = ParseKept(value) is { } chosen && Apply(() => state.SmartPlaylists.AddRange(chosen.Where(k => state.SmartPlaylists.All(here => here.Id != k.Id))));
                     break;
                 case "app.language": ok = Text(value, v => state.Language = Languages.Contains(v) ? v : ""); break;
                 case "history.clearedAt":
@@ -575,6 +659,20 @@ public static class BackupSettings
     }
 
     /// <summary>The Keep Downloaded list; entries that name nothing this version knows are left out.</summary>
+    private static string KeptText(IEnumerable<KeptCollection> kept)
+    {
+        var list = new JsonArray();
+        foreach (var k in kept)
+        {
+            var entry = new JsonObject { ["kind"] = k.Kind };
+            if (k.Kind != "mix") entry["provider"] = k.Provider;
+            entry["providerID"] = k.Kind == "mix" ? k.ProviderID.ToUpperInvariant() : k.ProviderID;
+            entry["title"] = k.Title;
+            list.Add((JsonNode)entry);
+        }
+        return list.ToJsonString(Compact);
+    }
+
     private static List<KeptCollection>? ParseKept(object value)
     {
         if (Node(value) is not JsonArray array) return null;

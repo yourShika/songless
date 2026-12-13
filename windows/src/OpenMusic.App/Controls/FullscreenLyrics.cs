@@ -47,11 +47,14 @@ internal sealed partial class FullscreenLyrics : Grid
     private bool _settingVolume;
     private readonly SidePane _queue = new() { QueueOnly = true, IsFlat = true, Width = 360 };
     private readonly Microsoft.UI.Xaml.Controls.Primitives.ToggleButton _queueButton = new() { Style = Ui.Style("BarIconToggleStyle"), Content = "\uE8FD", Margin = new Thickness(0, 20, 0, 0) };
+    /// <summary>Only for a song without lyrics; it fades with the other buttons.</summary>
+    private readonly Button _choose = new() { Padding = new Thickness(10, 4, 10, 4), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0, 0, 0)), Margin = new Thickness(0, 20, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private readonly StackPanel _side = new() { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
     private Uri? _coverUrl;
     private bool _alone;
     private Button? _play;
     private readonly CanvasLayer _canvas;
+    private readonly TracklistRow _set = new("Fullscreen") { Margin = new Thickness(0, 12, 0, 0) };
     private readonly PlayerViewModel _player = App.Services.PlayerViewModel;
 
     public event Action? CloseRequested;
@@ -73,10 +76,11 @@ internal sealed partial class FullscreenLyrics : Grid
         var mark = new Button { Padding = new Thickness(10, 4, 10, 4), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0, 0, 0)), Visibility = Visibility.Collapsed, Content = markContent };
         AutomationProperties.SetAutomationId(mark, "FullscreenCanvasMark");
         Children.Add(canvasHost);
-        var curtain = new Grid { IsHitTestVisible = false, Children = { _backdrop } };
+        var lights = new SoundPictureView();
+        var curtain = new Grid { IsHitTestVisible = false, Children = { _backdrop, lights } };
         Children.Add(curtain);
         Children.Add(scrim);
-        _canvas = new CanvasLayer(canvasHost, curtain, scrim, mark, markText);
+        _canvas = new CanvasLayer(canvasHost, curtain, scrim, mark, markText) { Lights = lights };
 
         // Left the song, right the lyrics.
         var layout = _layout;
@@ -103,6 +107,9 @@ internal sealed partial class FullscreenLyrics : Grid
         times.Children.Add(_position);
         times.Children.Add(_remaining);
         _side.Children.Add(times);
+        TracklistMarks.Attach(_seek);
+        _set.Toggled += SizeCover;
+        _side.Children.Add(_set);
 
         var transport = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
         _shuffle.Click += (_, _) => _player.CycleShuffle();
@@ -184,6 +191,13 @@ internal sealed partial class FullscreenLyrics : Grid
         var corner = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
         mark.VerticalAlignment = VerticalAlignment.Center;
         mark.Margin = new Thickness(0, 20, 0, 0);
+        _choose.Content = new TextBlock { Text = Strings.T("Choose Lyrics…"), FontSize = 12, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)) };
+        AutomationProperties.SetAutomationId(_choose, "FullscreenChooseLyrics");
+        _choose.Click += (_, _) =>
+        {
+            if (App.Services.Player.Current is { } track) _ = LyricsVersionsDialog.ShowAsync(XamlRoot, track);
+        };
+        corner.Children.Add(_choose);
         corner.Children.Add(mark);
         corner.Children.Add(_queueButton);
         corner.Children.Add(close);
@@ -408,6 +422,7 @@ internal sealed partial class FullscreenLyrics : Grid
         var side = App.Services.Settings.Values.FullscreenCover;
         _side.Visibility = side || _alone ? Visibility.Visible : Visibility.Collapsed;
         _lyrics.Visibility = _alone ? Visibility.Collapsed : Visibility.Visible;
+        _choose.Visibility = _alone && _player.HasTrack ? Visibility.Visible : Visibility.Collapsed;
         Grid.SetColumn(_lyrics, side ? 1 : 0);
         Grid.SetColumnSpan(_lyrics, side ? 1 : 2);
         _lyrics.MaxWidth = side ? double.PositiveInfinity : 1400;
@@ -491,7 +506,7 @@ internal sealed partial class FullscreenLyrics : Grid
     {
         var queue = _queue.Visibility == Visibility.Visible;
         // Below it: the title, the progress, the transport and the volume.
-        var size = Math.Clamp(Math.Min(ActualWidth * (queue ? 0.25 : 0.3), Math.Min(ActualHeight * 0.48, ActualHeight - 480)), 180, 600);
+        var size = Math.Clamp(Math.Min(ActualWidth * (queue ? 0.25 : 0.3), Math.Min(ActualHeight * 0.48, ActualHeight - 480 - (_set.IsShown ? 58 : 0))), 180, 600);
         _coverBox.Width = _coverBox.Height = size;
         _side.MaxWidth = Math.Max(size, 360);
     }

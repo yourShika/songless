@@ -13,9 +13,16 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\OpenMusic.Core\OpenMusic.Core.csproj" />
+    <ProjectReference Include="..\..\src\OpenMusic.LocalApi\OpenMusic.LocalApi.csproj" />
     <ProjectReference Include="..\..\src\OpenMusic.Providers.SoundCloud\OpenMusic.Providers.SoundCloud.csproj" />
     <ProjectReference Include="..\..\src\OpenMusic.Providers.Spotify\OpenMusic.Providers.Spotify.csproj" />
     <ProjectReference Include="..\..\src\OpenMusic.Providers.YouTube\OpenMusic.Providers.YouTube.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Playing in sync: the app's part between player and hub, with the hub's own rules on the other side. -->
+    <Compile Include="..\..\src\OpenMusic.App\Services\SyncPlayer.cs" Link="SyncPlayer.cs" />
+    <ProjectReference Include="..\..\..\hub\src\Songless.Hub.Client\Songless.Hub.Client.csproj" />
+    <ProjectReference Include="..\..\..\hub\src\Songless.Hub\Songless.Hub.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures\**\*.json;Fixtures\**\*.lrc" CopyToOutputDirectory="PreserveNewest" />

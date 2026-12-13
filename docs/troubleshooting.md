@@ -12,7 +12,7 @@ Fixes for the problems people hit most, then where the logs are and how to updat
 
 **Every song stops or skips after a few seconds.** YouTube changes its streams from time to time. Look for a newer version ([Updating](#updating)) and at the [open issues](https://github.com/yourShika/songless/issues).
 
-**Lyrics are missing or out of time.** Lyrics come from the song's service first and LRCLIB second. Not every song has synced lyrics in either.
+**Lyrics are missing or out of time.** Lyrics come from the song's service first and LRCLIB second. Not every song has synced lyrics in either. Lyrics that run early or late can be moved: open the lyrics, then Lyrics Options (…) › Lyrics Timing. Choose Lyrics… there picks another version. Both are remembered for the song.
 
 ## Signing in
 

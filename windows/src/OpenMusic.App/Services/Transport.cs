@@ -121,5 +121,46 @@ public static class Transport
         else VolumeHere = _unmuted;
     }
 
+    // MARK: Like, shuffle, repeat
+
+    public static void ToggleLike()
+    {
+        if (Remote is { } r) ToggleLikeOn(r.Device);
+        else ToggleLikeHere();
+    }
+
+    public static void ToggleShuffle()
+    {
+        if (Remote is { } r) ToggleShuffleOn(r.Device);
+        else ToggleShuffleHere();
+    }
+
+    public static void CycleRepeat()
+    {
+        if (Remote is { } r) CycleRepeatOn(r.Device);
+        else CycleRepeatHere();
+    }
+
+    public static void ToggleLikeHere() => _ = App.Services.PlayerViewModel.ToggleLike();
+    public static void ToggleShuffleHere() => Player.Shuffle = !Player.Shuffle;
+    public static void CycleRepeatHere() => App.Services.PlayerViewModel.CycleRepeat();
+
+    /// <summary>The heart of the song on another device. One it doesn't tell (its service has none) can't be changed.</summary>
+    public static void ToggleLikeOn(H.DeviceView device) =>
+        Ask(device, H.CommandKinds.Like, Hub.StateOf(device.Id) is { Track: { } song, Liked: { } liked } ? new() { Kind = H.CommandKinds.Like, Track = song, Liked = !liked } : null);
+
+    public static void ToggleShuffleOn(H.DeviceView device) =>
+        Ask(device, H.CommandKinds.SetShuffle, new() { Kind = H.CommandKinds.SetShuffle, Shuffle = Hub.StateOf(device.Id)?.Shuffle != true });
+
+    public static void CycleRepeatOn(H.DeviceView device) =>
+        Ask(device, H.CommandKinds.SetRepeat, new() { Kind = H.CommandKinds.SetRepeat, Repeat = Hub.StateOf(device.Id)?.Repeat switch { "all" => "one", "one" => "off", _ => "all" } });
+
+    /// <summary>Says so when the device can't do it: this PC's own song, which nobody sees then, stays as it is.</summary>
+    private static void Ask(H.DeviceView device, string kind, H.HubCommand? command)
+    {
+        if (command is not null && Hub.Runs(device, kind)) _ = Hub.AskAsync(device, command);
+        else ShellPage.Current?.ShowNotice(Strings.F("{0} can't do that.", device.Name), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
+    }
+
     private static void Send(H.DeviceView device, string kind) => _ = Hub.RemoteAsync(device.Id, kind);
 }

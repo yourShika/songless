@@ -64,6 +64,8 @@ public sealed partial class StatsPage : Page
         };
         _content.Children.Add(_periods);
         _content.Children.Add(_body);
+        _content.Children.Add(_imports);
+        _content.Children.Add(HomeSwitch());
         Content = new ScrollViewer { Content = _content };
         SizeChanged += (_, e) =>
         {
@@ -73,8 +75,16 @@ public sealed partial class StatsPage : Page
             _width = e.NewSize.Width;
             if (wide != was && e.PreviousSize.Width > 0) DrawBody();
         };
-        Loaded += (_, _) => App.Services.PlayLog.Changed += QueueRedraw;
-        Unloaded += (_, _) => App.Services.PlayLog.Changed -= QueueRedraw;
+        Loaded += (_, _) =>
+        {
+            App.Services.PlayLog.Changed += QueueRedraw;
+            Imports.Changed += ImportsChanged;
+        };
+        Unloaded += (_, _) =>
+        {
+            App.Services.PlayLog.Changed -= QueueRedraw;
+            Imports.Changed -= ImportsChanged;
+        };
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -85,6 +95,7 @@ public sealed partial class StatsPage : Page
             foreach (var item in _periods.Items) item.IsSelected = item.Tag is StatsPeriod t && t == period;
         }
         Draw();
+        _ = DrawImportsAsync();
     }
 
     /// <summary>Plays arriving (here or from the hub) redraw once, a moment later.</summary>
@@ -101,34 +112,8 @@ public sealed partial class StatsPage : Page
 
     private void Draw()
     {
-        DrawRecaps();
+        if (Imports.IsEmpty) DrawRecaps(Recaps.In(App.Services.PlayLog.Plays));
         DrawBody();
-    }
-
-    private void DrawRecaps()
-    {
-        _recaps.Children.Clear();
-        var years = ListeningStats.RecapYears(App.Services.PlayLog.Plays);
-        if (years.Count == 0) return;
-        _recaps.Children.Add(RecapBanner(years[0]));
-        if (years.Count == 1) return;
-        var older = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var year in years.Skip(1))
-        {
-            var y = year;
-            var button = new Button
-            {
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 8,
-                    Children = { new FontIcon { Glyph = "", FontSize = 14 }, new TextBlock { Text = Strings.F("Recap {0}", y.ToString(CultureInfo.InvariantCulture)) } },
-                },
-            };
-            AutomationProperties.SetAutomationId(button, $"Recap-{y}");
-            button.Click += (_, _) => ShellPage.Current.ShowRecap(y);
-            older.Children.Add(button);
-        }
-        _recaps.Children.Add(older);
     }
 
     /// <summary>The Recap's card on top (iOS RecapBanner): the year on its drifting colors, opening the Recap.</summary>
@@ -162,9 +147,21 @@ public sealed partial class StatsPage : Page
 
     private void DrawBody()
     {
+        if (Imports.IsEmpty)
+        {
+            _drawing++;
+            DrawBody(ListeningStats.For(_period, App.Services.PlayLog.Plays, DateTimeOffset.Now));
+        }
+        else
+        {
+            // Plays and imports together, off the UI thread; the Recaps too.
+            _ = DrawCountedAsync();
+        }
+    }
+
+    private void DrawBody(ListeningStats stats)
+    {
         _body.Children.Clear();
-        var log = App.Services.PlayLog.Plays;
-        var stats = ListeningStats.For(_period, log, DateTimeOffset.Now);
         if (stats.IsEmpty)
         {
             var empty = new StackPanel { Spacing = 6, Margin = new Thickness(0, 32, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
@@ -209,6 +206,12 @@ public sealed partial class StatsPage : Page
         {
             var period = (_periods.SelectedItem as SelectorBarItem)?.Text;
             var title = string.IsNullOrEmpty(period) ? Strings.T("Top Songs") : $"{Strings.T("Top Songs")} · {period}";
+            if (stats.TopSongs.Any(s => ImportedSong.IsNameOnly(s.Track)))
+            {
+                // Songs an import only names are looked up first.
+                _ = PlaylistTransfer.ReviewNamesAsync(title, stats.TopSongs.Select(s => s.Track).ToList());
+                return;
+            }
             var mix = App.Services.Mixes.Create(title, stats.TopSongs.Select(s => s.Track).ToList());
             ShellPage.Current.ShowNotice(Strings.F("Saved as {0}", mix.Title), InfoBarSeverity.Success, Strings.T("Show"),
                 () => ShellPage.Current.Navigate("mix", mix.Id.ToString()));
@@ -359,6 +362,14 @@ public sealed partial class StatsPage : Page
             Grid.SetColumn(count, 3);
             row.Children.Add(count);
             var button = RowButton(row, $"{i + 1}. {song.Track.DisplayTitle}, {song.Track.ArtistLine}, {song.Plays}×");
+            if (ImportedSong.IsNameOnly(song.Track))
+            {
+                // There is only a name: nothing to play, but the search may have it.
+                button.Click += (_, _) => ShellPage.Current.Navigate("search", $"{song.Track.ArtistLine} {song.Track.Title}");
+                ToolTipService.SetToolTip(button, Strings.T("Searches for the song"));
+                list.Children.Add(Motion.Rise(button, 0.15 + i * 0.04));
+                continue;
+            }
             button.Click += (_, _) => App.Services.Player.Play(songs, startAt: index, context: context);
             button.ContextFlyout = MediaMenus.ForTrack(song.Track, () => (songs, index, context));
             var more = new Button

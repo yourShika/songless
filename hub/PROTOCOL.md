@@ -202,7 +202,8 @@ Rules:
    after a hub restart this is how it learns it again.
 
 ```json
-→ {"type":"hello","id":"hello","data":{"token":"slh1_…","protocol":1,"device":{"kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0"}}}
+→ {"type":"hello","id":"hello","data":{"token":"slh1_…","protocol":1,"device":{"kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0",
+     "commands":["setShuffle","setRepeat","like","queueNext","queueAdd","playIndex","queueRemove"]}}}
 ← {"type":"welcome","re":"hello","data":{"protocol":1,"deviceId":"d1e1…","hub":{"id":"0123…","name":"Songless Hub (living-room)","version":"0.1.0"},
      "serverTime":1765396800000,"heartbeatSeconds":15,"presenceTimeoutSeconds":45,
      "snapshot":{"devices":[{"id":"d1e1…","name":"Riley's iPhone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0","online":true,"lastSeenAt":1765396800000,"pairedAt":1765300000000},
@@ -213,6 +214,10 @@ Rules:
 
 `hello.device` is optional; when present, its `kind`, `model` and `appVersion` update the stored device (the name changes
 only with `device.rename`). If the same device is already connected, the older connection is closed with `4409`.
+
+`hello.device.commands` announces the commands beyond the first seven (section 8) this app runs. The hub keeps it with the
+connection and shows it to the others as `DeviceView.commands`; a hello without it announces none. A hub that is older
+than this field leaves it out, so its clients offer none of them and everything works as before.
 
 ### Clock
 
@@ -244,25 +249,34 @@ From the Swift `Track`: `id` = `providerID`, `durationMs` = `duration × 1000`, 
 | `positionMs` | int ≥ 0 | Position at `positionAt` |
 | `positionAt` | int? | Hub time at which `positionMs` was true. The client may set it (`hubNow` at the moment it read the position); the hub clamps it into `[now − 10 s, now]` and fills in `now` when missing. |
 | `isPlaying` | bool | |
+| `rate` | number 0.25…4? | How fast the position moves while playing, when the song plays at another tempo (Tempo & Pitch). Missing: 1. A device that doesn't know it is corrected by the next publish. |
 | `volume` | number 0…1? | |
 | `shuffle` | bool? | |
 | `repeat` | `off` \| `all` \| `one`? | |
 | `queue` | `QueueSnapshot`? | Optional; needed for a transfer to carry the queue |
+| `liked` | bool? | Whether the track is liked on the device. Missing when it can't like it (not signed in to the service), or from an older app |
+| `offered` | bool? | `true`: the device paused because its screen was locked and offers its playback to the others, who may show "Continue from …" until it plays again or takes the offer back |
 | `updatedAt` | int | Set by the hub |
 
-**Live position** while playing: `min(durationMs, positionMs + max(0, hubNow − positionAt))`; while paused, `positionMs`.
-Publish on changes (track, play/pause, seek, volume, queue), not as a stream of ticks; a playing device need not publish
-while nothing changes.
+**Live position** while playing: `min(durationMs, positionMs + max(0, hubNow − positionAt) × rate)`; while paused,
+`positionMs`.
+Publish on changes (track, play/pause, seek, tempo, volume, queue), not as a stream of ticks; a playing device need not
+publish while nothing changes.
 
 ### `QueueSnapshot`
 
-`{ "tracks": [Track], "index": int, "total"?: int }`: a window of the queue with `tracks[index]` the current track
-(`index` 0 when `tracks` is empty), at most 500 tracks; `total` is the length of the whole queue on the device when the
-window is cut. Suggested window: 20 before and 100 after the current track.
+`{ "tracks": [Track], "index": int, "total"?: int, "start"?: int }`: a window of the queue with `tracks[index]` the
+current track (`index` 0 when `tracks` is empty), at most 500 tracks; `total` is the length of the whole queue on the
+device when the window is cut; `start` is the place of `tracks[0]` in the whole queue, so `start + i` names an entry for
+`playIndex` and `queueRemove` (missing: from an older app, which has neither). Suggested window: up to 20 before and 100
+after the current track. Publish again when songs of the window change, also while paused.
 
 ### `DeviceView`
 
-`{ "id", "name", "kind", "model"?, "appVersion"?, "online": bool, "lastSeenAt": int, "pairedAt": int }`
+`{ "id", "name", "kind", "model"?, "appVersion"?, "online": bool, "lastSeenAt": int, "pairedAt": int, "commands"?: [string] }`
+
+`commands`: the announced commands (section 8) the device runs; only while it is online. Missing: the device or the hub
+doesn't know them. Accept names you don't know. `songFile` in it says that the device gives its downloaded songs (7d).
 
 ### `HubCommand`
 
@@ -284,6 +298,7 @@ window is cut. Suggested window: 20 before and 100 after the current track.
 | `device.rename` | `{ deviceId, name }` | none | `notFound`, `badRequest` |
 | `device.remove` | `{ deviceId }` | none | `notFound` |
 | `pairing.create` | none | `{ code, expiresAt, uri?, fingerprint?, hubUrl? }` | |
+| `song.ask`, `song.part` | see 7d | | |
 
 Send `command.send` and `transfer` **with** an `id`: their outcome arrives only as the reply, so without one a failure
 goes unreported. `commandId` in `command.send` is the client's idempotency key: send the same one again (after a reconnect) within 60
@@ -301,6 +316,7 @@ rename or remove any device, and make pairing codes: all devices are equal.
 | `state.changed` | `{ deviceId, state: PlaybackState \| null }` | Another device published or cleared its state, or went offline while playing (then `isPlaying` is `false`). Not sent back to the publisher. |
 | `active.changed` | `{ deviceId: string \| null }` | The active device changed (section 9). Sent to everyone. |
 | `command` | `{ commandId, from, command: HubCommand, expiresAt }` | Another device wants this one to do something |
+| `song.asked` | see 7d | Another device wants a part of a song that is downloaded here |
 | `revoked` | `{ reason }` | This device was removed; the connection closes with 4403 right after |
 
 Examples:
@@ -317,12 +333,12 @@ Examples:
 ## 7a. Library (shared records)
 
 Hubs that send `"features":["library"]` in `welcome` keep records every device shares: the Songless playlists
-(`collection: "mix"`), plays for Stats and Recap (`"play"`), Flow's transitions (`"transition"`) and whatever later
-needs to be the same everywhere. The hub doesn't look inside `data`; it only keeps the newest version of each
+(`collection: "mix"`), plays for Stats and Recap (`"play"`), Flow's transitions (`"transition"`) and small records of other kinds
+(`"folder"`, `"place"`…, "Further collections" below). The hub doesn't look inside `data`; it only keeps the newest version of each
 `collection`/`id`. The one exception is the `play` record `cleared` (below).
 
 A client takes part only while the user shares the library with that hub: the Songless apps ask when pairing ("Share
-Playlists, Plays and Transitions", off by default; the same switch covers all three) and keep the answer per hub id; without it they neither send nor apply records
+Playlists, Plays and More", off by default; the same switch covers every collection) and keep the answer per hub id; without it they neither send nor apply records
 (and keep their revision, so turning it on later catches up). Pairings made before the apps asked share, as before; the
 Windows app's own hosted hub shares by default.
 
@@ -333,7 +349,7 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 
 | Type | `data` | Reply `ok` data |
 | --- | --- | --- |
-| `library.sync` | `{ since: revision, limit?: 1–500 }` | `{ records, revision, more }` |
+| `library.sync` | `{ since: revision, limit?: 1–500 }` | `{ records, revision, more, library? }` |
 | `library.put` | `{ records: LibraryRecord[] (≤ 500) }` | `{ revision, applied }` |
 | `library.changed` (hub to client) | `{ records, revision }` | |
 
@@ -343,6 +359,10 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 - **Catching up.** After `welcome`, a device sends `library.sync` with the last `revision` it saw (0 the first time)
   and repeats from the reply's `revision` while `more` is true; then it puts what changed on it while it was away.
   A `since` past the hub's counter (the hub's data was reset) returns everything from the start.
+- **A library that was started again** (its file was lost): `library` is the id of the hub's library, a new one for a new
+  library. A device that sees another id than before, or a `revision` lower than the `since` it asked for (hubs from before
+  send no id), reads everything from 0 and then puts the playlists, removals, plays and transitions that didn't come. Until
+  that is done it keeps the old `revision` and id, so one that was closed in between finds out again.
 - **Live.** Every applied put goes to the other online devices as `library.changed` (not back to the sender), in
   pieces under the message limit. Its `revision` is the hub's counter after the put.
 - Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated,
@@ -409,6 +429,291 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
     one that comes in; that is not a reset and isn't sent. A reset never pushes one out, so it is sent as one even while
     a restored backup has left the list over the cap. An id longer than 256 characters stays on the device.
 
+### Further collections
+
+Everything else that is the same on every device is a collection of small records with one set of rules, kept in one
+place in each app (`SharedRecordStore`, Swift in `Sources/SonglessHubKit`, C# in `windows/src/OpenMusic.Core/Library`);
+a new kind of data is a new collection there and needs nothing from the hub. Both apps run the same cases
+(`Tests/SonglessLogicTests/Fixtures/shared-records.json`).
+
+| `collection` | id | `data` | At most |
+| --- | --- | --- | --- |
+| `folder` | UUID, uppercase | `{ name, created: unix ms, order? }`: a folder of playlists. Folders are listed by `order`, or by `created` while they have none (same scale; `order` may have a fraction), then by id | 500, refuses |
+| `place` | `mix:<UUID>` or `<provider>:<playlistId>`; `<provider>:album:<albumId>` for a pinned album | `{ folder?, pinned?: unix ms, title?, cover? }`: where a playlist stands. `folder` is the folder's id (an album has none); `pinned` only for a service's playlist or album (a Songless playlist's is in its `mix`); `title` and `cover` (a URL) as they were when it was put there, for devices that can't ask the service | 5000, refuses |
+| `rule` | the Songless playlist's UUID, uppercase | `{ all, rules: [{ kind, days?, count?, text?, from?, to?, not? }], order, limit?, unit?: "minutes", without?: [song id], filled?: unix ms }`: a playlist that fills itself ("Smart playlists" below) | 500, refuses |
+| `link` | the Songless playlist's UUID, uppercase | `{ source: { provider, id, title }, removed: "ask"\|"keep"\|"remove", daily?, checked?: unix ms, version?, songs?: [song id], own?: [song id], gone?: [song id] }`: a playlist that follows one on a service ("Linked playlists" below) | 200, refuses |
+| `block` | `song:<provider>:<trackId>` or `artist:<name>` (lowercase, without accents, brackets and punctuation) | `{ track?, name?, at: unix ms }`: a song or artist that isn't suggested any more. `track` (section 6) is a song's, `name` an artist's as written | 2000, refuses |
+| `find` | `<provider>:<trackId>` | `{ track, at: unix ms, state: "new" \| "kept" \| "gone" }`: a song Songless suggested and the listener heard to the end, and what they made of it. An unknown `state` counts as `kept`. Written automatically | 500, drops the oldest |
+| `daily` | the day, `YYYY-MM-DD` (it starts at four in the morning) | `{ tracks: [Track], fresh: ["<provider>:<trackId>"], at: unix ms }`: Your Mix of that day; `fresh` are the songs new to the listener. Whichever device makes it first, the others show the same. Written automatically, not in the backup | 4, drops the oldest |
+| `lyrics` | `<provider>:<trackId>` | `{ offsetMs?, choice? }`: how the listener wants a song's lyrics. `offsetMs` shows them later by so many ms (earlier when negative, at most 600 000 either way); `choice` is `lrclib:<id>` for a version picked by hand or `none` for no lyrics at all. No record: as Songless finds them. The lyrics themselves are never in a record | 5000, refuses |
+| `translation` | `<language>:<provider>:<trackId>` | `{ from?, lines: { <key>: text } }`: a song's lines in another language, made by an iPhone on the iPhone itself, so a device that can't translate shows them too. The key is made from the original line (`LyricsTranslation.key`), `from` the language it was sung in. Not written in a Private Session, not in a backup | 400, the oldest goes |
+| `trim` | song id | `{ startMs?, endMs? }`: where the song starts and ends for the listener | 5000, oldest go |
+| `speed` | song id | `{ rate, keepPitch }`: the song's own tempo, 0.5 to 2 | 5000, oldest go |
+| `canvas` | song id | the Canvas the listener chose, as in the backup's `canvas.choices.v1`: `{ "off": {} }` or `{ "video": { id, start, length, pan } }`. No record: automatic | 5000, refuses |
+| `setting` | `eq` | `{ on, preset?, gains }`: the equalizer (ten gains in dB, 32 Hz to 16 kHz), written and taken only by devices on which "Same Equalizer on All Devices" is on | 50, refuses |
+| `beats` | the audio's id, `<provider>:<track id>` | `{ v, by, intro?, tail?, lead, length? }`: Flow's beats at the song's start and end. `v` the analyzer's version (1), `by` the app that measured (`ios` or `windows`), `lead` and `length` in seconds, `intro`/`tail` `{ bpm, firstBeat, barPhase, confidence, energy }` with `energy` one byte a beat in base64: 255 times the square root of its loudness | 3000, oldest go |
+| `silence` | the audio's id | `{ v, by, leading, trailing?, soundEnd?, length? }`: Skip Silence's seconds; the last two only when the whole file was measured | 4000, oldest go |
+
+A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it stands in for).
+
+- **Data** is always an object, with fields that don't apply left out. An app that writes a record keeps the fields it
+  doesn't know. A record it can't read is kept and passed on, but not shown. A name never gets another meaning.
+- **Who wins**: the hub's rule, on the device too. A later `updatedAt` replaces the record; on a tie a removal wins, and
+  between two records the hub's copy. An older copy doesn't bring back what was removed: a device keeps the times of the
+  last 1000 removals of a collection (or as many as the collection may have records, if that is more).
+- **Dates**: a change gets the device's time, but at least 1 ms after the version before it (a clock that is behind still
+  wins with a later change). One dated more than five minutes ahead of the hub's clock gets the hub's time before it is
+  sent, still later than the version the hub has, as for playlists. An `updatedAt` above 9 000 000 000 000 000 isn't a real time
+  (nothing could ever be later): such a record is ignored.
+- **Numbers** in `data` are checked when they are read: a time or an order that isn't a number within ±9 000 000 000 000 000
+  counts as not there, and the rest of the record is used.
+- **What is sent**: each device keeps which records the hub doesn't have, and the id of the hub that is about. Another
+  hub, or one that answers `library.sync` with a lower `revision` than the one asked for (its library was started again),
+  gets everything once more, removals included; what it has already changes nothing.
+- **A collection the device didn't know before** (an update of Songless, or another hub in between): the hub's records of
+  it may be older than the device's `revision`. It then reads the library once from revision 0 up to its `revision` and
+  applies only these collections. That comes after the usual catch-up and the puts of playlists, plays and transitions,
+  which don't wait for it. The device keeps per collection how far it got, so a reading that broke off goes on there after
+  the next `welcome`. Its own changes in these collections are put after it, also when it broke off.
+- **Revision**: the device keeps a new `revision` only once the records that came with it are on disk.
+- **Too many**: over a collection's cap, either the oldest records go on that device only (no removal is sent: what the
+  apps collect by themselves), or a new one is refused there (what the listener made; records of other devices still come
+  in). **Too large**: an id over 256 characters or data over 500 KiB isn't written in the first place. Records the hub
+  refuses (`badRequest`) are sent one by one, so one bad record holds up no other; nothing here holds up playlists and
+  plays. A message has at most 400 records and about 700 KiB, counted in the UTF-8 bytes that are sent: the hub closes the
+  connection over one of more than 1 MiB.
+- **Not shared** (the library isn't shared with this hub, or the hub has no library): changes wait on the device.
+  **Private Session**: what the apps write by themselves while music plays isn't written at all; what the listener does
+  by hand is, and records of other devices still come in.
+- **`beats` and `silence`** are measurements, so a song one device measured isn't fetched and measured again on the others. A
+  device writes one only where there is none or an older `v` (for `silence` also a whole file's over a stream's two pieces),
+  uses only its own `v`, and prefers what it measured itself. They go last, at most 100 records every 10 seconds, only while
+  the hub is reached over the local network, never from a Private Session, and are in no backup. The analysis is the same on
+  both apps, but their decoders may put a song's first sample some milliseconds apart. Silence measured by the other app
+  therefore counts 0.05 s shorter at each end. Beats measured by the other app show the tempo at once, but are only mixed on
+  after three songs of the same service, measured by both, agreed on how far apart the apps are (within 12 ms); every time is
+  moved by that much. Until then the song is measured as before.
+- **`trim`, `speed` and `canvas`** have stores of their own in the apps. Tempo, start and end keep the time of each change and
+  removal there, so what was set before the library was shared goes out with that time. A Canvas has none: the choices
+  from before are dated 1000 (long ago) and lose to any choice made since. Cases for the JSON of all four:
+  `Tests/SonglessLogicTests/Fixtures/setting-records.json`.
+- **Deleting a folder** removes only the `folder` record. A `place` whose `folder` isn't there counts as in no folder, on
+  every device: its playlist is in Library as before. The `place` keeps the id, so undoing the deletion, or a change of
+  the folder made later on another device (the later one wins), brings it back with everything in it. A playlist put into
+  a folder that was deleted elsewhere meanwhile is in no folder. Deleting a playlist leaves its `place` alone, so it is in
+  its folder again when it is restored. Places of deleted folders go when the collection is full.
+- A `place` with neither `folder` nor `pinned` is removed.
+
+#### Smart playlists
+
+A `rule` record makes the Songless playlist with its id fill itself. The songs found are written into the playlist itself
+(section 7's `mix`), so an app that doesn't know the collection has a normal playlist with the songs last found.
+
+- `kind` is one of `played`, `unheard`, `liked`, `artist`, `service`, `length` (seconds), `tempo` (BPM), `added`,
+  `downloaded`, `title`; `order` one of `mostPlayed`, `newest`, `longestUnheard`, `random`, `tempo`. What each finds is in
+  `Tests/SonglessLogicTests/Fixtures/smart-playlists.json`. `random` is the same on every device for a day: it is mixed by
+  the day, the playlist's id and the song's id.
+- **Who writes**: the device whose listener opens the playlist or changes its rules, and nobody when the songs found are
+  the ones already there. When it writes, it sets `filled` to now. By itself, in the background, only the device that wrote
+  the `filled` the record has now looks again, every few hours at most. So there is one device that keeps a playlist up to
+  date, and two never answer each other. A change that came from another device never makes a device look.
+- **Who doesn't write**, except after its listener changed the rules or chose "Fill on This Device" (which sets `filled`,
+  so that device keeps the playlist up to date from then on):
+  - a device that found nothing, in a playlist another device filled;
+  - any device while the liked songs aren't known in full: a list that wasn't read to its end yet, or a service that was
+    signed out and whose list was read in the last 30 days. Rules about other things choose from the liked songs too; only
+    when every song has to have been played or downloaded don't they matter. With no service signed in, nobody writes a
+    playlist with a `liked` rule;
+  - another device than the one that filled it last, when the rules ask for what only each device knows: its downloads
+    (`downloaded`), the day it first saw a song (`added`, `newest`) and the tempos it measured (`tempo`), or when it has no
+    liked songs to choose from. It may once `filled` is more than 14 days old.
+- A song the listener takes out goes into `without` and doesn't come back.
+- A record with a `kind` or `order` the app doesn't know is left alone, and so are the playlist's songs.
+- Removing the record makes it a normal playlist.
+- Deleting a playlist leaves its `rule` or `link` alone, so it is as before when it is restored. When the collection is full
+  and another one is wanted, the records of playlists that were deleted and can't be restored anymore are removed, and
+  those of playlists the device never had once they are 30 days old.
+
+#### Linked playlists
+
+A `link` record lets the Songless playlist with its id follow a playlist on a service, `source`. It goes one way: nothing
+is ever written to the service.
+
+- `songs` are the ids that were there when a device last looked (`checked`), `version` what the service calls that version
+  of its playlist. A song there that isn't in `songs` is new and comes in at the end. One of `songs` that is no longer
+  there was removed there: `removed` says whether it stays (`keep`), goes (`remove`) or waits in `gone` for the listener
+  (`ask`). Every other song in the playlist is the listener's own and stays. A song the listener took out of the Songless
+  playlist is in `songs` and not in the playlist, so it doesn't come back.
+- `own` are ids that are there too, but were in the Songless playlist already when they appeared there: they stay the
+  listener's own, never go and are never asked about. They are in `own` while they are there, and not in `songs`.
+- Changing `removed` answers for the songs in `gone`: with `remove` they go at once, with `keep` they stay.
+- When only a part of the playlist could be loaded, or it is empty all of a sudden, songs come in but none counts as
+  removed.
+- A device looks when its listener opens the playlist (not again within 30 minutes), and by itself when `daily`
+  is on: once a day, also when looking failed (each device remembers when it tried). The cases are in `Tests/SonglessLogicTests/Fixtures/linked-playlists.json`.
+- Removing the record ends the link; the songs stay.
+
+## 7b. Party (guests wish for songs)
+
+A hub that can serve a party says so with `"party"` in `welcome.features`. Then a paired device that can't serve a page
+itself (the iPhone) may open one: the hub serves a small page to guests in the same Wi-Fi, who need no app and no
+account; the device searches, plays and decides. The Windows app serves the same page itself, without a hub. One party at
+a time; its messages go only between the hub and the device that opened it.
+
+| Type | `data` | Reply `ok` data | Errors |
+| --- | --- | --- | --- |
+| `party.open` | `{ options: PartyOptions, now?: PartyNow }` | `{ party: PartyState }`. Again from the same device: its party goes on | `partyBusy` (another device's), `partyUnavailable` (no private network, no free port) |
+| `party.update` | `{ now?: PartyNow, options?: PartyOptions }` | none | `noParty`, `badRequest` |
+| `party.act` | `{ action: accept \| decline \| remove \| block \| unblock, id }` (a wish's id, or a guest's for the last two) | none | `noParty`, `notFound` |
+| `party.result` | `{ searchId, tracks?: [Track] }` (without `tracks`: the search failed) | none | `noParty` |
+| `party.close` | none | none | `noParty` |
+
+| From the hub | `data` | When |
+| --- | --- | --- |
+| `party.changed` | `{ party: PartyState }` | A guest came or went, a wish, a vote, the options; also after the device's `welcome` |
+| `party.search` | `{ searchId, query }` | A guest searches. Answer with `party.result` within 20 s |
+| `party.ended` | `{ reason: host \| time \| hostAway \| stopped }` | It is over; everything about it is gone |
+
+- `PartyOptions`: `approve` (a wish needs the host's OK; default false), `limit` (open wishes per guest, 0 for none;
+  default 3), `votes` (default true), `hours` (1–24, default 6).
+- `PartyNow`: what guests see: `{ current?: PartyQueueEntry, isPlaying, queue: [PartyQueueEntry] }` (at most 150), each
+  entry `{ track, wishId? }`. The hub reads from it whether a wish plays, was played or was taken out.
+- `PartyState`: `{ url, otherUrls, options, endsAt, guests: [{ id, name, here, blocked, open }], wishes: [{ id, guestId,
+  guest, track, status, votes, at }] }`; `status` is `waiting`, `queued`, `playing`, `played`, `declined`, `removed` or
+  `withdrawn`. The device puts a `queued` wish into its queue itself and takes a `removed` or `withdrawn` one out.
+- A device that drops off keeps its party for 15 minutes; a removed device's ends at once.
+
+### The page
+
+Plain HTTP on its own port (7847, or one of the next four), open only while the party runs. The address carries the
+party's key (128 random bits) after `#`, so it is never sent in a URL or logged; the page sends it as `X-Party`, and the
+guest's own key (from joining) as `X-Guest`. No cookies.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /`, `/party.js`, `/party.css`, `/icon.svg` | | The page. It knows nothing without the key |
+| `POST /api/join` | `{ name }` | `{ key, name }` |
+| `GET /api/state?v=N` | | What plays, the next 30 songs, own wishes; waits up to 25 s for something newer than `v` |
+| `POST /api/search` | `{ query }` | `{ songs }`, each with a `ref` that only this party understands |
+| `POST /api/wish` | `{ ref }` | `{ status: queued \| waiting \| vote }` |
+| `POST /api/vote` | `{ wish, on }` | 204 |
+| `POST /api/withdraw` | `{ wish }` | 204 |
+
+Refusals are `{ error }`: `ended` (410), `link`, `join` (401), `blocked` (403), `slow` (429), `search` (502), `bad`,
+`name` (400), else 409 (`full`, `limit`, `already`, `declined`, `gone`).
+
+- Connections from outside private networks are dropped before they are read, whatever the router forwards. `Host` must
+  be a private IP literal with the party's port (DNS rebinding); another site's `Origin` or `Sec-Fetch-Site` is refused.
+- Nothing else of the hub is on that port, and the page reaches nothing of the library, the devices or the settings.
+  Guests see titles, artists and https pictures, never a service's song ids.
+- Limits: 50 guests, names of 24 characters, searches of 2–100, bodies of 4 KB, 20 open wishes per guest at most and 100
+  in all, per address 20 joins in 10 minutes and 10 wrong keys a minute, 20 searches a minute for everyone together
+  (the same words are answered from memory for 30 minutes).
+- A blocked guest can't come back under another name from the same address. Names, wishes and votes live in memory only
+  and are gone with the end: by the host, after the chosen hours, or when the hub stops.
+
+## 7c. Playing in sync
+
+Paired devices can play the same song at the same time. A hub that can do it says so with `"sync"` in
+`welcome.features`; with an older one, show nothing of it. The hub keeps the queue, the song, the place and the moment;
+every device loads the songs itself with its own account. No sound passes through the hub. One group at a time, with up
+to 16 devices; it starts only when somebody asks for it.
+
+| Type | `data` | Reply `ok` data | Errors |
+| --- | --- | --- | --- |
+| `sync.start` | `{ queue, index, positionMs, isPlaying, repeat?, delayMs, private? }` | `{ sync: SyncState }` | `syncBusy` (others play together: join them), `badRequest` |
+| `sync.join` | `{ delayMs, private? }` | `{ sync: SyncState }` with the queue. A member may ask again | `noSync` |
+| `sync.leave` | none | none | |
+| `sync.set` | `{ baseRev?, queue?, index?, positionMs?, isPlaying?, repeat? }`: another song or place, play or pause, for everyone; what isn't there stays | none | `noSync`, `syncStale`, `badRequest` |
+| `sync.queue` | `{ baseRev, queue, index, repeat? }`: the queue around the song changed, it plays on. `baseRev`: the `queueRev` it was made from | none | `noSync`, `syncStale`, `badRequest` |
+| `sync.report` | `{ rev, status: loading \| ready \| cannot, reason?, delayMs, private? }`: how this device gets on with cue `rev`; again when `delayMs` or `private` changes | none | `noSync` |
+
+The hub sends `sync.changed` `{ sync: SyncState | null }` to **every** device at each change, and after the `welcome`
+when a group is open. `null`: nobody plays together any more.
+
+`SyncState`: `{ id, seq, rev, phase, index, positionMs, at?, repeat, queueRev, queue?, track?, lead, members }`.
+
+- `seq` grows with every state sent: drop one that isn't newer than the last one read. `rev` grows with every cue (another
+  song or place, play, pause); reports and a `baseRev` that belong to an older one don't count.
+- `queue` comes only to members, and only when they don't have this `queueRev` yet (at most 500 songs).
+- `members`: `[{ deviceId, status, reason?, delayMs, private? }]`; `status` is `loading`, `ready`, `cannot` (`reason`: `service`,
+  `notTimed`, `otherVersion`, `failed`; it waits for the next song) or `away` (not connected; back in when it returns
+  within 5 minutes). When all of them are away (the hub's own network was gone) the timeline runs on as the devices play
+  on; it doesn't turn to `paused`.
+- `private` is true while that device is in a Private Session. As long as one member's is, **no** member remembers what
+  the group plays: no history, statistics, earlier queue, shared records Songless writes by itself, nor a Discord status.
+- `lead` is the member that fills the queue up (Autoplay). The others don't, or the songs would come twice.
+
+One cue:
+
+1. `phase: cueing`: the song at `index` is to play from `positionMs`. Every member loads it, stands at that place without
+   a sound and reports `ready` (or `cannot`).
+2. When all of them have answered, or 6 s after the first `ready`, the hub sends `phase: playing` with `at`, 400 ms ahead
+   and in hub time: `positionMs` is **heard** at `at`. A device that gets ready later comes in at
+   `positionMs + (hubNow − at)`.
+3. `phase: paused`: everyone stands still at `positionMs`.
+
+A cue for the place where the song was cued before is a cue all the same (back to 0:00, Repeat One): once started, the
+song isn't there any more.
+
+At the end of a song, every device sends `sync.set` with the next `index` and `baseRev`; the first one counts, the others
+get `syncStale` and follow the next `sync.changed`. When nobody reports anything the hub itself goes on 8 s after the
+song's length. A song nobody can play is skipped.
+
+**The clocks.** `ping`s give the offset: `serverTime − (sent + received) / 2` on a clock of the device's own that never
+jumps. Take several, keep the faster half and use their median (`SyncClock`): about five before the start, then one every
+5 s. `delayMs` (the listener's setting for a speaker that sounds late) makes the device play that much ahead; the others
+only see it.
+
+**Staying together.** Four times a second compare the place with `positionMs + hubNow − at + delayMs` (`SyncCorrector`).
+Under 40 ms: nothing. More: play at most 2 % faster or slower until it fits, or hop when the player can't change its
+speed without a gap (Windows). Over 800 ms (Windows: 400): jump. What would move the songs' lengths apart rests meanwhile
+on every device: crossfades, Flow, Skip Silence, a song's own tempo and its own start and end.
+
+Two more commands (section 8) are for the group: `syncJoin` asks a device to play along, `syncLeave` to stop. Both
+clients test the same cases in `Tests/SonglessLogicTests/Fixtures/sync.json`.
+
+## 7d. Song files (a downloaded song from device to device)
+
+A device can fetch a song that is downloaded on another one instead of streaming it from its service: the iPhone asks the PC,
+or the PC the iPhone. Available when `welcome.features` contains `songFiles`; only a device with the word `songFile` in
+`DeviceView.commands` is asked (it isn't a command, it says that the device gives songs). An older hub has neither, so
+nothing changes there.
+
+| Type | Direction | `data` |
+| --- | --- | --- |
+| `song.ask` | client → hub, with an `id` | `{ target: deviceId, song: "provider:trackId", formats: [string], offset: int, hash?: string }` |
+| `song.asked` | hub → the target | `{ askId, from: deviceId, song, formats, offset, hash?, expiresAt }` |
+| `song.part` | the target → hub | `{ askId, offset, size, hash, format, data, source?: Track, durationMs?, loudnessDb? }` or `{ askId, reason }` |
+
+The hub answers `song.ask` with the part as its `ok` data, or with `commandFailed` and the `reason`, `targetOffline`,
+`notFound`, `targetIsSelf`, `badRequest`, or `timeout` after 20 s. It passes parts on and keeps nothing of them.
+
+```json
+→ {"type":"song.ask","id":"r9","data":{"target":"9e41…","song":"youtubeMusic:abc","formats":["m4a","mp3"],"offset":393216,"hash":"5f2c…"}}
+   (the target receives) ← {"type":"song.asked","data":{"askId":"s_1a…","from":"d1e1…","song":"youtubeMusic:abc","formats":["m4a","mp3"],"offset":393216,"hash":"5f2c…","expiresAt":1765396820000}}
+   (the target answers)  → {"type":"song.part","data":{"askId":"s_1a…","offset":393216,"size":3400000,"hash":"5f2c…","format":"m4a","data":"AAAA…"}}
+← {"type":"ok","re":"r9","data":{"askId":"s_1a…","offset":393216,"size":3400000,"hash":"5f2c…","format":"m4a","data":"AAAA…"}}
+```
+
+- `song` is the song as the listener chose it. `source` comes with the first part when the file holds another song's audio (a
+  Spotify song's copy on YouTube Music), so the asking device keeps it as its own download of that copy would be kept.
+- `formats` are the file extensions the asking device plays. An iPhone names `m4a`, `mp3`, `aac` and `wav`; it plays no
+  Opus and no WebM, and a file in another format is refused with `format`, never converted.
+- A part is at most 393 216 bytes (384 KiB) before base64, a file at most 120 MiB. `size` and `hash` (SHA-256 of the whole
+  file, lower-case hexadecimal) are the same in every part.
+- The asking device asks for one part after the other, each time with the offset it has reached and the `hash`. A part with
+  another offset, size or hash than expected ends the transfer. After a lost connection it goes on at the same offset. At the
+  end the file's hash has to be right, or the file is thrown away.
+- Reasons: `notThere`, `off` (turned off there, or that device isn't at home), `format`, `tooLarge`, `changed` (another file
+  than the one begun: once again from the start), `busy` (a moment later), `failed`. Whatever the reason, the asking device
+  then downloads the song from its service as before.
+- **Only at home and only encrypted.** The apps ask and answer only while they reach the hub over the local network (a
+  private or link-local address, on the iPhone not over a mobile connection) and with TLS, which is what a hub in the Windows
+  app has; a hub on the same machine (loopback) counts as both. The hub itself, which is the listener's, could read the parts
+  (section 15).
+- Limits: a device has at most 4 asks open; a device gives at most 13 parts a second (5 MB/s) after a first burst of 26.
+
 ## 8. Commands
 
 | `kind` | Fields | The target should |
@@ -418,16 +723,42 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 | `next` / `previous` | | Skip |
 | `seek` | `positionMs` (required) | Seek |
 | `setVolume` | `volume` 0…1 (required) | Set its own volume |
-| `playTrack` | `track` (required), `queue`?, `index`? (required with `queue`, inside it), `positionMs`?, `positionAt`?, `play`? (default true), `transferId`? | Load the queue (or just the track) at `index`, cue at the position, play unless `play` is `false` |
+| `playTrack` | `track` (required), `queue`?, `index`? (required with `queue`, inside it), `positionMs`?, `positionAt`?, `rate`? (0.25…4), `play`? (default true), `transferId`? | Load the queue (or just the track) at `index`, cue at the position, play unless `play` is `false` |
 
-Starting position of a `playTrack`: `positionMs + max(0, hubNow − positionAt)` when `positionAt` is present and `play` is
-not `false`, else `positionMs` (else 0), clamped to the duration. Compute it **when the stream is ready**, so loading time
+Every device runs these seven, or refuses one itself with `unsupported`. The following ones are **announced**: a device
+runs them only when they are in its `DeviceView.commands`. Never send one to a device that doesn't announce it, and don't
+show a button for it. The hub refuses one with `commandFailed` and reason `unsupported` without passing it on.
+
+| `kind` | Fields (all required) | The target should |
+| --- | --- | --- |
+| `setShuffle` | `shuffle` bool | Switch shuffle on or off |
+| `setRepeat` | `repeat` `off` \| `all` \| `one` | Set repeat |
+| `like` | `track`, `liked` bool | Like the song with its own account, or take the like back |
+| `queueNext` | `tracks` (1–500) | Put the songs right after the current one, in this order |
+| `queueAdd` | `tracks` (1–500) | Put the songs where its own "Add to Queue" puts them |
+| `playIndex` | `index` ≥ 0, `track` | Play that entry of its queue |
+| `queueRemove` | `index` ≥ 0, `track` | Take that entry out of its queue, never the current one |
+| `syncJoin` | | Play along with the group (section 7c). The result says only that it was told |
+| `syncLeave` | | Stop playing along |
+
+`index` is the entry's place in the device's **whole** queue (`queue.start + i`) and `track` the song the sender saw there.
+The queue may have moved on since: the target takes the entry at `index` when it is that song, else the same song nearest
+to it, else it answers `notInQueue` (`QueuePlaces.Find`, `HubQueuePlaces.find`). Songs of a service the target doesn't
+know are left out; when none is left it answers `providerUnavailable`.
+
+A list longer than 500 songs goes in several commands, each after the last one's answer: `queueAdd` from the first piece
+to the last, `queueNext` from the last to the first, so the songs end up in order (`QueuePlaces.Pieces`,
+`HubQueuePlaces.pieces`). A sender doesn't repeat a `queueRemove` before it has seen the queue without the entry
+(`PendingRemovals`, `HubPendingRemovals`): the second one would find the next copy of the song.
+
+Starting position of a `playTrack`: `positionMs + max(0, hubNow − positionAt) × rate` (`rate` missing: 1) when `positionAt`
+is present and `play` is not `false`, else `positionMs` (else 0), clamped to the duration. Compute it **when the stream is ready**, so loading time
 doesn't cost position (`HubClient.StartPositionMs`).
 
 The target runs each command and answers **once** with `command.result`:
 - `ok: true` once it did it (for `playTrack`: once it plays, or is cued when `play` is `false`).
 - `ok: false` with a `reason`: `unsupported`, `nothingToPlay`, `providerUnavailable` (not signed in to that service),
-  `playbackFailed`, `failed`; optionally a short `message` for people (≤ 500 characters).
+  `playbackFailed`, `notInQueue` (the song isn't in the queue any more), `failed`; optionally a short `message` for people (≤ 500 characters).
 
 The hub waits **20 seconds** (`expiresAt`); a result after that is ignored and the sender gets `timeout`. A target that
 goes offline fails its pending commands with `targetOffline`. Commands are never queued for offline devices.
@@ -440,7 +771,7 @@ goes offline fails its pending commands with `targetOffline`. Commands are never
 1. The hub checks: both exist, they differ, `to` is online, `from` has a state with a track (`from` may be offline: then
    the transfer continues from where it was last seen).
 2. It sends `to` a `playTrack` with `from`'s track and queue window, `positionMs` = `from`'s live position (or the
-   request's `positionMs`), `positionAt` = now, `play` = the request's `play` (default true), and a `transferId`.
+   request's `positionMs`), `positionAt` = now, `rate` = `from`'s, `play` = the request's `play` (default true), and a `transferId`.
 3. If `to` fails or times out, the request fails with `to`'s error and **`from` keeps playing**.
 4. Otherwise `to` becomes the active device, and if `from` is online and playing the hub sends it `pause` (same
    `transferId`) and waits for that too.
@@ -459,7 +790,7 @@ that wants exclusive playback sends `pause` itself.
   `presenceTimeoutSeconds` (45). After that the hub closes the connection with `4408`.
 - When a device goes offline (close or timeout) the others get `device.updated` with `online: false` and `lastSeenAt`.
   If it was playing, its state is frozen: `isPlaying: false` at the position it had reached when it was last heard from,
-  and the others get `state.changed`. If it was the active device, `active.changed` to `null` follows.
+  with `positionAt` and `updatedAt` both the moment of the freeze, and the others get `state.changed`. If it was the active device, `active.changed` to `null` follows.
 - If a ping isn't answered within two intervals, the client drops the connection and reconnects.
 - The hub also sends WebSocket pings every 20 seconds; clients only need to answer them (every WebSocket stack does).
 
@@ -511,6 +842,8 @@ the truth.
 | `rateLimited` | pairing, flood | `retryAfterMs` says when to try again |
 | `invalidCode` | pairing | Wrong, used or expired code |
 | `tooManyDevices` | pairing | |
+| `partyBusy`, `noParty`, `partyUnavailable` | party | Another device has a party here / this device has none / none can open |
+| `syncBusy`, `noSync`, `syncStale` | sync | Others already play together / nobody does, or not this device / the group has moved on |
 | `internal` | any | A bug in the hub |
 
 ## 13. Limits
@@ -520,7 +853,10 @@ the truth.
 | Message | 1 MiB |
 | Device name | 1–64 characters |
 | Track: id 256, title/artist/album 500, artists 20, URL 2048, extra 16 entries (key 64, value 1024) | |
-| Queue window | 500 tracks |
+| Queue window, songs of a `queueNext` or `queueAdd` | 500 tracks |
+| Announced commands | 64 short words |
+| A song file's part / a song file | 384 KiB / 120 MiB |
+| Open `song.ask` per connection | 4 |
 | Messages per connection | 50/s sustained, bursts of 200 |
 | Devices per hub | 64 |
 | Valid pairing codes at once | 5 |
@@ -553,5 +889,7 @@ with its new addresses, and new pairing links use the new address.
 - All paired devices are equal: each can control, rename and remove the others and invite new ones.
 - The hub sees what every device plays (titles, positions). Unlike the old Convex sync, nothing is end-to-end encrypted
   between devices: the hub is yours, on your machine.
+- A party's guests (section 7b) are not devices: they get no token, and their page runs on a port of its own that closes
+  with the party. `--no-party` turns it off.
 - Admin endpoints answer only loopback callers that present the admin key (derived from `hub.secret`), so only someone
   with access to the data directory on the hub's machine can use the CLI.

@@ -1,0 +1,199 @@
+{
+ "songs": [
+  {
+   "id": "a",
+   "lines": [
+    "The blue train leaves at nine",
+    "",
+    "We count the lamps along the line",
+    "The blue train leaves at nine"
+   ]
+  },
+  {
+   "id": "b",
+   "lines": [
+    "Nine lamps and a blue window",
+    "The train has gone"
+   ]
+  },
+  {
+   "id": "c",
+   "lines": [
+    "Zażółć gęślą jaźń",
+    "Über die Straße, nicht allein",
+    "Don't count on it"
+   ]
+  },
+  {
+   "id": "d",
+   "lines": [
+    "青い電車が走る",
+    "次の駅まで"
+   ]
+  },
+  {
+   "id": "e",
+   "lines": [
+    "Instrumental"
+   ]
+  }
+ ],
+ "folds": [
+  {
+   "text": "Don’t  Stop, Counting!",
+   "want": "dont stop counting"
+  },
+  {
+   "text": "Straße Œuvre Łódź Ærø",
+   "want": "strasse oeuvre lodz aero"
+  },
+  {
+   "text": "ΟΔΟΣ",
+   "want": "οδοσ"
+  },
+  {
+   "text": "İstanbul",
+   "want": "istanbul"
+  },
+  {
+   "text": " ... ",
+   "want": ""
+  },
+  {
+   "text": "a1 ½",
+   "want": "a1 1 2"
+  }
+ ],
+ "worth": [
+  {
+   "text": "blue train",
+   "want": true
+  },
+  {
+   "text": "a train",
+   "want": false
+  },
+  {
+   "text": "blue train leaves",
+   "want": true
+  },
+  {
+   "text": "train",
+   "want": false
+  },
+  {
+   "text": "青い電車",
+   "want": true
+  },
+  {
+   "text": "青い",
+   "want": false
+  }
+ ],
+ "queries": [
+  {
+   "name": "as typed",
+   "query": "blue train leaves",
+   "want": [
+    [
+     "a",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "unfinished last word",
+   "query": "count the lam",
+   "want": [
+    [
+     "a",
+     2
+    ]
+   ]
+  },
+  {
+   "name": "over two lines",
+   "query": "leaves at nine we count",
+   "want": [
+    [
+     "a",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "any order, second line alone",
+   "query": "line lamps count",
+   "want": [
+    [
+     "a",
+     2
+    ]
+   ]
+  },
+  {
+   "name": "any order in two songs",
+   "query": "blue train nine",
+   "want": [
+    [
+     "a",
+     0
+    ],
+    [
+     "b",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "accents and case",
+   "query": "ZAZOLC GESLA",
+   "want": [
+    [
+     "c",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "sharp s and umlaut",
+   "query": "uber die strasse",
+   "want": [
+    [
+     "c",
+     1
+    ]
+   ]
+  },
+  {
+   "name": "apostrophe",
+   "query": "don’t count on",
+   "want": [
+    [
+     "c",
+     2
+    ]
+   ]
+  },
+  {
+   "name": "no spaces",
+   "query": "電車が走る",
+   "want": [
+    [
+     "d",
+     0
+    ]
+   ]
+  },
+  {
+   "name": "not from the middle of a word",
+   "query": "ount the lamps",
+   "want": []
+  },
+  {
+   "name": "too short",
+   "query": "the line",
+   "want": []
+  }
+ ]
+}

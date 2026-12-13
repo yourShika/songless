@@ -125,6 +125,17 @@ import Testing
         #expect(transport.requests(path: "/v1/albums/4m2880jivSbbyEGAKfITCa/tracks").count == 1)
     }
 
+    /// Asked for together, Spotify lists every album before the first single.
+    @Test func newReleasesAskForSinglesAndAlbumsApart() async throws {
+        let (service, transport) = await makeService(fixtureRoutes)
+        let found = try await service.newReleases(artistID: "4tZwfgrHOc3mvqYlEYSvVi")
+        let groups = transport.requests(path: "/v1/artists/4tZwfgrHOc3mvqYlEYSvVi/albums").compactMap { $0.query["include_groups"] }
+        #expect(groups.sorted() == ["album", "single"])
+        #expect(found.contains { $0.item.title == "Get Lucky (Radio Edit)" && $0.date == "2013-04-19" })
+        let dates = found.map { $0.date ?? "" }
+        #expect(dates == dates.sorted(by: >))
+    }
+
     @Test func artistPageWithoutTopTracksEndpoint() async throws {
         let (service, transport) = await makeService(fixtureRoutes)
         let detail = try await service.artist(id: "4tZwfgrHOc3mvqYlEYSvVi")

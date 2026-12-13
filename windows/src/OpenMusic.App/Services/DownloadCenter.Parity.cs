@@ -96,6 +96,7 @@ public sealed partial class DownloadCenter
     public void Liked(Track track)
     {
         if (DownloadLiked) Download([track], auto: true);
+        else Smart.Liked(track);
     }
 
     /// <summary>Queues every liked song (all signed-in services, up to 50 pages each) that isn't saved yet.</summary>
@@ -190,7 +191,7 @@ public sealed partial class DownloadCenter
     }
 
     /// <summary>Every song of a kept collection as it is now (playlists loaded fresh, past the page cache).</summary>
-    private async Task<IReadOnlyList<Track>?> KeptTracksAsync(KeptCollection collection, CancellationToken ct)
+    internal async Task<IReadOnlyList<Track>?> KeptTracksAsync(KeptCollection collection, CancellationToken ct)
     {
         if (collection.Kind == "mix")
             return Guid.TryParse(collection.ProviderID, out var id) && _services.Mixes.Get(id) is { } mix ? mix.Tracks : null;

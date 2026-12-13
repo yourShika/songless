@@ -1,0 +1,74 @@
+{
+  "about": "Weeks and months for the Recap. RecapSpanTests.swift and RecapSpanTests.cs read the same cases. Plays are [start, count, minutes apart, songs, seconds]; \"spotify:c\" names the service, else it is YouTube Music.",
+  "last": [
+    { "now": "2026-12-12T10:00:00Z", "zone": "Europe/Berlin", "week": "2026-11-30", "month": "2026-11", "year": "2025" },
+    { "now": "2026-12-06T23:30:00Z", "zone": "Europe/Berlin", "week": "2026-11-30", "month": "2026-11", "year": "2025" },
+    { "now": "2026-12-06T23:30:00Z", "zone": "UTC", "week": "2026-11-23", "month": "2026-11", "year": "2025" },
+    { "now": "2026-12-06T23:30:00Z", "zone": "America/New_York", "week": "2026-11-23", "month": "2026-11", "year": "2025" },
+    { "now": "2027-01-01T08:00:00Z", "zone": "Europe/Warsaw", "week": "2026-12-21", "month": "2026-12", "year": "2026" },
+    { "now": "2026-12-31T23:30:00Z", "zone": "Europe/Warsaw", "week": "2026-12-21", "month": "2026-12", "year": "2026" },
+    { "now": "2027-01-04T08:00:00Z", "zone": "Europe/Warsaw", "week": "2026-12-28", "month": "2026-12", "year": "2026" },
+    { "now": "2028-03-01T00:00:00Z", "zone": "UTC", "week": "2028-02-21", "month": "2028-02", "year": "2027" }
+  ],
+  "ranges": [
+    { "span": "2026-03-23", "zone": "Europe/Berlin", "start": "2026-03-22T23:00:00Z", "end": "2026-03-29T22:00:00Z", "days": 7 },
+    { "span": "2026-10", "zone": "Europe/Berlin", "start": "2026-09-30T22:00:00Z", "end": "2026-10-31T23:00:00Z", "days": 31 },
+    { "span": "2028-02", "zone": "UTC", "start": "2028-02-01T00:00:00Z", "end": "2028-03-01T00:00:00Z", "days": 29 },
+    { "span": "2026-12-28", "zone": "Asia/Tokyo", "start": "2026-12-27T15:00:00Z", "end": "2027-01-03T15:00:00Z", "days": 7 },
+    { "span": "2026", "zone": "America/New_York", "start": "2026-01-01T05:00:00Z", "end": "2027-01-01T05:00:00Z", "days": 365 }
+  ],
+  "badIds": ["", "x", "2026-13", "2026-12-12", "2026-02-30", "2026-11-30-1", "-2026", "0"],
+  "due": [
+    { "name": "the month first", "now": "2026-12-01T09:00:00Z", "zone": "Europe/Berlin", "plays": [["2026-11-05T18:00:00Z", 6, 5, ["a"], 200], ["2026-11-25T18:00:00Z", 6, 5, ["b"], 200]], "closed": [], "due": "2026-11" },
+    { "name": "then the week", "now": "2026-12-01T09:00:00Z", "zone": "Europe/Berlin", "plays": [["2026-11-05T18:00:00Z", 6, 5, ["a"], 200], ["2026-11-25T18:00:00Z", 6, 5, ["b"], 200]], "closed": ["2026-11"], "due": "2026-11-23" },
+    { "name": "both closed", "now": "2026-12-01T09:00:00Z", "zone": "Europe/Berlin", "plays": [["2026-11-05T18:00:00Z", 6, 5, ["a"], 200], ["2026-11-25T18:00:00Z", 6, 5, ["b"], 200]], "closed": ["2026-11", "2026-11-23"], "due": null },
+    { "name": "too little in the month, enough in the week", "now": "2026-12-01T09:00:00Z", "zone": "Europe/Berlin", "plays": [["2026-11-25T18:00:00Z", 6, 5, ["b"], 200]], "closed": [], "due": "2026-11-23" },
+    { "name": "too little", "now": "2026-12-01T09:00:00Z", "zone": "Europe/Berlin", "plays": [["2026-11-25T18:00:00Z", 4, 5, ["b"], 200]], "closed": [], "due": null },
+    { "name": "Thursday is no start of a week", "now": "2026-12-10T09:00:00Z", "zone": "Europe/Berlin", "plays": [["2026-12-02T18:00:00Z", 20, 5, ["b"], 200]], "closed": [], "due": null },
+    { "name": "Wednesday still is", "now": "2026-12-09T09:00:00Z", "zone": "Europe/Berlin", "plays": [["2026-12-02T18:00:00Z", 20, 5, ["b"], 200]], "closed": [], "due": "2026-11-30" },
+    { "name": "Sunday evening there is Monday here", "now": "2026-12-06T23:30:00Z", "zone": "Europe/Berlin", "plays": [["2026-12-02T18:00:00Z", 20, 5, ["b"], 200]], "closed": [], "due": "2026-11-30" },
+    { "name": "Sunday in New York: the week isn't over", "now": "2026-12-06T23:30:00Z", "zone": "America/New_York", "plays": [["2026-12-02T18:00:00Z", 20, 5, ["b"], 200]], "closed": ["2026-11"], "due": null },
+    { "name": "nothing played", "now": "2026-12-01T09:00:00Z", "zone": "Europe/Berlin", "plays": [], "closed": [], "due": null }
+  ],
+  "past": [
+    { "kind": "week", "now": "2026-12-12T10:00:00Z", "zone": "Europe/Berlin", "plays": [["2026-11-05T18:00:00Z", 6, 5, ["a"], 200], ["2026-11-12T18:00:00Z", 2, 5, ["a"], 200], ["2026-12-01T18:00:00Z", 6, 5, ["b"], 200], ["2026-12-11T18:00:00Z", 30, 5, ["b"], 200]], "spans": ["2026-11-30", "2026-11-02"] },
+    { "kind": "month", "now": "2026-12-12T10:00:00Z", "zone": "Europe/Berlin", "plays": [["2026-09-30T22:30:00Z", 10, 1, ["a"], 60], ["2026-11-05T18:00:00Z", 9, 5, ["a"], 200], ["2026-12-01T18:00:00Z", 60, 5, ["b"], 200]], "spans": ["2026-10"] },
+    { "kind": "month", "now": "2026-12-12T10:00:00Z", "zone": "Europe/Berlin", "plays": [], "spans": [] }
+  ],
+  "numbers": [
+    {
+      "name": "a week in Berlin, from Monday 0:10 to Sunday 23:50",
+      "span": "2026-11-30", "zone": "Europe/Berlin",
+      "plays": [["2026-11-20T10:00:00Z", 2, 10, ["a"], 300], ["2026-11-24T10:00:00Z", 3, 10, ["a"], 600], ["2026-11-29T23:10:00Z", 2, 10, ["a"], 600], ["2026-12-04T18:00:00Z", 4, 10, ["a", "spotify:c", "d"], 600], ["2026-12-06T22:50:00Z", 1, 0, ["e"], 300], ["2026-12-06T23:10:00Z", 5, 10, ["z"], 600]],
+      "played": 7, "minutes": 65, "days": [20, 0, 0, 0, 40, 0, 5], "best": 4, "before": 30, "discoveries": 3,
+      "pages": ["intro", "minutes", "days", "services", "topArtist", "artists", "topSong", "songs", "discoveries", "summary"]
+    },
+    {
+      "name": "the first week there is: nothing to compare with, and not everything is new",
+      "span": "2026-11-30", "zone": "UTC",
+      "plays": [["2026-12-01T10:00:00Z", 5, 10, ["a"], 240]],
+      "played": 5, "minutes": 20, "days": [0, 20, 0, 0, 0, 0, 0], "best": 1, "before": null, "discoveries": 1,
+      "pages": ["intro", "minutes", "topArtist", "topSong", "summary"]
+    },
+    {
+      "name": "a month with a clock change",
+      "span": "2026-10", "zone": "Europe/Berlin",
+      "plays": [["2026-09-30T21:50:00Z", 1, 0, ["a"], 600], ["2026-09-30T22:10:00Z", 1, 0, ["a"], 600], ["2026-10-25T22:30:00Z", 1, 0, ["b"], 1200], ["2026-10-31T22:50:00Z", 1, 0, ["c"], 180], ["2026-10-31T23:10:00Z", 1, 0, ["c"], 600]],
+      "played": 3, "minutes": 33, "days": [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 0, 0, 3], "best": 24, "before": 10, "discoveries": 2,
+      "pages": ["intro", "minutes", "days", "topArtist", "artists", "songs", "clock", "discoveries", "summary"]
+    },
+    {
+      "name": "the year is as it was",
+      "span": "2026", "zone": "UTC",
+      "plays": [["2026-03-01T10:00:00Z", 2, 10, ["a"], 240], ["2026-11-05T10:00:00Z", 8, 10, ["a"], 240]],
+      "played": 10, "minutes": 40, "days": [], "best": null, "before": null, "discoveries": 1,
+      "pages": ["intro", "minutes", "services", "topArtist", "artists", "topSong", "songs", "clock", "discoveries", "months", "summary"]
+    },
+    {
+      "name": "nothing at all",
+      "span": "2026-11-30", "zone": "UTC", "plays": [],
+      "played": 0, "minutes": 0, "days": [0, 0, 0, 0, 0, 0, 0], "best": null, "before": null, "discoveries": 0,
+      "pages": ["intro", "minutes", "summary"]
+    }
+  ]
+}

@@ -209,6 +209,21 @@ public sealed class PlayLog
         if (Removals.Unsynced.Count > 0) LocalChanged?.Invoke();
     }
 
+    /// <summary>The hub's library was started again: plays, removals and a clear it hasn't got wait to be sent once more.</summary>
+    /// <param name="has">Whether the hub has the record with this id.</param>
+    public void HubStartedOver(Func<string, bool> has)
+    {
+        var changed = false;
+        for (var i = 0; i < _plays.Count; i++)
+        {
+            if (_plays[i].Synced != true || has(_plays[i].Id)) continue;
+            _plays[i] = _plays[i] with { Synced = null };
+            changed = true;
+        }
+        if (changed) Save();
+        if (Removals.HubStartedOver(has)) SaveRemovals();
+    }
+
     /// <summary>The hub has these removals now (ids and when they were removed), and the clear up to <paramref name="clear"/>.</summary>
     public void MarkRemovalsSynced(IEnumerable<(string Id, long At)> removed, long? clear)
     {
@@ -223,17 +238,29 @@ public sealed class PlayLog
     /// sending one it has changes nothing). Returns how many joined.</summary>
     public int Restore(IEnumerable<Play> plays)
     {
-        var added = 0;
+        // A whole log (hundreds of thousands of plays) takes one pass: inserting each would move the list every time.
+        var fresh = new List<Play>();
         foreach (var play in plays)
         {
             if (Has(play.Track.Id, play.At)) continue;
-            Insert(Removals.Restoring(play with { Synced = null }, _clock()));
-            added++;
+            var restored = Removals.Restoring(play with { Synced = null }, _clock());
+            Index(restored);
+            fresh.Add(restored);
         }
-        if (added == 0) return 0;
+        if (fresh.Count == 0) return 0;
+        _plays = MergeByTime(_plays, [.. fresh.OrderBy(p => p.At)]);
         Save();
         LocalChanged?.Invoke();
-        return added;
+        return fresh.Count;
+    }
+
+    /// <summary>Two logs, both oldest first, as one; at the same time <paramref name="a"/>'s play comes first.</summary>
+    internal static List<Play> MergeByTime(IReadOnlyList<Play> a, IReadOnlyList<Play> b)
+    {
+        var all = new List<Play>(a.Count + b.Count);
+        int i = 0, j = 0;
+        while (i < a.Count || j < b.Count) all.Add(j == b.Count || (i < a.Count && a[i].At <= b[j].At) ? a[i++] : b[j++]);
+        return all;
     }
 
     public void MarkSynced(IEnumerable<string> ids)

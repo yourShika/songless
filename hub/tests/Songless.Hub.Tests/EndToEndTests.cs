@@ -98,6 +98,153 @@ public sealed class EndToEndTests : IDisposable
         }
     }
 
+    /// <summary>Passes bytes on until it goes silent: the connections stay open and nothing arrives any more, as after a
+    /// computer slept.</summary>
+    private sealed class Cable : IDisposable
+    {
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly CancellationTokenSource _stop = new();
+        private volatile CancellationTokenSource _line = new();
+        private readonly int _port;
+        /// <summary>Held, so that a silent connection stays open: one nobody holds is closed with the next garbage collection.</summary>
+        private readonly System.Collections.Concurrent.ConcurrentBag<TcpClient> _ends = [];
+
+        public Cable(int port)
+        {
+            _port = port;
+            _listener.Start();
+            _ = AcceptAsync();
+        }
+
+        public Uri Url => new($"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}");
+        public int Connections { get; private set; }
+
+        /// <summary>Every connection so far is dead; new ones work.</summary>
+        public void GoSilent() => Interlocked.Exchange(ref _line, new CancellationTokenSource()).Cancel();
+
+        private async Task AcceptAsync()
+        {
+            try
+            {
+                while (true)
+                {
+                    var near = await _listener.AcceptTcpClientAsync(_stop.Token);
+                    Connections++;
+                    var far = new TcpClient();
+                    await far.ConnectAsync(IPAddress.Loopback, _port, _stop.Token);
+                    _ends.Add(near);
+                    _ends.Add(far);
+                    var line = _line.Token;
+                    _ = PassAsync(near, far, line);
+                    _ = PassAsync(far, near, line);
+                }
+            }
+            catch (Exception e) when (e is OperationCanceledException or SocketException or ObjectDisposedException)
+            {
+            }
+        }
+
+        private static async Task PassAsync(TcpClient from, TcpClient to, CancellationToken line)
+        {
+            try
+            {
+                await from.GetStream().CopyToAsync(to.GetStream(), line);
+            }
+            catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
+            {
+            }
+        }
+
+        public void Dispose()
+        {
+            _stop.Cancel();
+            _line.Cancel();
+            _listener.Stop();
+            foreach (var end in _ends) end.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task A_dead_connection_is_noticed_and_replaced_when_asked()
+    {
+        await using var hub = await SonglessHub.StartAsync(Options(TempDirectory()));
+        using var cable = new Cable(hub.Port);
+        var phone = await PairAsync(hub, hub.LocalUrl, "Phone", DeviceKinds.IPhone);
+        var pc = await PairAsync(hub, cable.Url, "PC", DeviceKinds.Pc);
+        try
+        {
+            var before = cable.Connections;
+            // It works: nothing is connected again.
+            await pc.Client.EnsureConnectedAsync(Wait).WaitAsync(Wait);
+            Assert.Equal(before, cable.Connections);
+
+            await phone.Client.PublishStateAsync(Samples.Playing(position: 1_000));
+            await UntilAsync(() => pc.Client.ActiveDeviceId == phone.Client.DeviceId);
+            cable.GoSilent();
+            await phone.Client.PublishStateAsync(Samples.Playing(position: 9_000, playing: false));
+            await Task.Delay(100);
+            // The old picture, and the client believes it.
+            Assert.Equal(HubConnectionState.Connected, pc.Client.State);
+            Assert.True(pc.Client.States[phone.Client.DeviceId].IsPlaying);
+
+            await pc.Client.EnsureConnectedAsync(TimeSpan.FromMilliseconds(300)).WaitAsync(Wait);
+            Assert.Equal(HubConnectionState.Connected, pc.Client.State);
+            Assert.Equal(before + 1, cable.Connections);
+            Assert.False(pc.Client.States[phone.Client.DeviceId].IsPlaying);
+        }
+        finally
+        {
+            await phone.Client.DisposeAsync();
+            await pc.Client.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Waiting_for_the_connection_ends_the_wait_before_the_next_try()
+    {
+        await using var hub = await SonglessHub.StartAsync(Options(TempDirectory()));
+        using var cable = new Cable(hub.Port);
+        var credentials = await HubPairing.PairAsync(cable.Url, hub.CreatePairingCode().Code, new DeviceInfo { Name = "PC", Kind = DeviceKinds.Pc }, null);
+        await using var client = new HubClient(credentials, new HubClientOptions { MinReconnectDelay = TimeSpan.FromMinutes(5), MaxReconnectDelay = TimeSpan.FromMinutes(5) });
+        client.Start();
+        await client.WaitUntilConnectedAsync().WaitAsync(Wait);
+        cable.GoSilent();
+        // Without it the client would sit out the minutes after noticing.
+        await client.EnsureConnectedAsync(TimeSpan.FromMilliseconds(200)).WaitAsync(Wait);
+        Assert.Equal(HubConnectionState.Connected, client.State);
+        await client.StopAsync();
+        await Assert.ThrowsAsync<HubException>(() => client.EnsureConnectedAsync(Wait).WaitAsync(Wait));
+    }
+
+    [Fact]
+    public async Task A_device_that_vanished_while_playing_may_come_back()
+    {
+        await using var hub = await SonglessHub.StartAsync(Options(TempDirectory()));
+        var phone = await PairAsync(hub, hub.LocalUrl, "Phone", DeviceKinds.IPhone);
+        var tablet = await PairAsync(hub, hub.LocalUrl, "Tablet", DeviceKinds.IPhone);
+        var pc = await PairAsync(hub, hub.LocalUrl, "PC", DeviceKinds.Pc);
+        try
+        {
+            await phone.Client.PublishStateAsync(Samples.Playing(position: 1_000));
+            // Paused first, then put away.
+            await tablet.Client.PublishStateAsync(Samples.Playing(position: 1_000, playing: false));
+            await Task.Delay(50);
+            Assert.False(pc.Client.MayComeBack(phone.Client.DeviceId)); // it is there
+            await phone.Client.DisposeAsync();
+            await tablet.Client.DisposeAsync();
+            await UntilAsync(() => pc.Client.Devices.Count(d => d.Online) == 1);
+            Assert.True(pc.Client.MayComeBack(phone.Client.DeviceId));
+            Assert.False(pc.Client.MayComeBack(tablet.Client.DeviceId));
+            // Its music can still be brought here.
+            await pc.Client.TransferAsync(tablet.Client.DeviceId, pc.Client.DeviceId);
+            Assert.Equal(CommandKinds.PlayTrack, (await pc.NextCommandAsync()).Command.Kind);
+        }
+        finally
+        {
+            await pc.Client.DisposeAsync();
+        }
+    }
+
     [Fact]
     public async Task Two_devices_pair_share_state_send_commands_and_transfer()
     {

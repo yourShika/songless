@@ -268,6 +268,7 @@ struct SelectSongsSheet: View {
         Spacer()
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { done { model.addToQueue(tracks) } }
             .disabled(tracks.isEmpty)
+        RemoteQueueMenu(tracks: tracks) { done {} }
         Spacer()
         Button("Download", systemImage: "arrow.down.circle") { keep(tracks) { download(tracks) } }
             .disabled(tracks.isEmpty)
@@ -284,9 +285,9 @@ struct SelectSongsSheet: View {
         let own = tracks.allSatisfy { $0.provider == service } ? service.flatMap { model.editablePlaylists[$0] } ?? [] : []
         return Menu {
             Button("New Playlist…", systemImage: "plus") { keep(tracks) { newPlaylist(tracks) } }
-            if !model.mixes.mixes.isEmpty {
+            if !model.mixesToAddTo.isEmpty {
                 Section("Songless Playlists") {
-                    ForEach(model.mixes.sorted) { mix in
+                    ForEach(model.mixesToAddTo) { mix in
                         Button(mix.title) { keep(tracks) { model.add(tracks, toMix: mix.id) } }
                     }
                 }

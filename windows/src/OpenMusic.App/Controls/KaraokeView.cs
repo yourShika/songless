@@ -65,6 +65,7 @@ internal sealed partial class KaraokeView : Grid
             Player.PropertyChanged += Player_PropertyChanged;
             Player.LyricLines.CollectionChanged += Lines_Changed;
             Player.PaletteChanged += OnPalette;
+            WindowSight.Changed += Refresh;
             Anchor();
             _dirty = true;
             Refresh();
@@ -74,6 +75,8 @@ internal sealed partial class KaraokeView : Grid
             Player.PropertyChanged -= Player_PropertyChanged;
             Player.LyricLines.CollectionChanged -= Lines_Changed;
             Player.PaletteChanged -= OnPalette;
+            WindowSight.Changed -= Refresh;
+            WindowSight.Moves(this, false);
             SetRendering(false);
         };
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => Refresh());
@@ -95,13 +98,14 @@ internal sealed partial class KaraokeView : Grid
         {
             case nameof(PlayerViewModel.Position):
                 Anchor();
-                if (!_rendering) Render();
+                if (!_rendering && MayBeSeen) Render();
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 Anchor();
                 Refresh();
                 break;
             case nameof(PlayerViewModel.HasLyrics):
+            case nameof(PlayerViewModel.CurrentLyrics):
                 _dirty = true;
                 Refresh();
                 break;
@@ -123,15 +127,22 @@ internal sealed partial class KaraokeView : Grid
     }
 
     /// <summary>The player's time moves in steps; between them, the clock carries it on (at most a second).</summary>
-    private double Now => Player.IsPlaying ? _anchorTime + Math.Min(1, Math.Max(0, _clock.Elapsed.TotalSeconds - _anchorAt)) : _anchorTime;
+    private double Now => Player.IsPlaying
+        ? _anchorTime + Math.Min(1, Math.Max(0, _clock.Elapsed.TotalSeconds - _anchorAt)) * App.Services.Player.Rate
+        : _anchorTime;
 
     /// <summary>Starts or stops the frames, and draws the moment now.</summary>
     internal void Refresh()
     {
         var shown = IsLoaded && Visibility == Visibility.Visible;
-        SetRendering(shown && Player.IsPlaying);
-        if (shown) Render();
+        WindowSight.Moves(this, shown && Player.IsPlaying);
+        // Unseen, it stands still; the moment it's back, it's drawn where the song is.
+        SetRendering(shown && Player.IsPlaying && !WindowSight.OutOfSight);
+        if (shown && MayBeSeen) Render();
     }
+
+    /// <summary>Paused, it is drawn even when nobody seems to look: then nothing notices the window being uncovered.</summary>
+    private static bool MayBeSeen => !WindowSight.OutOfSight || !Player.IsPlaying;
 
     /// <summary>Settings › Lyrics Size changed, or the theme: everything is made again.</summary>
     internal void Rebuild()
@@ -152,7 +163,7 @@ internal sealed partial class KaraokeView : Grid
     private void OnFrame(object? sender, object e)
     {
         var t = _clock.Elapsed.TotalSeconds;
-        if (t - _lastFrame < 1.0 / 30) return;
+        if (t - _lastFrame < 1.0 / (GameMode.Active ? 12 : 30)) return;
         _lastFrame = t;
         Render();
     }
@@ -212,7 +223,7 @@ internal sealed partial class KaraokeView : Grid
                 _fills.Add((word, a1, d0, [a0, a1]));
             }
             AutomationProperties.SetName(panel, string.Join(' ', timing.Words.Select(w => w.Text)));
-            line = panel;
+            line = Player.LyricLines.ElementAtOrDefault(i)?.Below is { } below ? WithBelow(panel, below, ink) : panel;
         }
         else
         {
@@ -226,6 +237,24 @@ internal sealed partial class KaraokeView : Grid
             };
         }
         Swap(_lineHost, line, 24);
+    }
+
+    /// <summary>The sung line with its translation under it.</summary>
+    private StackPanel WithBelow(FrameworkElement line, string below, Windows.UI.Color ink)
+    {
+        var both = new StackPanel { Spacing = 10 };
+        both.Children.Add(line);
+        both.Children.Add(new TextBlock
+        {
+            Text = below,
+            FontSize = _size * 0.55,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xCC, ink.R, ink.G, ink.B)),
+        });
+        return both;
     }
 
     private void ShowNext(string? text)

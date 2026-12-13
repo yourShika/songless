@@ -26,7 +26,11 @@ public sealed partial class ArtistPage : Page, IRefreshable
             var side = e.NewSize.Width < 760 ? 140 : 200;
             Portrait.Width = Portrait.Height = side;
             Portrait.CornerRadius = new CornerRadius(side / 2);
+            // Narrow: the buttons only as wide as their names, so all of them fit.
+            foreach (var button in Buttons.Children.OfType<Button>().Where(b => b != MoreButton)) button.MinWidth = side < 200 ? 0 : 112;
         };
+        AutomationProperties.SetName(MoreButton, Strings.T("More"));
+        ToolTipService.SetToolTip(MoreButton, Strings.T("More"));
         ViewModel.Redrawn += Draw;
         Draw();
         // Followed or unfollowed from a menu: the button says so.
@@ -66,6 +70,7 @@ public sealed partial class ArtistPage : Page, IRefreshable
 
         DrawSwitcher(hub);
         FollowHost.Content = FollowButton();
+        MoreButton.Visibility = ViewModel.Artist is null ? Visibility.Collapsed : Visibility.Visible;
 
         var songs = ViewModel.Songs;
         TopSongsHeader.Visibility = songs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -146,6 +151,11 @@ public sealed partial class ArtistPage : Page, IRefreshable
         Orientation = Orientation.Horizontal, Spacing = 8,
         Children = { new FontIcon { Glyph = glyph, FontSize = 14 }, new TextBlock { Text = text } },
     };
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Artist is { } artist) MediaMenus.ForArtistPage(artist).ShowAt(MoreButton);
+    }
 
     private void MoreSongs_Click(object sender, RoutedEventArgs e)
     {

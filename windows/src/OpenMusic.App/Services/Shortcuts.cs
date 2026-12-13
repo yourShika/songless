@@ -12,7 +12,7 @@ namespace OpenMusic.App.Services;
 /// them can disagree. Playback goes through <see cref="Transport"/>, so the keys control what the bar shows, or this PC
 /// while full screen shows its song.
 /// </summary>
-public static class Shortcuts
+public static partial class Shortcuts
 {
     public sealed record Shortcut(string Id, string Group, string Action, VirtualKey Key, VirtualKeyModifiers Modifiers, string Keys, Action Run, bool WhileTyping = false);
 
@@ -34,11 +34,12 @@ public static class Shortcuts
             new("volumeup", "Playback", "Volume Up", VirtualKey.Up, Ctrl, "Ctrl+Up", () => OnScreen(() => Transport.VolumeBy(0.05), () => Transport.VolumeHere += 0.05)),
             new("volumedown", "Playback", "Volume Down", VirtualKey.Down, Ctrl, "Ctrl+Down", () => OnScreen(() => Transport.VolumeBy(-0.05), () => Transport.VolumeHere -= 0.05)),
             new("mute", "Playback", "Mute or Unmute", VirtualKey.M, None, "M", () => OnScreen(Transport.ToggleMute, Transport.ToggleMuteHere)),
-            new("like", "Playback", "Like or Unlike", VirtualKey.L, Ctrl | Shift, "Ctrl+Shift+L", () => _ = App.Services.PlayerViewModel.ToggleLike()),
-            new("shuffle", "Playback", "Shuffle On or Off", VirtualKey.S, Ctrl, "Ctrl+S", () => App.Services.Player.Shuffle = !App.Services.Player.Shuffle),
-            new("repeat", "Playback", "Repeat: Off, All, One", VirtualKey.R, Ctrl, "Ctrl+R", () => App.Services.PlayerViewModel.CycleRepeat()),
+            new("like", "Playback", "Like or Unlike", VirtualKey.L, Ctrl | Shift, "Ctrl+Shift+L", () => OnScreen(Transport.ToggleLike, Transport.ToggleLikeHere)),
+            new("shuffle", "Playback", "Shuffle On or Off", VirtualKey.S, Ctrl, "Ctrl+S", () => OnScreen(Transport.ToggleShuffle, Transport.ToggleShuffleHere)),
+            new("repeat", "Playback", "Repeat: Off, All, One", VirtualKey.R, Ctrl, "Ctrl+R", () => OnScreen(Transport.CycleRepeat, Transport.CycleRepeatHere)),
             new("newplaylist", "Edit", "New Playlist", VirtualKey.N, Ctrl, "Ctrl+N", () => _ = Shell().NewMixAsync(), WhileTyping: true),
             new("undo", "Edit", "Undo", VirtualKey.Z, Ctrl, "Ctrl+Z", () => Shell().Undo()),
+            new("palette", "View", "Command Palette", VirtualKey.K, Ctrl, "Ctrl+K", () => Shell().TogglePalette(), WhileTyping: true),
             new("search", "View", "Find in the List or Search", VirtualKey.F, Ctrl, "Ctrl+F", () => Shell().Find(), WhileTyping: true),
             new("refresh", "View", "Refresh", VirtualKey.F5, None, "F5", () => Shell().RefreshPage(), WhileTyping: true),
             new("nowplaying", "View", "Now Playing", VirtualKey.P, Ctrl, "Ctrl+P", () => Shell().ShowNowPlaying(!Shell().IsNowPlayingOpen), WhileTyping: true),
@@ -46,6 +47,7 @@ public static class Shortcuts
             new("queue", "View", "Playing Next", VirtualKey.U, Ctrl, "Ctrl+U", () => Shell().TogglePane(Controls.SidePaneTab.UpNext), WhileTyping: true),
             new("mini", "View", "Mini Player", VirtualKey.M, Ctrl, "Ctrl+M", () => App.MainWindow?.ShowMiniPlayer(), WhileTyping: true),
             new("devices", "View", "Devices", VirtualKey.D, Ctrl, "Ctrl+D", () => Shell().ShowDevices(), WhileTyping: true),
+            new("streaminfo", "View", "Stream Info", VirtualKey.I, Ctrl, "Ctrl+I", () => _ = Controls.StreamInfoDialog.ShowAsync(), WhileTyping: true),
             new("fullscreenlyrics", "View", "Full-Screen Lyrics", VirtualKey.F11, None, "F11", () => Shell().ToggleFullscreenLyrics(), WhileTyping: true),
             new("close", "View", "Close Now Playing or the Pane", VirtualKey.Escape, None, "Esc", () => Shell().CloseTopmost()),
             new("goback", "Go", "Back", VirtualKey.Left, VirtualKeyModifiers.Menu, "Alt+Left", () => Shell().GoBack(), WhileTyping: true),
@@ -104,6 +106,8 @@ public static class Shortcuts
             accelerator.Invoked += (_, e) =>
             {
                 if (ShellPage.Current.IsOnboarding || Dialogs.Current is not null) return;
+                // The palette is open: the keys are its own, until it closes.
+                if (!playbackOnly && s.Id != "palette" && ShellPage.Current.IsPaletteOpen) return;
                 if (!s.WhileTyping && isTyping()) return;
                 // Esc first goes to whatever is open (a flyout, a menu); it closes Now Playing or the pane otherwise.
                 if (s.Key == VirtualKey.Escape && !ShellPage.Current.CanCloseTopmost) return;
@@ -169,6 +173,7 @@ public static class Shortcuts
         Grid.SetColumn(buttons, 1);
         mouse.Children.Add(buttons);
         list.Children.Add(mouse);
+        AddListKeys(list);
         var dialog = new ContentDialog
         {
             Title = Strings.T("Keyboard Shortcuts"),

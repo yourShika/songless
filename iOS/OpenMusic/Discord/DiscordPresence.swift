@@ -202,7 +202,7 @@ final class DiscordPresence {
     private func sendPresence() {
         #if DISCORD_SDK
         guard phase == .ready, let player = model?.player else { return }
-        guard player.isPlaying, model?.privateSession.isOn != true, let track = player.currentEntry?.track else {
+        guard player.isPlaying, !player.isPrivate, model?.privateSession.isOn != true, let track = player.currentEntry?.track else {
             if lastSent != "" {
                 engine.clearPresence()
                 lastSent = ""
@@ -212,8 +212,9 @@ final class DiscordPresence {
             return
         }
         let now = Date().timeIntervalSince1970
-        let start = now - player.currentTime
-        let length = player.duration ?? track.duration
+        // By the clock, also for a song at another tempo.
+        let start = now - player.currentTime / player.rate
+        let length = (player.duration ?? track.duration).map { $0 / player.rate }
         // Small drifts of the position aren't worth an update; a seek or a new song is.
         let signature = "\(track.id)|\(Int((start / 3).rounded()))"
         guard signature != lastSent else { return }

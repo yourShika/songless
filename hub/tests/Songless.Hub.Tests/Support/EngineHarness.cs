@@ -149,18 +149,23 @@ internal sealed class EngineHarness : IDisposable
     }
 
     /// <summary>Pairs and connects a device; returns it after the welcome.</summary>
-    public async Task<FakeDevice> ConnectAsync(string name = "Phone", string kind = DeviceKinds.IPhone)
+    public async Task<FakeDevice> ConnectAsync(string name = "Phone", string kind = DeviceKinds.IPhone, params string[] commands)
     {
         var (id, token) = Pair(name, kind);
-        return await ConnectExistingAsync(id, token);
+        return await ConnectExistingAsync(id, token, commands);
     }
 
-    public async Task<FakeDevice> ConnectExistingAsync(string id, string token)
+    public async Task<FakeDevice> ConnectExistingAsync(string id, string token, params string[] commands)
     {
         var peer = new FakePeer();
         var session = Engine.Open(peer, "10.0.0.9");
         var device = new FakeDevice(Engine, session, peer, id);
-        device.Send(MessageTypes.Hello, new HelloData { Token = token, Protocol = HubProtocol.Version }, "h");
+        device.Send(MessageTypes.Hello, new HelloData
+        {
+            Token = token,
+            Protocol = HubProtocol.Version,
+            Device = commands.Length == 0 ? null : new DeviceInfo { Commands = [.. commands] },
+        }, "h");
         var welcome = await peer.NextAsync(MessageTypes.Welcome);
         device.Welcome = welcome.DataAs<WelcomeData>();
         Assert.Equal(id, device.Welcome!.DeviceId);

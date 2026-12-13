@@ -1,0 +1,108 @@
+import Foundation
+
+// The same song more than once in a list, as Clean Up shows it and smart playlists count it.
+// Port: windows/src/OpenMusic.Core/Library/SameSongs.cs; both run Fixtures/same-songs.json.
+
+public enum SameSongs {
+    /// Lengths this close are the same recording (services round and trim differently).
+    public static let sameLength: TimeInterval = 3
+
+    /// What a list holds more than once; places in the list, each group in its order.
+    public struct Found: Hashable, Sendable {
+        /// The same recording: on several services, or released twice.
+        public var duplicates: [[Int]] = []
+        /// The same song in different recordings (live, remix, another length): one place for each recording.
+        public var versions: [[Int]] = []
+
+        public var isEmpty: Bool { duplicates.isEmpty && versions.isEmpty }
+    }
+
+    public static func find(in tracks: [Track]) -> Found {
+        let recordings = recordings(tracks)
+        var found = Found(duplicates: recordings.filter { $0.count > 1 })
+        // The recordings again, by the song's name alone.
+        let names = recordings.map { name(tracks[$0[0]]) }
+        var groups: [[Int]] = []
+        var byBase: [String: [Int]] = [:]
+        for (i, name) in names.enumerated() where name.isKnown {
+            let known = byBase[name.base] ?? []
+            if let group = known.first(where: { !names[groups[$0][0]].artists.isDisjoint(with: name.artists) }) {
+                groups[group].append(i)
+            } else {
+                byBase[name.base, default: []].append(groups.count)
+                groups.append([i])
+            }
+        }
+        found.versions = groups.filter { $0.count > 1 }.map { $0.map { recordings[$0][0] } }
+        return found
+    }
+
+    /// Every song of the list once, as the places where it is. A song whose name or artist says nothing is alone.
+    public static func recordings(_ tracks: [Track]) -> [[Int]] {
+        var groups: [[Int]] = []
+        var firsts: [(artists: Set<String>, duration: TimeInterval?)] = []
+        var byKey: [String: [Int]] = [:]
+        var byID: [String: Int] = [:]
+        for (i, track) in tracks.enumerated() {
+            if let group = byID[track.id] {
+                groups[group].append(i)
+                continue
+            }
+            let name = name(track)
+            let length = track.duration.flatMap { $0 > 0 ? $0 : nil }
+            let candidates = name.isKnown ? byKey[name.key] ?? [] : []
+            let same = candidates.first { group in
+                let first = firsts[group]
+                guard !first.artists.isDisjoint(with: name.artists) else { return false }
+                guard let a = first.duration, let b = length else { return true }
+                return abs(a - b) <= sameLength
+            }
+            if let same {
+                groups[same].append(i)
+                byID[track.id] = same
+            } else {
+                if name.isKnown { byKey[name.key, default: []].append(groups.count) }
+                byID[track.id] = groups.count
+                groups.append([i])
+                firsts.append((name.artists, length))
+            }
+        }
+        return groups
+    }
+
+    /// How much a song is worth keeping (`best`): one that plays before all, then one that is on this device, then a liked
+    /// one.
+    /// - Parameter isFailed: it can't be played, whatever its service says of it: its download failed because of the song.
+    public static func worth(_ track: Track, isDownloaded: Bool, isFailed: Bool, isLiked: Bool) -> Int {
+        (plays(track, isDownloaded: isDownloaded, isFailed: isFailed) ? 4 : 0) + (isDownloaded ? 2 : 0) + (isLiked ? 1 : 0)
+    }
+
+    /// What is on this device plays, whatever became of it since.
+    public static func plays(_ track: Track, isDownloaded: Bool, isFailed: Bool) -> Bool { isDownloaded || (track.isPlayable && !isFailed) }
+
+    /// The place of the song to keep: the one worth most (`worth`), the first of them when several are.
+    public static func best(_ places: [Int], worth: (Int) -> Int) -> Int {
+        var best = places[0], most = worth(places[0])
+        for place in places.dropFirst() {
+            let value = worth(place)
+            if value > most { (best, most) = (place, value) }
+        }
+        return best
+    }
+
+    private struct Name {
+        var base: String
+        /// The name and the kind of recording.
+        var key: String
+        var artists: Set<String>
+        var isKnown: Bool { !base.isEmpty && !artists.isEmpty }
+    }
+
+    private static func name(_ track: Track) -> Name {
+        let parts = SongMatching.parts(SongMatching.ownName(track.title, artists: track.artists))
+        let versions = parts.versions.map(\.rawValue).sorted().joined(separator: ",")
+        let artists = track.artists.flatMap { SongMatching.Upload.split($0.name) + [$0.name] }
+            .map { SongMatching.Upload.glued(SongMatching.words(SongMatching.Upload.fold($0))) }.filter { !$0.isEmpty }
+        return Name(base: parts.base, key: parts.base + "|" + versions, artists: Set(artists))
+    }
+}

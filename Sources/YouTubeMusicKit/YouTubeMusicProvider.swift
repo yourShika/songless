@@ -52,8 +52,7 @@ public final class YouTubeMusicProvider: MusicProvider {
         })
     }
 
-    init(validateAccount: @escaping @Sendable (YTMCredentials) async throws -> AccountInfo) {
-        let client = InnerTubeClient()
+    init(client: InnerTubeClient = InnerTubeClient(), validateAccount: @escaping @Sendable (YTMCredentials) async throws -> AccountInfo) {
         let resolver = YouTubeStreamResolver(client: client)
         self.client = client
         self.streamResolver = resolver

@@ -43,6 +43,7 @@ public sealed partial class SidePane : UserControl
         AutomationProperties.SetName(AutoplaySwitch, Strings.T("Autoplay"));
         HistoryHeader.Text = Strings.T("Played Before");
         AutomationProperties.SetName(HistoryList, Strings.T("Played Before"));
+        InitEarlierQueues();
         Tabs.SelectedItem = LyricsTab;
         ListHelpers.AttachContextMenu(UpNextList, item => item is QueueRow row ? UpNextMenu(row) : null);
         ListHelpers.AttachContextMenu(HistoryList, item => item is QueueRow row ? Services.MediaMenus.ForTrack(row.Entry.Track) : null);
@@ -218,6 +219,13 @@ public sealed partial class SidePane : UserControl
             PaneRoot.Translation = value ? new System.Numerics.Vector3(0, 0, 32) : default;
             PaneRoot.Shadow = value ? new ThemeShadow() : null;
         }
+    }
+
+    /// <summary>The edge that changes the pane's width, over its left side.</summary>
+    internal void AddGrip(PaneGrip grip)
+    {
+        Grid.SetRowSpan(grip, 2);
+        PaneRoot.Children.Add(grip);
     }
 
     public static Visibility EmptyVisibility(int count) => count == 0 ? Visibility.Visible : Visibility.Collapsed;

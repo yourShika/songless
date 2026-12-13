@@ -5,7 +5,8 @@ using OpenMusic.Core.Support;
 namespace OpenMusic.App.Services;
 
 /// <summary>
-/// System-wide hotkeys (RegisterHotKey on the main window): Play/Pause, Next, Previous, Like and volume, working while
+/// System-wide hotkeys (RegisterHotKey on the main window): Play/Pause, Next, Previous, Like and volume (and, once the
+/// listener gives them keys, what's playing, 10 seconds back and forward, shuffle and the mini player), working while
 /// another app is in front. Off by default (Settings › General). Windows releases them when the window goes, so nothing
 /// outlives the process; isolated, demo and snapshot runs never register any. The media keys work without them
 /// (<see cref="SystemMediaControls"/>).
@@ -89,16 +90,21 @@ internal sealed class GlobalHotkeys
         _registered.Clear();
     }
 
-    private static void Run(HotkeyAction action)
+    internal static void Run(HotkeyAction action)
     {
         switch (action)
         {
             case HotkeyAction.PlayPause: Transport.TogglePlayPause(); break;
             case HotkeyAction.Next: Transport.Next(); break;
             case HotkeyAction.Previous: Transport.Previous(); break;
-            case HotkeyAction.Like: _ = App.Services.PlayerViewModel.ToggleLike(); break;
+            case HotkeyAction.Like: Transport.ToggleLike(); break;
             case HotkeyAction.VolumeUp: Transport.VolumeBy(0.05); break;
             case HotkeyAction.VolumeDown: Transport.VolumeBy(-0.05); break;
+            case HotkeyAction.WhatsPlaying: SongOverlayHost.Current?.Show(); break;
+            case HotkeyAction.Back10: Transport.SeekBy(-10); break;
+            case HotkeyAction.Forward10: Transport.SeekBy(10); break;
+            case HotkeyAction.Shuffle: Transport.ToggleShuffle(); break;
+            case HotkeyAction.MiniPlayer: App.MainWindow?.ToggleMiniPlayer(); break;
         }
     }
 

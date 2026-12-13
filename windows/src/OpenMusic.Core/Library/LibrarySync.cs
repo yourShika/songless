@@ -211,7 +211,7 @@ public static class SharedRecords
 /// statistics (<see cref="PlayRemovals"/>).
 /// Single-threaded: use from the UI thread, like the stores. The transport is the app's (HubService).
 /// </summary>
-public sealed class LibrarySync
+public sealed partial class LibrarySync
 {
     /// <summary>Plays per put (a message holds 1 MiB).</summary>
     public const int PlaysPerPut = 400;
@@ -245,9 +245,12 @@ public sealed class LibrarySync
     /// <param name="transitions">Flow's transitions and their times; null leaves transitions out (records of them are
     /// skipped and none are sent).</param>
     /// <param name="deviceId">This PC's id on the hub: its own records come back in a catch-up.</param>
+    /// <param name="shared">Every other collection (LibrarySync.Shared.cs); null leaves them out.</param>
+    /// <param name="hubId">The hub <paramref name="shared"/> is shared with.</param>
     public LibrarySync(MixStore mixes, PlayLog plays, string? statePath, bool startOver = false, TransitionLedger? transitions = null,
-        FlowSettings? flow = null, string? deviceId = null)
+        FlowSettings? flow = null, string? deviceId = null, SharedRecordStore? shared = null, string? hubId = null)
     {
+        if (shared is not null && hubId is not null) (_shared, _hubId) = (shared, hubId);
         _deviceId = deviceId;
         _mixes = mixes;
         _plays = plays;
@@ -295,7 +298,7 @@ public sealed class LibrarySync
     {
         if (revision == Revision) return;
         Revision = revision;
-        Save();
+        KeepRevision();
     }
 
     /// <summary>Records from the hub (a catch-up page or another device's change).</summary>
@@ -305,9 +308,12 @@ public sealed class LibrarySync
         var removedPlays = new List<(string Id, long At)>();
         long? clearedBefore = null;
         var transitions = new List<SharedRecord>();
+        var shared = new List<SharedRecord>();
         var knownChanged = false;
         foreach (var record in records)
         {
+            if (_hubHas is { } has && record.Collection is SharedRecords.MixCollection or SharedRecords.PlayCollection or TransitionLedger.Collection)
+                has[(record.Collection, record.Collection == SharedRecords.MixCollection ? record.Id.ToUpperInvariant() : record.Id)] = record.UpdatedAt;
             switch (record.Collection)
             {
                 case MixRecords.PartCollection:
@@ -343,9 +349,11 @@ public sealed class LibrarySync
                     }
                     break;
                 default:
-                    continue; // a kind this version doesn't know
+                    if (_shared?.Takes(record.Collection) == true) shared.Add(record);
+                    continue; // or a kind this version doesn't know
             }
         }
+        if (shared.Count > 0) _shared!.Apply(shared);
         // Into the settings before the hub's times are saved: what the hub has is what this PC has then.
         if (transitions.Count > 0) _transitions!.Apply(_flow!, transitions);
         if (knownChanged) Save();
@@ -524,7 +532,7 @@ public sealed class LibrarySync
         if (removedPlays.Count > 0 || cleared is not null) _plays.MarkRemovalsSynced(removedPlays, cleared);
     }
 
-    // MARK: State file: { "revision": n, "mixes": { "UUID": unix seconds }, "transitions": { "song:…": unix ms },
+    // MARK: State file: { "revision": n, "library": "the hub's id of it", "mixes": { "UUID": unix seconds }, "transitions": { "song:…": unix ms },
     // "bases": { "UUID": MixSnapshot }, "parts": { "UUID": { "songs": n, "cover": bool } } }
 
     private void Load()
@@ -533,7 +541,8 @@ public sealed class LibrarySync
         try
         {
             if (JsonNode.Parse(File.ReadAllText(_statePath)) is not JsonObject root) return;
-            if (root["revision"] is JsonValue r && r.TryGetValue<long>(out var revision)) Revision = revision;
+            if (root["revision"] is JsonValue r && r.TryGetValue<long>(out var revision)) Revision = _keptRevision = revision;
+            _libraryId = _keptLibraryId = SharedRecords.String(root["library"]);
             if (root["mixes"] is JsonObject mixes)
                 foreach (var (key, value) in mixes)
                     if (value is JsonValue v && v.TryGetValue<long>(out var version)) _known[key.ToUpperInvariant()] = version;
@@ -560,7 +569,8 @@ public sealed class LibrarySync
         if (_statePath is null) return;
         var mixes = new JsonObject();
         foreach (var (key, version) in _known.OrderBy(p => p.Key, StringComparer.Ordinal)) mixes[key] = version;
-        var root = new JsonObject { ["revision"] = Revision, ["mixes"] = mixes };
+        var root = new JsonObject { ["revision"] = _keptRevision, ["mixes"] = mixes };
+        if (_keptLibraryId is not null) root["library"] = _keptLibraryId;
         if (_transitions is not null)
         {
             // Only what the ledger still keeps: a forgotten removal needs no time.

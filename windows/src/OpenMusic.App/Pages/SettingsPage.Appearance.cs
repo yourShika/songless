@@ -156,6 +156,8 @@ public sealed partial class SettingsPage
         look.Children.Add(Card("", T("Cover in Full-Screen Lyrics"), T("The cover, the song and its controls beside the lyrics"),
             Toggle(values.FullscreenCover, on => { values.FullscreenCover = on; S.Settings.Save(); }, "FullscreenCoverSwitch")));
 
+        AddLyricsCards(look);
+
         look.Children.Add(Header(T("More")));
         look.Children.Add(Card("", T("Keyboard Shortcuts"), T("Ctrl+/ shows them any time"),
             Plain(T("Show"), "ShowShortcuts", () => Shortcuts.ShowDialogAsync())));
@@ -190,7 +192,7 @@ public sealed partial class SettingsPage
     {
         if (_stylePreview is not { } host) return;
         host.Children.Clear();
-        var shownStyle = !Motion.Enabled && style is "bounce" or "wave" ? "classic" : style;
+        var shownStyle = !Motion.Allowed && style is "bounce" or "wave" ? "classic" : style;
         var fill = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(1, 1) };
         fill.GradientStops.Add(new GradientStop { Color = Color(0xFF, 0x38, 0x1F, 0x33), Offset = 0 });
         fill.GradientStops.Add(new GradientStop { Color = Color(0xFF, 0x12, 0x17, 0x29), Offset = 1 });
