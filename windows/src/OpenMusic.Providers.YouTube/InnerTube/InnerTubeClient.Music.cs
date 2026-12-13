@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube.Json;
 using OpenMusic.Providers.YouTube.Parsing;
 using OpenMusic.Providers.YouTube.Playback;
@@ -453,7 +454,10 @@ public sealed partial class InnerTubeClient
     {
         var root = await PostAsync("player", new JsonObject { ["videoId"] = videoId, ["contentCheckOk"] = true, ["racyCheckOk"] = true },
             profile, authenticated: false, cancellationToken: ct).ConfigureAwait(false);
-        return new PlayerInfo(root);
+        var info = new PlayerInfo(root);
+        // A long set lists its songs there: nothing more is asked for.
+        TracklistStore.Note(info.Description, info.LengthSeconds, $"{ProviderId.YouTubeMusic.RawValue()}:{videoId}");
+        return info;
     }
 }
 

@@ -8,6 +8,7 @@ There is no Songless account, no Songless server, no telemetry and no ads. This 
 | --- | --- | --- |
 | Playlists, history, every counted play, settings, downloads, the queue | the app's own storage | `%LOCALAPPDATA%\Songless` |
 | Sign-ins (YouTube Music, Spotify, SoundCloud, the hub's device token) | Keychain | `%LOCALAPPDATA%\Songless\secrets`, sealed with DPAPI for your Windows user |
+| The lyrics of the last 1000 songs heard (Keep Lyrics turns it off), the tracklists of long sets | the app's own storage | `%LOCALAPPDATA%\Songless\lyrics`, `tracklists.json` |
 | The diagnostics log | the app's cache | `%LOCALAPPDATA%\Songless\logs` |
 
 Settings › Backup writes playlists, history, plays and settings into one JSON file where you choose to save it. Sign-ins are never in it ([backup.md](backup.md)). A Private Session keeps what you play out of History, Stats and Discord.
@@ -17,10 +18,11 @@ Settings › Backup writes playlists, history, plays and settings into one JSON 
 | Who | When | What they get |
 | --- | --- | --- |
 | YouTube Music, Spotify, SoundCloud | when you browse, search or play there, and for a stand-in or a Canvas from YouTube | the request, and your sign-in if you signed in. YouTube's song streams are asked for without your account ([youtube-playback.md](youtube-playback.md)) |
-| LRCLIB | when a song's service has no lyrics | the song's title, artist, album and length |
+| LRCLIB | when a song's service has no lyrics, and when you open Choose Lyrics… | the song's title, artist, album and length, or the words you type there |
+| Apple | when you turn on Translate Lyrics on the iPhone and it needs a language, iOS downloads it | which languages; the lyrics are translated on the iPhone and don't leave it for that |
 | GitHub | to look for a newer version (Windows: Settings › About Songless turns it off) | nothing about you beyond the request |
 | Discord | only after you turn the status on: the iPhone app through Discord's SDK, Windows through the Overtone app on the same PC | the song you play, its cover and the time left |
-| Your own Songless Hub | only after you pair with one | what the device plays and, if you choose to share them, your Songless playlists, plays and Flow transitions |
+| Your own Songless Hub | only after you pair with one | what the device plays and, if you choose to share them, your Songless playlists, plays, Flow transitions, the timing and version you chose for lyrics, and translations made on your iPhone |
 
 Each of them sees your network address, as any web service does.
 

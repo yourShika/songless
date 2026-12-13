@@ -328,6 +328,8 @@ enum KaraokeTiming {
 /// line below it. Follows the playback time smoothly between the player's half-second ticks.
 struct KaraokeLyrics: View {
     let lyrics: Lyrics
+    /// The translation of each line.
+    let below: [String?]?
     let track: Track
     let accent: Color
     private let timing: [KaraokeTiming.Line?]
@@ -341,8 +343,9 @@ struct KaraokeLyrics: View {
     @State private var anchorDate = Date()
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 36
 
-    init(lyrics: Lyrics, track: Track, accent: Color) {
+    init(lyrics: Lyrics, below: [String?]? = nil, track: Track, accent: Color) {
         self.lyrics = lyrics
+        self.below = below
         self.track = track
         self.accent = accent
         timing = KaraokeTiming.lines(lyrics)
@@ -397,7 +400,15 @@ struct KaraokeLyrics: View {
         return VStack(spacing: 30) {
             ZStack {
                 if let index, let line = timing[index], !line.words.isEmpty {
-                    KaraokeLine(line: line, now: now, accent: accent, size: size)
+                    VStack(spacing: 10) {
+                        KaraokeLine(line: line, now: now, accent: accent, size: size)
+                        if let text = below?[index] {
+                            Text(verbatim: text)
+                                .font(.system(size: size * 0.55, weight: .semibold))
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.white.opacity(0.8))
+                        }
+                    }
                         .id(index)
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 24)))
                 } else {

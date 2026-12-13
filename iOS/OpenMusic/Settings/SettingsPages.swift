@@ -266,6 +266,7 @@ struct NowPlayingSettingsPage: View {
             } footer: {
                 Text("Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time.")
             }
+            SoundPictureSettingsSection()
             Section {
                 NavigationLink(value: SettingsRoute.lyricsStyle) {
                     LabeledContent("Lyrics Style") { Text(model.lyricsStyle.title) }
@@ -273,6 +274,7 @@ struct NowPlayingSettingsPage: View {
             } footer: {
                 Text("How the full lyrics move from line to line.")
             }
+            LyricsSettingsSections()
             Section {
                 Toggle("Song-Colored Progress Bar", isOn: $model.songColoredProgress)
             } footer: {

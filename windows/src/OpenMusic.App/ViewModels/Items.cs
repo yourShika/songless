@@ -212,12 +212,16 @@ public sealed partial class LyricRow : ObservableObject
         Text = line.Text.Length == 0 ? "♪" : line.Text;
     }
 
-    public LyricLine Line { get; }
+    /// <summary>At the times the listener set.</summary>
+    public LyricLine Line { get; set; }
     public int Index { get; }
+    /// <summary>The line in the listener's language, smaller below it.</summary>
+    [ObservableProperty]
+    public partial string? Below { get; set; }
     /// <summary>Whose lyrics the line belongs to; null: this PC's song.</summary>
     public ILyricsSource? Source { get; init; }
     public string Text { get; }
-    public override string ToString() => Text;
+    public override string ToString() => Below is { } below ? $"{Text}, {below}" : Text;
 
     [ObservableProperty]
     public partial bool IsCurrent { get; set; }

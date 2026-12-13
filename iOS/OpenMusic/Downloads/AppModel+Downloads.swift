@@ -51,7 +51,7 @@ extension AppModel {
             },
             lyrics: { [weak self] track in
                 guard let self else { return nil }
-                do { return .some(try await self.lyrics(for: track)) } catch { return nil }
+                do { return .some(try await self.foundLyrics(for: track, heard: false).lyrics) } catch { return nil }
             },
             canvas: { [weak self] track in
                 if case .file(let url)? = await self?.canvas(for: track) { return url }

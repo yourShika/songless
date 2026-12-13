@@ -107,6 +107,8 @@ internal sealed record SCTrack(string Id)
     public string? ReleaseDate { get; init; }
     public string? DisplayDate { get; init; }
     public string? PermalinkUrl { get; init; }
+    /// <summary>What the uploader wrote, where long sets list their songs (<c>Tracklist</c>).</summary>
+    public string? Description { get; init; }
 
     public bool IsStub => Title is null;
 
@@ -123,6 +125,7 @@ internal sealed record SCTrack(string Id)
             Transcodings = e.Prop("media")?.Prop("transcodings").Lossy(SCTranscoding.From) ?? [],
             TrackAuthorization = e.Str("track_authorization"), ReleaseDate = e.Str("release_date"), DisplayDate = e.Str("display_date"),
             PermalinkUrl = e.Str("permalink_url"),
+            Description = e.Str("description"),
         };
     }
 }

@@ -58,6 +58,28 @@ public class PlayerAdjustmentTests
         }
     }
 
+    /// <summary>Between two ticks the clock says where the song is: a line clicked as the one sung now has to fit.</summary>
+    [Fact]
+    public void TheExactTimeGoesOnBetweenTicks() => T.OnMain(async () =>
+    {
+        var (player, engine, clock) = MakePlain();
+        player.Play(Spotify(2));
+        await player.SettleAsync();
+        engine.Emit(new PlaybackEvent.StateChanged(PlaybackState.Playing));
+        engine.Tick(10);
+        clock.Advance(0.4);
+        Assert.Equal(10, player.CurrentTime);
+        Assert.Equal(10.4, player.ExactTime, 3);
+        // No tick for long: the sound may have stopped.
+        clock.Advance(5);
+        Assert.Equal(11, player.ExactTime, 3);
+        player.Seek(30);
+        Assert.Equal(30, player.ExactTime, 3);
+        engine.Emit(new PlaybackEvent.StateChanged(PlaybackState.Paused));
+        clock.Advance(0.5);
+        Assert.Equal(30, player.ExactTime, 3);
+    });
+
     private static List<Track> Spotify(int count) => T.MakeTracks(count, provider: ProviderId.Spotify);
 
     [Fact]

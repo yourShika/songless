@@ -60,6 +60,10 @@ public class BackupTests
         Assert.Equal("rock", state.Equalizer.Preset);
         Assert.Equal(4.5, state.Equalizer.Gains[0]);
         Assert.Equal("glow", state.LyricsStyle);
+        Assert.True(state.SoundPicture);
+        Assert.False(state.LyricsKeep);
+        Assert.True(state.LyricsTranslate);
+        Assert.Equal("ja", state.LyricsTranslateTo);
         Assert.False(state.SongColoredProgress);
         Assert.False(state.CleanTitles);
         Assert.True(state.DownloadLiked);

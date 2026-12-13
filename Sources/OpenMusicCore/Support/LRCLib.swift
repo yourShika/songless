@@ -99,9 +99,45 @@ public struct LRCLibClient: Sendable {
         }
     }
 
+    /// One record by its id (a version of the lyrics the listener chose). Nil when it is gone.
+    public func get(id: Int) async throws -> Record? {
+        let (status, data) = try await fetch(request(path: "/api/get/\(id)", query: []))
+        switch status {
+        case 200: return try? JSONDecoder().decode(Record.self, from: data)
+        case 404: return nil
+        case 429: throw ProviderError.rateLimited
+        default: throw ProviderError.server(status, "LRCLIB")
+        }
+    }
+
+    /// Every version that matches words typed by hand, in title, artist or album.
+    public func search(text: String) async throws -> [Record] {
+        let (status, data) = try await fetch(request(path: "/api/search", query: [URLQueryItem(name: "q", value: text)]))
+        switch status {
+        case 200: return (try? JSONDecoder().decode([Record].self, from: data)) ?? []
+        case 404: return []
+        case 429: throw ProviderError.rateLimited
+        default: throw ProviderError.server(status, "LRCLIB")
+        }
+    }
+
+    /// The versions to choose from: those with any text, the ones as long as the song first, synced before plain.
+    public static func choices(in records: [Record], duration: TimeInterval?) -> [Record] {
+        var seen = Set<Int>()
+        let withText = records.filter { (hasText($0.syncedLyrics) || hasText($0.plainLyrics)) && seen.insert($0.id).inserted }
+        func rank(_ record: Record) -> (Int, Int, Double) {
+            let gap = duration.flatMap { d in record.duration.map { abs($0 - d) } } ?? 0
+            return (gap <= 3 ? 0 : gap <= 10 ? 1 : 2, hasText(record.syncedLyrics) ? 0 : 1, gap)
+        }
+        return withText.enumerated().sorted { a, b in
+            let x = rank(a.element), y = rank(b.element)
+            return x == y ? a.offset < b.offset : x < y
+        }.map(\.element)
+    }
+
     private func request(path: String, query: [URLQueryItem]) -> URLRequest {
         var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
-        components.queryItems = query
+        if !query.isEmpty { components.queryItems = query }
         var request = URLRequest(url: components.url!)
         // LRCLIB asks clients to identify themselves.
         request.setValue("\(ProductInfo.name)/0.1 (native macOS music player)", forHTTPHeaderField: "User-Agent")

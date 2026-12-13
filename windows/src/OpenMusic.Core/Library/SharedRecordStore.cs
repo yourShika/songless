@@ -33,6 +33,7 @@ public sealed class SharedRecordStore
         Suggestions.SuggestionSpecs.Daily,
         SmartRules.Shared,
         PlaylistLink.Shared,
+        LyricsCollections.Lyrics, LyricsCollections.Translations,
         // shared-collections:end
     ];
 

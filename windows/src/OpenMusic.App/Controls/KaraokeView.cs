@@ -105,6 +105,7 @@ internal sealed partial class KaraokeView : Grid
                 Refresh();
                 break;
             case nameof(PlayerViewModel.HasLyrics):
+            case nameof(PlayerViewModel.CurrentLyrics):
                 _dirty = true;
                 Refresh();
                 break;
@@ -222,7 +223,7 @@ internal sealed partial class KaraokeView : Grid
                 _fills.Add((word, a1, d0, [a0, a1]));
             }
             AutomationProperties.SetName(panel, string.Join(' ', timing.Words.Select(w => w.Text)));
-            line = panel;
+            line = Player.LyricLines.ElementAtOrDefault(i)?.Below is { } below ? WithBelow(panel, below, ink) : panel;
         }
         else
         {
@@ -236,6 +237,24 @@ internal sealed partial class KaraokeView : Grid
             };
         }
         Swap(_lineHost, line, 24);
+    }
+
+    /// <summary>The sung line with its translation under it.</summary>
+    private StackPanel WithBelow(FrameworkElement line, string below, Windows.UI.Color ink)
+    {
+        var both = new StackPanel { Spacing = 10 };
+        both.Children.Add(line);
+        both.Children.Add(new TextBlock
+        {
+            Text = below,
+            FontSize = _size * 0.55,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xCC, ink.R, ink.G, ink.B)),
+        });
+        return both;
     }
 
     private void ShowNext(string? text)

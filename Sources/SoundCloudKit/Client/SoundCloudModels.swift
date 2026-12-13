@@ -97,6 +97,8 @@ struct SCTrack: Decodable, Sendable {
     /// "2026-03-14T10:00:00Z"; the second is the upload's when the first isn't given.
     let releaseDate: String?
     let displayDate: String?
+    /// What the uploader wrote, where long sets list their songs (`Tracklist`).
+    let description: String?
 
     var isStub: Bool { title == nil }
 }

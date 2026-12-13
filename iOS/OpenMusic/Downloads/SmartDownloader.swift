@@ -345,7 +345,7 @@ final class SmartDownloader {
 
     private func wanted(_ model: AppModel) async -> Wanted {
         // A private session leaves no trace, also not in the downloads.
-        let next = sources.contains(.next) && !model.privateSession.isOn
+        let next = sources.contains(.next) && !model.player.isPrivate
             ? [model.player.current].compactMap(\.self) + model.player.upNext.prefix(SmartDownloads.nextSongs).map(\.track) : []
         let plays = await model.playImports.counted(with: model.playLog).plays
         let liked = model.libraryProviders.map { model.likedSongs.tracks($0.id) }

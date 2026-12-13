@@ -197,7 +197,7 @@ public static class SongListText
 
     /// <summary>The two halves at a dash (or bar) with room around it: the first one, or with the title in front the last
     /// one ("Title - Live - Artist").</summary>
-    private static (string First, string Second)? Split(string text, bool titleFirst = false, string[]? marks = null)
+    internal static (string First, string Second)? Split(string text, bool titleFirst = false, string[]? marks = null)
     {
         var (best, length) = (-1, 0);
         foreach (var mark in marks ?? Dashes)

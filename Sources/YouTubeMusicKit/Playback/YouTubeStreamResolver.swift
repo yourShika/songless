@@ -33,6 +33,8 @@ struct PlayerInfo: Sendable {
     /// `videoDetails.lengthSeconds`: the length of what this video plays, which can differ from the
     /// catalog's for the song (an album track mapped to its official video).
     var lengthSeconds: TimeInterval?
+    /// `videoDetails.shortDescription`: what the uploader wrote, where long sets list their songs (`Tracklist`).
+    var description: String?
     /// The scrub-preview thumbnails' sprite sheets (`storyboards.playerStoryboardSpecRenderer.spec`).
     var storyboardSpec: String?
 
@@ -61,6 +63,7 @@ struct PlayerInfo: Sendable {
         loudnessDb = root.any(["playerConfig", "audioConfig", "loudnessDb"]) as? Double
         title = root.s("videoDetails", "title")
         author = root.s("videoDetails", "author")
+        description = root.s("videoDetails", "shortDescription")
         storyboardSpec = root.s("storyboards", "playerStoryboardSpecRenderer", "spec")
         lengthSeconds = root.s("videoDetails", "lengthSeconds").flatMap(TimeInterval.init).flatMap { $0 > 0 ? $0 : nil }
     }

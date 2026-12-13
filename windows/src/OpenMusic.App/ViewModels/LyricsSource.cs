@@ -25,11 +25,60 @@ public interface ILyricsSource : INotifyPropertyChanged
     event Action<ArtworkPalette>? PaletteChanged;
     void SeekToLyric(LyricRow row);
     void RetryLyrics();
+    /// <summary>The lyrics as their source times them; null while there are none.</summary>
+    Lyrics? FoundLyrics { get; }
+    /// <summary>Where the song is now, in seconds.</summary>
+    double LyricsTime { get; }
+}
+
+/// <summary>The rows of an <see cref="ILyricsSource"/>.</summary>
+internal static class LyricRows
+{
+    /// <summary>Puts the lyrics into the rows. Rows that only got other times or another translation stay where they are, so
+    /// nothing blinks while the listener moves the lyrics.</summary>
+    internal static void Put(ObservableCollection<LyricRow> rows, ShownLyrics shown, ILyricsSource? source = null)
+    {
+        var lines = shown.Lyrics.Lines;
+        if (rows.Count == lines.Count && rows.Select(r => r.Line.Text).SequenceEqual(lines.Select(l => l.Text)))
+        {
+            for (var i = 0; i < rows.Count; i++) rows[i].Line = lines[i];
+        }
+        else
+        {
+            rows.Clear();
+            for (var i = 0; i < lines.Count; i++) rows.Add(new LyricRow(lines[i], i) { Source = source });
+        }
+        for (var i = 0; i < rows.Count; i++) rows[i].Below = shown.Below?[i];
+    }
 }
 
 public sealed partial class PlayerViewModel : ILyricsSource
 {
     Track? ILyricsSource.LyricsTrack => _player.Current;
+    double ILyricsSource.LyricsTime => _player.ExactTime;
+    public Lyrics? FoundLyrics { get; private set; }
+    private string? _lyricsKey;
+
+    /// <summary>The listener moved the lyrics, chose others, or wants them translated.</summary>
+    private void OnLyricsChanged(string? id)
+    {
+        if (_player.Current is not { } track || (id is not null && id != track.Id)) return;
+        if (FoundLyrics is null || _lyricsKey != _lyrics.Key(track))
+        {
+            if (id is not null) _ = LoadLyrics(track);
+            return;
+        }
+        ShowLyrics(track, FoundLyrics);
+    }
+
+    private void ShowLyrics(Track track, Lyrics found)
+    {
+        var shown = _lyrics.Shown(track, found);
+        _currentLyrics = shown.Lyrics;
+        LyricRows.Put(LyricLines, shown);
+        OnPropertyChanged(nameof(CurrentLyrics));
+        UpdateLyricIndex();
+    }
 }
 
 /// <summary>
@@ -48,6 +97,7 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
 
     public RemoteLyrics()
     {
+        App.Services.Lyrics.Changed += OnLyricsChanged;
         _tick = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _tick.Interval = TimeSpan.FromMilliseconds(150);
         _tick.Tick += (_, _) => UpdateIndex();
@@ -56,6 +106,32 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
     public Track? LyricsTrack => _track;
     public ObservableCollection<LyricRow> LyricLines { get; } = [];
     public Lyrics? CurrentLyrics { get; private set; }
+    public Lyrics? FoundLyrics { get; private set; }
+    public double LyricsTime => _remote is { } remote ? App.Services.Hub.LivePosition(remote.State) : 0;
+    private string? _key;
+
+    /// <summary>The listener moved the lyrics, chose others, or wants them translated.</summary>
+    private void OnLyricsChanged(string? id)
+    {
+        if (_track is not { } track || _asked is null || (id is not null && id != track.Id)) return;
+        if (FoundLyrics is null || _key != App.Services.Lyrics.Key(track))
+        {
+            if (id is null) return;
+            if (_shown) _ = LoadAsync(track);
+            else _asked = null;
+            return;
+        }
+        ShowLyrics(track, FoundLyrics);
+    }
+
+    private void ShowLyrics(Track track, Lyrics found)
+    {
+        var shown = App.Services.Lyrics.Shown(track, found);
+        CurrentLyrics = shown.Lyrics;
+        LyricRows.Put(LyricLines, shown, this);
+        OnPropertyChanged(nameof(CurrentLyrics));
+        UpdateIndex();
+    }
     [ObservableProperty] public partial bool HasLyrics { get; set; }
     [ObservableProperty] public partial bool LyricsFailed { get; set; }
     [ObservableProperty] public partial string LyricsStatus { get; set; } = "";
@@ -108,6 +184,7 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
     {
         _request++;
         CurrentLyrics = null;
+        FoundLyrics = null;
         LyricLines.Clear();
         CurrentLyricIndex = -1;
         HasLyrics = false;
@@ -119,6 +196,7 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
     {
         _asked = track;
         var service = App.Services.Lyrics;
+        _key = service.Key(track);
         var cached = service.Cached(track);
         Clear(cached is null ? Strings.T("Loading lyrics…") : "");
         var request = _request;
@@ -135,11 +213,10 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
             LyricsStatus = Strings.T("No lyrics for this song");
             return;
         }
-        CurrentLyrics = lyrics;
-        for (var i = 0; i < lyrics.Lines.Count; i++) LyricLines.Add(new LyricRow(lyrics.Lines[i], i) { Source = this });
+        FoundLyrics = lyrics;
+        ShowLyrics(track, lyrics);
         LyricsStatus = lyrics.IsSynced ? "" : Strings.T("These lyrics aren't synced");
         HasLyrics = true;
-        UpdateIndex();
     }
 
     public void RetryLyrics()
@@ -165,7 +242,7 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
     public void SeekToLyric(LyricRow row)
     {
         if (row.Line.Time is not { } time || _remote is not { } remote) return;
-        _ = App.Services.Hub.RemoteAsync(remote.Device.Id, H.CommandKinds.Seek, positionMs: (long)(time * 1000));
+        _ = App.Services.Hub.RemoteAsync(remote.Device.Id, H.CommandKinds.Seek, positionMs: (long)(Math.Max(0, time) * 1000));
         if (!remote.State.IsPlaying) _ = App.Services.Hub.RemoteAsync(remote.Device.Id, H.CommandKinds.Play);
     }
 }

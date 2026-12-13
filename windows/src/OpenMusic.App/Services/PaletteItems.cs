@@ -96,6 +96,8 @@ public static class PaletteItems
             yield return Act("Go to Artist", MediaMenus.ArtistGlyph, () => _ = MediaMenus.GoToArtistAsync(song)) with { Detail = song.ArtistLine };
             if (song.Album is { } album)
                 yield return Act("Go to Album", MediaMenus.AlbumGlyph, () => _ = MediaMenus.GoToAlbumAsync(song)) with { Detail = album.Title };
+            yield return Act("Choose Lyrics…", "\uE721", () => _ = Controls.LyricsVersionsDialog.ShowAsync(Shell.XamlRoot, song)) with { Detail = song.DisplayTitle };
+            yield return Act("Translate Lyrics", "\uF2B7", () => S.Lyrics.SetTranslates(!S.Settings.Values.LyricsTranslate)) with { Detail = T(S.Settings.Values.LyricsTranslate ? "On" : "Off") };
             yield return Act("Start Radio", "\uEC05", () => _ = MediaMenus.StartTrackRadioAsync(song)) with { Detail = song.DisplayTitle };
             // The panel opens on the bar, so only while that shows this PC's song.
             if (Shell.ShowsOwnSong && S.Player.CanSetTempo)

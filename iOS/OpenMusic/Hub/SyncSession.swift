@@ -46,6 +46,7 @@ final class SyncSession {
         let now = sync?.follower.isPrivate == true
         guard now != wasPrivate else { return }
         wasPrivate = now
+        if model?.player.isPrivate == false { TracklistStore.shared.dropPrivate() }
         model?.discord?.privacyChanged()
     }
 

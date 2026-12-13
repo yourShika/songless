@@ -23,6 +23,7 @@ public final class SharedRecordStore {
         SharedSpec<DailyMixRecord>.daily,
         SharedSpec<SmartRules>.rule,
         SharedSpec<PlaylistLink>.link,
+        SharedSpec<LyricsRecord>.lyrics, SharedSpec<TranslationRecord>.translation,
         // shared-collections:end
     ]
 

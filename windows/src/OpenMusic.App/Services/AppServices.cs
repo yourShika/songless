@@ -239,7 +239,6 @@ public sealed partial class AppServices
         Engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);
         ApplyPlaybackSettings();
         Settings.Changed += ApplyPlaybackSettings;
-        Lyrics = new LyricsService(Player);
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
         ReportFileProblem("Playlists", Mixes.Problem);
         if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
@@ -264,6 +263,7 @@ public sealed partial class AppServices
         Smart = new SmartPlaylists(this, options.IsDemo ? null : DataDirectory);
         Links = new PlaylistLinks(this, options.IsDemo ? null : DataDirectory);
         Mixes.FillsItself = id => Smart.IsSmart(id) || Links.IsLinked(id);
+        Lyrics = new LyricsService(Player, SharedRecords, Settings, Private, Path.Combine(DataDirectory, options.IsDemo ? "lyrics-demo" : "lyrics"), options.IsDemo);
         StartPlayerExtras();
         Suggestions = new SuggestionCenter(this);
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
@@ -289,11 +289,15 @@ public sealed partial class AppServices
         {
             if (Sync.IsPrivate == inPrivateGroup) return;
             inPrivateGroup = Sync.IsPrivate;
+            if (!IsPrivateNow) TracklistStore.Shared.DropPrivate();
             Overtone.PrivacyChanged();
             LocalInterface?.PrivacyChanged();
         };
+        TracklistStore.Shared = new TracklistStore(options.IsDemo ? null : Path.Combine(DataDirectory, "tracklists.json")) { IsPrivate = () => IsPrivateNow };
+        Lyrics.IsPrivate = () => IsPrivateNow;
         Private.Changed += () =>
         {
+            if (!IsPrivateNow) TracklistStore.Shared.DropPrivate();
             Player.IsPrivate = Private.IsOn;
             Sync.SetPrivate(Private.IsOn);
             Overtone.PrivacyChanged();
@@ -637,41 +641,6 @@ public sealed partial class AppServices
             Player.Resume();
         }
         Persistence?.Start();
-    }
-}
-
-/// <summary>Lyrics for the current song, from its provider (synced when the service or LRCLIB has them), cached per
-/// song for the session.</summary>
-public sealed class LyricsService(PlayerController player)
-{
-    private readonly Dictionary<string, Lyrics?> _cache = [];
-    private string? _failed;
-
-    /// <summary>The last request for this song's lyrics failed (no "no lyrics" then).</summary>
-    public bool Failed(Track track) => _failed == track.Id;
-
-    public Lyrics? Cached(Track track) => _cache.GetValueOrDefault(track.Id);
-
-    public async Task<Lyrics?> LoadAsync(Track track)
-    {
-        if (_cache.TryGetValue(track.Id, out var hit)) return hit;
-        var provider = player.Provider(track.Provider);
-        Lyrics? lyrics = null;
-        var failed = false;
-        try
-        {
-            if (provider is not null && provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) lyrics = await provider.LyricsAsync(track);
-        }
-        catch (Exception e)
-        {
-            Log.Error($"lyrics: {e.GetType().Name}: {e.Message}");
-            failed = true;
-        }
-        // A failure (offline) isn't remembered, so coming back to the song asks again.
-        if (!failed) _cache[track.Id] = lyrics;
-        if (failed) _failed = track.Id;
-        else if (_failed == track.Id) _failed = null;
-        return lyrics;
     }
 }
 

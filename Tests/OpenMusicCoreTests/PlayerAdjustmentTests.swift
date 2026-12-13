@@ -67,6 +67,26 @@ struct PlayerAdjustmentTests {
         }
     }
 
+    /// Between two ticks the clock says where the song is: a line tapped as the one sung now has to fit.
+    @Test func theExactTimeGoesOnBetweenTicks() async {
+        let (player, engine, clock) = makePlain()
+        player.play(makeTracks(2, provider: .spotify))
+        await player.settle()
+        engine.emit(.state(.playing))
+        engine.tick(10)
+        clock.advance(by: 0.4)
+        #expect(player.currentTime == 10)
+        #expect(abs(player.exactTime - 10.4) < 0.001)
+        // No tick for long: the sound may have stopped.
+        clock.advance(by: 5)
+        #expect(player.exactTime == 11)
+        player.seek(to: 30)
+        #expect(player.exactTime == 30)
+        engine.emit(.state(.paused))
+        clock.advance(by: 0.5)
+        #expect(player.exactTime == 30)
+    }
+
     private func trims(_ trim: SongTrim, for id: String = "youtubeMusic:t0") -> SongRecords<SongTrim> {
         var trims = SongRecords<SongTrim>()
         trims.set(trim, for: id, now: 1)

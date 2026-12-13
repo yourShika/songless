@@ -34,6 +34,7 @@ public sealed partial class NowPlayingBar : UserControl
         Scrubber.ValueChanged += Scrubber_ValueChanged;
         SetScrubber(ViewModel.Position);
         _ = new FlowMarkerOverlay(Scrubber, () => App.Services.Player.Current?.Id);
+        TracklistMarks.Attach(Scrubber);
         // The scrubber's played part takes the song's color (Settings › Now Playing): one brush behind every state of
         // the track and thumb, recolored in place, so the color flows from song to song.
         foreach (var key in TintKeys) Scrubber.Resources[key] = _tint;

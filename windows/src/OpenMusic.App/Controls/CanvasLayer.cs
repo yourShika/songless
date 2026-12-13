@@ -68,7 +68,12 @@ internal sealed class CanvasLayer
         App.Services.Settings.Changed += () => host.DispatcherQueue.TryEnqueue(() =>
         {
             if (Wanted) Refresh(force: false);
+            UpdateLights();
         });
+        _player.PaletteChanged += palette =>
+        {
+            if (LightsWanted) _lights?.ShowColors(palette);
+        };
         WindowSight.Changed += Resume;
         CanvasVideos.ChoicesChanged += () => host.DispatcherQueue.TryEnqueue(() =>
         {
@@ -94,6 +99,19 @@ internal sealed class CanvasLayer
     public bool IsVisible => _visible;
 
     private bool _covered;
+    private SoundPictureView? _lights;
+
+    /// <summary>The Sound Picture that stands in where there is no Canvas.</summary>
+    public SoundPictureView? Lights
+    {
+        get => _lights;
+        init => _lights = value;
+    }
+
+    /// <summary>Not while a Canvas is looked for: its picture would only flash before the Canvas.</summary>
+    private bool LightsWanted => App.Services.Settings.Values.SoundPicture && Wanted && _player.HasTrack && _phase is (Phase.None or Phase.Off or Phase.Stopped);
+
+    private void UpdateLights() => _lights?.Update(LightsWanted, OnScreen);
 
     /// <summary>Something else shows the Canvas over this one (full screen over Now Playing): the clip waits underneath.</summary>
     public void SetCovered(bool covered)
@@ -375,6 +393,7 @@ internal sealed class CanvasLayer
     /// <summary>The clip runs while Now Playing shows and the song plays.</summary>
     private void UpdatePlayback()
     {
+        UpdateLights();
         if (!_visible) _mark.Visibility = Visibility.Collapsed;
         else if (_phase is not Phase.None || _player.HasTrack) _mark.Visibility = Visibility.Visible;
         WindowSight.Moves(this, _media is not null && _visible && !_covered && _player.IsPlaying);
@@ -510,6 +529,7 @@ internal sealed class CanvasLayer
     private void SetPhase(Phase phase, bool show = true)
     {
         _phase = phase;
+        UpdateLights();
         _markText.Text = phase switch
         {
             Phase.Looking => T("Looking for a Canvas…"),

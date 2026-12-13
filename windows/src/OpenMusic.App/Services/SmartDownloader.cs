@@ -420,7 +420,7 @@ public sealed class SmartDownloader
         var sources = Sources;
         var player = _services.Player;
         // A private session leaves no trace, also not in the downloads.
-        List<Track> next = sources.Contains(SmartDownloads.Next) && !_services.Private.IsOn
+        List<Track> next = sources.Contains(SmartDownloads.Next) && !_services.IsPrivateNow
             ? [.. new[] { player.Current }.OfType<Track>().Concat(player.UpNext.Take(SmartDownloads.NextSongs).Select(e => e.Track)).Select(SmartDownloads.Chosen)] : [];
         var imports = _services.PlayImports;
         IReadOnlyList<PlayLog.Play> plays = imports.IsEmpty ? [.. _services.PlayLog.Plays] : (await imports.JoinedAsync()).Plays;

@@ -92,6 +92,7 @@ public static partial class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(TransitionMenu(track)); // win-flow
             AddAdjustItems(menu, track);
+            AddLyricsItem(menu, track);
             if (StreamInfoItem(track) is { } info) menu.Items.Add(info);
             AddLinkItems(menu, MediaItem.Of(track));
             menu.Items.Add(ShareAsPictureItem(track));

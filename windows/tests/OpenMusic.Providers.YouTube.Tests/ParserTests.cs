@@ -371,6 +371,15 @@ public class StreamParsing
         Assert.Contains(info.Formats, f => f.MimeType.StartsWith("audio/webm", StringComparison.Ordinal));
     }
 
+    /// <summary>Long sets list their songs in what the uploader wrote.</summary>
+    [Fact]
+    public void PlayerResponseDescription()
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse("""{"videoDetails":{"shortDescription":"0:00 Intro"}}""")!.AsObject();
+        Assert.Equal("0:00 Intro", new PlayerInfo(json).Description);
+        Assert.Null(new PlayerInfo([]).Description);
+    }
+
     [Fact]
     public void HlsAudioRendition()
     {

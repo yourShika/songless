@@ -102,6 +102,10 @@ enum BackupService {
         .init("nowPlaying.songColoredProgress", .bool),
         .init("nowPlaying.cleanTitles", .bool),
         .init("nowPlaying.lyricsStyle", .text),
+        .init("nowPlaying.soundPicture", .bool),
+        .init("lyrics.keep", .bool),
+        .init("lyrics.translate", .bool),
+        .init("lyrics.translateTo", .text),
         .init("app.accent", .text),
         .init("eq.on", .bool),
         .init("eq.preset", .text),
@@ -195,6 +199,10 @@ enum BackupService {
             "nowPlaying.songColoredProgress": .bool(model.songColoredProgress),
             "nowPlaying.cleanTitles": .bool(model.cleanTitles),
             "nowPlaying.lyricsStyle": .text(model.lyricsStyle.rawValue),
+            "nowPlaying.soundPicture": .bool(SoundPictureSetting.shared.isOn),
+            "lyrics.keep": .bool(model.lyricsTools.keeps),
+            "lyrics.translate": .bool(model.lyricsTools.translates),
+            "lyrics.translateTo": .text(model.lyricsTools.language),
             "app.accent": .text(AccentStore.shared.choice),
             "eq.on": .bool(eq.isOn),
             "downloads.liked": .bool(model.downloads.downloadLiked),
@@ -449,6 +457,8 @@ extension AppModel {
         if cleanTitles != clean { cleanTitles = clean }
         let style = LyricsStyle(rawValue: defaults.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic
         if lyricsStyle != style { lyricsStyle = style }
+        lyricsTools.reload()
+        SoundPictureSetting.shared.reload()
         AccentStore.shared.reload()
         autoMode.read()
         systemSearch.read()
