@@ -12,7 +12,7 @@ namespace Songless.Mobile.Pages;
 
 /// <summary>Search (SearchPage.swift): the field, the last searches and the categories; suggestions while typing; then
 /// the results of every service, all together or by kind.</summary>
-public sealed class SearchPage : Page
+public sealed partial class SearchPage : Page
 {
     private readonly Field _field;
     private readonly Panel _content = new();
@@ -102,14 +102,16 @@ public sealed class SearchPage : Page
         _scopes.Children.Clear();
         foreach (var (scope, name) in new[] { (SearchScope.All, "All"), (SearchScope.Songs, "Songs"), (SearchScope.Albums, "Albums"), (SearchScope.Artists, "Artists"), (SearchScope.Playlists, "Playlists") })
         {
-            var on = scope == _scope;
+            var on = scope == _scope && !_mine;
             _scopes.Children.Add(new Press
             {
-                Shrink = 0.95, OnTap = () => { Haptics.Selection(); _scope = scope; Showing(); },
+                Shrink = 0.95, OnTap = () => { Haptics.Selection(); _scope = scope; _mine = false; Showing(); },
                 Child = Ui.Rounded(Ui.Text(L.T(name), Style.Subheadline, on ? Look.OnAccent : Look.Label, FontWeight.SemiBold), on ? Look.Accent : Look.Fill, 18, new Thickness(16, 8)),
             }.Named(L.T(name)));
         }
+        _scopes.Children.Add(MineChip());
         var (query, wanted) = (_submitted, _scope);
+        if (_mine) { Put(Mine(query)); return; }
         Put(Parts.Loading(() => Model.SearchAsync(query, wanted), r => r.IsEmpty
             ? Parts.Unavailable(L.F("No Results for “%@”", query), "magnifyingglass", L.T("Check the spelling or try a new search."))
             : wanted == SearchScope.All ? Top(r) : Scoped(r, wanted), Model.Cached<SearchResults>($"search:{wanted}:{query.ToLowerInvariant()}")));

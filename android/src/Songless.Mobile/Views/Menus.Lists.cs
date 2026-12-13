@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
 using Songless.Mobile.Pages;
 
 namespace Songless.Mobile.Views;
@@ -70,6 +71,7 @@ public static partial class Menus
     {
         if (mix.Tracks.Count == 0) yield break;
         yield return new(L.T("Copy to Another Service…"), "arrow.triangle.2.circlepath", () => Model.Convert(ConvertSource.Of(mix)));
+        yield return new(L.T("Export Playlist File…"), "square.and.arrow.up.on.square", () => Model.Export(ConvertSource.Of(mix)));
         yield return new(L.T("Share…"), "square.and.arrow.up", () => Platform.Current.Share(MixSharing.ShareText(mix), mix.Title));
     }
 
@@ -98,9 +100,17 @@ public static partial class Menus
     private static IEnumerable<MenuLine> ListLines(MediaItem item)
     {
         if (item is MediaItem.AlbumItem or MediaItem.PlaylistItem) yield return new(L.T("Copy to Another Service…"), "arrow.triangle.2.circlepath", () => Model.Convert(ConvertSource.Of(item)));
+        if (item is MediaItem.AlbumItem or MediaItem.PlaylistItem) yield return new(L.T("Export Playlist File…"), "square.and.arrow.up.on.square", () => Model.Export(ConvertSource.Of(item)));
         if (ListedPlaylist.Of(item) is not { } listed) yield break;
         foreach (var line in PlaceLines(listed)) yield return line;
         if (item is MediaItem.PlaylistItem { Playlist: var playlist }) yield return new(L.T("Keep Linked…"), "link", () => Model.ShowSheet(new LinkSheet(playlist)));
+    }
+
+    /// <summary>Its pages on every service. A playlist without one (Liked Songs) has none to share.</summary>
+    private static IEnumerable<MenuLine> LinkLines(MediaItem item)
+    {
+        if (item is MediaItem.TrackItem or MediaItem.AlbumItem || (item is MediaItem.PlaylistItem && WebLinks.For(item) is not null))
+            yield return new(L.T("Links for All Services…"), "link.badge.plus", () => Model.ShowLinks(item));
     }
 
     // MARK: Add to Playlist

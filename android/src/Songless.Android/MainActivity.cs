@@ -92,6 +92,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
 #if DEMO
         if (intent?.GetStringExtra("do") is { } said) Avalonia.Threading.Dispatcher.UIThread.Post(() => DemoCommands.Run(said));
 #endif
+        if (TakePlaylist(intent)) return;
         // A pairing link, from a QR code or a message: the app shows where it leads and asks.
         if (intent is { Action: Intent.ActionView, DataString: { } pairing })
         {

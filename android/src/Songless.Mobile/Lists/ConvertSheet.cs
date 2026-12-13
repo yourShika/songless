@@ -92,7 +92,7 @@ public sealed class ConvertSheet : FormSheet, IStays
         }
     }
 
-    private static void Waiting(Stack into, string text) =>
+    internal static void Waiting(Stack into, string text) =>
         into.Children.Add(Ui.Column(18, new Spinner { Width = 30, Height = 30 }.Center(), Ui.Text(text, Style.Body, Look.Secondary).Center()).Pad(0, 200, 0, 0));
 
     // MARK: Where to

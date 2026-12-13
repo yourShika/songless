@@ -80,6 +80,7 @@ public sealed partial class LibraryPage
     /// <summary>New smart playlists and folders, and their order.</summary>
     private static IEnumerable<Control> HeaderButtons()
     {
+        yield return Parts.TextButton(L.T("Import…"), Model.Import).Named(L.T("Import Playlist"));
         yield return Glassless("folder.badge.plus", L.T("New Playlists and Folders"), from =>
         {
             var lines = new List<MenuLine>

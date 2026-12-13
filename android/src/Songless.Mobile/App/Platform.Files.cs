@@ -1,26 +1,48 @@
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+
 namespace Songless.Mobile.App;
 
-/// <summary>A file the listener picked, or one another app handed over. It is read when someone asks for it.</summary>
-/// <param name="Name">As the phone shows it, with its ending.</param>
-/// <param name="ReadAsync">The whole file; throws when it is larger than allowed or can't be read.</param>
-public sealed record PickedFile(string Name, Func<long, Task<byte[]>> ReadAsync);
-
-/// <summary>Android's own document picker, photo picker and share sheet. No permission is needed: the listener points at
-/// the one file.</summary>
 public partial class Platform
 {
-    /// <summary>Opens the document picker. Null when nothing was picked.</summary>
-    /// <param name="types">The kinds of files offered, as MIME types; none: all.</param>
-    public virtual Task<PickedFile?> PickFileAsync(params string[] types) => Task.FromResult<PickedFile?>(null);
+    /// <summary>The phone's own file picker. What was chosen comes back as copies in the cache folder, under their own
+    /// names; empty when nothing was. The copies are the caller's to delete.</summary>
+    /// <param name="types">MIME types, such as "application/json".</param>
+    public virtual async Task<IReadOnlyList<string>> PickFileAsync(bool several, params string[] types)
+    {
+        if (TopLevel.GetTopLevel(Shell.Current)?.StorageProvider is not { CanOpen: true } storage) return [];
+        var chosen = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = several, FileTypeFilter = [new FilePickerFileType("Songless") { MimeTypes = types }] });
+        var paths = new List<string>();
+        var folder = Path.Combine(CacheDirectory, "picked", Guid.NewGuid().ToString("N"));
+        foreach (var file in chosen)
+        {
+            using (file)
+            {
+                // Each in a folder of its own: two may have the same name.
+                var path = Path.Combine(folder, paths.Count.ToString(), string.Concat(file.Name.Split(Path.GetInvalidFileNameChars())));
+                await using var from = await file.OpenReadAsync();
+                await Task.Run(async () =>
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    await using var to = File.Create(path);
+                    await from.CopyToAsync(to);
+                });
+                paths.Add(path);
+            }
+        }
+        return paths;
+    }
 
-    /// <summary>Asks where a file is to be saved and writes it there. False when the listener went back; throws when it
-    /// couldn't be written.</summary>
-    public virtual Task<bool> SaveFileAsync(string name, string type, byte[] data) => Task.FromResult(false);
+    /// <summary>Throws away what <see cref="PickFileAsync"/> copied.</summary>
+    public void ForgetPicked()
+    {
+        try { Directory.Delete(Path.Combine(CacheDirectory, "picked"), recursive: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 
-    /// <summary>Hands a file to another app over the share sheet.</summary>
-    /// <param name="text">What is sent along, for apps that show it beside the file.</param>
-    public virtual void ShareFile(string name, string type, byte[] data, string? text = null) { }
+    /// <summary>The folder a file must lie in to be shared.</summary>
+    public string ShareDirectory => Path.Combine(CacheDirectory, "shared");
 
-    /// <summary>Opens the photo picker: the photo's bytes, or null.</summary>
-    public virtual Task<byte[]?> PickPhotoAsync() => Task.FromResult<byte[]?>(null);
+    /// <summary>Opens the phone's share sheet with a file from <see cref="ShareDirectory"/>.</summary>
+    public virtual void ShareFile(string path, string title, string type) { }
 }

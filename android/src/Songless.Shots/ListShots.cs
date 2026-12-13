@@ -72,7 +72,41 @@ static class ListShots
         take("convert-unsure", 1, () => convert!.ScrollBy(700));
         take("convert-search", 2, () => convert!.Search(^1));
         Close();
+        take("export", 1.6, () => model.ShowSheet(new ExportSheet(ConvertSource.Of(Named("Late Night Drive")))));
+        Close();
+        // Made-up names: what a list in a message looks like.
+        ImportSheet? import = null;
+        take("import", 1, () => model.ShowSheet(import = new ImportSheet()));
+        take("import-text", 1, () => import!.Type("Beach Days\n\n" + string.Join('\n', Named("Road Trip").Tracks.Take(8).Select((s, i) => $"{i + 1}. {s.ArtistLine} - {s.Title}"))));
+        take("import-songs", 0.6, () => import!.ScrollBy(600));
+        Close();
+        take("songless-file", 1.8, () =>
+        {
+            var mix = Named("Late Night Drive") with { About = "For the way home, when the streets are empty." };
+            var files = PlaylistTransfer.Write(Path.Combine(Path.GetTempPath(), "songless-shots"), mix, new FlowSettings(), DateTimeOffset.UtcNow);
+            model.OpenPlaylistFile(files[PlaylistTransfer.Kind.Songless]);
+        });
+        Close();
+        take("share-links", 2.4, () => model.ShowLinks(MediaItem.Of(Named("Late Night Drive").Tracks[0])));
+        Close();
         take("recently-deleted", 1.2, () => model.Open(new RecentlyDeletedPage()));
         Back();
+        var liked = new LibraryListPage(LibraryKind.LikedSongs);
+        take("library-songs", 2, () => model.Open(liked));
+        take("library-find", 1.2, () => liked.Find("lo"));
+        take("library-nothing", 1.2, () => liked.Find("zzz"));
+        Back();
+        take("library-albums", 2, () => model.Open(new LibraryListPage(LibraryKind.Albums)));
+        Back();
+        var own = model.Provider(ProviderId.YouTubeMusic)!.LibraryAsync(LibraryKind.Playlists, null).Result.Items.OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist).FirstOrDefault(p => p.IsEditable);
+        if (own is not null)
+        {
+            take("service-playlist", 2, () => model.Open(new PlaylistPage(own)));
+            take("service-order", 2, () => model.ShowSheet(new ServiceOrderSheet(own, _ => { })));
+            Close();
+            Back();
+        }
+        take("search-mine", 2.4, () => { model.Tab = AppTab.Search; wait(1); (shell.Stack.Top as SearchPage)?.SubmitMine("night"); });
+        take("search-mine-nothing", 1.6, () => (shell.Stack.Top as SearchPage)?.SubmitMine("qqqq"));
     }
 }

@@ -84,3 +84,8 @@
 "The .zip as you got it, or the .json and .html files in it. They are read on this phone." = "Plik .zip w otrzymanej postaci albo pliki .json i .html z niego. Są odczytywane na tym telefonie.";
 "Imported plays stay on this phone; they aren't sent to your Songless Hub. To count them on another device too, import the same files there." = "Zaimportowane odtworzenia zostają na tym telefonie; nie trafiają do Twojego Songless Hub. Aby liczyły się też na innym urządzeniu, zaimportuj tam te same pliki.";
 "These files can't be read." = "Nie można odczytać tych plików.";
+"From Text" = "Z tekstu";
+"Lists from messages and notes." = "Listy z wiadomości i notatek.";
+"Copied text" = "Skopiowany tekst";
+"Paste" = "Wklej";
+"Songless for Android can't do what this link asks for yet." = "Songless na Androida nie potrafi jeszcze zrobić tego, o co prosi ten link.";

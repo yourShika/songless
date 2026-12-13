@@ -79,9 +79,9 @@ public sealed partial class AppModel
         ? Ask.YesNoAsync(L.T("The Whole Playlist Couldn't Be Loaded"), list.Note + " " + L.T("Continue with these anyway?"), L.T("Continue"))
         : Task.FromResult(true);
 
-    /// <summary>A list of a service's library from its first page to its last, at most 50 pages. A page that fails throws:
+    /// <summary>A list of a service's library from its first page to its last, at most <paramref name="pages"/> pages. A page that fails throws:
     /// a part isn't the whole.</summary>
-    public static async Task<List<MediaItem>> WholeLibraryAsync(IMusicProvider service, LibraryKind kind)
+    public static async Task<List<MediaItem>> WholeLibraryAsync(IMusicProvider service, LibraryKind kind, int pages = 50)
     {
         var items = new List<MediaItem>();
         var used = new HashSet<string>();
@@ -92,7 +92,7 @@ public sealed partial class AppModel
             items.AddRange(page.Items);
             token = page.Continuation;
         }
-        while (token is not null && used.Add(token) && used.Count < 50);
+        while (token is not null && used.Add(token) && used.Count < pages);
         return items;
     }
 
