@@ -1,4 +1,5 @@
 /* What only the Android app says. */
+"The service didn't hand over the song. Try again later." = "Serwis nie udostępnił utworu. Spróbuj później.";
 "%lld of %lld on this phone" = "%1$lld z %2$lld na tym telefonie";
 "%lld of about %lld on this phone" = "%1$lld z około %2$lld na tym telefonie";
 "%lld on this phone so far" = "Na tym telefonie na razie: %lld";

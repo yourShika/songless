@@ -502,6 +502,7 @@ public sealed partial class DownloadCenter
         // Its reason alone: "can't play this song" isn't what went wrong here.
         ProviderException { Kind: ProviderErrorKind.Unplayable, Detail: { Length: > 0 } reason } => L.T(reason),
         _ when IsDiskFull(e) => L.T("There isn't enough free space on this phone."),
+        HttpRequestException { StatusCode: not null } => L.T("The service didn't hand over the song. Try again later."),
         IOException or HttpRequestException => L.T("The connection broke off."),
         _ => AppModel.Describe(e),
     };

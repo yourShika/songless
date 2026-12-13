@@ -281,6 +281,8 @@ internal static class SongFetch
                 at += size;
             }
             if (head is null || fragments.Count == 0) return joined;
+            // An edit of no length means "all of it" in pieces, but "nothing" in one file: it is taken out.
+            if (moov.AsSpan().IndexOf("edts"u8) is > 0 and var edit) "free"u8.CopyTo(moov.AsSpan(edit));
             var layout = FragmentedMp4.Build(head, fragments);
             var flat = new byte[layout.Length];
             layout.Header.CopyTo(flat, 0);
