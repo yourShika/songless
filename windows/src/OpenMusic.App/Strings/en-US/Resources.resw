@@ -536,6 +536,10 @@
     <value>No Longer on {0}</value>
     <comment>No Longer on {0}</comment>
   </data>
+  <data name="T_109D9946" xml:space="preserve">
+    <value>{0} of {1, plural, one {{1} transition} other {{1} transitions}} on the beat. There is no better order.</value>
+    <comment>{0} of {1} transitions on the beat. There is no better order.</comment>
+  </data>
   <data name="T_10A0F420" xml:space="preserve">
     <value>Keep Downloading</value>
     <comment>Keep Downloading</comment>
@@ -2220,10 +2224,6 @@
     <value>Couldn’t Load the Playlist</value>
     <comment>Couldn’t Load the Playlist</comment>
   </data>
-  <data name="T_4DB02F4B" xml:space="preserve">
-    <value>{0} of {1, plural, one {{1} song is} other {{1} songs are}} in “{2}”.</value>
-    <comment>{0} of {1} songs are in “{2}”.</comment>
-  </data>
   <data name="T_4DE8DD35" xml:space="preserve">
     <value>Is</value>
     <comment>Is</comment>
@@ -3588,6 +3588,10 @@
     <value>An hour between 150 and 180 beats per minute</value>
     <comment>An hour between 150 and 180 beats per minute</comment>
   </data>
+  <data name="T_7FB4779E" xml:space="preserve">
+    <value>{0} of {1, plural, one {{1} transition} other {{1} transitions}} on the beat, instead of {2}.</value>
+    <comment>{0} of {1} transitions on the beat, instead of {2}.</comment>
+  </data>
   <data name="T_8016152A" xml:space="preserve">
     <value>Include This Song</value>
     <comment>Include This Song</comment>
@@ -3776,6 +3780,10 @@
     <value>Remove from Library</value>
     <comment>Remove from Library</comment>
   </data>
+  <data name="T_87AD1C8D" xml:space="preserve">
+    <value>{0, plural, one {{0} song ({1}) goes from this PC. It stays on its service and in your playlists.} other {{0} songs ({1}) go from this PC. The songs stay on their services and in your playlists.}}</value>
+    <comment>{0} songs ({1}) go from this PC. The songs stay on their services and in your playlists.</comment>
+  </data>
   <data name="T_87B0BEF2" xml:space="preserve">
     <value>Straight into the next song, on the beat.</value>
     <comment>Straight into the next song, on the beat.</comment>
@@ -3791,10 +3799,6 @@
   <data name="T_87E1DCDB" xml:space="preserve">
     <value>Clean Up Song Titles</value>
     <comment>Clean Up Song Titles</comment>
-  </data>
-  <data name="T_87EFCD04" xml:space="preserve">
-    <value>{0} of {1, plural, one {{1} transition is} other {{1} transitions are}} on the beat. There is no better order.</value>
-    <comment>{0} of {1} transitions are on the beat. There is no better order.</comment>
   </data>
   <data name="T_880B15F0" xml:space="preserve">
     <value>Show in iPhone Search</value>
@@ -3979,6 +3983,10 @@
   <data name="T_8DD31791" xml:space="preserve">
     <value>Done</value>
     <comment>Done</comment>
+  </data>
+  <data name="T_8DE82B17" xml:space="preserve">
+    <value>{0} of {1, plural, one {{1} song} other {{1} songs}} added to “{2}” on {3}.</value>
+    <comment>{0} of {1} songs added to “{2}” on {3}.</comment>
   </data>
   <data name="T_8E08E589" xml:space="preserve">
     <value>Link</value>
@@ -4720,6 +4728,10 @@
     <value>Search the Tracklist</value>
     <comment>Search the Tracklist</comment>
   </data>
+  <data name="T_AA927119" xml:space="preserve">
+    <value>{0} of {1, plural, one {{1} song} other {{1} songs}} added to “{2}”.</value>
+    <comment>{0} of {1} songs added to “{2}”.</comment>
+  </data>
   <data name="T_AADA62F3" xml:space="preserve">
     <value>Link Copied</value>
     <comment>Link Copied</comment>
@@ -4845,7 +4857,7 @@
     <comment>Linked</comment>
   </data>
   <data name="T_AFFCF2A5" xml:space="preserve">
-    <value>and {0} more</value>
+    <value>{0, plural, one {and {0} more} other {and {0} more}}</value>
     <comment>and {0} more</comment>
   </data>
   <data name="T_B01927CC" xml:space="preserve">
@@ -5383,10 +5395,6 @@
   <data name="T_C3B0BB94" xml:space="preserve">
     <value>Your hub connects the devices</value>
     <comment>Your hub connects the devices</comment>
-  </data>
-  <data name="T_C3B269AC" xml:space="preserve">
-    <value>{0} of {1, plural, one {{1} transition is} other {{1} transitions are}} on the beat, instead of {2}.</value>
-    <comment>{0} of {1} transitions are on the beat, instead of {2}.</comment>
   </data>
   <data name="T_C3CD04B5" xml:space="preserve">
     <value>Add to Queue on {0}</value>
@@ -6192,10 +6200,6 @@
     <value>Check your sign-in</value>
     <comment>Check your sign-in</comment>
   </data>
-  <data name="T_E1F0BACB" xml:space="preserve">
-    <value>“{0}”: {1} of {2, plural, one {{2} song is} other {{2} songs are}} in</value>
-    <comment>“{0}”: {1} of {2} songs are in</comment>
-  </data>
   <data name="T_E1F9B064" xml:space="preserve">
     <value>Rules of “{0}”</value>
     <comment>Rules of “{0}”</comment>
@@ -6251,6 +6255,10 @@
   <data name="T_E378AC53" xml:space="preserve">
     <value>Blocked</value>
     <comment>Blocked</comment>
+  </data>
+  <data name="T_E3D25370" xml:space="preserve">
+    <value>“{0}”: {1} of {2, plural, one {{2} song} other {{2} songs}} added</value>
+    <comment>“{0}”: {1} of {2} songs added</comment>
   </data>
   <data name="T_E3DE626A" xml:space="preserve">
     <value>Flow On</value>
@@ -6567,10 +6575,6 @@
   <data name="T_EF742DD4" xml:space="preserve">
     <value>That isn't a listening history from Spotify or YouTube Music.</value>
     <comment>That isn't a listening history from Spotify or YouTube Music.</comment>
-  </data>
-  <data name="T_EF7CE39D" xml:space="preserve">
-    <value>{0} of {1, plural, one {{1} song is} other {{1} songs are}} in “{2}” on {3}.</value>
-    <comment>{0} of {1} songs are in “{2}” on {3}.</comment>
   </data>
   <data name="T_EFD10C09" xml:space="preserve">
     <value>Spotify plays on iPhone through Spotify Connect.</value>

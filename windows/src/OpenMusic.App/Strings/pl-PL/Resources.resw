@@ -265,7 +265,7 @@
     <comment>End the Link</comment>
   </data>
   <data name="T_07CE5359" xml:space="preserve">
-    <value>Brak równego bitu: utwory płynnie się przenikają.</value>
+    <value>Brak stałego rytmu: utwory płynnie się przenikają.</value>
     <comment>No steady beat: the songs crossfade.</comment>
   </data>
   <data name="T_08115D66" xml:space="preserve">
@@ -679,6 +679,10 @@
   <data name="T_1099F8D2" xml:space="preserve">
     <value>Już nie ma w {0}</value>
     <comment>No Longer on {0}</comment>
+  </data>
+  <data name="T_109D9946" xml:space="preserve">
+    <value>Przejścia w rytmie: {0} z {1, plural, one {{1}} few {{1}} many {{1}} other {{1}}}. Lepszej kolejności nie ma.</value>
+    <comment>{0} of {1} transitions on the beat. There is no better order.</comment>
   </data>
   <data name="T_10A0F420" xml:space="preserve">
     <value>Pobieraj dalej</value>
@@ -1213,7 +1217,7 @@
     <comment>Discard</comment>
   </data>
   <data name="T_1E781D74" xml:space="preserve">
-    <value>Usunięto pobrany utwór „{0}”</value>
+    <value>Usunięto z pobranych: „{0}”</value>
     <comment>Removed the download of “{0}”</comment>
   </data>
   <data name="T_1E922D55" xml:space="preserve">
@@ -2273,7 +2277,7 @@
     <comment>The YouTube Music sign-in from your other device couldn't be read. Update {0} on both devices.</comment>
   </data>
   <data name="T_3864E26F" xml:space="preserve">
-    <value>„System” używa języka Windows.</value>
+    <value>„Systemowy” używa języka Windows.</value>
     <comment>System follows the language of Windows.</comment>
   </data>
   <data name="T_38689CD0" xml:space="preserve">
@@ -3041,7 +3045,7 @@
     <comment>Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this PC.</comment>
   </data>
   <data name="T_4CF27EDD" xml:space="preserve">
-    <value>„{0}” pozostanie pobrany</value>
+    <value>Zostaje w pobranych: „{0}”</value>
     <comment>“{0}” stays downloaded</comment>
   </data>
   <data name="T_4D125E57" xml:space="preserve">
@@ -3079,10 +3083,6 @@
   <data name="T_4DABD7D4" xml:space="preserve">
     <value>Nie udało się wczytać playlisty</value>
     <comment>Couldn’t Load the Playlist</comment>
-  </data>
-  <data name="T_4DB02F4B" xml:space="preserve">
-    <value>{0} z {1, plural, one {{1} utworu} few {{1} utworów} many {{1} utworów} other {{1} utworów}} jest na playliście „{2}”.</value>
-    <comment>{0} of {1} songs are in “{2}”.</comment>
   </data>
   <data name="T_4DE8DD35" xml:space="preserve">
     <value>Jest</value>
@@ -5000,6 +5000,10 @@
     <value>Godzina między 150 a 180 uderzeniami na minutę</value>
     <comment>An hour between 150 and 180 beats per minute</comment>
   </data>
+  <data name="T_7FB4779E" xml:space="preserve">
+    <value>Przejścia w rytmie: {0} z {1, plural, one {{1}} few {{1}} many {{1}} other {{1}}} zamiast {2}.</value>
+    <comment>{0} of {1} transitions on the beat, instead of {2}.</comment>
+  </data>
   <data name="T_7FBED263" xml:space="preserve">
     <value>Adres huba lub link parowania</value>
     <comment>Hub address or pairing link</comment>
@@ -5252,6 +5256,10 @@
     <value>Usuń z biblioteki</value>
     <comment>Remove from Library</comment>
   </data>
+  <data name="T_87AD1C8D" xml:space="preserve">
+    <value>{0, plural, one {{0} utwór ({1}) zniknie z tego komputera. Zostaje w swoim serwisie i na Twoich playlistach.} few {{0} utwory ({1}) znikną z tego komputera. Zostają w swoich serwisach i na Twoich playlistach.} many {{0} utworów ({1}) zniknie z tego komputera. Utwory zostają w swoich serwisach i na Twoich playlistach.} other {{0} utworu ({1}) zniknie z tego komputera. Utwory zostają w swoich serwisach i na Twoich playlistach.}}</value>
+    <comment>{0} songs ({1}) go from this PC. The songs stay on their services and in your playlists.</comment>
+  </data>
   <data name="T_87B0BEF2" xml:space="preserve">
     <value>Prosto w następny utwór, na bicie.</value>
     <comment>Straight into the next song, on the beat.</comment>
@@ -5267,10 +5275,6 @@
   <data name="T_87E1DCDB" xml:space="preserve">
     <value>Porządkuj tytuły utworów</value>
     <comment>Clean Up Song Titles</comment>
-  </data>
-  <data name="T_87EFCD04" xml:space="preserve">
-    <value>Przejścia w rytmie: {0} z {1, plural, one {{1}} few {{1}} many {{1}} other {{1}}}. Lepszej kolejności nie ma.</value>
-    <comment>{0} of {1} transitions are on the beat. There is no better order.</comment>
   </data>
   <data name="T_880B15F0" xml:space="preserve">
     <value>Pokazuj w wyszukiwaniu iPhone’a</value>
@@ -5491,6 +5495,10 @@
   <data name="T_8DD31791" xml:space="preserve">
     <value>Gotowe</value>
     <comment>Done</comment>
+  </data>
+  <data name="T_8DE82B17" xml:space="preserve">
+    <value>Dodano {0} z {1, plural, one {{1} utworu} few {{1} utworów} many {{1} utworów} other {{1} utworów}} do „{2}” w {3}.</value>
+    <comment>{0} of {1} songs added to “{2}” on {3}.</comment>
   </data>
   <data name="T_8E08E589" xml:space="preserve">
     <value>Połącz</value>
@@ -6001,7 +6009,7 @@
     <comment>Says the song that's playing, and hands its title and artist to the next action.</comment>
   </data>
   <data name="T_9C8EC45E" xml:space="preserve">
-    <value>„{0}” zagra jako następne</value>
+    <value>Jako następne: „{0}”</value>
     <comment>“{0}” plays next</comment>
   </data>
   <data name="T_9C9A279E" xml:space="preserve">
@@ -6277,7 +6285,7 @@
     <comment>Guests: {0}</comment>
   </data>
   <data name="T_A30B58E7" xml:space="preserve">
-    <value>„{0}” jest już pobrany.</value>
+    <value>Już pobrane: „{0}”</value>
     <comment>“{0}” is already downloaded.</comment>
   </data>
   <data name="T_A3248C7D" xml:space="preserve">
@@ -6604,6 +6612,10 @@
     <value>Ten utwór nie ma strony albumu.</value>
     <comment>This song has no album page.</comment>
   </data>
+  <data name="T_AA927119" xml:space="preserve">
+    <value>Dodano {0} z {1, plural, one {{1} utworu} few {{1} utworów} many {{1} utworów} other {{1} utworów}} do „{2}”.</value>
+    <comment>{0} of {1} songs added to “{2}”.</comment>
+  </data>
   <data name="T_AACC81F6" xml:space="preserve">
     <value>Pobrany plik jest pusty.</value>
     <comment>The download came back empty.</comment>
@@ -6813,7 +6825,7 @@
     <comment>Bottom Right</comment>
   </data>
   <data name="T_AFFCF2A5" xml:space="preserve">
-    <value>i jeszcze {0}</value>
+    <value>{0, plural, one {i jeszcze {0}} few {i jeszcze {0}} many {i jeszcze {0}} other {i jeszcze {0}}}</value>
     <comment>and {0} more</comment>
   </data>
   <data name="T_B01927CC" xml:space="preserve">
@@ -7591,10 +7603,6 @@
   <data name="T_C3B0BB94" xml:space="preserve">
     <value>Twój hub łączy urządzenia</value>
     <comment>Your hub connects the devices</comment>
-  </data>
-  <data name="T_C3B269AC" xml:space="preserve">
-    <value>Przejścia w rytmie: {0} z {1, plural, one {{1}} few {{1}} many {{1}} other {{1}}} zamiast {2}.</value>
-    <comment>{0} of {1} transitions are on the beat, instead of {2}.</comment>
   </data>
   <data name="T_C3CD04B5" xml:space="preserve">
     <value>Dodaj do kolejki na {0}</value>
@@ -8712,10 +8720,6 @@
     <value>Minimalizowanie chowa okno do obszaru powiadomień zamiast na pasek zadań.</value>
     <comment>Minimizing hides the window to the notification area instead of the taskbar.</comment>
   </data>
-  <data name="T_E1F0BACB" xml:space="preserve">
-    <value>„{0}”: dodano {1} z {2, plural, one {{2} utworu} few {{2} utworów} many {{2} utworów} other {{2} utworów}}</value>
-    <comment>“{0}”: {1} of {2} songs are in</comment>
-  </data>
   <data name="T_E1F3786E" xml:space="preserve">
     <value>Sparować z {0} pod adresem {1}?</value>
     <comment>Pair with {0} at {1}?</comment>
@@ -8795,6 +8799,10 @@
   <data name="T_E37D18FC" xml:space="preserve">
     <value>Utworzono nowe klucze</value>
     <comment>New keys made</comment>
+  </data>
+  <data name="T_E3D25370" xml:space="preserve">
+    <value>„{0}”: dodano {1} z {2, plural, one {{2} utworu} few {{2} utworów} many {{2} utworów} other {{2} utworów}}</value>
+    <comment>“{0}”: {1} of {2} songs added</comment>
   </data>
   <data name="T_E3DE626A" xml:space="preserve">
     <value>Flow wł.</value>
@@ -9240,10 +9248,6 @@
     <value>To nie jest historia słuchania ze Spotify ani YouTube Music.</value>
     <comment>That isn't a listening history from Spotify or YouTube Music.</comment>
   </data>
-  <data name="T_EF7CE39D" xml:space="preserve">
-    <value>{0} z {1, plural, one {{1} utworu} few {{1} utworów} many {{1} utworów} other {{1} utworów}} jest na playliście „{2}” w {3}.</value>
-    <comment>{0} of {1} songs are in “{2}” on {3}.</comment>
-  </data>
   <data name="T_EFC5BDB7" xml:space="preserve">
     <value>Zalogowano do Spotify</value>
     <comment>Signed in to Spotify</comment>
@@ -9383,10 +9387,6 @@
   <data name="T_F3827DD0" xml:space="preserve">
     <value>{0, plural, one {minuta} few {minuty} many {minut} other {minut}}</value>
     <comment>[label] {0} minutes</comment>
-  </data>
-  <data name="T_F3A8CB67" xml:space="preserve">
-    <value>{0} ({1}) zniknie z tego komputera. Utwory zostają w swoich serwisach i na Twoich playlistach.</value>
-    <comment>{0} ({1}) go from this PC. The songs stay on their services and in your playlists.</comment>
   </data>
   <data name="T_F3CD0E30" xml:space="preserve">
     <value>Kolory utworu</value>

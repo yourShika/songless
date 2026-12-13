@@ -196,7 +196,7 @@ public sealed partial class ConvertPage : Page
         _progress.IsIndeterminate = job is null;
         _progress.Maximum = Math.Max(1, job?.Total ?? 1);
         _progress.Value = job?.Done ?? 0;
-        _count.Text = job is not null ? F("{0} of {1} songs are in “{2}” on {3}.", job.Done, job.Total, job.Title, service) : Songs(count);
+        _count.Text = job is not null ? F("{0} of {1} songs added to “{2}” on {3}.", job.Done, job.Total, job.Title, service) : Songs(count);
     }
 
     // MARK: Rows

@@ -105,8 +105,8 @@ public sealed partial class FlowOrderPage : Page
         if (_result is not { } result) return;
         var measured = _input.Tracks.Count - result.Unmeasured.Count;
         _summary.Text = measured < 2 ? T("Songless hasn't measured enough of these songs yet.")
-            : result.IsSame ? F("{0} of {1} transitions are on the beat. There is no better order.", result.Before, result.Transitions)
-            : F("{0} of {1} transitions are on the beat, instead of {2}.", result.After, result.Transitions, result.Before);
+            : result.IsSame ? F("{0} of {1} transitions on the beat. There is no better order.", result.Before, result.Transitions)
+            : F("{0} of {1} transitions on the beat, instead of {2}.", result.After, result.Transitions, result.Before);
         var downloaded = Measurable.Count;
         var notes = new List<string>();
         if (result.Unmeasured.Count > 0)

@@ -284,7 +284,7 @@ public sealed partial class DownloadsPage : Page
         var dialog = new ContentDialog
         {
             Title = Strings.T("Remove All Downloads?"),
-            Content = Strings.F("{0} ({1}) go from this PC. The songs stay on their services and in your playlists.", Songs(store.Count), DownloadCenter.FormatBytes(store.TotalBytes)),
+            Content = Strings.F("{0} songs ({1}) go from this PC. The songs stay on their services and in your playlists.", store.Count, DownloadCenter.FormatBytes(store.TotalBytes)),
             PrimaryButtonText = Strings.T("Remove All"),
             CloseButtonText = Strings.T("Cancel"),
             DefaultButton = ContentDialogButton.Close,

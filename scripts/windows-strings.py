@@ -14,7 +14,7 @@ one text, "{0, plural, one {{0} song} other {{0} songs}}", that Strings.F fills 
 
 --check writes nothing and fails (exit 1) when a Resources.resw differs from what it would write (CI runs it). With and
 without it, a text the Windows app looks up (stringsources.py finds them in the C# and XAML files) that has no German
-or Polish is reported, and the script fails.
+or Polish is reported, and so is a count that is passed as text, and the script fails.
 """
 import json, plistlib, re, sys
 from pathlib import Path
@@ -88,13 +88,20 @@ def read(lang):
 
 def untranslated(tables):
     """The problems with what the Windows app looks up: a text without German or Polish, a count's text without its number."""
-    texts, problems = stringsources.windows_texts()
+    texts, calls, problems = stringsources.windows_texts()
     for text, (where, method) in texts.items():
         for lang in ("de", "pl"):
             if text not in tables[lang] and text not in NAMES:
                 problems.append(f"{lang}: no translation of {text!r} ({where})")
         if method in ("T", "Get", "XAML") and ", plural, " in tables["en"].get(text, ""):
             problems.append(f"{where}: {text!r} has forms for its count, so it needs Strings.F")
+    for where, said, given in calls:
+        for text in said:
+            for n in re.findall(r"\{(\d+), plural, ", tables["en"].get(text, "")):
+                code = given[int(n)] if int(n) < len(given) else ""
+                # A count that comes as text has no form (Plurals.Fill): "1 songs".
+                if not code or re.search(r'"|\.ToString\(', re.sub(r"\bnew (?:\w+\.)*Counted\(.*", "", code, flags=re.S)):
+                    problems.append(f"{where}: {text!r} needs the number itself for {{{n}}}, or Strings.Count(n), not {code or 'nothing'!r}")
     return problems
 
 

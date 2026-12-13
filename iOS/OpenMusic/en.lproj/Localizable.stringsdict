@@ -643,10 +643,10 @@
 			<string>Only the first %lld songs could be loaded.</string>
 		</dict>
 	</dict>
-	<key>“%@”: %lld of %lld songs are in</key>
+	<key>“%@”: %lld of %lld songs added</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>“%1$@”: %2$lld of %3$#@songs@ in</string>
+		<string>“%1$@”: %2$lld of %3$#@songs@ added</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -654,15 +654,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld song is</string>
+			<string>%lld song</string>
 			<key>other</key>
-			<string>%lld songs are</string>
+			<string>%lld songs</string>
 		</dict>
 	</dict>
-	<key>%lld of %lld songs are in “%@” on %@.</key>
+	<key>%lld of %lld songs added to “%@” on %@.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$lld of %2$#@songs@ in “%3$@” on %4$@.</string>
+		<string>%1$lld of %2$#@songs@ added to “%3$@” on %4$@.</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -670,15 +670,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld song is</string>
+			<string>%lld song</string>
 			<key>other</key>
-			<string>%lld songs are</string>
+			<string>%lld songs</string>
 		</dict>
 	</dict>
-	<key>%lld of %lld songs are in “%@”.</key>
+	<key>%lld of %lld songs added to “%@”.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$lld of %2$#@songs@ in “%3$@”.</string>
+		<string>%1$lld of %2$#@songs@ added to “%3$@”.</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -686,12 +686,12 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld song is</string>
+			<string>%lld song</string>
 			<key>other</key>
-			<string>%lld songs are</string>
+			<string>%lld songs</string>
 		</dict>
 	</dict>
-	<key>%lld of %lld transitions are on the beat. There is no better order.</key>
+	<key>%lld of %lld transitions on the beat. There is no better order.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%1$lld of %2$#@transitions@ on the beat. There is no better order.</string>
@@ -702,12 +702,12 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld transition is</string>
+			<string>%lld transition</string>
 			<key>other</key>
-			<string>%lld transitions are</string>
+			<string>%lld transitions</string>
 		</dict>
 	</dict>
-	<key>%lld of %lld transitions are on the beat, instead of %lld.</key>
+	<key>%lld of %lld transitions on the beat, instead of %lld.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>%1$lld of %2$#@transitions@ on the beat, instead of %3$lld.</string>
@@ -718,9 +718,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>one</key>
-			<string>%lld transition is</string>
+			<string>%lld transition</string>
 			<key>other</key>
-			<string>%lld transitions are</string>
+			<string>%lld transitions</string>
 		</dict>
 	</dict>
 	<key>up to %lld minutes</key>
@@ -951,6 +951,38 @@
 			<string>%lld beats</string>
 			<key>other</key>
 			<string>%lld beats</string>
+		</dict>
+	</dict>
+	<key>and %lld more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>and %lld more</string>
+			<key>other</key>
+			<string>and %lld more</string>
+		</dict>
+	</dict>
+	<key>%lld songs (%@) go from this PC. The songs stay on their services and in your playlists.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$lld song (%2$@) goes from this PC. It stays on its service and in your playlists.</string>
+			<key>other</key>
+			<string>%1$lld songs (%2$@) go from this PC. The songs stay on their services and in your playlists.</string>
 		</dict>
 	</dict>
 </dict>

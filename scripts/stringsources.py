@@ -259,8 +259,9 @@ def arguments(src, at):
 
 
 def windows_texts():
-    """({English text: ("file:line", the lookup's name)}, problems): what the Windows app looks up."""
-    found, problems, sources = {}, [], {}
+    """({English text: ("file:line", the lookup's name)}, calls, problems): what the Windows app looks up. `calls` has every
+    F and Format with its text in place: ("file:line", the texts, the arguments' code)."""
+    found, calls, problems, sources = {}, [], [], {}
     for f in files(WINDOWS_APP, ".cs"):
         if not f.name.startswith("SelfTest"):
             src = f.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
@@ -285,7 +286,9 @@ def windows_texts():
         for m in LOOKUP.finditer(src):
             if name == "Services/Strings.cs" or re.search(r"\bstring $", src[:m.start()]):
                 continue
-            start, end = arguments(src, m.end())[TEXT_AT[m.group(1) or m.group(2)]]
+            method = m.group(1) or m.group(2)
+            spans = arguments(src, m.end())
+            start, end = spans[TEXT_AT[method]]
             texts = []
             for at, text, _, stop in tokens(src[start:end], False):
                 before, after = src[start:start + at].rstrip(), src[start + stop:end].lstrip()
@@ -293,7 +296,9 @@ def windows_texts():
                 if not after.startswith("=>") and not re.search(r"(?:[=!]=|\bis|\bor|\bwhen)$", before):
                     texts.append(text)
             for text in texts:
-                add(text, place(m.start()), m.group(1) or m.group(2))
+                add(text, place(m.start()), method)
+            if method in ("F", "Format"):
+                calls.append((place(m.start()), texts, [src[a:b].strip() for a, b in spans[TEXT_AT[method] + 1:]]))
             argument = src[start:end].strip()
             if not texts and argument not in ELSEWHERE.get(name, {}):
                 problems.append(f"{place(m.start())}: say in scripts/stringsources.py (ELSEWHERE) where the texts of {argument!r} come from")
@@ -318,4 +323,4 @@ def windows_texts():
     for f in files(WINDOWS_APP, ".xaml"):
         for line, text in xaml_texts(f):
             found.setdefault(text, (f"{f.relative_to(WINDOWS_APP).as_posix()}:{line}", "XAML"))
-    return found, problems
+    return found, calls, problems

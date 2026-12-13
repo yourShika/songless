@@ -91,6 +91,27 @@ public sealed class PluralsTests
         Assert.Contains(texts, t => Plurals.Fill(t, language, Culture, 1) == one && Plurals.Fill(t, language, Culture, 2) == two && Plurals.Fill(t, language, Culture, 5) == five);
     }
 
+    /// <summary>Texts where the word beside a count once had the wrong form: "und 1 weitere", "1 Song … werden gelöscht",
+    /// "1 von 12 Songs sind", "3 utwory … zniknie".</summary>
+    [Theory]
+    [InlineData("de-DE", "and {0} more", 1, null, "und 1 weiterer")]
+    [InlineData("de-DE", "and {0} more", 2, null, "und 2 weitere")]
+    [InlineData("de-DE", "{0} of {1} transitions on the beat. There is no better order.", 1, 8, "1 von 8 Übergängen im Takt. Besser geht es nicht.")]
+    [InlineData("de-DE", "{0} of {1} songs added to “{2}”.", 1, 12, "1 von 12 Songs zu „Mix“ hinzugefügt.")]
+    [InlineData("pl-PL", "{0} of {1} songs added to “{2}”.", 3, 5, "Dodano 3 z 5 utworów do „Mix”.")]
+    [InlineData("pl-PL", "{0} of {1} songs added to “{2}”.", 1, 1, "Dodano 1 z 1 utworu do „Mix”.")]
+    [InlineData("en-US", "{0} songs ({1}) go from this PC. The songs stay on their services and in your playlists.", 1, 8, "1 song (8) goes from this PC. ")]
+    [InlineData("de-DE", "{0} songs ({1}) go from this PC. The songs stay on their services and in your playlists.", 1, 8, "1 Song (8) wird von diesem PC gelöscht. ")]
+    [InlineData("de-DE", "{0} songs ({1}) go from this PC. The songs stay on their services and in your playlists.", 2, 8, "2 Songs (8) werden von diesem PC gelöscht. ")]
+    [InlineData("pl-PL", "{0} songs ({1}) go from this PC. The songs stay on their services and in your playlists.", 3, 8, "3 utwory (8) znikną z tego komputera. ")]
+    [InlineData("pl-PL", "{0} songs ({1}) go from this PC. The songs stay on their services and in your playlists.", 5, 8, "5 utworów (8) zniknie z tego komputera. ")]
+    public void TheWordsAroundACountAgreeWithIt(string folder, string english, int first, int? second, string start)
+    {
+        var resources = XDocument.Load(Path.Combine(RepoRoot(), "windows", "src", "OpenMusic.App", "Strings", folder, "Resources.resw"));
+        var text = resources.Descendants("data").Single(d => d.Element("comment")!.Value == english).Element("value")!.Value;
+        Assert.StartsWith(start, Plurals.Fill(text, folder[..2], Culture, first, second, "Mix"));
+    }
+
     private static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

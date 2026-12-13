@@ -807,7 +807,7 @@
 			<string>Udało się wczytać tylko początek listy. Liczba utworów: %lld.</string>
 		</dict>
 	</dict>
-	<key>“%@”: %lld of %lld songs are in</key>
+	<key>“%@”: %lld of %lld songs added</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>„%1$@”: dodano %2$lld z %3$#@songs@</string>
@@ -827,10 +827,10 @@
 			<string>%lld utworów</string>
 		</dict>
 	</dict>
-	<key>%lld of %lld songs are in “%@” on %@.</key>
+	<key>%lld of %lld songs added to “%@” on %@.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$lld z %2$#@songs@ jest na playliście „%3$@” w %4$@.</string>
+		<string>Dodano %1$lld z %2$#@songs@ do „%3$@” w %4$@.</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -847,10 +847,10 @@
 			<string>%lld utworów</string>
 		</dict>
 	</dict>
-	<key>%lld of %lld songs are in “%@”.</key>
+	<key>%lld of %lld songs added to “%@”.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$lld z %2$#@songs@ jest na playliście „%3$@”.</string>
+		<string>Dodano %1$lld z %2$#@songs@ do „%3$@”.</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -867,7 +867,7 @@
 			<string>%lld utworów</string>
 		</dict>
 	</dict>
-	<key>%lld of %lld transitions are on the beat. There is no better order.</key>
+	<key>%lld of %lld transitions on the beat. There is no better order.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Przejścia w rytmie: %1$lld z %2$#@transitions@. Lepszej kolejności nie ma.</string>
@@ -887,7 +887,7 @@
 			<string>%lld</string>
 		</dict>
 	</dict>
-	<key>%lld of %lld transitions are on the beat, instead of %lld.</key>
+	<key>%lld of %lld transitions on the beat, instead of %lld.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
 		<string>Przejścia w rytmie: %1$lld z %2$#@transitions@ zamiast %3$lld.</string>
@@ -1195,6 +1195,46 @@
 			<string>%lld bit</string>
 			<key>other</key>
 			<string>%lld bitów</string>
+		</dict>
+	</dict>
+	<key>and %lld more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>i jeszcze %lld</string>
+			<key>many</key>
+			<string>i jeszcze %lld</string>
+			<key>one</key>
+			<string>i jeszcze %lld</string>
+			<key>other</key>
+			<string>i jeszcze %lld</string>
+		</dict>
+	</dict>
+	<key>%lld songs (%@) go from this PC. The songs stay on their services and in your playlists.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$lld utwory (%2$@) znikną z tego komputera. Zostają w swoich serwisach i na Twoich playlistach.</string>
+			<key>many</key>
+			<string>%1$lld utworów (%2$@) zniknie z tego komputera. Utwory zostają w swoich serwisach i na Twoich playlistach.</string>
+			<key>one</key>
+			<string>%1$lld utwór (%2$@) zniknie z tego komputera. Zostaje w swoim serwisie i na Twoich playlistach.</string>
+			<key>other</key>
+			<string>%1$lld utworu (%2$@) zniknie z tego komputera. Utwory zostają w swoich serwisach i na Twoich playlistach.</string>
 		</dict>
 	</dict>
 </dict>

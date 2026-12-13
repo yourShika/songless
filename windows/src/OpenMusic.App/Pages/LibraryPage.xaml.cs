@@ -92,7 +92,7 @@ public sealed partial class LibraryPage : Page, IRefreshable
         }
         catch (Exception e)
         {
-            ShellPage.Current.ShowPageError(Strings.F("Couldn't refresh {0}", Strings.T("Library")), ViewModels.PageViewModel.Friendly(e), Strings.T("Try Again"), RefreshAsync);
+            ShellPage.Current.ShowPageError(Strings.F("Couldn't refresh {0}", Strings.T("library")), ViewModels.PageViewModel.Friendly(e), Strings.T("Try Again"), RefreshAsync);
         }
     }
 

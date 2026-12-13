@@ -1179,7 +1179,6 @@
 "Nothing comes after this song." = "Nach diesem Song kommt nichts mehr.";
 "Queue on %@" = "Warteschlange auf %@";
 "Remove %@ from the Queue" = "%@ aus der Warteschlange entfernen";
-"and %lld more" = "und %lld weitere";
 "Lyrics and Canvas Display" = "Songtext und Canvas als Anzeige";
 "Close Display" = "Anzeige schließen";
 "Stream Info" = "Stream-Info";
@@ -1814,7 +1813,7 @@
 "The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "Die so gespeicherten Songs werden gelöscht und „Intelligente Downloads“ wird ausgeschaltet. Songs, die du selbst geladen hast, bleiben.";
 "Smart Download" = "Intelligenter Download";
 "Keep Download" = "Download behalten";
-"“%@” stays downloaded" = "„%@“ bleibt geladen";
+"“%@” stays downloaded" = "Bleibt geladen: „%@“";
 "Set Up" = "Einrichten";
 "Keep what you'll probably hear next offline, up to a limit" = "Was du wahrscheinlich als Nächstes hörst, offline bereithalten, bis zu einem Limit";
 "No playlists chosen" = "Keine Playlists ausgewählt";

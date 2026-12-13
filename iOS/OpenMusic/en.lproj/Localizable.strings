@@ -1179,7 +1179,6 @@
 "Nothing comes after this song." = "Nothing comes after this song.";
 "Queue on %@" = "Queue on %@";
 "Remove %@ from the Queue" = "Remove %@ from the Queue";
-"and %lld more" = "and %lld more";
 "Lyrics and Canvas Display" = "Lyrics and Canvas Display";
 "Close Display" = "Close Display";
 "Stream Info" = "Stream Info";

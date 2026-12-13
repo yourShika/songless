@@ -59,6 +59,10 @@ SPEC = re.compile(r'%(?:(\d+)\$)?(@|lld|llu|ld|lu|lf|d|u|f|i|ll?x|%)')
 # The plural forms each language has for whole numbers (CLDR); "other" is also what a fraction takes.
 FORMS = {"en": {"one", "other"}, "de": {"one", "other"}, "pl": {"one", "few", "many", "other"}}
 VARIABLE = re.compile(r'%(?:(\d+)\$)?#@(\w+)@')
+# What the texts count. A word with a number in front of it ({0} or %lld) needs forms, also when no text has any yet.
+COUNTED = set("""songs plays playlists albums artists minutes hours days weeks months years seconds beats times devices guests
+people results wishes votes tracks files folders copies lines entries backups transitions services versions stations
+accounts matches downloads""".split())
 # Keys no source has that stay all the same: key -> why.
 UNUSED_BUT_KEPT = {}
 # A number in front of a word that is the same for every number it can have, or that has a text of its own for 1 (and
@@ -89,6 +93,7 @@ COUNT_WITHOUT_FORMS = {
     "Only %@ of %@ songs loaded": "of a whole, never 1 of it",
     "Only %@ songs can go in a %@ playlist.": "a service's name",
     "%@ plays Spotify through Spotify Connect: it needs Premium and Spotify open on a device, such as this iPhone or a speaker.": "the app's name",
+    "%1$@ wishes for “%2$@”": "a guest's name",
     "%@ followers": "a shortened number (1.2K)",
     "%@ subscribers": "a shortened number (1.2K)",
     "%@ monthly listeners": "a shortened number (1.2K)",
@@ -299,12 +304,12 @@ def printf(text):
 
 def count_problems(keys, plurals):
     """Keys with a number in front of a word that have no forms."""
-    words = {m.group(1) for key in plurals for m in re.finditer(r"%lld (?:[a-z]+ )??([a-z]+s)\b", key)}
+    words = COUNTED | {m.group(1) for key in plurals for m in re.finditer(r"%lld (?:[a-z]+ )??([a-z]+s)\b", key)}
     for key in keys:
         text = printf(key)
         if key in plurals or text in COUNT_WITHOUT_FORMS:
             continue
-        counts = re.findall(r"%(?:\d\$)?(lld|@) (?!is |of |on )(?:[a-z]+ )??([a-z]+s)\b", text)
+        counts = re.findall(r"%(?:\d\$)?(lld|@) (?!is |of |on )(?:[a-z]+ )??([a-z]+s|people)\b", text)
         if any(kind == "lld" and word not in ("ms", "kbps", "this") or word in words for kind, word in counts):
             yield f"a count without its forms: {key!r} (Localizable.stringsdict, or COUNT_WITHOUT_FORMS in check-strings.py)"
     for key in COUNT_WITHOUT_FORMS:
