@@ -216,6 +216,7 @@ public sealed partial class AppModel
         try
         {
             await ProviderOfLike(track)!.SetLikedAsync(Original(track), liked);
+            if (liked) Suggestions.Added([track]);
             Forget("library:");
         }
         catch (Exception e)
@@ -250,6 +251,7 @@ public sealed partial class AppModel
     public void CreateMix(string title, IReadOnlyList<Track> tracks)
     {
         var mix = Mixes.Create(title, tracks);
+        Suggestions.Added(tracks);
         Show(L.F("Saved as %@", mix.Title), "text.badge.plus");
     }
 
@@ -259,6 +261,7 @@ public sealed partial class AppModel
         {
             var (tracks, _) = await TracksAsync(item);
             var added = Mixes.Add(tracks, mix.Id);
+            Suggestions.Added(tracks);
             Show(added == 0 ? L.F("Already in %@", mix.Title) : L.F("Added to %@", mix.Title), "text.badge.plus");
         }
         catch (Exception e)
@@ -273,6 +276,7 @@ public sealed partial class AppModel
         {
             var (tracks, _) = await TracksAsync(item);
             await Provider(playlist.Provider)!.AddAsync(tracks, playlist.ProviderID);
+            Suggestions.Added(tracks);
             Forget("playlist:" + playlist.Id);
             Show(L.F("Added to %@", playlist.Title), "text.badge.plus");
         }
@@ -385,6 +389,7 @@ public sealed partial class AppModel
             }
         }
         PlayLog.MergeRemote(plays.OrderBy(p => p.At));
-        Player.MergeHistory(plays.OrderByDescending(p => p.At).Take(60).Select(p => new PlayedTrack(p.Track, p.At)));
+        SeedDiscover(own, other);
+        Player.MergeHistory(plays.OrderByDescending(p => p.At).Take(60).Select(DemoPlayed));
     }
 }

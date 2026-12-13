@@ -131,7 +131,8 @@ public sealed partial class SettingsSheet : Panel, IPages
         Section(into, null, null,
             Tile(L.T("Playback"), "play.fill", Look.Tint("songless"), null, () => Open(L.T("Playback"), Playback)),
             Tile(L.T("Transitions"), "arrow.triangle.merge", Look.Tint("purple"), s.Crossfade > 0 ? L.F("Crossfade · %lld s", (int)s.Crossfade) : L.T("Off"), () => Open(L.T("Transitions"), Transitions)),
-            Tile(L.T("Now Playing"), "play.rectangle.fill", Look.Tint("pink"), null, () => Open(L.T("Now Playing"), NowPlaying)));
+            Tile(L.T("Now Playing"), "play.rectangle.fill", Look.Tint("pink"), null, () => Open(L.T("Now Playing"), NowPlaying)),
+            Tile(L.T("Suggestions"), "wand.and.sparkles", Look.Tint("teal"), null, () => Open(L.T("Suggestions"), Suggested)));
         Section(into, null, L.T("While it's on, songs you play don't go to History or Stats."),
             Switch(L.T("Private Session"), Model.Private.IsOn, on => { if (on) Model.Private.Start(OpenMusic.Core.Library.PrivateSession.Length.UntilOff); else Model.Private.Stop(); }));
         Section(into, null, null,

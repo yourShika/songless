@@ -14,7 +14,7 @@ namespace Songless.Mobile.App;
 
 public enum AppTab { Home, Library, History, Search }
 
-public sealed record Toast(string Text, string Symbol, Action? Undo = null);
+public sealed record Toast(string Text, string Symbol, Action? Undo = null, string? Action = null);
 
 /// <summary>The app's long-lived objects and what its pages ask for (AppModel.swift): the services, the player, the
 /// listener's own playlists and plays, where each tab is, and what a tap does. Everything on the UI thread.</summary>
@@ -109,6 +109,7 @@ public sealed partial class AppModel
         Player.IsPrivate = Private.IsOn;
         Private.Changed += () => Player.IsPrivate = Private.IsOn;
         Lyrics = new LyricsCenter(this, demo ? Path.Combine(data, "lyrics-demo") : Path.Combine(data, "lyrics"));
+        StartDiscover();
         if (demo) SeedDemo();
         else Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(data, "queue.json")));
 
@@ -164,6 +165,7 @@ public sealed partial class AppModel
             try { await p.RestoreSessionAsync(); } catch (Exception e) { Log.Error("restore " + p.Id.RawValue(), e); }
         }));
         if (!IsDemo) _ = Task.Run(ArtworkLoader.Shared.Trim);
+        Suggestions.StartDay();
     }
 
     /// <summary>The app goes to the background, or ends: nothing is lost.</summary>
@@ -171,6 +173,7 @@ public sealed partial class AppModel
     {
         Settings.Flush();
         PlayLog.Flush();
+        FlushDiscover();
         Persistence?.FlushSynchronously();
     }
 
@@ -178,7 +181,7 @@ public sealed partial class AppModel
 
     public IMusicProvider? Provider(ProviderId id) => Providers.FirstOrDefault(p => p.Id == id);
     public bool Can(ProviderCapabilities what, ProviderId id) => Provider(id)?.Capabilities.HasFlag(what) ?? false;
-    private static bool WorksSignedOut(ProviderId id) => id != ProviderId.Spotify;
+    public static bool WorksSignedOut(ProviderId id) => id != ProviderId.Spotify;
     public IEnumerable<IMusicProvider> BrowseProviders(ProviderCapabilities what) => Providers.Where(p => p.Capabilities.HasFlag(what) && (p.IsSignedIn || WorksSignedOut(p.Id)));
     public IEnumerable<IMusicProvider> LibraryProviders => Providers.Where(p => p.IsSignedIn && p.Capabilities.HasFlag(ProviderCapabilities.Library));
 

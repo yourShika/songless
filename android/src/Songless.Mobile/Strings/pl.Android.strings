@@ -1,5 +1,8 @@
 /* What only the Android app says. */
 "%@ can't play here." = "%@ nie może tu odtwarzać.";
+"Today's mix waits while Battery Saver is on. Open Your Mix to make it now." = "Dzisiejszy miks czeka, dopóki oszczędzanie baterii jest włączone. Otwórz „Twój miks”, aby powstał teraz.";
+"Your phone shows a notification when Release Radar found something, once a day at most." = "Telefon pokazuje powiadomienie, gdy Radar premier coś znajdzie, najwyżej raz dziennie.";
+"Allow notifications for Songless in your phone's settings first." = "Najpierw zezwól Songless na powiadomienia w ustawieniach telefonu.";
 "Acknowledgements" = "Podziękowania";
 "Appearance" = "Wygląd";
 "Couldn't Load This" = "Nie udało się tego wczytać";
