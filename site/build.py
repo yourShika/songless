@@ -20,6 +20,8 @@ OUT = HERE.parent / "build" / "site"
 BASE = "https://yourshika.github.io/songless/"
 REPO = "https://github.com/yourShika/songless"
 SOURCE = "https://raw.githubusercontent.com/yourShika/songless/main/sidestore/source.json"
+# AltStore's own page for a source: on the iPhone it opens AltStore, elsewhere it shows the app.
+ALTSTORE = "https://altstore.io/source/" + SOURCE.removeprefix("https://") + "?app=dev.openmusic.OpenMusicMobile"
 LANGS = {"en": "English", "de": "Deutsch", "pl": "Polski"}
 PAGES = {"index": "", "install": "install/", "updates": "updates/"}
 ART = ["sp-al2", "yt-al14", "sp-al12", "yt-al16", "yt-al21", "sp-al16", "yt-al5", "sc-al6"]
@@ -118,9 +120,10 @@ def install(t, up, here):
             if more == "source":
                 extra = (f'<div class="copy"><code>{SOURCE}</code></div><div class="copy">'
                          f'<button type="button" class="button small" data-copy="{SOURCE}" data-done="{e(i["done"])}">{e(i["copy"])}</button>'
-                         f'<a class="button second small" href="sidestore://source?url={SOURCE}">{e(i["add"])}</a></div>')
+                         f'<a class="button second small" href="sidestore://source?url={SOURCE}">{e(i["add"])}</a>'
+                         f'<a class="button second small" href="{ALTSTORE}">{e(i["addalt"])}</a></div>')
             elif more:
-                extra = f'<div class="copy"><a href="{more[0]}">{e(more[1])}</a></div>'
+                extra = '<div class="copy">' + "".join(f'<a href="{u}">{e(label)}</a>' for u, label in step[2:]) + "</div>"
             out += f"<li><h3>{e(step[0])}</h3><p>{e(step[1])}</p>{extra}</li>"
         return f'<ol class="steps">{out}</ol>'
 

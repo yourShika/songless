@@ -68,14 +68,14 @@
  },
  "install": {
   "title": "Install Songless", "h": "Install Songless", "p": "About five minutes on the iPhone, one minute on Windows.",
-  "ios": "iPhone with SideStore", "iosp": "SideStore keeps Songless running and shows updates by itself. You only need a computer once, to set it up.",
+  "ios": "iPhone with SideStore or AltStore", "iosp": "Both keep Songless running and show updates by themselves. SideStore needs a computer only once, to set it up. AltStore Classic needs AltServer on a computer in the same Wi-Fi.",
   "iossteps": [
-   ["Set up SideStore", "Follow the guide on sidestore.io. You need an Apple ID; a free one is enough.", ["https://sidestore.io", "Open sidestore.io"]],
-   ["Add the Songless source", "In SideStore, open Sources, tap the plus and paste this address.", "source"],
+   ["Set up SideStore or AltStore Classic", "Follow the guide on sidestore.io or altstore.io. You need an Apple ID; a free one is enough.", ["https://sidestore.io", "Open sidestore.io"], ["https://altstore.io", "Open altstore.io"]],
+   ["Add the Songless source", "Open Sources, tap the plus and paste this address.", "source"],
    ["Install Songless", "Tap Songless in the source, then Free. After a minute it's on your Home Screen."],
-   ["Keep it fresh", "Apple lets apps installed this way run for seven days. SideStore renews them by itself if you add its Refresh All action to an automation in the Shortcuts app."]
+   ["Keep it fresh", "Apple lets apps installed this way run for seven days. SideStore renews them by itself if you add its Refresh All action to an automation in the Shortcuts app. AltStore renews them while AltServer runs in the same Wi-Fi."]
   ],
-  "alt": "iPhone with Sideloadly or AltStore", "altp": "Download the newest IPA, open it in Sideloadly or AltStore on your computer, connect the iPhone and sign in with your Apple ID. Then trust yourself on the iPhone under Settings, General, VPN & Device Management.",
+  "alt": "iPhone with Sideloadly", "altp": "Download the newest IPA, open it in Sideloadly on your computer, connect the iPhone and sign in with your Apple ID. Then trust yourself on the iPhone under Settings, General, VPN & Device Management.",
   "win": "Windows", "winp": "Songless installs for your user only.",
   "winsteps": [
    ["Download the installer", "It's a single MSI file from GitHub."],
@@ -85,14 +85,14 @@
   "spotify": "Connect Spotify", "spotifyp": "YouTube Music and SoundCloud work right away. Spotify needs Premium and a Client ID of your own. The guide shows every click.", "spotifylink": "Open the Spotify guide",
   "link": "Connect iPhone and PC", "linkp": "On the PC, open Settings, Devices & Hub, and turn the hub on. A code appears. Scan it with the iPhone's camera and confirm. Both must be in the same Wi-Fi the first time.",
   "help": "Something doesn't work?", "helpp": "Most problems are solved in two minutes.", "helplink": "Open troubleshooting",
-  "copy": "Copy address", "done": "Copied", "add": "Add in SideStore"
+  "copy": "Copy address", "done": "Copied", "add": "Add in SideStore", "addalt": "Add in AltStore"
  },
  "updates": {
   "title": "What's new in Songless", "h": "What's new", "p": "Songless gets better nearly every week. Both apps tell you when there is a new version.",
   "now": "Current versions", "list": "The full list of changes", "listp": "Every version with its date.", "listlink": "Open the changelog",
-  "how": "How updates arrive", "howp": "On the iPhone, SideStore offers the new version. Songless itself also shows a note, and what has changed. On Windows, Songless downloads the new installer in the background and asks before it restarts. Your playlists, downloads and settings stay.",
+  "how": "How updates arrive", "howp": "On the iPhone, SideStore or AltStore offers the new version. Songless itself also shows a note, and what has changed. On Windows, Songless downloads the new installer in the background and asks before it restarts. Your playlists, downloads and settings stay.",
   "news": [
-   ["Songs and playlists", "Smart playlists with rules, folders, linked playlists, earlier queues, Finds, Made for You and Release Radar. Share a playlist with its transitions as a file, or make one from a screenshot."],
+   ["Songs and playlists", "Smart playlists with rules, folders, linked playlists, earlier queues, Finds, Your Mix and Release Radar. Share a playlist with its transitions as a file, or make one from a screenshot."],
    ["Sound", "Tempo and pitch, your own start and end for a song, a soft Next, songs at the same loudness on Windows, and starts without a gap."],
    ["Together", "The remote shows the queue and lyrics of the other device. Party queue, listening together on several devices, and songs from the PC to the iPhone over Wi-Fi."],
    ["iPhone", "Siri and Shortcuts, Auto mode, Songless in the iPhone's search, smart downloads with a storage limit, and automatic backups."],

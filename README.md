@@ -136,7 +136,10 @@ Needs iOS 26. Songless isn't in the App Store; you sideload it with your own App
   `https://raw.githubusercontent.com/yourShika/songless/main/sidestore/source.json`.
   It shows new versions and refreshes the 7-day signature by itself (with a Shortcuts automation that runs SideStore's
   "Refresh All").
-- **Sideloadly or AltStore:** take the newest `Songless-<version>.ipa` from
+- **AltStore Classic** (with AltServer on a computer in the same Wi-Fi): add the same source under Sources, or open
+  [Songless in AltStore](https://altstore.io/source/raw.githubusercontent.com/yourShika/songless/main/sidestore/source.json?app=dev.openmusic.OpenMusicMobile)
+  on the iPhone.
+- **Sideloadly:** take the newest `Songless-<version>.ipa` from
   [Releases](https://github.com/yourShika/songless/releases) (tags `ios-v…`) and sign it with your Apple ID.
 
 ### Windows

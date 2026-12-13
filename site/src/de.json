@@ -68,14 +68,14 @@
  },
  "install": {
   "title": "Songless installieren", "h": "Songless installieren", "p": "Etwa fünf Minuten am iPhone, eine Minute unter Windows.",
-  "ios": "iPhone mit SideStore", "iosp": "SideStore hält Songless am Laufen und zeigt Updates von selbst. Einen Computer brauchst du nur einmal zum Einrichten.",
+  "ios": "iPhone mit SideStore oder AltStore", "iosp": "Beide halten Songless am Laufen und zeigen Updates von selbst. SideStore braucht nur einmal einen Computer, zum Einrichten. AltStore Classic braucht AltServer auf einem Computer im selben WLAN.",
   "iossteps": [
-   ["SideStore einrichten", "Folge der Anleitung auf sidestore.io. Du brauchst eine Apple-ID, eine kostenlose reicht.", ["https://sidestore.io", "sidestore.io öffnen"]],
-   ["Songless als Quelle hinzufügen", "Öffne in SideStore „Sources“, tippe auf das Plus und füge diese Adresse ein.", "source"],
+   ["SideStore oder AltStore Classic einrichten", "Folge der Anleitung auf sidestore.io oder altstore.io. Du brauchst eine Apple-ID, eine kostenlose reicht.", ["https://sidestore.io", "sidestore.io öffnen"], ["https://altstore.io", "altstore.io öffnen"]],
+   ["Songless als Quelle hinzufügen", "Öffne „Sources“, tippe auf das Plus und füge diese Adresse ein.", "source"],
    ["Songless installieren", "Tippe in der Quelle auf Songless und dann auf „Free“. Nach einer Minute liegt es auf deinem Home-Bildschirm."],
-   ["Frisch halten", "Apple lässt so installierte Apps sieben Tage laufen. SideStore erneuert sie von selbst, wenn du die Aktion „Refresh All“ in eine Automation der Kurzbefehle-App legst."]
+   ["Frisch halten", "Apple lässt so installierte Apps sieben Tage laufen. SideStore erneuert sie von selbst, wenn du die Aktion „Refresh All“ in eine Automation der Kurzbefehle-App legst. AltStore erneuert sie, solange AltServer im selben WLAN läuft."]
   ],
-  "alt": "iPhone mit Sideloadly oder AltStore", "altp": "Lade die neueste IPA, öffne sie am Computer in Sideloadly oder AltStore, verbinde das iPhone und melde dich mit deiner Apple-ID an. Vertraue dir danach auf dem iPhone unter Einstellungen, Allgemein, VPN und Geräteverwaltung.",
+  "alt": "iPhone mit Sideloadly", "altp": "Lade die neueste IPA, öffne sie am Computer in Sideloadly, verbinde das iPhone und melde dich mit deiner Apple-ID an. Vertraue dir danach auf dem iPhone unter Einstellungen, Allgemein, VPN und Geräteverwaltung.",
   "win": "Windows", "winp": "Songless wird nur für dein Benutzerkonto installiert.",
   "winsteps": [
    ["Installer laden", "Eine einzige MSI-Datei von GitHub."],
@@ -85,12 +85,12 @@
   "spotify": "Spotify verbinden", "spotifyp": "YouTube Music und SoundCloud gehen sofort. Spotify braucht Premium und eine eigene Client-ID. Die Anleitung zeigt jeden Klick (auf Englisch).", "spotifylink": "Spotify-Anleitung öffnen",
   "link": "iPhone und PC verbinden", "linkp": "Öffne am PC Einstellungen, Geräte & Hub und schalte den Hub ein. Ein Code erscheint. Scanne ihn mit der Kamera des iPhones und bestätige. Beim ersten Mal müssen beide im selben WLAN sein.",
   "help": "Etwas geht nicht?", "helpp": "Die meisten Probleme sind in zwei Minuten gelöst (auf Englisch).", "helplink": "Hilfe öffnen",
-  "copy": "Adresse kopieren", "done": "Kopiert", "add": "In SideStore hinzufügen"
+  "copy": "Adresse kopieren", "done": "Kopiert", "add": "In SideStore hinzufügen", "addalt": "In AltStore hinzufügen"
  },
  "updates": {
   "title": "Neu in Songless", "h": "Neu in Songless", "p": "Songless wird fast jede Woche besser. Beide Apps sagen dir, wenn es eine neue Version gibt.",
   "now": "Aktuelle Versionen", "list": "Alle Änderungen", "listp": "Jede Version mit Datum, auf Englisch.", "listlink": "Änderungsliste öffnen",
-  "how": "So kommen Updates an", "howp": "Auf dem iPhone bietet SideStore die neue Version an. Songless zeigt auch selbst einen Hinweis und was sich geändert hat. Unter Windows lädt Songless den neuen Installer im Hintergrund und fragt, bevor es neu startet. Deine Playlists, Downloads und Einstellungen bleiben.",
+  "how": "So kommen Updates an", "howp": "Auf dem iPhone bietet SideStore oder AltStore die neue Version an. Songless zeigt auch selbst einen Hinweis und was sich geändert hat. Unter Windows lädt Songless den neuen Installer im Hintergrund und fragt, bevor es neu startet. Deine Playlists, Downloads und Einstellungen bleiben.",
   "news": [
    ["Songs und Playlists", "Schlaue Playlists mit Regeln, Ordner, verbundene Playlists, frühere Warteschlangen, Fundstücke, Dein Mix und Release-Radar. Teile eine Playlist samt Übergängen als Datei, oder mach eine aus einem Screenshot."],
    ["Klang", "Tempo und Tonhöhe, eigener Anfang und Schluss pro Song, ein weiches Weiter, gleich laute Songs unter Windows und Starts ohne Lücke."],

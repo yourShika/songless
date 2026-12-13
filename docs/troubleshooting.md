@@ -110,7 +110,7 @@ Older downloads from YouTube Music are measured one after another in the backgro
 
 ## Updating
 
-- **iPhone:** SideStore shows new versions of the [source](../README.md#iphone); Songless also says so in its Settings. With Sideloadly or AltStore, install the new IPA over the old one. Keep the same Apple ID, or iOS installs a second, empty app.
+- **iPhone:** SideStore and AltStore show new versions of the [source](../README.md#iphone); Songless also says so in its Settings. With Sideloadly, install the new IPA over the old one. Keep the same Apple ID, or iOS installs a second, empty app.
 - **Windows:** Settings › About Songless › Check for Updates, or install the newer MSI over the old one.
 - **Hub:** replace the program files or rebuild the image, and keep its data folder. The hub inside Songless for Windows is updated with the app.
 

@@ -68,14 +68,14 @@
  },
  "install": {
   "title": "Instalacja Songless", "h": "Instalacja Songless", "p": "Około pięciu minut na iPhonie, minuta w Windows.",
-  "ios": "iPhone z SideStore", "iosp": "SideStore dba o to, by Songless działał, i sam pokazuje aktualizacje. Komputer jest potrzebny tylko raz, do konfiguracji.",
+  "ios": "iPhone z SideStore lub AltStore", "iosp": "Oba dbają o to, by Songless działał, i same pokazują aktualizacje. SideStore potrzebuje komputera tylko raz, do konfiguracji. AltStore Classic wymaga AltServer na komputerze w tej samej sieci Wi-Fi.",
   "iossteps": [
-   ["Skonfiguruj SideStore", "Postępuj według instrukcji na sidestore.io. Potrzebne jest Apple ID, wystarczy darmowe.", ["https://sidestore.io", "Otwórz sidestore.io"]],
-   ["Dodaj źródło Songless", "W SideStore otwórz „Sources”, stuknij plus i wklej ten adres.", "source"],
+   ["Skonfiguruj SideStore lub AltStore Classic", "Postępuj według instrukcji na sidestore.io lub altstore.io. Potrzebne jest Apple ID, wystarczy darmowe.", ["https://sidestore.io", "Otwórz sidestore.io"], ["https://altstore.io", "Otwórz altstore.io"]],
+   ["Dodaj źródło Songless", "Otwórz „Sources”, stuknij plus i wklej ten adres.", "source"],
    ["Zainstaluj Songless", "Stuknij Songless w źródle, a potem „Free”. Po minucie aplikacja jest na ekranie początkowym."],
-   ["Odświeżaj", "Apple pozwala takim aplikacjom działać siedem dni. SideStore odnawia je sam, jeśli dodasz jego akcję „Refresh All” do automatyzacji w aplikacji Skróty."]
+   ["Odświeżaj", "Apple pozwala takim aplikacjom działać siedem dni. SideStore odnawia je sam, jeśli dodasz jego akcję „Refresh All” do automatyzacji w aplikacji Skróty. AltStore odnawia je, gdy AltServer działa w tej samej sieci Wi-Fi."]
   ],
-  "alt": "iPhone z Sideloadly lub AltStore", "altp": "Pobierz najnowszy plik IPA, otwórz go na komputerze w Sideloadly lub AltStore, podłącz iPhone'a i zaloguj się swoim Apple ID. Potem zaufaj sobie na iPhonie w Ustawienia, Ogólne, VPN i zarządzanie urządzeniem.",
+  "alt": "iPhone z Sideloadly", "altp": "Pobierz najnowszy plik IPA, otwórz go na komputerze w Sideloadly, podłącz iPhone'a i zaloguj się swoim Apple ID. Potem zaufaj sobie na iPhonie w Ustawienia, Ogólne, VPN i zarządzanie urządzeniem.",
   "win": "Windows", "winp": "Songless instaluje się tylko dla twojego użytkownika.",
   "winsteps": [
    ["Pobierz instalator", "Jeden plik MSI z GitHuba."],
@@ -85,12 +85,12 @@
   "spotify": "Połącz Spotify", "spotifyp": "YouTube Music i SoundCloud działają od razu. Spotify wymaga Premium i własnego Client ID. Instrukcja pokazuje każde kliknięcie (po angielsku).", "spotifylink": "Otwórz instrukcję Spotify",
   "link": "Połącz iPhone'a z PC", "linkp": "Na PC otwórz Ustawienia, Urządzenia i hub, i włącz hub. Pojawi się kod. Zeskanuj go aparatem iPhone'a i potwierdź. Za pierwszym razem oba urządzenia muszą być w tej samej sieci Wi-Fi.",
   "help": "Coś nie działa?", "helpp": "Większość problemów da się rozwiązać w dwie minuty (po angielsku).", "helplink": "Otwórz pomoc",
-  "copy": "Kopiuj adres", "done": "Skopiowano", "add": "Dodaj w SideStore"
+  "copy": "Kopiuj adres", "done": "Skopiowano", "add": "Dodaj w SideStore", "addalt": "Dodaj w AltStore"
  },
  "updates": {
   "title": "Nowości w Songless", "h": "Nowości", "p": "Songless jest lepszy prawie co tydzień. Obie aplikacje informują o nowej wersji.",
   "now": "Aktualne wersje", "list": "Wszystkie zmiany", "listp": "Każda wersja z datą, po angielsku.", "listlink": "Otwórz listę zmian",
-  "how": "Jak przychodzą aktualizacje", "howp": "Na iPhonie nową wersję proponuje SideStore. Songless sam też pokazuje informację i listę zmian. W Windows Songless pobiera nowy instalator w tle i pyta, zanim uruchomi się ponownie. Playlisty, pobrane utwory i ustawienia zostają.",
+  "how": "Jak przychodzą aktualizacje", "howp": "Na iPhonie nową wersję proponuje SideStore lub AltStore. Songless sam też pokazuje informację i listę zmian. W Windows Songless pobiera nowy instalator w tle i pyta, zanim uruchomi się ponownie. Playlisty, pobrane utwory i ustawienia zostają.",
   "news": [
    ["Utwory i playlisty", "Inteligentne playlisty z regułami, foldery, połączone playlisty, poprzednie kolejki, znaleziska, Twój miks i radar premier. Wyślij playlistę z przejściami jako plik albo zrób ją ze zrzutu ekranu."],
    ["Dźwięk", "Tempo i tonacja, własny początek i koniec utworu, miękkie przejście dalej, równa głośność utworów w Windows i start bez przerwy."],
