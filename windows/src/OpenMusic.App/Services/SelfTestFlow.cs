@@ -139,6 +139,29 @@ internal static class SelfTestFlow
                 }
                 return true;
             }
+            case "flow-gap":
+            {
+                // "flow-gap <s>": for so long, how long at most the song playing didn't move on (a gap in the sound; not by
+                // volume, which is 0 in a test), and how the song went back to its own tempo.
+                var players = services.Engine.Players;
+                var (places, moved) = (new double[2], new double[2]);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var (worst, worstAt, heard) = (0.0, 0.0, 0.0);
+                while (clock.Elapsed.TotalSeconds < double.Parse(words[0], CultureInfo.InvariantCulture))
+                {
+                    await Task.Delay(5);
+                    var now = clock.Elapsed.TotalSeconds;
+                    for (var i = 0; i < 2; i++)
+                    {
+                        var at = players[i].PlaybackSession.Position.TotalSeconds;
+                        if (Math.Abs(at - places[i]) > 0.0005) (places[i], moved[i]) = (at, now);
+                        if (ReferenceEquals(players[i], services.Engine.ActivePlayer) && now - moved[i] < 0.02) heard = now;
+                    }
+                    if (now - heard > worst) (worst, worstAt) = (now - heard, now);
+                }
+                Log.Info(FormattableString.Invariant($"selftest: flow-gap: longest {worst * 1000:F0} ms, over at {worstAt:F2} s; own tempo {services.Engine.TempoReturnResult}; rate {services.Engine.ActivePlayer.PlaybackSession.PlaybackRate:F4} at {services.Engine.ActivePlayer.PlaybackSession.Position.TotalSeconds:F2} s of {services.Player.Current?.Title}"));
+                return true;
+            }
             case "flow-marker":
                 // Where the progress bar marks the transition now (its song and the next), or that nothing is marked.
                 Log.Info(FlowMarker.TrackId is { } marked
