@@ -31,6 +31,10 @@ public partial class App : Application
     {
         Interop.AppIdentity.Apply();
         InitializeComponent();
+#if DEBUG
+        // What laid out again and again before a layout cycle, written to the debugger's output.
+        if (Environment.GetEnvironmentVariable("OPENMUSIC_LAYOUT_TRACE") == "1") DebugSettings.LayoutCycleTracingLevel = LayoutCycleTracingLevel.High;
+#endif
         UnhandledException += (_, e) =>
         {
             // Before the window shows, a failure that escaped OnLaunched (background work Services.StartAsync began, a

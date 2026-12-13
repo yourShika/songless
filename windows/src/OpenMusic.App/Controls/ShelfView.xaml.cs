@@ -106,17 +106,28 @@ public sealed partial class ShelfView : UserControl
         };
     }
 
+    /// <summary>The width the page offers the shelf.</summary>
+    private double _offered;
+
+    /// <summary>The song columns follow the width offered, never the list's own: a shelf the page has put aside (an
+    /// ItemsRepeater keeps it out of sight, without a size) is as wide as its columns, so each would make the other wider
+    /// until WinUI gives up with a layout cycle, and the page stays as it is.</summary>
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size available)
+    {
+        if (!double.IsInfinity(available.Width)) _offered = available.Width;
+        FitSongColumns();
+        return base.MeasureOverride(available);
+    }
+
+    private void Songs_Loaded(object sender, RoutedEventArgs e) => FitSongColumns();
+
     /// <summary>Song shelves show whole columns: as many 300 px ones as fit, widened to fill the shelf, so no column is cut
     /// at its right edge (the next ones come by scrolling).</summary>
-    private void Songs_SizeChanged(object sender, SizeChangedEventArgs e) => FitSongColumns(e.NewSize.Width);
-
-    private void Songs_Loaded(object sender, RoutedEventArgs e) => FitSongColumns(Songs.ActualWidth);
-
-    private void FitSongColumns(double width)
+    private void FitSongColumns()
     {
-        if (width <= 0 || Songs.ItemsPanelRoot is not ItemsWrapGrid grid) return;
+        if (_offered <= 0 || Songs.ItemsPanelRoot is not ItemsWrapGrid grid) return;
         const double gutter = 16, minimum = 300;
-        var usable = width - 12; // the list runs 6 px past the shelf on each side
+        var usable = _offered;
         var columns = Math.Max(1, Math.Floor((usable + gutter) / (minimum + gutter)));
         var itemWidth = Math.Floor((usable + gutter) / columns);
         if (Math.Abs(grid.ItemWidth - itemWidth) > 0.5) grid.ItemWidth = itemWidth;

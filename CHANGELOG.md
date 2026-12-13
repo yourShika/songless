@@ -294,6 +294,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.152.08** · 2026-12-13 · Fix: Home no longer freezes at some window sizes, for example after leaving full screen or resizing the window
 - **1.152.07** · 2026-12-13 · Fix: The shelf More by an artist on an album page is translated
 - **1.152.06** · 2026-12-13 · Fix: Going back into the last song after Next no longer gets cut off when Autoplay's songs arrive
 - **1.152.05** · 2026-12-13 · Fix: With Songless and Windows in different themes, colors of cards, icons and messages match the theme of Songless

@@ -127,7 +127,6 @@
             x:Name="Songs"
             Margin="-6,0"
             ItemContainerStyle="{StaticResource SongItemStyle}"
-            SizeChanged="Songs_SizeChanged"
             SelectionMode="None"
             IsItemClickEnabled="True"
             ItemClick="Song_ItemClick"
