@@ -48,7 +48,7 @@ public sealed partial class SearchPage
         _lyricsHits.Children.Add(list);
         _lyricsHits.Visibility = Visibility.Visible;
         // A line is a result too.
-        Empty.Visibility = Visibility.Collapsed;
+        Empty.Visibility = EmptyNote.Visibility = Visibility.Collapsed;
     }
 
     private static Grid Row(LyricsLibrary.Found hit)

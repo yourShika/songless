@@ -69,7 +69,7 @@ public sealed partial class YourMixPage : Page
         }
         text.Children.Add(Secondary(HomeSuggestions.MixText(mix)));
         var player = App.Services.Player;
-        var buttons = new FlowPanel { Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
+        var buttons = new FlowPanel { Spacing = 8, LineSpacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         buttons.Children.Add(Act(MediaMenus.PlayGlyph, T("Play"), "YourMixPlay", () => player.Play(mix.Tracks, shuffled: false, context: mix.Context), accent: true));
         buttons.Children.Add(Act(MediaMenus.ShuffleGlyph, T("Shuffle"), "YourMixShuffle", () => player.Play(mix.Tracks, shuffled: true, context: mix.Context)));
         if (_kept is { } id && App.Services.Mixes.Get(id) is { } playlist && playlist.Tracks.FirstOrDefault()?.Id == mix.Tracks[0].Id)

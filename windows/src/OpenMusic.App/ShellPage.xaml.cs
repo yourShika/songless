@@ -464,7 +464,7 @@ public sealed partial class ShellPage : Page
             _ => ("\uE946", "AccentTextFillColorPrimaryBrush"),
         };
         ToastIcon.Glyph = glyph;
-        ToastIcon.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[brush];
+        ToastIcon.Foreground = Appearance.ThemeBrush(brush);
         _toastAction = run;
         ToastAction.Content = action;
         ToastAction.Visibility = run is null ? Visibility.Collapsed : Visibility.Visible;
@@ -605,7 +605,8 @@ public sealed partial class ShellPage : Page
             && owner.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing))
             add = tracks => _ = AddToServicePlaylistAsync(owner, playlist, tracks);
         // Which service it's on, as the Library card's mark says.
-        return UpdateRow(key, item.Title, Strings.F("On {0}", item.Provider.DisplayName()), item is MediaItem.AlbumItem ? MediaMenus.AlbumGlyph : MediaMenus.PlaylistGlyph,
+        var on = Strings.F("On {0}", item.Provider.DisplayName());
+        return UpdateRow(key, item.Title, item is MediaItem.AlbumItem ? $"{Strings.T("Album")} · {on}" : on, item is MediaItem.AlbumItem ? MediaMenus.AlbumGlyph : MediaMenus.PlaylistGlyph,
             () => MediaMenus.For(item, listed.IsKept ? null : false), add, null, item.Artwork?.Url(120));
     }
 
@@ -661,7 +662,9 @@ public sealed partial class ShellPage : Page
         row.Icon = icon;
         foreach (var nav in new[] { row.Item, row.Child })
         {
-            nav.Content = title;
+            // A long name ends in … (a plain text is cut in the middle of a letter).
+            nav.Content = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(nav, title);
             nav.Tag = key;
             nav.ContextFlyout = menu();
             ToolTipService.SetToolTip(nav, $"{title}\n{where}");
@@ -782,7 +785,7 @@ public sealed partial class ShellPage : Page
         {
             if (TrackList.Dragged is null || row.Add is null) return;
             e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = Strings.F("Add to {0}", nav.Content as string ?? "");
+            e.DragUIOverride.Caption = Strings.F("Add to {0}", row.Playlist?.Title ?? "");
         };
         nav.Drop += (_, _) =>
         {

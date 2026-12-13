@@ -147,10 +147,9 @@ public sealed partial class HomeSuggestions : StackPanel
         grid.Children.Add(text);
         var button = new Button
         {
-            Content = grid, Tag = run, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(6),
+            Content = grid, Tag = run, Padding = new Thickness(0), CornerRadius = new CornerRadius(6),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-        };
+        }.AsCard();
         AutomationProperties.SetName(button, $"{title}, {detail}");
         AutomationProperties.SetAutomationId(button, id);
         ToolTipService.SetToolTip(button, $"{title}\n{detail}");
@@ -239,10 +238,10 @@ public sealed partial class HomeSuggestions : StackPanel
         inner.Children.Add(text);
         var card = new Button
         {
-            Content = inner, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(8),
+            Content = inner, Padding = new Thickness(0), CornerRadius = new CornerRadius(8),
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-        };
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        }.AsCard();
         AutomationProperties.SetName(card, $"{title}. {about}");
         AutomationProperties.SetAutomationId(card, id);
         card.Click += (_, _) => open();

@@ -70,10 +70,9 @@ public sealed partial class FindsPage : Page
             _rows.Children.Add(more);
         }
         if (songs.Count > 0) return;
-        _rows.Children.Add(new TextBlock { Text = T("No Finds Yet"), Style = Style("SubtitleTextBlockStyle") });
-        _rows.Children.Add(Secondary(App.Services.Settings.Values.Finds
+        _rows.Children.Add(EmptyState(T("No Finds Yet"), App.Services.Settings.Values.Finds
             ? T("Let a radio, Shuffle & Discover or Your Mix play. New songs you hear to the end show up here.")
-            : T("Finds are switched off in Settings › Suggestions.")));
+            : T("Finds are switched off in Settings › Suggestions."), above: 24 - _rows.Margin.Top));
     }
 
     private static Border Row(Track song)
@@ -123,9 +122,8 @@ public sealed partial class FindsPage : Page
         return new Border
         {
             Child = grid, Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
             ContextFlyout = MediaMenus.ForTrack(song, () => (Suggestions.Found, Math.Max(0, Suggestions.Found.ToList().FindIndex(t => t.Id == song.Id)), Context)),
-        };
+        }.AsCard();
     }
 
     /// <summary>Among the liked songs, or in a playlist: the list lets go of it once that is done.</summary>

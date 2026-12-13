@@ -169,11 +169,8 @@ public sealed partial class SettingsPage
         {
             Padding = new Thickness(16, 12, 16, 14),
             CornerRadius = new CornerRadius(6),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-            BorderThickness = new Thickness(1),
             Child = bandsPanel,
-        };
+        }.AsCard();
         AutomationProperties.SetAutomationId(card, "EqBands");
         Body.Children.Add(card);
         Body.Children.Add(new TextBlock
@@ -227,10 +224,11 @@ internal sealed partial class EqualizerCurve : Grid
 
     public EqualizerCurve()
     {
-        var accent = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
-        _fill.Fill = accent;
-        _line.Stroke = accent;
-        _zero.Stroke = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"];
+        this.Painted((_, brush) =>
+        {
+            _fill.Fill = _line.Stroke = brush("AccentFillColorDefaultBrush");
+            _zero.Stroke = brush("TextFillColorTertiaryBrush");
+        });
         Children.Add(_fill);
         Children.Add(_zero);
         Children.Add(_line);

@@ -42,7 +42,7 @@ internal static class RecapCards
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
         text.Children.Add(new TextBlock { Text = Strings.T("YOUR RECAP"), FontSize = 11, FontWeight = FontWeights.Black, CharacterSpacing = 180, Opacity = 0.9, Foreground = RecapBackdrop.White });
         text.Children.Add(new TextBlock { Text = week ? Strings.T("Your week") : RecapText.Month(span), FontSize = 26, FontWeight = FontWeights.Black, Foreground = RecapBackdrop.White, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = RecapText.Title(span), FontWeight = FontWeights.SemiBold, Opacity = 0.95, Foreground = RecapBackdrop.White, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = week ? RecapText.Title(span) : span.First.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), FontWeight = FontWeights.SemiBold, Opacity = 0.95, Foreground = RecapBackdrop.White, TextTrimming = TextTrimming.CharacterEllipsis });
         grid.Children.Add(text);
         var play = new Border
         {

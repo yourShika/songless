@@ -84,7 +84,7 @@ internal sealed class LibraryTools : Grid
             _marks.Children.Add(mark);
         }
         // In the accent color while something other than the default is chosen (the iPhone fills its button).
-        if (_vm.IsNarrowed) _menuIcon.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"];
+        if (_vm.IsNarrowed) _menuIcon.Foreground = Appearance.ThemeBrush("AccentTextFillColorPrimaryBrush", _menuIcon.ActualTheme);
         else _menuIcon.ClearValue(IconElement.ForegroundProperty);
     }
 

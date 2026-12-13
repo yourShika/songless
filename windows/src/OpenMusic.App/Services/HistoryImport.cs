@@ -191,8 +191,8 @@ public static class HistoryImport
 
     private static void Line(StackPanel panel) => panel.Children.Add(new Border
     {
-        Height = 1, Margin = new Thickness(0, 6, 0, 6), Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"],
-    });
+        Height = 1, Margin = new Thickness(0, 6, 0, 6),
+    }.Painted((line, brush) => line.Background = brush("DividerStrokeColorDefaultBrush")));
 
     private static void Row(StackPanel panel, string name, long value, bool strong = false)
     {

@@ -49,7 +49,7 @@ public sealed partial class SearchPage
         TopPanel.Visibility = Visibility.Collapsed;
         ShelfHost.Children.Clear();
         _yoursTop.Children.Clear();
-        Empty.Visibility = Visibility.Collapsed;
+        Empty.Visibility = EmptyNote.Visibility = Visibility.Collapsed;
         var services = App.Services;
         var saved = new List<MediaItem>();
         foreach (var provider in services.Providers.Where(p => p.IsSignedIn && p.Capabilities.HasFlag(ProviderCapabilities.Library)))
@@ -79,7 +79,7 @@ public sealed partial class SearchPage
         {
             var section = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
             section.Children.Add(PageParts.Section(Strings.T("Playlists, Albums and Artists")));
-            var cards = new WrapGrid { ItemWidth = 188, Spacing = 0, Justify = true };
+            var cards = PageParts.CardGrid(0, justify: true);
             foreach (var mix in results.Mixes)
             {
                 var m = mix;
@@ -104,11 +104,7 @@ public sealed partial class SearchPage
         {
             Empty.Text = Strings.F("Nothing of Yours Matches “{0}”", _query);
             Empty.Visibility = Visibility.Visible;
-            if (_lyricsHits.Visibility == Visibility.Collapsed) ShelfHost.Children.Add(new TextBlock
-            {
-                Text = Strings.T("Your Music looks through your playlists, downloads, liked songs and everything you played."),
-                Style = PageParts.Style("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 40, 0, -32),
-            });
+            if (_lyricsHits.Visibility == Visibility.Collapsed) EmptyNote.Visibility = Visibility.Visible;
         }
         Layout(ActualWidth);
         await LoadLyricsHitsAsync(50);
@@ -121,6 +117,7 @@ public sealed partial class SearchPage
         _yoursRun++;
         _services.Visibility = Visibility.Visible;
         Empty.Text = Strings.T("No results");
+        EmptyNote.Visibility = Visibility.Collapsed;
         _yoursTop.Children.Clear();
     }
 }

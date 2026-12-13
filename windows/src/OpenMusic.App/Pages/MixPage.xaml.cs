@@ -117,8 +117,7 @@ public sealed partial class MixPage : Page, IFindable
         text.Children.Add(new TextBlock
         {
             Text = MediaMenus.KindOf(mix),
-            Style = Style("CaptionTextBlockStyle"),
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Style = Style("OpenMusicSecondaryCaptionStyle"),
         });
         text.Children.Add(new TextBlock { Text = mix.Title, Style = Style("TitleLargeTextBlockStyle"), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
         var meta = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -133,7 +132,7 @@ public sealed partial class MixPage : Page, IFindable
         AddRules(text, mix);
         AddLink(text, mix);
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
+        var buttons = new FlowPanel { Spacing = 8, LineSpacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         Button Action(string glyph, string label, Action run, bool accent = false)
         {
             var b = new Button

@@ -190,7 +190,7 @@ public sealed partial class SettingsPage
         var folder = Caption("");
         folder.IsTextSelectionEnabled = true;
         var failed = Caption(T("Songless can't write to this folder. Choose another one."));
-        failed.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+        failed.Painted((line, brush) => line.Foreground = brush("SystemFillColorCriticalBrush"));
         var place = new StackPanel { Spacing = 2, Children = { folder, failed } };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         buttons.Children.Add(Plain(T("Choose…"), "ObsChooseFolder", async () =>

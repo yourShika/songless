@@ -339,11 +339,8 @@ public sealed partial class SettingsPage : Page
             {
                 Padding = new Thickness(14, 12, 10, 12),
                 CornerRadius = new CornerRadius(6),
-                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-                BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-                BorderThickness = new Thickness(1),
                 Child = radio,
-            };
+            }.AsCard();
             Grid.SetColumn(cell, i);
             curves.Children.Add(cell);
         }
@@ -364,8 +361,8 @@ public sealed partial class SettingsPage : Page
     {
         const double w = 120, h = 44;
         var canvas = new Canvas { Width = w, Height = h, HorizontalAlignment = HorizontalAlignment.Left };
-        var incoming = new Polyline { Stroke = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"], StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round };
-        var outgoing = new Polyline { Stroke = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"], StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
+        var incoming = new Polyline { StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round }.Painted((line, brush) => line.Stroke = brush("AccentFillColorDefaultBrush"));
+        var outgoing = new Polyline { StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round }.Painted((line, brush) => line.Stroke = brush("TextFillColorTertiaryBrush"));
         for (var i = 0; i <= 32; i++)
         {
             var p = i / 32.0;
@@ -671,10 +668,7 @@ public sealed partial class SettingsPage : Page
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             CornerRadius = new CornerRadius(6),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-            BorderThickness = new Thickness(1),
-        };
+        }.AsCard();
         AutomationProperties.SetName(button, title);
         button.Click += (_, _) => open();
         return button;

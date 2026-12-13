@@ -81,9 +81,7 @@ public sealed partial class SettingsPage
         {
             Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(16, 10, 16, 10), CornerRadius = new CornerRadius(6),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(1),
-        };
+        }.AsCard();
         ToolTipService.SetToolTip(row, T("Copy"));
         AutomationProperties.SetName(row, what);
         AutomationProperties.SetAutomationId(row, "ShortcutLink-" + link.Split('?')[0].Replace("songless://", ""));

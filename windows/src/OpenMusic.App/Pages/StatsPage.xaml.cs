@@ -165,14 +165,14 @@ public sealed partial class StatsPage : Page
         if (stats.IsEmpty)
         {
             var empty = new StackPanel { Spacing = 6, Margin = new Thickness(0, 32, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
-            empty.Children.Add(new FontIcon { Glyph = "", FontSize = 40, Margin = new Thickness(0, 0, 0, 8), Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+            empty.Children.Add(new FontIcon { Glyph = "", FontSize = 40, Margin = new Thickness(0, 0, 0, 8) }.Colored("TextFillColorSecondaryBrush"));
             empty.Children.Add(new TextBlock { Text = Strings.T("Nothing Played Yet"), Style = Style("SubtitleTextBlockStyle"), HorizontalAlignment = HorizontalAlignment.Center });
             empty.Children.Add(new TextBlock { Text = Strings.T("Songs you play from now on are counted here, from every service."), Style = Style("SecondaryBodyTextStyle"), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
             _body.Children.Add(empty);
             return;
         }
         var accent = Accent();
-        var tiles = new WrapGrid { ItemWidth = 250, Spacing = 12, Stretch = true, Margin = new Thickness(0, 12, 0, 0) };
+        var tiles = new WrapGrid { ItemWidth = 190, Spacing = 12, Stretch = true, Paired = true, Margin = new Thickness(0, 12, 0, 0) };
         tiles.Children.Add(Tile(stats.Minutes, Strings.F("[label] {0} Minutes", stats.Minutes), "", accent, 0));
         tiles.Children.Add(Tile(stats.Songs, Strings.F("[label] {0} Songs", stats.Songs), "", Color.FromArgb(255, 0xFF, 0x2D, 0x55), 0.06));
         tiles.Children.Add(Tile(stats.Artists, Strings.F("[label] {0} Artists", stats.Artists), "", Color.FromArgb(255, 0xFF, 0x95, 0x00), 0.12));
@@ -206,15 +206,7 @@ public sealed partial class StatsPage : Page
         {
             var period = (_periods.SelectedItem as SelectorBarItem)?.Text;
             var title = string.IsNullOrEmpty(period) ? Strings.T("Top Songs") : $"{Strings.T("Top Songs")} · {period}";
-            if (stats.TopSongs.Any(s => ImportedSong.IsNameOnly(s.Track)))
-            {
-                // Songs an import only names are looked up first.
-                _ = PlaylistTransfer.ReviewNamesAsync(title, stats.TopSongs.Select(s => s.Track).ToList());
-                return;
-            }
-            var mix = App.Services.Mixes.Create(title, stats.TopSongs.Select(s => s.Track).ToList());
-            ShellPage.Current.ShowNotice(Strings.F("Saved as {0}", mix.Title), InfoBarSeverity.Success, Strings.T("Show"),
-                () => ShellPage.Current.Navigate("mix", mix.Id.ToString()));
+            StatsParts.SaveTopSongs(stats, title);
         };
         return button;
     }
@@ -231,9 +223,7 @@ public sealed partial class StatsPage : Page
         var tile = new Border
         {
             Child = stack, Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(12),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(1),
-        };
+        }.AsCard();
         AutomationProperties.SetName(tile, $"{value.ToString("N0", CultureInfo.CurrentCulture)} {label}");
         return Motion.Rise(tile, delay);
     }
@@ -276,9 +266,7 @@ public sealed partial class StatsPage : Page
         var card = new Border
         {
             Child = content, Padding = new Thickness(18), CornerRadius = new CornerRadius(12),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(1),
-        };
+        }.AsCard();
         panel.Children.Add(card);
         return panel;
     }
@@ -318,10 +306,10 @@ public sealed partial class StatsPage : Page
             row.Children.Add(art);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = artist.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = Strings.F("{0} plays · {1} min", artist.Plays, artist.Minutes), Style = Style("CardSubtitleTextStyle") });
+            text.Children.Add(new TextBlock { Text = Strings.F("{0} plays · {1} min", Strings.Count(artist.Plays), Strings.Count(artist.Minutes)), Style = Style("CardSubtitleTextStyle") });
             Grid.SetColumn(text, 2);
             row.Children.Add(text);
-            var button = RowButton(row, $"{i}. {artist.Name}, {Strings.F("{0} plays · {1} min", artist.Plays, artist.Minutes)}");
+            var button = RowButton(row, $"{i}. {artist.Name}, {Strings.F("{0} plays · {1} min", Strings.Count(artist.Plays), Strings.Count(artist.Minutes))}");
             AutomationProperties.SetAutomationId(button, $"StatsArtist-{i}");
             if (artist.ArtistId is { } id)
             {
@@ -358,10 +346,10 @@ public sealed partial class StatsPage : Page
             text.Children.Add(new TextBlock { Text = song.Track.ArtistLine, Style = Style("CardSubtitleTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis });
             Grid.SetColumn(text, 2);
             row.Children.Add(text);
-            var count = new TextBlock { Text = $"{song.Plays}×", Style = Style("SecondaryBodyTextStyle"), VerticalAlignment = VerticalAlignment.Center };
+            var count = new TextBlock { Text = $"{Strings.Count(song.Plays)}×", Style = Style("SecondaryBodyTextStyle"), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(count, 3);
             row.Children.Add(count);
-            var button = RowButton(row, $"{i + 1}. {song.Track.DisplayTitle}, {song.Track.ArtistLine}, {song.Plays}×");
+            var button = RowButton(row, $"{i + 1}. {song.Track.DisplayTitle}, {song.Track.ArtistLine}, {Strings.Count(song.Plays)}×");
             if (ImportedSong.IsNameOnly(song.Track))
             {
                 // There is only a name: nothing to play, but the search may have it.
