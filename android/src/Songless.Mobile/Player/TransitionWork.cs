@@ -1,0 +1,221 @@
+using OpenMusic.Core;
+using OpenMusic.Core.Support;
+
+namespace Songless.Mobile.PlayerViews;
+
+/// <summary>The parts of a transition, each a page of the editor.</summary>
+internal enum TransitionPart { Volume, EQ, Filter, Effect, Timing }
+
+/// <summary>The transition being edited, without its looks: the choice, the plan it makes of these two songs, and what
+/// moving a song, a length or a curve's point does to it.</summary>
+internal sealed class TransitionWork(Track a, Track b)
+{
+    private static FlowSettings Flow => AppModel.Current.Flow;
+    private readonly (string A, string B) _ids = (AppModel.FlowId(a), AppModel.FlowId(b));
+    private TransitionChoice? _saved;
+    private double _end;
+
+    public Track A => a;
+    public Track B => b;
+    public FlowInfo? InfoA { get; private set; }
+    public FlowInfo? InfoB { get; private set; }
+    public FlowWaveforms? WavesA { get; private set; }
+    public FlowWaveforms? WavesB { get; private set; }
+    public TransitionChoice Choice { get; private set; } = new();
+    public FlowPlan? Plan { get; private set; }
+    /// <summary>The same without the songs moved.</summary>
+    private FlowPlan? _unmoved;
+    public bool IsLoading { get; private set; } = true;
+    public TransitionPart Part { get; set; }
+    /// <summary>The part whose curves are drawn by hand.</summary>
+    public TransitionPart? Editing { get; private set; }
+
+    /// <summary>Something to draw changed; true: the transition itself did.</summary>
+    public event Action<bool>? Changed;
+
+    public bool IsChanged => _saved != Choice;
+    public bool HasOwn => Flow.TransitionBetween(_ids.A, _ids.B) is not null;
+    public void Save() => Flow.SetTransition(Choice, _ids.A, _ids.B);
+    public void Forget() => Flow.SetTransition(null, _ids.A, _ids.B);
+
+    public async Task LoadAsync()
+    {
+        _saved = Flow.TransitionBetween(_ids.A, _ids.B);
+        Choice = _saved ?? (Flow.TransitionAfter(_ids.A) ?? Flow.FlowDefault) with { OutShift = 0, InShift = 0 };
+        var (first, second) = (FlowLab.MeasureAsync(a), FlowLab.MeasureAsync(b));
+        await Task.WhenAll(first, second);
+        // As in playback: up to the first song's own end, from the next one's own start.
+        var player = AppModel.Current.Player;
+        var length = first.Result?.Length ?? a.Duration;
+        var ownEnd = player.TrimOf(a).FittedTo(length).End ?? LoopedUploads.Shared.Pass(a.Id);
+        _end = ownEnd ?? length ?? 0;
+        InfoA = first.Result?.EndingAt(ownEnd);
+        InfoB = second.Result?.StartingAt(player.TrimOf(b).FittedTo(second.Result.Length ?? b.Duration).Start);
+        IsLoading = false;
+        Replan();
+        Changed?.Invoke(false);
+        var (top, bottom) = (FlowLab.WaveformsAsync(a), FlowLab.WaveformsAsync(b));
+        await Task.WhenAll(top, bottom);
+        (WavesA, WavesB) = (top.Result, bottom.Result);
+        Changed?.Invoke(false);
+    }
+
+    /// <summary>Without a steady beat in the ending song there's nothing to line up: the songs crossfade, and lengths and
+    /// moves count half seconds.</summary>
+    public bool NoBeat => InfoA?.Tail is not { IsTrusted: true };
+    private double OutUnit => InfoA?.Tail is { IsTrusted: true } tail ? tail.Period : 0.5;
+    private double InUnit => InfoB?.Intro is { IsTrusted: true } intro ? intro.Period : OutUnit;
+    /// <summary>One step of a song being moved, in seconds of the ending song.</summary>
+    public double Step(bool first) => first ? OutUnit : InUnit / (Plan?.Rate ?? 1);
+
+    public bool TemposTooFar => FlowLab.Bpm(a) is { } x && FlowLab.Bpm(b) is { } y && new[] { 0.5, 1, 2 }.All(m => Math.Abs(x / (y * m) - 1) > FlowPlanner.MaxBend);
+
+    /// <summary>The parts as the pages show them: picked, else what the style does.</summary>
+    public TransitionMix Mix => Choice.Mix ?? Plan?.Parts ?? TransitionMix.Of(Choice.Style);
+    /// <summary>A cut has no overlap to shape.</summary>
+    public bool IsLocked => Choice.Style == TransitionStyle.Cut && Choice.Mix is null;
+
+    private FlowPlan? PlanOf(TransitionChoice choice)
+    {
+        if (InfoA is null || InfoB is null || _end <= 0) return null;
+        if (FlowPlanner.Plan(InfoA, InfoB, _end, choice) is { } plan) return plan;
+        // No beat to time it by: a plain fade over the last seconds, as in playback.
+        var length = Math.Min(6, Math.Max(1, _end / 4));
+        return new FlowPlan(TransitionStyle.Fade, _end - length, _end, InfoB.Lead, 1, 0.5, Math.Max(1, (int)(length / 0.5)));
+    }
+
+    private void Replan() => (Plan, _unmoved) = (PlanOf(Choice), PlanOf(Choice with { OutShift = 0, InShift = 0 }));
+
+    public void Set(TransitionChoice choice)
+    {
+        if (choice == Choice) return;
+        Choice = choice;
+        Replan();
+        Changed?.Invoke(true);
+    }
+
+    public void Pick(TransitionStyle style)
+    {
+        Editing = null;
+        // Flow (Automatic) picks the length too; another preset keeps the length as it is.
+        Set(Choice with { Style = style, Mix = null, Beats = style == TransitionStyle.Auto ? TransitionChoice.AutomaticBeats : Choice.Beats });
+    }
+
+    /// <summary>A part changed: the transition is kept part by part from now on (Custom).</summary>
+    public void SetMix(Func<TransitionMix, TransitionMix> change)
+    {
+        Editing = null;
+        Set(Choice with { Style = Choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : Choice.Style, Mix = change(Mix) });
+    }
+
+    /// <summary>Moves a song by whole steps. What the plan allows is kept: a move past the song's end stops there.</summary>
+    public void Move(bool first, int steps)
+    {
+        var wanted = first ? Choice with { OutShift = Choice.OutShift + steps } : Choice with { InShift = Choice.InShift + steps };
+        if (steps == 0 || PlanOf(wanted) is not { } plan || _unmoved is not { } rest) { Changed?.Invoke(false); return; }
+        wanted = wanted with { OutShift = (int)Math.Round((plan.OutStart - rest.OutStart) / OutUnit), InShift = (int)Math.Round((plan.InStart - rest.InStart) / InUnit) };
+        if (wanted == Choice) Changed?.Invoke(false);
+        else Set(wanted);
+    }
+
+    // MARK: Curves drawn by hand
+
+    public static CurvePair? Curves(TransitionMix mix, TransitionPart part) => part switch
+    {
+        TransitionPart.Volume => mix.CustomVolume,
+        TransitionPart.EQ => mix.CustomEQ,
+        TransitionPart.Filter => mix.CustomFilter,
+        _ => null,
+    };
+
+    public static TransitionMix WithCurves(TransitionMix mix, TransitionPart part, CurvePair? pair) => part switch
+    {
+        TransitionPart.EQ => mix with { CustomEQ = pair },
+        TransitionPart.Filter => mix with { CustomFilter = pair },
+        _ => mix with { CustomVolume = pair },
+    };
+
+    /// <summary>The curves whose points can be dragged now.</summary>
+    public CurvePair? Drawn => Editing == Part && Choice.Mix is { } mix ? Curves(mix, Part) : null;
+
+    /// <summary>Customize: the part's curves become points, starting from what the preset does.</summary>
+    public void Customize(TransitionPart part)
+    {
+        if (Plan is not { } plan) return;
+        var mix = Choice.Mix ?? plan.Parts;
+        Func<FlowLayers, (double A, double B)> level = part switch
+        {
+            TransitionPart.EQ => l => (FlowLayers.Level(l.EqA), FlowLayers.Level(l.EqB)),
+            TransitionPart.Filter => l => (FlowLayers.Level(l.FilterA), FlowLayers.Level(l.FilterB)),
+            _ => l => (l.VolumeA, l.VolumeB),
+        };
+        mix = WithCurves(mix, part, Curves(mix, part) ?? new CurvePair(
+            TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).A), TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).B)));
+        Editing = part;
+        var next = Choice with { Style = Choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : Choice.Style, Mix = mix };
+        if (next == Choice) Changed?.Invoke(false);
+        else Set(next);
+    }
+
+    public void StopDrawing()
+    {
+        Editing = null;
+        Changed?.Invoke(false);
+    }
+
+    private void Put(int song, TransitionCurve curve)
+    {
+        if (Drawn is not { } pair || Choice.Mix is not { } mix) return;
+        Set(Choice with { Mix = WithCurves(mix, Part, song == 0 ? pair with { A = curve } : pair with { B = curve }) });
+    }
+
+    /// <summary>A point to a place in the box (0…1 each way). The ends stay at the ends.</summary>
+    public void MovePoint(int song, int index, double x, double y)
+    {
+        if (Drawn is not { } pair) return;
+        var points = (song == 0 ? pair.A : pair.B).Points.ToList();
+        if (index < 0 || index >= points.Count) return;
+        x = index == 0 || index == points.Count - 1 ? points[index].X : Math.Max(points[index - 1].X + 0.03, Math.Min(points[index + 1].X - 0.03, x));
+        points[index] = new TransitionCurve.Point(x, Math.Clamp(y, 0, 1));
+        Put(song, new TransitionCurve { Points = points });
+    }
+
+    public void AddPoint(int song, double x, double y)
+    {
+        if (Drawn is not { } pair || x is <= 0.03 or >= 0.97) return;
+        var points = (song == 0 ? pair.A : pair.B).Points;
+        if (points.Any(p => Math.Abs(p.X - x) < 0.03)) return;
+        Put(song, new TransitionCurve([.. points, new TransitionCurve.Point(x, Math.Clamp(y, 0, 1))]));
+    }
+
+    public void RemovePoint(int song, int index)
+    {
+        if (Drawn is not { } pair) return;
+        var points = (song == 0 ? pair.A : pair.B).Points.ToList();
+        if (index <= 0 || index >= points.Count - 1) return;
+        points.RemoveAt(index);
+        Put(song, new TransitionCurve { Points = points });
+    }
+
+    // MARK: In words
+
+    /// <summary>"16 beats · 7.5 s", with an automatic length the one Flow picked ("Automatic · 8 beats · 3.8 s"). Without a
+    /// beat to count, only the seconds.</summary>
+    public string LengthLine()
+    {
+        var automatic = Choice.IsAutomaticLength;
+        if (Plan is not { } plan || Choice.Style == TransitionStyle.Cut) return automatic ? L.T("Automatic") : L.F("%lld beats", Choice.Beats);
+        var seconds = plan.Length.ToString("0.0", L.Culture);
+        if (NoBeat) return automatic ? L.F("Automatic · %@ s", seconds) : L.F("%@ s", seconds);
+        return automatic ? L.F("Automatic · %lld beats · %@ s", plan.Beats, seconds) : L.F("%lld beats · %@ s", Choice.Beats, seconds);
+    }
+
+    public string LengthTitle(int beats) => beats <= TransitionChoice.AutomaticBeats ? L.T("Automatic")
+        : NoBeat && InfoA is not null ? L.F("%@ s", (beats * 0.5).ToString("0.0", L.Culture)) : L.F("%lld beats", beats);
+
+    /// <summary>Over the box: how long it is.</summary>
+    public string Over => Plan is not { } plan ? "" : plan.Length.ToString("0.0", L.Culture) is var seconds && NoBeat ? L.F("%@ s", seconds) : L.F("%lld beats · %@ s", plan.Beats, seconds);
+
+    public string TempoLine() => Plan is { } plan && Math.Abs(plan.Rate - 1) > 0.0005 ? L.F("Matched, next song %@", ((plan.Rate - 1) * 100).ToString("+0.0;−0.0", L.Culture) + " %")
+        : L.T(TemposTooFar ? "Too far apart to match" : "Same tempo");
+}

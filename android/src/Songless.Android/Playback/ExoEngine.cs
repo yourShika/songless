@@ -455,6 +455,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     private async void Failed(Deck deck, PlaybackException? error)
     {
         var message = error?.ErrorCodeName ?? "unknown";
+        // The editor's preview: its own song just stops.
+        if (!_decks.Contains(deck)) return;
         if (deck != Active)
         {
             if (_flowRun is { Begun: true }) FinishFlow("the last song broke off");

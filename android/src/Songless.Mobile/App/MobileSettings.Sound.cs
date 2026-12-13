@@ -16,6 +16,4 @@ public sealed partial class MobileSettings
     public FlowSettings Flow { get; set; } = new();
     public bool FlowMarker { get; set; } = true;
     public EqualizerSettings Equalizer { get; set; } = new();
-    /// <summary>Karaoke's Reduce Vocals, 0…1.</summary>
-    public double ReduceVocals { get; set; }
 }

@@ -15,9 +15,20 @@ public sealed partial class AppModel
     public FlowAnalyzer? Beats { get; private set; }
     /// <summary>A transition, Flow or a song's measurement changed.</summary>
     public event Action? FlowChanged;
-    /// <summary>Karaoke is on: nothing of the voice is taken out otherwise.</summary>
-    public bool Karaoke { get => _karaoke; set { _karaoke = value; ApplySound(); } }
-    private bool _karaoke;
+    /// <summary>Karaoke in the lyrics. Without it nothing of the voice is taken out, and it starts again from nothing.</summary>
+    public bool Karaoke
+    {
+        get => Settings.Karaoke;
+        set
+        {
+            Settings.Karaoke = value;
+            if (!value) ReduceVocals = 0;
+        }
+    }
+
+    /// <summary>How much of the voice is taken out, 0…1, until the app closes.</summary>
+    public double ReduceVocals { get => _vocals; set { _vocals = Math.Clamp(value, 0, 1); ApplySound(); } }
+    private double _vocals;
 
     private void StartSound(string data, IStreamResolver streams)
     {
@@ -66,7 +77,7 @@ public sealed partial class AppModel
         Player.SoftNext = s.SoftNext;
         if (Mixer is { } engine) engine.Style = new CrossfadeStyle(CrossfadeCurves.Parse(s.CrossfadeCurve), s.GaplessAlbums, s.FadeOnPause, s.SkipSilence);
         SharedSound.Equalizer = s.Equalizer.Pack();
-        SharedSound.ReduceVocals = Karaoke ? (float)Math.Clamp(s.ReduceVocals, 0, 1) : 0;
+        SharedSound.ReduceVocals = Karaoke ? (float)_vocals : 0;
     }
 
     private void FlushSound()

@@ -29,6 +29,8 @@ public static class Look
     /// <summary>Pressed rows.</summary>
     public static SolidColorBrush Pressed { get; } = new();
     public static SolidColorBrush Accent { get; } = new();
+    /// <summary>The accent on what is dark whatever the theme.</summary>
+    public static SolidColorBrush AccentOnDark { get; } = new();
     public static SolidColorBrush OnAccent { get; } = new();
     public static SolidColorBrush Red { get; } = new();
     /// <summary>The knob and line on glass.</summary>
@@ -93,6 +95,7 @@ public static class Look
         Red.Color = Color.Parse(d ? "#FF453A" : "#FF3B30");
         var shades = Shades(_choice);
         Accent.Color = Of(d ? shades.Light2 : shades.Dark1);
+        AccentOnDark.Color = Of(shades.Light2);
         OnAccent.Color = d ? Color.FromArgb(0xE0, 0, 0, 0) : Colors.White;
         Glow = Of(shades.Dark2);
         Changed?.Invoke();

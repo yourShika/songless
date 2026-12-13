@@ -26,7 +26,9 @@ internal sealed class KaraokeLyrics : Panel
     public KaraokeLyrics(ShownLyrics shown, Color accent)
     {
         (_shown, _accent, _timing) = (shown, accent, KaraokeTiming.Lines(shown.Lyrics));
-        Children.Add(Ui.Column(30, _now, _next).Do(c => { c.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center; c.Margin = new Thickness(28, 44, 28, 24); }));
+        var stage = Ui.Column(30, _now, _next).Do(c => { c.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center; c.Margin = new Thickness(28, 44, 28, 24); });
+        // It is taken out of what this phone plays.
+        Children.Add(Ui.Column(0, Ui.Layers(stage).Grow(), AppModel.Current is { Mixer: null, IsDemo: false } ? null : new ReduceVocalsControl()));
         this.OnPlayer(Run, nameof(PlayerController.IsPlaying), nameof(PlayerController.State), nameof(PlayerController.CurrentTime));
     }
 
@@ -81,6 +83,29 @@ internal sealed class KaraokeLyrics : Panel
         var come = new Motion(this, v => { view.Opacity = v; slide.Y = (1 - v) * from; });
         come.Set(0);
         come.Spring(1, 0.35, 1);
+    }
+}
+
+/// <summary>Karaoke's experimental Reduce Vocals slider.</summary>
+internal sealed class ReduceVocalsControl : Panel
+{
+    public ReduceVocalsControl()
+    {
+        var model = AppModel.Current;
+        Margin = new Thickness(28, 0, 28, 10);
+        var percent = Ui.Text("", Style.Subheadline, Look.White(0.7));
+        var about = Ui.Text(L.T("Lowers what's sung in the middle of the mix. Works best on studio recordings."), Style.Caption, Look.White(0.65), lines: 3);
+        void Now()
+        {
+            percent.Text = Math.Round(model.ReduceVocals * 100) + " %";
+            about.Opacity = model.ReduceVocals > 0 ? 1 : 0;
+        }
+        var slider = new Views.Slider(model.ReduceVocals, 0, 1, 0.01) { Ink = Brushes.White, Changed = v => { model.ReduceVocals = v; Now(); } };
+        Children.Add(Ui.Column(4,
+            Ui.Row(8, Ui.Icon("mic.slash", 17, Brushes.White), Ui.Text(L.T("Reduce Vocals"), Style.Subheadline, Brushes.White, FontWeight.SemiBold),
+                Ui.Rounded(Ui.Text(L.T("Experimental"), Style.Caption2, Brushes.White, FontWeight.Bold), Look.White(0.16), 9, new Thickness(6, 2)).Do(b => b.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center), Ui.Spacer(), percent),
+            slider.Named(L.T("Reduce Vocals")), about));
+        Now();
     }
 }
 

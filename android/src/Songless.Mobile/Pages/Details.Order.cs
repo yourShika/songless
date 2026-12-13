@@ -28,12 +28,16 @@ public sealed partial class PlaylistPage
         if (page is not Stack column || _list is null) return page;
         (_rest.Parent as Panel)?.Children.Remove(_rest);
         column.Children.Add(_rest);
-        if (Model.CanReorder(_playlist) && _tracks.Count > 0)
-            column.Children.Insert(2, new Press
+        if (_tracks.Count == 0) return column;
+        var buttons = Ui.Row(22);
+        if (Model.CanReorder(_playlist))
+            buttons.Children.Add(new Press
             {
-                Shrink = 1, Dim = 0.6, Height = 40, OnTap = () => Model.ShowSheet(new ServiceOrderSheet(_playlist, Reordered)),
-                Child = Ui.Row(6, Ui.Icon("arrow.up.arrow.down", 16, Tint.Accent), Ui.Text(L.T("Edit Order"), Style.Subheadline, Tint.Accent, FontWeight.SemiBold)),
-            }.Named(L.T("Edit Order")).Leading().Pad(Ui.Gutter, -10, 0, 8));
+                Shrink = 1, Dim = 0.6, Height = 44, OnTap = () => Model.ShowSheet(new ServiceOrderSheet(_playlist, Reordered)),
+                Child = Ui.Row(6, Ui.Icon("arrow.up.arrow.down", 16, Tint.Accent), Ui.Text(L.T("Edit Order"), Style.Subheadline, Tint.Accent, FontWeight.SemiBold)).Center(),
+            }.Named(L.T("Edit Order")));
+        buttons.Children.Add(new PlayerViews.FlowPlaylistToggle(PlaybackContext.ForPlaylist(_playlist), Tint.Accent));
+        column.Children.Insert(2, buttons.Center().Pad(0, -14, 0, 10));
         return column;
     }
 

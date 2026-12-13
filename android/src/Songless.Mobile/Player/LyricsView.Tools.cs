@@ -39,7 +39,7 @@ public sealed partial class LyricsView
             _buttons.Children.Add(Round("music.mic", L.T("Karaoke"), _ =>
             {
                 Haptics.Selection();
-                _model.Settings.Karaoke = !_model.Settings.Karaoke;
+                _model.Karaoke = !_model.Karaoke;
                 _model.Settings.Save();
                 Write();
             }, _model.Settings.Karaoke));

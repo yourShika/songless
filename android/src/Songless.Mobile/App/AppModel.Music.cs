@@ -152,6 +152,9 @@ public sealed partial class AppModel
         try { await Player.PlayRadioAsync(seedId, provider, title); } catch (Exception e) { Report(e); }
     }
 
+    /// <summary>The song whose audio plays for a Spotify song.</summary>
+    public Task<Track?> StandInForAsync(Track track) => StandInAsync(track, ProviderException.Unplayable("plays from YouTube Music"));
+
     /// <summary>A Spotify song, or a SoundCloud preview, from YouTube Music instead: matched by title, artist and length.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {

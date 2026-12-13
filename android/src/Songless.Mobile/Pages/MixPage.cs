@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using Songless.Mobile.PlayerViews;
 
 namespace Songless.Mobile.Pages;
 
@@ -12,7 +13,7 @@ namespace Songless.Mobile.Pages;
 /// Shuffle, and its songs, which can be put in order and taken out (MixViews.swift).</summary>
 public sealed partial class MixPage : CoverPage
 {
-    private bool _editing;
+    private bool _editing, _flow;
     private (Mix? Mix, bool Editing) _shown;
 
     public Guid Id { get; }
@@ -22,11 +23,14 @@ public sealed partial class MixPage : CoverPage
         Id = id;
         void Changed() { if (!Equals(_shown, (Model.Mixes.Get(Id), _editing))) Reload(); }
         void Said() => Status();
+        // The songs' rows are taller with Flow.
+        void Flow() { if (Mix is { } mix && _flow != Model.Flow.IsFlowOn(mix.Context)) Reload(); }
         this.While(() =>
         {
             Model.Mixes.Changed += Changed;
             Model.Smart.Changed += Said;
             Model.Links.Changed += Said;
+            Model.FlowChanged += Flow;
             Changed();
             Model.ListOpened(Id);
         }, () =>
@@ -34,6 +38,7 @@ public sealed partial class MixPage : CoverPage
             Model.Mixes.Changed -= Changed;
             Model.Smart.Changed -= Said;
             Model.Links.Changed -= Said;
+            Model.FlowChanged -= Flow;
         });
     }
 
@@ -88,6 +93,7 @@ public sealed partial class MixPage : CoverPage
         Status();
         var about = string.IsNullOrWhiteSpace(mix.About) ? null : Ui.Text(mix.About, Style.Subheadline, Look.Secondary, lines: 12).Centered().Pad(44, -6, 44, 14);
         var takes = Model.TakesSongs(Id);
+        _flow = Model.Flow.IsFlowOn(mix.Context);
         if (tracks.Count == 0)
             return Ui.Column(0, header, about, _status, !takes ? Ui.Text(L.T("No song fits right now."), Style.Body, Look.Secondary).Centered().Pad(24, 20, 24, 20)
                 : Parts.Unavailable(L.T("No Songs Yet"), "text.badge.plus", L.T("Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu."), Look.Tint("indigo"),
@@ -95,8 +101,12 @@ public sealed partial class MixPage : CoverPage
         return Ui.Column(0, header, about, _status,
             Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == mix.Context, () => Model.Play(mix), () => Model.Play(mix, shuffled: true)),
             Extras(mix, takes) is { Children.Count: > 0 } extras ? extras.Center().Pad(0, 6, 0, 10) : new Border { Height = 18 },
-            _editing ? Editing(mix, takes) : new Lazy(tracks.Count, i => new SwipeRow(Parts.SongRow(tracks[i], () => Model.Play(mix, i), subtitle: tracks[i].ArtistLine, service: tracks[i].Provider,
-                duration: true, accent: Tint.Accent, remove: () => Model.Remove([tracks[i]], Id)), () => Model.Remove([tracks[i]], Id))) { Extent = Parts.SongRowHeight });
+            _editing ? Editing(mix, takes) : new Lazy(tracks.Count, i =>
+            {
+                var row = new SwipeRow(Parts.SongRow(tracks[i], () => Model.Play(mix, i), subtitle: tracks[i].ArtistLine, service: tracks[i].Provider,
+                    duration: true, accent: Tint.Accent, remove: () => Model.Remove([tracks[i]], Id)), () => Model.Remove([tracks[i]], Id));
+                return _flow ? FlowSongLine.Under(row, tracks[i], i + 1 < tracks.Count ? tracks[i + 1] : null, Tint.Accent) : row;
+            }) { Extent = Parts.SongRowHeight + (_flow ? FlowSongLine.Tall : 0) });
     }
 
     /// <summary>The small buttons under Play and Shuffle.</summary>
@@ -108,6 +118,7 @@ public sealed partial class MixPage : CoverPage
             {
                 Shrink = 1, Dim = 0.6, Height = 44, OnTap = AddSongs, Child = Ui.Row(6, Ui.Icon("plus", 16, Tint.Accent), Ui.Text(L.T("Add Songs"), Style.Subheadline, Tint.Accent, FontWeight.SemiBold)).Center(),
             }.Named(L.T("Add Songs")));
+        row.Children.Add(new FlowPlaylistToggle(mix.Context, Tint.Accent));
         return row;
     }
 

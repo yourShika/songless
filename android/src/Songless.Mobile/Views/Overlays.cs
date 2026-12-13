@@ -167,7 +167,7 @@ public sealed class Sheet : Panel, IOverlay
         _content = content;
         _short = asHighAsContent || content is IShortSheet;
         _panel = new Border { Background = Look.Sheet, CornerRadius = new CornerRadius(34, 34, 0, 0), ClipToBounds = true };
-        var grabber = new Border { Width = 36, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Look.Tertiary, Margin = new Thickness(0, 6, 0, 0) }.At(HorizontalAlignment.Center, VerticalAlignment.Top);
+        var grabber = new Border { Width = 36, Height = 5, CornerRadius = new CornerRadius(2.5), Background = content is IDarkSheet ? Look.White(0.3) : Look.Tertiary, Margin = new Thickness(0, 6, 0, 0) }.At(HorizontalAlignment.Center, VerticalAlignment.Top);
         // The strip that is dragged: the top of the sheet, over its title.
         var handle = new Border { Background = Brushes.Transparent, Height = 30, VerticalAlignment = VerticalAlignment.Top };
         _panel.Child = Ui.Layers(content, grabber, handle);
@@ -250,6 +250,9 @@ public sealed class Sheet : Panel, IOverlay
             if (at is Sheet sheet) { sheet.Dismiss(); return; }
     }
 }
+
+/// <summary>A sheet that is dark whatever the theme.</summary>
+public interface IDarkSheet;
 
 /// <summary>A sheet no higher than what it shows.</summary>
 public interface IShortSheet;

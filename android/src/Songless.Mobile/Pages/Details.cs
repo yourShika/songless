@@ -147,7 +147,7 @@ public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
     private Playlist _playlist = playlist;
     private readonly List<Track> _tracks = [];
     private string? _next;
-    private bool _loading;
+    private bool _loading, _flow;
     private Lazy? _list;
 
     protected override string Title => _playlist.Title;
@@ -170,7 +170,11 @@ public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
         _next = detail.Continuation;
         Place(detail.Tracks, detail.Positions, first: true);
         var host = new Panel();
-        ColorFrom(playlist.Artwork ?? detail.Playlist.Artwork, () => { host.Children.Clear(); host.Children.Add(WithOrder(Write(detail))); });
+        void Put() { host.Children.Clear(); host.Children.Add(WithOrder(Write(detail))); }
+        // The songs' rows are taller with Flow.
+        void Flow() { if (_list is not null && _flow != Model.Flow.IsFlowOn(PlaybackContext.ForPlaylist(_playlist))) Put(); }
+        host.While(() => { Model.FlowChanged += Flow; Flow(); }, () => Model.FlowChanged -= Flow);
+        ColorFrom(playlist.Artwork ?? detail.Playlist.Artwork, Put);
         return host;
     }
 
@@ -179,8 +183,13 @@ public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
         var shown = detail.Playlist;
         var context = PlaybackContext.ForPlaylist(shown);
         void Play(int? at, bool? shuffled = null) => Model.PlayPlaylist(detail with { Tracks = [.. _tracks], Continuation = _next }, at, shuffled);
-        _list = new Lazy(_tracks.Count, i => Parts.SongRow(_tracks[i], () => Play(i), subtitle: _tracks[i].ArtistLine, duration: true, accent: Tint.Accent,
-            remove: shown.IsEditable ? () => Remove(_tracks[i]) : null)) { Extent = Parts.SongRowHeight, NearEnd = LoadMore };
+        _flow = Model.Flow.IsFlowOn(context);
+        _list = new Lazy(_tracks.Count, i =>
+        {
+            var track = _tracks[i];
+            var row = Parts.SongRow(track, () => Play(i), subtitle: track.ArtistLine, duration: true, accent: Tint.Accent, remove: shown.IsEditable ? () => Remove(track) : null);
+            return _flow ? PlayerViews.FlowSongLine.Under(row, track, i + 1 < _tracks.Count ? _tracks[i + 1] : null, Tint.Accent) : row;
+        }) { Extent = Parts.SongRowHeight + (_flow ? PlayerViews.FlowSongLine.Tall : 0), NearEnd = LoadMore };
         var count = shown.TrackCount is { } n ? L.F("%lld songs", n) : null;
         return Ui.Column(0,
             Header(new ArtworkView(playlist.Artwork ?? shown.Artwork) { CornerRadius = 14, HasBorder = true, Placeholder = "music.note.list" }, shown.Title, shown.Owner, null,
@@ -199,7 +208,9 @@ public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
             var page = await provider.PlaylistTracksAsync(next);
             _next = page.Continuation == next ? null : page.Continuation;
             _tracks.AddRange(page.Items); Place(page.Items, page.Positions);
-            if (_list is not null) _list.Count = _tracks.Count;
+            // With Flow the last row gets a transition into the first new one.
+            if (_flow) _list?.Refresh(_tracks.Count);
+            else if (_list is not null) _list.Count = _tracks.Count;
             _downloads?.Again();
         }
         catch (Exception e) { RestFailed(e); }

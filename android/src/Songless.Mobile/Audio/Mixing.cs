@@ -20,6 +20,19 @@ public interface IMixingEngine : IConfigurableAudioEngine, ISongAdjustingEngine,
     Func<bool>? FlowOnForContext { get; set; }
     /// <summary>A transition or Flow itself was changed.</summary>
     void FlowChanged();
+    /// <summary>Plays two songs around the transition between them, beside the player (the editor's preview).</summary>
+    /// <param name="around">How long each is heard alone before and after it (s).</param>
+    ITransitionPreview MakePreview(FlowPlan plan, double around);
+}
+
+/// <summary>A transition being heard on its own. Disposing it stops it.</summary>
+public interface ITransitionPreview : IDisposable
+{
+    /// <summary>Loads both songs and starts; throws when one can't be loaded.</summary>
+    Task StartAsync(Track a, Track b, CancellationToken ct);
+    /// <summary>Seconds from the transition's start, negative before it; null until it is heard.</summary>
+    double? Position { get; }
+    bool IsOver { get; }
 }
 
 /// <summary>Where the planned (or running) transition lies on the progress bar of the song playing now.</summary>

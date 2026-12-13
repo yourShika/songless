@@ -35,7 +35,7 @@ internal static class DemoCommands
                     break;
                 case "fade": s.Crossfade = Number(1); model.Flow.Flow = false; model.ApplySound(); break;
                 case "eq": s.Equalizer.IsOn = on; if (EqualizerPresets.Parse(Word(1)) is { } preset) s.Equalizer.Apply(preset); model.ApplySound(); break;
-                case "vocals": s.ReduceVocals = Number(1); model.Karaoke = Number(1) > 0; break;
+                case "vocals": model.Karaoke = Number(1) > 0; model.ReduceVocals = Number(1); break;
                 case "tempo": player.SetTempo(new SongTempo(Number(1), Word(2) != "pitch")); break;
                 case "trim": if (player.Current is { } track) player.SetTrim(track, new SongTrim((int)(Number(1) * 1000), (int)(Number(2) * 1000))); break;
                 case "soft": s.SoftNext = on; model.ApplySound(); break;
