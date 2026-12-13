@@ -55,7 +55,7 @@ public final class SyncFollower {
     private var appliedQueue: Int64 = 0
     private var rev: Int64 = -1
     private var loadedKey: String?
-    /// nil: it has to be cued anew.
+    /// Where the song stands, silent. nil: somewhere else by now, it has to be cued anew.
     private var cuedAt: Double?
     private var ready = false
     private var failure: String?
@@ -71,6 +71,8 @@ public final class SyncFollower {
     /// This device plays along.
     public private(set) var isActive = false
     public private(set) var delayMs = 0
+    /// This device is in a Private Session.
+    public private(set) var isPrivateHere = false
     /// How far off this device was at last (for the log).
     public private(set) var lastDriftMs: Double?
     /// An order of this device is on its way: what the hub said last is over.
@@ -86,6 +88,8 @@ public final class SyncFollower {
 
     /// The group plays, or is about to.
     public var plays: Bool { isActive && room.map { $0.phase != HubSyncPhase.paused } == true }
+    /// One of the devices is in a Private Session: none of them remembers the songs.
+    public var isPrivate: Bool { isActive && (isPrivateHere || room?.members.contains { $0.private == true } == true) }
     /// The song is being made ready for the group's moment.
     public var isCueing: Bool { plays && !started }
     /// This device fills the queue up for everybody (Autoplay).
@@ -223,7 +227,7 @@ public final class SyncFollower {
 
     private func report() {
         link.report(HubSyncReport(rev: rev, status: failure != nil ? HubSyncStatus.cannot : ready || started ? HubSyncStatus.ready : HubSyncStatus.loading,
-                                  reason: failure, delayMs: delayMs))
+                                  reason: failure, delayMs: delayMs, private: isPrivateHere ? true : nil))
     }
 
     private func startIfDue() {
@@ -232,6 +236,8 @@ public final class SyncFollower {
         if left >= -Self.lateMs, let cuedAt {
             started = true
             player.start(positionMs: cuedAt, inMs: max(0, left))
+            // It moves on from there: the same place again is another cue.
+            self.cuedAt = nil
             quietUntil = localNow() + max(0, left) + Self.settleMs
             drifts = []
             return
@@ -318,6 +324,7 @@ public final class SyncFollower {
     public func localEnded() {
         guard isActive, !queue.isEmpty else { return }
         started = false
+        cuedAt = nil
         ask(HubSyncSet(baseRev: rev, index: 0, positionMs: 0, isPlaying: false))
     }
 
@@ -376,6 +383,13 @@ public final class SyncFollower {
         report()
         // Not bit by bit while the slider moves: the next tick after it rests sees how far off it is.
         settled()
+    }
+
+    /// A Private Session began or ended on this device: the others follow it.
+    public func setPrivate(_ isPrivate: Bool) {
+        guard isPrivateHere != isPrivate else { return }
+        isPrivateHere = isPrivate
+        if isActive { report() }
     }
 
     public func leave() {

@@ -42,14 +42,17 @@ public struct HubSyncMember: Codable, Sendable, Hashable, Identifiable {
     public var reason: String?
     /// How much later than others its sound is heard, as set there: it plays that much ahead.
     public var delayMs: Int
+    /// It is in a Private Session: no device of the group remembers the songs meanwhile.
+    public var `private`: Bool?
 
     public var id: String { deviceId }
 
-    public init(deviceId: String, status: String = HubSyncStatus.loading, reason: String? = nil, delayMs: Int = 0) {
+    public init(deviceId: String, status: String = HubSyncStatus.loading, reason: String? = nil, delayMs: Int = 0, private: Bool? = nil) {
         self.deviceId = deviceId
         self.status = status
         self.reason = reason
         self.delayMs = delayMs
+        self.private = `private`
     }
 }
 
@@ -95,7 +98,7 @@ public struct HubSyncState: Codable, Sendable, Hashable {
     }
 }
 
-/// `sync.start`: this device begins with its queue. `sync.join` needs only `delayMs`.
+/// `sync.start`: this device begins with its queue. `sync.join` needs only `delayMs` and `private`.
 public struct HubSyncStart: Codable, Sendable {
     public var queue: [HubTrack]
     public var index: Int
@@ -103,14 +106,18 @@ public struct HubSyncStart: Codable, Sendable {
     public var isPlaying: Bool
     public var `repeat`: String?
     public var delayMs: Int
+    /// See `HubSyncMember.private`.
+    public var `private`: Bool?
 
-    public init(queue: [HubTrack] = [], index: Int = 0, positionMs: Int64 = 0, isPlaying: Bool = false, repeat: String? = nil, delayMs: Int = 0) {
+    public init(queue: [HubTrack] = [], index: Int = 0, positionMs: Int64 = 0, isPlaying: Bool = false, repeat: String? = nil, delayMs: Int = 0,
+                private: Bool? = nil) {
         self.queue = queue
         self.index = index
         self.positionMs = positionMs
         self.isPlaying = isPlaying
         self.repeat = `repeat`
         self.delayMs = delayMs
+        self.private = `private`
     }
 }
 
@@ -151,6 +158,8 @@ public struct HubSyncReport: Codable, Sendable, Equatable {
     public var status: String
     public var reason: String?
     public var delayMs: Int
+    /// See `HubSyncMember.private`.
+    public var `private`: Bool?
 }
 
 private struct SyncChangedData: Decodable { var sync: HubSyncState? }
@@ -162,8 +171,8 @@ extension HubClient {
     public func syncStart(_ data: HubSyncStart) async throws -> HubSyncState { try await syncAnswer(HubMessageType.syncStart, data) }
 
     /// Plays along, or asks for the whole state again when this device does already.
-    public func syncJoin(delayMs: Int) async throws -> HubSyncState {
-        try await syncAnswer(HubMessageType.syncJoin, HubSyncStart(delayMs: delayMs))
+    public func syncJoin(delayMs: Int, isPrivate: Bool = false) async throws -> HubSyncState {
+        try await syncAnswer(HubMessageType.syncJoin, HubSyncStart(delayMs: delayMs, private: isPrivate ? true : nil))
     }
 
     private func syncAnswer(_ type: String, _ data: HubSyncStart) async throws -> HubSyncState {

@@ -7960,6 +7960,10 @@
     <value>Messen fehlgeschlagen</value>
     <comment>Couldn't measure</comment>
   </data>
+  <data name="T_CF8AA3D1" xml:space="preserve">
+    <value>Eines der Geräte ist in einer privaten Sitzung. Solange merkt sich keines von ihnen die Songs.</value>
+    <comment>One of the devices is in a Private Session. Meanwhile none of them remembers the songs.</comment>
+  </data>
   <data name="T_CFBB8699" xml:space="preserve">
     <value>Fragt nach deinen Anmeldungen</value>
     <comment>Asking to use your sign-ins</comment>

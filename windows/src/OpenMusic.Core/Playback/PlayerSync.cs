@@ -7,6 +7,9 @@ public interface ISyncGate
     /// <summary>This device fills the queue up for everybody (Autoplay, Shuffle &amp; Discover).</summary>
     bool Extends { get; }
 
+    /// <summary>One of the devices is in a Private Session: this one remembers nothing of the songs either.</summary>
+    bool IsPrivate { get; }
+
     /// <summary>The player went to a song, by the listener's hand or by itself, and loads it.</summary>
     /// <param name="atEnd">The song before it was over.</param>
     void Starts(int index, double position, bool plays, bool atEnd);
@@ -110,6 +113,7 @@ public sealed partial class PlayerController
             ResetQueueState();
             SetShuffleEnabled(false);
         }
+        else NotePrivate(entries);
         BeginStart();
         ReplaceQueue(entries);
         SetRepeatQuietly(repeatMode);
@@ -123,10 +127,17 @@ public sealed partial class PlayerController
     {
         if (index < 0 || index >= tracks.Count) return;
         var entries = Adopt(tracks, index);
+        NotePrivate(entries);
         ReplaceQueue(entries);
         SetRepeatQuietly(repeatMode);
         CurrentIndex = index;
         QueueDidChange();
+    }
+
+    /// <summary>Songs somebody added in a Private Session: the queue isn't kept, as when they were added here.</summary>
+    private void NotePrivate(List<QueueEntry> entries)
+    {
+        if (IsPrivate && entries.Any(e => IndexOf(e.Uid) is null)) _queueIsPrivate = true;
     }
 
     /// <summary>The loaded song ready at another place, silent.</summary>

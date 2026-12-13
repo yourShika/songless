@@ -28,7 +28,7 @@ Each of them sees your network address, as any web service does.
 
 The [Songless Hub](../hub/README.md) runs on a computer of yours, or inside Songless for Windows. It passes state and commands between your paired devices. It stores its devices' names and models, a hash of each device's token and, for devices that share them, playlists, plays and transitions, all in its own data folder. It never gets a sign-in. [What the hub stores](../hub/README.md#what-the-hub-stores).
 
-While devices play in sync, the hub keeps their queue in memory only. Each device loads the songs itself; no sound is passed on.
+While devices play in sync, the hub keeps their queue in memory only. Each device loads the songs itself; no sound is passed on. As long as one of them is in a Private Session, none of them keeps what they play together.
 
 ## A party
 

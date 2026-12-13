@@ -908,7 +908,7 @@ public sealed partial class ShellPage : Page
             nameof(SearchPage) => "search",
             nameof(RadioPage) => "search",
             nameof(PlaylistPage) => "playlist:" + parameter,
-            nameof(DevicesPage) or nameof(PartyPage) => "devices",
+            nameof(DevicesPage) or nameof(PartyPage) or nameof(SyncPage) => "devices",
             nameof(SettingsPage) => "settings",
             nameof(DownloadsPage) => "downloads",
             _ => null,

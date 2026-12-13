@@ -87,7 +87,8 @@ import UIKit
 /// - When local playback goes idle in the background, the session is released with `.notifyOthersOnDeactivation`
 ///   after a short grace, so other apps can resume. Play activates it again.
 /// - When an interruption begins while playing, playback pauses. When it ends and iOS says it may resume
-///   (`.shouldResume`), playback resumes, unless the listener paused or stopped in between.
+///   (`.shouldResume`), playback resumes, unless the listener paused or stopped in between. While it plays in sync this is
+///   about this device alone: the others play on, and a group they paused stays paused.
 /// - After a media-server reset the category is set again and the players are rebuilt, at the same position,
 ///   playing or paused as before.
 /// - Route loss (headphones unplugged, AirPods gone) is `AudioOutputMonitor`'s job; `PlaybackSystem` pauses on it.
@@ -443,8 +444,9 @@ public final class AudioSessionController {
             }
         case .ended:
             if policy.interruptionEnded(shouldResume: options.contains(.shouldResume)) {
-                activate()
-                player.resume()
+                // In a group the others paused meanwhile nothing starts here: the session isn't needed.
+                if player.isGroupPaused { update() } else { activate() }
+                player.resumeHere()
             } else {
                 update()
             }

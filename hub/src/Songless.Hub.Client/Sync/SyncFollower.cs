@@ -62,6 +62,7 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
     private long _appliedQueue;
     private long _rev = -1;
     private string? _loaded;
+    /// <summary>Where the song stands, silent. NaN: somewhere else by now, it has to be cued anew.</summary>
     private double _cuedAt;
     private bool _ready;
     private string? _failed;
@@ -79,6 +80,10 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
     /// <summary>This device plays along.</summary>
     public bool IsActive { get; private set; }
     public int DelayMs { get; private set; }
+    /// <summary>This device is in a Private Session.</summary>
+    public bool IsPrivateHere { get; private set; }
+    /// <summary>One of the devices is in a Private Session: none of them remembers the songs.</summary>
+    public bool IsPrivate => IsActive && (IsPrivateHere || Room?.Members.Any(m => m.Private == true) == true);
     /// <summary>The group plays, or is about to.</summary>
     public bool Plays => IsActive && Room is { Phase: not SyncPhases.Paused };
     /// <summary>The song is being made ready for the group's moment.</summary>
@@ -212,6 +217,7 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
         Status = _failed is not null ? SyncMemberStatus.Cannot : _ready || _started ? SyncMemberStatus.Ready : SyncMemberStatus.Loading,
         Reason = _failed,
         DelayMs = DelayMs,
+        Private = IsPrivateHere ? true : null,
     });
 
     private void StartIfDue()
@@ -223,6 +229,8 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
         {
             _started = true;
             player.StartAt(_cuedAt, Math.Max(0, left));
+            // It moves on from there: the same place again is another cue.
+            _cuedAt = double.NaN;
             _quietUntil = Math.Max(localNow(), localNow() + left) + SettleMs;
             _drifts.Clear();
             return;
@@ -326,6 +334,7 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
     {
         if (!IsActive || _queue.Count == 0) return;
         _started = false;
+        _cuedAt = double.NaN;
         Ask(new SyncSetData { BaseRev = _rev, Index = 0, PositionMs = 0, IsPlaying = false });
     }
 
@@ -395,6 +404,14 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
         Report();
         // Not bit by bit while the slider moves: the next tick after it rests sees how far off it is.
         Settled();
+    }
+
+    /// <summary>A Private Session began or ended on this device: the others follow it.</summary>
+    public void SetPrivate(bool isPrivate)
+    {
+        if (IsPrivateHere == isPrivate) return;
+        IsPrivateHere = isPrivate;
+        if (IsActive) Report();
     }
 
     public void Leave()

@@ -29,7 +29,8 @@ import Testing
 
         func play(at seconds: TimeInterval, in delay: TimeInterval) {
             starts.append(seconds)
-            preciseTime = seconds
+            // From where it stands: a start doesn't move it.
+            preciseTime = currentTime
             emit(.state(.playing))
         }
 
@@ -38,6 +39,8 @@ import Testing
 
     private final class Gate: SyncGate {
         var extends = true
+        var isPrivate = false
+        var plays = true
         var log: [String] = []
         func starts(_ index: Int, position: TimeInterval, plays: Bool, atEnd: Bool) { log.append("starts \(index) \(Int(position))\(plays ? "" : " paused")\(atEnd ? " at end" : "")") }
         func loaded() { log.append("loaded") }
@@ -105,6 +108,47 @@ import Testing
         player.resume()
         player.syncStart(at: 90, in: 0.4)
         #expect(player.state == .playing && engine.starts.last == 90)
+    }
+
+    /// A call is over: this device comes back in, and starts nothing the others paused meanwhile.
+    @Test func afterACallOnlyThisDeviceComesBack() async {
+        let (player, engine, gate, _) = await playing()
+        player.pauseHere()
+        gate.plays = false
+        #expect(player.isGroupPaused)
+        player.syncCue(at: 40, plays: false)
+        await settle()
+        player.resumeHere()
+        #expect(gate.log == ["loaded"] && player.state == .paused)
+        // The others play again: this device with them.
+        gate.plays = true
+        player.syncCue(at: 40, plays: true)
+        await settle()
+        player.syncStart(at: 40, in: 0.4)
+        #expect(player.state == .playing && engine.starts == [40])
+        // While the others play on.
+        player.pauseHere()
+        player.resumeHere()
+        #expect(gate.log.last == "resumes")
+        player.endSync(pause: false)
+        player.pause()
+        player.resumeHere()
+        #expect(player.state == .playing && !player.isGroupPaused)
+    }
+
+    @Test func aPrivateSessionOfAnotherDeviceCountsHere() async {
+        let (player, _, gate, tracks) = await playing()
+        #expect(!player.isPrivate)
+        player.syncQueue(tracks + makeTracks(1, prefix: "new"), at: 0, repeatMode: .off)
+        #expect(!player.queueIsPrivate)
+        gate.isPrivate = true
+        #expect(player.isPrivate)
+        player.syncQueue(tracks, at: 0, repeatMode: .off)
+        #expect(!player.queueIsPrivate)
+        player.syncQueue(tracks + makeTracks(1, prefix: "hidden"), at: 0, repeatMode: .off)
+        #expect(player.queueIsPrivate)
+        player.endSync(pause: false)
+        #expect(!player.isPrivate)
     }
 
     @Test func theGroupsSongsAreTakenWithoutTellingIt() async {

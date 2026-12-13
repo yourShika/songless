@@ -132,7 +132,7 @@ final class SyncRoomModel {
         queue = data.queue
         queueRev += 1
         lead = device
-        members = [HubSyncMember(deviceId: device, delayMs: data.delayMs)]
+        members = [HubSyncMember(deviceId: device, delayMs: data.delayMs, private: data.private)]
         cue(data.index, data.positionMs, data.isPlaying)
         tell(except: device)
         return state(for: device, withQueue: true)!
@@ -182,6 +182,7 @@ final class SyncRoomModel {
         guard let i = members.firstIndex(where: { $0.deviceId == device }) else { return }
         let before = members[i]
         members[i].delayMs = data.delayMs
+        members[i].private = data.private
         var changed = false
         if data.rev == rev, !away.contains(device) {
             members[i].status = data.status
@@ -203,6 +204,7 @@ final class SyncRoomModel {
 
     func cameBack(_ device: String) {
         guard isOpen else { return }
+        if members.allSatisfy({ away.contains($0.deviceId) }) { firstReady = nil }
         away.remove(device)
         if let i = members.firstIndex(where: { $0.deviceId == device }) {
             members[i].status = HubSyncStatus.loading
@@ -241,11 +243,12 @@ final class SyncRoomModel {
             changed = true
         }
         if phase == HubSyncPhase.paused { return changed }
+        // All of them lost the hub: they play on by the timeline they know, so it runs on here too.
+        if here.isEmpty { return changed }
         if here.allSatisfy({ $0.status == HubSyncStatus.cannot }) {
             position = max(0, live)
             phase = HubSyncPhase.paused
             at = nil
-            if here.isEmpty { rev += 1 }
             return true
         }
         guard phase == HubSyncPhase.cueing, let firstReady else { return changed }
@@ -288,6 +291,7 @@ final class SyncDevice: SyncPlaying, SyncLinking {
     private(set) var queue: [HubTrack] = []
     private(set) var index = 0
     private(set) var leftPaused: Bool?
+    var mode = "off"
     var song: String { queue.indices.contains(index) ? queue[index].id : "" }
 
     init(_ world: SyncWorld, _ id: String, drift: Double = 0, latency: Double = 8, jitter: Double = 6, loadsIn: Double = 500, startsLate: Double = 0,
@@ -382,6 +386,7 @@ final class SyncDevice: SyncPlaying, SyncLinking {
 
     func load(_ queue: [HubTrack], index: Int, positionMs: Double, plays: Bool, repeat: String) {
         log.append("load \(queue[index].id)")
+        mode = `repeat`
         take(queue, index, positionMs)
     }
 
@@ -401,6 +406,7 @@ final class SyncDevice: SyncPlaying, SyncLinking {
     func setQueue(_ queue: [HubTrack], index: Int, repeat: String) {
         self.queue = queue
         self.index = index
+        mode = `repeat`
     }
 
     func cue(positionMs: Double, plays: Bool) {
@@ -412,11 +418,11 @@ final class SyncDevice: SyncPlaying, SyncLinking {
     }
 
     func start(positionMs: Double, inMs: Double) {
+        // From where it stands, as the real players do: one that wasn't cued there is heard somewhere else.
         token += 1
         let mine = token
-        place = positionMs
         world.after(inMs / (1 + drift) + startsLate) { [unowned self] in
-            guard mine == self.token else { return }
+            guard mine == self.token, !self.runs else { return }
             self.since = self.world.now
             self.runs = true
         }
@@ -443,14 +449,30 @@ final class SyncDevice: SyncPlaying, SyncLinking {
 
     private func finished() {
         runs = false
-        if index + 1 < queue.count { pick(index + 1, atEnd: true) } else { follower.localEnded() }
+        if mode == "one" {
+            pick(index, atEnd: true)
+        } else if index + 1 < queue.count {
+            pick(index + 1, atEnd: true)
+        } else if mode == "all" {
+            pick(0, atEnd: true)
+        } else {
+            follower.localEnded()
+        }
     }
 
     // The listener
 
     func pick(_ index: Int, atEnd: Bool = false) {
         take(queue, index, 0)
-        follower.localStarted(queue, index: index, positionMs: 0, plays: true, repeat: "off", atEnd: atEnd)
+        follower.localStarted(queue, index: index, positionMs: 0, plays: true, repeat: mode, atEnd: atEnd)
+    }
+
+    /// To another place of the song: silent until everybody is there.
+    func seek(_ positionMs: Double) {
+        runs = false
+        token += 1
+        place = positionMs
+        follower.localSeeked(positionMs)
     }
 
     func pause() {

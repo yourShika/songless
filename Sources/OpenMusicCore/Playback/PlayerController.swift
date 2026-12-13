@@ -115,8 +115,13 @@ public final class PlayerController {
 
     /// Called once each time a track counts as played (see `recentlyPlayed`). Providers can report history here.
     @ObservationIgnored public var onTrackPlayed: (@MainActor (PlayedTrack) -> Void)?
-    /// Private Session: plays aren't added to History (nor passed to `onTrackPlayed`).
-    @ObservationIgnored public var isPrivate = false
+    /// Private Session: plays aren't added to History (nor passed to `onTrackPlayed`). While it plays in sync, another
+    /// device's counts too.
+    public var isPrivate: Bool {
+        get { ownPrivateSession || syncGate?.isPrivate == true }
+        set { ownPrivateSession = newValue }
+    }
+    @ObservationIgnored private var ownPrivateSession = false
 
     /// The queues something new replaced, newest first (EarlierQueues.swift). One song alone, Autoplay's songs alone and
     /// what was started in a Private Session aren't kept, and no list twice.
@@ -1989,6 +1994,8 @@ extension PlayerController {
             resetQueueState()
             shuffleEnabled = false
             discovers = false
+        } else {
+            notePrivate(entries)
         }
         queue = entries
         currentIndex = nil
@@ -2000,10 +2007,19 @@ extension PlayerController {
     /// The group's queue around the song that stays.
     public func syncQueue(_ tracks: [Track], at index: Int, repeatMode mode: RepeatMode) {
         guard tracks.indices.contains(index) else { return }
-        queue = adopt(tracks, current: index)
+        let entries = adopt(tracks, current: index)
+        notePrivate(entries)
+        queue = entries
         currentIndex = index
         if repeatMode != mode { repeatMode = mode }
         queueDidChange()
+    }
+
+    /// Songs somebody added in a Private Session: the queue isn't kept, as when they were added here.
+    private func notePrivate(_ entries: [QueueEntry]) {
+        guard isPrivate else { return }
+        let here = Set(queue.map(\.uid))
+        if entries.contains(where: { !here.contains($0.uid) }) { queueIsPrivate = true }
     }
 
     /// The loaded song ready at another place, silent.
@@ -2068,6 +2084,17 @@ extension PlayerController {
         loadAutoplays = false
         activeEngine?.pause()
         setState(.paused)
+    }
+
+    /// This device is in a group that is paused: nothing starts here by itself.
+    public var isGroupPaused: Bool { syncGate?.plays == false }
+
+    /// What `pauseHere` was for is over (the call ended): back in where the others are. A group that was paused meanwhile
+    /// stays so, only Play starts it for everybody. Without a group the same as `resume()`.
+    public func resumeHere() {
+        guard let syncGate else { return resume() }
+        syncHeld = false
+        if syncGate.plays { syncGate.resumes() }
     }
 
     private func waitHere(plays: Bool) {

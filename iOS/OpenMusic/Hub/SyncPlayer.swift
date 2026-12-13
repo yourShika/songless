@@ -29,13 +29,16 @@ final class SyncPlayer {
     func startData(delayMs: Int) -> HubSyncStart? {
         guard let index = player.currentIndex else { return nil }
         let (songs, at) = songs(around: index)
-        return HubSyncStart(queue: songs, index: at, positionMs: Int64(player.currentTime * 1000), isPlaying: player.isPlaying, repeat: repeatName, delayMs: delayMs)
+        return HubSyncStart(queue: songs, index: at, positionMs: Int64(player.currentTime * 1000), isPlaying: player.isPlaying, repeat: repeatName, delayMs: delayMs,
+                            private: player.isPrivate ? true : nil)
     }
 
     /// `own`: what `startData` sent, when this iPhone started the group.
     func begin(_ room: HubSyncState, delayMs: Int, own: [HubTrack]? = nil) {
         wantedToPlay = false
         if let own { remember(own) }
+        // Still this iPhone's own: it isn't in the group yet.
+        follower.setPrivate(player.isPrivate)
         player.startSync(self)
         if changes == nil {
             changes = player.addChangeHandler { [weak self] change in
@@ -153,6 +156,8 @@ extension SyncPlayer: SyncPlaying {
 
 extension SyncPlayer: SyncGate {
     var extends: Bool { follower.isLead }
+    var isPrivate: Bool { follower.isPrivate }
+    var plays: Bool { follower.plays }
 
     func starts(_ index: Int, position: TimeInterval, plays: Bool, atEnd: Bool) {
         wantedToPlay = false

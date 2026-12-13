@@ -202,7 +202,7 @@ final class DiscordPresence {
     private func sendPresence() {
         #if DISCORD_SDK
         guard phase == .ready, let player = model?.player else { return }
-        guard player.isPlaying, model?.privateSession.isOn != true, let track = player.currentEntry?.track else {
+        guard player.isPlaying, !player.isPrivate, model?.privateSession.isOn != true, let track = player.currentEntry?.track else {
             if lastSent != "" {
                 engine.clearPresence()
                 lastSent = ""

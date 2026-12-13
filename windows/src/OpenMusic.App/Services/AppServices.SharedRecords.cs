@@ -13,7 +13,7 @@ public sealed partial class AppServices
 
     private (SharedRecordStore, PlaylistFolders) OpenSharedRecords(bool demo)
     {
-        var store = new SharedRecordStore(demo ? null : Path.Combine(DataDirectory, "shared")) { IsPrivate = () => Private.IsOn };
+        var store = new SharedRecordStore(demo ? null : Path.Combine(DataDirectory, "shared")) { IsPrivate = () => IsPrivateNow };
         store.SaveError += Log.Info;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => store.Flush();
         // Later: the files are still being read in the background.

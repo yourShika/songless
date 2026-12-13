@@ -85,6 +85,11 @@ struct SyncPage: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+            if sync.isPrivate {
+                Label("One of the devices is in a Private Session. Meanwhile none of them remembers the songs.", systemImage: "eye.slash")
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+            }
         } footer: {
             Text("Your devices play the same song at the same time, in one room or several. Each one loads it itself, with its own account. Pause, skip and the queue count for all of them.")
                 .foregroundStyle(.secondaryText)

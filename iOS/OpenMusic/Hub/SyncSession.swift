@@ -25,6 +25,7 @@ final class SyncSession {
     @ObservationIgnored private var sync: SyncPlayer?
     @ObservationIgnored private var ticking: Task<Void, Never>?
     @ObservationIgnored private var pingedAt = 0.0
+    @ObservationIgnored private var wasPrivate = false
 
     /// The hub can do it.
     var isAvailable: Bool { model?.hub?.client.map { $0.connectionState == .connected && $0.hasSync } ?? false }
@@ -33,6 +34,20 @@ final class SyncSession {
     var room: HubSyncState? { isActive ? own : isAvailable ? model?.hub?.client?.sync : nil }
 
     func member(_ device: String) -> HubSyncMember? { room?.members.first { $0.deviceId == device } }
+
+    /// One of the devices that play along is in a Private Session: none of them remembers the songs.
+    var isPrivate: Bool { isActive && (model?.privateSession.isOn == true || own?.members.contains { $0.private == true } == true) }
+
+    /// A Private Session began or ended on this iPhone.
+    func privacyChanged() { sync?.follower.setPrivate(model?.privateSession.isOn == true) }
+
+    /// The status on Discord goes, or comes back, with a Private Session of another device too.
+    private func tellPrivacy() {
+        let now = sync?.follower.isPrivate == true
+        guard now != wasPrivate else { return }
+        wasPrivate = now
+        model?.discord?.privacyChanged()
+    }
 
     static var delayMs: Int { min(maxDelayMs, max(-maxDelayMs, UserDefaults.standard.integer(forKey: delayKey))) }
 
@@ -61,7 +76,7 @@ final class SyncSession {
     func join() async -> Bool {
         if isActive { return true }
         guard let client, !isStarting else { return false }
-        return await enter(client) { _ in (try await client.syncJoin(delayMs: Self.delayMs), nil) }
+        return await enter(client) { [model] _ in (try await client.syncJoin(delayMs: Self.delayMs, isPrivate: model?.privateSession.isOn == true), nil) }
     }
 
     private func enter(_ client: HubClient, _ enter: @MainActor (SyncPlayer) async throws -> (HubSyncState, [HubTrack]?)) async -> Bool {
@@ -81,6 +96,7 @@ final class SyncSession {
             own = room
             model.hub?.selectedRemote = nil
             player.begin(room, delayMs: Self.delayMs, own: queue)
+            tellPrivacy()
             tick()
             diag("sync", "in, \(room.members.count) device(s), clock \(Int(player.follower.clock.offsetMs)) ms")
             Task { [weak self] in
@@ -158,6 +174,7 @@ final class SyncSession {
         if let sync {
             own = room
             sync.follower.apply(room)
+            tellPrivacy()
         } else if !isStarting, room?.members.contains(where: { $0.deviceId == client.deviceId }) == true {
             // The app was closed while it played along: it doesn't start by itself.
             quietly { try await client.syncLeave() }
@@ -166,10 +183,11 @@ final class SyncSession {
 
     private func refresh(_ client: HubClient) async {
         do {
-            let room = try await client.syncJoin(delayMs: Self.delayMs)
+            let room = try await client.syncJoin(delayMs: Self.delayMs, isPrivate: model?.privateSession.isOn == true)
             guard client === self.client, let sync else { return }
             own = room
             sync.follower.refused(room)
+            tellPrivacy()
         } catch let error as HubError where error.code == HubErrorCode.noSync {
             sync?.follower.lost()
         } catch {
@@ -218,6 +236,7 @@ final class SyncSession {
         sync = nil
         own = nil
         isActive = false
+        tellPrivacy()
         ticking?.cancel()
         ticking = nil
         diag("sync", "out")

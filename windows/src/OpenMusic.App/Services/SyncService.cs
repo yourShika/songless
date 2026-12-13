@@ -72,6 +72,20 @@ public sealed class SyncService : ISyncLink
 
     public H.SyncMember? Member(string? deviceId) => Room?.Members.Find(m => m.DeviceId == deviceId);
 
+    /// <summary>One of the devices that play along is in a Private Session: none of them remembers the songs.</summary>
+    public bool IsPrivate =>
+#if DEBUG
+        TestRoom?.Members.Any(m => m.Private == true) == true ||
+#endif
+        _sync?.Follower.IsPrivate == true;
+
+    /// <summary>A Private Session began or ended on this PC.</summary>
+    public void SetPrivate(bool isPrivate)
+    {
+        _sync?.Follower.SetPrivate(isPrivate);
+        Changed?.Invoke();
+    }
+
     /// <summary>How many devices play along, for the place under the song that says where it comes from; null: not in a group.</summary>
     public string? Label => IsActive && Room is { } room ? $"{Strings.T("Play in Sync")} · {Strings.F("Devices: {0}", room.Members.Count)}" : null;
 
@@ -111,7 +125,7 @@ public sealed class SyncService : ISyncLink
     {
         if (IsActive) return true;
         if (_client is not { } client || _starting) return false;
-        return await EnterAsync(client, async _ => (await client.SyncJoinAsync(DelayMs), null));
+        return await EnterAsync(client, async _ => (await client.SyncJoinAsync(DelayMs, _player.IsPrivate), null));
     }
 
     private async Task<bool> EnterAsync(HubClient client, Func<SyncPlayer, Task<(H.SyncState Room, IReadOnlyList<H.Track>? Own)>> enter)
@@ -218,7 +232,7 @@ public sealed class SyncService : ISyncLink
     {
         try
         {
-            var room = await client.SyncJoinAsync(DelayMs);
+            var room = await client.SyncJoinAsync(DelayMs, _sync?.Follower.IsPrivateHere == true);
             if (ReferenceEquals(client, _client)) _sync?.Follower.Refused(room);
         }
         catch (HubException e) when (e.Code == H.ErrorCodes.NoSync)

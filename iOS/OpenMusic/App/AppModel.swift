@@ -350,6 +350,7 @@ final class AppModel {
         privateSession.onChange = { [weak self] in
             guard let self else { return }
             self.player.isPrivate = self.privateSession.isOn
+            self.hub?.sync.privacyChanged()
             self.discord?.privacyChanged()
             if self.privateSession.isOn { self.hideFromSearch() }
         }

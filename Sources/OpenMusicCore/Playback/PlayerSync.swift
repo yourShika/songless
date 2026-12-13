@@ -28,6 +28,10 @@ public protocol TimedPlaybackEngine: PlaybackEngine {
 public protocol SyncGate: AnyObject {
     /// This device fills the queue up for everybody (Autoplay, Shuffle & Discover).
     var extends: Bool { get }
+    /// One of the devices is in a Private Session: this one remembers nothing of the songs either.
+    var isPrivate: Bool { get }
+    /// The group plays, or is about to.
+    var plays: Bool { get }
     /// The player went to a song, by the listener's hand or by itself, and loads it. `atEnd`: the song before it was over.
     func starts(_ index: Int, position: TimeInterval, plays: Bool, atEnd: Bool)
     /// The song is ready where it was asked for, and silent.

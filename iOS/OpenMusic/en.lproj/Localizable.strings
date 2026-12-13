@@ -1779,3 +1779,4 @@
 "Let %@ Play Along" = "Let %@ Play Along";
 "Couldn't play %@: %@" = "Couldn't play %@: %@";
 "%@: %@" = "%@: %@";
+"One of the devices is in a Private Session. Meanwhile none of them remembers the songs." = "One of the devices is in a Private Session. Meanwhile none of them remembers the songs.";

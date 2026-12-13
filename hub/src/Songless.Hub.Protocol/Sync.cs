@@ -47,6 +47,8 @@ public sealed record SyncMember
     public string? Reason { get; init; }
     /// <summary>How much later than others its sound is heard, as set there (a Bluetooth speaker): it plays that much ahead.</summary>
     public int DelayMs { get; init; }
+    /// <summary>It is in a Private Session: no device of the group remembers the songs meanwhile.</summary>
+    public bool? Private { get; init; }
 }
 
 /// <summary>What plays together, and when.</summary>
@@ -81,8 +83,8 @@ public sealed record SyncState
 // ---------------------------------------------------------------------------------------------------------------
 // Messages
 
-/// <summary><c>sync.start</c>: this device begins with its queue. <c>sync.join</c> has only <see cref="DelayMs"/>. The
-/// reply to both is a <see cref="SyncChangedData"/>.</summary>
+/// <summary><c>sync.start</c>: this device begins with its queue. <c>sync.join</c> has only <see cref="DelayMs"/> and
+/// <see cref="Private"/>. The reply to both is a <see cref="SyncChangedData"/>.</summary>
 public sealed record SyncStartData
 {
     public List<Track> Queue { get; init; } = [];
@@ -91,6 +93,8 @@ public sealed record SyncStartData
     public bool IsPlaying { get; init; }
     public string? Repeat { get; init; }
     public int DelayMs { get; init; }
+    /// <summary>See <see cref="SyncMember.Private"/>.</summary>
+    public bool? Private { get; init; }
 }
 
 /// <summary><c>sync.set</c>: another song or place, play or pause, for everyone. What isn't there stays.</summary>
@@ -124,6 +128,8 @@ public sealed record SyncReportData
     public string Status { get; init; } = SyncMemberStatus.Loading;
     public string? Reason { get; init; }
     public int DelayMs { get; init; }
+    /// <summary>See <see cref="SyncMember.Private"/>.</summary>
+    public bool? Private { get; init; }
 }
 
 /// <summary><c>sync.changed</c>, to every device. Null: nobody plays together (any more).</summary>

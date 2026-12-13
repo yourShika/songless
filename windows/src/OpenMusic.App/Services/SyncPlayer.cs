@@ -44,6 +44,7 @@ public sealed class SyncPlayer : ISyncPlayer, ISyncGate
         return new H.SyncStartData
         {
             Queue = [.. songs], Index = at, PositionMs = (long)(_player.CurrentTime * 1000), IsPlaying = _player.IsPlaying, Repeat = Repeat, DelayMs = delayMs,
+            Private = _player.IsPrivate ? true : null,
         };
     }
 
@@ -52,6 +53,8 @@ public sealed class SyncPlayer : ISyncPlayer, ISyncGate
     {
         _wantedToPlay = false;
         if (own is not null) Remember(own);
+        // Still this PC's own: it isn't in the group yet.
+        Follower.SetPrivate(_player.IsPrivate);
         _player.StartSync(this);
         _changes ??= _player.AddChangeHandler(change =>
         {
@@ -168,6 +171,7 @@ public sealed class SyncPlayer : ISyncPlayer, ISyncGate
     // MARK: ISyncGate
 
     bool ISyncGate.Extends => Follower.IsLead;
+    bool ISyncGate.IsPrivate => Follower.IsPrivate;
 
     void ISyncGate.Starts(int index, double position, bool plays, bool atEnd)
     {

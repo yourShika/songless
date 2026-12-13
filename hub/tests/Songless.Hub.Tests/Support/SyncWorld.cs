@@ -86,6 +86,7 @@ internal sealed class SyncDevice : ISyncPlayer, ISyncLink
     public IReadOnlyList<Track> Queue { get; private set; } = [];
     public int Index { get; private set; }
     public bool? LeftPaused { get; private set; }
+    public string Repeat { get; set; } = "off";
     public string Song => Index < Queue.Count ? Queue[Index].Id : "";
     /// <summary>Goes on to the next song by itself at the end, as a player does.</summary>
     private double Length => 60_000;
@@ -182,6 +183,7 @@ internal sealed class SyncDevice : ISyncPlayer, ISyncLink
     void ISyncPlayer.Load(IReadOnlyList<Track> queue, int index, double positionMs, bool plays, string repeat)
     {
         Log.Add($"load {queue[index].Id}");
+        Repeat = repeat;
         Load(queue, index, positionMs);
     }
 
@@ -197,7 +199,7 @@ internal sealed class SyncDevice : ISyncPlayer, ISyncLink
         });
     }
 
-    void ISyncPlayer.SetQueue(IReadOnlyList<Track> queue, int index, string repeat) => (Queue, Index) = (queue, index);
+    void ISyncPlayer.SetQueue(IReadOnlyList<Track> queue, int index, string repeat) => (Queue, Index, Repeat) = (queue, index, repeat);
 
     void ISyncPlayer.Cue(double positionMs, bool plays)
     {
@@ -208,9 +210,9 @@ internal sealed class SyncDevice : ISyncPlayer, ISyncLink
 
     void ISyncPlayer.StartAt(double positionMs, double inMs)
     {
+        // From where it stands, as the real players do: one that wasn't cued there is heard somewhere else.
         var token = ++_token;
-        _position = positionMs;
-        _world.After(inMs / (1 + Drift) + StartsLate, () => { if (token == _token) (_since, _runs) = (_world.Now, true); });
+        _world.After(inMs / (1 + Drift) + StartsLate, () => { if (token == _token && !_runs) (_since, _runs) = (_world.Now, true); });
     }
 
     void ISyncPlayer.Bend(double rate)
@@ -238,7 +240,9 @@ internal sealed class SyncDevice : ISyncPlayer, ISyncLink
     private void Finished()
     {
         _runs = false;
-        if (Index + 1 < Queue.Count) Pick(Index + 1, atEnd: true);
+        if (Repeat == "one") Pick(Index, atEnd: true);
+        else if (Index + 1 < Queue.Count) Pick(Index + 1, atEnd: true);
+        else if (Repeat == "all") Pick(0, atEnd: true);
         else Follower.LocalEnded();
     }
 
@@ -247,7 +251,16 @@ internal sealed class SyncDevice : ISyncPlayer, ISyncLink
     public void Pick(int index, bool atEnd = false)
     {
         Load(Queue, index, 0);
-        Follower.LocalStarted(Queue, index, 0, true, "off", atEnd);
+        Follower.LocalStarted(Queue, index, 0, true, Repeat, atEnd);
+    }
+
+    /// <summary>To another place of the song: silent until everybody is there.</summary>
+    public void Seek(double positionMs)
+    {
+        _runs = false;
+        _token++;
+        _position = positionMs;
+        Follower.LocalSeeked(positionMs);
     }
 
     public void Pause()

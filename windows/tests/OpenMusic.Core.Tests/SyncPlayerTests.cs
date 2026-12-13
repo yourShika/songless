@@ -39,7 +39,8 @@ public class SyncPlayerTests
             _start?.Cancel();
             _start = clock.Schedule(inSeconds, () =>
             {
-                (_from, _since) = (seconds, clock.Now);
+                // From where it stands, as MediaPlayer does: it isn't moved by a start.
+                if (_since is null) (_from, _since) = (CurrentTime, clock.Now);
                 Emit(new PlaybackEvent.StateChanged(PlaybackState.Playing));
             });
         }
@@ -55,6 +56,7 @@ public class SyncPlayerTests
         private void Quiet()
         {
             _start?.Cancel();
+            if (PreciseTime is { } now) CurrentTime = now;
             _since = null;
         }
 
@@ -256,6 +258,75 @@ public class SyncPlayerTests
         pc.Player.Next();
         await world.Run(1.5);
         Assert.Equal((1, PlaybackState.Paused), (other.Player.CurrentIndex, other.Player.State));
+    });
+
+    /// <summary>The song began at 0:00, and is wanted there again: nobody stays where it was, and nobody is silent.</summary>
+    [Fact]
+    public void TheSongFromItsStartAgain() => OnMain(async () =>
+    {
+        var (world, pc, other) = await Together(songs: 1);
+        void FromTheStart()
+        {
+            AssertTogether(pc, other);
+            Assert.InRange(pc.Engine.PreciseTime!.Value, 0.5, 2);
+        }
+        await world.Run(10);
+        pc.Player.Seek(0);
+        await world.Run(2);
+        FromTheStart();
+        await world.Run(10);
+        other.Player.Previous();
+        await world.Run(2);
+        FromTheStart();
+        foreach (var mode in new[] { RepeatMode.One, RepeatMode.All })
+        {
+            pc.Player.RepeatMode = mode;
+            await world.Run(10);
+            pc.Engine.Finish();
+            other.Engine.Finish();
+            await world.Run(2);
+            FromTheStart();
+        }
+        // The queue's end, and Play.
+        pc.Player.RepeatMode = RepeatMode.Off;
+        await world.Run(10);
+        pc.Engine.Finish();
+        other.Engine.Finish();
+        await world.Run(2);
+        Assert.False(pc.Player.IsPlaying || other.Player.IsPlaying);
+        other.Player.TogglePlayPause();
+        await world.Run(2);
+        FromTheStart();
+    });
+
+    [Fact]
+    public void APrivateSessionOnOneDeviceHoldsOnAll() => OnMain(async () =>
+    {
+        var (world, pc, other) = await Together();
+        var counted = new List<string>();
+        pc.Player.OnTrackPlayed = p => counted.Add(p.Track.Id);
+        pc.Engine.PlayUntil(60);
+        Assert.Single(counted);
+        other.Sync.Follower.SetPrivate(true);
+        await world.Run(0.5);
+        Assert.True(pc.Player.IsPrivate);
+        Assert.False(pc.Sync.Follower.IsPrivateHere);
+        var kept = pc.Player.EarlierQueues.Count;
+        // What the private one plays is kept nowhere, not even once the group is over.
+        other.Player.Play(Songs(3));
+        await world.Run(2);
+        AssertTogether(pc, other);
+        pc.Engine.PlayUntil(60);
+        Assert.Single(counted);
+        Assert.Single(pc.Player.RecentlyPlayed);
+        Assert.True(pc.Player.Snapshot().IsPrivate);
+        other.Sync.Follower.Leave();
+        await world.Run(0.5);
+        Assert.False(pc.Player.IsPrivate);
+        var after = pc.Player.EarlierQueues.Count;
+        pc.Player.Play(Songs(2));
+        Assert.Equal(after, pc.Player.EarlierQueues.Count);
+        Assert.InRange(after, kept, kept + 1); // the group's queue from before
     });
 
     [Fact]

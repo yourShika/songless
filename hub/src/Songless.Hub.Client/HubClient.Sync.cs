@@ -32,8 +32,8 @@ public sealed partial class HubClient
     public async Task<SyncState> SyncStartAsync(SyncStartData data, CancellationToken ct = default) => await SyncAnswerAsync(MessageTypes.SyncStart, data, ct).ConfigureAwait(false);
 
     /// <summary>Plays along, or asks for the whole state again when this device does already.</summary>
-    public async Task<SyncState> SyncJoinAsync(int delayMs, CancellationToken ct = default) =>
-        await SyncAnswerAsync(MessageTypes.SyncJoin, new SyncStartData { DelayMs = delayMs }, ct).ConfigureAwait(false);
+    public async Task<SyncState> SyncJoinAsync(int delayMs, bool isPrivate = false, CancellationToken ct = default) =>
+        await SyncAnswerAsync(MessageTypes.SyncJoin, new SyncStartData { DelayMs = delayMs, Private = isPrivate ? true : null }, ct).ConfigureAwait(false);
 
     private async Task<SyncState> SyncAnswerAsync(string type, SyncStartData data, CancellationToken ct)
     {

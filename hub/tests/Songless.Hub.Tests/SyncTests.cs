@@ -135,7 +135,7 @@ public class SyncTests
         var at = pc.Heard!.Value;
         Assert.InRange(at, 8_000, 13_000);
         Assert.InRange(Worst(world, 5_000), 0, 45);
-        pc.Follower.LocalSeeked(40_000);
+        pc.Seek(40_000);
         world.Run(3_000);
         Assert.InRange(phone.Heard!.Value, 41_000, 43_000);
         phone.Pick(3);
@@ -148,6 +148,127 @@ public class SyncTests
         world.Run(8_000);
         Assert.Equal(pc.Song, phone.Song);
         Assert.InRange(Worst(world, 5_000), 0, 45);
+    }
+
+    /// <summary>A song that began at its start is asked for at its start again: the others have to go back there too.</summary>
+    [Fact]
+    public void BackToTheStartFromAnyDevice()
+    {
+        var (world, pc, phone) = Two();
+        world.Run(20_000);
+        foreach (var device in new[] { pc, phone })
+        {
+            device.Seek(0);
+            Assert.InRange(Worst(world, 2_500), 0, 45);
+            Assert.InRange(pc.Heard!.Value, 500, 2_500);
+            Assert.InRange(phone.Heard!.Value, 500, 2_500);
+            Assert.InRange(Worst(world, 15_000), 0, 45);
+        }
+        // The same place twice in a row.
+        pc.Seek(30_000);
+        world.Run(5_000);
+        phone.Seek(30_000);
+        Assert.InRange(Worst(world, 2_500), 0, 45);
+        Assert.InRange(pc.Heard!.Value, 30_500, 32_500);
+    }
+
+    [Theory]
+    [InlineData("one")]
+    [InlineData("all")]
+    [InlineData("off")]
+    public void AQueueOfOneSongAgain(string repeat)
+    {
+        var world = new SyncWorld();
+        var pc = new SyncDevice(world, "pc");
+        var phone = new SyncDevice(world, "phone") { Latency = 25, Jitter = 20 };
+        world.Run(1_000);
+        pc.Start(Songs(1));
+        phone.Join();
+        world.Run(5_000);
+        pc.Repeat = repeat;
+        pc.Follower.LocalQueue(pc.Queue, 0, repeat);
+        world.Run(60_000);
+        if (repeat == "off")
+        {
+            Assert.Null(pc.Heard);
+            Assert.Null(phone.Heard);
+            Assert.Equal(SyncPhases.Paused, phone.Follower.Room!.Phase);
+            phone.Follower.LocalResumed();
+            world.Run(6_000);
+        }
+        Assert.InRange(pc.Heard!.Value, 2_000, 8_000);
+        Assert.InRange(phone.Heard!.Value, 2_000, 8_000);
+        Assert.InRange(Worst(world, 10_000), 0, 45);
+        Assert.Equal(["load s0"], phone.Log.Where(l => l.StartsWith("load", StringComparison.Ordinal)));
+    }
+
+    /// <summary>The router starts anew, or the hub's: all devices are gone for the hub, and play on.</summary>
+    [Fact]
+    public void WhenEverybodyLosesTheHubTheMusicGoesOn()
+    {
+        var (world, pc, phone) = Two();
+        world.Run(10_000);
+        pc.DropOff();
+        phone.DropOff();
+        Assert.InRange(Worst(world, 30_000), 0, 45);
+        var before = pc.Heard!.Value;
+        pc.ComeBack();
+        world.Run(2_000);
+        phone.ComeBack();
+        Assert.InRange(Worst(world, 5_000), 0, 45);
+        Assert.Equal((SyncPhases.Playing, SyncMemberStatus.Ready, SyncMemberStatus.Ready),
+            (pc.Follower.Room!.Phase, pc.Follower.Room.Members[0].Status, pc.Follower.Room.Members[1].Status));
+        Assert.InRange(pc.Heard!.Value - before, 6_900, 7_100);
+        Assert.Empty(pc.Log);
+        // While a song is being made ready: it is waited for anew, not taken for one that can't play.
+        pc.Pick(1);
+        world.Run(60);
+        pc.DropOff();
+        phone.DropOff();
+        world.Run(60_000);
+        pc.ComeBack();
+        phone.ComeBack();
+        world.Run(8_000);
+        Assert.Equal(("s1", "s1"), (pc.Song, phone.Song));
+        Assert.InRange(Worst(world, 5_000), 0, 45);
+        // Over the end of the song: it goes on with the next one.
+        pc.DropOff();
+        phone.DropOff();
+        world.Run(60_000);
+        pc.ComeBack();
+        phone.ComeBack();
+        world.Run(8_000);
+        Assert.Equal(("s2", "s2"), (pc.Song, phone.Song));
+        Assert.NotNull(pc.Heard);
+        Assert.InRange(Worst(world, 5_000), 0, 45);
+        // For good: the group is over after a while.
+        pc.DropOff();
+        phone.DropOff();
+        world.Run(6 * 60_000);
+        Assert.False(world.Room.IsOpen);
+    }
+
+    [Fact]
+    public void APrivateSessionOfOneHoldsForAll()
+    {
+        var (world, pc, phone) = Two();
+        world.Run(5_000);
+        Assert.False(pc.Follower.IsPrivate);
+        phone.Follower.SetPrivate(true);
+        Assert.True(phone.Follower.IsPrivate);
+        world.Run(500);
+        Assert.True(pc.Follower.IsPrivate);
+        Assert.False(pc.Follower.IsPrivateHere);
+        phone.Follower.SetPrivate(false);
+        world.Run(500);
+        Assert.False(pc.Follower.IsPrivate);
+        phone.Follower.SetPrivate(true);
+        world.Run(500);
+        phone.Follower.Leave();
+        world.Run(500);
+        Assert.False(pc.Follower.IsPrivate);
+        Assert.False(phone.Follower.IsPrivate);
+        Assert.InRange(pc.Heard!.Value, 4_000, 8_000);
     }
 
     [Fact]
@@ -267,7 +388,7 @@ public class SyncTests
                 {
                     case 0: device.Pause(); break;
                     case 1: device.Follower.LocalResumed(); break;
-                    case 2: device.Follower.LocalSeeked(world.Random.Next(0, 55_000)); break;
+                    case 2: device.Seek(world.Random.Next(3) == 0 ? 0 : world.Random.Next(0, 55_000)); break;
                     case 3: device.Pick(world.Random.Next(device.Queue.Count)); break;
                     case 4 when device.Online: device.DropOff(); break;
                     case 4 or 5: if (!device.Online) device.ComeBack(); break;

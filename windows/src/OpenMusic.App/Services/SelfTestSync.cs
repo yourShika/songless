@@ -12,7 +12,7 @@ namespace OpenMusic.App.Services;
 /// The self-test's commands for playing in sync. <c>sync hub</c> starts a hub on this PC's loopback address alone and
 /// connects this app and a made-up phone, <c>sync add</c> lets the phone play along, <c>sync phone pause|play|next|leave</c>
 /// works on it, <c>sync watch</c> logs for some seconds how far the two are apart. <c>sync room</c> shows a group of four
-/// with every state, without any hub.
+/// with every state, without any hub (<c>sync room private</c>: one of them in a Private Session).
 /// </summary>
 internal static class SelfTestSync
 {
@@ -50,7 +50,7 @@ internal static class SelfTestSync
             case "phone next": _phone!.Next(); break;
             case "phone leave": _phone!.Follower.Leave(); break;
             case "nudge": s.Engine.Nudge(0.2); break;
-            case "room":
+            case "room" or "room private":
                 var songs = s.Player.Queue.Select(e => HubTracks.ToHub(e.Track)).ToList();
                 s.Hub.TestDevices = [Device("pc", AppServices.DemoDeviceName, H.DeviceKinds.Pc), Device("a", "Riley's iPhone", H.DeviceKinds.IPhone), Device("b", "iPad", H.DeviceKinds.IPad),
                     Device("c", "Kitchen", H.DeviceKinds.IPhone), Device("d", "Riley's MacBook Pro", H.DeviceKinds.Mac), Device("e", "Old PC", H.DeviceKinds.Pc, old: true)];
@@ -58,7 +58,7 @@ internal static class SelfTestSync
                 {
                     Id = "test", Phase = H.SyncPhases.Playing, Track = songs.FirstOrDefault(), Lead = "pc",
                     Members = [new H.SyncMember { DeviceId = "pc", Status = H.SyncMemberStatus.Ready }, new H.SyncMember { DeviceId = "a", Status = H.SyncMemberStatus.Ready },
-                        new H.SyncMember { DeviceId = "b", Status = H.SyncMemberStatus.Loading }, new H.SyncMember { DeviceId = "c", Status = H.SyncMemberStatus.Cannot, Reason = H.SyncReasons.NotTimed }],
+                        new H.SyncMember { DeviceId = "b", Status = H.SyncMemberStatus.Loading }, new H.SyncMember { DeviceId = "c", Status = H.SyncMemberStatus.Cannot, Reason = H.SyncReasons.NotTimed, Private = arg == "room private" ? true : null }],
                 };
                 break;
         }

@@ -539,12 +539,12 @@ to 16 devices; it starts only when somebody asks for it.
 
 | Type | `data` | Reply `ok` data | Errors |
 | --- | --- | --- | --- |
-| `sync.start` | `{ queue, index, positionMs, isPlaying, repeat?, delayMs }` | `{ sync: SyncState }` | `syncBusy` (others play together: join them), `badRequest` |
-| `sync.join` | `{ delayMs }` | `{ sync: SyncState }` with the queue. A member may ask again | `noSync` |
+| `sync.start` | `{ queue, index, positionMs, isPlaying, repeat?, delayMs, private? }` | `{ sync: SyncState }` | `syncBusy` (others play together: join them), `badRequest` |
+| `sync.join` | `{ delayMs, private? }` | `{ sync: SyncState }` with the queue. A member may ask again | `noSync` |
 | `sync.leave` | none | none | |
 | `sync.set` | `{ baseRev?, queue?, index?, positionMs?, isPlaying?, repeat? }`: another song or place, play or pause, for everyone; what isn't there stays | none | `noSync`, `syncStale`, `badRequest` |
 | `sync.queue` | `{ baseRev, queue, index, repeat? }`: the queue around the song changed, it plays on. `baseRev`: the `queueRev` it was made from | none | `noSync`, `syncStale`, `badRequest` |
-| `sync.report` | `{ rev, status: loading \| ready \| cannot, reason?, delayMs }`: how this device gets on with cue `rev` | none | `noSync` |
+| `sync.report` | `{ rev, status: loading \| ready \| cannot, reason?, delayMs, private? }`: how this device gets on with cue `rev`; again when `delayMs` or `private` changes | none | `noSync` |
 
 The hub sends `sync.changed` `{ sync: SyncState | null }` to **every** device at each change, and after the `welcome`
 when a group is open. `null`: nobody plays together any more.
@@ -554,9 +554,12 @@ when a group is open. `null`: nobody plays together any more.
 - `seq` grows with every state sent: drop one that isn't newer than the last one read. `rev` grows with every cue (another
   song or place, play, pause); reports and a `baseRev` that belong to an older one don't count.
 - `queue` comes only to members, and only when they don't have this `queueRev` yet (at most 500 songs).
-- `members`: `[{ deviceId, status, reason?, delayMs }]`; `status` is `loading`, `ready`, `cannot` (`reason`: `service`,
+- `members`: `[{ deviceId, status, reason?, delayMs, private? }]`; `status` is `loading`, `ready`, `cannot` (`reason`: `service`,
   `notTimed`, `otherVersion`, `failed`; it waits for the next song) or `away` (not connected; back in when it returns
-  within 5 minutes).
+  within 5 minutes). When all of them are away (the hub's own network was gone) the timeline runs on as the devices play
+  on; it doesn't turn to `paused`.
+- `private` is true while that device is in a Private Session. As long as one member's is, **no** member remembers what
+  the group plays: no history, statistics, earlier queue, shared records Songless writes by itself, nor a Discord status.
 - `lead` is the member that fills the queue up (Autoplay). The others don't, or the songs would come twice.
 
 One cue:
@@ -567,6 +570,9 @@ One cue:
    and in hub time: `positionMs` is **heard** at `at`. A device that gets ready later comes in at
    `positionMs + (hubNow − at)`.
 3. `phase: paused`: everyone stands still at `positionMs`.
+
+A cue for the place where the song was cued before is a cue all the same (back to 0:00, Repeat One): once started, the
+song isn't there any more.
 
 At the end of a song, every device sends `sync.set` with the next `index` and `baseRev`; the first one counts, the others
 get `syncStale` and follow the next `sync.changed`. When nobody reports anything the hub itself goes on 8 s after the

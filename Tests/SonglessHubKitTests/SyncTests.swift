@@ -117,7 +117,7 @@ import Testing
         world.run(3_000)
         #expect(phone.heard != nil)
         #expect(world.worst(5_000) <= 45)
-        pc.follower.localSeeked(40_000)
+        pc.seek(40_000)
         world.run(3_000)
         #expect((41_000...43_000).contains(phone.heard ?? 0))
         phone.pick(3)
@@ -130,6 +130,100 @@ import Testing
         #expect(pc.song == phone.song)
         #expect(pc.heard != nil && phone.heard != nil)
         #expect(world.worst(5_000) <= 45)
+    }
+
+    /// A song that began at its start is asked for at its start again: the others have to go back there too.
+    @Test func backToTheStartFromAnyDevice() {
+        let (world, pc, phone) = two()
+        world.run(20_000)
+        for device in [pc, phone] {
+            device.seek(0)
+            #expect(world.worst(2_500) <= 45)
+            #expect((500...2_500).contains(pc.heard ?? 0) && (500...2_500).contains(phone.heard ?? 0))
+            #expect(world.worst(15_000) <= 45)
+        }
+        // The same place twice in a row.
+        pc.seek(30_000)
+        world.run(5_000)
+        phone.seek(30_000)
+        #expect(world.worst(2_500) <= 45)
+        #expect((30_500...32_500).contains(pc.heard ?? 0))
+    }
+
+    @Test(arguments: ["one", "all", "off"]) func aQueueOfOneSongAgain(mode: String) {
+        let world = SyncWorld()
+        let pc = SyncDevice(world, "pc"), phone = SyncDevice(world, "phone", latency: 25, jitter: 20)
+        world.run(1_000)
+        pc.start(songs(1))
+        phone.join()
+        world.run(5_000)
+        pc.mode = mode
+        pc.follower.localQueue(pc.queue, index: 0, repeat: mode)
+        world.run(60_000)
+        if mode == "off" {
+            #expect(pc.heard == nil && phone.heard == nil)
+            #expect(phone.follower.room?.phase == HubSyncPhase.paused)
+            phone.follower.localResumed()
+            world.run(6_000)
+        }
+        #expect((2_000...8_000).contains(pc.heard ?? 0) && (2_000...8_000).contains(phone.heard ?? 0))
+        #expect(world.worst(10_000) <= 45)
+        #expect(phone.log.filter { $0.hasPrefix("load") } == ["load s0"])
+    }
+
+    /// The router starts anew, or the hub's: all devices are gone for the hub, and play on.
+    @Test func whenEverybodyLosesTheHubTheMusicGoesOn() {
+        let (world, pc, phone) = two()
+        world.run(10_000)
+        pc.dropOff()
+        phone.dropOff()
+        #expect(world.worst(30_000) <= 45)
+        let before = pc.heard ?? 0
+        pc.comeBack()
+        world.run(2_000)
+        phone.comeBack()
+        #expect(world.worst(5_000) <= 45)
+        #expect(pc.follower.room?.phase == HubSyncPhase.playing)
+        #expect((6_900...7_100).contains((pc.heard ?? 0) - before))
+        // While a song is being made ready: it is waited for anew, not taken for one that can't play.
+        pc.pick(1)
+        world.run(60)
+        pc.dropOff()
+        phone.dropOff()
+        world.run(60_000)
+        pc.comeBack()
+        phone.comeBack()
+        world.run(8_000)
+        #expect(pc.song == "s1" && phone.song == "s1")
+        #expect(world.worst(5_000) <= 45)
+        // Over the end of the song: it goes on with the next one.
+        pc.dropOff()
+        phone.dropOff()
+        world.run(60_000)
+        pc.comeBack()
+        phone.comeBack()
+        world.run(8_000)
+        #expect(pc.song == "s2" && phone.song == "s2")
+        #expect(pc.heard != nil)
+        #expect(world.worst(5_000) <= 45)
+    }
+
+    @Test func aPrivateSessionOfOneHoldsForAll() {
+        let (world, pc, phone) = two()
+        world.run(5_000)
+        #expect(!pc.follower.isPrivate)
+        phone.follower.setPrivate(true)
+        #expect(phone.follower.isPrivate)
+        world.run(500)
+        #expect(pc.follower.isPrivate && !pc.follower.isPrivateHere)
+        phone.follower.setPrivate(false)
+        world.run(500)
+        #expect(!pc.follower.isPrivate)
+        phone.follower.setPrivate(true)
+        world.run(500)
+        phone.follower.leave()
+        world.run(500)
+        #expect(!pc.follower.isPrivate && !phone.follower.isPrivate)
     }
 
     @Test func aDeviceThatCannotPlayASongWaitsForTheNext() {
@@ -234,7 +328,7 @@ import Testing
                 switch world.pick(0..<8) {
                 case 0: device.pause()
                 case 1: device.follower.localResumed()
-                case 2: device.follower.localSeeked(Double(world.pick(0..<55_000)))
+                case 2: device.seek(world.pick(0..<3) == 0 ? 0 : Double(world.pick(0..<55_000)))
                 case 3: if !device.queue.isEmpty { device.pick(world.pick(0..<device.queue.count)) }
                 case 4, 5: if device.online { device.dropOff() } else { device.comeBack() }
                 case 6: device.interrupted()
@@ -339,6 +433,13 @@ import Testing
         #expect(await eventually { heard.count == 2 })
         #expect(heard == ["g", nil])
         #expect(client.sync == nil)
+
+        let joining = Task { try await client.syncJoin(delayMs: 40, isPrivate: true) }
+        #expect(await eventually { !socket.sent(HubMessageType.syncJoin).isEmpty })
+        #expect(socket.sent.last?.contains(#""private":true"#) == true)
+        let hidden = state.replacingOccurrences(of: #""reason":"service","#, with: #""reason":"service","private":true,"#)
+        socket.hubSends(#"{"type":"ok","re":"\#(socket.sent(HubMessageType.syncJoin)[0].id!)","data":{"sync":\#(hidden)}}"#)
+        #expect(try await joining.value.members.map(\.private) == [nil, true])
 
         let setting = Task { try await client.syncSet(HubSyncSet(baseRev: 2, index: 1)) }
         #expect(await eventually { !socket.sent(HubMessageType.syncSet).isEmpty })

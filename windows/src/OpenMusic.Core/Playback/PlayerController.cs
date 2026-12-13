@@ -211,8 +211,14 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     public Action<PlayedTrack>? OnTrackPlayed { get; set; }
 
     /// <summary>Private Session: plays aren't added to History (nor passed to <see cref="OnTrackPlayed"/>), as Swift's
-    /// <c>isPrivate</c>.</summary>
-    public bool IsPrivate { get; set; }
+    /// <c>isPrivate</c>. While it plays in sync, another device's counts too.</summary>
+    public bool IsPrivate
+    {
+        get => _isPrivate || _sync is { IsPrivate: true };
+        set => _isPrivate = value;
+    }
+
+    private bool _isPrivate;
 
     /// <summary>Called with the entries <see cref="RemoveFromHistory"/> and <see cref="ClearHistory"/> took out (the play
     /// log forgets the same plays) and with the ones <see cref="MergeHistory"/> brought in (undo, a backup).</summary>

@@ -52,7 +52,7 @@ public sealed partial class SyncPage : Page
     private void Refresh()
     {
         var room = Sync.Room;
-        var shape = $"{Sync.IsAvailable}|{Sync.IsActive}|{Sync.IsStarting}|{room?.Phase}|{string.Join(",", room?.Members.Select(m => m.DeviceId + m.Status + m.Reason) ?? [])}|"
+        var shape = $"{Sync.IsAvailable}|{Sync.IsActive}|{Sync.IsStarting}|{Sync.IsPrivate}|{room?.Phase}|{string.Join(",", room?.Members.Select(m => m.DeviceId + m.Status + m.Reason) ?? [])}|"
             + $"{string.Join(",", Hub.Devices.Select(d => d.Id + d.Name + d.Online))}|{Hub.StatusText}|{App.Services.Player.Current is null}";
         if (shape == _shown) return;
         _shown = shape;
@@ -76,6 +76,7 @@ public sealed partial class SyncPage : Page
         _live.Children.Add(buttons);
         if (room?.Track is { } song)
             _live.Children.Add(PageParts.Secondary($"{(room.Phase == H.SyncPhases.Paused ? T("Paused") : T("Playing"))}: {song.Title}"));
+        if (Sync.IsPrivate) _live.Children.Add(PageParts.Secondary(T("One of the devices is in a Private Session. Meanwhile none of them remembers the songs.")));
 
         _live.Children.Add(PageParts.Section(T("Devices")));
         var devices = Hub.Devices.OrderByDescending(d => d.Id == Hub.DeviceId).ThenByDescending(d => Sync.Member(d.Id) is not null).ThenByDescending(d => d.Online).ToList();

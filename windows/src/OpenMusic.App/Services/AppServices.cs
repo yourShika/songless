@@ -109,6 +109,8 @@ public sealed partial class AppServices
     /// <summary>Private Session: while on, plays stay out of History, Stats and the Recap, and Discord shows nothing
     /// (private-session.json keeps its end and the earlier private times).</summary>
     public OpenMusic.Core.Library.PrivateSession Private { get; }
+    /// <summary>A Private Session here, or on a device this PC plays in sync with: nothing is remembered or shown elsewhere.</summary>
+    public bool IsPrivateNow => Private.IsOn || Sync is { IsPrivate: true };
 
     /// <summary>The account requests are sent as changed (sign-in, sign-out, a switch). Raised
     /// on the UI thread after the caches were emptied.</summary>
@@ -277,10 +279,19 @@ public sealed partial class AppServices
         Updater = new AppUpdater(Settings, options);
         // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.
         Player.IsPrivate = Private.IsOn;
-        Overtone.IsPrivate = () => Private.IsOn;
+        Overtone.IsPrivate = () => IsPrivateNow;
+        var inPrivateGroup = false;
+        Sync.Changed += () =>
+        {
+            if (Sync.IsPrivate == inPrivateGroup) return;
+            inPrivateGroup = Sync.IsPrivate;
+            Overtone.PrivacyChanged();
+            LocalInterface?.PrivacyChanged();
+        };
         Private.Changed += () =>
         {
             Player.IsPrivate = Private.IsOn;
+            Sync.SetPrivate(Private.IsOn);
             Overtone.PrivacyChanged();
             SchedulePrivateEnd();
             Log.Info(Private.IsOn ? $"private session until {Private.Until:u}" : "private session off");

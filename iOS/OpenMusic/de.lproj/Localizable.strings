@@ -1779,3 +1779,4 @@
 "Let %@ Play Along" = "%@ mitspielen lassen";
 "Couldn't play %@: %@" = "„%1$@“ konnte nicht abgespielt werden: %2$@";
 "%@: %@" = "%1$@: %2$@";
+"One of the devices is in a Private Session. Meanwhile none of them remembers the songs." = "Eines der Geräte ist in einer privaten Sitzung. Solange merkt sich keines von ihnen die Songs.";

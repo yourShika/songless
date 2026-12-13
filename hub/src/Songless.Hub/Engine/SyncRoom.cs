@@ -30,6 +30,7 @@ internal sealed class SyncRoom(Func<long> now, Func<IEnumerable<string>> online,
         public string Status { get; set; } = SyncMemberStatus.Loading;
         public string? Reason { get; set; }
         public int DelayMs { get; set; }
+        public bool IsPrivate { get; set; }
         public long? AwaySince { get; set; }
         /// <summary>The queue it has.</summary>
         public long KnownQueue { get; set; }
@@ -78,7 +79,7 @@ internal sealed class SyncRoom(Func<long> now, Func<IEnumerable<string>> online,
             Queue = queue,
             Track = _queue.ElementAtOrDefault(_index),
             Lead = _lead,
-            Members = [.. _members.Select(m => new SyncMember { DeviceId = m.Id, Status = m.Status, Reason = m.Reason, DelayMs = m.DelayMs })],
+            Members = [.. _members.Select(m => new SyncMember { DeviceId = m.Id, Status = m.Status, Reason = m.Reason, DelayMs = m.DelayMs, Private = m.IsPrivate ? true : null })],
         };
     }
 
@@ -96,7 +97,7 @@ internal sealed class SyncRoom(Func<long> now, Func<IEnumerable<string>> online,
         _repeat = Repeat(data.Repeat) ?? "off";
         _skips = 0;
         _lead = device;
-        _members.Add(new Member(device) { DelayMs = Delay(data.DelayMs), KnownQueue = _queueRev });
+        _members.Add(new Member(device) { DelayMs = Delay(data.DelayMs), IsPrivate = data.Private == true, KnownQueue = _queueRev });
         Cue(data.Index, data.PositionMs, data.IsPlaying);
         Tell(except: device);
         return StateFor(device)!;
@@ -105,11 +106,12 @@ internal sealed class SyncRoom(Func<long> now, Func<IEnumerable<string>> online,
     public SyncState Join(string device, SyncStartData data)
     {
         if (!IsOpen) throw new HubRequestException(ErrorCodes.NoSync, "nobody plays together right now");
-        if (Find(device) is { } there) there.DelayMs = Delay(data.DelayMs);
+        SomebodyIsBack();
+        if (Find(device) is { } there) (there.DelayMs, there.IsPrivate) = (Delay(data.DelayMs), data.Private == true);
         else
         {
             if (_members.Count >= MaxMembers) throw Validation.Bad($"at most {MaxMembers} devices play together");
-            _members.Add(new Member(device) { DelayMs = Delay(data.DelayMs) });
+            _members.Add(new Member(device) { DelayMs = Delay(data.DelayMs), IsPrivate = data.Private == true });
         }
         Tell(except: device);
         return StateFor(device, withQueue: true)!;
@@ -166,8 +168,8 @@ internal sealed class SyncRoom(Func<long> now, Func<IEnumerable<string>> online,
     {
         var member = Required(device);
         var delay = Delay(data.DelayMs);
-        var changed = delay != member.DelayMs;
-        member.DelayMs = delay;
+        var changed = delay != member.DelayMs || (data.Private == true) != member.IsPrivate;
+        (member.DelayMs, member.IsPrivate) = (delay, data.Private == true);
         if (data.Rev == _rev && member.Status != SyncMemberStatus.Away)
         {
             var status = data.Status switch
@@ -202,11 +204,18 @@ internal sealed class SyncRoom(Func<long> now, Func<IEnumerable<string>> online,
         if (!IsOpen) return;
         if (Find(device) is { } member)
         {
+            SomebodyIsBack();
             (member.Status, member.AwaySince) = (SyncMemberStatus.Loading, null);
             PickLead();
             Tell(except: device);
         }
         send(device, StateFor(device, withQueue: true));
+    }
+
+    /// <summary>The first one after a while without anybody: the wait for a song that is being cued starts now.</summary>
+    private void SomebodyIsBack()
+    {
+        if (_members.All(m => m.Status == SyncMemberStatus.Away)) (_cuedAt, _firstReady) = (now(), null);
     }
 
     public void Sweep()
@@ -250,13 +259,9 @@ internal sealed class SyncRoom(Func<long> now, Func<IEnumerable<string>> online,
         var changed = PickLead();
         if (_phase == SyncPhases.Paused) return changed;
         var here = _members.Where(m => m.Status != SyncMemberStatus.Away).ToList();
-        if (here.Count == 0)
-        {
-            // Nobody is left to hear it.
-            (_positionMs, _phase, _at) = (Math.Max(0, Live(now())), SyncPhases.Paused, null);
-            _rev++;
-            return true;
-        }
+        // All of them lost the hub (it can be the hub's own network): they play on by the timeline they know, so it runs on
+        // here too, until they are back or were away for too long (KeepAwayMs).
+        if (here.Count == 0) return changed;
         if (here.All(m => m.Status == SyncMemberStatus.Cannot))
         {
             if (_skips < MaxSkips && _repeat != "one" && NextIndex() is { } next && next != _index)
