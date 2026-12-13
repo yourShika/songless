@@ -40,3 +40,7 @@ iOS/project-server.yml
 iOS/xtool.yml
 iOS/.bsp/
 build/
+
+# Android app
+android/**/bin/
+android/**/obj/

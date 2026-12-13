@@ -1,0 +1,390 @@
+using OpenMusic.Core;
+using OpenMusic.Core.Library;
+using OpenMusic.Core.Mock;
+using OpenMusic.Core.Support;
+using OpenMusic.Providers.YouTube;
+
+namespace Songless.Mobile.App;
+
+public sealed partial class AppModel
+{
+    // MARK: What was loaded (pages open at once when they come back)
+
+    private readonly Dictionary<string, (object Value, DateTime At)> _cache = [];
+
+    public T? Cached<T>(string key) where T : class => _cache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(30) ? hit.Value as T : null;
+
+    public async Task<T> CachedAsync<T>(string key, Func<Task<T>> load, bool force = false) where T : class
+    {
+        if (!force && Cached<T>(key) is { } hit) return hit;
+        var value = await load();
+        _cache[key] = (value, DateTime.UtcNow);
+        if (_cache.Count > 80) _cache.Remove(_cache.MinBy(p => p.Value.At).Key);
+        return value;
+    }
+
+    public void Forget(string prefix)
+    {
+        foreach (var key in _cache.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) _cache.Remove(key);
+    }
+
+    /// <summary>The services' shelves one after another; one service failing leaves the others'.</summary>
+    public async Task<IReadOnlyList<(ProviderId Service, Shelf Shelf)>> ShelvesAsync(ProviderCapabilities what)
+    {
+        await ReadyAsync();
+        var tasks = BrowseProviders(what).Select(p => (p.Id, Task: what == ProviderCapabilities.Home ? p.HomeAsync() : p.ExploreAsync())).ToList();
+        var shelves = new List<(ProviderId, Shelf)>();
+        Exception? first = null;
+        foreach (var (id, task) in tasks)
+        {
+            try { shelves.AddRange((await task).Where(s => s.Items.Count > 0).Select(s => (id, s))); }
+            catch (Exception e) { first ??= e; Log.Error("shelves " + id.RawValue(), e); }
+        }
+        if (shelves.Count == 0 && first is not null) throw first;
+        return shelves;
+    }
+
+    // MARK: Playing
+
+    /// <summary>Plays a list; Now Playing stays where it is, as on the iPhone: the mini player shows it.</summary>
+    public void Play(IReadOnlyList<Track> tracks, PlaybackContext? context, int? startAt = null, bool? shuffled = null)
+    {
+        if (tracks.Count == 0) return;
+        if (startAt is { } i && !tracks[i].IsPlayable)
+        {
+            Show(L.F("%@ isn't available.", tracks[i].DisplayTitle), "nosign");
+            return;
+        }
+        Player.Play(tracks, startAt, shuffled, context);
+    }
+
+    public void Play(Mix mix, int? startAt = null, bool? shuffled = null) => Play(mix.Tracks, mix.Context, startAt, shuffled);
+
+    /// <summary>Plays a playlist from its loaded songs and brings the later ones after them.</summary>
+    public async void PlayPlaylist(PlaylistDetail detail, int? startAt = null, bool? shuffled = null)
+    {
+        Play(detail.Tracks, PlaybackContext.ForPlaylist(detail.Playlist), startAt, shuffled);
+        await AppendPagesAsync(detail);
+    }
+
+    private async Task AppendPagesAsync(PlaylistDetail detail)
+    {
+        var (next, generation) = (detail.Continuation, Player.ListGeneration);
+        if (Provider(detail.Playlist.Provider) is not { } provider) return;
+        for (var page = 0; next is not null && page < 60; page++)
+        {
+            try
+            {
+                var more = await provider.PlaylistTracksAsync(next);
+                if (!Player.Append(more.Items, generation, PlaybackContext.ForPlaylist(detail.Playlist))) return;
+                next = more.Continuation == next ? null : more.Continuation;
+            }
+            catch (Exception e)
+            {
+                Log.Error("playlist pages", e);
+                return;
+            }
+        }
+    }
+
+    public async void Play(MediaItem item, bool shuffled = false)
+    {
+        if (item is MediaItem.TrackItem t) { Play([t.Track], null); return; }
+        var ticket = Player.BeginStart();
+        try
+        {
+            var (tracks, context) = await TracksAsync(item);
+            if (!Player.IsLatestStart(ticket)) return;
+            Play(tracks, context, shuffled: shuffled ? true : null);
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    /// <summary>The songs a card stands for, as far as one request brings them.</summary>
+    public async Task<(IReadOnlyList<Track> Tracks, PlaybackContext? Context)> TracksAsync(MediaItem item)
+    {
+        var provider = Provider(item.Provider) ?? throw ProviderException.NotFound();
+        switch (item)
+        {
+            case MediaItem.TrackItem t: return ([t.Track], null);
+            case MediaItem.AlbumItem a:
+                var album = await CachedAsync("album:" + a.Album.Id, () => provider.AlbumAsync(a.Album.ProviderID));
+                return (album.Tracks, PlaybackContext.ForAlbum(album.Album));
+            case MediaItem.PlaylistItem p:
+                var playlist = await CachedAsync("playlist:" + p.Playlist.Id, () => provider.PlaylistAsync(p.Playlist.ProviderID));
+                return (playlist.Tracks, PlaybackContext.ForPlaylist(playlist.Playlist));
+            case MediaItem.ArtistItem a:
+                var artist = await CachedAsync("artist:" + a.Artist.Id, () => provider.ArtistAsync(a.Artist.ProviderID));
+                return (artist.TopTracks, PlaybackContext.ForArtist(artist.Artist));
+            default: throw ProviderException.NotFound();
+        }
+    }
+
+    public async void PlayNext(MediaItem item) => await QueueAsync(item, tracks => Player.PlayNext(tracks), "Playing Next", "text.line.first.and.arrowtriangle.forward");
+    public async void AddToQueue(MediaItem item) => await QueueAsync(item, tracks => Player.AddToQueue(tracks), "Added to Queue", "text.append");
+
+    private async Task QueueAsync(MediaItem item, Func<IReadOnlyList<Track>, IReadOnlyList<Guid>> add, string said, string symbol)
+    {
+        try
+        {
+            var (tracks, _) = await TracksAsync(item);
+            if (tracks.Count == 0) return;
+            var added = add(tracks);
+            Show(L.T(said), symbol, () => Player.Unqueue(added));
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    public async void StartRadio(Track seed)
+    {
+        try { await Player.PlayRadioAsync(seed); } catch (Exception e) { Report(e); }
+    }
+
+    public async void StartRadio(string seedId, ProviderId provider, string title)
+    {
+        try { await Player.PlayRadioAsync(seedId, provider, title); } catch (Exception e) { Report(e); }
+    }
+
+    /// <summary>A Spotify song, or a SoundCloud preview, from YouTube Music instead: matched by title, artist and length.</summary>
+    private async Task<Track?> StandInAsync(Track track, Exception error)
+    {
+        if (track.Provider == ProviderId.YouTubeMusic || !Settings.YouTubeStandIn) return null;
+        if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
+        if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true);
+        var results = await Provider(ProviderId.YouTubeMusic)!.SearchAsync($"{track.Artists.FirstOrDefault()?.Name} {track.Title}", SearchScope.Songs);
+        return SongMatcher.Best(results.Tracks, track, 10, minimum: 4) is not { } hit ? null : hit with
+        {
+            Title = track.Title, Artwork = track.Artwork ?? hit.Artwork,
+            Extra = new Dictionary<string, string>(hit.Extra) { ["substituteFor"] = track.Id, ["substituteFrom"] = track.Provider.RawValue() },
+        };
+    }
+
+    // MARK: Likes
+
+    private readonly Dictionary<string, bool> _likes = [];
+
+    /// <summary>The song a heart stands for: a stand-in's is its original.</summary>
+    private static string LikeKey(Track track) => SongKey.Of(track);
+
+    public bool IsLiked(Track track) => _likes.GetValueOrDefault(LikeKey(track));
+
+    public bool CanLike(Track track) => ProviderOfLike(track) is { IsSignedIn: true } p && p.Capabilities.HasFlag(ProviderCapabilities.Like);
+
+    private IMusicProvider? ProviderOfLike(Track track)
+    {
+        var key = LikeKey(track);
+        return ProviderIdExtensions.Parse(key[..Math.Max(0, key.IndexOf(':'))]) is { } id ? Provider(id) : null;
+    }
+
+    private static Track Original(Track track)
+    {
+        var key = LikeKey(track);
+        if (key == track.Id || key.IndexOf(':') is not (> 0 and var colon) || ProviderIdExtensions.Parse(key[..colon]) is not { } id) return track;
+        return track with { Provider = id, ProviderID = key[(colon + 1)..] };
+    }
+
+    public async Task CheckLikedAsync(Track track)
+    {
+        if (_likes.ContainsKey(LikeKey(track)) || !CanLike(track)) return;
+        try
+        {
+            var liked = await ProviderOfLike(track)!.IsLikedAsync(Original(track));
+            _likes[LikeKey(track)] = liked;
+            LikeChanged?.Invoke(track.Id);
+        }
+        catch (Exception e) when (e is ProviderException or HttpRequestException or OperationCanceledException) { }
+    }
+
+    public async void ToggleLike(Track track)
+    {
+        if (!CanLike(track))
+        {
+            Show(L.F("Sign in to %@ to like songs.", track.Provider.DisplayName()), "person.crop.circle");
+            return;
+        }
+        var key = LikeKey(track);
+        var liked = !IsLiked(track);
+        _likes[key] = liked;
+        LikeChanged?.Invoke(track.Id);
+        Haptics.Impact();
+        try
+        {
+            await ProviderOfLike(track)!.SetLikedAsync(Original(track), liked);
+            Forget("library:");
+        }
+        catch (Exception e)
+        {
+            _likes[key] = !liked;
+            LikeChanged?.Invoke(track.Id);
+            Report(e);
+        }
+    }
+
+    /// <summary>Kept for this run: what was added to or taken from the library here.</summary>
+    private readonly Dictionary<string, bool> _saved = [];
+    public bool? IsSaved(MediaItem item) => _saved.TryGetValue(item.Id, out var saved) ? saved : null;
+
+    public async void SetSaved(MediaItem item, bool saved)
+    {
+        try
+        {
+            await (Provider(item.Provider) ?? throw ProviderException.NotFound()).SetSavedAsync(item, saved);
+            _saved[item.Id] = saved;
+            Forget("library:");
+            Show(L.T(saved ? "Added to Library" : "Removed from Library"), saved ? "checkmark.circle.fill" : "minus.circle.fill");
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    // MARK: Own playlists
+
+    public void CreateMix(string title, IReadOnlyList<Track> tracks)
+    {
+        var mix = Mixes.Create(title, tracks);
+        Show(L.F("Saved as %@", mix.Title), "text.badge.plus");
+    }
+
+    public async void AddToMix(MediaItem item, Mix mix)
+    {
+        try
+        {
+            var (tracks, _) = await TracksAsync(item);
+            var added = Mixes.Add(tracks, mix.Id);
+            Show(added == 0 ? L.F("Already in %@", mix.Title) : L.F("Added to %@", mix.Title), "text.badge.plus");
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    public async void AddToPlaylist(MediaItem item, Playlist playlist)
+    {
+        try
+        {
+            var (tracks, _) = await TracksAsync(item);
+            await Provider(playlist.Provider)!.AddAsync(tracks, playlist.ProviderID);
+            Forget("playlist:" + playlist.Id);
+            Show(L.F("Added to %@", playlist.Title), "text.badge.plus");
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    /// <summary>The listener's playlists on the services that take songs.</summary>
+    public async Task<IReadOnlyList<Playlist>> EditablePlaylistsAsync()
+    {
+        var found = new List<Playlist>();
+        foreach (var provider in LibraryProviders.Where(p => p.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing)))
+        {
+            try
+            {
+                var page = await CachedAsync($"library:playlists:{provider.Id.RawValue()}", () => provider.LibraryAsync(LibraryKind.Playlists, null));
+                found.AddRange(page.Items.OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist).Where(p => p.IsEditable && !p.IsLikedSongs));
+            }
+            catch (Exception e) { Log.Error("editable playlists", e); }
+        }
+        return found;
+    }
+
+    // MARK: Search
+
+    public void RememberSearch(string query)
+    {
+        var list = Settings.RecentSearches;
+        list.RemoveAll(q => string.Equals(q, query, StringComparison.OrdinalIgnoreCase));
+        list.Insert(0, query);
+        if (list.Count > 12) list.RemoveRange(12, list.Count - 12);
+        Settings.Save();
+    }
+
+    /// <summary>Every service searched at once. The results take turns, so no service hides the others.</summary>
+    public async Task<SearchResults> SearchAsync(string query, SearchScope scope)
+    {
+        await ReadyAsync();
+        return await CachedAsync($"search:{scope}:{query.ToLowerInvariant()}", async () =>
+        {
+            var tasks = BrowseProviders(ProviderCapabilities.Search).Select(p => p.SearchAsync(query, scope)).ToList();
+            var all = new List<SearchResults>();
+            Exception? first = null;
+            foreach (var task in tasks)
+            {
+                try { all.Add(await task); } catch (Exception e) { first ??= e; Log.Error("search", e); }
+            }
+            if (all.Count == 0 && first is not null) throw first;
+            return new SearchResults
+            {
+                Top = all.Select(r => r.Top).FirstOrDefault(t => t is not null),
+                Tracks = Turns(all.Select(r => r.Tracks)), Albums = Turns(all.Select(r => r.Albums)),
+                Artists = Turns(all.Select(r => r.Artists)), Playlists = Turns(all.Select(r => r.Playlists)),
+            };
+        });
+    }
+
+    private static List<T> Turns<T>(IEnumerable<IReadOnlyList<T>> lists)
+    {
+        var all = lists.ToList();
+        var found = new List<T>();
+        for (var i = 0; i < all.Max(l => l.Count); i++)
+            foreach (var list in all)
+                if (i < list.Count) found.Add(list[i]);
+        return found;
+    }
+
+    public async Task<SearchSuggestions> SuggestionsAsync(string query)
+    {
+        try
+        {
+            return await BrowseProviders(ProviderCapabilities.Search).First().RichSearchSuggestionsAsync(query);
+        }
+        catch (Exception e) when (e is ProviderException or HttpRequestException or OperationCanceledException)
+        {
+            return SearchSuggestions.Empty;
+        }
+    }
+
+    // MARK: Demo
+
+    private void SeedDemo()
+    {
+        var mocks = Providers.OfType<MockProvider>().ToList();
+        mocks.First(p => p.Id == ProviderId.Spotify).MirrorArtists(mocks[0], "Olivia Rodrigo", "Taylor Swift");
+        mocks[0].MirrorArtists(mocks.First(p => p.Id == ProviderId.Spotify), "Kendrick Lamar");
+        var own = mocks[0].SampleTracks(24);
+        var other = mocks[1].SampleTracks(24);
+        var mixed = own.Select((t, i) => i % 4 == 1 && i < other.Count ? other[i] : t).ToList();
+        var now = DateTimeOffset.UtcNow;
+        Mixes.Seed([
+            new Mix { Id = Guid.Parse("6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162"), Title = "Late Night Drive", Tracks = [.. mixed.Take(12)], Created = now.AddDays(-12), Updated = now.AddHours(-3) },
+            new Mix { Id = Guid.Parse("0C9B8A7F-6E5D-4C3B-2A19-08F7E6D5C4B3"), Title = "Sunday Morning", Tracks = [.. mixed.Skip(12).Take(9)], Created = now.AddDays(-30), Updated = now.AddDays(-2) },
+        ]);
+        var random = new Random(26);
+        var songs = mocks.SelectMany(p => p.SampleTracks(30)).ToList();
+        int[] hours = [7, 8, 12, 13, 17, 18, 19, 20, 21, 21, 22, 22, 23, 23, 0];
+        var plays = new List<PlayLog.Play>();
+        for (var day = 400; day >= 0; day--)
+        {
+            if (random.NextDouble() < 0.18) continue;
+            var count = day == 0 ? 6 : 2 + random.Next(9);
+            for (var i = 0; i < count; i++)
+            {
+                var track = songs[Math.Min((int)(Math.Pow(random.NextDouble(), 2.2) * songs.Count), songs.Count - 1)];
+                var at = new DateTimeOffset(DateTime.Today.AddDays(-day).AddHours(hours[random.Next(hours.Length)]).AddMinutes(random.Next(60)));
+                if (at < DateTimeOffset.Now) plays.Add(new PlayLog.Play { Track = track, At = at, Seconds = Math.Min(600, track.Duration ?? 180) });
+            }
+        }
+        PlayLog.MergeRemote(plays.OrderBy(p => p.At));
+        Player.MergeHistory(plays.OrderByDescending(p => p.At).Take(60).Select(p => new PlayedTrack(p.Track, p.At)));
+    }
+}

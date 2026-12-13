@@ -1,0 +1,90 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Avalonia.Threading;
+
+namespace Songless.Mobile.App;
+
+/// <summary>What the listener set, in settings.json. Changes are written a moment later, together.</summary>
+public sealed class MobileSettings
+{
+    public string Language { get; set; } = "system";
+    /// <summary>"system", "light" or "dark".</summary>
+    public string Theme { get; set; } = "system";
+    /// <summary>The iPhone's accent names: "songless", "song", a color name.</summary>
+    public string Accent { get; set; } = "songless";
+    public bool Autoplay { get; set; } = true;
+    public bool Normalize { get; set; } = true;
+    public double Crossfade { get; set; }
+    public bool CleanTitles { get; set; } = true;
+    public bool SongColoredProgress { get; set; } = true;
+    public string LyricsStyle { get; set; } = "classic";
+    public bool KeepLyrics { get; set; } = true;
+    public bool KeepScreenOnWithLyrics { get; set; } = true;
+    public bool YouTubeStandIn { get; set; } = true;
+    /// <summary>"youtube" plays Spotify songs from YouTube Music; "connect" asks the Spotify app.</summary>
+    public string SpotifyPlayback { get; set; } = "youtube";
+    public string? SpotifyClientId { get; set; }
+    public bool HighQuality { get; set; } = true;
+    public string SearchService { get; set; } = "youtubeMusic";
+    public List<string> RecentSearches { get; set; } = [];
+    public Dictionary<string, int> LyricsOffsets { get; set; } = [];
+    public bool WelcomeDone { get; set; }
+
+    private string? _path;
+    private DispatcherTimer? _save;
+
+    [JsonIgnore] public Action? Changed { get; set; }
+
+    public static MobileSettings Load(string? path)
+    {
+        MobileSettings? found = null;
+        try
+        {
+            if (path is not null && File.Exists(path)) found = JsonSerializer.Deserialize(File.ReadAllText(path), MobileJson.Default.MobileSettings);
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Log.Error("settings", e);
+        }
+        found ??= new MobileSettings();
+        found._path = path;
+        return found;
+    }
+
+    public void Save()
+    {
+        Changed?.Invoke();
+        if (_path is null) return;
+        _save ??= new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Background, (_, _) => Flush());
+        _save.Stop();
+        _save.Start();
+    }
+
+    public void Flush()
+    {
+        _save?.Stop();
+        if (_path is null) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            File.WriteAllText(_path + ".tmp", JsonSerializer.Serialize(this, MobileJson.Default.MobileSettings));
+            File.Move(_path + ".tmp", _path, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("settings", e);
+        }
+    }
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(MobileSettings))]
+internal sealed partial class MobileJson : JsonSerializerContext;
+
+/// <summary>Notes for finding faults, never with anything from an account.</summary>
+public static class Log
+{
+    public static Action<string> Sink { get; set; } = _ => { };
+    public static void Info(string text) => Sink(text);
+    public static void Error(string where, Exception e) => Sink($"{where}: {e.GetType().Name}: {e.Message}");
+}

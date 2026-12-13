@@ -1,0 +1,302 @@
+using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using OpenMusic.Core;
+using OpenMusic.Core.Library;
+using OpenMusic.Core.Mock;
+using OpenMusic.Core.Support;
+using OpenMusic.Providers.SoundCloud;
+using OpenMusic.Providers.Spotify;
+using OpenMusic.Providers.YouTube;
+using OpenMusic.Providers.YouTube.Auth;
+
+namespace Songless.Mobile.App;
+
+public enum AppTab { Home, Library, History, Search }
+
+public sealed record Toast(string Text, string Symbol, Action? Undo = null);
+
+/// <summary>The app's long-lived objects and what its pages ask for (AppModel.swift): the services, the player, the
+/// listener's own playlists and plays, where each tab is, and what a tap does. Everything on the UI thread.</summary>
+public sealed partial class AppModel
+{
+    public static AppModel Current { get; private set; } = null!;
+
+    public bool IsDemo { get; }
+    public MobileSettings Settings { get; }
+    public IReadOnlyList<IMusicProvider> Providers { get; }
+    public PlayerController Player { get; } = new();
+    public MixStore Mixes { get; }
+    public PlayLog PlayLog { get; }
+    public PrivateSession Private { get; }
+    public LyricsCenter Lyrics { get; }
+    public QueuePersistence? Persistence { get; }
+    public YouTubeMusicProvider? YouTube { get; }
+    public SoundCloudProvider? SoundCloud { get; }
+    public SpotifyProvider? Spotify { get; }
+    public IPlaybackEngine Engine { get; private set; }
+
+    public event Action<Toast>? ToastShown;
+    /// <summary>Signed in, out, or another account: pages showing a service's content load again.</summary>
+    public event Action? SessionChanged;
+    /// <summary>A heart changed, or is known now: the song's id.</summary>
+    public event Action<string>? LikeChanged;
+
+    public AppModel(bool demo, string? dataDirectory = null, MockDataset dataset = MockDataset.Demo)
+    {
+        Current = this;
+        IsDemo = demo;
+        var platform = Platform.Current;
+        var data = dataDirectory ?? platform.DataDirectory;
+        Settings = MobileSettings.Load(demo ? null : Path.Combine(data, "settings.json"));
+        L.Apply(Settings.Language);
+        TitleNoise.Enabled = Settings.CleanTitles;
+        var streams = new Streams();
+        if (demo)
+        {
+            Engine = platform.MakeEngine(streams);
+            var youtube = new MockProvider(ProviderId.YouTubeMusic, dataset: dataset, engine: Engine);
+            var spotify = new MockProvider(ProviderId.Spotify, dataset: dataset, engine: Engine);
+            var soundcloud = new MockProvider(ProviderId.SoundCloud, signedIn: false, dataset: dataset, engine: Engine);
+            Providers = [youtube, spotify, soundcloud];
+        }
+        else
+        {
+            ArtworkLoader.Shared.CacheDirectory = Path.Combine(platform.CacheDirectory, "artwork");
+            var secrets = platform.Seal is { } seal && platform.Unseal is { } unseal ? new SecretStore(Path.Combine(data, "secrets"), seal, unseal) : null;
+            IPlaybackEngine? engine = null;
+            YouTube = new YouTubeMusicProvider(new YouTubeMusicProviderOptions
+            {
+                Store = secrets is null ? new MemoryCredentialStore() : new ProtectedFileCredentialStore(Path.Combine(data, "secrets"), secrets),
+                PlaybackEngineFactory = resolver => engine = platform.MakeEngine(streams.With(ProviderId.YouTubeMusic, resolver)),
+                ClearWebSignIn = () => platform.ClearWebSignInAsync(ProviderId.YouTubeMusic),
+            });
+            Engine = engine!;
+            YouTube.Log = Log.Info;
+            SoundCloud = new SoundCloudProvider(new SoundCloudProviderOptions
+            {
+                Store = secrets is null ? null : new SoundCloudSecrets(secrets),
+                PlaybackEngineFactory = resolver => { streams.With(ProviderId.SoundCloud, resolver); return Engine; },
+                ClearWebSignIn = () => platform.ClearWebSignInAsync(ProviderId.SoundCloud),
+                Log = Log.Info,
+            });
+            Spotify = new SpotifyProvider(new SpotifyProviderOptions
+            {
+                Store = secrets is null ? null : new SpotifySecrets(secrets),
+                UseConnect = () => Settings.SpotifyPlayback != "youtube",
+                Log = Log.Info,
+            });
+            Providers = [YouTube, Spotify, SoundCloud];
+        }
+        foreach (var provider in Providers) Player.Register(provider);
+        Player.Substitute = StandInAsync;
+        Player.StandInAhead = (next, _) => next.Provider == ProviderId.Spotify && Settings.SpotifyPlayback == "youtube"
+            ? StandInAsync(next, ProviderException.Unplayable("plays from YouTube Music")) : Task.FromResult<Track?>(null);
+        Player.OnLoadFailure = failure =>
+        {
+            Log.Info($"couldn't play a song from {failure.Track.Provider.RawValue()}: {failure.Message}");
+            Show(L.F("%@ isn't available.", failure.Track.DisplayTitle), "nosign");
+        };
+        Player.Autoplay = Settings.Autoplay;
+        Player.NormalizationEnabled = Settings.Normalize;
+        Player.CrossfadeDuration = Settings.Crossfade;
+
+        Mixes = new MixStore(demo ? null : Path.Combine(data, "mixes.json"));
+        PlayLog = new PlayLog(demo ? null : Path.Combine(data, "play-log.json"), TimeSpan.FromSeconds(2));
+        Player.OnTrackPlayed = PlayLog.Record;
+        Player.OnHistoryMerged = PlayLog.Merge;
+        Private = new PrivateSession(demo ? null : Path.Combine(data, "private-session.json"));
+        Player.IsPrivate = Private.IsOn;
+        Private.Changed += () => Player.IsPrivate = Private.IsOn;
+        Lyrics = new LyricsCenter(this, demo ? Path.Combine(data, "lyrics-demo") : Path.Combine(data, "lyrics"));
+        if (demo) SeedDemo();
+        else Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(data, "queue.json")));
+
+        foreach (var provider in Providers)
+        {
+            var known = provider.Session.Identity;
+            provider.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is not (nameof(IMusicProvider.Session) or nameof(IMusicProvider.AuthStatus)) || provider.Session.Identity == known) return;
+                known = provider.Session.Identity;
+                _likes.Clear();
+                _cache.Clear();
+                SessionChanged?.Invoke();
+            };
+        }
+        Player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlayerController.Autoplay) && Settings.Autoplay != Player.Autoplay)
+            {
+                Settings.Autoplay = Player.Autoplay;
+                Settings.Save();
+            }
+            if (e.PropertyName == nameof(PlayerController.Current) && Player.Current is { } now)
+            {
+                _ = CheckLikedAsync(now);
+                FollowSongColor(now);
+            }
+        };
+    }
+
+    private Task? _restoring;
+
+    /// <summary>The saved sign-ins and the last queue; pages wait for the sign-ins, so Home loads for the right accounts.</summary>
+    public Task ReadyAsync() => _restoring ??= RestoreAsync();
+
+    private async Task RestoreAsync()
+    {
+        if (Persistence is { } queue)
+        {
+            try { await queue.RestoreAsync(); } catch (Exception e) { Log.Error("queue", e); }
+            queue.Start();
+        }
+        await Task.WhenAll(Providers.Select(async p =>
+        {
+            try { await p.RestoreSessionAsync(); } catch (Exception e) { Log.Error("restore " + p.Id.RawValue(), e); }
+        }));
+        if (!IsDemo) _ = Task.Run(ArtworkLoader.Shared.Trim);
+    }
+
+    /// <summary>The app goes to the background, or ends: nothing is lost.</summary>
+    public void Flush()
+    {
+        Settings.Flush();
+        PlayLog.Flush();
+        Persistence?.FlushSynchronously();
+    }
+
+    // MARK: Services
+
+    public IMusicProvider? Provider(ProviderId id) => Providers.FirstOrDefault(p => p.Id == id);
+    public bool Can(ProviderCapabilities what, ProviderId id) => Provider(id)?.Capabilities.HasFlag(what) ?? false;
+    private static bool WorksSignedOut(ProviderId id) => id != ProviderId.Spotify;
+    public IEnumerable<IMusicProvider> BrowseProviders(ProviderCapabilities what) => Providers.Where(p => p.Capabilities.HasFlag(what) && (p.IsSignedIn || WorksSignedOut(p.Id)));
+    public IEnumerable<IMusicProvider> LibraryProviders => Providers.Where(p => p.IsSignedIn && p.Capabilities.HasFlag(ProviderCapabilities.Library));
+
+    // MARK: Navigation
+
+    private AppTab _tab;
+    public AppTab Tab
+    {
+        get => _tab;
+        set
+        {
+            if (_tab == value) { TabAgain?.Invoke(value); return; }
+            _tab = value;
+            TabChanged?.Invoke(value);
+        }
+    }
+
+    public event Action<AppTab>? TabChanged;
+    /// <summary>The tab shown was tapped: back to its first page, then to its top.</summary>
+    public event Action<AppTab>? TabAgain;
+    /// <summary>A page for the current tab; the shell closes what covers it first.</summary>
+    public event Action<Control>? Opened;
+    public event Action<bool>? NowPlayingAsked;
+    public event Action<Control>? SheetAsked;
+
+    public void Open(Control page) => Opened?.Invoke(page);
+    public void ShowNowPlaying(bool on = true) => NowPlayingAsked?.Invoke(on);
+    public void ShowSheet(Control sheet) => SheetAsked?.Invoke(sheet);
+
+    public void Open(MediaItem item)
+    {
+        switch (item)
+        {
+            case MediaItem.AlbumItem a: Open(new Pages.AlbumPage(a.Album)); break;
+            case MediaItem.ArtistItem a: Open(new Pages.ArtistPage(a.Artist)); break;
+            case MediaItem.PlaylistItem p: Open(new Pages.PlaylistPage(p.Playlist)); break;
+            case MediaItem.TrackItem t: Play([t.Track], null); break;
+        }
+    }
+
+    public async void GoToAlbum(Track track)
+    {
+        try
+        {
+            if (track.Album?.Id is null && Provider(track.Provider) is { } provider) track = await provider.LinkedTrackAsync(track);
+        }
+        catch (Exception e) when (e is ProviderException or HttpRequestException) { Log.Error("album link", e); }
+        if (track.Album is not { Id: { } id } album) { Show(L.T("No album for this song"), "square.stack"); return; }
+        Open(new Pages.AlbumPage(new Album { ProviderID = id, Provider = track.Provider, Title = album.Title, Artists = track.Artists, Artwork = track.Artwork }));
+    }
+
+    public async void GoToArtist(Track track)
+    {
+        try
+        {
+            if (track.Artists.All(a => a.Id is null) && Provider(track.Provider) is { } provider) track = await provider.LinkedTrackAsync(track);
+        }
+        catch (Exception e) when (e is ProviderException or HttpRequestException) { Log.Error("artist link", e); }
+        if (track.Artists.FirstOrDefault(a => a.Id is not null) is not { } artist) { Show(L.T("No artist page for this song"), "music.mic"); return; }
+        Open(new Pages.ArtistPage(new Artist { ProviderID = artist.Id!, Provider = track.Provider, Name = artist.Name }));
+    }
+
+    /// <summary>A pasted or shared Spotify, YouTube or SoundCloud link: a song plays, the rest opens.</summary>
+    public async void Open(ServiceLink link)
+    {
+        try
+        {
+            if (link is ServiceLink.Short(var shortened))
+            {
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+                using var answer = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, shortened));
+                if (answer.RequestMessage?.RequestUri is not { } end || ServiceLink.Parse(end) is not { } found || found is ServiceLink.Short)
+                {
+                    Show(L.T("This link doesn't lead to music Songless can open."), "link");
+                    return;
+                }
+                link = found;
+            }
+            switch (link)
+            {
+                case ServiceLink.Item { What: ServiceLink.Kind.Track } t when Provider(t.Service) is { } provider: Play([await provider.TrackAsync(t.Id)], null); break;
+                case ServiceLink.Item { What: ServiceLink.Kind.Album } a: Open(new Pages.AlbumPage(new Album { ProviderID = a.Id, Provider = a.Service, Title = "" })); break;
+                case ServiceLink.Item { What: ServiceLink.Kind.Playlist } p: Open(new Pages.PlaylistPage(new Playlist { ProviderID = p.Id, Provider = p.Service, Title = "" })); break;
+                case ServiceLink.Item { What: ServiceLink.Kind.Artist } a: Open(new Pages.ArtistPage(new Artist { ProviderID = a.Id, Provider = a.Service, Name = "" })); break;
+                case ServiceLink.SoundCloudPage(var url) when SoundCloud is { } soundcloud: Open(await soundcloud.ResolveLinkAsync(url)); break;
+            }
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    // MARK: Telling
+
+    public void Show(string text, string symbol, Action? undo = null) => ToastShown?.Invoke(new Toast(text, symbol, undo));
+
+    public void Report(Exception error)
+    {
+        if (error is OperationCanceledException) return;
+        Log.Error("shown", error);
+        Show(Describe(error), "exclamationmark.triangle");
+    }
+
+    public static string Describe(Exception error) => error switch
+    {
+        ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException => L.T("You're offline. Check your connection and try again."),
+        _ => L.T(error.Message),
+    };
+
+    // MARK: Colors
+
+    private async void FollowSongColor(Track track)
+    {
+        if (Settings.Accent != AccentShades.Automatic) return;
+        var palette = await ArtworkPalette.LoadAsync(track.Artwork);
+        if (Player.Current?.Id == track.Id && Settings.Accent == AccentShades.Automatic) Look.Follow(palette);
+    }
+
+    public void FollowSong() { if (Player.Current is { } now) FollowSongColor(now); }
+
+    public void ApplyLook(bool systemIsDark)
+    {
+        Look.SetDark(Settings.Theme switch { "light" => false, "dark" => true, _ => systemIsDark });
+        Look.SetAccent(Settings.Accent);
+        Platform.Current.SetBars(Look.IsDark);
+        if (Player.Current is { } now) FollowSongColor(now);
+    }
+}

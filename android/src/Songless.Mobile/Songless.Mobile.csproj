@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The phone app's screens, drawn with Avalonia after the iPhone app's SwiftUI views, on the C# core the Windows app
+       uses. Plain net10.0: the Android head (Songless.Android) and the screenshot runner (Songless.Shots) share it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Songless.Mobile</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Simple" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\windows\src\OpenMusic.Core\OpenMusic.Core.csproj" />
+    <ProjectReference Include="..\..\..\windows\src\OpenMusic.Providers.YouTube\OpenMusic.Providers.YouTube.csproj" />
+    <ProjectReference Include="..\..\..\windows\src\OpenMusic.Providers.Spotify\OpenMusic.Providers.Spotify.csproj" />
+    <ProjectReference Include="..\..\..\windows\src\OpenMusic.Providers.SoundCloud\OpenMusic.Providers.SoundCloud.csproj" />
+    <ProjectReference Include="..\..\..\hub\src\Songless.Hub.Client\Songless.Hub.Client.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <!-- The iPhone app's own texts: the same keys, the same translations. -->
+    <EmbeddedResource Include="..\..\..\iOS\OpenMusic\en.lproj\Localizable.strings*" LogicalName="L10n.en.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\iOS\OpenMusic\de.lproj\Localizable.strings*" LogicalName="L10n.de.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\iOS\OpenMusic\pl.lproj\Localizable.strings*" LogicalName="L10n.pl.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Strings\*.strings" LogicalName="L10n.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

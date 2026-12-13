@@ -1,0 +1,576 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using OpenMusic.Core;
+
+namespace Songless.Mobile.PlayerViews;
+
+public enum PlayerMode { Artwork, Lyrics, Queue }
+
+/// <summary>Now Playing (NowPlayingView.swift): the song's colors behind a big cover, the title and the heart, the
+/// scrubber, the transport and the row for lyrics and queue. Comes up out of the mini player and goes back down on a pull.</summary>
+public sealed class NowPlayingView : Panel
+{
+    private const double Side = 24;
+
+    private readonly AppModel _model;
+    private readonly PlayerController _player;
+    private readonly Motion _rise;
+    private readonly Motion _dim;
+    private readonly Motion _swap;
+    private readonly Border _sheet = new() { ClipToBounds = true };
+    private readonly Speed _speed = new();
+    private readonly MeshBackdrop _mesh = new();
+    private readonly Border _veil = new() { Background = Brushes.Black, Opacity = 0, IsHitTestVisible = false };
+    private PlayerMode _mode;
+    private bool _pulling, _built;
+    private double _from;
+    private Action? _room;
+    private Panel _middle = null!;
+    private Control _lyricsButton = null!, _queueButton = null!;
+    private Border _lyricsOn = null!, _queueOn = null!;
+
+    public NowPlayingView(AppModel model)
+    {
+        (_model, _player) = (model, model.Player);
+        IsVisible = false;
+        _rise = new Motion(this, Place);
+        _dim = new Motion(this, v => _veil.Opacity = v);
+        _swap = new Motion(this, v => { if (_middle is not null) _middle.Opacity = v; });
+        Children.Add(_sheet);
+        void Fit() => _room?.Invoke();
+        this.While(() => Shell.Current.SafeAreaChanged += Fit, () => Shell.Current.SafeAreaChanged -= Fit);
+        this.OnPlayer(() =>
+        {
+            if (_player.Current is null && IsShown) Show(false);
+            _mesh.Show(_player.Current?.Artwork);
+        }, nameof(PlayerController.Current));
+    }
+
+    public bool IsShown { get; private set; }
+    public PlayerMode Mode => _mode;
+
+    /// <summary>Out of the mini player, or back into it.</summary>
+    public void Show(bool on)
+    {
+        if (on == IsShown || (on && _player.Current is null)) return;
+        IsShown = on;
+        if (on)
+        {
+            if (!_built) Build();
+            IsVisible = true;
+            _rise.Spring(1, 0.46, 0.94);
+            _model.Lyrics.Changed += LyricsChanged;
+            Platform.Current.SetBars(true);
+        }
+        else
+        {
+            _rise.Spring(0, 0.4, 1, done: () => { if (!IsShown) IsVisible = false; });
+            _model.Lyrics.Changed -= LyricsChanged;
+            Platform.Current.SetBars(Look.IsDark);
+            Platform.Current.KeepScreenOn(false);
+        }
+    }
+
+    /// <summary>For screenshots: there at once.</summary>
+    public void ShowAtOnce(PlayerMode mode)
+    {
+        if (!IsShown) Show(true);
+        _rise.Set(1);
+        Switch(mode);
+        _swap.Set(1);
+        _dim.Set(mode == PlayerMode.Artwork ? 0 : 0.22);
+    }
+
+    private void LyricsChanged(string id) { if (_mode == PlayerMode.Lyrics && id == _player.Current?.Id) Switch(_mode); }
+
+    /// <summary>From lyrics or queue back to the cover first.</summary>
+    public bool Back()
+    {
+        if (_mode == PlayerMode.Artwork) return false;
+        Switch(PlayerMode.Artwork);
+        return true;
+    }
+
+    public void Reload()
+    {
+        if (_built) Build();
+    }
+
+    private void Place(double v)
+    {
+        var tall = Math.Max(1, Bounds.Height);
+        _sheet.RenderTransform = new TranslateTransform(0, (1 - v) * tall);
+        var round = v >= 0.999 ? 0 : 38 * Math.Min(1, (1 - v) * 12);
+        _sheet.CornerRadius = new CornerRadius(round, round, 0, 0);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        var size = base.ArrangeOverride(final);
+        if (!_rise.IsRunning) Place(_rise.Value);
+        return size;
+    }
+
+    // MARK: Pulling down
+
+    private void Pull(Control handle)
+    {
+        handle.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            (_pulling, _from) = (false, e.GetPosition(this).Y);
+            _speed.Start(_from);
+            _down = true;
+        }, RoutingStrategies.Tunnel);
+        handle.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (!_down) return;
+            var y = e.GetPosition(this).Y;
+            _speed.Add(y);
+            if (!_pulling && y - _from > 14) { _pulling = true; _from = y; e.Pointer.Capture(handle); }
+            if (_pulling) { _rise.Set(1 - Math.Max(0, y - _from) / Math.Max(1, Bounds.Height)); e.Handled = true; }
+        }, RoutingStrategies.Tunnel);
+        handle.AddHandler(PointerReleasedEvent, (_, _) => Let(), RoutingStrategies.Tunnel, handledEventsToo: true);
+        handle.PointerCaptureLost += (_, _) => Let();
+    }
+
+    private bool _down;
+
+    private void Let()
+    {
+        _down = false;
+        if (!_pulling) return;
+        _pulling = false;
+        if (_speed.Value > 650 || _rise.Value < 0.72) Show(false);
+        else _rise.Spring(1, 0.36, 0.86);
+    }
+
+    // MARK: Building
+
+    private static IBrush Quiet => Look.White(0.65);
+
+    private void Build()
+    {
+        _built = true;
+        var shade = new Border
+        {
+            IsHitTestVisible = false,
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                GradientStops = { new(Colors.Black.Fade(0), 0), new(Colors.Black.Fade(0.25), 0.45), new(Colors.Black.Fade(0.62), 1) },
+            },
+        };
+        _middle = new Panel();
+        var top = TopBar();
+        var column = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Children = { top, _middle, Bottom() } };
+        Grid.SetRow(_middle, 1);
+        Grid.SetRow(column.Children[2], 2);
+        void Room() => column.Margin = new Thickness(0, Shell.Current.Safe.Top + 6, 0, Math.Max(Shell.Current.Safe.Bottom, 14) + 2);
+        (_mesh.Parent as Panel)?.Children.Remove(_mesh);
+        (_veil.Parent as Panel)?.Children.Remove(_veil);
+        _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, shade, _veil, column } };
+        _room = Room;
+        Room();
+        Pull(top);
+        Switch(_mode);
+    }
+
+    private Control TopBar()
+    {
+        var kind = Ui.Text("", Style.Caption2, Look.White(0.6), FontWeight.Bold).Centered();
+        kind.LetterSpacing = 1.4;
+        var source = Ui.Text("", Style.Footnote, Brushes.White, FontWeight.Bold).Centered();
+        source.MaxWidth = 230;
+        Control words = Ui.Column(1, kind, source).Center();
+        words.OnPlayer(() =>
+        {
+            var context = _player.CurrentContext;
+            kind.Text = L.T(context is null or { Kind: PlaybackContextKind.Autoplay } ? "NOW PLAYING" : "PLAYING FROM");
+            var said = context switch { null => "", { Kind: PlaybackContextKind.Autoplay } => L.T("Autoplay"), { Kind: PlaybackContextKind.Search, Title: var title } => L.F("Search: %@", title), { Title: var title } => title };
+            source.Text = said;
+            source.IsVisible = said.Length > 0;
+        }, nameof(PlayerController.Current), nameof(PlayerController.CurrentContext));
+        return new Panel
+        {
+            Height = 44, Margin = new Thickness(14, 0),
+            Children =
+            {
+                Ui.IconButton("chevron.down", 24, () => Show(false), Brushes.White, 48, L.T("Close")).At(HorizontalAlignment.Left),
+                words,
+                Button("ellipsis", 24, from => { if (_player.Current is { } t) SongMenu(from, t); }, L.T("More")).At(HorizontalAlignment.Right),
+            },
+        };
+    }
+
+    private static Press Button(string icon, double size, Action<Control> tapped, string name)
+    {
+        Press? press = null;
+        press = new Press { Shrink = 0.84, Width = 48, Height = 48, Child = Ui.Icon(icon, size, Brushes.White).Center(), OnTap = () => tapped(press!) };
+        return press.Named(name);
+    }
+
+    private void SongMenu(Control from, Track track)
+    {
+        var lines = Menus.For(MediaItem.Of(track)).ToList();
+        lines.Add(MenuLine.Gap);
+        lines.Add(new(L.T("Sleep Timer"), "moon.zzz", More: () => Task.FromResult<IReadOnlyList<MenuLine>>(
+        [
+            new(L.T("Off"), null, _player.CancelSleepTimer, Checked: _player.SleepTimer == SleepTimer.Off),
+            .. new[] { 5, 15, 30, 45, 60 }.Select(m => new MenuLine(L.F("%lld min", m), null, () => { _player.SetSleepTimer(m); _model.Show(L.F("Stops in %lld min", m), "moon.zzz"); })),
+            new(L.T("End of Song"), null, _player.SetSleepTimerEndOfTrack, Checked: _player.SleepTimer == SleepTimer.EndOfTrack),
+        ])));
+        Menus.Show(from, lines, dark: true);
+    }
+
+    // MARK: Modes
+
+    private void Switch(PlayerMode mode)
+    {
+        var changed = mode != _mode;
+        _mode = mode;
+        _middle.Children.Clear();
+        _middle.Children.Add(mode switch { PlayerMode.Artwork => ArtworkMode(), PlayerMode.Lyrics => CompactMode(new LyricsView(_model)), _ => CompactMode(new QueueView(_model)) });
+        _lyricsOn.IsVisible = mode == PlayerMode.Lyrics;
+        _queueOn.IsVisible = mode == PlayerMode.Queue;
+        _dim.Ease(mode == PlayerMode.Artwork ? 0 : 0.22, 0.3);
+        Platform.Current.KeepScreenOn(mode == PlayerMode.Lyrics && _model.Settings.KeepScreenOnWithLyrics);
+        if (!changed) return;
+        _swap.Set(0.1);
+        _swap.Ease(1, 0.28);
+    }
+
+    private Control ArtworkMode()
+    {
+        var art = new BigArtwork(_player);
+        Pull(art);
+        var title = Ui.Text("", Style.Title2, Brushes.White, FontWeight.Bold);
+        var artist = Ui.Text("", Style.Body, Quiet, FontWeight.Medium);
+        var heart = HeartButton(24);
+        var row = Ui.Row(10, Ui.Column(2, title, new Press { Child = artist, Shrink = 1, Dim = 0.6, HorizontalAlignment = HorizontalAlignment.Left, OnTap = () => { if (_player.Current is { } t) _model.GoToArtist(t); } }).Grow(), heart);
+        row.Margin = new Thickness(Side, 0, Side - 10, 0);
+        row.OnPlayer(() =>
+        {
+            title.Text = _player.Current?.DisplayTitle;
+            artist.Text = _player.Current?.ArtistLine;
+        }, nameof(PlayerController.Current));
+        var grid = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { art, row } };
+        Grid.SetRow(row, 1);
+        return grid;
+    }
+
+    /// <summary>The song small at the top, the lyrics or the queue below.</summary>
+    private Control CompactMode(Control below)
+    {
+        var art = new ArtworkView(null) { CornerRadius = 8, HasBorder = true, Width = 60, Height = 60 };
+        var title = Ui.Text("", Style.Headline, Brushes.White);
+        var artist = Ui.Text("", Style.Subheadline, Quiet);
+        var row = Ui.Row(12, new Press { Child = art, OnTap = () => Switch(PlayerMode.Artwork) }, Ui.Column(2, title, artist).Grow(), HeartButton(22));
+        row.Margin = new Thickness(Side, 14, Side - 10, 10);
+        row.OnPlayer(() =>
+        {
+            art.Artwork = _player.Current?.Artwork;
+            title.Text = _player.Current?.DisplayTitle;
+            artist.Text = _player.Current?.ArtistLine;
+        }, nameof(PlayerController.Current));
+        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { row, below } };
+        Grid.SetRow(below, 1);
+        return grid;
+    }
+
+    private Control HeartButton(double size)
+    {
+        var icon = Ui.Icon("heart", size, Brushes.White);
+        var press = new Press { Shrink = 0.78, Width = 46, Height = 46, Child = icon.Center(), OnTap = () => { if (_player.Current is { } t) { Haptics.Impact(); _model.ToggleLike(t); } } };
+        press.Named(L.T("Like"));
+        void Now()
+        {
+            if (_player.Current is not { } t) return;
+            press.IsVisible = _model.CanLike(t);
+            var liked = _model.IsLiked(t);
+            icon.Icon = liked ? "heart.fill" : "heart";
+            icon.Foreground = liked ? Look.Solid(Color.Parse("#FF375F")) : Brushes.White;
+        }
+        void Liked(string _) => Now();
+        press.OnPlayer(() => { Now(); if (_player.Current is { } t) _ = _model.CheckLikedAsync(t); }, nameof(PlayerController.Current));
+        press.While(() => _model.LikeChanged += Liked, () => _model.LikeChanged -= Liked);
+        return press;
+    }
+
+    // MARK: Scrubber, transport, bottom row
+
+    private Control Bottom()
+    {
+        var scrubber = new Scrubber(_player) { Margin = new Thickness(Side, 14, Side, 0) };
+        var play = Ui.Icon("play.fill", 32, Brushes.Black);
+        var ring = new LoadingRing { Width = 78, Height = 78, IsVisible = false };
+        var disc = new Press
+        {
+            Shrink = 0.9, Dim = 1, Width = 78, Height = 78, OnTap = () => { Haptics.Impact(); _player.TogglePlayPause(); },
+            Child = Ui.Layers(new Border { Width = 70, Height = 70, CornerRadius = new CornerRadius(35), Background = Brushes.White, Child = play.Center(), BoxShadow = new BoxShadows(new BoxShadow { Blur = 18, OffsetY = 6, Color = Colors.Black.Fade(0.25) }) }.Center(), ring),
+        }.Named(L.T("Play"));
+        disc.OnPlayer(() =>
+        {
+            play.Icon = _player.IsPlaying ? "pause.fill" : "play.fill";
+            ring.IsVisible = _player.State is PlaybackState.Loading or PlaybackState.Buffering && _player.IsPlaying;
+        }, nameof(PlayerController.State), nameof(PlayerController.IsPlaying));
+
+        var shuffle = Toggle("shuffle", L.T("Shuffle"), () => _player.Shuffle = !_player.Shuffle);
+        var repeat = Toggle("repeat", L.T("Repeat"), () => _player.RepeatMode = _player.RepeatMode switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off });
+        var transport = Ui.Row(0, shuffle.View, Ui.Spacer(), Button("backward.fill", 34, _ => { Haptics.Impact(); _player.Previous(); }, L.T("Previous")).Frame(64, 64), Ui.Spacer(), disc, Ui.Spacer(),
+            Button("forward.fill", 34, _ => { Haptics.Impact(); _player.Next(); }, L.T("Next")).Frame(64, 64), Ui.Spacer(), repeat.View);
+        transport.Margin = new Thickness(Side - 10, 12, Side - 10, 0);
+        transport.OnPlayer(() =>
+        {
+            shuffle.Set(_player.Shuffle, "shuffle");
+            repeat.Set(_player.RepeatMode != RepeatMode.Off, _player.RepeatMode == RepeatMode.One ? "repeat.1" : "repeat");
+        }, nameof(PlayerController.Shuffle), nameof(PlayerController.RepeatMode));
+
+        (_lyricsButton, _lyricsOn) = ModeButton("quote.bubble", L.T("Lyrics"), PlayerMode.Lyrics);
+        (_queueButton, _queueOn) = ModeButton("list.bullet", L.T("Queue"), PlayerMode.Queue);
+        var row = Ui.Row(0, Button("hifispeaker", 22, _ => Platform.Current.ShowOutputs(), L.T("Speakers and Devices")), Ui.Spacer(), _lyricsButton, Ui.Spacer(), _queueButton);
+        row.Margin = new Thickness(Side - 4, 16, Side - 4, 0);
+        return Ui.Column(0, scrubber, transport, row);
+    }
+
+    private (Control View, Action<bool, string> Set) Toggle(string symbol, string name, Action tapped)
+    {
+        var icon = Ui.Icon(symbol, 23, Brushes.White);
+        var dot = new Border { Width = 4.5, Height = 4.5, CornerRadius = new CornerRadius(2.25), Background = Look.Accent, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 5) };
+        var press = new Press { Shrink = 0.84, Width = 48, Height = 48, Child = Ui.Layers(icon.Center(), dot), OnTap = () => { Haptics.Selection(); tapped(); } }.Named(name);
+        return (press, (on, which) =>
+        {
+            icon.Icon = which;
+            icon.Foreground = on ? Look.Accent : Look.White(0.75);
+            dot.IsVisible = on;
+        });
+    }
+
+    private (Control, Border) ModeButton(string symbol, string name, PlayerMode mode)
+    {
+        var on = new Border { Width = 42, Height = 36, CornerRadius = new CornerRadius(11), Background = Look.White(0.2), IsVisible = false };
+        return (new Press
+        {
+            Shrink = 0.88, Width = 48, Height = 48, OnTap = () => { Haptics.Selection(); Switch(_mode == mode ? PlayerMode.Artwork : mode); },
+            Child = Ui.Layers(on.Center(), Ui.Icon(symbol, 23, Brushes.White).Center()),
+        }.Named(name), on);
+    }
+}
+
+/// <summary>The cover, as large as it fits; smaller while paused; a swipe brings the next or the last song.</summary>
+public sealed class BigArtwork : Panel
+{
+    private readonly PlayerController _player;
+    private readonly ArtworkView _now = new(null) { CornerRadius = 14, HasBorder = true }, _beside = new(null) { CornerRadius = 14, HasBorder = true, IsVisible = false };
+    private readonly Border _frame;
+    private readonly Motion _slide, _size;
+    private readonly Speed _speed = new();
+    private bool _down, _sliding;
+    private Point _start;
+    private double _side;
+
+    public BigArtwork(PlayerController player)
+    {
+        _player = player;
+        Background = Brushes.Transparent;
+        _frame = new Border { Child = _now, CornerRadius = new CornerRadius(14), BoxShadow = new BoxShadows(new BoxShadow { Blur = 50, OffsetY = 18, Color = Colors.Black.Fade(0.42) }) };
+        _slide = new Motion(this, _ => Place());
+        _size = new Motion(this, _ => Place());
+        _size.Set(1);
+        Children.Add(_beside);
+        Children.Add(_frame);
+        this.OnPlayer(() => { _now.Artwork = player.Current?.Artwork; }, nameof(PlayerController.Current));
+        this.OnPlayer(() =>
+        {
+            var want = player.IsPlaying ? 1 : 0.84;
+            if (Math.Abs(_size.Goal - want) > 0.001) _size.Spring(want, 0.5, 0.72);
+        }, nameof(PlayerController.IsPlaying), nameof(PlayerController.State));
+        PointerPressed += (_, e) => { (_down, _sliding, _start) = (true, false, e.GetPosition(this)); _speed.Start(_start.X); };
+        PointerMoved += Moved;
+        PointerReleased += (_, _) => Let();
+        PointerCaptureLost += (_, _) => Let();
+    }
+
+    private Track? Neighbour(int by)
+    {
+        if (_player.CurrentIndex is not { } i) return null;
+        var at = i + by;
+        return at >= 0 && at < _player.Queue.Count ? _player.Queue[at].Track : null;
+    }
+
+    private void Moved(object? sender, PointerEventArgs e)
+    {
+        if (!_down) return;
+        var d = e.GetPosition(this) - _start;
+        if (!_sliding)
+        {
+            if (Math.Abs(d.X) < 12 || Math.Abs(d.X) < Math.Abs(d.Y)) return;
+            _sliding = true;
+            e.Pointer.Capture(this);
+        }
+        _speed.Add(e.GetPosition(this).X);
+        var beside = Neighbour(d.X < 0 ? 1 : -1);
+        _beside.Artwork = beside?.Artwork;
+        _beside.IsVisible = beside is not null;
+        _slide.Set(beside is null ? d.X * 0.25 : d.X);
+    }
+
+    private void Let()
+    {
+        _down = false;
+        if (!_sliding) return;
+        _sliding = false;
+        var x = _slide.Value;
+        var go = _beside.IsVisible && (Math.Abs(x) > _side * 0.3 || Math.Abs(_speed.Value) > 600 && Math.Sign(_speed.Value) == Math.Sign(x));
+        if (!go) { _slide.Spring(0, 0.35, 0.8, done: () => _beside.IsVisible = false); return; }
+        var next = x < 0;
+        Haptics.Impact();
+        _slide.Spring(next ? -(_side + 40) : _side + 40, 0.3, 1, done: () =>
+        {
+            _now.Artwork = _beside.Artwork;
+            _slide.Set(0);
+            _beside.IsVisible = false;
+            // Back by swipe is always the song before, also late in a song.
+            if (next) _player.Next();
+            else if (_player.CurrentIndex is { } i && i > 0) _player.Jump(_player.Queue[i - 1].Uid);
+        });
+    }
+
+    private void Place()
+    {
+        var x = _slide.Value;
+        _frame.RenderTransform = new TransformGroup { Children = { new ScaleTransform(_size.Value, _size.Value), new TranslateTransform(x, 0) } };
+        _beside.RenderTransform = new TransformGroup { Children = { new ScaleTransform(_size.Value, _size.Value), new TranslateTransform(x + (x < 0 ? 1 : -1) * (_side + 40), 0) } };
+    }
+
+    protected override Size MeasureOverride(Size available)
+    {
+        foreach (var child in Children) child.Measure(available);
+        return new Size(double.IsInfinity(available.Width) ? 300 : available.Width, double.IsInfinity(available.Height) ? 300 : available.Height);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        _side = Math.Max(0, Math.Min(final.Width - 48, final.Height - 40));
+        var box = new Rect((final.Width - _side) / 2, (final.Height - _side) / 2, _side, _side);
+        _frame.Arrange(box);
+        _beside.Arrange(box);
+        Place();
+        return final;
+    }
+}
+
+/// <summary>The line of the song: thicker with a knob while it is dragged, the times below.</summary>
+public sealed class Scrubber : Control
+{
+    private readonly PlayerController _player;
+    private readonly Motion _grow;
+    private double? _drag;
+    private DispatcherTimer? _tick;
+    private ArtworkPalette? _palette;
+
+    public Scrubber(PlayerController player)
+    {
+        _player = player;
+        Height = 46;
+        Cursor = new Cursor(StandardCursorType.Hand);
+        _grow = new Motion(this, _ => InvalidateVisual());
+        this.OnPlayer(InvalidateVisual, nameof(PlayerController.CurrentTime), nameof(PlayerController.Duration), nameof(PlayerController.State));
+        this.OnPlayer(async () => { _palette = await ArtworkPalette.LoadAsync(player.Current?.Artwork); InvalidateVisual(); }, nameof(PlayerController.Current));
+        PointerPressed += (_, e) => { _drag = At(e); e.Pointer.Capture(this); _grow.Spring(1, 0.25, 0.8); e.Handled = true; InvalidateVisual(); };
+        PointerMoved += (_, e) => { if (_drag is null) return; _drag = At(e); InvalidateVisual(); };
+        PointerReleased += (_, _) => Let(true);
+        PointerCaptureLost += (_, _) => Let(false);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => { if (_player.IsPlaying && _drag is null) InvalidateVisual(); });
+        _tick.Start();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _tick?.Stop();
+    }
+
+    private double Length => _player.Duration ?? _player.Current?.Duration ?? 0;
+    private double At(PointerEventArgs e) => Math.Clamp(e.GetPosition(this).X / Math.Max(1, Bounds.Width), 0, 1);
+
+    private void Let(bool take)
+    {
+        if (_drag is not { } at) return;
+        _drag = null;
+        _grow.Spring(0, 0.3, 0.85);
+        if (take && Length > 0) _player.Seek(at * Length);
+        InvalidateVisual();
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+        var length = Length;
+        var seconds = _drag is { } d ? d * length : _player.ExactTime;
+        var part = length > 0 ? Math.Clamp(seconds / length, 0, 1) : 0;
+        var tall = 4 + 2 * _grow.Value;
+        var y = 14.0;
+        var line = new Rect(0, y - tall / 2, Bounds.Width, tall);
+        context.DrawRectangle(Look.White(0.24), null, new RoundedRect(line, tall / 2));
+        IBrush ink = AppModel.Current.Settings.SongColoredProgress && _palette is { IsColorful: true } p ? Look.Solid(p.Accent.Mix(Colors.White, 0.25)) : Brushes.White;
+        context.DrawRectangle(ink, null, new RoundedRect(line.WithWidth(Math.Max(tall, Bounds.Width * part)), tall / 2));
+        var knob = 12 + 4 * _grow.Value;
+        context.DrawEllipse(Brushes.White, null, new Point(Math.Clamp(Bounds.Width * part, knob / 2, Bounds.Width - knob / 2), y), knob / 2, knob / 2);
+        Draw(Ui.Clock(seconds), false);
+        Draw(length > 0 ? "-" + Ui.Clock(Math.Max(0, length - seconds)) : "--:--", true);
+
+        void Draw(string words, bool right)
+        {
+            var text = new FormattedText(words, L.Culture, FlowDirection.LeftToRight, new Typeface("fonts:Inter#Inter", weight: FontWeight.Medium), 12, Look.White(0.6));
+            text.SetFontFeatures([FontFeature.Parse("tnum")]);
+            context.DrawText(text, new Point(right ? Bounds.Width - text.Width : 0, 27));
+        }
+    }
+}
+
+/// <summary>A thin ring running around the play button while a song loads.</summary>
+public sealed class LoadingRing : Control
+{
+    private TimeSpan _now;
+
+    public LoadingRing() => IsHitTestVisible = false;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && IsVisible) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Step);
+    }
+
+    private void Step(TimeSpan now)
+    {
+        if (!IsVisible || TopLevel.GetTopLevel(this) is not { } top) return;
+        _now = now;
+        InvalidateVisual();
+        top.RequestAnimationFrame(Step);
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        var r = Bounds.Width / 2 - 1.5;
+        var center = new Point(Bounds.Width / 2, Bounds.Height / 2);
+        var from = _now.TotalSeconds * 5.2;
+        var arc = new StreamGeometry();
+        using (var pen = arc.Open())
+        {
+            pen.BeginFigure(center + new Point(Math.Cos(from) * r, Math.Sin(from) * r), false);
+            pen.ArcTo(center + new Point(Math.Cos(from + 1.9) * r, Math.Sin(from + 1.9) * r), new Size(r, r), 0, false, SweepDirection.Clockwise);
+            pen.EndFigure(false);
+        }
+        context.DrawGeometry(null, new Pen(Look.White(0.85), 2.5, lineCap: PenLineCap.Round), arc);
+    }
+}

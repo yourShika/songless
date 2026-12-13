@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Android app: hosts the screens of Songless.Mobile and does what only the phone can (sound, media controls,
+       sign-in pages, the key store). Needs the .NET android workload; see android/README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Songless.Droid</RootNamespace>
+    <AssemblyName>Songless.Android</AssemblyName>
+    <ApplicationId>io.github.yourshika.songless</ApplicationId>
+    <ApplicationTitle>Songless</ApplicationTitle>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <EnableDefaultAndroidItems>true</EnableDefaultAndroidItems>
+    <!-- The core reads JSON by reflection in places, so nothing of ours may be trimmed away. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <TrimMode>partial</TrimMode>
+    <!-- Phones; -p:Abi=android-x64 for the emulator on a PC. -->
+    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(Abi)' != ''">$(Abi)</RuntimeIdentifiers>
+  </PropertyGroup>
+  <!-- dotnet build -p:Demo=true: made-up music, no network, installed next to the real app. -->
+  <PropertyGroup Condition="'$(Demo)' == 'true'">
+    <DefineConstants>$(DefineConstants);DEMO</DefineConstants>
+    <ApplicationId>io.github.yourshika.songless.demo</ApplicationId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.11.1" />
+    <!-- SoundCloud and some YouTube songs come as HLS. -->
+    <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer.Hls" Version="1.11.1" />
+    <ProjectReference Include="..\Songless.Mobile\Songless.Mobile.csproj" />
+  </ItemGroup>
+</Project>
