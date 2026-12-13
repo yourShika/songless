@@ -6,42 +6,50 @@ using AndroidX.Media3.ExoPlayer.Source;
 using Avalonia.Threading;
 using OpenMusic.Core;
 using Songless.Mobile.App;
+using Songless.Mobile.Audio;
 using MediaItem = AndroidX.Media3.Common.MediaItem;
 using Track = OpenMusic.Core.Track;
 
 namespace Songless.Droid.Playback;
 
 /// <summary><see cref="IPlaybackEngine"/> on two ExoPlayers that take turns, as the Windows app's MediaPlaybackEngine
-/// does: the next song opens on the other one before this one ends, so it starts without a gap, or fades in over it. The
-/// controller's load of the next song then adopts what already plays. Everything on the UI thread, where ExoPlayer lives
-/// too.</summary>
-public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngine
+/// does: the next song opens on the other one before this one ends, so it starts without a gap, fades in over it, or
+/// (Flow) comes in on the beat. The controller's load of the next song then adopts what already plays. Everything on the
+/// UI thread, where ExoPlayer lives too; the sound itself is <see cref="SongSound"/>'s, on ExoPlayer's threads.</summary>
+public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 {
     private const int Ready = 3, Buffering = 2, Ended = 4; // Player.STATE_*
 
     private readonly Context _context;
     private readonly IStreamResolver _resolver;
     private readonly Deck[] _decks = new Deck[2];
-    private readonly DispatcherTimer _ticker, _fader;
+    private readonly DispatcherTimer _ticker, _fader, _flowTimer;
     private int _active, _generation, _standbyGeneration;
     private Track? _track, _next, _standby, _standbyWanted;
-    private bool _opened, _wants, _standbyReady;
+    private bool _opened, _wants, _ended, _standbyReady;
     private string? _handedOff;
     private double? _pendingSeek;
     private DateTime _standbyRetry;
     private (string Id, DateTime At)? _recovered;
-    private (DateTime Start, double Seconds)? _fade;
+    private Fade? _fade;
     private float _volume = 1;
     private bool _normalize;
+    private SilenceInfo? _silence;
 
     public ExoEngine(Context context, IStreamResolver resolver)
     {
         (_context, _resolver) = (context, resolver);
         for (var i = 0; i < 2; i++) _decks[i] = new Deck(this, context);
-        _ticker = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) => Tick());
-        _ticker.Stop();
-        _fader = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Normal, (_, _) => FadeStep());
-        _fader.Stop();
+        _ticker = Timer(250, Tick);
+        _fader = Timer(33, FadeStep);
+        _flowTimer = Timer(33, FlowStep);
+    }
+
+    private static DispatcherTimer Timer(int ms, Action step)
+    {
+        var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(ms), DispatcherPriority.Normal, (_, _) => step());
+        timer.Stop();
+        return timer;
     }
 
     private Deck Active => _decks[_active];
@@ -56,9 +64,16 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
     public bool NormalizationEnabled { get => _normalize; set { _normalize = value; Level(); } }
     public float Volume { get => _volume; set { _volume = Math.Clamp(value, 0, 1); Level(); } }
 
+    /// <summary>As the listener set it; in sync with other devices every song plays plain.</summary>
+    public CrossfadeStyle Style { get => _inTime ? Plain : _style; set => _style = value; }
+    private static readonly CrossfadeStyle Plain = new();
+    private CrossfadeStyle _style = new();
+    public SilenceMeter? Silence { get; set; }
+
     private void Level()
     {
         if (_fade is null) Active.Player.Volume = LevelOf(Active);
+        if (_flowRun is { Begun: true } run) run.A.Player.Volume = LevelOf(run.A);
     }
 
     private float LevelOf(Deck deck, double fade = 1) => (float)Loudness.PlayerVolume(_volume, deck.LoudnessDb, _normalize, fade);
@@ -84,8 +99,10 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
     {
         var generation = ++_generation;
         _handedOff = null;
+        _timed?.Cancel();
         EndFade();
-        (_opened, _wants, _pendingSeek, _track) = (false, autoplay, null, track);
+        AbortFlow();
+        (_opened, _wants, _ended, _pendingSeek, _track, _pastOwnEnd) = (false, autoplay, false, null, track, false);
         _ticker.Stop();
         Active.Player.PlayWhenReady = false;
 
@@ -119,11 +136,17 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
             }
         }
         Check();
-        if (_pendingSeek is { } moved) startAt = moved;
-        _pendingSeek = null;
-        if (Math.Abs(Active.Seconds - startAt) > 0.3) Active.Player.SeekTo((long)(startAt * 1000));
         Duration = Active.Length ?? track.Duration;
+        _silence = Style.SkipSilence ? Silence?.Cached(track) : null;
+        if (_pendingSeek is { } moved) startAt = moved;
+        // From its start: from where the listener lets it start, or from its first sound.
+        else if (startAt <= 0 && !_inTime) startAt = OwnStart(track, Duration) ?? _silence?.IntroSkip ?? 0;
+        _pendingSeek = null;
+        ApplyTempo(Active, track);
+        if (Math.Abs(Active.Seconds - startAt) > 0.05) Active.SeekTo(startAt);
         _opened = true;
+        NoteOwnEnd(startAt);
+        if (Style.SkipSilence && _silence is null) LateSilence(track, generation, startAt);
         Active.Player.Volume = LevelOf(Active);
         Raise(new PlaybackEvent.Time(startAt, Duration));
         if (_wants) Play();
@@ -143,9 +166,24 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
 
     public void Play()
     {
+        var resuming = !_wants;
         _wants = true;
         // While loading only the wish changes; the load starts it.
         if (!_opened) return;
+        _ended = false;
+        if (_fade is { Outgoing: false } ramp)
+        {
+            // Play during a pause's fade: back up from where the volume is.
+            var from = ramp.Gain;
+            _fade = null;
+            if (Style.FadeOnPause) Ramp(from, 1, 0.4, null);
+            else Level();
+        }
+        else if (Style.FadeOnPause && resuming && _fade is null)
+        {
+            Active.Player.Volume = 0;
+            Ramp(0, 1, 0.4, null);
+        }
         Active.Player.PlayWhenReady = true;
         _ticker.Start();
         Raise(new PlaybackEvent.StateChanged(PlaybackState.Playing));
@@ -153,20 +191,32 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
 
     public void Pause()
     {
+        _timed?.Cancel();
         _wants = false;
         if (!_opened) return;
-        EndFade();
-        Active.Player.PlayWhenReady = false;
+        // A crossfade or transition ends now: the song leaving stops, the new one stays.
+        if (_fade is { Outgoing: true }) EndFade();
+        StopFlowForTransport();
         _ticker.Stop();
         Raise(new PlaybackEvent.Time(CurrentTime, Duration));
         Raise(new PlaybackEvent.StateChanged(PlaybackState.Paused));
+        if (Style.FadeOnPause && Active.Player.PlayWhenReady)
+        {
+            var deck = Active;
+            Ramp(_fade is { Outgoing: false } now ? now.Gain : 1, 0, 0.3, () => { if (deck == Active && !_wants) deck.Player.PlayWhenReady = false; });
+            return;
+        }
+        EndFade();
+        Active.Player.PlayWhenReady = false;
     }
 
     public void Stop()
     {
+        _timed?.Cancel();
         _generation++;
-        (_handedOff, _track, _opened, _wants) = (null, null, false, false);
+        (_handedOff, _track, _opened, _wants, _ended) = (null, null, false, false, false);
         EndFade();
+        AbortFlow();
         DropStandby();
         _ticker.Stop();
         Active.Clear();
@@ -176,9 +226,13 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
     public void Seek(double seconds)
     {
         seconds = Math.Max(0, seconds);
+        _flowEarliest = null;
         if (!_opened) { _pendingSeek = seconds; return; }
-        EndFade();
-        Active.Player.SeekTo((long)(seconds * 1000));
+        _ended = false;
+        NoteOwnEnd(seconds);
+        if (_fade is { Outgoing: true }) EndFade();
+        StopFlowForTransport();
+        Active.SeekTo(seconds);
         Raise(new PlaybackEvent.Time(seconds, Duration));
     }
 
@@ -186,20 +240,66 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
 
     public void PrepareNext(Track? track)
     {
-        if (_next?.Id != track?.Id) DropStandby();
+        if (_next?.Id != track?.Id)
+        {
+            CancelFlowStart();
+            _flowPlanFor = null;
+            if (_flowRun is null) FlowMarker.Clear();
+            DropStandby();
+        }
         _next = track;
         _standbyRetry = default;
+        // Measured ahead, so it starts at its first sound.
+        if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
     }
+
+    /// <summary>The song ends at the end set for it, or where its long quiet ending starts.</summary>
+    private double EndOf(double length) => OwnEnd(length) ?? (Style.SkipSilence && _silence is { } silence ? silence.EndTime(length) ?? length : length);
 
     private void Tick()
     {
         if (!_opened || !_wants) return;
-        Raise(new PlaybackEvent.Time(CurrentTime, Duration));
-        if (Duration is not { } length || _next is not { } next) return;
-        var left = length - CurrentTime;
-        if (left <= Math.Max(30, CrossfadeDuration + 10) && _standbyWanted?.Id != next.Id && _fade is null && DateTime.UtcNow >= _standbyRetry) OpenStandby(next);
-        if (CrossfadeDuration > 0 && left <= CrossfadeDuration && length > CrossfadeDuration * 2 && _fade is null && _standbyReady && _standby?.Id == next.Id)
+        var now = CurrentTime;
+        Raise(new PlaybackEvent.Time(now, Duration));
+        if (Duration is not { } length || _track is not { } current) return;
+        var end = EndOf(length);
+        if (end < length - 0.3 && now >= end && !_ended && _fade is not { Outgoing: true } && _flowRun is null)
+        {
+            Active.Player.PlayWhenReady = false;
+            Over();
+            return;
+        }
+        if (_next is not { } next)
+        {
+            if (_flowRun is null) FlowMarker.Clear();
+            return;
+        }
+        // In seconds of listening.
+        var rate = RateOf(current);
+        var left = (end - now) / rate;
+        EndOnTime(left);
+        if (InTime)
+        {
+            // Open early too, but started with the other devices.
+            OpenStandbyIfDue(next, left, 30);
+            return;
+        }
+        if (FlowTransition(current, next) is { } choice)
+        {
+            FlowTick(current, next, choice, end, left);
+            return;
+        }
+        if (_flowRun is null) FlowMarker.Clear();
+        OpenStandbyIfDue(next, left, OpenLead(Math.Max(30, CrossfadeDuration + 10)));
+        if (left <= CrossfadeDuration && _fade is null && StandbyIs(next) && Style.Blends(current, next, CrossfadeDuration, (end - (OwnStart(current, length) ?? 0)) / rate))
             TakeOver(Math.Max(0.5, left));
+    }
+
+    private bool StandbyIs(Track track) => _standbyReady && _standby?.Id == track.Id;
+
+    private void OpenStandbyIfDue(Track next, double left, double lead)
+    {
+        if (left <= lead && _standbyWanted?.Id != next.Id && _fade is not { Outgoing: true } && _flowRun is null && DateTime.UtcNow >= _standbyRetry) OpenStandby(next);
     }
 
     private async void OpenStandby(Track track)
@@ -211,13 +311,18 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
         {
             for (var fresh = false; ; fresh = true)
             {
-                var stream = await _resolver.ResolveStreamAsync(track, fresh, CancellationToken.None);
+                PlayableStream stream;
+                // In the background: it never takes the one try YouTube gets during a pause.
+                using (YouTubeBotCheck.Background()) stream = await _resolver.ResolveStreamAsync(track, fresh, CancellationToken.None);
                 if (generation != _standbyGeneration) return;
+                if (stream.Duration is { } known) OnDurationResolved?.Invoke(track.Id, known);
                 try { await deck.OpenAsync(stream, track, 0, CancellationToken.None); break; }
                 catch (Exception e) when (!fresh && generation == _standbyGeneration && Refused(stream, e)) { }
             }
             if (generation != _standbyGeneration) return;
             (_standby, _standbyReady) = (track, true);
+            CueStandby();
+            MeasureForFlow(track);
         }
         catch (Exception e)
         {
@@ -236,73 +341,126 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
 
     private void DropStandby()
     {
+        CancelFlowStart();
         var had = _standbyWanted is not null;
         ForgetStandby();
-        if (had && _fade is null) Other.Clear();
+        if (had && _fade is not { Outgoing: true } && _flowRun is null) Other.Clear();
     }
 
-    /// <summary>The next song starts on the other player, over this one's last seconds or right where it ended.</summary>
-    private void TakeOver(double fade)
+    /// <summary>The song opened early becomes the one that plays, on its player.</summary>
+    private void TakeStandby()
     {
         _active = 1 - _active;
-        _track = _standby;
+        _track = _next ?? _standby;
         _handedOff = _track!.Id;
         _next = null;
         ForgetStandby();
+        (_ended, _pastOwnEnd) = (false, false);
         Duration = Active.Length ?? _track.Duration;
-        Active.Player.Volume = LevelOf(Active, fade > 0 ? 0 : 1);
+        _silence = Style.SkipSilence ? Silence?.Cached(_track) : null;
+    }
+
+    /// <summary>The next song starts on the other player, over this one's last seconds or right where it ended.</summary>
+    private void TakeOver(double seconds)
+    {
+        CancelFlowStart();
+        CueStandby();
+        TakeStandby();
+        Active.Player.Volume = LevelOf(Active, seconds > 0 ? 0 : 1);
         Active.Player.PlayWhenReady = true;
-        if (fade > 0)
-        {
-            _fade = (DateTime.UtcNow, fade);
-            _fader.Start();
-        }
+        if (seconds > 0) StartFade(new Fade { Seconds = seconds, Outgoing = true });
         else Other.Clear();
+        _ticker.Start();
         Raise(PlaybackEvent.Finished.Instance);
     }
+
+    // MARK: Fades
+
+    /// <summary>A crossfade (the song leaving is on the other player), or one song's volume going from one level to
+    /// another.</summary>
+    private sealed class Fade
+    {
+        public DateTime Start = DateTime.UtcNow;
+        public double Seconds, From, To = 1;
+        public bool Outgoing, Filters;
+        /// <summary>The new song's place when it was started: the old one stays up until it moves.</summary>
+        public double? WaitsFrom;
+        public Action? Done;
+        public double Part => Math.Clamp((DateTime.UtcNow - Start).TotalSeconds / Seconds, 0, 1);
+        public double Gain => From + (To - From) * Part;
+    }
+
+    private void StartFade(Fade fade)
+    {
+        _fade = fade;
+        _fader.Start();
+    }
+
+    private void Ramp(double from, double to, double seconds, Action? done) => StartFade(new Fade { From = from, To = to, Seconds = seconds, Done = done });
 
     private void FadeStep()
     {
         if (_fade is not { } fade) { _fader.Stop(); return; }
-        var p = (DateTime.UtcNow - fade.Start).TotalSeconds / fade.Seconds;
-        if (p >= 1) { EndFade(); return; }
-        var (incoming, outgoing) = CrossfadeCurve.Smooth.Gains(p);
-        Active.Player.Volume = LevelOf(Active, incoming);
-        Other.Player.Volume = LevelOf(Other, outgoing);
+        if (fade.Outgoing)
+        {
+            if (fade.WaitsFrom is { } from)
+            {
+                if (Active.Seconds <= from + 0.01 && (DateTime.UtcNow - fade.Start).TotalSeconds < MaxBlendWait) return;
+                (fade.WaitsFrom, fade.Start) = (null, DateTime.UtcNow);
+            }
+            var (incoming, outgoing) = fade.Filters ? (TransitionMix.SoftNext(fade.Part).B.Gain, TransitionMix.SoftNext(fade.Part).A.Gain) : Style.Curve.Gains(fade.Part);
+            Active.Player.Volume = LevelOf(Active, incoming);
+            Other.Player.Volume = LevelOf(Other, outgoing);
+        }
+        else Active.Player.Volume = LevelOf(Active, fade.Gain);
+        if (fade.Part >= 1) EndFade();
     }
 
+    /// <summary>The fade is over, or cut short: where it should end.</summary>
     private void EndFade()
     {
         _fader.Stop();
-        if (_fade is null) return;
+        if (_fade is not { } fade) return;
         _fade = null;
-        Other.Clear();
+        if (fade.Outgoing)
+        {
+            Other.Clear();
+            Active.Sound.Mix = null;
+        }
+        fade.Done?.Invoke();
         Level();
     }
 
     // MARK: What the players say
 
+    /// <summary>The song is over: the next one, if it is open, or the controller's turn.</summary>
+    private void Over()
+    {
+        if (_ended) return;
+        _ended = true;
+        _ticker.Stop();
+        if (Duration is { } length) Raise(new PlaybackEvent.Time(length, length));
+        if (!InTime && _next is { } next && StandbyIs(next)) TakeOver(0);
+        else Raise(PlaybackEvent.Finished.Instance);
+    }
+
     private void StateChanged(Deck deck, int state)
     {
         if (deck != Active || !_opened) return;
-        if (state == Ended)
-        {
-            _ticker.Stop();
-            if (Duration is { } length) Raise(new PlaybackEvent.Time(length, length));
-            if (_standbyReady && _standby?.Id == _next?.Id && _next is not null)
-            {
-                TakeOver(0);
-                _ticker.Start();
-            }
-            else Raise(PlaybackEvent.Finished.Instance);
-        }
+        if (state == Ended) Over();
         else if (_wants) Raise(new PlaybackEvent.StateChanged(state == Buffering ? PlaybackState.Buffering : PlaybackState.Playing));
     }
 
     private async void Failed(Deck deck, PlaybackException? error)
     {
         var message = error?.ErrorCodeName ?? "unknown";
-        if (deck != Active) { DropStandby(); _standbyRetry = DateTime.UtcNow.AddSeconds(15); return; }
+        if (deck != Active)
+        {
+            if (_flowRun is { Begun: true }) FinishFlow("the last song broke off");
+            else if (_fade is { Outgoing: true }) EndFade();
+            else { DropStandby(); _standbyRetry = DateTime.UtcNow.AddSeconds(15); }
+            return;
+        }
         if (!_opened || _track is not { } track) return;
         Log.Info($"engine: {message} {error?.Cause?.Message}");
         var at = deck.Seconds;
@@ -324,6 +482,12 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
 
     private void Raise(PlaybackEvent e) => OnEvent?.Invoke(e);
 
+#if DEMO
+    /// <summary>Both players for a test: where each song is, how much of it is on its way out, its tempo and volume.</summary>
+    public string Probe() => string.Join(" | ", _decks.Select(d => FormattableString.Invariant(
+        $"{(d == Active ? "*" : " ")}{d.Seconds:F3} s, {(d.Sound.Position - d.Seconds) * 1000,4:F0} ms ahead, ×{d.Rate:F3}, vol {d.Player.Volume:F2}{(d.IsPlaying ? "" : " still")}")));
+#endif
+
     /// <summary>One player and the song on it.</summary>
     private sealed class Deck
     {
@@ -336,7 +500,9 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
             _context = context;
             using var attributes = new AudioAttributes.Builder().SetUsage(1)!.SetContentType(2)!.Build(); // media, music
             // Focus is the app's, not each player's: two of them play during a crossfade.
-            Player = new ExoPlayerBuilder(context).SetAudioAttributes(attributes, false)!.SetWakeMode(2)!.Build()!;
+            Player = new ExoPlayerBuilder(context).SetRenderersFactory(new SoundRenderers(context, Sound))!.SetAudioAttributes(attributes, false)!.SetWakeMode(2)!
+                // Else it wakes up, and tells its place, four times a second only: far too coarse to meet on a beat.
+                .ExperimentalSetDynamicSchedulingEnabled(false)!.Build()!;
             Player.AddListener(new Listener(
                 state =>
                 {
@@ -352,7 +518,77 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
 
         public IExoPlayer Player { get; }
         public double? LoudnessDb { get; private set; }
-        public double Seconds => Player.CurrentPosition / 1000.0;
+        public SongSound Sound { get; } = new();
+        public bool IsPlaying => Player.IsPlaying;
+
+        /// <summary>Silence put before the song counts for ExoPlayer too, until the song is sent elsewhere or its tempo
+        /// changes: this much (s).</summary>
+        private double _ahead;
+        private double _lastRaw, _from;
+
+        /// <summary>What ExoPlayer counts, that silence included.</summary>
+        public double Raw => Player.CurrentPosition / 1000.0;
+
+        /// <summary>Where the song is.</summary>
+        public double Seconds
+        {
+            get
+            {
+                var raw = Raw;
+                if (_ahead == 0) return raw;
+                // From a new tempo on ExoPlayer counts by the song again.
+                if (raw < _lastRaw - _ahead / 2)
+                {
+                    _ahead = 0;
+                    return raw;
+                }
+                _lastRaw = raw;
+                return Math.Max(_from, raw - _ahead);
+            }
+        }
+
+        public void SeekTo(double seconds)
+        {
+            (_ahead, _lastRaw, _from) = (0, 0, seconds);
+            Player.SeekTo((long)Math.Round(seconds * 1000));
+        }
+
+        /// <summary>To <paramref name="seconds"/>, with silence before it (s of the song's time).</summary>
+        public void CueBehindSilence(double seconds, double silence)
+        {
+            // ExoPlayer doesn't move when it is there already: by a detour, far enough that the silence isn't taken for it.
+            if (Math.Abs(Raw - seconds) < 0.1) Player.SeekTo((long)Math.Round((seconds < 1 ? seconds + 0.5 : seconds - 0.5) * 1000));
+            Sound.ArmSilence(silence, seconds);
+            SeekTo(seconds);
+            (_ahead, _lastRaw) = (silence, seconds);
+        }
+
+        /// <summary>Another length for that silence. False: too late, it stays as it was.</summary>
+        public bool SetSilence(double silence)
+        {
+            var set = Sound.SetSilence(silence);
+            _ahead = Sound.Silence;
+            return set;
+        }
+
+        private float _rate = 1, _pitch = 1;
+        public double Rate => _rate;
+
+        public void SetTempo(double rate, bool keepPitch = true)
+        {
+            var (wanted, pitch) = ((float)rate, keepPitch ? 1f : (float)rate);
+            if (wanted == _rate && pitch == _pitch) return;
+            (_rate, _pitch) = (wanted, pitch);
+            using var parameters = new PlaybackParameters(wanted, pitch);
+            Player.PlaybackParameters = parameters;
+        }
+
+        /// <summary>Waits until it could play from where it was sent.</summary>
+        public async Task ReadyAsync(TimeSpan most)
+        {
+            var until = DateTime.UtcNow + most;
+            while (Player.PlaybackState != Ready && DateTime.UtcNow < until) await Task.Delay(15);
+        }
         public double? Length { get; private set; }
 
         /// <summary>Puts the song on and waits until it could play. Asks the server itself first, so a link it refuses
@@ -398,7 +634,8 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
             Player.ClearMediaItems();
             _stream?.Dispose();
             _stream = null;
-            (Length, LoudnessDb) = (null, null);
+            Sound.Mix = null;
+            (Length, LoudnessDb, _ahead, _lastRaw, _from) = (null, null, 0, 0, 0);
         }
     }
 

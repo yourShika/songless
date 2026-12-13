@@ -21,6 +21,8 @@ public partial class Platform
     public virtual Func<byte[], byte[]>? Unseal => null;
 
     public virtual IPlaybackEngine MakeEngine(IStreamResolver streams) => new SilentEngine();
+    /// <summary>Decodes songs for measuring. Null: nothing is measured.</summary>
+    public virtual Audio.SongDecoder? MakeDecoder(IStreamResolver streams) => null;
     public virtual void OpenLink(Uri url) { }
     /// <summary>Back on Home: the app steps aside; the music and where you were stay.</summary>
     public virtual void Leave() { }

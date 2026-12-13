@@ -34,8 +34,10 @@ public sealed partial class AndroidPlatform : Platform
     public override string DeviceName => Build.Model ?? "Android";
     public override string Version => _context.PackageManager?.GetPackageInfo(_context.PackageName!, 0)?.VersionName ?? "";
 
-    public override IPlaybackEngine MakeEngine(IStreamResolver streams) =>
-        new ExoEngine(_context, SonglessApp.Demo ? new DemoAudio(Path.Combine(CacheDirectory, "demo-audio")) : streams);
+    public override IPlaybackEngine MakeEngine(IStreamResolver streams) => new ExoEngine(_context, Sources(streams));
+    public override Songless.Mobile.Audio.SongDecoder MakeDecoder(IStreamResolver streams) => new(Sources(streams), SongAudio.OpenAsync);
+    private IStreamResolver Sources(IStreamResolver streams) => SonglessApp.Demo ? _demo ??= new DemoAudio(Path.Combine(CacheDirectory, "demo-audio")) : streams;
+    private DemoAudio? _demo;
 
     // MARK: Sign-ins, sealed with a key that never leaves the phone's key store
 

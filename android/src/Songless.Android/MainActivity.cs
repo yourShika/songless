@@ -83,6 +83,9 @@ public sealed class MainActivity : AvaloniaMainActivity
     /// <summary>A Spotify, YouTube or SoundCloud link shared with Songless: it plays or opens.</summary>
     private static void Take(Intent? intent)
     {
+#if DEMO
+        if (intent?.GetStringExtra("do") is { } said) Avalonia.Threading.Dispatcher.UIThread.Post(() => DemoCommands.Run(said));
+#endif
         if (intent?.Action != Intent.ActionSend || intent.GetStringExtra(Intent.ExtraText) is not { } text) return;
         intent.SetAction(null);
         var word = text.Split([' ', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => w.StartsWith("http", StringComparison.OrdinalIgnoreCase));

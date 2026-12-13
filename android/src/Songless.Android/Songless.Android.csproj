@@ -2,6 +2,7 @@
   <!-- The Android app: hosts the screens of Songless.Mobile and does what only the phone can (sound, media controls,
        sign-in pages, the key store). Needs the .NET android workload; see android/README.md. -->
   <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TargetFramework>net10.0-android</TargetFramework>
     <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>

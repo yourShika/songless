@@ -1,0 +1,118 @@
+using OpenMusic.Core;
+using Songless.Mobile.App;
+using Track = OpenMusic.Core.Track;
+
+namespace Songless.Droid.Playback;
+
+// A song's own tempo, start and end, and the soft Next. A song without settings of its own plays as ever: its rate is 1.
+public sealed partial class ExoEngine
+{
+    /// <summary>The soft Next waits at most this long (s) for the next song's first sound.</summary>
+    private const double MaxBlendWait = 1;
+    /// <summary>With the soft Next, the next song opens once this one has played this long (s): not for every song
+    /// skipped through.</summary>
+    private const double SettledAfter = 5;
+
+    public Func<Track, SongAdjustment>? Adjustment { get; set; }
+    public bool CanFollowPitch => true;
+    public bool KeepsNextReady { get; set; }
+
+    /// <summary>This time the song plays on past its own end: the listener went there.</summary>
+    private bool _pastOwnEnd;
+
+    private SongAdjustment AdjustmentOf(Track track) => Adjustment?.Invoke(track) ?? SongAdjustment.None;
+    private double RateOf(Track? track) => track is null ? 1 : AdjustmentOf(track).Tempo.Rate;
+    private double? OwnStart(Track? track, double? length) => track is null ? null : AdjustmentOf(track).Trim.FittedTo(length).Start;
+    private double? OwnEnd(double? length) => _pastOwnEnd || _track is null ? null : AdjustmentOf(_track).Trim.FittedTo(length).End;
+
+    private void ApplyTempo(Deck deck, Track? track)
+    {
+        var tempo = track is null ? SongTempo.Normal : AdjustmentOf(track).Tempo;
+        deck.SetTempo(tempo.Rate, tempo.KeepPitch);
+    }
+
+    private void NoteOwnEnd(double seconds)
+    {
+        _pastOwnEnd = false;
+        if (OwnEnd(Duration) is { } end) _pastOwnEnd = seconds >= end - 0.5;
+    }
+
+    public void AdjustmentsChanged()
+    {
+        if (_opened && _track is { } track)
+        {
+            NoteOwnEnd(CurrentTime);
+            // A transition that waits for its beat is planned anew; one that runs keeps its tempo until it is over.
+            CancelFlowStart();
+            if (_flowRun is null) ApplyTempo(Active, track);
+        }
+        CueStandby();
+    }
+
+    /// <summary>The song opened early waits at its start, at its tempo.</summary>
+    private void CueStandby()
+    {
+        if (!_standbyReady || _standby is not { } track || _flowRun is not null) return;
+        ApplyTempo(Other, track);
+        var start = OwnStart(track, Other.Length) ?? (Style.SkipSilence ? Silence?.Cached(track)?.IntroSkip : null) ?? 0;
+        if (Math.Abs(Other.Seconds - start) > 0.05) Other.SeekTo(start);
+    }
+
+    private string? _endsSoon;
+
+    /// <summary>An end set for a song is met to a few milliseconds, not only at the next tick.</summary>
+    private async void EndOnTime(double left)
+    {
+        if (left is <= 0 or > 0.3 || _track is not { } track || _endsSoon == track.Id || OwnEnd(Duration) is null) return;
+        _endsSoon = track.Id;
+        await Task.Delay(TimeSpan.FromSeconds(left + 0.005));
+        _endsSoon = null;
+        if (_track == track && _opened && _wants) Tick();
+    }
+
+    /// <summary>Not measured yet: while the song has hardly begun, a silent start is still skipped; its quiet ending
+    /// counts in any case.</summary>
+    private async void LateSilence(Track track, int generation, double startedAt)
+    {
+        if (Silence is not { } meter || await meter.InfoAsync(track) is not { } info || generation != _generation || _track?.Id != track.Id || !Style.SkipSilence) return;
+        _silence = info;
+        if (startedAt <= 0 && _opened && info.IntroSkip is { } skip && CurrentTime < skip - 0.3 && OwnStart(track, Duration) is null) Active.SeekTo(skip);
+    }
+
+    // MARK: Soft Next
+
+    private Track? _settling;
+    private DateTime _settlingSince;
+
+    /// <summary>How long before the end the next song opens.</summary>
+    private double OpenLead(double lead)
+    {
+        if (!KeepsNextReady) return lead;
+        if (_settling != _track) (_settling, _settlingSince) = (_track, DateTime.UtcNow);
+        return (DateTime.UtcNow - _settlingSince).TotalSeconds >= SettledAfter ? double.PositiveInfinity : lead;
+    }
+
+    public bool BlendInto(Track next, double seconds)
+    {
+        if (!_opened || !_wants || _ended || seconds <= 0 || _next?.Id != next.Id || _fade is { Outgoing: true } || _flowRun is { Begun: true }
+            || !StandbyIs(next) || !Active.IsPlaying) return false;
+        CancelFlowStart();
+        EndFade();
+        // Flow joins these two songs: as a DJ's, through a filter.
+        var filters = _track is { } from && FlowTransition(from, next) is not null;
+        CueStandby();
+        var (old, rate) = (Active, RateOf(_track));
+        TakeStandby();
+        if (filters)
+        {
+            // Both by their place in the song; the volume is the fade's.
+            var (leaves, comes, pace) = (old.Seconds, Active.Seconds, RateOf(_track));
+            old.Sound.Mix = at => TransitionMix.SoftNext((at - leaves) / (seconds * rate)).A with { Gain = 1 };
+            Active.Sound.Mix = at => TransitionMix.SoftNext((at - comes) / (seconds * pace)).B with { Gain = 1 };
+        }
+        Active.Player.Volume = 0;
+        Active.Player.PlayWhenReady = true;
+        StartFade(new Fade { Seconds = seconds, Outgoing = true, Filters = filters, WaitsFrom = Active.Seconds });
+        return true;
+    }
+}

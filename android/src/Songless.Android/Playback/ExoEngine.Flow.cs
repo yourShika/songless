@@ -1,0 +1,254 @@
+using OpenMusic.Core;
+using Songless.Mobile.App;
+using Songless.Mobile.Audio;
+using Track = OpenMusic.Core.Track;
+
+namespace Songless.Droid.Playback;
+
+/// <summary>
+/// Flow: the next song blends into this one like a mix (the Windows app's MediaPlaybackEngine.Flow). Both songs are
+/// measured, the planner says where they meet, and the next song is started about 2.5 s early behind silence, which is
+/// then cut to the length that brings it in on the beat: exact to a few milliseconds, whatever the phone takes to start.
+/// What the transition does to both songs is worked out by the place in each song (<see cref="SongSound.Mix"/>), so it
+/// keeps to the beat even while the app itself is busy.
+/// </summary>
+public sealed partial class ExoEngine
+{
+    public FlowAnalyzer? Beats { get; set; }
+    public Func<string, string?, TransitionChoice?>? Transition { get; set; }
+    public Func<bool>? FlowWanted { get; set; }
+    public Func<string, string?, bool>? HasOwnTransition { get; set; }
+    public Func<bool>? FlowOnForContext { get; set; }
+
+    /// <summary>How long before the beat the next song is started, silently (s by the clock).</summary>
+    private const double RunUp = 2.5;
+
+    private FlowPlan? _flowPlan;
+    private string? _flowPlanFor;
+    private bool _flowPlanReady;
+    /// <summary>After a missed start: the transition begins no sooner than this.</summary>
+    private double? _flowEarliest;
+    private int _flowRetries;
+    private FlowRun? _flowRun;
+
+    private sealed class FlowRun(FlowPlan plan, Deck a, Deck b, Track from, Track to, double rateA)
+    {
+        public FlowPlan Plan => plan;
+        public Deck A => a;
+        public Deck B => b;
+        public Track From => from;
+        public Track To => to;
+        /// <summary>The leaving song's own tempo.</summary>
+        public double RateA => rateA;
+        /// <summary>The next song plays, silently or not.</summary>
+        public bool Started { get; set; }
+        /// <summary>The transition is heard: the next song is the one that plays.</summary>
+        public bool Begun { get; set; }
+        public CancellationTokenSource Cancel { get; } = new();
+        public DateTime StillSince { get; set; } = DateTime.UtcNow;
+        public double LastA { get; set; } = -1;
+    }
+
+    /// <summary>The id transitions are kept under: the song as listed (a stand-in plays under its original's id).</summary>
+    public static string FlowId(Track track) => track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
+
+    /// <summary>Plans are made again on every tick; Flow turned off calls off a start that waits.</summary>
+    public void FlowChanged()
+    {
+        if (FlowWanted?.Invoke() != true) CancelFlowStart();
+    }
+
+    private TransitionChoice? FlowTransition(Track current, Track next)
+    {
+        var (a, b) = (FlowId(current), FlowId(next));
+        if (FlowWanted?.Invoke() != true || Transition?.Invoke(a, b) is not { } choice) return null;
+        if (Style.GaplessAlbums && current.Album?.Id is { } album && album == next.Album?.Id && current.Provider == next.Provider
+            && HasOwnTransition?.Invoke(a, b) != true && FlowOnForContext?.Invoke() != true)
+            return null;
+        return choice;
+    }
+
+    private void MeasureForFlow(Track track)
+    {
+        if (Beats is not { } beats || FlowWanted?.Invoke() != true || beats.Cached(track) is not null || beats.IsMeasuring(track)) return;
+        _ = beats.InfoAsync(track);
+    }
+
+    /// <summary>Every tick while a transition applies: both songs measured, the plan made again, the next song opened in
+    /// time, and the start set off when the beat is near. A missed start moves to a later bar, or becomes a short
+    /// fade.</summary>
+    private void FlowTick(Track current, Track next, TransitionChoice choice, double end, double left)
+    {
+        if (_flowRun is not null) return;
+        var pair = FlowSettings.PairKey(current.Id, next.Id);
+        if (_flowPlanFor != pair) (_flowPlanFor, _flowPlan, _flowPlanReady, _flowEarliest, _flowRetries) = (pair, null, false, null, 0);
+        MeasureForFlow(current);
+        MeasureForFlow(next);
+        var now = CurrentTime;
+        var rate = RateOf(current);
+        // The run-up belongs to the transition: what begins sooner than that can't be met any more.
+        var made = PlanFlow(current, next, choice, end, now);
+        if (made is { } missed && (missed.Plan.OutStart - now) / rate < 0.4)
+        {
+            if (!StandbyIs(next)) _flowRetries = Math.Max(_flowRetries + 1, 2);
+            else _flowRetries++;
+            _flowEarliest = _flowRetries > 3 ? end : now + (RunUp + 0.5) * rate;
+            made = PlanFlow(current, next, choice, end, now);
+        }
+        var lead = Math.Max(75, CrossfadeDuration + 10);
+        if (made is { } early) lead = Math.Max(lead, (end - early.Plan.OutStart) / rate + 15);
+        OpenStandbyIfDue(next, left, OpenLead(lead));
+        if (made is not { } chosen)
+        {
+            (_flowPlan, _flowPlanReady) = (null, false);
+            FlowMarker.Clear();
+            return;
+        }
+        var (plan, ready) = chosen;
+        if (_flowPlan?.SameTiming(plan) != true || ready != _flowPlanReady)
+            Log.Info(FormattableString.Invariant($"flow: {plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}"));
+        (_flowPlan, _flowPlanReady) = (plan, ready);
+        FlowMarker.Set(current.Id, next.Id, plan.OutStart, plan.OutEnd);
+        if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan, current, next, rate);
+    }
+
+    /// <summary>The transition as far as it can be known now, and whether it may start.</summary>
+    private (FlowPlan Plan, bool Ready)? PlanFlow(Track current, Track next, TransitionChoice choice, double end, double now)
+    {
+        if (Beats is not { } beats) return null;
+        FlowInfo a;
+        if (beats.Cached(current) is { } measured) a = measured;
+        // Still being measured: nothing to show yet; near its end, planned without its beat.
+        else if (!beats.HasFailed(current) && end - now > 8) return null;
+        else a = FlowPlanner.Unmeasured;
+        a = a.EndingAt(OwnEnd(Duration));
+        var (rateA, rateB) = (RateOf(current), RateOf(next));
+        var ownIn = OwnStart(next, StandbyIs(next) ? Other.Length : next.Duration);
+        var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(next)?.IntroSkip ?? 0 : 0);
+        var fallback = FlowTempo.FallbackFade(end, Math.Max(_flowEarliest ?? 0, now + 0.5), plainIn, rateA, rateB);
+        // Its beat couldn't be met twice: a fade.
+        if (_flowRetries >= 2) return fallback is { } fade ? (fade, true) : null;
+        var b = beats.Cached(next)?.StartingAt(ownIn);
+        var plan = FlowTempo.Plan(a, b ?? new FlowInfo { Lead = plainIn }, end, choice, true, _flowEarliest, rateA, rateB) ?? fallback;
+        if (plan is null) return null;
+        return (plan, b is not null || beats.HasFailed(next) || (plan.OutStart - now) / rateA <= RunUp + 1);
+    }
+
+    /// <summary>The next song starts behind silence, and the silence is set so that it comes in when this one reaches
+    /// the planned beat.</summary>
+    private async void StartFlow(FlowPlan plan, Track from, Track to, double rateA)
+    {
+        var run = _flowRun = new FlowRun(plan, Active, Other, from, to, rateA);
+        var (a, b) = (run.A, run.B);
+        double Left() => (plan.OutStart - a.Seconds) / rateA;
+        try
+        {
+            a.Sound.Mix = at => at < plan.OutStart ? FlowFX.Neutral : plan.Fx(at - plan.OutStart).A;
+            b.Sound.Mix = at => plan.Fx(Math.Max(0, at - plan.InStart) / plan.Rate * rateA).B;
+            b.Player.Volume = LevelOf(b);
+            b.SetTempo(plan.Rate);
+            b.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate);
+            b.Player.PlayWhenReady = true;
+            run.Started = true;
+            _flowTimer.Start();
+            var off = await MeasureAsync(b, plan.InStart, Left, plan.Rate, run.Cancel.Token);
+            Log.Info(off is { } late ? FormattableString.Invariant($"flow: next song is running up, its start {late * 1000:+0;-0} ms late before it was set right") : "flow: next song started, too late to set it right");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            Log.Error("flow", e);
+            if (_flowRun == run) CancelFlowStart();
+            _flowRetries++;
+        }
+    }
+
+    private void FlowStep()
+    {
+        if (_flowRun is not { Started: true } run) { _flowTimer.Stop(); return; }
+        var now = run.A.Seconds;
+        var t = now - run.Plan.OutStart;
+        if (!run.Begun)
+        {
+            if (t < 0) return;
+            if (!run.B.IsPlaying)
+            {
+                // Not there at its beat: this song goes on, and a later bar is planned.
+                if (t < 0.25) return;
+                CancelFlowStart("the next song isn't playing at the beat");
+                _flowEarliest = CurrentTime + (RunUp + 0.5) * run.RateA;
+                _flowRetries++;
+                return;
+            }
+            run.Begun = true;
+            TakeStandby();
+            Log.Info(FormattableString.Invariant($"flow: began, next song at {run.B.Seconds:F3} s (planned {run.Plan.InStart + t / run.RateA * run.Plan.Rate:F3})"));
+            Raise(PlaybackEvent.Finished.Instance);
+            return;
+        }
+        // The leaving song has gone quiet: its end came first, or it stopped.
+        if (Math.Abs(now - run.LastA) > 0.0005) (run.LastA, run.StillSince) = (now, DateTime.UtcNow);
+        if (t >= run.Plan.Length) FinishFlow(null);
+        else if ((DateTime.UtcNow - run.StillSince).TotalSeconds > 0.4) FinishFlow("the last song stopped");
+    }
+
+    /// <summary>The transition is over, or cut short by a pause or a skip: the last song stops, the new one plays on
+    /// alone, at its own tempo.</summary>
+    private void FinishFlow(string? why)
+    {
+        _flowTimer.Stop();
+        if (_flowRun is not { } run) return;
+        (_flowRun, _flowPlan, _flowPlanFor) = (null, null, null);
+        run.Cancel.Cancel();
+        FlowMarker.Clear();
+        Log.Info(FormattableString.Invariant($"flow: done{(why is null ? "" : $" ({why})")}, {(run.A.Seconds - run.Plan.OutStart) / run.RateA * 1000:F0} ms of the last song and {(run.B.Seconds - run.Plan.InStart) / run.Plan.Rate * 1000:F0} ms of the next"));
+        run.A.Clear();
+        ApplyTempo(run.A, null);
+        run.B.Sound.Mix = null;
+        Level();
+        EaseTempo(run.B, run.To);
+    }
+
+    /// <summary>From the transition's tempo back to the song's own, in small steps.</summary>
+    private async void EaseTempo(Deck deck, Track track)
+    {
+        var from = deck.Rate;
+        for (var i = 1; i < 8 && Math.Abs(from - RateOf(track)) > 0.002; i++)
+        {
+            deck.SetTempo(from + (RateOf(track) - from) * i / 8, AdjustmentOf(track).Tempo.KeepPitch);
+            await Task.Delay(700);
+            if (deck != Active || _track?.Id != track.Id || _flowRun is not null) return;
+        }
+        ApplyTempo(deck, track);
+    }
+
+    private void StopFlowForTransport()
+    {
+        if (_flowRun is { Begun: true }) FinishFlow("paused or moved");
+        else CancelFlowStart();
+    }
+
+    /// <summary>A load or a stop: everything Flow had going is dropped.</summary>
+    private void AbortFlow()
+    {
+        StopFlowForTransport();
+        _flowPlanFor = null;
+        FlowMarker.Clear();
+    }
+
+    /// <summary>A start that hasn't been heard yet is called off: the next song waits at its start again.</summary>
+    private void CancelFlowStart(string why = "called off")
+    {
+        if (_flowRun is not { Begun: false } run) return;
+        run.Cancel.Cancel();
+        _flowRun = null;
+        _flowTimer.Stop();
+        run.B.Player.PlayWhenReady = false;
+        run.B.Sound.Mix = null;
+        run.A.Sound.Mix = null;
+        run.B.SeekTo(OwnStart(run.To, run.B.Length) ?? 0);
+        ApplyTempo(run.B, run.To);
+        CueStandby();
+        Log.Info($"flow: start {why}");
+    }
+}

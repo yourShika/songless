@@ -99,7 +99,7 @@ public sealed partial class AppModel
         };
         Player.Autoplay = Settings.Autoplay;
         Player.NormalizationEnabled = Settings.Normalize;
-        Player.CrossfadeDuration = Settings.Crossfade;
+        StartSound(data, streams);
 
         Mixes = new MixStore(demo ? null : Path.Combine(data, "mixes.json"));
         PlayLog = new PlayLog(demo ? null : Path.Combine(data, "play-log.json"), TimeSpan.FromSeconds(2));
@@ -171,6 +171,7 @@ public sealed partial class AppModel
     {
         Settings.Flush();
         PlayLog.Flush();
+        FlushSound();
         Persistence?.FlushSynchronously();
     }
 
