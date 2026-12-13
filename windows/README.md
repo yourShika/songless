@@ -97,7 +97,7 @@ Songless.exe [--demo [--demo-sync] [--hub] [--overtone [--overtone-port N]]] [--
 - The queue is saved to `%LOCALAPPDATA%\Songless\queue.json` (the Swift app's format) and restored paused at launch.
 - The log is `%LOCALAPPDATA%\Songless\logs\songless.log`: launches, player state changes, errors, and the position every 5 s while playing.
 
-Keyboard shortcuts are one list (`Services/Shortcuts.cs`), shown in Help › Keyboard Shortcuts (Ctrl+/ or F1): 
+Keyboard shortcuts are one list (`Services/Shortcuts.cs`), shown in Help › Keyboard Shortcuts (Ctrl+/ or F1):
 - Playback: Space play or pause, Ctrl+Left/Right previous or next song, Shift+Left/Right 10 seconds back or forward, Ctrl+Up/Down volume, M mute, Ctrl+Shift+L like, Ctrl+S shuffle, Ctrl+R repeat.
 - Views: Ctrl+K command palette, Ctrl+F find in the list (again: the search box), Ctrl+P Now Playing, Ctrl+L lyrics, Ctrl+U Playing Next, Ctrl+M mini player, Ctrl+D devices, Ctrl+I Stream Info, F11 full-screen lyrics, Esc closes what is open.
 - Getting around: Ctrl+1/2/3/4 Home, Search, Library, History; Alt+Left/Right back or forward; F5 refresh; Ctrl+, Settings; Ctrl+N new playlist; Ctrl+Z undo.
