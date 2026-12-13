@@ -133,6 +133,28 @@ Take("settings-lyrics", 1.2, () => { model.Settings.LyricsStyle = "glow"; model.
 model.Settings.LyricsStyle = "classic";
 shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
+Take("versions", 1.8, () => { shell.NowPlaying.Show(false); model.Open(new VersionsPage(model.Player.Current!, model.Mixes.Sorted[0].Id)); });
+Take("versions-menu", 0.8, () => Tap(350, 70));
+shell.CloseOverlays(); shell.Stack.Pop(); Wait(0.8);
+Take("tracklist-row", 1.6, () =>
+{
+    var length = model.Player.Duration ?? 240;
+    var names = new (string Title, string? Artist)[] { ("Intro", null), ("First Test Song", "Sample Artist"), ("Second Test Song (Sample Remix)", "Another Artist"), ("ID", "ID"), ("Golden", null), ("A Test Song With a Rather Long Name to See Where It Ends", "Sample Artist"), ("Last Test Song", "Third Artist") };
+    OpenMusic.Core.Support.TracklistStore.Shared.Put(new([.. names.Select((s, i) => new OpenMusic.Core.Support.TracklistEntry(Math.Round(i * length / names.Length), s.Title, s.Artist))]), model.Player.Current!.Id);
+    shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork);
+    model.Player.Seek(length * 0.35);
+});
+Take("tracklist", 1.6, () => model.ShowSheet(SettingsSheet.ForTracklist()));
+Take("tracklist-song", 2, () => Tap(380, 285));
+shell.CloseOverlays(); Wait(0.5);
+Take("stream-info", 1.2, () => model.ShowSheet(SettingsSheet.ForStreamInfo()));
+shell.CloseOverlays(); Wait(0.5);
+Take("song-picture", 2, () => model.ShowSheet(new NowPlayingCardSheet(model.Player.Current!)));
+Take("song-picture-square", 1.2, () => { Tap(300, 790); Tap(330, 850); });
+Take("song-picture-shared", 2, () => Tap(370, 94));
+shell.CloseOverlays(); Wait(0.5);
+Take("song-menu", 0.8, () => Songless.Mobile.Views.Menus.Show(shell.NowPlaying, MediaItem.Of(model.Player.Current!), dark: true));
+shell.CloseOverlays(); Wait(0.5);
 Take("lyrics", 2.2, () => { shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); model.Player.Seek(40); });
 void Lyric(string name, double wait, Action set) => Take(name, wait, () => { set(); shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); });
 foreach (var style in new[] { "glow", "focus", "bounce", "wave" }) Lyric("lyrics-" + style, 2.2, () => model.Settings.LyricsStyle = style);
@@ -164,6 +186,9 @@ internal sealed class ShotPlatform(string folder) : Platform
         await Task.Delay(300);
         return new(TranslationState.Done, "en", [.. texts.Select((_, i) => $"Übersetzte Beispielzeile {i + 1}")]);
     }
+
+    public override StreamFacts? StreamFacts(Track track) => new(false, "audio/webm; codecs=\"opus\"", null, 141_000, null, 48000, 2, 3.4);
+    public override string? OutputName => "Sample Headphones";
 
     public override void ShareFile(string path, string title, string type) => File.Copy(path, Path.Combine(folder, "shared-" + Path.GetFileName(path)), overwrite: true);
 }

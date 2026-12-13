@@ -86,6 +86,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
     /// <summary>A Spotify, YouTube or SoundCloud link shared with Songless: it plays or opens.</summary>
     private static void Take(Intent? intent)
     {
+        if (TakeCommand(intent)) return;
         if (intent?.GetStringExtra(Opens) is { } opens)
         {
             intent.RemoveExtra(Opens);

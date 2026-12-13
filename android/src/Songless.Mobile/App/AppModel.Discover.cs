@@ -21,6 +21,8 @@ public sealed partial class AppModel
             Player.OnEarlierQueuesChanged = _earlierQueues.Save;
         }
         Player.OnQueueReplaced = kept => Show(L.T("Queue replaced"), "music.note.list", L.T("Previous Queue"), () => Player.RestoreEarlierQueue(kept.Id));
+        OpenMusic.Core.Support.TracklistStore.Shared = new(IsDemo ? null : Path.Combine(Platform.Current.DataDirectory, "tracklists.json")) { IsPrivate = () => Private.IsOn };
+        Private.Changed += () => { if (!Private.IsOn) OpenMusic.Core.Support.TracklistStore.Shared.DropPrivate(); };
         OwnLoads = new OwnLoads(this);
         Suggestions = new SuggestionCenter(this);
         SessionChanged += _listStarts.Clear;

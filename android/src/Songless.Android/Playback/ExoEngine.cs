@@ -15,7 +15,7 @@ namespace Songless.Droid.Playback;
 /// does: the next song opens on the other one before this one ends, so it starts without a gap, or fades in over it. The
 /// controller's load of the next song then adopts what already plays. Everything on the UI thread, where ExoPlayer lives
 /// too.</summary>
-public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngine
+public sealed partial class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngine
 {
     private const int Ready = 3, Buffering = 2, Ended = 4; // Player.STATE_*
 
@@ -352,6 +352,7 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
 
         public IExoPlayer Player { get; }
         public double? LoudnessDb { get; private set; }
+        public PlayableStream? Stream { get; private set; }
         public double Seconds => Player.CurrentPosition / 1000.0;
         public double? Length { get; private set; }
 
@@ -379,7 +380,7 @@ public sealed class ExoEngine : IConfigurableAudioEngine, IDurationReportingEngi
                 source = new ProgressiveMediaSource.Factory(new StreamSource.Factory(_stream, uri)).CreateMediaSource(MediaItem.FromUri(uri)!)!;
             }
             var opening = _opening = new TaskCompletionSource();
-            LoudnessDb = stream.LoudnessDb;
+            (LoudnessDb, Stream) = (stream.LoudnessDb, stream);
             Player.Volume = 0;
             Player.PlayWhenReady = false;
             if (startAt > 0) Player.SetMediaSource(source, (long)(startAt * 1000));

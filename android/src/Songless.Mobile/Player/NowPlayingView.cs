@@ -216,7 +216,7 @@ public sealed partial class NowPlayingView : Panel
             Shrink = 0.88, Width = 44, Height = 44, OnTap = () => Show(false), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
             Child = Ui.Rounded(Ui.Icon("chevron.down", 18, Brushes.White).Center(), Look.White(0.16), 18).Frame(36, 36).Center(),
         }.Named(L.T("Close"));
-        var song = Ui.Column(8, Ui.Layers(art, close), TitleRow(Style.Headline, Style.Subheadline), new Scrubber(_player), Transport());
+        var song = Ui.Column(8, Ui.Layers(art, close), TitleRow(Style.Headline, Style.Subheadline), new TracklistRow(_player), new Scrubber(_player), Transport());
         song.VerticalAlignment = VerticalAlignment.Center;
         song.Width = wide;
         var beside = new Panel();
@@ -293,7 +293,7 @@ public sealed partial class NowPlayingView : Panel
         lines.Add(new(L.T("Sleep Timer"), "moon.zzz", More: () => Task.FromResult<IReadOnlyList<MenuLine>>(
         [
             new(L.T("Off"), null, _player.CancelSleepTimer, Checked: _player.SleepTimer == SleepTimer.Off),
-            .. new[] { 5, 15, 30, 45, 60 }.Select(m => new MenuLine(L.F("%lld min", m), null, () => { _player.SetSleepTimer(m); _model.Show(L.F("Stops in %lld min", m), "moon.zzz"); })),
+            .. new[] { 5, 15, 30, 45, 60 }.Select(m => new MenuLine(L.F("%lld min", m), null, () => { _player.SetSleepTimer(m); _model.Settings.SleepMinutes = m; _model.Settings.Save(); _model.Show(L.F("Stops in %lld min", m), "moon.zzz"); })),
             new(L.T("End of Song"), null, _player.SetSleepTimerEndOfTrack, Checked: _player.SleepTimer == SleepTimer.EndOfTrack),
         ])));
         Menus.Show(from, lines, dark: true);
@@ -390,7 +390,7 @@ public sealed partial class NowPlayingView : Panel
         (_queueButton, _queueOn) = ModeButton("list.bullet", L.T("Queue"), PlayerMode.Queue);
         var row = Ui.Row(0, Button("hifispeaker", 22, _ => Platform.Current.ShowOutputs(), L.T("Speakers and Devices")), Ui.Spacer(), _lyricsButton, Ui.Spacer(), _queueButton);
         row.Margin = new Thickness(Side - 4, 16, Side - 4, 0);
-        return Ui.Column(0, scrubber, transport, row);
+        return Ui.Column(0, new TracklistRow(_player) { Margin = new Thickness(Side, 12, Side, 0) }, scrubber, transport, row);
     }
 
     private Control Transport()
@@ -607,6 +607,7 @@ public sealed class Scrubber : Control
         context.DrawRectangle(Look.White(0.24), null, new RoundedRect(line, tall / 2));
         IBrush ink = AppModel.Current.Settings.SongColoredProgress && _palette is { IsColorful: true } p ? Look.Solid(p.Accent.Mix(Colors.White, 0.25)) : Brushes.White;
         context.DrawRectangle(ink, null, new RoundedRect(line.WithWidth(Math.Max(tall, Bounds.Width * part)), tall / 2));
+        TracklistMarks.Draw(context, _player, Bounds.Width, length, y);
         var knob = 12 + 4 * _grow.Value;
         context.DrawEllipse(Brushes.White, null, new Point(Math.Max(knob / 2, Math.Min(Bounds.Width * part, Bounds.Width - knob / 2)), y), knob / 2, knob / 2);
         Draw(Ui.Clock(seconds), false);

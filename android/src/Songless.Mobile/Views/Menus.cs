@@ -39,6 +39,7 @@ public static partial class Menus
             if (Model.Can(ProviderCapabilities.Radio, track.Provider)) lines.Add(new(L.T("Start Radio"), "dot.radiowaves.left.and.right", () => Model.StartRadio(track)));
             lines.Add(new(L.T("Go to Album"), "square.stack", () => Model.GoToAlbum(track)));
             lines.Add(new(L.T("Go to Artist"), "music.mic", () => Model.GoToArtist(track)));
+            lines.AddRange(SongLines(track));
         }
         else
         {
@@ -62,6 +63,7 @@ public static partial class Menus
             lines.Add(new(L.T("Copy Link"), "link", () => { Platform.Current.Copy(page.AbsoluteUri); Model.Show(L.T("Link copied"), "link"); }));
             lines.Add(new(L.T("Share…"), "square.and.arrow.up", () => Platform.Current.Share(page.AbsoluteUri, item.DisplayTitle)));
         }
+        if (item is MediaItem.TrackItem { Track: var pictured }) lines.Add(PictureLine(pictured));
         if (Blocking(item) is { } blocking) lines.Add(blocking);
         if (remove is not null)
         {
