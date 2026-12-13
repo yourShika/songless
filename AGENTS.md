@@ -47,6 +47,7 @@ Some strings keep an old name because existing installs depend on them. Never re
 | `Sources/OpenMusicProbe/` | `openmusic-probe`: the providers from a terminal. |
 | `iOS/OpenMusic/` | The iPhone app ([iOS/README.md](iOS/README.md) has the folders). |
 | `windows/` | The Windows app and C# core ([windows/AGENTS.md](windows/AGENTS.md)). |
+| `android/` | The Android app: the iPhone's screens on Avalonia, on the C# core from `windows/` ([android/README.md](android/README.md)). |
 | `hub/` | The hub, its .NET client and tests. [hub/PROTOCOL.md](hub/PROTOCOL.md) is the contract. |
 | `Tests/` | Swift Testing, one folder per target. Provider tests run against saved JSON (`SoundCloudKitTests` through a stub `URLProtocol`). |
 | `scripts/` | `version.py`, `check-strings.py`, `windows-strings.py`, `app-intents.py`, `server-ios.sh`/`.py`, `check-public.sh`, `windows-notices.py`; the rest are mostly the fork's Mac and VM helpers. |

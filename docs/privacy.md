@@ -20,7 +20,7 @@ Settings › Backup writes playlists, history, plays and settings into one JSON 
 | YouTube Music, Spotify, SoundCloud | when you browse, search or play there, for a stand-in or a Canvas from YouTube, and for what Songless looks up for you ([below](#what-songless-asks-the-services-for-you)) | the request, and your sign-in if you signed in. YouTube's song streams are asked for without your account ([youtube-playback.md](youtube-playback.md)) |
 | LRCLIB | when a song's service has no lyrics, and when you open Choose Lyrics… | the song's title, artist, album and length, or the words you type there |
 | Apple | when you turn on Translate Lyrics on the iPhone and it needs a language, iOS downloads it | which languages; the lyrics are translated on the iPhone and don't leave it for that |
-| GitHub | to look for a newer version (Windows: Settings › About Songless turns it off) | nothing about you beyond the request |
+| GitHub | to look for a newer version (Windows and Android: Settings › About Songless turns it off) | nothing about you beyond the request |
 | Discord | only after you turn the status on: the iPhone app through Discord's SDK, Windows through the Overtone app on the same PC | the song you play, its cover and the time left |
 | Your own Songless Hub | only after you pair with one | what the device plays and, with Share Playlists, Plays and More on, what your devices have in common ([below](#the-hub)) |
 
