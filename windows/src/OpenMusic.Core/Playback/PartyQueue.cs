@@ -59,6 +59,22 @@ public sealed class PartyWishes(PlayerController player)
     /// <summary>Who wished for this entry. Null for every other song.</summary>
     public PartyWishItem? WishOf(Guid uid) => _wishes.GetValueOrDefault(uid);
 
+    /// <summary>A party this app doesn't know yet (it was started anew while its party went on): wishes that are in the
+    /// restored queue are taken as they stand there.</summary>
+    /// <param name="playing">The wish that plays.</param>
+    public void Adopt(IReadOnlyList<PartyWishItem> wishes, string? playing)
+    {
+        if (_entries.Count > 0) return;
+        foreach (var wish in wishes)
+        {
+            var entry = wish.Id == playing ? (player.CurrentEntry is { } now && now.Track.Id == wish.Track.Id ? now : null)
+                : wish.IsQueued ? player.UpNext.FirstOrDefault(e => e.Track.Id == wish.Track.Id && !_wishes.ContainsKey(e.Uid)) : null;
+            if (entry is null) continue;
+            _entries[wish.Id] = entry.Uid;
+            _wishes[entry.Uid] = wish;
+        }
+    }
+
     /// <summary>The party's wishes changed, oldest first. True when the queue did.</summary>
     public bool Apply(IReadOnlyList<PartyWishItem> wishes)
     {

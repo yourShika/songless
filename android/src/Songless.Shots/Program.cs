@@ -137,5 +137,6 @@ SoundShots.Take(model, shell, Take, Wait);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 Take("lyrics", 2.2, () => { shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); model.Player.Seek(40); });
 Take("queue", 1.2, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Queue));
+HubShots.Run(model, shell, songs.Tracks, Take, Wait);
 try { Directory.Delete(data, true); } catch (IOException) { }
 Environment.Exit(0);

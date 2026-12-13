@@ -39,6 +39,7 @@ public sealed class SonglessApplication(IntPtr handle, JniHandleOwnership owners
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.SmallestScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.UiMode
         | ConfigChanges.Density | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.FontScale | ConfigChanges.Locale | ConfigChanges.LayoutDirection)]
 [IntentFilter([Intent.ActionSend], Categories = [Intent.CategoryDefault], DataMimeType = "text/plain", Label = "Songless")]
+[IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataSchemes = ["songless", "openmusic"], DataHost = "pair", Label = "Songless")]
 public sealed class MainActivity : AvaloniaMainActivity
 {
     public static MainActivity? Current { get; private set; }
@@ -71,12 +72,14 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnStart()
     {
         base.OnStart();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Hub.SetVisible(true));
         Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Updates.Opened(), Avalonia.Threading.DispatcherPriority.Background);
     }
 
     protected override void OnStop()
     {
         base.OnStop();
+        AppModel.Current?.Hub.SetVisible(false);
         AppModel.Current?.Flush();
     }
 
@@ -86,6 +89,13 @@ public sealed class MainActivity : AvaloniaMainActivity
 #if DEMO
         if (intent?.GetStringExtra("do") is { } said) Avalonia.Threading.Dispatcher.UIThread.Post(() => DemoCommands.Run(said));
 #endif
+        // A pairing link, from a QR code or a message: the app shows where it leads and asks.
+        if (intent is { Action: Intent.ActionView, DataString: { } pairing })
+        {
+            intent.SetAction(null);
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Hub.Open(pairing), Avalonia.Threading.DispatcherPriority.Background);
+            return;
+        }
         if (intent?.Action != Intent.ActionSend || intent.GetStringExtra(Intent.ExtraText) is not { } text) return;
         intent.SetAction(null);
         var word = text.Split([' ', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => w.StartsWith("http", StringComparison.OrdinalIgnoreCase));

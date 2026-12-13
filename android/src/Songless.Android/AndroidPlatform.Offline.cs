@@ -16,16 +16,20 @@ public sealed partial class AndroidPlatform
     /// <summary>Android says when the connection comes, goes or changes; nothing is asked in between.</summary>
     private void WatchNetwork()
     {
-        _connection = new Connection(TellNetwork);
+        _connection = new Connection(TellNetwork, TellNetworkCame);
         try { ((ConnectivityManager)_context.GetSystemService(Context.ConnectivityService)!).RegisterDefaultNetworkCallback(_connection); }
         catch (Exception e) when (e is Java.Lang.RuntimeException) { Log.Error("network", e); }
     }
 
-    private sealed class Connection(Action changed) : ConnectivityManager.NetworkCallback
+    private sealed class Connection(Action changed, Action came) : ConnectivityManager.NetworkCallback
     {
         private void Tell(int milliseconds) => Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(changed, TimeSpan.FromMilliseconds(milliseconds)));
 
-        public override void OnAvailable(Network network) => Tell(100);
+        public override void OnAvailable(Network network)
+        {
+            Tell(100);
+            came();
+        }
         // Android still names the lost network for a moment.
         public override void OnLost(Network network) => Tell(500);
         public override void OnCapabilitiesChanged(Network network, NetworkCapabilities capabilities) => Tell(100);

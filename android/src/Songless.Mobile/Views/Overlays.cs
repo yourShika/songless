@@ -418,8 +418,8 @@ public sealed class ToastHost : Panel
     public void Show(Toast toast)
     {
         Children.Clear();
-        var row = Ui.Row(9, Ui.Icon(toast.Symbol, 19, Look.Accent), Ui.Text(toast.Text, Style.Subheadline, weight: FontWeight.Medium, lines: 2).Do(t => t.MaxWidth = 240),
-            toast.Undo is null ? null : new Press { Child = Ui.Text(L.T("Undo"), Style.Subheadline, Look.Accent, FontWeight.SemiBold), OnTap = () => { Hide(); toast.Undo(); }, Shrink = 1 }.Pad(8, 0, 0, 0));
+        var row = Ui.Row(9, Ui.Icon(toast.Symbol, 19, Look.Accent), Ui.Text(toast.Text, Style.Subheadline, weight: FontWeight.Medium, lines: 2).Do(t => t.MaxWidth = 240).Grow(),
+            toast.Undo is null ? null : new Press { Child = Ui.Text(toast.Action ?? L.T("Undo"), Style.Subheadline, Look.Accent, FontWeight.SemiBold), OnTap = () => { Hide(); toast.Undo(); }, Shrink = 1 }.Pad(8, 0, 0, 0));
         row.Margin = new Thickness(18, 12);
         _shown = new Press { Child = new Glass { CornerRadius = 24, HasShadow = true, Blur = 24, Child = row }, OnTap = Hide, Shrink = 1, Dim = 1 };
         _shown.Margin = new Thickness(20, Shell.Current.Safe.Top + 8, 20, 0);

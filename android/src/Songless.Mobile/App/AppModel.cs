@@ -14,7 +14,7 @@ namespace Songless.Mobile.App;
 
 public enum AppTab { Home, Library, History, Search }
 
-public sealed record Toast(string Text, string Symbol, Action? Undo = null);
+public sealed record Toast(string Text, string Symbol, Action? Undo = null, string? Action = null);
 
 /// <summary>The app's long-lived objects and what its pages ask for (AppModel.swift): the services, the player, the
 /// listener's own playlists and plays, where each tab is, and what a tap does. Everything on the UI thread.</summary>
@@ -113,6 +113,7 @@ public sealed partial class AppModel
         SetUpDownloads(data);
         if (demo) SeedDemo();
         else Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(data, "queue.json")));
+        OpenHub(data);
 
         foreach (var provider in Providers)
         {
@@ -161,6 +162,7 @@ public sealed partial class AppModel
             try { await queue.RestoreAsync(); } catch (Exception e) { Log.Error("queue", e); }
             queue.Start();
         }
+        Hub.Start();
         await Task.WhenAll(Providers.Select(async p =>
         {
             try { await p.RestoreSessionAsync(); } catch (Exception e) { Log.Error("restore " + p.Id.RawValue(), e); }

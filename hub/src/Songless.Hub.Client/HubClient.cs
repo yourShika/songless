@@ -655,6 +655,7 @@ public sealed partial class HubClient : IAsyncDisposable
             Hub = welcome.Hub;
             HasLibrary = welcome.Features.Contains(HubFeatures.Library);
             HasSync = welcome.Features.Contains(HubFeatures.Sync);
+            HasParty = welcome.Features.Contains(HubFeatures.Party);
             // When somebody plays together, the hub says so next.
             _sync = null;
             HasSongFiles = welcome.Features.Contains(HubFeatures.SongFiles);
@@ -747,6 +748,7 @@ public sealed partial class HubClient : IAsyncDisposable
                 Diagnostic?.Invoke("this device was removed from the hub: " + envelope.DataAs<RevokedData>()?.Reason);
                 return;
             default:
+                OnParty(envelope);
                 return; // newer hubs may send types this client doesn't know
         }
     }
