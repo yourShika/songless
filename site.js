@@ -15,6 +15,25 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   });
 }
 
+// The arrows under a row of cards: one screen of cards per press, faded at the ends, gone when everything fits.
+for (const arrows of document.querySelectorAll(".arrows")) {
+  const row = arrows.closest("section").querySelector(".row");
+  const [back, on] = arrows.children;
+  const cards = [...row.children];
+  const ends = new Map([[cards[0], back], [cards.at(-1), on]]);
+  const edge = new IntersectionObserver((entries) => {
+    for (const e of entries) ends.get(e.target).setAttribute("aria-disabled", e.intersectionRatio > .98);
+  }, { root: row, threshold: [0, .98, 1] });
+  for (const card of ends.keys()) edge.observe(card);
+  new ResizeObserver(() => { arrows.hidden = row.scrollWidth <= row.clientWidth + 1; }).observe(row);
+  const step = (way) => {
+    const card = cards[1].offsetLeft - cards[0].offsetLeft;
+    row.scrollBy({ left: way * card * Math.max(1, Math.floor((row.clientWidth - 40) / card) - 1) });
+  };
+  back.addEventListener("click", () => step(-1));
+  on.addEventListener("click", () => step(1));
+}
+
 const wanted = [["ios", /^ios-v/, /\.ipa$/], ["windows", /^windows-v/, /\.msi$/]];
 async function newest() {
   const kept = JSON.parse(sessionStorage.getItem("releases") || "null");
