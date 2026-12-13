@@ -114,12 +114,21 @@ public sealed class HistoryPage : Page
 
     protected override IEnumerable<Control> Actions()
     {
-        yield return Glassy.Item("trash", _ => Ask.Show(L.T("Clear your listening history?"), L.T("Your statistics count every song you played, also without History."),
-            (L.T("History Only"), true, () => Model.Player.ClearHistory()),
-            (L.T("History and Statistics"), true, () => { Model.Player.ClearHistory(); Model.PlayLog.ForgetAll(); Model.PlayImports.ClearAsync(); }),
-            (L.T("Cancel"), false, null)), L.T("Clear"));
+        yield return Glassy.Item("trash", _ => Clear(), L.T("Clear"));
         yield return Glassy.Item("chart.bar.xaxis", _ => Model.Open(new StatsPage()), L.T("Stats"));
         yield return AccountButton.Make();
+    }
+
+    private static void Clear()
+    {
+        void Statistics() { Model.Player.ClearHistory(); Model.PlayLog.ForgetAll(); Model.PlayImports.ClearAsync(); }
+        // Without a History plays can still count in Stats (cleared before, or from other devices).
+        if (Model.Player.RecentlyPlayed.Count == 0)
+            Ask.Show(L.T("Clear your statistics?"), L.T("Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay."),
+                (L.T("Clear Statistics"), true, Statistics), (L.T("Cancel"), false, null));
+        else
+            Ask.Show(L.T("Clear your listening history?"), L.T("History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay."),
+                (L.T("History Only"), true, () => Model.Player.ClearHistory()), (L.T("History and Statistics"), true, Statistics), (L.T("Cancel"), false, null));
     }
 
     public HistoryPage() => this.OnPlayer(() => Reload(), nameof(PlayerController.RecentlyPlayed));

@@ -55,8 +55,33 @@ public sealed partial class SettingsSheet
             lines.Add((L.T("Loudness Adjustment"), Adjustment(facts?.LoudnessDb)));
             if (Platform.Current.OutputName is { Length: > 0 } output) lines.Add((L.T("Output Device"), output));
         }
-        lines.Add((L.T("Transitions"), Model.Player.CrossfadeDuration is > 0 and var seconds ? L.F("Crossfade · %lld s", (int)Math.Round(seconds)) : L.T("Off")));
+        var here = track.Provider != ProviderId.Spotify;
+        var eq = Model.Settings.Equalizer;
+        lines.Add((L.T("Equalizer"), !here || !eq.IsOn ? L.T("Off") : eq.CurrentPreset is { } preset ? FlowText.Preset(preset) : L.T("Custom")));
+        // The one into the next song, where one was picked or Flow is on; else the crossfade.
+        var into = Model.Flow.ResolvedTransition(AppModel.FlowId(track), Model.Player.UpNext.FirstOrDefault() is { } next ? AppModel.FlowId(next.Track) : null, Model.Player.CurrentContext);
+        lines.Add((L.T("Transitions"), into is not null ? FlowText.Line(into) : Model.Player.CrossfadeDuration is > 0 and var seconds ? L.F("Crossfade · %lld s", (int)Math.Round(seconds)) : L.T("Off")));
+        var trim = Model.Player.CurrentTrim;
+        lines.Add((L.T("Skip Silence"), here ? Silent(track, trim) : L.T("Off")));
+        if (trim.Start is not null || trim.End is not null)
+            lines.Add((L.T("Start and End"), Ui.Clock(trim.Start ?? 0) + " –" + ((trim.End ?? Model.Player.Duration) is { } end ? " " + Ui.Clock(end) : "")));
+        if (Model.Player.Rate != 1) lines.Add((L.T("Tempo"), FlowText.Tempo(Model.Player.Rate)));
         return lines;
+    }
+
+    /// <summary>On or off, and the part of this song that is heard once its silence was measured. Where the song has its own
+    /// start or end, that counts instead.</summary>
+    private static string Silent(Track track, SongTrim trim)
+    {
+        if (!Model.Settings.SkipSilence) return L.T("Off");
+        if (Model.Mixer?.Silence?.Cached(track) is not { } info) return L.T("On");
+        return (trim.Start is null ? info.IntroSkip : null, trim.End is null ? info.EndTime(Model.Player.Duration) : null) switch
+        {
+            ({ } start, { } end) => L.F("On · plays %@ to %@", Ui.Clock(start), Ui.Clock(end)),
+            ({ } start, null) => L.F("On · starts at %@", Ui.Clock(start)),
+            (null, { } end) => L.F("On · ends at %@", Ui.Clock(end)),
+            _ => L.T("On · nothing to skip"),
+        };
     }
 
     private static string Adjustment(double? loudness)

@@ -43,6 +43,12 @@ public static partial class Parts
         Height = height, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
     };
 
+    /// <summary>A row that scrolls sideways where it doesn't fit.</summary>
+    public static Control Sideways(Control row) => new ScrollViewer
+    {
+        Content = row.Pad(Ui.Gutter, 2, Ui.Gutter, 2), HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+    };
+
     /// <summary>What a card has under its cover.</summary>
     public const double CardText = 6 + 20 + 1 + 20;
 
@@ -74,13 +80,20 @@ public static partial class Parts
         AlbumKind.Album => L.T("Album"), AlbumKind.Single => L.T("Single"), AlbumKind.Ep => L.T("EP"), AlbumKind.Compilation => L.T("Compilation"), _ => null,
     };
 
-    public static Control ReleaseCard(Album album, string? subtitle = null)
+    /// <param name="others">The same release on other services: their marks on the cover, and lines in the menu.</param>
+    public static Control ReleaseCard(Album album, string? subtitle = null, IReadOnlyList<Album>? others = null)
     {
         var line = subtitle ?? string.Join(" · ", new[] { album.Year?.ToString(), Kind(album.Kind) }.OfType<string>());
-        var card = new SquareTop(new ArtworkView(album.Artwork) { CornerRadius = 10, HasBorder = true },
+        var cover = new ArtworkView(album.Artwork ?? others?.Select(o => o.Artwork).FirstOrDefault(a => a is not null)) { CornerRadius = 10, HasBorder = true };
+        var marks = others is null ? null : Ui.Row(3, [ServiceMark(album.Provider, 18), .. others.Select(o => ServiceMark(o.Provider, 18))]).At(HorizontalAlignment.Left, VerticalAlignment.Bottom).Pad(6, 0, 0, 6);
+        var card = new SquareTop(others is null ? cover : Ui.Layers(cover, marks!),
             Ui.Column(1, Ui.Text(album.Title, Style.Subheadline, weight: FontWeight.Medium),
                 line.Length == 0 ? null : Ui.Text(line, Style.Subheadline, Look.Secondary)).Pad(0, 7, 0, 0));
-        return new Press { Child = card, OnTap = () => Model.Open(MediaItem.Of(album)), OnHold = from => Menus.Show(from, MediaItem.Of(album)) }.Named(album.Title);
+        return new Press { Child = card, OnTap = () => Model.Open(MediaItem.Of(album)), OnHold = from => Menus.Show(from,
+        [
+            .. Menus.For(MediaItem.Of(album)),
+            .. others is { Count: > 0 } ? others.Select(o => new MenuLine(L.F("Open on %@", o.Provider.DisplayName()), "arrow.up.forward.square", () => Model.Open(MediaItem.Of(o)))).Prepend(MenuLine.Gap) : [],
+        ], Menus.Header(MediaItem.Of(album))) }.Named(album.Title);
     }
 
     // MARK: Services
@@ -91,6 +104,25 @@ public static partial class Parts
         Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = Look.Solid(Look.Brand(id)), VerticalAlignment = VerticalAlignment.Center,
         Child = Ui.Icon(Look.MarkSymbol(id), size * 0.58, Brushes.White).Center(),
     };
+
+    /// <summary>"Shuffle +": the song isn't from the playlist, Shuffle &amp; Discover put it in.</summary>
+    public static Control DiscoveryBadge(IBrush? fill = null, IBrush? ink = null) => new Border
+    {
+        Background = fill ?? Look.Fill, CornerRadius = new CornerRadius(9), Padding = new Thickness(6, 2), VerticalAlignment = VerticalAlignment.Center,
+        Child = Ui.Row(3, Ui.Icon("shuffle", 11, ink ?? Look.Secondary), Ui.Text(L.T("Shuffle +"), Style.Caption2, ink ?? Look.Secondary, FontWeight.SemiBold)),
+    }.Named(L.T("Discovered for you"));
+
+    /// <summary>One of the services in a row to choose from.</summary>
+    public static Control ServiceChip(string title, ProviderId? service, bool selected, bool loading, PageTint tint, Action tapped)
+    {
+        var ink = selected ? tint.OnAccent : Look.Label;
+        return new Press
+        {
+            Shrink = 0.95, IsEnabled = !loading, DisabledOpacity = 1, OnTap = () => { Haptics.Selection(); tapped(); },
+            Child = Ui.Rounded(Ui.Row(7, loading ? new Spinner { Width = 18, Height = 18, Margin = new Thickness(1), Foreground = Look.Secondary } : service is { } s ? ServiceMark(s, 20) : Ui.Icon("square.stack.fill", 15, ink).Pad(3, 0, 0, 0),
+                Ui.Text(title, Style.Subheadline, ink, FontWeight.SemiBold)), selected ? tint.Accent : Look.Fill, 16, new Thickness(7, 6, 12, 6)),
+        }.Named(title);
+    }
 
     public static Control ServiceTag(ProviderId id) => new Border
     {
@@ -162,6 +194,34 @@ public static partial class Parts
 
     // MARK: Buttons
 
+    /// <summary>An icon and its word in the middle; only the icon where the word doesn't fit.</summary>
+    private sealed class IconAndWord : Panel
+    {
+        private readonly Control _row, _word;
+
+        public IconAndWord(Control icon, Control word)
+        {
+            (_row, _word) = (Ui.Row(7, icon, word), word);
+            Children.Add(_row);
+        }
+
+        protected override Size MeasureOverride(Size available)
+        {
+            _word.IsVisible = true;
+            _row.Measure(Size.Infinity);
+            if (_row.DesiredSize.Width <= available.Width - 12) return _row.DesiredSize;
+            _word.IsVisible = false;
+            _row.Measure(Size.Infinity);
+            return _row.DesiredSize;
+        }
+
+        protected override Size ArrangeOverride(Size size)
+        {
+            _row.Arrange(new Rect((size.Width - _row.DesiredSize.Width) / 2, (size.Height - _row.DesiredSize.Height) / 2, _row.DesiredSize.Width, _row.DesiredSize.Height));
+            return size;
+        }
+    }
+
     /// <summary>Play filled with the page's color, Shuffle beside it on glass.</summary>
     public static Control PlayButtons(PageTint tint, Func<bool> isCurrent, Action play, Action shuffle, bool enabled = true)
     {
@@ -171,7 +231,7 @@ public static partial class Parts
         {
             Shrink = 0.96, Dim = 0.85, IsEnabled = enabled,
             OnTap = () => { if (isCurrent()) Model.Player.TogglePlayPause(); else play(); },
-            Child = Ui.Rounded(Ui.Row(7, icon, word).Center(), tint.Accent, 25).Frame(height: 50),
+            Child = Ui.Rounded(new IconAndWord(icon, word), tint.Accent, 25).Frame(height: 50),
         };
         left.OnPlayer(() =>
         {
@@ -182,7 +242,7 @@ public static partial class Parts
         var right = new Press
         {
             Shrink = 0.96, Dim = 0.85, OnTap = shuffle, IsEnabled = enabled,
-            Child = Ui.Rounded(Ui.Row(7, Ui.Icon("shuffle", 18, tint.Accent), Ui.Text(L.T("Shuffle"), Style.Headline, tint.Accent)).Center(), Look.Fill, 25).Frame(height: 50),
+            Child = Ui.Rounded(new IconAndWord(Ui.Icon("shuffle", 18, tint.Accent), Ui.Text(L.T("Shuffle"), Style.Headline, tint.Accent)), Look.Fill, 25).Frame(height: 50),
         };
         return Ui.Row(12, left.Grow(), right.Grow()).PadX(Ui.Gutter);
     }

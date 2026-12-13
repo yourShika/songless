@@ -26,7 +26,7 @@ public sealed partial class QueueView
             badge.IsVisible = name is not null;
             if (name is not null) guest.Text = L.F("Wish from %@", name);
         }
-        return Ui.Column(1, Ui.Text(entry.Track.DisplayTitle, Style.Body, Brushes.White), Ui.Row(0, badge, Ui.Text(entry.Track.ArtistLine, Style.Subheadline, Look.White(0.6)).Grow()))
+        return Ui.Column(1, Ui.Text(entry.Track.DisplayTitle, Style.Body, Brushes.White), Ui.Row(0, badge, entry.IsDiscovery ? Parts.DiscoveryBadge(Look.White(0.14), Look.White(0.85)).Pad(0, 0, 6, 0) : null, Ui.Text(entry.Track.ArtistLine, Style.Subheadline, Look.White(0.6)).Grow()))
             .While(() => { hub.Changed += Now; Now(); }, () => hub.Changed -= Now).Grow();
     }
 }

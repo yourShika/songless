@@ -344,12 +344,14 @@ public sealed partial class NowPlayingView : Panel
     {
         var title = Ui.Text("", large, Brushes.White, FontWeight.Bold);
         var artist = Ui.Text("", small, Quiet, FontWeight.Medium);
+        var badge = Parts.DiscoveryBadge(Look.White(0.14), Look.White(0.85));
         var heart = HeartButton(24);
-        var row = Ui.Row(10, Ui.Column(2, title, new Press { Child = artist, Shrink = 1, Dim = 0.6, HorizontalAlignment = HorizontalAlignment.Left, OnTap = () => { if (_player.Current is { } t) _model.GoToArtist(t); } }).Grow(), heart);
+        var row = Ui.Row(10, Ui.Column(2, title, new Press { Child = Ui.Row(6, badge, artist), Shrink = 1, Dim = 0.6, HorizontalAlignment = HorizontalAlignment.Left, OnTap = () => { if (_player.Current is { } t) _model.GoToArtist(t); } }).Grow(), heart);
         row.OnPlayer(() =>
         {
             title.Text = _player.Current?.DisplayTitle;
             artist.Text = ArtistLine;
+            badge.IsVisible = _player.CurrentEntry?.IsDiscovery == true;
         }, nameof(PlayerController.Current), nameof(PlayerController.IsWaitingForConnection));
         return row;
     }
@@ -360,13 +362,15 @@ public sealed partial class NowPlayingView : Panel
         var art = new ArtworkView(null) { CornerRadius = 8, HasBorder = true, Width = 60, Height = 60 };
         var title = Ui.Text("", Style.Headline, Brushes.White);
         var artist = Ui.Text("", Style.Subheadline, Quiet);
-        var row = Ui.Row(12, new Press { Child = art, OnTap = () => Switch(PlayerMode.Artwork) }, Ui.Column(2, title, artist).Grow(), HeartButton(22));
+        var badge = Parts.DiscoveryBadge(Look.White(0.14), Look.White(0.85));
+        var row = Ui.Row(12, new Press { Child = art, OnTap = () => Switch(PlayerMode.Artwork) }, Ui.Column(2, title, Ui.Row(6, badge, artist)).Grow(), HeartButton(22));
         row.Margin = new Thickness(Side, 14, Side - 10, 10);
         row.OnPlayer(() =>
         {
             art.Artwork = _player.Current?.Artwork;
             title.Text = _player.Current?.DisplayTitle;
             artist.Text = ArtistLine;
+            badge.IsVisible = _player.CurrentEntry?.IsDiscovery == true;
         }, nameof(PlayerController.Current), nameof(PlayerController.IsWaitingForConnection));
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { row, below } };
         Grid.SetRow(below, 1);
@@ -421,15 +425,15 @@ public sealed partial class NowPlayingView : Panel
             ring.IsVisible = _player.State is PlaybackState.Loading or PlaybackState.Buffering && _player.IsPlaying;
         }, nameof(PlayerController.State), nameof(PlayerController.IsPlaying));
 
-        var shuffle = Toggle("shuffle", L.T("Shuffle"), () => _player.Shuffle = !_player.Shuffle);
+        var shuffle = Toggle("shuffle", L.T("Shuffle"), _model.NextShuffle);
         var repeat = Toggle("repeat", L.T("Repeat"), () => _player.RepeatMode = _player.RepeatMode switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off });
         var transport = Ui.Row(0, shuffle.View, Ui.Spacer(), Button("backward.fill", 34, _ => { Haptics.Impact(); _player.Previous(); }, L.T("Previous")).Frame(64, 64), Ui.Spacer(), disc, Ui.Spacer(),
             Button("forward.fill", 34, _ => { Haptics.Impact(); _player.Next(); }, L.T("Next")).Frame(64, 64), Ui.Spacer(), repeat.View);
         transport.OnPlayer(() =>
         {
-            shuffle.Set(_player.Shuffle, "shuffle");
+            shuffle.Set(_player.Shuffle, _player.ShuffleMode == ShuffleMode.Discover ? "sparkles" : "shuffle");
             repeat.Set(_player.RepeatMode != RepeatMode.Off, _player.RepeatMode == RepeatMode.One ? "repeat.1" : "repeat");
-        }, nameof(PlayerController.Shuffle), nameof(PlayerController.RepeatMode));
+        }, nameof(PlayerController.Shuffle), nameof(PlayerController.ShuffleMode), nameof(PlayerController.RepeatMode));
         return transport;
     }
 

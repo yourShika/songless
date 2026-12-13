@@ -13,14 +13,16 @@ public static partial class Menus
 
     public static void Show(Control from, MediaItem item, Action? remove = null, string removeText = "Remove from This Playlist", bool dark = false, MenuLine? more = null)
     {
-        var header = Ui.Row(11, new ArtworkView(item.Artwork) { CornerRadius = 7, IsCircle = item is MediaItem.ArtistItem, Width = 44, Height = 44, Placeholder = Parts.Placeholder(item) },
-            Ui.Column(1, Ui.Text(item.DisplayTitle, Style.Headline, dark ? Avalonia.Media.Brushes.White : null),
-                string.IsNullOrEmpty(item.Subtitle) ? null : Ui.Text(item.Subtitle, Style.Subheadline, dark ? Look.White(0.6) : Look.Secondary)).Grow()).Pad(18, 8, 18, 4);
         var lines = For(item, remove, removeText);
         // Before what takes the song out.
         if (more is not null) lines = remove is null ? [.. lines, MenuLine.Gap, more] : [.. lines.SkipLast(2), MenuLine.Gap, more, .. lines.TakeLast(2)];
-        Show(from, lines, header, dark);
+        Show(from, lines, Header(item, dark), dark);
     }
+
+    public static Control Header(MediaItem item, bool dark = false) =>
+        Ui.Row(11, new ArtworkView(item.Artwork) { CornerRadius = 7, IsCircle = item is MediaItem.ArtistItem, Width = 44, Height = 44, Placeholder = Parts.Placeholder(item) },
+            Ui.Column(1, Ui.Text(item.DisplayTitle, Style.Headline, dark ? Avalonia.Media.Brushes.White : null),
+                string.IsNullOrEmpty(item.Subtitle) ? null : Ui.Text(item.Subtitle, Style.Subheadline, dark ? Look.White(0.6) : Look.Secondary)).Grow()).Pad(18, 8, 18, 4);
 
     public static void Show(Control from, IReadOnlyList<MenuLine> lines, Control? header = null, bool dark = false) =>
         Shell.Current.Present(new GlassMenu(from, lines, header, dark));

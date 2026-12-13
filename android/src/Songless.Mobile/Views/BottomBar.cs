@@ -181,17 +181,19 @@ public sealed partial class BottomBar : Panel
         var title = Ui.Text("", Style.Subheadline, weight: FontWeight.Medium);
         var artist = Ui.Text("", Style.Caption, Look.Secondary);
         var mark = new Panel { VerticalAlignment = VerticalAlignment.Center };
+        var badge = Parts.DiscoveryBadge();
         var play = Ui.Icon("play.fill", 21);
         var loading = new Spinner { Width = 20, Height = 20, IsVisible = false, Foreground = Look.Label };
         var toggle = new Press { Child = Ui.Layers(play.Center(), loading.Center()), Width = 42, Height = Mini, Shrink = 0.82, OnTap = () => { Haptics.Impact(); player.TogglePlayPause(); } }.Named(L.T("Play"));
         _next = new Press { Child = Ui.Icon("forward.fill", 21).Center(), Width = 42, Height = Mini, Shrink = 0.82, OnTap = () => { Haptics.Impact(); player.Next(); } }.Named(L.T("Next"));
-        var row = new MiniRow(Ui.Row(10, art.Pad(8, 0, 0, 0), Ui.Column(0, title, Ui.Row(4, mark, artist)).Grow()), toggle, _next, () => Math.Clamp(_fold.Value, 0, 1));
+        var row = new MiniRow(Ui.Row(10, art.Pad(8, 0, 0, 0), Ui.Column(0, title, Ui.Row(4, mark, badge, artist)).Grow()), toggle, _next, () => Math.Clamp(_fold.Value, 0, 1));
         row.OnPlayer(() =>
         {
             if (player.Current is not { } track) return;
             art.Artwork = track.Artwork;
             title.Text = track.DisplayTitle;
             artist.Text = player.IsWaitingForConnection ? L.T("Waiting for connection") : track.ArtistLine;
+            badge.IsVisible = player.CurrentEntry?.IsDiscovery == true;
             mark.Children.Clear();
             mark.Children.Add(Parts.ServiceMark(track.Provider, 12));
         }, nameof(PlayerController.Current), nameof(PlayerController.IsWaitingForConnection));

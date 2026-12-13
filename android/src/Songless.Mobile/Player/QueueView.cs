@@ -38,7 +38,7 @@ public sealed partial class QueueView : Panel
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { _toggles, _scroll } };
         Grid.SetRow(_scroll, 1);
         Children.Add(grid);
-        this.OnPlayer(Toggles, nameof(PlayerController.Shuffle), nameof(PlayerController.RepeatMode), nameof(PlayerController.Autoplay));
+        this.OnPlayer(Toggles, nameof(PlayerController.Shuffle), nameof(PlayerController.ShuffleMode), nameof(PlayerController.RepeatMode), nameof(PlayerController.Autoplay));
         this.OnPlayer(() => { if (!_moving) Write(); }, nameof(PlayerController.Queue), nameof(PlayerController.CurrentIndex), nameof(PlayerController.Current));
     }
 
@@ -50,7 +50,7 @@ public sealed partial class QueueView : Panel
             Child = Ui.Rounded(Ui.Icon(icon, 20, on ? Brushes.Black : Brushes.White).Center(), on ? Look.White(0.92) : Look.White(0.14), 18).Frame(height: 36),
         }.Named(name).Grow();
         _toggles.Children.Clear();
-        _toggles.Children.Add(Ui.Row(10, One("shuffle", L.T("Shuffle"), _player.Shuffle, () => _player.Shuffle = !_player.Shuffle),
+        _toggles.Children.Add(Ui.Row(10, One(_player.ShuffleMode == ShuffleMode.Discover ? "sparkles" : "shuffle", L.T(_player.ShuffleMode == ShuffleMode.Discover ? "Shuffle & Discover" : "Shuffle"), _player.Shuffle, _model.NextShuffle),
             One(_player.RepeatMode == RepeatMode.One ? "repeat.1" : "repeat", L.T("Repeat"), _player.RepeatMode != RepeatMode.Off,
                 () => _player.RepeatMode = _player.RepeatMode switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off }),
             One("infinity", L.T("Autoplay"), _player.Autoplay, () => { _player.Autoplay = !_player.Autoplay; _model.Settings.Autoplay = _player.Autoplay; _model.Settings.Save(); })).Pad(24, 6, 24, 4));
@@ -72,12 +72,12 @@ public sealed partial class QueueView : Panel
                 _column.Children.Add(new Lazy(earlier.Count, i => new RowPress
                 {
                     OnTap = () => _player.Jump(earlier[i].Uid),
-                    Child = Ui.Row(12, new ArtworkView(earlier[i].Track.Artwork) { CornerRadius = 5, Width = 36, Height = 36 }, Words(earlier[i].Track)).PadX(24).Do(r => r.Opacity = 0.7),
+                    Child = Ui.Row(12, new ArtworkView(earlier[i].Track.Artwork) { CornerRadius = 5, Width = 36, Height = 36 }, Words(earlier[i])).PadX(24).Do(r => r.Opacity = 0.7),
                 }) { Extent = 48 });
         }
         var next = _player.UpNext;
         var context = next.FirstOrDefault()?.Context ?? _player.CurrentContext;
-        var from = next.Count > 0 && next[0].IsAutoplay ? L.T("Autoplay: similar music") : context is { Title.Length: > 0, Kind: not PlaybackContextKind.Autoplay } ? L.F("From %@", context.Title) : null;
+        var from = _player.CurrentEntry?.IsDiscovery == true ? L.T("Discovered for you") : next.Count > 0 && next[0].IsAutoplay ? L.T("Autoplay: similar music") : context is { Title.Length: > 0, Kind: not PlaybackContextKind.Autoplay } ? L.F("From %@", context.Title) : null;
         _column.Children.Add(Ui.Row(8, Ui.Column(1, Ui.Text(L.T("Playing Next"), Style.Headline, Brushes.White), from is null ? null : Ui.Text(from, Style.Subheadline, Look.White(0.6))).Grow(),
             TransitionButton(),
             new Press { Width = 40, Height = 40, Shrink = 0.86, Child = Ui.Icon("ellipsis", 21, Look.White(0.8)).Center() }.Do(p => p.OnTap = () => QueueMenu(p)).Named(L.T("More"))).Pad(24, 10, 14, 8));
@@ -103,11 +103,9 @@ public sealed partial class QueueView : Panel
         return press.While(() => { _model.FlowChanged += Now; Now(); }, () => _model.FlowChanged -= Now);
     }
 
-    private static Control Words(Track track) =>
-        Ui.Column(1, Ui.Text(track.DisplayTitle, Style.Body, Brushes.White), Ui.Text(track.ArtistLine, Style.Subheadline, Look.White(0.6))).Grow();
-
     private void QueueMenu(Control from) => Menus.Show(from,
     [
+        .. Earlier(),
         new(L.T("Save Queue as Playlist"), "music.note.list", () => Ask.ForText(L.T("New Playlist"), L.T("Playlist Name"), _player.CurrentContext?.Title ?? "", L.T("Create"),
             name => _model.CreateMix(name, [.. _player.Queue.Where(e => !e.IsAutoplay).Select(e => e.Track)]))),
         MenuLine.Gap,
@@ -116,6 +114,26 @@ public sealed partial class QueueView : Panel
             if (_player.ClearUpNext(includingAutoplay: true) is { } cleared) _model.Show(L.T("Queue cleared"), "trash", () => _player.RestoreUpNext(cleared));
         }, Destructive: true),
     ], dark: true);
+
+    /// <summary>Earlier Queues: what something new replaced, each one brought back with its place and position.</summary>
+    private IEnumerable<MenuLine> Earlier()
+    {
+        if (_player.EarlierQueues.Count == 0) yield break;
+        yield return new(L.T("Earlier Queues"), "clock.arrow.circlepath", More: () => Task.FromResult<IReadOnlyList<MenuLine>>(
+        [
+            .. _player.EarlierQueues.Select(q => new MenuLine(Name(q), null, () => _player.RestoreEarlierQueue(q.Id))),
+            MenuLine.Gap,
+            new(L.T("Clear Earlier Queues"), "trash", _player.ClearEarlierQueues, Destructive: true),
+        ]));
+
+        // "Chill Mix · Blinding Lights": where it came from and the song it was left at.
+        static string Name(EarlierQueue queue)
+        {
+            var song = queue.Current?.Track.DisplayTitle ?? "";
+            return queue.Source is { Kind: not PlaybackContextKind.Autoplay, Title.Length: > 0 } source
+                ? (source.Kind == PlaybackContextKind.Radio ? OpenMusic.Core.Support.TitleNoise.Display(source.Title) : source.Title) + " · " + song : song;
+        }
+    }
 
     private void Remove(QueueEntry entry, int at)
     {

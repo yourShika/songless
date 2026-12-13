@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -49,6 +50,10 @@ void Tap(double x, double y)
 {
     window.MouseDown(new Point(x, y), Avalonia.Input.MouseButton.Left);
     window.MouseUp(new Point(x, y), Avalonia.Input.MouseButton.Left);
+}
+void Down(double y)
+{
+    if (shell.Stack.Top.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(s => s.Extent.Height > s.Viewport.Height + 60) is { } scroll) scroll.Offset = new Vector(0, y);
 }
 T Get<T>(Task<T> task) { await_(task); return task.Result; }
 void await_(Task task) { while (!task.IsCompleted) Wait(0.02); task.GetAwaiter().GetResult(); }
@@ -175,6 +180,8 @@ Take("search", 1.5, () => model.Tab = AppTab.Search);
 Take("results", 2, () => ((SearchPage)shell.Stack.Top).Submit("love"));
 if (songs.Albums.Count > 0) Take("album", 2, () => model.Open(MediaItem.Of(songs.Albums[0])));
 Take("artist", 2, () => model.GoToArtist(songs.Tracks[0]));
+Take("artist-more", 1.2, () => Down(1080));
+Take("artist-end", 1.2, () => Down(4000));
 if (songs.Playlists.Count > 0) Take("playlist", 2, () => model.Open(MediaItem.Of(songs.Playlists[0])));
 DownloadShots(songs);
 BackupShots();
@@ -271,6 +278,15 @@ shell.CloseOverlays(); Wait(0.4);
 Take("lyrics-versions", 1.5, () => model.ShowSheet(SettingsSheet.ForLyricsVersions(model.Player.Current!)));
 shell.CloseOverlays(); Wait(0.4);
 Take("queue", 1.2, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Queue));
+Take("queue-discover", 2.5, () => { if (only.Contains("queue-discover")) { model.Player.ShuffleMode = ShuffleMode.Discover; } });
+Take("queue-earlier", 1, () =>
+{
+    model.Play(songs.Tracks.Skip(4).ToList(), PlaybackContext.ForArtist(new Artist { ProviderID = "x", Provider = ProviderId.Spotify, Name = "Nova Lane" })); Wait(0.6); shell.NowPlaying.ShowAtOnce(PlayerMode.Queue); Wait(0.6);
+    if (shell.NowPlaying.GetVisualDescendants().OfType<Press>().LastOrDefault(p => p.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(p) == L.T("More") && p.Width == 40) is { } more) more.OnTap?.Invoke();
+    Wait(0.6); if (shell.GetVisualDescendants().OfType<Songless.Mobile.Views.GlassMenu>().FirstOrDefault()?.GetVisualDescendants().OfType<Press>().FirstOrDefault(p => p.IsEffectivelyVisible) is { } first) first.OnTap?.Invoke();
+});
+shell.CloseOverlays(); Wait(0.5);
+if (only.Contains("queue-discover")) model.Player.ShuffleMode = ShuffleMode.Off;
 HubShots.Run(model, shell, songs.Tracks, Take, Wait);
 try { Directory.Delete(data, true); } catch (IOException) { }
 Environment.Exit(0);

@@ -88,27 +88,67 @@ public abstract class CoverPage : Page
 public sealed class AlbumPage(Album album) : CoverPage
 {
     private Album _album = album;
+    /// <summary>The same album on the other services, as found; and those opened.</summary>
+    private readonly Dictionary<ProviderId, Album> _copies = [];
+    private readonly Dictionary<ProviderId, AlbumDetail> _opened = [];
+    private ProviderId? _switching;
+    private AlbumDetail? _detail;
+    private Action? _put;
 
     protected override string Title => _album.Title;
     protected override IEnumerable<Control> Actions() { yield return More(() => MediaItem.Of(_album)); }
 
     protected override void Build()
     {
-        var key = "album:" + album.Id;
-        Body.Children.Add(Parts.Loading(() => Model.CachedAsync(key, async () =>
-        {
-            await Model.ReadyAsync();
-            return await (Model.Provider(album.Provider) ?? throw ProviderException.NotFound()).AlbumAsync(album.ProviderID);
-        }), Content, Model.Cached<AlbumDetail>(key)));
+        Body.Children.Add(Parts.Loading(() => Model.AlbumAsync(album), Content, Model.Cached<AlbumDetail>("album:" + album.Id)));
     }
 
     private Control Content(AlbumDetail detail)
     {
         _album = detail.Album;
         TitleChanged();
+        _opened[album.Provider] = _detail = detail;
         var host = new Panel();
-        ColorFrom(album.Artwork ?? detail.Album.Artwork, () => { host.Children.Clear(); host.Children.Add(Write(detail)); });
+        _put = () => { host.Children.Clear(); host.Children.Add(Write(_detail)); };
+        ColorFrom(album.Artwork ?? detail.Album.Artwork, _put);
+        FindCopies(detail);
         return host;
+    }
+
+    /// <summary>Looks for the album on the other services the listener can use, all at once.</summary>
+    private async void FindCopies(AlbumDetail detail)
+    {
+        if (detail.Tracks.Count == 0) return;
+        await Task.WhenAll(Model.BrowseProviders(ProviderCapabilities.Search).Where(p => p.Id != album.Provider).ToList().Select(async service =>
+        {
+            if (await Model.AlbumOnAsync(detail.Album, detail.Tracks.Count, service) is not { } copy || _copies.ContainsKey(service.Id)) return;
+            _copies[service.Id] = copy;
+            _put?.Invoke();
+        }));
+    }
+
+    /// <summary>The album's service and every other one that has it: a tap shows and plays it from there.</summary>
+    private Control Services()
+    {
+        var row = Ui.Row(8);
+        foreach (var service in _copies.Keys.Order().Prepend(album.Provider))
+            row.Children.Add(Parts.ServiceChip(service.DisplayName(), service, _album.Provider == service, _switching == service, Tint, () => Switch(service)));
+        row.HorizontalAlignment = HorizontalAlignment.Center;
+        return Parts.Sideways(row).Pad(0, 0, 0, 16);
+    }
+
+    private async void Switch(ProviderId service)
+    {
+        if (!_opened.TryGetValue(service, out var detail))
+        {
+            _switching = service;
+            _put?.Invoke();
+            try { _opened[service] = detail = await Model.AlbumAsync(_copies[service]); }
+            catch (Exception e) { Model.Report(e); }
+            _switching = null;
+        }
+        if (detail is not null) (_detail, _album) = (detail, detail.Album);
+        _put?.Invoke();
     }
 
     private Control Write(AlbumDetail detail)
@@ -120,6 +160,7 @@ public sealed class AlbumPage(Album album) : CoverPage
         column.Children.Add(Header(new ArtworkView(album.Artwork ?? shown.Artwork) { CornerRadius = 14, HasBorder = true }, shown.Title, shown.ArtistLine,
             artist is null ? null : () => Model.Open(new ArtistPage(new Artist { ProviderID = artist.Id!, Provider = shown.Provider, Name = artist.Name })),
             string.Join(" · ", new[] { Parts.Kind(shown.Kind), shown.Year?.ToString(), SongsLine(tracks) }.OfType<string>())));
+        if (_copies.Count > 0) column.Children.Add(Services());
         column.Children.Add(Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == context, () => Model.Play(tracks, context), () => Model.Play(tracks, context, shuffled: true), tracks.Count > 0).Pad(0, 0, 0, 20));
         column.Children.Add(new DownloadRow(() => tracks, KeptCollection.Of(shown), Tint));
         if (!string.IsNullOrEmpty(detail.Summary)) column.Children.Add(Summary(detail.Summary));
@@ -215,133 +256,5 @@ public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
         }
         catch (Exception e) { RestFailed(e); }
         finally { _loading = false; }
-    }
-}
-
-/// <summary>An artist: the portrait up to the top edge, fading into the page (ArtistPage.swift).</summary>
-public sealed class ArtistPage(Artist artist) : Page
-{
-    private const double Tall = 470;
-    private readonly PaletteWash _wash = new();
-    private Control? _portrait;
-    private Artist _artist = artist;
-    private PageTint _tint = new(null);
-
-    protected override string Title => _artist.Name;
-    protected override double TitleAfter => Tall - 130;
-    protected override double TopRoom => 0;
-    protected override Control MakeBackdrop() => _wash;
-    protected override IEnumerable<Control> Actions() { yield return Glassy.Item("ellipsis", from => Menus.Show(from, MediaItem.Of(_artist)), L.T("More")); }
-
-    protected override void Build()
-    {
-        var key = "artist:" + artist.Id;
-        Body.Children.Add(Parts.Loading(() => Model.CachedAsync(key, async () =>
-        {
-            await Model.ReadyAsync();
-            return await (Model.Provider(artist.Provider) ?? throw ProviderException.NotFound()).ArtistAsync(artist.ProviderID);
-        }), Content, Model.Cached<ArtistDetail>(key)));
-    }
-
-    private Control Content(ArtistDetail detail)
-    {
-        _artist = detail.Artist;
-        TitleChanged();
-        var host = new Panel();
-        void Put() { host.Children.Clear(); host.Children.Add(Write(detail)); }
-        var artwork = _artist.Artwork ?? artist.Artwork;
-        if (ArtworkPalette.Cached(artwork) is { } known)
-        {
-            _tint = new PageTint(known);
-            _wash.Set(known, atOnce: true);
-            Put();
-        }
-        else
-        {
-            Put();
-            Color();
-        }
-        return host;
-
-        async void Color()
-        {
-            if (await ArtworkPalette.LoadAsync(artwork) is not { } palette) return;
-            _tint = new PageTint(palette);
-            _wash.Set(palette);
-            Put();
-        }
-    }
-
-    private Control Write(ArtistDetail detail)
-    {
-        var mask = new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new(Colors.Black, 0), new(Colors.Black, 0.45), new(Colors.Black.Fade(0.55), 0.72), new(Colors.Transparent, 1) },
-        };
-        _portrait = new Panel { Height = Tall, ClipToBounds = true, OpacityMask = mask, Children = { new ArtworkView(_artist.Artwork ?? artist.Artwork) { CornerRadius = 0, Placeholder = "music.mic" } } };
-        var name = new TextBlock
-        {
-            Text = _artist.Name, FontSize = 46, LineHeight = 56, FontWeight = FontWeight.Bold, Foreground = Look.Label, TextWrapping = TextWrapping.Wrap, MaxLines = 2, LetterSpacing = Ui.Tracking(46),
-        };
-        var words = Ui.Column(8, name, string.IsNullOrEmpty(_artist.Subtitle) ? null
-            : Ui.Row(6, Parts.ServiceMark(_artist.Provider), Ui.Text(_artist.Subtitle, Style.Subheadline, Look.Secondary, FontWeight.SemiBold))).Pad(Ui.Gutter, 0, Ui.Gutter, 4).Bottom();
-        var hero = Ui.Layers(_portrait, words).Frame(height: Tall);
-
-        var context = PlaybackContext.ForArtist(_artist);
-        var tracks = detail.TopTracks;
-        var controls = Parts.PlayButtons(_tint, () => Model.Player.CurrentContext == context, () => Model.Play(tracks, context), () => Model.Play(tracks, context, shuffled: true), tracks.Count > 0);
-        if (detail.RadioSeed is { } seed && Model.Can(ProviderCapabilities.Radio, _artist.Provider) && controls is Stack buttons)
-            buttons.Children.Add(new Press
-            {
-                Shrink = 0.92, OnTap = () => Model.StartRadio(seed, _artist.Provider, _artist.Name),
-                Child = Ui.Rounded(Ui.Icon("dot.radiowaves.left.and.right", 20, _tint.Accent).Center(), Look.Fill, 25).Frame(50, 50),
-            }.Named(L.T("Start Radio")));
-
-        var sections = new Stack { Spacing = 36, Margin = new Thickness(0, 30, 0, 0) };
-        if (tracks.Count > 0)
-        {
-            var songs = new Stack();
-            var all = false;
-            void Fill()
-            {
-                songs.Children.Clear();
-                for (var i = 0; i < (all ? tracks.Count : Math.Min(5, tracks.Count)); i++)
-                {
-                    var at = i;
-                    songs.Children.Add(Parts.SongRow(tracks[i], () => Model.Play(tracks, context, at), subtitle: tracks[i].Album?.Title, duration: true, accent: _tint.Accent, rank: i + 1));
-                }
-            }
-            Fill();
-            Control? more = null;
-            if (tracks.Count > 5) more = Parts.TextButton(L.T("See All"), () => { all = !all; Fill(); }, _tint.Accent).Center();
-            sections.Children.Add(Ui.Column(8, Parts.SectionHeader(L.T("Top Songs"), trailing: more), songs));
-        }
-        Releases(L.T("Albums"), detail.Albums);
-        Releases(L.T("Singles & EPs"), detail.Singles);
-        if (detail.Playlists.Count > 0)
-            sections.Children.Add(Ui.Column(14, Parts.SectionHeader(L.T("Playlists")), Parts.Carousel(detail.Playlists.Count, 160, 160 + Parts.CardText, i => Parts.MediaCard(MediaItem.Of(detail.Playlists[i])))));
-        Releases(L.T("Appears On"), detail.AppearsOn);
-        if (detail.Related.Count > 0)
-            sections.Children.Add(Ui.Column(14, Parts.SectionHeader(L.T("Similar Artists")), Parts.Carousel(detail.Related.Count, 120, 150, i => Parts.ArtistCircle(detail.Related[i]))));
-        if (!string.IsNullOrEmpty(detail.Bio))
-        {
-            var bio = Ui.Text(detail.Bio, Style.Body, lines: 5);
-            sections.Children.Add(Ui.Column(10, Parts.SectionHeader(L.F("About %@", _artist.Name)),
-                new Press { Shrink = 1, OnTap = () => bio.MaxLines = bio.MaxLines == 5 ? 0 : 5, Child = Ui.Rounded(bio, Look.Fill, 18, new Thickness(16)) }.PadX(Ui.Gutter)));
-        }
-        return Ui.Column(0, hero, controls.Pad(0, 14, 0, 0), sections);
-
-        void Releases(string title, IReadOnlyList<Album> albums)
-        {
-            if (albums.Count > 0) sections.Children.Add(Ui.Column(14, Parts.SectionHeader(title), Parts.Carousel(albums.Count, 160, 160 + 48, i => Parts.ReleaseCard(albums[i]), 16)));
-        }
-    }
-
-    protected override void Place(double y)
-    {
-        base.Place(y);
-        // The portrait moves at 60 % of the page's speed.
-        if (_portrait is not null && !Motion.Reduced) _portrait.RenderTransform = new TranslateTransform(0, Math.Max(0, y) * 0.4);
     }
 }

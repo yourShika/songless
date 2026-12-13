@@ -176,6 +176,7 @@ public sealed partial class AppModel
         if (!IsDemo) _ = Task.Run(ArtworkLoader.Shared.Trim);
         StartLists();
         Suggestions.StartDay();
+        NoteSignInCheck();
     }
 
     /// <summary>The app goes to the background, or ends: nothing is lost.</summary>

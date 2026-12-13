@@ -240,7 +240,9 @@ public sealed partial class AppModel
     private readonly Dictionary<string, bool> _saved = [];
     public bool? IsSaved(MediaItem item) => _saved.TryGetValue(item.Id, out var saved) ? saved : null;
 
-    public async void SetSaved(MediaItem item, bool saved)
+    public async void SetSaved(MediaItem item, bool saved) => await SetSavedAsync(item, saved);
+
+    public async Task<bool> SetSavedAsync(MediaItem item, bool saved)
     {
         try
         {
@@ -248,11 +250,15 @@ public sealed partial class AppModel
             _saved[item.Id] = saved;
             Forget("library:");
             NoteEdit(item, saved);
-            Show(L.T(saved ? "Added to Library" : "Removed from Library"), saved ? "checkmark.circle.fill" : "minus.circle.fill");
+            if (item is MediaItem.ArtistItem { Artist: var artist })
+                Show(L.F(saved ? "Following %@" : "Unfollowed %@", artist.Name), saved ? "person.crop.circle.badge.checkmark" : "person.crop.circle.badge.minus");
+            else Show(L.T(saved ? "Added to Library" : "Removed from Library"), saved ? "checkmark.circle.fill" : "minus.circle.fill");
+            return true;
         }
         catch (Exception e)
         {
             Report(e);
+            return false;
         }
     }
 

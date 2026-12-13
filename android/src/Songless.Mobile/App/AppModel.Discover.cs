@@ -12,6 +12,23 @@ public sealed partial class AppModel
     public SuggestionCenter Suggestions { get; private set; } = null!;
 
     /// <summary>Called once, when the player, the plays and the playlists are there.</summary>
+    /// <summary>The shuffle button: off, on, Shuffle &amp; Discover.</summary>
+    public void NextShuffle()
+    {
+        Player.ShuffleMode = Player.ShuffleMode switch { ShuffleMode.Off => ShuffleMode.On, ShuffleMode.On => ShuffleMode.Discover, _ => ShuffleMode.Off };
+        if (Player.ShuffleMode == ShuffleMode.Discover) Show(L.T("Shuffle & Discover: a new song that fits after every one or two."), "sparkles");
+    }
+
+    private bool _signInNoted;
+
+    /// <summary>Once per run: YouTube didn't confirm the saved sign-in. It stays; its page in Settings has Check Again.</summary>
+    private void NoteSignInCheck()
+    {
+        if (_signInNoted || YouTube is not { SignInNeedsCheck: true } youtube) return;
+        _signInNoted = true;
+        Show(L.T(youtube.SignInCheckUnreadable ? "YouTube changed something. Songless needs an update." : "Check your YouTube Music sign-in"), "person.crop.circle.badge.exclamationmark");
+    }
+
     private void StartDiscover()
     {
         if (!IsDemo)
