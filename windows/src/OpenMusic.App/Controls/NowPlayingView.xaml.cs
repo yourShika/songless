@@ -48,7 +48,7 @@ public sealed partial class NowPlayingView : UserControl
     {
         var lyrics = LyricsInMiddle;
         var note = ShowsLyrics && Player.NoLyrics ? Visibility.Visible : Visibility.Collapsed;
-        if (LyricsNote.Visibility != note) LyricsNote.Visibility = note;
+        if (LyricsNote.Visibility != note) LyricsNote.Visibility = ChooseLyrics.Visibility = note;
         if (lyrics == (LyricsPanel.Visibility == Visibility.Visible)) return;
         animate = animate && _shown && Motion.Enabled;
         var stays = ArtPanel.Visibility == Visibility.Visible && Beside(Size);
@@ -119,12 +119,19 @@ public sealed partial class NowPlayingView : UserControl
         var fullscreen = Strings.T("Full-Screen Lyrics");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullscreenButton, fullscreen);
         ToolTipService.SetToolTip(FullscreenButton, Shortcuts.Tip(fullscreen, "fullscreenlyrics"));
+        ChooseLyrics.Content = Strings.T("Choose Lyrics…");
         var more = Strings.T("More");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(MoreButton, more);
         ToolTipService.SetToolTip(MoreButton, more);
         ShowSourceTip();
         ToolTipService.SetToolTip(TitleLink, Strings.T("Go to Album"));
         ToolTipService.SetToolTip(ArtistLink, Strings.T("Go to Artist"));
+    }
+
+    /// <summary>The song has none, or the listener wanted none: the way to others, and back.</summary>
+    private void ChooseLyrics_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services.Player.Current is { } track) _ = LyricsVersionsDialog.ShowAsync(XamlRoot, track);
     }
 
     private void Fullscreen_Click(object sender, RoutedEventArgs e) => ShellPage.Current.ShowFullscreenLyrics(true);

@@ -40,18 +40,29 @@ struct LyricsHits: View {
     }
 }
 
-/// The same at the end of a service search, under its own title; nothing while there is none.
+/// The best of them under their own title.
+struct LyricsHitsList: View {
+    let found: [LyricsLibrary.Found]
+    let query: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionHeader(title: String(localized: "In Your Songs' Lyrics", bundle: .app))
+            LyricsHits(found: Array(found.prefix(5)), query: query)
+        }
+    }
+}
+
+/// The same at the end of a service search; nothing while there is none.
 struct LyricsHitsSection: View {
     let query: String
     @Environment(AppModel.self) private var model
     @State private var found: [LyricsLibrary.Found] = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if !found.isEmpty {
-                SectionHeader(title: String(localized: "In Your Songs' Lyrics", bundle: .app))
-                LyricsHits(found: Array(found.prefix(5)), query: query)
-            }
+        // A stack, so that the task runs while there is nothing to show.
+        VStack(spacing: 0) {
+            if !found.isEmpty { LyricsHitsList(found: found, query: query) }
         }
         .task(id: query) {
             let hits = await model.songsByLyrics(query)

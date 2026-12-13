@@ -55,6 +55,16 @@ internal static class SelfTestLyrics
             case "lyrics-versions":
                 _ = LyricsVersionsDialog.ShowAsync(ShellPage.Current.XamlRoot, App.Services.Player.Current!);
                 return true;
+            case "lyrics-menu":
+                MediaMenus.ForTrack(App.Services.Player.Current!).ShowAt((Microsoft.UI.Xaml.FrameworkElement)ShellPage.Current.Content);
+                return true;
+            case "lyrics-tap":
+                // "lyrics-tap <line>": as a click on that line while the lyrics are being moved.
+                var tapped = App.Services.PlayerViewModel.LyricLines[int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)];
+                var song0 = App.Services.Player.Current!;
+                App.Services.Lyrics.Sync(song0, tapped.Line.Time ?? 0, App.Services.Player.ExactTime);
+                Log.Info($"selftest: tapped line {tapped.Index}, lyrics moved {App.Services.Lyrics.Offset(song0)} ms, ticked {App.Services.Player.CurrentTime:0.00}, exact {App.Services.Player.ExactTime:0.00}");
+                return true;
             case "lyrics-none":
                 App.Services.Lyrics.Choose(App.Services.Player.Current!, arg == "off" ? null : OpenMusic.Core.LyricsChoice.Off);
                 return true;

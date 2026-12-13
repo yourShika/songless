@@ -50,6 +50,9 @@ public static class LyricsOffset
         return Clamped((int)Math.Round(seconds * 1000, MidpointRounding.AwayFromZero));
     }
 
+    /// <summary>The same for a line as it is shown, with the lyrics moved by <paramref name="offset"/> already.</summary>
+    public static int Synced(double shown, int offset, double now) => Synced(shown - offset / 1000.0, now);
+
     /// <summary>"+0.3", "−1.5", "0.0": always one decimal, with the sign a listener reads.</summary>
     public static string Text(int ms, string decimalSeparator = ".")
     {
@@ -57,11 +60,12 @@ public static class LyricsOffset
         return (tenths == 0 ? "" : ms > 0 ? "+" : "−") + $"{tenths / 10}{decimalSeparator}{tenths % 10}";
     }
 
-    /// <summary>The same lyrics <paramref name="ms"/> later (negative: earlier). Nothing starts before the song.</summary>
+    /// <summary>The same lyrics <paramref name="ms"/> later (negative: earlier). Lines moved to before the song
+    /// keep their negative times, so each can be moved back.</summary>
     public static Lyrics Moved(this Lyrics lyrics, int ms)
     {
         if (ms == 0 || !lyrics.IsSynced) return lyrics;
         var shift = ms / 1000.0;
-        return lyrics with { Lines = [.. lyrics.Lines.Select(l => l.Time is { } time ? l with { Time = Math.Max(0, time + shift) } : l)] };
+        return lyrics with { Lines = [.. lyrics.Lines.Select(l => l.Time is { } time ? l with { Time = time + shift } : l)] };
     }
 }

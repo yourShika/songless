@@ -58,6 +58,11 @@ public enum LyricsOffset {
         return clamped(Int((seconds * 1000).rounded()))
     }
 
+    /// The same for a line as it is shown, with the lyrics moved by `offset` already.
+    public static func synced(shown: TimeInterval, offset: Int, now: TimeInterval) -> Int {
+        synced(line: shown - Double(offset) / 1000, now: now)
+    }
+
     /// "+0.3", "−1.5", "0.0": always one decimal, with the sign a listener reads.
     public static func text(_ ms: Int, decimalSeparator: String = ".") -> String {
         let tenths = abs(clamped(ms)) / small
@@ -66,11 +71,12 @@ public enum LyricsOffset {
 }
 
 extension Lyrics {
-    /// The same lyrics `ms` later (negative: earlier): lines, words and line ends alike. Nothing starts before the song.
+    /// The same lyrics `ms` later (negative: earlier): lines, words and line ends alike. Lines moved to before the song
+    /// keep their negative times, so each can be moved back.
     public func moved(ms: Int) -> Lyrics {
         guard ms != 0, isSynced else { return self }
         let shift = Double(ms) / 1000
-        func at(_ time: TimeInterval) -> TimeInterval { max(0, time + shift) }
+        func at(_ time: TimeInterval) -> TimeInterval { time + shift }
         var copy = self
         copy.lines = lines.map { line in
             LyricLine(time: line.time.map(at), text: line.text, words: line.words?.map { LyricWord(time: at($0.time), text: $0.text) },

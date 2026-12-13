@@ -165,7 +165,14 @@ final class RemoteClock {
         }
     }
 
+    /// Where the song is at this moment, not a quarter of a second ago.
+    var exactTime: TimeInterval {
+        guard let hub, let remote = hub.remote, remote.track.id == song else { return currentTime }
+        return position.time(reported: hub.livePosition(remote), isPlaying: remote.state.isPlaying)
+    }
+
     func seek(to time: TimeInterval) {
+        let time = max(0, time)
         position.ask(time)
         hub?.sendToRemote(.seek(Int64(time * 1000)))
         tick()

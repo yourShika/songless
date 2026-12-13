@@ -202,6 +202,8 @@ final class AppModel {
     @ObservationIgnored private var likeChecked: Set<String> = []
     /// Lyrics by track id (nil: the song has none), most recent 60.
     @ObservationIgnored private var lyricsCache = LRUCache<String, Lyrics?>(limit: 60)
+    /// Those of `lyricsCache` shown because the service couldn't be reached: they are asked for again.
+    @ObservationIgnored private var lyricsStandIns: Set<String> = []
     @ObservationIgnored private var lyricsInflight: [String: LyricsRequest] = [:]
     @ObservationIgnored private var memoryWarning: NSObjectProtocol?
 
@@ -327,6 +329,7 @@ final class AppModel {
     func dropCaches() {
         cache.removeAll()
         lyricsCache.removeAll()
+        lyricsStandIns = []
         lyricsTools.forgetIndex()
     }
 
@@ -1540,23 +1543,42 @@ final class AppModel {
     /// source times them. What is shown is `cachedLyrics` (AppModel+Lyrics.swift).
     func peekLyrics(_ key: String) -> Lyrics?? { lyricsCache.peek(key) }
 
-    func rememberLyrics(_ lyrics: Lyrics?, for key: String) { lyricsCache.set(lyrics, for: key) }
+    /// The same, unless they only stand in for an answer that didn't come.
+    func settledLyrics(_ key: String) -> Lyrics?? { lyricsStandIns.contains(key) ? nil : lyricsCache.value(for: key) }
+
+    func rememberLyrics(_ answer: LyricsLookup.Answer, for key: String) {
+        lyricsCache.set(answer.lyrics, for: key)
+        if answer.isStandIn { lyricsStandIns.insert(key) } else { lyricsStandIns.remove(key) }
+    }
 
     #if DEBUG
     /// `PerfSelfTest` gives a song realistic (long) lyrics.
     func seedLyricsForTesting(_ lyrics: Lyrics?, for track: Track) { lyricsCache.set(lyrics, for: track.id) }
     #endif
 
-    /// The lyrics Songless finds by itself, as their source times them.
-    func foundLyrics(for track: Track) async throws -> Lyrics? {
-        if let hit = lyricsCache.value(for: track.id) { return hit }
+    /// The lyrics Songless finds by itself, as their source times them. `heard` false: for a download, so they aren't kept
+    /// among the songs listened to, and nothing stands in for them.
+    func foundLyrics(for track: Track, heard: Bool = true) async throws -> LyricsLookup.Answer {
+        if let hit = settledLyrics(track.id) { return .init(hit) }
         // Saved with a download: works offline and needs no lookup.
         if let saved = downloads.song(track), saved.lyricsSaved {
-            return noteLyrics(saved.lyrics, for: track)
+            return noteLyrics(.init(saved.lyrics), for: track)
         }
-        // Heard here before: kept on this iPhone.
-        if let kept = await lyricsTools.kept(track) { return noteLyrics(kept, for: track) }
-        guard let provider = provider(track.provider), provider.capabilities.contains(.lyrics) else { return nil }
+        let renews = heard && !privateSession.isOn
+        guard let provider = provider(track.provider), provider.capabilities.contains(.lyrics) else {
+            guard let kept = await lyricsTools.library.usable(track.id, choice: nil, renews: renews) else { return .init(nil) }
+            return noteLyrics(.init(kept), for: track)
+        }
+        // Heard here before: kept on this iPhone. Else the service, and kept ones again when it can't be reached.
+        let answer = try await LyricsLookup.found(track.id, in: lyricsTools.library, renews: renews, standsIn: heard) {
+            let lyrics = try await askForLyrics(track, provider)
+            if heard { keepLyrics(lyrics, of: track) }
+            return lyrics
+        }
+        return noteLyrics(answer, for: track)
+    }
+
+    private func askForLyrics(_ track: Track, _ provider: any MusicProvider) async throws -> Lyrics? {
         // One request per song: the pane opening while Now Playing's prefetch runs waits for that one. The request
         // is cancelled once every caller waiting on it is cancelled (skipping songs quickly), so abandoned songs
         // don't keep fetching.
@@ -1573,20 +1595,18 @@ final class AppModel {
             request.waiters -= 1
             if request.waiters == 0, lyricsInflight[id] === request { lyricsInflight[id] = nil }
         }
-        let lyrics = try await withTaskCancellationHandler {
+        return try await withTaskCancellationHandler {
             try await request.task.value
         } onCancel: {
             Task { @MainActor in request.waiterCancelled() }
         }
-        keepLyrics(lyrics, of: track)
-        return noteLyrics(lyrics, for: track)
     }
 
-    private func noteLyrics(_ lyrics: Lyrics?, for track: Track) -> Lyrics? {
-        lyricsCache.set(lyrics, for: track.id)
+    private func noteLyrics(_ answer: LyricsLookup.Answer, for track: Track) -> LyricsLookup.Answer {
+        rememberLyrics(answer, for: track.id)
         // Observed by Now Playing's lyrics button (crossed out when a song has none).
-        if lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(track.id) } else { tracksWithoutLyrics.remove(track.id) }
-        return lyrics
+        if answer.lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(track.id) } else { tracksWithoutLyrics.remove(track.id) }
+        return answer
     }
 
     /// A lyrics request shared by everyone waiting for the same song.
@@ -1604,7 +1624,7 @@ final class AppModel {
     /// Fetches the song's lyrics ahead of time (Now Playing calls it when it opens and when the song changes), so
     /// opening the lyrics shows them on the first frame instead of a spinner that swaps mid-transition.
     func prefetchLyrics(_ track: Track) async {
-        guard can(.lyrics, track.provider), cachedLyrics(track) == nil else { return }
+        guard can(.lyrics, track.provider), !knowsLyrics(track) else { return }
         _ = try? await lyrics(for: track)
     }
 

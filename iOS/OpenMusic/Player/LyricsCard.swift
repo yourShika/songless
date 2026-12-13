@@ -86,7 +86,7 @@ struct LyricsCard: View {
     }
 
     private func load() async {
-        if model.cachedLyrics(track) != nil { return }
+        if model.knowsLyrics(track) { return }
         loaded = nil
         do {
             let found = try await model.lyrics(for: track)

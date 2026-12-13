@@ -66,7 +66,7 @@ struct LyricsPane: View {
         .frame(maxHeight: .infinity)
         // Again when the listener chose another version.
         .task(id: model.lyricsID(track)) {
-            if model.cachedLyrics(track) != nil { return }
+            if model.knowsLyrics(track) { return }
             phase = .loading
             do { phase = .loaded(try await model.lyrics(for: track)) } catch is CancellationError {} catch { phase = .failed(error.localizedDescription) }
         }
@@ -140,12 +140,12 @@ private struct SyncedLyrics: View {
                 LazyVStack(alignment: .leading, spacing: 26) {
                     ForEach(lyrics.lines.indices, id: \.self) { i in
                         let line = lyrics.lines[i]
-                        LyricRow(text: line.text, emphasis: LyricRow.Emphasis(i, active: active),
+                        LyricRow(text: line.text, time: line.time, emphasis: LyricRow.Emphasis(i, active: active),
                                  blur: manualScrollAt == nil ? LyricRow.blur(distance: abs(i - (active ?? 0)), style: style) : 0,
                                  style: style, accent: accent, below: below?[i], syncs: syncs != nil) {
                             if let time = line.time {
                                 if let syncs {
-                                    model.syncLyrics(syncs, line: time, now: remote?.currentTime ?? model.player.currentTime)
+                                    model.syncLyrics(syncs, line: time, now: remote?.exactTime ?? model.player.exactTime)
                                 } else if let remote { remote.seek(to: time) } else { model.player.seek(to: time) }
                                 setManualScroll(nil)
                             }
@@ -265,6 +265,8 @@ struct LyricRow: View, Equatable {
     }
 
     let text: String
+    /// Not shown, but `seek` goes there: without it in `==`, a row would keep the old place after the lyrics were moved.
+    var time: TimeInterval?
     let emphasis: Emphasis
     let blur: CGFloat
     var style: LyricsStyle = .classic
@@ -290,7 +292,7 @@ struct LyricRow: View, Equatable {
     }
 
     static func == (a: LyricRow, b: LyricRow) -> Bool {
-        a.text == b.text && a.emphasis == b.emphasis && a.blur == b.blur && a.style == b.style && a.accent == b.accent
+        a.text == b.text && a.time == b.time && a.emphasis == b.emphasis && a.blur == b.blur && a.style == b.style && a.accent == b.accent
             && a.compact == b.compact && a.below == b.below && a.syncs == b.syncs
     }
 

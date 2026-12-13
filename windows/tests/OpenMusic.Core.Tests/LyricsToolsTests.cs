@@ -39,6 +39,23 @@ public sealed class LyricsToolsTests
             Assert.Equal(c["want"]!.AsArray().Select(t => (double?)t), Read(c["lines"]!).Moved((int)c["ms"]!).Lines.Select(l => l.Time));
     }
 
+    /// <summary>Each tap is on the lyrics as the tap before left them.</summary>
+    [Fact]
+    public void LinesTappedOneAfterTheOther()
+    {
+        foreach (var c in Cases("taps"))
+        {
+            var lyrics = new Lyrics([.. c["lines"]!.AsArray().Select(t => new LyricLine((double)t!, "first test line"))]);
+            var offset = 0;
+            foreach (var tap in c["taps"]!.AsArray())
+            {
+                var shown = lyrics.Moved(offset).Lines[(int)tap!["line"]!].Time!.Value;
+                offset = LyricsOffset.Synced(shown, offset, (double)tap["now"]!);
+                Assert.Equal((int)tap["want"]!, offset);
+            }
+        }
+    }
+
     [Fact]
     public void Translations()
     {

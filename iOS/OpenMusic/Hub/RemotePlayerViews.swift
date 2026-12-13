@@ -209,6 +209,8 @@ struct RemoteBottomBar: View {
     let mode: NowPlayingMode
     let showDisplay: () -> Void
     @Environment(AppModel.self) private var model
+    /// The song whose lyrics are being chosen.
+    @State private var lyricsChooser: Track?
 
     var body: some View {
         HStack(spacing: 6) {
@@ -223,13 +225,18 @@ struct RemoteBottomBar: View {
             lyricsButton
             modeButton(.queue, symbol: "list.bullet", label: "Playing Next")
         }
+        .sheet(item: $lyricsChooser) { song in
+            LyricsVersionsSheet(track: song).sheetToasts()
+        }
     }
 
-    /// Dimmed when the song has no lyrics: a tap then says so instead of opening an empty page.
+    /// Dimmed when the song has no lyrics, or the listener wants none: a tap then says so instead of opening an empty
+    /// page, and offers to choose some.
     @ViewBuilder private var lyricsButton: some View {
         if let song, model.hasNoLyrics(song), mode != .lyrics {
             Button {
-                model.show(AppModel.Toast(text: String(localized: "No lyrics for this song", bundle: .app), symbol: "quote.bubble"))
+                model.show(AppModel.Toast(text: String(localized: "No lyrics for this song", bundle: .app), symbol: "quote.bubble",
+                                          undo: { lyricsChooser = song }, action: String(localized: "Choose Lyrics…", bundle: .app)))
             } label: {
                 Image(systemName: "quote.bubble").font(.title3).frame(width: 44, height: 44)
             }

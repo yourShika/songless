@@ -105,4 +105,79 @@ import Testing
         for i in 0..<21 { await library.keep(song("S\(i)", "A", id: "s\(i)"), lyrics: lyrics("first test line", "second")) }
         #expect(await library.size().songs == 5)
     }
+
+    @Test func songsHeardAgainStay() async {
+        let clock = Clock()
+        let (library, folder) = library(clock, max: 5)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for i in 0..<21 {
+            clock.now += 60
+            await library.keep(song("S\(i)", "A", id: "s\(i)"), lyrics: lyrics("first test line", "second"))
+            // Heard every day; another one only in a Private Session.
+            if i > 0 { #expect(await library.usable(song("S0", "A", id: "s0").id, choice: nil) != nil) }
+            if i > 1, i < 16 { _ = await library.usable(song("S1", "A", id: "s1").id, choice: nil, renews: false) }
+        }
+        #expect(await library.lyrics(song("S0", "A", id: "s0").id) != nil)
+        #expect(await library.lyrics(song("S1", "A", id: "s1").id) == nil)
+        #expect(await library.size().songs == 5)
+    }
+
+    @Test func downloadsAreReadOnceAndAgainWhenTheyChange() async {
+        let (library, folder) = library()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var others = (0..<60).map { (track: song("S\($0)", "A", id: "s\($0)"), lyrics: lyrics("line \($0)", "the green boat waits")) }
+        others[40].lyrics = lyrics("the blue train leaves at nine", "second")
+        #expect(await library.search("blue train leaves", others: others).map(\.track.id) == [others[40].track.id])
+        others[40].lyrics = lyrics("something else", "second")
+        others[3].lyrics = lyrics("the blue train leaves at ten", "second")
+        #expect(await library.search("blue train leaves", others: others).map(\.track.id) == [others[3].track.id])
+        others.remove(at: 3)
+        #expect(await library.search("blue train leaves", others: others).isEmpty)
+    }
+
+    // MARK: Without the service (LyricsLookup)
+
+    private struct Offline: Error {}
+
+    @Test func keptLyricsStandInForTheService() async throws {
+        let clock = Clock()
+        let (library, folder) = library(clock)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let synced = song("One", "A", id: "1"), plain = song("Two", "A", id: "2"), new = song("Three", "A", id: "3")
+        let old = lyrics("first test line", "second"), untimed = lyrics("first test line", "second", synced: false)
+        await library.keep(synced, lyrics: old)
+        await library.keep(plain, lyrics: untimed)
+        // Without times: the service is asked, they may have some by now. It doesn't answer.
+        #expect(try await LyricsLookup.found(plain.id, in: library) { throw Offline() } == .init(untimed, isStandIn: true))
+        #expect(try await LyricsLookup.found(synced.id, in: library) { throw Offline() } == .init(old))
+        clock.now += 40 * 24 * 3600
+        #expect(try await LyricsLookup.found(synced.id, in: library) { throw Offline() } == .init(old, isStandIn: true))
+        // The service answers: that counts, also when it says there are none.
+        #expect(try await LyricsLookup.found(synced.id, in: library) { untimed } == .init(untimed))
+        #expect(try await LyricsLookup.found(synced.id, in: library) { nil } == .init(nil))
+        await #expect(throws: Offline.self) { try await LyricsLookup.found(new.id, in: library) { throw Offline() } }
+        // For a download nothing stands in, and a lookup that was given up is none.
+        await #expect(throws: Offline.self) { try await LyricsLookup.found(plain.id, in: library, standsIn: false) { throw Offline() } }
+        await #expect(throws: CancellationError.self) { try await LyricsLookup.found(plain.id, in: library) { throw CancellationError() } }
+    }
+
+    @Test func foundLyricsStandInForAChosenVersion() async throws {
+        let (library, folder) = library()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let one = song("One", "A", id: "1"), choice = "lrclib:7"
+        let chosen = lyrics("chosen test line", "second"), found = lyrics("first test line", "second")
+        // Not to be reached: the ones of the download for now. Nothing there either: the first error.
+        #expect(try await LyricsLookup.chosen(one.id, choice: choice, in: library, ask: { throw Offline() }, found: { .init(found) }) == .init(found, isStandIn: true))
+        await #expect(throws: Offline.self) {
+            try await LyricsLookup.chosen(one.id, choice: choice, in: library, ask: { throw Offline() }, found: { .init(nil) })
+        }
+        await #expect(throws: Offline.self) {
+            try await LyricsLookup.chosen(one.id, choice: choice, in: library, ask: { throw Offline() }, found: { throw CancellationError() })
+        }
+        // Gone for good: the found ones, without asking again.
+        #expect(try await LyricsLookup.chosen(one.id, choice: choice, in: library, ask: { nil }, found: { .init(found) }) == .init(found))
+        #expect(try await LyricsLookup.chosen(one.id, choice: choice, in: library, ask: { chosen }, found: { throw Offline() }) == .init(chosen))
+        await library.keep(one, lyrics: chosen, choice: choice)
+        #expect(try await LyricsLookup.chosen(one.id, choice: choice, in: library, ask: { throw Offline() }, found: { throw Offline() }) == .init(chosen))
+    }
 }

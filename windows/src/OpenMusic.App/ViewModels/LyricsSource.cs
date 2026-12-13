@@ -55,7 +55,7 @@ internal static class LyricRows
 public sealed partial class PlayerViewModel : ILyricsSource
 {
     Track? ILyricsSource.LyricsTrack => _player.Current;
-    double ILyricsSource.LyricsTime => _player.CurrentTime;
+    double ILyricsSource.LyricsTime => _player.ExactTime;
     public Lyrics? FoundLyrics { get; private set; }
     private string? _lyricsKey;
 
@@ -242,7 +242,7 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
     public void SeekToLyric(LyricRow row)
     {
         if (row.Line.Time is not { } time || _remote is not { } remote) return;
-        _ = App.Services.Hub.RemoteAsync(remote.Device.Id, H.CommandKinds.Seek, positionMs: (long)(time * 1000));
+        _ = App.Services.Hub.RemoteAsync(remote.Device.Id, H.CommandKinds.Seek, positionMs: (long)(Math.Max(0, time) * 1000));
         if (!remote.State.IsPlaying) _ = App.Services.Hub.RemoteAsync(remote.Device.Id, H.CommandKinds.Play);
     }
 }

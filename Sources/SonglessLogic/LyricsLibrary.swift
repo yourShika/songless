@@ -1,7 +1,7 @@
 import Foundation
 
 /// The lyrics of the songs heard last, kept on this device: for Your Music's search, and so that a song heard again needs
-/// no lookup. One small file a song; the oldest go beyond `maxSongs`. Nothing here leaves the device. Port:
+/// no lookup. One small file a song; beyond `maxSongs` those go that weren't used for longest. Nothing here leaves the device. Port:
 /// windows/src/OpenMusic.Core/Library/LyricsLibrary.cs.
 ///
 /// An actor: files are read and written off the main thread, one after the other.
@@ -66,6 +66,7 @@ public actor LyricsLibrary {
         guard let data = try? JSONEncoder().encode(Kept(track: song, lyrics: lyrics, choice: choice, at: now())) else { return }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         guard (try? data.write(to: file(track.id), options: .atomic)) != nil else { return }
+        stamp(track.id)
         saved += 1
         if index != nil { put(track.id, lyrics) }
         // Not on every song: counting the files costs more than one too many.
@@ -73,6 +74,18 @@ public actor LyricsLibrary {
     }
 
     private var saved = 0
+
+    /// The file's date says when the song was heard last: the order of the search, and what goes first.
+    private func stamp(_ id: String) {
+        try? FileManager.default.setAttributes([.modificationDate: now()], ofItemAtPath: file(id).path)
+    }
+
+    private func use(_ id: String) {
+        stamp(id)
+        guard let place = order.firstIndex(of: id) else { return }
+        order.remove(at: place)
+        order.insert(id, at: 0)
+    }
 
     public func remove(_ id: String) {
         try? FileManager.default.removeItem(at: file(id))
@@ -84,12 +97,23 @@ public actor LyricsLibrary {
     public func lyrics(_ id: String) -> Kept? { read(file(id)) }
 
     /// The lyrics to show without asking anyone: the ones chosen by hand whenever they were kept, else found ones that are
-    /// synced and not older than `fresh`.
-    public func usable(_ id: String, choice: String?) -> Lyrics? {
+    /// synced and not older than `fresh`. `renews`: the song plays, so it counts
+    /// among the last ones again (not in a Private Session).
+    public func usable(_ id: String, choice: String?, renews: Bool = true) -> Lyrics? {
         guard let kept = lyrics(id), kept.choice == choice else { return nil }
-        if choice != nil { return kept.lyrics }
-        let age = now().timeIntervalSince(kept.at)
-        return kept.lyrics.isSynced && age >= 0 && age < Self.fresh ? kept.lyrics : nil
+        if choice == nil {
+            let age = now().timeIntervalSince(kept.at)
+            guard kept.lyrics.isSynced, age >= 0, age < Self.fresh else { return nil }
+        }
+        if renews { use(id) }
+        return kept.lyrics
+    }
+
+    /// When nobody can be asked: whatever is kept of the song, of any age, with or without times.
+    public func standIn(_ id: String, renews: Bool = true) -> Lyrics? {
+        guard let kept = lyrics(id) else { return nil }
+        if renews { use(id) }
+        return kept.lyrics
     }
 
     private func read(_ url: URL) -> Kept? {
@@ -107,6 +131,7 @@ public actor LyricsLibrary {
     public func clear() {
         try? FileManager.default.removeItem(at: directory)
         index = nil
+        elsewhere = [:]
         order = []
     }
 
@@ -163,7 +188,31 @@ public actor LyricsLibrary {
     /// Low memory, or the search was left.
     public func forgetIndex() {
         index = nil
+        elsewhere = [:]
         order = []
+    }
+
+    /// The entries of lyrics kept elsewhere (downloads), made once; `entry` nil: nothing to find in them.
+    private var elsewhere: [String: (lyrics: Lyrics, entry: LyricsSearchEntry?)] = [:]
+
+    /// Makes what is missing, with a pause after every few songs like `buildIndex`. A song that is gone from `others` goes
+    /// here too, one whose lyrics changed is read again (the same array compares at once). False when the search was
+    /// cancelled: what is made so far stays for the next.
+    private func indexOthers(_ others: [(track: Track, lyrics: Lyrics)]) async -> Bool {
+        var made = 0
+        for (track, lyrics) in others where elsewhere[track.id]?.lyrics != lyrics {
+            if made % 25 == 24 {
+                try? await Task.sleep(for: .milliseconds(4))
+                if Task.isCancelled { return false }
+            }
+            elsewhere[track.id] = (lyrics, LyricsSearchEntry(id: track.id, lyrics: lyrics))
+            made += 1
+        }
+        if elsewhere.count > others.count {
+            let there = Set(others.map(\.track.id))
+            elsewhere = elsewhere.filter { there.contains($0.key) }
+        }
+        return true
     }
 
     /// A song found by a line of its lyrics.
@@ -185,14 +234,17 @@ public actor LyricsLibrary {
     /// The songs whose lyrics hold `query`. `others` are songs whose lyrics are kept elsewhere (downloads).
     public func search(_ query: String, others: [(track: Track, lyrics: Lyrics)] = []) async -> [Found] {
         guard LyricsSearch.isWorthIt(query) else { return [] }
+        guard await indexOthers(others) else { return [] }
         await buildIndex()
         guard !Task.isCancelled, let index else { return [] }
         let known = order.compactMap { index[$0] }
-        let more = others.filter { index[$0.track.id] == nil }
         var byID: [String: (track: Track, lyrics: Lyrics)] = [:]
-        for song in more { byID[song.track.id] = byID[song.track.id] ?? song }
-        let entries = known + more.compactMap { LyricsSearchEntry(id: $0.track.id, lyrics: $0.lyrics) }
-        return LyricsSearch.hits(query, in: entries).compactMap { hit in
+        var more: [LyricsSearchEntry] = []
+        for song in others where index[song.track.id] == nil && byID[song.track.id] == nil {
+            byID[song.track.id] = song
+            if let entry = elsewhere[song.track.id]?.entry { more.append(entry) }
+        }
+        return LyricsSearch.hits(query, in: known + more).compactMap { hit in
             let song = byID[hit.id] ?? lyrics(hit.id).map { ($0.track, $0.lyrics) }
             guard let (track, lyrics) = song, lyrics.lines.indices.contains(hit.line) else { return nil }
             let line = lyrics.lines[hit.line]

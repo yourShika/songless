@@ -8,7 +8,7 @@ namespace OpenMusic.Core.Library;
 
 /// <summary>
 /// The lyrics of the songs heard last, kept on this PC: for Your Music's search, and so that a song heard again needs no
-/// lookup. One small file a song; the oldest go beyond <see cref="MaxSongs"/>. Nothing here leaves the PC. Port of
+/// lookup. One small file a song; beyond <see cref="DefaultMaxSongs"/> those go that weren't used for longest. Nothing here leaves the PC. Port of
 /// Sources/SonglessLogic/LyricsLibrary.swift. Files are read and written off the caller's thread, one job after the other.
 /// </summary>
 public sealed class LyricsLibrary(string directory, int maxSongs = LyricsLibrary.DefaultMaxSongs, Func<DateTimeOffset>? now = null)
@@ -74,6 +74,7 @@ public sealed class LyricsLibrary(string directory, int maxSongs = LyricsLibrary
             var path = FilePath(track.Id);
             File.WriteAllBytes(path + ".new", JsonSerializer.SerializeToUtf8Bytes(kept, LyricsLibraryJson.Default.Kept));
             File.Move(path + ".new", path, overwrite: true);
+            Stamp(track.Id);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
         Put(track.Id, lyrics);
@@ -81,6 +82,19 @@ public sealed class LyricsLibrary(string directory, int maxSongs = LyricsLibrary
         if (_saved++ % 20 == 0) Trim();
         return true;
     });
+
+    /// <summary>The file's date says when the song was heard last: the order of the search, and what goes first.</summary>
+    private void Stamp(string id)
+    {
+        try { File.SetLastWriteTimeUtc(FilePath(id), _now().UtcDateTime); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    private void Use(string id)
+    {
+        Stamp(id);
+        if (_order.Remove(id)) _order.Insert(0, id);
+    }
 
     public Task RemoveAsync(string id) => Run(() => Forget(id));
 
@@ -102,12 +116,22 @@ public sealed class LyricsLibrary(string directory, int maxSongs = LyricsLibrary
 
     /// <summary>The lyrics to show without asking anyone: the ones chosen by hand whenever they were kept, else found ones
     /// that are synced and not older than <see cref="Fresh"/>.</summary>
-    public Task<Lyrics?> UsableAsync(string id, string? choice) => Run(() =>
+    /// <param name="renews">The song plays, so it counts among the last ones again (not in a Private Session).</param>
+    public Task<Lyrics?> UsableAsync(string id, string? choice, bool renews = true) => Run(() =>
     {
         if (Read(FilePath(id)) is not { } kept || kept.Choice != choice) return null;
-        if (choice is not null) return kept.Lyrics;
         var age = _now() - kept.At;
-        return kept.Lyrics.IsSynced && age >= TimeSpan.Zero && age < Fresh ? kept.Lyrics : null;
+        if (choice is null && !(kept.Lyrics.IsSynced && age >= TimeSpan.Zero && age < Fresh)) return null;
+        if (renews) Use(id);
+        return kept.Lyrics;
+    });
+
+    /// <summary>When nobody can be asked: whatever is kept of the song, of any age, with or without times.</summary>
+    public Task<Lyrics?> StandInAsync(string id, bool renews = true) => Run(() =>
+    {
+        if (Read(FilePath(id)) is not { } kept) return null;
+        if (renews) Use(id);
+        return kept.Lyrics;
     });
 
     private static Kept? Read(string path)

@@ -77,7 +77,7 @@ public sealed class LyricsService
     public bool SetOffset(Track track, int ms) => Set(track, (Record(track) ?? new LyricsRecord()) with { OffsetMs = LyricsOffset.Clamped(ms) is var clamped and not 0 ? clamped : null });
 
     /// <summary>"Sung now": the line shown at <paramref name="shown"/> starts where the song is.</summary>
-    public bool Sync(Track track, double shown, double now) => SetOffset(track, LyricsOffset.Synced(shown - Offset(track) / 1000.0, now));
+    public bool Sync(Track track, double shown, double now) => SetOffset(track, LyricsOffset.Synced(shown, Offset(track), now));
 
     /// <summary>Takes a version; null is what Songless finds. Another version has its own times, so the old move goes.</summary>
     public bool Choose(Track track, LyricsChoice? choice, LrcLibClient.Record? record = null)
@@ -119,33 +119,32 @@ public sealed class LyricsService
         if (choice == LyricsChoice.Off) return null;
         var key = Key(track);
         if (_cache.TryGetValue(key, out var hit)) return hit;
-        Lyrics? lyrics = null;
-        var failed = false;
+        Task<LyricsLookup.Answer> Find() => LyricsLookup.FoundAsync(track.Id, Library, async () =>
+        {
+            if (_player.Provider(track.Provider) is not { } provider || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
+            var lyrics = await provider.LyricsAsync(track);
+            if (lyrics is not null) Keep(track, lyrics, null);
+            return lyrics;
+        }, renews: !_private.IsOn);
+        LyricsLookup.Answer? answer = null;
         try
         {
-            lyrics = await Library.UsableAsync(track.Id, choice?.Text);
-            if (lyrics is null)
+            answer = choice?.LrcLib is not { } id ? await Find() : await LyricsLookup.ChosenAsync(track.Id, choice.Text, Library, async () =>
             {
-                if (choice?.LrcLib is { } id) lyrics = await Client().GetAsync(id) is { } record ? LrcLibClient.LyricsFrom(record) : null;
-                // Nothing chosen, or gone from LRCLIB: what Songless finds.
-                if (lyrics is null)
-                {
-                    choice = null;
-                    if (_player.Provider(track.Provider) is { } provider && provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) lyrics = await provider.LyricsAsync(track);
-                }
-                if (lyrics is not null) Keep(track, lyrics, choice?.Text);
-            }
+                if (await Client().GetAsync(id) is not { } record || LrcLibClient.LyricsFrom(record) is not { } lyrics) return null;
+                Keep(track, lyrics, choice.Text);
+                return lyrics;
+            }, Find, renews: !_private.IsOn);
         }
         catch (Exception e)
         {
             Log.Error($"lyrics: {e.GetType().Name}: {e.Message}");
-            failed = true;
         }
-        // A failure (offline) isn't remembered, so coming back to the song asks again.
-        if (!failed) _cache[key] = lyrics;
-        if (failed) _failed = track.Id;
+        // A failure (offline) isn't remembered, nor what stands in for the answer: coming back to the song asks again.
+        if (answer is { IsStandIn: false }) _cache[key] = answer.Lyrics;
+        if (answer is null) _failed = track.Id;
         else if (_failed == track.Id) _failed = null;
-        return lyrics;
+        return answer?.Lyrics;
     }
 
     /// <summary>They stay on this PC, unless the listener doesn't want that or listens privately.</summary>

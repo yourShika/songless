@@ -106,6 +106,69 @@ public sealed class LyricsSearchTests : IDisposable
     }
 
     [Fact]
+    public async Task SongsHeardAgainStay()
+    {
+        var library = Library(5);
+        var first = Song("S0", "s0");
+        for (var i = 0; i < 21; i++)
+        {
+            _now = _now.AddMinutes(1);
+            await library.KeepAsync(Song("S" + i, "s" + i), Lines(true, "first test line", "second"));
+            if (i > 0) Assert.NotNull(await library.UsableAsync(first.Id, null));
+            // Only in a Private Session.
+            if (i is > 1 and < 16) Assert.NotNull(await library.UsableAsync(Song("S1", "s1").Id, null, renews: false));
+        }
+        Assert.NotNull(await library.LyricsAsync(first.Id));
+        Assert.Null(await library.LyricsAsync(Song("S1", "s1").Id));
+        Assert.Equal(5, (await library.SizeAsync()).Songs);
+    }
+
+    // MARK: Without the service (LyricsLookup)
+
+    private static Task<Lyrics?> Offline() => Task.FromException<Lyrics?>(new HttpRequestException("offline"));
+    private static Func<Task<Lyrics?>> Says(Lyrics? lyrics) => () => Task.FromResult(lyrics);
+    private static Func<Task<LyricsLookup.Answer>> Answers(Lyrics? lyrics) => () => Task.FromResult(new LyricsLookup.Answer(lyrics));
+
+    /// <summary>The first line's text, and whether it stands in for an answer.</summary>
+    private static (string? Line, bool StandIn) Seen(LyricsLookup.Answer answer) => (answer.Lyrics?.Lines[0].Text, answer.IsStandIn);
+
+    [Fact]
+    public async Task KeptLyricsStandInForTheService()
+    {
+        var library = Library();
+        Track synced = Song("One", "1"), plain = Song("Two", "2"), unknown = Song("Three", "3");
+        await library.KeepAsync(synced, Lines(true, "first test line", "second"));
+        await library.KeepAsync(plain, Lines(false, "plain test line", "second"));
+        // Without times: the service is asked, they may have some by now. It doesn't answer.
+        Assert.Equal(("plain test line", true), Seen(await LyricsLookup.FoundAsync(plain.Id, library, Offline)));
+        Assert.Equal(("first test line", false), Seen(await LyricsLookup.FoundAsync(synced.Id, library, Offline)));
+        _now = _now.AddDays(40);
+        Assert.Equal(("first test line", true), Seen(await LyricsLookup.FoundAsync(synced.Id, library, Offline)));
+        // The service answers: that counts, also when it says there are none.
+        Assert.Equal(("new test line", false), Seen(await LyricsLookup.FoundAsync(synced.Id, library, Says(Lines(false, "new test line")))));
+        Assert.Equal((null, false), Seen(await LyricsLookup.FoundAsync(synced.Id, library, Says(null))));
+        await Assert.ThrowsAsync<HttpRequestException>(() => LyricsLookup.FoundAsync(unknown.Id, library, Offline));
+    }
+
+    [Fact]
+    public async Task FoundLyricsStandInForAChosenVersion()
+    {
+        var library = Library();
+        var id = Song("One", "1").Id;
+        const string choice = "lrclib:7";
+        Lyrics chosen = Lines(true, "chosen test line", "second"), found = Lines(true, "first test line", "second");
+        // Not to be reached: the found ones for now. Nothing there either: the first error.
+        Assert.Equal(("first test line", true), Seen(await LyricsLookup.ChosenAsync(id, choice, library, Offline, Answers(found))));
+        await Assert.ThrowsAsync<HttpRequestException>(() => LyricsLookup.ChosenAsync(id, choice, library, Offline, Answers(null)));
+        await Assert.ThrowsAsync<HttpRequestException>(() => LyricsLookup.ChosenAsync(id, choice, library, Offline, () => throw new InvalidOperationException()));
+        // Gone for good: the found ones, without asking again.
+        Assert.Equal(("first test line", false), Seen(await LyricsLookup.ChosenAsync(id, choice, library, Says(null), Answers(found))));
+        Assert.Equal(("chosen test line", false), Seen(await LyricsLookup.ChosenAsync(id, choice, library, Says(chosen), Answers(found))));
+        await library.KeepAsync(Song("One", "1"), chosen, choice);
+        Assert.Equal(("chosen test line", false), Seen(await LyricsLookup.ChosenAsync(id, choice, library, Offline, Answers(found))));
+    }
+
+    [Fact]
     public async Task ACancelledSearchLeavesTheNextOneWhole()
     {
         var library = Library();

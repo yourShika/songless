@@ -154,12 +154,7 @@ private struct SearchContent: View {
                 try await model.search(model.submittedQuery, scope: model.searchScope)
             } content: { results in
                 if results.isEmpty {
-                    ScrollView {
-                        TileUnavailableView(title: "No Results for “\(model.submittedQuery)”", symbol: "magnifyingglass",
-                                            message: Text("Check the spelling or try a new search."))
-                            .padding(.vertical, 40)
-                        LyricsHitsSection(query: model.submittedQuery)
-                    }
+                    NoResults(query: model.submittedQuery)
                 } else if model.searchScope == .all {
                     TopResults(results: results)
                 } else {
@@ -173,6 +168,35 @@ private struct SearchContent: View {
                     .padding(.bottom, 10)
             }
         }
+    }
+}
+
+/// Nothing found on the service: the note alone in the middle, or above the songs whose kept lyrics hold the words.
+private struct NoResults: View {
+    let query: String
+    @Environment(AppModel.self) private var model
+    @State private var found: [LyricsLibrary.Found] = []
+
+    var body: some View {
+        Group {
+            if found.isEmpty {
+                note
+            } else {
+                ScrollView {
+                    note.padding(.vertical, 40)
+                    LyricsHitsList(found: found, query: query)
+                }
+            }
+        }
+        .task(id: query) {
+            let hits = await model.songsByLyrics(query)
+            if !Task.isCancelled { found = hits }
+        }
+    }
+
+    private var note: some View {
+        TileUnavailableView(title: "No Results for “\(query)”", symbol: "magnifyingglass",
+                            message: Text("Check the spelling or try a new search."))
     }
 }
 

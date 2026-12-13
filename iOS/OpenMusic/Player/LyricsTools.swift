@@ -68,9 +68,6 @@ final class LyricsTools {
     /// The language translations are in.
     var target: String { language.isEmpty ? AppLanguage.code : language }
 
-    /// The lyrics kept of a song, when they can be shown without asking anyone.
-    func kept(_ track: Track, choice: String? = nil) async -> Lyrics? { await library.usable(track.id, choice: choice) }
-
     func forgetIndex() { Task { await library.forgetIndex() } }
 
     /// A Private Session ended.
@@ -127,38 +124,48 @@ extension AppModel {
         return .some(found?.moved(ms: LyricsOffset.clamped(record?.offsetMs ?? 0)))
     }
 
+    /// Whether `lyrics(for:)` has nothing to ask any more. What only stands in for an answer (no connection) is shown, but
+    /// asked for again.
+    func knowsLyrics(_ track: Track) -> Bool {
+        switch LyricsChoice(lyricsRecord(track)?.choice) {
+        case .off: true
+        case .lrclib: settledLyrics(lyricsID(track)) != nil
+        case nil: settledLyrics(track.id) != nil
+        }
+    }
+
     /// The lyrics to show, at the times the listener set.
     func lyrics(for track: Track) async throws -> Lyrics? {
         let record = lyricsRecord(track)
-        let found: Lyrics?
+        let found: LyricsLookup.Answer
         switch LyricsChoice(record?.choice) {
         case .off: return nil
         case .lrclib(let id): found = try await chosenLyrics(id, for: track)
         case nil: found = try await foundLyrics(for: track)
         }
-        return found?.moved(ms: lyricsOffset(track))
+        return found.lyrics?.moved(ms: lyricsOffset(track))
     }
 
-    /// The version chosen by hand: kept here, else from LRCLIB. Gone there, what Songless finds shows again.
-    private func chosenLyrics(_ id: Int, for track: Track) async throws -> Lyrics? {
+    /// The version chosen by hand: kept here, else from LRCLIB. Gone there, what Songless finds shows again; while LRCLIB
+    /// can't be reached too.
+    private func chosenLyrics(_ id: Int, for track: Track) async throws -> LyricsLookup.Answer {
         let choice = LyricsChoice.lrclib(id).text, key = track.id + "|" + choice
-        if let hit = peekLyrics(key) { return hit }
-        if let kept = await lyricsTools.kept(track, choice: choice) {
-            rememberLyrics(kept, for: key)
-            return kept
+        if let hit = settledLyrics(key) { return .init(hit) }
+        let answer = try await LyricsLookup.chosen(track.id, choice: choice, in: lyricsTools.library, renews: !privateSession.isOn) {
+            guard let record = try await LyricsVersions.client(sample: options.mock || options.demo).get(id: id),
+                  let lyrics = LRCLibClient.lyrics(from: record) else { return nil }
+            keepLyrics(lyrics, of: track, choice: choice)
+            return lyrics
+        } found: {
+            try await foundLyrics(for: track)
         }
-        guard let record = try await LyricsVersions.client(sample: options.mock || options.demo).get(id: id),
-              let lyrics = LRCLibClient.lyrics(from: record) else { return try await foundLyrics(for: track) }
-        rememberLyrics(lyrics, for: key)
-        keepLyrics(lyrics, of: track, choice: choice)
-        return lyrics
+        rememberLyrics(answer, for: key)
+        return answer
     }
 
     /// Lyrics that were just loaded stay on this iPhone, unless the listener doesn't want that or listens privately.
     func keepLyrics(_ lyrics: Lyrics?, of track: Track, choice: String? = nil) {
         guard let lyrics, lyricsTools.keeps, !privateSession.isOn else { return }
-        // What was chosen by hand isn't replaced by what was found for a download.
-        if choice == nil, lyricsRecord(track)?.choice != nil { return }
         let library = lyricsTools.library
         Task { await library.keep(track, lyrics: lyrics, choice: choice) }
     }
@@ -166,7 +173,7 @@ extension AppModel {
     /// Takes a version: `record` nil is what Songless finds. Another version has its own times, so the old move goes.
     func chooseLyrics(_ choice: LyricsChoice?, record: LRCLibClient.Record? = nil, for track: Track) {
         if let choice, case .lrclib = choice, let record, let lyrics = LRCLibClient.lyrics(from: record) {
-            rememberLyrics(lyrics, for: track.id + "|" + choice.text)
+            rememberLyrics(.init(lyrics), for: track.id + "|" + choice.text)
             guard setLyricsRecord(track, { $0 = LyricsRecord(choice: choice.text) }) else { return }
             keepLyrics(lyrics, of: track, choice: choice.text)
         } else {
@@ -188,9 +195,8 @@ extension AppModel {
 
     /// "Sung now": the line starts where the song is.
     func syncLyrics(_ track: Track, line shown: TimeInterval, now: TimeInterval) {
-        // `shown` is moved already: back to where the source has it.
-        let source = shown - Double(lyricsOffset(track)) / 1000
-        setLyricsRecord(track) { $0.offsetMs = LyricsOffset.synced(line: source, now: now) }
+        let offset = LyricsOffset.synced(shown: shown, offset: lyricsOffset(track), now: now)
+        setLyricsRecord(track) { $0.offsetMs = offset }
     }
 }
 

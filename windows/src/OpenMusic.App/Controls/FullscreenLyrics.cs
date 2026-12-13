@@ -47,6 +47,8 @@ internal sealed partial class FullscreenLyrics : Grid
     private bool _settingVolume;
     private readonly SidePane _queue = new() { QueueOnly = true, IsFlat = true, Width = 360 };
     private readonly Microsoft.UI.Xaml.Controls.Primitives.ToggleButton _queueButton = new() { Style = Ui.Style("BarIconToggleStyle"), Content = "\uE8FD", Margin = new Thickness(0, 20, 0, 0) };
+    /// <summary>Only for a song without lyrics; it fades with the other buttons.</summary>
+    private readonly Button _choose = new() { Padding = new Thickness(10, 4, 10, 4), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0, 0, 0)), Margin = new Thickness(0, 20, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private readonly StackPanel _side = new() { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
     private Uri? _coverUrl;
     private bool _alone;
@@ -189,6 +191,13 @@ internal sealed partial class FullscreenLyrics : Grid
         var corner = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
         mark.VerticalAlignment = VerticalAlignment.Center;
         mark.Margin = new Thickness(0, 20, 0, 0);
+        _choose.Content = new TextBlock { Text = Strings.T("Choose Lyrics…"), FontSize = 12, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)) };
+        AutomationProperties.SetAutomationId(_choose, "FullscreenChooseLyrics");
+        _choose.Click += (_, _) =>
+        {
+            if (App.Services.Player.Current is { } track) _ = LyricsVersionsDialog.ShowAsync(XamlRoot, track);
+        };
+        corner.Children.Add(_choose);
         corner.Children.Add(mark);
         corner.Children.Add(_queueButton);
         corner.Children.Add(close);
@@ -413,6 +422,7 @@ internal sealed partial class FullscreenLyrics : Grid
         var side = App.Services.Settings.Values.FullscreenCover;
         _side.Visibility = side || _alone ? Visibility.Visible : Visibility.Collapsed;
         _lyrics.Visibility = _alone ? Visibility.Collapsed : Visibility.Visible;
+        _choose.Visibility = _alone && _player.HasTrack ? Visibility.Visible : Visibility.Collapsed;
         Grid.SetColumn(_lyrics, side ? 1 : 0);
         Grid.SetColumnSpan(_lyrics, side ? 1 : 2);
         _lyrics.MaxWidth = side ? double.PositiveInfinity : 1400;

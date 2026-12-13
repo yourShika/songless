@@ -143,7 +143,7 @@
     }
    ],
    "want": [
-    0,
+    -1,
     2.5
    ]
   },
@@ -160,6 +160,26 @@
    "want": [
     null,
     null
+   ]
+  }
+ ],
+ "taps": [
+  {
+   "name": "a wrong tap far too early, then the right line",
+   "lines": [2, 5.5, 12, 30],
+   "taps": [
+    { "line": 3, "now": 3, "want": -27200 },
+    { "line": 2, "now": 4.2, "want": -8000 },
+    { "line": 2, "now": 12.2, "want": 0 }
+   ]
+  },
+  {
+   "name": "later and later again",
+   "lines": [2, 5.5, 12, 30],
+   "taps": [
+    { "line": 0, "now": 5.2, "want": 3000 },
+    { "line": 1, "now": 8.7, "want": 3000 },
+    { "line": 1, "now": 9.2, "want": 3500 }
    ]
   }
  ],

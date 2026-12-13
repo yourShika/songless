@@ -35,8 +35,9 @@ final class LyricsTranslator {
     private(set) var states: [String: State] = [:]
     /// Translations that aren't in the shared records: made in a Private Session, or the collection didn't take them.
     private var unsaved: [String: [String: String]] = [:]
-    /// Asked by Download: iOS shows its own sheet for it.
-    var download: TranslationSession.Configuration?
+    /// Asked by Download: iOS shows its own sheet for it. Nil again as soon as that is over, or the sheet would come up
+    /// with the next lyrics by itself.
+    private(set) var download: TranslationSession.Configuration?
     /// The translation to try again once iOS has the languages.
     private(set) var downloadKey: String?
     /// Counted up when the languages came, so the lyrics on screen are translated.
@@ -48,17 +49,16 @@ final class LyricsTranslator {
 
     func askDownload(_ key: String, from: String, to: String) {
         downloadKey = key
-        let wanted = TranslationSession.Configuration(source: Locale.Language(identifier: from), target: Locale.Language(identifier: to))
-        if download == wanted { download?.invalidate() } else { download = wanted }
+        download = TranslationSession.Configuration(source: Locale.Language(identifier: from), target: Locale.Language(identifier: to))
     }
 
     func downloaded(_ worked: Bool) {
-        guard let key = downloadKey else { return }
         downloadKey = nil
-        if worked {
-            states[key] = nil
-            downloads += 1
-        }
+        download = nil
+        guard worked else { return }
+        // Other songs may have waited for the same languages.
+        states = states.filter { if case .needsDownload = $0.value { false } else { true } }
+        downloads += 1
     }
 
     func retry(_ key: String) {
@@ -68,15 +68,22 @@ final class LyricsTranslator {
 
     /// Translates the lyrics, unless something says it can't be done; `states[key]` says how it went.
     func translate(_ lyrics: Lyrics, key: String, to target: String) async -> TranslationRecord? {
-        if let state = states[key], state != .working, state != .failed, state != .done { return nil }
+        var waited = false
+        switch states[key] {
+        case .notNeeded?, .unsupported?, .unknownLanguage?: return nil
+        // The languages may be there by now: from another song, or from the iPhone's settings.
+        case .needsDownload?: waited = true
+        case .working?, .failed?, .done?, nil: break
+        }
         let texts = LyricsTranslation.texts(of: lyrics)
         guard !texts.isEmpty else { states[key] = .notNeeded; return nil }
-        states[key] = .working
+        // The Download button stays while that is looked up.
+        if !waited { states[key] = .working }
         guard let from = Self.language(of: texts.map(\.text)) else { states[key] = .unknownLanguage; return nil }
         if Self.same(from, target) { states[key] = .notNeeded; return nil }
         let source = Locale.Language(identifier: from), goal = Locale.Language(identifier: target)
         switch await LanguageAvailability().status(from: source, to: goal) {
-        case .installed: break
+        case .installed: states[key] = .working
         case .supported: states[key] = .needsDownload(from: from); return nil
         case .unsupported: states[key] = .unsupported(from: from); return nil
         @unknown default: states[key] = .unsupported(from: from); return nil
@@ -189,7 +196,9 @@ struct TranslationNotice: View {
             }
         }
         .task(id: "\(key)|\(tools.translates)|\(translator.downloads)|\(lyrics.lines.count)") { await model.translateLyrics(lyrics, of: track) }
-        .translationTask(Bindable(translator).download.wrappedValue) { session in
+        .translationTask(translator.download) { session in
+            // Only for the lyrics whose button was pressed.
+            guard await translator.downloadKey == key else { return }
             var worked = true
             do { try await session.prepareTranslation() } catch { worked = false }
             await translator.downloaded(worked)

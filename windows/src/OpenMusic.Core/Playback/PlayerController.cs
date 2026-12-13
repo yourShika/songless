@@ -72,9 +72,25 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         get => _currentTime;
         private set
         {
+            _timeSetAt = _scheduler.Now;
             if (_currentTime.Equals(value)) return;
             _currentTime = value;
             Raise();
+        }
+    }
+
+    /// <summary>When <see cref="CurrentTime"/> was set last: <see cref="ExactTime"/> goes on from there.</summary>
+    private DateTimeOffset? _timeSetAt;
+
+    /// <summary>Where the song is at this moment, for what has to fit to a tenth of a second: <see cref="CurrentTime"/>
+    /// moves with the engine's ticks, and the clock carries it on between them (at most a second).</summary>
+    public double ExactTime
+    {
+        get
+        {
+            if (_state != PlaybackState.Playing || _timeSetAt is not { } at) return _currentTime;
+            var since = Math.Clamp((_scheduler.Now - at).TotalSeconds, 0, 1);
+            return Math.Min(_currentTime + since * Rate, Math.Max(_currentTime, _duration ?? double.PositiveInfinity));
         }
     }
 

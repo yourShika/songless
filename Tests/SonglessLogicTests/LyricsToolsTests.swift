@@ -11,6 +11,10 @@ import Testing
         struct Synced: Decodable { var line: Double; var now: Double; var want: Int }
         struct Text: Decodable { var ms: Int; var want: String }
         struct Moved: Decodable { var ms: Int; var lines: [LyricLine]; var want: [Double?] }
+        struct Taps: Decodable {
+            struct Tap: Decodable { var line: Int; var now: Double; var want: Int }
+            var name: String; var lines: [Double]; var taps: [Tap]
+        }
         struct Key: Decodable { var text: String; var key: String? }
         struct Below: Decodable { var lines: [LyricLine]; var translations: [String: String]; var want: [String?]; var covers: Bool }
         struct Included: Decodable { var name: String; var lines: [LyricLine]; var want: [String]?; var below: [String?]? }
@@ -19,6 +23,7 @@ import Testing
         var synced: [Synced]
         var texts: [Text]
         var moved: [Moved]
+        var taps: [Taps]
         var keys: [Key]
         var below: [Below]
         var included: [Included]
@@ -46,6 +51,19 @@ import Testing
 
     @Test func moved() {
         for c in cases.moved { #expect(Lyrics(lines: c.lines).moved(ms: c.ms).lines.map(\.time) == c.want, "\(c.ms)") }
+    }
+
+    /// Each tap is on the lyrics as the tap before left them.
+    @Test func linesTappedOneAfterTheOther() {
+        for c in cases.taps {
+            let lyrics = Lyrics(lines: c.lines.map { LyricLine(time: $0, text: "first test line") })
+            var offset = 0
+            for tap in c.taps {
+                let shown = lyrics.moved(ms: offset).lines[tap.line].time ?? 0
+                offset = LyricsOffset.synced(shown: shown, offset: offset, now: tap.now)
+                #expect(offset == tap.want, "\(c.name) \(tap)")
+            }
+        }
     }
 
     @Test func wordsMoveWithTheirLine() {

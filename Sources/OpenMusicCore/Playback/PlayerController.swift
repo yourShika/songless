@@ -18,7 +18,16 @@ public final class PlayerController {
     /// Index into `queue` of the current entry, nil when nothing is loaded.
     public private(set) var currentIndex: Int?
     public private(set) var state: PlaybackState = .idle
-    public private(set) var currentTime: TimeInterval = 0
+    public private(set) var currentTime: TimeInterval = 0 { didSet { timeSetAt = scheduler.now } }
+    /// When `currentTime` was set last: `exactTime` goes on from there.
+    @ObservationIgnored private var timeSetAt: Date?
+    /// Where the song is at this moment, for what has to fit to a tenth of a second: `currentTime` moves with the
+    /// engine's ticks, and the clock carries it on between them (at most a second).
+    public var exactTime: TimeInterval {
+        guard state == .playing, let timeSetAt else { return currentTime }
+        let since = min(1, max(0, scheduler.now.timeIntervalSince(timeSetAt)))
+        return min(currentTime + since * rate, max(currentTime, duration ?? .infinity))
+    }
     public private(set) var duration: TimeInterval?
     public private(set) var lastError: String?
     /// The current song can't be reached without a connection and nothing after it is on the device: it stays where it
