@@ -139,7 +139,13 @@ extension PlayerController {
 
     /// The start and end of the song playing now, as far as they hold for its length.
     public var currentTrim: SongTrim {
-        guard !isInSync, let track = currentEntry?.track else { return .none }
+        isInSync ? .none : storedTrim
+    }
+
+    /// The same also while it plays in sync, where a start and an end rest: what a change goes out from, so the one that
+    /// isn't changed stays.
+    public var storedTrim: SongTrim {
+        guard let track = currentEntry?.track else { return .none }
         return trim(of: track).fitted(to: duration)
     }
 
@@ -157,7 +163,7 @@ extension PlayerController {
     @discardableResult
     public func startHere() -> TimeInterval? {
         guard let track = currentEntry?.track else { return nil }
-        let trim = currentTrim.startingHere(currentTime, length: duration)
+        let trim = storedTrim.startingHere(currentTime, length: duration)
         return setTrim(trim, for: track) ? trim.start ?? 0 : nil
     }
 
@@ -166,7 +172,7 @@ extension PlayerController {
     @discardableResult
     public func endHere() -> TimeInterval? {
         guard let track = currentEntry?.track else { return nil }
-        let trim = currentTrim.endingHere(currentTime, length: duration)
+        let trim = storedTrim.endingHere(currentTime, length: duration)
         return setTrim(trim, for: track) ? trim.end ?? duration : nil
     }
 

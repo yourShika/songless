@@ -1372,7 +1372,7 @@ public final class PlayerController {
             if let next = nextIndex(wrapping: repeatMode == .all) {
                 startEntry(at: next, autoplay: false)
             } else {
-                endQueue()
+                endQueue(sleeps: true)
             }
             return
         }
@@ -1448,7 +1448,8 @@ public final class PlayerController {
         return nil
     }
 
-    private func endQueue() {
+    /// `sleeps`: the sleep timer stops here, whatever could follow.
+    private func endQueue(sleeps: Bool = false) {
         activeEngine?.prepareNext(nil)
         activeEngine?.stop()
         cancelLoad()
@@ -1457,7 +1458,7 @@ public final class PlayerController {
         currentTime = 0
         notify(.state)
         syncWaits = false
-        syncGate?.queueEnded()
+        syncGate?.queueEnded(sleeps: sleeps)
     }
 
     /// Tell the engine what will play after the current entry so it can resolve and buffer it early.
@@ -2028,6 +2029,7 @@ extension PlayerController {
     /// what is known of them (who queued them, from where).
     public func syncLoad(_ tracks: [Track], at index: Int, position: TimeInterval, plays: Bool, repeatMode mode: RepeatMode) {
         guard tracks.indices.contains(index) else { return }
+        let sleeps = sleepsBefore(position)
         let entries = adopt(tracks)
         let here = Set(queue.map(\.uid))
         if !entries.contains(where: { here.contains($0.uid) }) {
@@ -2043,7 +2045,22 @@ extension PlayerController {
         currentIndex = nil
         if repeatMode != mode { repeatMode = mode }
         notify(.queue)
-        ordered { startEntry(at: index, startAt: max(0, position), autoplay: plays && !syncHeld) }
+        ordered { startEntry(at: index, startAt: max(0, position), autoplay: plays && !sleeps && !syncHeld) }
+        if sleeps, plays { syncGate?.paused() }
+    }
+
+    /// How far from its end a song is over for the sleep timer when the others went on already, and how far into the next
+    /// song they may be then (seconds).
+    private static let sleepReach: TimeInterval = 3.5
+
+    /// The others' player came to the end of the song first and goes on at `position`, while the sleep timer stops here at
+    /// the end of this very song: it wins, and has done its work then.
+    private func sleepsBefore(_ position: TimeInterval) -> Bool {
+        guard sleepTimer == .endOfTrack, !syncHeld, [.playing, .buffering, .loading].contains(state), position < Self.sleepReach,
+              let length = duration ?? currentEntry?.track.duration, length > 2 * Self.sleepReach,
+              syncPosition ?? currentTime >= length - Self.sleepReach else { return false }
+        sleepTimer = .off
+        return true
     }
 
     /// The group's queue around the song that stays.
@@ -2067,7 +2084,9 @@ extension PlayerController {
     /// The loaded song ready at another place, silent.
     public func syncCue(at position: TimeInterval, plays: Bool) {
         guard let i = currentIndex else { return }
-        let plays = plays && !syncHeld
+        let sleeps = sleepsBefore(position), stopsGroup = sleeps && plays
+        defer { if stopsGroup { syncGate?.paused() } }
+        let plays = plays && !sleeps && !syncHeld
         syncWaits = plays
         loadAutoplays = plays
         if syncLoads || pendingLoad != nil || searchesStandIn {

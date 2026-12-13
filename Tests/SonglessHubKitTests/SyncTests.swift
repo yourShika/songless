@@ -171,6 +171,45 @@ import Testing
         #expect(phone.log.filter { $0.hasPrefix("load") } == ["load s0"])
     }
 
+    /// One device's sleep timer stops the group at the end of the song, also when another device's "next, playing" is at
+    /// the hub first. No second song is skipped or heard.
+    @Test(arguments: ["off", "one", "all"]) func theSleepTimerWinsAtTheEndOfASong(mode: String) {
+        for seed in UInt64(1)...12 {
+            for slow in [8.0, 150, 700] {
+                let world = SyncWorld(seed: seed)
+                let pc = SyncDevice(world, "pc"), phone = SyncDevice(world, "phone", latency: slow, jitter: 20)
+                world.run(1_000)
+                pc.start(songs(4))
+                world.run(300)
+                phone.join()
+                world.run(5_000)
+                pc.follower.localQueue(pc.queue, index: 0, repeat: mode)
+                pc.mode = mode
+                world.run(20_000)
+                // The slow one sleeps, then the fast one.
+                (seed % 2 == 0 ? pc : phone).sleeps = true
+                world.run(60_000)
+                #expect(pc.heard == nil && phone.heard == nil && !pc.sleeps && !phone.sleeps, "seed \(seed), \(slow) ms")
+                #expect(pc.follower.room?.phase == HubSyncPhase.paused)
+                #expect(pc.song == phone.song && (mode == "one" ? ["s0", "s1"] : ["s1"]).contains(pc.song), "\(pc.song), seed \(seed), \(slow) ms")
+                pc.follower.localResumed()
+                world.run(6_000)
+                #expect((1_000...8_000).contains(pc.heard ?? 0) && (1_000...8_000).contains(phone.heard ?? 0))
+            }
+        }
+    }
+
+    @Test func theSleepTimerWinsAtTheEndOfTheQueue() {
+        let (world, pc, phone) = two()
+        world.run(10_000)
+        pc.pick(3)
+        world.run(5_000)
+        phone.sleeps = true
+        world.run(70_000)
+        #expect(pc.heard == nil && phone.heard == nil && !phone.sleeps)
+        #expect(pc.follower.room?.phase == HubSyncPhase.paused && pc.follower.room?.index == 0)
+    }
+
     /// The router starts anew, or the hub's: all devices are gone for the hub, and play on.
     @Test func whenEverybodyLosesTheHubTheMusicGoesOn() {
         let (world, pc, phone) = two()

@@ -302,7 +302,8 @@ public final class SyncFollower {
 
     /// The player went to another song (or to the start of this one) by itself or by the listener's hand, and loads it
     /// silently: the others follow. Afterwards as with `SyncPlaying.load`. `atEnd`: because the last one ended; every
-    /// device comes to that, the first one counts.
+    /// device comes to that, the first one counts. Except when the sleep timer stops there (`plays` false): that counts
+    /// also after another device went on to this very song.
     public func localStarted(_ songs: [HubTrack], index: Int, positionMs: Double, plays: Bool, repeat: String, atEnd: Bool) {
         guard isActive, songs.indices.contains(index) else { return }
         stopBending()
@@ -311,7 +312,7 @@ public final class SyncFollower {
         take(Self.key(songs[index]), position)
         started = false
         liveAt = nil
-        ask(HubSyncSet(baseRev: atEnd ? rev : nil, queue: changed ? songs : nil, index: index, positionMs: Int64(position), isPlaying: plays, repeat: `repeat`))
+        ask(HubSyncSet(baseRev: atEnd && plays ? rev : nil, queue: changed ? songs : nil, index: index, positionMs: Int64(position), isPlaying: plays, repeat: `repeat`))
         if changed { queue = songs }
     }
 
@@ -320,12 +321,13 @@ public final class SyncFollower {
         link.set(data)
     }
 
-    /// The queue is over, and nothing follows: everybody stops, at its start again.
-    public func localEnded() {
+    /// The queue is over, and nothing follows: everybody stops, at its start again. `sleeps`: the sleep timer stops there,
+    /// also when another device went on meanwhile.
+    public func localEnded(sleeps: Bool = false) {
         guard isActive, !queue.isEmpty else { return }
         started = false
         cuedAt = nil
-        ask(HubSyncSet(baseRev: rev, index: 0, positionMs: 0, isPlaying: false))
+        ask(HubSyncSet(baseRev: sleeps ? nil : rev, index: 0, positionMs: 0, isPlaying: false))
     }
 
     /// Paused on this device: everybody pauses where the group is.
