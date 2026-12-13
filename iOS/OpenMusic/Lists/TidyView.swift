@@ -60,7 +60,7 @@ struct TidyView: View {
             Text(count.isEmpty ? String(localized: "Nothing is checked.", bundle: .app) : count)
                 .font(.subheadline.weight(.semibold))
                 .accessibilityAddTraits(.updatesFrequently)
-            Button(action: apply) { Text("Clean Up").font(.headline).frame(maxWidth: .infinity, minHeight: 30) }
+            Button(action: apply) { Text("Clean Up").font(.headline).onAccentLabel().frame(maxWidth: .infinity, minHeight: 30) }
                 .buttonStyle(.glassProminent)
                 .disabled(count.isEmpty || tidy.isSearching)
         }

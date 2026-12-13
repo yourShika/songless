@@ -121,7 +121,7 @@ struct ShareLinksSheet: View {
         if let songless {
             HStack(spacing: 12) {
                 Image(systemName: "play.fill")
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.onAccent)
                     .frame(width: 30, height: 30)
                     .background(Color.songless, in: .rect(cornerRadius: 7))
                     .accessibilityHidden(true)

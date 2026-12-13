@@ -119,7 +119,7 @@ private struct ContinueTile: View {
             button(String(localized: "Shuffle Downloads", bundle: .app), count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(count) songs", bundle: .app)) {
                 Image(systemName: "arrow.down.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.onAccent)
                     .frame(width: side, height: side)
                     .background(Color.songless.gradient)
             } action: { _ = model.playDownloads(shuffled: true) }
