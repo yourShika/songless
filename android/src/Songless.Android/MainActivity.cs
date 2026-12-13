@@ -72,12 +72,14 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         base.OnStart();
         Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Updates.Opened(), Avalonia.Threading.DispatcherPriority.Background);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Backups.RunIfDue(), Avalonia.Threading.DispatcherPriority.Background);
     }
 
     protected override void OnStop()
     {
         base.OnStop();
         AppModel.Current?.Flush();
+        AppModel.Current?.Backups.RunIfDue();
     }
 
     /// <summary>A Spotify, YouTube or SoundCloud link shared with Songless: it plays or opens.</summary>

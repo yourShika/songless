@@ -55,6 +55,19 @@ void Shot(string name)
     frame!.Save(path);
     Console.WriteLine(path);
 }
+// Settings > Backup: before it is set up, every week, and before a restore.
+void BackupShots()
+{
+    var settings = new SettingsSheet().ToBackup();
+    Take("backup", 1.2, () => model.ShowSheet(settings));
+    (model.Settings.AutoBackup, model.Settings.BackupFolder, model.Settings.BackupFolderName, model.Settings.LastBackup) = (true, "demo", "Songless", DateTimeOffset.Now.AddDays(-2));
+    Take("backup-weekly", 0.8, model.Backups.AnswerOffer);
+    var backup = Get(model.Backups.MakeAsync());
+    Take("backup-restore", 0.8, () => settings.AskRestore(backup));
+    shell.CloseOverlays(); Wait(0.4);
+    shell.CloseOverlays(); Wait(0.4);
+    model.Settings.AutoBackup = false;
+}
 // Downloads, smart downloads, and the app without a connection.
 void DownloadShots(SearchResults songs)
 {
@@ -130,6 +143,7 @@ if (songs.Albums.Count > 0) Take("album", 2, () => model.Open(MediaItem.Of(songs
 Take("artist", 2, () => model.GoToArtist(songs.Tracks[0]));
 if (songs.Playlists.Count > 0) Take("playlist", 2, () => model.Open(MediaItem.Of(songs.Playlists[0])));
 DownloadShots(songs);
+BackupShots();
 Take("settings", 1.2, () => model.ShowSheet(new SettingsSheet()));
 shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));

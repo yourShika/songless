@@ -1,4 +1,12 @@
 /* What only the Android app says. */
+"A backup holds your playlists (%lld), your listening history and your settings, in one file you can keep wherever you like. It also opens in Songless on an iPhone or a PC. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again." = "Ein Backup enthält deine Playlists (%lld), deinen Wiedergabeverlauf und deine Einstellungen in einer Datei, die du aufbewahren kannst, wo du willst. Sie lässt sich auch in Songless auf einem iPhone oder PC öffnen. Anmeldungen sind nicht enthalten: Melde dich nach der Wiederherstellung auf einem neuen Handy erneut bei den Diensten an.";
+"From %@, with your settings. Playlists: %lld. Songs in History: %lld. Playlists that are in it and on this phone are replaced by the backup's." = "Vom %@, mit deinen Einstellungen. Playlists: %lld. Songs im Verlauf: %lld. Playlists, die im Backup und auf diesem Handy sind, werden durch die aus dem Backup ersetzt.";
+"Once a week, when you open or leave Songless. The folder keeps the last %lld backups of this phone, older ones are deleted." = "Einmal pro Woche, wenn du Songless öffnest oder verlässt. Im Ordner bleiben die letzten %lld Backups dieses Handys, ältere werden gelöscht.";
+"Pick a folder. Songless saves a backup there once a week." = "Wähle einen Ordner. Songless legt dort einmal pro Woche ein Backup ab.";
+"Saving…" = "Wird gesichert …";
+"Share Backup…" = "Backup teilen …";
+"Songless Backup" = "Songless-Backup";
+"That file isn't a Songless backup." = "Diese Datei ist kein Songless-Backup.";
 "The service didn't hand over the song. Try again later." = "Der Dienst hat den Song nicht herausgegeben. Versuch es später noch mal.";
 "%lld of %lld on this phone" = "%1$lld von %2$lld auf diesem Handy";
 "%lld of about %lld on this phone" = "%1$lld von etwa %2$lld auf diesem Handy";

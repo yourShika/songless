@@ -4,6 +4,9 @@ Settings › Backup on the iPhone and on Windows saves one JSON file and restore
 so a backup from one opens on the other, and iPhone → Windows → iPhone gives back what the iPhone had. Sign-ins are
 never in it (they stay in the Keychain and in DPAPI).
 
+Songless for Android reads and writes it too (`android/src/Songless.Mobile/App/Backups.cs`, the settings in `BackupParts.cs`).
+It leaves out the settings it doesn't have, and keeps the ones a restored backup brought for its next backup.
+
 Code: `iOS/OpenMusic/Settings/BackupService.swift` (the page is `BackupPage.swift`) and
 `windows/src/OpenMusic.Core/Library/Backup.cs` (the page is `SettingsPage.xaml.cs`, the app's stores are mapped in
 `SettingsPage.Parity.cs`). `BackupTests` in `windows/tests/OpenMusic.Core.Tests` restores an iPhone backup
@@ -17,7 +20,8 @@ Off until switched on in Settings › Backup. A week after the last one, the app
 listener picked, as `Songless iPhone Backup 2026-12-12 18-30-05.json` or `Songless Windows Backup …`, and deletes the
 files this device wrote beyond the newest five; every other file in the folder stays, also another iPhone's or PC's.
 The iPhone does it when the app is opened or left (`AutoBackup.swift`, the folder is a security-scoped bookmark),
-Windows every hour while it runs (`Services/AutoBackup.cs`). The rules are `AutoBackupPlan` on both sides, tested with `Fixtures/auto-backup.json`.
+Windows every hour while it runs (`Services/AutoBackup.cs`). Android does it as the iPhone does, as `Songless
+Android Backup …` (`Backups.cs`, the folder comes from Android's own picker). The rules are `AutoBackupPlan` on both sides, tested with `Fixtures/auto-backup.json`.
 
 ## Format
 

@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace OpenMusic.Core.Library;
 
-/// <summary>The app a backup file comes from: an iPhone and a PC can share a folder without taking each other's files.</summary>
-public enum AutoBackupSource { IPhone, Windows }
+/// <summary>The app a backup file comes from: an iPhone, a PC and an Android phone can share a folder without taking each other's files.</summary>
+public enum AutoBackupSource { IPhone, Windows, Android }
 
 /// <summary>When the weekly backup is due, what its files are called and which old ones go; and the writing itself
 /// (<see cref="Write"/>). Port of Sources/SonglessLogic/AutoBackupPlan.swift, with the same cases
@@ -46,7 +46,7 @@ public static partial class AutoBackupPlan
     [GeneratedRegex(@"\A[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2}\.json\z")]
     private static partial Regex Stamp();
 
-    private static string Prefix(AutoBackupSource source) => $"Songless {(source == AutoBackupSource.IPhone ? "iPhone" : "Windows")} Backup ";
+    private static string Prefix(AutoBackupSource source) => $"Songless {(source == AutoBackupSource.IPhone ? "iPhone" : source.ToString())} Backup ";
 
     /// <summary>Writes one backup into <paramref name="folder"/> (beside its final name first, so a write that breaks off
     /// leaves no half file under it) and takes the surplus out. Throws <see cref="DirectoryNotFoundException"/> when the
