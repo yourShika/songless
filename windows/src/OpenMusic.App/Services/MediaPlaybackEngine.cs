@@ -94,6 +94,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         public Action? Done { get; init; }
         /// <summary>The soft Next: the new song's place before its first sound; the fade begins once it moves.</summary>
         public double? WaitsFrom { get; set; }
+        /// <summary>The soft Next between two songs of Flow: through a filter (<see cref="TransitionMix.SoftNext"/>).</summary>
+        public bool Filters { get; init; }
     }
 
     public Action<PlaybackEvent>? OnEvent { get; set; }
@@ -784,6 +786,13 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         {
             if (StillWaits(fade)) p = 0;
             var (incoming, outgoingGain) = fade.Curve.Gains(p);
+            if (fade.Filters)
+            {
+                var (left, next) = TransitionMix.SoftNext(p);
+                (incoming, outgoingGain) = (next.Gain, left.Gain);
+                FlowHost.Control(1 - _active).Set(left);
+                FlowHost.Control(_active).Set(next);
+            }
             Active.Volume = Level(_active, incoming);
             outgoing.Volume = Level(1 - _active, outgoingGain);
         }
@@ -807,6 +816,11 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             outgoing.Source = null;
             outgoing.Volume = 0;
             if (fade.OutgoingSource is { } source) Dispose(source);
+            if (fade.Filters)
+            {
+                FlowHost.Control(1 - _active).Set(FlowFX.Neutral);
+                FlowHost.Control(_active).Set(FlowFX.Neutral);
+            }
             Active.Volume = Level(_active);
         }
         else
