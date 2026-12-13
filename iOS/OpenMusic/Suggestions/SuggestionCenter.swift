@@ -101,9 +101,10 @@ final class SuggestionCenter {
         let player = model.player
         player.isBlocked = { [weak self] in self?.blocks.blocks($0) == true }
         player.onHeardMost = { [weak self] in self?.heard($0) }
-        blocked.onChange { change in
+        blocked.onChange { [weak model] change in
             // Blocked on another device: what waits in Up Next goes here too.
             if change.isRemote { player.removeBlockedSuggestions() }
+            model?.syncBlockCommand()
         }
         _ = player.addChangeHandler { [weak self] _ in self?.refreshPlaces() }
         watch()

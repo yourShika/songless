@@ -1331,6 +1331,7 @@ final class AppModel {
             playback.nowPlaying.onLike = nil
         }
         playback.nowPlaying.isCurrentTrackLiked = likeable && (track.map(isLiked) ?? false)
+        syncBlockCommand()
         // The other devices on the hub show the heart too.
         hub?.schedulePublish()
     }

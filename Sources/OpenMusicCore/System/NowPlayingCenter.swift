@@ -28,12 +28,15 @@ public final class NowPlayingCenter {
 
     /// Shown as the heart in Control Center when set. Called with the current track.
     public var onLike: (@MainActor (Track) -> Void)? { didSet { updateFeedbackCommands() } }
+    /// Don't Suggest Again beside it when set. Called with the current track.
     public var onDislike: (@MainActor (Track) -> Void)? { didSet { updateFeedbackCommands() } }
     /// Runs before a transport command (play, pause, next, previous, a seek) from the media keys, Control Center or a
     /// headset: the app's chance to treat it as the listener's newest playback choice.
     public var willRunTransportCommand: (@MainActor () -> Void)?
     /// Whether the current track is liked; drives the like command's active state.
     public var isCurrentTrackLiked = false { didSet { commandCenter.likeCommand.isActive = isCurrentTrackLiked } }
+    /// Whether the current track isn't to be suggested again; drives the dislike command's active state.
+    public var isCurrentTrackBlocked = false { didSet { commandCenter.dislikeCommand.isActive = isCurrentTrackBlocked } }
 
     public init(player: PlayerController, infoCenter: MPNowPlayingInfoCenter = .default(), commandCenter: MPRemoteCommandCenter = .shared()) {
         self.player = player
@@ -224,7 +227,7 @@ public final class NowPlayingCenter {
             if let track = player.current { self?.onDislike?(track) }
         }
         commandCenter.likeCommand.localizedTitle = String(localized: "Love", bundle: .app)
-        commandCenter.dislikeCommand.localizedTitle = String(localized: "Suggest Less", bundle: .app)
+        commandCenter.dislikeCommand.localizedTitle = String(localized: "Don't Suggest Again", bundle: .app)
         updateFeedbackCommands()
         updateTransportAvailability()
     }
