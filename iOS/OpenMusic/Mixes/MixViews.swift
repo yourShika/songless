@@ -163,8 +163,8 @@ struct MixMenu: View {
             let kept = KeptCollection.mix(mix.id)
             if model.downloads.isKept(kept) {
                 Button("Stop Keeping Downloaded", systemImage: "arrow.down.circle.dotted") { model.downloads.stopKeeping(kept) }
-            } else {
-                Button("Keep Downloaded", systemImage: "arrow.down.circle.dotted") { model.downloads.keep(kept, tracks: mix.tracks) }
+            } else if model.lists.canStayDownloaded(mix.id) {
+                Button("Keep Downloaded", systemImage: "arrow.down.circle.dotted") { model.keepDownloaded(mix) }
             }
         }
         // Songless's own playlists have no page on the web: they share as a list of their songs with links.
@@ -278,12 +278,7 @@ struct MixSheets: ViewModifier {
     func body(content: Content) -> some View {
         let active = model.isNowPlayingPresented == inNowPlaying
         content
-            .sheet(item: Binding(get: { active ? model.mixPrompt : nil }, set: { model.mixPrompt = $0 })) { prompt in
-                MixNameSheet(title: "New Playlist", action: "Create", initial: "") { name in
-                    model.createMix(title: name, with: prompt.item, tracks: prompt.tracks)
-                }
-                .sheetToasts()
-            }
+            .modifier(MixPromptSheet(active: active && !model.sheetAsksForName))
             .sheet(item: Binding(get: { active ? model.mixEdit.flatMap { model.mixes.mix($0) } : nil },
                                  set: { if $0 == nil { model.mixEdit = nil } })) { mix in
                 MixDetailsSheet(mix: mix).sheetToasts()
@@ -301,8 +296,40 @@ struct MixSheets: ViewModifier {
     }
 }
 
+/// New Playlist: its name.
+private struct MixPromptSheet: ViewModifier {
+    let active: Bool
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding(get: { active ? model.mixPrompt : nil }, set: { model.mixPrompt = $0 })) { prompt in
+            MixNameSheet(title: "New Playlist", action: "Create", initial: "") { name in
+                model.createMix(title: name, with: prompt.item, tracks: prompt.tracks)
+            }
+            .sheetToasts()
+        }
+    }
+}
+
+/// A sheet whose menus have New Playlist: it asks for the name over itself while it is up.
+private struct MixPromptHost: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(MixPromptSheet(active: model.sheetAsksForName))
+            .onAppear { model.sheetAsksForName = true }
+            .onDisappear {
+                // Closed with it, the question doesn't come up again somewhere else.
+                model.mixPrompt = nil
+                model.sheetAsksForName = false
+            }
+    }
+}
+
 extension View {
     func mixSheets(inNowPlaying: Bool = false) -> some View { modifier(MixSheets(inNowPlaying: inNowPlaying)) }
+    func asksForPlaylistName() -> some View { modifier(MixPromptHost()) }
 }
 
 private struct MixNameSheet: View {

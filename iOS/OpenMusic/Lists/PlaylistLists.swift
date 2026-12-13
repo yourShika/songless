@@ -57,6 +57,12 @@ final class PlaylistLists {
     /// Whether the listener puts songs into a Songless playlist and orders them. A smart one does that itself.
     func takesSongs(_ id: UUID) -> Bool { !smart.isSmart(id) }
 
+    /// A playlist whose rules ask for what is downloaded would change with every song saved for it.
+    func canStayDownloaded(_ id: UUID) -> Bool { smart.rules(of: id).map(SmartLibrary.asksForDownloads) != true }
+
+    /// The Songless playlists the listener fills, without the smart ones: a song in one of those isn't a choice of theirs.
+    var own: [Mix] { model.mixes.mixes.filter { takesSongs($0.id) } }
+
     func isOpen(_ folder: String) -> Bool { open.contains(folder) }
 
     func setOpen(_ folder: String, _ on: Bool) {

@@ -46,6 +46,28 @@ import Testing
         #expect(!songs[2].isLiked && !songs[2].isDownloaded && songs[2].added == nil)
     }
 
+    /// A backup brings the rules back, not which device filled the playlist: the one that restores it does from then on.
+    @Test func aRestoredPlaylistIsFilledHere() {
+        var old = SmartRules(rules: [.init(.downloaded)], order: .newest)
+        old.filled = 1_000
+        var undated = old
+        undated.filled = nil
+        var mine: [String: Int64] = ["OLD": 9_000, "OTHER": 3]
+        #expect(SmartLibrary.isFilledElsewhere(old, mine: mine["OLD"], now: 10_000))
+        // One without a time gets one, and is written with it.
+        let written = SmartLibrary.takeOver(["OLD": old, "UNDATED": undated], mine: &mine, now: 10_000)
+        #expect(mine == ["OLD": 1_000, "UNDATED": 10_000, "OTHER": 3])
+        #expect(written.keys.sorted() == ["UNDATED"] && written["UNDATED"]?.filled == 10_000 && written["UNDATED"]?.asksTheSame(as: old) == true)
+        #expect(!SmartLibrary.isFilledElsewhere(old, mine: mine["OLD"], now: 10_000))
+        #expect(SmartLibrary.writes(old, found: ["a"], here: [], liked: .whole, mine: mine["OLD"], look: .background, now: 20_000))
+    }
+
+    /// Such a playlist would change with every song saved for it.
+    @Test func whatAsksForDownloadsIsntKeptDownloaded() {
+        #expect(SmartLibrary.asksForDownloads(SmartRules(rules: [.init(.liked), .init(.downloaded, not: true)], order: .random)))
+        #expect(!SmartLibrary.asksForDownloads(SmartRules(rules: [.init(.liked)], order: .newest)))
+    }
+
     @Test func whoWritesWhatWasFound() {
         var rules = SmartRules(rules: [.init(.liked)], order: .random)
         rules.filled = 5

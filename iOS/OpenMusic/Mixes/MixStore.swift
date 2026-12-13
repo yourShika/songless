@@ -46,6 +46,8 @@ final class MixStore {
     /// What went wrong reading mixes.json at launch (damaged and set aside, partly read, taken from mixes.json.bak), for
     /// the notice. Nil when it read fine or there was none.
     @ObservationIgnored private(set) var loadProblem: SafeJSONFile.Problem? = nil
+    /// While `together` runs: whether something has to be saved and told after it.
+    @ObservationIgnored private var pending: (changed: Bool, notify: Bool)?
     private static let removedKey = "mixes.removed"
 
     static var defaultURL: URL {
@@ -389,7 +391,21 @@ final class MixStore {
         save()
     }
 
+    /// Several changes one after the other: they are written and told once, at the end.
+    func together(_ changes: () -> Void) {
+        guard pending == nil else { return changes() }
+        pending = (changed: false, notify: false)
+        changes()
+        let left = pending
+        pending = nil
+        if let left, left.changed { save(notify: left.notify) }
+    }
+
     private func save(notify: Bool = true) {
+        if let pending {
+            self.pending = (changed: true, notify: pending.notify || notify)
+            return
+        }
         if notify { onChange?() }
         onSaved?()
         // A file that couldn't be opened at launch is left as it is until the next one.
