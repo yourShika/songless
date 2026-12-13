@@ -77,7 +77,7 @@ public sealed partial class SettingsPage
             }, "SameEqualizerSwitch");
             same.IsEnabled = shares || S.Settings.Values.SameEqualizer;
             Body.Children.Add(Card("\uE772", T("Same Equalizer on All Devices"),
-                (shares ? "" : T("For this, “Share Playlists, Plays and Transitions” has to be on in Settings › Devices.") + "\n")
+                (shares ? "" : T("For this, “Share Playlists, Plays and Transitions” has to be on in Settings › Devices & Hub.") + "\n")
                 + T("What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers."),
                 same, "SameEqualizerCard"));
         }

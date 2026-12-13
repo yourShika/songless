@@ -83,6 +83,9 @@ internal static class SelfTestHub
             case "hub-downloads":
                 Log.Info("selftest: downloads " + string.Join(", ", DownloadCenter.Shared.Store.All.Select(s => $"{s.Track.Title} ({s.Bytes} bytes, from {s.FromDevice ?? "its service"})")));
                 return true;
+            case "hub-share":
+                services.Hub.SetSharesLibrary(arg != "off");
+                return true;
             case "hub-songs":
                 services.Settings.Values.SongsFromDevices = arg != "off";
                 services.Settings.Save();
