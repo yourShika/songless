@@ -128,6 +128,10 @@ public sealed partial class PlayerController
     /// <summary>The start and end set for a song (its length known or not).</summary>
     public SongTrim TrimOf(Track track) => _trims[SongKey.Of(track)] ?? SongTrim.None;
 
+    /// <summary>The song playing now can get a start and end here. Not in sync: there it plays in full, on every
+    /// device.</summary>
+    public bool CanSetTrim => _sync is null && Current is not null;
+
     /// <summary>The start and end of the song playing now, as far as they hold for its length.</summary>
     public SongTrim CurrentTrim => _sync is null && Current is { } track ? TrimOf(track).FittedTo(_duration) : SongTrim.None;
 
@@ -146,7 +150,7 @@ public sealed partial class PlayerController
     public double? StartHere(double? seconds = null)
     {
         if (Current is not { } track) return null;
-        var trim = CurrentTrim.StartingHere(seconds ?? _currentTime, _duration);
+        var trim = SavedTrim(track).StartingHere(seconds ?? _currentTime, _duration);
         return SetTrim(track, trim) ? trim.Start ?? 0 : null;
     }
 
@@ -157,9 +161,12 @@ public sealed partial class PlayerController
     public double? EndHere(double? seconds = null)
     {
         if (Current is not { } track) return null;
-        var trim = CurrentTrim.EndingHere(seconds ?? _currentTime, _duration);
+        var trim = SavedTrim(track).EndingHere(seconds ?? _currentTime, _duration);
         return SetTrim(track, trim) ? trim.End ?? _duration : null;
     }
+
+    /// <summary>What is set for the song playing now, also while it rests in sync: changing one side keeps the other.</summary>
+    private SongTrim SavedTrim(Track track) => TrimOf(track).FittedTo(_duration);
 
     /// <summary>Where a song starts when it is played from its start, without what the engine knows (Skip Silence).</summary>
     private double OwnStart => CurrentTrim.Start ?? 0;

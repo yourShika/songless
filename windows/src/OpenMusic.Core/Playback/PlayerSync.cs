@@ -22,7 +22,8 @@ public interface ISyncGate
     void Seeks(double position);
 
     /// <summary>The last song is over and nothing follows.</summary>
-    void QueueEnded();
+    /// <param name="stops">The listener wants quiet now (the sleep timer), whatever another device went on to.</param>
+    void QueueEnded(bool stops);
 
     /// <summary>The player was stopped or emptied: it doesn't play along any more.</summary>
     void Stopped();
@@ -105,6 +106,7 @@ public sealed partial class PlayerController
     public void SyncLoad(IReadOnlyList<Track> tracks, int index, double position, bool plays, RepeatMode repeatMode)
     {
         if (index < 0 || index >= tracks.Count) return;
+        if (plays && SleepsInstead(position)) plays = false;
         var entries = Adopt(tracks);
         if (!entries.Any(e => IndexOf(e.Uid) is not null))
         {
@@ -144,6 +146,7 @@ public sealed partial class PlayerController
     public async void SyncCue(double position, bool plays)
     {
         if (_currentIndex is not { } index) return;
+        if (plays && SleepsInstead(position)) plays = false;
         if (_isLoading)
         {
             _seekWhileLoading = position;
@@ -169,6 +172,21 @@ public sealed partial class PlayerController
         if (cued == true) sync.Loaded();
         // Its stream died: loaded again.
         else Ordered(() => StartEntry(index, position, plays));
+    }
+
+    /// <summary>How far (s) this device's song may be from its end when another device's was over already, and how far into
+    /// the next one the others may be then.</summary>
+    private const double SleepReach = 3.5;
+
+    /// <summary>The sleep timer waits for the end of this song, and another device was there a moment earlier and went on to
+    /// the next (or to this one again): here the song counts as over too, and everybody stops where the group is now.</summary>
+    private bool SleepsInstead(double position)
+    {
+        if (_sleepTimer.Kind != SleepTimerKind.EndOfTrack || position >= SleepReach || _needsLoad || _isLoading || _syncWaits) return false;
+        if (_duration is not { } length || length <= 2 * SleepReach || (SyncPosition ?? _currentTime) < length - SleepReach) return false;
+        SleepTimer = SleepTimer.Off;
+        _sync?.Paused();
+        return true;
     }
 
     /// <summary>The song cued at <paramref name="position"/> is heard in <paramref name="inSeconds"/>.</summary>

@@ -64,6 +64,8 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
     private string? _loaded;
     /// <summary>Where the song stands, silent. NaN: somewhere else by now, it has to be cued anew.</summary>
     private double _cuedAt;
+    /// <summary>The player waits there for the group's moment, and shows that.</summary>
+    private bool _cuedToPlay;
     private bool _ready;
     private string? _failed;
     private bool _started;
@@ -167,12 +169,13 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
             if (_loaded == key && _failed is null)
             {
                 if (room.QueueRev != _appliedQueue) player.SetQueue(_queue, room.Index, room.Repeat);
-                if (_cuedAt != room.PositionMs) CueAt(room.PositionMs, plays);
+                // Also when the group paused while it got ready: the player doesn't wait for anything any more.
+                if (_cuedAt != room.PositionMs || (_cuedToPlay && !plays)) CueAt(room.PositionMs, plays);
                 else if (_ready) Report();
             }
             else
             {
-                (_loaded, _ready, _failed, _cuedAt) = (key, false, null, room.PositionMs);
+                (_loaded, _ready, _failed, _cuedAt, _cuedToPlay) = (key, false, null, room.PositionMs, plays);
                 player.Load(_queue, room.Index, room.PositionMs, plays, room.Repeat);
             }
         }
@@ -188,7 +191,7 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
 
     private void CueAt(double positionMs, bool plays)
     {
-        (_ready, _cuedAt) = (false, positionMs);
+        (_ready, _cuedAt, _cuedToPlay) = (false, positionMs, plays);
         player.Cue(positionMs, plays);
     }
 
@@ -228,6 +231,7 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
         if (left >= -LateMs && !double.IsNaN(_cuedAt))
         {
             _started = true;
+            _cuedToPlay = true;
             player.StartAt(_cuedAt, Math.Max(0, left));
             // It moves on from there: the same place again is another cue.
             _cuedAt = double.NaN;
@@ -310,7 +314,7 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
         StopBending();
         var changed = !SameSongs(queue, _queue);
         positionMs = Math.Round(positionMs);
-        (_loaded, _ready, _failed, _started, _liveAt, _cuedAt) = (KeyOf(queue[index]), false, null, false, null, positionMs);
+        (_loaded, _ready, _failed, _started, _liveAt, _cuedAt, _cuedToPlay) = (KeyOf(queue[index]), false, null, false, null, positionMs, plays);
         Ask(new SyncSetData
         {
             BaseRev = atEnd ? _rev : null,
@@ -330,12 +334,14 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
     }
 
     /// <summary>The queue is over, and nothing follows: everybody stops, at its start again.</summary>
-    public void LocalEnded()
+    /// <param name="stops">The listener wants quiet now (the sleep timer): it holds even when another device went on
+    /// first.</param>
+    public void LocalEnded(bool stops = false)
     {
         if (!IsActive || _queue.Count == 0) return;
         _started = false;
         _cuedAt = double.NaN;
-        Ask(new SyncSetData { BaseRev = _rev, Index = 0, PositionMs = 0, IsPlaying = false });
+        Ask(new SyncSetData { BaseRev = stops ? null : _rev, Index = 0, PositionMs = 0, IsPlaying = false });
     }
 
     /// <summary>Paused on this device: everybody pauses where the group is.</summary>
@@ -361,7 +367,7 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
         if (_failed is not null || _loaded is null)
         {
             var key = KeyOf(_queue[room.Index]);
-            (_loaded, _ready, _failed, _cuedAt) = (key, false, null, room.PositionMs);
+            (_loaded, _ready, _failed, _cuedAt, _cuedToPlay) = (key, false, null, room.PositionMs, true);
             player.Load(_queue, room.Index, room.PositionMs, true, room.Repeat);
             return;
         }

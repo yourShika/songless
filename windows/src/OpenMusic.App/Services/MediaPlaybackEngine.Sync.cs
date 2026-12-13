@@ -31,7 +31,8 @@ public sealed partial class MediaPlaybackEngine : ITimedPlaybackEngine
             _inTime = value;
             _timedStart?.Cancel();
             if (!value) return;
-            CancelFlowStart();
+            // Also a transition both songs are heard in: the song it leads into plays, at its own tempo and level.
+            StopFlowForTransport();
             if (_fade?.Outgoing is not null) EndFade();
             FlowMarker.Clear();
             _silence = null;
@@ -42,6 +43,7 @@ public sealed partial class MediaPlaybackEngine : ITimedPlaybackEngine
     {
         _timedStart?.Cancel();
         if (!_opened) return false;
+        StopFlowForTransport();
         var item = _item;
         var gen = _generation;
         _wantsToPlay = false;
