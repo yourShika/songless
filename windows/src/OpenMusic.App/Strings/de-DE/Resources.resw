@@ -252,6 +252,10 @@
     <value>Die gesungene Zeile wird größer, die anderen verschwimmen, je weiter sie entfernt sind.</value>
     <comment>The sung line grows, the others blur the further away they are.</comment>
   </data>
+  <data name="T_0733EEA3" xml:space="preserve">
+    <value>Vor einem Jahr gespielt</value>
+    <comment>Played a Year Ago</comment>
+  </data>
   <data name="T_073EAFFE" xml:space="preserve">
     <value>Du kannst diesen Tab schließen und zu {0} zurückkehren.</value>
     <comment>You can close this tab and go back to {0}.</comment>
@@ -427,10 +431,6 @@
   <data name="T_0B51898C" xml:space="preserve">
     <value>Vergessene Lieblinge</value>
     <comment>Forgotten Favorites</comment>
-  </data>
-  <data name="T_0B5967DC" xml:space="preserve">
-    <value>Songs gehen am Ende ineinander über.</value>
-    <comment>Songs blend into each other at the end.</comment>
   </data>
   <data name="T_0B5E45A2" xml:space="preserve">
     <value>Abspielen oder pausieren</value>
@@ -1505,7 +1505,7 @@
     <comment>{0} (Flow)</comment>
   </data>
   <data name="T_25A855B4" xml:space="preserve">
-    <value>Verlauf</value>
+    <value>Kurve</value>
     <comment>Curve</comment>
   </data>
   <data name="T_25BB4ED1" xml:space="preserve">
@@ -1599,6 +1599,10 @@
   <data name="T_27CE3DBB" xml:space="preserve">
     <value>Neue Playlist …</value>
     <comment>New Playlist…</comment>
+  </data>
+  <data name="T_27D1A714" xml:space="preserve">
+    <value>Tastatur</value>
+    <comment>Keyboard</comment>
   </data>
   <data name="T_27E9EEA6" xml:space="preserve">
     <value>Zufällig &amp; Entdecken: Nach jedem ein oder zwei Songs kommt ein neuer, der passt.</value>
@@ -1707,6 +1711,10 @@
   <data name="T_2A2BD37F" xml:space="preserve">
     <value>„{0}“ gelöscht</value>
     <comment>Deleted “{0}”</comment>
+  </data>
+  <data name="T_2A361940" xml:space="preserve">
+    <value>Mit Flow geht der laufende Song dabei durch einen Filter weg, während der nächste sich öffnet.</value>
+    <comment>With Flow, the song you leave goes out through a filter while the next one opens up.</comment>
   </data>
   <data name="T_2A4783C0" xml:space="preserve">
     <value>Als Canvas verwenden</value>
@@ -2095,6 +2103,10 @@
   <data name="T_332FFBD5" xml:space="preserve">
     <value>Spielt Songs mit ähnlicher Lautstärke ab.</value>
     <comment>Plays songs at a similar volume.</comment>
+  </data>
+  <data name="T_33341D29" xml:space="preserve">
+    <value>Heute vor einem Jahr</value>
+    <comment>A Year Ago Today</comment>
   </data>
   <data name="T_333F59C6" xml:space="preserve">
     <value>Zuletzt gesucht</value>
@@ -2537,7 +2549,7 @@
     <comment>Instrumental Versions</comment>
   </data>
   <data name="T_3EB2AD93" xml:space="preserve">
-    <value>Diese Woche</value>
+    <value>Letzte 7 Tage</value>
     <comment>This Week</comment>
   </data>
   <data name="T_3EB2F46B" xml:space="preserve">
@@ -3472,6 +3484,10 @@
     <value>Läuft aus {0}</value>
     <comment>Playing from {0}</comment>
   </data>
+  <data name="T_5772F90B" xml:space="preserve">
+    <value>Was du letztes Jahr um diesen Tag herum gehört hast</value>
+    <comment>What you played around this day last year</comment>
+  </data>
   <data name="T_577BEEA9" xml:space="preserve">
     <value>Einen Spotify-, YouTube- oder SoundCloud-Link öffnen (Link hinter url= setzen)</value>
     <comment>Open a Spotify, YouTube or SoundCloud link (put the link after url=)</comment>
@@ -4397,7 +4413,7 @@
     <comment>Effect</comment>
   </data>
   <data name="T_6EFA1A57" xml:space="preserve">
-    <value>Diesen Monat</value>
+    <value>Letzte 30 Tage</value>
     <comment>This Month</comment>
   </data>
   <data name="T_6F2CAC9D" xml:space="preserve">
@@ -5332,6 +5348,10 @@
     <value>Eine Taste für deine Lieblingsplaylist</value>
     <comment>One key for your favorite playlist</comment>
   </data>
+  <data name="T_89A617DB" xml:space="preserve">
+    <value>Zeiten</value>
+    <comment>Elapsed and Remaining Time</comment>
+  </data>
   <data name="T_89CF5CE4" xml:space="preserve">
     <value>Von deinem anderen Gerät</value>
     <comment>From your other device</comment>
@@ -5733,7 +5753,7 @@
     <comment>Yesterday</comment>
   </data>
   <data name="T_93BB9F37" xml:space="preserve">
-    <value>Setz einen dieser Links in eine Desktop-Verknüpfung, ein Hotkey-Tool, eine Stream-Deck-Taste oder ein Lesezeichen im Browser: Beim Öffnen führt Songless den Befehl aus. Steuerung und Schalter lassen das Fenster, wo es ist. Klick auf einen Link, um ihn zu kopieren.</value>
+    <value>Setz einen dieser Links in eine Desktop-Verknüpfung, ein Tool für Tastenkürzel, eine Stream-Deck-Taste oder ein Lesezeichen im Browser: Beim Öffnen führt Songless den Befehl aus. Steuerung und Schalter lassen das Fenster, wo es ist. Klick auf einen Link, um ihn zu kopieren.</value>
     <comment>Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Controls and switches leave the window where it is. Click a link to copy it.</comment>
   </data>
   <data name="T_93DD42CA" xml:space="preserve">
@@ -6677,7 +6697,7 @@
     <comment>Couldn't remove it. {0}</comment>
   </data>
   <data name="T_AB47872A" xml:space="preserve">
-    <value>songless://-Links für Desktop-Verknüpfungen, Hotkeys und das Stream Deck</value>
+    <value>songless://-Links für Desktop-Verknüpfungen, Tastenkürzel und das Stream Deck</value>
     <comment>songless:// links for desktop shortcuts, hotkeys and the Stream Deck</comment>
   </data>
   <data name="T_AB47F625" xml:space="preserve">
@@ -6695,6 +6715,10 @@
   <data name="T_AB6D6193" xml:space="preserve">
     <value>Spielt Songs, die zum aktuellen passen.</value>
     <comment>Plays songs like the one that's playing.</comment>
+  </data>
+  <data name="T_AB8E924A" xml:space="preserve">
+    <value>Systemstart</value>
+    <comment>Startup</comment>
   </data>
   <data name="T_ABC28031" xml:space="preserve">
     <value>Galaxie</value>
@@ -7253,7 +7277,7 @@
     <comment>Skip Silence</comment>
   </data>
   <data name="T_BA51BD57" xml:space="preserve">
-    <value>Tastenkombinationen</value>
+    <value>Tastenkürzel</value>
     <comment>Keyboard Shortcuts</comment>
   </data>
   <data name="T_BA699C87" xml:space="preserve">
@@ -7552,6 +7576,10 @@
     <value>10 Sekunden zurück</value>
     <comment>Back 10 Seconds</comment>
   </data>
+  <data name="T_C0BB6E6C" xml:space="preserve">
+    <value>vor einem Jahr gespielt, mit {0} Spielraum</value>
+    <comment>played a year ago, give or take {0}</comment>
+  </data>
   <data name="T_C0DFE9CF" xml:space="preserve">
     <value>Suche nach Songs, um sie zu dieser Playlist hinzuzufügen.</value>
     <comment>Search for songs to add them to this playlist.</comment>
@@ -7797,7 +7825,7 @@
     <comment>Get Downloads From Your Devices</comment>
   </data>
   <data name="T_C72F6534" xml:space="preserve">
-    <value>Die Playlist füllt sich selbst mit Songs, die Songless kennt: gespielte, markierte, geladene und die aus deinen Songless-Playlists.</value>
+    <value>Die Playlist füllt sich selbst mit Songs, die Songless kennt: gespielte, heruntergeladene, deine Lieblingssongs und die aus deinen Songless-Playlists.</value>
     <comment>The playlist fills itself with songs Songless knows: the ones you played, liked, downloaded or have in a Songless playlist.</comment>
   </data>
   <data name="T_C78A15F8" xml:space="preserve">
@@ -7819,6 +7847,10 @@
   <data name="T_C80FD9D4" xml:space="preserve">
     <value>Diese Datei ist zu groß.</value>
     <comment>This file is too large.</comment>
+  </data>
+  <data name="T_C81B936E" xml:space="preserve">
+    <value>Tage davor und danach</value>
+    <comment>Days Before and After</comment>
   </data>
   <data name="T_C839636F" xml:space="preserve">
     <value>Discord</value>
@@ -7861,7 +7893,7 @@
     <comment>Back Up Now</comment>
   </data>
   <data name="T_C970C3D4" xml:space="preserve">
-    <value>Zusammen hören</value>
+    <value>Mit anderen und auf mehreren Geräten</value>
     <comment>Listening Together</comment>
   </data>
   <data name="T_C97B3935" xml:space="preserve">
@@ -8331,10 +8363,6 @@
   <data name="T_D5A569B3" xml:space="preserve">
     <value>Jeder Song wird auf dem Dienst anhand von Titel, Künstler und Länge gesucht. Bevor etwas erstellt wird, prüfst du die Songs, bei denen Songless unsicher ist.</value>
     <comment>Each song is looked up on the service by its name, artist and length. You check the songs Songless isn't sure about before anything is created.</comment>
-  </data>
-  <data name="T_D5DDC04F" xml:space="preserve">
-    <value>Klick ins Feld und drück dann die Tasten. Rücktaste löscht sie.</value>
-    <comment>Click the box, then press the keys. Backspace clears them.</comment>
   </data>
   <data name="T_D5FBA266" xml:space="preserve">
     <value>Playlist übertragen …</value>
@@ -9404,6 +9432,10 @@
     <value>SoundCloud hat von diesem Song nur eine 30-Sekunden-Vorschau (Go+).</value>
     <comment>SoundCloud only has a 30-second preview of this song (Go+).</comment>
   </data>
+  <data name="T_F314E94F" xml:space="preserve">
+    <value>Klick in ein Feld und drück dann die Tasten. Rücktaste löscht sie.</value>
+    <comment>Click a box, then press the keys. Backspace clears them.</comment>
+  </data>
   <data name="T_F32E9E5E" xml:space="preserve">
     <value>Wähle die Zeilen für deine Karte.</value>
     <comment>Pick the lines for your card.</comment>
@@ -9779,6 +9811,10 @@
   <data name="T_FD57566A" xml:space="preserve">
     <value>Intelligente Downloads entfernen?</value>
     <comment>Remove Smart Downloads?</comment>
+  </data>
+  <data name="T_FD6F8239" xml:space="preserve">
+    <value>vor einem Jahr nicht gespielt, mit {0} Spielraum</value>
+    <comment>not played a year ago, give or take {0}</comment>
   </data>
   <data name="T_FD9A4ECA" xml:space="preserve">
     <value>Deine Downloads zufällig abspielen</value>

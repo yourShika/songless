@@ -212,6 +212,10 @@
     <value>The sung line grows, the others blur the further away they are.</value>
     <comment>The sung line grows, the others blur the further away they are.</comment>
   </data>
+  <data name="T_0733EEA3" xml:space="preserve">
+    <value>Played a Year Ago</value>
+    <comment>Played a Year Ago</comment>
+  </data>
   <data name="T_07B4FC13" xml:space="preserve">
     <value>{0, plural, one {{0} song} other {{0} songs}}</value>
     <comment>{0} songs</comment>
@@ -1268,6 +1272,10 @@
     <value>Deleted “{0}”</value>
     <comment>Deleted “{0}”</comment>
   </data>
+  <data name="T_2A361940" xml:space="preserve">
+    <value>With Flow, the song you leave goes out through a filter while the next one opens up.</value>
+    <comment>With Flow, the song you leave goes out through a filter while the next one opens up.</comment>
+  </data>
   <data name="T_2A4783C0" xml:space="preserve">
     <value>Use as Canvas</value>
     <comment>Use as Canvas</comment>
@@ -1547,6 +1555,10 @@
   <data name="T_332FFBD5" xml:space="preserve">
     <value>Plays songs at a similar volume.</value>
     <comment>Plays songs at a similar volume.</comment>
+  </data>
+  <data name="T_33341D29" xml:space="preserve">
+    <value>A Year Ago Today</value>
+    <comment>A Year Ago Today</comment>
   </data>
   <data name="T_333F59C6" xml:space="preserve">
     <value>Recently Searched</value>
@@ -1857,7 +1869,7 @@
     <comment>Instrumental Versions</comment>
   </data>
   <data name="T_3EB2AD93" xml:space="preserve">
-    <value>This Week</value>
+    <value>Last 7 Days</value>
     <comment>This Week</comment>
   </data>
   <data name="T_3EB2F46B" xml:space="preserve">
@@ -2491,6 +2503,10 @@
   <data name="T_573B37D7" xml:space="preserve">
     <value>Your {0} Playlists</value>
     <comment>Your {0} Playlists</comment>
+  </data>
+  <data name="T_5772F90B" xml:space="preserve">
+    <value>What you played around this day last year</value>
+    <comment>What you played around this day last year</comment>
   </data>
   <data name="T_577BEEA9" xml:space="preserve">
     <value>Open a Spotify, YouTube or SoundCloud link (put the link after url=)</value>
@@ -3145,7 +3161,7 @@
     <comment>Effect</comment>
   </data>
   <data name="T_6EFA1A57" xml:space="preserve">
-    <value>This Month</value>
+    <value>Last 30 Days</value>
     <comment>This Month</comment>
   </data>
   <data name="T_6F451219" xml:space="preserve">
@@ -5356,6 +5372,10 @@
     <value>{0, plural, one {up to {0} minute} other {up to {0} minutes}}</value>
     <comment>up to {0} minutes</comment>
   </data>
+  <data name="T_C0BB6E6C" xml:space="preserve">
+    <value>played a year ago, give or take {0}</value>
+    <comment>played a year ago, give or take {0}</comment>
+  </data>
   <data name="T_C0DFE9CF" xml:space="preserve">
     <value>Search for songs to add them to this playlist.</value>
     <comment>Search for songs to add them to this playlist.</comment>
@@ -5552,6 +5572,10 @@
     <value>This file is too large.</value>
     <comment>This file is too large.</comment>
   </data>
+  <data name="T_C81B936E" xml:space="preserve">
+    <value>Days Before and After</value>
+    <comment>Days Before and After</comment>
+  </data>
   <data name="T_C839636F" xml:space="preserve">
     <value>Discord</value>
     <comment>Discord</comment>
@@ -5581,7 +5605,7 @@
     <comment>Back Up Now</comment>
   </data>
   <data name="T_C970C3D4" xml:space="preserve">
-    <value>Listening Together</value>
+    <value>Listening With Others and on Several Devices</value>
     <comment>Listening Together</comment>
   </data>
   <data name="T_C99491CC" xml:space="preserve">
@@ -6983,6 +7007,10 @@
   <data name="T_FD57566A" xml:space="preserve">
     <value>Remove Smart Downloads?</value>
     <comment>Remove Smart Downloads?</comment>
+  </data>
+  <data name="T_FD6F8239" xml:space="preserve">
+    <value>not played a year ago, give or take {0}</value>
+    <comment>not played a year ago, give or take {0}</comment>
   </data>
   <data name="T_FD9A4ECA" xml:space="preserve">
     <value>Play your downloads shuffled</value>

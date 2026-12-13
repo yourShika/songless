@@ -12,7 +12,7 @@ public static partial class MediaMenus
     private static void AddLyricsItem(MenuFlyout menu, Track track)
     {
         if (!IsPlayingNow(track) || !P(track.Provider).Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return;
-        menu.Items.Add(Item(T("Choose Lyrics…"), "\uE721", "MenuChooseLyrics", () =>
+        menu.Items.Add(Item(T("Choose Lyrics…"), "\uE90A", "MenuChooseLyrics", () =>
         {
             if (S.Player.Current is { } song) _ = LyricsVersionsDialog.ShowAsync(ShellPage.Current.XamlRoot, song);
         }));

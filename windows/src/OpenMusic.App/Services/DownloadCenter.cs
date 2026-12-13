@@ -339,9 +339,9 @@ public sealed partial class DownloadCenter
         }
         catch (Exception e)
         {
-            var message = e is ProviderException pe ? pe.Detail is { Length: > 0 } d ? $"{pe.Message} {d}" : pe.Message : e.Message;
+            var message = e.Message;
             var smart = _queue.IsSmart(job.Id);
-            switch (_queue.Fail(job.Id, message, DownloadQueue.IsNetworkFailure(e) || LostConnection(e), DownloadQueue.IsAboutSong(e)))
+            switch (_queue.Fail(job.Id, Why(e, track), DownloadQueue.IsNetworkFailure(e) || LostConnection(e), DownloadQueue.IsAboutSong(e)))
             {
                 case DownloadQueue.Outcome.Paused:
                     Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for 30 min");
@@ -367,6 +367,18 @@ public sealed partial class DownloadCenter
         }
         Ended(job);
     }
+
+    /// <summary>What the list of downloads says about a song that couldn't be saved, in the app's language.</summary>
+    private static string Why(Exception e, Track track) => e switch
+    {
+        // Its reason alone: "can't play this song" isn't what went wrong here.
+        ProviderException { Kind: ProviderErrorKind.Unplayable, Detail: { Length: > 0 } reason } => reason,
+        ProviderException { Kind: ProviderErrorKind.NotFound } => Strings.T("Not found."),
+        ProviderException { Kind: ProviderErrorKind.NotSignedIn } => Strings.T("Sign in to use this."),
+        ProviderException { Kind: ProviderErrorKind.Server } server => Strings.F("Server error {0}: {1}", server.StatusCode, server.Detail),
+        ProviderException { Kind: ProviderErrorKind.Decoding } unread => Strings.F("Unexpected response: {0}", unread.Detail),
+        _ => OpenMusic.App.ViewModels.PageViewModel.Friendly(e, track.Provider),
+    };
 
     /// <summary>The song's file is there, from its service or another device. One of Smart Downloads is known as theirs first:
     /// it counts for their limit and goes when others need the space.</summary>

@@ -1435,7 +1435,7 @@
 "Ends by Itself" = "Endet von selbst";
 "The page closes after this time, also when you forget it." = "Nach dieser Zeit schließt sich die Seite, auch wenn du nicht daran denkst.";
 "%lld hours" = "%lld Stunden";
-"Listening Together" = "Zusammen hören";
+"Listening Together" = "Mit anderen und auf mehreren Geräten";
 "Running" = "Läuft";
 "Guests: %lld" = "Gäste: %lld";
 "Waiting for your OK: %lld" = "Warten auf dein OK: %lld";
@@ -1528,8 +1528,8 @@
 "Nothing New Yet" = "Noch nichts Neues";
 "From now on, what your artists bring out shows up here. The first look at every artist takes a few days." = "Was deine Künstler ab jetzt herausbringen, steht dann hier. Bis Songless einmal bei allen nachgesehen hat, dauert es ein paar Tage.";
 "Release Radar is switched off in Settings › Suggestions." = "Release-Radar ist unter Einstellungen › Vorschläge ausgeschaltet.";
-"This Week" = "Diese Woche";
-"This Month" = "Diesen Monat";
+"This Week" = "Letzte 7 Tage";
+"This Month" = "Letzte 30 Tage";
 "New from your artists" = "Neu von deinen Künstlern";
 "%@ and more" = "%@ und mehr";
 "On Home" = "Auf Home";
@@ -1617,7 +1617,7 @@
 "Order" = "Reihenfolge";
 "At Most" = "Höchstens";
 "Counted In" = "Gezählt in";
-"The playlist fills itself with songs Songless knows: the ones you played, liked, downloaded or have in a Songless playlist." = "Die Playlist füllt sich selbst mit Songs, die Songless kennt: gespielte, markierte, geladene und die aus deinen Songless-Playlists.";
+"The playlist fills itself with songs Songless knows: the ones you played, liked, downloaded or have in a Songless playlist." = "Die Playlist füllt sich selbst mit Songs, die Songless kennt: gespielte, heruntergeladene, deine Lieblingssongs und die aus deinen Songless-Playlists.";
 "Rules" = "Regeln";
 "All Rules" = "Allen Regeln";
 "Any Rule" = "Einer der Regeln";
@@ -1884,3 +1884,10 @@
 "Today's mix waits for a connection without a data limit. Open Your Mix to make it now." = "Der heutige Mix wartet auf eine Verbindung ohne Datenlimit. Öffne „Dein Mix“, um ihn jetzt zu machen.";
 "Today's mix waits while Low Power Mode is on. Open Your Mix to make it now." = "Der heutige Mix wartet, solange der Stromsparmodus an ist. Öffne „Dein Mix“, um ihn jetzt zu machen.";
 "Its songs are saved as smart downloads: one every few minutes, up to their limit." = "Ihre Songs werden als intelligente Downloads gespeichert: alle paar Minuten einer, bis zu deren Limit.";
+"Played a Year Ago" = "Vor einem Jahr gespielt";
+"A Year Ago Today" = "Heute vor einem Jahr";
+"What you played around this day last year" = "Was du letztes Jahr um diesen Tag herum gehört hast";
+"Days Before and After" = "Tage davor und danach";
+"played a year ago, give or take %@" = "vor einem Jahr gespielt, mit %@ Spielraum";
+"not played a year ago, give or take %@" = "vor einem Jahr nicht gespielt, mit %@ Spielraum";
+"With Flow, the song you leave goes out through a filter while the next one opens up." = "Mit Flow geht der laufende Song dabei durch einen Filter weg, während der nächste sich öffnet.";

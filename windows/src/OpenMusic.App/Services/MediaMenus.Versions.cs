@@ -8,7 +8,7 @@ namespace OpenMusic.App.Services;
 public static partial class MediaMenus
 {
     private static MenuFlyoutItem VersionsItem(Track track, Guid? mix) =>
-        Item(T("Other Versions"), "\uE8F4", "MenuVersions", () => Shell.Navigate("versions", new VersionsPage.Request(track, mix)));
+        Item(T("Other Versions"), "\uE81E", "MenuVersions", () => Shell.Navigate("versions", new VersionsPage.Request(track, mix)));
 
     /// <summary>The Songless playlist in which a version can take a song's place. None for a smart playlist: that fills itself
     /// and would put the song back.</summary>

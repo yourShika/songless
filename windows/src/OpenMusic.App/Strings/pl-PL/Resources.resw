@@ -252,6 +252,10 @@
     <value>Śpiewana linijka się powiększa, a pozostałe rozmywają się tym bardziej, im są dalej.</value>
     <comment>The sung line grows, the others blur the further away they are.</comment>
   </data>
+  <data name="T_0733EEA3" xml:space="preserve">
+    <value>Odtwarzane rok temu</value>
+    <comment>Played a Year Ago</comment>
+  </data>
   <data name="T_073EAFFE" xml:space="preserve">
     <value>Możesz zamknąć tę kartę i wrócić do {0}.</value>
     <comment>You can close this tab and go back to {0}.</comment>
@@ -427,10 +431,6 @@
   <data name="T_0B51898C" xml:space="preserve">
     <value>Zapomniane ulubione</value>
     <comment>Forgotten Favorites</comment>
-  </data>
-  <data name="T_0B5967DC" xml:space="preserve">
-    <value>Utwory płynnie przechodzą jeden w drugi.</value>
-    <comment>Songs blend into each other at the end.</comment>
   </data>
   <data name="T_0B5E45A2" xml:space="preserve">
     <value>Odtwórz lub wstrzymaj</value>
@@ -1600,6 +1600,10 @@
     <value>Nowa playlista…</value>
     <comment>New Playlist…</comment>
   </data>
+  <data name="T_27D1A714" xml:space="preserve">
+    <value>Klawiatura</value>
+    <comment>Keyboard</comment>
+  </data>
   <data name="T_27E9EEA6" xml:space="preserve">
     <value>Losowo i odkrywaj: co jeden lub dwa utwory nowy, który pasuje.</value>
     <comment>Shuffle &amp; Discover: a new song that fits after every one or two.</comment>
@@ -1707,6 +1711,10 @@
   <data name="T_2A2BD37F" xml:space="preserve">
     <value>Usunięto „{0}”</value>
     <comment>Deleted “{0}”</comment>
+  </data>
+  <data name="T_2A361940" xml:space="preserve">
+    <value>Z Flow opuszczany utwór znika w filtrze, a następny się otwiera.</value>
+    <comment>With Flow, the song you leave goes out through a filter while the next one opens up.</comment>
   </data>
   <data name="T_2A4783C0" xml:space="preserve">
     <value>Użyj jako Canvas</value>
@@ -2095,6 +2103,10 @@
   <data name="T_332FFBD5" xml:space="preserve">
     <value>Odtwarza utwory z podobną głośnością.</value>
     <comment>Plays songs at a similar volume.</comment>
+  </data>
+  <data name="T_33341D29" xml:space="preserve">
+    <value>Dzisiaj rok temu</value>
+    <comment>A Year Ago Today</comment>
   </data>
   <data name="T_333F59C6" xml:space="preserve">
     <value>Ostatnio wyszukiwane</value>
@@ -2537,7 +2549,7 @@
     <comment>Instrumental Versions</comment>
   </data>
   <data name="T_3EB2AD93" xml:space="preserve">
-    <value>W tym tygodniu</value>
+    <value>Ostatnie 7 dni</value>
     <comment>This Week</comment>
   </data>
   <data name="T_3EB2F46B" xml:space="preserve">
@@ -3472,6 +3484,10 @@
     <value>Odtwarzane z: {0}</value>
     <comment>Playing from {0}</comment>
   </data>
+  <data name="T_5772F90B" xml:space="preserve">
+    <value>To, co było odtwarzane rok temu w okolicach tego dnia</value>
+    <comment>What you played around this day last year</comment>
+  </data>
   <data name="T_577BEEA9" xml:space="preserve">
     <value>Otwórz link Spotify, YouTube lub SoundCloud (wstaw link po url=)</value>
     <comment>Open a Spotify, YouTube or SoundCloud link (put the link after url=)</comment>
@@ -4397,7 +4413,7 @@
     <comment>Effect</comment>
   </data>
   <data name="T_6EFA1A57" xml:space="preserve">
-    <value>W tym miesiącu</value>
+    <value>Ostatnie 30 dni</value>
     <comment>This Month</comment>
   </data>
   <data name="T_6F2CAC9D" xml:space="preserve">
@@ -5331,6 +5347,10 @@
   <data name="T_898F8EA4" xml:space="preserve">
     <value>Jeden klawisz do ulubionej playlisty</value>
     <comment>One key for your favorite playlist</comment>
+  </data>
+  <data name="T_89A617DB" xml:space="preserve">
+    <value>Czasy</value>
+    <comment>Elapsed and Remaining Time</comment>
   </data>
   <data name="T_89CF5CE4" xml:space="preserve">
     <value>Z innego urządzenia</value>
@@ -6696,6 +6716,10 @@
     <value>Odtwarza utwory podobne do tego, który teraz gra.</value>
     <comment>Plays songs like the one that's playing.</comment>
   </data>
+  <data name="T_AB8E924A" xml:space="preserve">
+    <value>Uruchamianie</value>
+    <comment>Startup</comment>
+  </data>
   <data name="T_ABC28031" xml:space="preserve">
     <value>Galaktyka</value>
     <comment>Galaxy</comment>
@@ -7552,6 +7576,10 @@
     <value>10 sekund do tyłu</value>
     <comment>Back 10 Seconds</comment>
   </data>
+  <data name="T_C0BB6E6C" xml:space="preserve">
+    <value>odtwarzane rok temu, z różnicą do {0}</value>
+    <comment>played a year ago, give or take {0}</comment>
+  </data>
   <data name="T_C0DFE9CF" xml:space="preserve">
     <value>Wyszukaj utwory, aby dodać je do tej playlisty.</value>
     <comment>Search for songs to add them to this playlist.</comment>
@@ -7820,6 +7848,10 @@
     <value>Ten plik jest za duży.</value>
     <comment>This file is too large.</comment>
   </data>
+  <data name="T_C81B936E" xml:space="preserve">
+    <value>Dni przed i po</value>
+    <comment>Days Before and After</comment>
+  </data>
   <data name="T_C839636F" xml:space="preserve">
     <value>Discord</value>
     <comment>Discord</comment>
@@ -7861,7 +7893,7 @@
     <comment>Back Up Now</comment>
   </data>
   <data name="T_C970C3D4" xml:space="preserve">
-    <value>Wspólne słuchanie</value>
+    <value>Z innymi i na kilku urządzeniach</value>
     <comment>Listening Together</comment>
   </data>
   <data name="T_C97B3935" xml:space="preserve">
@@ -8331,10 +8363,6 @@
   <data name="T_D5A569B3" xml:space="preserve">
     <value>Każdy utwór jest wyszukiwany w serwisie po tytule, wykonawcy i długości. Zanim cokolwiek powstanie, sprawdzasz utwory, co do których Songless nie ma pewności.</value>
     <comment>Each song is looked up on the service by its name, artist and length. You check the songs Songless isn't sure about before anything is created.</comment>
-  </data>
-  <data name="T_D5DDC04F" xml:space="preserve">
-    <value>Kliknij pole, a potem naciśnij klawisze. Backspace je czyści.</value>
-    <comment>Click the box, then press the keys. Backspace clears them.</comment>
   </data>
   <data name="T_D5FBA266" xml:space="preserve">
     <value>Przenieś playlistę…</value>
@@ -9404,6 +9432,10 @@
     <value>SoundCloud ma tylko 30-sekundowy podgląd tego utworu (Go+).</value>
     <comment>SoundCloud only has a 30-second preview of this song (Go+).</comment>
   </data>
+  <data name="T_F314E94F" xml:space="preserve">
+    <value>Kliknij pole i naciśnij klawisze. Backspace je usuwa.</value>
+    <comment>Click a box, then press the keys. Backspace clears them.</comment>
+  </data>
   <data name="T_F32E9E5E" xml:space="preserve">
     <value>Wybierz wersy na swoją kartę.</value>
     <comment>Pick the lines for your card.</comment>
@@ -9779,6 +9811,10 @@
   <data name="T_FD57566A" xml:space="preserve">
     <value>Usunąć inteligentnie pobrane?</value>
     <comment>Remove Smart Downloads?</comment>
+  </data>
+  <data name="T_FD6F8239" xml:space="preserve">
+    <value>nieodtwarzane rok temu, z różnicą do {0}</value>
+    <comment>not played a year ago, give or take {0}</comment>
   </data>
   <data name="T_FD9A4ECA" xml:space="preserve">
     <value>Odtwórz pobrane utwory losowo</value>

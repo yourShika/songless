@@ -97,7 +97,7 @@ public sealed partial class SettingsPage
 
         BuildObsFilesSection(values, local, out var showFiles);
 
-        var help = new HyperlinkButton { Content = T("All Commands and Examples"), NavigateUri = new Uri(LocalInterfaceHelp), Margin = new Thickness(0, 12, 0, 0) };
+        var help = new HyperlinkButton { Content = T("All Commands and Examples"), NavigateUri = new Uri(LocalInterfaceHelp), Margin = new Thickness(-12, 12, 0, 0) };
         AutomationProperties.SetAutomationId(help, "LocalInterfaceHelp");
         Body.Children.Add(help);
 
@@ -163,7 +163,7 @@ public sealed partial class SettingsPage
         more.Children.Add(Card("\uE8A3", T("Size"), "", Choice("scale", "1", T("Size"),
             ("0.75", F("{0}%", 75)), ("1", F("{0}%", 100)), ("1.25", F("{0}%", 125)), ("1.5", F("{0}%", 150)), ("2", F("{0}%", 200)))));
         more.Children.Add(Card("\uE9D9", T("Progress Bar"), "", Part("progress", true, T("Progress Bar"))));
-        more.Children.Add(Card("\uE916", T("Times"), "", Part("times", true, T("Times"))));
+        more.Children.Add(Card("\uE916", T("Elapsed and Remaining Time"), "", Part("times", true, T("Elapsed and Remaining Time"))));
         more.Children.Add(Card("\uE893", T("Next Song"), "", Part("next", false, T("Next Song"))));
         more.Children.Add(Card("\uE769", T("Hide While Paused"), "", Part("hidepaused", false, T("Hide While Paused"))));
         more.Children.Add(Caption(T("The overlay takes the cover's color. During a Private Session it stays empty.")));
@@ -193,7 +193,13 @@ public sealed partial class SettingsPage
         failed.Painted((line, brush) => line.Foreground = brush("SystemFillColorCriticalBrush"));
         var place = new StackPanel { Spacing = 2, Children = { folder, failed } };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        buttons.Children.Add(Plain(T("Choose…"), "ObsChooseFolder", async () =>
+        buttons.Children.Add(Plain(T("Open Folder"), "ObsOpenFolder", async () =>
+        {
+            try { Directory.CreateDirectory(local.FilesFolder); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+            await Windows.System.Launcher.LaunchFolderPathAsync(local.FilesFolder);
+        }));
+        buttons.Children.Add(Plain(T("Change…"), "ObsChooseFolder", async () =>
         {
             var picker = new Windows.Storage.Pickers.FolderPicker();
             picker.FileTypeFilter.Add("*");
@@ -203,12 +209,6 @@ public sealed partial class SettingsPage
             values.ObsFolder = chosen.Path;
             S.Settings.Save();
             Show();
-        }));
-        buttons.Children.Add(Plain(T("Open Folder"), "ObsOpenFolder", async () =>
-        {
-            try { Directory.CreateDirectory(local.FilesFolder); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
-            await Windows.System.Launcher.LaunchFolderPathAsync(local.FilesFolder);
         }));
         more.Children.Add(Card("\uE8B7", T("Folder"), place, buttons));
         var empty = Toggle(values.ObsFilesEmptyPaused, on =>
