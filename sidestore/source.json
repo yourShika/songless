@@ -18,6 +18,19 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.162.04",
+          "buildVersion": "165",
+          "date": "2026-12-13",
+          "localizedDescription": "89 new features and 60 fixes since 1.73. The biggest:\n\n• Home: Continue Listening, Your Mix (new every day), Finds and Release Radar\n• Smart playlists, folders, pins, Keep Linked, Sort for Flow and Clean Up\n• Party: guests scan a QR code and wish for songs. Play in Sync on several devices\n• Smart Downloads up to a limit you choose, and a Recap of the week and month\n• Translated lyrics, other lyrics for a song, and search by a line of the lyrics\n• Auto Mode with very large buttons, Siri and Shortcuts, Share as Picture, Stream Info\n• Tempo & Pitch, and where a song starts and ends\n• Recently Deleted, Earlier Queues, and songs you can select, add and remove in playlists\n\nFixed: playback goes on after a weak connection, long playlists load completely, shuffle starts with a random song, and downloads no longer get stuck.\n\nParty and Play in Sync need a Songless Hub of the same age: update Songless on your PC too.",
+          "songlessNotes": {
+            "de": "89 neue Funktionen und 60 Fehlerbehebungen seit 1.73. Das Wichtigste:\n\n• Home: Weiterhören, Dein Mix (jeden Tag neu), Fundstücke und Release-Radar\n• Schlaue Playlists, Ordner, Anheften, Verbunden halten, Für Flow ordnen und Aufräumen\n• Party: Gäste scannen einen QR-Code und wünschen sich Songs. Gemeinsam hören auf mehreren Geräten\n• Intelligente Downloads bis zu einem Limit, das du wählst, und ein Rückblick auf Woche und Monat\n• Übersetzte Songtexte, ein anderer Songtext für einen Song und die Suche nach einer Textzeile\n• Auto-Modus mit sehr großen Tasten, Siri und Kurzbefehle, Als Bild teilen, Stream-Info\n• Tempo & Tonhöhe, und wo ein Song anfängt und endet\n• Zuletzt gelöscht, Frühere Warteschlangen, und Songs in Playlists auswählen, hinzufügen und entfernen\n\nBehoben: Die Wiedergabe geht nach einer schwachen Verbindung weiter, lange Playlists laden vollständig, Zufällig beginnt mit einem zufälligen Song, und Downloads bleiben nicht mehr hängen.\n\nParty und Gemeinsam hören brauchen einen ebenso neuen Songless Hub: Aktualisiere Songless auch auf deinem PC.",
+            "pl": "89 nowych funkcji i 60 poprawek od wersji 1.73. Najważniejsze:\n\n• Główna: Słuchaj dalej, Twój miks (codziennie nowy), Znaleziska i Radar premier\n• Inteligentne playlisty, foldery, przypinanie, Utrzymuj połączenie, Ułóż pod Flow i Uporządkuj\n• Impreza: goście skanują kod QR i proszą o utwory. Wspólne odtwarzanie na kilku urządzeniach\n• Inteligentne pobieranie do wybranego limitu oraz Podsumowanie tygodnia i miesiąca\n• Tłumaczenie tekstów, inny tekst dla utworu i wyszukiwanie po wersie tekstu\n• Tryb samochodowy z bardzo dużymi przyciskami, Siri i Skróty, Udostępnij jako obraz, Informacje o strumieniu\n• Tempo i wysokość dźwięku oraz miejsce, w którym utwór się zaczyna i kończy\n• Ostatnio usunięte, Wcześniejsze kolejki oraz wybieranie, dodawanie i usuwanie utworów w playlistach\n\nPoprawione: odtwarzanie trwa dalej po słabym połączeniu, długie playlisty wczytują się w całości, odtwarzanie losowe zaczyna się od losowego utworu, a pobieranie już się nie zawiesza.\n\nImpreza i Wspólne odtwarzanie wymagają równie nowego Songless Hub: zaktualizuj Songless także na komputerze."
+          },
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.162.04/Songless-1.162.04.ipa",
+          "size": 11631123,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.73.01",
           "buildVersion": "16",
           "date": "2026-12-12",

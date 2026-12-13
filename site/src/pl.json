@@ -19,7 +19,7 @@
   "h": "Do słuchania. I do patrzenia.",
   "full": ["Pełny ekran", "Tekst w rytm utworu, obok okładka, a w tle pętla z teledysku. Jeśli chcesz, także karaoke.", "Pełny ekran z tekstem utworu"],
   "flow": ["Flow", "Utwory przechodzą jeden w drugi jak w secie DJ-a: w takt, z filtrem albo echem. Przejście możesz też narysować samodzielnie."],
-  "discover": ["Shuffle & Discover", "Dodaje do playlisty nowe utwory, które do niej pasują. Co ci się nie podoba, już nie wróci."],
+  "discover": ["Losowo i odkrywaj", "Dodaje do playlisty nowe utwory, które do niej pasują. Co ci się nie podoba, już nie wróci."],
   "eq": ["Korektor, tempo i tonacja", "Dziesięć pasm z ustawieniami. Zwolnij utwór, przyspiesz go albo na stałe wytnij intro."],
   "stats": ["Statystyki i podsumowanie", "Twój tydzień, miesiąc i rok w muzyce, liczone ze wszystkich serwisów.", "Strona statystyk z podsumowaniem roku"]
  },

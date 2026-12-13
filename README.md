@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://yourshika.github.io/songless/"><b>Website: pictures, download and how to install</b></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/yourShika/songless/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/yourShika/songless?label=release&color=7ECEC8"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0B1319"></a>
   <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-3F6B6F">
