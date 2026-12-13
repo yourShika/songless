@@ -28,9 +28,9 @@ import Testing
             #expect(abs(try #require(meter.integrated) - db) < 0.1)
             #expect(abs(try #require(meter.relativeDB) - (db + 14)) < 0.1)
         }
-        // One channel alone is 3 dB less.
+        // One channel plays on both speakers.
         var mono = LoudnessMeter(rate: rate, channels: 1)
-        add(5, -20, rate: rate, channels: 1, to: &mono)
+        add(5, -23, rate: rate, channels: 1, to: &mono)
         #expect(abs(try #require(mono.integrated) + 23) < 0.1)
     }
 

@@ -24,9 +24,10 @@ public struct LoudnessMeter: Sendable {
     private var filters: [(shelf: Filter, highPass: Filter)]
     private var sum = 0.0
     private var frames = 0
-    /// The mean square of each 100 ms, all channels together.
+    /// The mean square of each 100 ms, the channels added up.
     private var steps: [Double] = []
 
+    /// `channels`: 1 counts as the same sound on both speakers.
     public init(rate: Double, channels: Int) {
         self.channels = max(1, channels)
         stepFrames = max(1, Int((rate / 10).rounded()))
@@ -55,7 +56,7 @@ public struct LoudnessMeter: Sendable {
             i += channels
             frames += 1
             if frames == stepFrames {
-                steps.append(sum / Double(frames))
+                steps.append(sum / Double(frames) * (channels == 1 ? 2 : 1))
                 sum = 0
                 frames = 0
             }
@@ -76,5 +77,5 @@ public struct LoudnessMeter: Sendable {
     }
 
     /// As YouTube says it (`PlayableStream.loudnessDB`): dB above -14 LUFS.
-    public var relativeDB: Double? { integrated.map { ($0 - Self.reference) } }
+    public var relativeDB: Double? { integrated.map { $0 - Self.reference } }
 }
