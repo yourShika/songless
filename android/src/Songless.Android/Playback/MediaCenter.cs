@@ -261,9 +261,13 @@ public sealed class PlaybackService : Service
     public const string Toggle = "toggle", Next = "next", Previous = "previous";
 
     public static bool IsRunning { get; private set; }
+    /// <summary>Android has it running; between asking for it and that, it may not be stopped (Android ends the app).</summary>
+    private static bool _up;
+    private static bool _unwanted;
 
     public static void Begin(Context context)
     {
+        _unwanted = false;
         if (IsRunning) return;
         try
         {
@@ -280,7 +284,8 @@ public sealed class PlaybackService : Service
     public static void End(Context context)
     {
         if (!IsRunning) return;
-        IsRunning = false;
+        if (!_up) { _unwanted = true; return; }
+        (IsRunning, _up) = (false, false);
         context.StopService(new Intent(context, typeof(PlaybackService)));
     }
 
@@ -293,16 +298,21 @@ public sealed class PlaybackService : Service
             StopSelf();
             return StartCommandResult.NotSticky;
         }
-        IsRunning = true;
+        (IsRunning, _up) = (true, true);
         if (OperatingSystem.IsAndroidVersionAtLeast(29)) StartForeground(MediaCenter.NoticeId, center.Notice(), ForegroundService.TypeMediaPlayback);
         else StartForeground(MediaCenter.NoticeId, center.Notice());
         center.Do(intent?.Action);
+        if (_unwanted)
+        {
+            _unwanted = false;
+            End(this);
+        }
         return StartCommandResult.NotSticky;
     }
 
     public override void OnDestroy()
     {
-        IsRunning = false;
+        (IsRunning, _up) = (false, false);
         base.OnDestroy();
     }
 

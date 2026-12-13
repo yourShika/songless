@@ -78,6 +78,8 @@ public sealed class Shell : Panel
     public Thickness Safe => _safe;
     /// <summary>Free space under a page's content: the tab bar and, with a song, the mini player.</summary>
     public double BottomRoom => _safe.Bottom + 4 + 62 + 12 + (_model.Player.Current is null ? 0 : 56);
+    /// <summary>No sheet, menu or player over the pages.</summary>
+    public bool IsQuiet => _open.Count == 0 && !_player.IsShown;
     public NavStack Stack => _stacks[_model.Tab];
     public NowPlayingView NowPlaying => _player;
     public BottomBar Bar => _bar;
@@ -102,6 +104,15 @@ public sealed class Shell : Panel
         });
     }
 
+    private Action? _sized;
+    private bool _listens;
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        _sized?.Invoke();
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -119,6 +130,9 @@ public sealed class Shell : Panel
             }
             Take(insets.SafeAreaPadding);
             insets.SafeAreaChanged += (_, a) => Take(a.SafeAreaPadding);
+            // Before the window knows its scale, Android's numbers are pixels: ask again once it does.
+            top.ScalingChanged += (_, _) => Take(insets.SafeAreaPadding);
+            _sized = () => Take(insets.SafeAreaPadding);
         }
         top.BackRequested += (_, a) =>
         {
@@ -128,7 +142,8 @@ public sealed class Shell : Panel
         if (Application.Current?.PlatformSettings is { } platform)
         {
             _model.ApplyLook(platform.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark);
-            platform.ColorValuesChanged += (_, c) => _model.ApplyLook(c.ThemeVariant == PlatformThemeVariant.Dark);
+            if (!_listens) platform.ColorValuesChanged += (_, c) => _model.ApplyLook(c.ThemeVariant == PlatformThemeVariant.Dark);
+            _listens = true;
         }
         // The keyboard: what is typed in stays above it.
         if (top.InputPane is { } keyboard)
@@ -155,7 +170,7 @@ public sealed class Shell : Panel
     /// <summary>Android's back: what is on top goes first. False leaves the app.</summary>
     public bool Back()
     {
-        if (_open.Count > 0) { _open[^1].Dismiss(); return true; }
+        if (_open.Count > 0) { if (!_open[^1].GoBack()) _open[^1].Dismiss(); return true; }
         if (_player.IsShown) { if (!_player.Back()) _player.Show(false); return true; }
         if (Stack.Pop()) return true;
         if (_model.Tab != AppTab.Home) { _model.Tab = AppTab.Home; return true; }
@@ -186,6 +201,14 @@ public interface IOverlay
 {
     event Action? Closed;
     void Dismiss();
+    /// <summary>One page back inside it; false when it is on its first.</summary>
+    bool GoBack() => false;
+}
+
+/// <summary>What a sheet shows when it has pages of its own.</summary>
+public interface IPages
+{
+    bool GoBack();
 }
 
 /// <summary>A tab's pages: a new one slides in from the right over the last, which moves a little to the left under a

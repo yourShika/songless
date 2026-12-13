@@ -79,7 +79,7 @@ public sealed class AndroidPlatform : Platform
         if (model.Spotify is not { } spotify) return;
         if (model.Settings.SpotifyClientId is not { Length: > 0 } client)
         {
-            model.Show(L.T("Paste your Client ID first."), "key.fill");
+            model.Show(L.T("Paste your Client ID first."), "info.circle");
             return;
         }
         try
@@ -137,8 +137,20 @@ public sealed class AndroidPlatform : Platform
         else MainActivity.Current?.Window?.ClearFlags(WindowManagerFlags.KeepScreenOn);
     }
 
+    public override void AllowLandscape(bool on)
+    {
+        if (MainActivity.Current is { } activity)
+            activity.RequestedOrientation = on ? Android.Content.PM.ScreenOrientation.User : Android.Content.PM.ScreenOrientation.UserPortrait;
+    }
+
+    private bool _darkPage = true;
+
+    /// <summary>Again for a new window, and after Avalonia set its own.</summary>
+    public void SetBarsAgain() => SetBars(_darkPage);
+
     public override void SetBars(bool darkPage)
     {
+        _darkPage = darkPage;
         if (MainActivity.Current?.Window is not { } window || WindowCompat.GetInsetsController(window, window.DecorView) is not { } bars) return;
         bars.AppearanceLightStatusBars = bars.AppearanceLightNavigationBars = !darkPage;
         if (OperatingSystem.IsAndroidVersionAtLeast(29)) window.NavigationBarContrastEnforced = false;
@@ -153,6 +165,27 @@ public sealed class AndroidPlatform : Platform
             return;
         }
         Start(OperatingSystem.IsAndroidVersionAtLeast(29) ? new Intent(Android.Provider.Settings.Panel.ActionVolume) : new Intent(Android.Provider.Settings.ActionBluetoothSettings));
+    }
+
+    public override void InstallUpdate(string path)
+    {
+        Check(path);
+        var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(_context, _context.PackageName + ".files", new Java.IO.File(path));
+        Start(new Intent(Intent.ActionView).SetDataAndType(uri, "application/vnd.android.package-archive").AddFlags(ActivityFlags.GrantReadUriPermission));
+    }
+
+    /// <summary>Android refuses another app's or another signer's file too, but only after asking; better not to ask.</summary>
+    private void Check(string path)
+    {
+        var packages = _context.PackageManager!;
+        static HashSet<string> Signers(Android.Content.PM.PackageInfo? info) =>
+            [.. (info?.SigningInfo?.GetApkContentsSigners() ?? []).Select(s => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(s.ToByteArray()!)))];
+#pragma warning disable CA1422, CS0618
+        var update = packages.GetPackageArchiveInfo(path, Android.Content.PM.PackageInfoFlags.SigningCertificates);
+        var own = packages.GetPackageInfo(_context.PackageName!, Android.Content.PM.PackageInfoFlags.SigningCertificates);
+#pragma warning restore CA1422, CS0618
+        if (update?.PackageName != _context.PackageName || Signers(update) is not { Count: > 0 } signers || !signers.SetEquals(Signers(own)))
+            throw new OpenMusic.Core.Support.UpdateException("The update isn't signed by Songless.");
     }
 
     public override bool IsOnline

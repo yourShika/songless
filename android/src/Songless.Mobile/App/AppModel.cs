@@ -139,6 +139,14 @@ public sealed partial class AppModel
         };
     }
 
+    private Updates? _updates;
+    public Updates Updates => _updates ??= new Updates(this);
+    /// <summary>The offer of a newer version, unless something else is open right now.</summary>
+    public void ShowUpdate(OpenMusic.Core.Support.UpdateRelease update)
+    {
+        if (Shell.Current.IsQuiet) SheetAsked?.Invoke(new UpdateSheet(this, update));
+    }
+
     private Task? _restoring;
 
     /// <summary>The saved sign-ins and the last queue; pages wait for the sign-ins, so Home loads for the right accounts.</summary>

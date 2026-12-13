@@ -66,6 +66,7 @@ public sealed class NowPlayingView : Panel
             _rise.Spring(1, 0.46, 0.94);
             _model.Lyrics.Changed += LyricsChanged;
             Platform.Current.SetBars(true);
+            Platform.Current.AllowLandscape(true);
         }
         else
         {
@@ -73,6 +74,7 @@ public sealed class NowPlayingView : Panel
             _model.Lyrics.Changed -= LyricsChanged;
             Platform.Current.SetBars(Look.IsDark);
             Platform.Current.KeepScreenOn(false);
+            Platform.Current.AllowLandscape(false);
         }
     }
 
@@ -86,12 +88,16 @@ public sealed class NowPlayingView : Panel
         _dim.Set(mode == PlayerMode.Artwork ? 0 : 0.22);
     }
 
-    private void LyricsChanged(string id) { if (_mode == PlayerMode.Lyrics && id == _player.Current?.Id) Switch(_mode); }
+    private void LyricsChanged(string id)
+    {
+        if (_sideways) { if (id == _player.Current?.Id) _beside?.Invoke(); return; }
+        if (_mode == PlayerMode.Lyrics && id == _player.Current?.Id) Switch(_mode);
+    }
 
     /// <summary>From lyrics or queue back to the cover first.</summary>
     public bool Back()
     {
-        if (_mode == PlayerMode.Artwork) return false;
+        if (_sideways || _mode == PlayerMode.Artwork) return false;
         Switch(PlayerMode.Artwork);
         return true;
     }
@@ -165,6 +171,18 @@ public sealed class NowPlayingView : Panel
                 GradientStops = { new(Colors.Black.Fade(0), 0), new(Colors.Black.Fade(0.25), 0.45), new(Colors.Black.Fade(0.62), 1) },
             },
         };
+        if (_sideways)
+        {
+            (_mesh.Parent as Panel)?.Children.Remove(_mesh);
+            (_veil.Parent as Panel)?.Children.Remove(_veil);
+            var across = Sideways();
+            _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, shade, _veil, across } };
+            _room = () => across.Margin = new Thickness(Math.Max(Shell.Current.Safe.Left, 20), Math.Max(Shell.Current.Safe.Top, 8), Math.Max(Shell.Current.Safe.Right, 20), Math.Max(Shell.Current.Safe.Bottom, 8));
+            _room();
+            _dim.Ease(0.22, 0.3);
+            Platform.Current.KeepScreenOn(_model.Settings.KeepScreenOnWithLyrics);
+            return;
+        }
         _middle = new Panel();
         var top = TopBar();
         var column = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Children = { top, _middle, Bottom() } };
@@ -178,6 +196,60 @@ public sealed class NowPlayingView : Panel
         Room();
         Pull(top);
         Switch(_mode);
+    }
+
+    // MARK: Sideways (LandscapePlayer in NowPlayingView.swift)
+
+    private bool _sideways;
+    private Action? _beside;
+
+    /// <summary>The phone turned sideways: the song on the left, its lyrics on the right (the queue when it has none).</summary>
+    private Grid Sideways()
+    {
+        var width = Bounds.Width - Math.Max(Shell.Current.Safe.Left, 20) - Math.Max(Shell.Current.Safe.Right, 20);
+        var wide = Math.Min(380, Math.Max(268, width * 0.4));
+        var art = new ArtworkView(null) { CornerRadius = 10, HasBorder = true, HorizontalAlignment = HorizontalAlignment.Left };
+        art.OnPlayer(() => art.Artwork = _player.Current?.Artwork, nameof(PlayerController.Current));
+        art.Width = art.Height = Math.Max(72, Math.Min(wide, Bounds.Height - 236 - Shell.Current.Safe.Top / 2));
+        var close = new Press
+        {
+            Shrink = 0.88, Width = 44, Height = 44, OnTap = () => Show(false), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+            Child = Ui.Rounded(Ui.Icon("chevron.down", 18, Brushes.White).Center(), Look.White(0.16), 18).Frame(36, 36).Center(),
+        }.Named(L.T("Close"));
+        var song = Ui.Column(8, Ui.Layers(art, close), TitleRow(Style.Headline, Style.Subheadline), new Scrubber(_player), Transport());
+        song.VerticalAlignment = VerticalAlignment.Center;
+        song.Width = wide;
+        var beside = new Panel();
+        bool? queue = null;
+        void Beside()
+        {
+            var none = _player.Current is { } t && _model.Lyrics.Knows(t) && _model.Lyrics.Cached(t) is null;
+            if (none == queue) return;
+            queue = none;
+            beside.Children.Clear();
+            beside.Children.Add(none ? new QueueView(_model) : new LyricsView(_model));
+        }
+        _beside = Beside;
+        async void Find()
+        {
+            Beside();
+            if (_player.Current is not { } track) return;
+            try { await _model.Lyrics.LoadAsync(track); } catch (Exception) { return; } // the lyrics say so themselves
+            if (_player.Current?.Id == track.Id) Beside();
+        }
+        beside.OnPlayer(Find, nameof(PlayerController.Current));
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,32,*"), Children = { song, beside } };
+        Grid.SetColumn(beside, 2);
+        return grid;
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        var sideways = e.NewSize.Width > e.NewSize.Height && e.NewSize.Height < 560;
+        if (sideways == _sideways) return;
+        _sideways = sideways;
+        if (_built) Dispatcher.UIThread.Post(Build);
     }
 
     private Control TopBar()
@@ -248,19 +320,25 @@ public sealed class NowPlayingView : Panel
     {
         var art = new BigArtwork(_player);
         Pull(art);
-        var title = Ui.Text("", Style.Title2, Brushes.White, FontWeight.Bold);
-        var artist = Ui.Text("", Style.Body, Quiet, FontWeight.Medium);
+        var row = TitleRow(Style.Title2, Style.Body);
+        row.Margin = new Thickness(Side, 0, Side - 10, 0);
+        var grid = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { art, row } };
+        Grid.SetRow(row, 1);
+        return grid;
+    }
+
+    private Control TitleRow(Style large, Style small)
+    {
+        var title = Ui.Text("", large, Brushes.White, FontWeight.Bold);
+        var artist = Ui.Text("", small, Quiet, FontWeight.Medium);
         var heart = HeartButton(24);
         var row = Ui.Row(10, Ui.Column(2, title, new Press { Child = artist, Shrink = 1, Dim = 0.6, HorizontalAlignment = HorizontalAlignment.Left, OnTap = () => { if (_player.Current is { } t) _model.GoToArtist(t); } }).Grow(), heart);
-        row.Margin = new Thickness(Side, 0, Side - 10, 0);
         row.OnPlayer(() =>
         {
             title.Text = _player.Current?.DisplayTitle;
             artist.Text = _player.Current?.ArtistLine;
         }, nameof(PlayerController.Current));
-        var grid = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { art, row } };
-        Grid.SetRow(row, 1);
-        return grid;
+        return row;
     }
 
     /// <summary>The song small at the top, the lyrics or the queue below.</summary>
@@ -306,6 +384,17 @@ public sealed class NowPlayingView : Panel
     private Control Bottom()
     {
         var scrubber = new Scrubber(_player) { Margin = new Thickness(Side, 14, Side, 0) };
+        var transport = Transport();
+        transport.Margin = new Thickness(Side - 10, 12, Side - 10, 0);
+        (_lyricsButton, _lyricsOn) = ModeButton("quote.bubble", L.T("Lyrics"), PlayerMode.Lyrics);
+        (_queueButton, _queueOn) = ModeButton("list.bullet", L.T("Queue"), PlayerMode.Queue);
+        var row = Ui.Row(0, Button("hifispeaker", 22, _ => Platform.Current.ShowOutputs(), L.T("Speakers and Devices")), Ui.Spacer(), _lyricsButton, Ui.Spacer(), _queueButton);
+        row.Margin = new Thickness(Side - 4, 16, Side - 4, 0);
+        return Ui.Column(0, scrubber, transport, row);
+    }
+
+    private Control Transport()
+    {
         var play = Ui.Icon("play.fill", 32, Brushes.Black);
         var ring = new LoadingRing { Width = 78, Height = 78, IsVisible = false };
         var disc = new Press
@@ -323,18 +412,12 @@ public sealed class NowPlayingView : Panel
         var repeat = Toggle("repeat", L.T("Repeat"), () => _player.RepeatMode = _player.RepeatMode switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off });
         var transport = Ui.Row(0, shuffle.View, Ui.Spacer(), Button("backward.fill", 34, _ => { Haptics.Impact(); _player.Previous(); }, L.T("Previous")).Frame(64, 64), Ui.Spacer(), disc, Ui.Spacer(),
             Button("forward.fill", 34, _ => { Haptics.Impact(); _player.Next(); }, L.T("Next")).Frame(64, 64), Ui.Spacer(), repeat.View);
-        transport.Margin = new Thickness(Side - 10, 12, Side - 10, 0);
         transport.OnPlayer(() =>
         {
             shuffle.Set(_player.Shuffle, "shuffle");
             repeat.Set(_player.RepeatMode != RepeatMode.Off, _player.RepeatMode == RepeatMode.One ? "repeat.1" : "repeat");
         }, nameof(PlayerController.Shuffle), nameof(PlayerController.RepeatMode));
-
-        (_lyricsButton, _lyricsOn) = ModeButton("quote.bubble", L.T("Lyrics"), PlayerMode.Lyrics);
-        (_queueButton, _queueOn) = ModeButton("list.bullet", L.T("Queue"), PlayerMode.Queue);
-        var row = Ui.Row(0, Button("hifispeaker", 22, _ => Platform.Current.ShowOutputs(), L.T("Speakers and Devices")), Ui.Spacer(), _lyricsButton, Ui.Spacer(), _queueButton);
-        row.Margin = new Thickness(Side - 4, 16, Side - 4, 0);
-        return Ui.Column(0, scrubber, transport, row);
+        return transport;
     }
 
     private (Control View, Action<bool, string> Set) Toggle(string symbol, string name, Action tapped)
@@ -525,7 +608,7 @@ public sealed class Scrubber : Control
         IBrush ink = AppModel.Current.Settings.SongColoredProgress && _palette is { IsColorful: true } p ? Look.Solid(p.Accent.Mix(Colors.White, 0.25)) : Brushes.White;
         context.DrawRectangle(ink, null, new RoundedRect(line.WithWidth(Math.Max(tall, Bounds.Width * part)), tall / 2));
         var knob = 12 + 4 * _grow.Value;
-        context.DrawEllipse(Brushes.White, null, new Point(Math.Clamp(Bounds.Width * part, knob / 2, Bounds.Width - knob / 2), y), knob / 2, knob / 2);
+        context.DrawEllipse(Brushes.White, null, new Point(Math.Max(knob / 2, Math.Min(Bounds.Width * part, Bounds.Width - knob / 2)), y), knob / 2, knob / 2);
         Draw(Ui.Clock(seconds), false);
         Draw(length > 0 ? "-" + Ui.Clock(Math.Max(0, length - seconds)) : "--:--", true);
 

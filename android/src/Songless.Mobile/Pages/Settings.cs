@@ -9,7 +9,7 @@ using OpenMusic.Core.Support;
 namespace Songless.Mobile.Pages;
 
 /// <summary>The settings as a sheet with its own little stack of pages (SettingsView.swift).</summary>
-public sealed class SettingsSheet : Panel
+public sealed class SettingsSheet : Panel, IPages
 {
     private static AppModel Model => AppModel.Current;
     private readonly List<(string Title, Action<Stack> Fill)> _pages = [];
@@ -47,13 +47,16 @@ public sealed class SettingsSheet : Panel
         _slide.Spring(0, 0.35, 1);
     }
 
-    private void Back()
+    private void Back() => GoBack();
+
+    public bool GoBack()
     {
-        if (_pages.Count == 1) return;
+        if (_pages.Count == 1) return false;
         _pages.RemoveAt(_pages.Count - 1);
         Write();
         _slide.Set(-0.9);
         _slide.Spring(0, 0.35, 1);
+        return true;
     }
 
     private void Write()
@@ -135,7 +138,7 @@ public sealed class SettingsSheet : Panel
             Tile(L.T("Appearance"), "circle.lefthalf.filled", Look.Tint("indigo"), L.T(s.Theme switch { "light" => "Light", "dark" => "Dark", _ => "Automatic" }), () => Open(L.T("Appearance"), Appearance)),
             Tile(L.T("Accent Color"), "paintpalette.fill", Look.Tint("songless"), null, () => Open(L.T("Accent Color"), AccentColor)),
             Tile(L.T("Language"), "globe", Look.Tint("blue"), LanguageName(s.Language), () => Open(L.T("Language"), Language)));
-        Section(into, null, null, Tile(L.F("About %@", "Songless"), "info", Look.Tint("gray"), null, () => Open(L.F("About %@", "Songless"), About)));
+        Section(into, null, null, Tile(L.F("About %@", "Songless"), "info.circle.fill", Look.Tint("gray"), null, () => Open(L.F("About %@", "Songless"), About)));
     }
 
     private static Control Mark(ProviderId id, double size) => new Border
@@ -244,15 +247,67 @@ public sealed class SettingsSheet : Panel
         L.Apply(l);
     }))]);
 
+    private async void CheckForUpdates()
+    {
+        if (Model.Updates.IsChecking) return;
+        try
+        {
+            var asked = Model.Updates.CheckAsync();
+            Write();
+            var found = await asked;
+            if (found is null) Model.Show(L.T("You have the latest version."), "checkmark");
+            else Shell.Current.Present(new Sheet(new UpdateSheet(Model, found)));
+        }
+        catch (Exception e)
+        {
+            Log.Error("update check", e);
+            Model.Show(L.T("Couldn't check for updates"), "exclamationmark.triangle");
+        }
+        Write();
+    }
+
     private void About(Stack into)
     {
         var logo = new Image { Source = new Avalonia.Media.Imaging.Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://Songless.Mobile/Assets/icon.png"))), Width = 84, Height = 84 };
         RenderOptions.SetBitmapInterpolationMode(logo, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
         Section(into, null, null, Ui.Column(8, new Border { Width = 84, Height = 84, CornerRadius = new CornerRadius(20), ClipToBounds = true, Child = logo }.Center(), Ui.Text("Songless", Style.Title2, weight: FontWeight.SemiBold).Centered(),
             Ui.Text(L.F("Version %@", Platform.Current.Version), Style.Subheadline, Look.Secondary).Centered()).Pad(16, 20, 16, 20));
+        Section(into, null, L.T("Songless asks GitHub for a newer version at most every six hours and says nothing about you."),
+            Link(L.T(Model.Updates.IsChecking ? "Checking for updates…" : "Check for Updates"), CheckForUpdates),
+            Switch(L.T("Check for updates automatically"), Model.Settings.CheckForUpdates, on => { Model.Settings.CheckForUpdates = on; Keep(); }));
         Section(into, null, null, Words(L.T("YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.")));
         Section(into, null, null, Tile(L.T("Made by yourShika"), "person.crop.circle.fill", Look.Tint("songless"), null, () => Platform.Current.OpenLink(new Uri("https://github.com/yourShika"))));
-        Section(into, L.T("Acknowledgements"), null, Words("Avalonia (MIT), Skia (BSD), Inter (SIL OFL 1.1), Phosphor Icons (MIT), AndroidX Media3 (Apache 2.0)"));
+        Section(into, L.T("Acknowledgements"), null, Words("Avalonia (MIT), Skia (BSD), Inter (SIL OFL 1.1), Phosphor Icons (MIT), AndroidX Media3 (Apache 2.0)"),
+            Link(L.T("Licenses"), () => Open(L.T("Licenses"), Licenses)));
+    }
+
+    private void Licenses(Stack into)
+    {
+        List<(string Name, string Text)> parts = [("Songless", Shipped("LICENSE"))];
+        foreach (var part in ("\n" + Shipped("THIRD-PARTY-NOTICES.txt")).Split("\n@@ ", StringSplitOptions.RemoveEmptyEntries))
+            if (part.IndexOf('\n') is > 0 and var end) parts.Add((part[..end].Trim(), part[end..].Trim()));
+        Section(into, null, null, [.. parts.Select(p => Link(p.Name, () => Open(p.Name, page => Pieces(page, p.Text)), Look.Label))]);
+    }
+
+    private static string Shipped(string name)
+    {
+        using var stream = typeof(SettingsSheet).Assembly.GetManifestResourceStream(name);
+        return stream is null ? "" : new StreamReader(stream).ReadToEnd().Replace("\r", "");
+    }
+
+    /// <summary>A long text, a piece at a time: the next one is laid out when it is asked for.</summary>
+    private static void Pieces(Stack into, string text)
+    {
+        var lines = text.Split('\n');
+        var at = 0;
+        Press? more = null;
+        void Add()
+        {
+            if (more is not null) into.Children.Remove(more);
+            into.Children.Add(Ui.Text(string.Join('\n', lines.Skip(at).Take(250)), Style.Footnote, Look.Secondary, lines: 100000).PadX(4));
+            if ((at += 250) < lines.Length) into.Children.Add(more = new Press { OnTap = Add, Height = 52, Child = Ui.Text(L.T("Show More"), Style.Body, Look.Accent).Center() }.Named(L.T("Show More")));
+        }
+        Add();
     }
 }
 

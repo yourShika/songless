@@ -1,0 +1,29 @@
+# Songless for Android
+
+The iPhone app's screens on Android 9 and newer. The interface is C# on [Avalonia](https://avaloniaui.net) and follows the SwiftUI views in `iOS/`; search, sign-in, lyrics, queue and the services come from the Windows app's core (`windows/src/OpenMusic.Core`), the texts from the iPhone app's string files.
+
+| Folder | What it is |
+|---|---|
+| `src/Songless.Android` | The app itself: ExoPlayer, notification and lock screen controls, audio focus, key store, sign-in pages, installer |
+| `src/Songless.Mobile` | All screens, without anything of Android in them |
+| `src/Songless.Shots` | Draws the screens on a PC without a phone or a window, to compare them with the iPhone's |
+
+## Build
+
+Needs the .NET 10 SDK with its Android workload (`dotnet workload install android`), JDK 21 and the Android SDK (platform 36).
+
+```sh
+cd android/src/Songless.Android
+dotnet build -c Release                                    # for phones (arm64)
+dotnet build -c Release -p:Abi=android-x64 -p:Demo=true    # for the emulator, with made-up music
+```
+
+The signed APK is in `bin/Release/net10.0-android/<rid>/`. `-p:Demo=true` makes its own app, `io.github.yourshika.songless.demo`: it needs no internet and no account, and can be installed beside the real one. How a release is signed is in [docs/maintainers.md](../docs/maintainers.md#releasing).
+
+## What it can't do yet
+
+Downloads, the hub (other devices, transfer, remote control), smart playlists and playlist conversion, the equalizer, transitions per song, backup, and playing through the Spotify app: Spotify songs play from YouTube Music.
+
+## Licenses
+
+Songless is under the [MIT license](../LICENSE). What ships inside the app, with every license text, is in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt); the app shows it in Settings, About, Licenses.

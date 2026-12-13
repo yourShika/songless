@@ -33,9 +33,13 @@ public class Platform
     public virtual void KeepScreenOn(bool on) { }
     /// <summary>Light or dark symbols in the status bar.</summary>
     public virtual void SetBars(bool darkPage) { }
+    /// <summary>As on the iPhone, only Now Playing turns with the phone.</summary>
+    public virtual void AllowLandscape(bool on) { }
     public virtual bool HasDynamicColors => false;
     /// <summary>The phone's own panel for where the sound goes.</summary>
     public virtual void ShowOutputs() { }
+    /// <summary>Opens Android's installer with a checked update.</summary>
+    public virtual void InstallUpdate(string path) { }
     public virtual bool IsOnline => true;
 }
 

@@ -24,6 +24,9 @@ public sealed class SonglessApplication(IntPtr handle, JniHandleOwnership owners
         // Made-up music and no network: build with -p:Demo=true.
 #if DEMO
         SonglessApp.Demo = true;
+        if (Path.Combine(FilesDir!.AbsolutePath, "update-test.json") is var feed && File.Exists(feed)) Updates.TestFeed = feed;
+        byte[] secret = [1, 2, 3, 250];
+        Log.Info($"key store: {(Platform.Current.Unseal!(Platform.Current.Seal!(secret)).SequenceEqual(secret) ? "works" : "FAILS")}");
 #endif
         SonglessApp.Created = model => _ = new MediaCenter(this, model);
         base.OnCreate();
@@ -32,7 +35,7 @@ public sealed class SonglessApplication(IntPtr handle, JniHandleOwnership owners
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder) => SonglessApp.Configure(base.CustomizeAppBuilder(builder));
 }
 
-[Activity(Label = "Songless", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask, WindowSoftInputMode = Android.Views.SoftInput.AdjustNothing,
+[Activity(Label = "Songless", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask, ScreenOrientation = ScreenOrientation.UserPortrait, WindowSoftInputMode = Android.Views.SoftInput.AdjustNothing,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.SmallestScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.UiMode
         | ConfigChanges.Density | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.FontScale | ConfigChanges.Locale | ConfigChanges.LayoutDirection)]
 [IntentFilter([Intent.ActionSend], Categories = [Intent.CategoryDefault], DataMimeType = "text/plain", Label = "Songless")]
@@ -57,6 +60,18 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         if (Current == this) Current = null;
         base.OnDestroy();
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus) (Platform.Current as AndroidPlatform)?.SetBarsAgain();
+    }
+
+    protected override void OnStart()
+    {
+        base.OnStart();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Updates.Opened(), Avalonia.Threading.DispatcherPriority.Background);
     }
 
     protected override void OnStop()

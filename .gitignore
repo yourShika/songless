@@ -44,3 +44,4 @@ build/
 # Android app
 android/**/bin/
 android/**/obj/
+android/dist/

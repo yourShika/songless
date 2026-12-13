@@ -33,6 +33,7 @@ public sealed class SearchPage : Page
     public SearchPage()
     {
         _field = new Field(L.T("Artists, Songs, Albums and More")) { Padding = new Thickness(42, 11, 40, 11), Height = 46 };
+        Avalonia.Input.TextInput.TextInputOptions.SetReturnKeyType(_field, Avalonia.Input.TextInput.TextInputReturnKeyType.Search);
         _clear = Ui.IconButton("xmark.circle.fill", 19, () => { Set(""); Showing(); _field.Focus(); }, Look.Secondary, 44, L.T("Clear"));
         _clear.At(HorizontalAlignment.Right);
         _clear.IsVisible = false;

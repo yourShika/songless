@@ -22,3 +22,12 @@
 "Songless keeps only the session, protected by your phone, never your password. You're on %@." = "Songless behält nur die Sitzung, geschützt von deinem Handy, nie dein Passwort. Du bist auf %@.";
 "Paste your Client ID first." = "Füge zuerst deine Client-ID ein.";
 "You're signed in. Go back to Songless." = "Du bist angemeldet. Geh zurück zu Songless.";
+"Update" = "Aktualisieren";
+"Loading… %lld%%" = "Lädt … %lld %%";
+"Songless %@ is here" = "Songless %@ ist da";
+"Couldn't download the update. Try again later." = "Das Update konnte nicht geladen werden. Versuch es später noch mal.";
+"Songless asks GitHub for a newer version at most every six hours and says nothing about you." = "Songless fragt höchstens alle sechs Stunden bei GitHub nach einer neuen Version und verrät dabei nichts über dich.";
+"Checking for updates…" = "Suche nach Updates …";
+"Check for updates automatically" = "Automatisch nach Updates suchen";
+"You have the latest version." = "Du hast die neueste Version.";
+"Licenses" = "Lizenzen";

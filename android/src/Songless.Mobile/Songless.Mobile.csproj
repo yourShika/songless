@@ -25,6 +25,8 @@
     <EmbeddedResource Include="..\..\..\iOS\OpenMusic\en.lproj\Localizable.strings*" LogicalName="L10n.en.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\..\iOS\OpenMusic\de.lproj\Localizable.strings*" LogicalName="L10n.de.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\..\iOS\OpenMusic\pl.lproj\Localizable.strings*" LogicalName="L10n.pl.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
+    <EmbeddedResource Include="..\..\..\LICENSE" LogicalName="LICENSE" />
     <EmbeddedResource Include="Strings\*.strings" LogicalName="L10n.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

@@ -53,7 +53,7 @@ public sealed class GlassMenu : Panel, IOverlay
         if (header is not null)
         {
             column.Children.Add(header);
-            column.Children.Add(Ui.Divider(20, 20).Pad(20, 6, 20, 6));
+            column.Children.Add(new Border { Height = 0.5, Background = _dark ? Look.White(0.16) : Look.Separator, Margin = new Thickness(20, 6) });
         }
         IBrush label = _dark ? Brushes.White : Look.Label;
         foreach (var line in lines)
@@ -129,7 +129,7 @@ public sealed class GlassMenu : Panel, IOverlay
         var below = box.Bottom + 8;
         var y = below + size.Height < final.Height - safe.Bottom - 12 ? below
             : box.Y - 8 - size.Height > safe.Top + 4 ? box.Y - 8 - size.Height
-            : Math.Clamp(final.Height - safe.Bottom - 12 - size.Height, safe.Top + 4, final.Height);
+            : Math.Max(safe.Top + 4, final.Height - safe.Bottom - 12 - size.Height);
         _pane.Arrange(new Rect(new Point(x, y), size));
         _pane.RenderTransformOrigin = new RelativePoint(Math.Clamp((box.Center.X - x) / size.Width, 0, 1), y >= box.Y ? 0 : 1, RelativeUnit.Relative);
         return final;
@@ -157,9 +157,13 @@ public sealed class Sheet : Panel, IOverlay
     private readonly Speed _speed = new();
 
     public event Action? Closed;
+    private readonly Control _content;
+
+    public bool GoBack() => _content is IPages pages && pages.GoBack();
 
     public Sheet(Control content, bool asHighAsContent = false)
     {
+        _content = content;
         _short = asHighAsContent || content is IShortSheet;
         _panel = new Border { Background = Look.Sheet, CornerRadius = new CornerRadius(34, 34, 0, 0), ClipToBounds = true };
         var grabber = new Border { Width = 36, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Look.Tertiary, Margin = new Thickness(0, 6, 0, 0) }.At(HorizontalAlignment.Center, VerticalAlignment.Top);

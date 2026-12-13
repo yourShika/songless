@@ -29,6 +29,11 @@ public sealed class MobileSettings
     public List<string> RecentSearches { get; set; } = [];
     public Dictionary<string, int> LyricsOffsets { get; set; } = [];
     public bool WelcomeDone { get; set; }
+    public bool CheckForUpdates { get; set; } = true;
+    public DateTimeOffset? LastUpdateCheck { get; set; }
+    /// <summary>The version put off with Later, and until when it isn't offered by itself.</summary>
+    public string? UpdateLater { get; set; }
+    public DateTimeOffset UpdateLaterUntil { get; set; }
 
     private string? _path;
     private DispatcherTimer? _save;

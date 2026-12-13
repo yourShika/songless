@@ -70,6 +70,7 @@ public sealed class SignInActivity : Activity
         _web.SetWebViewClient(new Client(this));
         column.AddView(_web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
         SetContentView(column);
+        if (AndroidX.Core.View.WindowCompat.GetInsetsController(Window!, Window!.DecorView) is { } bars) bars.AppearanceLightStatusBars = bars.AppearanceLightNavigationBars = !dark;
         CookieManager.Instance!.SetAcceptCookie(true);
         _web.LoadUrl((_youTube ? WebSignIn.StartUrl : SoundCloudPage).AbsoluteUri);
         if (_youTube) return;

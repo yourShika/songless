@@ -10,15 +10,25 @@
     <ApplicationId>io.github.yourshika.songless</ApplicationId>
     <ApplicationTitle>Songless</ApplicationTitle>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <!-- Android takes only a higher number as an update: 1.02.03 is 1002003. -->
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($(Version.Split('.')[0]), 1000000)), $([MSBuild]::Multiply($(Version.Split('.')[1]), 1000)))), $(Version.Split('.')[2])))</ApplicationVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <EnableDefaultAndroidItems>true</EnableDefaultAndroidItems>
     <!-- The core reads JSON by reflection in places, so nothing of ours may be trimmed away. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <TrimMode>partial</TrimMode>
     <!-- Phones; -p:Abi=android-x64 for the emulator on a PC. -->
-    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
-    <RuntimeIdentifiers Condition="'$(Abi)' != ''">$(Abi)</RuntimeIdentifiers>
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(Abi)' != ''">$(Abi)</RuntimeIdentifier>
+  </PropertyGroup>
+  <!-- The key releases are signed with lies outside the repository: -p:SigningFolder=<folder>. Every update must be signed
+       with the same one. Without it the build is signed with this PC's own test key. -->
+  <PropertyGroup Condition="'$(SigningFolder)' != ''">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(SigningFolder)/songless-release.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>songless</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>file:$(SigningFolder)/password.txt</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>file:$(SigningFolder)/password.txt</AndroidSigningKeyPass>
   </PropertyGroup>
   <!-- dotnet build -p:Demo=true: made-up music, no network, installed next to the real app. -->
   <PropertyGroup Condition="'$(Demo)' == 'true'">

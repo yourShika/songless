@@ -15,6 +15,18 @@ public sealed class SonglessApp : Application
     /// <summary>The head's chance to connect its own things to the model.</summary>
     public static Action<AppModel>? Created { get; set; }
 
+    /// <summary>The same views in the new window, so the page you were on is still there.</summary>
+    private static Control Again()
+    {
+        if (Shell.Current is not { } shell) return new Shell(Model());
+        switch (shell.Parent)
+        {
+            case ContentControl holder: holder.Content = null; break;
+            case Avalonia.Controls.Presenters.ContentPresenter holder: holder.Content = null; break;
+        }
+        return shell;
+    }
+
     private static AppModel Model()
     {
         if (AppModel.Current is { } there) return there;
@@ -32,7 +44,7 @@ public sealed class SonglessApp : Application
     public override void OnFrameworkInitializationCompleted()
     {
         // Android: the views belong to the activity, which can go and come again; the model and the music stay.
-        if (ApplicationLifetime is IActivityApplicationLifetime activity) activity.MainViewFactory = () => new Shell(Model());
+        if (ApplicationLifetime is IActivityApplicationLifetime activity) activity.MainViewFactory = Again;
         else if (ApplicationLifetime is ISingleViewApplicationLifetime single) single.MainView = new Shell(Model());
         base.OnFrameworkInitializationCompleted();
     }
