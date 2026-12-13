@@ -146,7 +146,7 @@ public static class SharedRecords
             ["artists"] = new JsonArray([.. track.Artists.Select(a => (JsonNode)Ref("name", a.Name, a.Id))]),
         };
         if (track.Album is { } album) node["album"] = Ref("title", album.Title, album.Id);
-        if (track.Artwork?.Url(600) is { IsAbsoluteUri: true } art && (art.Scheme == Uri.UriSchemeHttps || art.Scheme == Uri.UriSchemeHttp))
+        if (track.Artwork?.Url(600) is { IsAbsoluteUri: true } art && (art.Scheme == Uri.UriSchemeHttps || art.Scheme == Uri.UriSchemeHttp || Mock.MockArtwork.IsMock(art)))
             node["artworkUrl"] = art.ToString();
         if (track.Duration is { } duration) node["durationMs"] = (long)Math.Round(duration * 1000, MidpointRounding.AwayFromZero);
         var extra = track.Extra.Where(e => e.Value.Length <= 256).OrderBy(e => e.Key, StringComparer.Ordinal).ToList();
