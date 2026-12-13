@@ -105,6 +105,7 @@ final class DownloadCenter {
     func keep(_ collection: KeptCollection, tracks: [Track]) {
         if !isKept(collection) { kept.append(collection) }
         KeptCollection.save(kept)
+        smart.keptChanged()
         download(tracks.filter(\.isPlayable), kept: collection.id)
     }
 

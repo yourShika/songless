@@ -73,6 +73,14 @@ final class PlaylistLists {
     }
 
     @ObservationIgnored private var background: Task<Void, Never>?
+    /// The first minutes after the launch are over.
+    @ObservationIgnored private var looksAtLinks = false
+
+    /// Wi-Fi is back, or a Private Session over: the linked playlists that are due don't wait for the next hour.
+    func lookAtLinks() {
+        guard looksAtLinks else { return }
+        Task { await links.checkDue() }
+    }
 
     /// From a few minutes after the launch on: linked playlists with the daily look when they are due, and every six hours
     /// the smart playlists this iPhone filled last.
@@ -83,6 +91,7 @@ final class PlaylistLists {
             var filled = Date.distantPast
             while !Task.isCancelled {
                 guard let self else { return }
+                self.looksAtLinks = true
                 await self.links.checkDue()
                 if Date().timeIntervalSince(filled) > 6 * 3600, !ProcessInfo.processInfo.isLowPowerModeEnabled {
                     filled = Date()

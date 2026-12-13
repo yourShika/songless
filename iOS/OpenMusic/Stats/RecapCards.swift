@@ -64,13 +64,12 @@ struct HomeStats: View {
     @Environment(AppModel.self) private var model
     @AppStorage(Self.key) private var isOn = true
     @AppStorage(ClosedRecaps.key) private var closed = ""
-    @State private var recap: RecapSpan?
 
     var body: some View {
         if isOn, !model.playLog.plays.isEmpty {
             Group {
                 if let span = RecapSpan.due(model.playLog.plays, closed: ClosedRecaps.ids(closed)) {
-                    RecapTile(span: span, close: { withAnimation(.snappy) { closed = ClosedRecaps.adding(span, to: closed) } }) { recap = span }
+                    RecapTile(span: span, close: { withAnimation(.snappy) { closed = ClosedRecaps.adding(span, to: closed) } }) { model.homeRecap = span }
                 } else {
                     NavigationLink(value: Route.stats) { row }
                         .buttonStyle(.plain)
@@ -78,7 +77,6 @@ struct HomeStats: View {
                 }
             }
             .padding(.horizontal, Metrics.gutter)
-            .fullScreenCover(item: $recap) { RecapScreen(span: $0).sheetToasts() }
         }
     }
 

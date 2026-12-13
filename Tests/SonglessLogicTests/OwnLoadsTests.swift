@@ -1,7 +1,7 @@
 import Testing
 @testable import SonglessLogic
 
-/// When Songless loads something by itself. The same cases as windows/tests/OpenMusic.Core.Tests/OwnLoadsTests.cs.
+/// When Songless loads something by itself.
 @Suite struct OwnLoadsTests {
     @Test func nothingIsLoadedByItselfWhenItDoesntFit() {
         #expect(OwnLoads(isOnline: true).mayLoad)

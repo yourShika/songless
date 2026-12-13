@@ -184,6 +184,8 @@ final class AppModel {
     }
     /// Home has shown its shelves once: the launch curtain may lift.
     var homeShown = false
+    /// The Recap opened from Home (`HomeStats`): it stays when Home's shelves arrive meanwhile.
+    var homeRecap: RecapSpan?
     /// The "New Playlist" sheet, with the songs to put in it.
     var mixPrompt: MixPrompt?
     /// A sheet on Now Playing asks for the name itself (`asksForPlaylistName`): nothing else can show over it.

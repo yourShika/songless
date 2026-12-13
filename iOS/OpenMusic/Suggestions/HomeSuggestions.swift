@@ -238,14 +238,16 @@ extension SuggestionCenter {
         }
         if artists.count == 3 { text += " " + String(localized: "With \(artists[0]), \(artists[1]) and \(artists[2]).", bundle: .app) }
         if mix.isToday { return text }
-        if model?.downloads.isOffline == true || !makesMix { return String(localized: "From another day. Today's comes when you're online.", bundle: .app) + " " + text }
-        return String(localized: "From another day.", bundle: .app) + " " + waitText + " " + text
+        if makesMix, !isMakingMix, model?.ownLoads.obstacle == .offline {
+            return String(localized: "From another day. Today's comes when you're online.", bundle: .app) + " " + text
+        }
+        // Switched off, there is no new one to wait for.
+        return String(localized: "From another day.", bundle: .app) + " " + (makesMix ? waitText + " " : "") + text
     }
 
     private var noMixText: String {
         if !makesMix { return String(localized: "Your Mix is switched off in Settings › Suggestions.", bundle: .app) }
-        if isMakingMix { return String(localized: "Today's mix is being put together…", bundle: .app) }
-        if knowsTooLittle {
+        if knowsTooLittle, !isMakingMix {
             return String(localized: "Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.", bundle: .app)
         }
         return waitText
@@ -253,7 +255,9 @@ extension SuggestionCenter {
 
     /// What today's mix waits for.
     private var waitText: String {
-        switch model?.ownLoads.obstacle {
+        // Also on mobile data, when the listener opened its page.
+        if isMakingMix { return String(localized: "Today's mix is being put together…", bundle: .app) }
+        return switch model?.ownLoads.obstacle {
         case .privateSession?: String(localized: "No mix is made while Private Session is on.", bundle: .app)
         case .offline?: String(localized: "Today's mix comes when you're online.", bundle: .app)
         case .metered?: String(localized: "Today's mix waits for a connection without a data limit. Open Your Mix to make it now.", bundle: .app)

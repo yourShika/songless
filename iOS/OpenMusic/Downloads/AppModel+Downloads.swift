@@ -1,5 +1,6 @@
 import Foundation
 import OpenMusicCore
+import SonglessHubKit
 import SoundCloudKit
 import SwiftUI
 import YouTubeMusicKit
@@ -43,6 +44,8 @@ extension AppModel {
             self.systemSearch.refreshSoon(self)
             self.downloads.syncKeptMixes()
         }
+        // A kept one became a smart playlist, or a normal one again: its songs are saved the other way then.
+        sharedRecords[.rule].onChange { [weak self] _ in self?.downloads.syncKeptMixes() }
         downloads.onReconnect = { [weak self] in self?.cameOnline() }
         downloads.start(hooks: DownloadCenter.Hooks(
             plan: { [weak self] track in
@@ -161,7 +164,6 @@ extension AppModel {
     func keepDownloaded(_ mix: Mix) {
         guard !lists.takesSongs(mix.id) else { return downloads.keep(.mix(mix.id), tracks: mix.tracks) }
         downloads.keep(.mix(mix.id), tracks: [])
-        downloads.smart.keptChanged()
         show(Toast(text: String(localized: "Its songs are saved as smart downloads: one every few minutes, up to their limit.", bundle: .app),
                    symbol: "sparkles"), seconds: 5)
     }

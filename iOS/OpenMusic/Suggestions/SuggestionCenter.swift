@@ -110,8 +110,8 @@ final class SuggestionCenter {
         readRadar(model.options.mock || model.options.demo ? nil : Self.radarFile)
     }
 
-    /// The connection, Low Power Mode, the Private Session and the playlists change what there is to go on with, and whether the day's work
-    /// can be done.
+    /// The connection, Low Power Mode, the Private Session and the playlists change what there is to go on with, and whether
+    /// the day's work can be done.
     private func watch() {
         guard let model else { return }
         let before = withObservationTracking {
@@ -122,8 +122,9 @@ final class SuggestionCenter {
         }
         if let watched, watched != before {
             newDay()
-            // What is kept downloaded waited for the same.
+            // What is kept downloaded and the linked playlists waited for the same.
             model.downloads.syncKept()
+            model.lists.lookAtLinks()
         }
         watched = before
     }

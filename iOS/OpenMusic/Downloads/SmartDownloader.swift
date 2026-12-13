@@ -97,10 +97,10 @@ final class SmartDownloader {
     }
 
     /// The smart playlists that are kept downloaded: their songs come and go, so they are saved this way, also while the
-    /// listener has Smart Downloads off.
+    /// listener has Smart Downloads off. Not a deleted one, which keeps its rules while it can come back.
     private var keptSmart: [UUID] {
         guard let center, let model else { return [] }
-        return center.kept.compactMap(\.mix).filter { !model.lists.takesSongs($0) && model.lists.canStayDownloaded($0) }
+        return center.kept.compactMap(\.mix).filter { model.mixes.mix($0) != nil && !model.lists.takesSongs($0) && model.lists.canStayDownloaded($0) }
     }
 
     /// There is something to save: it's on, or a smart playlist is kept downloaded.

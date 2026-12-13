@@ -2,7 +2,7 @@ import Foundation
 
 /// Whether Songless may load something by itself now: Your Mix, Release Radar, the daily look at linked playlists, the
 /// lists that are kept downloaded. What the listener opens or asks for isn't held back by it.
-/// Windows: OwnLoads.cs, with the same cases (OwnLoadsTests).
+/// Windows: OwnAccord.cs, which also waits for the end of a game.
 public struct OwnLoads: Equatable, Sendable {
     /// What is in the way.
     public enum Obstacle: Sendable {
