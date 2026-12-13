@@ -91,13 +91,18 @@ public sealed partial class DownloadCenter
         // nothing holds it back any more, and when Songless comes to the front.
         services.Mixes.Changed += () => services.Dispatcher.TryEnqueue(center.MixesChanged);
         services.Smart.Changed += () => services.Dispatcher.TryEnqueue(center.MixesChanged);
-        OwnAccord.Resumed += () => center.SyncKept();
+        OwnAccord.Resumed += () =>
+        {
+            center.SyncKept();
+            center.MeasureLoudness();
+        };
         // Held in a field: nothing else keeps a timer from being collected before it ticks.
         var later = _atStart = services.Dispatcher.CreateTimer();
         later.IsRepeating = false;
         later.Interval = TimeSpan.FromSeconds(8);
         later.Tick += (_, _) =>
         {
+            center._started = true;
             center.Pump(); // the songs still waiting when the app was closed
             center.SyncLiked();
             center.SyncKeptMixes();
@@ -373,7 +378,7 @@ public sealed partial class DownloadCenter
         if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
         Store.Save(song);
         _damaged.TryRemove(job.Id, out _);
-        if (song.LoudnessDb is null) MeasureLoudness();
+        if (LacksLoudness(song)) MeasureLoudness();
     }
 
     /// <summary>A download is through, whatever became of it: on with the next one.</summary>

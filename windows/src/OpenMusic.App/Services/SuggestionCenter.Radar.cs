@@ -19,7 +19,8 @@ public sealed partial class SuggestionCenter
     private bool _looking;
     /// <summary>The first look since the start: what an earlier one left untold is told then.</summary>
     private bool _firstLook = true;
-    private (string Day, List<ReleaseRadar.Artist> Artists)? _followed;
+    /// <summary>Who is followed on the services today, and whether all of them said so.</summary>
+    private (string Day, List<ReleaseRadar.Artist> Artists, bool IsWhole)? _followed;
 
     public event Action? RadarChanged;
 
@@ -122,16 +123,16 @@ public sealed partial class SuggestionCenter
     private async Task<List<ReleaseRadar.Artist>> ArtistsAsync()
     {
         var plays = S.PlayImports.IsEmpty ? [.. S.PlayLog.Plays] : (await S.PlayImports.JoinedAsync()).Plays;
-        var isWhole = true;
         if (_followed is not { } known || known.Day != Today)
         {
             var followed = new List<ReleaseRadar.Artist>();
+            var (isWhole, asksLater) = (true, false);
             foreach (var service in ServiceSets.Library)
             {
                 // YouTube asked for a check: left alone, also with this. The list isn't the day's then.
                 if (service.Id == ProviderId.YouTubeMusic && YouTubeBotCheck.IsPaused)
                 {
-                    isWhole = false;
+                    (isWhole, asksLater) = (false, true);
                     continue;
                 }
                 try
@@ -140,16 +141,20 @@ public sealed partial class SuggestionCenter
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
+                    isWhole = false;
+                    // It asked for the check just now.
+                    asksLater |= service.Id == ProviderId.YouTubeMusic && YouTubeBotCheck.IsPaused;
                     Log.Info($"release radar: no followed artists from {service.Id.RawValue()}: {Log.Redact(e.Message)}");
                 }
             }
-            known = (Today, followed);
-            if (isWhole) _followed = known;
+            known = (Today, followed, isWhole);
+            if (!asksLater) _followed = known;
         }
         var usable = PlayingServices();
         var blocks = Blocks;
         var artists = await Task.Run(() => ReleaseRadar.Artists(plays, known.Artists, DateTimeOffset.UtcNow, blocks));
-        if (isWhole) _radar.ForgetOthers(artists);
+        // What is known of an artist stays while a service didn't say whether they're followed.
+        if (known.IsWhole) _radar.ForgetOthers(artists);
         return [.. artists.Where(a => usable.Contains(a.Provider))];
     }
 

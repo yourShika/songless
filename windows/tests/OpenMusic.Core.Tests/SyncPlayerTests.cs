@@ -520,6 +520,22 @@ public class SyncPlayerTests
         Assert.Equal(SleepTimer.EndOfTrack, pc.Player.SleepTimer);
     });
 
+    /// <summary>Nor is one the group paused shortly before its end.</summary>
+    [Fact]
+    public void ASongPausedAtItsEndLeavesTheSleepTimerOn() => OnMain(async () =>
+    {
+        var (world, pc, other) = await Together();
+        pc.Player.Seek(pc.Player.Duration!.Value - 3);
+        await world.Run(2);
+        pc.Player.SetSleepTimerEndOfTrack();
+        other.Player.Pause();
+        await world.Run(1);
+        other.Player.Jump(other.Player.Queue[1].Uid);
+        await world.Run(2);
+        AssertTogether(pc, other);
+        Assert.Equal((1, SleepTimer.EndOfTrack), (pc.Player.CurrentIndex, pc.Player.SleepTimer));
+    });
+
     /// <summary>A start and end rest in sync, and aren't lost when one of them is set anyway.</summary>
     [Fact]
     public void AStartStaysWhenAnEndIsSetInSync() => OnMain(async () =>

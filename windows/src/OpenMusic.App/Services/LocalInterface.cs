@@ -60,7 +60,6 @@ public sealed class LocalInterface : ILocalHost
                 or nameof(PlayerViewModel.Artwork)) Changed();
         };
         services.Private.Changed += Changed;
-        services.Sync.Changed += Changed; // a Private Session of a device this PC plays with
         TitleNoise.EnabledChanged += () => _dispatcher.TryEnqueue(Changed);
         Update();
     }

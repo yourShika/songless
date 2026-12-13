@@ -9,9 +9,10 @@ using Windows.Storage.Streams;
 namespace OpenMusic.App.Services;
 
 /// <summary>
-/// Sound Check for saved songs nobody told the loudness of (older downloads, some from another device): the file itself is
-/// measured once (<see cref="LoudnessMeter"/>), one at a time with a pause in between. No service is asked. Waits while a
-/// game runs (<see cref="GameMode"/>) and while Energy Saver is on.
+/// Sound Check for saved songs from YouTube nobody told the loudness of (older downloads, some from another device): the file
+/// itself is measured once (<see cref="LoudnessMeter"/>), one at a time with a pause in between. No service is asked.
+/// SoundCloud gives no loudness: its songs play as loud from disk as they stream. Waits while a game runs
+/// (<see cref="GameMode"/>) and while Energy Saver is on.
 /// </summary>
 public sealed partial class DownloadCenter
 {
@@ -28,14 +29,14 @@ public sealed partial class DownloadCenter
 
     internal async void MeasureLoudness()
     {
-        if (_measuresLoudness) return;
+        if (_measuresLoudness || !_started) return;
         _measuresLoudness = true;
         var measured = new List<(DownloadedSong Song, double Db)>();
         var count = 0;
         try
         {
             while (!GameMode.HoldsBack(MeasureLoudness) && !OwnAccord.SavesEnergy()
-                && Store.All.FirstOrDefault(s => s.LoudnessDb is null && !_unmeasured.Contains(FileKey(s))) is { } song)
+                && Store.All.FirstOrDefault(s => LacksLoudness(s) && !_unmeasured.Contains(FileKey(s))) is { } song)
             {
                 // Also one that went well: until it is written down.
                 _unmeasured.Add(FileKey(song));
@@ -79,6 +80,8 @@ public sealed partial class DownloadCenter
             }
         }
     }
+
+    private static bool LacksLoudness(DownloadedSong song) => song.LoudnessDb is null && (song.Source ?? song.Track).Provider == ProviderId.YouTubeMusic;
 
     private static string FileKey(DownloadedSong song) => $"{song.File} {song.Date.Ticks}";
 

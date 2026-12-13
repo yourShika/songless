@@ -183,6 +183,8 @@ public sealed partial class PlayerController
     private bool SleepsInstead(double position)
     {
         if (_sleepTimer.Kind != SleepTimerKind.EndOfTrack || position >= SleepReach || _needsLoad || _isLoading || _syncWaits) return false;
+        // Paused shortly before the end, and somebody went on to another song: this one isn't over.
+        if (_state is not (PlaybackState.Playing or PlaybackState.Buffering or PlaybackState.Loading)) return false;
         if (_duration is not { } length || length <= 2 * SleepReach || (SyncPosition ?? _currentTime) < length - SleepReach) return false;
         SleepTimer = SleepTimer.Off;
         _sync?.Paused();

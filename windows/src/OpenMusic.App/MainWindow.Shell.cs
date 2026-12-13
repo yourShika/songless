@@ -32,10 +32,10 @@ public sealed partial class MainWindow
         {
             if (DownloadCenter.Shared.IsOnline) services.PlayerViewModel.RetryLyrics();
         };
-        // New songs of the playlists kept downloaded, ten minutes after the last look at the earliest.
+        // New songs of the playlists kept downloaded.
         Activated += (_, e) =>
         {
-            if (e.WindowActivationState != Microsoft.UI.Xaml.WindowActivationState.Deactivated && Seen.IsCompleted) DownloadCenter.Shared.SyncKept();
+            if (e.WindowActivationState != Microsoft.UI.Xaml.WindowActivationState.Deactivated && Seen.IsCompleted) DownloadCenter.Shared.CameToFront();
         };
         if (services.Options.IsSnapshot) return;
         _tray = new TrayIcon(Hwnd, _hook, Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico"))

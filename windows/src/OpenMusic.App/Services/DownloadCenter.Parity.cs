@@ -225,10 +225,19 @@ public sealed partial class DownloadCenter
         if (added > 0) Log.Info($"downloads: kept {collection.Kind}: {added} new songs");
     }
 
-    /// <summary>Loads every collection kept from a service again and queues its new songs. <paramref name="force"/>: also within ten minutes of the last time. What <see cref="OwnAccord"/> holds back
-    /// or a bot check leaves out is asked for later.</summary>
+    /// <summary>Songless came to the front: what the services have is looked at again, an hour after the last time at the
+    /// earliest (a PC's windows come and go all day, and a long playlist is many requests).</summary>
+    public void CameToFront()
+    {
+        if (_keptSyncedAt is not { } last || DateTime.UtcNow - last >= TimeSpan.FromHours(1)) SyncKept();
+    }
+
+    /// <summary>Loads every collection kept from a service again and queues its new songs. <paramref name="force"/>: also
+    /// within ten minutes of the last time. What <see cref="OwnAccord"/> holds back or a bot check leaves out is asked for
+    /// later.</summary>
     public async void SyncKept(bool force = false)
     {
+        if (!_started) return; // the services' sign-ins aren't back yet: Start's timer does it
         var collections = Values.KeptCollections.Where(k => k.Kind != "mix").ToList();
         if (collections.Count == 0) return;
         if (force) _keptSyncedAt = null;
@@ -236,8 +245,8 @@ public sealed partial class DownloadCenter
         if (!OwnAccord.MayLoad(_resumeKept ??= () => SyncKept())) return;
         _keptSyncedAt = DateTime.UtcNow;
         _keptSync?.Cancel();
+        _botCheckOver?.Stop();
         var cts = _keptSync = new CancellationTokenSource();
-        KeptLoads++;
         var leftOut = false;
         foreach (var collection in collections)
         {
@@ -258,15 +267,15 @@ public sealed partial class DownloadCenter
         if (leftOut) AfterBotCheck();
     }
 
-    /// <summary>The playlists of YouTube Music that were left out are asked for when its pause is over.</summary>
+    /// <summary>The playlists of YouTube Music that were left out are asked for when its pause is over, and nobody else's
+    /// again and again until then.</summary>
     private void AfterBotCheck()
     {
-        _keptSyncedAt = null;
         if (_botCheckOver is null)
         {
             _botCheckOver = _services.Dispatcher.CreateTimer();
             _botCheckOver.IsRepeating = false;
-            _botCheckOver.Tick += (_, _) => SyncKept();
+            _botCheckOver.Tick += (_, _) => SyncKept(force: true);
         }
         _botCheckOver.Stop();
         _botCheckOver.Interval = (YouTubeBotCheck.PausedUntil is { } until && until > DateTimeOffset.UtcNow ? until - DateTimeOffset.UtcNow : TimeSpan.Zero) + TimeSpan.FromMinutes(1);
@@ -275,9 +284,8 @@ public sealed partial class DownloadCenter
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _mixesSoon, _botCheckOver;
     private Action? _resumeKept;
-
-    /// <summary>How often the services were asked for the kept playlists since the start (for the self-test).</summary>
-    internal int KeptLoads { get; private set; }
+    /// <summary>The first look after the start was (<see cref="Start"/>).</summary>
+    private bool _started;
 
     /// <summary>Every song of a kept collection as it is now (playlists loaded fresh, past the page cache).</summary>
     internal async Task<IReadOnlyList<Track>?> KeptTracksAsync(KeptCollection collection, CancellationToken ct)
