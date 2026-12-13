@@ -1228,7 +1228,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let nextAdjustment = nextSlot?.adjustment ?? adjustment?(next) ?? .none
         let (rateA, rateB) = (active.tempo, nextAdjustment.tempo.rate)
         let startB = nextAdjustment.trim.fitted(to: nextSlot.flatMap { knownLength($0) } ?? nextStream?.duration ?? next.duration).start
-        let endingA = infoA.ending(at: ownEnd(of: active))
+        // (Nor the end of a file that holds the song several times.)
+        let endingA = infoA.ending(at: ownEnd(of: active) ?? active.track.flatMap { LoopedUploads.shared.pass(of: $0.id) })
         // The next song where it starts without a beat to come in on (its own start; Skip Silence: its first sound).
         let plainIn = startB ?? (Self.style.skipSilence ? (nextSlot?.silence?.introSkip ?? 0) : 0)
         let unmeasuredB = FlowInfo(intro: nil, tail: nil, lead: plainIn, length: nil)

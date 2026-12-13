@@ -23,7 +23,14 @@ public sealed partial class ExoEngine
     private SongAdjustment AdjustmentOf(Track track) => Adjustment?.Invoke(track) ?? SongAdjustment.None;
     private double RateOf(Track? track) => track is null ? 1 : AdjustmentOf(track).Tempo.Rate;
     private double? OwnStart(Track? track, double? length) => track is null ? null : AdjustmentOf(track).Trim.FittedTo(length).Start;
-    private double? OwnEnd(double? length) => _pastOwnEnd || _track is null ? null : AdjustmentOf(_track).Trim.FittedTo(length).End;
+    private double? OwnEnd(double? length) => SetEnd(length) ?? LoopEnd;
+
+    /// <summary>The end the listener set.</summary>
+    private double? SetEnd(double? length) => _pastOwnEnd || _track is null ? null : AdjustmentOf(_track).Trim.FittedTo(length).End;
+
+    /// <summary>The file holds the song several times (<see cref="OpenMusic.Core.Support.LoopedUploads"/>): it ends after
+    /// the first. Never played past, unlike an end the listener set.</summary>
+    private double? LoopEnd => _track is { } track ? OpenMusic.Core.Support.LoopedUploads.Shared.Pass(track.Id) : null;
 
     private void ApplyTempo(Deck deck, Track? track)
     {
@@ -34,7 +41,7 @@ public sealed partial class ExoEngine
     private void NoteOwnEnd(double seconds)
     {
         _pastOwnEnd = false;
-        if (OwnEnd(Duration) is { } end) _pastOwnEnd = seconds >= end - 0.5;
+        if (SetEnd(Duration) is { } end) _pastOwnEnd = seconds >= end - 0.5;
     }
 
     public void AdjustmentsChanged()

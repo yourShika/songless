@@ -94,6 +94,8 @@ internal sealed record SCTrack(string Id)
     /// <summary>Milliseconds of the whole song.</summary>
     public int? FullDuration { get; init; }
     public string? ArtworkUrl { get; init; }
+    /// <summary>The song's loudness over time, as a small file (<see cref="LoopCheck"/>).</summary>
+    public string? WaveformUrl { get; init; }
     /// <summary>"ALLOW", "MONETIZE", "SNIP" (a 30-second preview without Go+), "BLOCK".</summary>
     public string? Policy { get; init; }
     public bool? Streamable { get; init; }
@@ -119,7 +121,7 @@ internal sealed record SCTrack(string Id)
         return new SCTrack(id)
         {
             Kind = e.Str("kind"), Title = e.Str("title"), Duration = e.Int("duration"), FullDuration = e.Int("full_duration"),
-            ArtworkUrl = e.Str("artwork_url"), Policy = e.Str("policy"), Streamable = e.Bool("streamable"),
+            ArtworkUrl = e.Str("artwork_url"), WaveformUrl = e.Str("waveform_url"), Policy = e.Str("policy"), Streamable = e.Bool("streamable"),
             User = e.Prop("user") is { } u ? SCUser.From(u) : null,
             PublisherArtist = publisher?.Str("artist"), PublisherAlbum = publisher?.Str("album_title"), PublisherExplicit = publisher?.Bool("explicit"),
             Transcodings = e.Prop("media")?.Prop("transcodings").Lossy(SCTranscoding.From) ?? [],

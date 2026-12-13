@@ -27,10 +27,11 @@ enum SCMap {
         // Only DRM-encrypted streams: plays (and previews) from YouTube Music.
         if let transcodings = t.media?.transcodings, SoundCloudStreamResolver.isProtected(transcodings) { extra[Track.protectedKey] = "1" }
         // A preview plays 30 s; the listing shows the song's own length (a stand-in plays all of it).
-        let ms = t.fullDuration ?? t.duration
+        // Of a song uploaded several times in one file, one pass.
+        LoopCheck.later(t)
         return Track(
             providerID: t.id.value, provider: .soundcloud, title: title, artists: artists, album: album,
-            duration: ms.map { TimeInterval($0) / 1000 },
+            duration: LoopCheck.length(t),
             artwork: artwork(t.artworkUrl ?? t.user?.avatarUrl),
             isExplicit: t.publisherMetadata?.explicit ?? false,
             isPlayable: t.streamable != false && t.policy != "BLOCK",

@@ -1841,6 +1841,9 @@ public final class PlayerController {
     /// Its own store, observed per song, so learning a length never redraws rows on the time tick.
     @ObservationIgnored public let knownLengths = KnownLengths()
 
+    /// A song's real length was found out other than by playing it.
+    public func learnLength(_ seconds: TimeInterval, for trackID: String) { learnStreamDuration(seconds, for: trackID) }
+
     /// Records the length of the stream for `trackID` and updates every queued and played copy of the song.
     func learnStreamDuration(_ seconds: TimeInterval, for trackID: String) {
         guard seconds.isFinite, seconds > 0 else { return }

@@ -22,6 +22,10 @@ public sealed partial class AppModel
         }
         Player.OnQueueReplaced = kept => Show(L.T("Queue replaced"), "music.note.list", L.T("Previous Queue"), () => Player.RestoreEarlierQueue(kept.Id));
         OpenMusic.Core.Support.TracklistStore.Shared = new(IsDemo ? null : Path.Combine(Platform.Current.DataDirectory, "tracklists.json")) { IsPrivate = () => Private.IsOn };
+        var looped = OpenMusic.Core.Support.LoopedUploads.Shared = new(IsDemo ? null : Path.Combine(Platform.Current.DataDirectory, "looped.json")) { IsPrivate = () => Private.IsOn };
+        looped.Found += (id, seconds) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Player.LearnLength(seconds, id));
+        // Saved lists and the queue may still have the length of the whole file.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { foreach (var (id, seconds) in looped.All) Player.LearnLength(seconds, id); });
         Private.Changed += () => { if (!Private.IsOn) OpenMusic.Core.Support.TracklistStore.Shared.DropPrivate(); };
         Private.Changed += WatchPrivateEnd;
         WatchPrivateEnd();

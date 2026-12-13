@@ -295,6 +295,10 @@ public sealed partial class AppServices
             LocalInterface?.PrivacyChanged();
         };
         TracklistStore.Shared = new TracklistStore(options.IsDemo ? null : Path.Combine(DataDirectory, "tracklists.json")) { IsPrivate = () => IsPrivateNow };
+        LoopedUploads.Shared = new LoopedUploads(options.IsDemo ? null : Path.Combine(DataDirectory, "looped.json")) { IsPrivate = () => IsPrivateNow };
+        LoopedUploads.Shared.Found += (id, seconds) => dispatcher.TryEnqueue(() => Player.LearnLength(seconds, id));
+        // Saved lists and the queue may still have the length of the whole file.
+        dispatcher.TryEnqueue(() => { foreach (var (id, seconds) in LoopedUploads.Shared.All) Player.LearnLength(seconds, id); });
         Lyrics.IsPrivate = () => IsPrivateNow;
         Private.Changed += () =>
         {

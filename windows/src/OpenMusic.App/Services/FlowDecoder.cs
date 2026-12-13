@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using Windows.Media.MediaProperties;
 using Windows.Media.Transcoding;
 using Windows.Storage;
@@ -33,10 +34,13 @@ public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
         if (length is { } total && total > FlowAnalyzer.IntroPiece + 1)
         {
             tailStart = Math.Max(0, total - FlowAnalyzer.TailPiece);
-            tail = await TranscodeAsync(source.CloneStream(), TimeSpan.FromSeconds(tailStart.Value), null, ct).ConfigureAwait(false);
+            tail = await TranscodeAsync(source.CloneStream(), TimeSpan.FromSeconds(tailStart.Value), PassEnd(track), ct).ConfigureAwait(false);
         }
         return new FlowAudio.Pieces(intro, tail, tailStart, length);
     }
+
+    /// <summary>Where the song ends in a file that holds it several times; null: where the file ends.</summary>
+    internal static TimeSpan? PassEnd(Track track) => LoopedUploads.Shared.Pass(track.Id) is { } pass ? TimeSpan.FromSeconds(pass) : null;
 
     /// <summary>The stream (from <paramref name="start"/> to <paramref name="stop"/>) as mono float samples at
     /// <see cref="FlowAnalyzer.Rate"/>.</summary>

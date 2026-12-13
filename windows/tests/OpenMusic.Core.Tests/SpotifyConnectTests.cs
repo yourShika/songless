@@ -25,6 +25,8 @@ public class SpotifyConnectTests
         private double _duration = 200;
         private bool _playing;
 
+        public bool Repeats { get; set; }
+
         public void Set(string uri, double at, double duration, bool playing = true)
         {
             lock (_lock) (_uri, _at, _duration, _playing) = (uri, at, duration, playing);
@@ -42,7 +44,7 @@ public class SpotifyConnectTests
                         return FakeHttp.Json("""{"devices":[{"id":"d1","name":"Speaker","type":"Speaker","is_active":true}]}""");
                     case ("GET", "/v1/me/player"):
                         return FakeHttp.Json(string.Create(CultureInfo.InvariantCulture,
-                            $$"""{"is_playing":{{(_playing ? "true" : "false")}},"progress_ms":{{(int)(_at * 1000)}},"item":{"duration_ms":{{(int)(_duration * 1000)}},"uri":"{{_uri}}"} }"""));
+                            $$"""{"is_playing":{{(_playing ? "true" : "false")}},"repeat_state":"{{(Repeats ? "context" : "off")}}","progress_ms":{{(int)(_at * 1000)}},"item":{"duration_ms":{{(int)(_duration * 1000)}},"uri":"{{_uri}}"} }"""));
                     case ("PUT", "/v1/me/player/pause"):
                         _playing = false;
                         break;
@@ -83,6 +85,24 @@ public class SpotifyConnectTests
 
     private static List<string> Commands(FakeHttp http) =>
         [.. http.Requests.Where(r => r.Method == HttpMethod.Put).Select(r => r.Path["/v1/me/player/".Length..] + (r.Body is { Length: > 0 } body ? " " + body : ""))];
+
+    [Fact]
+    public async Task RepeatInSpotifyIsSwitchedOffOnce()
+    {
+        var (engine, http, device, events) = await Playing(at: 20);
+        device.Repeats = true;
+        Assert.True(await Until(() => Commands(http).Contains("repeat")));
+        var asked = http.Requests.Count(r => r.Method == HttpMethod.Get);
+        Assert.True(await Until(() => http.Requests.Count(r => r.Method == HttpMethod.Get) > asked + 3));
+        Assert.Single(Commands(http), "repeat");
+        // Should the song start over all the same, it is over.
+        device.Set("spotify:track:own", 190, 200);
+        asked = http.Requests.Count(r => r.Method == HttpMethod.Get);
+        Assert.True(await Until(() => http.Requests.Count(r => r.Method == HttpMethod.Get) > asked + 2));
+        device.Set("spotify:track:own", 0.4, 200);
+        Assert.True(await Until(() => events.OfType<PlaybackEvent.Finished>().Any()));
+        engine.Stop();
+    }
 
     [Fact]
     public async Task SpotifyIsPausedWhenOurSongEnds()

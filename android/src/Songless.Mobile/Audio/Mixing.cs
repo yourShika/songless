@@ -87,7 +87,7 @@ public sealed class SongDecoder(IStreamResolver streams, Func<PlayableStream, Ca
         var intro = audio.Decode(0, FlowAnalyzer.IntroPiece, ct);
         if (length is not { } total || total <= FlowAnalyzer.IntroPiece + 1) return new FlowAudio.Pieces(intro, null, null, length);
         var from = Math.Max(0, total - FlowAnalyzer.TailPiece);
-        return new FlowAudio.Pieces(intro, audio.Decode(from, null, ct), from, length);
+        return new FlowAudio.Pieces(intro, audio.Decode(from, OpenMusic.Core.Support.LoopedUploads.Shared.Pass(track.Id), ct), from, length);
     }, ct);
 }
 
@@ -178,7 +178,7 @@ public sealed class SilenceMeter
         double? trailing = null;
         if ((stream.Duration ?? track.Duration) is { } total && total > Silence.IntroPiece + 1)
         {
-            var tail = Silence.Measure(audio.Decode(Math.Max(0, total - Silence.TailPiece), null, ct), rate);
+            var tail = Silence.Measure(audio.Decode(Math.Max(0, total - Silence.TailPiece), OpenMusic.Core.Support.LoopedUploads.Shared.Pass(track.Id), ct), rate);
             trailing = tail.Last is { } end ? Math.Max(0, tail.Total - end) : tail.Total;
         }
         return new SilenceInfo(intro.First ?? intro.Total, trailing);

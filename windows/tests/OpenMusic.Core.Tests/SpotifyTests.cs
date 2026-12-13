@@ -85,6 +85,21 @@ public class SpotifyTests
         replaced.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 10, 0));
         Assert.Equal(EndOfTrackDetector.Verdict.Replaced, replaced.Ingest(S(RemotePlayerState.Playing, "spotify:track:other", 3, 3)));
 
+        // Repeat is on in Spotify, with its crossfade: the song starts over 10 s before its end.
+        var again = new EndOfTrackDetector("spotify:track:a", 200);
+        again.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 187, 0));
+        Assert.Equal(EndOfTrackDetector.Verdict.Finished, again.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 1, 4)));
+        // The listener went back to the start there, also when Spotify first tells the old place once more.
+        var moved = new EndOfTrackDetector("spotify:track:a", 200);
+        moved.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 192, 0));
+        moved.Moved(2, 1);
+        Assert.Equal(EndOfTrackDetector.Verdict.Playing, moved.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 194, 2)));
+        Assert.Equal(EndOfTrackDetector.Verdict.Playing, moved.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 5, 4)));
+        // Back to the start in the middle of the song, in Spotify: it plays on.
+        var early = new EndOfTrackDetector("spotify:track:a", 200);
+        early.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 100, 0));
+        Assert.Equal(EndOfTrackDetector.Verdict.Playing, early.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 1, 3)));
+
         var paused = new EndOfTrackDetector("spotify:track:a", 200);
         paused.Ingest(S(RemotePlayerState.Playing, "spotify:track:a", 10, 0));
         Assert.Equal(EndOfTrackDetector.Verdict.Paused, paused.Ingest(S(RemotePlayerState.Paused, "spotify:track:a", 13, 3)));

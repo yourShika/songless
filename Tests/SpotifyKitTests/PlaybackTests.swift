@@ -82,6 +82,21 @@ import Testing
         #expect(d.ingest(s(.playing, ours, 10, at: 1)) == .playing)
     }
 
+    @Test func startingOverDuringSpotifysCrossfadeIsTheEnd() {
+        var d = EndOfTrackDetector(expectedURI: ours, expectedDuration: 200)
+        _ = d.ingest(s(.playing, ours, 187, at: 0))
+        #expect(d.ingest(s(.playing, ours, 1, at: 4)) == .finished)
+    }
+
+    @Test func goingBackHereNearTheEndIsNotTheEnd() {
+        var d = EndOfTrackDetector(expectedURI: ours, expectedDuration: 200)
+        _ = d.ingest(s(.playing, ours, 192, at: 0))
+        d.move(to: 2, at: 1)
+        // Spotify first tells the old place once more.
+        #expect(d.ingest(s(.playing, ours, 194, at: 2)) == .playing)
+        #expect(d.ingest(s(.playing, ours, 5, at: 4)) == .playing)
+    }
+
     @Test func acceptsRelinkedTrack() {
         var d = EndOfTrackDetector(expectedURI: ours, expectedDuration: 200)
         #expect(d.ingest(s(.playing, "spotify:track:relinked", 0.5, at: 0, duration: 200.8)) == .playing)

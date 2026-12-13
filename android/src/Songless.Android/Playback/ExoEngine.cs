@@ -254,16 +254,17 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     }
 
     /// <summary>The song ends at the end set for it, or where its long quiet ending starts.</summary>
-    private double EndOf(double length) => OwnEnd(length) ?? (Style.SkipSilence && _silence is { } silence ? silence.EndTime(length) ?? length : length);
+    private double EndOf(double length) => SetEnd(length) ?? (Style.SkipSilence && _silence is { } silence ? silence.EndTime(length) ?? length : length);
 
     private void Tick()
     {
         if (!_opened || !_wants) return;
         var now = CurrentTime;
+        if (LoopEnd is { } pass && Duration > pass) Duration = pass;
         Raise(new PlaybackEvent.Time(now, Duration));
         if (Duration is not { } length || _track is not { } current) return;
         var end = EndOf(length);
-        if (end < length - 0.3 && now >= end && !_ended && _fade is not { Outgoing: true } && _flowRun is null)
+        if ((end < length - 0.3 || LoopEnd is not null) && now >= end && !_ended && _fade is not { Outgoing: true } && _flowRun is null)
         {
             Active.Player.PlayWhenReady = false;
             Over();
@@ -624,6 +625,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Player.Prepare();
             using (ct.Register(() => opening.TrySetCanceled(ct))) await opening.Task;
             Length = Player.Duration > 0 ? Player.Duration / 1000.0 : stream.Duration ?? track.Duration;
+            if (OpenMusic.Core.Support.LoopedUploads.Shared.Pass(track.Id) is { } pass && pass < Length) Length = pass;
         }
 
         public void Clear()

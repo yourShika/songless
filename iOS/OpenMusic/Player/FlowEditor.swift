@@ -596,7 +596,8 @@ struct TransitionEditor: View {
         async let ib = lab.measure(b, model: model)
         // As in playback: up to the first song's own end, from the next one's own start.
         let (measuredA, measuredB) = await (ia, ib)
-        infoA = measuredA?.ending(at: model.player.trim(of: a).fitted(to: measuredA?.length ?? a.duration).end)
+        infoA = measuredA?.ending(at: model.player.trim(of: a).fitted(to: measuredA?.length ?? a.duration).end
+            ?? LoopedUploads.shared.pass(of: a.id))
         infoB = measuredB?.starting(at: model.player.trim(of: b).fitted(to: measuredB?.length ?? b.duration).start)
         loading = false
         async let wa = lab.waveforms(a, model: model)

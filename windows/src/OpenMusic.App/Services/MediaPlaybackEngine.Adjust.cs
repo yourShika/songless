@@ -1,4 +1,5 @@
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using Windows.Media.Playback;
 
 namespace OpenMusic.App.Services;
@@ -32,7 +33,18 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
     private double? OwnStart(Track? track, double? length) => track is null ? null : AdjustmentOf(track).Trim.FittedTo(length).Start;
 
     /// <summary>The end set for the song playing now, unless it plays on past it.</summary>
-    private double? OwnEnd(double? length) => _pastOwnEnd || _track is null ? null : AdjustmentOf(_track).Trim.FittedTo(length).End;
+    private double? OwnEnd(double? length) => SetEnd(length) ?? LoopEnd;
+
+    /// <summary>The end the listener set.</summary>
+    private double? SetEnd(double? length) => _pastOwnEnd || _track is null ? null : AdjustmentOf(_track).Trim.FittedTo(length).End;
+
+    /// <summary>The file holds the song several times (<see cref="LoopedUploads"/>): it ends after the first. Never played
+    /// past, unlike an end the listener set.</summary>
+    private double? LoopEnd => _track is { } track ? LoopedUploads.Shared.Pass(track.Id) : null;
+
+    /// <summary>A song's length as the player opened it, without its further passes.</summary>
+    private static double Once(Track? track, double natural) =>
+        track is not null && LoopedUploads.Shared.Pass(track.Id) is { } pass && pass < natural ? pass : natural;
 
     /// <summary>The song's tempo on a player. A rate is only written when it changes: MediaPlayer holds the song up for a
     /// moment each time.</summary>
@@ -63,7 +75,7 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
     private void NoteOwnEnd(double seconds)
     {
         _pastOwnEnd = false;
-        if (OwnEnd(Duration) is { } end) _pastOwnEnd = seconds >= end - 0.5;
+        if (SetEnd(Duration) is { } end) _pastOwnEnd = seconds >= end - 0.5;
     }
 
     public void AdjustmentsChanged()

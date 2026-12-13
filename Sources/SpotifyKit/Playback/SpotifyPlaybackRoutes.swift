@@ -11,7 +11,13 @@ protocol SpotifyPlaybackRoute: Sendable {
     func seek(to seconds: TimeInterval) async throws
     /// 0...100
     func setVolume(_ percent: Int) async throws
+    /// Songless starts one song at a time: with Repeat on there, Spotify would play it over and over.
+    func stopRepeating() async throws
     func sample() async throws -> RemoteSample
+}
+
+extension SpotifyPlaybackRoute {
+    func stopRepeating() async throws {}
 }
 
 /// Spotify.app via Apple Events. Works with Free and Premium accounts.
@@ -139,14 +145,18 @@ struct ConnectRoute: SpotifyPlaybackRoute {
     }
 
     static func sample(from state: SP.PlaybackState, timestamp: TimeInterval) -> RemoteSample {
-        RemoteSample(
+        var sample = RemoteSample(
             state: state.is_playing ? .playing : (state.item == nil ? .stopped : .paused),
             trackURI: state.item?.uri,
             position: TimeInterval(state.progress_ms ?? 0) / 1000,
             duration: state.item?.duration_ms.map { TimeInterval($0) / 1000 },
             timestamp: timestamp
         )
+        sample.repeats = state.repeat_state == "track" || state.repeat_state == "context"
+        return sample
     }
+
+    func stopRepeating() async throws { try await service.stopRepeating() }
 
     /// The chosen device, else the active one, else the first usable one.
     private func resolveDevice() async throws -> String? {

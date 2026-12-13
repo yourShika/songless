@@ -744,6 +744,11 @@ public struct SpotifyService: Sendable {
     }
 
     @concurrent
+    public func stopRepeating() async throws {
+        try await api.send(.put, "me/player/repeat", query: ["state": "off"])
+    }
+
+    @concurrent
     public func transfer(to deviceID: String, play: Bool) async throws {
         try await api.send(.put, "me/player", json: ["device_ids": [deviceID], "play": play])
     }

@@ -86,6 +86,10 @@ internal static class SelfTestLyrics
                 var names = new (string Title, string? Artist)[] { ("Intro", null), ("First Test Song", "Sample Artist"), ("Second Test Song (Sample Remix)", "Another Artist"), ("ID", "ID"), ("Golden", null), ("A Test Song With a Rather Long Name to See Where It Ends", "Sample Artist"), ("Last Test Song", "Third Artist") };
                 OpenMusic.Core.Support.TracklistStore.Shared.Put(new([.. names.Select((s, i) => new OpenMusic.Core.Support.TracklistEntry(Math.Round(i * length / names.Length), s.Title, s.Artist))]), App.Services.Player.Current!.Id);
                 return true;
+            case "looped":
+                // "looped <s>": as if the song playing were an upload that holds it several times, one pass this long.
+                OpenMusic.Core.Support.LoopedUploads.Shared.Put(App.Services.Player.Current!.Id, double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
+                return true;
             case "lyrics-search":
                 // "lyrics-search <words>": keeps neutral lines for two songs, then searches for the words.
                 foreach (var song in App.Services.Player.Queue.Select(q => q.Track).DistinctBy(t => t.Id).Take(2))

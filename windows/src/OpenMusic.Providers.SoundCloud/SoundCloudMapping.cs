@@ -13,6 +13,9 @@ internal static class SCMap
     /// <summary>The item's page, for Copy Link (<see cref="OpenMusic.Core.Support.WebLinks"/>).</summary>
     public const string PageKey = "webURL";
 
+    /// <summary>Told about every song that is listed: long ones may hold the same song several times.</summary>
+    public static Action<SCTrack>? Listed { get; set; }
+
     private static Dictionary<string, string> Extra(string? page) => page is null ? [] : new() { [PageKey] = page };
 
     public static Track? Track(SCTrack t)
@@ -29,12 +32,12 @@ internal static class SCMap
         if (t.Policy is { } policy) extra[PolicyKey] = policy;
         if (t.PermalinkUrl is { } page) extra[PageKey] = page;
         // A preview plays 30 s; the listing shows the song's own length (a stand-in plays all of it).
-        var ms = t.FullDuration ?? t.Duration;
+        Listed?.Invoke(t);
         return new Track
         {
             ProviderID = t.Id, Provider = ProviderId.SoundCloud, Title = title, Artists = artists,
             Album = t.PublisherAlbum is { Length: > 0 } album ? new AlbumRef(null, album) : null,
-            Duration = ms / 1000.0, Artwork = Artwork(t.ArtworkUrl ?? t.User?.AvatarUrl),
+            Duration = LoopCheck.LengthOf(t), Artwork = Artwork(t.ArtworkUrl ?? t.User?.AvatarUrl),
             IsExplicit = t.PublisherExplicit ?? false, IsPlayable = t.Streamable != false && t.Policy != "BLOCK", Extra = extra,
         };
     }

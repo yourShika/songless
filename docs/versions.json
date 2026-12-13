@@ -4382,5 +4382,53 @@
   "kind": "fix",
   "commit": "",
   "text": "Much smoother: glass, blur and shadows cost a phone's graphics a fraction of what they did, pages open without a stutter, and Reduce Transparency is new under Appearance"
+ },
+ {
+  "app": "windows",
+  "version": "1.153.04",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "SoundCloud songs that were uploaded several times over in one file (a two-minute song that claims to be ten minutes) play once and show their real length"
+ },
+ {
+  "app": "windows",
+  "version": "1.153.05",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.05",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "SoundCloud songs that were uploaded several times over in one file (a two-minute song that claims to be ten minutes) play once and show their real length"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.06",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify"
+ },
+ {
+  "app": "android",
+  "version": "1.00.02",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "SoundCloud songs that were uploaded several times over in one file (a two-minute song that claims to be ten minutes) play once and show their real length"
+ },
+ {
+  "app": "android",
+  "version": "1.00.03",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify"
  }
 ]

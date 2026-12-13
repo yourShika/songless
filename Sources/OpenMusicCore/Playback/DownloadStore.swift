@@ -83,7 +83,7 @@ public final class DownloadStore: @unchecked Sendable {
         let url = fileURL(song.file)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         return PlayableStream(url: url, loudnessDB: song.loudnessDB, mimeType: song.file.hasSuffix(".mp3") ? "audio/mpeg" : "audio/mp4",
-                              duration: song.duration)
+                              duration: LoopedUploads.shared.pass(of: track.id) ?? song.duration)
     }
 
     public func save(_ song: DownloadedSong) {

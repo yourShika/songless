@@ -25,7 +25,7 @@ public actor SoundCloudStreamResolver: StreamResolver, DownloadPlanning {
             expiresAt: Self.expiry(of: url),
             mimeType: pick.format.mimeType,
             bitrate: Self.kbps(pick) * 1000,
-            duration: (full.fullDuration ?? full.duration).map { TimeInterval($0) / 1000 },
+            duration: LoopCheck.length(full),
             // AAC over HLS is fragmented MP4 (`init.mp4` + `.m4s`): Skip Silence can read its first and last segments.
             silenceSource: isFragmentedHLS ? .hls(url: url, headers: [:]) : nil
         )
@@ -38,7 +38,7 @@ public actor SoundCloudStreamResolver: StreamResolver, DownloadPlanning {
     /// joined make one fragmented MP4 (AAC) or MP3 file.
     public func downloadPlan(for track: Track) async throws -> DownloadPlan {
         let (full, pick, url) = try await stream(for: track.providerID)
-        let duration = (full.fullDuration ?? full.duration).map { TimeInterval($0) / 1000 }
+        let duration = LoopCheck.length(full)
         let mp3 = Self.mediaType(pick) == "audio/mpeg"
         let label = "\(pick.preset ?? "?") \(pick.format.protocol)"
         if pick.format.protocol == "progressive" {
@@ -95,7 +95,10 @@ public actor SoundCloudStreamResolver: StreamResolver, DownloadPlanning {
         // A stream that answers 404 (some uploads list encodings that were never made): the next one.
         for pick in streams.prefix(4) where pick.snipped != true || best.snipped == true {
             do {
-                return (full, pick, try await client.streamURL(pick, trackAuthorization: full.trackAuthorization))
+                async let looked: Void = LoopCheck.now(full)
+                let url = try await client.streamURL(pick, trackAuthorization: full.trackAuthorization)
+                await looked
+                return (full, pick, url)
             } catch ProviderError.notFound {
                 diag("soundcloud", "\(id): \(pick.preset ?? "?") \(pick.format.protocol) answers 404, trying the next stream")
             }
