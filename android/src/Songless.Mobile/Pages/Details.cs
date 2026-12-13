@@ -142,6 +142,7 @@ public sealed class AlbumPage(Album album) : CoverPage
 
 public sealed class PlaylistPage(Playlist playlist) : CoverPage
 {
+    public string Id => playlist.Id;
     private Playlist _playlist = playlist;
     private readonly List<Track> _tracks = [];
     private string? _next;
@@ -219,75 +220,6 @@ public sealed class PlaylistPage(Playlist playlist) : CoverPage
             _list?.Refresh(_tracks.Count);
             Model.Report(e);
         }
-    }
-}
-
-/// <summary>A playlist kept on this phone, with songs of every service.</summary>
-public sealed partial class MixPage(Guid id) : CoverPage
-{
-    protected override string Title => Model.Mixes.Get(id)?.Title ?? "";
-
-    protected override IEnumerable<Control> Actions()
-    {
-        yield return Glassy.Item("ellipsis", from =>
-        {
-            if (Model.Mixes.Get(id) is not { } mix) return;
-            Menus.Show(from,
-            [
-                new(L.T("Add to Queue"), "text.line.last.and.arrowtriangle.forward", () => { Model.Player.AddToQueue(mix.Tracks, mix.Context); Model.Show(L.T("Added to Queue"), "text.append"); }),
-                new(L.T("Rename…"), "pencil", () => Ask.ForText(L.T("Rename Playlist"), L.T("Playlist Name"), mix.Title, L.T("Save"), name => Model.Mixes.Rename(id, name))),
-                new(mix.Pinned is null ? L.T("Pin") : L.T("Unpin"), "pin", () => Model.Mixes.SetPinned(id, mix.Pinned is null)),
-                MenuLine.Gap,
-                new(L.T("Delete Playlist"), "trash", () =>
-                {
-                    var gone = Model.Mixes.Delete(id);
-                    Stack?.Pop();
-                    Model.Show(L.F("Deleted “%@”", mix.Title), "trash", gone is { } g ? () => Model.Mixes.Reinsert(g.Mix, g.Index) : null);
-                }, Destructive: true),
-            ]);
-        }, L.T("More"));
-    }
-
-    public MixPage Watched()
-    {
-        void Changed() { if (Model.Mixes.Get(id) is not null) Reload(); }
-        return this.While(() => Model.Mixes.Changed += Changed, () => Model.Mixes.Changed -= Changed);
-    }
-
-    protected override void Build()
-    {
-        if (Model.Mixes.Get(id) is not { } mix)
-        {
-            Body.Children.Add(Parts.Unavailable(L.T("Playlist Deleted"), "music.note.list", color: Look.Tint("indigo")));
-            return;
-        }
-        var host = new Panel();
-        Body.Children.Add(host);
-        ColorFrom(mix.Tracks.FirstOrDefault(t => t.Artwork is not null)?.Artwork, () => { host.Children.Clear(); host.Children.Add(Write(mix)); });
-    }
-
-    private Control Write(Mix mix)
-    {
-        var tracks = mix.Tracks;
-        var marks = Ui.Row(6, [.. mix.Services.Select(s => Parts.ServiceMark(s))]);
-        var header = Header(Cover(mix, 14), mix.Title, null, null, SongsLine(tracks), marks);
-        if (tracks.Count == 0)
-            return Ui.Column(0, header, Parts.Unavailable(L.T("No Songs Yet"), "text.badge.plus",
-                L.T("Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu."), Look.Tint("indigo")).Pad(24, 20, 24, 20));
-        return Ui.Column(0, header,
-            Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == mix.Context, () => Model.Play(mix), () => Model.Play(mix, shuffled: true)).Pad(0, 0, 0, 20),
-            new Lazy(tracks.Count, i => Parts.SongRow(tracks[i], () => Model.Play(mix, i), subtitle: tracks[i].ArtistLine, service: tracks[i].Provider, duration: true, accent: Tint.Accent,
-                remove: () => Model.Mixes.Remove(tracks[i], mix.Id))) { Extent = Parts.SongRowHeight });
-    }
-
-    /// <summary>Four of its songs' covers, or one.</summary>
-    public static Control Cover(Mix mix, double radius)
-    {
-        var covers = mix.Tracks.Where(t => t.Artwork is not null).DistinctBy(t => t.Artwork!.Url(200)).Take(4).Select(t => t.Artwork).ToList();
-        if (covers.Count < 4) return new ArtworkView(covers.FirstOrDefault()) { CornerRadius = radius, HasBorder = true, Placeholder = "music.note.list" };
-        var grid = new Avalonia.Controls.Primitives.UniformGrid { Rows = 2, Columns = 2 };
-        foreach (var cover in covers) grid.Children.Add(new ArtworkView(cover) { CornerRadius = 0 });
-        return new Border { CornerRadius = new CornerRadius(radius), ClipToBounds = true, Child = grid };
     }
 }
 

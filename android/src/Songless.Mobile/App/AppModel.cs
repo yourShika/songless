@@ -51,7 +51,7 @@ public sealed partial class AppModel
         Settings = MobileSettings.Load(demo ? null : Path.Combine(data, "settings.json"));
         L.Apply(Settings.Language);
         TitleNoise.Enabled = Settings.CleanTitles;
-        var streams = new Streams();
+        var streams = _streams;
         if (demo)
         {
             Engine = platform.MakeEngine(streams);
@@ -108,6 +108,7 @@ public sealed partial class AppModel
         Private = new PrivateSession(demo ? null : Path.Combine(data, "private-session.json"));
         Player.IsPrivate = Private.IsOn;
         Private.Changed += () => Player.IsPrivate = Private.IsOn;
+        OpenLists(demo ? null : data);
         Lyrics = new LyricsCenter(this, demo ? Path.Combine(data, "lyrics-demo") : Path.Combine(data, "lyrics"));
         if (demo) SeedDemo();
         else Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(data, "queue.json")));
@@ -164,6 +165,7 @@ public sealed partial class AppModel
             try { await p.RestoreSessionAsync(); } catch (Exception e) { Log.Error("restore " + p.Id.RawValue(), e); }
         }));
         if (!IsDemo) _ = Task.Run(ArtworkLoader.Shared.Trim);
+        StartLists();
     }
 
     /// <summary>The app goes to the background, or ends: nothing is lost.</summary>
@@ -172,6 +174,7 @@ public sealed partial class AppModel
         Settings.Flush();
         PlayLog.Flush();
         FlushSound();
+        SharedRecords.Flush();
         Persistence?.FlushSynchronously();
     }
 

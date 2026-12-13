@@ -217,6 +217,7 @@ public sealed partial class AppModel
         {
             await ProviderOfLike(track)!.SetLikedAsync(Original(track), liked);
             Forget("library:");
+            _ = Smart.Liked.NoteAsync(SmartLibrary.Chosen(track), liked);
         }
         catch (Exception e)
         {
@@ -253,34 +254,8 @@ public sealed partial class AppModel
         Show(L.F("Saved as %@", mix.Title), "text.badge.plus");
     }
 
-    public async void AddToMix(MediaItem item, Mix mix)
-    {
-        try
-        {
-            var (tracks, _) = await TracksAsync(item);
-            var added = Mixes.Add(tracks, mix.Id);
-            Show(added == 0 ? L.F("Already in %@", mix.Title) : L.F("Added to %@", mix.Title), "text.badge.plus");
-        }
-        catch (Exception e)
-        {
-            Report(e);
-        }
-    }
-
-    public async void AddToPlaylist(MediaItem item, Playlist playlist)
-    {
-        try
-        {
-            var (tracks, _) = await TracksAsync(item);
-            await Provider(playlist.Provider)!.AddAsync(tracks, playlist.ProviderID);
-            Forget("playlist:" + playlist.Id);
-            Show(L.F("Added to %@", playlist.Title), "text.badge.plus");
-        }
-        catch (Exception e)
-        {
-            Report(e);
-        }
-    }
+    public void AddToMix(MediaItem item, Mix mix) => Add(item, mix.Id);
+    public void AddToPlaylist(MediaItem item, Playlist playlist) => Add(item, playlist);
 
     /// <summary>The listener's playlists on the services that take songs.</summary>
     public async Task<IReadOnlyList<Playlist>> EditablePlaylistsAsync()
@@ -386,5 +361,6 @@ public sealed partial class AppModel
         }
         PlayLog.MergeRemote(plays.OrderBy(p => p.At));
         Player.MergeHistory(plays.OrderByDescending(p => p.At).Take(60).Select(p => new PlayedTrack(p.Track, p.At)));
+        SeedLists(mixed);
     }
 }

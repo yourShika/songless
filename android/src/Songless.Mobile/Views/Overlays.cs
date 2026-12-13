@@ -11,7 +11,7 @@ using Avalonia.Threading;
 namespace Songless.Mobile.Views;
 
 /// <summary>One line of a menu. A null text is the gap between groups.</summary>
-public sealed record MenuLine(string? Text, string? Symbol = null, Action? Act = null, bool Destructive = false, bool Checked = false, Func<Task<IReadOnlyList<MenuLine>>>? More = null)
+public sealed record MenuLine(string? Text, string? Symbol = null, Action? Act = null, bool Destructive = false, bool Checked = false, Func<Task<IReadOnlyList<MenuLine>>>? More = null, bool IsHeader = false)
 {
     public static MenuLine Gap { get; } = new((string?)null);
 }
@@ -63,6 +63,7 @@ public sealed class GlassMenu : Panel, IOverlay
                 if (column.Children.Count > 0) column.Children.Add(new Border { Height = 0.5, Background = _dark ? Look.White(0.16) : Look.Separator, Margin = new Thickness(20, 6) });
                 continue;
             }
+            if (line.IsHeader) { column.Children.Add(Ui.Text(line.Text, Style.Footnote, _dark ? Look.White(0.6) : Look.Secondary, Avalonia.Media.FontWeight.SemiBold).Pad(20, 8, 20, 4)); continue; }
             var color = line.Destructive ? Look.Red : label;
             var row = Ui.Row(12, new Panel { Width = 24, Children = { Ui.Icon(line.Checked ? "checkmark" : line.Symbol ?? "", 20, color).Center() } },
                 Ui.Text(line.Text, Style.Body, color, lines: 2).Grow(),
@@ -173,7 +174,7 @@ public sealed class Sheet : Panel, IOverlay
         _motion = new Motion(this, Place);
         Children.Add(_shade);
         Children.Add(_panel);
-        _shade.PointerPressed += (_, e) => { e.Handled = true; Dismiss(); };
+        _shade.PointerPressed += (_, e) => { e.Handled = true; if (content is not IStays { Stays: true }) Dismiss(); };
         handle.PointerPressed += (_, e) => { _dragging = true; _from = e.GetPosition(this).Y; _speed.Start(_from); e.Pointer.Capture(handle); e.Handled = true; };
         handle.PointerMoved += (_, e) =>
         {
@@ -190,7 +191,7 @@ public sealed class Sheet : Panel, IOverlay
     {
         if (!_dragging) return;
         _dragging = false;
-        if (_speed.Value > 700 || _motion.Value < 0.6) Dismiss();
+        if ((_speed.Value > 700 || _motion.Value < 0.6) && _content is not IStays { Stays: true }) Dismiss();
         else _motion.Spring(1, 0.35, 0.86);
     }
 
@@ -283,7 +284,7 @@ public sealed class Speed
 }
 
 /// <summary>A question with a few answers, in a card in the middle.</summary>
-public sealed class Ask : Panel, IOverlay
+public sealed partial class Ask : Panel, IOverlay
 {
     private readonly Border _shade = new() { Background = Brushes.Black, Opacity = 0 };
     private readonly Control _card;
@@ -382,8 +383,9 @@ public class Field : TextBox
                 [!TextPresenter.SelectionStartProperty] = box[!SelectionStartProperty],
                 [!TextPresenter.SelectionEndProperty] = box[!SelectionEndProperty],
                 [!TextPresenter.PasswordCharProperty] = box[!PasswordCharProperty],
+                [!TextPresenter.TextAlignmentProperty] = box[!TextAlignmentProperty],
             };
-            var hint = new TextBlock { Text = box.PlaceholderText, Foreground = Look.Secondary, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, IsVisible = string.IsNullOrEmpty(box.Text) };
+            var hint = new TextBlock { Text = box.PlaceholderText, Foreground = Look.Secondary, TextAlignment = box.TextAlignment, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, IsVisible = string.IsNullOrEmpty(box.Text) };
             box.TextChanged += (_, _) => hint.IsVisible = string.IsNullOrEmpty(box.Text);
             var scroll = new ScrollViewer { Name = "PART_ScrollViewer", HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = presenter };
             scope.Register(presenter.Name, presenter);

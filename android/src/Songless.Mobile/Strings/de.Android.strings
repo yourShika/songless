@@ -5,6 +5,9 @@
 "Couldn't Load This" = "Das ließ sich nicht laden";
 "Create a free app at developer.spotify.com, add http://127.0.0.1:43827/callback as its Redirect URI, and paste its Client ID here." = "Lege auf developer.spotify.com eine kostenlose App an, trage http://127.0.0.1:43827/callback als Redirect URI ein und füge hier ihre Client-ID ein.";
 "Link copied" = "Link kopiert";
+"%@ min" = "%@ Min.";
+"Move" = "Verschieben";
+"This photo can't be read." = "Dieses Foto lässt sich nicht lesen.";
 "Lyrics: %@" = "Songtext: %@";
 "Open the Spotify Dashboard" = "Spotify-Dashboard öffnen";
 "Pin" = "Anheften";

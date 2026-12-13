@@ -44,6 +44,7 @@ public sealed partial class LibraryPage : Page
 
     public LibraryPage()
     {
+        FollowLists();
         void Again() => Reload();
         this.While(() => { Model.SessionChanged += Again; Model.Mixes.Changed += Again; }, () => { Model.SessionChanged -= Again; Model.Mixes.Changed -= Again; });
     }
@@ -66,20 +67,7 @@ public sealed partial class LibraryPage : Page
                 Body.Children.Add(Row(kind.Symbol(), kind.Color(), kind.Name(), () => Model.Open(new LibraryListPage(kind))));
             }
 
-        Body.Children.Add(Parts.SectionHeader(L.T("Songless Playlists")).Pad(0, 26, 0, 6));
-        Body.Children.Add(new RowPress
-        {
-            OnTap = () => Ask.ForText(L.T("New Playlist"), L.T("Playlist Name"), "", L.T("Create"), name => Model.CreateMix(name, [])),
-            Child = Ui.Row(14, new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(8), Background = Look.Fill, Child = Ui.Icon("plus", 22, Look.Accent).Center() }, Ui.Text(L.T("New Playlist"), Style.Title3)).PadX(Ui.Gutter).Frame(height: 64),
-        });
-        foreach (var mix in Model.Mixes.Sorted)
-            Body.Children.Add(new RowPress
-            {
-                OnTap = () => Model.Open(new MixPage(mix.Id).Watched()),
-                Child = Ui.Row(14, MixPage.Cover(mix, 8).Frame(52, 52), Ui.Column(2, Ui.Text(mix.Title),
-                    Ui.Row(5, [.. mix.Services.Select(s => Parts.ServiceMark(s, 13)), Ui.Text(L.F("%lld songs", mix.Tracks.Count), Style.Subheadline, Look.Secondary)])).Grow(),
-                    mix.Pinned is null ? null : Ui.Icon("pin.fill", 13, Look.Secondary), Ui.Icon("chevron.right", 14, Look.Tertiary)).PadX(Ui.Gutter).Frame(height: 64),
-            }.Named(mix.Title));
+        Own();
         Recent();
     }
 

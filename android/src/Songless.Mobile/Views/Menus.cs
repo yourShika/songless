@@ -29,7 +29,7 @@ public static partial class Menus
         {
             lines.Add(new(L.T("Play Next"), "text.line.first.and.arrowtriangle.forward", () => Model.PlayNext(item)));
             lines.Add(new(L.T("Add to Queue"), "text.line.last.and.arrowtriangle.forward", () => Model.AddToQueue(item)));
-            lines.Add(AddTo(item));
+            lines.AddRange(AddTo(item));
             if (Model.CanLike(track))
             {
                 var liked = Model.IsLiked(track);
@@ -47,7 +47,7 @@ public static partial class Menus
             lines.Add(MenuLine.Gap);
             lines.Add(new(L.T("Play Next"), "text.line.first.and.arrowtriangle.forward", () => Model.PlayNext(item)));
             lines.Add(new(L.T("Add to Queue"), "text.line.last.and.arrowtriangle.forward", () => Model.AddToQueue(item)));
-            if (item is not MediaItem.ArtistItem) lines.Add(AddTo(item));
+            if (item is not MediaItem.ArtistItem) lines.AddRange([.. AddTo(item), .. ListLines(item)]);
             if (Model.Provider(item.Provider) is { IsSignedIn: true } provider && provider.Capabilities.HasFlag(ProviderCapabilities.Library))
             {
                 lines.Add(MenuLine.Gap);
@@ -69,22 +69,4 @@ public static partial class Menus
         }
         return lines;
     }
-
-    /// <summary>The listener's own playlists, then those on the services.</summary>
-    private static MenuLine AddTo(MediaItem item) => new(L.T("Add to Playlist"), "text.badge.plus", More: async () =>
-    {
-        var lines = new List<MenuLine>
-        {
-            new(L.T("New Playlist…"), "plus", () => Ask.ForText(L.T("New Playlist"), L.T("Playlist Name"), item is MediaItem.TrackItem ? "" : item.Title, L.T("Create"), async name =>
-            {
-                try { Model.CreateMix(name, (await Model.TracksAsync(item)).Tracks); } catch (Exception e) { Model.Report(e); }
-            })),
-        };
-        if (Model.Mixes.All.Count > 0) lines.Add(MenuLine.Gap);
-        lines.AddRange(Model.Mixes.Sorted.Take(12).Select(mix => new MenuLine(mix.Title, "music.note.list", () => Model.AddToMix(item, mix))));
-        var theirs = await Model.EditablePlaylistsAsync();
-        if (theirs.Count > 0) lines.Add(MenuLine.Gap);
-        lines.AddRange(theirs.Take(25).Select(p => new MenuLine(p.Title, Look.MarkSymbol(p.Provider), () => Model.AddToPlaylist(item, p))));
-        return lines;
-    });
 }
