@@ -39,6 +39,8 @@ public sealed class SpanSlider : Control
 
     /// <summary>Where the colored part starts.</summary>
     public double Origin { get; init; }
+    /// <summary>Its color; null takes the accent.</summary>
+    public IBrush? Ink { get; init; }
     /// <summary>While it moves.</summary>
     public Action<double>? Changed { get; init; }
     /// <summary>The finger let go.</summary>
@@ -50,7 +52,7 @@ public sealed class SpanSlider : Control
         set { _value = Math.Clamp(value, _least, _most); InvalidateVisual(); }
     }
 
-    private const double Knob = 26;
+    private double Knob => Ink is null ? 26 : 16;
 
     private void Go(double x)
     {
@@ -78,8 +80,8 @@ public sealed class SpanSlider : Control
         var y = Bounds.Height / 2;
         double At(double value) => Knob / 2 + (value - _least) / (_most - _least) * (Bounds.Width - Knob);
         var (here, from) = (At(_value), Origin <= _least ? 0 : At(Origin));
-        context.DrawRectangle(Look.FillStrong, null, new RoundedRect(new Rect(0, y - 2, Bounds.Width, 4), 2));
-        context.DrawRectangle(Look.Accent, null, new RoundedRect(new Rect(Math.Min(here, from), y - 2, Math.Abs(here - from), 4), 2));
+        context.DrawRectangle(Ink is null ? Look.FillStrong : Look.White(0.24), null, new RoundedRect(new Rect(0, y - 2, Bounds.Width, 4), 2));
+        context.DrawRectangle(Ink ?? Look.Accent, null, new RoundedRect(new Rect(Math.Min(here, from), y - 2, Math.Abs(here - from), 4), 2));
         context.DrawRectangle(Brushes.White, null, new RoundedRect(new Rect(here - Knob / 2, y - Knob / 2, Knob, Knob), Knob / 2),
             new BoxShadows(new BoxShadow { Blur = 8, OffsetY = 2, Color = Colors.Black.Fade(0.3) }));
     }

@@ -71,6 +71,7 @@ public sealed partial class Shell : Panel
         model.NowPlayingAsked += on => _player.Show(on);
         model.SheetAsked += content => Present(new Sheet(content));
         model.ToastShown += toast => _toasts.Show(toast);
+        FollowHub();
         L.Changed += Rebuild;
         WatchConnection();
     }
@@ -79,7 +80,7 @@ public sealed partial class Shell : Panel
     /// <summary>What the status bar and the gesture bar take.</summary>
     public Thickness Safe => _safe;
     /// <summary>Free space under a page's content: the tab bar and, with a song, the mini player.</summary>
-    public double BottomRoom => _safe.Bottom + 4 + 62 + 12 + (_model.Player.Current is null ? 0 : 56);
+    public double BottomRoom => _safe.Bottom + 4 + 62 + 12 + (_model.Player.Current is null ? 0 : 56) + HubRoom;
     /// <summary>No sheet, menu or player over the pages.</summary>
     public bool IsQuiet => _open.Count == 0 && !_player.IsShown;
     public NavStack Stack => _stacks[_model.Tab];

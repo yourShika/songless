@@ -129,7 +129,7 @@ public sealed partial class QueueView : Panel
             _row = new RowPress
             {
                 OnTap = () => queue._player.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true),
-                Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, Words(entry.Track), handle).Pad(24, 0, 12, 0),
+                Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, Words(entry), handle).Pad(24, 0, 12, 0),
             }.Named(entry.Track.DisplayTitle);
             Children.Add(_bin);
             Children.Add(_row);

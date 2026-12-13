@@ -89,6 +89,13 @@ public sealed partial class HubService
         if (!_watchTimer.IsEnabled && !_watchLost) _watchTimer.Start();
     }
 
+    /// <summary>Where the device's song is now, in seconds.</summary>
+    public double LiveSeconds(RemotePlayback remote)
+    {
+        var at = (_client?.LivePositionMs(remote.State) ?? remote.State.LivePositionMs(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())) / 1000.0;
+        return remote.Track.DurationMs is > 0 and var length ? Math.Min(at, length / 1000.0) : at;
+    }
+
     /// <summary>Whether the device runs this command: nothing else is sent, and no button shows for it.</summary>
     public bool Runs(H.DeviceView device, string kind) => IsOnline(device) && device.Runs(kind);
 
