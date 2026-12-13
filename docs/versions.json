@@ -4038,5 +4038,85 @@
   "kind": "fix",
   "commit": "",
   "text": "A chosen Canvas is no longer lost when another program is holding the file with your choices"
+ },
+ {
+  "app": "ios",
+  "version": "1.156.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Changing one of your Songless playlists no longer loads every playlist and album you keep downloaded again"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.04",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Changing one of your Songless playlists no longer loads every playlist and album you keep downloaded again"
+ },
+ {
+  "app": "ios",
+  "version": "1.156.02",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Numbers and words agree everywhere: 1 Song, 2 Songs, and in Polish 2 utwory, 5 utworów, 22 utwory"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.05",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Numbers and words agree everywhere: 1 Song, 2 Songs, and in Polish 2 utwory, 5 utworów, 22 utwory"
+ },
+ {
+  "app": "ios",
+  "version": "1.156.03",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "One word for one thing in both apps, in German (Song, Songtext, Warteschlange, Konto, Mediathek) and Polish (utwór, serwis, polubione utwory)"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.06",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "One word for one thing in both apps, in German (Song, Songtext, Warteschlange, Konto, Mediathek) and Polish (utwór, serwis, polubione utwory)"
+ },
+ {
+  "app": "ios",
+  "version": "1.156.04",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Polish texts no longer address the listener as a man"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.07",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Polish texts no longer address the listener as a man"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.08",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "The settings pages are called Transitions and Devices & Hub, as on the iPhone"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.09",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Texts that stayed English in German and Polish are translated, such as the mini player's title"
  }
 ]

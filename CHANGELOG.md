@@ -7,6 +7,10 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.156.04** · 2026-12-13 · Fix: Polish texts no longer address the listener as a man
+- **1.156.03** · 2026-12-13 · Fix: One word for one thing in both apps, in German (Song, Songtext, Warteschlange, Konto, Mediathek) and Polish (utwór, serwis, polubione utwory)
+- **1.156.02** · 2026-12-13 · Fix: Numbers and words agree everywhere: 1 Song, 2 Songs, and in Polish 2 utwory, 5 utworów, 22 utwory
+- **1.156.01** · 2026-12-13 · Fix: Changing one of your Songless playlists no longer loads every playlist and album you keep downloaded again
 - **1.156.00** · 2026-12-13 · New: After an interrupted conversion you can check the remaining songs again, or leave that playlist and make a new one
 - **1.155.02** · 2026-12-13 · Fix: A playlist conversion that was interrupted continues without adding songs twice or leaving any out, and only on the account it was started with
 - **1.155.01** · 2026-12-13 · Fix: If the hub's library is lost or reset, your devices fill it again with playlists, plays and transitions
@@ -280,6 +284,12 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.143.09** · 2026-12-13 · Fix: Texts that stayed English in German and Polish are translated, such as the mini player's title
+- **1.143.08** · 2026-12-13 · Fix: The settings pages are called Transitions and Devices & Hub, as on the iPhone
+- **1.143.07** · 2026-12-13 · Fix: Polish texts no longer address the listener as a man
+- **1.143.06** · 2026-12-13 · Fix: One word for one thing in both apps, in German (Song, Songtext, Warteschlange, Konto, Mediathek) and Polish (utwór, serwis, polubione utwory)
+- **1.143.05** · 2026-12-13 · Fix: Numbers and words agree everywhere: 1 Song, 2 Songs, and in Polish 2 utwory, 5 utworów, 22 utwory
+- **1.143.04** · 2026-12-13 · Fix: Changing one of your Songless playlists no longer loads every playlist and album you keep downloaded again
 - **1.143.03** · 2026-12-13 · Fix: A chosen Canvas is no longer lost when another program is holding the file with your choices
 - **1.143.02** · 2026-12-13 · Fix: Artists in the statistics open their page even if the first counted play didn't name it
 - **1.143.01** · 2026-12-13 · Fix: If the hub's library is lost or reset, your devices fill it again with playlists, plays and transitions
