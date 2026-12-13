@@ -28,7 +28,7 @@ Older downloads from YouTube Music are measured one after another in the backgro
 
 **Google says the browser or app may not be secure, or the window stays blank.** Google sometimes refuses sign-ins from a window inside an app. Close it and try again a few minutes later; the refusal is often temporary. You can also use YouTube Music without an account.
 
-**Sign in with a browser cookie.** If Google keeps refusing: in a desktop browser signed in to music.youtube.com, open the developer tools, select any request to `music.youtube.com` in the Network tab and copy the value of its `Cookie` request header. Paste it into Songless and choose **Use Cookie**. The field is in Settings › YouTube Music › **Advanced** on the iPhone, and in Settings › Services under **Sign in with a browser cookie** on Windows.
+**Sign in with a browser cookie.** If Google keeps refusing: in a desktop browser signed in to music.youtube.com, open the developer tools, select any request to `music.youtube.com` in the Network tab and copy the value of its `Cookie` request header. Paste it into Songless and choose **Use Cookie**. The field is in Settings › YouTube Music › **Advanced** on the iPhone, and in Settings › Services › **Advanced** on Windows.
 
 > **Warning:** that Cookie header gives full access to your Google account, not only YouTube Music. Paste it only into Songless, never into a chat, an issue, a log or a website. Songless keeps it in the iPhone's Keychain, or encrypted for your Windows user, and sends it only to YouTube. To make a leaked cookie useless, sign out of Google in that browser, or of all sessions in your Google account's security settings.
 

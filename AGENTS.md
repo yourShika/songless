@@ -118,7 +118,7 @@ Some strings keep an old name because existing installs depend on them. Never re
 - A pairing code works once and for 5 minutes. A pairing link asks before it pairs, shows the certificate's fingerprint, and pins it: a certificate that doesn't match stops there. The iPhone allows plain `http` only to local addresses.
 - The device token is a secret: the hub keeps only its HMAC, the apps keep it with the other sign-ins.
 - What the devices share is the listener's choice per hub (Share Playlists, Plays and More), off for a new pairing. Newest change wins; a deleted playlist is remembered for a month so it doesn't come back. What is shared and stored is listed in [hub/README.md](hub/README.md#what-the-hub-stores) and [docs/privacy.md](docs/privacy.md#the-hub): keep both true.
-- Downloads pass from device to device only encrypted and in the local network, and the hub keeps none. A party's page shows what plays and the wishes, nothing else of the listener's.
+- Downloads pass from device to device only encrypted and in the local network, and the hub keeps none. A party's page shows what plays, the next songs and the wishes, nothing else of the listener's.
 
 ## Rules
 

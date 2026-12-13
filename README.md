@@ -41,8 +41,8 @@ Both apps can do what is listed here, unless it says otherwise.
 - **Links for All Services** shows where else a song, album or playlist is; **Other Versions** finds its live, acoustic and
   remix recordings.
 - **Downloads.** Keep songs, albums and playlists for offline (a Spotify song as its YouTube Music version). Smart
-  Downloads can save the songs you'll probably play next. At home a download comes from your other device when the song is
-  already there.
+  Downloads can save the songs you'll probably play next. With a [hub](hub/README.md), a download at home comes from your
+  other device when the song is already there.
 
 **Playlists**
 
