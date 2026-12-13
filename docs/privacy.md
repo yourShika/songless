@@ -17,24 +17,48 @@ Settings › Backup writes playlists, history, plays and settings into one JSON 
 
 | Who | When | What they get |
 | --- | --- | --- |
-| YouTube Music, Spotify, SoundCloud | when you browse, search or play there, and for a stand-in or a Canvas from YouTube | the request, and your sign-in if you signed in. YouTube's song streams are asked for without your account ([youtube-playback.md](youtube-playback.md)) |
+| YouTube Music, Spotify, SoundCloud | when you browse, search or play there, for a stand-in or a Canvas from YouTube, and for what Songless looks up for you ([below](#what-songless-asks-the-services-for-you)) | the request, and your sign-in if you signed in. YouTube's song streams are asked for without your account ([youtube-playback.md](youtube-playback.md)) |
 | LRCLIB | when a song's service has no lyrics, and when you open Choose Lyrics… | the song's title, artist, album and length, or the words you type there |
 | Apple | when you turn on Translate Lyrics on the iPhone and it needs a language, iOS downloads it | which languages; the lyrics are translated on the iPhone and don't leave it for that |
 | GitHub | to look for a newer version (Windows: Settings › About Songless turns it off) | nothing about you beyond the request |
 | Discord | only after you turn the status on: the iPhone app through Discord's SDK, Windows through the Overtone app on the same PC | the song you play, its cover and the time left |
-| Your own Songless Hub | only after you pair with one | what the device plays and, if you choose to share them, your Songless playlists, plays, Flow transitions, the timing and version you chose for lyrics, and translations made on your iPhone |
+| Your own Songless Hub | only after you pair with one | what the device plays and, with Share Playlists, Plays and More on, what your devices have in common ([below](#the-hub)) |
 
 Each of them sees your network address, as any web service does.
 
+### What Songless asks the services for you
+
+| What | Asks | Turn it off |
+| --- | --- | --- |
+| Your Mix | once a day, the services for songs like a few you know | Settings › Suggestions |
+| Release Radar | once a day, a few artists at a time, the services for the releases of artists you hear and follow | Settings › Suggestions |
+| Linked playlists | the playlist's service for its songs, when you open the playlist, and once a day with Also Check Once a Day | Options… in the playlist's menu, or End the Link |
+| Keep Downloaded | the album's or playlist's service for new songs, when Songless starts or comes back | the album's or playlist's menu |
+| Smart Downloads (off until you turn it on) | the services for the songs you'll probably want to hear, one every few minutes, and for the playlists you chose | Settings › Downloads |
+| Links for All Services, Other Versions, Convert Playlist, Look for Replacements | the other services for the song's title and artist | only when you open them |
+
 ## The hub
 
-The [Songless Hub](../hub/README.md) runs on a computer of yours, or inside Songless for Windows. It passes state and commands between your paired devices. It stores its devices' names and models, a hash of each device's token and, for devices that share them, playlists, plays and transitions, all in its own data folder. It never gets a sign-in. [What the hub stores](../hub/README.md#what-the-hub-stores).
+The [Songless Hub](../hub/README.md) runs on a computer of yours, or inside Songless for Windows. It passes state and commands between your paired devices. It stores its devices' names and models and a hash of each device's token, all in its own data folder. It never gets a sign-in.
+
+Devices with Share Playlists, Plays and More on (Settings › Devices & Hub) have these in common, and the hub stores them too:
+
+- Songless playlists, with the rules of smart ones and the service address of linked ones; folders and pins, with the names of the playlists and albums on your services that are in them
+- plays, and Flow's transitions
+- the songs and artists you don't want suggested, Finds, and Your Mix of the last days
+- for single songs: start and end, tempo, the chosen Canvas, the timing and version of the lyrics, and translations made on your iPhone
+- the equalizer, where Same Equalizer on All Devices is on
+- the beats and silences your devices measured
+
+Downloaded songs can go from one of your devices to another through the hub, only in your own network and only encrypted. The hub passes them on and keeps none. This is on from the start; Get Downloads From Your Devices in Settings › Devices & Hub turns it off, for taking and for giving.
+
+[What the hub stores](../hub/README.md#what-the-hub-stores).
 
 While devices play in sync, the hub keeps their queue in memory only. Each device loads the songs itself; no sound is passed on. As long as one of them is in a Private Session, none of them keeps what they play together.
 
 ## A party
 
-Off until you open one. While it runs, guests in your network can open a page from your PC (or your hub) with the party's code. They see what plays, the next songs and their own wishes, nothing else of your library, devices or accounts. Their searches run through your app. The names they type, their wishes and votes are kept in memory only and are gone when the party ends.
+Off until you open one. While it runs, guests in your network can open a page from your PC (or your hub) with the party's code. They see what plays, the next songs and the guests' wishes, each with the name the guest typed, nothing else of your library, devices or accounts. Their searches run through your app. The covers come straight from the music service, which sees the guest's network address. The names they type, their wishes and votes are kept in memory only and are gone when the party ends.
 
 Windows' local interface for a Stream Deck and OBS is off until you turn it on. It answers programs on the same PC only, each with a key, and sends nothing anywhere; its keys are sealed like the sign-ins: [local-api.md](local-api.md).
 
