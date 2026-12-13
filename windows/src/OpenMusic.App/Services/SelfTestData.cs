@@ -38,13 +38,18 @@ internal static class SelfTestData
                 // "recap [year] [page]": opens the Recap, on a page at once when given.
                 var words = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 int? year = words.Length > 0 && int.TryParse(words[0], out var y) ? y : null;
-                var recap = shell.ShowRecap(year);
+                // "recap 2026-11 [page]" and "recap 2026-11-30 [page]": a month, a week.
+                var recap = words.Length > 0 && RecapSpan.Parse(words[0]) is { Kind: not RecapKind.Year } span ? await shell.ShowRecapAsync(span) : shell.ShowRecap(year);
                 await Task.Delay(300);
                 if (recap is not null && words.Length > 1) recap.Jump(int.Parse(words[1], System.Globalization.CultureInfo.InvariantCulture));
                 return true;
             case "recap-page":
                 await Task.Yield();
                 shell.CurrentRecap?.Jump(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            case "home-recap":
+                // "home-recap 2026-12-07": Home on that day, for its Recap card.
+                Pages.ShelvesPage.TestNow = DateTimeOffset.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
                 return true;
             case "recap-close":
                 shell.CloseRecap();

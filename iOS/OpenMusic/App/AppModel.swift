@@ -29,6 +29,8 @@ enum Route: Hashable {
     case stats
     /// Your Mix, Finds and Release Radar (Home).
     case yourMix, finds, releaseRadar
+    /// A song's other versions, opened from a Songless playlist or not.
+    case versions(Track, mix: UUID?)
 }
 
 enum NowPlayingMode: Hashable {
@@ -192,6 +194,8 @@ final class AppModel {
     let transfer = PlaylistTransfer()
     /// The song for Share as Picture.
     var cardTrack: Track?
+    /// The song, album or playlist whose links for all services show (`ShareLinksHost`).
+    var linksItem: MediaItem?
     /// Bumped when sign-in state changes, so library pages reload.
     var refreshTick = 0
 
@@ -663,6 +667,8 @@ final class AppModel {
         // A playlist file opened in Files or a messenger.
         if url.isFileURL { return transfer.open(url, in: self) }
         if let command, handle(command) { return }
+        // Share Links' songless:// link plays what it's about.
+        if let shared = ShareLinks.play(in: url), let link = ServiceLink.find(in: shared.page) { return play(link: link, words: shared.words) }
         // songless://open?url=<a Spotify, YouTube or SoundCloud link> (a Shortcut in the share sheet can send links here).
         if url.host() == "open", let shared = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
            let link = ServiceLink.find(in: shared) {

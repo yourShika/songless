@@ -938,7 +938,13 @@
     "1 song goes": "1 Song wird entfernt",
     "{0} songs go": "{0} Songs werden entfernt",
     "1 song is replaced": "1 Song wird ersetzt",
-    "{0} songs are replaced": "{0} Songs werden ersetzt"
+    "{0} songs are replaced": "{0} Songs werden ersetzt",
+    "At the start of a week and a month, Home offers the Recap of the last one. You can close it there.": "Zu Beginn einer Woche oder eines Monats zeigt Home den Rückblick auf die Woche oder den Monat davor. Dort kannst du ihn schließen.",
+    "A version's menu can put it in this song's place in “{0}”.": "Im Menü einer Version kannst du sie statt dieses Songs in „{0}“ einsetzen.",
+    "Replace in Playlist": "In Playlist ersetzen",
+    "Saves songs you'll probably want to hear, one every few minutes, and only on a connection that isn't metered. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay.": "Speichert Songs, die du wahrscheinlich hören willst, alle paar Minuten einen und nur über eine Verbindung, die nicht getaktet ist. Ist das Limit erreicht, machen so gespeicherte Songs Platz für andere. Songs, die du selbst lädst, bleiben immer.",
+    "Waits for a connection that isn't metered": "Wartet auf eine Verbindung, die nicht getaktet ist",
+    "Waits until the game is over": "Wartet, bis das Spiel vorbei ist"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1880,6 +1886,12 @@
     "1 song goes": "1 utwór do usunięcia",
     "{0} songs go": "Utwory do usunięcia: {0}",
     "1 song is replaced": "1 utwór do zastąpienia",
-    "{0} songs are replaced": "Utwory do zastąpienia: {0}"
+    "{0} songs are replaced": "Utwory do zastąpienia: {0}",
+    "At the start of a week and a month, Home offers the Recap of the last one. You can close it there.": "Na początku tygodnia lub miesiąca Główna pokazuje podsumowanie poprzedniego. Można je tam zamknąć.",
+    "A version's menu can put it in this song's place in “{0}”.": "W menu wersji możesz wstawić ją do „{0}” zamiast tego utworu.",
+    "Replace in Playlist": "Zastąp na playliście",
+    "Saves songs you'll probably want to hear, one every few minutes, and only on a connection that isn't metered. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay.": "Zapisuje utwory, których prawdopodobnie zechcesz słuchać, po jednym co kilka minut i tylko przez połączenie bez limitu danych. Po osiągnięciu limitu utwory zapisane w ten sposób robią miejsce innym. Utwory pobrane samodzielnie zawsze zostają.",
+    "Waits for a connection that isn't metered": "Czeka na połączenie bez limitu danych",
+    "Waits until the game is over": "Czeka, aż gra się skończy"
   }
 }

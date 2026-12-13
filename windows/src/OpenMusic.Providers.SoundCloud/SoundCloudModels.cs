@@ -60,12 +60,15 @@ internal sealed record SCUser(string Id)
     public int? FollowersCount { get; init; }
     public string? Description { get; init; }
     public string? Permalink { get; init; }
+    /// <summary>Its page on soundcloud.com.</summary>
+    public string? PermalinkUrl { get; init; }
 
     public static SCUser? From(JsonElement e) => e.Id() is { } id
         ? new SCUser(id)
         {
             Kind = e.Str("kind"), Username = e.Str("username"), FullName = e.Str("full_name"), AvatarUrl = e.Str("avatar_url"),
             FollowersCount = e.Int("followers_count"), Description = e.Str("description"), Permalink = e.Str("permalink"),
+            PermalinkUrl = e.Str("permalink_url"),
         }
         : null;
 }
@@ -103,6 +106,7 @@ internal sealed record SCTrack(string Id)
     /// <summary>"2026-03-14T10:00:00Z"; the second is the upload's when the first isn't given.</summary>
     public string? ReleaseDate { get; init; }
     public string? DisplayDate { get; init; }
+    public string? PermalinkUrl { get; init; }
 
     public bool IsStub => Title is null;
 
@@ -118,6 +122,7 @@ internal sealed record SCTrack(string Id)
             PublisherArtist = publisher?.Str("artist"), PublisherAlbum = publisher?.Str("album_title"), PublisherExplicit = publisher?.Bool("explicit"),
             Transcodings = e.Prop("media")?.Prop("transcodings").Lossy(SCTranscoding.From) ?? [],
             TrackAuthorization = e.Str("track_authorization"), ReleaseDate = e.Str("release_date"), DisplayDate = e.Str("display_date"),
+            PermalinkUrl = e.Str("permalink_url"),
         };
     }
 }
@@ -140,6 +145,7 @@ internal sealed record SCPlaylist(string Id)
     public string? ShortDescription { get; init; }
     public string? ReleaseDate { get; init; }
     public string? DisplayDate { get; init; }
+    public string? PermalinkUrl { get; init; }
 
     public static SCPlaylist? From(JsonElement e) => e.Id() is { } id
         ? new SCPlaylist(id)
@@ -149,6 +155,7 @@ internal sealed record SCPlaylist(string Id)
             TrackCount = e.Int("track_count"), Tracks = e.Prop("tracks") is { } t ? ((JsonElement?)t).Lossy(SCTrack.From) : null,
             IsAlbum = e.Bool("is_album"), SetType = e.Str("set_type"), Description = e.Str("description"),
             ShortDescription = e.Str("short_description"), ReleaseDate = e.Str("release_date"), DisplayDate = e.Str("display_date"),
+            PermalinkUrl = e.Str("permalink_url"),
         }
         : null;
 }

@@ -138,6 +138,9 @@ public static class PlaylistTransfer
     /// memory).</summary>
     private static ConvertMemory Memory => _memory ??= new(S.IsDemo ? null : Path.Combine(AppServices.DataDirectory, "convert-choices.json"), LogLine);
     private static ConvertMemory? _memory;
+
+    /// <summary>The song chosen by hand for <paramref name="song"/> on a service, in an earlier conversion.</summary>
+    internal static Track? Choice(Track song, ProviderId service) => Memory.Choice(song, service)?.Track;
     internal static ConvertJobs Jobs => _jobs ??= new(S.IsDemo ? null : Path.Combine(AppServices.DataDirectory, "convert-pending.json"), LogLine);
     private static ConvertJobs? _jobs;
 

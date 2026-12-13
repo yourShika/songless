@@ -229,5 +229,12 @@ public static class ServiceLinks
     public static ServiceLinkStore<Artist> Artists => _artists ??= new(File("artistLinks.v1.json"), OpenMusicJsonContext.Default.Artist);
     public static ServiceLinkStore<Album> Albums => _albums ??= new(File("albumLinks.v1.json"), OpenMusicJsonContext.Default.Album);
 
+    private static ServiceLinkStore<Track>? _songs;
+    private static ServiceLinkStore<Album>? _shareAlbums;
+
+    /// <summary>Share Links' finds (score 100: sure). Its albums have their own file: the album page asks more exactly.</summary>
+    public static ServiceLinkStore<Track> Songs => _songs ??= new(File("songLinks.v1.json"), OpenMusicJsonContext.Default.Track);
+    public static ServiceLinkStore<Album> ShareAlbums => _shareAlbums ??= new(File("shareAlbumLinks.v1.json"), OpenMusicJsonContext.Default.Album);
+
     private static string? File(string name) => App.Services.IsDemo ? null : Path.Combine(AppServices.DataDirectory, name);
 }

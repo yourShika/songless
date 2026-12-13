@@ -63,6 +63,7 @@ public static class PaletteItems
         Page("History", "\uE81C", "history", "history"),
         Page("Stats", "\uE9D2", "stats"),
         Page("Downloads", "\uE896", "downloads"),
+        new(T("Smart Downloads"), T("Downloads"), T("Settings"), "\uE945", () => Shell.Navigate("settings", "downloads")) { Also = "Smart Downloads", Bonus = 4 },
         Page("Liked Songs", "\uEB51", "liked"),
         Page("Songs", "\uEC4F", "songs"),
         Page("Albums", "\uE93C", "albums"),
@@ -102,6 +103,12 @@ public static class PaletteItems
             yield return Act("Share as Picture…", "\uE91B", () => _ = Controls.NowPlayingCardDialog.ShowAsync(song)) with { Detail = song.DisplayTitle };
         }
         if (S.Suggestions.CanContinue) yield return Act("Continue Listening", "\uE768", () => S.Suggestions.ContinueNewest());
+        foreach (var kind in new[] { OpenMusic.Core.Library.RecapKind.Week, OpenMusic.Core.Library.RecapKind.Month })
+        {
+            if (OpenMusic.Core.Library.RecapSpan.Past(kind, S.PlayLog.Plays, DateTimeOffset.Now, limit: 1) is not [var span]) continue;
+            var title = Controls.RecapText.Title(span);
+            yield return new PaletteItem(Strings.F("Recap {0}", title), "", T("Command"), "\uE735", () => _ = Shell.ShowRecapAsync(span)) { Also = "recap", Bonus = 4 };
+        }
         yield return Act("Import Playlist File…", "\uE8B5", () => _ = PlaylistTransfer.ImportAsync());
         yield return Act("Playlist from Text or Picture…", "\uE8C8", () => _ = SongListImport.ShowAsync());
         yield return Act("Import Listening History…", "\uE8B5", () => _ = HistoryImport.ShowAsync());

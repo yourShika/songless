@@ -125,7 +125,7 @@ private struct HeroRow: View {
 /// Shelves stacked in a scrolling page.
 struct ShelfStack: View {
     let shelves: [Shelf]
-    /// Home: Continue Listening, Your Mix and the like above the shelves.
+    /// Home's own things above the shelves: the Recap (`HomeStats`), Continue Listening, Your Mix and the like.
     var isHome = false
     @Environment(AppModel.self) private var model
     @State private var scrolled: CGFloat = 0
@@ -133,7 +133,10 @@ struct ShelfStack: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 30) {
-                if isHome { HomeSuggestions() }
+                if isHome {
+                    HomeStats()
+                    HomeSuggestions()
+                }
                 ForEach(shelves) { ShelfView(shelf: $0) }
             }
             .padding(.top, 8)

@@ -853,6 +853,7 @@ public sealed partial class ShellPage : Page
             "smart" => (typeof(SmartPage), parameter),
             "floworder" => (typeof(FlowOrderPage), parameter),
             "tidy" => (typeof(TidyPage), parameter),
+            "versions" => (typeof(VersionsPage), parameter),
             _ when tag.StartsWith("playlist:", StringComparison.Ordinal) => (typeof(PlaylistPage), tag["playlist:".Length..]),
             _ when tag.StartsWith("album:", StringComparison.Ordinal) => (typeof(AlbumPage), tag["album:".Length..]), // pinned
             _ => (typeof(ShelvesPage), ShelvesPage.Home),

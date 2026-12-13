@@ -32,6 +32,12 @@ public static partial class MediaMenus
         var saved = playable.Where(center.IsDownloaded).ToList();
         if (saved.Count < playable.Count)
             yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => center.Download(playable, what));
+        if (saved.Where(center.Smart.IsSmart).ToList() is { Count: > 0 } smart)
+            yield return Item(T("Keep Download"), DownloadGlyph, "MenuKeepDownload", () =>
+            {
+                center.Smart.Keep(smart);
+                Shell.ShowNotice(Strings.F("“{0}” stays downloaded", smart.Count == 1 ? smart[0].DisplayTitle : Strings.F("{0} songs", smart.Count)), InfoBarSeverity.Informational);
+            });
         if (saved.Count > 0)
             yield return Item(T("Remove Download"), RemoveDownloadGlyph, "MenuRemoveDownload", () =>
             {

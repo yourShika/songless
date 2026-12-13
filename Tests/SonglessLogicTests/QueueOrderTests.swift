@@ -44,6 +44,11 @@ import Testing
         // A song queued before the shuffle and heard already isn't played again.
         ("0 q1 2 1", "0", "0 1 q1 2", "0 q1 1 2"),
         ("q1 0 2 1", "0", "0 1 q1 2", "q1 0 1 2"),
+        // One that still waits is never left behind: its place has passed, so it comes next.
+        ("4 5 q1 1 3 2", "4", "1 2 q1 3 4 5", "1 2 3 4 q1 5"),
+        ("4 q2 5 q1 1 3 2", "4", "1 2 q1 3 4 5", "1 2 3 4 q2 q1 5"),
+        // Its place is still to come: it waits there.
+        ("2 4 q1 1 3", "2", "1 2 3 q1 4", "1 2 3 q1 4"),
     ] as [(String, String, String, String)])
     func goesBackToTheOrderFromBefore(queue: String, current: String, ranks: String, expected: String) {
         #expect(unshuffled(queue, current: current, ranks: ranks) == expected)

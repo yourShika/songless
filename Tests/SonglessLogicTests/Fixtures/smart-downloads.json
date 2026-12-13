@@ -1,0 +1,759 @@
+{
+ "sources": [
+  {
+   "saved": null,
+   "read": [
+    "next",
+    "played",
+    "liked",
+    "playlists"
+   ]
+  },
+  {
+   "saved": [
+    "liked",
+    "next",
+    "radio",
+    "liked"
+   ],
+   "read": [
+    "next",
+    "liked"
+   ]
+  },
+  {
+   "saved": [],
+   "read": []
+  }
+ ],
+ "limits": [
+  {
+   "saved": null,
+   "limit": 2
+  },
+  {
+   "saved": 5,
+   "limit": 5
+  },
+  {
+   "saved": 3,
+   "limit": 2
+  },
+  {
+   "saved": 50,
+   "limit": 50
+  }
+ ],
+ "heard": [
+  {
+   "name": "a play counts half after 30 days, and one play isn't enough",
+   "now": 1800000000,
+   "limit": 150,
+   "plays": [
+    [
+     "old",
+     1794816000
+    ],
+    [
+     "old",
+     1794729600
+    ],
+    [
+     "old",
+     1794643200
+    ],
+    [
+     "new",
+     1799913600
+    ],
+    [
+     "new",
+     1799827200
+    ],
+    [
+     "once",
+     1799999900
+    ],
+    [
+     "ancient",
+     1782720000
+    ],
+    [
+     "ancient",
+     1782633600
+    ]
+   ],
+   "heard": [
+    "new",
+    "old"
+   ]
+  },
+  {
+   "name": "the same score by id, and at most as many as asked for",
+   "now": 1800000000,
+   "limit": 2,
+   "plays": [
+    [
+     "b",
+     1800000000
+    ],
+    [
+     "b",
+     1800000000
+    ],
+    [
+     "a",
+     1800000000
+    ],
+    [
+     "a",
+     1800000000
+    ],
+    [
+     "c",
+     1800000000
+    ],
+    [
+     "c",
+     1800000000
+    ]
+   ],
+   "heard": [
+    "a",
+    "b"
+   ]
+  }
+ ],
+ "playlists": [
+  {
+   "name": "played, liked and newest take turns",
+   "songs": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+   ],
+   "heard": [
+    "2",
+    "9",
+    "1"
+   ],
+   "liked": [
+    "3",
+    "1"
+   ],
+   "limit": 100,
+   "order": [
+    "2",
+    "3",
+    "5",
+    "1",
+    "4"
+   ]
+  },
+  {
+   "name": "a long one is cut",
+   "songs": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+   ],
+   "heard": [],
+   "liked": [],
+   "limit": 2,
+   "order": [
+    "5",
+    "4"
+   ]
+  }
+ ],
+ "turns": [
+  {
+   "lists": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     "a",
+     "d"
+    ],
+    []
+   ],
+   "order": [
+    "a",
+    "b",
+    "d",
+    "c"
+   ]
+  },
+  {
+   "lists": [],
+   "order": []
+  }
+ ],
+ "estimates": [
+  {
+   "seconds": 200,
+   "bytes": 3300000
+  },
+  {
+   "seconds": null,
+   "bytes": 3960000
+  }
+ ],
+ "plans": [
+  {
+   "name": "the first wanted song that isn't here",
+   "order": [
+    [
+     "a",
+     4000000
+    ],
+    [
+     "m",
+     4000000
+    ],
+    [
+     "b",
+     4000000
+    ],
+    [
+     "c",
+     4000000
+    ]
+   ],
+   "smart": [
+    [
+     "a",
+     4000000
+    ]
+   ],
+   "manual": [
+    "m"
+   ],
+   "held": [],
+   "limit": 1000000000,
+   "free": 50000000000,
+   "load": "b",
+   "remove": [],
+   "full": false
+  },
+  {
+   "name": "everything is here: nothing goes while there is room",
+   "order": [
+    [
+     "a",
+     4000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     4000000
+    ],
+    [
+     "a",
+     4000000
+    ]
+   ],
+   "manual": [],
+   "held": [],
+   "limit": 1000000000,
+   "free": 50000000000,
+   "load": null,
+   "remove": [],
+   "full": false
+  },
+  {
+   "name": "full: the oldest unwanted song goes first",
+   "order": [
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "y",
+     40000000
+    ],
+    [
+     "a",
+     20000000
+    ]
+   ],
+   "manual": [],
+   "held": [],
+   "limit": 100000000,
+   "free": 50000000000,
+   "load": "b",
+   "remove": [
+    "x"
+   ],
+   "full": true
+  },
+  {
+   "name": "a song that plays stays",
+   "order": [
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "y",
+     40000000
+    ]
+   ],
+   "manual": [],
+   "held": [
+    "x"
+   ],
+   "limit": 100000000,
+   "free": 50000000000,
+   "load": "b",
+   "remove": [
+    "y"
+   ],
+   "full": true
+  },
+  {
+   "name": "nothing can go: the new one waits, and nothing is removed for it",
+   "order": [
+    [
+     "b",
+     60000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     30000000
+    ],
+    [
+     "y",
+     20000000
+    ]
+   ],
+   "manual": [],
+   "held": [
+    "x"
+   ],
+   "limit": 80000000,
+   "free": 50000000000,
+   "load": null,
+   "remove": [],
+   "full": false
+  },
+  {
+   "name": "then the least wanted",
+   "order": [
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ],
+    [
+     "c",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "b",
+     40000000
+    ],
+    [
+     "c",
+     40000000
+    ]
+   ],
+   "manual": [],
+   "held": [],
+   "limit": 100000000,
+   "free": 50000000000,
+   "load": "a",
+   "remove": [
+    "c"
+   ],
+   "full": true
+  },
+  {
+   "name": "a smaller limit: only as much goes as has to",
+   "order": [
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "y",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "manual": [],
+   "held": [],
+   "limit": 120000000,
+   "free": 50000000000,
+   "load": null,
+   "remove": [
+    "x"
+   ],
+   "full": false
+  },
+  {
+   "name": "little is free on the disk: nothing new, and some goes",
+   "order": [
+    [
+     "a",
+     40000000
+    ],
+    [
+     "n",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ]
+   ],
+   "manual": [],
+   "held": [],
+   "limit": 1000000000,
+   "free": 1990000000,
+   "load": null,
+   "remove": [
+    "x"
+   ],
+   "full": false,
+   "noSpace": true
+  },
+  {
+   "name": "one that doesn't fit is skipped for the next",
+   "order": [
+    [
+     "long",
+     90000000
+    ],
+    [
+     "a",
+     10000000
+    ]
+   ],
+   "smart": [],
+   "manual": [],
+   "held": [],
+   "limit": 100000000,
+   "free": 50000000000,
+   "load": "a",
+   "remove": [],
+   "full": false
+  },
+  {
+   "name": "no lists yet: the limit still holds, the oldest go",
+   "order": [],
+   "smart": [
+    [
+     "x",
+     60000000
+    ],
+    [
+     "y",
+     60000000
+    ]
+   ],
+   "manual": [],
+   "held": [],
+   "limit": 100000000,
+   "free": 50000000000,
+   "load": null,
+   "remove": [
+    "x"
+   ],
+   "full": false
+  },
+  {
+   "name": "the disk is nearly full: nothing can be saved, and that is why",
+   "order": [
+    [
+     "a",
+     4000000
+    ]
+   ],
+   "smart": [],
+   "manual": [],
+   "held": [],
+   "limit": 2000000000,
+   "free": 1500000000,
+   "load": null,
+   "remove": [],
+   "full": false,
+   "noSpace": true
+  },
+  {
+   "name": "nearly full, but everything wanted is here",
+   "order": [
+    [
+     "a",
+     4000000
+    ],
+    [
+     "m",
+     4000000
+    ]
+   ],
+   "smart": [
+    [
+     "a",
+     4000000
+    ]
+   ],
+   "manual": [
+    "m"
+   ],
+   "held": [],
+   "limit": 2000000000,
+   "free": 2100000000,
+   "load": null,
+   "remove": [],
+   "full": false
+  }
+ ],
+ "battery": [
+  {
+   "level": 0.9,
+   "charging": false,
+   "saving": false,
+   "allows": true
+  },
+  {
+   "level": 0.2,
+   "charging": false,
+   "saving": false,
+   "allows": false
+  },
+  {
+   "level": 0.2,
+   "charging": true,
+   "saving": true,
+   "allows": true
+  },
+  {
+   "level": 0.9,
+   "charging": false,
+   "saving": true,
+   "allows": false
+  },
+  {
+   "level": null,
+   "charging": false,
+   "saving": false,
+   "allows": true
+  }
+ ],
+ "record": {
+  "file": "{\"songs\":[\"a\",\"b\"],\"declined\":[\"z\"],\"failed\":{\"f\":1800000100},\"startedAt\":1800000000,\"restUntil\":1800000500,\"later\":1}",
+  "songs": [
+   "a",
+   "b"
+  ],
+  "leftOut": [
+   "z",
+   "f"
+  ],
+  "now": 1800000000,
+  "next": 1800000500,
+  "nextFull": 1800000900
+ },
+ "surplus": [
+  {
+   "name": "within the limit: nothing goes",
+   "order": [
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "held": [],
+   "limit": 120000000,
+   "free": 50000000000,
+   "remove": []
+  },
+  {
+   "name": "a smaller limit: the unwanted song, then the least wanted",
+   "order": [
+    [
+     "n",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "held": [],
+   "limit": 50000000,
+   "free": 50000000000,
+   "remove": [
+    "x",
+    "b"
+   ]
+  },
+  {
+   "name": "the disk fills up: only as much goes as has to",
+   "order": [
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "held": [],
+   "limit": 1000000000,
+   "free": 1970000000,
+   "remove": [
+    "x"
+   ]
+  },
+  {
+   "name": "a song that plays stays",
+   "order": [],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "held": [
+    "x"
+   ],
+   "limit": 0,
+   "free": 50000000000,
+   "remove": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "name": "only songs that play are left",
+   "order": [],
+   "smart": [
+    [
+     "x",
+     40000000
+    ]
+   ],
+   "held": [
+    "x"
+   ],
+   "limit": 10000000,
+   "free": 50000000000,
+   "remove": []
+  }
+ ]
+}

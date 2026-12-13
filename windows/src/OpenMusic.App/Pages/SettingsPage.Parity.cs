@@ -109,7 +109,14 @@ public sealed partial class SettingsPage
             T("Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved."),
             Toggle(center.DownloadLiked, on => center.DownloadLiked = on, "DownloadLikedSwitch")));
         var store = center.Store;
-        Body.Children.Add(Card("\uE8B7", T("Storage Used"), $"{DownloadCenter.FormatBytes(store.TotalBytes)} · {F("{0} songs", store.Count)}",
+        var stored = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
+        Button? removeAll = null;
+        Body.Children.Add(SmartDownloadsSection(() =>
+        {
+            stored.Text = $"{DownloadCenter.FormatBytes(store.TotalBytes)} · {F("{0} songs", store.Count)}";
+            if (removeAll is not null) removeAll.IsEnabled = store.Count > 0 || center.Pending.Count > 0;
+        }));
+        Body.Children.Add(Card("\uE8B7", T("Storage Used"), stored,
             Plain(T("Show Downloads"), "SettingsShowDownloads", () =>
             {
                 ShellPage.Current.Navigate("downloads");
@@ -137,7 +144,7 @@ public sealed partial class SettingsPage
                 Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 0),
             });
         }
-        var removeAll = Plain(T("Remove All Downloads"), "SettingsRemoveAllDownloads", async () =>
+        removeAll = Plain(T("Remove All Downloads"), "SettingsRemoveAllDownloads", async () =>
         {
             var dialog = new ContentDialog
             {
@@ -279,6 +286,11 @@ public sealed partial class SettingsPage
             ReleaseRadar = v.ReleaseRadar,
             ReleaseNotices = v.ReleaseNotices,
             DownloadLiked = v.DownloadLiked,
+            HomeStats = v.HomeStats,
+            SmartDownloads = v.SmartDownloads,
+            SmartLimit = DownloadCenter.Shared.Smart.Limit,
+            SmartSources = [.. DownloadCenter.Shared.Smart.Sources],
+            SmartPlaylists = [.. v.SmartPlaylists],
             Kept = [.. v.KeptCollections],
             Language = v.Language,
             HistoryForgetting = v.HistoryForgetting,
@@ -318,12 +330,14 @@ public sealed partial class SettingsPage
         v.ReleaseRadar = state.ReleaseRadar;
         v.ReleaseNotices = state.ReleaseNotices;
         v.Language = state.Language;
+        v.HomeStats = state.HomeStats;
         v.BackupCarried = state.Carried.Select(p => (p.Key, Value: CarriedElement(p.Value)))
             .Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!.Value, StringComparer.Ordinal);
         // Flow, the equalizer and History's forgetting were changed in place.
         CanvasVideos.TakeBackupChoices(state.CanvasChoices);
         DownloadCenter.Shared.DownloadLiked = state.DownloadLiked;
         DownloadCenter.Shared.RestoreKept(state.Kept);
+        DownloadCenter.Shared.Smart.Restore(state.SmartDownloads, state.SmartLimit, state.SmartSources, state.SmartPlaylists);
         S.Mixes.MergeRemoved(state.RemovedMixes);
         S.Settings.Save(); // the player's crossfade, the engine's style and speakers, the equalizer, Canvas, the tint
         v.Flow.Changed?.Invoke();

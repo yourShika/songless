@@ -1,0 +1,67 @@
+{
+  "about": "Other Versions: which hits are versions of the song, and in which group. SongVersionsTests.swift and SongVersionsTests.cs read the same cases. A song is [id, title, artists, seconds]; each list of hits is one service's.",
+  "cases": [
+    {
+      "name": "each into its group, the song itself and others left out",
+      "song": ["s", "Blinding Lights", "The Weeknd", 200],
+      "hits": [[
+        ["1", "Blinding Lights", "The Weeknd", 200],
+        ["2", "Blinding Lights (Chromatics Remix)", "The Weeknd, Chromatics", 250],
+        ["3", "Blinding Lights (Live)", "The Weeknd", 230],
+        ["4", "Blinding Lights - Acoustic Version", "The Weeknd", 190],
+        ["5", "Blinding Lights (Sped Up)", "The Weeknd", 160],
+        ["6", "Blinding Lights (Slowed + Reverb)", "The Weeknd", 260],
+        ["7", "Blinding Lights (Instrumental)", "The Weeknd", 200],
+        ["8", "Save Your Tears", "The Weeknd", 215],
+        ["9", "Blinding Lights - Radio Edit", "The Weeknd", 180]
+      ]],
+      "groups": { "remix": ["2"], "live": ["3"], "acoustic": ["4"], "speed": ["5", "6"], "instrumental": ["7"], "other": ["9"] }
+    },
+    {
+      "name": "the artist is in the title or uploads it, else it is another song",
+      "song": ["s", "Hallelujah", "Leonard Cohen", 280],
+      "hits": [[
+        ["1", "Leonard Cohen - Hallelujah (Cover)", "Some Singer", 300],
+        ["2", "Hallelujah (Leonard Cohen Cover)", "Other Singer", 290],
+        ["3", "Hallelujah (Live)", "Somebody Else", 310],
+        ["4", "Hallelujah (Live in London)", "LeonardCohenVEVO", 400]
+      ]],
+      "groups": { "live": ["4"], "cover": ["1", "2"] }
+    },
+    {
+      "name": "from a live take: the plain song is a version, the same take isn't",
+      "song": ["s", "Creep (Live at Glastonbury)", "Radiohead", 260],
+      "hits": [[
+        ["1", "Creep", "Radiohead", 238],
+        ["2", "Creep (Live at Glastonbury)", "Radiohead", 261],
+        ["3", "Creep (Live in Praha)", "Radiohead", 250],
+        ["4", "Creep (2008 Remaster)", "Radiohead", 239]
+      ]],
+      "groups": { "original": ["1", "4"], "live": ["3"] }
+    },
+    {
+      "name": "found on two services: once, the services by turns",
+      "song": ["s", "One More Time", "Daft Punk", 320],
+      "hits": [
+        [["1", "One More Time (Club Remix)", "Daft Punk", 400], ["2", "One More Time (Live)", "Daft Punk", 330]],
+        [["3", "One more time [Club Remix]", "Daft Punk", 402], ["4", "One More Time (Other Remix)", "Daft Punk", 300], ["5", "One More Time (Club Remix)", "Daft Punk", 250]]
+      ],
+      "groups": { "remix": ["1", "4", "5"], "live": ["2"] }
+    },
+    {
+      "name": "a cover that is live or sped up is a cover, a sped up remix a remix",
+      "song": ["s", "Zombie", "The Cranberries", 306],
+      "hits": [[
+        ["1", "Zombie (The Cranberries cover) (Live)", "Band", 300],
+        ["2", "The Cranberries - Zombie (Remix) sped up", "dj", 200]
+      ]],
+      "groups": { "remix": ["2"], "cover": ["1"] }
+    },
+    { "name": "nothing found", "song": ["s", "X", "Y", 100], "hits": [[], []], "groups": {} }
+  ],
+  "queries": [
+    { "song": ["s", "Daft Punk - Get Lucky (Official Video)", "Daft Punk", 1], "more": null, "query": "get lucky daft punk" },
+    { "song": ["s", "Creep (Live at Glastonbury)", "Radiohead", 1], "more": "acoustic", "query": "creep radiohead acoustic" },
+    { "song": ["s", "Creep", "Radiohead", 1], "more": "speed", "query": "creep radiohead sped up" }
+  ]
+}

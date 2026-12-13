@@ -360,10 +360,11 @@ struct TrackMenu: View {
         }
         Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
         Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
+        VersionsMenuItems(track: track)
         if model.isPlayingHere(track) {
             Button("Stream Info", systemImage: "info.circle") { model.isStreamInfoPresented = true }
         }
-        ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine))
+        ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine), item: .track(track))
         Button("Share as Picture…", systemImage: "photo") { model.cardTrack = track }
         BlockButton(what: .song(track))
     }
@@ -373,6 +374,8 @@ struct TrackMenu: View {
 struct ShareItems: View {
     let url: URL?
     let title: String
+    /// A song, an album or a playlist with its links for all services.
+    var item: MediaItem?
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -382,6 +385,18 @@ struct ShareItems: View {
             ShareLink(item: url, subject: Text(title), preview: SharePreview(title)) {
                 Label("Share…", systemImage: "square.and.arrow.up")
             }
+        }
+        if let item, hasLinks(item) {
+            Button("Links for All Services…", systemImage: "link.badge.plus") { model.linksItem = item }
+        }
+    }
+
+    /// A playlist without a page (Liked Songs) has none to share.
+    private func hasLinks(_ item: MediaItem) -> Bool {
+        switch item {
+        case .track, .album: true
+        case .playlist: url != nil
+        case .artist: false
         }
     }
 }
@@ -419,7 +434,7 @@ struct ItemMenu: View {
                     Button(saveTitle, systemImage: "plus") { model.setSaved(item, saved: true) }
                 }
             }
-            ShareItems(url: item.webURL, title: item.title)
+            ShareItems(url: item.webURL, title: item.title, item: item)
             if case .artist(let artist) = item, !artist.name.isEmpty { BlockButton(what: .artist(artist.name)) }
         }
     }
@@ -508,6 +523,7 @@ extension View {
             case .yourMix: YourMixPage()
             case .finds: FindsPage()
             case .releaseRadar: ReleaseRadarPage()
+            case .versions(let song, let mix): VersionsPage(song: song, mixID: mix)
             }
         }
     }

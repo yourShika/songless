@@ -14,6 +14,14 @@ public sealed partial class ShellPage
 
     public RecapView? CurrentRecap => _recap;
 
+    /// <summary>Opens the Recap of a week, a month or a year, worked out off the UI thread first.</summary>
+    public async Task<RecapView?> ShowRecapAsync(RecapSpan span)
+    {
+        var imports = App.Services.PlayImports;
+        IReadOnlyList<PlayLog.Play> plays = imports.IsEmpty ? [.. App.Services.PlayLog.Plays] : (await imports.JoinedAsync()).Plays;
+        return Open(await Task.Run(() => new RecapNumbers(span, plays)));
+    }
+
     /// <summary>Opens the Recap of <paramref name="year"/> (the newest year with enough plays when null).</summary>
     public RecapView? ShowRecap(int? year = null)
     {
@@ -26,9 +34,13 @@ public sealed partial class ShellPage
         }
         var plays = imports.Counted ?? App.Services.PlayLog.Plays;
         var y = year ?? ListeningStats.RecapYears(plays).FirstOrDefault();
-        if (y == 0) return null;
+        return y == 0 ? null : Open(new RecapNumbers(RecapSpan.Year(y), plays));
+    }
+
+    private RecapView Open(RecapNumbers numbers)
+    {
         CloseRecap();
-        var recap = new RecapView(y, ListeningStats.Year(y, plays));
+        var recap = new RecapView(numbers);
         Grid.SetRow(recap, 1);
         Grid.SetRowSpan(recap, 2);
         recap.Closed += () =>

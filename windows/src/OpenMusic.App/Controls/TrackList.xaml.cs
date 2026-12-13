@@ -77,6 +77,9 @@ public sealed partial class TrackList : UserControl
     /// rows (the selection, or the row the menu is for). Delete runs it too.</summary>
     internal (string Label, Action<IReadOnlyList<TrackRow>> Run)? RemoveRows { get; set; }
 
+    /// <summary>Puts one row's song in another's place (Other Versions), first in its menu after the playing ones.</summary>
+    internal (string Label, Action<TrackRow> Run)? ReplaceRow { get; set; }
+
     /// <summary>The list's own scroller came near its end (load the next page).</summary>
     public event Action? NearEnd;
 
@@ -338,6 +341,14 @@ public sealed partial class TrackList : UserControl
                 var (tracks, index) = Source(row);
                 return (tracks, index, Context);
             }, Playlist, Removed, Mix, PlayWhole is null ? null : () => PlayFromRow(row));
+        if (ReplaceRow is { } replace && !many)
+            menu.Opening += (_, _) =>
+            {
+                var item = new MenuFlyoutItem { Text = replace.Label, Icon = new FontIcon { Glyph = "\uE8AB" } };
+                AutomationProperties.SetAutomationId(item, "MenuReplace");
+                item.Click += (_, _) => replace.Run(row);
+                menu.Items.Insert(Math.Min(1, menu.Items.Count), item);
+            };
         if (RemoveRows is { } remove)
         {
             // After the menu filled itself (its handler was added first).

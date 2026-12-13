@@ -52,7 +52,7 @@ public sealed partial class DownloadCenter
         if (_queueFile is not { } file) return;
         _queueSave?.Stop();
         var pause = _savedPause = PausedUntil;
-        List<Track> songs = [.. _queue.Running.Select(j => j.Track), .. _queue.Waiting.Select(j => j.Track)];
+        List<Track> songs = [.. _queue.Running.Concat(_queue.Waiting).Where(j => !j.Smart).Select(j => j.Track)];
         _queueWrite = _queueWrite.ContinueWith(_ =>
         {
             try

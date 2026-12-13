@@ -281,7 +281,7 @@ extension AppModel {
     }
 
     /// The service's playlists in the listener's library, kept like a page.
-    private func libraryPlaylists(_ provider: any MusicProvider) async -> [Playlist] {
+    func libraryPlaylists(_ provider: any MusicProvider) async -> [Playlist] {
         let found: [Playlist]? = try? await cached("library:names:\(provider.id.rawValue)") {
             var found: [Playlist] = []
             var continuation: String?

@@ -10,6 +10,10 @@ internal static class SCMap
 {
     /// <summary>Track.Extra key for the track's policy; "SNIP" is a 30-second Go+ preview.</summary>
     public const string PolicyKey = "policy";
+    /// <summary>The item's page, for Copy Link (<see cref="OpenMusic.Core.Support.WebLinks"/>).</summary>
+    public const string PageKey = "webURL";
+
+    private static Dictionary<string, string> Extra(string? page) => page is null ? [] : new() { [PageKey] = page };
 
     public static Track? Track(SCTrack t)
     {
@@ -23,6 +27,7 @@ internal static class SCMap
         if (uploader is not null) artists.Add(uploader);
         var extra = new Dictionary<string, string>();
         if (t.Policy is { } policy) extra[PolicyKey] = policy;
+        if (t.PermalinkUrl is { } page) extra[PageKey] = page;
         // A preview plays 30 s; the listing shows the song's own length (a stand-in plays all of it).
         var ms = t.FullDuration ?? t.Duration;
         return new Track
@@ -38,6 +43,7 @@ internal static class SCMap
     {
         ProviderID = u.Id, Provider = ProviderId.SoundCloud, Name = u.Username ?? "SoundCloud", Artwork = Artwork(u.AvatarUrl),
         Subtitle = u.FollowersCount is { } n ? n == 1 ? "1 follower" : $"{Compact(n)} followers" : null,
+        Extra = Extra(u.PermalinkUrl),
     };
 
     public static Playlist Playlist(SCPlaylist p) => new()
@@ -45,7 +51,7 @@ internal static class SCMap
         ProviderID = p.Id, Provider = ProviderId.SoundCloud, Title = p.Title ?? p.ShortTitle ?? "Playlist",
         Owner = p.User?.Username ?? (p.Kind == "system-playlist" ? "SoundCloud" : null), Artwork = PlaylistArtwork(p),
         TrackCount = p.TrackCount ?? p.Tracks?.Count, Summary = (p.Description ?? p.ShortDescription) is { Length: > 0 } d ? d : null,
-        IsEditable = false,
+        IsEditable = false, Extra = Extra(p.PermalinkUrl),
     };
 
     public static Album Album(SCPlaylist p) => new()
@@ -54,6 +60,7 @@ internal static class SCMap
         Artists = p.User is { } u ? [new ArtistRef(u.Id, u.Username ?? "SoundCloud")] : [],
         Year = Year(p.ReleaseDate ?? p.DisplayDate), Artwork = PlaylistArtwork(p), TrackCount = p.TrackCount,
         Kind = p.SetType switch { "ep" => AlbumKind.Ep, "single" => AlbumKind.Single, "compilation" => AlbumKind.Compilation, _ => AlbumKind.Album },
+        Extra = Extra(p.PermalinkUrl),
     };
 
     /// <summary>An album (or EP, single) shows as an album; any other set as a playlist.</summary>

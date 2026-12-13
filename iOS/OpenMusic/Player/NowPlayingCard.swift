@@ -176,5 +176,5 @@ private struct NowPlayingCardHost: ViewModifier {
 }
 
 extension View {
-    func nowPlayingCardSheet(inNowPlaying: Bool = false) -> some View { modifier(NowPlayingCardHost(inNowPlaying: inNowPlaying)) }
+    func nowPlayingCardSheet(inNowPlaying: Bool = false) -> some View { modifier(NowPlayingCardHost(inNowPlaying: inNowPlaying)).modifier(ShareLinksHost(inNowPlaying: inNowPlaying)) }
 }

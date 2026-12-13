@@ -21,7 +21,9 @@ public abstract record SonglessCommand
     public sealed record Like : SonglessCommand;
     /// <summary>A Songless playlist by its name (exact, else the first whose name contains it).</summary>
     public sealed record PlayPlaylist(string Name, bool Shuffle) : SonglessCommand;
-    public sealed record Open(ServiceLink Link) : SonglessCommand;
+    /// <param name="Play">Plays an album or a playlist too, instead of opening its page (Share Links' link).</param>
+    /// <param name="Words">The best match for these plays where the link's service can't be used.</param>
+    public sealed record Open(ServiceLink Link, bool Play = false, string Words = "") : SonglessCommand;
     /// <summary>The sleep timer; <paramref name="Minutes"/> only with <see cref="SleepUntil.Minutes"/>.</summary>
     public sealed record Sleep(SleepUntil Until, double Minutes = 0) : SonglessCommand;
     public sealed record Liked(bool Shuffle) : SonglessCommand;
@@ -69,7 +71,8 @@ public abstract record SonglessCommand
             case "playlist":
                 return new PlayPlaylist(query.GetValueOrDefault("name") ?? "", shuffled);
             case "open":
-                return query.GetValueOrDefault("url") is { Length: > 0 } shared && ServiceLink.Find(shared) is { } target ? new Open(target) : null;
+                return query.GetValueOrDefault("url") is { Length: > 0 } shared && ServiceLink.Find(shared) is { } target
+                    ? new Open(target, query.GetValueOrDefault("play") == "1", Value("q") ?? "") : null;
             case "sleep": return ParseSleep(Value("minutes"), Value("end"));
             case "liked": return new Liked(shuffled);
             case "downloads": return new Downloads(shuffled);

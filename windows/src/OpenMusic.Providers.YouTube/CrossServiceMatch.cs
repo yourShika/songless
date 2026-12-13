@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.Providers.YouTube;
 
@@ -90,7 +91,7 @@ public sealed partial class YouTubeMusicProvider
             }
         }
         if (found is null) return throwOffline && offline is not null ? throw offline : null;
-        var extra = new Dictionary<string, string>(found.Extra) { ["substituteFor"] = track.Id, ["substituteFrom"] = track.Provider.RawValue() };
+        var extra = WebLinks.SharedAs(track, new Dictionary<string, string>(found.Extra) { ["substituteFor"] = track.Id, ["substituteFrom"] = track.Provider.RawValue() });
         return new Track
         {
             ProviderID = found.ProviderID, Provider = ProviderId.YouTubeMusic, Title = track.Title,
