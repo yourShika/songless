@@ -92,6 +92,7 @@ Take("artist", 2, () => model.GoToArtist(songs.Tracks[0]));
 if (songs.Playlists.Count > 0) Take("playlist", 2, () => model.Open(MediaItem.Of(songs.Playlists[0])));
 Take("settings", 1.2, () => model.ShowSheet(new SettingsSheet()));
 shell.CloseOverlays(); Wait(0.5);
+SoundShots.Take(model, shell, Take, Wait);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 Take("lyrics", 2.2, () => { shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); model.Player.Seek(40); });
 Take("queue", 1.2, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Queue));

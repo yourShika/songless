@@ -130,7 +130,8 @@ public sealed partial class SettingsSheet : Panel, IPages
         var s = Model.Settings;
         Section(into, null, null,
             Tile(L.T("Playback"), "play.fill", Look.Tint("songless"), null, () => Open(L.T("Playback"), Playback)),
-            Tile(L.T("Transitions"), "arrow.triangle.merge", Look.Tint("purple"), s.Crossfade > 0 ? L.F("Crossfade · %lld s", (int)s.Crossfade) : L.T("Off"), () => Open(L.T("Transitions"), Transitions)),
+            Tile(L.T("Transitions"), "arrow.triangle.merge", Look.Tint("purple"), TransitionsNow(), () => Open(L.T("Transitions"), Transitions)),
+            Tile(L.T("Equalizer"), "slider.vertical.3", Look.Tint("indigo"), EqualizerNow(), () => Open(L.T("Equalizer"), EqualizerPage)),
             Tile(L.T("Now Playing"), "play.rectangle.fill", Look.Tint("pink"), null, () => Open(L.T("Now Playing"), NowPlaying)));
         Section(into, null, L.T("While it's on, songs you play don't go to History or Stats."),
             Switch(L.T("Private Session"), Model.Private.IsOn, on => { if (on) Model.Private.Start(OpenMusic.Core.Library.PrivateSession.Length.UntilOff); else Model.Private.Stop(); }));
@@ -184,13 +185,6 @@ public sealed partial class SettingsSheet : Panel, IPages
         Section(into, L.T("When a Song Can't Play"), L.T("When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead."),
             Switch(L.T("Play from YouTube Music Instead"), s.YouTubeStandIn, on => { s.YouTubeStandIn = on; Keep(); }));
         Section(into, null, L.T("Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same."), Switch(L.T("Clean Up Song Titles"), s.CleanTitles, on => { s.CleanTitles = TitleNoise.Enabled = on; Keep(); }));
-    }
-
-    private void Transitions(Stack into)
-    {
-        var s = Model.Settings;
-        Section(into, L.T("Crossfade"), null,
-            [.. new[] { 0, 2, 4, 6, 8, 10, 12 }.Select(n => Choice(n == 0 ? L.T("Off") : L.F("%lld seconds", n), (int)s.Crossfade == n, () => { Model.Player.CrossfadeDuration = s.Crossfade = n; Keep(); }))]);
     }
 
     private void NowPlaying(Stack into)
