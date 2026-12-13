@@ -66,6 +66,7 @@ public sealed partial class DownloadCenter
         _services = services;
         Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"));
         services.ReportFileProblem("Downloads", Store.Problem);
+        _ = ReceivedSong.CleanUp(Store.Folder); // what a song from another device left when Songless was closed
         Store.Changed += () => services.Dispatcher.TryEnqueue(Raise);
         ResumeQueue();
         WatchNetwork();

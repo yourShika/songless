@@ -38,8 +38,7 @@ public sealed partial class DownloadCenter
         // Its file here doesn't play: not the same one again, its service has another.
         if (!_services.Hub.HasGivers || _damaged.ContainsKey(job.Id)) return false;
         var active = _active.GetValueOrDefault(job.Id);
-        var part = Path.Combine(Store.Folder, DownloadStore.FileName(job.Id, "device.part"));
-        string? ready = null;
+        var part = ReceivedSong.PartOf(Store.Folder, job.Id);
         try
         {
             Directory.CreateDirectory(Store.Folder);
@@ -55,7 +54,7 @@ public sealed partial class DownloadCenter
             if (found is not var (file, source, device)) return false;
             ct.ThrowIfCancellationRequested();
             // The hash only says that it is the other device's file, not that this PC plays it.
-            ready = await ReceivedSong.PrepareAsync(part, file.Format, file.DurationMs / 1000.0 ?? (source ?? job.Track).Duration, ct);
+            var ready = await ReceivedSong.PrepareAsync(Store.Folder, job.Id, file.Format, file.DurationMs / 1000.0 ?? (source ?? job.Track).Duration, ct);
             if (ready is null)
             {
                 Log.Info($"downloads: the {file.Format} file from another device doesn't play here, the song comes from its service");
@@ -64,7 +63,7 @@ public sealed partial class DownloadCenter
             ct.ThrowIfCancellationRequested();
             var name = DownloadStore.FileName(job.Id, file.Format);
             var bytes = new FileInfo(ready).Length;
-            File.Move(ready, Path.Combine(Store.Folder, name), overwrite: true);
+            ReceivedSong.Keep(ready, Path.Combine(Store.Folder, name));
             Store.Save(new DownloadedSong
             {
                 Track = job.Track, Source = source, File = name, Bytes = bytes, Date = DateTimeOffset.UtcNow,
@@ -86,10 +85,7 @@ public sealed partial class DownloadCenter
         finally
         {
             if (active is not null) active.Device = null;
-            foreach (var left in new[] { part, ready })
-            {
-                try { if (left is not null) File.Delete(left); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            }
+            _ = ReceivedSong.CleanUp(Store.Folder, job.Id);
         }
         if (_active.GetValueOrDefault(job.Id) == active)
         {
