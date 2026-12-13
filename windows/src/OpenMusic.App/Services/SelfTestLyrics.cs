@@ -121,6 +121,7 @@ internal static class SelfTestLyrics
                 switch (target)
                 {
                     case Microsoft.UI.Xaml.Controls.RadioButton radio: radio.IsChecked = true; break;
+                    case Microsoft.UI.Xaml.Controls.ToggleSwitch flip: flip.IsOn = !flip.IsOn; break;
                     case Microsoft.UI.Xaml.Controls.Primitives.ToggleButton toggle:
                         var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(toggle);
                         ((Microsoft.UI.Xaml.Automation.Provider.IToggleProvider)peer.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Toggle)).Toggle();

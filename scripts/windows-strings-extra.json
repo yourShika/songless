@@ -88,7 +88,6 @@
     "Save a backup of your playlists, history and settings as a file.": "Sichere deine Playlists, deinen Verlauf und deine Einstellungen als Datei.",
     "Saved {0}": "{0} gesichert",
     "Save…": "Sichern …",
-    "Shows what you're listening to on your Discord profile, through the Overtone app on this PC. Songless only talks to Overtone on this computer.": "Zeigt auf deinem Discord-Profil, was du hörst – über die Overtone-App auf diesem PC. Songless spricht nur mit Overtone auf diesem Computer.",
     "Songless Backup": "Songless-Backup",
     "Songs from the same album follow each other without a crossfade.": "Songs desselben Albums folgen ohne Überblendung aufeinander.",
     "Stop the music after a while.": "Die Musik nach einer Weile stoppen.",
@@ -710,7 +709,13 @@
     "Elapsed and Remaining Time": "Zeiten",
     "Click a box, then press the keys. Backspace clears them.": "Klick in ein Feld und drück dann die Tasten. Rücktaste löscht sie.",
     "Canvas on Another Screen": "Canvas auf einem anderen Bildschirm",
-    "When {0} is on another screen than the game, its Canvas goes on there. That takes some of the graphics card.": "Liegt {0} auf einem anderen Bildschirm als das Spiel, läuft das Canvas dort weiter. Das braucht etwas Leistung der Grafikkarte."
+    "When {0} is on another screen than the game, its Canvas goes on there. That takes some of the graphics card.": "Liegt {0} auf einem anderen Bildschirm als das Spiel, läuft das Canvas dort weiter. Das braucht etwas Leistung der Grafikkarte.",
+    "Show Songs on Discord": "Songs auf Discord zeigen",
+    "While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. It needs the Discord app on this PC and no sign-in. Songless sends Discord nothing while it's paused.": "Während Songless spielt, zeigt dein Discord-Profil den Song, Künstler, Cover und die Restzeit. Dafür muss die Discord-App auf diesem PC laufen, eine Anmeldung ist nicht nötig. Ist Songless pausiert, bekommt Discord nichts.",
+    "The other way, if you use the Overtone app for your Discord status. Only one of the two is on at a time.": "Der andere Weg, falls du für deinen Discord-Status die Overtone-App nutzt. Es ist immer nur einer der beiden an.",
+    "Connected to Discord. Your profile shows what Songless plays.": "Mit Discord verbunden. Dein Profil zeigt, was Songless spielt.",
+    "Can't reach Discord. Start the Discord app on this PC; Songless keeps trying.": "Discord ist nicht erreichbar. Starte die Discord-App auf diesem PC, Songless versucht es weiter.",
+    "On. Your profile shows the next song you play.": "An. Dein Profil zeigt den nächsten Song, den du spielst."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -802,7 +807,6 @@
     "Save a backup of your playlists, history and settings as a file.": "Zapisz kopię playlist, historii i ustawień jako plik.",
     "Saved {0}": "Zapisano {0}",
     "Save…": "Zapisz…",
-    "Shows what you're listening to on your Discord profile, through the Overtone app on this PC. Songless only talks to Overtone on this computer.": "Pokazuje na Twoim profilu Discord, czego słuchasz – przez aplikację Overtone na tym komputerze. Songless łączy się tylko z Overtone na tym komputerze.",
     "Songless Backup": "Kopia Songless",
     "Songs from the same album follow each other without a crossfade.": "Utwory z tego samego albumu następują po sobie bez przenikania.",
     "Stop the music after a while.": "Zatrzymaj muzykę po pewnym czasie.",
@@ -1424,6 +1428,12 @@
     "Elapsed and Remaining Time": "Czasy",
     "Click a box, then press the keys. Backspace clears them.": "Kliknij pole i naciśnij klawisze. Backspace je usuwa.",
     "Canvas on Another Screen": "Canvas na innym ekranie",
-    "When {0} is on another screen than the game, its Canvas goes on there. That takes some of the graphics card.": "Gdy {0} jest na innym ekranie niż gra, Canvas działa tam dalej. Zajmuje to część mocy karty graficznej."
+    "When {0} is on another screen than the game, its Canvas goes on there. That takes some of the graphics card.": "Gdy {0} jest na innym ekranie niż gra, Canvas działa tam dalej. Zajmuje to część mocy karty graficznej.",
+    "Show Songs on Discord": "Pokazuj utwory na Discordzie",
+    "While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. It needs the Discord app on this PC and no sign-in. Songless sends Discord nothing while it's paused.": "Gdy Songless gra, Twój profil na Discordzie pokazuje utwór, wykonawcę, okładkę i pozostały czas. Wymaga aplikacji Discord na tym komputerze, bez logowania. Gdy Songless jest wstrzymany, Discord nic nie dostaje.",
+    "The other way, if you use the Overtone app for your Discord status. Only one of the two is on at a time.": "Druga droga, jeśli do statusu na Discordzie używasz aplikacji Overtone. Naraz działa tylko jedna z nich.",
+    "Connected to Discord. Your profile shows what Songless plays.": "Połączono z Discordem. Twój profil pokazuje, co gra Songless.",
+    "Can't reach Discord. Start the Discord app on this PC; Songless keeps trying.": "Nie można połączyć się z Discordem. Uruchom aplikację Discord na tym komputerze; Songless będzie próbować dalej.",
+    "On. Your profile shows the next song you play.": "Włączone. Twój profil pokaże następny odtwarzany utwór."
   }
 }

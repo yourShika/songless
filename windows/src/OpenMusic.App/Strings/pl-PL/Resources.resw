@@ -1476,6 +1476,10 @@
     <value>Inne urządzenia parują się z tym komputerem i znajdują go w sieci. Działa, gdy Songless jest otwarty.</value>
     <comment>Your other devices pair with this PC and find it on your network. It runs while Songless is open.</comment>
   </data>
+  <data name="T_24B0DE5A" xml:space="preserve">
+    <value>Druga droga, jeśli do statusu na Discordzie używasz aplikacji Overtone. Naraz działa tylko jedna z nich.</value>
+    <comment>The other way, if you use the Overtone app for your Discord status. Only one of the two is on at a time.</comment>
+  </data>
   <data name="T_24D471A9" xml:space="preserve">
     <value>Tytuł</value>
     <comment>Title</comment>
@@ -4308,6 +4312,10 @@
     <value>Pobieraj przez sieć komórkową</value>
     <comment>Download over Cellular</comment>
   </data>
+  <data name="T_6C8D4F8B" xml:space="preserve">
+    <value>Gdy Songless gra, Twój profil na Discordzie pokazuje utwór, wykonawcę, okładkę i pozostały czas. Wymaga aplikacji Discord na tym komputerze, bez logowania. Gdy Songless jest wstrzymany, Discord nic nie dostaje.</value>
+    <comment>While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. It needs the Discord app on this PC and no sign-in. Songless sends Discord nothing while it's paused.</comment>
+  </data>
   <data name="T_6C95EE98" xml:space="preserve">
     <value>Nikogo jeszcze nie ma.</value>
     <comment>Nobody is here yet.</comment>
@@ -5031,6 +5039,10 @@
   <data name="T_7F656D9E" xml:space="preserve">
     <value>Godzina między 150 a 180 uderzeniami na minutę</value>
     <comment>An hour between 150 and 180 beats per minute</comment>
+  </data>
+  <data name="T_7F70A144" xml:space="preserve">
+    <value>Połączono z Discordem. Twój profil pokazuje, co gra Songless.</value>
+    <comment>Connected to Discord. Your profile shows what Songless plays.</comment>
   </data>
   <data name="T_7FB4779E" xml:space="preserve">
     <value>Przejścia w rytmie: {0} z {1, plural, one {{1}} few {{1}} many {{1}} other {{1}}} zamiast {2}.</value>
@@ -5815,6 +5827,10 @@
   <data name="T_9591DD9E" xml:space="preserve">
     <value>Ten iPhone</value>
     <comment>This iPhone</comment>
+  </data>
+  <data name="T_95AB9B37" xml:space="preserve">
+    <value>Pokazuj utwory na Discordzie</value>
+    <comment>Show Songs on Discord</comment>
   </data>
   <data name="T_95BCB066" xml:space="preserve">
     <value>Twoje logowanie pozostaje zapisane.</value>
@@ -6867,6 +6883,10 @@
   <data name="T_AF966028" xml:space="preserve">
     <value>Zastąp na playliście</value>
     <comment>Replace in Playlist</comment>
+  </data>
+  <data name="T_AFD79344" xml:space="preserve">
+    <value>Włączone. Twój profil pokaże następny odtwarzany utwór.</value>
+    <comment>On. Your profile shows the next song you play.</comment>
   </data>
   <data name="T_AFFA50B4" xml:space="preserve">
     <value>U dołu po prawej</value>
@@ -8076,10 +8096,6 @@
     <value>Szukaj więcej</value>
     <comment>Look for More</comment>
   </data>
-  <data name="T_CED286EE" xml:space="preserve">
-    <value>Pokazuje na Twoim profilu Discord, czego słuchasz – przez aplikację Overtone na tym komputerze. Songless łączy się tylko z Overtone na tym komputerze.</value>
-    <comment>Shows what you're listening to on your Discord profile, through the Overtone app on this PC. Songless only talks to Overtone on this computer.</comment>
-  </data>
   <data name="T_CEF76700" xml:space="preserve">
     <value>{0} nie może tego odtworzyć.</value>
     <comment>{0} couldn't play it.</comment>
@@ -8279,6 +8295,10 @@
   <data name="T_D3797907" xml:space="preserve">
     <value>Słowa każdej nowej linijki unoszą się jedno po drugim.</value>
     <comment>The words of each new line rise one after another.</comment>
+  </data>
+  <data name="T_D3B80D09" xml:space="preserve">
+    <value>Nie można połączyć się z Discordem. Uruchom aplikację Discord na tym komputerze; Songless będzie próbować dalej.</value>
+    <comment>Can't reach Discord. Start the Discord app on this PC; Songless keeps trying.</comment>
   </data>
   <data name="T_D3BD0565" xml:space="preserve">
     <value>Teraz pasuje: {0}</value>

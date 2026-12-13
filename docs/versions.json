@@ -4406,5 +4406,29 @@
   "kind": "fix",
   "commit": "",
   "text": "A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify"
+ },
+ {
+  "app": "windows",
+  "version": "1.153.06",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "No moment of silence any more after a transition that matched the beat"
+ },
+ {
+  "app": "windows",
+  "version": "1.154.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songs on Discord without Overtone: Settings > Discord Status, through the Discord app on the same PC"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.07",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Keep Screen On holds in spite of power saving, and while another device plays"
  }
 ]

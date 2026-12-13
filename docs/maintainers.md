@@ -18,6 +18,7 @@ The repository is public: no real names, email addresses, machine names, home ne
 
 - The app icon and accent color come already compiled from `iOS/Prebuilt/`, since Linux has no `actool`: refresh those files from an IPA Xcode built (`ios-build.yml`'s artifact) whenever `Assets.xcassets` changes.
 - The Discord status is built in only when Discord's Social SDK is on the machine (`DISCORD_SDK_DIR`, default `~/discord-sdk`). Its license lets it ship inside the app but not in this repository. Check that a release has it: without the SDK, Settings has no Discord row.
+- The same for Windows: `DISCORD_SDK_DIR` (default: a folder `Songless-Discord` next to the checkout) holds `win\x64\discord_partner_sdk.dll`, `win\arm64\discord_partner_sdk.dll` and `win\License-Notices.txt` from the Social SDK download. The publish says whether it's in; without it, the switch under Settings › Discord Status can't be turned on.
 - Whatever the server build needs differently from Xcode belongs into `server-ios.py`, not into the sources. Strings files must stay UTF-8 (`STRINGS_FILE_INPUT_ENCODING: utf-8`).
 
 ## Releasing
@@ -62,5 +63,5 @@ iPhone: the `ios-build.yml` workflow, started by hand, takes the names of the sc
 
 - Texts: `site/src/en.json`, `de.json`, `pl.json` (same keys in all three; the build checks it). Look and behaviour: `site/src/site.css`, `site.js`.
 - Preview: `python -I site/build.py --serve`, then <http://127.0.0.1:8123/songless/>.
-- Pictures: captures of the app with the sample library and the drawn covers (`--demo --dataset sample --demo-art site/art`), never with real artists or covers. `python site/tools/pictures.py <folder>` makes the web versions. `site/tools/covers.py` draws the covers.
+- Pictures: captures of the app with the sample library and the drawn covers (`--demo --dataset sample --demo-art site/art`), never with real artists or covers. `python site/tools/pictures.py <folder>` makes the web versions. `site/tools/covers.py` draws the covers. `site/tools/scenes.py` makes the pieces for the scenes on the home page.
 - Publishing: the built folder `build/site` is the content of the branch `gh-pages`, which GitHub Pages serves. Build, look at it, commit it to that branch and push. There is no workflow for it on purpose.

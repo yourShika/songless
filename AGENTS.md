@@ -24,7 +24,7 @@ Don't undo these, and don't offer them as improvements:
 - A leading "Artist - " stays in song titles; only noise like "(Official Video)" is cleaned (`TitleNoise`).
 - No scrobbling.
 - No way around YouTube's bot check or anyone's DRM, and no playback with the listener's YouTube account ([why](docs/youtube-playback.md)).
-- Discord only through its Social SDK (iPhone) or Overtone (Windows): no user tokens, no self-bot, no client secret.
+- Discord only through its Social SDK (iPhone and Windows) or Overtone (Windows): no user tokens, no self-bot, no client secret.
 - The bundle id `dev.openmusic.OpenMusicMobile` and the Spotify redirects (`openmusic://spotify-callback`, `http://127.0.0.1:43827/callback`) stay: changing them would lose people's data and break the Spotify apps they registered.
 
 ## Names
