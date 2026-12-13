@@ -67,13 +67,14 @@ public sealed partial class NowPlayingView : Panel
             _model.Lyrics.Changed += LyricsChanged;
             Platform.Current.SetBars(true);
             Platform.Current.AllowLandscape(true);
+            Watch();
         }
         else
         {
             _rise.Spring(0, 0.4, 1, done: () => { if (!IsShown) IsVisible = false; });
             _model.Lyrics.Changed -= LyricsChanged;
             Platform.Current.SetBars(Look.IsDark);
-            Platform.Current.KeepScreenOn(false);
+            Watch();
             Platform.Current.AllowLandscape(false);
         }
     }
@@ -176,11 +177,11 @@ public sealed partial class NowPlayingView : Panel
             (_mesh.Parent as Panel)?.Children.Remove(_mesh);
             (_veil.Parent as Panel)?.Children.Remove(_veil);
             var across = Sideways();
-            _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, shade, _veil, across } };
+            _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, Lights(), shade, _veil, across } };
             _room = () => across.Margin = new Thickness(Math.Max(Shell.Current.Safe.Left, 20), Math.Max(Shell.Current.Safe.Top, 8), Math.Max(Shell.Current.Safe.Right, 20), Math.Max(Shell.Current.Safe.Bottom, 8));
             _room();
             _dim.Ease(0.22, 0.3);
-            Platform.Current.KeepScreenOn(_model.Settings.KeepScreenOnWithLyrics);
+            Watch();
             return;
         }
         _middle = new Panel();
@@ -191,7 +192,7 @@ public sealed partial class NowPlayingView : Panel
         void Room() => column.Margin = new Thickness(0, Shell.Current.Safe.Top + 6, 0, Math.Max(Shell.Current.Safe.Bottom, 14) + 2);
         (_mesh.Parent as Panel)?.Children.Remove(_mesh);
         (_veil.Parent as Panel)?.Children.Remove(_veil);
-        _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, shade, _veil, column } };
+        _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, Lights(), shade, _veil, column } };
         _room = Room;
         Room();
         Pull(top);
@@ -290,12 +291,7 @@ public sealed partial class NowPlayingView : Panel
     {
         var lines = Menus.For(MediaItem.Of(track)).ToList();
         lines.Add(MenuLine.Gap);
-        lines.Add(new(L.T("Sleep Timer"), "moon.zzz", More: () => Task.FromResult<IReadOnlyList<MenuLine>>(
-        [
-            new(L.T("Off"), null, _player.CancelSleepTimer, Checked: _player.SleepTimer == SleepTimer.Off),
-            .. new[] { 5, 15, 30, 45, 60 }.Select(m => new MenuLine(L.F("%lld min", m), null, () => { _player.SetSleepTimer(m); _model.Settings.SleepMinutes = m; _model.Settings.Save(); _model.Show(L.F("Stops in %lld min", m), "moon.zzz"); })),
-            new(L.T("End of Song"), null, _player.SetSleepTimerEndOfTrack, Checked: _player.SleepTimer == SleepTimer.EndOfTrack),
-        ])));
+        lines.Add(new(L.T("Sleep Timer"), "moon.zzz", More: () => Task.FromResult(Menus.SleepLines())));
         Menus.Show(from, lines, dark: true);
     }
 
@@ -310,7 +306,7 @@ public sealed partial class NowPlayingView : Panel
         _lyricsOn.IsVisible = mode == PlayerMode.Lyrics;
         _queueOn.IsVisible = mode == PlayerMode.Queue;
         _dim.Ease(mode == PlayerMode.Artwork ? 0 : 0.22, 0.3);
-        Platform.Current.KeepScreenOn(mode == PlayerMode.Lyrics && _model.Settings.KeepScreenOnWithLyrics);
+        Watch();
         if (!changed) return;
         _swap.Set(0.1);
         _swap.Ease(1, 0.28);

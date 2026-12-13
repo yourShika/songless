@@ -23,6 +23,10 @@ public sealed partial class AppModel
         Player.OnQueueReplaced = kept => Show(L.T("Queue replaced"), "music.note.list", L.T("Previous Queue"), () => Player.RestoreEarlierQueue(kept.Id));
         OpenMusic.Core.Support.TracklistStore.Shared = new(IsDemo ? null : Path.Combine(Platform.Current.DataDirectory, "tracklists.json")) { IsPrivate = () => Private.IsOn };
         Private.Changed += () => { if (!Private.IsOn) OpenMusic.Core.Support.TracklistStore.Shared.DropPrivate(); };
+        Private.Changed += WatchPrivateEnd;
+        WatchPrivateEnd();
+        L.Changed += OfferShortcuts;
+        Avalonia.Threading.Dispatcher.UIThread.Post(OfferShortcuts, Avalonia.Threading.DispatcherPriority.ApplicationIdle);
         OwnLoads = new OwnLoads(this);
         Suggestions = new SuggestionCenter(this);
         SessionChanged += _listStarts.Clear;
@@ -67,6 +71,7 @@ public sealed partial class AppModel
     /// <summary>Songless is on screen again.</summary>
     public void CameBack()
     {
+        Shell.Current?.NowPlaying.Watch();
         OwnLoads.Look();
         Suggestions.NewDay();
     }
@@ -80,6 +85,7 @@ public sealed partial class AppModel
         switch (what)
         {
             case "radar": Open(new Pages.ReleaseRadarPage()); break;
+            case "search": ShowSearch(); break;
         }
     }
 

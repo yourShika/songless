@@ -71,6 +71,7 @@ public sealed class Shell : Panel
         model.SheetAsked += content => Present(new Sheet(content));
         model.ToastShown += toast => _toasts.Show(toast);
         L.Changed += Rebuild;
+        model.Screen.Watch(this);
         Onboarding.FirstRunView.ShowIfNew(this, model);
     }
 

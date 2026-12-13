@@ -58,10 +58,7 @@ public sealed partial class AppModel
                 return Playing(playlist, shuffled);
             case SonglessCommand.Open open: return await OpenAsync(open);
             case SonglessCommand.Search { Words: var words }:
-                Shell.Current.CloseOverlays();
-                ShowNowPlaying(false);
-                Tab = AppTab.Search;
-                if (Shell.Current.Stack.Top is not Pages.SearchPage) TabAgain?.Invoke(AppTab.Search);
+                ShowSearch();
                 (Shell.Current.Stack.Top as Pages.SearchPage)?.Submit(words);
                 return null;
             case SonglessCommand.PlaySearch { Words: var words }:
@@ -103,6 +100,17 @@ public sealed partial class AppModel
             default: return RunsMore is { } more ? await more(command) : null;
         }
     }
+
+    private void ShowSearch()
+    {
+        Shell.Current.CloseOverlays();
+        ShowNowPlaying(false);
+        Tab = AppTab.Search;
+        if (Shell.Current.Stack.Top is not Pages.SearchPage) TabAgain?.Invoke(AppTab.Search);
+    }
+
+    /// <summary>Whether a link does something here.</summary>
+    public bool Runs(string link) => RunsMore is not null || !(link.StartsWith("songless://downloads", StringComparison.Ordinal) || link.StartsWith("songless://flow", StringComparison.Ordinal));
 
     private CommandAnswer Plays(string what) => new(L.F("Playing %@", what), "play.fill");
 

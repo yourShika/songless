@@ -134,11 +134,12 @@ public sealed partial class SettingsSheet : Panel, IPages
             Tile(L.T("Now Playing"), "play.rectangle.fill", Look.Tint("pink"), null, () => Open(L.T("Now Playing"), NowPlaying)),
             Tile(L.T("Suggestions"), "wand.and.sparkles", Look.Tint("teal"), null, () => Open(L.T("Suggestions"), Suggested)));
         Section(into, null, L.T("While it's on, songs you play don't go to History or Stats."),
-            Switch(L.T("Private Session"), Model.Private.IsOn, on => { if (on) Model.Private.Start(OpenMusic.Core.Library.PrivateSession.Length.UntilOff); else Model.Private.Stop(); }));
+            PrivateRow());
         Section(into, null, null,
             Tile(L.T("Appearance"), "circle.lefthalf.filled", Look.Tint("indigo"), L.T(s.Theme switch { "light" => "Light", "dark" => "Dark", _ => "Automatic" }), () => Open(L.T("Appearance"), Appearance)),
             Tile(L.T("Accent Color"), "paintpalette.fill", Look.Tint("songless"), null, () => Open(L.T("Accent Color"), AccentColor)),
             Tile(L.T("Language"), "globe", Look.Tint("blue"), LanguageName(s.Language), () => Open(L.T("Language"), Language)));
+        Section(into, null, null, LinksRow());
         Section(into, null, null, Tile(L.F("About %@", "Songless"), "info.circle.fill", Look.Tint("gray"), null, () => Open(L.F("About %@", "Songless"), About)));
     }
 
@@ -169,6 +170,7 @@ public sealed partial class SettingsSheet : Panel, IPages
             Section(into, L.T("Client ID"), L.T("Create a free app at developer.spotify.com, add http://127.0.0.1:43827/callback as its Redirect URI, and paste its Client ID here."), field,
                 Link(L.T("Open the Spotify Dashboard"), () => Platform.Current.OpenLink(new Uri("https://developer.spotify.com/dashboard"))));
         }
+        AccountMore(into, id);
         if (provider.IsSignedIn)
             Section(into, null, null, Link(L.T("Sign Out"), () => Ask.Show(L.F("Sign out of %@?", id.DisplayName()), L.T("Your Songless playlists and downloads stay."),
                 (L.T("Sign Out"), true, async () =>
@@ -184,6 +186,7 @@ public sealed partial class SettingsSheet : Panel, IPages
         Section(into, null, L.T("Plays songs at a similar volume."), Switch(L.T("Sound Check"), Model.Player.NormalizationEnabled, on => { Model.Player.NormalizationEnabled = s.Normalize = on; Keep(); }));
         Section(into, L.T("When a Song Can't Play"), L.T("When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead."),
             Switch(L.T("Play from YouTube Music Instead"), s.YouTubeStandIn, on => { s.YouTubeStandIn = on; Keep(); }));
+        PlaybackMore(into);
         Section(into, null, L.T("Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same."), Switch(L.T("Clean Up Song Titles"), s.CleanTitles, on => { s.CleanTitles = TitleNoise.Enabled = on; Keep(); }));
     }
 
@@ -197,9 +200,10 @@ public sealed partial class SettingsSheet : Panel, IPages
     private void NowPlaying(Stack into)
     {
         var s = Model.Settings;
+        PictureRow(into);
         LyricsRows(into);
         Section(into, null, L.T("The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white."), Switch(L.T("Song-Colored Progress Bar"), s.SongColoredProgress, on => { s.SongColoredProgress = on; Keep(); }));
-        Section(into, null, L.T("The screen doesn't turn off while lyrics are shown."), Switch(L.T("Keep Screen On"), s.KeepScreenOnWithLyrics, on => { s.KeepScreenOnWithLyrics = on; Keep(); }));
+        NowPlayingMore(into);
     }
 
     private void Appearance(Stack into)
@@ -277,8 +281,10 @@ public sealed partial class SettingsSheet : Panel, IPages
         Section(into, null, L.T("Songless asks GitHub for a newer version at most every six hours and says nothing about you."),
             Link(L.T(Model.Updates.IsChecking ? "Checking for updates…" : "Check for Updates"), CheckForUpdates),
             Switch(L.T("Check for updates automatically"), Model.Settings.CheckForUpdates, on => { Model.Settings.CheckForUpdates = on; Keep(); }));
+        News(into);
         Section(into, null, null, Words(L.T("YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.")));
         Section(into, null, null, Tile(L.T("Made by yourShika"), "person.crop.circle.fill", Look.Tint("songless"), null, () => Platform.Current.OpenLink(new Uri("https://github.com/yourShika"))));
+        AboutMore(into);
         Section(into, L.T("Acknowledgements"), null, Words("Avalonia (MIT), Skia (BSD), Inter (SIL OFL 1.1), Phosphor Icons (MIT), AndroidX Media3 (Apache 2.0)"),
             Link(L.T("Licenses"), () => Open(L.T("Licenses"), Licenses)));
     }

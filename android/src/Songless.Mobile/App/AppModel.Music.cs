@@ -154,7 +154,8 @@ public sealed partial class AppModel
     /// <summary>A Spotify song, or a SoundCloud preview, from YouTube Music instead: matched by title, artist and length.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
-        if (track.Provider == ProviderId.YouTubeMusic || !Settings.YouTubeStandIn) return null;
+        if (track.Provider == ProviderId.YouTubeMusic) return await SoundCloudCopyAsync(track, error);
+        if (!Settings.YouTubeStandIn) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
         if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true);
         var results = await Provider(ProviderId.YouTubeMusic)!.SearchAsync($"{track.Artists.FirstOrDefault()?.Name} {track.Title}", SearchScope.Songs);

@@ -17,8 +17,9 @@ public sealed class SonglessApplication(IntPtr handle, JniHandleOwnership owners
 {
     public override void OnCreate()
     {
+        Diagnostics.Start(CacheDir?.AbsolutePath);
         Log.Sink = text => Android.Util.Log.Info("Songless", text);
-        AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => Android.Util.Log.Error("Songless", e.Exception.ToString());
+        AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => { Android.Util.Log.Error("Songless", e.Exception.ToString()); Log.Error("crash", e.Exception); Diagnostics.Flush(); };
         TaskScheduler.UnobservedTaskException += (_, e) => { Log.Error("unobserved", e.Exception); e.SetObserved(); };
         Platform.Current = new AndroidPlatform(this);
         // Made-up music and no network: build with -p:Demo=true.

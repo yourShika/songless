@@ -31,4 +31,22 @@ public static partial class Menus
         }
         return lines;
     }
+
+    /// <summary>The sleep timer's lengths, in Now Playing and in Settings.</summary>
+    public static IReadOnlyList<MenuLine> SleepLines()
+    {
+        var player = Model.Player;
+        return
+        [
+            new(L.T("Off"), null, player.CancelSleepTimer, Checked: player.SleepTimer == SleepTimer.Off),
+            .. new[] { 5, 15, 30, 45, 60 }.Select(m => new MenuLine(L.F("%lld min", m), null, () =>
+            {
+                player.SetSleepTimer(m);
+                Model.Settings.SleepMinutes = m;
+                Model.Settings.Save();
+                Model.Show(L.F("Stops in %lld min", m), "moon.zzz");
+            })),
+            new(L.T("End of Song"), null, player.SetSleepTimerEndOfTrack, Checked: player.SleepTimer == SleepTimer.EndOfTrack),
+        ];
+    }
 }
