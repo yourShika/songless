@@ -84,8 +84,27 @@ public sealed class SongBar : Panel
         Children.Add(_start);
         Children.Add(_end);
         this.While(() => { TrimEditing.Changed += Now; FlowMarker.Changed += _bar.InvalidateVisual; Now(); }, () => { TrimEditing.Changed -= Now; FlowMarker.Changed -= _bar.InvalidateVisual; });
+        // The bar begins so close to the screen's edge that a finger there would go back instead of dragging.
+        EffectiveViewportChanged += (_, _) => Guard();
+        this.While(() => { if (Shell.Current is { } shell) shell.NowPlaying.CoveringChanged += Guard; Guard(); }, () =>
+        {
+            if (Shell.Current is { } shell) shell.NowPlaying.CoveringChanged -= Guard;
+            if (_guarded is not null) Platform.Current.KeepFromBack(_guarded = null);
+        });
         this.OnPlayer(() => { if (TrimEditing.Is(player.Current)) return; TrimEditing.Set(null); Now(); }, nameof(PlayerController.Current));
         this.OnPlayer(Now, nameof(PlayerController.CurrentTrim), nameof(PlayerController.Rate), nameof(PlayerController.Duration));
+    }
+
+    private PixelRect? _guarded;
+
+    private void Guard()
+    {
+        PixelRect? place = null;
+        if (Shell.Current?.NowPlaying.IsCovering == true && IsEffectivelyVisible && TopLevel.GetTopLevel(this) is { } top && this.TranslatePoint(default, top) is { } at)
+            place = PixelRect.FromRect(new Rect(0, at.Y - 22, top.Bounds.Width, 68), top.RenderScaling);
+        if (place == _guarded) return;
+        _guarded = place;
+        Platform.Current.KeepFromBack(place);
     }
 
     internal double Length => _player.Duration ?? _player.Current?.Duration ?? 0;

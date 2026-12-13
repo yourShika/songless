@@ -147,6 +147,12 @@ public sealed partial class AndroidPlatform : Platform
             activity.RequestedOrientation = on ? Android.Content.PM.ScreenOrientation.User : Android.Content.PM.ScreenOrientation.UserPortrait;
     }
 
+    public override void KeepFromBack(Avalonia.PixelRect? place)
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(29) || MainActivity.Current?.Window?.DecorView is not { } view) return;
+        view.SystemGestureExclusionRects = place is { } p ? [new Android.Graphics.Rect(p.X, p.Y, p.Right, p.Bottom)] : [];
+    }
+
     private bool _darkPage = true;
 
     /// <summary>Again for a new window, and after Avalonia set its own.</summary>

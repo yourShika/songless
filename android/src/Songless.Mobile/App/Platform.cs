@@ -37,6 +37,8 @@ public partial class Platform
     public virtual void SetBars(bool darkPage) { }
     /// <summary>As on the iPhone, only Now Playing turns with the phone.</summary>
     public virtual void AllowLandscape(bool on) { }
+    /// <summary>Where a finger from the screen's edge is for the app, not Android's way back (pixels); null: nowhere.</summary>
+    public virtual void KeepFromBack(Avalonia.PixelRect? place) { }
     public virtual bool HasDynamicColors => false;
     /// <summary>The phone's own panel for where the sound goes.</summary>
     public virtual void ShowOutputs() { }
