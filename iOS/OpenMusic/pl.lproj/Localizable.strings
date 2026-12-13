@@ -1810,7 +1810,7 @@
 "%@ of %@ used" = "Zajęte %1$@ z %2$@";
 "Remove Smart Downloads" = "Usuń inteligentnie pobrane";
 "Remove Smart Downloads?" = "Usunąć inteligentnie pobrane?";
-"The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "Utwory zapisane w ten sposób zostaną usunięte, a inteligentne pobieranie wyłączone. Utwory pobrane samodzielnie zostaną.";
+"The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "Utwory zapisane w ten sposób zostaną usunięte, inteligentne pobieranie zostanie wyłączone, a inteligentne playlisty nie będą już pobierane automatycznie. Utwory pobrane samodzielnie zostaną.";
 "Smart Download" = "Pobrano inteligentnie";
 "Keep Download" = "Zachowaj pobrane";
 "“%@” stays downloaded" = "Zostaje w pobranych: „%@”";
@@ -1884,3 +1884,4 @@
 "Today's mix waits for a connection without a data limit. Open Your Mix to make it now." = "Dzisiejszy miks czeka na połączenie bez limitu danych. Otwórz „Twój miks”, aby powstał teraz.";
 "Today's mix waits while Low Power Mode is on. Open Your Mix to make it now." = "Dzisiejszy miks czeka, dopóki włączony jest tryb niskiego zużycia energii. Otwórz „Twój miks”, aby powstał teraz.";
 "Its songs are saved as smart downloads: one every few minutes, up to their limit." = "Jej utwory zapisuje inteligentne pobieranie: jeden co kilka minut, do ustawionego limitu.";
+"Keep Offline" = "Zachowaj offline";

@@ -585,7 +585,7 @@
     <comment>{0} signs in through Spotify's own desktop client. If Spotify starts refusing it, set up a free developer app and use its Client ID here.</comment>
   </data>
   <data name="T_0F642905" xml:space="preserve">
-    <value>Die so gespeicherten Songs werden gelöscht und „Intelligente Downloads“ wird ausgeschaltet. Songs, die du selbst geladen hast, bleiben.</value>
+    <value>Die so gespeicherten Songs werden gelöscht, „Intelligente Downloads“ wird ausgeschaltet, und schlaue Playlists werden nicht mehr automatisch geladen. Songs, die du selbst geladen hast, bleiben.</value>
     <comment>The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay.</comment>
   </data>
   <data name="T_0F67AA26" xml:space="preserve">
@@ -3876,6 +3876,10 @@
     <value>bleibt</value>
     <comment>stays</comment>
   </data>
+  <data name="T_6240ED74" xml:space="preserve">
+    <value>{0, plural, one {Tag am Stück} other {Tage am Stück}}</value>
+    <comment>[label] {0} Days in a Row</comment>
+  </data>
   <data name="T_62933876" xml:space="preserve">
     <value>Statistik gelöscht</value>
     <comment>Cleared Statistics</comment>
@@ -4783,6 +4787,10 @@
   <data name="T_79F877E3" xml:space="preserve">
     <value>Übergänge</value>
     <comment>Transitions</comment>
+  </data>
+  <data name="T_79FCB133" xml:space="preserve">
+    <value>{0, plural, one {Song} other {Songs}}</value>
+    <comment>[label] {0} Songs</comment>
   </data>
   <data name="T_7A1D581F" xml:space="preserve">
     <value>Was gerade läuft, hat keine.</value>
@@ -6860,6 +6868,10 @@
     <value>Intelligente Downloads</value>
     <comment>Smart Downloads</comment>
   </data>
+  <data name="T_B08A4525" xml:space="preserve">
+    <value>{0, plural, one {Künstler} other {Künstler}}</value>
+    <comment>[label] {0} Artists</comment>
+  </data>
   <data name="T_B0AC511E" xml:space="preserve">
     <value>Songs, die du einmal gehört hast, aber nicht in der letzten Woche</value>
     <comment>Songs you played once, and not in the last week</comment>
@@ -8567,6 +8579,10 @@
   <data name="T_DC079FF9" xml:space="preserve">
     <value>Basswechsel am Übergangsstart</value>
     <comment>Bass Swap at the Start</comment>
+  </data>
+  <data name="T_DC24C430" xml:space="preserve">
+    <value>{0, plural, one {Minute} other {Minuten}}</value>
+    <comment>[label] {0} Minutes</comment>
   </data>
   <data name="T_DC308435" xml:space="preserve">
     <value>{0} wünscht sich „{1}“</value>

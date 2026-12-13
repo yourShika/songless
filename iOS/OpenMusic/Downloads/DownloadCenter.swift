@@ -33,8 +33,6 @@ final class DownloadCenter {
         var likedSongs: @MainActor () async -> [Track]
         /// Every song of a kept album or playlist, freshly loaded (Keep Downloaded).
         var keptTracks: @MainActor (KeptCollection) async -> [Track]?
-        /// Kept albums and playlists may be loaded from their services now, without the listener asking for it.
-        var mayLoadKept: @MainActor () -> Bool
         var report: @MainActor (String) -> Void
     }
 
@@ -126,12 +124,12 @@ final class DownloadCenter {
     }
 
     /// Looks for new songs in every kept collection and queues them: the Songless playlists as they are here, the services'
-    /// albums and playlists loaded again, each service's at most every ten minutes and only when Songless may load by itself.
-    /// `force`: the listener asked for it.
+    /// albums and playlists loaded again, each service's at most every ten minutes. `OwnLoads` doesn't hold them back: the listener turned
+    /// it on for these, and their songs wait for Wi-Fi (`keepNew`). `force`: also within the ten minutes.
     func syncKept(force: Bool = false) {
         guard restored, let hooks, !kept.isEmpty, isOnline else { return }
         syncKeptMixes(after: .zero)
-        guard force || (keptSync == nil && hooks.mayLoadKept()) else { return }
+        guard force || keptSync == nil else { return }
         let due = kept.filter { collection in
             guard let service = collection.item?.provider, !(service == .youtubeMusic && YouTubeBotCheck.isPaused) else { return false }
             return force || keptSyncedAt[service].map { Date().timeIntervalSince($0) >= 600 } ?? true
@@ -142,8 +140,8 @@ final class DownloadCenter {
         keptSync = Task { [weak self] in
             for collection in due {
                 guard !Task.isCancelled, let service = collection.item?.provider else { return }
-                // YouTube asked for a check meanwhile, or Wi-Fi went: the rest another time.
-                if service == .youtubeMusic && YouTubeBotCheck.isPaused || !force && !hooks.mayLoadKept() {
+                // YouTube asked for a check meanwhile, or the connection went: the rest another time.
+                if service == .youtubeMusic && YouTubeBotCheck.isPaused || self?.isOnline != true {
                     self?.keptSyncedAt[service] = nil
                     continue
                 }
@@ -1184,6 +1182,8 @@ nonisolated struct KeptCollection: Codable, Hashable, Sendable {
 
     static func item(_ item: MediaItem) -> KeptCollection { KeptCollection(item: item, mix: nil) }
     static func mix(_ id: UUID) -> KeptCollection { KeptCollection(item: nil, mix: id) }
+
+    var isAlbum: Bool { if case .album? = item { true } else { false } }
 
     /// As a backup names it; `mixTitle` is a Songless playlist's title. Nil for what can't be kept.
     func reference(mixTitle: (UUID) -> String?) -> KeptReference? {

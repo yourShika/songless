@@ -122,8 +122,7 @@ final class SuggestionCenter {
         }
         if let watched, watched != before {
             newDay()
-            // What is kept downloaded and the linked playlists waited for the same.
-            model.downloads.syncKept()
+            // The linked playlists waited for the same.
             model.lists.lookAtLinks()
         }
         watched = before

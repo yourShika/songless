@@ -985,5 +985,69 @@
 			<string>%1$lld Songs (%2$@) werden von diesem PC gelöscht. Die Songs bleiben auf ihren Diensten und in deinen Playlists.</string>
 		</dict>
 	</dict>
+	<key>[label] %lld Minutes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Minute</string>
+			<key>other</key>
+			<string>Minuten</string>
+		</dict>
+	</dict>
+	<key>[label] %lld Songs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Song</string>
+			<key>other</key>
+			<string>Songs</string>
+		</dict>
+	</dict>
+	<key>[label] %lld Artists</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Künstler</string>
+			<key>other</key>
+			<string>Künstler</string>
+		</dict>
+	</dict>
+	<key>[label] %lld Days in a Row</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Tag am Stück</string>
+			<key>other</key>
+			<string>Tage am Stück</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

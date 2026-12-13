@@ -121,10 +121,10 @@ struct StatsPage: View {
         } else {
             Section {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    StatTile(value: stats.minutes, label: "Minutes", symbol: "clock.fill", color: .songless)
-                    StatTile(value: stats.songs, label: "Songs", symbol: "music.note", color: .pink)
-                    StatTile(value: stats.artists, label: "Artists", symbol: "music.mic", color: .orange)
-                    StatTile(value: stats.streak, label: "Days in a Row", symbol: "flame.fill", color: .red)
+                    StatTile(value: stats.minutes, label: "[label] \(stats.minutes) Minutes", symbol: "clock.fill", color: .songless)
+                    StatTile(value: stats.songs, label: "[label] \(stats.songs) Songs", symbol: "music.note", color: .pink)
+                    StatTile(value: stats.artists, label: "[label] \(stats.artists) Artists", symbol: "music.mic", color: .orange)
+                    StatTile(value: stats.streak, label: "[label] \(stats.streak) Days in a Row", symbol: "flame.fill", color: .red)
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)

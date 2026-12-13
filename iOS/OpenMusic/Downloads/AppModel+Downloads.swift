@@ -62,13 +62,6 @@ extension AppModel {
             },
             likedSongs: { [weak self] in await self?.allLikedSongs() ?? [] },
             keptTracks: { [weak self] collection in await self?.keptTracks(collection) },
-            mayLoadKept: { [weak self] in
-                guard let self else { return false }
-                var loads = self.ownLoads
-                // Download over Cellular: the listener wants them there too.
-                if self.downloads.overCellular { loads.isMetered = false }
-                return loads.mayLoad
-            },
             report: { [weak self] text in
                 self?.show(Toast(text: text, symbol: "exclamationmark.triangle.fill"), seconds: 4)
             }
@@ -287,7 +280,8 @@ struct CollectionDownloadRow: View {
                 Toggle(isOn: Binding(get: { kept }, set: { on in
                     if on { withEverySong { downloads.keep(collection, tracks: $0) } } else { downloads.stopKeeping(collection) }
                 })) {
-                    Label("Keep Downloaded", systemImage: "arrow.down.circle.dotted")
+                    // An album gets no new songs: there the switch keeps the whole album on this iPhone.
+                    Label(collection.isAlbum ? LocalizedStringKey("Keep Offline") : LocalizedStringKey("Keep Downloaded"), systemImage: "arrow.down.circle.dotted")
                 }
                 .font(.subheadline)
                 .tint(Color.songless)

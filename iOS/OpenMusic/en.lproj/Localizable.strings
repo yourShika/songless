@@ -1810,7 +1810,7 @@
 "%@ of %@ used" = "%@ of %@ used";
 "Remove Smart Downloads" = "Remove Smart Downloads";
 "Remove Smart Downloads?" = "Remove Smart Downloads?";
-"The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay.";
+"The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "The songs saved this way are deleted, Smart Downloads is turned off, and smart playlists are no longer kept downloaded. Songs you downloaded yourself stay.";
 "Smart Download" = "Smart Download";
 "Keep Download" = "Keep Download";
 "“%@” stays downloaded" = "“%@” stays downloaded";
@@ -1884,3 +1884,4 @@
 "Today's mix waits for a connection without a data limit. Open Your Mix to make it now." = "Today's mix waits for a connection without a data limit. Open Your Mix to make it now.";
 "Today's mix waits while Low Power Mode is on. Open Your Mix to make it now." = "Today's mix waits while Low Power Mode is on. Open Your Mix to make it now.";
 "Its songs are saved as smart downloads: one every few minutes, up to their limit." = "Its songs are saved as smart downloads: one every few minutes, up to their limit.";
+"Keep Offline" = "Keep Offline";
