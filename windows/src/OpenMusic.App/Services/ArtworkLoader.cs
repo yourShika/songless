@@ -183,7 +183,7 @@ public sealed class ArtworkLoader
         var (kind, seed) = MockArtwork.Parse(url);
         switch (kind)
         {
-            case "demo" when MockArtwork.DemoFile(seed) is { } file:
+            case "demo" or "art" or "portrait" when MockArtwork.DemoFile(seed) is { } file:
                 return await DecodeFileAsync(file, size) ?? await Task.Run(() => MockArtwork.RenderCover(seed, size));
             case "demo":
                 return await Task.Run(() => MockArtwork.RenderCover(seed, size));
@@ -302,7 +302,7 @@ public sealed class ArtworkLoader
         if (url is null) return null;
         if (!MockArtwork.IsMock(url)) return RandomAccessStreamReference.CreateFromUri(url);
         var (kind, seed) = MockArtwork.Parse(url);
-        if (kind == "demo" && MockArtwork.DemoFile(seed) is { } file)
+        if (kind is "demo" or "art" or "portrait" && MockArtwork.DemoFile(seed) is { } file)
             return RandomAccessStreamReference.CreateFromFile(await StorageFile.GetFileFromPathAsync(file));
         const int size = 300;
         var pixels = await RenderBgraAsync(url, size);
