@@ -34,12 +34,30 @@ for (const arrows of document.querySelectorAll(".arrows")) {
   on.addEventListener("click", () => step(1));
 }
 
-const wanted = [["ios", /^ios-v/, /\.ipa$/], ["windows", /^windows-v/, /\.msi$/]];
+// The equalizer on the page moves as the app's presets do.
+const bands = [...document.querySelectorAll(".band")];
+const presets = [...document.querySelectorAll("[data-gains]")];
+for (const preset of presets) preset.addEventListener("click", () => {
+  preset.closest(".tile").classList.add("met");
+  for (const p of presets) p.setAttribute("aria-pressed", p === preset);
+  preset.dataset.gains.split(" ").forEach((gain, i) => bands[i].style.setProperty("--g", gain / 7));
+});
+
+// The first button offers the app for the device in your hand. On the iPhone it leads to the steps: the file alone helps nobody there.
+const here = document.querySelector("[data-here]");
+const device = [["android", /Android/], ["ios", /iPhone|iPod/], ["windows", /Windows/]].find(([, agent]) => agent.test(navigator.userAgent))?.[0];
+if (here && device) {
+  here.textContent = here.dataset[device];
+  if (device === "ios") here.href = here.dataset.iosHref;
+  else here.dataset.app = device;
+}
+
+const wanted = [["ios", /^ios-v/, /\.ipa$/], ["windows", /^windows-v/, /\.msi$/], ["android", /^android-v/, /\.apk$/]];
 async function newest() {
-  const kept = JSON.parse(sessionStorage.getItem("releases") || "null");
+  const kept = JSON.parse(sessionStorage.getItem("newest") || "null");
   if (kept && Date.now() - kept.at < 600000) return kept.found;
   const found = {};
-  // Two lines of versions share the list; the older one may sit on a later page.
+  // Three lines of versions share the list; the oldest may sit on a later page.
   for (let page = 1; page <= 3 && Object.keys(found).length < wanted.length; page++) {
     const r = await fetch(`https://api.github.com/repos/yourShika/songless/releases?per_page=100&page=${page}`);
     if (!r.ok) break;
@@ -53,7 +71,7 @@ async function newest() {
     }
     if (list.length < 100) break;
   }
-  sessionStorage.setItem("releases", JSON.stringify({ at: Date.now(), found }));
+  sessionStorage.setItem("newest", JSON.stringify({ at: Date.now(), found }));
   return found;
 }
 
