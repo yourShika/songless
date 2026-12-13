@@ -5,7 +5,7 @@ using Avalonia.Threading;
 namespace Songless.Mobile.App;
 
 /// <summary>What the listener set, in settings.json. Changes are written a moment later, together.</summary>
-public sealed class MobileSettings
+public sealed partial class MobileSettings
 {
     public string Language { get; set; } = "system";
     /// <summary>"system", "light" or "dark".</summary>

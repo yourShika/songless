@@ -164,7 +164,7 @@ public static class Shelves
 }
 
 /// <summary>Home: the services' shelves over the colors of the song playing.</summary>
-public sealed class HomePage : Page
+public sealed partial class HomePage : Page
 {
     protected override string Title => L.T("Home");
     protected override bool HasLargeTitle => true;

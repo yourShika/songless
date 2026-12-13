@@ -14,7 +14,7 @@ using Songless.Mobile.Design;
 
 namespace Songless.Droid;
 
-public sealed class AndroidPlatform : Platform
+public sealed partial class AndroidPlatform : Platform
 {
     private readonly Context _context;
 

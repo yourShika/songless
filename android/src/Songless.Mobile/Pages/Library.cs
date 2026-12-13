@@ -35,7 +35,7 @@ public static class Kinds
 }
 
 /// <summary>Library: what the services keep, the playlists of this phone, and what was played lately.</summary>
-public sealed class LibraryPage : Page
+public sealed partial class LibraryPage : Page
 {
     protected override string Title => L.T("Library");
     protected override bool HasLargeTitle => true;

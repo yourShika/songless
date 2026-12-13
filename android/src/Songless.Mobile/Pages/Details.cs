@@ -223,7 +223,7 @@ public sealed class PlaylistPage(Playlist playlist) : CoverPage
 }
 
 /// <summary>A playlist kept on this phone, with songs of every service.</summary>
-public sealed class MixPage(Guid id) : CoverPage
+public sealed partial class MixPage(Guid id) : CoverPage
 {
     protected override string Title => Model.Mixes.Get(id)?.Title ?? "";
 

@@ -12,7 +12,7 @@ namespace Songless.Mobile.PlayerViews;
 
 /// <summary>The queue (QueueView.swift): shuffle, repeat and autoplay on top, what was played folded away, then what comes
 /// next: a tap jumps there, the handle moves a song, a swipe to the left takes it out.</summary>
-public sealed class QueueView : Panel
+public sealed partial class QueueView : Panel
 {
     private const double RowHeight = 58;
 

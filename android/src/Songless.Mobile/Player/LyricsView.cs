@@ -12,7 +12,7 @@ namespace Songless.Mobile.PlayerViews;
 
 /// <summary>The lyrics (LyricsView.swift): large lines that follow the song, the one sung bright, the rest faded and
 /// blurred the further away they are. Scrolling by hand stops the following for a moment; a tap on a line goes there.</summary>
-public sealed class LyricsView : Panel
+public sealed partial class LyricsView : Panel
 {
     private const double Lead = 0.25;
 

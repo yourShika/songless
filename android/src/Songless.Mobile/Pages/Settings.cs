@@ -9,7 +9,7 @@ using OpenMusic.Core.Support;
 namespace Songless.Mobile.Pages;
 
 /// <summary>The settings as a sheet with its own little stack of pages (SettingsView.swift).</summary>
-public sealed class SettingsSheet : Panel, IPages
+public sealed partial class SettingsSheet : Panel, IPages
 {
     private static AppModel Model => AppModel.Current;
     private readonly List<(string Title, Action<Stack> Fill)> _pages = [];

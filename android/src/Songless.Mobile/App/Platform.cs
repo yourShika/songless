@@ -8,7 +8,7 @@ public sealed record WebCookieValue(string Name, string Value);
 
 /// <summary>What the phone does for the app. The Android head implements it; the defaults stand in for tests and
 /// screenshots on a PC.</summary>
-public class Platform
+public partial class Platform
 {
     public static Platform Current { get; set; } = new();
 

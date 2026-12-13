@@ -13,7 +13,7 @@ public enum PlayerMode { Artwork, Lyrics, Queue }
 
 /// <summary>Now Playing (NowPlayingView.swift): the song's colors behind a big cover, the title and the heart, the
 /// scrubber, the transport and the row for lyrics and queue. Comes up out of the mini player and goes back down on a pull.</summary>
-public sealed class NowPlayingView : Panel
+public sealed partial class NowPlayingView : Panel
 {
     private const double Side = 24;
 

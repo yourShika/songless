@@ -7,7 +7,7 @@ using OpenMusic.Core.Support;
 namespace Songless.Mobile.Views;
 
 /// <summary>What can be done with a song, an album, an artist or a playlist (Components.swift's TrackMenu and ItemMenu).</summary>
-public static class Menus
+public static partial class Menus
 {
     private static AppModel Model => AppModel.Current;
 
