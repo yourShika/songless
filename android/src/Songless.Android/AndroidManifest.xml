@@ -10,6 +10,10 @@
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <!-- Asked for only when the listener turns on a notification, such as Release Radar's. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Whether Android Auto shows on a car's screen, for Auto Mode. -->
+  <queries>
+    <provider android:authorities="androidx.car.app.connection" />
+  </queries>
   <application android:label="Songless" android:icon="@mipmap/appicon" android:allowBackup="false" android:supportsRtl="false" android:theme="@style/Songless">
     <!-- Lends Android's installer the update that was loaded, and nothing else. -->
     <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">

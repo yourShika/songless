@@ -73,7 +73,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
     protected override void OnStart()
     {
         base.OnStart();
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Hub.SetVisible(true));
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { AppModel.Current?.Hub.SetVisible(true); AppModel.Current?.Auto.SetInFront(true); });
         IsOnScreen = true;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Updates.Opened(), Avalonia.Threading.DispatcherPriority.Background);
         Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.CameBack(), Avalonia.Threading.DispatcherPriority.Background);
@@ -84,6 +84,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
     {
         base.OnStop();
         AppModel.Current?.Hub.SetVisible(false);
+        AppModel.Current?.Auto.SetInFront(false);
         IsOnScreen = false;
         AppModel.Current?.Flush();
         AppModel.Current?.Backups.RunIfDue();

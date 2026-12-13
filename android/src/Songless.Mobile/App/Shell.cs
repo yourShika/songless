@@ -41,6 +41,7 @@ public sealed partial class Shell : Panel
         _player = new NowPlayingView(model);
         // What nobody sees isn't drawn.
         _player.CoveringChanged += () => _tabs.Opacity = _bar.Opacity = _player.IsCovering ? 0 : 1;
+        StartAutoMode();
         Children.Add(_tabs);
         Children.Add(_offline);
         Children.Add(_bar);
@@ -87,6 +88,16 @@ public sealed partial class Shell : Panel
     public double BottomRoom => _safe.Bottom + 4 + 62 + 12 + (_model.Player.Current is null ? 0 : 56) + HubRoom;
     /// <summary>No sheet, menu or player over the pages.</summary>
     public bool IsQuiet => _open.Count == 0 && !_player.IsShown;
+    /// <summary>Something is open that Auto Mode must not push away by itself.</summary>
+    public bool IsBusy => _open.Any(o => o is not AutoModeView);
+
+    private async void StartAutoMode()
+    {
+        // Going on playing needs the saved queue and the sign-ins.
+        await _model.ReadyAsync();
+        _model.Auto.Start();
+    }
+
     public NavStack Stack => _stacks[_model.Tab];
     public NowPlayingView NowPlaying => _player;
     public BottomBar Bar => _bar;
@@ -194,6 +205,7 @@ public sealed partial class Shell : Panel
         {
             _open.Remove(overlay);
             _overlays.Children.Remove((Control)overlay);
+            if (!IsBusy) _model.Auto.Quieted();
         };
     }
 

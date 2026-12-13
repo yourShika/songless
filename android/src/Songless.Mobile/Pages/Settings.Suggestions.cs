@@ -16,6 +16,7 @@ public sealed partial class SettingsSheet
         if (page == "player") Open(L.T("Now Playing"), NowPlaying);
         if (page == "lyrics") Open(L.T("Lyrics Style"), LyricsStylePage);
         if (page == "playback") Open(L.T("Playback"), Playback);
+        if (page == "auto") Open(L.T("Auto Mode"), AutoModePage);
         if (page == "links") Open(L.T("Shortcuts & Links"), LinksPage);
         if (page == "about") Open(L.F("About %@", "Songless"), About);
         if (page == "log") Open(L.T("Diagnostics Log"), LogPage);

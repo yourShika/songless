@@ -217,6 +217,7 @@ shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 AdjustShots.Run(Take, Wait, model, shell, window);
 FlowShots.Run(Take, Wait, model, shell, window, only);
+AutoShots.Run(Take, Wait, model, shell, window, only);
 Songless.Mobile.Onboarding.FirstRunView.SetUpHub = () => { };
 var intro = new Songless.Mobile.Onboarding.FirstRunView(model);
 Take("first-run", 1, () => shell.Present(intro));

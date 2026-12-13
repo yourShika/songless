@@ -26,6 +26,14 @@ public static class BackupParts
         ("downloads.kept", (m, s) => s.Kept = [.. m.Settings.KeptCollections], (m, s) => m.Downloads.RestoreKept(s.Kept)),
         // The core keeps this one with the iPhone's own.
         (Cellular, (m, s) => s.Carried[Cellular] = m.Settings.OverCellular, (m, s) => m.Downloads.OverCellular = s.Carried[Cellular] is true),
+        // So are Auto Mode's. The outputs it opens for are this phone's pairings and stay here.
+        ("autoMode.opens", (m, s) => s.Carried["autoMode.opens"] = m.Settings.AutoModeOpens, (m, s) => m.Settings.AutoModeOpens = s.Carried["autoMode.opens"] is true),
+        ("autoMode.resumes", (m, s) => s.Carried["autoMode.resumes"] = m.Settings.AutoModeResumes, (m, s) => m.Settings.AutoModeResumes = s.Carried["autoMode.resumes"] is true),
+        ("autoMode.closes", (m, s) => s.Carried["autoMode.closes"] = m.Settings.AutoModeCloses, (m, s) => m.Settings.AutoModeCloses = s.Carried["autoMode.closes"] is not false),
+        ("autoMode.keepsScreenOn", (m, s) => s.Carried["autoMode.keepsScreenOn"] = m.Settings.AutoModeKeepsScreenOn, (m, s) => m.Settings.AutoModeKeepsScreenOn = s.Carried["autoMode.keepsScreenOn"] is not false),
+        ("autoMode.like", (m, s) => s.Carried["autoMode.like"] = m.Settings.AutoModeLike, (m, s) => m.Settings.AutoModeLike = s.Carried["autoMode.like"] is not false),
+        ("autoMode.plainBackground", (m, s) => s.Carried["autoMode.plainBackground"] = m.Settings.AutoModePlainBackground, (m, s) => m.Settings.AutoModePlainBackground = s.Carried["autoMode.plainBackground"] is true),
+        ("autoMode.button", (m, s) => s.Carried["autoMode.button"] = m.Settings.AutoModeButton, (m, s) => m.Settings.AutoModeButton = AutoModeButton.Valid(s.Carried["autoMode.button"] as string)),
         ("downloads.smartLimit", (m, s) => s.SmartLimit = m.Downloads.Smart.Limit, (_, _) => { }),
         ("downloads.smartSources", (m, s) => s.SmartSources = [.. m.Downloads.Smart.Sources], (_, _) => { }),
         ("downloads.smartPlaylists", (m, s) => s.SmartPlaylists = [.. m.Settings.SmartPlaylists], (_, _) => { }),

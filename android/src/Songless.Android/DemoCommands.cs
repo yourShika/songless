@@ -62,6 +62,11 @@ internal static class DemoCommands
                         await Task.Delay(500);
                     }
                     break;
+                case "auto": if (on) model.Auto.Open(); else Shell.Current.CloseOverlays(); break;
+                case "sheet":
+                    if (Word(1) == "editor" && player.Current is { } first && player.UpNext.FirstOrDefault()?.Track is { } second) model.ShowSheet(new Songless.Mobile.PlayerViews.TransitionEditor(first, second));
+                    else Shell.Current.CloseOverlays();
+                    break;
                 case "state":
                     Log.Info(string.Create(CultureInfo.InvariantCulture, $"do: “{player.Current?.Title}” at {player.CurrentTime:F2} of {player.Duration:F2}, {player.State}, next “{player.UpNext.FirstOrDefault()?.Track.Title}”, tempo {player.Rate}, trim {player.CurrentTrim}"));
                     break;

@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Songless.Shots" />
+    <InternalsVisibleTo Include="Songless.Android" />
   </ItemGroup>
 
   <ItemGroup>

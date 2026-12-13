@@ -19,7 +19,7 @@ public sealed partial class NowPlayingView
     private RemoteClock _clock = null!;
 
     private HubService Hub => _model.Hub;
-    private bool IsRemote => Hub.Remote is not null;
+    internal bool IsRemote => Hub.Remote is not null;
     private Artwork? ShownArtwork => Hub.Remote is { } remote ? HubTracks.ArtworkOf(remote.Track) : _player.Current?.Artwork;
 
     private void FollowHub()

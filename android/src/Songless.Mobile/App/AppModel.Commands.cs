@@ -98,6 +98,7 @@ public sealed partial class AppModel
                 Flow.Flow = to == SonglessCommand.Switch.On || to == SonglessCommand.Switch.Toggle && !Flow.Flow;
                 Flow.Changed?.Invoke();
                 return new(L.T(Flow.Flow ? "Flow On" : "Flow Off"), "waveform.path.ecg");
+            case SonglessCommand.AutoMode: Auto.OpenFromLink(); return null;
             default: return null;
         }
     }

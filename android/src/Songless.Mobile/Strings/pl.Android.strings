@@ -141,3 +141,6 @@
 "Make an automation that starts with your bedtime, and let it open this link: the music stops after half an hour." = "Utwórz automatyzację, która uruchamia się w porze snu, i niech otwiera ten link: muzyka zatrzyma się po pół godzinie.";
 "Reduce Transparency" = "Zmniejsz przezroczystość";
 "Bars and menus become plain instead of glass. Saves energy, and helps if scrolling stutters." = "Paski i menu są wtedy zwykłe, a nie szklane. Oszczędza to energię i pomaga, gdy przewijanie się zacina.";
+"Shuffle Liked Songs" = "Polubione utwory losowo";
+"A large cover and very large buttons, to see and reach at a glance. Also in the menu of the playing song and with songless://auto." = "Duża okładka i bardzo duże przyciski, które widać i trafia się od razu. Także w menu odtwarzanego utworu i przez songless://auto.";
+"Android doesn't let an app open itself from the background. With Songless closed or in the background, Auto Mode is there the next time you open Songless, as long as the car is connected. An automation app can open it with songless://auto." = "Android nie pozwala aplikacji otworzyć się samej z tła. Gdy Songless jest zamknięte lub w tle, tryb samochodowy pojawi się przy następnym otwarciu Songless, o ile samochód jest połączony. Aplikacja do automatyzacji może go otworzyć przez songless://auto.";

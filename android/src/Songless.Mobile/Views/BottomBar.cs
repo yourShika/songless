@@ -191,10 +191,10 @@ public sealed partial class BottomBar : Panel
             if (player.Current is not { } track) return;
             art.Artwork = track.Artwork;
             title.Text = track.DisplayTitle;
-            artist.Text = track.ArtistLine;
+            artist.Text = player.IsWaitingForConnection ? L.T("Waiting for connection") : track.ArtistLine;
             mark.Children.Clear();
             mark.Children.Add(Parts.ServiceMark(track.Provider, 12));
-        }, nameof(PlayerController.Current));
+        }, nameof(PlayerController.Current), nameof(PlayerController.IsWaitingForConnection));
         row.OnPlayer(() =>
         {
             var waits = player.State is PlaybackState.Loading or PlaybackState.Buffering && player.IsPlaying;

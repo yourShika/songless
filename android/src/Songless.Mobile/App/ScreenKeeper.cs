@@ -7,7 +7,7 @@ namespace Songless.Mobile.App;
 
 /// <summary>Keep Screen On: while music plays, the screen stays on for the chosen minutes after the last touch, then Android
 /// dims it and turns it off after its own time. With Now Playing open it stays on, the listener is watching (ScreenKeeper.swift).
-/// Apart from that, shown lyrics keep it on.</summary>
+/// Apart from that, shown lyrics keep it on, and Auto Mode when wanted.</summary>
 public sealed class ScreenKeeper
 {
     public const int Always = -1;
@@ -39,7 +39,7 @@ public sealed class ScreenKeeper
     public void Update()
     {
         _again.Stop();
-        var (now, minutes) = (DateTime.UtcNow, _model.Settings.KeepScreenOnMinutes);
+        var (now, minutes) = (DateTime.UtcNow, _model.Auto.IsShown && _model.Settings.AutoModeKeepsScreenOn ? Always : _model.Settings.KeepScreenOnMinutes);
         if (_model.Player.IsPlaying) _played = now;
         var player = Shell.Current?.NowPlaying;
         var on = player is { IsShown: true } && (player.Mode == PlayerMode.Lyrics || player.IsSideways) && _model.Settings.KeepScreenOnWithLyrics;

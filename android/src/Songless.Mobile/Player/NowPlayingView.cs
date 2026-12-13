@@ -304,6 +304,7 @@ public sealed partial class NowPlayingView : Panel
         lines.Add(Menus.Transition(track));
         lines.AddRange(Menus.Adjust(track));
         if (_model.Can(ProviderCapabilities.Lyrics, track.Provider)) lines.Add(new(L.T("Choose Lyrics…"), "text.magnifyingglass", () => _model.ShowSheet(Pages.SettingsSheet.ForLyricsVersions(track))));
+        lines.Add(new(L.T("Auto Mode"), "car", _model.Auto.Open));
         lines.Add(new(L.T("Sleep Timer"), "moon.zzz", More: () => Task.FromResult(Menus.SleepLines())));
         Menus.Show(from, lines, dark: true);
     }
@@ -337,6 +338,8 @@ public sealed partial class NowPlayingView : Panel
         return grid;
     }
 
+    private string? ArtistLine => _player.IsWaitingForConnection ? L.T("Waiting for connection") : _player.Current?.ArtistLine;
+
     private Control TitleRow(Style large, Style small)
     {
         var title = Ui.Text("", large, Brushes.White, FontWeight.Bold);
@@ -346,8 +349,8 @@ public sealed partial class NowPlayingView : Panel
         row.OnPlayer(() =>
         {
             title.Text = _player.Current?.DisplayTitle;
-            artist.Text = _player.Current?.ArtistLine;
-        }, nameof(PlayerController.Current));
+            artist.Text = ArtistLine;
+        }, nameof(PlayerController.Current), nameof(PlayerController.IsWaitingForConnection));
         return row;
     }
 
@@ -363,8 +366,8 @@ public sealed partial class NowPlayingView : Panel
         {
             art.Artwork = _player.Current?.Artwork;
             title.Text = _player.Current?.DisplayTitle;
-            artist.Text = _player.Current?.ArtistLine;
-        }, nameof(PlayerController.Current));
+            artist.Text = ArtistLine;
+        }, nameof(PlayerController.Current), nameof(PlayerController.IsWaitingForConnection));
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { row, below } };
         Grid.SetRow(below, 1);
         return grid;
