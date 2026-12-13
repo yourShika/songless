@@ -122,7 +122,8 @@ internal static class StatsParts
         var songs = stats.TopSongs.Select(s => s.Track).ToList();
         if (songs.Any(ImportedSong.IsNameOnly))
         {
-            // Songs an import only names are looked up first.
+            // Songs an import only names are looked up first, on a page of its own (not under the Recap).
+            opening?.Invoke();
             _ = PlaylistTransfer.ReviewNamesAsync(title, songs);
             return;
         }

@@ -4596,10 +4596,6 @@
     <value>Anmelden</value>
     <comment>Sign in</comment>
   </data>
-  <data name="T_745E8B32" xml:space="preserve">
-    <value>Füge Songs von jedem Dienst hinzu: Rechtsklick auf einen Song und „Zu Playlist hinzufügen“.</value>
-    <comment>Add songs from any service: right-click a song and choose Add to Playlist.</comment>
-  </data>
   <data name="T_747D060A" xml:space="preserve">
     <value>Party beenden?</value>
     <comment>End the party?</comment>

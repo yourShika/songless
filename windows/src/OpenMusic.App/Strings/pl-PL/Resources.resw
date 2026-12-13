@@ -4596,10 +4596,6 @@
     <value>Zaloguj się</value>
     <comment>Sign in</comment>
   </data>
-  <data name="T_745E8B32" xml:space="preserve">
-    <value>Dodawaj utwory z dowolnego serwisu: kliknij utwór prawym przyciskiem i wybierz „Dodaj do playlisty”.</value>
-    <comment>Add songs from any service: right-click a song and choose Add to Playlist.</comment>
-  </data>
   <data name="T_747D060A" xml:space="preserve">
     <value>Zakończyć imprezę?</value>
     <comment>End the party?</comment>

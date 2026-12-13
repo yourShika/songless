@@ -29,7 +29,7 @@ internal static class LyricsShareDialog
         var cardHost = new Border { Width = 360, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         AutomationProperties.SetAutomationId(cardHost, "ShareCard");
         var cover = track.Artwork?.Url(300);
-        var list = new ListView { SelectionMode = ListViewSelectionMode.Multiple, MaxHeight = 360, MinWidth = 300 };
+        var list = new ListView { SelectionMode = ListViewSelectionMode.Multiple, MaxHeight = 360, MinWidth = 300, Margin = new Thickness(-4, 0, 0, 0) };
         AutomationProperties.SetAutomationId(list, "ShareLines");
         AutomationProperties.SetName(list, T("Share Lyrics"));
         foreach (var line in lines) list.Items.Add(new ListViewItem { Content = new TextBlock { Text = line.Text, TextWrapping = TextWrapping.Wrap }, Tag = line.Index });

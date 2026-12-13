@@ -95,9 +95,10 @@ internal static class SelfTestData
                 }
                 return true;
             case "add-songs":
-                // "add-songs", then "add-songs type <words>", "add-songs ask <words>" (Enter) and "add-songs press <n>": the open playlist's Add Songs.
+                // "add-songs new": a new, empty playlist's page. "add-songs", then "add-songs type <words>", "add-songs ask <words>" (Enter) and "add-songs press <n>": the open playlist's Add Songs.
                 var step = arg.Split(' ', 2);
-                if (arg.Length == 0 && shell.ContentFrameElement.Content is Pages.MixPage filled) _ = Controls.AddSongsDialog.ShowAsync(filled.MixId);
+                if (arg == "new") shell.Navigate("mix", services.Mixes.Create("Road Trip").Id.ToString());
+                else if (arg.Length == 0 && shell.ContentFrameElement.Content is Pages.MixPage filled) _ = Controls.AddSongsDialog.ShowAsync(filled.MixId);
                 else if (Controls.AddSongsDialog.Current is { } adding)
                 {
                     if (step[0] == "press") Log.Info($"selftest: add-songs {adding.Press(int.Parse(step[1], System.Globalization.CultureInfo.InvariantCulture))}");

@@ -443,8 +443,8 @@ public sealed partial class ShellPage : Page
             ShowToast(Shown(text), severity, action, run);
             return;
         }
-        // Full screen covers the InfoBars: say it there too (the bar is still there afterwards).
-        if (IsFullscreenLyricsOpen) ShowToast(Shown(text), severity, action, run);
+        // Full screen and the Recap cover the InfoBars: say it there too (the bar is still there afterwards).
+        if (IsFullscreenLyricsOpen || IsRecapOpen) ShowToast(Shown(text), severity, action, run);
         NoticeBar.Title = "";
         NoticeBar.Message = Shown(text);
         NoticeBar.Severity = severity;
