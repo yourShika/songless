@@ -66,7 +66,9 @@ public sealed class SoundCloudProvider : IMusicProvider
         _lrcLib = options.LrcLib ?? new LrcLibClient();
         _context = SynchronizationContext.Current;
         _client = new SoundCloudClient(clientId: _store?.LoadClientId(), saveClientId: id => _store?.SaveClientId(id), log: _log, handler: options.Handler);
-        StreamResolver = new SoundCloudStreamResolver(_client, _log);
+        var loops = new LoopCheck(options.Handler, _log);
+        SCMap.Listed = loops.Later;
+        StreamResolver = new SoundCloudStreamResolver(_client, loops, _log);
         PlaybackEngine = options.PlaybackEngineFactory?.Invoke(StreamResolver) ?? new NoPlaybackEngine();
         _client.TokenRefused = () => Post(() => _ = TokenRefusedAsync());
     }

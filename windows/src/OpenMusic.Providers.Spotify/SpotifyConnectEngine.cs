@@ -36,6 +36,8 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     private bool _restarting;
     /// <summary>Seconds between two looks at the player, far from the song's end (tests ask more often).</summary>
     internal double PollInterval { get; set; } = 3;
+    /// <summary>Spotify was asked to stop repeating, for this song.</summary>
+    private bool _repeatOff;
     /// <summary>Counts songs loaded and stops, so a slow answer doesn't touch what came after it.</summary>
     private int _generation;
     /// <summary>Stopped, and no song loaded since.</summary>
@@ -70,6 +72,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         _generation++;
         _stopped = false;
         _needsStart = false;
+        _repeatOff = false;
         if (!_useConnect()) throw ProviderException.Unplayable("Spotify songs are set to play from YouTube Music.");
         if (!_provider.AuthStatus.IsSignedIn) throw ProviderException.Unplayable("Not signed in to Spotify.");
         if (_recentFailure is { } failure && DateTime.UtcNow - failure.At < TimeSpan.FromMinutes(1)) throw ProviderException.Unplayable(failure.Why);
@@ -91,6 +94,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         _uri = uri;
         _trackDuration = track.Duration;
         _detector = new EndOfTrackDetector(uri, track.Duration);
+        _detector.Moved(startAt, Now());
         _last = new RemoteSample(autoplay ? RemotePlayerState.Playing : RemotePlayerState.Paused, uri, startAt, track.Duration, Now());
         _playing = autoplay;
         Emit(new PlaybackEvent.StateChanged(autoplay ? PlaybackState.Playing : PlaybackState.Paused));
@@ -216,6 +220,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
             }
             _needsStart = false;
             _detector = new EndOfTrackDetector(uri, _trackDuration);
+            _detector.Moved(at, Now());
             var moved = _last?.Position is { } to && Math.Abs(to - at) > 0.5 ? to : (double?)null;
             _last = new RemoteSample(_playing ? RemotePlayerState.Playing : RemotePlayerState.Paused, uri, moved ?? at, _trackDuration, Now());
             StartPolling();
@@ -272,6 +277,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     {
         // At once: the progress told while Spotify is asked isn't the old place any more.
         if (_last is { } before) _last = before with { Position = seconds, Timestamp = Now() };
+        _detector?.Moved(seconds, Now());
         if (!_needsStart) await SendSeekAsync(seconds, ct).ConfigureAwait(false);
         if (_last is { } last) _last = last with { Position = seconds, Timestamp = Now() };
         Emit(new PlaybackEvent.Time(seconds, _duration));
@@ -392,6 +398,13 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
                 continue;
             }
             if (ct.IsCancellationRequested || _detector is not { } detector) return;
+            if (sample.Repeats && !_repeatOff)
+            {
+                // Songless starts one song at a time: with Repeat on there, Spotify would play it over and over.
+                _repeatOff = true;
+                Log("Spotify repeats: switched off there, Songless decides what's next");
+                Command(SetRepeatOffAsync);
+            }
             var verdict = detector.Ingest(sample);
             if (verdict is EndOfTrackDetector.Verdict.Playing or EndOfTrackDetector.Verdict.Paused && sample.Duration is { } d) _duration = d;
             switch (verdict)
@@ -414,9 +427,10 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
                     break;
                 case EndOfTrackDetector.Verdict.Finished:
                     // Spotify goes on into its own queue: stop it there, the app decides what's next.
-                    if (sample.State == RemotePlayerState.Playing) await PauseAtEndAsync(ct).ConfigureAwait(false);
+                    var paused = sample.State != RemotePlayerState.Playing || await PauseAtEndAsync(ct).ConfigureAwait(false);
                     if (ct.IsCancellationRequested) return; // another song was loaded meanwhile
                     LetGo(0);
+                    if (!paused) _ = PauseLaterAsync(_generation);
                     Emit(PlaybackEvent.Finished.Instance);
                     return;
                 case EndOfTrackDetector.Verdict.Replaced:
@@ -440,17 +454,38 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         if (_last is { } last) _last = last with { State = RemotePlayerState.Paused, Position = position, Timestamp = Now() };
     }
 
-    private async Task PauseAtEndAsync(CancellationToken ct)
+    private async Task SetRepeatOffAsync(CancellationToken ct)
+    {
+        try { await Api.SendAsync(HttpMethod.Put, "me/player/repeat", new Dictionary<string, string> { ["state"] = "off" }, ct: ct).ConfigureAwait(false); }
+        catch (ProviderException e) { Log($"couldn't switch Repeat off in Spotify: {e.Message}"); }
+    }
+
+    /// <summary>Spotify didn't take the pause at the end of our song: asked again, unless another Spotify song plays there
+    /// by now.</summary>
+    private async Task PauseLaterAsync(int generation)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1.5)).ConfigureAwait(false);
+            if (generation != _generation && !_stopped) return;
+            if (await PauseAtEndAsync(CancellationToken.None).ConfigureAwait(false)) return;
+        }
+    }
+
+    /// <summary>Whether Spotify took it.</summary>
+    private async Task<bool> PauseAtEndAsync(CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(2));
         try
         {
             await Api.SendAsync(HttpMethod.Put, "me/player/pause", ct: limit.Token).ConfigureAwait(false);
+            return true;
         }
         catch (Exception e) when (e is ProviderException or OperationCanceledException)
         {
             if (!ct.IsCancellationRequested) Log("couldn't pause Spotify at the end of the song");
+            return false;
         }
     }
 
@@ -462,26 +497,45 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         var r = doc.RootElement;
         var item = r.Prop("item");
         return new RemoteSample(r.Bool("is_playing") == true ? RemotePlayerState.Playing : RemotePlayerState.Paused,
-            item?.Str("uri"), (r.Int("progress_ms") ?? 0) / 1000.0, item?.Int("duration_ms") / 1000.0, Now());
+            item?.Str("uri"), (r.Int("progress_ms") ?? 0) / 1000.0, item?.Int("duration_ms") / 1000.0, Now()) { Repeats = r.Str("repeat_state") is "track" or "context" };
     }
 }
 
 internal enum RemotePlayerState { Playing, Paused, Stopped }
 
 /// <summary>One reading of a Connect device: what it has loaded, where, and when that was read (monotonic seconds).</summary>
-internal readonly record struct RemoteSample(RemotePlayerState State, string? TrackUri, double Position, double? Duration, double Timestamp);
+internal readonly record struct RemoteSample(RemotePlayerState State, string? TrackUri, double Position, double? Duration, double Timestamp)
+{
+    /// <summary>Repeat is on in Spotify itself.</summary>
+    public bool Repeats { get; init; }
+}
 
 /// <summary>Decides from successive samples whether our song still plays, was paused, ended or was replaced (Swift:
 /// <c>EndOfTrackDetector</c>). Spotify keeps going after our song ends (into its own queue) or stops, so "the end" shows
 /// up as: the loaded song changes, or the player stops or pauses back at 0, or the position jumps back (repeat-one), in
-/// each case right after a sample that put us near the end.</summary>
+/// each case right after a sample that put us near the end. A song that starts over, or another one at its start, counts
+/// for up to <see cref="StartWindow"/> seconds before the end: Spotify's own crossfade (12 s at most) begins that early,
+/// and its answers can lag a few seconds behind.</summary>
 internal sealed class EndOfTrackDetector(string expectedUri, double? expectedDuration, double endWindow = 2.5)
 {
     public enum Verdict { Waiting, Playing, Paused, Finished, Replaced }
 
+    internal const double StartWindow = 15;
+
     private string _expected = expectedUri;
     private bool _started;
     private RemoteSample? _last;
+    private (double To, double At)? _moved;
+
+    /// <summary>The listener went to another place in the song: going back isn't the song starting over.</summary>
+    public void Moved(double to, double at)
+    {
+        _moved = (to, at);
+        if (_last is { } last) _last = last with { Position = to, Timestamp = at };
+    }
+
+    private bool IsWhereMoved(RemoteSample sample) =>
+        _moved is { } moved && sample.Timestamp - moved.At is >= 0 and < 12 and var since && sample.Position >= moved.To - 2 && sample.Position <= moved.To + since + 2;
 
     public Verdict Ingest(RemoteSample sample)
     {
@@ -506,14 +560,17 @@ internal sealed class EndOfTrackDetector(string expectedUri, double? expectedDur
         }
         _last = sample;
         var wasNearEnd = IsNearEnd(last, sample.Timestamp, expectedDuration, endWindow);
-        if (sample.TrackUri != _expected) return wasNearEnd ? Verdict.Finished : Verdict.Replaced;
+        var startsNearEnd = sample.State == RemotePlayerState.Playing && sample.Position < StartWindow && !IsWhereMoved(sample)
+            && IsNearEnd(last, sample.Timestamp, expectedDuration, StartWindow);
+        if (sample.TrackUri != _expected) return wasNearEnd || startsNearEnd ? Verdict.Finished : Verdict.Replaced;
         return sample.State switch
         {
             RemotePlayerState.Stopped => wasNearEnd ? Verdict.Finished : Verdict.Paused,
             // Spotify rewinds to 0 and pauses when nothing follows. Paused anywhere else is a real pause.
-            RemotePlayerState.Paused => wasNearEnd && sample.Position < 1 ? Verdict.Finished : Verdict.Paused,
-            // Jumped back to the start right at the end: Spotify's repeat-one looped it.
-            _ => wasNearEnd && sample.Position + 5 < last.Position ? Verdict.Finished : Verdict.Playing,
+            // At the start again, or standing at its very end.
+            RemotePlayerState.Paused => wasNearEnd && (sample.Position < 1 || sample.Position >= expectedDuration - 0.3) ? Verdict.Finished : Verdict.Paused,
+            // Jumped back to the start at the end: Spotify repeats it.
+            _ => startsNearEnd && sample.Position + StartWindow < last.Position ? Verdict.Finished : Verdict.Playing,
         };
     }
 

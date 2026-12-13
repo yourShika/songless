@@ -82,6 +82,8 @@ struct SCTrack: Decodable, Sendable {
     /// Milliseconds of the whole song.
     let fullDuration: Int?
     let artworkUrl: String?
+    /// The song's loudness over time, as a small file (`LoopCheck`).
+    let waveformUrl: String?
     /// "ALLOW", "MONETIZE", "SNIP" (a 30-second preview without Go+), "BLOCK".
     let policy: String?
     /// "AD_SUPPORTED" (label content, often only encrypted streams), "BLACKBOX", "NOT_APPLICABLE", …; for the log.

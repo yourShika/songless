@@ -67,6 +67,8 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     @ObservationIgnored private var route: (any SpotifyPlaybackRoute)?
     @ObservationIgnored private var track: Track?
     @ObservationIgnored private var detector: EndOfTrackDetector?
+    /// Spotify was asked to stop repeating, for this song.
+    @ObservationIgnored private var repeatOff = false
     /// True until Spotify has been told to play the current track (load without autoplay, or after a replace).
     @ObservationIgnored private var needsStart = false
     /// A seek asked for while Spotify is being started: the song starts there, or moves there once it has.
@@ -188,6 +190,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         self.duration = track.duration
         self.currentTime = startAt
         self.failures = 0
+        self.repeatOff = false
         self.lastError = nil
         self.needsStart = true
         self.seekDuringStart = nil
@@ -270,6 +273,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         currentTime = target
         anchorPosition = target
         anchorTime = now()
+        detector?.move(to: target, at: anchorTime)
         onEvent?(.time(current: target, duration: duration))
         if needsStart, isPlaying { seekDuringStart = target }
         guard let route, !needsStart else { return }
@@ -316,6 +320,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             needsStart = false
             detector = EndOfTrackDetector(expectedURI: uri, expectedDuration: track.duration)
             startedAt = now()
+            detector?.move(to: started, at: startedAt)
             scheduleVolume(immediately: true)
         }
         beginPlaying(at: started)
@@ -402,6 +407,11 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             return route.pollInterval
         }
         guard generation == self.generation, isPlaying, var detector else { return route.pollInterval }
+        if sample.repeats, !repeatOff {
+            repeatOff = true
+            diag("spotify", "Spotify repeats: switched off there, Songless decides what's next")
+            enqueue { try? await route.stopRepeating() }
+        }
         let verdict = detector.ingest(sample)
         self.detector = detector
 
@@ -439,7 +449,13 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             stopLoop()
             if sample.state == .playing {
                 // Spotify moved on to its own next track; stop it so OpenMusic's queue decides.
-                enqueue { try? await route.pause() }
+                enqueue {
+                    do { try await route.pause() } catch {
+                        // Once more, before the next command goes out: else Spotify plays on under the next song.
+                        try? await Task.sleep(for: .seconds(0.7))
+                        try? await route.pause()
+                    }
+                }
             }
             currentTime = duration ?? currentTime
             onEvent?(.state(.ended))

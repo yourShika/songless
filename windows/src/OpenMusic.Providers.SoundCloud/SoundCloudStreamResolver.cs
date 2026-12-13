@@ -11,12 +11,14 @@ namespace OpenMusic.Providers.SoundCloud;
 public sealed class SoundCloudStreamResolver : IStreamResolver
 {
     private readonly SoundCloudClient _client;
+    private readonly LoopCheck _loops;
     private readonly Action<string>? _log;
     private readonly ConcurrentDictionary<string, PlayableStream> _cache = new(StringComparer.Ordinal);
 
-    internal SoundCloudStreamResolver(SoundCloudClient client, Action<string>? log)
+    internal SoundCloudStreamResolver(SoundCloudClient client, LoopCheck loops, Action<string>? log)
     {
         _client = client;
+        _loops = loops;
         _log = log;
     }
 
@@ -38,14 +40,15 @@ public sealed class SoundCloudStreamResolver : IStreamResolver
             _log?.Invoke($"soundcloud: {id} is a Go+ preview only");
             throw ProviderException.Unplayable("SoundCloud only has a 30-second preview of this song (Go+).");
         }
+        var looking = _loops.NowAsync(full, ct);
         var url = await _client.StreamUrlAsync(pick, full.TrackAuthorization, ct).ConfigureAwait(false);
-        var ms = full.FullDuration ?? full.Duration;
+        await looking.ConfigureAwait(false);
         var stream = new PlayableStream(url)
         {
             ExpiresAt = Expiry(url),
             MimeType = pick.Protocol == "hls" ? "application/vnd.apple.mpegurl" : pick.MimeType,
             Bitrate = Kbps(pick) * 1000,
-            Duration = ms / 1000.0,
+            Duration = LoopCheck.LengthOf(full),
         };
         _cache[id] = stream;
         if (_cache.Count > 40)

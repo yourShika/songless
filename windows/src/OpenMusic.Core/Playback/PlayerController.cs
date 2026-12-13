@@ -2088,6 +2088,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// a length never redraws rows on the time tick.</summary>
     public KnownLengths KnownLengths { get; } = new();
 
+    /// <summary>A song's real length was found out other than by playing it.</summary>
+    public void LearnLength(double seconds, string trackId) => LearnStreamDuration(seconds, trackId);
+
     /// <summary>Records the length of the stream for <paramref name="trackId"/> and updates every queued and played copy.</summary>
     internal void LearnStreamDuration(double seconds, string trackId)
     {

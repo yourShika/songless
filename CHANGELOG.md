@@ -7,6 +7,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.162.06** · 2026-12-13 · Fix: A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify
+- **1.162.05** · 2026-12-13 · Fix: SoundCloud songs that were uploaded several times over in one file (a two-minute song that claims to be ten minutes) play once and show their real length
 - **1.162.04** · 2026-12-13 · Fix: A transition you put together yourself has its own description instead of the one of the style it came from
 - **1.162.03** · 2026-12-13 · Fix: On an album, the switch that keeps it downloaded is called Keep Offline, because a finished album gets no new songs
 - **1.162.02** · 2026-12-13 · Fix: The line under a Spotify or SoundCloud album (songs, length, release date) is in the app's language instead of English
@@ -294,6 +296,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.153.05** · 2026-12-13 · Fix: A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify
+- **1.153.04** · 2026-12-13 · Fix: SoundCloud songs that were uploaded several times over in one file (a two-minute song that claims to be ten minutes) play once and show their real length
 - **1.153.03** · 2026-12-13 · Fix: Previews of a song play on the chosen output device, not always on Windows' default
 - **1.153.02** · 2026-12-13 · Fix: Changing quickly through the output devices no longer stops the song with an error
 - **1.153.01** · 2026-12-13 · Fix: Changing a setting no longer moves the sound to the default output and back

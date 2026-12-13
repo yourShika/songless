@@ -130,7 +130,7 @@ public sealed class SilenceAnalyzer
         if ((stream.Duration ?? track.Duration) is { } total && total > Silence.IntroPiece + 1)
         {
             var from = Math.Max(0, total - Silence.TailPiece);
-            var tail = Silence.Measure(await FlowDecoder.TranscodeAsync(source.CloneStream(), TimeSpan.FromSeconds(from), null, ct).ConfigureAwait(false), rate);
+            var tail = Silence.Measure(await FlowDecoder.TranscodeAsync(source.CloneStream(), TimeSpan.FromSeconds(from), FlowDecoder.PassEnd(track), ct).ConfigureAwait(false), rate);
             // No sound at all in the last 30 s: at least that much is quiet.
             trailing = tail.Last is { } end ? Math.Max(0, tail.Total - end) : tail.Total;
         }

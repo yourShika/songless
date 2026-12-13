@@ -321,7 +321,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         ct.ThrowIfCancellationRequested();
         if (gen != _generation) throw new OperationCanceledException();
         var natural = Active.PlaybackSession.NaturalDuration.TotalSeconds;
-        Duration = natural > 0 ? natural : stream.Duration ?? track.Duration;
+        Duration = natural > 0 ? Once(track, natural) : stream.Duration ?? track.Duration;
         Opened(startAt);
     }
 
@@ -580,9 +580,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         if (!_opened || !_wantsToPlay || Duration is not { } length) return;
         // Skip Silence: the song ends where its long quiet ending starts. Or at the end set for it.
         var duration = EndOf(length);
-        if (duration < length - 0.5 && CurrentTime >= duration && !_ended && _fade?.Outgoing is null && _flowRun is null)
+        if ((duration < length - 0.5 || LoopEnd is not null) && CurrentTime >= duration && !_ended && _fade?.Outgoing is null && _flowRun is null)
         {
-            Log.Info(FormattableString.Invariant($"engine: quiet ending from {duration:F1}s, next song"));
+            Log.Info(FormattableString.Invariant($"engine: the song ends at {duration:F1}s, next song"));
             Active.Pause();
             Ended(_item);
             return;
@@ -661,7 +661,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             if (standby.Failed) throw ProviderException.Unplayable("The player failed right after it opened the song.");
             var natural = player.PlaybackSession.NaturalDuration.TotalSeconds;
             FlowHost.Control(1 - _active).Set(FlowFX.Neutral);
-            _standby = standby with { Duration = natural > 0 ? natural : stream.Duration ?? track.Duration, Ready = true };
+            _standby = standby with { Duration = natural > 0 ? Once(track, natural) : stream.Duration ?? track.Duration, Ready = true };
             CueStandby();
             Log.Info($"engine: next song ready ({track.Title})");
             MeasureForFlow(track);
@@ -842,7 +842,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         var session = Active.PlaybackSession;
         CurrentTime = session.Position.TotalSeconds;
         var natural = session.NaturalDuration.TotalSeconds;
-        if (natural > 0) Duration = natural;
+        if (natural > 0) Duration = Once(_track, natural);
         OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, Duration));
     }
 
@@ -983,7 +983,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     /// <summary>Where the song playing now ends: where the listener set it, else its length, or earlier where a long quiet
     /// ending starts.</summary>
     private double EndOf(double length) =>
-        OwnEnd(length) ?? (Style.SkipSilence && _silence?.EndTime(length) is { } end ? Math.Min(length, end) : length);
+        SetEnd(length) ?? (Style.SkipSilence && _silence?.EndTime(length) is { } end ? Math.Min(length, end) : length);
 
     /// <summary>The song's silence, known or measured now: a song played from its start begins at its first sound (the
     /// returned start). Measured after it started, it jumps over the silence it is still in.</summary>

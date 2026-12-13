@@ -379,6 +379,9 @@ final class AppModel {
         // Before anything can play: what starts in a Private Session is private from its first song on.
         player.isPrivate = privateSession.isOn
         TracklistStore.shared.isPrivate = { [weak self] in self?.player.isPrivate == true }
+        LoopedUploads.shared.onFound = { [weak self] id, seconds in self?.player.learnLength(seconds, for: id) }
+        // Saved lists and the queue may still have the length of the whole file.
+        for (id, seconds) in LoopedUploads.shared.all { player.learnLength(seconds, for: id) }
         privateSession.onChange = { [weak self] in
             guard let self else { return }
             self.player.isPrivate = self.privateSession.isOn

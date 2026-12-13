@@ -15,6 +15,8 @@ public struct RemoteSample: Sendable, Hashable {
     public var duration: TimeInterval?
     /// Monotonic seconds when the sample was taken.
     public var timestamp: TimeInterval
+    /// Repeat is on in Spotify itself.
+    public var repeats = false
 
     public init(state: RemotePlayerState, trackURI: String?, position: TimeInterval, duration: TimeInterval?, timestamp: TimeInterval) {
         self.state = state
@@ -30,7 +32,9 @@ public struct RemoteSample: Sendable, Hashable {
 ///
 /// Spotify keeps going after our track ends (into its own queue or autoplay) or stops, so "the end" shows up as:
 /// the loaded track changes, or the player stops/pauses back at 0, or the position jumps back (repeat-one),
-/// in each case right after a sample that put us near the end of our track.
+/// in each case right after a sample that put us near the end of our track. A song that starts over, or another one at its
+/// start, counts for up to `startWindow` seconds before the end: Spotify's own crossfade (12 s at most) begins that early,
+/// and its answers can lag a few seconds behind.
 public struct EndOfTrackDetector: Sendable {
     public enum Verdict: Sendable, Hashable {
         /// Our track hasn't shown up yet (Spotify is still switching).
@@ -48,13 +52,28 @@ public struct EndOfTrackDetector: Sendable {
     public let expectedDuration: TimeInterval?
     /// How close (seconds) the projected position must be to the end for a change to count as "finished".
     public let endWindow: TimeInterval
+    static let startWindow: TimeInterval = 15
     public private(set) var hasStarted = false
     public private(set) var last: RemoteSample?
+    private var moved: (to: TimeInterval, at: TimeInterval)?
 
     public init(expectedURI: String, expectedDuration: TimeInterval?, endWindow: TimeInterval = 2.5) {
         self.expectedURI = expectedURI
         self.expectedDuration = expectedDuration
         self.endWindow = endWindow
+    }
+
+    /// The listener went to another place in the song: going back isn't the song starting over.
+    public mutating func move(to position: TimeInterval, at time: TimeInterval) {
+        moved = (position, time)
+        last?.position = position
+        last?.timestamp = time
+    }
+
+    private func isWhereMoved(_ sample: RemoteSample) -> Bool {
+        guard let moved else { return false }
+        let since = sample.timestamp - moved.at
+        return since >= 0 && since < 12 && sample.position >= moved.to - 2 && sample.position <= moved.to + since + 2
     }
 
     public mutating func ingest(_ sample: RemoteSample) -> Verdict {
@@ -77,19 +96,22 @@ public struct EndOfTrackDetector: Sendable {
         defer { self.last = sample }
 
         let wasNearEnd = Self.isNearEnd(last: last, now: sample.timestamp, fallbackDuration: expectedDuration, window: endWindow)
+        let startsNearEnd = sample.state == .playing && sample.position < Self.startWindow && !isWhereMoved(sample)
+            && Self.isNearEnd(last: last, now: sample.timestamp, fallbackDuration: expectedDuration, window: Self.startWindow)
         guard sample.trackURI == expectedURI else {
-            return wasNearEnd ? .finished : .replaced
+            return wasNearEnd || startsNearEnd ? .finished : .replaced
         }
         switch sample.state {
         case .stopped:
             return wasNearEnd ? .finished : .paused
         case .paused:
-            // Spotify rewinds to 0 and pauses when nothing follows. Paused anywhere else is a real pause.
-            if wasNearEnd, sample.position < 1 { return .finished }
+            // Spotify rewinds to 0 and pauses when nothing follows. It can also stand at the very end.
+            // Paused anywhere else is a real pause.
+            if wasNearEnd, sample.position < 1 || sample.position >= (last.duration ?? expectedDuration ?? .infinity) - 0.3 { return .finished }
             return .paused
         case .playing:
-            // Jumped back to the start right at the end: Spotify's repeat-one looped it.
-            if wasNearEnd, sample.position + 5 < last.position { return .finished }
+            // Jumped back to the start at the end: Spotify repeats it.
+            if startsNearEnd, sample.position + Self.startWindow < last.position { return .finished }
             return .playing
         }
     }

@@ -4366,5 +4366,37 @@
   "kind": "fix",
   "commit": "",
   "text": "Previews of a song play on the chosen output device, not always on Windows' default"
+ },
+ {
+  "app": "windows",
+  "version": "1.153.04",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "SoundCloud songs that were uploaded several times over in one file (a two-minute song that claims to be ten minutes) play once and show their real length"
+ },
+ {
+  "app": "windows",
+  "version": "1.153.05",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.05",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "SoundCloud songs that were uploaded several times over in one file (a two-minute song that claims to be ten minutes) play once and show their real length"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.06",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify"
  }
 ]
