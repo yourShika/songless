@@ -30,6 +30,14 @@ static class HubShots
         Page("hub-devices", SettingsSheet.Devices);
         Page("hub-invite", () => SettingsSheet.Inviting(("12345678", "songless://pair?hub=https%3A%2F%2F192.168.1.20%3A7843&code=12345678&name=Living%20Room", DateTime.UtcNow.AddMinutes(9))));
 
+        // The music on the PC, seen from here.
+        take("hub-banner", 1.2, () => { model.Tab = AppTab.Home; });
+        foreach (var mode in Enum.GetValues<Songless.Mobile.PlayerViews.PlayerMode>())
+            take("hub-remote-" + mode.ToString().ToLowerInvariant(), 1.4, () => shell.NowPlaying.ShowAtOnce(mode));
+        shell.NowPlaying.Show(false); wait(1.2);
+        model.Hub.Pretend("me", devices, [new("mac", paused with { Offered = true })], null);
+        take("hub-offer", 1.2, () => { });
+
         H.PartyWish Wish(int i, string guest, string status, int votes = 1) => new() { Id = "w" + i, Guest = guest, GuestId = guest, Track = tracks[i], Status = status, Votes = votes, At = i };
         var party = new H.PartyState
         {

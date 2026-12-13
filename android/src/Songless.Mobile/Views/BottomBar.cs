@@ -10,7 +10,7 @@ namespace Songless.Mobile.Views;
 /// <summary>iOS 26's tab bar with Songless's mini player above it: Home, Library and History in one glass capsule, Search
 /// as a round of its own. Scrolling down folds it: the tab shown becomes a round on the left and the mini player moves
 /// between the two; scrolling up, or a tap, brings it back.</summary>
-public sealed class BottomBar : Panel
+public sealed partial class BottomBar : Panel
 {
     private const double Side = 21, Tall = 62, Small = 50, Mini = 52;
 
@@ -37,10 +37,11 @@ public sealed class BottomBar : Panel
         _pill = new Motion(this, _ => InvalidateMeasure());
         _song = new Motion(this, _ => InvalidateMeasure());
         Build();
+        FollowHub();
         model.TabChanged += _ => Select(true);
         this.OnPlayer(() =>
         {
-            var want = model.Player.Current is null ? 0 : 1;
+            var want = HasPlayer ? 1 : 0;
             if (_song.Goal != want) _song.Spring(want, 0.45, 0.82);
         }, nameof(PlayerController.Current));
         Look.Changed += () => Select(false);
@@ -66,16 +67,17 @@ public sealed class BottomBar : Panel
         _tabs = new Glass { CornerRadius = Tall / 2, HasShadow = true, Child = new Panel { Children = { _selected, _row, _folded } } };
         _find = Ui.Icon("magnifyingglass", 25).Center();
         _search = new Glass { CornerRadius = Tall / 2, HasShadow = true, Child = new Press { Child = _find, OnTap = () => _model.Tab = AppTab.Search, Shrink = 0.92, Dim = 1 }.Named(L.T("Search")) };
-        _player = new Glass { CornerRadius = Mini / 2, HasShadow = true, Child = MakePlayer() };
+        _player = new Glass { CornerRadius = Mini / 2, HasShadow = true, Child = MakeBoth() };
         Children.Add(_edge);
         Children.Add(_player);
         Children.Add(_tabs);
         Children.Add(_search);
+        Children.Add(_banner);
         Select(false);
         Fade();
     }
 
-    public void Reload() => Build();
+    public void Reload() { Build(); ReloadHub(); }
 
     private void Select(bool moves)
     {
@@ -120,6 +122,7 @@ public sealed class BottomBar : Panel
         _folded.Opacity = Math.Clamp(f * 2 - 1, 0, 1);
         _next.Opacity = Math.Clamp(1 - f * 2, 0, 1);
         _next.IsHitTestVisible = f < 0.5;
+        (_remoteNext.Opacity, _remoteNext.IsHitTestVisible) = (_next.Opacity, f < 0.5);
     }
 
     private static double Between(double a, double b, double t) => a + (b - a) * t;
@@ -150,7 +153,7 @@ public sealed class BottomBar : Panel
         _selected.RenderTransform = new TranslateTransform(_pill.Value * cell, 0);
         _row.Width = width - Tall - 8 - 8;
         var tall = final.Height - bottom + Between(Tall + (shown > 0.5 ? 70 : 24), Small + 26, f);
-        _boxes = [(_edge, new Rect(0, final.Height - tall, final.Width, tall)), (_tabs, tabs), (_search, search), (_player, player)];
+        _boxes = [(_edge, new Rect(0, final.Height - tall, final.Width, tall)), (_tabs, tabs), (_search, search), (_player, player), (_banner, BannerBox(player, tabs, left, width))];
         foreach (var (pane, box) in _boxes)
         {
             if (pane is Glass glass) glass.CornerRadius = box.Height / 2;

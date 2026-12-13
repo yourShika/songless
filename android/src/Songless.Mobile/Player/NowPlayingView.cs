@@ -41,13 +41,14 @@ public sealed partial class NowPlayingView : Panel
         _rise = new Motion(this, Place);
         _dim = new Motion(this, v => _veil.Opacity = v);
         _swap = new Motion(this, v => { if (_middle is not null) _middle.Opacity = v; });
+        FollowHub();
         Children.Add(_sheet);
         void Fit() => _room?.Invoke();
         this.While(() => Shell.Current.SafeAreaChanged += Fit, () => Shell.Current.SafeAreaChanged -= Fit);
         this.OnPlayer(() =>
         {
-            if (_player.Current is null && IsShown) Show(false);
-            _mesh.Show(_player.Current?.Artwork);
+            if (_player.Current is null && IsShown && !IsRemote) Show(false);
+            _mesh.Show(ShownArtwork);
         }, nameof(PlayerController.Current));
     }
 
@@ -57,8 +58,9 @@ public sealed partial class NowPlayingView : Panel
     /// <summary>Out of the mini player, or back into it.</summary>
     public void Show(bool on)
     {
-        if (on == IsShown || (on && _player.Current is null)) return;
+        if (on == IsShown || (on && _player.Current is null && !IsRemote)) return;
         IsShown = on;
+        WatchRemote();
         if (on)
         {
             if (!_built) Build();
@@ -66,7 +68,7 @@ public sealed partial class NowPlayingView : Panel
             _rise.Spring(1, 0.46, 0.94);
             _model.Lyrics.Changed += LyricsChanged;
             Platform.Current.SetBars(true);
-            Platform.Current.AllowLandscape(true);
+            Platform.Current.AllowLandscape(!IsRemote);
         }
         else
         {
@@ -171,6 +173,7 @@ public sealed partial class NowPlayingView : Panel
                 GradientStops = { new(Colors.Black.Fade(0), 0), new(Colors.Black.Fade(0.25), 0.45), new(Colors.Black.Fade(0.62), 1) },
             },
         };
+        if (BuildRemote(shade)) return;
         if (_sideways)
         {
             (_mesh.Parent as Panel)?.Children.Remove(_mesh);
@@ -303,6 +306,7 @@ public sealed partial class NowPlayingView : Panel
 
     private void Switch(PlayerMode mode)
     {
+        if (SwitchRemote(mode)) return;
         var changed = mode != _mode;
         _mode = mode;
         _middle.Children.Clear();
@@ -388,7 +392,7 @@ public sealed partial class NowPlayingView : Panel
         transport.Margin = new Thickness(Side - 10, 12, Side - 10, 0);
         (_lyricsButton, _lyricsOn) = ModeButton("quote.bubble", L.T("Lyrics"), PlayerMode.Lyrics);
         (_queueButton, _queueOn) = ModeButton("list.bullet", L.T("Queue"), PlayerMode.Queue);
-        var row = Ui.Row(0, Button("hifispeaker", 22, _ => Platform.Current.ShowOutputs(), L.T("Speakers and Devices")), Ui.Spacer(), _lyricsButton, Ui.Spacer(), _queueButton);
+        var row = Ui.Row(0, Button("hifispeaker", 22, _ => Platform.Current.ShowOutputs(), L.T("Speakers and Devices")), DevicesButton(), Ui.Spacer(), _lyricsButton, Ui.Spacer(), _queueButton);
         row.Margin = new Thickness(Side - 4, 16, Side - 4, 0);
         return Ui.Column(0, scrubber, transport, row);
     }

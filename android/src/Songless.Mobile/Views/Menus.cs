@@ -56,6 +56,7 @@ public static partial class Menus
                 else lines.Add(new(L.T(artist ? "Follow" : "Add to Library"), "plus", () => Model.SetSaved(item, true)));
             }
         }
+        AddHubLines(lines, item);
         if (WebLinks.For(item) is { } page)
         {
             lines.Add(MenuLine.Gap);
