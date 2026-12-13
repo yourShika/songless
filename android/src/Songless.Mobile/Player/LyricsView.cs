@@ -41,7 +41,7 @@ public sealed class LyricsView : Panel
         _scroll.ScrollChanged += (_, _) =>
         {
             if (_follow.IsRunning || !_touched || _lyrics is null) return;
-            if (_handUntil == 0) foreach (var line in _lines) line.Blurred(0);
+            if (_handUntil == 0) _at = -2; // All lines alike while reading.
             _handUntil = Environment.TickCount64 + 4000;
         };
     }
@@ -147,7 +147,7 @@ public sealed class LyricsView : Panel
         private readonly TextBlock _text;
         private readonly Motion _light;
         private readonly ScaleTransform _size = new(0.95, 0.95);
-        private double _blur = -1, _from = 0.56, _to = 0.56;
+        private double _from = 0.56, _to = 0.56;
         private bool _on;
 
         public LineView(string text)
@@ -172,20 +172,14 @@ public sealed class LyricsView : Panel
         /// <param name="where">-1 sung, 0 now, 1 to come.</param>
         public void Show(int where, int distance, bool atOnce)
         {
-            Blurred(distance > 1 && !Motion.Reduced ? Math.Min(2.4, (distance - 1) * 0.8) : 0);
-            var (on, to) = (where == 0, where == 0 ? 1 : where < 0 ? 0.5 : 0.56);
+            // Lines further off are fainter. (A blur for each of them, as on the iPhone, takes phones' graphics too long.)
+            var far = Math.Min(0.24, Math.Max(0, distance - 1) * 0.08);
+            var (on, to) = (where == 0, where == 0 ? 1 : (where < 0 ? 0.5 : 0.56) - far);
             if (on == _on && Math.Abs(to - _to) < 0.001 && !atOnce) return;
             (_from, _to, _on) = (_text.Opacity, to, on);
             if (atOnce) { _light.Set(1); (_size.ScaleX, _size.ScaleY) = on ? (1, 1) : (0.95, 0.95); return; }
             _light.Set(0);
             _light.Spring(1, 0.4, 1);
-        }
-
-        public void Blurred(double radius)
-        {
-            if (Math.Abs(radius - _blur) < 0.01) return;
-            _blur = radius;
-            _text.Effect = radius <= 0 ? null : new ImmutableBlurEffect(radius * 2);
         }
     }
 }

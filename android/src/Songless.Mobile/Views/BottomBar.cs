@@ -63,10 +63,10 @@ public sealed class BottomBar : Panel
             _row.Children.Add(new Press { Child = Ui.Column(2, icon, word).At(HorizontalAlignment.Stretch), OnTap = () => _model.Tab = tab, Shrink = 0.92, Dim = 1, Height = Tall }.Named(L.T(name)).Grow());
         }
         _folded = Ui.Icon("house.fill", 25, Look.Accent).Center();
-        _tabs = new Glass { CornerRadius = Tall / 2, HasShadow = true, Child = new Panel { Children = { _selected, _row, _folded } } };
+        _tabs = new Glass { From = _edge, CornerRadius = Tall / 2, HasShadow = true, Child = new Panel { Children = { _selected, _row, _folded } } };
         _find = Ui.Icon("magnifyingglass", 25).Center();
-        _search = new Glass { CornerRadius = Tall / 2, HasShadow = true, Child = new Press { Child = _find, OnTap = () => _model.Tab = AppTab.Search, Shrink = 0.92, Dim = 1 }.Named(L.T("Search")) };
-        _player = new Glass { CornerRadius = Mini / 2, HasShadow = true, Child = MakePlayer() };
+        _search = new Glass { From = _edge, CornerRadius = Tall / 2, HasShadow = true, Child = new Press { Child = _find, OnTap = () => _model.Tab = AppTab.Search, Shrink = 0.92, Dim = 1 }.Named(L.T("Search")) };
+        _player = new Glass { From = _edge, CornerRadius = Mini / 2, HasShadow = true, Child = MakePlayer() };
         Children.Add(_edge);
         Children.Add(_player);
         Children.Add(_tabs);
@@ -150,6 +150,7 @@ public sealed class BottomBar : Panel
         _selected.RenderTransform = new TranslateTransform(_pill.Value * cell, 0);
         _row.Width = width - Tall - 8 - 8;
         var tall = final.Height - bottom + Between(Tall + (shown > 0.5 ? 70 : 24), Small + 26, f);
+        _edge.Reach = Math.Max(0, final.Height - tall - Math.Min(player.Y, tabs.Y) + 24);
         _boxes = [(_edge, new Rect(0, final.Height - tall, final.Width, tall)), (_tabs, tabs), (_search, search), (_player, player)];
         foreach (var (pane, box) in _boxes)
         {

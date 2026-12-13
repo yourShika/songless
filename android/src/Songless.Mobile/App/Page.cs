@@ -112,9 +112,9 @@ public abstract class Page : Panel
         _small.Opacity = 0;
         _bar.Children.Add(_small);
         if (!IsRoot)
-            _bar.Children.Add(Glassy.Circle("chevron.left", () => Stack?.Pop(), L.T("Back")).At(HorizontalAlignment.Left).Pad(16, 0, 0, 0));
+            _bar.Children.Add(Glassy.On(_edge, Glassy.Circle("chevron.left", () => Stack?.Pop(), L.T("Back"))).At(HorizontalAlignment.Left).Pad(16, 0, 0, 0));
         var actions = Actions().ToList();
-        if (actions.Count > 0) _bar.Children.Add(Glassy.Group(actions).At(HorizontalAlignment.Right).Pad(0, 0, 16, 0));
+        if (actions.Count > 0) _bar.Children.Add(Glassy.On(_edge, Glassy.Group(actions)).At(HorizontalAlignment.Right).Pad(0, 0, 16, 0));
     }
 
     /// <summary>The title became known after the page opened.</summary>
@@ -168,6 +168,13 @@ public static class Glassy
         OnTap = tapped, Shrink = 0.92, Dim = 1,
         Child = new Glass { CornerRadius = size / 2, HasShadow = true, Width = size, Height = size, Child = Ui.Icon(icon, iconSize).Center() },
     }.Named(name);
+
+    /// <summary>A button lying on a bar's edge, whose blur it shares.</summary>
+    public static Control On(EdgeBlur edge, Control button)
+    {
+        if ((button as Glass ?? (button as Press)?.Child as Glass) is { } glass) glass.From = edge;
+        return button;
+    }
 
     /// <summary>Buttons sharing one capsule.</summary>
     public static Control Group(IReadOnlyList<Control> buttons) =>

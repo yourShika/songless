@@ -51,5 +51,8 @@ public sealed class SonglessApp : Application
 
     public static AppBuilder Configure(AppBuilder builder) => builder
         .WithInterFont()
-        .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" });
+        .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" })
+        // Avalonia keeps 28 MB of pictures on the graphics chip, less than two of a phone's screens: covers and layers
+        // were sent there again in every frame.
+        .With(new SkiaOptions { MaxGpuResourceSizeBytes = 256L << 20 });
 }

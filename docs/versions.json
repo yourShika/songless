@@ -4374,5 +4374,13 @@
   "kind": "major",
   "commit": "",
   "text": "The first version: the iPhone app's screens on Android, with playback, lyrics, queue, library and updates from GitHub"
+ },
+ {
+  "app": "android",
+  "version": "1.00.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Much smoother: glass, blur and shadows cost a phone's graphics a fraction of what they did, pages open without a stutter, and Reduce Transparency is new under Appearance"
  }
 ]

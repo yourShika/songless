@@ -31,3 +31,5 @@
 "Check for updates automatically" = "Automatisch nach Updates suchen";
 "You have the latest version." = "Du hast die neueste Version.";
 "Licenses" = "Lizenzen";
+"Reduce Transparency" = "Transparenz reduzieren";
+"Bars and menus become plain instead of glass. Saves energy, and helps if scrolling stutters." = "Leisten und Menüs werden schlicht statt aus Glas. Das spart Energie und hilft, falls das Scrollen ruckelt.";

@@ -76,7 +76,7 @@ public static class Look
 
     private static Color Of(AccentShades.Rgb c) => Color.FromRgb(c.R, c.G, c.B);
 
-    private static void Refresh()
+    public static void Refresh()
     {
         var d = IsDark;
         Background.Color = d ? Colors.Black : Colors.White;

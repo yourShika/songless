@@ -56,7 +56,11 @@ public sealed class MeshBackdrop : Control
                 }
                 picture.SetPixel(x, y, new SKColor((byte)(r / sum), (byte)(g / sum), (byte)(b / sum)));
             }
-        return SKImage.FromBitmap(picture);
+        // Smoothed once here: with a plain stretch the points would show, and a smooth one costs on every pixel of every frame.
+        using var small = SKImage.FromBitmap(picture);
+        using var surface = SKSurface.Create(new SKImageInfo(wide * 6, tall * 6, SKColorType.RgbaF16, SKAlphaType.Premul));
+        surface.Canvas.DrawImage(small, new SKRect(0, 0, wide * 6, tall * 6), new SKSamplingOptions(SKCubicResampler.Mitchell));
+        return surface.Snapshot();
     }
 
     public override void Render(DrawingContext context) => context.Custom(new Operation(new Rect(Bounds.Size), _before, _now, _blend));
@@ -74,7 +78,7 @@ public sealed class MeshBackdrop : Control
             using var lease = feature.Lease();
             var to = new SKRect(0, 0, (float)box.Width, (float)box.Height);
             using var paint = new SKPaint { IsAntialias = false, IsDither = true };
-            var smooth = new SKSamplingOptions(SKCubicResampler.Mitchell);
+            var smooth = new SKSamplingOptions(SKFilterMode.Linear);
             if (before is not null && blend < 1) lease.SkCanvas.DrawImage(before, to, smooth, paint);
             paint.Color = SKColors.White.WithAlpha((byte)(Math.Clamp(blend, 0, 1) * 255));
             if (now is not null) lease.SkCanvas.DrawImage(now, to, smooth, paint);

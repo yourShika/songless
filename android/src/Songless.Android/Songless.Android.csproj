@@ -21,6 +21,11 @@
     <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(Abi)' != ''">$(Abi)</RuntimeIdentifier>
   </PropertyGroup>
+  <!-- All code is compiled ahead. Otherwise most of it is only when it first runs, on the phone, and each new page stutters. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+  </PropertyGroup>
   <!-- The key releases are signed with lies outside the repository: -p:SigningFolder=<folder>. Every update must be signed
        with the same one. Without it the build is signed with this PC's own test key. -->
   <PropertyGroup Condition="'$(SigningFolder)' != ''">
