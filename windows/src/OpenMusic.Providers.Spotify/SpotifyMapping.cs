@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.Providers.Spotify;
 
@@ -122,27 +123,27 @@ internal static partial class SpotifyMapping
         return new AccountInfo(user.Str("display_name") ?? id, avatar is null ? null : new System.Uri(avatar), detail, id);
     }
 
-    /// <summary>"12 songs, 48 minutes · 2021" (plus the ℗ line when Spotify sends one).</summary>
-    public static string AlbumFootnote(int trackCount, double totalSeconds, string? releaseDate, string? copyright)
+    /// <summary>"12 songs, 48 minutes · 2021" (plus the ℗ line when Spotify sends one), in the app's language.</summary>
+    public static string AlbumFootnote(int trackCount, double totalSeconds, string? releaseDate, string? copyright, CultureInfo? culture = null)
     {
         var minutes = (int)Math.Round(totalSeconds / 60);
-        var songs = trackCount == 1 ? "1 song" : $"{trackCount} songs";
-        var parts = new List<string> { minutes >= 60 ? $"{songs}, {minutes / 60} hr {minutes % 60} min" : $"{songs}, {minutes} minute{(minutes == 1 ? "" : "s")}" };
-        if (releaseDate is not null && FormattedDate(releaseDate) is { } date) parts.Add(date);
+        var songs = Core.Support.AlbumFootnote.Songs(trackCount);
+        var parts = new List<string> { $"{songs}, {(minutes >= 60 ? Core.Support.AlbumFootnote.Hours(minutes / 60, minutes % 60) : Core.Support.AlbumFootnote.Minutes(minutes))}" };
+        if (releaseDate is not null && FormattedDate(releaseDate, culture) is { } date) parts.Add(date);
         var line = string.Join(" · ", parts);
         if (!string.IsNullOrEmpty(copyright)) line += "\n" + copyright;
         return line;
     }
 
-    /// <summary>"2021-03-05" → "March 5, 2021"; "2021" → "2021".</summary>
-    public static string? FormattedDate(string value)
+    /// <summary>"2021-03-05" → "March 5, 2021", "5. März 2021"; "2021" → "2021".</summary>
+    public static string? FormattedDate(string value, CultureInfo? culture = null)
     {
         var parts = value.Split('-').Select(p => int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : (int?)null).ToList();
         if (parts.Count == 0 || parts[0] is not { } year) return null;
         if (parts.Count != 3 || parts[1] is not { } month || parts[2] is not { } day) return year.ToString(CultureInfo.InvariantCulture);
         try
         {
-            return new DateTime(year, month, day).ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
+            return RegionFormats.LongDay(new DateTime(year, month, day), culture);
         }
         catch (ArgumentOutOfRangeException)
         {

@@ -381,8 +381,8 @@ public sealed class SoundCloudProvider : IMusicProvider
         var set = await _client.PlaylistAsync(id, ct).ConfigureAwait(false);
         var tracks = await ResolveAsync(set.Tracks ?? [], ct).ConfigureAwait(false);
         var minutes = (int)Math.Round(tracks.Sum(t => t.Duration ?? 0) / 60);
-        var footnote = tracks.Count == 1 ? "1 song" : $"{tracks.Count} songs";
-        if (minutes > 0) footnote += $", {minutes} minute{(minutes == 1 ? "" : "s")}";
+        var footnote = OpenMusic.Core.Support.AlbumFootnote.Songs(tracks.Count);
+        if (minutes > 0) footnote += ", " + OpenMusic.Core.Support.AlbumFootnote.Minutes(minutes);
         if (SCMap.Year(set.ReleaseDate ?? set.DisplayDate) is { } year) footnote += $" · {year}";
         return new AlbumDetail(SCMap.Album(set), tracks, set.Description is { Length: > 0 } d ? d : null, footnote);
     }

@@ -38,5 +38,13 @@ public static class RegionFormats
     public static string ShortDay(DateTime date) =>
         date.ToString(CultureInfo.CurrentCulture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM"), CultureInfo.CurrentCulture);
 
+    /// <summary>"March 5, 2021", "5. März 2021", "5 marca 2021".</summary>
+    public static string LongDay(DateTime date, CultureInfo? culture = null)
+    {
+        culture ??= CultureInfo.CurrentCulture;
+        var day = culture.DateTimeFormat.MonthDayPattern;
+        return date.ToString(day + (DayComesFirst(day) ? " yyyy" : ", yyyy"), culture);
+    }
+
     private static bool DayComesFirst(string pattern) => pattern.IndexOf('d') is >= 0 and var day && day < pattern.IndexOf('M');
 }

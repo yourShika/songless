@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using OpenMusic.Providers.Spotify;
@@ -104,6 +105,7 @@ public class SpotifyApiTests
     [Fact]
     public async Task AnAlbumFollowsItsTrackPagesAndWritesTheFootnote()
     {
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US"); // the date in the footnote; only for this test
         var (spotify, http, _) = Make();
         http.Respond = r => r.Path switch
         {
@@ -420,7 +422,9 @@ public class SpotifyApiTests
     {
         Assert.Equal("1 song, 3 minutes", SpotifyMapping.AlbumFootnote(1, 200, null, null));
         Assert.Equal("12 songs, 1 minute · 2021", SpotifyMapping.AlbumFootnote(12, 61, "2021", ""));
-        Assert.Equal("2 songs, 2 hr 0 min · February 29, 2024\n© X", SpotifyMapping.AlbumFootnote(2, 7200, "2024-02-29", "© X"));
+        Assert.Equal("2 songs, 2 hr 0 min · February 29, 2024\n© X", SpotifyMapping.AlbumFootnote(2, 7200, "2024-02-29", "© X", CultureInfo.GetCultureInfo("en-US")));
+        Assert.Equal("29. Februar 2024", SpotifyMapping.FormattedDate("2024-02-29", CultureInfo.GetCultureInfo("de-DE")));
+        Assert.Equal("29 lutego 2024", SpotifyMapping.FormattedDate("2024-02-29", OpenMusic.Core.Support.RegionFormats.For("pl", CultureInfo.GetCultureInfo("de-DE"))));
         Assert.Equal("2023", SpotifyMapping.FormattedDate("2023-02-30")); // no such day: the year only
         Assert.Equal("2023", SpotifyMapping.FormattedDate("2023-07"));
         Assert.Null(SpotifyMapping.FormattedDate("soon"));

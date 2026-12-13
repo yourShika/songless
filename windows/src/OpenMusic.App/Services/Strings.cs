@@ -36,6 +36,9 @@ public static class Strings
         }
         CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo(Current switch { "de" => "de-DE", "pl" => "pl-PL", _ => "en-US" });
         CultureInfo.DefaultThreadCurrentCulture = RegionFormats.For(Current, Region);
+        AlbumFootnote.Songs = ViewModels.Format.SongCount;
+        AlbumFootnote.Minutes = n => F("{0} minutes", n);
+        AlbumFootnote.Hours = (h, m) => F("{0} hr {1} min", h, m);
         try
         {
             _manager = new ResourceManager();
