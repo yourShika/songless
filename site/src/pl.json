@@ -31,8 +31,8 @@
  },
  "android": {
   "h": "Nowość: Android.",
-  "p": "Teksty w rytm utworu, kolejka, wyszukiwarka i twoja biblioteka: odtwarzacz znany z iPhone'a, na telefony z Androidem 9 lub nowszym. Z płynnym przejściem, wyłącznikiem czasowym i sterowaniem na ekranie blokady.",
-  "yet": "To pierwsza wersja. Nie ma w niej jeszcze pobierania, huba i korektora.",
+  "p": "Teksty w rytm utworu, kolejka, wyszukiwarka i twoja biblioteka: odtwarzacz znany z iPhone'a, na telefony z Androidem 9 lub nowszym. Z pobieraniem, hubem, korektorem i przejściami w rytm.",
+  "yet": "Nie ma jeszcze Canvas, statusu Discord i odtwarzania przez aplikację Spotify.",
   "home": "Strona główna na Androidzie", "queue": "Kolejka na Androidzie"
  },
  "more": {
@@ -106,7 +106,7 @@
   "now": "Aktualne wersje", "list": "Wszystkie zmiany", "listp": "Każda wersja z datą, po angielsku.", "listlink": "Otwórz listę zmian",
   "how": "Jak przychodzą aktualizacje", "howp": "Na iPhonie nową wersję proponuje SideStore lub AltStore. Songless sam też pokazuje informację i listę zmian. W Windows Songless pobiera nowy instalator w tle i pyta, zanim uruchomi się ponownie. Na Androidzie Songless pokazuje nową wersję i instaluje ją, gdy ją stukniesz. Playlisty, pobrane utwory i ustawienia zostają.",
   "news": [
-   ["Po raz pierwszy na Androidzie", "Songless działa teraz na telefonach z Androidem: odtwarzacz, teksty w rytm utworu, kolejka, wyszukiwarka, biblioteka, własne playlisty, historia i statystyki. Nie ma jeszcze pobierania, huba i korektora."],
+   ["Android nadrabia", "Prawie wszystko z iPhone'a jest teraz na Androidzie: pobieranie, hub, korektor, Flow, inteligentne playlisty, podsumowanie, kopie zapasowe i tryb samochodowy. I działa znacznie płynniej."],
    ["Utwory i playlisty", "Inteligentne playlisty z regułami, foldery, połączone playlisty, poprzednie kolejki, znaleziska, Twój miks i radar premier. Wyślij playlistę z przejściami jako plik albo zrób ją ze zrzutu ekranu."],
    ["Dźwięk", "Tempo i tonacja, własny początek i koniec utworu, miękkie przejście dalej, równa głośność utworów w Windows i start bez przerwy."],
    ["Razem", "Pilot pokazuje kolejkę i tekst z drugiego urządzenia. Do tego kolejka na imprezę, wspólne słuchanie na kilku urządzeniach i utwory z PC na iPhone'a przez Wi-Fi."],

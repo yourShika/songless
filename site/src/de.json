@@ -31,8 +31,8 @@
  },
  "android": {
   "h": "Neu auf Android.",
-  "p": "Mitlaufende Songtexte, Warteschlange, Suche und deine Mediathek: der Player, den du vom iPhone kennst, für Handys ab Android 9. Mit Überblenden, Einschlaf-Timer und Steuerung auf dem Sperrbildschirm.",
-  "yet": "Es ist die erste Version. Downloads, der Hub und der Equalizer sind noch nicht dabei.",
+  "p": "Mitlaufende Songtexte, Warteschlange, Suche und deine Mediathek: der Player, den du vom iPhone kennst, für Handys ab Android 9. Mit Downloads, Hub, Equalizer und Übergängen im Takt.",
+  "yet": "Canvas, der Discord-Status und das Abspielen über die Spotify-App sind noch nicht dabei.",
   "home": "Die Startseite auf Android", "queue": "Die Warteschlange auf Android"
  },
  "more": {
@@ -106,7 +106,7 @@
   "now": "Aktuelle Versionen", "list": "Alle Änderungen", "listp": "Jede Version mit Datum, auf Englisch.", "listlink": "Änderungsliste öffnen",
   "how": "So kommen Updates an", "howp": "Auf dem iPhone bietet SideStore oder AltStore die neue Version an. Songless zeigt auch selbst einen Hinweis und was sich geändert hat. Unter Windows lädt Songless den neuen Installer im Hintergrund und fragt, bevor es neu startet. Auf Android zeigt Songless die neue Version an und installiert sie, wenn du sie antippst. Deine Playlists, Downloads und Einstellungen bleiben.",
   "news": [
-   ["Zum ersten Mal auf Android", "Songless läuft jetzt auf Android-Handys: Player, mitlaufende Songtexte, Warteschlange, Suche, deine Mediathek, eigene Playlists, Verlauf und Statistik. Downloads, der Hub und der Equalizer sind noch nicht dabei."],
+   ["Android zieht nach", "Fast alles vom iPhone gibt es jetzt auch auf Android: Downloads, Hub, Equalizer, Flow, schlaue Playlists, Rückblick, Sicherungen und Auto-Modus. Und alles läuft viel flüssiger."],
    ["Songs und Playlists", "Schlaue Playlists mit Regeln, Ordner, verbundene Playlists, frühere Warteschlangen, Fundstücke, Dein Mix und Release-Radar. Teile eine Playlist samt Übergängen als Datei, oder mach eine aus einem Screenshot."],
    ["Klang", "Tempo und Tonhöhe, eigener Anfang und Schluss pro Song, ein weiches Weiter, gleich laute Songs unter Windows und Starts ohne Lücke."],
    ["Zusammen", "Die Fernbedienung zeigt Warteschlange und Songtext des anderen Geräts. Dazu Party-Warteschlange, gemeinsam hören auf mehreren Geräten und Songs vom PC per WLAN aufs iPhone."],
