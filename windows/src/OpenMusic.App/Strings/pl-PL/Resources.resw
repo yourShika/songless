@@ -16,10 +16,6 @@
     <value>Okładka: {0}</value>
     <comment>Artwork for {0}</comment>
   </data>
-  <data name="T_0072EFA9" xml:space="preserve">
-    <value>Odtwarzanie przeniesiono na ten komputer</value>
-    <comment>Playback moved to this PC</comment>
-  </data>
   <data name="T_0089AF75" xml:space="preserve">
     <value>Songless sprawdza przy otwarciu playlisty. Gdy to jest włączone, sprawdza też samo, najwyżej raz dziennie, gdy aplikacja jest otwarta.</value>
     <comment>Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while the app is open.</comment>
@@ -39,10 +35,6 @@
   <data name="T_0136E1A9" xml:space="preserve">
     <value>Sesja prywatna włączona</value>
     <comment>Private Session on</comment>
-  </data>
-  <data name="T_014D8D55" xml:space="preserve">
-    <value>Brak innych urządzeń</value>
-    <comment>No other devices yet</comment>
   </data>
   <data name="T_0177BA47" xml:space="preserve">
     <value>Z SoundCloud. Niedostępne na YouTube.</value>
@@ -168,10 +160,6 @@
     <value>Ustaw wyłącznik czasowy</value>
     <comment>Set Sleep Timer</comment>
   </data>
-  <data name="T_05418D88" xml:space="preserve">
-    <value>Format strumienia</value>
-    <comment>Stream format</comment>
-  </data>
   <data name="T_054E125B" xml:space="preserve">
     <value>Za duże dla huba, tylko na tym iPhonie: {0}</value>
     <comment>Too large for the hub, only on this iPhone: {0}</comment>
@@ -212,21 +200,9 @@
     <value>Playlista Songless może zawierać utwory z każdego serwisu; każdy gra przez własny.</value>
     <comment>A Songless Playlist can hold songs from every service; each plays through its own.</comment>
   </data>
-  <data name="T_069474E5" xml:space="preserve">
-    <value>Odtwarza pobrane utwory losowo (bez shuffle=1: po kolei)</value>
-    <comment>Shuffle your downloads (without shuffle=1: in order)</comment>
-  </data>
   <data name="T_06ADC0C9" xml:space="preserve">
     <value>nie w {0}</value>
     <comment>not on {0}</comment>
-  </data>
-  <data name="T_06AE2186" xml:space="preserve">
-    <value>Nie udało się zsynchronizować</value>
-    <comment>Couldn't sync</comment>
-  </data>
-  <data name="T_06B8C059" xml:space="preserve">
-    <value>swoim PC</value>
-    <comment>FirstRun.deviceNoun.pc</comment>
   </data>
   <data name="T_06BFC1FF" xml:space="preserve">
     <value>Kopia zapasowa</value>
@@ -256,10 +232,6 @@
     <value>Kolor {0}</value>
     <comment>Color {0}</comment>
   </data>
-  <data name="T_07000CBC" xml:space="preserve">
-    <value>Moje playlisty</value>
-    <comment>My Playlists</comment>
-  </data>
   <data name="T_07079825" xml:space="preserve">
     <value>Z iPhone’a</value>
     <comment>From your iPhone</comment>
@@ -284,22 +256,6 @@
     <value>Możesz zamknąć tę kartę i wrócić do {0}.</value>
     <comment>You can close this tab and go back to {0}.</comment>
   </data>
-  <data name="T_073EC832" xml:space="preserve">
-    <value>Użyj innego adresu e-mail</value>
-    <comment>Use a Different Email</comment>
-  </data>
-  <data name="T_0766DA16" xml:space="preserve">
-    <value>Oczekiwanie na inne urządzenie</value>
-    <comment>Waiting for another device</comment>
-  </data>
-  <data name="T_079656F6" xml:space="preserve">
-    <value>Wstrzymano na {0} · {1}</value>
-    <comment>Paused on {0} · {1}</comment>
-  </data>
-  <data name="T_07989B1D" xml:space="preserve">
-    <value>Najprościej przez Tailscale Serve: dostęp mają wtedy tylko Twoje urządzenia. Domena z reverse proxy też działa.</value>
-    <comment>Tailscale Serve is the easiest: only your own devices can reach it. A domain with a reverse proxy works too.</comment>
-  </data>
   <data name="T_07B4FC13" xml:space="preserve">
     <value>{0} utworów</value>
     <comment>{0} songs</comment>
@@ -312,10 +268,6 @@
     <value>Brak równego bitu: utwory płynnie się przenikają.</value>
     <comment>No steady beat: the songs crossfade.</comment>
   </data>
-  <data name="T_0808AD47" xml:space="preserve">
-    <value>Wpisz adres swojego serwera {0}. {1} sprawdzi go przed przełączeniem, a logowanie będzie potem przechodzić przez ten serwer.</value>
-    <comment>Enter the address of your {0} server. {1} checks it before switching, and sign-in then goes through that server.</comment>
-  </data>
   <data name="T_08115D66" xml:space="preserve">
     <value>Zmierz pobrane utwory</value>
     <comment>Measure Downloaded Songs</comment>
@@ -327,10 +279,6 @@
   <data name="T_0818ECC4" xml:space="preserve">
     <value>Przyciski, suwaki i odtwarzany utwór. Automatyczny pasuje do wybranego schematu kolorów, a bez niego do okładki utworu.</value>
     <comment>Buttons, sliders and the playing song. Automatic matches your color scheme, or the song's cover when there is none.</comment>
-  </data>
-  <data name="T_0829ABA1" xml:space="preserve">
-    <value>Przywrócono playlisty: {0}. Ustawienia zaczną działać po następnym uruchomieniu Songless.</value>
-    <comment>Restored {0} playlists. Settings take effect the next time Songless starts.</comment>
   </data>
   <data name="T_0834DEFB" xml:space="preserve">
     <value>Zostaw ją i utwórz nową playlistę</value>
@@ -347,10 +295,6 @@
   <data name="T_085E4E8A" xml:space="preserve">
     <value>Część wyborów pochodzi z wcześniejszego przeniesienia.</value>
     <comment>Some choices come from an earlier conversion.</comment>
-  </data>
-  <data name="T_08872D31" xml:space="preserve">
-    <value>Słuchaj na wszystkich urządzeniach</value>
-    <comment>Listen Across Your Devices</comment>
   </data>
   <data name="T_08A797C3" xml:space="preserve">
     <value>Następna strona</value>
@@ -391,10 +335,6 @@
   <data name="T_093DE843" xml:space="preserve">
     <value>Powiadamiaj o premierach</value>
     <comment>Notify About New Releases</comment>
-  </data>
-  <data name="T_0960025E" xml:space="preserve">
-    <value>Adres serwera</value>
-    <comment>Server address</comment>
   </data>
   <data name="T_09784E5B" xml:space="preserve">
     <value>do usunięcia</value>
@@ -460,10 +400,6 @@
     <value>Opcje tekstu</value>
     <comment>Lyrics Options</comment>
   </data>
-  <data name="T_0AC5223D" xml:space="preserve">
-    <value>Twoje playlisty Songless i historia słuchania do statystyk zostają na tym komputerze.</value>
-    <comment>Your Songless playlists and your listening for Stats stay on this PC.</comment>
-  </data>
   <data name="T_0AC8A560" xml:space="preserve">
     <value>Resetuj</value>
     <comment>Reset</comment>
@@ -471,10 +407,6 @@
   <data name="T_0ACD99A6" xml:space="preserve">
     <value>Brak zalogowania w Spotify.</value>
     <comment>Not signed in to Spotify.</comment>
-  </data>
-  <data name="T_0ACE4FA3" xml:space="preserve">
-    <value>Powtarza kolejkę (mode=one: utwór, mode=off: wyłącza)</value>
-    <comment>Repeat the queue (mode=one: the song, mode=off: off)</comment>
   </data>
   <data name="T_0ADE21E3" xml:space="preserve">
     <value>Przejmij Flow i jego przejścia</value>
@@ -528,10 +460,6 @@
     <value>Elektronika</value>
     <comment>Electronic</comment>
   </data>
-  <data name="T_0BC2D1C8" xml:space="preserve">
-    <value>Kontynuuj słuchanie na innych urządzeniach, z tymi samymi danymi logowania i ustawieniami.</value>
-    <comment>Continue what's playing on your other devices, and keep sign-ins and settings the same.</comment>
-  </data>
   <data name="T_0BC6A701" xml:space="preserve">
     <value>Przywróć z kopii zapasowej…</value>
     <comment>Restore from Backup…</comment>
@@ -548,10 +476,6 @@
     <value>W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym iPhonie, gdy Songless jest otwarty.</value>
     <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.</comment>
   </data>
-  <data name="T_0C43BA03" xml:space="preserve">
-    <value>Utwory ze Spotify, których nie da się tu odtworzyć, grają z YouTube Music, dopasowane po tytule, wykonawcy i długości. Tak samo podglądy z SoundCloud.</value>
-    <comment>Spotify songs that can't play here play from YouTube Music instead, matched by title, artist and length. SoundCloud previews too.</comment>
-  </data>
   <data name="T_0C665263" xml:space="preserve">
     <value>Zgodnie z językiem iPhone’a.</value>
     <comment>Follows your iPhone's language.</comment>
@@ -564,17 +488,9 @@
     <value>To {0} dni muzyki.</value>
     <comment>That's {0} days of music.</comment>
   </data>
-  <data name="T_0CCCAEC4" xml:space="preserve">
-    <value>Przejmowanie danych logowania…</value>
-    <comment>Taking your sign-ins…</comment>
-  </data>
   <data name="T_0CD1BCC1" xml:space="preserve">
     <value>Uporządkuj…</value>
     <comment>Clean Up…</comment>
-  </data>
-  <data name="T_0CDAA81E" xml:space="preserve">
-    <value>Nie zalogowano na żadnym urządzeniu</value>
-    <comment>Not signed in on any device</comment>
   </data>
   <data name="T_0CDCC7AF" xml:space="preserve">
     <value>Może to inne nagranie</value>
@@ -596,17 +512,9 @@
     <value>Zaloguj się do SoundCloud</value>
     <comment>Sign in to SoundCloud</comment>
   </data>
-  <data name="T_0DC0C125" xml:space="preserve">
-    <value>Nie udało się wysłać kodu</value>
-    <comment>Couldn't send a code</comment>
-  </data>
   <data name="T_0DC6B4AA" xml:space="preserve">
     <value>Wył.</value>
     <comment>Off</comment>
-  </data>
-  <data name="T_0DDD8E0A" xml:space="preserve">
-    <value>Logowanie do YouTube Music przechodzi między tym komputerem a zatwierdzonymi urządzeniami, zaszyfrowane end-to-end.</value>
-    <comment>Your YouTube Music sign-in moves between this PC and the devices you approved, end-to-end encrypted.</comment>
   </data>
   <data name="T_0E033916" xml:space="preserve">
     <value>Zaloguj się do YouTube Music</value>
@@ -615,10 +523,6 @@
   <data name="T_0E10F270" xml:space="preserve">
     <value>Wylogować się z {0}?</value>
     <comment>Sign out of {0}?</comment>
-  </data>
-  <data name="T_0E114DF7" xml:space="preserve">
-    <value>Wyślij kod ponownie</value>
-    <comment>Resend Code</comment>
   </data>
   <data name="T_0E1FC773" xml:space="preserve">
     <value>Utwórz playlistę Songless</value>
@@ -636,10 +540,6 @@
     <value>Czas</value>
     <comment>Timing</comment>
   </data>
-  <data name="T_0E3DF0D4" xml:space="preserve">
-    <value>Wpisz kod wysłany na adres {0}.</value>
-    <comment>Enter the code sent to {0}.</comment>
-  </data>
   <data name="T_0E8160BF" xml:space="preserve">
     <value>Podcasty i filmy</value>
     <comment>Podcasts and Videos</comment>
@@ -647,10 +547,6 @@
   <data name="T_0E8DD1BB" xml:space="preserve">
     <value>Zaloguj się do Spotify Premium, aby odtwarzać na urządzeniu Spotify Connect.</value>
     <comment>Sign in with Spotify Premium to play on a Spotify Connect device.</comment>
-  </data>
-  <data name="T_0EC24245" xml:space="preserve">
-    <value>Szczegóły</value>
-    <comment>Details</comment>
   </data>
   <data name="T_0ECB5411" xml:space="preserve">
     <value>Najczęściej odtwarzane w tym miesiącu</value>
@@ -660,18 +556,6 @@
     <value>Ścisza to, co śpiewane jest na środku miksu. Najlepiej działa z nagraniami studyjnymi.</value>
     <comment>Lowers what's sung in the middle of the mix. Works best on studio recordings.</comment>
   </data>
-  <data name="T_0EEAC6CF" xml:space="preserve">
-    <value>Serwer Songless widzi, kiedy odtwarzasz i pauzujesz, ale nigdy co. Utwory, kolejki i wyszukiwania są szyfrowane na Twoich urządzeniach.</value>
-    <comment>Songless's server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices.</comment>
-  </data>
-  <data name="T_0EF07926" xml:space="preserve">
-    <value>{0} nie odpowiada.</value>
-    <comment>{0} didn't respond in time.</comment>
-  </data>
-  <data name="T_0EFB8F71" xml:space="preserve">
-    <value>Tego urządzenia nie ma już wśród Twoich urządzeń.</value>
-    <comment>That device isn't in your devices any more.</comment>
-  </data>
   <data name="T_0F1F6425" xml:space="preserve">
     <value>do {0} utworów</value>
     <comment>up to {0} songs</comment>
@@ -679,10 +563,6 @@
   <data name="T_0F2716D4" xml:space="preserve">
     <value>Nie można połączyć się z hubem. {0}</value>
     <comment>Couldn't reach the hub. {0}</comment>
-  </data>
-  <data name="T_0F35C850" xml:space="preserve">
-    <value>Żadnego z {0} utworów nie znaleziono w {1}.</value>
-    <comment>None of the {0} songs were found on {1}.</comment>
   </data>
   <data name="T_0F5C8920" xml:space="preserve">
     <value>Niedostępny na SoundCloud w Twoim kraju.</value>
@@ -727,10 +607,6 @@
   <data name="T_0FA1C67A" xml:space="preserve">
     <value>Cięcie nie ma nakładania, które można kształtować.</value>
     <comment>A cut has no overlap to shape.</comment>
-  </data>
-  <data name="T_0FC5F0BC" xml:space="preserve">
-    <value>Zaloguj się, aby widzieć, co gra na Twoich innych urządzeniach, i przenieść to tutaj jednym stuknięciem.</value>
-    <comment>Sign in to see what's playing on your other devices and move it here with one tap.</comment>
   </data>
   <data name="T_0FE07306" xml:space="preserve">
     <value>Nazwa</value>
@@ -784,10 +660,6 @@
     <value>Zapisuje utwory, których prawdopodobnie zechcesz słuchać, po jednym co kilka minut: tylko przez Wi-Fi i tylko gdy iPhone się ładuje albo ma co najmniej 30% baterii. Po osiągnięciu limitu utwory zapisane w ten sposób robią miejsce innym. Utwory pobrane samodzielnie zawsze zostają.</value>
     <comment>Saves songs you'll probably want to hear, one every few minutes: only on Wi-Fi, and only while the iPhone is charging or has at least 30% battery. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay.</comment>
   </data>
-  <data name="T_1080C849" xml:space="preserve">
-    <value>Odtwarzane tutaj</value>
-    <comment>Playing here</comment>
-  </data>
   <data name="T_1088A0A4" xml:space="preserve">
     <value>Zmień w zwykłą playlistę</value>
     <comment>Turn into a Normal Playlist</comment>
@@ -824,14 +696,6 @@
     <value>niemiecki</value>
     <comment>German</comment>
   </data>
-  <data name="T_11201D7C" xml:space="preserve">
-    <value>Nie można połączyć się z serwerem synchronizacji: {0}</value>
-    <comment>Can't reach the sync server: {0}</comment>
-  </data>
-  <data name="T_112231EE" xml:space="preserve">
-    <value>Nic więcej w kolejce.</value>
-    <comment>Nothing up next.</comment>
-  </data>
   <data name="T_11606475" xml:space="preserve">
     <value>Ctrl+/ pokazuje je w każdej chwili</value>
     <comment>Ctrl+/ shows them any time</comment>
@@ -848,10 +712,6 @@
     <value>Łagodzi start i zatrzymanie.</value>
     <comment>Softens starting and stopping.</comment>
   </data>
-  <data name="T_11BDCF5F" xml:space="preserve">
-    <value>Sprawdzanie kodu</value>
-    <comment>Checking the code</comment>
-  </data>
   <data name="T_11C88D89" xml:space="preserve">
     <value>Usuń regułę „{0}”</value>
     <comment>Remove the rule “{0}”</comment>
@@ -864,17 +724,9 @@
     <value>Import historii słuchania</value>
     <comment>Import Listening History</comment>
   </data>
-  <data name="T_120D5E8A" xml:space="preserve">
-    <value>To logowanie zaszyfrowano innym kluczem.</value>
-    <comment>This sign-in was sealed with another library key.</comment>
-  </data>
   <data name="T_12363B3E" xml:space="preserve">
     <value>Ułóż pod Flow…</value>
     <comment>Sort for Flow…</comment>
-  </data>
-  <data name="T_123F2381" xml:space="preserve">
-    <value>Jeszcze brak kodu</value>
-    <comment>No code yet</comment>
   </data>
   <data name="T_125367F7" xml:space="preserve">
     <value>Więcej playlist</value>
@@ -896,14 +748,6 @@
     <value>Utworzyć nowe klucze?</value>
     <comment>Make New Keys?</comment>
   </data>
-  <data name="T_12DE6A14" xml:space="preserve">
-    <value>Wszystko zostaje na tym iPhonie. Zapisz kopię zapasową playlist i ustawień w pliku albo uruchom własny serwer synchronizacji, aby używać Songless na wielu urządzeniach.</value>
-    <comment>Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or run your own sync server to use Songless on more devices.</comment>
-  </data>
-  <data name="T_12F19E19" xml:space="preserve">
-    <value>Twoje logowania i ustawienia synchronizują się teraz z tym iPhone’em.</value>
-    <comment>Your sign-ins and settings now sync to this iPhone.</comment>
-  </data>
   <data name="T_1304F475" xml:space="preserve">
     <value>Przesunięte o {0} s i {1} s.</value>
     <comment>Moved by {0} s and {1} s.</comment>
@@ -920,10 +764,6 @@
     <value>Teksty ostatnich 1000 słuchanych utworów zostają tutaj. Dzięki temu wyszukiwarka znajdzie utwór po wersie, a teksty widać też bez internetu.</value>
     <comment>The lyrics of the last 1000 songs you listened to stay here, so Search finds a song by a line and they show without internet.</comment>
   </data>
-  <data name="T_13707BB5" xml:space="preserve">
-    <value>6 cyfr</value>
-    <comment>6 digits</comment>
-  </data>
   <data name="T_137F23B5" xml:space="preserve">
     <value>tę playlistę</value>
     <comment>this playlist</comment>
@@ -935,10 +775,6 @@
   <data name="T_13906C52" xml:space="preserve">
     <value>Jasny, ciemny lub jak Windows</value>
     <comment>Light, dark, or follow Windows</comment>
-  </data>
-  <data name="T_13B0B5FC" xml:space="preserve">
-    <value>Skonfiguruj serwer {0}</value>
-    <comment>Set up an {0} server</comment>
   </data>
   <data name="T_13C9A1EC" xml:space="preserve">
     <value>Sortuj według: {0}</value>
@@ -960,14 +796,6 @@
     <value>Dodano do kolejki</value>
     <comment>Added to Queue</comment>
   </data>
-  <data name="T_14218E89" xml:space="preserve">
-    <value>Wylogowano tylko na tym iPhonie. Twoje inne urządzenia są nadal zalogowane – zaloguj się tutaj, aby znów synchronizować.</value>
-    <comment>Signed out on this iPhone only. Your other devices are still signed in; sign in here to sync again.</comment>
-  </data>
-  <data name="T_1450C883" xml:space="preserve">
-    <value>swoim Macu</value>
-    <comment>FirstRun.deviceNoun.mac</comment>
-  </data>
   <data name="T_145BE3F2" xml:space="preserve">
     <value>Zaloguj się do {0}…</value>
     <comment>Sign In to {0}…</comment>
@@ -983,10 +811,6 @@
   <data name="T_1470F048" xml:space="preserve">
     <value>Usunąć wszystkie pobrane?</value>
     <comment>Remove All Downloads?</comment>
-  </data>
-  <data name="T_1475D449" xml:space="preserve">
-    <value>Błąd serwera synchronizacji {0}.</value>
-    <comment>Sync server error {0}.</comment>
   </data>
   <data name="T_148229EC" xml:space="preserve">
     <value>Gdzie stoją wersy</value>
@@ -1012,10 +836,6 @@
     <value>Wszystkie reguły</value>
     <comment>All Rules</comment>
   </data>
-  <data name="T_14DE38DA" xml:space="preserve">
-    <value>Odtwarzanie · {0}</value>
-    <comment>Playing · {0}</comment>
-  </data>
   <data name="T_14E949B9" xml:space="preserve">
     <value>Brak tracklisty</value>
     <comment>No Tracklist</comment>
@@ -1031,10 +851,6 @@
   <data name="T_155EE43C" xml:space="preserve">
     <value>Rok</value>
     <comment>Year</comment>
-  </data>
-  <data name="T_1561DD47" xml:space="preserve">
-    <value>Nie udało się wysłać nowego kodu</value>
-    <comment>Couldn't send a new code</comment>
   </data>
   <data name="T_15735A3E" xml:space="preserve">
     <value>Strona się nie otwiera? Wypróbuj inny adres</value>
@@ -1092,10 +908,6 @@
     <value>Ten link nie prowadzi do muzyki, którą Songless może otworzyć.</value>
     <comment>This link doesn't lead to music Songless can open.</comment>
   </data>
-  <data name="T_16C132C8" xml:space="preserve">
-    <value>Szuka tekstu po q=</value>
-    <comment>Search for what you write after q=</comment>
-  </data>
   <data name="T_16C560D4" xml:space="preserve">
     <value>Wybór i przesunięcie są zapamiętywane dla tego utworu, także na innych urządzeniach połączonych przez Songless Hub.</value>
     <comment>Your choice and the timing are remembered for this song, also on your other devices when they are connected through Songless Hub.</comment>
@@ -1107,10 +919,6 @@
   <data name="T_16E6045A" xml:space="preserve">
     <value>Kontynuuj tutaj</value>
     <comment>Continue here</comment>
-  </data>
-  <data name="T_16E6537C" xml:space="preserve">
-    <value>Wyloguj na tym iPhonie</value>
-    <comment>Sign Out on This iPhone</comment>
   </data>
   <data name="T_16F90B63" xml:space="preserve">
     <value>Zmień…</value>
@@ -1164,10 +972,6 @@
     <value>Wzmocnienie sopranów</value>
     <comment>Treble Booster</comment>
   </data>
-  <data name="T_17B3313B" xml:space="preserve">
-    <value>Konfigurowanie synchronizacji na tym iPhonie…</value>
-    <comment>Setting up sync on this iPhone…</comment>
-  </data>
   <data name="T_17CB8A82" xml:space="preserve">
     <value>Twój tydzień</value>
     <comment>Your week</comment>
@@ -1192,17 +996,9 @@
     <value>Dodaj dokładnie ten URI przekierowania i zapisz:</value>
     <comment>Add this Redirect URI exactly, then save:</comment>
   </data>
-  <data name="T_182B77DF" xml:space="preserve">
-    <value>Konfigurowanie synchronizacji</value>
-    <comment>Setting up sync</comment>
-  </data>
   <data name="T_182B9BB9" xml:space="preserve">
     <value>Czekam na połączenie</value>
     <comment>Waiting for connection</comment>
-  </data>
-  <data name="T_183CCEE2" xml:space="preserve">
-    <value>swoim drugim urządzeniu</value>
-    <comment>FirstRun.deviceNoun.other</comment>
   </data>
   <data name="T_183D7BC6" xml:space="preserve">
     <value>Łączenie z {0}…</value>
@@ -1212,29 +1008,13 @@
     <value>Tworzenie playlist SoundCloud</value>
     <comment>Making SoundCloud playlists</comment>
   </data>
-  <data name="T_1843DCAD" xml:space="preserve">
-    <value>Zaloguj się tutaj do YouTube Music i Spotify albo poproś ponownie.</value>
-    <comment>Sign in to YouTube Music and Spotify here, or ask again.</comment>
-  </data>
   <data name="T_186296E5" xml:space="preserve">
     <value>Utworzono {0} w {1}</value>
     <comment>Created {0} on {1}</comment>
   </data>
-  <data name="T_188EA9CF" xml:space="preserve">
-    <value>Wszystkie urządzenia</value>
-    <comment>All Devices</comment>
-  </data>
-  <data name="T_1899E2B3" xml:space="preserve">
-    <value>Twoje playlisty Songless i historia słuchania do statystyk trafią do tego huba i będą takie same na jego innych urządzeniach. Możesz to później zmienić w „Urządzenia i hub”.</value>
-    <comment>Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices &amp; Hub.</comment>
-  </data>
   <data name="T_189C3D6D" xml:space="preserve">
     <value>Anuluj pobieranie</value>
     <comment>Cancel Download</comment>
-  </data>
-  <data name="T_18B2C784" xml:space="preserve">
-    <value>Brak innych urządzeń. Zaloguj się na Macu na to samo konto.</value>
-    <comment>No other devices yet. Sign in on your Mac with the same account.</comment>
   </data>
   <data name="T_18E78237" xml:space="preserve">
     <value>Kolejność</value>
@@ -1256,10 +1036,6 @@
     <value>Żaden inny program nie używa głośników</value>
     <comment>No other program is using the speakers</comment>
   </data>
-  <data name="T_19A44A4B" xml:space="preserve">
-    <value>Twoje inne urządzenia widzą tę nazwę.</value>
-    <comment>Your other devices see this name.</comment>
-  </data>
   <data name="T_19C79948" xml:space="preserve">
     <value>Canvas automatycznie</value>
     <comment>Automatic Canvas</comment>
@@ -1267,10 +1043,6 @@
   <data name="T_19D32AF7" xml:space="preserve">
     <value>Dźwięk tego komputera</value>
     <comment>This PC's Sound</comment>
-  </data>
-  <data name="T_19E1687E" xml:space="preserve">
-    <value>Wylogować się z {0} na tym iPhonie?</value>
-    <comment>Sign out of {0} on this iPhone?</comment>
   </data>
   <data name="T_19FBFC79" xml:space="preserve">
     <value>Filtr dolnoprzepustowy na wyjściu</value>
@@ -1292,10 +1064,6 @@
     <value>wietnamski</value>
     <comment>Vietnamese</comment>
   </data>
-  <data name="T_1AB707ED" xml:space="preserve">
-    <value>Wylogowano tutaj</value>
-    <comment>Signed out here</comment>
-  </data>
   <data name="T_1AC6489B" xml:space="preserve">
     <value>Dla ciebie</value>
     <comment>For You</comment>
@@ -1307,10 +1075,6 @@
   <data name="T_1AE3FE95" xml:space="preserve">
     <value>Brak danych</value>
     <comment>Not known</comment>
-  </data>
-  <data name="T_1AEDB746" xml:space="preserve">
-    <value>Wpisz 6-cyfrowy kod wysłany na adres</value>
-    <comment>Enter the 6-digit code sent to</comment>
   </data>
   <data name="T_1AF0E9F5" xml:space="preserve">
     <value>Życzenia na gościa</value>
@@ -1339,10 +1103,6 @@
   <data name="T_1B510A1D" xml:space="preserve">
     <value>Nie wczytano całej playlisty</value>
     <comment>The Whole Playlist Couldn't Be Loaded</comment>
-  </data>
-  <data name="T_1B76D68F" xml:space="preserve">
-    <value>Umieść jeden z tych linków w skrócie na pulpicie, narzędziu do skrótów klawiszowych, przycisku Stream Deck lub zakładce przeglądarki: otwarcie go wykonuje polecenie w Songless. Większość nie rusza okna; playlista, otwierany link i wyszukiwanie wysuwają je na wierzch. Kliknij link, aby go skopiować.</value>
-    <comment>Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Most leave the window where it is; a playlist, an opened link and a search bring it up. Click a link to copy it.</comment>
   </data>
   <data name="T_1B8882C0" xml:space="preserve">
     <value>Ukrywa dopiski takie jak (Official Video) czy [Lyrics] w tytułach utworów. Same utwory pozostają bez zmian.</value>
@@ -1380,14 +1140,6 @@
     <value>Zamiana basu na końcu przejścia</value>
     <comment>Bass Swap at the End</comment>
   </data>
-  <data name="T_1C868ABB" xml:space="preserve">
-    <value>Tempo następnego utworu zmienione o {0}, gdy grają razem</value>
-    <comment>Tempo of the next song bent by {0} while they play together</comment>
-  </data>
-  <data name="T_1C91700C" xml:space="preserve">
-    <value>Nie można rozpocząć odtwarzania: {0}</value>
-    <comment>Couldn't start playback: {0}</comment>
-  </data>
   <data name="T_1C9BEDD1" xml:space="preserve">
     <value>Grane wcześniej</value>
     <comment>Played Before</comment>
@@ -1416,10 +1168,6 @@
     <value>wyniki</value>
     <comment>the results</comment>
   </data>
-  <data name="T_1D33D51E" xml:space="preserve">
-    <value>{0} po kilku próbach wstrzymał odpowiadanie na prośby o Twoje dane logowania. Później znów będzie odpowiadać.</value>
-    <comment>{0} paused answering requests for your sign-ins after several tries. It answers again later.</comment>
-  </data>
   <data name="T_1D6FB6FD" xml:space="preserve">
     <value>Wpisz adres huba, np. https://192.168.1.20:7843, albo wklej jego link songless://pair.</value>
     <comment>Enter the hub's address, like https://192.168.1.20:7843, or paste its songless://pair link.</comment>
@@ -1440,10 +1188,6 @@
     <value>YouTube prosi o potwierdzenie, że to nie bot. Pobieranie ruszy o {0}.</value>
     <comment>YouTube asks to confirm this isn't a bot. Downloads go on at {0}.</comment>
   </data>
-  <data name="T_1DE33F40" xml:space="preserve">
-    <value>Nieudostępnione temu iPhone'owi</value>
-    <comment>Not shared with this iPhone</comment>
-  </data>
   <data name="T_1DF4441B" xml:space="preserve">
     <value>Odcisk certyfikatu</value>
     <comment>Fingerprint</comment>
@@ -1451,14 +1195,6 @@
   <data name="T_1DFE7CBB" xml:space="preserve">
     <value>Odtwórz według nazwy</value>
     <comment>Play by Name</comment>
-  </data>
-  <data name="T_1E25BEB4" xml:space="preserve">
-    <value>Stuknij „Kody są zgodne”, jeśli {0} wyświetla ten sam kod. Jeśli nie, stuknij „Kody są różne”: {1} wtedy niczego nie przejmie.</value>
-    <comment>Tap Codes Match if {0} showed this same code. If it didn't, tap Codes Don't Match: {1} then doesn't take anything.</comment>
-  </data>
-  <data name="T_1E39FC54" xml:space="preserve">
-    <value>Serwer synchronizacji odrzucił logowanie.</value>
-    <comment>The sync server refused the sign-in.</comment>
   </data>
   <data name="T_1E56A46C" xml:space="preserve">
     <value>Ta wersja nie ma opisu zmian.</value>
@@ -1492,10 +1228,6 @@
     <value>Głośniki Bluetooth grają z lekkim opóźnieniem. Jeśli to urządzenie słychać po innych, przesuń w prawo, aż zabrzmią jednocześnie; jeśli przed nimi, w lewo.</value>
     <comment>Bluetooth speakers sound a little late. When this device is heard after the others, move to the right until they sound as one; when before them, to the left.</comment>
   </data>
-  <data name="T_1EF2C91B" xml:space="preserve">
-    <value>Kontynuuj z Google</value>
-    <comment>Continue with Google</comment>
-  </data>
   <data name="T_1F1AE422" xml:space="preserve">
     <value>Za pierwszym razem Windows pyta, czy Songless może przyjmować połączenia. Zezwól w sieciach prywatnych (domowe Wi-Fi), inaczej strona nie otworzy się na telefonach gości. Jeśli odmówisz, zezwól na Songless w Zabezpieczeniach Windows › Zapora.</value>
     <comment>The first time, Windows asks whether Songless may accept connections. Allow it on private networks (your home Wi-Fi), or the page doesn't open on your guests' phones. If you said no, allow Songless in Windows Security › Firewall.</comment>
@@ -1507,10 +1239,6 @@
   <data name="T_1F4A1F87" xml:space="preserve">
     <value>Utwór „{0}” jest wśród polubionych.</value>
     <comment>“{0}” is in your liked songs.</comment>
-  </data>
-  <data name="T_1F4C33CA" xml:space="preserve">
-    <value>Nie można udostępnić Twoich danych logowania temu urządzeniu: {0}.</value>
-    <comment>Your sign-ins couldn't be shared with this device: {0}.</comment>
   </data>
   <data name="T_1F693DD0" xml:space="preserve">
     <value>Ten kod jest błędny lub wygasł.</value>
@@ -1576,10 +1304,6 @@
     <value>Wylogować ze Spotify?</value>
     <comment>Sign out of Spotify?</comment>
   </data>
-  <data name="T_20DB71EE" xml:space="preserve">
-    <value>Kody nie są zgodne</value>
-    <comment>Codes Don't Match</comment>
-  </data>
   <data name="T_20E9066E" xml:space="preserve">
     <value>Odtwórz playlistę z biblioteki po nazwie (service: spotify, youtube lub soundcloud)</value>
     <comment>Play a playlist from your library by name (service: spotify, youtube or soundcloud)</comment>
@@ -1600,18 +1324,6 @@
     <value>Zapisywanie tego albumu</value>
     <comment>Saving this album</comment>
   </data>
-  <data name="T_2152AD65" xml:space="preserve">
-    <value>Kontynuuj bez synchronizacji</value>
-    <comment>Continue Without Syncing</comment>
-  </data>
-  <data name="T_217727D0" xml:space="preserve">
-    <value>{0} też pokazuje kod. Jeśli jest taki sam, stuknij tam „Zezwól”, a tutaj „Kody są zgodne”.</value>
-    <comment>{0} shows a code too. If it's the same, tap Allow there and Codes Match here.</comment>
-  </data>
-  <data name="T_219D0A14" xml:space="preserve">
-    <value>Usunąć {0}?</value>
-    <comment>Remove {0}?</comment>
-  </data>
   <data name="T_21A5901D" xml:space="preserve">
     <value>Usuń</value>
     <comment>Remove</comment>
@@ -1623,10 +1335,6 @@
   <data name="T_21B0ED70" xml:space="preserve">
     <value>Teraz nieosiągalne. Otwórz tam {0}, aby znów na nim odtwarzać.</value>
     <comment>Not reachable right now. Open {0} on it to play there again.</comment>
-  </data>
-  <data name="T_21E2FD1D" xml:space="preserve">
-    <value>Zaloguj się, aby synchronizować z innymi urządzeniami</value>
-    <comment>Sign in to sync with your other devices</comment>
   </data>
   <data name="T_22074FD7" xml:space="preserve">
     <value>Z systemem Windows uruchamia się inna kopia {0} na tym komputerze. Włącz to, aby zamiast niej uruchamiała się ta.</value>
@@ -1644,10 +1352,6 @@
     <value>Anulowano pobieranie</value>
     <comment>Downloads cancelled</comment>
   </data>
-  <data name="T_221EA142" xml:space="preserve">
-    <value>Logowanie nie powiodło się ({0}).</value>
-    <comment>Sign-in failed ({0}).</comment>
-  </data>
   <data name="T_221F962D" xml:space="preserve">
     <value>Odtwórz {0}</value>
     <comment>Play {0}</comment>
@@ -1655,18 +1359,6 @@
   <data name="T_2232231F" xml:space="preserve">
     <value>Utrzymuj połączenie…</value>
     <comment>Keep Linked…</comment>
-  </data>
-  <data name="T_2232D799" xml:space="preserve">
-    <value>Zaloguj się przez Google. {0} szyfruje to logowanie i udostępnia je zatwierdzonym urządzeniom.</value>
-    <comment>Sign in with Google. {0} encrypts this sign-in and shares it with the devices you approve.</comment>
-  </data>
-  <data name="T_225B201D" xml:space="preserve">
-    <value>Twoje playlisty Songless i historia słuchania do statystyk trafią do tego huba i będą takie same na jego innych urządzeniach.</value>
-    <comment>Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices.</comment>
-  </data>
-  <data name="T_226BF6B5" xml:space="preserve">
-    <value>Ten iPhone jest zatwierdzony</value>
-    <comment>This iPhone is approved</comment>
   </data>
   <data name="T_22A2F86F" xml:space="preserve">
     <value>Wersje pochodzą z LRCLIB. Wybór i przesunięcie są zapamiętywane dla tego utworu, także na innych urządzeniach połączonych przez Songless Hub.</value>
@@ -1748,17 +1440,9 @@
     <value>Przesunięte o {0} i {1} bitów.</value>
     <comment>Moved by {0} and {1} beats.</comment>
   </data>
-  <data name="T_23F125D6" xml:space="preserve">
-    <value>{0} nie może zapisać nowego klucza Twoich danych logowania. Spróbuje ponownie za chwilę.</value>
-    <comment>{0} couldn't save the new key for your sign-ins. It tries again in a moment.</comment>
-  </data>
   <data name="T_23F737F6" xml:space="preserve">
     <value>Odtwarza utwór od tego wersu</value>
     <comment>Plays the song from this line</comment>
-  </data>
-  <data name="T_23F8491F" xml:space="preserve">
-    <value>Następny na {0}</value>
-    <comment>Next on {0}</comment>
   </data>
   <data name="T_2400EF7E" xml:space="preserve">
     <value>Nie udało się wczytać utworów.</value>
@@ -1816,10 +1500,6 @@
     <value>Nic nie zmieniono: konto {0} zmieniło się od otwarcia menu.</value>
     <comment>Nothing changed: the {0} account changed since the menu opened.</comment>
   </data>
-  <data name="T_25F44B18" xml:space="preserve">
-    <value>Ten kod jest nieprawidłowy. Sprawdź najnowszy e-mail od {0} i spróbuj ponownie lub wyślij nowy kod.</value>
-    <comment>That code isn't right. Check the newest email from {0} and try again, or send a new code.</comment>
-  </data>
   <data name="T_26305E5D" xml:space="preserve">
     <value>Na playliście</value>
     <comment>In the playlist</comment>
@@ -1860,10 +1540,6 @@
     <value>Playlista</value>
     <comment>Playlist</comment>
   </data>
-  <data name="T_26EB828A" xml:space="preserve">
-    <value>Sprawdź pocztę</value>
-    <comment>Check your email</comment>
-  </data>
   <data name="T_26F44E07" xml:space="preserve">
     <value>Nie można odtworzyć tego utworu: {0}</value>
     <comment>Can't play this song: {0}</comment>
@@ -1903,10 +1579,6 @@
   <data name="T_27B4E569" xml:space="preserve">
     <value>Stacja miksu</value>
     <comment>Mix Station</comment>
-  </data>
-  <data name="T_27C38D78" xml:space="preserve">
-    <value>Tak samo na wszystkich urządzeniach</value>
-    <comment>The same on all your devices</comment>
   </data>
   <data name="T_27CE3DBB" xml:space="preserve">
     <value>Nowa playlista…</value>
@@ -1956,10 +1628,6 @@
     <value>Nie udało się wczytać listy zmian.</value>
     <comment>Couldn't load the list of changes.</comment>
   </data>
-  <data name="T_29122C35" xml:space="preserve">
-    <value>Własny serwer</value>
-    <comment>Your Own Server</comment>
-  </data>
   <data name="T_292A2074" xml:space="preserve">
     <value>Wersje na żywo</value>
     <comment>Live Versions</comment>
@@ -1972,10 +1640,6 @@
     <value>Gdy utwór się zmienia, a {0} jest zminimalizowany lub w zasobniku, pokaż go w powiadomieniu.</value>
     <comment>When the song changes while {0} is minimized or in the tray, show it in a notification.</comment>
   </data>
-  <data name="T_2954E1D0" xml:space="preserve">
-    <value>Zatrzymaj synchronizację</value>
-    <comment>Stop Syncing</comment>
-  </data>
   <data name="T_295C8630" xml:space="preserve">
     <value>Zapisywanie kategorii</value>
     <comment>Saving a category</comment>
@@ -1987,10 +1651,6 @@
   <data name="T_29742E5C" xml:space="preserve">
     <value>Pokaż</value>
     <comment>Show</comment>
-  </data>
-  <data name="T_297DFDBC" xml:space="preserve">
-    <value>Spróbuj ponownie.</value>
-    <comment>Try again.</comment>
   </data>
   <data name="T_298329CB" xml:space="preserve">
     <value>Równomierne przejście, w środku nieco ciszej.</value>
@@ -2028,14 +1688,6 @@
     <value>Następne pobierania ruszą po zakończeniu gry.</value>
     <comment>The next downloads start when the game is over.</comment>
   </data>
-  <data name="T_29FC7339" xml:space="preserve">
-    <value>Nadaj mu adres HTTPS</value>
-    <comment>Give it an HTTPS address</comment>
-  </data>
-  <data name="T_29FD6DAE" xml:space="preserve">
-    <value>ten komputer</value>
-    <comment>this PC</comment>
-  </data>
   <data name="T_2A2BD37F" xml:space="preserve">
     <value>Usunięto „{0}”</value>
     <comment>Deleted “{0}”</comment>
@@ -2067,10 +1719,6 @@
   <data name="T_2AC330A7" xml:space="preserve">
     <value>Zamiennik:</value>
     <comment>Replaced with:</comment>
-  </data>
-  <data name="T_2ACF07CE" xml:space="preserve">
-    <value>Klucz danych logowania na tym urządzeniu nie należy do Twojego konta.</value>
-    <comment>This device's sign-in key isn't your account's.</comment>
   </data>
   <data name="T_2AD229B9" xml:space="preserve">
     <value>Przeciągnij utwór w bok, aby go przesunąć, a prawą krawędź pola, aby zmienić, jak długo grają razem.</value>
@@ -2108,10 +1756,6 @@
     <value>Usuń wszystkie…</value>
     <comment>Remove All…</comment>
   </data>
-  <data name="T_2BD08FDC" xml:space="preserve">
-    <value>{0} też pokazuje kod. Jeśli jest taki sam, wybierz tam „Zezwól”, a tutaj „Kody są zgodne”.</value>
-    <comment>{0} shows a code too. If it's the same, choose Allow there and Codes Match here.</comment>
-  </data>
   <data name="T_2BD42F6D" xml:space="preserve">
     <value>Szerokość prawego panelu</value>
     <comment>Width of the Right Pane</comment>
@@ -2119,10 +1763,6 @@
   <data name="T_2BF57FFE" xml:space="preserve">
     <value>Utwórz kod na hubie albo na sparowanym urządzeniu opcją „Sparuj nowe urządzenie”. Każdy kod działa raz.</value>
     <comment>Make a code on the hub, or on a paired device with Pair a New Device. Each code works once.</comment>
-  </data>
-  <data name="T_2BFABB7A" xml:space="preserve">
-    <value>Zalogowano do {0} (z {1})</value>
-    <comment>Signed in to {0} from {1}</comment>
   </data>
   <data name="T_2C4AA348" xml:space="preserve">
     <value>niepewne</value>
@@ -2192,10 +1832,6 @@
     <value>Brak utworów</value>
     <comment>No Songs Yet</comment>
   </data>
-  <data name="T_2D8E9D57" xml:space="preserve">
-    <value>YouTube Music w jednym szybkim odtwarzaczu, na wszystkich Twoich urządzeniach.</value>
-    <comment>YouTube Music in one fast player, on all your devices.</comment>
-  </data>
   <data name="T_2DB2618F" xml:space="preserve">
     <value>Otwórz tekst</value>
     <comment>Open Lyrics</comment>
@@ -2212,17 +1848,9 @@
     <value>Uruchom Songless Hub na komputerze w domu, aby widzieć Twoje urządzenia i to, co odtwarzają, sterować nimi stąd i przenosić odtwarzanie między nimi.</value>
     <comment>Run Songless Hub on a computer at home to see your devices and what they play, control them from here and move playback between them.</comment>
   </data>
-  <data name="T_2E393AA7" xml:space="preserve">
-    <value>Zmień nazwę urządzenia</value>
-    <comment>Rename Device</comment>
-  </data>
   <data name="T_2E4231D8" xml:space="preserve">
     <value>Inne dopasowanie</value>
     <comment>Other Match</comment>
-  </data>
-  <data name="T_2E49AF81" xml:space="preserve">
-    <value>Twoje konto wymieniło klucz do danych logowania YouTube Music i Spotify, a ten iPhone to przegapił. Poproś ponownie, a potem porównaj kod z drugim urządzeniem.</value>
-    <comment>Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with your other device.</comment>
   </data>
   <data name="T_2E4C54FD" xml:space="preserve">
     <value>Nie można sprawdzić w YouTube logowania do YouTube Music z drugiego urządzenia. {0} wkrótce spróbuje ponownie.</value>
@@ -2256,10 +1884,6 @@
     <value>Nie można odczytać tych plików.</value>
     <comment>These files can't be read.</comment>
   </data>
-  <data name="T_2F06DBB3" xml:space="preserve">
-    <value>Usługa {0} nie jest zalogowana na urządzeniu {1}.</value>
-    <comment>{0} isn't signed in on {1}.</comment>
-  </data>
   <data name="T_2F16D443" xml:space="preserve">
     <value>Utworzono playlistę {0} „{1}”</value>
     <comment>Made the {0} playlist “{1}”</comment>
@@ -2287,18 +1911,6 @@
   <data name="T_2F9533E2" xml:space="preserve">
     <value>{0} odtwarza Spotify przez Spotify Connect: potrzebujesz Premium i Spotify otwartego na jakimś urządzeniu, np. tym iPhonie lub głośniku.</value>
     <comment>{0} plays Spotify through Spotify Connect: it needs Premium and Spotify open on a device, such as this iPhone or a speaker.</comment>
-  </data>
-  <data name="T_2FAA55C3" xml:space="preserve">
-    <value>Twoje dane logowania jeszcze się nie wczytały. Spróbuj ponownie za chwilę.</value>
-    <comment>Your sign-ins haven't loaded yet. Try again in a moment.</comment>
-  </data>
-  <data name="T_2FAB03E2" xml:space="preserve">
-    <value>Ponowne łączenie (wolna synchronizacja)</value>
-    <comment>Reconnecting (syncing slowly)</comment>
-  </data>
-  <data name="T_2FD652CE" xml:space="preserve">
-    <value>{0} widzi, kiedy odtwarzasz i pauzujesz, ale nigdy co. Utwory, kolejki i wyszukiwania są szyfrowane na Twoich urządzeniach.</value>
-    <comment>{0} sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices.</comment>
   </data>
   <data name="T_2FE1356E" xml:space="preserve">
     <value>Czekam na Overtone na tym komputerze (port {0}). Uruchom Overtone, aby pokazać Songless na Discordzie.</value>
@@ -2328,10 +1940,6 @@
     <value>Brak</value>
     <comment>None</comment>
   </data>
-  <data name="T_305F2CD4" xml:space="preserve">
-    <value>{0} działa jako serwer {1} z włączonym logowaniem. „Użyj tego serwera” zaloguje tam ten iPhone.</value>
-    <comment>{0} runs the {1} server with sign-in on. Use This Server signs this iPhone in there.</comment>
-  </data>
   <data name="T_307773E0" xml:space="preserve">
     <value>Szukanie dopasowania</value>
     <comment>Find a Match</comment>
@@ -2343,10 +1951,6 @@
   <data name="T_30A2EBED" xml:space="preserve">
     <value>YouTube nie potwierdził tego logowania. Pozostaje zapisane. Sprawdź je ponownie albo zaloguj się jeszcze raz, jeśli biblioteka się nie wczytuje.</value>
     <comment>YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load.</comment>
-  </data>
-  <data name="T_30A9A41B" xml:space="preserve">
-    <value>Zapytaj ponownie, a potem zezwól na drugim urządzeniu.</value>
-    <comment>Ask again, then allow it on the other device.</comment>
   </data>
   <data name="T_30ABC2E3" xml:space="preserve">
     <value>Najdłużej nieodtwarzane</value>
@@ -2408,17 +2012,9 @@
     <value>Przenieś playlistę</value>
     <comment>Convert Playlist</comment>
   </data>
-  <data name="T_31D0D63A" xml:space="preserve">
-    <value>Certyfikat huba nie jest tym, który zna ten iPhone. Jeśli hub został skonfigurowany od nowa, sparuj ponownie.</value>
-    <comment>The hub's certificate isn't the one this iPhone knows. If you set the hub up again, pair again.</comment>
-  </data>
   <data name="T_31E0B08C" xml:space="preserve">
     <value>„{0}” znika z listy</value>
     <comment>“{0}” is off the list</comment>
-  </data>
-  <data name="T_31EADDB7" xml:space="preserve">
-    <value>Skróty klawiszowe</value>
-    <comment>Keyboard shortcuts</comment>
   </data>
   <data name="T_31F16E50" xml:space="preserve">
     <value>Nie ma tu jeszcze tłumaczenia. Windows nie umie sam tłumaczyć tekstów. Po otwarciu tekstu na iPhonie z włączoną opcją „Tłumacz tekst” tamto tłumaczenie pojawi się też tutaj, przez Songless Hub.</value>
@@ -2435,14 +2031,6 @@
   <data name="T_3229F584" xml:space="preserve">
     <value>Masz już tę playlistę jako „{0}”. Zastąpić ją czy zachować obie?</value>
     <comment>You already have this playlist, as “{0}”. Replace it, or keep both?</comment>
-  </data>
-  <data name="T_3240DE92" xml:space="preserve">
-    <value>Ten iPhone zobaczy, co gra, gdy dostanie Twój klucz logowania.</value>
-    <comment>This iPhone sees what plays once it has your sign-in key.</comment>
-  </data>
-  <data name="T_3242552B" xml:space="preserve">
-    <value>Na urządzeniu {0} nic nie gra.</value>
-    <comment>Nothing is playing on {0}.</comment>
   </data>
   <data name="T_325D8BD2" xml:space="preserve">
     <value>Najpierw zaloguj się do {0} w Ustawieniach.</value>
@@ -2496,10 +2084,6 @@
     <value>Ostatnio wyszukiwane</value>
     <comment>Recently Searched</comment>
   </data>
-  <data name="T_335BBE86" xml:space="preserve">
-    <value>Gotowe do użycia</value>
-    <comment>Ready to use</comment>
-  </data>
   <data name="T_337009AF" xml:space="preserve">
     <value>YouTube Music zwrócił pusty miks. Spróbuj ponownie.</value>
     <comment>YouTube Music returned an empty mix. Try again.</comment>
@@ -2532,10 +2116,6 @@
     <value>Przenieś „{0}”</value>
     <comment>Convert “{0}”</comment>
   </data>
-  <data name="T_342E9FD3" xml:space="preserve">
-    <value>Logowanie</value>
-    <comment>Signing in</comment>
-  </data>
   <data name="T_3441F316" xml:space="preserve">
     <value>Nowe utwory dodane do tych albumów i playlist pobierają się same.</value>
     <comment>New songs added to these albums and playlists download by themselves.</comment>
@@ -2547,10 +2127,6 @@
   <data name="T_34A22FC9" xml:space="preserve">
     <value>Usunięto „{0}” z polubionych utworów</value>
     <comment>Removed “{0}” from Liked Songs</comment>
-  </data>
-  <data name="T_34B7B195" xml:space="preserve">
-    <value>SoundCloud jako zamiennik</value>
-    <comment>SoundCloud Fallback</comment>
   </data>
   <data name="T_34BDB0B8" xml:space="preserve">
     <value>Dostosuj</value>
@@ -2580,10 +2156,6 @@
     <value>Ostatni bit wybrzmiewa echem, a następny utwór zaczyna się na takcie.</value>
     <comment>The last beat echoes away while the next song starts on the bar.</comment>
   </data>
-  <data name="T_3560D5E7" xml:space="preserve">
-    <value>Nie można połączyć się z tym serwerem: {0}</value>
-    <comment>Can't reach that server: {0}</comment>
-  </data>
   <data name="T_358C3167" xml:space="preserve">
     <value>Goście widzą, co gra i co będzie następne, nic więcej z tego komputera. Imiona, życzenia i głosy istnieją tylko podczas imprezy. Gdy ją zakończysz, strona zamknie się dla wszystkich.</value>
     <comment>Guests see what plays and the next songs, nothing else on this PC. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone.</comment>
@@ -2604,17 +2176,9 @@
     <value>Sprawdź połączenie z internetem.</value>
     <comment>Check your internet connection.</comment>
   </data>
-  <data name="T_3638BAF9" xml:space="preserve">
-    <value>Kontynuuj „{0}” z {1}</value>
-    <comment>Continue {0} from {1}</comment>
-  </data>
   <data name="T_363D0F42" xml:space="preserve">
     <value>Ta playlista jest pusta</value>
     <comment>This playlist is empty</comment>
-  </data>
-  <data name="T_367B514A" xml:space="preserve">
-    <value>Odtwarzanie i ustawienia już się synchronizują. Aby używać tu danych logowania do YouTube Music i Spotify, zaloguj się do nich na tym iPhonie.</value>
-    <comment>Playback and settings already sync. To use your YouTube Music and Spotify sign-ins here, sign in to them on this iPhone.</comment>
   </data>
   <data name="T_36831E9C" xml:space="preserve">
     <value>Muzyka po połączeniu z autem</value>
@@ -2660,10 +2224,6 @@
     <value>Posłuchaj czegoś, a na stronie głównej pojawią się propozycje dla ciebie.</value>
     <comment>Play some music and Home fills up with picks for you.</comment>
   </data>
-  <data name="T_379CA781" xml:space="preserve">
-    <value>{0}: stuknij „Zezwól”, aby {1} otrzymał Twoje dane logowania do YouTube Music i Spotify.</value>
-    <comment>Tap Allow on {0} to share your YouTube Music and Spotify sign-ins with {1}.</comment>
-  </data>
   <data name="T_37D01874" xml:space="preserve">
     <value>Playlista „{0}” jest teraz ułożona pod Flow</value>
     <comment>“{0}” is sorted for Flow now</comment>
@@ -2708,10 +2268,6 @@
     <value>„System” używa języka Windows.</value>
     <comment>System follows the language of Windows.</comment>
   </data>
-  <data name="T_386500DB" xml:space="preserve">
-    <value>Wylogowano tylko na tym komputerze</value>
-    <comment>Signed out on this PC only</comment>
-  </data>
   <data name="T_38689CD0" xml:space="preserve">
     <value>Spotify nie jest częścią tej wersji.</value>
     <comment>Spotify isn't part of this build.</comment>
@@ -2739,10 +2295,6 @@
   <data name="T_3899217F" xml:space="preserve">
     <value>Wejście i wyjście z wyciszeniem</value>
     <comment>Fade In and Out</comment>
-  </data>
-  <data name="T_38ADBB1B" xml:space="preserve">
-    <value>Użyj serwera {0}</value>
-    <comment>Use {0}'s Server</comment>
   </data>
   <data name="T_38AF8F9C" xml:space="preserve">
     <value>Strzałka w prawo</value>
@@ -2784,10 +2336,6 @@
     <value>Krócej</value>
     <comment>Shorter</comment>
   </data>
-  <data name="T_397CC1A0" xml:space="preserve">
-    <value>Inne urządzenie nie zezwoliło temu komputerowi</value>
-    <comment>Another device didn't allow this PC</comment>
-  </data>
   <data name="T_397DCD37" xml:space="preserve">
     <value>Hub się nie uruchomił</value>
     <comment>The hub didn't start</comment>
@@ -2803,14 +2351,6 @@
   <data name="T_39F75C76" xml:space="preserve">
     <value>Kontynuuj z {0}</value>
     <comment>Continue from {0}</comment>
-  </data>
-  <data name="T_3A08DDFE" xml:space="preserve">
-    <value>Adres serwera</value>
-    <comment>Server Address</comment>
-  </data>
-  <data name="T_3A767F8D" xml:space="preserve">
-    <value>Odtwarzaj utwory Spotify przez</value>
-    <comment>Play Spotify Songs With</comment>
   </data>
   <data name="T_3A8227DA" xml:space="preserve">
     <value>Nowy kod</value>
@@ -2876,10 +2416,6 @@
     <value>Przywrócono wcześniejszą wersję „{0}”</value>
     <comment>Restored an earlier version of “{0}”</comment>
   </data>
-  <data name="T_3C16FD7A" xml:space="preserve">
-    <value>Krok {0}, {1}. {2}</value>
-    <comment>Step {0}, {1}. {2}</comment>
-  </data>
   <data name="T_3C1ADCE6" xml:space="preserve">
     <value>Odtwórz ${choice}</value>
     <comment>Play ${choice}</comment>
@@ -2908,17 +2444,9 @@
     <value>Nie proponuj więcej</value>
     <comment>Don't Suggest Again</comment>
   </data>
-  <data name="T_3C9AB6E1" xml:space="preserve">
-    <value>{0} zezwoliło na {1}. Wybierz „Kody są zgodne”, jeśli pokazało ten sam kod.</value>
-    <comment>{0} allowed {1}. Choose Codes Match if it showed this same code.</comment>
-  </data>
   <data name="T_3CA564D7" xml:space="preserve">
     <value>SoundCloud nie może odtworzyć tego utworu.</value>
     <comment>SoundCloud can't play this song.</comment>
-  </data>
-  <data name="T_3CB1AEB2" xml:space="preserve">
-    <value>Przywrócono playlisty: {0}</value>
-    <comment>Restored {0} playlists</comment>
   </data>
   <data name="T_3CDC4A08" xml:space="preserve">
     <value>Utwórz skrót z czynnością „Otwórz URL-e” i tym linkiem. Potem wybierz go w Ustawieniach iPhone'a w sekcji Przycisk czynności.</value>
@@ -2927,10 +2455,6 @@
   <data name="T_3CE49C86" xml:space="preserve">
     <value>Potem nie da się jej przywrócić. Utwory zostają w swoich serwisach.</value>
     <comment>It can't be restored after that. The songs stay on their services.</comment>
-  </data>
-  <data name="T_3CF6BD69" xml:space="preserve">
-    <value>Pozycja na {0}</value>
-    <comment>Position on {0}</comment>
   </data>
   <data name="T_3D15F13E" xml:space="preserve">
     <value>{0} odtworzeń · {1} min</value>
@@ -2988,10 +2512,6 @@
     <value>Gdy gra muzyka, a Songless jest otwarty, ekran pozostaje włączony i nie przygasa.</value>
     <comment>While music plays with Songless open, the screen stays on and never dims.</comment>
   </data>
-  <data name="T_3E97D635" xml:space="preserve">
-    <value>Wymaga klucza</value>
-    <comment>Needs key</comment>
-  </data>
   <data name="T_3E9E2577" xml:space="preserve">
     <value>12 s</value>
     <comment>12 s</comment>
@@ -3031,10 +2551,6 @@
   <data name="T_3F13AD36" xml:space="preserve">
     <value>Powtarzaj utwór</value>
     <comment>Repeat One</comment>
-  </data>
-  <data name="T_3F289313" xml:space="preserve">
-    <value>Wylogowanie na tym iPhonie nie wylogowuje innych urządzeń.</value>
-    <comment>Signing out on this iPhone keeps your other devices signed in.</comment>
   </data>
   <data name="T_3F2B33FB" xml:space="preserve">
     <value>Pasujące utwory</value>
@@ -3104,10 +2620,6 @@
     <value>Zamknij {0}</value>
     <comment>Quit {0}</comment>
   </data>
-  <data name="T_40CD1632" xml:space="preserve">
-    <value>Zrób to później</value>
-    <comment>Do This Later</comment>
-  </data>
   <data name="T_412BCB6A" xml:space="preserve">
     <value>{0}, posortowane malejąco</value>
     <comment>{0}, sorted descending</comment>
@@ -3115,10 +2627,6 @@
   <data name="T_4131D0F9" xml:space="preserve">
     <value>Jeszcze żadnej</value>
     <comment>None yet</comment>
-  </data>
-  <data name="T_4165F1B6" xml:space="preserve">
-    <value>Zaloguj się w YouTube Music</value>
-    <comment>Sign In to YouTube Music</comment>
   </data>
   <data name="T_41865D89" xml:space="preserve">
     <value>Nic nie rób</value>
@@ -3139,10 +2647,6 @@
   <data name="T_41D0C56B" xml:space="preserve">
     <value>Przejdź</value>
     <comment>Go</comment>
-  </data>
-  <data name="T_423B1AD0" xml:space="preserve">
-    <value>To urządzenie zostało usunięte z Twoich urządzeń. Zaloguj się ponownie, aby synchronizować.</value>
-    <comment>This device was removed from your devices. Sign in again to sync.</comment>
   </data>
   <data name="T_42443554" xml:space="preserve">
     <value>Gdy ktoś mówi</value>
@@ -3200,10 +2704,6 @@
     <value>Radio z tego utworu</value>
     <comment>Radio from This Song</comment>
   </data>
-  <data name="T_43352167" xml:space="preserve">
-    <value>E-mail</value>
-    <comment>Email</comment>
-  </data>
   <data name="T_433DA1FB" xml:space="preserve">
     <value>Zachowaj wszystkie</value>
     <comment>Keep All</comment>
@@ -3215,10 +2715,6 @@
   <data name="T_4346210B" xml:space="preserve">
     <value>Pobrane losowo</value>
     <comment>Shuffle Downloads</comment>
-  </data>
-  <data name="T_435CC1C2" xml:space="preserve">
-    <value>Polecenie wygasło, zanim dotarło do urządzenia {0}.</value>
-    <comment>The command expired before it reached {0}.</comment>
   </data>
   <data name="T_4367FE27" xml:space="preserve">
     <value>YouTube na chwilę blokuje tę sieć (za dużo zapytań). Spróbuj później albo przełącz się między Wi-Fi a danymi komórkowymi.</value>
@@ -3255,10 +2751,6 @@
   <data name="T_44727DA7" xml:space="preserve">
     <value>YouTube Music, Spotify i SoundCloud w jednym szybkim odtwarzaczu, z własnymi playlistami ze wszystkich serwisów.</value>
     <comment>YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them.</comment>
-  </data>
-  <data name="T_447D6F3A" xml:space="preserve">
-    <value>Ten komputer musi najpierw zostać zatwierdzony</value>
-    <comment>This PC needs to be approved first</comment>
   </data>
   <data name="T_44B3D050" xml:space="preserve">
     <value>Nie znaleziono tekstu. Spróbuj innych słów.</value>
@@ -3364,10 +2856,6 @@
     <value>Przypnij na górze</value>
     <comment>Pin to Top</comment>
   </data>
-  <data name="T_47ED6709" xml:space="preserve">
-    <value>swoim iPhonie</value>
-    <comment>FirstRun.deviceNoun.iPhone</comment>
-  </data>
   <data name="T_481C3BEA" xml:space="preserve">
     <value>Certyfikat {0}</value>
     <comment>Certificate {0}</comment>
@@ -3388,17 +2876,9 @@
     <value>YouTube Music nie akceptuje już logowania z drugiego urządzenia. Zaloguj się ponownie tam lub tutaj.</value>
     <comment>YouTube Music no longer accepts the sign-in from your other device. Sign in again there or here.</comment>
   </data>
-  <data name="T_4866B458" xml:space="preserve">
-    <value>Odtwarzanie na {0} · {1}</value>
-    <comment>Playing on {0} · {1}</comment>
-  </data>
   <data name="T_4880662C" xml:space="preserve">
     <value>Mały</value>
     <comment>Small</comment>
-  </data>
-  <data name="T_48AEE0B0" xml:space="preserve">
-    <value>Opcjonalne konto Songless</value>
-    <comment>Optional Songless account</comment>
   </data>
   <data name="T_48E61195" xml:space="preserve">
     <value>Pasek postępu przyjmuje kolor z okładki utworu, na tyle jasny, by był dobrze widoczny. Gdy opcja jest wyłączona, jest biały.</value>
@@ -3407,10 +2887,6 @@
   <data name="T_49270DF2" xml:space="preserve">
     <value>Pod każdym wersem widać tłumaczenie, gdy jest ono w samym tekście albo gdy zrobił je iPhone: trafia na ten komputer przez Songless Hub. Windows nie umie sam tłumaczyć tekstów, a Songless nie wysyła ich do żadnego tłumacza.</value>
     <comment>A translation shows below each line when the lyrics bring one, or when your iPhone made one: it reaches this PC through Songless Hub. Windows can't translate lyrics by itself, and Songless doesn't send them to a translation service.</comment>
-  </data>
-  <data name="T_492F6231" xml:space="preserve">
-    <value>{0} zostanie wylogowane z {1} i przestanie synchronizować. Może zalogować się ponownie.</value>
-    <comment>{0} is signed out of {1} and stops syncing. It can sign in again.</comment>
   </data>
   <data name="T_49391D1F" xml:space="preserve">
     <value>Songless jest aktualny.</value>
@@ -3468,10 +2944,6 @@
     <value>Każdy utwór i wykonawca z listy może znów być w propozycjach, także na urządzeniach połączonych z tym samym hubem.</value>
     <comment>Every song and artist on the list can be suggested again, also on the devices that share a hub with this one.</comment>
   </data>
-  <data name="T_4A3AEFCD" xml:space="preserve">
-    <value>Wyloguj na wszystkich urządzeniach</value>
-    <comment>Sign Out on All Devices</comment>
-  </data>
   <data name="T_4A426CAE" xml:space="preserve">
     <value>Sprawdzaj też raz dziennie</value>
     <comment>Also Check Once a Day</comment>
@@ -3487,10 +2959,6 @@
   <data name="T_4A63356C" xml:space="preserve">
     <value>Kolejka zastąpiona</value>
     <comment>Queue replaced</comment>
-  </data>
-  <data name="T_4A94A389" xml:space="preserve">
-    <value>Adres serwera synchronizacji</value>
-    <comment>Sync server address</comment>
   </data>
   <data name="T_4A957CCB" xml:space="preserve">
     <value>Usunięto pobrane z „{0}”</value>
@@ -3520,10 +2988,6 @@
     <value>Ustawienia</value>
     <comment>Settings</comment>
   </data>
-  <data name="T_4B1221C8" xml:space="preserve">
-    <value>Kody są zgodne</value>
-    <comment>Codes Match</comment>
-  </data>
   <data name="T_4B475183" xml:space="preserve">
     <value>Domyślne w Windows</value>
     <comment>Windows Default</comment>
@@ -3539,10 +3003,6 @@
   <data name="T_4B7AD804" xml:space="preserve">
     <value>Utwórz tu playlistę z utworami z YouTube Music, Spotify i SoundCloud obok siebie.</value>
     <comment>Make a playlist here and put songs from YouTube Music, Spotify and SoundCloud in it, side by side.</comment>
-  </data>
-  <data name="T_4B7F7705" xml:space="preserve">
-    <value>Zatrzymaj</value>
-    <comment>Stop</comment>
   </data>
   <data name="T_4B82FD21" xml:space="preserve">
     <value>Tej playlisty już nie ma.</value>
@@ -3571,10 +3031,6 @@
   <data name="T_4C4EB240" xml:space="preserve">
     <value>Listy z wiadomości i notatek oraz zrzuty ekranu playlist ze Spotify, YouTube Music lub Apple Music. Obrazy są odczytywane na tym komputerze.</value>
     <comment>Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this PC.</comment>
-  </data>
-  <data name="T_4C5EC9DB" xml:space="preserve">
-    <value>Konto zmieniło się przed wysłaniem.</value>
-    <comment>The account changed before this was sent.</comment>
   </data>
   <data name="T_4CF27EDD" xml:space="preserve">
     <value>„{0}” pozostanie pobrany</value>
@@ -3619,18 +3075,6 @@
   <data name="T_4DB02F4B" xml:space="preserve">
     <value>{0} z {1} utworów jest w „{2}”.</value>
     <comment>{0} of {1} songs are in “{2}”.</comment>
-  </data>
-  <data name="T_4DBD4BF0" xml:space="preserve">
-    <value>To urządzenie nie ma jeszcze klucza Twoich danych logowania, więc nie widzi ani nie może kontynuować tego, co gra gdzie indziej. Najpierw zatwierdź je na urządzeniu, które ma Twoje dane logowania.</value>
-    <comment>This device doesn't have your sign-in key yet, so it can't see or continue what plays elsewhere. Allow it on a device that has your sign-ins first.</comment>
-  </data>
-  <data name="T_4DC85FF0" xml:space="preserve">
-    <value>Kolejka tamtego urządzenia jest zaszyfrowana kluczem, którego to urządzenie jeszcze nie ma. Spróbuj ponownie za chwilę.</value>
-    <comment>That device's queue is sealed with a key this device doesn't have yet. Try again in a moment.</comment>
-  </data>
-  <data name="T_4DDE8156" xml:space="preserve">
-    <value>Logowanie na {0}</value>
-    <comment>Signing in on {0}</comment>
   </data>
   <data name="T_4DE8DD35" xml:space="preserve">
     <value>Jest</value>
@@ -3680,10 +3124,6 @@
     <value>Początek Canvas</value>
     <comment>Canvas start</comment>
   </data>
-  <data name="T_4ED8A429" xml:space="preserve">
-    <value>Otwórz {0} na {1}, aby zatwierdzić {2}.</value>
-    <comment>Open {0} on {1} to approve {2}.</comment>
-  </data>
   <data name="T_4EF4DC6A" xml:space="preserve">
     <value>Wyczyść wcześniejsze kolejki</value>
     <comment>Clear Earlier Queues</comment>
@@ -3696,17 +3136,9 @@
     <value>Płasko</value>
     <comment>Flat</comment>
   </data>
-  <data name="T_4F33E5EE" xml:space="preserve">
-    <value>Konto {0}</value>
-    <comment>{0} Account</comment>
-  </data>
   <data name="T_4F34D900" xml:space="preserve">
     <value>Więcej</value>
     <comment>More</comment>
-  </data>
-  <data name="T_4F3582D8" xml:space="preserve">
-    <value>Nie można połączyć się z serwerem {0}</value>
-    <comment>Can't reach {0}'s server</comment>
   </data>
   <data name="T_4F5B83B4" xml:space="preserve">
     <value>Powtarzaj: jeden</value>
@@ -3735,10 +3167,6 @@
   <data name="T_4FF2310A" xml:space="preserve">
     <value>Pokaż playlistę</value>
     <comment>Show Playlist</comment>
-  </data>
-  <data name="T_4FF63CA9" xml:space="preserve">
-    <value>Kody nie były zgodne</value>
-    <comment>The codes didn't match</comment>
   </data>
   <data name="T_4FFD0CE4" xml:space="preserve">
     <value>Wczytano tylko {0} z {1} utworów</value>
@@ -3780,10 +3208,6 @@
     <value>Zastąp w „{0}”</value>
     <comment>Replace in “{0}”</comment>
   </data>
-  <data name="T_511842C9" xml:space="preserve">
-    <value>W kodzie źródłowym {0} otwórz sync/self-host, wpisz klucze Clerk do .env i uruchom ./deploy.sh. Wymaga to Dockera lub Podmana.</value>
-    <comment>In the {0} source, open sync/self-host, put your Clerk keys in .env and run ./deploy.sh. It needs Docker or Podman.</comment>
-  </data>
   <data name="T_51CBE0FE" xml:space="preserve">
     <value>Konfiguracja nie jest jeszcze gotowa</value>
     <comment>The setup isn't finished</comment>
@@ -3791,14 +3215,6 @@
   <data name="T_51FE9D73" xml:space="preserve">
     <value>Zapisuje utwór w plikach song.txt, title.txt, artist.txt i album.txt, a okładkę w cover.png, dla źródeł tekstu i obrazu. Gdy nic nie gra lub trwa sesja prywatna, są puste. Działa też bez interfejsu lokalnego.</value>
     <comment>Writes the song to song.txt, title.txt, artist.txt and album.txt and its cover to cover.png, for text and image sources. They are empty when nothing plays or during a Private Session. This works without the local interface.</comment>
-  </data>
-  <data name="T_521C53CF" xml:space="preserve">
-    <value>Twoje urządzenia pojawią się tutaj.</value>
-    <comment>Your devices show up here.</comment>
-  </data>
-  <data name="T_521C9DF0" xml:space="preserve">
-    <value>Kontynuuj tutaj to, co gra {0}</value>
-    <comment>Continue what {0} is playing, here</comment>
   </data>
   <data name="T_525612D1" xml:space="preserve">
     <value>Zaloguj się, aby zobaczyć {0}.</value>
@@ -3823,10 +3239,6 @@
   <data name="T_527FB8AF" xml:space="preserve">
     <value>System Windows nie pozwolił Songless tego zmienić.</value>
     <comment>Windows didn't let Songless change this.</comment>
-  </data>
-  <data name="T_528ED16E" xml:space="preserve">
-    <value>Zbyt wiele prób. Odczekaj minutę i wyślij nowy kod.</value>
-    <comment>Too many tries. Wait a minute, then send a new code.</comment>
   </data>
   <data name="T_5290CAE9" xml:space="preserve">
     <value>Zachowaj go tutaj</value>
@@ -3872,10 +3284,6 @@
     <value>Wyłączone w systemie Windows: w aplikacjach startowych lub w Menedżerze zadań. Włącz tam {0}, aby uruchamiać z systemem Windows.</value>
     <comment>Turned off in Windows: under Startup Apps or in Task Manager. Turn {0} on there to start it with Windows.</comment>
   </data>
-  <data name="T_538AE221" xml:space="preserve">
-    <value>Użyj innego serwera</value>
-    <comment>Use a different server</comment>
-  </data>
   <data name="T_538B10E9" xml:space="preserve">
     <value>Otwórz</value>
     <comment>Open</comment>
@@ -3900,10 +3308,6 @@
     <value>Odtwarzanie i pauza płynnie się wyciszają zamiast urywać.</value>
     <comment>Play and pause fade in and out over a moment instead of cutting.</comment>
   </data>
-  <data name="T_53DD2170" xml:space="preserve">
-    <value>Usługa {0} nie jest zalogowana na tym urządzeniu.</value>
-    <comment>{0} isn't signed in on this device.</comment>
-  </data>
   <data name="T_53E15E1B" xml:space="preserve">
     <value>Nie udało się zapisać Canvas. Spróbuj ponownie.</value>
     <comment>The Canvas couldn't be saved. Try again.</comment>
@@ -3924,10 +3328,6 @@
     <value>Szukanie linku…</value>
     <comment>Looking for the link…</comment>
   </data>
-  <data name="T_541B36B1" xml:space="preserve">
-    <value>Offline, ponowne łączenie…</value>
-    <comment>Offline, reconnecting…</comment>
-  </data>
   <data name="T_542FD33A" xml:space="preserve">
     <value>U dołu na środku</value>
     <comment>Bottom, Centered</comment>
@@ -3940,25 +3340,13 @@
     <value>Kolejka: {0}</value>
     <comment>{0} Queue</comment>
   </data>
-  <data name="T_544B057C" xml:space="preserve">
-    <value>Kod parowania</value>
-    <comment>Pairing code</comment>
-  </data>
   <data name="T_545E4B4F" xml:space="preserve">
     <value>Dodawanie utworów w {0}…</value>
     <comment>Adding songs on {0}…</comment>
   </data>
-  <data name="T_54617D1E" xml:space="preserve">
-    <value>Czekam na Twoje drugie urządzenie</value>
-    <comment>Waiting for your other device</comment>
-  </data>
   <data name="T_5467EC76" xml:space="preserve">
     <value>Styl</value>
     <comment>Style</comment>
-  </data>
-  <data name="T_546D19D2" xml:space="preserve">
-    <value>Zezwól</value>
-    <comment>Allow</comment>
   </data>
   <data name="T_54906D9E" xml:space="preserve">
     <value>Polecenia, strony, playlisty, utwory…</value>
@@ -3983,10 +3371,6 @@
   <data name="T_5561FD0B" xml:space="preserve">
     <value>Ogólne</value>
     <comment>General</comment>
-  </data>
-  <data name="T_556358AF" xml:space="preserve">
-    <value>Wylogowano na wszystkich Twoich urządzeniach.</value>
-    <comment>Signed out on all your devices.</comment>
   </data>
   <data name="T_559D447C" xml:space="preserve">
     <value>Kontynuuj na tym komputerze</value>
@@ -4020,10 +3404,6 @@
     <value>Utwórz w {0}</value>
     <comment>Create on {0}</comment>
   </data>
-  <data name="T_5669EA17" xml:space="preserve">
-    <value>Ten komputer przestanie synchronizować i opuści Twoje urządzenia. Logowanie do YouTube Music na tym komputerze zostaje.</value>
-    <comment>This PC stops syncing and leaves your devices. Your YouTube Music sign-in on this PC stays.</comment>
-  </data>
   <data name="T_56739384" xml:space="preserve">
     <value>{0} dzisiaj</value>
     <comment>{0} today</comment>
@@ -4047,10 +3427,6 @@
   <data name="T_56B505C6" xml:space="preserve">
     <value>Nic nowego do dodania</value>
     <comment>Nothing New to Add</comment>
-  </data>
-  <data name="T_56C14DCE" xml:space="preserve">
-    <value>Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless i historia słuchania do statystyk zostają na tym iPhonie.</value>
-    <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.</comment>
   </data>
   <data name="T_56CA9306" xml:space="preserve">
     <value>Odłącz</value>
@@ -4076,10 +3452,6 @@
     <value>Twoje playlisty {0}</value>
     <comment>Your {0} Playlists</comment>
   </data>
-  <data name="T_5766AB78" xml:space="preserve">
-    <value>{0} nie ma jeszcze klucza Twoich danych logowania. Zatwierdź je na urządzeniu, które ma Twoje dane logowania, i spróbuj ponownie.</value>
-    <comment>{0} doesn't have your sign-in key yet. Allow it on a device that has your sign-ins, then try again.</comment>
-  </data>
   <data name="T_576F8E4D" xml:space="preserve">
     <value>Odtwarzane z: {0}</value>
     <comment>Playing from {0}</comment>
@@ -4095,10 +3467,6 @@
   <data name="T_5797EA6A" xml:space="preserve">
     <value>Usuń</value>
     <comment>Delete</comment>
-  </data>
-  <data name="T_579EFAC3" xml:space="preserve">
-    <value>{0} nie zezwoliło na {1}</value>
-    <comment>{0} didn't allow {1}</comment>
   </data>
   <data name="T_57CFDAF1" xml:space="preserve">
     <value>Kocham</value>
@@ -4132,10 +3500,6 @@
     <value>Zapisane w {0}</value>
     <comment>Saved in {0}</comment>
   </data>
-  <data name="T_58B36D0A" xml:space="preserve">
-    <value>Uruchom ponownie {0}, aby dokończyć</value>
-    <comment>Restart {0} to finish</comment>
-  </data>
   <data name="T_58D6758A" xml:space="preserve">
     <value>Pobieraj polubione utwory</value>
     <comment>Download Liked Songs</comment>
@@ -4160,10 +3524,6 @@
     <value>Nowości i listy</value>
     <comment>New &amp; Charts</comment>
   </data>
-  <data name="T_592C8DE7" xml:space="preserve">
-    <value>Sprawdź</value>
-    <comment>Check</comment>
-  </data>
   <data name="T_594EBA21" xml:space="preserve">
     <value>Następny utwór</value>
     <comment>Next song</comment>
@@ -4184,14 +3544,6 @@
     <value>Zachowaj lub usuń…</value>
     <comment>Keep or Remove…</comment>
   </data>
-  <data name="T_59E505AC" xml:space="preserve">
-    <value>Offline · ostatnio aktywne {0}</value>
-    <comment>Offline · seen {0}</comment>
-  </data>
-  <data name="T_59F8A2FC" xml:space="preserve">
-    <value>Konto</value>
-    <comment>Account</comment>
-  </data>
   <data name="T_59F9232D" xml:space="preserve">
     <value>Zapisz kopię playlist, historii i ustawień jako plik.</value>
     <comment>Save a backup of your playlists, history and settings as a file.</comment>
@@ -4207,10 +3559,6 @@
   <data name="T_5A2C73D7" xml:space="preserve">
     <value>sprawdzanie…</value>
     <comment>checking…</comment>
-  </data>
-  <data name="T_5A329FAE" xml:space="preserve">
-    <value>Open source</value>
-    <comment>Open Source</comment>
   </data>
   <data name="T_5A3A9892" xml:space="preserve">
     <value>Nie można odtworzyć „{0}”: {1}</value>
@@ -4239,10 +3587,6 @@
   <data name="T_5B423031" xml:space="preserve">
     <value>Zaloguj się na swoje konto Spotify.</value>
     <comment>Sign in with your Spotify account.</comment>
-  </data>
-  <data name="T_5B449AE9" xml:space="preserve">
-    <value>Sprawdzanie {0}…</value>
-    <comment>Checking {0}…</comment>
   </data>
   <data name="T_5B694BDE" xml:space="preserve">
     <value>Teraz włączony: działa gra.</value>
@@ -4284,10 +3628,6 @@
     <value>Usunięte utwory: {0}</value>
     <comment>{0} songs were removed</comment>
   </data>
-  <data name="T_5C592DDB" xml:space="preserve">
-    <value>Wylogowano na wszystkich urządzeniach</value>
-    <comment>Signed out on all your devices</comment>
-  </data>
   <data name="T_5C7535ED" xml:space="preserve">
     <value>Albumy</value>
     <comment>Albums</comment>
@@ -4303,14 +3643,6 @@
   <data name="T_5C93717C" xml:space="preserve">
     <value>Kolejka wyczyszczona</value>
     <comment>Queue cleared</comment>
-  </data>
-  <data name="T_5CA2C6A9" xml:space="preserve">
-    <value>Serwer synchronizacji</value>
-    <comment>Sync Server</comment>
-  </data>
-  <data name="T_5CCAECF2" xml:space="preserve">
-    <value>Użyj innego e-maila</value>
-    <comment>Use a different email</comment>
   </data>
   <data name="T_5D342984" xml:space="preserve">
     <value>lub</value>
@@ -4376,17 +3708,9 @@
     <value>chiński (tradycyjny)</value>
     <comment>Chinese (Traditional)</comment>
   </data>
-  <data name="T_5EC9DAAA" xml:space="preserve">
-    <value>Zaloguj się do YouTube Music tutaj lub na innym urządzeniu, a logowanie trafi na pozostałe, zaszyfrowane end-to-end.</value>
-    <comment>Sign in to YouTube Music here or on another device and it arrives on the rest, end-to-end encrypted.</comment>
-  </data>
   <data name="T_5ECB58C1" xml:space="preserve">
     <value>Nie będzie mogło korzystać z huba, dopóki nie sparuje się ponownie nowym kodem.</value>
     <comment>It can't use the hub any more until it pairs again with a new code.</comment>
-  </data>
-  <data name="T_5ED5A796" xml:space="preserve">
-    <value>{0} zatwierdza {1}</value>
-    <comment>{0} allowed {1}</comment>
   </data>
   <data name="T_5ED96648" xml:space="preserve">
     <value>Certyfikat {0}. NIE pasuje do linku parowania: ktoś może być pośrodku. Nie paruj.</value>
@@ -4412,10 +3736,6 @@
     <value>Playlista z tekstu lub obrazu…</value>
     <comment>Playlist from Text or Picture…</comment>
   </data>
-  <data name="T_5F86181C" xml:space="preserve">
-    <value>{0} Sync jest wyłączony w trybie demo.</value>
-    <comment>{0} Sync isn't on in demo runs.</comment>
-  </data>
   <data name="T_5F8C4F21" xml:space="preserve">
     <value>Home</value>
     <comment>Home Key</comment>
@@ -4432,10 +3752,6 @@
     <value>Wybrane playlisty</value>
     <comment>Chosen Playlists</comment>
   </data>
-  <data name="T_5FF38DFE" xml:space="preserve">
-    <value>Nie udało się zapytać ponownie. {0}</value>
-    <comment>Couldn't ask again. {0}</comment>
-  </data>
   <data name="T_602B32ED" xml:space="preserve">
     <value>Klucze</value>
     <comment>Keys</comment>
@@ -4443,10 +3759,6 @@
   <data name="T_6044A05B" xml:space="preserve">
     <value>tajski</value>
     <comment>Thai</comment>
-  </data>
-  <data name="T_604605DA" xml:space="preserve">
-    <value>6-cyfrowy kod</value>
-    <comment>6-digit code</comment>
   </data>
   <data name="T_605CE0E2" xml:space="preserve">
     <value>Linki i programy ze starymi kluczami przestaną działać: skopiuj ponownie linki do Stream Decka i OBS.</value>
@@ -4476,10 +3788,6 @@
     <value>Zaawansowane</value>
     <comment>Advanced</comment>
   </data>
-  <data name="T_611D4375" xml:space="preserve">
-    <value>Zmień e-mail</value>
-    <comment>Change Email</comment>
-  </data>
   <data name="T_61330507" xml:space="preserve">
     <value>Skróty i linki</value>
     <comment>Shortcuts &amp; Links</comment>
@@ -4507,10 +3815,6 @@
   <data name="T_616A6784" xml:space="preserve">
     <value>Automatycznie</value>
     <comment>Automatic</comment>
-  </data>
-  <data name="T_616AACCF" xml:space="preserve">
-    <value>Urządzenie {0} nie zezwoliło na ten iPhone. Poproś ponownie albo zaloguj się tutaj do YouTube Music i Spotify.</value>
-    <comment>{0} didn't allow this iPhone. Ask again, or sign in to YouTube Music and Spotify here.</comment>
   </data>
   <data name="T_619777A9" xml:space="preserve">
     <value>Twoje urządzenia</value>
@@ -4552,17 +3856,9 @@
     <value>Kierunek</value>
     <comment>Direction</comment>
   </data>
-  <data name="T_61FFE1BC" xml:space="preserve">
-    <value>To urządzenie zostało wylogowane z konta, ale nie można usunąć zapisanego logowania ({0}). {1} próbuje dalej i nie udostępnia niczego z tego urządzenia, dopóki go nie usunie.</value>
-    <comment>This device was signed out from the library, but its saved sign-in couldn't be deleted ({0}). {1} keeps trying and shares nothing from this device until it's gone.</comment>
-  </data>
   <data name="T_6210BCA9" xml:space="preserve">
     <value>zostaje</value>
     <comment>stays</comment>
-  </data>
-  <data name="T_62407A2B" xml:space="preserve">
-    <value>Otwórz {0} na urządzeniu: {1}.</value>
-    <comment>Open {0} on {1}.</comment>
   </data>
   <data name="T_62933876" xml:space="preserve">
     <value>Wyczyszczono statystyki</value>
@@ -4600,10 +3896,6 @@
     <value>Top wykonawcy</value>
     <comment>Top Artists</comment>
   </data>
-  <data name="T_639B4DE0" xml:space="preserve">
-    <value>Kody nie były zgodne, więc to urządzenie nie przejęło Twoich danych logowania. Poproś ponownie i zezwól tylko, gdy oba urządzenia pokażą ten sam kod.</value>
-    <comment>The codes didn't match, so this device didn't take your sign-ins. Ask again, and allow it only when both devices show the same code.</comment>
-  </data>
   <data name="T_63B30055" xml:space="preserve">
     <value>Serwisy</value>
     <comment>Services</comment>
@@ -4611,10 +3903,6 @@
   <data name="T_63B30300" xml:space="preserve">
     <value>To jest włączone, więc utwory zostaną później pobrane ponownie: {0}</value>
     <comment>This is on, so the songs would download again later: {0}</comment>
-  </data>
-  <data name="T_63B5962E" xml:space="preserve">
-    <value>Wyłącza Canvas.</value>
-    <comment>Turns Canvas off.</comment>
   </data>
   <data name="T_63DBF3BC" xml:space="preserve">
     <value>Skonfiguruj w Ustawieniach</value>
@@ -4627,10 +3915,6 @@
   <data name="T_63F5F73A" xml:space="preserve">
     <value>Kontynuuj odtwarzanie</value>
     <comment>Continue Playing</comment>
-  </data>
-  <data name="T_63FA80A5" xml:space="preserve">
-    <value>To urządzenie jest offline. Połącz się z internetem i spróbuj ponownie.</value>
-    <comment>This device is offline. Connect to the internet, then try again.</comment>
   </data>
   <data name="T_640A1CEF" xml:space="preserve">
     <value>Przejmij na tym komputerze to, co gra inne urządzenie, albo wyślij mu to, co gra tutaj.</value>
@@ -4660,10 +3944,6 @@
     <value>Gdy ten PC zostanie odblokowany</value>
     <comment>When This PC Is Unlocked</comment>
   </data>
-  <data name="T_64468894" xml:space="preserve">
-    <value>To konto służy do synchronizacji, oddzielnie od logowania do muzyki.</value>
-    <comment>This account is for sync, separate from your music sign-in.</comment>
-  </data>
   <data name="T_644E55D7" xml:space="preserve">
     <value>Poprzednia kolejka</value>
     <comment>Previous Queue</comment>
@@ -4679,10 +3959,6 @@
   <data name="T_6479C4F9" xml:space="preserve">
     <value>Przywróć wcześniejszą wersję</value>
     <comment>Restore Earlier Version</comment>
-  </data>
-  <data name="T_64DDB4CF" xml:space="preserve">
-    <value>{0} jest offline.</value>
-    <comment>{0} isn't online.</comment>
   </data>
   <data name="T_64EDBB31" xml:space="preserve">
     <value>Włącz Canvas</value>
@@ -4708,17 +3984,9 @@
     <value>Nieodtwarzane od</value>
     <comment>Not Heard For</comment>
   </data>
-  <data name="T_6582D46C" xml:space="preserve">
-    <value>Nie można otworzyć logowania zapisanego na koncie, więc to urządzenie się z niego wylogowało. Zaloguj się tu ponownie, aby je zastąpić.</value>
-    <comment>A sign-in in the library couldn't be opened, so this device signed out of it. Sign in again here to replace it.</comment>
-  </data>
   <data name="T_658F3664" xml:space="preserve">
     <value>Kopiuj</value>
     <comment>Copy</comment>
-  </data>
-  <data name="T_6592E415" xml:space="preserve">
-    <value>Ten iPhone przestanie synchronizować i zostanie usunięty z Twoich urządzeń. Pozostanie zalogowany do YouTube Music i Spotify.</value>
-    <comment>This iPhone stops syncing and is removed from your devices. It stays signed in to YouTube Music and Spotify.</comment>
   </data>
   <data name="T_65E7FF0A" xml:space="preserve">
     <value>Dla Excela, Numbers i innych serwisów.</value>
@@ -4768,10 +4036,6 @@
     <value>Opis</value>
     <comment>Description</comment>
   </data>
-  <data name="T_66E5FEAF" xml:space="preserve">
-    <value>Spotify Connect odtwarza je w aplikacji Spotify na tym PC (Premium, otwarty Spotify). YouTube Music odtwarza zamiast tego odpowiednik utworu, bez Spotify.</value>
-    <comment>Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, without Spotify.</comment>
-  </data>
   <data name="T_67044FEA" xml:space="preserve">
     <value>Oba utwory przenikają się przy równej głośności.</value>
     <comment>Both songs blend at an even loudness.</comment>
@@ -4784,17 +4048,9 @@
     <value>Nie udało się włączyć radia. {0}</value>
     <comment>Couldn't start the radio. {0}</comment>
   </data>
-  <data name="T_67441697" xml:space="preserve">
-    <value>Przywróć kopię…</value>
-    <comment>Restore Backup…</comment>
-  </data>
   <data name="T_675693BC" xml:space="preserve">
     <value>Usunąć teksty zachowane na tym iPhonie?</value>
     <comment>Delete the lyrics kept on this iPhone?</comment>
-  </data>
-  <data name="T_675CB521" xml:space="preserve">
-    <value>Zaloguj się, aby synchronizować to urządzenie z pozostałymi.</value>
-    <comment>Sign in to sync this device with your others.</comment>
   </data>
   <data name="T_675F4D83" xml:space="preserve">
     <value>Ułóż przypięte i foldery…</value>
@@ -4824,10 +4080,6 @@
     <value>{0} s</value>
     <comment>{0} s</comment>
   </data>
-  <data name="T_67C0F76C" xml:space="preserve">
-    <value>Zaloguj się na iPhonie i Macu, aby na jednym kontynuować to, co gra na drugim, sterować jednym z drugiego i mieć te same logowania i ustawienia na obu.</value>
-    <comment>Sign in on your iPhone and Mac to pick up on one what the other is playing, control one from the other, and keep sign-ins and settings the same on both.</comment>
-  </data>
   <data name="T_67D07DCA" xml:space="preserve">
     <value>Twój</value>
     <comment>Your</comment>
@@ -4848,10 +4100,6 @@
     <value>Nowa kolejność</value>
     <comment>New Order</comment>
   </data>
-  <data name="T_68ACEA4A" xml:space="preserve">
-    <value>Wpisz cały adres, np. name@example.com.</value>
-    <comment>Enter the whole address, like name@example.com.</comment>
-  </data>
   <data name="T_68C5F8D6" xml:space="preserve">
     <value>Linki do wszystkich serwisów…</value>
     <comment>Links for All Services…</comment>
@@ -4859,14 +4107,6 @@
   <data name="T_68D0C184" xml:space="preserve">
     <value>Udostępnij…</value>
     <comment>Share…</comment>
-  </data>
-  <data name="T_68D75171" xml:space="preserve">
-    <value>Klucz logowania tego iPhone'a nie należy do Twojego konta</value>
-    <comment>This iPhone's sign-in key isn't your account's</comment>
-  </data>
-  <data name="T_68E86320" xml:space="preserve">
-    <value>Jesteś offline. Pobrane utwory nadal grają.</value>
-    <comment>You're offline. Downloads still play.</comment>
   </data>
   <data name="T_6900CE8F" xml:space="preserve">
     <value>Polubione utwory pojawią się tutaj.</value>
@@ -4895,14 +4135,6 @@
   <data name="T_69906393" xml:space="preserve">
     <value>Utwory z tej playlisty przechodzą jeden w drugi jak w miksie. Każdy wiersz pokazuje tempo i przejście w następny utwór.</value>
     <comment>Songs in this playlist flow into each other like a mix. Each row shows its tempo and the transition into the next song.</comment>
-  </data>
-  <data name="T_6990F726" xml:space="preserve">
-    <value>Wylogowano Cię z {0}</value>
-    <comment>You were signed out of {0}</comment>
-  </data>
-  <data name="T_69959F95" xml:space="preserve">
-    <value>Udostępniaj playlisty i odtworzenia</value>
-    <comment>Share Playlists and Plays</comment>
   </data>
   <data name="T_69960BB6" xml:space="preserve">
     <value>Wygląd</value>
@@ -4943,10 +4175,6 @@
   <data name="T_6A8B4C6D" xml:space="preserve">
     <value>Teksty utworów pochodzą z LRCLIB (lrclib.net).</value>
     <comment>Lyrics come from LRCLIB (lrclib.net).</comment>
-  </data>
-  <data name="T_6A8BBEA8" xml:space="preserve">
-    <value>To nie zadziałało na urządzeniu {0}.</value>
-    <comment>That didn't work on {0}.</comment>
   </data>
   <data name="T_6AA47384" xml:space="preserve">
     <value>Zaloguj się do SoundCloud</value>
@@ -4992,10 +4220,6 @@
     <value>Usuń regułę</value>
     <comment>Remove Rule</comment>
   </data>
-  <data name="T_6B0AFA72" xml:space="preserve">
-    <value>Połączono (wolna sieć)</value>
-    <comment>Connected (slow network)</comment>
-  </data>
   <data name="T_6B29B8E5" xml:space="preserve">
     <value>„{0}” nie będzie już w propozycjach</value>
     <comment>“{0}” won't be suggested again</comment>
@@ -5024,14 +4248,6 @@
     <value>Spotify odrzucił żądanie (403). Aplikacje w trybie deweloperskim wymagają, by właściciel miał Premium. {0}</value>
     <comment>Spotify refused the request (403). Development-mode apps need the app owner to have Premium. {0}</comment>
   </data>
-  <data name="T_6BF2B83B" xml:space="preserve">
-    <value>{0} nie mógł uruchomić się ponownie sam ({1}). Zamknij go i otwórz ponownie; konfiguracja będzie kontynuowana tutaj.</value>
-    <comment>{0} couldn't restart by itself ({1}). Close it and open it again; setup continues here.</comment>
-  </data>
-  <data name="T_6C11A36E" xml:space="preserve">
-    <value>Rozpoczyna sesję prywatną (on=0: kończy ją)</value>
-    <comment>Start a Private Session (on=0: end it)</comment>
-  </data>
   <data name="T_6C24B457" xml:space="preserve">
     <value>wykonawców</value>
     <comment>artists</comment>
@@ -5047,10 +4263,6 @@
   <data name="T_6C540C8C" xml:space="preserve">
     <value>Przy pierwszym uruchomieniu huba Windows zapyta, czy Songless może przyjmować połączenia. Zezwól w sieciach prywatnych (domowe Wi-Fi), aby iPhone mógł połączyć się z tym komputerem. Songless sam nie zmienia ustawień zapory; jeśli odmówiłeś, zezwól Songless w Zabezpieczeniach Windows › Zapora.</value>
     <comment>The first time the hub starts, Windows asks whether Songless may accept connections. Allow it on private networks (your home Wi-Fi) so your iPhone can reach this PC. Songless doesn't change firewall settings itself; if you said no, allow Songless in Windows Security › Firewall.</comment>
-  </data>
-  <data name="T_6C5A98EA" xml:space="preserve">
-    <value>Twoje konto służy do biblioteki, polubień i playlist. Utwory grają bez niego, więc zalogowanie nie znosi weryfikacji botów YouTube ani ograniczeń wiekowych.</value>
-    <comment>Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions.</comment>
   </data>
   <data name="T_6C5F26CF" xml:space="preserve">
     <value>Raz w tygodniu, gdy Songless jest otwarty. W folderze zostaje {0} ostatnich kopii z tego komputera, starsze są usuwane.</value>
@@ -5092,21 +4304,9 @@
     <value>Otwórz…</value>
     <comment>Open…</comment>
   </data>
-  <data name="T_6D306F2F" xml:space="preserve">
-    <value>Oczekiwanie na: {0}…</value>
-    <comment>Waiting for {0}…</comment>
-  </data>
-  <data name="T_6D51CC7D" xml:space="preserve">
-    <value>Zaloguj się, aby synchronizować urządzenia</value>
-    <comment>Sign in to sync your devices</comment>
-  </data>
   <data name="T_6D67D870" xml:space="preserve">
     <value>Skróty i przycisk czynności</value>
     <comment>Shortcuts &amp; Action Button</comment>
-  </data>
-  <data name="T_6D7302F2" xml:space="preserve">
-    <value>Serwer</value>
-    <comment>Server</comment>
   </data>
   <data name="T_6D74680C" xml:space="preserve">
     <value>Sprawdź hub</value>
@@ -5136,10 +4336,6 @@
     <value>Aktualizuj</value>
     <comment>Update</comment>
   </data>
-  <data name="T_6E38D9DC" xml:space="preserve">
-    <value>Wyślij nowy kod i wpisz go w ciągu dziesięciu minut.</value>
-    <comment>Send a new code and enter it within ten minutes.</comment>
-  </data>
   <data name="T_6E3A8D2D" xml:space="preserve">
     <value>Logowanie…</value>
     <comment>Signing in…</comment>
@@ -5168,10 +4364,6 @@
     <value>Nie bierze udziału</value>
     <comment>Doesn't play along</comment>
   </data>
-  <data name="T_6E8D4C31" xml:space="preserve">
-    <value>Ten komputer jest zatwierdzony.</value>
-    <comment>This PC is approved.</comment>
-  </data>
   <data name="T_6EA41304" xml:space="preserve">
     <value>Pokaż okładkę</value>
     <comment>Show Artwork</comment>
@@ -5195,10 +4387,6 @@
   <data name="T_6F47BA5A" xml:space="preserve">
     <value>Udostępnij jako obraz</value>
     <comment>Share as Picture</comment>
-  </data>
-  <data name="T_6F4E5761" xml:space="preserve">
-    <value>Otwórz {0} na {1}, aby zatwierdzić ten komputer. Do tego czasu logowania i to, co gra gdzie indziej, są tu zablokowane.</value>
-    <comment>Open {0} on {1} to approve this PC. Until then, your sign-ins and what plays elsewhere stay locked here.</comment>
   </data>
   <data name="T_6F735A5E" xml:space="preserve">
     <value>{0} · {1} bitów</value>
@@ -5232,10 +4420,6 @@
     <value>Pobrano z YouTube Music</value>
     <comment>Downloaded from YouTube Music</comment>
   </data>
-  <data name="T_707957F9" xml:space="preserve">
-    <value>Wylogowano z {0} na wszystkich urządzeniach</value>
-    <comment>Signed out of {0} on all devices</comment>
-  </data>
   <data name="T_707FF37A" xml:space="preserve">
     <value>SoundCloud nie wysłał dźwięku tego utworu.</value>
     <comment>SoundCloud didn't send this song's audio.</comment>
@@ -5243,10 +4427,6 @@
   <data name="T_70A9F592" xml:space="preserve">
     <value>Usuń go też tutaj</value>
     <comment>Remove it here too</comment>
-  </data>
-  <data name="T_710BBDCF" xml:space="preserve">
-    <value>Uruchom serwer</value>
-    <comment>Start the server</comment>
   </data>
   <data name="T_710E7D39" xml:space="preserve">
     <value>Kiedy słuchasz</value>
@@ -5271,14 +4451,6 @@
   <data name="T_719CDE04" xml:space="preserve">
     <value>Nie udało się wyciąć Canvas: {0}</value>
     <comment>Couldn't cut the Canvas: {0}</comment>
-  </data>
-  <data name="T_71CB5AEB" xml:space="preserve">
-    <value>Włącza Flow (on=0: wyłącza, bez on: przełącza)</value>
-    <comment>Flow on (on=0: off, without on: switch over)</comment>
-  </data>
-  <data name="T_71DB7E5D" xml:space="preserve">
-    <value>Porównaj kody</value>
-    <comment>Compare the codes</comment>
   </data>
   <data name="T_71E191D6" xml:space="preserve">
     <value>Codziennie inny: znane ci utwory i około jednej trzeciej nowych, ze wszystkich serwisów. Powstaje raz dziennie z kilku zapytań.</value>
@@ -5307,10 +4479,6 @@
   <data name="T_727B390B" xml:space="preserve">
     <value>Pomarańczowy</value>
     <comment>Orange</comment>
-  </data>
-  <data name="T_728C049B" xml:space="preserve">
-    <value>{0} nie może teraz wykonywać poleceń.</value>
-    <comment>{0} can't run commands right now.</comment>
   </data>
   <data name="T_72B0558C" xml:space="preserve">
     <value>Lista „Bez proponowania” jest pełna. Usuń z niej coś w Ustawieniach › Propozycje.</value>
@@ -5352,10 +4520,6 @@
     <value>SoundCloud streamuje tylko w formacie, do którego filtr nie ma dostępu. Pobierz utwór, żeby go użyć.</value>
     <comment>SoundCloud only streams in a format the filter can't reach. Download the song to use it.</comment>
   </data>
-  <data name="T_7384CD1A" xml:space="preserve">
-    <value>Aby odtworzyć to, co gra {0}, zatwierdź ten komputer na już skonfigurowanym urządzeniu. Ustawienia › Urządzenia pokazują jak.</value>
-    <comment>To play what {0} is playing, approve this PC on a device that's already set up. Settings › Devices shows how.</comment>
-  </data>
   <data name="T_7395F3D1" xml:space="preserve">
     <value>Nowy folder…</value>
     <comment>New Folder…</comment>
@@ -5376,17 +4540,9 @@
     <value>Nie udało się otworzyć strony logowania.</value>
     <comment>Couldn't open the sign-in page.</comment>
   </data>
-  <data name="T_7429EB9A" xml:space="preserve">
-    <value>Zapytaj ponownie, aby zastąpić go aktualnym kluczem konta.</value>
-    <comment>Ask again to replace it with your account's current key.</comment>
-  </data>
   <data name="T_742C2322" xml:space="preserve">
     <value>Usuń wszystkie</value>
     <comment>Remove All</comment>
-  </data>
-  <data name="T_74367A61" xml:space="preserve">
-    <value>Wylogowano</value>
-    <comment>Signed out</comment>
   </data>
   <data name="T_7441F509" xml:space="preserve">
     <value>wykonawca inny niż {0}</value>
@@ -5408,10 +4564,6 @@
     <value>Zaloguj się</value>
     <comment>Sign In</comment>
   </data>
-  <data name="T_749D85C8" xml:space="preserve">
-    <value>Ten kod wygasł</value>
-    <comment>That code expired</comment>
-  </data>
   <data name="T_749DBAFF" xml:space="preserve">
     <value>Jak długo koniec jednego utworu nakłada się na początek następnego.</value>
     <comment>How long the end of one song overlaps the start of the next.</comment>
@@ -5419,10 +4571,6 @@
   <data name="T_74C38ACD" xml:space="preserve">
     <value>Playlista jest już w {0}.</value>
     <comment>The playlist is already on {0}.</comment>
-  </data>
-  <data name="T_74DA965A" xml:space="preserve">
-    <value>Uruchom własną kopię serwera synchronizacji {0} i wpisz jego adres. Wszyscy, którzy z niego korzystają, logują się tam; serwer {1} nie jest używany.</value>
-    <comment>Run your own copy of {0}'s sync server and enter its address. Everyone who uses it signs in there; {1}'s server isn't used.</comment>
   </data>
   <data name="T_74EBC5B8" xml:space="preserve">
     <value>Nic nie gra</value>
@@ -5435,10 +4583,6 @@
   <data name="T_751B9323" xml:space="preserve">
     <value>Najczęściej słuchane utwory</value>
     <comment>Most Played Songs</comment>
-  </data>
-  <data name="T_75352208" xml:space="preserve">
-    <value>Logowanie na tym serwerze wymaga też: {0}, czego {1} nie obsługuje. Jego aplikacja Clerk powinna prosić tylko o adres e-mail.</value>
-    <comment>This server's sign-in also asks for {0}, which {1} doesn't support. Its Clerk app should ask only for an email address.</comment>
   </data>
   <data name="T_75407A7D" xml:space="preserve">
     <value>Eksportuj plik playlisty…</value>
@@ -5480,10 +4624,6 @@
     <value>Spotify nie gra na tym iPhonie. Otwórz raz aplikację Spotify i spróbuj ponownie.</value>
     <comment>Spotify isn't playing on this iPhone. Open the Spotify app once, then try again.</comment>
   </data>
-  <data name="T_7682E026" xml:space="preserve">
-    <value>Twoje logowania nie zostały udostępnione temu iPhone'owi</value>
-    <comment>Your sign-ins weren't shared with this iPhone</comment>
-  </data>
   <data name="T_768C8C01" xml:space="preserve">
     <value>Znalezione utwory</value>
     <comment>Songs found</comment>
@@ -5508,10 +4648,6 @@
     <value>Śpiewana linijka się rozjaśnia, pozostałe przygasają.</value>
     <comment>The sung line lights up, the others dim.</comment>
   </data>
-  <data name="T_76FC465E" xml:space="preserve">
-    <value>Coś poszło nie tak</value>
-    <comment>Something went wrong</comment>
-  </data>
   <data name="T_7700B3D8" xml:space="preserve">
     <value>Usunąć te pobrane?</value>
     <comment>Remove these downloads?</comment>
@@ -5532,10 +4668,6 @@
     <value>Krok {0} z {1}</value>
     <comment>Step {0} of {1}</comment>
   </data>
-  <data name="T_773FD6BF" xml:space="preserve">
-    <value>Użyj serwera</value>
-    <comment>Use Server</comment>
-  </data>
   <data name="T_775FFE00" xml:space="preserve">
     <value>Oficjalny</value>
     <comment>Official</comment>
@@ -5543,10 +4675,6 @@
   <data name="T_779A73BE" xml:space="preserve">
     <value>Stworzone przez yourShika</value>
     <comment>Made by yourShika</comment>
-  </data>
-  <data name="T_779CE991" xml:space="preserve">
-    <value>Logowania</value>
-    <comment>Sign-ins</comment>
   </data>
   <data name="T_77A434FA" xml:space="preserve">
     <value>Udostępnij jako obraz…</value>
@@ -5616,21 +4744,9 @@
     <value>SoundCloud nie jest częścią tej wersji.</value>
     <comment>SoundCloud isn't part of this build.</comment>
   </data>
-  <data name="T_7949ACEE" xml:space="preserve">
-    <value>Grają tylko pobrane utwory.</value>
-    <comment>Only downloaded songs play.</comment>
-  </data>
-  <data name="T_795DB914" xml:space="preserve">
-    <value>Kod</value>
-    <comment>Code</comment>
-  </data>
   <data name="T_79759D1E" xml:space="preserve">
     <value>Zmiany tutaj działają też na innych urządzeniach, na których ta opcja jest włączona, i odwrotnie. Przy różnych słuchawkach lub głośnikach lepiej zostawić ją wyłączoną.</value>
     <comment>What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.</comment>
-  </data>
-  <data name="T_799468B8" xml:space="preserve">
-    <value>{0} nie może zapisać klucza Twoich danych logowania. Spróbuje ponownie za chwilę.</value>
-    <comment>{0} couldn't save the key for your sign-ins. It tries again in a moment.</comment>
   </data>
   <data name="T_79B226DB" xml:space="preserve">
     <value>Spotify {0}</value>
@@ -5644,10 +4760,6 @@
     <value>Tytuł i wykonawca</value>
     <comment>Title and artist</comment>
   </data>
-  <data name="T_79DD55DC" xml:space="preserve">
-    <value>Wyślij kod</value>
-    <comment>Send Code</comment>
-  </data>
   <data name="T_79F877E3" xml:space="preserve">
     <value>Przejścia</value>
     <comment>Transitions</comment>
@@ -5659,10 +4771,6 @@
   <data name="T_7A255820" xml:space="preserve">
     <value>Stream Deck, OBS i własne programy na tym komputerze mogą widzieć, co gra, i sterować Songless. Nikt spoza tego komputera nie ma dostępu, a każdy program potrzebuje klucza.</value>
     <comment>A Stream Deck, OBS and your own programs on this PC can see what plays and control Songless. Nothing outside this PC can reach it, and every program needs a key.</comment>
-  </data>
-  <data name="T_7A2AC0A8" xml:space="preserve">
-    <value>Wstrzymaj na {0}</value>
-    <comment>Pause on {0}</comment>
   </data>
   <data name="T_7A2B9BB0" xml:space="preserve">
     <value>Powiadomienia o utworach</value>
@@ -5700,10 +4808,6 @@
     <value>Gdy gra wypełnia ekran, pobieranie czeka, tempo w playlistach nie jest mierzone, a Canvas i inne animacje w {0} stoją w miejscu. Muzyka gra jak wcześniej, a po zakończeniu gry wszystko rusza dalej.</value>
     <comment>While a game fills a screen, downloads wait, playlist tempos aren't measured, and Canvas and other animations in {0} stand still. The music plays on as before, and everything goes on when the game is over.</comment>
   </data>
-  <data name="T_7A9FE284" xml:space="preserve">
-    <value>Nowy kod jest w drodze na {0}.</value>
-    <comment>A new code is on its way to {0}.</comment>
-  </data>
   <data name="T_7AAA7B72" xml:space="preserve">
     <value>Skonfiguruj urządzenia i hub</value>
     <comment>Set Up Devices &amp; Hub</comment>
@@ -5735,14 +4839,6 @@
   <data name="T_7B4EDD93" xml:space="preserve">
     <value>Ekran {0} ({1} × {2})</value>
     <comment>Screen {0} ({1} × {2})</comment>
-  </data>
-  <data name="T_7B63EA85" xml:space="preserve">
-    <value>Ustawienie systemowe</value>
-    <comment>Use system setting</comment>
-  </data>
-  <data name="T_7B9385B1" xml:space="preserve">
-    <value>Motyw aplikacji</value>
-    <comment>App Theme</comment>
   </data>
   <data name="T_7B980ABC" xml:space="preserve">
     <value>Wybierz konto</value>
@@ -5800,10 +4896,6 @@
     <value>Tylko tekst</value>
     <comment>Text Only</comment>
   </data>
-  <data name="T_7C974A20" xml:space="preserve">
-    <value>Teraz stuknij „Zezwól” na urządzeniu: {0}.</value>
-    <comment>Now tap Allow on {0}.</comment>
-  </data>
   <data name="T_7C98C377" xml:space="preserve">
     <value>Dla tych urządzeń</value>
     <comment>For These</comment>
@@ -5827,10 +4919,6 @@
   <data name="T_7D03E839" xml:space="preserve">
     <value>Na początku tygodnia lub miesiąca Główna pokazuje podsumowanie poprzedniego. Można je tam zamknąć.</value>
     <comment>At the start of a week and a month, Home offers the Recap of the last one. You can close it there.</comment>
-  </data>
-  <data name="T_7D2AA3B7" xml:space="preserve">
-    <value>Przeciągnij, aby zmienić kolejność.</value>
-    <comment>Drag to change the order.</comment>
   </data>
   <data name="T_7D41C0A7" xml:space="preserve">
     <value>Nagłówek Cookie musi zawierać ciasteczka SAPISID (lub __Secure-3PAPISID) i SID z music.youtube.com.</value>
@@ -5904,10 +4992,6 @@
     <value>{0} min w tym tygodniu</value>
     <comment>{0} minutes this week</comment>
   </data>
-  <data name="T_7F5F206F" xml:space="preserve">
-    <value>Urządzenie {0} zezwoliło na ten iPhone. Stuknij „Kody są zgodne”, jeśli wyświetlił się tam ten sam kod.</value>
-    <comment>{0} allowed this iPhone. Tap Codes Match if it showed this same code.</comment>
-  </data>
   <data name="T_7F656D9E" xml:space="preserve">
     <value>Godzina między 150 a 180 uderzeniami na minutę</value>
     <comment>An hour between 150 and 180 beats per minute</comment>
@@ -5915,10 +4999,6 @@
   <data name="T_7FBED263" xml:space="preserve">
     <value>Adres huba lub link parowania</value>
     <comment>Hub address or pairing link</comment>
-  </data>
-  <data name="T_7FC1B71E" xml:space="preserve">
-    <value>{0} jest open source: fork {1} na licencji MIT. Niezwiązany z YouTube, Google, Spotify ani SoundCloud.</value>
-    <comment>{0} is open source: a fork of {1}, under the MIT License. Not affiliated with YouTube, Google, Spotify or SoundCloud.</comment>
   </data>
   <data name="T_7FEE7C66" xml:space="preserve">
     <value>Także gdy aplikacja na wierzchu nie zajmuje całego ekranu, chyba że to {0}.</value>
@@ -5948,21 +5028,9 @@
     <value>Dodaj do biblioteki</value>
     <comment>Add to Library</comment>
   </data>
-  <data name="T_806FAA8E" xml:space="preserve">
-    <value>Dostępny i skonfigurowany</value>
-    <comment>Reachable and set up</comment>
-  </data>
   <data name="T_8093AC89" xml:space="preserve">
     <value>Utrzymuj połączenie</value>
     <comment>Keep Linked</comment>
-  </data>
-  <data name="T_80A700C2" xml:space="preserve">
-    <value>Słuchaj z YouTube Music, Spotify albo obu. Możesz to później zmienić w Ustawieniach.</value>
-    <comment>Play from YouTube Music, Spotify or both. You can change this later in Settings.</comment>
-  </data>
-  <data name="T_80BB559F" xml:space="preserve">
-    <value>Szczegóły, rozwiązywanie problemów i aktualizacje znajdziesz w przewodniku po samodzielnym hostingu dołączonym do serwera. Twój serwer nie przechowuje imion ani adresów e-mail, a już nigdy klucza do tego, czego słuchasz.</value>
-    <comment>Details, troubleshooting and upgrades are in the self-hosting guide that comes with the server. Your server stores no names or email addresses, and never the key to what you play.</comment>
   </data>
   <data name="T_80C0245C" xml:space="preserve">
     <value>iPhone może przejąć muzykę tylko wtedy, gdy Songless jest na nim otwarty. W innym razie muzyka zatrzyma się tutaj, a iPhone zaproponuje kontynuację po otwarciu Songless.</value>
@@ -5975,10 +5043,6 @@
   <data name="T_80D6C1E0" xml:space="preserve">
     <value>Canvas wyłączony</value>
     <comment>Canvas Off</comment>
-  </data>
-  <data name="T_80DA6BED" xml:space="preserve">
-    <value>Logowanie przez {0} zostało przerwane. Spróbuj ponownie lub użyj e-maila.</value>
-    <comment>Signing in with {0} was cancelled. Try again, or use your email.</comment>
   </data>
   <data name="T_80E25EC2" xml:space="preserve">
     <value>W tej sieci</value>
@@ -6036,10 +5100,6 @@
     <value>Kopiuj link: {0}</value>
     <comment>Copy Link: {0}</comment>
   </data>
-  <data name="T_8256E448" xml:space="preserve">
-    <value>Twoje konto wymieniło klucz do danych logowania YouTube Music i Spotify, a ten iPhone to przegapił. Poproś ponownie, a potem porównaj kod z urządzeniem {0}.</value>
-    <comment>Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with {0}.</comment>
-  </data>
   <data name="T_8269EE20" xml:space="preserve">
     <value>Spróbuj ponownie pobrać: {0}</value>
     <comment>Try downloading {0} again</comment>
@@ -6055,10 +5115,6 @@
   <data name="T_82D6B3BC" xml:space="preserve">
     <value>Już jest na playliście „{0}”</value>
     <comment>Already in {0}</comment>
-  </data>
-  <data name="T_82D7C823" xml:space="preserve">
-    <value>Dodawaj utwory z YouTube Music lub Spotify, wybierając „Dodaj do playlisty” w menu utworu.</value>
-    <comment>Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu.</comment>
   </data>
   <data name="T_82F49AB7" xml:space="preserve">
     <value>Usługa {0} jest niedostępna.</value>
@@ -6108,10 +5164,6 @@
     <value>To nie jest hub, z którym sparowano ten iPhone. Jeśli skonfigurowałeś hub od nowa, sparuj ponownie.</value>
     <comment>This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again.</comment>
   </data>
-  <data name="T_8513D16B" xml:space="preserve">
-    <value>Logowanie nie powiodło się: {0}</value>
-    <comment>Sign-in failed: {0}</comment>
-  </data>
   <data name="T_85463F81" xml:space="preserve">
     <value>Zamiast tego z SoundCloud</value>
     <comment>Play from SoundCloud Instead</comment>
@@ -6136,17 +5188,9 @@
     <value>Zmień nazwę…</value>
     <comment>Rename…</comment>
   </data>
-  <data name="T_863F19EE" xml:space="preserve">
-    <value>Zatrzymano</value>
-    <comment>Stopped</comment>
-  </data>
   <data name="T_8644F384" xml:space="preserve">
     <value>Ctrl</value>
     <comment>Ctrl</comment>
-  </data>
-  <data name="T_8650E9F5" xml:space="preserve">
-    <value>Nie udało się zmienić serwera</value>
-    <comment>Couldn't switch servers</comment>
   </data>
   <data name="T_867F018C" xml:space="preserve">
     <value>Wybierz tekst…</value>
@@ -6163,10 +5207,6 @@
   <data name="T_86A7B9EF" xml:space="preserve">
     <value>Nie sparowano</value>
     <comment>Not Paired</comment>
-  </data>
-  <data name="T_86E0F1B3" xml:space="preserve">
-    <value>Nic na {0}? Otwórz tam {1} i zostaw online; zapyta, czy zezwolić temu komputerowi.</value>
-    <comment>Nothing on {0}? Open {1} there and keep it online; it asks you to allow this PC.</comment>
   </data>
   <data name="T_86F88CCC" xml:space="preserve">
     <value>Nikt już nie odtwarza wspólnie.</value>
@@ -6220,10 +5260,6 @@
     <value>Zaśpiewaj mi to jeszcze raz</value>
     <comment>Sing it back to me</comment>
   </data>
-  <data name="T_87DDF419" xml:space="preserve">
-    <value>To urządzenie przestało synchronizować.</value>
-    <comment>This device stopped syncing.</comment>
-  </data>
   <data name="T_87E1DCDB" xml:space="preserve">
     <value>Porządkuj tytuły utworów</value>
     <comment>Clean Up Song Titles</comment>
@@ -6231,10 +5267,6 @@
   <data name="T_87EFCD04" xml:space="preserve">
     <value>Przejścia w rytmie: {0} z {1}. Lepszej kolejności nie ma.</value>
     <comment>{0} of {1} transitions are on the beat. There is no better order.</comment>
-  </data>
-  <data name="T_87F62CB7" xml:space="preserve">
-    <value>Sprawdzanie…</value>
-    <comment>Checking…</comment>
   </data>
   <data name="T_880B15F0" xml:space="preserve">
     <value>Pokazuj w wyszukiwaniu iPhone'a</value>
@@ -6248,10 +5280,6 @@
     <value>Utwory zaczynają się tam, gdzie zaczyna się dźwięk, a następny utwór (lub przenikanie) startuje tam, gdzie zaczyna się długie ciche zakończenie.</value>
     <comment>Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.</comment>
   </data>
-  <data name="T_88D39BEE" xml:space="preserve">
-    <value>Pod tym adresem nie działa serwer synchronizacji {0}.</value>
-    <comment>That address doesn't run the {0} sync server.</comment>
-  </data>
   <data name="T_88E136D0" xml:space="preserve">
     <value>Odtworzenia</value>
     <comment>Plays</comment>
@@ -6260,17 +5288,9 @@
     <value>Usunąć „{0}” na stałe?</value>
     <comment>Delete “{0}” for good?</comment>
   </data>
-  <data name="T_890AE052" xml:space="preserve">
-    <value>Otwórz {0} na urządzeniu: {1}. Pojawi się prośba o zatwierdzenie tego iPhone’a i ten sam kod.</value>
-    <comment>Open {0} on {1}. It asks to approve this iPhone and shows the same code.</comment>
-  </data>
   <data name="T_893DFA69" xml:space="preserve">
     <value>Pobrane utwory grają bez połączenia.</value>
     <comment>Downloaded songs play without a connection.</comment>
-  </data>
-  <data name="T_8940F0CF" xml:space="preserve">
-    <value>Zatwierdź ten komputer</value>
-    <comment>Approve this PC</comment>
   </data>
   <data name="T_894A0BA4" xml:space="preserve">
     <value>Drugie urządzenie</value>
@@ -6284,10 +5304,6 @@
     <value>Jeden klawisz do ulubionej playlisty</value>
     <comment>One key for your favorite playlist</comment>
   </data>
-  <data name="T_89A71BBA" xml:space="preserve">
-    <value>Synchronizacja</value>
-    <comment>Sync</comment>
-  </data>
   <data name="T_89CF5CE4" xml:space="preserve">
     <value>Z innego urządzenia</value>
     <comment>From your other device</comment>
@@ -6295,10 +5311,6 @@
   <data name="T_89D3D397" xml:space="preserve">
     <value>Rozpocznij wspólne odtwarzanie</value>
     <comment>Start Playing in Sync</comment>
-  </data>
-  <data name="T_8A1323AC" xml:space="preserve">
-    <value>{0} Sync</value>
-    <comment>{0} Sync</comment>
   </data>
   <data name="T_8A14A4E6" xml:space="preserve">
     <value>Zachowaj jako playlistę</value>
@@ -6332,17 +5344,9 @@
     <value>Najpierw zatwierdzaj życzenia</value>
     <comment>Approve Wishes First</comment>
   </data>
-  <data name="T_8AD2AE06" xml:space="preserve">
-    <value>Synchronizowanie…</value>
-    <comment>Syncing…</comment>
-  </data>
   <data name="T_8AD2F8CF" xml:space="preserve">
     <value>Jasny</value>
     <comment>Light</comment>
-  </data>
-  <data name="T_8AD8694F" xml:space="preserve">
-    <value>Zapytaj ponownie, a potem wybierz „Zezwól” na drugim urządzeniu, gdy oba pokażą ten sam kod.</value>
-    <comment>Ask again, then choose Allow on the other device when both show the same code.</comment>
   </data>
   <data name="T_8B04387B" xml:space="preserve">
     <value>Przyspieszone i spowolnione</value>
@@ -6353,7 +5357,7 @@
     <comment>Connected as {0}</comment>
   </data>
   <data name="T_8B242DB1" xml:space="preserve">
-    <value>Nowości</value>
+    <value>Nowe</value>
     <comment>New</comment>
   </data>
   <data name="T_8B314BC1" xml:space="preserve">
@@ -6452,10 +5456,6 @@
     <value>Tempo i wysokość dźwięku</value>
     <comment>Tempo &amp; Pitch</comment>
   </data>
-  <data name="T_8CF1302E" xml:space="preserve">
-    <value>Wpisz adres https:// serwera, np. https://happy-otter-123.convex.cloud.</value>
-    <comment>Enter the server's https:// address, for example https://happy-otter-123.convex.cloud.</comment>
-  </data>
   <data name="T_8D063A47" xml:space="preserve">
     <value>Pobieranie</value>
     <comment>Downloading</comment>
@@ -6500,10 +5500,6 @@
     <value>W przeglądarce zalogowanej do music.youtube.com otwórz narzędzia deweloperskie, skopiuj nagłówek Cookie z dowolnego żądania do music.youtube.com i wklej go tutaj. Jest przechowywany tylko na tym komputerze, zaszyfrowany dla Twojego konta Windows.</value>
     <comment>In a browser signed in to music.youtube.com, open the developer tools, copy the Cookie request header from any request to music.youtube.com, and paste it here. It's stored only on this PC, encrypted for your Windows account.</comment>
   </data>
-  <data name="T_8E6A1B77" xml:space="preserve">
-    <value>Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless i historia słuchania do statystyk są takie same na wszystkich urządzeniach połączonych z tym hubem.</value>
-    <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.</comment>
-  </data>
   <data name="T_8EB2684C" xml:space="preserve">
     <value>Wybierz Canvas</value>
     <comment>Choose Canvas</comment>
@@ -6532,10 +5528,6 @@
     <value>System</value>
     <comment>System</comment>
   </data>
-  <data name="T_8F60C22B" xml:space="preserve">
-    <value>Synchronizacja z 1 innym urządzeniem</value>
-    <comment>Syncing with 1 other device</comment>
-  </data>
   <data name="T_8F7725BE" xml:space="preserve">
     <value>Wyłącznik czasowy (minutes=off wyłącza go, end=song czeka na koniec utworu)</value>
     <comment>Sleep timer (minutes=off turns it off, end=song waits for the end of the song)</comment>
@@ -6551,10 +5543,6 @@
   <data name="T_901E6056" xml:space="preserve">
     <value>Proponuj też wersje testowe publikowane przed wydaniem.</value>
     <comment>Also offer test versions published before a release.</comment>
-  </data>
-  <data name="T_903FD91E" xml:space="preserve">
-    <value>Zaloguj się w YouTube Music, aby zobaczyć tu polubione utwory, playlisty, albumy i wykonawców.</value>
-    <comment>Sign in to YouTube Music to see your liked songs, playlists, albums and artists here.</comment>
   </data>
   <data name="T_9058B8C1" xml:space="preserve">
     <value>Certyfikat {0}. Pasuje do linku parowania.</value>
@@ -6575,10 +5563,6 @@
   <data name="T_90B2C1BF" xml:space="preserve">
     <value>Usuń z playlisty</value>
     <comment>Remove from Playlist</comment>
-  </data>
-  <data name="T_90B349F4" xml:space="preserve">
-    <value>Wylogować się z YouTube Music?</value>
-    <comment>Sign out of YouTube Music?</comment>
   </data>
   <data name="T_90F6FBD0" xml:space="preserve">
     <value>bibliotekę</value>
@@ -6607,10 +5591,6 @@
   <data name="T_9141C49E" xml:space="preserve">
     <value>Powiedz to po „Hey Siri”, zawsze ze słowem „Songless”. Na prośbę o muzykę Siri zapyta, czego chcesz posłuchać: utworu, wykonawcy, albumu czy playlisty. Twoje playlisty Songless i to, czego słuchasz najczęściej, działają też w jednym zdaniu. Obowiązuje język ustawiony dla Siri.</value>
     <comment>Say it after “Hey Siri”, always with “Songless” in it. Asked to play music, Siri asks back what you want to hear: a song, an artist, an album or a playlist. Your Songless playlists and what you play most also work in one sentence. The language is the one Siri is set to.</comment>
-  </data>
-  <data name="T_91519346" xml:space="preserve">
-    <value>Utwórz aplikację Clerk</value>
-    <comment>Make a Clerk app</comment>
   </data>
   <data name="T_91563F03" xml:space="preserve">
     <value>Albumy: {0}</value>
@@ -6651,10 +5631,6 @@
   <data name="T_9205A15B" xml:space="preserve">
     <value>Odtwarza jedną z twoich playlist Songless.</value>
     <comment>Plays one of your Songless playlists.</comment>
-  </data>
-  <data name="T_921312CB" xml:space="preserve">
-    <value>{0} przestał prosić o Twoje dane logowania po kilku próbach. Otwórz {1} na drugim urządzeniu i poproś ponownie.</value>
-    <comment>{0} stopped asking for your sign-ins after several tries. Open {1} on your other device, then ask again.</comment>
   </data>
   <data name="T_9219710C" xml:space="preserve">
     <value>Do (minuty)</value>
@@ -6712,10 +5688,6 @@
     <value>Losowo</value>
     <comment>Shuffle</comment>
   </data>
-  <data name="T_92E62468" xml:space="preserve">
-    <value>{0} nie może zapisać nowego klucza Twoich danych logowania. Spróbuje ponownie później.</value>
-    <comment>{0} couldn't save a new key for your sign-ins. It tries again later.</comment>
-  </data>
   <data name="T_93111ADE" xml:space="preserve">
     <value>Nowości twoich wykonawców</value>
     <comment>New from your artists</comment>
@@ -6744,10 +5716,6 @@
     <value>japoński</value>
     <comment>Japanese</comment>
   </data>
-  <data name="T_940D9550" xml:space="preserve">
-    <value>Nie zezwalaj</value>
-    <comment>Don't Allow</comment>
-  </data>
   <data name="T_94758D2C" xml:space="preserve">
     <value>Połączono gdzie indziej</value>
     <comment>Connected somewhere else</comment>
@@ -6771,10 +5739,6 @@
   <data name="T_95206E05" xml:space="preserve">
     <value>Nowe dla ciebie</value>
     <comment>New to you</comment>
-  </data>
-  <data name="T_95252015" xml:space="preserve">
-    <value>Nie można tu otworzyć tego, co wysłało Twoje drugie urządzenie, więc nie zostało przejęte. Poproś ponownie.</value>
-    <comment>What your other device sent didn't open here, so this device didn't take it. Ask again.</comment>
   </data>
   <data name="T_9525B78E" xml:space="preserve">
     <value>Własne</value>
@@ -6800,10 +5764,6 @@
     <value>{0} dB</value>
     <comment>{0} dB</comment>
   </data>
-  <data name="T_9590C6A7" xml:space="preserve">
-    <value>Ten iPhone został usunięty z Twoich urządzeń</value>
-    <comment>This iPhone was removed from your devices</comment>
-  </data>
   <data name="T_9591DD9E" xml:space="preserve">
     <value>Ten iPhone</value>
     <comment>This iPhone</comment>
@@ -6827,10 +5787,6 @@
   <data name="T_964E047D" xml:space="preserve">
     <value>Polubione utwory losowo</value>
     <comment>Shuffle Liked Songs</comment>
-  </data>
-  <data name="T_96595CD4" xml:space="preserve">
-    <value>Zalogowano</value>
-    <comment>Signed In</comment>
   </data>
   <data name="T_965EB16B" xml:space="preserve">
     <value>Ten utwór nie ma strony wykonawcy.</value>
@@ -6876,10 +5832,6 @@
     <value>Status Discord przez Overtone</value>
     <comment>Discord Status via Overtone</comment>
   </data>
-  <data name="T_97C0416E" xml:space="preserve">
-    <value>Twoje dane logowania do YouTube Music i Spotify zaraz dotrą.</value>
-    <comment>Your YouTube Music and Spotify sign-ins arrive in a moment.</comment>
-  </data>
   <data name="T_981D0950" xml:space="preserve">
     <value>Wpisz coś w polu wyszukiwania powyżej, aby znaleźć utwory, albumy, wykonawców i playlisty. Albo przeglądaj:</value>
     <comment>Type in the search box above to find songs, albums, artists and playlists. Or browse:</comment>
@@ -6911,14 +5863,6 @@
   <data name="T_988BC9FE" xml:space="preserve">
     <value>odtworzone co najmniej {0} razy</value>
     <comment>played at least {0} times</comment>
-  </data>
-  <data name="T_98A115CE" xml:space="preserve">
-    <value>Playlisty: {0}, historia: {1} utworów, z dnia {2}. Twoje playlisty zostają; te z tym samym id zostaną zastąpione.</value>
-    <comment>{0} playlists and {1} songs of history from {2}. Your playlists stay; ones with the same id are replaced.</comment>
-  </data>
-  <data name="T_98C212F8" xml:space="preserve">
-    <value>Tego serwera nie można użyć</value>
-    <comment>That server can't be used</comment>
   </data>
   <data name="T_98CA3372" xml:space="preserve">
     <value>Podsumowanie {0}</value>
@@ -6964,10 +5908,6 @@
     <value>Zaloguj się do YouTube Music przez Google</value>
     <comment>Sign in to YouTube Music with Google</comment>
   </data>
-  <data name="T_99D16F3F" xml:space="preserve">
-    <value>{0} też pokazuje kod. Jeśli jest taki sam jak ten, stuknij tam „Zezwól”, a tutaj „Kody są zgodne”. Jeśli nie, stuknij „Kody są różne”.</value>
-    <comment>{0} shows a code too. If it's the same as this one, tap Allow there and Codes Match here. If it isn't, tap Codes Don't Match.</comment>
-  </data>
   <data name="T_99D1F739" xml:space="preserve">
     <value>Pod każdym wersem widać tłumaczenie. Powstaje na iPhonie, tekst nie jest nigdzie wysyłany. Z Songless Hub komputer pokazuje też tłumaczenia zrobione tutaj.</value>
     <comment>A translation shows below each line. It is made on your iPhone, the lyrics aren't sent anywhere. With Songless Hub, your PC shows translations made here too.</comment>
@@ -6984,10 +5924,6 @@
     <value>Szybciej</value>
     <comment>Faster</comment>
   </data>
-  <data name="T_99F639CA" xml:space="preserve">
-    <value>Nie można użyć tego serwera</value>
-    <comment>Can't use this server</comment>
-  </data>
   <data name="T_9A01E260" xml:space="preserve">
     <value>Włącz radio, „Losowo i odkrywaj” albo „Twój miks”. Nowe utwory wysłuchane do końca pojawią się tutaj.</value>
     <comment>Let a radio, Shuffle &amp; Discover or Your Mix play. New songs you hear to the end show up here.</comment>
@@ -6995,10 +5931,6 @@
   <data name="T_9A06EF5E" xml:space="preserve">
     <value>Canvas włączony</value>
     <comment>Canvas On</comment>
-  </data>
-  <data name="T_9A0D2EE1" xml:space="preserve">
-    <value>{0} używa http:// tylko dla tego komputera i Twojej sieci lokalnej. Użyj https://{1}.</value>
-    <comment>{0} uses http:// only for this computer and your local network. Use https://{1}.</comment>
   </data>
   <data name="T_9A2361D0" xml:space="preserve">
     <value>{0} sekund</value>
@@ -7060,10 +5992,6 @@
     <value>Ekran</value>
     <comment>Screen</comment>
   </data>
-  <data name="T_9BDB4990" xml:space="preserve">
-    <value>Nie udało się zmienić nazwy. {0}</value>
-    <comment>Couldn't rename it. {0}</comment>
-  </data>
   <data name="T_9BF8D980" xml:space="preserve">
     <value>Gdy utwór nie może zagrać</value>
     <comment>When a Song Can't Play</comment>
@@ -7071,10 +5999,6 @@
   <data name="T_9C218C54" xml:space="preserve">
     <value>Życzenie od: {0}</value>
     <comment>Wish from {0}</comment>
-  </data>
-  <data name="T_9C3D270E" xml:space="preserve">
-    <value>Teraz wybierz „Zezwól” na {0}.</value>
-    <comment>Now choose Allow on {0}.</comment>
   </data>
   <data name="T_9C79B5A6" xml:space="preserve">
     <value>Mówi, jaki utwór gra, i przekazuje tytuł oraz wykonawcę do następnej czynności.</value>
@@ -7116,10 +6040,6 @@
     <value>1 wybrany utwór pochodzi z innego serwisu. Playlista {0} nie może go zawierać, więc zostanie pominięty; playlista Songless może łączyć serwisy.</value>
     <comment>1 song you picked is from another service. A {0} playlist can't hold it, so it's left out; a Songless Playlist can mix services.</comment>
   </data>
-  <data name="T_9D28A3E0" xml:space="preserve">
-    <value>Odtwarzanie i ustawienia już się synchronizują. Otwórz {0} na {1} i zezwól temu iPhone'owi używać danych logowania do YouTube Music i Spotify albo zaloguj się do nich tutaj.</value>
-    <comment>Playback and settings already sync. Open {0} on {1} and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here.</comment>
-  </data>
   <data name="T_9D3ACD6D" xml:space="preserve">
     <value>Szukaj i słuchaj bez konta. Zaloguj się, by mieć polubienia, playlisty i obserwowanych wykonawców.</value>
     <comment>Search and play without an account. Sign in for your likes, playlists and the artists you follow.</comment>
@@ -7144,10 +6064,6 @@
     <value>Jak często</value>
     <comment>How Often</comment>
   </data>
-  <data name="T_9DE04614" xml:space="preserve">
-    <value>{0} nie odpowiada. Sprawdź adres lub spróbuj ponownie, gdy serwer będzie działać.</value>
-    <comment>{0} didn't answer. Check the address, or try again once the server is running.</comment>
-  </data>
   <data name="T_9E12DCA1" xml:space="preserve">
     <value>Wyczyść „Następne”</value>
     <comment>Clear Playing Next</comment>
@@ -7159,10 +6075,6 @@
   <data name="T_9E457A18" xml:space="preserve">
     <value>Własne przejścia: {0}</value>
     <comment>{0} transitions of its own</comment>
-  </data>
-  <data name="T_9E78CE37" xml:space="preserve">
-    <value>Koniec bieżącego utworu</value>
-    <comment>End of Current Song</comment>
   </data>
   <data name="T_9E7E7010" xml:space="preserve">
     <value>Otwórz w przeglądarce</value>
@@ -7176,10 +6088,6 @@
     <value>Koniec jednego utworu nakłada się na początek następnego.</value>
     <comment>The end of one song overlaps the start of the next.</comment>
   </data>
-  <data name="T_9E98D6B5" xml:space="preserve">
-    <value>Wylogowano się w trakcie tej operacji.</value>
-    <comment>You signed out while that was in progress.</comment>
-  </data>
   <data name="T_9EA1FBD0" xml:space="preserve">
     <value>Dzień dobry</value>
     <comment>Good Morning</comment>
@@ -7187,10 +6095,6 @@
   <data name="T_9EA7090C" xml:space="preserve">
     <value>Ekran główny</value>
     <comment>Main Screen</comment>
-  </data>
-  <data name="T_9EA94819" xml:space="preserve">
-    <value>{0} może teraz używać Twoich danych logowania</value>
-    <comment>{0} can now use your sign-ins</comment>
   </data>
   <data name="T_9EC92F69" xml:space="preserve">
     <value>Wulgarne</value>
@@ -7232,10 +6136,6 @@
     <value>Zainstaluj ją przez SideStore (lub aplikację, którą zainstalowano Songless). Biblioteka i ustawienia pozostają.</value>
     <comment>Install it with SideStore (or the app you installed Songless with). Your library and settings stay.</comment>
   </data>
-  <data name="T_9F67FECC" xml:space="preserve">
-    <value>Wpisz tutaj adres</value>
-    <comment>Enter the address here</comment>
-  </data>
   <data name="T_9F69C07B" xml:space="preserve">
     <value>Radar premier jest wyłączony w Ustawieniach › Propozycje.</value>
     <comment>Release Radar is switched off in Settings › Suggestions.</comment>
@@ -7268,14 +6168,6 @@
     <value>sprawdzono: {0}</value>
     <comment>checked {0}</comment>
   </data>
-  <data name="T_A00C7817" xml:space="preserve">
-    <value>Wyślij nowy kod, a potem go wpisz.</value>
-    <comment>Send a new code, then enter it.</comment>
-  </data>
-  <data name="T_A015AE6E" xml:space="preserve">
-    <value>Poproś ponownie</value>
-    <comment>Ask Again</comment>
-  </data>
   <data name="T_A0346A42" xml:space="preserve">
     <value>Radar premier</value>
     <comment>Release Radar</comment>
@@ -7288,10 +6180,6 @@
     <value>Twoje konto Google ma więcej niż jeden kanał YouTube. Wybierz ten, którego ma używać {0}.</value>
     <comment>Your Google account has more than one YouTube channel. Pick the one {0} should use.</comment>
   </data>
-  <data name="T_A08C2928" xml:space="preserve">
-    <value>SoundCloud działa bez konta: wyszukiwanie, playlisty, wykonawcy i odtwarzanie. Zaloguj się, aby zobaczyć swoje polubienia, playlisty i obserwowanych wykonawców oraz polubić utwory. Utwory, które SoundCloud bez Go+ udostępnia tylko jako podgląd, są odtwarzane z YouTube Music, gdy włączone jest „Zastępstwo dla Spotify” (Ustawienia › Odtwarzanie). W przeciwnym razie są pomijane.</value>
-    <comment>SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the artists you follow, and to like tracks. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Spotify Fallback is on (Settings › Playback); otherwise they're skipped.</comment>
-  </data>
   <data name="T_A0B4D138" xml:space="preserve">
     <value>O {0} min mniej niż miesiąc wcześniej</value>
     <comment>{0} minutes less than the month before</comment>
@@ -7300,25 +6188,13 @@
     <value>Ten sam utwór na żywo, jako remiks lub o innej długości. Zaznacz to, co niepotrzebne.</value>
     <comment>The same song live, as a remix or in another length. Check what you don't need.</comment>
   </data>
-  <data name="T_A0D0E32C" xml:space="preserve">
-    <value>{0} jest osiągalny i skonfigurowany do logowania.</value>
-    <comment>{0} is reachable and set up for sign-in.</comment>
-  </data>
   <data name="T_A0E7C1EE" xml:space="preserve">
     <value>Odtworzenia: {0} · {1}</value>
     <comment>{0} plays · {1}</comment>
   </data>
-  <data name="T_A0F1669F" xml:space="preserve">
-    <value>Logowania do YouTube Music i Spotify są zaszyfrowane kluczem, który mają tylko Twoje urządzenia. Zatwierdzenie daje ten klucz temu komputerowi.</value>
-    <comment>Your YouTube Music and Spotify sign-ins are encrypted with a key only your devices hold. Approving gives this PC that key.</comment>
-  </data>
   <data name="T_A0FA7491" xml:space="preserve">
     <value>Strzałki wybierają, Enter uruchamia, Esc zamyka.</value>
     <comment>Arrow keys choose, Enter runs, Esc closes.</comment>
-  </data>
-  <data name="T_A0FB9890" xml:space="preserve">
-    <value>Sprawdź najnowszy e-mail i spróbuj ponownie albo wyślij nowy kod.</value>
-    <comment>Check the latest email and try again, or send a new code.</comment>
   </data>
   <data name="T_A100F497" xml:space="preserve">
     <value>Te utwory zostały usunięte z playlisty „{0}”. Niezaznaczone zostaną tutaj.</value>
@@ -7376,10 +6252,6 @@
     <value>Zapisanego pliku nie da się odtworzyć.</value>
     <comment>The saved file doesn't play.</comment>
   </data>
-  <data name="T_A24AF948" xml:space="preserve">
-    <value>Aby używać tu logowań do YouTube Music i Spotify, {0} musi zezwolić temu komputerowi.</value>
-    <comment>To use your YouTube Music and Spotify sign-ins here, {0} has to allow this PC.</comment>
-  </data>
   <data name="T_A266C6BF" xml:space="preserve">
     <value>Brak pobranych</value>
     <comment>No Downloads</comment>
@@ -7391,10 +6263,6 @@
   <data name="T_A275BDF6" xml:space="preserve">
     <value>Brakuje Microsoft Edge WebView2 lub nie udało się go uruchomić. Zainstaluj go od Microsoftu i spróbuj ponownie.</value>
     <comment>Microsoft Edge WebView2 is missing or failed to start. Install it from Microsoft, then try again.</comment>
-  </data>
-  <data name="T_A2AC9F24" xml:space="preserve">
-    <value>Usunąć to urządzenie?</value>
-    <comment>Remove this device?</comment>
   </data>
   <data name="T_A2B57686" xml:space="preserve">
     <value>„{0}” nie ma już na playliście {1}</value>
@@ -7408,17 +6276,9 @@
     <value>hindi</value>
     <comment>Hindi</comment>
   </data>
-  <data name="T_A2FA160D" xml:space="preserve">
-    <value>deploy.sh na końcu podaje adres do wklejenia. Sprawdź go tutaj, a potem zaloguj się tym samym e-mailem na każdym urządzeniu.</value>
-    <comment>deploy.sh ends with the address to paste. Check it here, then sign in with the same email on each device.</comment>
-  </data>
   <data name="T_A2FE7692" xml:space="preserve">
     <value>Oryginał</value>
     <comment>Original</comment>
-  </data>
-  <data name="T_A2FF933D" xml:space="preserve">
-    <value>Przeciągnij utwór w bok, aby przesunąć go względem drugiego.</value>
-    <comment>Drag a song sideways to move it against the other.</comment>
   </data>
   <data name="T_A3039F7C" xml:space="preserve">
     <value>Goście: {0}</value>
@@ -7447,10 +6307,6 @@
   <data name="T_A347226A" xml:space="preserve">
     <value>Zawsze YouTube Music</value>
     <comment>Always YouTube Music</comment>
-  </data>
-  <data name="T_A3512AD1" xml:space="preserve">
-    <value>Nieudane lub odrzucone dziś prośby o Twoje dane logowania: {0}. Jeśli to nie ty, usuń nieznane urządzenia i wyloguj pozostałe sesje konta.</value>
-    <comment>{0} requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions.</comment>
   </data>
   <data name="T_A35586B0" xml:space="preserve">
     <value>Nie ma jeszcze znalezisk</value>
@@ -7528,10 +6384,6 @@
     <value>Paleta poleceń</value>
     <comment>Command Palette</comment>
   </data>
-  <data name="T_A4B74DD7" xml:space="preserve">
-    <value>Wyślij kod ponownie</value>
-    <comment>Resend code</comment>
-  </data>
   <data name="T_A4CE8607" xml:space="preserve">
     <value>Skopiowano wszystkie linki</value>
     <comment>All links copied</comment>
@@ -7563,10 +6415,6 @@
   <data name="T_A565860D" xml:space="preserve">
     <value>Urządzenia i hub</value>
     <comment>Devices &amp; Hub</comment>
-  </data>
-  <data name="T_A588E53F" xml:space="preserve">
-    <value>Synchronizacja jest zatrzymana.</value>
-    <comment>Sync is stopped.</comment>
   </data>
   <data name="T_A589705D" xml:space="preserve">
     <value>Znowu online</value>
@@ -7643,14 +6491,6 @@
   <data name="T_A8532270" xml:space="preserve">
     <value>Biblioteka</value>
     <comment>Library</comment>
-  </data>
-  <data name="T_A8535B98" xml:space="preserve">
-    <value>Dokończ logowanie przez {0} w przeglądarce. {1} będzie kontynuować, gdy skończysz.</value>
-    <comment>Finish signing in with {0} in your browser. {1} continues when you're done.</comment>
-  </data>
-  <data name="T_A8703241" xml:space="preserve">
-    <value>Wszyscy na Twoim serwerze logują się tam. Serwer Songless nie jest używany.</value>
-    <comment>Everyone on your server signs in there. Songless's server isn't used.</comment>
   </data>
   <data name="T_A8761BA5" xml:space="preserve">
     <value>Miesiąc</value>
@@ -7772,10 +6612,6 @@
     <value>Ten utwór nie ma strony albumu.</value>
     <comment>This song has no album page.</comment>
   </data>
-  <data name="T_AA9B09F6" xml:space="preserve">
-    <value>Ten serwer nie jest jeszcze skonfigurowany do logowania.</value>
-    <comment>This server isn't set up for sign-in yet.</comment>
-  </data>
   <data name="T_AACC81F6" xml:space="preserve">
     <value>Pobrany plik jest pusty.</value>
     <comment>The download came back empty.</comment>
@@ -7832,10 +6668,6 @@
     <value>Odtwarza utwory podobne do tego, który teraz gra.</value>
     <comment>Plays songs like the one that's playing.</comment>
   </data>
-  <data name="T_AB9E8EDF" xml:space="preserve">
-    <value>Poprzedni na {0}</value>
-    <comment>Previous on {0}</comment>
-  </data>
   <data name="T_ABA0DDE5" xml:space="preserve">
     <value>Synchronizacja z {0} innymi urządzeniami</value>
     <comment>Syncing with {0} other devices</comment>
@@ -7891,10 +6723,6 @@
   <data name="T_ACF357EF" xml:space="preserve">
     <value>W panelu, w widoku odtwarzania i na pełnym ekranie</value>
     <comment>In the pane, Now Playing and full screen</comment>
-  </data>
-  <data name="T_ACF4498A" xml:space="preserve">
-    <value>Użyj własnego serwera</value>
-    <comment>Use your own server</comment>
   </data>
   <data name="T_AD151BF8" xml:space="preserve">
     <value>Zaloguj się do {0}, aby polubić stamtąd utwory.</value>
@@ -7956,10 +6784,6 @@
     <value>Zaloguj się ciasteczkiem z przeglądarki</value>
     <comment>Sign in with a browser cookie</comment>
   </data>
-  <data name="T_ADF3503A" xml:space="preserve">
-    <value>Odtwórz na {0} to, co gra tutaj</value>
-    <comment>Play what's playing here on {0}</comment>
-  </data>
   <data name="T_AE0B8EEE" xml:space="preserve">
     <value>Songless nie zmierzył jeszcze wystarczająco wielu z tych utworów.</value>
     <comment>Songless hasn't measured enough of these songs yet.</comment>
@@ -7971,10 +6795,6 @@
   <data name="T_AE4A4679" xml:space="preserve">
     <value>SoundCloud nie może odtworzyć tego utworu, nigdzie indziej nie znaleziono kopii.</value>
     <comment>SoundCloud can't play this song, no copy found elsewhere.</comment>
-  </data>
-  <data name="T_AE595053" xml:space="preserve">
-    <value>Adres e-mail</value>
-    <comment>Email address</comment>
   </data>
   <data name="T_AE67290A" xml:space="preserve">
     <value>Jeden utwór w osobnym wierszu, np. Wykonawca - Tytuł</value>
@@ -8000,17 +6820,9 @@
     <value>Aplikacja {0} jest już uruchomiona, ale nie odpowiada. Zakończ ją w Menedżerze zadań i uruchom ponownie.</value>
     <comment>{0} is already running but not responding. End it in Task Manager and start it again.</comment>
   </data>
-  <data name="T_AF5A3DBB" xml:space="preserve">
-    <value>Odtwarza playlistę lub miks według nazwy z jednego serwisu (spotify, youtube lub soundcloud)</value>
-    <comment>Play a playlist or mix by name from one service (spotify, youtube or soundcloud)</comment>
-  </data>
   <data name="T_AF966028" xml:space="preserve">
     <value>Zastąp na playliście</value>
     <comment>Replace in Playlist</comment>
-  </data>
-  <data name="T_AFBDF343" xml:space="preserve">
-    <value>Dokąd</value>
-    <comment>Into</comment>
   </data>
   <data name="T_AFFA50B4" xml:space="preserve">
     <value>U dołu po prawej</value>
@@ -8052,10 +6864,6 @@
     <value>{0} ms później</value>
     <comment>{0} ms later</comment>
   </data>
-  <data name="T_B0CE5633" xml:space="preserve">
-    <value>Wyślij nowy kod</value>
-    <comment>Send a New Code</comment>
-  </data>
   <data name="T_B0CE887F" xml:space="preserve">
     <value>Nic jeszcze nie odtworzono</value>
     <comment>Nothing Played Yet</comment>
@@ -8092,10 +6900,6 @@
     <value>Sprawdź teraz</value>
     <comment>Check Now</comment>
   </data>
-  <data name="T_B1D225B6" xml:space="preserve">
-    <value>Kod {0}</value>
-    <comment>Code {0}</comment>
-  </data>
   <data name="T_B1FB3BC8" xml:space="preserve">
     <value>Kolor akcentu</value>
     <comment>Accent Color</comment>
@@ -8124,10 +6928,6 @@
     <value>Na 3 godziny</value>
     <comment>For 3 Hours</comment>
   </data>
-  <data name="T_B2411907" xml:space="preserve">
-    <value>Nie można zsynchronizować Twoich danych logowania: {0}.</value>
-    <comment>Your sign-ins couldn't be synced: {0}.</comment>
-  </data>
   <data name="T_B2585091" xml:space="preserve">
     <value>Canvas</value>
     <comment>Canvas</comment>
@@ -8135,10 +6935,6 @@
   <data name="T_B25E17D9" xml:space="preserve">
     <value>Spróbuj wszystkich ponownie</value>
     <comment>Try All Again</comment>
-  </data>
-  <data name="T_B26BDC1B" xml:space="preserve">
-    <value>Szukaj w YouTube Music</value>
-    <comment>Search YouTube Music</comment>
   </data>
   <data name="T_B297E9D1" xml:space="preserve">
     <value>niderlandzki</value>
@@ -8155,10 +6951,6 @@
   <data name="T_B2C00F3F" xml:space="preserve">
     <value>Trzymaj offline to, czego prawdopodobnie posłuchasz, do wybranego limitu</value>
     <comment>Keep what you'll probably hear next offline, up to a limit</comment>
-  </data>
-  <data name="T_B2C3D406" xml:space="preserve">
-    <value>Nie udało się kontynuować tutaj</value>
-    <comment>Couldn't continue here</comment>
   </data>
   <data name="T_B2CDA02F" xml:space="preserve">
     <value>Schemat kolorów</value>
@@ -8179,10 +6971,6 @@
   <data name="T_B305CE7A" xml:space="preserve">
     <value>Utwory, każdy w osobnym wierszu</value>
     <comment>Songs, one per line</comment>
-  </data>
-  <data name="T_B30AE5F1" xml:space="preserve">
-    <value>Otwórz ponownie</value>
-    <comment>Open Again</comment>
   </data>
   <data name="T_B3276D8C" xml:space="preserve">
     <value>Przyjmij „{0}”</value>
@@ -8216,17 +7004,9 @@
     <value>nieodtwarzane od {0}</value>
     <comment>not heard for {0}</comment>
   </data>
-  <data name="T_B3B3B8A6" xml:space="preserve">
-    <value>Nie można połączyć się z usługą logowania: {0}</value>
-    <comment>Can't reach the sign-in service: {0}</comment>
-  </data>
   <data name="T_B3B4059D" xml:space="preserve">
     <value>Zatrzymuje muzykę po pewnym czasie albo na końcu utworu.</value>
     <comment>Stops the music after a while, or at the end of the song.</comment>
-  </data>
-  <data name="T_B3D1A76B" xml:space="preserve">
-    <value>Brak połączenia: {0}</value>
-    <comment>Not connected: {0}</comment>
   </data>
   <data name="T_B40C22BB" xml:space="preserve">
     <value>Tekst niedostępny</value>
@@ -8240,10 +7020,6 @@
     <value>Dodaj kolor</value>
     <comment>Add Color</comment>
   </data>
-  <data name="T_B47FBC0A" xml:space="preserve">
-    <value>Wybierz „Zrób to później”, aby zacząć słuchać. Dopóki ten komputer nie zostanie zatwierdzony, Twoje logowania i to, co gra na innych urządzeniach, są tu zablokowane; baner na Głównej i Ustawienia › Urządzenia pozwolą dokończyć.</value>
-    <comment>Choose Do This Later to start listening. Until this PC is approved, your sign-ins and what plays on your other devices stay locked here; a banner on Home and Settings › Devices let you finish.</comment>
-  </data>
   <data name="T_B4854ECB" xml:space="preserve">
     <value>Nowe klucze</value>
     <comment>New Keys</comment>
@@ -8251,10 +7027,6 @@
   <data name="T_B4B8DC1B" xml:space="preserve">
     <value>Grają: {0}, {1} i {2}.</value>
     <comment>With {0}, {1} and {2}.</comment>
-  </data>
-  <data name="T_B4DC7E45" xml:space="preserve">
-    <value>{0} chce używać Twoich danych logowania do YouTube Music i Spotify. Zezwól tylko wtedy, gdy wyświetla ten sam kod. Twoje dane logowania pozostają zaszyfrowane end-to-end między Twoimi urządzeniami.</value>
-    <comment>{0} wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices.</comment>
   </data>
   <data name="T_B4FFA96D" xml:space="preserve">
     <value>Nie wygaszaj ekranu</value>
@@ -8288,10 +7060,6 @@
     <value>Raz w tygodniu, przy otwieraniu lub zamykaniu Songless. W folderze zostaje {0} ostatnich kopii z tego iPhone'a, starsze są usuwane.</value>
     <comment>Once a week, when you open or leave Songless. The folder keeps the last {0} backups of this iPhone, older ones are deleted.</comment>
   </data>
-  <data name="T_B59AF97A" xml:space="preserve">
-    <value>Zaloguj się do {0}, aby odtwarzać na Macu i iPhonie oraz przejmować to, co na nich gra.</value>
-    <comment>Sign in to {0} to play on your Mac and iPhone, and to pick up what they play.</comment>
-  </data>
   <data name="T_B59D4D74" xml:space="preserve">
     <value>{0} bitów</value>
     <comment>{0} beats</comment>
@@ -8303,10 +7071,6 @@
   <data name="T_B5A6CFB6" xml:space="preserve">
     <value>Polubione</value>
     <comment>Liked</comment>
-  </data>
-  <data name="T_B5E8E80F" xml:space="preserve">
-    <value>Nie sparowano</value>
-    <comment>Not paired</comment>
   </data>
   <data name="T_B5FD805F" xml:space="preserve">
     <value>Odśwież urządzenia</value>
@@ -8335,10 +7099,6 @@
   <data name="T_B65D64E4" xml:space="preserve">
     <value>W schowku nie ma obrazu.</value>
     <comment>There is no picture in the clipboard.</comment>
-  </data>
-  <data name="T_B66BC88C" xml:space="preserve">
-    <value>Logowania nie są jeszcze udostępnione temu iPhone'owi</value>
-    <comment>Sign-ins aren't shared with this iPhone yet</comment>
   </data>
   <data name="T_B6727986" xml:space="preserve">
     <value>Kontynuuj przez {0}</value>
@@ -8404,10 +7164,6 @@
     <value>hiszpański</value>
     <comment>Spanish</comment>
   </data>
-  <data name="T_B826075C" xml:space="preserve">
-    <value>Tych utworów nie da się tu zmiksować: utwór kończy się za wcześnie.</value>
-    <comment>These songs can't be mixed here: the song ends too soon.</comment>
-  </data>
   <data name="T_B837E5FD" xml:space="preserve">
     <value>Wszystkie playlisty…</value>
     <comment>All Playlists…</comment>
@@ -8419,14 +7175,6 @@
   <data name="T_B86ED10E" xml:space="preserve">
     <value>Język aplikacji</value>
     <comment>App Language</comment>
-  </data>
-  <data name="T_B8821900" xml:space="preserve">
-    <value>Logowania są udostępniane</value>
-    <comment>Sign-ins are shared</comment>
-  </data>
-  <data name="T_B899B053" xml:space="preserve">
-    <value>Użyj tego serwera</value>
-    <comment>Use This Server</comment>
   </data>
   <data name="T_B89DF01A" xml:space="preserve">
     <value>Pomoc</value>
@@ -8460,10 +7208,6 @@
     <value>Ustawiono Canvas</value>
     <comment>Canvas set</comment>
   </data>
-  <data name="T_B9F098CD" xml:space="preserve">
-    <value>Włącza wyłącznik czasowy (end=song: na końcu utworu, minutes=0: wyłączony)</value>
-    <comment>Start the sleep timer (end=song: at the end of the song, minutes=0: off)</comment>
-  </data>
   <data name="T_BA12C2EF" xml:space="preserve">
     <value>dodane w ciągu ostatnich {0}</value>
     <comment>added in the last {0}</comment>
@@ -8471,10 +7215,6 @@
   <data name="T_BA29EB34" xml:space="preserve">
     <value>Następny utwór o {0}</value>
     <comment>Next song at {0}</comment>
-  </data>
-  <data name="T_BA33C5CA" xml:space="preserve">
-    <value>Zalogowano, ale ten iPhone nie może jeszcze synchronizować: {0} Będzie próbować dalej; postęp zobaczysz w Ustawienia › Konto.</value>
-    <comment>Signed in, but this iPhone can't sync yet: {0} It keeps trying; Settings › Account shows how it's going.</comment>
   </data>
   <data name="T_BA4796D4" xml:space="preserve">
     <value>Rock</value>
@@ -8499,10 +7239,6 @@
   <data name="T_BA781BE1" xml:space="preserve">
     <value>Autoodtwarzanie nie może wczytać podobnych utworów.</value>
     <comment>Autoplay couldn't load similar songs.</comment>
-  </data>
-  <data name="T_BA823370" xml:space="preserve">
-    <value>{0} zezwolił temu iPhone'owi</value>
-    <comment>{0} allowed this iPhone</comment>
   </data>
   <data name="T_BAA5A82B" xml:space="preserve">
     <value>Nie udało się wczytać: {0}</value>
@@ -8588,14 +7324,6 @@
     <value>Dołącz urządzenie</value>
     <comment>Let It Play Along</comment>
   </data>
-  <data name="T_BBEEF8C0" xml:space="preserve">
-    <value>Pobieranie utworu jako pliku, który filtr może obrobić…</value>
-    <comment>Getting the song as a file the filter can reach…</comment>
-  </data>
-  <data name="T_BBEF3EF1" xml:space="preserve">
-    <value>{0} odrzuca połączenie. Sprawdź, czy serwer działa i czy adres zawiera właściwy port.</value>
-    <comment>{0} refused the connection. Check that the server is running and the address includes the right port.</comment>
-  </data>
   <data name="T_BC00DBC7" xml:space="preserve">
     <value>Kod QR imprezy</value>
     <comment>QR code of the party</comment>
@@ -8631,10 +7359,6 @@
   <data name="T_BC92C01B" xml:space="preserve">
     <value>Źródło: {0}</value>
     <comment>From {0}</comment>
-  </data>
-  <data name="T_BCCAC404" xml:space="preserve">
-    <value>Włącza Canvas.</value>
-    <comment>Turns Canvas on.</comment>
   </data>
   <data name="T_BD074002" xml:space="preserve">
     <value>Zablokuj</value>
@@ -8716,10 +7440,6 @@
     <value>Nic nie dodano: {0}</value>
     <comment>Nothing was added: {0}</comment>
   </data>
-  <data name="T_BDF1729D" xml:space="preserve">
-    <value>Masz już serwer? Wpisz jego adres powyżej.</value>
-    <comment>Already have a server? Enter its address above.</comment>
-  </data>
   <data name="T_BE02412C" xml:space="preserve">
     <value>Otwórz aplikacje startowe</value>
     <comment>Open Startup Apps</comment>
@@ -8764,14 +7484,6 @@
     <value>U góry po lewej</value>
     <comment>Top Left</comment>
   </data>
-  <data name="T_BEDF408B" xml:space="preserve">
-    <value>Nazwa tego iPhone'a</value>
-    <comment>This iPhone's name</comment>
-  </data>
-  <data name="T_BEF5F2E0" xml:space="preserve">
-    <value>Twoje logowanie wygasło. Zaloguj się ponownie, aby synchronizować.</value>
-    <comment>Your sign-in expired. Sign in again to sync.</comment>
-  </data>
   <data name="T_BF01932E" xml:space="preserve">
     <value>Odtwarza przez Spotify Connect (Premium). Spotify wymaga do tego własnej aplikacji, konfigurowanej raz w Ustawieniach.</value>
     <comment>Plays through Spotify Connect (Premium). Spotify needs an app of your own for that, set up once in Settings.</comment>
@@ -8792,14 +7504,6 @@
     <value>YouTube prosi o przerwę. Ciąg dalszy o {0} lub później.</value>
     <comment>YouTube asked for a break. It goes on at {0} or later.</comment>
   </data>
-  <data name="T_BF6C1231" xml:space="preserve">
-    <value>Spotify nie uruchomił utworu.</value>
-    <comment>Spotify didn't start the track.</comment>
-  </data>
-  <data name="T_BF775096" xml:space="preserve">
-    <value>Jesteś offline. Grają tylko pobrane utwory.</value>
-    <comment>You're offline. Only downloaded songs play.</comment>
-  </data>
   <data name="T_BF8D95CC" xml:space="preserve">
     <value>Brak połączenia z Twoim hubem.</value>
     <comment>Not connected to your hub.</comment>
@@ -8812,10 +7516,6 @@
     <value>Dziennik diagnostyczny</value>
     <comment>Diagnostics Log</comment>
   </data>
-  <data name="T_C0158AFF" xml:space="preserve">
-    <value>Za darmo na clerk.com. Włącz logowanie kodem z e-maila i Native API, zezwól na openmusic://oauth-callback i dodaj szablon JWT o nazwie „convex”.</value>
-    <comment>Free at clerk.com. Turn on email code sign-in and the Native API, allow openmusic://oauth-callback, and add a JWT template named “convex”.</comment>
-  </data>
   <data name="T_C01D189D" xml:space="preserve">
     <value>Najpierw posłuchaj kilku utworów albo je polub. Potem codziennie będzie tu ich miks, także z nowymi utworami.</value>
     <comment>Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.</comment>
@@ -8827,10 +7527,6 @@
   <data name="T_C086B082" xml:space="preserve">
     <value>10 sekund do tyłu</value>
     <comment>Back 10 Seconds</comment>
-  </data>
-  <data name="T_C0BCD827" xml:space="preserve">
-    <value>Prośba o Twoje dane logowania została zmieniona w drodze do tego urządzenia, więc {0} ją odrzucił. Jeśli to się powtórzy, twój serwer synchronizacji może nie być godny zaufania.</value>
-    <comment>A request for your sign-ins was changed on its way to this device, so {0} refused it. If this happens again, your sync server may not be trustworthy.</comment>
   </data>
   <data name="T_C0DFE9CF" xml:space="preserve">
     <value>Wyszukaj utwory, aby dodać je do tej playlisty.</value>
@@ -8855,10 +7551,6 @@
   <data name="T_C1A417D9" xml:space="preserve">
     <value>Wyłącznik czasowy</value>
     <comment>Sleep Timer</comment>
-  </data>
-  <data name="T_C1A8C1E2" xml:space="preserve">
-    <value>Serwer synchronizacji</value>
-    <comment>The sync server</comment>
   </data>
   <data name="T_C1C1265B" xml:space="preserve">
     <value>Losowo i odkrywaj</value>
@@ -8912,10 +7604,6 @@
     <value>O {0} min więcej niż tydzień wcześniej</value>
     <comment>{0} minutes more than the week before</comment>
   </data>
-  <data name="T_C37BAEC1" xml:space="preserve">
-    <value>Zezwól tylko wtedy, gdy {0} pokazuje ten sam kod. Będzie wtedy mogło odtwarzać z Twoich kont i logować się do nich.</value>
-    <comment>Allow only if {0} shows this same code. It can then play with your accounts and sign in to them.</comment>
-  </data>
   <data name="T_C3B0BB94" xml:space="preserve">
     <value>Twój hub łączy urządzenia</value>
     <comment>Your hub connects the devices</comment>
@@ -8927,10 +7615,6 @@
   <data name="T_C3CD04B5" xml:space="preserve">
     <value>Dodaj do kolejki na {0}</value>
     <comment>Add to Queue on {0}</comment>
-  </data>
-  <data name="T_C3F1A7B7" xml:space="preserve">
-    <value>Logowania nie są jeszcze udostępniane</value>
-    <comment>Sign-ins aren't shared yet</comment>
   </data>
   <data name="T_C3F2B3CB" xml:space="preserve">
     <value>Informacje o strumieniu</value>
@@ -8963,10 +7647,6 @@
   <data name="T_C49FB3E9" xml:space="preserve">
     <value>Hub nie mógł tego wykonać.</value>
     <comment>The hub couldn't do that.</comment>
-  </data>
-  <data name="T_C4C6E3DE" xml:space="preserve">
-    <value>Łączenie tego komputera…</value>
-    <comment>Connecting this PC…</comment>
   </data>
   <data name="T_C4CF2187" xml:space="preserve">
     <value>Ułóż</value>
@@ -9003,10 +7683,6 @@
   <data name="T_C5394F8F" xml:space="preserve">
     <value>Korektor</value>
     <comment>Equalizer</comment>
-  </data>
-  <data name="T_C53ED567" xml:space="preserve">
-    <value>Wylogowano cię. Zaloguj się ponownie.</value>
-    <comment>You were signed out. Sign in again.</comment>
   </data>
   <data name="T_C53F770E" xml:space="preserve">
     <value>Zapisano jako „{0}”</value>
@@ -9120,17 +7796,9 @@
     <value>Ten plik jest za duży.</value>
     <comment>This file is too large.</comment>
   </data>
-  <data name="T_C82832F2" xml:space="preserve">
-    <value>{0} nie ma jeszcze klucza Twoich danych logowania, więc nie może przejąć odtwarzania. Najpierw zatwierdź je na urządzeniu, które ma Twoje dane logowania.</value>
-    <comment>{0} doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first.</comment>
-  </data>
   <data name="T_C839636F" xml:space="preserve">
     <value>Discord</value>
     <comment>Discord</comment>
-  </data>
-  <data name="T_C892A134" xml:space="preserve">
-    <value>Dokończ logowanie przez {0} w przeglądarce</value>
-    <comment>Finish signing in with {0} in your browser</comment>
   </data>
   <data name="T_C8BE78F8" xml:space="preserve">
     <value>Usuń „{0}”</value>
@@ -9147,10 +7815,6 @@
   <data name="T_C8FC55F7" xml:space="preserve">
     <value>Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless z folderami i przypięciami, historia słuchania do statystyk, przejścia i inne ustawienia twojej muzyki są takie same na wszystkich urządzeniach połączonych z tym hubem.</value>
     <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub.</comment>
-  </data>
-  <data name="T_C904E9FD" xml:space="preserve">
-    <value>Otwórz {0} na Macu lub iPhonie i zezwól tam temu komputerowi.</value>
-    <comment>Open {0} on your Mac or iPhone and allow this PC there.</comment>
   </data>
   <data name="T_C9078B65" xml:space="preserve">
     <value>Neon</value>
@@ -9200,10 +7864,6 @@
     <value>Przenieś do folderu</value>
     <comment>Move to Folder</comment>
   </data>
-  <data name="T_C9C24137" xml:space="preserve">
-    <value>YouTube Music: {0}</value>
-    <comment>YouTube Music: {0}</comment>
-  </data>
   <data name="T_C9DD5827" xml:space="preserve">
     <value>Częstotliwość próbkowania</value>
     <comment>Sample Rate</comment>
@@ -9211,14 +7871,6 @@
   <data name="T_C9E95A06" xml:space="preserve">
     <value>Przed Songless</value>
     <comment>Before Songless</comment>
-  </data>
-  <data name="T_C9E9BD37" xml:space="preserve">
-    <value>Nie można połączyć się z {0}</value>
-    <comment>Can't reach {0}</comment>
-  </data>
-  <data name="T_CA099B87" xml:space="preserve">
-    <value>Własny serwer utrzymuje synchronizację na komputerze, nad którym masz kontrolę.</value>
-    <comment>Your own server keeps sync on a machine you control.</comment>
   </data>
   <data name="T_CA0E5B5E" xml:space="preserve">
     <value>Do jutra</value>
@@ -9256,10 +7908,6 @@
     <value>Najpierw tytuł</value>
     <comment>The title comes first</comment>
   </data>
-  <data name="T_CA8493C5" xml:space="preserve">
-    <value>Na {0} nic się nie zmieniło.</value>
-    <comment>Nothing changed on {0}.</comment>
-  </data>
   <data name="T_CAEC6DB7" xml:space="preserve">
     <value>Ścisz wokal</value>
     <comment>Reduce Vocals</comment>
@@ -9271,14 +7919,6 @@
   <data name="T_CB44DFCE" xml:space="preserve">
     <value>Brak</value>
     <comment>No Button</comment>
-  </data>
-  <data name="T_CB5790EB" xml:space="preserve">
-    <value>YouTube Music: nie zalogowano</value>
-    <comment>YouTube Music: not signed in</comment>
-  </data>
-  <data name="T_CB60BA4B" xml:space="preserve">
-    <value>Zatwierdź ten iPhone</value>
-    <comment>Approve this iPhone</comment>
   </data>
   <data name="T_CB66CA41" xml:space="preserve">
     <value>Zamknij „Teraz odtwarzane”</value>
@@ -9307,10 +7947,6 @@
   <data name="T_CC5F9DAD" xml:space="preserve">
     <value>Grafit</value>
     <comment>Graphite</comment>
-  </data>
-  <data name="T_CC623886" xml:space="preserve">
-    <value>Wylogowano z YouTube Music na wszystkich urządzeniach</value>
-    <comment>Signed out of YouTube Music on all your devices</comment>
   </data>
   <data name="T_CC726062" xml:space="preserve">
     <value>niezmierzony</value>
@@ -9348,17 +7984,9 @@
     <value>Zamknij</value>
     <comment>Close</comment>
   </data>
-  <data name="T_CDAEF90B" xml:space="preserve">
-    <value>Zezwól urządzeniu {0} na używanie Twoich danych logowania</value>
-    <comment>Allow {0} to use your sign-ins</comment>
-  </data>
   <data name="T_CDB086DD" xml:space="preserve">
     <value>Szukaj „{0}” w swoich serwisach</value>
     <comment>Search for “{0}” on your services</comment>
-  </data>
-  <data name="T_CDB759B9" xml:space="preserve">
-    <value>Czekam na {0}</value>
-    <comment>Waiting for {0}</comment>
   </data>
   <data name="T_CDC0A4DA" xml:space="preserve">
     <value>Hub na tym komputerze</value>
@@ -9368,17 +7996,9 @@
     <value>Odtwarzaj dalej</value>
     <comment>Keep playing</comment>
   </data>
-  <data name="T_CE02F23C" xml:space="preserve">
-    <value>Na urządzeniu {0} nic nie jest załadowane.</value>
-    <comment>Nothing is loaded on {0}.</comment>
-  </data>
   <data name="T_CE0817BA" xml:space="preserve">
     <value>Tylko historia: statystyki i podsumowanie zostają bez zmian. Historia i statystyki: usuwane są też wszystkie policzone dotąd odtworzenia, także na urządzeniach korzystających z tego samego huba. Playlisty, polubienia i pobrane zostają.</value>
     <comment>History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.</comment>
-  </data>
-  <data name="T_CE364F94" xml:space="preserve">
-    <value>Podczas odtwarzania ekran pozostaje włączony przez ten czas od ostatniego dotknięcia, potem przygasa, a minutę później wyłącza go blokada automatyczna.</value>
-    <comment>While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off.</comment>
   </data>
   <data name="T_CE3A9BC9" xml:space="preserve">
     <value>Nie można odczytać logowania do Spotify z drugiego urządzenia. Zaktualizuj {0} na obu urządzeniach.</value>
@@ -9396,10 +8016,6 @@
     <value>Szukaj więcej</value>
     <comment>Look for More</comment>
   </data>
-  <data name="T_CEC248FD" xml:space="preserve">
-    <value>Otwórz {0} na {1}, aby zatwierdzić {2}</value>
-    <comment>Open {0} on {1} to approve {2}</comment>
-  </data>
   <data name="T_CED286EE" xml:space="preserve">
     <value>Pokazuje na twoim profilu Discord, czego słuchasz – przez aplikację Overtone na tym komputerze. Songless łączy się tylko z Overtone na tym komputerze.</value>
     <comment>Shows what you're listening to on your Discord profile, through the Overtone app on this PC. Songless only talks to Overtone on this computer.</comment>
@@ -9407,10 +8023,6 @@
   <data name="T_CEF76700" xml:space="preserve">
     <value>{0} nie może tego odtworzyć.</value>
     <comment>{0} couldn't play it.</comment>
-  </data>
-  <data name="T_CF0F37D1" xml:space="preserve">
-    <value>Uruchamia radio odtwarzanego utworu</value>
-    <comment>Start the radio of the song that's playing</comment>
   </data>
   <data name="T_CF120350" xml:space="preserve">
     <value>Wpisz adres i kod, które pokazuje hub, albo wklej jego link parowania.</value>
@@ -9432,17 +8044,9 @@
     <value>Następny utwór wchodzi powoli, a potem przejmuje.</value>
     <comment>The next song eases in slowly, then takes over.</comment>
   </data>
-  <data name="T_CF351AEB" xml:space="preserve">
-    <value>Nie udało się odtworzyć {0} na tym komputerze</value>
-    <comment>Couldn't play {0} on this PC</comment>
-  </data>
   <data name="T_CF381BD2" xml:space="preserve">
     <value>Nie udało się odświeżyć: {0}</value>
     <comment>Couldn't refresh {0}</comment>
-  </data>
-  <data name="T_CF54F871" xml:space="preserve">
-    <value>Zbyt wiele prób</value>
-    <comment>Too many tries</comment>
   </data>
   <data name="T_CF581A14" xml:space="preserve">
     <value>Pominięte</value>
@@ -9460,10 +8064,6 @@
     <value>Na jednym z urządzeń trwa sesja prywatna. W tym czasie żadne z nich nie zapamiętuje utworów.</value>
     <comment>One of the devices is in a Private Session. Meanwhile none of them remembers the songs.</comment>
   </data>
-  <data name="T_CFBB8699" xml:space="preserve">
-    <value>Prosi o dostęp do Twoich danych logowania</value>
-    <comment>Asking to use your sign-ins</comment>
-  </data>
   <data name="T_CFBCE38E" xml:space="preserve">
     <value>Utwory z tego samego albumu następują po sobie bez przenikania.</value>
     <comment>Songs from the same album follow each other without a crossfade.</comment>
@@ -9472,10 +8072,6 @@
     <value>Znalezione utwory: {0}</value>
     <comment>{0} songs matched</comment>
   </data>
-  <data name="T_CFEBE401" xml:space="preserve">
-    <value>Nie ma playlisty ani miksu o nazwie „{0}”</value>
-    <comment>No playlist or mix called “{0}”</comment>
-  </data>
   <data name="T_D0109269" xml:space="preserve">
     <value>Przejście po tym utworze</value>
     <comment>Transition After This Song</comment>
@@ -9483,10 +8079,6 @@
   <data name="T_D05D112B" xml:space="preserve">
     <value>Znaleziska</value>
     <comment>Finds</comment>
-  </data>
-  <data name="T_D0A938E5" xml:space="preserve">
-    <value>Ponowne wysłanie kodu za {0} s</value>
-    <comment>Resend code in {0} s</comment>
   </data>
   <data name="T_D0C6A0A2" xml:space="preserve">
     <value>Powtarzanie (off: wyłączone, all: wszystkie, one: jeden utwór)</value>
@@ -9568,10 +8160,6 @@
     <value>Uporządkuj „{0}”</value>
     <comment>Clean Up “{0}”</comment>
   </data>
-  <data name="T_D29FC012" xml:space="preserve">
-    <value>Serwer: {0}</value>
-    <comment>Server: {0}</comment>
-  </data>
   <data name="T_D2A32869" xml:space="preserve">
     <value>Tryb samochodowy</value>
     <comment>Auto Mode</comment>
@@ -9579,10 +8167,6 @@
   <data name="T_D2A565E8" xml:space="preserve">
     <value>Z SoundCloud. Ograniczenie wiekowe na YouTube.</value>
     <comment>From SoundCloud. Age-restricted on YouTube.</comment>
-  </data>
-  <data name="T_D2A7FE57" xml:space="preserve">
-    <value>Wznawia odtwarzanie od miejsca zatrzymania</value>
-    <comment>Go on playing where you stopped</comment>
   </data>
   <data name="T_D2AD1B30" xml:space="preserve">
     <value>Resetuj pozycje</value>
@@ -9620,10 +8204,6 @@
     <value>Ten komputer uruchamia hub.</value>
     <comment>This PC runs the hub.</comment>
   </data>
-  <data name="T_D339B898" xml:space="preserve">
-    <value>Nic nie udostępniono. Zapytaj ponownie i porównaj nowe kody.</value>
-    <comment>Nothing was shared. Ask again and compare the new codes.</comment>
-  </data>
   <data name="T_D33F5163" xml:space="preserve">
     <value>Puste podczas pauzy</value>
     <comment>Empty While Paused</comment>
@@ -9636,21 +8216,9 @@
     <value>Nie udało się pobrać utworów: {0}</value>
     <comment>{0} songs couldn't be downloaded</comment>
   </data>
-  <data name="T_D36716D8" xml:space="preserve">
-    <value>To urządzenie zezwala na zwykłe http:// tylko w sieci lokalnej. Użyj adresu https:// serwera.</value>
-    <comment>This device allows plain http:// only on your local network. Use the server's https:// address.</comment>
-  </data>
   <data name="T_D3797907" xml:space="preserve">
     <value>Słowa każdej nowej linijki unoszą się jedno po drugim.</value>
     <comment>The words of each new line rise one after another.</comment>
-  </data>
-  <data name="T_D37D9421" xml:space="preserve">
-    <value>Wyślemy ci e-mailem 6-cyfrowy kod. Nie masz jeszcze konta w {0}? Te same kroki je utworzą.</value>
-    <comment>We'll email you a 6-digit code. New to {0}? The same steps create your account.</comment>
-  </data>
-  <data name="T_D394C7F3" xml:space="preserve">
-    <value>Twoje inne urządzenia pojawią się tutaj, gdy {0} będzie na nich zalogowany na to samo konto.</value>
-    <comment>Your other devices show up here once {0} on them is signed in to the same account.</comment>
   </data>
   <data name="T_D3BD0565" xml:space="preserve">
     <value>Teraz pasuje: {0}</value>
@@ -9664,17 +8232,9 @@
     <value>Port {0} jest zajęty przez inny program. Wybierz inny.</value>
     <comment>Port {0} is used by another program. Choose another one.</comment>
   </data>
-  <data name="T_D42D89AC" xml:space="preserve">
-    <value>Twoje logowania do YouTube Music i Spotify są zaszyfrowane kluczem, który mają tylko Twoje urządzenia. Zatwierdzenie udostępni go temu iPhone’owi.</value>
-    <comment>Your YouTube Music and Spotify sign-ins are encrypted with a key only your devices hold. Approving shares it with this iPhone.</comment>
-  </data>
   <data name="T_D43628FC" xml:space="preserve">
     <value>To konto Google ma jeden kanał YouTube. Aby użyć innego konta Google, wyloguj się i zaloguj ponownie.</value>
     <comment>This Google account has one YouTube channel. To use another Google account, sign out and sign in again.</comment>
-  </data>
-  <data name="T_D4402D83" xml:space="preserve">
-    <value>Aby synchronizować to logowanie, zezwól temu iPhone'owi na urządzeniu, które ma Twoje logowania (Ustawienia › Konto).</value>
-    <comment>To sync this sign-in, allow this iPhone on a device that has your sign-ins (Settings › Account).</comment>
   </data>
   <data name="T_D4656A30" xml:space="preserve">
     <value>Usunąć „{0}” z {1}?</value>
@@ -9699,10 +8259,6 @@
   <data name="T_D49E59B8" xml:space="preserve">
     <value>Czekają na twoją zgodę</value>
     <comment>Waiting for Your OK</comment>
-  </data>
-  <data name="T_D4AE86D5" xml:space="preserve">
-    <value>Zmień e-mail</value>
-    <comment>Change email</comment>
   </data>
   <data name="T_D4E6EFCF" xml:space="preserve">
     <value>Płynne wejście, ostre wyjście</value>
@@ -9748,14 +8304,6 @@
     <value>Każdy utwór jest wyszukiwany w serwisie po tytule, wykonawcy i długości. Zanim cokolwiek powstanie, sprawdzasz utwory, co do których Songless nie ma pewności.</value>
     <comment>Each song is looked up on the service by its name, artist and length. You check the songs Songless isn't sure about before anything is created.</comment>
   </data>
-  <data name="T_D5B7E04D" xml:space="preserve">
-    <value>Zastępstwo dla Spotify</value>
-    <comment>Spotify Fallback</comment>
-  </data>
-  <data name="T_D5D81411" xml:space="preserve">
-    <value>Motyw</value>
-    <comment>App theme</comment>
-  </data>
   <data name="T_D5DDC04F" xml:space="preserve">
     <value>Kliknij pole, a potem naciśnij klawisze. Backspace je czyści.</value>
     <comment>Click the box, then press the keys. Backspace clears them.</comment>
@@ -9784,14 +8332,6 @@
     <value>Brak tekstu</value>
     <comment>No Lyrics</comment>
   </data>
-  <data name="T_D6651323" xml:space="preserve">
-    <value>Gdy inne urządzenia zezwolą temu komputerowi, logowanie do YouTube Music pojawi się tutaj.</value>
-    <comment>When your other devices allow this PC, your YouTube Music sign-in arrives here.</comment>
-  </data>
-  <data name="T_D6966655" xml:space="preserve">
-    <value>Odtwarzanie i ustawienia już się synchronizują. Otwórz {0} na {1} lub innym swoim urządzeniu i zezwól temu iPhone'owi używać danych logowania do YouTube Music i Spotify albo zaloguj się do nich tutaj.</value>
-    <comment>Playback and settings already sync. Open {0} on {1} or another of your devices and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here.</comment>
-  </data>
   <data name="T_D6A67201" xml:space="preserve">
     <value>Następny utwór</value>
     <comment>Next Song</comment>
@@ -9807,10 +8347,6 @@
   <data name="T_D6B04869" xml:space="preserve">
     <value>Zamknij „Teraz odtwarzane” lub panel</value>
     <comment>Close Now Playing or the Pane</comment>
-  </data>
-  <data name="T_D6B7735E" xml:space="preserve">
-    <value>Odtwarza najlepsze trafienie dla tekstu po q=</value>
-    <comment>Play the best match for what you write after q=</comment>
   </data>
   <data name="T_D6D20200" xml:space="preserve">
     <value>Stacja utworu</value>
@@ -9831,10 +8367,6 @@
   <data name="T_D6EE8B7E" xml:space="preserve">
     <value>Zwykłe przenikanie, bez dopasowania bitów.</value>
     <comment>A plain crossfade, without matching beats.</comment>
-  </data>
-  <data name="T_D70F3ECB" xml:space="preserve">
-    <value>Serwer {0} widzi, kiedy odtwarzasz i wstrzymujesz, ale nigdy, czego słuchasz. Utwory, kolejki i wyszukiwania są szyfrowane na Twoich urządzeniach.</value>
-    <comment>{0}'s server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices.</comment>
   </data>
   <data name="T_D71A2783" xml:space="preserve">
     <value>Wklej swój Client ID w Ustawieniach lub wyłącz „Użyj własnego Client ID”.</value>
@@ -9876,10 +8408,6 @@
     <value>Odtwórz ${wanted}</value>
     <comment>Play ${wanted}</comment>
   </data>
-  <data name="T_D885481F" xml:space="preserve">
-    <value>Wpisz tylko adres serwera, bez ścieżki, np. https://sync.example.com:3443.</value>
-    <comment>Enter only the server's address, without a path, for example https://sync.example.com:3443.</comment>
-  </data>
   <data name="T_D890DE2A" xml:space="preserve">
     <value>Edytuj reguły…</value>
     <comment>Edit Rules…</comment>
@@ -9895,10 +8423,6 @@
   <data name="T_D8A1850B" xml:space="preserve">
     <value>Blokowanie tego PC</value>
     <comment>Locking This PC</comment>
-  </data>
-  <data name="T_D8A204F9" xml:space="preserve">
-    <value>Strumienia tego utworu nie da się przefiltrować.</value>
-    <comment>This song's stream can't be filtered.</comment>
   </data>
   <data name="T_D8B3AEF4" xml:space="preserve">
     <value>Sprawdzanie aktualizacji…</value>
@@ -9920,10 +8444,6 @@
     <value>Słuchacz wieczorny: muzyka gra, gdy dzień się kończy.</value>
     <comment>Evening Listener: your music comes on after the day is done.</comment>
   </data>
-  <data name="T_D8E2342B" xml:space="preserve">
-    <value>Ten komputer ma stary klucz</value>
-    <comment>This PC has an old key</comment>
-  </data>
   <data name="T_D8F23A96" xml:space="preserve">
     <value>{0} z kopii nie ma identyfikatora wpisu, by je usunąć.</value>
     <comment>{0} of the copies have no entry id to remove them by.</comment>
@@ -9932,17 +8452,9 @@
     <value>Odtwórz polubione utwory losowo</value>
     <comment>Play your liked songs shuffled</comment>
   </data>
-  <data name="T_D93769C7" xml:space="preserve">
-    <value>Nie udało się zalogować przez {0}</value>
-    <comment>Couldn't sign in with {0}</comment>
-  </data>
   <data name="T_D93B9889" xml:space="preserve">
     <value>Początek utworu</value>
     <comment>Start of Song</comment>
-  </data>
-  <data name="T_D93C0DE5" xml:space="preserve">
-    <value>Wyloguj się z {0} i zaloguj ponownie, aby to naprawić.</value>
-    <comment>Sign out of {0} and sign in again to fix it.</comment>
   </data>
   <data name="T_D94C09C6" xml:space="preserve">
     <value>Tę playlistę wypełnia inne urządzenie: pobrane utwory, zmierzone tempa i nowe utwory różnią się między urządzeniami.</value>
@@ -9951,10 +8463,6 @@
   <data name="T_D9885BAA" xml:space="preserve">
     <value>Playlista M3U8</value>
     <comment>M3U8 Playlist</comment>
-  </data>
-  <data name="T_D9BB90E4" xml:space="preserve">
-    <value>To logowanie pochodzi z konta, które to urządzenie opuściło, więc nie jest tu udostępniane. Zaloguj się ponownie, aby je udostępnić.</value>
-    <comment>This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one.</comment>
   </data>
   <data name="T_D9CB2FBD" xml:space="preserve">
     <value>Przełączniki</value>
@@ -9975,18 +8483,6 @@
   <data name="T_D9F3D991" xml:space="preserve">
     <value>Zmień</value>
     <comment>Switch</comment>
-  </data>
-  <data name="T_D9F7AB7E" xml:space="preserve">
-    <value>Stuknij „Kody są zgodne”, jeśli {0} pokazał ten sam kod. Jeśli nie, stuknij „Kody nie są zgodne” – ten iPhone niczego wtedy nie pobierze.</value>
-    <comment>Tap Codes Match if {0} showed this same code. If it didn't, tap Codes Don't Match: this iPhone then doesn't take anything.</comment>
-  </data>
-  <data name="T_D9F7D14C" xml:space="preserve">
-    <value>Przenosi to, co tu gra, na {0}</value>
-    <comment>Moves what's playing here to {0}</comment>
-  </data>
-  <data name="T_DA26B14F" xml:space="preserve">
-    <value>Stuknij „Zezwól” na {0}, aby udostępnić temu iPhone'owi logowania do YouTube Music i Spotify.</value>
-    <comment>Tap Allow on {0} to share your YouTube Music and Spotify sign-ins with this iPhone.</comment>
   </data>
   <data name="T_DA43A8D9" xml:space="preserve">
     <value>Ostatnia kopia</value>
@@ -10011,14 +8507,6 @@
   <data name="T_DA999FD8" xml:space="preserve">
     <value>Łagodne</value>
     <comment>Gentle</comment>
-  </data>
-  <data name="T_DA9B5662" xml:space="preserve">
-    <value>Ten kod jest nieprawidłowy</value>
-    <comment>That code isn't right</comment>
-  </data>
-  <data name="T_DAFA6E3E" xml:space="preserve">
-    <value>Twoje drugie urządzenie</value>
-    <comment>your other device</comment>
   </data>
   <data name="T_DB13C31E" xml:space="preserve">
     <value>Odtwarzane utwory pojawią się tutaj – ze wszystkich serwisów.</value>
@@ -10059,10 +8547,6 @@
   <data name="T_DBBC7DBA" xml:space="preserve">
     <value>Pasek</value>
     <comment>Bar</comment>
-  </data>
-  <data name="T_DBD5B213" xml:space="preserve">
-    <value>Ten komputer nie został zatwierdzony</value>
-    <comment>This PC wasn't approved</comment>
   </data>
   <data name="T_DC079FF9" xml:space="preserve">
     <value>Zamiana basu na początku przejścia</value>
@@ -10107,10 +8591,6 @@
   <data name="T_DCF35875" xml:space="preserve">
     <value>Niedostępne</value>
     <comment>Not available</comment>
-  </data>
-  <data name="T_DD06A5F0" xml:space="preserve">
-    <value>Zaloguj się do serwisu raz, a każde urządzenie będzie zalogowane. Logowania są szyfrowane end-to-end kluczem, który mają tylko Twoje urządzenia – serwer nie może ich odczytać.</value>
-    <comment>Sign in to a service once and every device is signed in. Sign-ins are end-to-end encrypted with a key only your devices hold; the server can't read them.</comment>
   </data>
   <data name="T_DD119E0D" xml:space="preserve">
     <value>Nie udało się wczytać dalszej części playlisty</value>
@@ -10168,14 +8648,6 @@
     <value>Eksperymentalne</value>
     <comment>Experimental</comment>
   </data>
-  <data name="T_DE5C9BB5" xml:space="preserve">
-    <value>Nie znaleziono serwera pod adresem {0}. Sprawdź adres i spróbuj ponownie.</value>
-    <comment>Can't find a server at {0}. Check the address and try again.</comment>
-  </data>
-  <data name="T_DE7E0351" xml:space="preserve">
-    <value>Playlisty z pliku dołączają do twoich (ta z tym samym id ją zastępuje); historia jest uzupełniana, a ustawienia przejmowane.</value>
-    <comment>Playlists from the file join yours (one with the same id replaces it); history joins yours and settings are taken over.</comment>
-  </data>
   <data name="T_DE7EF9A2" xml:space="preserve">
     <value>Ten komputer nie jest teraz w sieci domowej. Połącz go z siecią Wi-Fi, z której korzystają goście.</value>
     <comment>This PC isn't in a home network right now. Connect it to the Wi-Fi your guests use.</comment>
@@ -10188,10 +8660,6 @@
     <value>Wybierz zdjęcie</value>
     <comment>Choose Photo</comment>
   </data>
-  <data name="T_DEB10172" xml:space="preserve">
-    <value>Sprawdź serwer</value>
-    <comment>Check Server</comment>
-  </data>
   <data name="T_DECD5916" xml:space="preserve">
     <value>Słuchacz dzienny: muzyka towarzyszy ci przez cały dzień.</value>
     <comment>Daytime Listener: your music keeps you company through the day.</comment>
@@ -10199,10 +8667,6 @@
   <data name="T_DEDB4070" xml:space="preserve">
     <value>Nie ma miejsca na więcej playlist w folderach.</value>
     <comment>There is no room for more playlists in folders.</comment>
-  </data>
-  <data name="T_DEF78D50" xml:space="preserve">
-    <value>Włącza odtwarzanie losowe (on=0: wyłącza, bez on: przełącza)</value>
-    <comment>Shuffle on (on=0: off, without on: switch over)</comment>
   </data>
   <data name="T_DEF970B2" xml:space="preserve">
     <value>Dodaj playlistę</value>
@@ -10219,14 +8683,6 @@
   <data name="T_DF854C79" xml:space="preserve">
     <value>Wyjmij z folderu</value>
     <comment>Take Out of Folder</comment>
-  </data>
-  <data name="T_DFB9CAF9" xml:space="preserve">
-    <value>Bezpośredni (AAC, zalecany)</value>
-    <comment>Direct (AAC, recommended)</comment>
-  </data>
-  <data name="T_DFBD898C" xml:space="preserve">
-    <value>Opcjonalne konto {0}</value>
-    <comment>Optional {0} account</comment>
   </data>
   <data name="T_DFE93EF4" xml:space="preserve">
     <value>Nowo dodane</value>
@@ -10263,14 +8719,6 @@
   <data name="T_E18114FD" xml:space="preserve">
     <value>Sprawdź logowanie</value>
     <comment>Check your sign-in</comment>
-  </data>
-  <data name="T_E1988592" xml:space="preserve">
-    <value>{0} nie może otworzyć tego, co wysłało to urządzenie. Spróbuj ponownie za chwilę.</value>
-    <comment>{0} couldn't open what this device sent. Try again in a moment.</comment>
-  </data>
-  <data name="T_E1D51C64" xml:space="preserve">
-    <value>Sprawdź adres e-mail</value>
-    <comment>Check the email address</comment>
   </data>
   <data name="T_E1E73606" xml:space="preserve">
     <value>Minimalizowanie chowa okno do obszaru powiadomień zamiast na pasek zadań.</value>
@@ -10364,10 +8812,6 @@
     <value>Utworzono nowe klucze</value>
     <comment>New keys made</comment>
   </data>
-  <data name="T_E3C750A3" xml:space="preserve">
-    <value>Odtwarza polubione utwory losowo (bez shuffle=1: po kolei)</value>
-    <comment>Shuffle your liked songs (without shuffle=1: in order)</comment>
-  </data>
   <data name="T_E3DE626A" xml:space="preserve">
     <value>Flow wł.</value>
     <comment>Flow On</comment>
@@ -10391,10 +8835,6 @@
   <data name="T_E44E61D5" xml:space="preserve">
     <value>Nowe klucze…</value>
     <comment>New Keys…</comment>
-  </data>
-  <data name="T_E4633982" xml:space="preserve">
-    <value>Twoje playlisty Songless i historia słuchania do statystyk są takie same na wszystkich urządzeniach połączonych z tym hubem.</value>
-    <comment>Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.</comment>
   </data>
   <data name="T_E47CAD7B" xml:space="preserve">
     <value>Odtwarzaj jako następne na {0}</value>
@@ -10468,17 +8908,9 @@
     <value>Sortuj według</value>
     <comment>Sort By</comment>
   </data>
-  <data name="T_E602D170" xml:space="preserve">
-    <value>Nie zsynchronizowano: {0}</value>
-    <comment>Not synced: {0}</comment>
-  </data>
   <data name="T_E6074C94" xml:space="preserve">
     <value>Uruchom ponownie Songless, aby zmienić język.</value>
     <comment>Restart Songless to switch the language.</comment>
-  </data>
-  <data name="T_E638EE14" xml:space="preserve">
-    <value>Twoje logowania zmieniły się, gdy ten iPhone był offline. Poproś ponownie, a potem porównaj kod.</value>
-    <comment>Your sign-ins changed while this iPhone was away. Ask again, then compare the code.</comment>
   </data>
   <data name="T_E660EB94" xml:space="preserve">
     <value>Port {0} jest używany przez inny program.</value>
@@ -10516,25 +8948,13 @@
     <value>Utwory ze Spotify</value>
     <comment>Spotify Songs</comment>
   </data>
-  <data name="T_E6E2FFF0" xml:space="preserve">
-    <value>{0} będzie kontynuować, gdy skończysz.</value>
-    <comment>{0} continues when you're done.</comment>
-  </data>
   <data name="T_E6EBC8D3" xml:space="preserve">
     <value>Jakie utwory</value>
     <comment>Songs to Keep</comment>
   </data>
-  <data name="T_E6EDF55A" xml:space="preserve">
-    <value>Zatwierdź</value>
-    <comment>Approve</comment>
-  </data>
   <data name="T_E71BE8BA" xml:space="preserve">
     <value>Tego nie można cofnąć.</value>
     <comment>This can't be undone.</comment>
-  </data>
-  <data name="T_E75FDABB" xml:space="preserve">
-    <value>Kontynuuj tam, gdzie skończyłeś.</value>
-    <comment>Pick up where you left off.</comment>
   </data>
   <data name="T_E79C5D8A" xml:space="preserve">
     <value>Z każdego zostaje jeden: taki, który działa, jest pobrany lub polubiony, a jeśli nie, pierwszy.</value>
@@ -10568,17 +8988,9 @@
     <value>Utwory, których już tam nie ma…</value>
     <comment>Songs No Longer There…</comment>
   </data>
-  <data name="T_E8845B9B" xml:space="preserve">
-    <value>Twoje logowania zmieniły się, gdy ten iPhone był offline</value>
-    <comment>Your sign-ins changed while this iPhone was away</comment>
-  </data>
   <data name="T_E886B5C7" xml:space="preserve">
     <value>Moja playlista</value>
     <comment>My playlist</comment>
-  </data>
-  <data name="T_E8C7E81E" xml:space="preserve">
-    <value>Ta usługa nie jest zalogowana na urządzeniu {0}.</value>
-    <comment>That service isn't signed in on {0}.</comment>
   </data>
   <data name="T_E8E4F14C" xml:space="preserve">
     <value>Informacje: {0}</value>
@@ -10628,10 +9040,6 @@
     <value>Skonfiguruj hub</value>
     <comment>Set Up the Hub</comment>
   </data>
-  <data name="T_E9780F27" xml:space="preserve">
-    <value>To logowanie synchronizuje się z Twoimi innymi urządzeniami.</value>
-    <comment>This sign-in syncs to your other devices.</comment>
-  </data>
   <data name="T_E98404B4" xml:space="preserve">
     <value>Nowa: „{0}”</value>
     <comment>New: “{0}”</comment>
@@ -10647,10 +9055,6 @@
   <data name="T_E9B42B8C" xml:space="preserve">
     <value>Nakładka przy zmianie utworu</value>
     <comment>Overlay at a Song Change</comment>
-  </data>
-  <data name="T_E9B6EA78" xml:space="preserve">
-    <value>Twoje logowanie na tym urządzeniu wygasło. {0} wylogował cię, zamiast przełączyć na inne znalezione logowanie ({1}). Zaloguj się ponownie, aby wybrać konto.</value>
-    <comment>Your sign-in on this device ended. {0} signed you out instead of switching to another sign-in it found ({1}). Sign in again to choose the account.</comment>
   </data>
   <data name="T_E9DD1FED" xml:space="preserve">
     <value>Niebieski</value>
@@ -10712,18 +9116,6 @@
     <value>{0} jest offline</value>
     <comment>{0} is offline</comment>
   </data>
-  <data name="T_EB1C1D31" xml:space="preserve">
-    <value>Odtwarzaj na tym iPhonie</value>
-    <comment>Play on This iPhone</comment>
-  </data>
-  <data name="T_EB1C9CA5" xml:space="preserve">
-    <value>Stuknij urządzenie, aby przenieść na nie to, co tu gra.</value>
-    <comment>Tap a device to move what's playing here to it.</comment>
-  </data>
-  <data name="T_EB577B8E" xml:space="preserve">
-    <value>Wpisz 6-cyfrowy kod wysłany na {0}.</value>
-    <comment>Enter the 6-digit code sent to {0}.</comment>
-  </data>
   <data name="T_EB57BC45" xml:space="preserve">
     <value>AirPlay</value>
     <comment>AirPlay</comment>
@@ -10756,10 +9148,6 @@
     <value>Usunięto „{0}” z historii</value>
     <comment>Removed “{0}” from History</comment>
   </data>
-  <data name="T_EC425D8D" xml:space="preserve">
-    <value>Zezwolić {0} na używanie logowań do YouTube Music i Spotify?</value>
-    <comment>Allow {0} to use your YouTube Music and Spotify sign-ins?</comment>
-  </data>
   <data name="T_EC53A755" xml:space="preserve">
     <value>Razy</value>
     <comment>Times</comment>
@@ -10771,14 +9159,6 @@
   <data name="T_EC66E998" xml:space="preserve">
     <value>Otwórz stronę prywatności Spotify</value>
     <comment>Open Spotify's Privacy Page</comment>
-  </data>
-  <data name="T_EC7C594D" xml:space="preserve">
-    <value>Twój własny serwer synchronizacji: otwartoźródłowy backend synchronizacji w Dockerze na Twoim komputerze (instrukcja w kodzie źródłowym). Bez niego Songless trzyma wszystko na tym iPhonie i nie łączy się z żadnym własnym serwerem.</value>
-    <comment>Your own sync server: the open-source sync backend in Docker on a computer of yours (see the guide in the source code). Without one, Songless keeps everything on this iPhone and talks to no server of its own.</comment>
-  </data>
-  <data name="T_EC85BE80" xml:space="preserve">
-    <value>Porównaj…</value>
-    <comment>Compare…</comment>
   </data>
   <data name="T_EC8DD652" xml:space="preserve">
     <value>Ostatnio widziane {0}</value>
@@ -10804,14 +9184,6 @@
     <value>Ten utwór jest strumieniowany tylko w kawałkach (HLS) i nie da się go pobrać.</value>
     <comment>This song only streams in pieces (HLS) and can't be downloaded.</comment>
   </data>
-  <data name="T_ED400E70" xml:space="preserve">
-    <value>Wstrzymano · {0}</value>
-    <comment>Paused · {0}</comment>
-  </data>
-  <data name="T_ED41C1CC" xml:space="preserve">
-    <value>Ten serwer loguje teraz przez inną usługę ({0}), więc {1} wylogował cię, zamiast wysyłać tam Twoje logowanie. Zaloguj się ponownie tylko, jeśli ufasz temu serwerowi.</value>
-    <comment>This server now signs in through a different service ({0}), so {1} signed you out instead of sending your sign-in there. Sign in again only if you trust this server.</comment>
-  </data>
   <data name="T_ED506056" xml:space="preserve">
     <value>Dołącz</value>
     <comment>Play Along</comment>
@@ -10831,10 +9203,6 @@
   <data name="T_EDD93471" xml:space="preserve">
     <value>Twoja biblioteka</value>
     <comment>Your Library</comment>
-  </data>
-  <data name="T_EDE940D7" xml:space="preserve">
-    <value>Kończenie logowania…</value>
-    <comment>Finishing sign-in…</comment>
   </data>
   <data name="T_EDF6074C" xml:space="preserve">
     <value>Tylko playlista Songless może zawierać ten utwór</value>
@@ -10920,10 +9288,6 @@
     <value>włoski</value>
     <comment>Italian</comment>
   </data>
-  <data name="T_F03BC71E" xml:space="preserve">
-    <value>Porównaj kody</value>
-    <comment>Compare Codes</comment>
-  </data>
   <data name="T_F081C886" xml:space="preserve">
     <value>Proponuj znowu wszystko</value>
     <comment>Suggest All Again</comment>
@@ -10980,10 +9344,6 @@
     <value>Podsumowanie w zakładce Główna</value>
     <comment>Recap on Home</comment>
   </data>
-  <data name="T_F1A28142" xml:space="preserve">
-    <value>Czeka, aż ten komputer będzie mógł używać Twoich logowań</value>
-    <comment>Waiting until this PC is allowed to use your sign-ins</comment>
-  </data>
   <data name="T_F1ECFEEF" xml:space="preserve">
     <value>Wyczyść ostatnie wyszukiwania</value>
     <comment>Clear Recent Searches</comment>
@@ -11007,10 +9367,6 @@
   <data name="T_F2A8429D" xml:space="preserve">
     <value>Z komputera</value>
     <comment>From your PC</comment>
-  </data>
-  <data name="T_F2AA21DB" xml:space="preserve">
-    <value>Zalogowano do {0}</value>
-    <comment>Signed in to {0}</comment>
   </data>
   <data name="T_F2AC15A8" xml:space="preserve">
     <value>Odtwarzanie przez Spotify Connect wymaga Spotify Premium.</value>
@@ -11055,10 +9411,6 @@
   <data name="T_F4059F4A" xml:space="preserve">
     <value>W {0}</value>
     <comment>On {0}</comment>
-  </data>
-  <data name="T_F40D8E05" xml:space="preserve">
-    <value>Wyślij kod ponownie za {0} s</value>
-    <comment>Resend Code in {0} s</comment>
   </data>
   <data name="T_F48EE8F5" xml:space="preserve">
     <value>Globalne skróty klawiszowe</value>
@@ -11108,10 +9460,6 @@
     <value>Zapora Windows</value>
     <comment>Windows Firewall</comment>
   </data>
-  <data name="T_F59D05FC" xml:space="preserve">
-    <value>Nieoczekiwana odpowiedź synchronizacji: {0}</value>
-    <comment>Unexpected sync response: {0}</comment>
-  </data>
   <data name="T_F5A89A0B" xml:space="preserve">
     <value>Zaznacz kilka utworów</value>
     <comment>Select Several Songs</comment>
@@ -11144,14 +9492,6 @@
     <value>Zmień nazwę playlisty</value>
     <comment>Rename Playlist</comment>
   </data>
-  <data name="T_F6815BDF" xml:space="preserve">
-    <value>{0} też pokazuje kod. Jeśli jest taki sam jak ten, stuknij „Zezwól” na {1} i „Kody są zgodne” tutaj. Jeśli nie, stuknij „Kody nie są zgodne”.</value>
-    <comment>{0} shows a code too. If it's the same as this one, tap Allow on {1} and Codes Match here. If it isn't, tap Codes Don't Match.</comment>
-  </data>
-  <data name="T_F687E4F4" xml:space="preserve">
-    <value>Spotify nie wydał tokenu: {0}</value>
-    <comment>Spotify didn't issue a token: {0}</comment>
-  </data>
   <data name="T_F696EA16" xml:space="preserve">
     <value>Szukanie zamienników…</value>
     <comment>Looking for replacements…</comment>
@@ -11163,10 +9503,6 @@
   <data name="T_F6B124F7" xml:space="preserve">
     <value>Co nowego w {0} {1}</value>
     <comment>What's New in {0} {1}</comment>
-  </data>
-  <data name="T_F6B16427" xml:space="preserve">
-    <value>Otwórz {0} na urządzeniu: {1}</value>
-    <comment>Open {0} on {1}</comment>
   </data>
   <data name="T_F6F22637" xml:space="preserve">
     <value>Sterowanie</value>
@@ -11204,10 +9540,6 @@
     <value>Zacznij imprezę</value>
     <comment>Start a Party</comment>
   </data>
-  <data name="T_F7BC90E3" xml:space="preserve">
-    <value>Wyloguj się tylko na tym komputerze albo na wszystkich urządzeniach, które używają {0}.</value>
-    <comment>Sign out on this PC only, or on all your devices that use {0}.</comment>
-  </data>
   <data name="T_F7D59CED" xml:space="preserve">
     <value>Przeniesiono za pomocą {0}</value>
     <comment>Converted with {0}</comment>
@@ -11219,10 +9551,6 @@
   <data name="T_F7F62B49" xml:space="preserve">
     <value>Później</value>
     <comment>Later</comment>
-  </data>
-  <data name="T_F81661B5" xml:space="preserve">
-    <value>Twoja kolejka, to, co gra, i logowanie do YouTube Music przechodzą między {0} na tym komputerze, Twoim Macu i iPhonie.</value>
-    <comment>Your queue, what's playing and your YouTube Music sign-in follow you between {0} on this PC, your Mac and your iPhone.</comment>
   </data>
   <data name="T_F8267C47" xml:space="preserve">
     <value>Tryb gry jest włączony</value>
@@ -11239,10 +9567,6 @@
   <data name="T_F8727F5C" xml:space="preserve">
     <value>Skopiowany tekst lub obraz</value>
     <comment>Copied text or a copied picture</comment>
-  </data>
-  <data name="T_F87627D3" xml:space="preserve">
-    <value>„Albumy bez przerw” odtwarza utwory z jednego albumu jeden po drugim, tak jak powstała płyta. „Płynny start i pauza” łagodzi rozpoczynanie i zatrzymywanie. Płynne przejście działa dla utworów z YouTube Music; Spotify używa własnego ustawienia w aplikacji Spotify.</value>
-    <comment>Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play &amp; Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</comment>
   </data>
   <data name="T_F8A17008" xml:space="preserve">
     <value>Usuń z listy</value>
@@ -11300,10 +9624,6 @@
     <value>Otwórz w {0}</value>
     <comment>Open on {0}</comment>
   </data>
-  <data name="T_FA22F4B5" xml:space="preserve">
-    <value>Kontynuuj to, co gra Mac lub iPhone, wysyłaj im muzykę i udostępniaj logowanie do YouTube Music. {0} działa w pełni bez konta.</value>
-    <comment>Continue what your Mac or iPhone plays, send music to them, and share your YouTube Music sign-in. {0} works fully without an account.</comment>
-  </data>
   <data name="T_FA492A98" xml:space="preserve">
     <value>iOS nie pozwala aplikacji otworzyć się samej. Gdy Songless jest zamknięte lub działa w tle, tryb samochodowy pojawi się po otwarciu Songless, o ile samochód jest połączony. Aby Songless otwierało się samo, użyj przepisu na samochód w sekcji „Skróty i przycisk czynności”.</value>
     <comment>iOS doesn't let an app open itself. With Songless closed or in the background, Auto Mode is there the next time you open Songless, as long as the car is connected. To have Songless open on its own, use the car recipe under Shortcuts &amp; Action Button.</comment>
@@ -11315,10 +9635,6 @@
   <data name="T_FA6946EA" xml:space="preserve">
     <value>Nie znaleziono filmów</value>
     <comment>No videos found</comment>
-  </data>
-  <data name="T_FA8FF302" xml:space="preserve">
-    <value>YouTube Music i Spotify w jednym szybkim odtwarzaczu, na wszystkich Twoich urządzeniach.</value>
-    <comment>YouTube Music and Spotify in one fast player, on all your devices.</comment>
   </data>
   <data name="T_FA8FFE2F" xml:space="preserve">
     <value>Twój hub pokazuje ten sam certyfikat. Parowanie sprawdza go za Ciebie.</value>
@@ -11359,10 +9675,6 @@
   <data name="T_FB9D71F2" xml:space="preserve">
     <value>Gdy kolejka się skończy, odtwarzaj dalej podobną muzykę.</value>
     <comment>When the queue ends, keep playing similar music.</comment>
-  </data>
-  <data name="T_FBAAB325" xml:space="preserve">
-    <value>Zaloguj się na Macu na to samo konto, a pojawi się tutaj.</value>
-    <comment>Sign in on your Mac with the same account and it shows up here.</comment>
   </data>
   <data name="T_FBAE3374" xml:space="preserve">
     <value>Przygotowywanie</value>
@@ -11424,10 +9736,6 @@
     <value>niepolubione</value>
     <comment>not liked</comment>
   </data>
-  <data name="T_FCFA8CF4" xml:space="preserve">
-    <value>Kontynuuj z Apple</value>
-    <comment>Continue with Apple</comment>
-  </data>
   <data name="T_FD15B0BA" xml:space="preserve">
     <value>Połącz z iPhonem</value>
     <comment>Connect to your iPhone</comment>
@@ -11452,21 +9760,9 @@
     <value>Odtwórz pobrane utwory losowo</value>
     <comment>Play your downloads shuffled</comment>
   </data>
-  <data name="T_FDA31335" xml:space="preserve">
-    <value>Zezwolić urządzeniu {0}?</value>
-    <comment>Allow {0}?</comment>
-  </data>
-  <data name="T_FDC9E45A" xml:space="preserve">
-    <value>Zwykłe http:// nie działa przez Tailscale. Użyj adresu https:// serwera z Tailscale Serve, np. https://my-server.your-tailnet.ts.net.</value>
-    <comment>Plain http:// doesn't work over Tailscale. Use the server's https:// address from Tailscale Serve, for example https://my-server.your-tailnet.ts.net.</comment>
-  </data>
   <data name="T_FDDA4CF7" xml:space="preserve">
     <value>Podgląd</value>
     <comment>Preview</comment>
-  </data>
-  <data name="T_FE22437C" xml:space="preserve">
-    <value>Ten kod wygasł. Wyślij nowy kod.</value>
-    <comment>That code has expired. Send a new code.</comment>
   </data>
   <data name="T_FE2E59F1" xml:space="preserve">
     <value>Urządzenie Connect</value>
@@ -11484,10 +9780,6 @@
     <value>1. Na developer.spotify.com/dashboard utwórz aplikację (dowolna nazwa) z Web API.</value>
     <comment>1. At developer.spotify.com/dashboard, create an app (any name) with the Web API.</comment>
   </data>
-  <data name="T_FEE576BE" xml:space="preserve">
-    <value>ten iPhone</value>
-    <comment>this iPhone</comment>
-  </data>
   <data name="T_FEFE3EB9" xml:space="preserve">
     <value>Nowości</value>
     <comment>New Releases</comment>
@@ -11495,10 +9787,6 @@
   <data name="T_FF11AEA1" xml:space="preserve">
     <value>Na Stream Decku dodaj „Otwórz” lub „Strona internetowa” i wklej link z nazwą playlisty (spacja to %20).</value>
     <comment>On a Stream Deck, add “Open” or “Website” and paste the link with your playlist's name (a space is %20).</comment>
-  </data>
-  <data name="T_FF1FFA09" xml:space="preserve">
-    <value>Nadal gra na {0}.</value>
-    <comment>It's still playing on {0}.</comment>
   </data>
   <data name="T_FF43A4F4" xml:space="preserve">
     <value>Niedostępny na SoundCloud w Twoim kraju, nigdzie indziej nie znaleziono kopii.</value>
@@ -11511,10 +9799,6 @@
   <data name="T_FF48A97B" xml:space="preserve">
     <value>Po zamknięciu okna {0} gra dalej w obszarze powiadomień. Zamkniesz go z menu ikony w zasobniku.</value>
     <comment>Closing the window keeps {0} playing in the notification area. Quit from the tray icon's menu.</comment>
-  </data>
-  <data name="T_FF9252C5" xml:space="preserve">
-    <value>Udostępnianie logowań jest włączone</value>
-    <comment>Sign-in sharing is on</comment>
   </data>
   <data name="T_FFAD077B" xml:space="preserve">
     <value>Połączono z {0}.</value>
