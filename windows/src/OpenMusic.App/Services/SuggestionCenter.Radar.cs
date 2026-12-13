@@ -7,8 +7,8 @@ namespace OpenMusic.App.Services;
 
 /// <summary>
 /// Release Radar: new albums and singles of the artists the listener hears and follows. At most
-/// <see cref="ReleaseRadar.PerDay"/> artists a day, one at a time with a pause between them; YouTube is left alone for the
-/// day once it asks for a check. Kept in release-radar.json, on this device only.
+/// <see cref="ReleaseRadar.PerDay"/> artists a day, one at a time with a pause between them and only while
+/// <see cref="OwnAccord"/> lets it; YouTube is left alone for the day once it asks for a check. Kept in release-radar.json, on this device only.
 /// </summary>
 public sealed partial class SuggestionCenter
 {
@@ -43,9 +43,10 @@ public sealed partial class SuggestionCenter
 
     private async Task LookForReleasesAsync()
     {
-        if (_looking || !S.Settings.Values.ReleaseRadar) return;
+        // Not in a Private Session either: what was found waits untold until it is over.
+        if (_looking || !S.Settings.Values.ReleaseRadar || S.IsPrivateNow) return;
         TellReleases();
-        if (!DownloadCenter.Shared.IsOnline || _radar.IsDone(Today)) return;
+        if (_radar.IsDone(Today) || !OwnAccord.MayLoad(NewDay)) return;
         _looking = true;
         var found = 0;
         try
@@ -54,8 +55,7 @@ public sealed partial class SuggestionCenter
             var artists = await ArtistsAsync();
             foreach (var artist in _radar.Due(artists, Today))
             {
-                if (GameMode.HoldsBack(NewDay)) break;
-                if (!S.Settings.Values.ReleaseRadar || !DownloadCenter.Shared.IsOnline) break;
+                if (!S.Settings.Values.ReleaseRadar || !OwnAccord.MayLoad(NewDay)) break;
                 var day = Today;
                 var youTube = artist.Provider == ProviderId.YouTubeMusic;
                 if (youTube && YouTubeBotCheck.IsPaused) _radar.StopYouTube(day);
@@ -76,7 +76,7 @@ public sealed partial class SuggestionCenter
                 if (found > 0) RadarChanged?.Invoke();
                 await Task.Delay(S.Mock is not null ? TimeSpan.Zero : BetweenArtists + TimeSpan.FromSeconds(Random.Shared.Next(0, 15)));
             }
-            if (DownloadCenter.Shared.IsOnline && _radar.Due(artists, Today).Count == 0)
+            if (DownloadCenter.Shared.IsOnline && _followed?.Day == Today && _radar.Due(artists, Today).Count == 0)
             {
                 _radar.Finish(Today);
                 SaveRadar();
@@ -122,11 +122,18 @@ public sealed partial class SuggestionCenter
     private async Task<List<ReleaseRadar.Artist>> ArtistsAsync()
     {
         var plays = S.PlayImports.IsEmpty ? [.. S.PlayLog.Plays] : (await S.PlayImports.JoinedAsync()).Plays;
+        var isWhole = true;
         if (_followed is not { } known || known.Day != Today)
         {
             var followed = new List<ReleaseRadar.Artist>();
             foreach (var service in ServiceSets.Library)
             {
+                // YouTube asked for a check: left alone, also with this. The list isn't the day's then.
+                if (service.Id == ProviderId.YouTubeMusic && YouTubeBotCheck.IsPaused)
+                {
+                    isWhole = false;
+                    continue;
+                }
                 try
                 {
                     followed.AddRange(await ViewModels.LibraryViewModel.FollowedAsync(service, Today));
@@ -136,12 +143,13 @@ public sealed partial class SuggestionCenter
                     Log.Info($"release radar: no followed artists from {service.Id.RawValue()}: {Log.Redact(e.Message)}");
                 }
             }
-            _followed = known = (Today, followed);
+            known = (Today, followed);
+            if (isWhole) _followed = known;
         }
         var usable = PlayingServices();
         var blocks = Blocks;
         var artists = await Task.Run(() => ReleaseRadar.Artists(plays, known.Artists, DateTimeOffset.UtcNow, blocks));
-        _radar.ForgetOthers(artists);
+        if (isWhole) _radar.ForgetOthers(artists);
         return [.. artists.Where(a => usable.Contains(a.Provider))];
     }
 
@@ -149,6 +157,7 @@ public sealed partial class SuggestionCenter
     /// next start. Never while a game runs.</summary>
     private void TellReleases()
     {
+        if (S.IsPrivateNow) return;
         if (_radar.HasUntold && !S.Settings.Values.ReleaseNotices)
         {
             _radar.KeepQuiet();

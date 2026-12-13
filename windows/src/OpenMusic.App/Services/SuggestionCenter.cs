@@ -36,6 +36,10 @@ public sealed partial class SuggestionCenter
 
     private AppServices S => _services;
 
+    /// <summary>The Songless playlists the listener fills. What a smart playlist found is no choice of theirs: a song in one
+    /// can still be a find, and isn't known better for it.</summary>
+    private IEnumerable<Mix> OwnPlaylists => S.Mixes.All.Where(m => !S.Smart.IsSmart(m.Id));
+
     private void OnUI(Action run)
     {
         if (S.Dispatcher.HasThreadAccess) run();

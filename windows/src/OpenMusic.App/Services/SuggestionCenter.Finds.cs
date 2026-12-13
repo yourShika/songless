@@ -40,7 +40,7 @@ public sealed partial class SuggestionCenter
         if (!IsFind()) return;
         // Another service's copy in a playlist: the titles of all of them are too much work for the UI thread. The listener
         // may have liked or blocked the song meanwhile.
-        var lists = S.Mixes.All.Select(m => m.Tracks).ToList();
+        var lists = OwnPlaylists.Select(m => m.Tracks).ToList();
         if (await Task.Run(() => lists.Any(songs => songs.Any(t => ShuffleDiscovery.Key(t) == key))) || !IsFind()) return;
         _found.Set(track.Id, new FindRecord { Track = track, At = Now });
 
@@ -50,7 +50,7 @@ public sealed partial class SuggestionCenter
             return Finds.IsFind(suggested: true, new Finds.Known(
                 IsListed: _found.Contains(track.Id) || _foundKeys.Contains(key),
                 IsLiked: LikedSongs.IsLiked(track),
-                IsInPlaylist: S.Mixes.All.Any(m => m.Tracks.Any(t => t.Id == track.Id)),
+                IsInPlaylist: OwnPlaylists.Any(m => m.Tracks.Any(t => t.Id == track.Id)),
                 IsBlocked: Blocks.Blocks(entry.Track)));
         }
     }

@@ -12,6 +12,24 @@ public class SmartLibraryTests
 
     private static PlayLog.Play Play(Track track, long at) => new() { Track = track, At = DateTimeOffset.FromUnixTimeSeconds(at), Seconds = 60 };
 
+    /// <summary>The file is older than what another device wrote since, or has no time at all: the PC it is restored on
+    /// fills these playlists, and the next background look may.</summary>
+    [Fact]
+    public void ARestoredBackupsPlaylistsAreFilledHere()
+    {
+        const long now = 1_800_000_000_000;
+        var rules = new SmartRules { Rules = [new SmartRule { Kind = "downloaded" }], Filled = now - 5 * 86_400_000L };
+        var mine = new Dictionary<string, long> { ["old"] = 7, ["mix:a"] = now - 9 * 86_400_000L };
+        Assert.True(SmartLibrary.IsFilledElsewhere(rules, mine["mix:a"], now));
+        var write = SmartLibrary.TakeOver([("mix:a", rules), ("mix:b", rules with { Filled = null })], mine, now);
+        Assert.False(SmartLibrary.IsFilledElsewhere(rules, mine["mix:a"], now));
+        Assert.True(SmartLibrary.Writes(rules, ["x"], [], SmartLibrary.Liked.Whole, mine["mix:a"], SmartLibrary.Look.Background, now));
+        var (id, undated) = Assert.Single(write);
+        Assert.Equal(("mix:b", (long?)now), (id, undated.Filled));
+        Assert.True(SmartLibrary.IsKeeper(undated, mine["mix:b"]));
+        Assert.Equal(7, mine["old"]);
+    }
+
     [Fact]
     public void TheFirstLookIsNoNews()
     {

@@ -974,7 +974,12 @@
     "Chinese (Simplified)": "Chinesisch (vereinfacht)",
     "Chinese (Traditional)": "Chinesisch (traditionell)",
     "At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.": "Zu Hause kommt ein Song, der auf einem anderen Gerät schon heruntergeladen ist, von dort statt aus dem Internet, und deine anderen Geräte können die Downloads dieses PCs bekommen.",
-    "The Canvas couldn't be saved. Try again.": "Canvas konnte nicht gespeichert werden. Versuch es noch einmal."
+    "The Canvas couldn't be saved. Try again.": "Canvas konnte nicht gespeichert werden. Versuch es noch einmal.",
+    "Starting…": "Wird gestartet …",
+    "Loading…": "Wird geladen …",
+    "{0} Mini Player": "{0} Miniplayer",
+    "Today's mix waits while Energy Saver is on. Open Your Mix to make it now.": "Der heutige Mix wartet, solange der Energiesparmodus an ist. Öffne „Dein Mix“, um ihn jetzt zu machen.",
+    "Today's mix waits until the game is over.": "Der heutige Mix wartet, bis das Spiel vorbei ist."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1952,6 +1957,11 @@
     "Chinese (Simplified)": "chiński (uproszczony)",
     "Chinese (Traditional)": "chiński (tradycyjny)",
     "At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.": "W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym komputerze.",
-    "The Canvas couldn't be saved. Try again.": "Nie udało się zapisać Canvas. Spróbuj ponownie."
+    "The Canvas couldn't be saved. Try again.": "Nie udało się zapisać Canvas. Spróbuj ponownie.",
+    "Starting…": "Uruchamianie…",
+    "Loading…": "Wczytywanie…",
+    "{0} Mini Player": "{0} Miniodtwarzacz",
+    "Today's mix waits while Energy Saver is on. Open Your Mix to make it now.": "Dzisiejszy miks czeka, dopóki włączone jest oszczędzanie energii. Otwórz „Twój miks”, aby powstał teraz.",
+    "Today's mix waits until the game is over.": "Dzisiejszy miks czeka, aż gra się skończy."
   }
 }

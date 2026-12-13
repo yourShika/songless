@@ -78,13 +78,13 @@ public sealed partial class SettingsPage : Page
         yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = Names("YouTube Music", "Spotify", "SoundCloud") };
         yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = Names("Flow", "Spotify Songs", "SoundCloud Previews", "Play On", "When Someone Speaks") };
         yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
-        yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()); // win-eq
-        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = Names("Clean Up Song Titles") };
-        yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary());
-        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = Names("Keep Downloaded") };
-        yield return new("devices", "", T("Devices & Hub"), DevicesSummary()) { Also = Names("Run the Hub on This PC", "Locking This PC") };
+        yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()) { Also = Names("Same Equalizer on All Devices") }; // win-eq
+        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = Names("Clean Up Song Titles", "Sound Picture") };
+        yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary()) { Also = Names("Notify About New Releases", "Not Suggested") };
+        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = Names("Keep Downloaded", "Smart Downloads") };
+        yield return new("devices", "", T("Devices & Hub"), DevicesSummary()) { Also = Names("Run the Hub on This PC", "Locking This PC", "Get Downloads From Your Devices") };
         yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
-        yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows")) { Also = Names("Theme", "Color Scheme", "Accent Color", "Lyrics Size", "Lyrics Alignment", "Cover in Full-Screen Lyrics") };
+        yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows")) { Also = Names("Theme", "Color Scheme", "Accent Color", "Lyrics Size", "Lyrics Alignment", "Cover in Full-Screen Lyrics", "Translate Lyrics", "Translate into", "Keep Lyrics on This PC") };
         yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));
         yield return new("shortcuts", "\uE71B", T("Shortcuts & Links"), T("songless:// links for desktop shortcuts, hotkeys and the Stream Deck")) { Also = Names("Recipes") };
         yield return new("streamdeck", "\uE93E", T("Stream Deck & OBS"), LocalInterfaceSummary()) { Also = Names("Overlay for OBS", "Files for OBS") };
@@ -524,6 +524,7 @@ public sealed partial class SettingsPage : Page
         S.Player.MergeHistory(backup.History);
         var plays = S.PlayLog.Restore(backup.Plays);
         var shared = S.SharedRecords.Restore(backup.Shared);
+        if (backup.Shared.TryGetValue(SmartRules.Shared.Name, out var rules)) S.Smart.TakeOver(rules.Keys);
         S.SharedRecords.Flush();
         _ = RestoreImportsAsync(backup.PlayImports);
         var languageChanged = ApplyBackupSettings(backup.Settings);

@@ -15,7 +15,7 @@ public static partial class MediaMenus
         var center = DownloadCenter.Shared;
         if (center.IsKept(collection))
             yield return Item(T("Stop Keeping Downloaded"), KeepGlyph, "MenuStopKeeping", () => center.StopKeeping(collection));
-        else
+        else if (center.CanStayDownloaded(collection))
             yield return Item(T("Keep Downloaded"), KeepGlyph, "MenuKeepDownloaded", async () =>
             {
                 if (await load() is { } tracks) center.Keep(collection, tracks);

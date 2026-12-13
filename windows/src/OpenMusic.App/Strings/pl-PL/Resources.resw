@@ -580,6 +580,10 @@
     <value>Może to inne nagranie</value>
     <comment>May be another recording</comment>
   </data>
+  <data name="T_0CEA7E19" xml:space="preserve">
+    <value>{0} Miniodtwarzacz</value>
+    <comment>{0} Mini Player</comment>
+  </data>
   <data name="T_0D30AD68" xml:space="preserve">
     <value>Twoje konto służy do biblioteki, polubień i playlist. Utwory grają i bez niego, więc logowanie nie omija ograniczeń wiekowych ani prośby YouTube o potwierdzenie, że nie jesteś botem.</value>
     <comment>Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot.</comment>
@@ -1027,6 +1031,10 @@
   <data name="T_1554E1DE" xml:space="preserve">
     <value>Playlista jest tylko w swoim serwisie. „Przenieś playlistę” tworzy kopię w innym.</value>
     <comment>A playlist is only on its own service. Convert Playlist makes a copy on another one.</comment>
+  </data>
+  <data name="T_15563735" xml:space="preserve">
+    <value>Dzisiejszy miks czeka na połączenie bez limitu danych. Otwórz „Twój miks”, aby powstał teraz.</value>
+    <comment>Today's mix waits for a connection without a data limit. Open Your Mix to make it now.</comment>
   </data>
   <data name="T_155EE43C" xml:space="preserve">
     <value>Rok</value>
@@ -3468,6 +3476,10 @@
     <value>Każdy utwór i wykonawca z listy może znów być w propozycjach, także na urządzeniach połączonych z tym samym hubem.</value>
     <comment>Every song and artist on the list can be suggested again, also on the devices that share a hub with this one.</comment>
   </data>
+  <data name="T_4A264FFA" xml:space="preserve">
+    <value>Dzisiejszy miks czeka, dopóki włączone jest oszczędzanie energii. Otwórz „Twój miks”, aby powstał teraz.</value>
+    <comment>Today's mix waits while Energy Saver is on. Open Your Mix to make it now.</comment>
+  </data>
   <data name="T_4A3AEFCD" xml:space="preserve">
     <value>Wyloguj na wszystkich urządzeniach</value>
     <comment>Sign Out on All Devices</comment>
@@ -4884,6 +4896,10 @@
     <value>Flow (automatycznie)</value>
     <comment>Flow (Automatic)</comment>
   </data>
+  <data name="T_694DB8D1" xml:space="preserve">
+    <value>Dzisiejszy miks czeka, aż gra się skończy.</value>
+    <comment>Today's mix waits until the game is over.</comment>
+  </data>
   <data name="T_6964BB19" xml:space="preserve">
     <value>Pobierz</value>
     <comment>Download</comment>
@@ -5347,6 +5363,10 @@
   <data name="T_73301BA2" xml:space="preserve">
     <value>Ten komputer przestanie pokazywać i sterować innymi urządzeniami. Aby znów użyć huba, sparuj z nowym kodem.</value>
     <comment>This PC stops showing and controlling your other devices. To use the hub again, pair with a new code.</comment>
+  </data>
+  <data name="T_73727CEF" xml:space="preserve">
+    <value>Uruchamianie…</value>
+    <comment>Starting…</comment>
   </data>
   <data name="T_73770AED" xml:space="preserve">
     <value>SoundCloud streamuje tylko w formacie, do którego filtr nie ma dostępu. Pobierz utwór, żeby go użyć.</value>
@@ -8976,6 +8996,10 @@
     <value>Połącz z Discordem</value>
     <comment>Connect Discord</comment>
   </data>
+  <data name="T_C4E2F181" xml:space="preserve">
+    <value>Wczytywanie…</value>
+    <comment>Loading…</comment>
+  </data>
   <data name="T_C4FA4E07" xml:space="preserve">
     <value>Wyłącz Canvas dla wszystkich utworów</value>
     <comment>Turn Off Canvas for All Songs</comment>
@@ -10083,6 +10107,10 @@
   <data name="T_DC621FF4" xml:space="preserve">
     <value>Dwie godziny pobranych utworów, codziennie w nowej kolejności</value>
     <comment>Two hours of downloaded songs, mixed up anew each day</comment>
+  </data>
+  <data name="T_DC6909F2" xml:space="preserve">
+    <value>Z innego dnia.</value>
+    <comment>From another day.</comment>
   </data>
   <data name="T_DC7A7AF3" xml:space="preserve">
     <value>Pobierz aktualizację</value>
@@ -11511,6 +11539,10 @@
   <data name="T_FF48A97B" xml:space="preserve">
     <value>Po zamknięciu okna {0} gra dalej w obszarze powiadomień. Zamkniesz go z menu ikony w zasobniku.</value>
     <comment>Closing the window keeps {0} playing in the notification area. Quit from the tray icon's menu.</comment>
+  </data>
+  <data name="T_FF6EBEB1" xml:space="preserve">
+    <value>Jej utwory zapisuje inteligentne pobieranie: jeden co kilka minut, do ustawionego limitu.</value>
+    <comment>Its songs are saved as smart downloads: one every few minutes, up to their limit.</comment>
   </data>
   <data name="T_FF9252C5" xml:space="preserve">
     <value>Udostępnianie logowań jest włączone</value>

@@ -195,16 +195,28 @@ public sealed partial class HomeSuggestions : StackPanel
         var text = fresh switch { 0 => songs + ".", 1 => F("{0}, one of them new to you.", songs), _ => F("{0}, {1} of them new to you.", songs, fresh) };
         var artists = mix.Tracks.Where(t => !mix.IsNew(t) && t.Artists.Count > 0).Select(t => t.Artists[0].Name).Distinct().Take(3).ToList();
         if (artists.Count == 3) text += " " + F("With {0}, {1} and {2}.", artists[0], artists[1], artists[2]);
-        if (!mix.IsToday) text = T("From another day. Today's comes when you're online.") + " " + text;
-        return text;
+        if (mix.IsToday) return text;
+        return (OwnAccord.Held is null or OwnAccord.Hold.Offline || !S.Settings.Values.DailyMix ? T("From another day. Today's comes when you're online.")
+            : T("From another day.") + " " + WaitText()) + " " + text;
     }
 
     internal static string NoMixText() =>
         !S.Settings.Values.DailyMix ? T("Your Mix is switched off in Settings › Suggestions.")
         : S.Suggestions.IsMakingMix ? T("Today's mix is being put together…")
         : S.Suggestions.KnowsTooLittle ? T("Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.")
-        : S.Private.IsOn ? T("No mix is made while Private Session is on.")
-        : DownloadCenter.Shared.IsOnline ? T("Today's mix comes in a moment.") : T("Today's mix comes when you're online.");
+        : WaitText();
+
+    /// <summary>What today's mix waits for.</summary>
+    private static string WaitText() =>
+        OwnAccord.Held switch
+        {
+            OwnAccord.Hold.Private => T("No mix is made while Private Session is on."),
+            OwnAccord.Hold.Offline => T("Today's mix comes when you're online."),
+            OwnAccord.Hold.Metered => T("Today's mix waits for a connection without a data limit. Open Your Mix to make it now."),
+            OwnAccord.Hold.EnergySaver => T("Today's mix waits while Energy Saver is on. Open Your Mix to make it now."),
+            OwnAccord.Hold.Game => T("Today's mix waits until the game is over."),
+            _ => T("Today's mix comes in a moment."),
+        };
 
     private static FrameworkElement Mosaic(IReadOnlyList<Track> songs) =>
         PageParts.MixCover(new OpenMusic.Core.Library.Mix { Id = Guid.Empty, Title = "", Tracks = [.. songs] }, 104);
