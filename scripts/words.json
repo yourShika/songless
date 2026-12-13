@@ -1,0 +1,47 @@
+{
+  "about": "One word for one thing, the same in both apps. check-strings.py reads this list: 'not' are patterns (Python, capitals don't matter) that no translation may contain, 'pages' the fixed names of pages and buttons other texts point to. 'allowed' lists, for a language, the keys (the English text, with %@ and %lld as in Localizable.strings) whose translation may contain such a word, each with the reason. Names of other companies' things (Apple-ID, Spotify's own words) stay as they are there.",
+  "enforced": false,
+  "words": {
+    "de": [
+      {"use": "Song", "not": ["\\btiteln?\\b", "\\btitels\\b", "\\blied(er|ern|es|s)?\\b", "\\btracks?\\b"], "note": "Titel only for the name of something (a title field, a window's title)"},
+      {"use": "Songtext", "not": ["liedtext", "\\blyrics\\b"]},
+      {"use": "Warteschlange", "not": ["warteliste"]},
+      {"use": "Konto, Konten", "not": ["\\baccounts?\\b"]},
+      {"use": "Lieblingssongs", "not": ["lieblingstitel", "lieblingslied"]},
+      {"use": "Mediathek", "not": ["\\bbibliothek"]},
+      {"use": "Künstler", "not": ["\\binterpret"]},
+      {"use": "Playlist", "not": ["wiedergabelisten?\\b"]}
+    ],
+    "pl": [
+      {"use": "utwór", "not": ["\\bpiosen", "\\bkawałk", "\\bkawałek", "\\bnagrani"]},
+      {"use": "tekst, tekst utworu", "not": ["\\bliryk", "\\bsłowa (utworu|piosenki)"]},
+      {"use": "kolejka", "not": ["list\\w* oczekując"]},
+      {"use": "konto", "not": ["\\baccount"]},
+      {"use": "polubione utwory", "not": ["\\bulubion"]},
+      {"use": "biblioteka", "not": ["\\bmediatek"]},
+      {"use": "wykonawca", "not": ["\\bartyst"]},
+      {"use": "playlista", "not": ["list\\w* odtwarzania"]},
+      {"use": "words without a gender for the listener (Odtworzono, not Odtworzyłeś)", "not": ["\\w(łeś|łaś|łbyś|łabyś)\\b"]}
+    ],
+    "en": [
+      {"use": "song", "not": ["\\btracks?\\b"]},
+      {"use": "sign in, sign out", "not": ["\\blog(ged|ging)? ?(in|out)\\b"]},
+      {"use": "Playing Next", "not": ["\\bup next\\b"]},
+      {"use": "Liked Songs", "not": ["\\bfavou?rite songs?\\b"]}
+    ]
+  },
+  "pages": {
+    "Transitions": {"de": "Übergänge", "pl": "Przejścia"},
+    "Crossfade": {"de": "Überblenden", "pl": "Płynne przejście"},
+    "Devices & Hub": {"de": "Geräte & Hub", "pl": "Urządzenia i hub"},
+    "Playing Next": {"de": "Als Nächstes", "pl": "Następne"},
+    "Liked Songs": {"de": "Lieblingssongs", "pl": "Polubione utwory"},
+    "Library": {"de": "Mediathek", "pl": "Biblioteka"},
+    "Lyrics": {"de": "Songtext", "pl": "Tekst"}
+  },
+  "allowed": {
+    "de": {},
+    "pl": {},
+    "en": {}
+  }
+}
