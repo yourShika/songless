@@ -67,6 +67,17 @@ public sealed partial class MixPage
         Grid.SetColumn(edit, 1);
         row.Children.Add(edit);
         text.Children.Add(row);
+        if (App.Services.Smart.IsFilledElsewhere(mix.Id))
+        {
+            var elsewhere = new Controls.FlowPanel { Spacing = 4 };
+            elsewhere.Children.Add(new TextBlock
+            {
+                Text = Strings.T("Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device."),
+                Style = Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap,
+            });
+            elsewhere.Children.Add(Link(Strings.T("Fill on This Device"), "MixFillHere", () => _ = App.Services.Smart.FillHereAsync(mix.Id)));
+            text.Children.Add(elsewhere);
+        }
         if (mix.Tracks.Count == 0) text.Children.Add(Secondary(Strings.T("No song fits the rules right now. The playlist fills itself as soon as one does.")));
     }
 }

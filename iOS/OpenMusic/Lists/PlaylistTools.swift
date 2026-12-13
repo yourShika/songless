@@ -45,6 +45,13 @@ struct SmartStatus: View {
                         .buttonStyle(.borderless)
                         .font(.subheadline.weight(.semibold))
                         .frame(minHeight: 44)
+                    if model.lists.smart.isFilledElsewhere(mix.id) {
+                        Text("Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device.")
+                        Button("Fill on This Device") { Task { await model.lists.smart.fillHere(mix.id) } }
+                            .buttonStyle(.borderless)
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                    }
                 } else {
                     Text("A newer version of Songless fills this playlist. Here it keeps the songs last found.")
                 }
@@ -130,7 +137,7 @@ struct FlowOrderView: View {
                 Section {
                     Toggle("Keep the First Song", isOn: $keepsStart)
                 } footer: {
-                    Text("Songs whose tempo, key and energy go together stand next to each other, as far as Songless knows them.")
+                    Text("Songs whose tempo and energy go together stand next to each other, as far as Songless knows them.")
                 }
                 if let arranged {
                     summary(arranged.result)

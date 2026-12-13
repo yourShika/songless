@@ -36,9 +36,12 @@ public sealed record PlaylistLink
     /// <summary>What the service calls that version of the playlist, when it says: the same one needs no second look.</summary>
     [JsonConverter(typeof(TextOrNull))] public string? Version { get; init; }
     /// <summary>The songs that were there then. What isn't among them and is in the playlist is the listener's own.</summary>
-    public IReadOnlyList<string>? Songs { get; init; }
+    [JsonConverter(typeof(IdsOrNull))] public IReadOnlyList<string>? Songs { get; init; }
+    /// <summary>Songs that were there too, but the playlist here had them already when they appeared there: they stay the
+    /// listener's own, and are never asked about nor removed.</summary>
+    [JsonConverter(typeof(IdsOrNull))] public IReadOnlyList<string>? Own { get; init; }
     /// <summary>Songs that are no longer there and wait for the listener's choice.</summary>
-    public IReadOnlyList<string>? Gone { get; init; }
+    [JsonConverter(typeof(IdsOrNull))] public IReadOnlyList<string>? Gone { get; init; }
 
     /// <summary>The collection; its ids are the playlists'. Each holds the ids of all its songs.</summary>
     [JsonIgnore] public static SharedSpec<PlaylistLink> Shared { get; } = new("link", PlaylistRecordsJson.Default.PlaylistLink, Cap: 200, WhenFull.Refuse);
@@ -53,10 +56,15 @@ public sealed record PlaylistLink
     public const long OpenedAgain = 30 * 60_000;
     public const long DailyAgain = 24 * 3_600_000;
 
-    /// <summary>Whether it is time to look (Unix ms). A <see cref="Checked"/> in the future (a clock that was wrong) counts
-    /// as long ago.</summary>
-    public bool IsDue(long now, bool opened) =>
-        (opened || Daily == true) && (Checked is not { } last || last > now || now - last >= (opened ? OpenedAgain : DailyAgain));
+    /// <summary>Whether it is time to look (Unix ms). A time in the future (a clock that was wrong) counts as long
+    /// ago.</summary>
+    /// <param name="tried">When this device last looked by itself, with or without success: once a day is once a
+    /// day.</param>
+    public bool IsDue(long now, bool opened, long? tried = null)
+    {
+        return opened ? IsOver(Checked, OpenedAgain) : Daily == true && IsOver(Checked, DailyAgain) && IsOver(tried, DailyAgain);
+        bool IsOver(long? last, long after) => last is not { } at || at > now || now - at >= after;
+    }
 
     /// <summary>What looking found.</summary>
     /// <param name="Add">New there: they come in at the end, in their order.</param>
@@ -76,27 +84,45 @@ public sealed record PlaylistLink
         var songs = there.Where(t => !t.IsNameOnly).DistinctBy(t => t.Id).ToList();
         var ids = songs.Select(t => t.Id).ToList();
         var last = Songs ?? [];
-        var known = last.ToHashSet(StringComparer.Ordinal);
+        var wasOwn = (Own ?? []).ToHashSet(StringComparer.Ordinal);
+        var known = last.Concat(wasOwn).ToHashSet(StringComparer.Ordinal);
         var mine = here.ToHashSet(StringComparer.Ordinal);
         var current = ids.ToHashSet(StringComparer.Ordinal);
         // A playlist that is empty all of a sudden was made private, or the service said nothing: no reason to lose songs.
         isWhole = isWhole && !(ids.Count == 0 && known.Count > 0);
         var add = songs.Where(t => !known.Contains(t.Id) && !mine.Contains(t.Id)).ToList();
+        // One that waited and is back came from there.
+        var asked = (Gone ?? []).ToHashSet(StringComparer.Ordinal);
+        bool IsOwn(string id) => wasOwn.Contains(id) || !known.Contains(id) && mine.Contains(id) && !asked.Contains(id);
         if (!isWhole)
-            return new Change(add, [], this with { Checked = now, Version = null, Songs = [.. last.Concat(ids.Where(id => !known.Contains(id))).Take(MostSongs)] });
+        {
+            List<string> all = [.. last.Concat(wasOwn).Concat(ids.Where(id => !known.Contains(id))).Take(MostSongs)];
+            return new Change(add, [], this with { Checked = now, Version = null, Songs = [.. all.Where(id => !IsOwn(id))], Own = OrNull(all.Where(IsOwn)) });
+        }
         var waiting = (Gone ?? []).Where(id => mine.Contains(id) && !current.Contains(id)).ToList();
         List<string> gone = [.. waiting, .. last.Where(id => mine.Contains(id) && !current.Contains(id) && !waiting.Contains(id))];
+        var kept = ids.Take(MostSongs).ToList();
         return new Change(add, Removal == LinkRemoval.Remove ? gone : [], this with
         {
-            Checked = now, Version = version, Songs = [.. ids.Take(MostSongs)], Gone = Removal == LinkRemoval.Ask && gone.Count > 0 ? gone : null,
+            Checked = now, Version = version, Songs = [.. kept.Where(id => !IsOwn(id))], Own = OrNull(kept.Where(IsOwn)), Gone = Removal == LinkRemoval.Ask ? OrNull(gone) : null,
         });
+    }
+
+    private static IReadOnlyList<string>? OrNull(IEnumerable<string> ids) => ids.ToList() is { Count: > 0 } list ? list : null;
+
+    /// <summary>The listener's choice for songs that are removed there. "Remove" also takes the ones that were
+    /// waiting, "keep" lets them stay.</summary>
+    /// <returns>The link, and the songs to take out now.</returns>
+    public (PlaylistLink Link, IReadOnlyList<string> Remove) With(LinkRemoval removal)
+    {
+        var next = this with { Removed = NameOf(removal) };
+        return removal == LinkRemoval.Ask ? (next, []) : (next with { Gone = null }, removal == LinkRemoval.Remove ? Gone ?? [] : []);
     }
 
     /// <summary>The listener chose for songs that are no longer there (kept or removed): they aren't asked about
     /// again.</summary>
     public PlaylistLink Settle(IEnumerable<string> ids)
     {
-        var left = (Gone ?? []).Except(ids).ToList();
-        return this with { Gone = left.Count == 0 ? null : left };
+        return this with { Gone = OrNull((Gone ?? []).Except(ids)) };
     }
 }

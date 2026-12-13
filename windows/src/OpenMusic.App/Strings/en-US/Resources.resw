@@ -508,10 +508,6 @@
     <value>End Here</value>
     <comment>End Here</comment>
   </data>
-  <data name="T_101A50A1" xml:space="preserve">
-    <value>The service no longer has these songs, or a download failed.</value>
-    <comment>The service no longer has these songs, or a download failed.</comment>
-  </data>
   <data name="T_10389B0A" xml:space="preserve">
     <value>Add Songs</value>
     <comment>Add Songs</comment>
@@ -1204,6 +1200,10 @@
     <value>No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.</value>
     <comment>No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.</comment>
   </data>
+  <data name="T_2886B93F" xml:space="preserve">
+    <value>Fill on This Device</value>
+    <comment>Fill on This Device</comment>
+  </data>
   <data name="T_28A1EFFD" xml:space="preserve">
     <value>Not connected</value>
     <comment>Not connected</comment>
@@ -1591,10 +1591,6 @@
   <data name="T_34ECA435" xml:space="preserve">
     <value>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</value>
     <comment>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</comment>
-  </data>
-  <data name="T_34FA0594" xml:space="preserve">
-    <value>Songs whose tempo, key and energy go together stand next to each other, as far as Songless knows them.</value>
-    <comment>Songs whose tempo, key and energy go together stand next to each other, as far as Songless knows them.</comment>
   </data>
   <data name="T_34FEE8A4" xml:space="preserve">
     <value>When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.</value>
@@ -2755,6 +2751,10 @@
   <data name="T_62D0791F" xml:space="preserve">
     <value>The same automation with this link: Songless opens with the large cover and buttons.</value>
     <comment>The same automation with this link: Songless opens with the large cover and buttons.</comment>
+  </data>
+  <data name="T_6334AE23" xml:space="preserve">
+    <value>Songs whose tempo and energy go together stand next to each other, as far as Songless knows them.</value>
+    <comment>Songs whose tempo and energy go together stand next to each other, as far as Songless knows them.</comment>
   </data>
   <data name="T_63681C5C" xml:space="preserve">
     <value>Top Artists</value>
@@ -5028,6 +5028,10 @@
     <value>Background</value>
     <comment>Background</comment>
   </data>
+  <data name="T_BB07AFA7" xml:space="preserve">
+    <value>The service no longer has these songs, or has no audio for them.</value>
+    <comment>The service no longer has these songs, or has no audio for them.</comment>
+  </data>
   <data name="T_BB1369E9" xml:space="preserve">
     <value>Select None</value>
     <comment>Select None</comment>
@@ -5811,6 +5815,10 @@
   <data name="T_D93C0DE5" xml:space="preserve">
     <value>Sign out of {0} and sign in again to fix it.</value>
     <comment>Sign out of {0} and sign in again to fix it.</comment>
+  </data>
+  <data name="T_D94C09C6" xml:space="preserve">
+    <value>Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device.</value>
+    <comment>Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device.</comment>
   </data>
   <data name="T_D9885BAA" xml:space="preserve">
     <value>M3U8 Playlist</value>

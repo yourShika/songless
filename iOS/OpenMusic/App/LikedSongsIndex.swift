@@ -69,6 +69,12 @@ final class LikedSongsIndex {
         return service.complete
     }
 
+    /// When the whole list of each service that is signed out now was last read here.
+    var signedOut: [Date] { ProviderID.allCases.compactMap { accounts[$0] == nil ? index[$0]?.read : nil } }
+
+    /// Waits for the readings under way.
+    func settled() async { for walk in walks.values { _ = await walk.task.value } }
+
     /// Who is signed in now: only their songs count.
     func use(_ accounts: [ProviderID: String]) {
         guard accounts != self.accounts else { return }

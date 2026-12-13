@@ -143,7 +143,8 @@ final class DownloadCenter {
     var waiting: [Track] { jobs.map(\.track) }
     /// Songs asked for by hand that couldn't be downloaded, newest first, with why: Library › Downloads offers to
     /// try again. Liked songs aren't listed; they are tried again by themselves later.
-    private(set) var failures: [(track: Track, message: String)] = []
+    /// `isAboutSong`: the song itself was the reason (`isAboutSong(_:)`), not the connection or the space on the iPhone.
+    private(set) var failures: [(track: Track, message: String, isAboutSong: Bool)] = []
 
     @ObservationIgnored let store = DownloadStore.shared
     @ObservationIgnored var hooks: Hooks?
@@ -459,7 +460,7 @@ final class DownloadCenter {
                 diag("downloads", "plan for \(job.track.title): \(plan.label), \(plan.parts.count) part(s)"
                      + (job.source.map { " from \($0.provider.displayName) \($0.providerID)" } ?? ""))
             } catch {
-                if isCurrent(id, token) { fail(id, error.localizedDescription) }
+                if isCurrent(id, token) { fail(id, error.localizedDescription, isAboutSong: isAboutSong(error)) }
                 return
             }
             update(job)
@@ -615,7 +616,17 @@ final class DownloadCenter {
         pump()
     }
 
-    private func fail(_ id: String, _ message: String) {
+    /// Whether an error says the song can't be played: it is gone, or the service refuses it. Without a connection
+    /// nothing says so: no copy is found then either.
+    private func isAboutSong(_ error: any Error) -> Bool {
+        guard isOnline, let error = error as? ProviderError else { return false }
+        return switch error {
+        case .notFound, .unplayable: true
+        default: false
+        }
+    }
+
+    private func fail(_ id: String, _ message: String, isAboutSong: Bool = false) {
         guard let job = jobs.first(where: { $0.id == id }) else { running.remove(id); return }
         if message.localizedCaseInsensitiveContains("not a bot") {
             // Not this song's fault: it stays queued, and all downloads pause.
@@ -642,7 +653,7 @@ final class DownloadCenter {
         saveJobs()
         if !job.liked {
             failures.removeAll { $0.track.id == job.track.id }
-            failures.insert((job.track, message), at: 0)
+            failures.insert((job.track, message, isAboutSong), at: 0)
             hooks?.report(String(localized: "Couldn't download \(job.track.displayTitle): \(message)", bundle: .app))
         }
         pump()

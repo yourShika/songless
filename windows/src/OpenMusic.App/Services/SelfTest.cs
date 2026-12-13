@@ -339,7 +339,7 @@ public static class SelfTest
         if (list?.Items.OfType<ViewModels.TrackRow>().ToList() is { Count: > 0 } rows) App.Services.Player.Play(rows.Select(r => r.Track).ToList(), startAt: 0);
     }
 
-    private static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject
     {
         var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)

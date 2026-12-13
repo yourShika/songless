@@ -17,6 +17,9 @@ public sealed class PlaylistLinks
     private readonly SharedCollection<PlaylistLink> _links;
     private readonly Dictionary<Guid, Task<Outcome>> _looking = [];
     private readonly Dictionary<Guid, string> _errors = [];
+    private readonly string? _file;
+    /// <summary>When this PC last looked by itself, by playlist (Unix ms), also when that failed.</summary>
+    private readonly Dictionary<string, long> _tried;
     private DispatcherQueueTimer? _timer;
 
     /// <param name="Added">Songs that came in.</param>
@@ -24,9 +27,11 @@ public sealed class PlaylistLinks
     /// <param name="Gone">Songs that are no longer there and wait for a choice.</param>
     public sealed record Outcome(int Added = 0, int Removed = 0, int Gone = 0, string? Error = null);
 
-    internal PlaylistLinks(AppServices services)
+    internal PlaylistLinks(AppServices services, string? directory)
     {
         _services = services;
+        _file = directory is null ? null : Path.Combine(directory, "linked-checks.json");
+        _tried = SmallFile.Times(_file);
         _links = services.SharedRecords.Get(PlaylistLink.Shared);
         _links.Changed += _ => Changed?.Invoke();
     }
@@ -39,7 +44,8 @@ public sealed class PlaylistLinks
     public bool IsLooking(Guid id) => _looking.ContainsKey(id);
     /// <summary>Why the last look in this run failed.</summary>
     public string? ErrorOf(Guid id) => _errors.GetValueOrDefault(id);
-    public bool CanCreate => _links.Count < _links.Cap;
+    /// <summary>Makes room for another one when it has to.</summary>
+    public bool CanCreate => _services.Mixes.MakeRoom(_links);
 
     private bool Set(Guid id, PlaylistLink link, bool byHand) => _links.Set(SharedRecords.MixId(id), link, byHand).IsDone();
 
@@ -69,11 +75,30 @@ public sealed class PlaylistLinks
         return _services.Mixes.Get(mix.Id);
     }
 
-    /// <summary>The removal choice or the daily look changed.</summary>
-    public void SetOptions(Guid id, LinkRemoval removal, bool daily)
+    /// <summary>The removal choice or the daily look changed. Songs that were waiting for a choice have one with it: they go
+    /// at once, or stay. Returns how many went, and what undoes it.</summary>
+    public (int Removed, Action Undo) SetOptions(Guid id, LinkRemoval removal, bool daily)
     {
-        if (Get(id) is { } link)
-            Set(id, link with { Removed = PlaylistLink.NameOf(removal), Daily = daily ? true : null, Gone = removal == LinkRemoval.Keep ? null : link.Gone }, byHand: true);
+        if (Get(id) is not { } link) return (0, () => { });
+        var (next, remove) = link.With(removal);
+        var gone = TakeOut(id, remove);
+        Set(id, next with { Daily = daily ? true : null }, byHand: true);
+        return (gone.Count, () =>
+        {
+            if (Get(id) is { } now) Set(id, now with { Removed = link.Removed, Daily = link.Daily, Gone = link.Gone }, byHand: true);
+            gone.Undo();
+        });
+    }
+
+    /// <summary>Takes songs out, with an earlier version kept.</summary>
+    private (int Count, Action Undo) TakeOut(Guid id, IReadOnlyList<string> remove)
+    {
+        if (_services.Mixes.Get(id) is not { } mix) return (0, () => { });
+        var before = mix.Tracks;
+        var left = before.Where(t => !remove.Contains(t.Id)).ToList();
+        if (left.Count == before.Count) return (0, () => { });
+        _services.Mixes.SetTracks(id, left, keep: true);
+        return (before.Count - left.Count, () => _services.Mixes.SetTracks(id, before));
     }
 
     /// <summary>The playlist keeps its songs and no longer follows. Returns what undoes it.</summary>
@@ -89,14 +114,13 @@ public sealed class PlaylistLinks
     /// Returns what undoes it.</summary>
     public Action Settle(Guid id, IReadOnlyList<string> remove)
     {
-        if (Get(id) is not { Gone: { } gone } link || _services.Mixes.Get(id) is not { } mix) return () => { };
-        var before = mix.Tracks;
+        if (Get(id) is not { Gone: { } gone } link || _services.Mixes.Get(id) is null) return () => { };
         Set(id, link.Settle(gone), byHand: true);
-        if (remove.Count > 0) _services.Mixes.SetTracks(id, mix.Tracks.Where(t => !remove.Contains(t.Id)), keep: true);
+        var taken = TakeOut(id, remove);
         return () =>
         {
             if (Get(id) is { } now) Set(id, now with { Gone = link.Gone }, byHand: true);
-            if (remove.Count > 0) _services.Mixes.SetTracks(id, before);
+            taken.Undo();
         };
     }
 
@@ -203,10 +227,25 @@ public sealed class PlaylistLinks
     {
         foreach (var mix in _services.Mixes.All.ToList())
         {
-            if (Get(mix.Id) is not { } link || !link.IsDue(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), opened: false)) continue;
-            if (_services.Private.IsOn || !DownloadCenter.Shared.IsOnline || ServiceOf(link) is null || GameMode.HoldsBack(CheckAgain)) return;
-            if (link.Source.Provider == ProviderId.YouTubeMusic.RawValue() && YouTubeBotCheck.IsPaused) continue;
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var key = SharedRecords.MixId(mix.Id);
+            if (Get(mix.Id) is not { } link || !link.IsDue(now, opened: false, _tried.TryGetValue(key, out var tried) ? tried : null)) continue;
+            if (_services.Private.IsOn || !DownloadCenter.Shared.IsOnline || GameMode.HoldsBack(CheckAgain)) return;
+            // One service that is signed out doesn't keep the others' playlists waiting.
+            if (ServiceOf(link) is null || link.Source.Provider == ProviderId.YouTubeMusic.RawValue() && YouTubeBotCheck.IsPaused) continue;
+            _tried[key] = now;
+            SaveTried();
             await CheckAsync(mix.Id);
         }
+    }
+
+    private Task _writing = Task.CompletedTask;
+
+    private void SaveTried()
+    {
+        if (_file is not { } file) return;
+        foreach (var gone in _tried.Keys.Where(k => !_links.Contains(k)).ToList()) _tried.Remove(gone);
+        var json = System.Text.Json.JsonSerializer.Serialize(_tried);
+        _writing = _writing.ContinueWith(_ => SmallFile.Write(file, json), TaskScheduler.Default);
     }
 }

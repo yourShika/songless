@@ -16,10 +16,10 @@ public sealed partial class LibraryPage
 {
     private readonly StackPanel _places = new();
 
-    /// <summary>The services' playlists loaded so far, and the cards made for them: filling again keeps them, so covers don't
-    /// blink.</summary>
+    /// <summary>The services' playlists loaded so far, and the cards made, with what they show (<see cref="ListedPlaylist.Looks"/>):
+    /// filling again keeps a card while that is the same, so covers don't blink.</summary>
     private List<MediaItem.PlaylistItem> _listed = [];
-    private readonly Dictionary<string, Button> _cards = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (object Looks, Button Card)> _cards = new(StringComparer.Ordinal);
 
     private void WatchFolders(bool on)
     {
@@ -81,9 +81,12 @@ public sealed partial class LibraryPage
             foreach (var playlist in playlists)
             {
                 var key = where + playlist.Tag;
-                if (!_cards.TryGetValue(key, out var card))
+                // A pinned playlist is shown before its service answered; then it is another one to look at.
+                var looks = playlist.Looks;
+                var card = _cards.TryGetValue(key, out var made) && made.Looks.Equals(looks) ? made.Card : null;
+                if (card is null)
                 {
-                    _cards[key] = card = CardFor(playlist);
+                    _cards[key] = (looks, card = CardFor(playlist));
                     var folder = where.Length > 0 ? where["in:".Length..^1] : null;
                     PlaylistDrag.Source(card, () => (playlist, null));
                     PlaylistDrag.Accept(card, () => (folder, playlist));
@@ -117,7 +120,7 @@ public sealed partial class LibraryPage
         FrameworkElement mark = BrandMarks.For(item.Provider, 11);
         if (PlaylistPlaces.IsPinned(listed.Ref)) mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { PinMark(11), mark } };
         card = Card(art, item.Title, owner ?? item.Provider.DisplayName(), () => ShellPage.Current.Open(item), mark);
-        card.ContextFlyout = MediaMenus.For(item, inLibrary: item is MediaItem.PlaylistItem);
+        card.ContextFlyout = MediaMenus.For(item, listed.InLibrary);
         return card;
     }
 

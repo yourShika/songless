@@ -51,11 +51,13 @@ public static partial class MediaMenus
     internal static async Task LinkAsync(Playlist playlist, Guid? into, LinkRemoval removal, bool daily)
     {
         Shell.ShowNotice(T("Loading the songs…"), InfoBarSeverity.Informational);
+        var page = Shell.ContentFrameElement.Content;
         try
         {
             if (await S.Links.CreateAsync(playlist, into, removal, daily) is not { } mix) return;
             Shell.ShowNotice(Strings.F("“{0}” is linked now", mix.Title), InfoBarSeverity.Success);
-            Shell.Navigate("mix", mix.Id.ToString());
+            // Only when the listener stayed: a long playlist takes a while.
+            if (ReferenceEquals(Shell.ContentFrameElement.Content, page)) Shell.Navigate("mix", mix.Id.ToString());
         }
         catch (Exception e)
         {
@@ -73,9 +75,20 @@ public static partial class MediaMenus
             DefaultButton = ContentDialogButton.Primary, Content = Scrolled(new StackPanel { Width = 400, Children = { options } }),
         };
         var answer = await Dialogs.ShowAsync(dialog);
-        if (answer == ContentDialogResult.Primary) S.Links.SetOptions(mix.Id, options.Removal, options.Daily);
+        if (answer == ContentDialogResult.Primary) SetLinkOptions(mix, options.Removal, options.Daily);
         else if (answer == ContentDialogResult.Secondary) Unlink(mix);
     }
+
+    internal static void SetLinkOptions(Mix mix, LinkRemoval removal, bool daily)
+    {
+        var (removed, undo) = S.Links.SetOptions(mix.Id, removal, daily);
+        if (removed == 0) return;
+        S.Undo.Register(T("Remove from Playlist"), undo);
+        TellRemoved(removed == 1 ? T("1 song was removed") : Strings.F("{0} songs were removed", removed), mix);
+    }
+
+    private static void TellRemoved(string what, Mix mix) =>
+        Shell.ShowNotice($"{mix.Title}: {what}", InfoBarSeverity.Success, T("Undo"), () => Shell.Undo());
 
     internal static void Unlink(Mix mix)
     {

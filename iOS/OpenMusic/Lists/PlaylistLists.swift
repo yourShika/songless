@@ -47,7 +47,7 @@ final class PlaylistLists {
     init(model: AppModel) {
         self.model = model
         smart = SmartPlaylists(model: model, directory: model.options.mock ? nil : SmallFile.directory)
-        links = PlaylistLinks(model: model)
+        links = PlaylistLinks(model: model, directory: model.options.mock ? nil : SmallFile.directory)
         open = model.options.mock ? [] : Set(UserDefaults.standard.stringArray(forKey: Self.openKey) ?? [])
     }
 
@@ -85,5 +85,14 @@ final class PlaylistLists {
                 try? await Task.sleep(for: .seconds(3600))
             }
         }
+    }
+}
+
+extension MixStore {
+    /// Room for another record about a playlist (its rules, its link): when `records` are full, the ones of playlists that
+    /// are gone for good make it.
+    func makeRoom(in records: AnySharedCollection) -> Bool {
+        if records.count < records.cap { return true }
+        return records.makeRoom(here: Set((mixes.map(\.id) + recentlyDeleted.map(\.mix.id)).map(\.uuidString)), gone: Set(removed.keys.map(\.uuidString)))
     }
 }

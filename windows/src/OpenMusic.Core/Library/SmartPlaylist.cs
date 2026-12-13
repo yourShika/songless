@@ -71,7 +71,7 @@ public sealed record SmartRule
 }
 
 /// <summary>The rules of one smart playlist, as the hub and the backup carry them. The id is the playlist's.</summary>
-public sealed record SmartRules
+public sealed record SmartRules : IJsonOnDeserialized
 {
     /// <summary>Every rule has to fit, or any one of them.</summary>
     public bool All { get; init; } = true;
@@ -84,7 +84,7 @@ public sealed record SmartRules
     /// <summary>"minutes", else songs.</summary>
     public string? Unit { get; init; }
     /// <summary>Songs the listener took out: they don't come back.</summary>
-    public IReadOnlyList<string>? Without { get; init; }
+    [JsonConverter(typeof(IdsOrNull))] public IReadOnlyList<string>? Without { get; init; }
     /// <summary>When the songs were last found, Unix ms: whoever wrote that keeps the playlist up to date in the
     /// background.</summary>
     [JsonConverter(typeof(SharedTimeOrNull))] public long? Filled { get; init; }
@@ -111,6 +111,12 @@ public sealed record SmartRules
         other is not null && All == other.All && Order == other.Order && Limit == other.Limit && Unit == other.Unit && Filled == other.Filled && Same(other);
 
     public override int GetHashCode() => HashCode.Combine(All, Order, Limit, Unit, Filled, Rules.Count);
+
+    /// <summary>A list with something else than rules in it isn't one (as the iPhone reads it).</summary>
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (Rules.Any(r => r is null)) throw new JsonException("a rule that isn't one");
+    }
 
     /// <summary>Songs taken out by hand stay out, at most so many (the first ones are forgotten).</summary>
     public const int MostLeftOut = 1000;
@@ -177,6 +183,38 @@ internal sealed class TextOrNull : JsonConverter<string?>
     }
 
     public override void Write(Utf8JsonWriter writer, string? value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}
+
+/// <summary>A list of texts; anything else counts as none, also with one entry that isn't a text.</summary>
+internal sealed class IdsOrNull : JsonConverter<IReadOnlyList<string>?>
+{
+    public override IReadOnlyList<string>? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            reader.Skip();
+            return null;
+        }
+        var ids = new List<string>();
+        var isWhole = true;
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType == JsonTokenType.String) ids.Add(reader.GetString()!);
+            else
+            {
+                isWhole = false;
+                reader.Skip();
+            }
+        }
+        return isWhole ? ids : null;
+    }
+
+    public override void Write(Utf8JsonWriter writer, IReadOnlyList<string>? value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var id in value ?? []) writer.WriteStringValue(id);
+        writer.WriteEndArray();
+    }
 }
 
 internal sealed class YesNo : JsonConverter<bool?>

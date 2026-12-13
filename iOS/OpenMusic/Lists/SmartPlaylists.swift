@@ -30,7 +30,9 @@ final class SmartPlaylists {
 
     func rules(of id: UUID) -> SmartRules? { records[id.uuidString] }
     func isSmart(_ id: UUID) -> Bool { records.contains(id.uuidString) }
-    var canCreate: Bool { records.count < records.cap }
+    /// Another device fills this playlist by what only that one knows; opening it here changes nothing.
+    func isFilledElsewhere(_ id: UUID) -> Bool { rules(of: id).map { SmartLibrary.isFilledElsewhere($0, mine: mine[id.uuidString], now: Self.now) } ?? false }
+    private static var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 
     // MARK: Choosing
 
@@ -122,10 +124,10 @@ final class SmartPlaylists {
         SmartPlaylist.find(rules, in: pool, now: Int64(Date().timeIntervalSince1970), day: SmartPlaylist.day(Date()), seed: seed)
     }
 
-    private static func asksForLiked(_ rules: SmartRules) -> Bool { rules.rules.contains { $0.kind == SmartRules.Kind.liked.rawValue } }
-
-    /// The liked songs are known in full, as far as the rules ask about them.
-    private func isWhole(_ rules: SmartRules) -> Bool { !Self.asksForLiked(rules) || likingServices.allSatisfy { model.likedSongs.isComplete($0.id) } }
+    private var liked: SmartLibrary.Liked {
+        SmartLibrary.likedKnown(signedIn: likingServices.map { model.likedSongs.isComplete($0.id) },
+                                signedOut: model.likedSongs.signedOut.map { Int64($0.timeIntervalSince1970) }, now: Int64(Date().timeIntervalSince1970))
+    }
 
     /// What rules would find, for the editor.
     func preview(_ rules: SmartRules, seed: UUID) async -> [Track] { await Self.find(rules, in: pool(), seed: seed.uuidString) }
@@ -141,7 +143,14 @@ final class SmartPlaylists {
     @ObservationIgnored private var again: Set<UUID> = []
 
     /// The playlist was opened here: what its rules find now.
-    func opened(_ id: UUID) async { await fill(id, .opened) }
+    func opened(_ id: UUID) async {
+        await fill(id, .opened)
+        // The liked songs are still being read: what is found waits for them.
+        guard let rules = rules(of: id), rules.isUnderstood, SmartLibrary.needsLiked(rules), liked == .part else { return }
+        await model.likedSongs.settled()
+        guard !Task.isCancelled, liked != .part else { return }
+        await fill(id, .opened)
+    }
 
     private func fill(_ id: UUID, _ look: SmartLibrary.Look) async {
         guard let asked = rules(of: id), asked.isUnderstood else { return }
@@ -154,7 +163,7 @@ final class SmartPlaylists {
         let found = await Self.find(asked, in: pool(), seed: id.uuidString)
         // Changed meanwhile, here (it is filled again below) or on another device: not with these songs.
         if let mix = model.mixes.mix(id), let now = rules(of: id), now.asksTheSame(as: asked),
-           SmartLibrary.writes(now, found: found.map(\.id), here: mix.tracks.map(\.id), isWhole: isWhole(now), mine: mine[id.uuidString], look: look) {
+           SmartLibrary.writes(now, found: found.map(\.id), here: mix.tracks.map(\.id), liked: liked, mine: mine[id.uuidString], look: look, now: Self.now) {
             keep(now, for: id, byHand: look != .background)
             model.mixes.setTracks(found, of: id)
             diag("library", "smart playlist filled (\(look)): \(found.count) songs")
@@ -172,7 +181,7 @@ final class SmartPlaylists {
 
     /// A new playlist that fills itself; nil when there is no room for another.
     func create(title: String, rules: SmartRules, seed: UUID) async -> Mix? {
-        guard canCreate else { return nil }
+        guard model.mixes.makeRoom(in: records) else { return nil }
         let found = await preview(rules, seed: seed)
         let mix = model.mixes.create(title: title, tracks: found)
         keep(rules, for: mix.id)
@@ -183,14 +192,18 @@ final class SmartPlaylists {
 
     /// Other rules for a playlist, or the first ones for a normal one.
     func set(_ rules: SmartRules, for id: UUID) async {
+        if !isSmart(id) { _ = model.mixes.makeRoom(in: records) }
         keep(rules, for: id)
         await fill(id, .edited)
     }
 
+    /// "Fill on This Device": from now on this iPhone keeps the playlist up to date, with what it knows.
+    func fillHere(_ id: UUID) async { if let rules = rules(of: id) { await set(rules, for: id) } }
+
     /// Keeps the rules as filled by this iPhone just now.
     private func keep(_ rules: SmartRules, for id: UUID, byHand: Bool = true) {
         var rules = rules
-        let filled = Int64(Date().timeIntervalSince1970 * 1000)
+        let filled = Self.now
         rules.filled = filled
         guard self.records.set(rules, for: id.uuidString, byHand: byHand).isDone else { return }
         mine[id.uuidString] = filled

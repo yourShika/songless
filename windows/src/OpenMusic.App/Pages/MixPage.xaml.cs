@@ -20,6 +20,8 @@ public sealed partial class MixPage : Page, IFindable
     private readonly TrackList _list = new();
     private readonly Grid _header = new() { ColumnSpacing = 28, Padding = new Thickness(8, 28, 8, 20) };
     private Mix? _mix;
+    /// <summary>Navigated to, and not looked at yet (<see cref="Opened"/>).</summary>
+    private bool _isNew;
 
     public Guid MixId => _mix?.Id ?? Guid.Empty;
 
@@ -39,6 +41,11 @@ public sealed partial class MixPage : Page, IFindable
             App.Services.Mixes.Changed += Reload;
             App.Services.Smart.Changed += Redraw;
             App.Services.Links.Changed += Redraw;
+            // What came before the page listened. Only now may a playlist be filled or looked at: it can be done in no time.
+            Reload();
+            if (!_isNew || _mix is not { } mix) return;
+            _isNew = false;
+            Opened(mix);
         };
         Unloaded += (_, _) =>
         {
@@ -60,7 +67,7 @@ public sealed partial class MixPage : Page, IFindable
     {
         if (e.Parameter is string id && Guid.TryParse(id, out var guid)) _mix = App.Services.Mixes.Get(guid);
         Draw();
-        if (_mix is { } mix) Opened(mix);
+        _isNew = true;
     }
 
     public bool Find() => _list.FocusFilter();

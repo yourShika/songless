@@ -47,10 +47,12 @@ import Testing
     }
 
     @Test func whoWritesWhatWasFound() {
-        var rules = SmartRules(rules: [.init(.liked)], order: .newest)
+        var rules = SmartRules(rules: [.init(.liked)], order: .random)
         rules.filled = 5
-        func writes(_ found: String, _ here: String, _ look: SmartLibrary.Look, mine: Int64? = nil, whole: Bool = true, rules other: SmartRules? = nil) -> Bool {
-            SmartLibrary.writes(other ?? rules, found: found.map { "\($0)" }, here: here.map { "\($0)" }, isWhole: whole, mine: mine, look: look)
+        let day: Int64 = 86_400_000
+        func writes(_ found: String, _ here: String, _ look: SmartLibrary.Look, mine: Int64? = nil, liked: SmartLibrary.Liked = .whole,
+                    rules other: SmartRules? = nil, now: Int64 = 10) -> Bool {
+            SmartLibrary.writes(other ?? rules, found: found.map { "\($0)" }, here: here.map { "\($0)" }, liked: liked, mine: mine, look: look, now: now)
         }
         // The same songs are never written again.
         #expect(!writes("ab", "ab", .edited, mine: 5))
@@ -62,13 +64,72 @@ import Testing
         // Nothing found: only who filled it empties it, or the listener who changed the rules.
         #expect(!writes("", "ab", .opened, mine: 4))
         #expect(writes("", "ab", .opened, mine: 5))
-        #expect(writes("", "ab", .edited, whole: false))
+        #expect(writes("", "ab", .edited, liked: .part))
         // The liked songs aren't read yet.
-        #expect(!writes("a", "ab", .opened, mine: 5, whole: false))
+        #expect(!writes("a", "ab", .opened, mine: 5, liked: .part))
+        #expect(!writes("a", "ab", .background, mine: 5, liked: .part))
+        // Every service was signed out: what was liked is still liked.
+        for look in [SmartLibrary.Look.opened, .background] {
+            #expect(!writes("", "ab", look, mine: 5, liked: .none))
+            #expect(!writes("a", "ab", look, mine: 5, liked: .none))
+        }
+        // Other rules choose from the liked songs too. Who never signed in goes without them, another device doesn't.
+        var artist = SmartRules(rules: [.init(.artist, text: "A")], order: .random)
+        artist.filled = 5
+        #expect(!writes("a", "ab", .opened, mine: 5, liked: .part, rules: artist))
+        #expect(writes("a", "ab", .background, mine: 5, liked: .none, rules: artist))
+        #expect(!writes("a", "ab", .opened, liked: .none, rules: artist))
+        #expect(writes("a", "ab", .opened, liked: .none, rules: artist, now: 15 * day))
+        #expect(writes("a", "ab", .opened, rules: artist))
+        // Songs that were played are known without them.
+        var played = SmartRules(rules: [.init(.played)], order: .mostPlayed)
+        played.filled = 5
+        var fewer = played, any = played
+        fewer.rules[0].not = true
+        any.all = false
+        #expect(writes("a", "ab", .opened, liked: .part, rules: played))
+        #expect(!writes("a", "ab", .opened, liked: .part, rules: fewer))
+        #expect(!writes("a", "ab", .opened, liked: .part, rules: any))
+        // Downloads, measured tempos and the day a song was first seen are each device's own: opening doesn't write over the
+        // other one's.
+        let own: [SmartRules] = [
+            SmartRules(rules: [.init(.downloaded)], order: .random), SmartRules(rules: [.init(.added, days: 30)], order: .random),
+            SmartRules(rules: [.init(.tempo, from: 100)], order: .random), SmartRules(rules: [.init(.artist, text: "A")], order: .newest),
+            SmartRules(rules: [.init(.played)], order: .tempo),
+        ]
+        for unfilled in own {
+            var filled = unfilled
+            filled.filled = 5
+            #expect(!writes("a", "ab", .opened, mine: 4, rules: filled))
+            #expect(writes("a", "ab", .opened, mine: 5, rules: filled))
+            #expect(writes("a", "ab", .edited, rules: filled))
+            #expect(!writes("a", "ab", .opened, rules: filled, now: 14 * day))
+            #expect(writes("a", "ab", .opened, rules: filled, now: 15 * day))
+            #expect(!writes("a", "ab", .background, rules: filled, now: 15 * day))
+            #expect(writes("a", "ab", .opened, rules: unfilled)) // nobody ever filled it
+            #expect(SmartLibrary.isFilledElsewhere(filled, mine: 4, now: 10))
+            #expect(!SmartLibrary.isFilledElsewhere(filled, mine: 5, now: 10))
+            #expect(!SmartLibrary.isFilledElsewhere(filled, mine: 4, now: 15 * day))
+        }
+        #expect(!SmartLibrary.isFilledElsewhere(played, mine: 4, now: 10))
         // Rules of a later version.
         var later = rules
         later.order = "weather"
         #expect(!writes("a", "ab", .edited, rules: later))
+    }
+
+    @Test func whatIsKnownOfTheLikedSongs() {
+        func known(_ signedIn: [Bool], _ signedOut: [Int64]) -> SmartLibrary.Liked {
+            SmartLibrary.likedKnown(signedIn: signedIn, signedOut: signedOut.map { $0 * 86_400 }, now: 100 * 86_400)
+        }
+        #expect(known([true, true], []) == .whole)
+        #expect(known([true, false], []) == .part)
+        #expect(known([], []) == .none)
+        // Signed out: its songs are missing for a month, then the listener goes without them.
+        #expect(known([], [99]) == .part)
+        #expect(known([true], [71]) == .part)
+        #expect(known([true], [70]) == .whole)
+        #expect(known([], [1]) == .none)
     }
 
     @Test func playlistsThatFillThemselvesStayWhereTheyAre() {

@@ -253,6 +253,12 @@ public sealed class MixStore
     public IReadOnlyList<KeptMix> RecentlyDeleted =>
         [.. KeptMix.DeletedIn(KeptMix.Current(_kept, _clock())).Where(k => Index(k.Mix.Id) < 0)];
 
+    /// <summary>Room for another record about a playlist (its rules, its link): when <paramref name="records"/> are full, the
+    /// ones of playlists that are gone for good make it.</summary>
+    public bool MakeRoom(SharedCollection records) => records.Count < records.Cap || records.MakeRoom(
+        _mixes.Select(m => m.Id).Concat(RecentlyDeleted.Select(k => k.Mix.Id)).Select(SharedRecords.MixId).ToHashSet(StringComparer.Ordinal),
+        _removed.Keys.Select(SharedRecords.MixId).ToHashSet(StringComparer.Ordinal));
+
     /// <summary>Earlier versions of a playlist (replaced by another device's change or a backup), the newest first.</summary>
     public IReadOnlyList<KeptMix> Versions(Guid id) => KeptMix.VersionsOf(id, KeptMix.Current(_kept, _clock()));
 

@@ -2,6 +2,7 @@
 using System.Globalization;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using Microsoft.UI.Xaml.Controls;
 
 namespace OpenMusic.App.Services;
 
@@ -78,6 +79,33 @@ internal static partial class SelfTestPlaylists
                 App.Services.SharedRecords.Get(PlaylistLink.Shared).Set(SharedRecords.MixId(linked.Id),
                     link with { Checked = 1, Version = null, Songs = [.. link.Songs!.Skip(1), .. extra.Select(t => t.Id)] }, byHand: true);
                 App.Services.Mixes.SetTracks(linked.Id, [.. linked.Tracks.Skip(1), .. extra]);
+                return true;
+            case "link-options":
+                // "link-options ask|keep|remove"
+                MediaMenus.SetLinkOptions(App.Services.Mixes.Sorted.First(m => App.Services.Links.IsLinked(m.Id)), Enum.Parse<LinkRemoval>(arg, ignoreCase: true), daily: true);
+                return true;
+            case "library-kept":
+                // What a pinned playlist shows before its service answered, and after that. Own playlists offer no library item.
+                var pinned = await PlaylistAsync(arg);
+                LibraryPlaylists.Forget();
+                Say("kept", PlaylistPlaces.Arrange([]).Pinned.First(p => p.Ref == pinned.Ref));
+                Say("loaded", PlaylistPlaces.Arrange(await LibraryAsync()).Pinned.First(p => p.Ref == pinned.Ref));
+                return true;
+                static void Say(string when, ListedPlaylist listed)
+                {
+                    var p = ((MediaItem.PlaylistItem)listed.Item!).Playlist;
+                    Log.Info($"selftest: {when}: {listed.Title}, owner {p.Owner ?? "-"}, editable {p.IsEditable}, library {listed.InLibrary?.ToString() ?? "unknown"}, can save {MediaMenus.CanSave(listed.Item!)}");
+                }
+            case "library-cards":
+                // The cards as they are on the page, with the menu each opens.
+                foreach (var card in SelfTest.FindAll<Button>(ShellPage.Current.ContentFrameElement).Where(b => b.ContextFlyout is MenuFlyout && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b).Contains(arg, StringComparison.Ordinal)))
+                {
+                    var menu = (MenuFlyout)card.ContextFlyout;
+                    menu.ShowAt(card);
+                    await Task.Delay(300);
+                    Log.Info($"selftest: card {Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(card)}: {string.Join(", ", menu.Items.Select(i => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(i)).Where(i => i.Length > 0))}");
+                    menu.Hide();
+                }
                 return true;
             case "link-check": await MediaMenus.CheckLinkAsync(App.Services.Mixes.Sorted.First(m => App.Services.Links.IsLinked(m.Id))); return true;
             case "link-due": await App.Services.Links.CheckDueAsync(); return true;

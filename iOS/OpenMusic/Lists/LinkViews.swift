@@ -36,6 +36,8 @@ struct LinkSheet: View {
     @State private var work: Task<Void, Never>?
     @State private var problem: String?
 
+    private func cancel() { work?.cancel() }
+
     var body: some View {
         let mixes = model.mixes.sorted.filter { !model.lists.smart.isSmart($0.id) && !model.lists.links.isLinked($0.id) }
         NavigationStack {
@@ -56,12 +58,19 @@ struct LinkSheet: View {
             .navigationTitle("Keep Linked")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel) {
+                        cancel()
+                        dismiss()
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if work != nil { ProgressView().accessibilityLabel("Loading the songs…") } else { Button("Link", action: link) }
                 }
             }
         }
+        // Swiped away too.
+        .onDisappear(perform: cancel)
     }
 
     private func link() {
@@ -74,6 +83,7 @@ struct LinkSheet: View {
                 model.show(AppModel.Toast(text: String(localized: "“\(mix.title)” is linked now", bundle: .app), symbol: "link"))
                 model.open(.mix(mix.id))
             } catch {
+                guard !Task.isCancelled else { return }
                 problem = String(localized: "Couldn't link “\(playlist.title)”. \(error.localizedDescription)", bundle: .app)
             }
         }
@@ -104,8 +114,10 @@ struct LinkOptionsSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        model.lists.links.setOptions(id, removal: removal, daily: daily)
+                        let undo = model.lists.links.setOptions(id, removal: removal, daily: daily)
                         dismiss()
+                        guard let undo, let mix = model.mixes.mix(id) else { return }
+                        model.show(AppModel.Toast(text: String(localized: "Removed from \(mix.title)", bundle: .app), symbol: "minus.circle", undo: undo))
                     }
                 }
             }

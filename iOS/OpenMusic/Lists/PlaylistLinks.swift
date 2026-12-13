@@ -13,6 +13,9 @@ final class PlaylistLinks {
     private var looking: [UUID: Task<Outcome, Never>] = [:]
     /// Why the last look in this run failed.
     private(set) var errors: [UUID: String] = [:]
+    /// When this iPhone last looked by itself, by playlist (unix ms), also when that failed.
+    @ObservationIgnored private var tried: [String: Int64]
+    @ObservationIgnored private let triedFile: SmallFile
 
     struct Outcome {
         /// Songs that came in.
@@ -35,14 +38,17 @@ final class PlaylistLinks {
     /// A playlist has no more pages than this (10,000 songs, 100 or 50 a page).
     private static let maxPages = 200
 
-    init(model: AppModel) { self.model = model }
+    init(model: AppModel, directory: URL?) {
+        self.model = model
+        triedFile = SmallFile("linked-checks.json", in: directory)
+        tried = triedFile.read([String: Int64].self) ?? [:]
+    }
 
     private var records: SharedCollection<PlaylistLink> { model.sharedRecords[.link] }
 
     func link(of id: UUID) -> PlaylistLink? { records[id.uuidString] }
     func isLinked(_ id: UUID) -> Bool { records.contains(id.uuidString) }
     func isLooking(_ id: UUID) -> Bool { looking[id] != nil }
-    var canCreate: Bool { records.count < records.cap }
 
     @discardableResult
     private func set(_ link: PlaylistLink, for id: UUID) -> Bool { records.set(link, for: id.uuidString, byHand: true).isDone }
@@ -58,11 +64,12 @@ final class PlaylistLinks {
 
     static func serviceName(_ link: PlaylistLink) -> String { ProviderID(rawValue: link.source.provider)?.displayName ?? link.source.provider }
 
-    /// Links `playlist` with a new Songless playlist, or with one there is (its songs stay).
+    /// Links `playlist` with a new Songless playlist, or with one there is (its songs stay). Cancelled, nothing is made.
     func create(_ playlist: Playlist, into: UUID?, removal: PlaylistLink.Removal, daily: Bool) async throws -> Mix {
-        guard canCreate else { throw Failure.noRoom }
+        guard model.mixes.makeRoom(in: records) else { throw Failure.noRoom }
         guard let service = model.provider(playlist.provider) else { throw ProviderError.notFound }
         let loaded = try await Self.load(playlist.providerID, from: service, known: nil)
+        try Task.checkCancellation()
         let existing = into.flatMap { model.mixes.mix($0) }
         let mix = existing ?? model.mixes.create(title: playlist.title)
         let source = PlaylistLink.Source(provider: playlist.provider.rawValue, id: playlist.providerID, title: playlist.title)
@@ -74,13 +81,24 @@ final class PlaylistLinks {
         return model.mixes.mix(mix.id) ?? mix
     }
 
-    /// The removal choice or the daily look changed.
-    func setOptions(_ id: UUID, removal: PlaylistLink.Removal, daily: Bool) {
-        guard var link = link(of: id) else { return }
-        link.removed = removal.rawValue
+    /// The removal choice or the daily look changed. Songs that were waiting for a choice have one with it: they go at once,
+    /// or stay. Returns what undoes it when songs went.
+    func setOptions(_ id: UUID, removal: PlaylistLink.Removal, daily: Bool) -> (@MainActor () -> Void)? {
+        guard let before = link(of: id) else { return nil }
+        var link = before
+        let remove = Set(link.choose(removal))
         link.daily = daily ? true : nil
-        if removal == .keep { link.gone = nil }
         set(link, for: id)
+        guard let mix = model.mixes.mix(id), mix.tracks.contains(where: { remove.contains($0.id) }) else { return nil }
+        model.mixes.setTracks(mix.tracks.filter { !remove.contains($0.id) }, of: id, keep: true)
+        return { [weak self] in
+            guard let self else { return }
+            if var now = self.link(of: id) {
+                (now.removed, now.daily, now.gone) = (before.removed, before.daily, before.gone)
+                self.set(now, for: id)
+            }
+            self.model.mixes.setTracks(mix.tracks, of: id)
+        }
     }
 
     /// The playlist keeps its songs and no longer follows. Returns what undoes it.
@@ -186,9 +204,13 @@ final class PlaylistLinks {
     /// Looks at the playlists that are due, only those with the daily look switched on.
     func checkDue() async {
         for mix in model.mixes.mixes {
-            guard let link = link(of: mix.id), link.isDue(now: Self.now, opened: false) else { continue }
+            let key = mix.id.uuidString, now = Self.now
+            guard let link = link(of: mix.id), link.isDue(now: now, opened: false, tried: tried[key]) else { continue }
             guard !model.privateSession.isOn, model.downloads.isOnline, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
             if service(of: link) == nil || (link.source.provider == ProviderID.youtubeMusic.rawValue && YouTubeBotCheck.isPaused) { continue }
+            tried[key] = now
+            tried = tried.filter { records.contains($0.key) }
+            triedFile.write(tried)
             _ = await check(mix.id)
         }
     }

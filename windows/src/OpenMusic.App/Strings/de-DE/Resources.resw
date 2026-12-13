@@ -696,10 +696,6 @@
     <value>Hier aufhören</value>
     <comment>End Here</comment>
   </data>
-  <data name="T_101A50A1" xml:space="preserve">
-    <value>Der Dienst hat diese Songs nicht mehr, oder das Laden ist gescheitert.</value>
-    <comment>The service no longer has these songs, or a download failed.</comment>
-  </data>
   <data name="T_102A15A4" xml:space="preserve">
     <value>{0} gespeichert ({1})</value>
     <comment>Saved {0} ({1})</comment>
@@ -1696,6 +1692,10 @@
     <value>Kein Spotify-Connect-Gerät verfügbar. Öffne Spotify auf einem Telefon, Lautsprecher oder Computer, der mit deinem Account angemeldet ist.</value>
     <comment>No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.</comment>
   </data>
+  <data name="T_2886B93F" xml:space="preserve">
+    <value>Auf diesem Gerät füllen</value>
+    <comment>Fill on This Device</comment>
+  </data>
   <data name="T_28A1EFFD" xml:space="preserve">
     <value>Nicht verbunden</value>
     <comment>Not connected</comment>
@@ -2275,10 +2275,6 @@
   <data name="T_34ECA435" xml:space="preserve">
     <value>Mit einem Songless Hub sehen dieses iPhone und dein Computer, was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.</value>
     <comment>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</comment>
-  </data>
-  <data name="T_34FA0594" xml:space="preserve">
-    <value>Songs, deren Tempo, Tonart und Energie zusammenpassen, stehen nebeneinander, soweit Songless sie kennt.</value>
-    <comment>Songs whose tempo, key and energy go together stand next to each other, as far as Songless knows them.</comment>
   </data>
   <data name="T_34FEE8A4" xml:space="preserve">
     <value>Wenn YouTube einen Song nicht abspielen kann (altersbeschränkt, gesperrt oder entfernt), spielt Songless die SoundCloud-Version, falls es eine gibt.</value>
@@ -4103,6 +4099,10 @@
   <data name="T_632D8180" xml:space="preserve">
     <value>Funktioniert ohne Konto. Melde dich an, um deine Mediathek, Likes und Playlists mitzubringen.</value>
     <comment>Works without an account. Sign in to bring your library, likes and playlists.</comment>
+  </data>
+  <data name="T_6334AE23" xml:space="preserve">
+    <value>Songs, deren Tempo und Energie zusammenpassen, stehen nebeneinander, soweit Songless sie kennt.</value>
+    <comment>Songs whose tempo and energy go together stand next to each other, as far as Songless knows them.</comment>
   </data>
   <data name="T_63681C5C" xml:space="preserve">
     <value>Top-Künstler</value>
@@ -7540,6 +7540,10 @@
     <value>Hintergrund</value>
     <comment>Background</comment>
   </data>
+  <data name="T_BB07AFA7" xml:space="preserve">
+    <value>Der Dienst hat diese Songs nicht mehr oder hat keinen Ton für sie.</value>
+    <comment>The service no longer has these songs, or has no audio for them.</comment>
+  </data>
   <data name="T_BB1369E9" xml:space="preserve">
     <value>Keine auswählen</value>
     <comment>Select None</comment>
@@ -8775,6 +8779,10 @@
   <data name="T_D93C0DE5" xml:space="preserve">
     <value>Melde dich von {0} ab und wieder an, um das zu beheben.</value>
     <comment>Sign out of {0} and sign in again to fix it.</comment>
+  </data>
+  <data name="T_D94C09C6" xml:space="preserve">
+    <value>Ein anderes Gerät füllt diese Playlist: Downloads, gemessene Tempos und neue Songs sind nicht auf jedem Gerät gleich.</value>
+    <comment>Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device.</comment>
   </data>
   <data name="T_D9885BAA" xml:space="preserve">
     <value>M3U8-Playlist</value>

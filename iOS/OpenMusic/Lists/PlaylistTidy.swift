@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OpenMusicCore
+import YouTubeMusicKit
 
 /// Clean Up for one Songless playlist: the same song twice, other versions of a song, and songs that can't be played, each
 /// with what to do about it. Nothing changes before the listener says so, and nothing is asked of a service but for a
@@ -19,6 +20,8 @@ final class PlaylistTidy {
         let group: Int
         /// Why it is the one to keep, or why it can't be played.
         var note = ""
+        /// It may play all the same: a replacement isn't taken by itself.
+        var isGuess = false
         /// It is taken out (or, with a `replacement`, replaced).
         var isChecked = false
         var replacement: Track?
@@ -42,8 +45,8 @@ final class PlaylistTidy {
 
     func look() async {
         guard songs == nil, let tracks = model.mixes.mix(mix)?.tracks else { return }
-        // A download that failed for another reason than YouTube's bot check says something about the song.
-        let failures = Dictionary(model.downloads.failures.filter { !YouTubeBotCheck.isBotCheck($0.message) }.map { ($0.track.id, $0.message) }) { a, _ in a }
+        // Only downloads that failed because of the song: a lost connection or a full iPhone says nothing about it.
+        let failures = Dictionary(model.downloads.failures.filter(\.isAboutSong).map { ($0.track.id, $0.message) }) { a, _ in a }
         let words = Words(downloaded: String(localized: "downloaded", bundle: .app), liked: String(localized: "liked", bundle: .app))
         songs = await Self.find(tracks, downloaded: Set(tracks.filter(model.downloads.isDownloaded).map(\.id)),
                                 liked: Set(tracks.filter(model.isLiked).map(\.id)), failures: failures, words: words)
@@ -57,10 +60,10 @@ final class PlaylistTidy {
     @concurrent private nonisolated static func find(_ tracks: [Track], downloaded: Set<String>, liked: Set<String>, failures: [String: String],
                                                      words: Words) async -> [Song] {
         let found = SameSongs.find(in: tracks)
-        // Playable before all, then what is on this iPhone, then what is liked; else the one that comes first.
+        // Else the one that comes first.
         func worth(_ i: Int) -> Int {
             let id = tracks[i].id
-            return (tracks[i].isPlayable ? 4 : 0) + (downloaded.contains(id) ? 2 : 0) + (liked.contains(id) ? 1 : 0)
+            return SameSongs.worth(tracks[i], isDownloaded: downloaded.contains(id), isFailed: failures[id] != nil, isLiked: liked.contains(id))
         }
         func why(_ i: Int) -> String {
             let id = tracks[i].id
@@ -68,8 +71,8 @@ final class PlaylistTidy {
         }
         var all: [Song] = []
         var group = 0
-        func add(_ i: Int, _ kind: Kind, note: String, checked: Bool = false) {
-            all.append(Song(id: all.count, track: tracks[i], kind: kind, group: group, note: note, isChecked: checked))
+        func add(_ i: Int, _ kind: Kind, note: String, isGuess: Bool = false, checked: Bool = false) {
+            all.append(Song(id: all.count, track: tracks[i], kind: kind, group: group, note: note, isGuess: isGuess, isChecked: checked))
         }
         for places in found.duplicates {
             group += 1
@@ -80,9 +83,14 @@ final class PlaylistTidy {
             group += 1
             for i in places { add(i, .version, note: why(i)) }
         }
-        for (i, track) in tracks.enumerated() where (!track.isPlayable || failures[track.id] != nil) && !downloaded.contains(track.id) {
+        // A copy that goes anyway needs no replacement: its check is the same one.
+        let going = Set(all.filter(\.isChecked).map(\.track.id))
+        for (i, track) in tracks.enumerated()
+        where !SameSongs.plays(track, isDownloaded: downloaded.contains(track.id), isFailed: failures[track.id] != nil) {
             group += 1
-            add(i, .unplayable, note: failures[track.id] ?? "")
+            let note = failures[track.id] ?? ""
+            // Its service still lists it, and the download only got no audio: the listener decides.
+            add(i, .unplayable, note: note, isGuess: track.isPlayable && YouTubeRefusal(message: note) == nil, checked: going.contains(track.id))
         }
         return all
     }
@@ -95,12 +103,15 @@ final class PlaylistTidy {
     }
 
     /// Whether some songs that can't be played weren't looked for yet.
-    var canSearch: Bool { songs?.contains { $0.kind == .unplayable && $0.replacement == nil && !$0.hasNone } == true && !model.browseProviders(.search).isEmpty }
+    var canSearch: Bool { songs?.contains { Self.isSearchable($0) && !$0.hasNone } == true && !model.browseProviders(.search).isEmpty }
+
+    /// It can't be played, stays in the list, and wasn't replaced yet.
+    private static func isSearchable(_ song: Song) -> Bool { song.kind == .unplayable && song.replacement == nil && !song.isChecked }
 
     /// Looks for the songs that can't be played, as Convert Playlist does: on the main service first, then on the others. A
     /// sure match is taken, an unsure one is offered.
     func searchReplacements() async {
-        guard canSearch, !isSearching, let asked = songs?.filter({ $0.kind == .unplayable && $0.replacement == nil }) else { return }
+        guard canSearch, !isSearching, let asked = songs?.filter(Self.isSearchable) else { return }
         isSearching = true
         defer { isSearching = false }
         // By name: the song itself is what can't be played.
@@ -113,7 +124,9 @@ final class PlaylistTidy {
         await session.finished()
         search = nil
         guard session.phase == .review, session.rows.count == asked.count, var all = songs else { return }
-        let here = Set(model.mixes.mix(mix)?.tracks.map(\.id) ?? [])
+        // Only what stays in the playlist is there already.
+        let going = Set(all.filter(\.isChecked).map(\.track.id)), wanted = Set(asked.map(\.track.id))
+        let here = Set(model.mixes.mix(mix)?.tracks.map(\.id) ?? []).subtracting(going).union(wanted)
         for (song, row) in zip(asked, session.rows) {
             // Not the song itself again, and nothing the playlist has already. Not found because the search failed: it can be
             // looked for again.
@@ -121,7 +134,8 @@ final class PlaylistTidy {
             all[song.id].hasNone = match == nil && !row.failed
             all[song.id].replacement = match
             all[song.id].isUnsure = row.confidence != .confident
-            all[song.id].isChecked = match != nil && row.confidence == .confident
+            guard match != nil, row.confidence == .confident, !song.isGuess else { continue }
+            for i in all.indices where all[i].track.id == song.track.id { all[i].isChecked = true }
         }
         songs = all
     }

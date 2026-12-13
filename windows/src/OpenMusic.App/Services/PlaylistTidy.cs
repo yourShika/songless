@@ -27,6 +27,8 @@ public sealed class PlaylistTidy
         public int Group { get; } = group;
         /// <summary>Why it is the one to keep, or why it can't be played.</summary>
         public string Note { get; init; } = "";
+        /// <summary>It may play all the same: a replacement isn't taken by itself.</summary>
+        public bool IsGuess { get; init; }
         /// <summary>It is taken out (or, with a <see cref="Replacement"/>, replaced).</summary>
         public bool IsChecked { get; set; }
         public Track? Replacement { get; internal set; }
@@ -49,14 +51,14 @@ public sealed class PlaylistTidy
         var center = DownloadCenter.Shared;
         var tracks = mix.Tracks;
         var downloaded = center.Store.All.Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
-        // A download that failed for another reason than the connection or YouTube's bot check says something about the song.
-        var failures = center.Failures.Where(f => !DownloadQueue.IsBotCheck(f.Value)).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
+        // Only downloads that failed because of the song: a lost connection or a full disk says nothing about it.
+        var failures = center.Unplayable.ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
         var liked = tracks.Where(LikedSongs.IsLiked).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         var songs = await Task.Run(() =>
         {
             var found = SameSongs.Find(tracks);
-            // Playable before all, then what is on this PC, then what is liked; else the one that comes first.
-            int Worth(int i) => (tracks[i].IsPlayable ? 4 : 0) + (downloaded.Contains(tracks[i].Id) ? 2 : 0) + (liked.Contains(tracks[i].Id) ? 1 : 0);
+            // Else the one that comes first.
+            int Worth(int i) => SameSongs.Worth(tracks[i], downloaded.Contains(tracks[i].Id), failures.ContainsKey(tracks[i].Id), liked.Contains(tracks[i].Id));
             string Why(int i) => downloaded.Contains(tracks[i].Id) ? Strings.T("downloaded") : liked.Contains(tracks[i].Id) ? Strings.T("liked") : "";
             var all = new List<Song>();
             var group = 0;
@@ -71,9 +73,16 @@ public sealed class PlaylistTidy
                 group++;
                 all.AddRange(places.Select(i => new Song(tracks[i], Kind.Version, group) { Note = Why(i) }));
             }
+            // A copy that goes anyway needs no replacement: its checkbox is the same one.
+            var going = all.Where(s => s.IsChecked).Select(s => s.Track.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var track in tracks)
-                if ((!track.IsPlayable || failures.ContainsKey(track.Id)) && !downloaded.Contains(track.Id))
-                    all.Add(new Song(track, Kind.Unplayable, ++group) { Note = failures.GetValueOrDefault(track.Id) ?? "" });
+                if (!SameSongs.Plays(track, downloaded.Contains(track.Id), failures.ContainsKey(track.Id)))
+                    all.Add(new Song(track, Kind.Unplayable, ++group)
+                    {
+                        Note = failures.GetValueOrDefault(track.Id) ?? "", IsChecked = going.Contains(track.Id),
+                        // Its service still lists it, and the download only got no audio: the listener decides.
+                        IsGuess = track.IsPlayable && YouTubeRefusals.From(failures.GetValueOrDefault(track.Id) ?? "") is null,
+                    });
             return all;
         });
         return new PlaylistTidy(mix.Id) { Songs = songs };
@@ -85,12 +94,15 @@ public sealed class PlaylistTidy
         foreach (var same in Songs.Where(s => s.Track.Id == song.Track.Id)) same.IsChecked = on;
     }
 
+    /// <summary>It can't be played, stays in the list, and wasn't replaced yet.</summary>
+    public static bool IsSearchable(Song song) => song is { Kind: Kind.Unplayable, Replacement: null, IsChecked: false };
+
     /// <summary>Looks for the songs that can't be played, as Convert Playlist does: on the main service first, then on the
     /// others. A sure match is taken, an unsure one is offered.</summary>
     public async Task SearchAsync(CancellationToken ct)
     {
         var searchable = S.Providers.Where(p => p.Capabilities.HasFlag(ProviderCapabilities.Search) && (p.IsSignedIn || ServiceSets.WorksSignedOut(p.Id))).ToList();
-        var songs = Songs.Where(s => s.Kind == Kind.Unplayable && s.Replacement is null).ToList();
+        var songs = Songs.Where(IsSearchable).ToList();
         if (searchable.Count == 0 || songs.Count == 0 || IsSearching) return;
         IsSearching = true;
         try
@@ -102,15 +114,18 @@ public sealed class PlaylistTidy
             }, searchable[0].Id)).ToList();
             var session = new ConvertSession("", $"tidy:{Mix}", names, searchable[0], new ConvertMemory(null), new ConvertJobs(null), Log.Info) { Others = searchable.Skip(1).ToList() };
             await session.MatchAsync(ct: ct);
-            var here = S.Mixes.Get(Mix)?.Tracks.Select(t => t.Id).ToHashSet(StringComparer.Ordinal) ?? [];
+            // Only what stays in the playlist is there already.
+            var going = Songs.Where(s => s.IsChecked).Select(s => s.Track.Id).Concat(songs.Select(s => s.Track.Id)).ToHashSet(StringComparer.Ordinal);
+            var here = S.Mixes.Get(Mix)?.Tracks.Select(t => t.Id).Where(id => !going.Contains(id)).ToHashSet(StringComparer.Ordinal) ?? [];
+            var asked = songs.Select(s => s.Track.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var (song, row) in songs.Zip(session.Rows))
             {
                 // Not the song itself again, and nothing the playlist has already.
-                var match = row.Choice is { IsPlayable: true, IsListed: false } choice && !here.Contains(choice.Id) ? choice : null;
+                var match = row.Choice is { IsPlayable: true, IsListed: false } choice && !here.Contains(choice.Id) && !asked.Contains(choice.Id) ? choice : null;
                 song.HasNone = match is null;
                 song.Replacement = match;
                 song.IsUnsure = row.Confidence != SongMatching.Confidence.Confident;
-                song.IsChecked = match is not null && !song.IsUnsure;
+                if (match is not null && !song.IsUnsure && !song.IsGuess) Check(song, true);
             }
         }
         finally
@@ -119,8 +134,8 @@ public sealed class PlaylistTidy
         }
     }
 
-    public int Removals => Songs.Where(s => s is { IsChecked: true, Replacement: null }).DistinctBy(s => s.Track.Id).Count();
-    public int Replacements => Songs.Count(s => s is { IsChecked: true, Replacement: not null });
+    public int Removals => Songs.Where(s => s.IsChecked).DistinctBy(s => s.Track.Id).Count() - Replacements;
+    public int Replacements => Songs.Where(s => s is { IsChecked: true, Replacement: not null }).DistinctBy(s => s.Track.Id).Count();
 
     /// <summary>The list as it will be: checked songs out, replaced ones in the same place.</summary>
     public IReadOnlyList<Track> Result()

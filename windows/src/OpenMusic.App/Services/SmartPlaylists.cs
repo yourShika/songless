@@ -35,23 +35,35 @@ public sealed class SmartPlaylists
         _file = directory is null ? null : Path.Combine(directory, "smart-playlists.json");
         _datesFile = directory is null ? null : Path.Combine(directory, "song-dates.json");
         _liked = new LikedSnapshot(services, directory is null ? null : Path.Combine(directory, "liked-songs.json"));
-        _filled = ReadFilled();
+        _filled = SmallFile.Times(_file);
         // Another device's rules don't fill the playlist here: its songs come with it.
         _rules.Changed += _ => Changed?.Invoke();
         void Stale() => _pool = null;
         services.PlayLog.Changed += Stale;
         services.PlayImports.Changed += Stale;
         services.Mixes.Changed += Stale;
-        _liked.Changed += Stale;
+        _liked.Changed += () =>
+        {
+            Stale();
+            LikedRead?.Invoke();
+        };
         services.FlowAnalyzer.Measured += (_, _) => services.Dispatcher.TryEnqueue(Stale);
     }
 
     /// <summary>A playlist became smart or normal, or its rules changed.</summary>
     public event Action? Changed;
 
+    /// <summary>Liked songs came in: rules may find others.</summary>
+    internal event Action? LikedRead;
+
     public SmartRules? Get(Guid id) => _rules.Get(SharedRecords.MixId(id));
     public bool IsSmart(Guid id) => _rules.Contains(SharedRecords.MixId(id));
-    public bool CanCreate => _rules.Count < _rules.Cap;
+    /// <summary>Makes room for another one when it has to.</summary>
+    public bool CanCreate => _services.Mixes.MakeRoom(_rules);
+    /// <summary>Another device fills this playlist by what only that one knows; opening it here changes nothing.</summary>
+    public bool IsFilledElsewhere(Guid id) => Get(id) is { } rules && SmartLibrary.IsFilledElsewhere(rules, Mine(id), NowMs);
+    private long? Mine(Guid id) => _filled.TryGetValue(SharedRecords.MixId(id), out var mine) ? mine : null;
+    private static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     // MARK: Choosing
 
@@ -60,12 +72,14 @@ public sealed class SmartPlaylists
     /// <summary>Every song the rules can choose from.</summary>
     private async Task<SmartPool> PoolAsync()
     {
+        await _liked.LoadedAsync();
         var joined = await _services.PlayImports.JoinedAsync();
         if (_pool is { } known) return await known;
         DownloadCenter.Shared.Store.Changed -= DownloadsChanged;
         DownloadCenter.Shared.Store.Changed += DownloadsChanged;
         var plays = _services.PlayImports.IsEmpty ? [.. _services.PlayLog.Plays] : joined.Plays;
-        var liked = _liked.Songs.ToDictionary(l => l.List, l => l.Songs);
+        var liked = _liked.Songs.ToList();
+        var likedSongs = liked.SelectMany(l => l.Songs).ToList();
         // A linked playlist counts (its songs came from somewhere else), a smart one doesn't: it would feed itself.
         var mixes = _services.Mixes.All.Where(m => !IsSmart(m.Id)).ToList();
         var downloads = DownloadCenter.Shared.Store.All;
@@ -76,12 +90,13 @@ public sealed class SmartPlaylists
         {
             var dates = SongDates.FromJson(kept ?? SmallFile.Read(datesFile));
             var changed = false;
-            foreach (var (list, songs) in liked) changed |= dates.Look("liked:" + list, songs.Select(s => s.Id), now);
+            foreach (var (list, songs) in liked)
+                if (list is not null) changed |= dates.Look("liked:" + list, songs.Select(s => s.Id), now);
             foreach (var mix in mixes) changed |= dates.Look("mix:" + mix.Id, mix.Tracks.Select(t => t.Id), now, mix.Created.ToUnixTimeSeconds());
-            if (changed) dates.Forget(liked.Values.SelectMany(s => s).Concat(mixes.SelectMany(m => m.Tracks)).Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
+            if (changed) dates.Forget(likedSongs.Concat(mixes.SelectMany(m => m.Tracks)).Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
             var copies = SongBeats.Copies(plays, downloads);
             double? Bpm(string id) => SmartLibrary.Tempo(SongBeats.Of(id, analyzer, copies));
-            var all = SmartLibrary.Songs(plays, liked.Values.SelectMany(s => s), mixes.SelectMany(m => m.Tracks), downloads.Select(d => (d.Track, d.Date.ToUnixTimeSeconds())), dates, Bpm);
+            var all = SmartLibrary.Songs(plays, likedSongs, mixes.SelectMany(m => m.Tracks), downloads.Select(d => (d.Track, d.Date.ToUnixTimeSeconds())), dates, Bpm);
             return (new SmartPool(all), dates.ToJson(), changed);
         });
         var pool = _pool = Take(task);
@@ -103,11 +118,12 @@ public sealed class SmartPlaylists
     private static Task<IReadOnlyList<Track>> FindAsync(SmartRules rules, SmartPool pool, string seed) =>
         Task.Run(() => SmartPlaylist.Find(rules, pool, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), SmartPlaylist.Day(DateTimeOffset.Now), seed));
 
-    /// <summary>What rules would find, for the editor. Asks the services for their liked songs when a rule is about them and
-    /// they were never read here.</summary>
+    /// <summary>What rules would find, for the editor. Asks the services for their liked songs when those weren't read for a
+    /// day: a rule about them waits for that, for others <see cref="LikedRead"/> tells when there is more to find.</summary>
     public async Task<IReadOnlyList<Track>> PreviewAsync(SmartRules rules, Guid seed)
     {
         if (AsksForLiked(rules)) await _liked.ReadAsync();
+        else if (SmartLibrary.NeedsLiked(rules)) _ = _liked.ReadAsync();
         return await FindAsync(rules, await PoolAsync(), SharedRecords.MixId(seed));
     }
 
@@ -120,39 +136,40 @@ public sealed class SmartPlaylists
 
     // MARK: Filling
 
-    private readonly HashSet<Guid> _filling = [], _again = [];
+    private readonly OneAtATime<Guid> _filling = new();
 
     /// <summary>The playlist was opened here: what its rules find now.</summary>
-    public Task OpenedAsync(Guid id) => FillAsync(id, SmartLibrary.Look.Opened);
+    public async Task OpenedAsync(Guid id)
+    {
+        await FillAsync(id, SmartLibrary.Look.Opened);
+        await WithLikedAsync(id);
+    }
 
-    private async Task FillAsync(Guid id, SmartLibrary.Look look)
+    /// <summary>The songs the rules choose from include the liked ones, also when no rule asks for them: when those weren't
+    /// read for a day they are, and the playlist is filled again. What is known already was shown before.</summary>
+    private async Task WithLikedAsync(Guid id)
+    {
+        if (Get(id) is not { IsUnderstood: true } rules || !SmartLibrary.NeedsLiked(rules) || !_liked.IsStale) return;
+        await _liked.ReadAsync();
+        await FillAsync(id, SmartLibrary.Look.Opened);
+    }
+
+    private Task FillAsync(Guid id, SmartLibrary.Look look) =>
+        _filling.RunAsync(id, look == SmartLibrary.Look.Edited, edited => FillOnceAsync(id, edited ? SmartLibrary.Look.Edited : look));
+
+    private async Task FillOnceAsync(Guid id, SmartLibrary.Look look)
     {
         if (Get(id) is not { IsUnderstood: true } rules) return;
         // Nothing happens by itself in a Private Session.
         if (look == SmartLibrary.Look.Background && _services.Private.IsOn) return;
-        if (!_filling.Add(id))
-        {
-            if (look == SmartLibrary.Look.Edited) _again.Add(id);
-            return;
-        }
-        try
-        {
-            if (AsksForLiked(rules) && look != SmartLibrary.Look.Background) await _liked.ReadAsync();
-            var found = await FindAsync(rules, await PoolAsync(), SharedRecords.MixId(id));
-            if (_services.Mixes.Get(id) is not { } mix || Get(id) is not { } now) return;
-            if (!now.AsksTheSame(rules)) return; // changed meanwhile, here (it is filled again below) or on another device
-            var key = SharedRecords.MixId(id);
-            var isWhole = !AsksForLiked(rules) || _liked.IsWhole;
-            if (!SmartLibrary.Writes(now, [.. found.Select(t => t.Id)], [.. mix.Tracks.Select(t => t.Id)], isWhole, _filled.TryGetValue(key, out var mine) ? mine : null, look)) return;
-            Keep(id, now, byHand: look != SmartLibrary.Look.Background);
-            _services.Mixes.SetTracks(id, found);
-            Log.Info($"smart playlist filled ({look}): {found.Count} songs");
-        }
-        finally
-        {
-            _filling.Remove(id);
-        }
-        if (_again.Remove(id)) await FillAsync(id, SmartLibrary.Look.Edited);
+        if (AsksForLiked(rules) && look != SmartLibrary.Look.Background) await _liked.ReadAsync();
+        var found = await FindAsync(rules, await PoolAsync(), SharedRecords.MixId(id));
+        if (_services.Mixes.Get(id) is not { } mix || Get(id) is not { } now) return;
+        if (!now.AsksTheSame(rules)) return; // changed meanwhile, here (then it is filled again) or on another device
+        if (!SmartLibrary.Writes(now, [.. found.Select(t => t.Id)], [.. mix.Tracks.Select(t => t.Id)], _liked.Known, Mine(id), look, NowMs)) return;
+        Keep(id, now, byHand: look != SmartLibrary.Look.Background);
+        _services.Mixes.SetTracks(id, found);
+        Log.Info($"smart playlist filled ({look}): {found.Count} songs");
     }
 
     /// <summary>Called once, when the shell is there: five minutes after the start and every six hours, the playlists this PC
@@ -189,15 +206,21 @@ public sealed class SmartPlaylists
         Keep(mix.Id, rules);
         // Mixed up by its own id from now on.
         await FillAsync(mix.Id, SmartLibrary.Look.Edited);
+        _ = WithLikedAsync(mix.Id);
         return _services.Mixes.Get(mix.Id);
     }
 
     /// <summary>Other rules for a playlist, or the first ones for a normal one.</summary>
     public async Task SetAsync(Guid id, SmartRules rules)
     {
+        if (!IsSmart(id)) _services.Mixes.MakeRoom(_rules);
         Keep(id, rules);
         await FillAsync(id, SmartLibrary.Look.Edited);
+        await WithLikedAsync(id);
     }
+
+    /// <summary>"Fill on This Device": from now on this PC keeps the playlist up to date, with what it knows.</summary>
+    public Task FillHereAsync(Guid id) => Get(id) is { } rules ? SetAsync(id, rules) : Task.CompletedTask;
 
     /// <summary>Keeps the rules as filled by this PC just now.</summary>
     private void Keep(Guid id, SmartRules rules, bool byHand = true)
@@ -230,18 +253,6 @@ public sealed class SmartPlaylists
     // MARK: This PC's file
 
     private Task _writing = Task.CompletedTask;
-
-    private Dictionary<string, long> ReadFilled()
-    {
-        try
-        {
-            return SmallFile.Read(_file) is { } json ? JsonSerializer.Deserialize<Dictionary<string, long>>(json) ?? [] : [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
 }
 
 /// <summary>A small file of this PC's that can be made again: written whole, in the background.</summary>
@@ -257,6 +268,19 @@ internal static class SmallFile
         {
             Log.Info($"couldn't read {Path.GetFileName(path)}: {e.GetType().Name}");
             return null;
+        }
+    }
+
+    /// <summary>Times by playlist; a damaged file has none.</summary>
+    public static Dictionary<string, long> Times(string? path)
+    {
+        try
+        {
+            return Read(path) is { } json ? JsonSerializer.Deserialize<Dictionary<string, long>>(json) ?? [] : [];
+        }
+        catch (JsonException)
+        {
+            return [];
         }
     }
 
@@ -278,16 +302,19 @@ internal static class SmallFile
 /// <summary>
 /// The liked songs of the signed-in services as last read here, so that smart playlists know them without asking (the
 /// iPhone's LikedSongsIndex). Library › Liked Songs and the hearts keep it up to date; it is read from the services only
-/// when a playlist with such a rule is opened or edited, and then at most once a day.
+/// when a smart playlist is opened or edited, and then at most once a day. The file is read when it is first needed.
 /// </summary>
 internal sealed class LikedSnapshot
 {
+    /// <param name="At">When the whole list was read (Unix seconds). 0: only hearts given here are known.</param>
     private sealed record Entry(string Account, long At, List<Track> Songs);
 
     private readonly AppServices _services;
     private readonly string? _file;
     private Dictionary<string, Entry> _entries = [];
-    private Task? _reading;
+    /// <summary>When reading a service's list failed last: it isn't asked again at every look.</summary>
+    private readonly Dictionary<ProviderId, DateTimeOffset> _failed = [];
+    private Task? _loading, _reading;
     private Task _writing = Task.CompletedTask;
 
     public event Action? Changed;
@@ -295,9 +322,8 @@ internal sealed class LikedSnapshot
     public LikedSnapshot(AppServices services, string? file)
     {
         (_services, _file) = (services, file);
-        Load();
-        LikedSongs.Loaded += (service, songs) => Take(service, songs);
-        LikedSongs.Noted += Note;
+        LikedSongs.Loaded += (service, songs) => _ = TakeAsync(service, songs);
+        LikedSongs.Noted += (track, liked) => _ = NoteAsync(track, liked);
         services.SessionChanged += () => Changed?.Invoke();
     }
 
@@ -307,22 +333,50 @@ internal sealed class LikedSnapshot
     private static string Account(IMusicProvider service) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(service.Session.Identity.AccountId ?? "")))[..12];
 
-    /// <summary>The liked songs by account, as far as they are known.</summary>
-    public IEnumerable<(string List, List<Track> Songs)> Songs =>
-        Services.Select(s => (Service: s, Entry: _entries.GetValueOrDefault(s.Id.RawValue()))).Where(e => e.Entry is not null && e.Entry.Account == Account(e.Service))
-            .Select(e => ($"{e.Service.Id.RawValue()}:{e.Entry!.Account}", e.Entry.Songs));
+    private Entry? Of(IMusicProvider service) =>
+        _entries.TryGetValue(service.Id.RawValue(), out var entry) && entry.Account == Account(service) ? entry : null;
 
-    /// <summary>Every signed-in service's liked songs were read once.</summary>
-    public bool IsWhole => Services.All(s => _entries.TryGetValue(s.Id.RawValue(), out var entry) && entry.Account == Account(s));
+    // The rest of the class needs the file: LoadedAsync first.
+
+    /// <summary>The liked songs by account, as far as they are known. Without a name while only hearts given here are: the
+    /// rest isn't new when it comes.</summary>
+    public IEnumerable<(string? List, List<Track> Songs)> Songs =>
+        Services.Select(s => (Service: s, Entry: Of(s))).Where(e => e.Entry is not null)
+            .Select(e => (e.Entry!.At > 0 ? $"{e.Service.Id.RawValue()}:{e.Entry.Account}" : null, e.Entry.Songs));
+
+    /// <summary>How well the liked songs are known.</summary>
+    public SmartLibrary.Liked Known
+    {
+        get
+        {
+            var services = Services.ToList();
+            var signedIn = services.Select(s => s.Id.RawValue()).ToHashSet(StringComparer.Ordinal);
+            return SmartLibrary.LikedKnown([.. services.Select(s => Of(s) is { At: > 0 })], _entries.Where(e => !signedIn.Contains(e.Key) && e.Value.At > 0).Select(e => e.Value.At),
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        }
+    }
+
+    /// <summary>Some list was never read, or not for a day, and can be.</summary>
+    public bool IsStale => Missing.Count > 0;
+
+    private List<IMusicProvider> Missing
+    {
+        get
+        {
+            var now = DateTimeOffset.UtcNow;
+            return [.. Services.Where(s => (Of(s)?.At ?? 0) <= now.AddDays(-1).ToUnixTimeSeconds()
+                && !(_failed.TryGetValue(s.Id, out var at) && now - at < TimeSpan.FromMinutes(10)) && !(s.Id == ProviderId.YouTubeMusic && YouTubeBotCheck.IsPaused))];
+        }
+    }
 
     /// <summary>Reads what was never read, or not for a day. What can't be read stays as it was.</summary>
-    public Task ReadAsync()
+    public async Task ReadAsync()
     {
-        var day = DateTimeOffset.UtcNow.AddDays(-1).ToUnixTimeSeconds();
-        var missing = Services.Where(s => !_entries.TryGetValue(s.Id.RawValue(), out var entry) || entry.Account != Account(s) || entry.At <= day).ToList();
-        return missing.Count == 0 ? Task.CompletedTask : _reading ??= Read();
+        await LoadedAsync();
+        if (_reading is null && Missing is { Count: > 0 } missing) _reading = Read(missing);
+        if (_reading is { } reading) await reading;
 
-        async Task Read()
+        async Task Read(List<IMusicProvider> missing)
         {
             await Task.Yield();
             foreach (var service in missing)
@@ -331,10 +385,11 @@ internal sealed class LikedSnapshot
                 {
                     var identity = service.Session.Identity;
                     var songs = await LibraryViewModel.LikedSongsAsync(service); // from the kept list when there is one
-                    if (service.Session.Identity == identity) Take(service.Id, songs);
+                    if (service.Session.Identity == identity) await TakeAsync(service.Id, songs);
                 }
-                catch (Exception e) when (e is not OperationCanceledException)
+                catch (Exception e)
                 {
+                    _failed[service.Id] = DateTimeOffset.UtcNow;
                     Log.Info($"smart playlists: liked songs on {service.Id.DisplayName()}: {Log.Redact(e.Message)}");
                 }
             }
@@ -342,36 +397,56 @@ internal sealed class LikedSnapshot
         }
     }
 
-    private void Take(ProviderId service, IReadOnlyList<Track> songs)
+    private async Task TakeAsync(ProviderId service, IReadOnlyList<Track> songs)
     {
+        await LoadedAsync();
+        _failed.Remove(service);
         _entries[service.RawValue()] = new Entry(Account(_services.ProviderFor(service)), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), [.. songs]);
         Save();
         Changed?.Invoke();
     }
 
-    private void Note(Track track, bool liked)
+    private async Task NoteAsync(Track track, bool liked)
     {
         var key = track.Provider.RawValue();
-        if (!_entries.TryGetValue(key, out var entry) || entry.Account != Account(_services.ProviderFor(track.Provider))) return;
+        var account = Account(_services.ProviderFor(track.Provider));
+        await LoadedAsync();
+        // A heart counts before the list was ever read.
+        if (!_entries.TryGetValue(key, out var entry) || entry.Account != account) entry = new Entry(account, 0, []);
         if (entry.Songs.Any(t => t.Id == track.Id) == liked) return;
         _entries[key] = entry with { Songs = liked ? [track, .. entry.Songs] : [.. entry.Songs.Where(t => t.Id != track.Id)] };
         Save();
         Changed?.Invoke();
     }
 
-    private void Load()
+    /// <summary>The file was read: in the background, when something first needs it.</summary>
+    public Task LoadedAsync()
     {
+        return _loading ??= Load();
+        async Task Load()
+        {
+            if (_file is { } file) _entries = await Task.Run(() => ReadFile(file));
+        }
+    }
+
+    private static Dictionary<string, Entry> ReadFile(string file)
+    {
+        var entries = new Dictionary<string, Entry>();
         try
         {
-            if (SmallFile.Read(_file) is not { } text || System.Text.Json.Nodes.JsonNode.Parse(text) is not System.Text.Json.Nodes.JsonObject all) return;
-            foreach (var (key, node) in all)
-                if (node is System.Text.Json.Nodes.JsonObject entry && entry["songs"]?.ToJsonString() is { } songs
-                    && JsonSerializer.Deserialize(songs, OpenMusicJsonContext.Default.ListTrack) is { } tracks)
-                    _entries[key] = new Entry((string?)entry["account"] ?? "", (long?)entry["at"] ?? 0, tracks);
+            if (!File.Exists(file)) return entries;
+            using var stream = File.OpenRead(file);
+            using var all = JsonDocument.Parse(stream);
+            foreach (var service in all.RootElement.EnumerateObject())
+                if (service.Value.TryGetProperty("songs", out var songs) && songs.Deserialize(OpenMusicJsonContext.Default.ListTrack) is { } tracks)
+                    entries[service.Name] = new Entry(service.Value.TryGetProperty("account", out var account) ? account.GetString() ?? "" : "",
+                        service.Value.TryGetProperty("at", out var at) ? at.GetInt64() : 0, tracks);
+            return entries;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or IOException or UnauthorizedAccessException)
         {
-            _entries = [];
+            Log.Info($"couldn't read {Path.GetFileName(file)}: {e.GetType().Name}");
+            return [];
         }
     }
 

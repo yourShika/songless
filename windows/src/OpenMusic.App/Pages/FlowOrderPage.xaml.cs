@@ -46,7 +46,7 @@ public sealed partial class FlowOrderPage : Page
         _measure = SongRows.Button("\uE9D9", T("Measure Downloaded Songs"), "FlowOrderMeasure", Measure);
         var header = new StackPanel();
         header.Children.Add(_title);
-        var intro = Secondary(T("Songs whose tempo, key and energy go together stand next to each other, as far as Songless knows them."));
+        var intro = Secondary(T("Songs whose tempo and energy go together stand next to each other, as far as Songless knows them."));
         intro.Margin = new Thickness(0, 4, 0, 16);
         header.Children.Add(intro);
         AutomationProperties.SetAutomationId(_keep, "FlowOrderKeepStart");

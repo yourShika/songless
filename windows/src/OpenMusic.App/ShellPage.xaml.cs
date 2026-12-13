@@ -604,7 +604,7 @@ public sealed partial class ShellPage : Page
             add = tracks => _ = AddToServicePlaylistAsync(owner, playlist, tracks);
         // Which service it's on, as the Library card's mark says.
         return UpdateRow(key, item.Title, Strings.F("On {0}", item.Provider.DisplayName()), item is MediaItem.AlbumItem ? MediaMenus.AlbumGlyph : MediaMenus.PlaylistGlyph,
-            () => MediaMenus.For(item), add, null, item.Artwork?.Url(120));
+            () => MediaMenus.For(item, listed.IsKept ? null : false), add, null, item.Artwork?.Url(120));
     }
 
     /// <summary>Puts the rows into the pane: Songless's own playlists first (newest first), then the services'; pinned ones and

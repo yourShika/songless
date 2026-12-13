@@ -1836,7 +1836,7 @@
 "Use This Order" = "Reihenfolge übernehmen";
 "Save as New Playlist" = "Als neue Playlist sichern";
 "Measure Downloaded Songs" = "Geladene Songs messen";
-"Songs whose tempo, key and energy go together stand next to each other, as far as Songless knows them." = "Songs, deren Tempo, Tonart und Energie zusammenpassen, stehen nebeneinander, soweit Songless sie kennt.";
+"Songs whose tempo and energy go together stand next to each other, as far as Songless knows them." = "Songs, deren Tempo und Energie zusammenpassen, stehen nebeneinander, soweit Songless sie kennt.";
 "New Order" = "Neue Reihenfolge";
 "Sort “%@” for Flow" = "„%@“ für Flow ordnen";
 "Sort for Flow" = "Für Flow ordnen";
@@ -1858,7 +1858,7 @@
 "Different Versions" = "Verschiedene Versionen";
 "The same song live, as a remix or in another length. Check what you don't need." = "Derselbe Song live, als Remix oder in anderer Länge. Setze ein Häkchen bei dem, was du nicht brauchst.";
 "Can't Be Played" = "Nicht abspielbar";
-"The service no longer has these songs, or a download failed." = "Der Dienst hat diese Songs nicht mehr, oder das Laden ist gescheitert.";
+"The service no longer has these songs, or has no audio for them." = "Der Dienst hat diese Songs nicht mehr oder hat keinen Ton für sie.";
 "Nothing to clean up: no song is there twice, and all of them can be played." = "Nichts aufzuräumen: Kein Song ist doppelt, und alle lassen sich abspielen.";
 "Looking for replacements…" = "Ersatz wird gesucht…";
 "Look for Replacements" = "Ersatz suchen";
@@ -1890,3 +1890,5 @@
 "Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while the app is open." = "Songless schaut nach, wenn du die Playlist öffnest. Ist das an, schaut es auch von selbst nach, höchstens einmal am Tag, solange die App offen ist.";
 "Into" = "Wohin";
 "No Folders or Pins" = "Keine Ordner und nichts angeheftet";
+"Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device." = "Ein anderes Gerät füllt diese Playlist: Downloads, gemessene Tempos und neue Songs sind nicht auf jedem Gerät gleich.";
+"Fill on This Device" = "Auf diesem Gerät füllen";

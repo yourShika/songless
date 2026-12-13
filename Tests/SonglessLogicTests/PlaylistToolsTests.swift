@@ -37,6 +37,19 @@ import Testing
         }
     }
 
+    @Test func aCopyThatCantBePlayedIsWorthLess() {
+        let gone = Self.song("spotify:1", playable: false), fine = Self.song("spotify:2")
+        func worth(_ track: Track, downloaded: Bool = false, failed: Bool = false, liked: Bool = false) -> Int {
+            SameSongs.worth(track, isDownloaded: downloaded, isFailed: failed, isLiked: liked)
+        }
+        // Its service still lists it, but the download said it can't be played.
+        #expect(worth(fine) > worth(fine, failed: true, liked: true))
+        #expect(worth(fine) > worth(gone, liked: true))
+        // What is on this device plays, whatever became of it.
+        #expect(worth(gone, downloaded: true) > worth(fine, liked: true))
+        #expect(SameSongs.plays(gone, isDownloaded: true, isFailed: true) && !SameSongs.plays(fine, isDownloaded: false, isFailed: true))
+    }
+
     @Test func theBestCopyIsTheFirstOfTheWorthiest() {
         #expect(SameSongs.best([1, 4, 6]) { $0 == 1 ? 0 : 5 } == 4)
         #expect(SameSongs.best([1, 4, 6]) { _ in 5 } == 1)
@@ -115,15 +128,15 @@ import Testing
     @Test func aLinkTakesWhatIsNewAndKnowsWhatIsGone() throws {
         struct File: Decodable { var compare: [Compare]; var due: [Due] }
         struct Compare: Decodable {
-            struct After: Decodable { var songs: String?, gone: String?, version: String? }
+            struct After: Decodable { var songs: String?, own: String?, gone: String?, version: String? }
             var name: String, removed: String
-            var songs: String?, gone: String?
+            var songs: String?, own: String?, gone: String?
             var there: String, here: String
             var whole: Bool
             var add: String, remove: String
             var after: After
         }
-        struct Due: Decodable { var daily: Bool?, checked: Int64?, opened: Bool, now: Int64, due: Bool }
+        struct Due: Decodable { var daily: Bool?, checked: Int64?, tried: Int64?, opened: Bool, now: Int64, due: Bool }
         func ids(_ text: String?) -> [String]? { text.map { $0.map { "spotify:\($0)" } } }
 
         let file = try JSONDecoder().decode(File.self, from: fixture("linked-playlists"))
@@ -132,11 +145,13 @@ import Testing
             link.removed = test.removed
             link.version = "v1"
             link.songs = ids(test.songs)
+            link.own = ids(test.own)
             link.gone = ids(test.gone)
             let change = link.compare(there: test.there.map { Self.song("spotify:\($0)") }, isWhole: test.whole, here: ids(test.here)!, version: "v2", now: 77)
             #expect(change.add.map(\.id) == ids(test.add), "\(test.name)")
             #expect(change.remove == ids(test.remove), "\(test.name)")
             #expect(change.link.songs == ids(test.after.songs), "\(test.name)")
+            #expect(change.link.own == ids(test.after.own), "\(test.name)")
             #expect(change.link.gone == ids(test.after.gone), "\(test.name)")
             #expect(change.link.version == test.after.version && change.link.checked == 77, "\(test.name)")
         }
@@ -144,7 +159,7 @@ import Testing
             var link = PlaylistLink(source: .init(provider: "spotify", id: "p", title: "P"))
             link.daily = test.daily
             link.checked = test.checked
-            #expect(link.isDue(now: test.now, opened: test.opened) == test.due, "\(test)")
+            #expect(link.isDue(now: test.now, opened: test.opened, tried: test.tried) == test.due, "\(test)")
         }
     }
 
@@ -155,6 +170,16 @@ import Testing
         #expect(link.gone == ["b"])
         link.settle(["b"])
         #expect(link.gone == nil)
+    }
+
+    @Test func anotherChoiceIsMadeForWaitingSongsToo() {
+        var link = PlaylistLink(source: .init(provider: "spotify", id: "p", title: "P"))
+        link.gone = ["a", "b"]
+        var asked = link, kept = link, removed = link
+        let none = asked.choose(.ask), stay = kept.choose(.keep), go = removed.choose(.remove)
+        #expect(asked.gone == ["a", "b"] && none.isEmpty)
+        #expect(kept.gone == nil && kept.removed == "keep" && stay.isEmpty)
+        #expect(removed.gone == nil && removed.removed == "remove" && go == ["a", "b"])
     }
 
     // MARK: Sort for Flow

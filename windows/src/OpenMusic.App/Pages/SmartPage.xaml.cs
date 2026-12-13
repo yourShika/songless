@@ -131,11 +131,23 @@ public sealed partial class SmartPage : Page
         _name.Visibility = _examples.Visibility = _examplesTitle.Visibility = _id is null ? Visibility.Visible : Visibility.Collapsed;
         _save.Content = T(_id is null ? "Create Playlist" : "Save");
         Draw();
+        Smart.LikedRead += Look;
         await PreviewAsync();
         _artists = await Smart.ArtistsAsync();
     }
 
-    protected override void OnNavigatedFrom(NavigationEventArgs e) => _later.Stop();
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        _later.Stop();
+        Smart.LikedRead -= Look;
+    }
+
+    /// <summary>The rules are asked again in a moment.</summary>
+    private void Look()
+    {
+        _later.Stop();
+        _later.Start();
+    }
 
     // MARK: The rules
 
@@ -156,8 +168,7 @@ public sealed partial class SmartPage : Page
     private void Ask()
     {
         DrawNote();
-        _later.Stop();
-        _later.Start();
+        Look();
     }
 
     /// <summary>A rule as it starts: it already says something, where that is possible.</summary>
@@ -424,17 +435,21 @@ public sealed partial class SmartPage : Page
         var rules = _rules with { Rules = [.. _rules.Rules.Where(r => r.IsComplete)] };
         if (_id is { } id)
         {
-            await Smart.SetAsync(id, rules);
+            // Filled behind the page the listener goes back to.
+            _ = Smart.SetAsync(id, rules);
             Leave();
             return;
         }
-        if (await Smart.CreateAsync(_name.Text, rules, _seed) is not { } mix)
+        var frame = Frame;
+        var made = await Smart.CreateAsync(_name.Text, rules, _seed);
+        // Gone on to another page meanwhile: the playlist is in the library.
+        if (made is not null && !ReferenceEquals(frame.Content, this)) return;
+        if (made is not { } mix)
         {
             ShellPage.Current.ShowNotice(T("There is no room for more smart playlists."), InfoBarSeverity.Warning);
             _save.IsEnabled = true;
             return;
         }
-        var frame = Frame;
         ShellPage.Current.Navigate("mix", mix.Id.ToString());
         if (frame.BackStack.LastOrDefault()?.SourcePageType == typeof(SmartPage)) frame.BackStack.RemoveAt(frame.BackStack.Count - 1);
     }

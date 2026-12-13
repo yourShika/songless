@@ -1836,7 +1836,7 @@
 "Use This Order" = "Użyj tej kolejności";
 "Save as New Playlist" = "Zapisz jako nową playlistę";
 "Measure Downloaded Songs" = "Zmierz pobrane utwory";
-"Songs whose tempo, key and energy go together stand next to each other, as far as Songless knows them." = "Utwory o pasującym tempie, tonacji i energii stoją obok siebie, o ile Songless je zna.";
+"Songs whose tempo and energy go together stand next to each other, as far as Songless knows them." = "Utwory o pasującym tempie i energii stoją obok siebie, o ile Songless je zna.";
 "New Order" = "Nowa kolejność";
 "Sort “%@” for Flow" = "Ułóż „%@” pod Flow";
 "Sort for Flow" = "Ułóż pod Flow";
@@ -1858,7 +1858,7 @@
 "Different Versions" = "Różne wersje";
 "The same song live, as a remix or in another length. Check what you don't need." = "Ten sam utwór na żywo, jako remiks lub o innej długości. Zaznacz to, co niepotrzebne.";
 "Can't Be Played" = "Nie można odtworzyć";
-"The service no longer has these songs, or a download failed." = "Serwis nie ma już tych utworów albo pobieranie się nie udało.";
+"The service no longer has these songs, or has no audio for them." = "Serwis nie ma już tych utworów albo nie ma do nich dźwięku.";
 "Nothing to clean up: no song is there twice, and all of them can be played." = "Nic do uporządkowania: żaden utwór się nie powtarza i wszystkie można odtworzyć.";
 "Looking for replacements…" = "Szukanie zamienników…";
 "Look for Replacements" = "Szukaj zamienników";
@@ -1890,3 +1890,5 @@
 "Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while the app is open." = "Songless sprawdza przy otwarciu playlisty. Gdy to jest włączone, sprawdza też samo, najwyżej raz dziennie, gdy aplikacja jest otwarta.";
 "Into" = "Dokąd";
 "No Folders or Pins" = "Brak folderów i przypiętych";
+"Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device." = "Tę playlistę wypełnia inne urządzenie: pobrane utwory, zmierzone tempa i nowe utwory różnią się między urządzeniami.";
+"Fill on This Device" = "Wypełnij na tym urządzeniu";

@@ -6,7 +6,16 @@ namespace OpenMusic.App.Services;
 /// <summary>A playlist (or a pinned album) as Library and the pane list it: a Songless one or a service's.</summary>
 public sealed record ListedPlaylist(PlaylistRef Ref, Mix? Mix, MediaItem? Item)
 {
+    /// <summary>Shown from what is kept about it: whose it is and whether it is in a library isn't known.</summary>
+    public bool IsKept { get; init; }
+
     public string Title => Mix?.Title ?? Item!.Title;
+
+    /// <summary>For the menus: it is in its service's library, or that isn't known.</summary>
+    public bool? InLibrary => IsKept && Item is MediaItem.PlaylistItem ? null : Item is MediaItem.PlaylistItem;
+
+    /// <summary>What shows of it: another one, and it is drawn anew.</summary>
+    public object Looks => (Mix, Title, Cover, InLibrary, (Item as MediaItem.PlaylistItem)?.Playlist is { } p ? (p.Owner, p.IsEditable) : default);
 
     /// <summary>What opens it (<see cref="ShellPage.Navigate"/>).</summary>
     public string Tag => Mix is { } mix ? "mix:" + mix.Id : Item switch
@@ -50,9 +59,10 @@ public static class PlaylistPlaces
         // Nothing on Spotify opens without its account.
         if (service == ProviderId.Spotify && !App.Services.ProviderFor(service).IsSignedIn) return null;
         var art = Uri.TryCreate(Folders.PlaceOf(playlist)?.Cover, UriKind.Absolute, out var url) ? Artwork.FromUrl(url) : null;
-        return playlist.ServiceAlbum is not null
-            ? ListedPlaylist.Of(new Album { ProviderID = id, Provider = service, Title = title, Artwork = art })
-            : ListedPlaylist.Of(new Playlist { ProviderID = id, Provider = service, Title = title, Artwork = art });
+        if (playlist.ServiceAlbum is not null) return ListedPlaylist.Of(new Album { ProviderID = id, Provider = service, Title = title, Artwork = art });
+        // The library may have been loaded before, and knows more.
+        if (LibraryPlaylists.Known(service).FirstOrDefault(p => p.ProviderID == id) is { } real) return ListedPlaylist.Of(real);
+        return ListedPlaylist.Of(new Playlist { ProviderID = id, Provider = service, Title = title, Artwork = art }) with { IsKept = true };
     }
 
     // MARK: Pins

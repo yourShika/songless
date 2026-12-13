@@ -49,7 +49,7 @@ struct TidyView: View {
             part(tidy, songs.filter { $0.kind == .version }, title: "Different Versions",
                  detail: "The same song live, as a remix or in another length. Check what you don't need.")
             part(tidy, songs.filter { $0.kind == .unplayable }, title: "Can't Be Played",
-                 detail: "The service no longer has these songs, or a download failed.", searches: true)
+                 detail: "The service no longer has these songs, or has no audio for them.", searches: true)
         }
         .safeAreaInset(edge: .bottom) { bar(tidy) }
     }

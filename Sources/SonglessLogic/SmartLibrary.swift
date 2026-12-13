@@ -50,20 +50,80 @@ public enum SmartLibrary {
     /// Why the rules are looked at.
     public enum Look: Sendable { case opened, edited, background }
 
+    /// What this device knows of the liked songs.
+    public enum Liked: Sendable {
+        /// Every list in full.
+        case whole
+        /// A list wasn't read to its end yet, or its service was signed out a short while ago.
+        case part
+        /// No service with liked songs is signed in.
+        case none
+    }
+
+    /// A service that was signed out stands for what is missing this long (seconds); after that, the listener went without
+    /// it.
+    public static let signedOutFor: Int64 = 30 * 86_400
+    /// A playlist whose rules only one device can answer is filled by another one when nobody did for this long (ms).
+    public static let forgotten: Int64 = 14 * 86_400_000
+
+    /// - Parameters:
+    ///   - signedIn: for each signed-in service with liked songs, whether its whole list is known.
+    ///   - signedOut: for each other one whose list was read here before, when (unix seconds).
+    public static func likedKnown(signedIn: [Bool], signedOut: [Int64], now: Int64) -> Liked {
+        if signedIn.contains(false) || signedOut.contains(where: { now - $0 < signedOutFor }) { return .part }
+        return signedIn.isEmpty ? .none : .whole
+    }
+
+    private static func asks(_ rules: SmartRules, for kinds: Set<SmartRules.Kind>) -> Bool {
+        rules.rules.contains { SmartRules.Kind(rawValue: $0.kind).map(kinds.contains) == true }
+    }
+
+    /// Whether the liked songs change what the rules find: not when every song has to have been played or downloaded, and no
+    /// rule asks for hearts.
+    public static func needsLiked(_ rules: SmartRules) -> Bool {
+        var only = rules
+        only.rules.removeAll { $0.not == true }
+        return asks(rules, for: [.liked]) || !(rules.all && asks(only, for: [.played, .downloaded]))
+    }
+
+    /// Whether the rules ask for what only this device knows: its downloads, the day it first saw a song, and the tempos it
+    /// measured.
+    public static func asksForOwnFacts(_ rules: SmartRules) -> Bool {
+        [SmartRules.Order.newest, .tempo].map(\.rawValue).contains(rules.order) || asks(rules, for: [.downloaded, .added, .tempo])
+    }
+
+    /// This device filled the playlist last.
+    public static func isKeeper(_ rules: SmartRules, mine: Int64?) -> Bool { mine != nil && rules.filled == mine }
+
+    /// Another device fills this playlist, and opening it here leaves its songs as they are: the rules ask for what only
+    /// that one knows.
+    /// - Parameter now: unix ms.
+    public static func isFilledElsewhere(_ rules: SmartRules, mine: Int64?, now: Int64) -> Bool {
+        rules.isUnderstood && asksForOwnFacts(rules) && !isKeeper(rules, mine: mine) && !isForgotten(rules, now: now)
+    }
+
+    private static func isForgotten(_ rules: SmartRules, now: Int64) -> Bool { rules.filled.map { now - $0 > forgotten } ?? true }
+
     /// Whether what the rules found goes into the playlist. One device keeps a playlist up to date (the one that filled it
     /// last), others only when their listener opens it; nobody writes what is there already, so two devices never answer
-    /// each other.
+    /// each other, and nobody writes what it can't know.
     /// - Parameters:
     ///   - here: the playlist's songs now.
-    ///   - isWhole: everything the rules ask about is known (the liked songs were read).
     ///   - mine: the `filled` this device wrote last.
-    public static func writes(_ rules: SmartRules, found: [String], here: [String], isWhole: Bool, mine: Int64?, look: Look) -> Bool {
+    ///   - now: unix ms.
+    public static func writes(_ rules: SmartRules, found: [String], here: [String], liked: Liked, mine: Int64?, look: Look, now: Int64) -> Bool {
         guard rules.isUnderstood, found != here else { return false }
         if look == .edited { return true }
-        let isKeeper = mine != nil && rules.filled == mine
-        if look == .background, !isKeeper { return false }
+        let needsLiked = needsLiked(rules)
+        if needsLiked, liked == .part { return false }
+        // Nobody is signed in: that doesn't mean nothing is liked.
+        if liked == .none, asks(rules, for: [.liked]) { return false }
+        if isKeeper(rules, mine: mine) { return true }
         // A device that knows nothing yet (new, or without the plays) doesn't empty what another one found.
-        return isWhole && (isKeeper || !found.isEmpty)
+        if look == .background || found.isEmpty { return false }
+        // Two devices with different downloads would write over each other every time one is opened.
+        let knowsLess = asksForOwnFacts(rules) || (needsLiked && liked == .none)
+        return !knowsLess || isForgotten(rules, now: now)
     }
 
     /// The tempo a song is found by: its end's, which Flow measures longer, else its start's.

@@ -61,20 +61,70 @@ public static class SmartLibrary
         Background,
     }
 
+    /// <summary>What this device knows of the liked songs.</summary>
+    public enum Liked
+    {
+        /// <summary>Every list in full.</summary>
+        Whole,
+        /// <summary>A list wasn't read to its end yet, or its service was signed out a short while ago.</summary>
+        Part,
+        /// <summary>No service with liked songs is signed in.</summary>
+        None,
+    }
+
+    /// <summary>A service that was signed out stands for what is missing this long (seconds); after that, the listener went
+    /// without it.</summary>
+    public const long SignedOutFor = 30 * 86_400L;
+    /// <summary>A playlist whose rules only one device can answer is filled by another one when nobody did for this long
+    /// (ms).</summary>
+    public const long Forgotten = 14 * 86_400_000L;
+
+    /// <param name="signedIn">For each signed-in service with liked songs, whether its whole list is known.</param>
+    /// <param name="signedOut">For each other one whose list was read here before, when (Unix seconds).</param>
+    public static Liked LikedKnown(IReadOnlyCollection<bool> signedIn, IEnumerable<long> signedOut, long now) =>
+        signedIn.Contains(false) || signedOut.Any(at => now - at < SignedOutFor) ? Liked.Part : signedIn.Count > 0 ? Liked.Whole : Liked.None;
+
+    /// <summary>Whether the liked songs change what the rules find: not when every song has to have been played or
+    /// downloaded, and no rule asks for hearts.</summary>
+    public static bool NeedsLiked(SmartRules rules) => rules.Rules.Any(r => r.Known == SmartKind.Liked)
+        || !(rules.All && rules.Rules.Any(r => r.Known is SmartKind.Played or SmartKind.Downloaded && r.Not != true));
+
+    /// <summary>Whether the rules ask for what only this device knows: its downloads, the day it first saw a song, and the
+    /// tempos it measured.</summary>
+    public static bool AsksForOwnFacts(SmartRules rules) => rules.KnownOrder is SmartOrder.Newest or SmartOrder.Tempo
+        || rules.Rules.Any(r => r.Known is SmartKind.Downloaded or SmartKind.Added or SmartKind.Tempo);
+
+    /// <summary>This device filled the playlist last.</summary>
+    public static bool IsKeeper(SmartRules rules, long? mine) => mine is not null && rules.Filled == mine;
+
+    /// <summary>Another device fills this playlist, and opening it here leaves its songs as they are: the rules ask for what
+    /// only that one knows.</summary>
+    /// <param name="now">Unix ms.</param>
+    public static bool IsFilledElsewhere(SmartRules rules, long? mine, long now) =>
+        rules.IsUnderstood && AsksForOwnFacts(rules) && !IsKeeper(rules, mine) && !IsForgotten(rules, now);
+
+    private static bool IsForgotten(SmartRules rules, long now) => rules.Filled is not { } filled || now - filled > Forgotten;
+
     /// <summary>Whether what the rules found goes into the playlist. One device keeps a playlist up to date (the one that
     /// filled it last), others only when their listener opens it; nobody writes what is there already, so two devices never
-    /// answer each other.</summary>
+    /// answer each other, and nobody writes what it can't know.</summary>
     /// <param name="here">The playlist's songs now.</param>
-    /// <param name="isWhole">Everything the rules ask about is known (the liked songs were read).</param>
     /// <param name="mine">The <see cref="SmartRules.Filled"/> this device wrote last.</param>
-    public static bool Writes(SmartRules rules, IReadOnlyList<string> found, IReadOnlyList<string> here, bool isWhole, long? mine, Look look)
+    /// <param name="now">Unix ms.</param>
+    public static bool Writes(SmartRules rules, IReadOnlyList<string> found, IReadOnlyList<string> here, Liked liked, long? mine, Look look, long now)
     {
         if (!rules.IsUnderstood || found.SequenceEqual(here)) return false;
         if (look == Look.Edited) return true;
-        var isKeeper = mine is not null && rules.Filled == mine;
-        if (look == Look.Background && !isKeeper) return false;
+        var needsLiked = NeedsLiked(rules);
+        if (needsLiked && liked == Liked.Part) return false;
+        // Nobody is signed in: that doesn't mean nothing is liked.
+        if (liked == Liked.None && rules.Rules.Any(r => r.Known == SmartKind.Liked)) return false;
+        if (IsKeeper(rules, mine)) return true;
         // A device that knows nothing yet (new, or without the plays) doesn't empty what another one found.
-        return isWhole && (isKeeper || found.Count > 0);
+        if (look == Look.Background || found.Count == 0) return false;
+        // Two devices with different downloads would write over each other every time one is opened.
+        var knowsLess = AsksForOwnFacts(rules) || needsLiked && liked == Liked.None;
+        return !knowsLess || IsForgotten(rules, now);
     }
 
     /// <summary>The tempo a song is found by: its end's, which Flow measures longer, else its start's.</summary>

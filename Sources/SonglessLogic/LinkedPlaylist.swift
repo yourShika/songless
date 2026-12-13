@@ -36,6 +36,9 @@ public struct PlaylistLink: Codable, Hashable, Sendable {
     public var version: String?
     /// The songs that were there then. What isn't among them and is in the playlist is the listener's own.
     public var songs: [String]?
+    /// Songs that were there too, but the playlist here had them already when they appeared there: they stay the listener's
+    /// own, and are never asked about nor removed.
+    public var own: [String]?
     /// Songs that are no longer there and wait for the listener's choice.
     public var gone: [String]?
 
@@ -57,6 +60,7 @@ public struct PlaylistLink: Codable, Hashable, Sendable {
         checked = time.flatMap { $0.isFinite && abs($0) <= 9_000_000_000_000_000 ? Int64($0) : nil }
         version = try? c.decodeIfPresent(String.self, forKey: .version)
         songs = try? c.decodeIfPresent([String].self, forKey: .songs)
+        own = try? c.decodeIfPresent([String].self, forKey: .own)
         gone = try? c.decodeIfPresent([String].self, forKey: .gone)
     }
 
@@ -68,11 +72,15 @@ public struct PlaylistLink: Codable, Hashable, Sendable {
     public static let openedAgain: Int64 = 30 * 60_000
     public static let dailyAgain: Int64 = 24 * 3_600_000
 
-    /// Whether it is time to look (unix ms). A `checked` in the future (a clock that was wrong) counts as long ago.
-    public func isDue(now: Int64, opened: Bool) -> Bool {
-        guard opened || daily == true else { return false }
-        guard let checked, checked <= now else { return true }
-        return now - checked >= (opened ? Self.openedAgain : Self.dailyAgain)
+    /// Whether it is time to look (unix ms). A time in the future (a clock that was wrong) counts as long ago.
+    /// - Parameter tried: when this device last looked by itself, with or without success: once a day is once a day.
+    public func isDue(now: Int64, opened: Bool, tried: Int64? = nil) -> Bool {
+        func isOver(_ last: Int64?, _ after: Int64) -> Bool {
+            guard let last, last <= now else { return true }
+            return now - last >= after
+        }
+        if opened { return isOver(checked, Self.openedAgain) }
+        return daily == true && isOver(checked, Self.dailyAgain) && isOver(tried, Self.dailyAgain)
     }
 
     /// What looking found.
@@ -97,19 +105,27 @@ public struct PlaylistLink: Codable, Hashable, Sendable {
         link.checked = now
         let songs = Mix.songs(there)
         let ids = songs.map(\.id)
-        let known = Set(self.songs ?? []), mine = Set(here), now = Set(ids)
+        let wasOwn = Set(own ?? []), asked = Set(gone ?? [])
+        let known = Set(self.songs ?? []).union(wasOwn), mine = Set(here), now = Set(ids)
         // A playlist that is empty all of a sudden was made private, or the service said nothing: no reason to lose songs.
         let isWhole = isWhole && !(ids.isEmpty && !known.isEmpty)
         var change = Change(link: link)
         change.add = songs.filter { !known.contains($0.id) && !mine.contains($0.id) }
+        func keep(_ all: some Sequence<String>) {
+            // One that waited and is back came from there.
+            func isOwn(_ id: String) -> Bool { wasOwn.contains(id) || (!known.contains(id) && mine.contains(id) && !asked.contains(id)) }
+            let kept = Array(all.prefix(Self.mostSongs)), own = kept.filter(isOwn)
+            change.link.songs = kept.filter { !isOwn($0) }
+            change.link.own = own.isEmpty ? nil : own
+        }
         guard isWhole else {
-            change.link.songs = Array(((self.songs ?? []) + ids.filter { !known.contains($0) }).prefix(Self.mostSongs))
+            keep((self.songs ?? []) + (own ?? []) + ids.filter { !known.contains($0) })
             change.link.version = nil
             return change
         }
         let waiting = (gone ?? []).filter { mine.contains($0) && !now.contains($0) }
         let vanished = (self.songs ?? []).filter { mine.contains($0) && !now.contains($0) && !waiting.contains($0) }
-        change.link.songs = Array(ids.prefix(Self.mostSongs))
+        keep(ids)
         change.link.version = version
         switch removal {
         case .ask: change.link.gone = waiting + vanished
@@ -120,6 +136,16 @@ public struct PlaylistLink: Codable, Hashable, Sendable {
         }
         if change.link.gone?.isEmpty == true { change.link.gone = nil }
         return change
+    }
+
+    /// The listener's choice for songs that are removed there. "Remove" also takes the ones that were waiting, "keep" lets
+    /// them stay.
+    /// - Returns: the songs to take out now.
+    public mutating func choose(_ removal: Removal) -> [String] {
+        removed = removal.rawValue
+        guard removal != .ask, let waiting = gone else { return [] }
+        gone = nil
+        return removal == .remove ? waiting : []
     }
 
     /// The listener chose for songs that are no longer there (kept or removed): they aren't asked about again.

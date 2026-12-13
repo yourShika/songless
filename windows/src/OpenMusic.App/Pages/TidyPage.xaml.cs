@@ -67,7 +67,7 @@ public sealed partial class TidyPage : Page
         _items.Clear();
         Add(PlaylistTidy.Kind.Duplicate, T("The Same Song Twice"), T("One of each stays: one that plays, is downloaded or liked, else the first."));
         Add(PlaylistTidy.Kind.Version, T("Different Versions"), T("The same song live, as a remix or in another length. Check what you don't need."));
-        Add(PlaylistTidy.Kind.Unplayable, T("Can't Be Played"), T("The service no longer has these songs, or a download failed."), searches: true);
+        Add(PlaylistTidy.Kind.Unplayable, T("Can't Be Played"), T("The service no longer has these songs, or has no audio for them."), searches: true);
         _empty.Text = T("Nothing to clean up: no song is there twice, and all of them can be played.");
         _empty.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DrawBar();
@@ -102,7 +102,7 @@ public sealed partial class TidyPage : Page
                 Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0),
                 Children = { new ProgressRing { IsActive = true, Width = 16, Height = 16 }, Secondary(T("Looking for replacements…")) },
             });
-        else if (tidy.Songs.Any(s => s.Kind == PlaylistTidy.Kind.Unplayable && s.Replacement is null && !s.HasNone))
+        else if (tidy.Songs.Any(s => PlaylistTidy.IsSearchable(s) && !s.HasNone))
         {
             var search = SongRows.Button("\uE721", T("Look for Replacements"), "TidySearch", () => _ = SearchAsync());
             search.Margin = new Thickness(0, 4, 0, 0);

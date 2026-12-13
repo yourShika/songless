@@ -70,6 +70,16 @@ public enum SameSongs {
         return groups
     }
 
+    /// How much a song is worth keeping (`best`): one that plays before all, then one that is on this device, then a liked
+    /// one.
+    /// - Parameter isFailed: it can't be played, whatever its service says of it: its download failed because of the song.
+    public static func worth(_ track: Track, isDownloaded: Bool, isFailed: Bool, isLiked: Bool) -> Int {
+        (plays(track, isDownloaded: isDownloaded, isFailed: isFailed) ? 4 : 0) + (isDownloaded ? 2 : 0) + (isLiked ? 1 : 0)
+    }
+
+    /// What is on this device plays, whatever became of it since.
+    public static func plays(_ track: Track, isDownloaded: Bool, isFailed: Bool) -> Bool { isDownloaded || (track.isPlayable && !isFailed) }
+
     /// The place of the song to keep: the one worth most (`worth`), the first of them when several are.
     public static func best(_ places: [Int], worth: (Int) -> Int) -> Int {
         var best = places[0], most = worth(places[0])

@@ -435,7 +435,7 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 | `folder` | UUID, uppercase | `{ name, created: unix ms, order? }`: a folder of playlists. Folders are listed by `order`, or by `created` while they have none (same scale; `order` may have a fraction), then by id | 500, refuses |
 | `place` | `mix:<UUID>` or `<provider>:<playlistId>`; `<provider>:album:<albumId>` for a pinned album | `{ folder?, pinned?: unix ms, title?, cover? }`: where a playlist stands. `folder` is the folder's id (an album has none); `pinned` only for a service's playlist or album (a Songless playlist's is in its `mix`); `title` and `cover` (a URL) as they were when it was put there, for devices that can't ask the service | 5000, refuses |
 | `rule` | the Songless playlist's UUID, uppercase | `{ all, rules: [{ kind, days?, count?, text?, from?, to?, not? }], order, limit?, unit?: "minutes", without?: [song id], filled?: unix ms }`: a playlist that fills itself ("Smart playlists" below) | 500, refuses |
-| `link` | the Songless playlist's UUID, uppercase | `{ source: { provider, id, title }, removed: "ask"\|"keep"\|"remove", daily?, checked?: unix ms, version?, songs?: [song id], gone?: [song id] }`: a playlist that follows one on a service ("Linked playlists" below) | 200, refuses |
+| `link` | the Songless playlist's UUID, uppercase | `{ source: { provider, id, title }, removed: "ask"\|"keep"\|"remove", daily?, checked?: unix ms, version?, songs?: [song id], own?: [song id], gone?: [song id] }`: a playlist that follows one on a service ("Linked playlists" below) | 200, refuses |
 
 - **Data** is always an object, with fields that don't apply left out. An app that writes a record keeps the fields it
   doesn't know. A record it can't read is kept and passed on, but not shown. A name never gets another meaning.
@@ -486,11 +486,22 @@ A `rule` record makes the Songless playlist with its id fill itself. The songs f
   the ones already there. When it writes, it sets `filled` to now. By itself, in the background, only the device that wrote
   the `filled` the record has now looks again, every few hours at most. So there is one device that keeps a playlist up to
   date, and two never answer each other. A change that came from another device never makes a device look.
-- **Finding nothing** (or not knowing everything the rules ask about: the liked songs weren't read yet) doesn't empty a
-  playlist another device filled.
+- **Who doesn't write**, except after its listener changed the rules or chose "Fill on This Device" (which sets `filled`,
+  so that device keeps the playlist up to date from then on):
+  - a device that found nothing, in a playlist another device filled;
+  - any device while the liked songs aren't known in full: a list that wasn't read to its end yet, or a service that was
+    signed out and whose list was read in the last 30 days. Rules about other things choose from the liked songs too; only
+    when every song has to have been played or downloaded don't they matter. With no service signed in, nobody writes a
+    playlist with a `liked` rule;
+  - another device than the one that filled it last, when the rules ask for what only each device knows: its downloads
+    (`downloaded`), the day it first saw a song (`added`, `newest`) and the tempos it measured (`tempo`), or when it has no
+    liked songs to choose from. It may once `filled` is more than 14 days old.
 - A song the listener takes out goes into `without` and doesn't come back.
 - A record with a `kind` or `order` the app doesn't know is left alone, and so are the playlist's songs.
 - Removing the record makes it a normal playlist.
+- Deleting a playlist leaves its `rule` or `link` alone, so it is as before when it is restored. When the collection is full
+  and another one is wanted, the records of playlists that were deleted and can't be restored anymore are removed, and
+  those of playlists the device never had once they are 30 days old.
 
 #### Linked playlists
 
@@ -502,10 +513,13 @@ is ever written to the service.
   there was removed there: `removed` says whether it stays (`keep`), goes (`remove`) or waits in `gone` for the listener
   (`ask`). Every other song in the playlist is the listener's own and stays. A song the listener took out of the Songless
   playlist is in `songs` and not in the playlist, so it doesn't come back.
+- `own` are ids that are there too, but were in the Songless playlist already when they appeared there: they stay the
+  listener's own, never go and are never asked about. They are in `own` while they are there, and not in `songs`.
+- Changing `removed` answers for the songs in `gone`: with `remove` they go at once, with `keep` they stay.
 - When only a part of the playlist could be loaded, or it is empty all of a sudden, songs come in but none counts as
   removed.
-- A device looks when its listener opens the playlist (not again within 30 minutes), and by itself once a day when `daily`
-  is on. The cases are in `Tests/SonglessLogicTests/Fixtures/linked-playlists.json`.
+- A device looks when its listener opens the playlist (not again within 30 minutes), and by itself when `daily`
+  is on: once a day, also when looking failed (each device remembers when it tried). The cases are in `Tests/SonglessLogicTests/Fixtures/linked-playlists.json`.
 - Removing the record ends the link; the songs stay.
 
 ## 8. Commands

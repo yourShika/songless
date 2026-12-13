@@ -37,6 +37,20 @@ public class PlaylistToolsTests
     }
 
     [Fact]
+    public void ACopyThatCantBePlayedIsWorthLess()
+    {
+        var gone = Song("spotify", "1") with { IsPlayable = false };
+        var fine = Song("spotify", "2");
+        int Worth(Track t, bool downloaded = false, bool failed = false, bool liked = false) => SameSongs.Worth(t, downloaded, failed, liked);
+        // Its service still lists it, but the download said it can't be played.
+        Assert.True(Worth(fine) > Worth(fine, failed: true, liked: true));
+        Assert.True(Worth(fine) > Worth(gone, liked: true));
+        // What is on this device plays, whatever became of it.
+        Assert.True(Worth(gone, downloaded: true) > Worth(fine, liked: true));
+        Assert.True(SameSongs.Plays(gone, isDownloaded: true, isFailed: true) && !SameSongs.Plays(fine, isDownloaded: false, isFailed: true));
+    }
+
+    [Fact]
     public void TheBestCopyIsTheFirstOfTheWorthiest()
     {
         Assert.Equal(4, SameSongs.Best([1, 4, 6], i => i == 1 ? 0 : 5));
@@ -120,7 +134,7 @@ public class PlaylistToolsTests
             var link = new PlaylistLink
             {
                 Source = new LinkSource { Provider = "spotify", Id = "p", Title = "P" }, Removed = test.GetProperty("removed").GetString()!,
-                Version = "v1", Songs = Ids(test.GetProperty("songs")), Gone = Ids(test.GetProperty("gone")),
+                Version = "v1", Songs = Ids(test.GetProperty("songs")), Own = test.TryGetProperty("own", out var own) ? Ids(own) : null, Gone = Ids(test.GetProperty("gone")),
             };
             var change = link.Compare(test.GetProperty("there").GetString()!.Select(c => Song("spotify", $"{c}")), test.GetProperty("whole").GetBoolean(),
                 Ids(test.GetProperty("here"))!, "v2", 77);
@@ -128,6 +142,7 @@ public class PlaylistToolsTests
             Assert.True(test.GetProperty("add").GetString() == Text(change.Add.Select(t => t.Id)), $"{name}: add {Text(change.Add.Select(t => t.Id))}");
             Assert.True(test.GetProperty("remove").GetString() == Text(change.Remove), $"{name}: remove {Text(change.Remove)}");
             Assert.True(Text(Ids(after.GetProperty("songs"))) == Text(change.Link.Songs), $"{name}: songs {Text(change.Link.Songs)}");
+            Assert.True(Text(after.TryGetProperty("own", out var kept) ? Ids(kept) : null) == Text(change.Link.Own), $"{name}: own {Text(change.Link.Own)}");
             Assert.True(Text(Ids(after.GetProperty("gone"))) == Text(change.Link.Gone), $"{name}: gone {Text(change.Link.Gone)}");
             Assert.Equal(after.GetProperty("version").GetString(), change.Link.Version);
             Assert.Equal(77, change.Link.Checked);
@@ -139,7 +154,8 @@ public class PlaylistToolsTests
                 Source = new LinkSource { Provider = "spotify", Id = "p", Title = "P" }, Daily = test.GetProperty("daily").ValueKind == JsonValueKind.True ? true : null,
                 Checked = (long?)Number(test.GetProperty("checked")),
             };
-            Assert.True(test.GetProperty("due").GetBoolean() == link.IsDue(test.GetProperty("now").GetInt64(), test.GetProperty("opened").GetBoolean()), test.ToString());
+            Assert.True(test.GetProperty("due").GetBoolean() == link.IsDue(test.GetProperty("now").GetInt64(), test.GetProperty("opened").GetBoolean(),
+                test.TryGetProperty("tried", out var tried) ? tried.GetInt64() : null), test.ToString());
         }
     }
 
@@ -149,6 +165,19 @@ public class PlaylistToolsTests
         var link = new PlaylistLink { Source = new LinkSource { Provider = "spotify", Id = "p", Title = "P" }, Gone = ["a", "b"] };
         Assert.Equal(["b"], link.Settle(["a", "x"]).Gone!);
         Assert.Null(link.Settle(["a", "b"]).Gone);
+    }
+
+    [Fact]
+    public void AnotherChoiceIsMadeForWaitingSongsToo()
+    {
+        var link = new PlaylistLink { Source = new LinkSource { Provider = "spotify", Id = "p", Title = "P" }, Gone = ["a", "b"] };
+        var (asked, none) = link.With(LinkRemoval.Ask);
+        Assert.True(asked.Gone is ["a", "b"] && none.Count == 0);
+        var (kept, stay) = link.With(LinkRemoval.Keep);
+        Assert.True(kept is { Gone: null, Removed: "keep" } && stay.Count == 0);
+        var (removed, go) = link.With(LinkRemoval.Remove);
+        Assert.True(removed is { Gone: null, Removed: "remove" });
+        Assert.Equal(["a", "b"], go);
     }
 
     // MARK: Records
@@ -169,6 +198,62 @@ public class PlaylistToolsTests
         Assert.Equal(2, other.Restore(backup));
         Assert.Equal(rules.Get("M1"), other.Get(SmartRules.Shared).Get("M1"));
         Assert.Equal(["spotify:1"], other.Get(PlaylistLink.Shared).Get("M2")!.Songs!);
+    }
+
+    /// <summary>What another app or an edited backup wrote: a record that can't be used isn't one, a damaged list counts as
+    /// none.</summary>
+    [Fact]
+    public void DamagedRulesAndLinks()
+    {
+        var store = new SharedRecordStore(null, now: () => 1000);
+        var (rules, links) = (store.Get(SmartRules.Shared), store.Get(PlaylistLink.Shared));
+        Assert.Equal(6, store.Restore(new Dictionary<string, IReadOnlyDictionary<string, string>>
+        {
+            ["rule"] = new Dictionary<string, string> { ["A"] = """{"rules":[null]}""", ["B"] = """{"rules":[{"kind":"liked"}],"without":["a",null]}""", ["C"] = """{"rules":[{"kind":"liked"}],"without":["a"],"order":"newest"}""" },
+            ["link"] = new Dictionary<string, string>
+            {
+                ["A"] = """{"source":{"provider":"spotify","id":"p","title":"P"},"songs":[null],"gone":5,"own":["x"]}""", ["B"] = """{"source":null}""",
+                ["C"] = """{"source":{"provider":"spotify","id":"p","title":"P"},"songs":["a"],"own":[1],"gone":["b"]}""",
+            },
+        }));
+        Assert.Null(rules.Get("A"));
+        Assert.True(rules.Get("B") is { Without: null, Rules.Count: 1 });
+        Assert.Equal(["a"], rules.Get("C")!.Without!);
+        Assert.Equal(2, rules.All.Count);
+        Assert.True(links.Get("A") is { Songs: null, Gone: null, Own: ["x"] });
+        Assert.Null(links.Get("B"));
+        Assert.True(links.Get("C") is { Songs: ["a"], Own: null, Gone: ["b"] });
+    }
+
+    [Fact]
+    public void RecordsOfDeletedPlaylistsMakeRoom()
+    {
+        var now = DateTimeOffset.FromUnixTimeMilliseconds(1_000_000_000_000);
+        var store = new SharedRecordStore(null, now: () => now.ToUnixTimeMilliseconds());
+        var links = store.Get(PlaylistLink.Shared);
+        var mixes = new MixStore(null, clock: () => now);
+        var link = new PlaylistLink { Source = new LinkSource { Provider = "spotify", Id = "p", Title = "P" } };
+        void Link(Guid id) => links.Set(SharedRecords.MixId(id), link);
+        var (here, recent, gone) = (mixes.Create("Here").Id, mixes.Create("Recent").Id, mixes.Create("Gone").Id);
+        foreach (var id in new[] { here, recent, gone }) Link(id);
+        while (links.Count < links.Cap - 1) Link(Guid.NewGuid()); // of playlists that didn't come from the other device yet
+        mixes.Delete(recent);
+        mixes.Delete(gone);
+        mixes.DeleteForGood([.. mixes.RecentlyDeleted.Where(k => k.Mix.Id == gone)]);
+        // Not full: nothing goes.
+        Assert.True(mixes.MakeRoom(links) && links.Contains(SharedRecords.MixId(gone)));
+        Link(Guid.NewGuid());
+        Assert.Equal(SharedWrite.Full, links.Set(SharedRecords.MixId(Guid.NewGuid()), link));
+        Assert.True(mixes.MakeRoom(links));
+        Assert.Equal(links.Cap - 1, links.Count);
+        Assert.False(links.Contains(SharedRecords.MixId(gone)));
+        Link(Guid.NewGuid());
+        Assert.False(mixes.MakeRoom(links));
+        // After a month the others won't come anymore.
+        now = now.AddDays(31);
+        Link(here);
+        Assert.True(mixes.MakeRoom(links));
+        Assert.Equal([SharedRecords.MixId(here)], links.All.Keys);
     }
 
     // MARK: Sort for Flow

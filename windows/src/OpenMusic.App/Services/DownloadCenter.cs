@@ -43,6 +43,8 @@ public sealed partial class DownloadCenter
     public DateTimeOffset? PausedUntil => _queue.PausedUntil ?? (_queue.Waiting.Count > 0 ? YouTubeBotCheck.PausedUntil : null);
 
     public IReadOnlyDictionary<string, string> Failures => _queue.Failed;
+    /// <summary>The ones that failed because of the song itself.</summary>
+    public IEnumerable<KeyValuePair<string, string>> Unplayable => _queue.Unplayable;
 
     /// <summary>Waiting and running songs with their progress (0…1; waiting ones 0).</summary>
     public IReadOnlyList<(Track Track, double Progress, bool Running)> Pending =>
@@ -322,7 +324,7 @@ public sealed partial class DownloadCenter
         catch (Exception e)
         {
             var message = e is ProviderException pe ? pe.Detail is { Length: > 0 } d ? $"{pe.Message} {d}" : pe.Message : e.Message;
-            switch (_queue.Fail(job.Id, message, DownloadQueue.IsNetworkFailure(e) || LostConnection(e)))
+            switch (_queue.Fail(job.Id, message, DownloadQueue.IsNetworkFailure(e) || LostConnection(e), DownloadQueue.IsAboutSong(e)))
             {
                 case DownloadQueue.Outcome.Paused:
                     Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for 30 min");

@@ -30,12 +30,12 @@ public static partial class MediaMenus
         MixGlyph = "\uE8D6", PlaylistGlyph = "\uEC4F", AllPlaylistsGlyph = "\uE721";
 
     /// <summary>The menu for a card or a search suggestion. <paramref name="inLibrary"/>: shown in Library, so Remove
-    /// from Library (Unfollow) is offered.</summary>
-    public static MenuFlyout For(MediaItem item, bool inLibrary = false) => item switch
+    /// from Library (Unfollow) is offered. Null, for a playlist: that isn't known, nor whose it is, so neither is.</summary>
+    public static MenuFlyout For(MediaItem item, bool? inLibrary = false) => item switch
     {
         MediaItem.TrackItem t => ForTrack(t.Track),
-        MediaItem.AlbumItem a => ForAlbum(a.Album, inLibrary),
-        MediaItem.ArtistItem a => ForArtist(a.Artist, inLibrary),
+        MediaItem.AlbumItem a => ForAlbum(a.Album, inLibrary == true),
+        MediaItem.ArtistItem a => ForArtist(a.Artist, inLibrary == true),
         MediaItem.PlaylistItem p => ForPlaylist(p.Playlist, inLibrary),
         _ => new MenuFlyout(),
     };
@@ -202,7 +202,7 @@ public static partial class MediaMenus
         return menu;
     }
 
-    public static MenuFlyout ForPlaylist(Playlist playlist, bool inLibrary = false)
+    public static MenuFlyout ForPlaylist(Playlist playlist, bool? inLibrary = false)
     {
         var menu = new MenuFlyout();
         menu.Opening += (_, _) =>
@@ -215,7 +215,7 @@ public static partial class MediaMenus
             AddRemoteQueueItems(menu, run => WithTracks(playlist, (t, c) => _ = run(t)));
             if (P(playlist.Provider).Capabilities.HasFlag(ProviderCapabilities.Radio))
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartSeedRadioAsync(playlist.ProviderID, playlist.Title, playlist.Artwork?.Url(300), provider: playlist.Provider)));
-            AddLibraryItem(menu, MediaItem.Of(playlist), inLibrary);
+            if (inLibrary is { } listed) AddLibraryItem(menu, MediaItem.Of(playlist), listed);
             AddPlaceItems(menu, ListedPlaylist.Of(playlist));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(playlist)));

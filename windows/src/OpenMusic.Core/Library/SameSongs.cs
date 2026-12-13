@@ -19,6 +19,16 @@ public static class SameSongs
         public bool IsEmpty => Duplicates.Count == 0 && Versions.Count == 0;
     }
 
+    /// <summary>How much a song is worth keeping (<see cref="Best"/>): one that plays before all, then one that is on this
+    /// device, then a liked one.</summary>
+    /// <param name="isFailed">It can't be played, whatever its service says of it: its download failed because of the
+    /// song.</param>
+    public static int Worth(Track track, bool isDownloaded, bool isFailed, bool isLiked) =>
+        (Plays(track, isDownloaded, isFailed) ? 4 : 0) + (isDownloaded ? 2 : 0) + (isLiked ? 1 : 0);
+
+    /// <summary>What is on this device plays, whatever became of it since.</summary>
+    public static bool Plays(Track track, bool isDownloaded, bool isFailed) => isDownloaded || track.IsPlayable && !isFailed;
+
     public static Found Find(IReadOnlyList<Track> tracks)
     {
         var recordings = Recordings(tracks);
