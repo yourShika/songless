@@ -102,6 +102,23 @@ import Testing
         #expect(ContinueListening.pick([], now: now).isEmpty)
     }
 
+    @Test func pinnedPlaylistsFollowWhereThereIsRoom() {
+        let pins: [ContinueListening.Place] = [
+            .init(kind: .pinned, list: "playlist x", at: ago(0)), .init(kind: .pinned, list: "playlist b", at: ago(0)), .init(kind: .pinned, list: "playlist y", at: ago(0)),
+        ]
+        let places: [ContinueListening.Place] = [
+            .init(kind: .now, list: "playlist b", at: ago(0)), .init(kind: .history, list: "album c", at: ago(1)), .init(kind: .over, list: "playlist y", at: ago(2)),
+        ]
+        // In their own order, not the one that is there already; one that is over can be started again.
+        #expect(ContinueListening.pick(places + pins, now: now, limit: 6) == [0, 1, 3, 5])
+        #expect(ContinueListening.pick(pins, now: now, limit: 6) == [0, 1, 2])
+        // A playlist that the limit left out is there as a pinned one.
+        #expect(ContinueListening.pick([places[1], .init(kind: .history, list: "playlist x", at: ago(3))] + pins, now: now, limit: 1) == [0, 2, 3, 4])
+        // Six places and two pinned ones.
+        let many = (1...9).map { ContinueListening.Place(kind: .history, list: "album \($0)", at: ago(Double($0))) }
+        #expect(ContinueListening.pick(many + pins, now: now, limit: 6) == [0, 1, 2, 3, 4, 5, 9, 10])
+    }
+
     @Test func aListThatIsOverIsNoPlace() {
         func end(_ isAutoplay: Bool, _ isLast: Bool, _ position: TimeInterval, _ length: TimeInterval? = 200) -> ContinueListening.End {
             ContinueListening.end(isAutoplay: isAutoplay, isLast: isLast, position: position, length: length)
