@@ -31,12 +31,12 @@ extension SuggestionCenter {
         func isFind() -> Bool {
             let known = Finds.Known(isListed: found.contains(track.id) || listed.keys.contains(key),
                                     isLiked: model.isLiked(track),
-                                    isInPlaylist: model.mixes.mixes.contains { $0.tracks.contains { $0.id == track.id } },
+                                    isInPlaylist: model.lists.own.contains { $0.tracks.contains { $0.id == track.id } },
                                     isBlocked: blocks.blocks(entry.track))
             return Finds.isFind(suggested: true, known: known)
         }
         guard isFind() else { return }
-        let lists = model.mixes.mixes.map(\.tracks)
+        let lists = model.lists.own.map(\.tracks)
         Task {
             // Another service's copy in a playlist: the titles of all of them are too much work for the main actor. The
             // listener may have liked or blocked the song meanwhile.

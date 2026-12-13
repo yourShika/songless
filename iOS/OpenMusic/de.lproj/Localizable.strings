@@ -1951,7 +1951,7 @@
 "No song fits right now." = "Gerade passt kein Song.";
 "Finds now: %@" = "Findet gerade: %@";
 "There is no room for more smart playlists." = "Es ist kein Platz für weitere schlaue Playlists.";
-"Edit Rules…" = "Regeln bearbeiten…";
+"Edit Rules…" = "Regeln bearbeiten …";
 "Turn into a Normal Playlist" = "In normale Playlist umwandeln";
 "“%@” is a normal playlist now and keeps its songs." = "„%@“ ist jetzt eine normale Playlist und behält ihre Songs.";
 "Smart Playlist" = "Schlaue Playlist";
@@ -1959,7 +1959,7 @@
 "No song fits the rules right now. The playlist fills itself as soon as one does." = "Gerade passt kein Song zu den Regeln. Die Playlist füllt sich, sobald einer passt.";
 "Sign in to %@ to look at it." = "Melde dich bei %@ an, um nachzusehen.";
 "This playlist is too long to stay linked." = "Diese Playlist ist zu lang, um verbunden zu bleiben.";
-"Keep Linked…" = "Verbunden halten…";
+"Keep Linked…" = "Verbunden halten …";
 "Keep Linked" = "Verbunden halten";
 "There is no room for more linked playlists." = "Es ist kein Platz für weitere verbundene Playlists.";
 "New: “%@”" = "Neu: „%@“";
@@ -1978,15 +1978,15 @@
 "Remove it here too" = "Hier auch entfernen";
 "Also Check Once a Day" = "Auch einmal am Tag nachsehen";
 "Check for New Songs" = "Nach neuen Songs sehen";
-"Songs No Longer There…" = "Dort entfernte Songs…";
+"Songs No Longer There…" = "Dort entfernte Songs …";
 "Nothing new for “%@”" = "Nichts Neues für „%@“";
 "Linked" = "Verbunden";
 "Linked with “%@” on %@" = "Verbunden mit „%1$@“ bei %2$@";
-"checking…" = "sieht nach…";
+"checking…" = "sieht nach …";
 "checked %@" = "nachgesehen: %@";
 "Check Now" = "Jetzt nachsehen";
-"Options…" = "Optionen…";
-"Keep or Remove…" = "Behalten oder entfernen…";
+"Options…" = "Optionen …";
+"Keep or Remove…" = "Behalten oder entfernen …";
 "Keep the First Song" = "Ersten Song behalten";
 "Use This Order" = "Reihenfolge übernehmen";
 "Save as New Playlist" = "Als neue Playlist sichern";
@@ -1995,7 +1995,7 @@
 "New Order" = "Neue Reihenfolge";
 "Sort “%@” for Flow" = "„%@“ für Flow ordnen";
 "Sort for Flow" = "Für Flow ordnen";
-"Sort for Flow…" = "Für Flow ordnen…";
+"Sort for Flow…" = "Für Flow ordnen …";
 "Songless hasn't measured enough of these songs yet." = "Songless hat noch nicht genug dieser Songs gemessen.";
 "%@ of %@ transitions are on the beat. There is no better order." = "%1$@ von %2$@ Übergängen sind im Takt. Besser geht es nicht.";
 "%@ of %@ transitions are on the beat, instead of %@." = "%1$@ von %2$@ Übergängen sind im Takt statt %3$@.";
@@ -2005,7 +2005,7 @@
 "“%@” is sorted for Flow now" = "„%@“ ist jetzt für Flow geordnet";
 "%@ (Flow)" = "%@ (Flow)";
 "Clean Up" = "Aufräumen";
-"Clean Up…" = "Aufräumen…";
+"Clean Up…" = "Aufräumen …";
 "Clean Up “%@”" = "„%@“ aufräumen";
 "Checked songs are taken out or replaced when you press the button below, not before." = "Songs mit Häkchen werden erst entfernt oder ersetzt, wenn du unten auf den Knopf drückst.";
 "The Same Song Twice" = "Derselbe Song doppelt";
@@ -2015,7 +2015,7 @@
 "Can't Be Played" = "Nicht abspielbar";
 "The service no longer has these songs, or has no audio for them." = "Der Dienst hat diese Songs nicht mehr oder hat keinen Ton für sie.";
 "Nothing to clean up: no song is there twice, and all of them can be played." = "Nichts aufzuräumen: Kein Song ist doppelt, und alle lassen sich abspielen.";
-"Looking for replacements…" = "Ersatz wird gesucht…";
+"Looking for replacements…" = "Ersatz wird gesucht …";
 "Look for Replacements" = "Ersatz suchen";
 "Perhaps the same song:" = "Vielleicht derselbe Song:";
 "Replaced with:" = "Ersetzt durch:";
@@ -2032,11 +2032,11 @@
 "%lld songs aren't measured yet and stand at the end." = "%lld Songs sind noch nicht gemessen und stehen am Ende.";
 "%lld of them are downloaded and can be measured now, without the internet." = "%lld davon sind geladen und lassen sich jetzt ohne Internet messen.";
 "New songs in “%@” on %@ come into a Songless playlist. Your own additions stay, and nothing is changed there." = "Neue Songs in „%1$@“ bei %2$@ kommen in eine Songless-Playlist. Was du selbst hinzufügst, bleibt, und dort wird nichts geändert.";
-"Arrange Pins and Folders…" = "Angeheftetes und Ordner ordnen…";
+"Arrange Pins and Folders…" = "Angeheftetes und Ordner ordnen …";
 "Arrange" = "Ordnen";
 "Pins" = "Angeheftet";
 "Folders" = "Ordner";
-"New Smart Playlist…" = "Neue schlaue Playlist…";
+"New Smart Playlist…" = "Neue schlaue Playlist …";
 "New Playlists and Folders" = "Neue Playlists und Ordner";
 "Drag to change the order." = "Zum Ordnen ziehen.";
 "Create Playlist" = "Playlist erstellen";
@@ -2189,3 +2189,7 @@
 "Check Songs Again" = "Songs noch einmal prüfen";
 "Leave It and Make a New Playlist" = "So lassen und neue Playlist erstellen";
 "For this, “Share Playlists, Plays and More” has to be on in Settings › Devices & Hub." = "Dafür muss „Playlists, Wiedergaben und mehr teilen“ an sein („Einstellungen“ › „Geräte & Hub“).";
+"From another day." = "Von einem anderen Tag.";
+"Today's mix waits for a connection without a data limit. Open Your Mix to make it now." = "Der heutige Mix wartet auf eine Verbindung ohne Datenlimit. Öffne „Dein Mix“, um ihn jetzt zu machen.";
+"Today's mix waits while Low Power Mode is on. Open Your Mix to make it now." = "Der heutige Mix wartet, solange der Stromsparmodus an ist. Öffne „Dein Mix“, um ihn jetzt zu machen.";
+"Its songs are saved as smart downloads: one every few minutes, up to their limit." = "Ihre Songs werden als intelligente Downloads gespeichert: alle paar Minuten einer, bis zu deren Limit.";

@@ -53,11 +53,13 @@ extension SuggestionCenter {
         isLooking = true
         defer { isLooking = false }
         await radarRead?.value
+        // It goes by what the listener hears and follows: nothing is asked or told of that in a Private Session.
+        guard !model.isPrivateNow else { return }
         tellReleases(model)
-        guard !ProcessInfo.processInfo.isLowPowerModeEnabled, model.downloads.isOnline, !radar.isDone(day: Self.today) else { return }
+        guard model.ownLoads.mayLoad, !radar.isDone(day: Self.today) else { return }
         let found = await YouTubeBotCheck.$background.withValue(true) { await askArtists(model) }
         if found > 0 { diag("suggestions", "release radar: \(found) new") }
-        tellReleases(model)
+        if !model.isPrivateNow { tellReleases(model) }
     }
 
     /// Once a day at most, when the day's artists were all asked; what was found before Songless was closed, at the next
@@ -82,7 +84,7 @@ extension SuggestionCenter {
         var found = 0
         let artists = await artists(model)
         for artist in radar.due(artists, day: Self.today) {
-            guard watchesReleases, model.downloads.isOnline, let provider = model.provider(artist.provider) else { break }
+            guard watchesReleases, model.ownLoads.mayLoad, let provider = model.provider(artist.provider) else { break }
             let day = Self.today
             let isYouTube = artist.provider == .youtubeMusic
             if isYouTube, YouTubeBotCheck.isPaused { radar.stopYouTube(day: day) }
@@ -102,38 +104,52 @@ extension SuggestionCenter {
             if !model.options.mock { try? await Task.sleep(for: .seconds(Self.secondsBetweenArtists + Int.random(in: 0...15))) }
         }
         // Nobody is left for today: until tomorrow nothing is loaded to find that out again.
-        if model.downloads.isOnline, radar.due(artists, day: Self.today).isEmpty {
+        // Not while a service still has to be asked whom the listener follows there.
+        if model.downloads.isOnline, !model.libraryProviders.contains(where: { radar.asksFollowed(on: $0.id, day: Self.today) }),
+           radar.due(artists, day: Self.today).isEmpty {
             radar.finish(day: Self.today)
             saveRadar()
         }
         return found
     }
 
-    /// The artists heard (in the imported histories too) and those followed on a service, asked for once a day.
+    /// The artists heard (in the imported histories too) and those followed on a service, asked for once a day. During
+    /// YouTube's pause it isn't asked whom the listener follows there; the ones last known stand in.
     private func artists(_ model: AppModel) async -> [ReleaseRadar.Artist] {
-        if followed?.day != Self.today {
+        let services = model.libraryProviders, day = Self.today
+        var isLearning = false
+        for provider in services where radar.asksFollowed(on: provider.id, day: day) {
+            if provider.id == .youtubeMusic && YouTubeBotCheck.isPaused || !model.ownLoads.mayLoad { continue }
             var artists: [ReleaseRadar.Artist] = []
-            for provider in model.libraryProviders {
-                do {
-                    // Page after page, as many as are ever looked at.
-                    var token: String?, asked: Set<String> = [], count = 0
-                    repeat {
-                        if token != nil { try await Task.sleep(for: .seconds(1)) }
-                        let page = try await provider.library(.artists, continuation: token)
-                        for case .artist(let artist) in page.items {
-                            artists.append(.init(name: artist.name, provider: artist.provider, id: artist.providerID))
-                            count += 1
-                        }
-                        token = page.continuation.flatMap { asked.insert($0).inserted ? $0 : nil }
-                    } while token != nil && count < ReleaseRadar.artistLimit
-                } catch {
-                    diag("suggestions", "release radar: no followed artists from \(provider.id.rawValue): \(error.localizedDescription)")
+            do {
+                // Page after page, as many as are ever looked at.
+                var token: String?, asked: Set<String> = [], count = 0
+                repeat {
+                    if token != nil { try await Task.sleep(for: .seconds(1)) }
+                    let page = try await provider.library(.artists, continuation: token)
+                    for case .artist(let artist) in page.items {
+                        artists.append(.init(name: artist.name, provider: artist.provider, id: artist.providerID))
+                        count += 1
+                    }
+                    token = page.continuation.flatMap { asked.insert($0).inserted ? $0 : nil }
+                } while token != nil && count < ReleaseRadar.artistLimit
+            } catch {
+                // The connection went, or iOS puts the app to sleep: asked again at the next look.
+                if !model.downloads.isOnline || error is CancellationError { continue }
+                diag("suggestions", "release radar: no followed artists from \(provider.id.rawValue): \(error.localizedDescription)")
+                if provider.id == .youtubeMusic, YouTubeBotCheck.isBotCheck(error.localizedDescription) || error is YouTubeChangedError {
+                    radar.stopYouTube(day: day)
+                    isLearning = true
+                    continue
                 }
+                if artists.isEmpty { artists = radar.followed(on: [provider.id]) }
             }
-            followed = (Self.today, artists)
+            radar.follow(artists, on: provider.id, day: day)
+            isLearning = true
         }
-        let artists = await Self.artists(await plays(model), followed: followed?.artists ?? [], blocks: blocks)
-        radar.forgetOthers(than: artists)
+        if isLearning { saveRadar() }
+        let artists = await Self.artists(await plays(model), followed: radar.followed(on: services.map(\.id)), blocks: blocks)
+        if services.allSatisfy({ radar.knowsFollowed(on: $0.id, day: day) }) { radar.forgetOthers(than: artists) }
         let usable = playingServices
         return artists.filter { usable.contains($0.provider) }
     }

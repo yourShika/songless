@@ -25,8 +25,9 @@ struct DayMix: Equatable {
 }
 
 /// Your Mix: made once a day from what is known here (the plays, the likes, the Songless playlists) and at most six radios
-/// asked one after another. A mix another device made today is shown instead. Nothing is made in a Private Session or
-/// offline; what is there stays. Windows: SuggestionCenter.Daily.cs.
+/// asked one after another. A mix another device made today is shown instead. Nothing is made in a Private Session (also of
+/// a device that plays in sync), offline, on mobile data or in Low Power Mode (`OwnLoads`), there only when its page is
+/// opened; what is there stays. Windows: SuggestionCenter.Daily.cs.
 extension SuggestionCenter {
     /// Today's mix, or the last one while there is none yet (offline, or it is still being made).
     var mix: DayMix? {
@@ -72,16 +73,30 @@ extension SuggestionCenter {
         Task { await lookForReleases() }
     }
 
-    private func makeMix() async {
-        guard let model else { return }
-        let day = DailyMix.day(Date())
-        guard !isMakingMix, makesMix, !model.privateSession.isOn, !daily.contains(day), model.downloads.isOnline else { return }
-        isMakingMix = true
-        defer { isMakingMix = false }
-        await YouTubeBotCheck.$background.withValue(true) { await makeMix(of: day, model) }
+    /// The listener opened Your Mix: today's is made now, also on mobile data and in Low Power Mode.
+    func openedMix() async {
+        if dayTask != nil { await makeMix(byHand: true) }
     }
 
-    private func makeMix(of day: String, _ model: AppModel) async {
+    private func makeMix(byHand: Bool = false) async {
+        guard let model else { return }
+        let day = DailyMix.day(Date())
+        guard !isMakingMix, makesMix, !daily.contains(day), !model.isPrivateNow else { return }
+        if let unkeptMix, unkeptMix.day == day { return keep(unkeptMix.record, of: day) }
+        guard byHand ? model.ownLoads.mayLoadByHand : model.ownLoads.mayLoad else { return }
+        isMakingMix = true
+        defer { isMakingMix = false }
+        await YouTubeBotCheck.$background.withValue(true) { await makeMix(of: day, model, byHand: byHand) }
+    }
+
+    /// The day's mix goes into the list of mixes. While a Private Session is on nothing is written there: it waits here then.
+    private func keep(_ record: DailyMixRecord, of day: String) {
+        let kept = daily.set(record, for: day)
+        unkeptMix = kept == .paused ? (day, record) : nil
+        diag("suggestions", "your mix: \(record.tracks.count) songs for \(day), \(record.fresh.count) of them new, \(kept.isDone ? "kept" : "not kept (\(kept))")")
+    }
+
+    private func makeMix(of day: String, _ model: AppModel, byHand: Bool) async {
         let source = await source(model)
         let yesterday = Set((mix?.tracks ?? []).map(ShuffleDiscovery.key))
         let services = playingServices
@@ -93,6 +108,11 @@ extension SuggestionCenter {
             guard let provider = model.provider(seed.provider) else { continue }
             if seed.provider == .youtubeMusic, YouTubeBotCheck.isPaused { continue }
             if !radios.isEmpty { try? await Task.sleep(for: .milliseconds(model.options.mock ? 10 : Int.random(in: 1500...4000))) }
+            // A Private Session began, or Wi-Fi went: no further one is asked.
+            if let obstacle = model.ownLoads.obstacle, obstacle != .offline, obstacle == .privateSession || !byHand {
+                if radios.isEmpty { return }
+                break
+            }
             do {
                 radios.append(try await provider.radio(seed: seed))
             } catch {
@@ -100,15 +120,14 @@ extension SuggestionCenter {
             }
         }
         // Another device was quicker.
-        guard !model.privateSession.isOn, !daily.contains(day) else { return }
+        guard !daily.contains(day) else { return }
         guard let made = DailyMix.arrange(familiar, radios: radios, known: known, day: day, blocks: blocks, services: services) else { return }
         if made.fresh.isEmpty {
             // Nothing new to be had: tried twice more in the next half hour, then the mix goes without.
             withoutNew = (day, withoutNew.day == day ? withoutNew.times + 1 : 1)
             if withoutNew.times < 3 { return }
         }
-        daily.set(DailyMixRecord(tracks: made.tracks.map { HubTrack($0) }, fresh: made.fresh, at: Self.now), for: day)
-        diag("suggestions", "your mix: \(made.tracks.count) songs for \(day), \(made.fresh.count) of them new, from \(radios.count) radios")
+        keep(DailyMixRecord(tracks: made.tracks.map { HubTrack($0) }, fresh: made.fresh, at: Self.now), of: day)
     }
 
     @concurrent private nonisolated static func familiar(_ source: DailyMix.Source, day: String, avoid: Set<String>, blocks: SuggestionBlocks,
@@ -122,7 +141,7 @@ extension SuggestionCenter {
         let since = Date().addingTimeInterval(-2 * 365 * 86400)
         return DailyMix.Source(heard: await plays(model).filter { $0.at > since }.map { DailyMix.Heard(track: $0.track, at: $0.at) },
                                liked: model.libraryProviders.flatMap { model.likedSongs.tracks($0.id) },
-                               listed: model.mixes.mixes.flatMap(\.tracks))
+                               listed: model.lists.own.flatMap(\.tracks))
     }
 
     /// Every play known here, as Stats counts them.

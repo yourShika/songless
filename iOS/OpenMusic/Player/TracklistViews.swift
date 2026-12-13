@@ -43,7 +43,7 @@ struct TracklistRow: View {
             .buttonStyle(PressScale())
             .background(.white.opacity(0.1), in: .rect(cornerRadius: 14, style: .continuous))
             .animation(.easeInOut(duration: 0.3), value: index)
-            .sheet(isPresented: $open) { TracklistSheet().sheetToasts() }
+            .sheet(isPresented: $open) { TracklistSheet().asksForPlaylistName().sheetToasts() }
         }
     }
 

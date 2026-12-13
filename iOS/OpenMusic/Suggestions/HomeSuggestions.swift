@@ -17,6 +17,7 @@ struct HomeWaiting: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
+                HomeStats()
                 HomeSuggestions()
                 ShelfSkeleton().accessibilityLabel("Loading")
             }
@@ -29,11 +30,13 @@ struct HomeWaiting: View {
 struct HomeWithout<Reason: View>: View {
     @ViewBuilder let reason: Reason
     @Environment(AppModel.self) private var model
+    @AppStorage(HomeStats.key) private var showsStats = true
 
     var body: some View {
-        if model.suggestions.hasSomethingForHome {
+        if model.suggestions.hasSomethingForHome || (showsStats && !model.playLog.plays.isEmpty) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
+                    HomeStats()
                     HomeSuggestions()
                     reason
                 }
@@ -234,7 +237,9 @@ extension SuggestionCenter {
             if let name = track.artists.first?.name, !artists.contains(name) { artists.append(name) }
         }
         if artists.count == 3 { text += " " + String(localized: "With \(artists[0]), \(artists[1]) and \(artists[2]).", bundle: .app) }
-        return mix.isToday ? text : String(localized: "From another day. Today's comes when you're online.", bundle: .app) + " " + text
+        if mix.isToday { return text }
+        if model?.downloads.isOffline == true || !makesMix { return String(localized: "From another day. Today's comes when you're online.", bundle: .app) + " " + text }
+        return String(localized: "From another day.", bundle: .app) + " " + waitText + " " + text
     }
 
     private var noMixText: String {
@@ -243,9 +248,18 @@ extension SuggestionCenter {
         if knowsTooLittle {
             return String(localized: "Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.", bundle: .app)
         }
-        if model?.privateSession.isOn == true { return String(localized: "No mix is made while Private Session is on.", bundle: .app) }
-        return model?.downloads.isOffline == true ? String(localized: "Today's mix comes when you're online.", bundle: .app)
-            : String(localized: "Today's mix comes in a moment.", bundle: .app)
+        return waitText
+    }
+
+    /// What today's mix waits for.
+    private var waitText: String {
+        switch model?.ownLoads.obstacle {
+        case .privateSession?: String(localized: "No mix is made while Private Session is on.", bundle: .app)
+        case .offline?: String(localized: "Today's mix comes when you're online.", bundle: .app)
+        case .metered?: String(localized: "Today's mix waits for a connection without a data limit. Open Your Mix to make it now.", bundle: .app)
+        case .lowPower?: String(localized: "Today's mix waits while Low Power Mode is on. Open Your Mix to make it now.", bundle: .app)
+        case nil: String(localized: "Today's mix comes in a moment.", bundle: .app)
+        }
     }
 }
 

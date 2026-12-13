@@ -244,6 +244,24 @@ import Testing
 
     private let queen = ReleaseRadar.Artist(name: "Queen", provider: .youtubeMusic, id: "UCq")
 
+    /// Whom the listener follows is asked for once a day, also when Songless was closed in between; YouTube isn't after its
+    /// check, and the ones known from before stand in.
+    @Test func theFollowedArtistsAreAskedForOnceADay() throws {
+        var radar = ReleaseRadar()
+        #expect(radar.asksFollowed(on: .youtubeMusic, day: "2026-03-14") && radar.followed(on: [.youtubeMusic]).isEmpty)
+        radar.follow([queen], on: .youtubeMusic, day: "2026-03-14")
+        radar = try JSONDecoder().decode(ReleaseRadar.self, from: JSONEncoder().encode(radar))
+        #expect(!radar.asksFollowed(on: .youtubeMusic, day: "2026-03-14") && radar.asksFollowed(on: .spotify, day: "2026-03-14"))
+        #expect(radar.knowsFollowed(on: .youtubeMusic, day: "2026-03-14"))
+        #expect(radar.asksFollowed(on: .youtubeMusic, day: "2026-03-15"))
+        radar.stopYouTube(day: "2026-03-15")
+        #expect(!radar.asksFollowed(on: .youtubeMusic, day: "2026-03-15") && !radar.knowsFollowed(on: .youtubeMusic, day: "2026-03-15"))
+        #expect(radar.followed(on: [.spotify, .youtubeMusic]) == [queen])
+        #expect(radar.asksFollowed(on: .youtubeMusic, day: "2026-03-16"))
+        // A file from before has none.
+        #expect(try JSONDecoder().decode(ReleaseRadar.self, from: Data(#"{"asked": {}, "count": 0, "releases": []}"#.utf8)).followed(on: [.spotify]).isEmpty)
+    }
+
     @Test func theFirstAnswerOnlySaysWhatIsOut() throws {
         var radar = ReleaseRadar()
         #expect(radar.learn([album("Old", "1975"), album("This Year", "2026")], of: queen, day: "2026-03-14").isEmpty)

@@ -64,6 +64,8 @@ final class AppModel {
     let playImports: PlayImports
     /// Private Session: no History, Stats or Discord status for a while.
     let privateSession = PrivateSession()
+    /// Low Power Mode is on.
+    var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// Everything small that is the same on every device (`AppModel+SharedRecords.swift`).
     let sharedRecords: SharedRecordStore
     /// Folders in Library and pinned service playlists.
@@ -184,6 +186,8 @@ final class AppModel {
     var homeShown = false
     /// The "New Playlist" sheet, with the songs to put in it.
     var mixPrompt: MixPrompt?
+    /// A sheet on Now Playing asks for the name itself (`asksForPlaylistName`): nothing else can show over it.
+    var sheetAsksForName = false
     /// The "Rename Playlist" sheet's playlist.
     /// The Songless playlist whose Edit Details sheet is up.
     var mixEdit: UUID?
@@ -316,6 +320,7 @@ final class AppModel {
         installStandIns()
         installDownloads()
         installSharedRecords()
+        installOwnLoads()
         suggestions.attach(to: self)
         lists.install()
         // Read when Stats asks for them, not at launch.
@@ -553,13 +558,15 @@ final class AppModel {
         Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
     }
 
-    /// Pushes a page on the current tab. From Now Playing, closes it first.
+    /// Pushes a page on the current tab. From Now Playing or Settings, closes them first.
     func open(_ route: Route) {
         if isNowPlayingPresented { isNowPlayingPresented = false }
+        if isSettingsPresented { isSettingsPresented = false }
         leaveAutoMode()
         // They would come up again over the page.
         if isStreamInfoPresented { isStreamInfoPresented = false }
         if cardTrack != nil { cardTrack = nil }
+        if linksItem != nil { linksItem = nil }
         paths[tab, default: []].append(route)
     }
 
