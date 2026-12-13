@@ -58,6 +58,12 @@ internal static partial class SelfTestPlaylists
                 });
                 else page.Take(SmartText.Examples.First(e => e.Id == arg));
                 return true;
+            case "smart-elsewhere":
+                // "smart-elsewhere <title>": as if another device had filled it, newest songs first.
+                var theirs = SharedRecords.MixId(App.Services.Mixes.Sorted.First(m => m.Title == arg).Id);
+                var records = App.Services.SharedRecords.Get(SmartRules.Shared);
+                records.Set(theirs, records.Get(theirs)! with { Order = "newest", Filled = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 1 }, byHand: true);
+                return true;
             case "smart-fill": await App.Services.Smart.FillAllAsync(); return true;
             case "smart-normal": MediaMenus.MakeNormal(App.Services.Mixes.Sorted.First(m => m.Title == arg)); return true;
             case "mix-take":
