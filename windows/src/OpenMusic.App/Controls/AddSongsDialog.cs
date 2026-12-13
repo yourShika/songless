@@ -1,4 +1,5 @@
 using OpenMusic.App.Services;
+using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
@@ -182,19 +183,19 @@ public sealed class AddSongsDialog
         var songs = new List<Track>();
         Exception? error = null;
         var asks = ServiceSets.Browse(ProviderCapabilities.Search)
-            .Select(p => S.Cache.GetAsync($"search:{p.Id.RawValue()}:{SearchScope.Songs}:{query}", () => p.SearchAsync(query, SearchScope.Songs))).ToList();
-        foreach (var ask in asks)
+            .Select(p => (p.Id, Ask: S.Cache.GetAsync($"search:{p.Id.RawValue()}:{SearchScope.Songs}:{query}", () => p.SearchAsync(query, SearchScope.Songs)))).ToList();
+        foreach (var (service, ask) in asks)
         {
             try { songs.AddRange((await ask).Tracks); }
             catch (Exception e)
             {
-                error ??= e;
+                error ??= PageViewModel.From(service, e);
                 Log.Info($"add songs: a search failed: {Log.Redact(e.Message)}");
                 YouTubePageCheck.TellIf(e);
             }
         }
         if (!_open || _asked != query) return;
-        (_found, _problem) = (Unique(songs), songs.Count == 0 ? error?.Message : null);
+        (_found, _problem) = (Unique(songs), songs.Count == 0 && error is not null ? PageViewModel.Friendly(error) : null);
         if (Query == query) Draw();
     }
 

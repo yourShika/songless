@@ -202,6 +202,7 @@ public static class Appearance
                 if (In(merged, theme, key) is { } found) return found;
             return null;
         }
-        return In(Application.Current.Resources, theme, key) ?? (theme == "Light" ? In(Application.Current.Resources, "Default", key) : null);
+        // WinUI's dark brushes are under "Default", only Songless's own are under "Dark".
+        return In(Application.Current.Resources, theme, key) ?? In(Application.Current.Resources, "Default", key);
     }
 }

@@ -233,8 +233,8 @@ public sealed partial class DownloadCenter
     }
 
     /// <summary>Loads every collection kept from a service again and queues its new songs. <paramref name="force"/>: also
-    /// within ten minutes of the last time. What the connection or a game (<see cref="OwnAccord.MayLoadKept"/>) holds back or a bot check leaves out is asked for
-    /// later.</summary>
+    /// within ten minutes of the last time. What the connection or a game (<see cref="OwnAccord.MayLoadKept"/>) holds back
+    /// or a bot check leaves out is asked for later.</summary>
     public async void SyncKept(bool force = false)
     {
         if (!_started) return; // the services' sign-ins aren't back yet: Start's timer does it
