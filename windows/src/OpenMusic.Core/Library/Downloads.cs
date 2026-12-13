@@ -169,6 +169,23 @@ public sealed class DownloadStore
         Changed?.Invoke();
     }
 
+    /// <summary>How loud these songs were measured to be, for those that are still there and whose file is the one that was
+    /// measured. Nothing that is shown changes, so <see cref="Changed"/> stays quiet.</summary>
+    public void SetLoudness(IEnumerable<(DownloadedSong Song, double Db)> measured)
+    {
+        lock (_lock)
+        {
+            var any = false;
+            foreach (var (song, db) in measured)
+            {
+                if (_songs.GetValueOrDefault(song.Id) is not { LoudnessDb: null } here || here.File != song.File || here.Date != song.Date) continue;
+                _songs[here.Id] = here with { LoudnessDb = db };
+                any = true;
+            }
+            if (any) WriteLocked();
+        }
+    }
+
     /// <summary>Removes a saved song and its file. False when it wasn't saved.</summary>
     public bool Remove(string songId)
     {
