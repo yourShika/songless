@@ -213,13 +213,24 @@ public sealed class CanvasSharing
         };
     }
 
-    /// <summary>The listener chose a Canvas, or went back to automatic (or restored a backup).</summary>
-    public void Changed()
+    /// <summary>The listener chose a Canvas for a song, or (null) went back to automatic. Only that removes one everywhere: a
+    /// choice that is merely missing here may have been lost with its file, or the file can't be read now.</summary>
+    public void Changed(string song, JsonObject? choice)
     {
         if (_taking) return;
-        var mine = _here();
-        _shared.Set(mine.Where(c => !Same(c.Value, _shared.Get(c.Key))).Select(c => KeyValuePair.Create(c.Key, c.Value)).ToList());
-        _shared.Remove(_shared.All.Where(r => !mine.ContainsKey(r.Key) && _isReadable(r.Value)).Select(r => r.Key).ToList());
+        var known = _shared.Get(song);
+        if (choice is null)
+        {
+            if (known is not null && _isReadable(known)) _shared.Remove(song);
+        }
+        else if (!Same(choice, known)) _shared.Set(song, choice);
+    }
+
+    /// <summary>A restored backup's choices joined the ones here.</summary>
+    public void Restored()
+    {
+        if (_taking) return;
+        _shared.Set(_here().Where(c => !Same(c.Value, _shared.Get(c.Key))).Select(c => KeyValuePair.Create(c.Key, c.Value)).ToList());
     }
 
     private void Pull(IEnumerable<string> ids)

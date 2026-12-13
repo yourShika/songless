@@ -9,6 +9,12 @@ public enum CanvasChoice: Codable, Sendable, Hashable {
     /// `start` and `length` in seconds of the video; `pan` from -1 (left edge) to 1 (right edge) is where the
     /// portrait slice of a landscape video sits, 0 in the middle.
     case video(id: String, start: TimeInterval, length: TimeInterval, pan: Double)
+
+    /// Numbers a video can have. Another device or an edited backup may say anything, and a huge one can't be counted with.
+    public var isPlausible: Bool {
+        guard case .video(_, let start, let length, let pan) = self else { return true }
+        return abs(start) < 1_000_000 && abs(length) < 1_000_000 && abs(pan) < 1000
+    }
 }
 
 /// The chosen Canvases, per song (the song as chosen, a stand-in's original). Kept for good: a choice outlives the
@@ -42,7 +48,7 @@ public enum CanvasChoices {
         guard let entries = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { return nil }
         return entries.compactMapValues { entry in
             guard let entry = entry as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: entry) else { return nil }
-            return try? JSONDecoder().decode(CanvasChoice.self, from: data)
+            return (try? JSONDecoder().decode(CanvasChoice.self, from: data)).flatMap { $0.isPlausible ? $0 : nil }
         }
     }
 

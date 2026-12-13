@@ -190,8 +190,25 @@ public abstract class SharedCollection
         if (remote || changed.Count > 0) Store.Touched(this);
         if (changed.Count == 0) return;
         Forget(changed);
-        Changed?.Invoke(new SharedChange(changed, remote));
-        if (!remote) Store.RaiseLocalChanged();
+        var change = new SharedChange(changed, remote);
+        if (!remote)
+        {
+            Changed?.Invoke(change);
+            Store.RaiseLocalChanged();
+            return;
+        }
+        // The records are here now. Whoever can't take one of them doesn't keep the rest of the library from coming.
+        foreach (var listener in (Changed?.GetInvocationList() ?? []).Cast<Action<SharedChange>>())
+        {
+            try
+            {
+                listener(change);
+            }
+            catch (Exception e)
+            {
+                Store.RaiseListenerFailed(Name, e);
+            }
+        }
     }
 
     private protected static bool Fits(string id, string json) =>

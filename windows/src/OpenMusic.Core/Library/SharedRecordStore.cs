@@ -85,6 +85,10 @@ public sealed class SharedRecordStore
     /// <summary>A file couldn't be written (it is tried again).</summary>
     public event Action<string>? SaveError;
 
+    /// <summary>A feature couldn't take another device's records (its collection, and why).</summary>
+    public event Action<string, Exception>? ListenerFailed;
+    internal void RaiseListenerFailed(string collection, Exception error) => ListenerFailed?.Invoke(collection, error);
+
     /// <summary>The collection a spec declares.</summary>
     public SharedCollection<T> Get<T>(SharedSpec<T> spec) where T : class =>
         _byName.GetValueOrDefault(spec.Name) as SharedCollection<T> ?? throw new InvalidOperationException($"{spec.Name} isn't in SharedRecordStore.Declared");

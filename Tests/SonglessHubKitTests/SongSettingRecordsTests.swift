@@ -119,7 +119,7 @@ import Testing
         func start(_ device: Device) {
             sharing = CanvasSharing(device.store[.canvas], here: { self.choices }, take: { changes in
                 for (song, choice) in changes { self.choices[song] = choice }
-                self.sharing?.changed()
+                self.sharing?.restored()
             }, isReadable: { choice in
                 guard case .object(let fields) = choice else { return false }
                 return fields["off"] != nil || fields["video"] != nil
@@ -128,7 +128,7 @@ import Testing
 
         func set(_ song: String, _ video: String?) {
             choices[song] = video.map(Self.video)
-            sharing.changed()
+            sharing.changed(song, to: choices[song])
         }
 
         nonisolated static func video(_ id: String) -> HubJSON { .object(["video": .object(["id": .string(id), "start": .number(1)])]) }
@@ -159,6 +159,34 @@ import Testing
         one.set("youtubeMusic:b", "other")
         a.meet(b)
         #expect(b.store[.canvas]["youtubeMusic:c"] != nil && two.choices["youtubeMusic:b"] == Canvases.video("other"))
+    }
+
+    /// A choice that is gone here without the listener (its file was lost) goes nowhere else.
+    @Test func aLostCanvasFileTakesNothingFromTheOtherDevices() {
+        let a = Device(), b = Device()
+        let one = Canvases(), two = Canvases()
+        one.start(a)
+        two.start(b)
+        one.set(Self.song, "a")
+        one.set("youtubeMusic:b", "b")
+        a.meet(b)
+
+        a.now += 1000; b.now = a.now
+        one.choices = [:]
+        one.set("youtubeMusic:c", "c")
+        a.meet(b)
+        #expect(two.choices == [Self.song: Canvases.video("a"), "youtubeMusic:b": Canvases.video("b"), "youtubeMusic:c": Canvases.video("c")])
+
+        // Nor does a restored backup remove any; it adds its own.
+        a.now += 1000; b.now = a.now
+        one.choices = ["youtubeMusic:d": Canvases.video("d")]
+        one.sharing.restored()
+        a.meet(b)
+        #expect(two.choices.count == 4 && two.choices["youtubeMusic:d"] == Canvases.video("d"))
+
+        // The next start has them all again.
+        one.start(a)
+        #expect(one.choices == two.choices)
     }
 
     @MainActor final class Equalizers {

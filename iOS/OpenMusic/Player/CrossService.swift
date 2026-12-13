@@ -1,5 +1,6 @@
 import AVFoundation
 import OpenMusicCore
+import SonglessHubKit
 import SoundCloudKit
 import SwiftUI
 import SpotifyKit
@@ -96,7 +97,8 @@ extension AppModel {
     func setCanvasChoice(_ choice: CanvasChoice?, for track: Track, clip: URL? = nil) {
         let key = YouTubeMusicProvider.canvasKey(track)
         CanvasChoices.set(choice, for: key)
-        sharing.canvases?.changed()
+        let record = choice.flatMap { try? HubJSON.from($0) }
+        if choice == nil || record != nil { sharing.canvases?.changed(key, to: record) }
         canvasCache[key] = nil
         canvasMisses[key] = nil
         switch choice {
@@ -117,7 +119,7 @@ extension AppModel {
     func restoreCanvasChoices(_ choices: [String: CanvasChoice], alsoChanged: Set<String> = []) {
         let changed = CanvasChoices.merge(choices).union(alsoChanged)
         guard !changed.isEmpty else { return }
-        sharing.canvases?.changed()
+        sharing.canvases?.restored()
         for key in changed {
             canvasCache[key] = nil
             canvasMisses[key] = nil

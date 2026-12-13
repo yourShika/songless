@@ -30,6 +30,8 @@ struct EqualizerPage: View {
     @State private var eq = Equalizer.shared
     @AppStorage(SettingSharing.sameEqualizerKey) private var sameEverywhere = false
 
+    private var sharesLibrary: Bool { model.hub?.isPaired == true && model.hub?.sharesLibrary == true }
+
     var body: some View {
         List {
             Section {
@@ -41,7 +43,12 @@ struct EqualizerPage: View {
                 Section {
                     Toggle("Same Equalizer on All Devices", isOn: $sameEverywhere)
                         .onChange(of: sameEverywhere) { if sameEverywhere { model.sharing.equalizer?.turnedOn() } }
+                        // It travels with the shared library.
+                        .disabled(!sharesLibrary && !sameEverywhere)
                 } footer: {
+                    if !sharesLibrary {
+                        Text("For this, “Share Playlists, Plays and Transitions” has to be on in Settings › Devices & Hub.")
+                    }
                     Text("What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.")
                 }
             }

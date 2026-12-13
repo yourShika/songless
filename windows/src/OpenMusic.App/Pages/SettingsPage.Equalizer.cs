@@ -65,15 +65,22 @@ public sealed partial class SettingsPage
                 : T("The equalizer couldn't start on this PC."),
             toggle, "EqualizerCard"));
         if (S.Hub.IsPaired || S.Settings.Values.SameEqualizer)
+        {
+            // It travels with the shared library.
+            var shares = S.Hub.SharesLibrary;
+            var same = Toggle(S.Settings.Values.SameEqualizer, on =>
+            {
+                if (S.Settings.Values.SameEqualizer == on) return;
+                S.Settings.Values.SameEqualizer = on;
+                if (on) S.EqualizerSharing?.TurnedOn();
+                Changed();
+            }, "SameEqualizerSwitch");
+            same.IsEnabled = shares || S.Settings.Values.SameEqualizer;
             Body.Children.Add(Card("\uE772", T("Same Equalizer on All Devices"),
-                T("What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers."),
-                Toggle(S.Settings.Values.SameEqualizer, on =>
-                {
-                    if (S.Settings.Values.SameEqualizer == on) return;
-                    S.Settings.Values.SameEqualizer = on;
-                    if (on) S.EqualizerSharing?.TurnedOn();
-                    Changed();
-                }, "SameEqualizerSwitch"), "SameEqualizerCard"));
+                (shares ? "" : T("For this, “Share Playlists, Plays and Transitions” has to be on in Settings › Devices.") + "\n")
+                + T("What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers."),
+                same, "SameEqualizerCard"));
+        }
 
         // The presets, as chips that wrap.
         Body.Children.Add(Header(T("Preset")));

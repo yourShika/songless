@@ -36,7 +36,7 @@ public sealed partial class AppServices
         if (!IsDemo)
         {
             _sharedCanvases = new(SharedRecords.Get(SongSettings.Canvas), Canvases.BackupChoices, Canvases.TakeSharedChoices, Canvases.IsReadable);
-            Canvases.ChoicesChanged += _sharedCanvases.Changed;
+            (Canvases.ShareChoice, Canvases.ShareRestored) = (_sharedCanvases.Changed, _sharedCanvases.Restored);
         }
 
         var eq = Settings.Values.Equalizer;

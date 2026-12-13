@@ -160,7 +160,8 @@ public class SongSettingRecordsTests
                 foreach (var (song, choice) in changes)
                     if (choice is null) Choices.Remove(song);
                     else Choices[song] = choice;
-                Sharing.Changed();
+                // As the iPhone's restoreCanvasChoices.
+                Sharing.Restored();
             }, c => c.ContainsKey("off") || c.ContainsKey("video"));
             return this;
         }
@@ -169,7 +170,7 @@ public class SongSettingRecordsTests
         {
             if (video is null) Choices.Remove(song);
             else Choices[song] = Video(video);
-            Sharing.Changed();
+            Sharing.Changed(song, Choices.GetValueOrDefault(song));
         }
 
         public string? Of(string song) => (string?)Choices.GetValueOrDefault(song)?["video"]?["id"];
@@ -206,6 +207,56 @@ public class SongSettingRecordsTests
         a.Meet(b);
         Assert.NotNull(b.Store.Get(SongSettings.Canvas).Get("youtubeMusic:c"));
         Assert.Equal("other", two.Of("youtubeMusic:b"));
+    }
+
+    /// <summary>A choice that is gone from the file without the listener (lost, or it can't be read now) goes nowhere
+    /// else.</summary>
+    [Fact]
+    public void ALostCanvasFileTakesNothingFromTheOtherDevices()
+    {
+        var (a, b) = (new Device(), new Device());
+        Canvases one = new(), two = new();
+        one.Start(a);
+        two.Start(b);
+        one.Set(Song, "a");
+        one.Set("youtubeMusic:b", "b");
+        a.Meet(b);
+
+        a.Now = b.Now += 1000;
+        one.Choices.Clear();
+        one.Set("youtubeMusic:c", "c");
+        a.Meet(b);
+        Assert.Equal(("a", "b", "c"), (two.Of(Song), two.Of("youtubeMusic:b"), two.Of("youtubeMusic:c")));
+
+        // Nor does a restored backup remove any; it adds its own.
+        a.Now = b.Now += 1000;
+        one.Choices = new() { ["youtubeMusic:d"] = Canvases.Video("d") };
+        one.Sharing.Restored();
+        a.Meet(b);
+        Assert.Equal(("a", "c", "d"), (two.Of(Song), two.Of("youtubeMusic:c"), two.Of("youtubeMusic:d")));
+
+        // The next start has them all again.
+        one.Start(a);
+        Assert.Equal(("a", "b", "c"), (one.Of(Song), one.Of("youtubeMusic:b"), one.Of("youtubeMusic:c")));
+    }
+
+    /// <summary>One feature that can't take a record doesn't keep the rest of the library from coming.</summary>
+    [Fact]
+    public void AListenerThatFailsDoesntStopTheSync()
+    {
+        var (a, b) = (new Device(), new Device());
+        var failed = new List<string>();
+        var told = 0;
+        b.Store.ListenerFailed += (collection, _) => failed.Add(collection);
+        b.Store.Get(SongSettings.Trim).Changed += _ => throw new InvalidOperationException("no");
+        b.Store.Get(SongSettings.Trim).Changed += _ => told++;
+        a.Store.Get(SongSettings.Trim).Set(Song, new TrimRecord { StartMs = 1000 });
+        a.Store.Get(SongSettings.Speed).Set(Song, new SpeedRecord { Rate = 1.25 });
+        a.Meet(b);
+        Assert.Equal(["trim"], failed);
+        Assert.Equal(1, told);
+        Assert.Equal(1000, b.Store.Get(SongSettings.Trim).Get(Song)!.StartMs);
+        Assert.Equal(1.25, b.Store.Get(SongSettings.Speed).Get(Song)!.Rate);
     }
 
     private sealed class Equalizers

@@ -287,6 +287,43 @@ public class KaraokeAndCanvasTests
         Assert.Empty(CanvasChoices.Decode("not json"u8));
     }
 
+    /// <summary>Another device or an edited backup may say anything: that choice is left out, the others stay.</summary>
+    [Theory]
+    [InlineData("""{"id":"x","start":"3","length":8}""")]
+    [InlineData("""{"id":"x","start":3,"length":null}""")]
+    [InlineData("""{"id":"x","start":1e300,"length":8,"pan":0}""")]
+    [InlineData("""{"id":5,"start":3,"length":8}""")]
+    [InlineData("[]")]
+    public void AChoiceWithWrongTypesIsLeftOut(string video)
+    {
+        var all = CanvasChoices.Decode(Encoding.UTF8.GetBytes($$"""{"a":{"video":{{video}}},"b":{"video":{"id":"y","start":1,"length":8,"pan":"left"} } }"""));
+        Assert.Equal(new CanvasChoice.Video("y", 1, 8, 0), Assert.Single(all).Value);
+    }
+
+    /// <summary>A virus scanner or a backup program holds the file: the choices in it aren't written over.</summary>
+    [Fact]
+    public void AFileThatCantBeReadKeepsItsChoices()
+    {
+        var folder = Directory.CreateTempSubdirectory("songless-canvas-");
+        try
+        {
+            var store = new CanvasChoices(Path.Combine(folder.FullName, "canvas-choices.json"));
+            Assert.True(store.Set(new CanvasChoice.Off(), "a"));
+            using (File.Open(store.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert.False(store.Set(new CanvasChoice.Off(), "b"));
+                Assert.Equal(0, store.Merge(new Dictionary<string, CanvasChoice> { ["b"] = new CanvasChoice.Off() }));
+            }
+            Assert.Equal(["a"], store.All.Keys);
+            Assert.True(store.Set(new CanvasChoice.Off(), "b"));
+            Assert.Equal(["a", "b"], store.All.Keys.Order());
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void ChoicesAreKeptPerSongInTheirFile()
     {

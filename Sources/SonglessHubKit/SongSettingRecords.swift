@@ -186,12 +186,21 @@ public final class CanvasSharing {
         }
     }
 
-    /// The listener chose a Canvas, or went back to automatic (or restored a backup).
-    public func changed() {
+    /// The listener chose a Canvas for a song, or (nil) went back to automatic. Only that removes one everywhere: a choice that
+    /// is merely missing here may have been lost with its file.
+    public func changed(_ song: String, to choice: HubJSON?) {
         guard !isTaking else { return }
-        let mine = here()
-        shared.set(mine.filter { $0.value != shared[$0.key] })
-        shared.remove(shared.all.filter { mine[$0.key] == nil && isReadable($0.value) }.map(\.key))
+        if let choice {
+            if choice != shared[song] { shared.set(choice, for: song) }
+        } else if let known = shared[song], isReadable(known) {
+            shared.remove(song)
+        }
+    }
+
+    /// A restored backup's choices joined the ones here.
+    public func restored() {
+        guard !isTaking else { return }
+        shared.set(here().filter { $0.value != shared[$0.key] })
     }
 
     private func pull(_ ids: [String]) {

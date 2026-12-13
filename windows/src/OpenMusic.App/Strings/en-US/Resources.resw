@@ -388,6 +388,10 @@
     <value>Enter the code sent to {0}.</value>
     <comment>Enter the code sent to {0}.</comment>
   </data>
+  <data name="T_0E473E40" xml:space="preserve">
+    <value>For this, “Share Playlists, Plays and Transitions” has to be on in Settings › Devices &amp; Hub.</value>
+    <comment>For this, “Share Playlists, Plays and Transitions” has to be on in Settings › Devices &amp; Hub.</comment>
+  </data>
   <data name="T_0E8160BF" xml:space="preserve">
     <value>Podcasts and Videos</value>
     <comment>Podcasts and Videos</comment>

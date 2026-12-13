@@ -55,7 +55,7 @@ extension AppModel {
         guard !options.mock else { return }
         sharing.canvases = CanvasSharing(sharedRecords[.canvas], here: { CanvasChoices.saved.compactMapValues { try? HubJSON.from($0) } },
                                          take: { [weak self] in self?.takeSharedCanvases($0) },
-                                         isReadable: { (try? $0.decode(CanvasChoice.self)) != nil })
+                                         isReadable: { (try? $0.decode(CanvasChoice.self))?.isPlausible == true })
         let equalizer = Equalizer.shared
         let shared = EqualizerSharing(sharedRecords[.setting], isOn: { UserDefaults.standard.bool(forKey: SettingSharing.sameEqualizerKey) },
                                       here: { EqualizerRecord(on: equalizer.isOn, preset: equalizer.preset?.rawValue, gains: equalizer.gains) },
