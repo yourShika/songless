@@ -7,6 +7,48 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.156.00** · 2026-12-13 · New: After an interrupted conversion you can check the remaining songs again, or leave that playlist and make a new one
+- **1.155.02** · 2026-12-13 · Fix: A playlist conversion that was interrupted continues without adding songs twice or leaving any out, and only on the account it was started with
+- **1.155.01** · 2026-12-13 · Fix: If the hub's library is lost or reset, your devices fill it again with playlists, plays and transitions
+- **1.155.00** · 2026-12-13 · New: At home, downloads come from your other device when the song is already saved there, instead of from the internet. The switch is in Devices & Hub
+- **1.154.00** · 2026-12-13 · New: Beats and silence measured on one device are used by your other devices, so songs are measured less often
+- **1.153.00** · 2026-12-13 · New: Same Equalizer on All Devices: a new switch on the equalizer page, off by default
+- **1.152.00** · 2026-12-13 · New: A song's tempo, its own start and end, and the Canvas you chose are the same on all devices connected to your hub
+- **1.151.00** · 2026-12-13 · New: Long sets show their tracklist: see which song plays, jump between songs, search the list and add songs to a playlist
+- **1.150.00** · 2026-12-13 · New: Sound Picture: songs without a Canvas can get a moving picture in the cover's colors (off by default)
+- **1.149.00** · 2026-12-13 · New: Translate Lyrics shows a translation below each line, made on the iPhone itself
+- **1.148.00** · 2026-12-13 · New: The lyrics of songs you listened to stay on the device and show without internet; Keep Lyrics in the settings turns it off
+- **1.147.00** · 2026-12-13 · New: Search finds your songs by a line of their lyrics and plays them from that line; only lyrics kept on the device are searched
+- **1.146.00** · 2026-12-13 · New: Choose Lyrics… picks another version of a song's lyrics, or none at all
+- **1.145.00** · 2026-12-13 · New: Lyrics that run early or late can be moved in small steps or by tapping the line you hear, and Songless remembers it for the song
+- **1.144.01** · 2026-12-13 · Fix: A song you queued yourself stays next when you turn shuffle off
+- **1.144.00** · 2026-12-13 · New: Other Versions: find live, remix, acoustic and other versions of a song, and replace it in a Songless playlist
+- **1.143.00** · 2026-12-13 · New: Links for All Services: a song's, album's or playlist's links on every service, and a Songless link that plays it at once
+- **1.142.00** · 2026-12-13 · New: Home shows a new Recap; close it there or turn it off in Stats
+- **1.141.00** · 2026-12-13 · New: Recap for the last week and month in Stats, with earlier ones and a picture to share
+- **1.140.00** · 2026-12-13 · New: Keep Download: a song Smart Downloads saved stays for good, also from an album's or playlist's page
+- **1.139.00** · 2026-12-13 · New: Choose what Smart Downloads keep (up next, most played, newest liked songs, playlists) and see how much space they use
+- **1.138.00** · 2026-12-13 · New: Smart Downloads: songs you'll probably hear save themselves, up to a limit you choose (off by default)
+- **1.137.00** · 2026-12-13 · New: Backups also carry playlist folders and pinned playlists
+- **1.136.00** · 2026-12-13 · New: Clean Up finds duplicates, other versions and songs that can't be played any more, and can look for replacements
+- **1.135.00** · 2026-12-13 · New: Sort for Flow puts a playlist in an order with good transitions, with a preview and undo
+- **1.134.00** · 2026-12-13 · New: Keep Linked: a Songless playlist follows a playlist on a service, so new songs come in and you decide about removed ones
+- **1.133.00** · 2026-12-13 · New: Playlists and albums of the services can be pinned to the top, and pins can be put in order
+- **1.132.00** · 2026-12-13 · New: Folders for playlists in Library, with Move to Folder in the menus of playlists from every service
+- **1.131.00** · 2026-12-13 · New: Smart playlists fill themselves by rules such as most played this month, liked but not heard for a while, or a tempo range, with a live preview and examples to start from
+- **1.130.00** · 2026-12-13 · New: Siri and Shortcuts can play Your Mix and go on where you stopped
+- **1.129.00** · 2026-12-13 · New: The links songless://yourmix and songless://continue play Your Mix and go on where you stopped
+- **1.128.00** · 2026-12-13 · New: Release Radar: new albums and singles by artists you follow or play a lot, with a notification if you want one
+- **1.127.00** · 2026-12-13 · New: Finds: suggested songs you heard to the end are collected, so you can keep them
+- **1.126.00** · 2026-12-13 · New: Your Mix: a new mix every day from what you play and like, with some songs new to you
+- **1.125.00** · 2026-12-13 · New: Don't Suggest Again for songs and artists, with a list in Settings > Suggestions to take it back
+- **1.124.00** · 2026-12-13 · New: Continue Listening on Home: go on with an album, playlist or queue at the song where you stopped
+- **1.123.00** · 2026-12-13 · New: Play in Sync: while one device is in a Private Session, none of the devices remembers the songs you play together
+- **1.122.00** · 2026-12-13 · New: Play in Sync: a delay slider for each device makes up for Bluetooth speakers that sound late
+- **1.121.00** · 2026-12-13 · New: Play in Sync: your paired devices play the same song at the same time, and play, pause, skip and the queue count for all of them
+- **1.120.00** · 2026-12-13 · New: Songs that guests wished for show who wished for them in the queue
+- **1.119.00** · 2026-12-13 · New: Party: you decide whether wishes need your OK and how many each guest has, and you can remove wishes, block guests or end the party at any time
+- **1.118.00** · 2026-12-13 · New: Party: guests in your Wi-Fi scan a QR code, wish for songs and vote on a small web page, without an app or an account
 - **1.117.04** · 2026-12-12 · Fix: German: the sleep timer's "End of Song" now reads "Ende des Songs"
 - **1.117.03** · 2026-12-12 · Fix: The Lock Screen shows the right position when Skip Silence starts a song later
 - **1.117.02** · 2026-12-12 · Fix: Music started by a link before the hub is connected now pauses the device that was playing
@@ -238,6 +280,49 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.143.03** · 2026-12-13 · Fix: A chosen Canvas is no longer lost when another program is holding the file with your choices
+- **1.143.02** · 2026-12-13 · Fix: Artists in the statistics open their page even if the first counted play didn't name it
+- **1.143.01** · 2026-12-13 · Fix: If the hub's library is lost or reset, your devices fill it again with playlists, plays and transitions
+- **1.143.00** · 2026-12-13 · New: At home, downloads come from your other device when the song is already saved there, instead of from the internet. The switch is in Devices & Hub
+- **1.142.00** · 2026-12-13 · New: Beats and silence measured on one device are used by your other devices, so songs are measured less often
+- **1.141.00** · 2026-12-13 · New: Same Equalizer on All Devices: a new switch on the equalizer page, off by default
+- **1.140.00** · 2026-12-13 · New: A song's tempo, its own start and end, and the Canvas you chose are the same on all devices connected to your hub
+- **1.139.00** · 2026-12-13 · New: The command palette (Ctrl+K) has Choose Lyrics and Translate Lyrics
+- **1.138.00** · 2026-12-13 · New: Long sets show their tracklist: see which song plays, jump between songs, search the list and add songs to a playlist
+- **1.137.00** · 2026-12-13 · New: Sound Picture: songs without a Canvas can get a moving picture in the cover's colors (off by default)
+- **1.136.00** · 2026-12-13 · New: Lyrics show a translation below each line when the lyrics bring one or your iPhone made one and shared it over your Songless Hub
+- **1.135.00** · 2026-12-13 · New: The lyrics of songs you listened to stay on the device and show without internet; Keep Lyrics in the settings turns it off
+- **1.134.00** · 2026-12-13 · New: Search finds your songs by a line of their lyrics and plays them from that line; only lyrics kept on the device are searched
+- **1.133.00** · 2026-12-13 · New: Choose Lyrics… picks another version of a song's lyrics, or none at all
+- **1.132.00** · 2026-12-13 · New: Lyrics that run early or late can be moved in small steps or by tapping the line you hear, and Songless remembers it for the song
+- **1.131.00** · 2026-12-13 · New: Other Versions: find live, remix, acoustic and other versions of a song, and replace it in a Songless playlist
+- **1.130.00** · 2026-12-13 · New: Links for All Services: a song's, album's or playlist's links on every service, and a Songless link that plays it at once
+- **1.129.00** · 2026-12-13 · New: Home shows a new Recap; close it there or turn it off in Stats
+- **1.128.00** · 2026-12-13 · New: Recap for the last week and month in Stats, with earlier ones and a picture to share
+- **1.127.00** · 2026-12-13 · New: Keep Download: a song Smart Downloads saved stays for good, also from an album's or playlist's page
+- **1.126.00** · 2026-12-13 · New: Choose what Smart Downloads keep (up next, most played, newest liked songs, playlists) and see how much space they use
+- **1.125.00** · 2026-12-13 · New: Smart Downloads: songs you'll probably hear save themselves, up to a limit you choose (off by default)
+- **1.124.00** · 2026-12-13 · New: Backups also carry playlist folders and pinned playlists
+- **1.123.00** · 2026-12-13 · New: Clean Up finds duplicates, other versions and songs that can't be played any more, and can look for replacements
+- **1.122.00** · 2026-12-13 · New: Sort for Flow puts a playlist in an order with good transitions, with a preview and undo
+- **1.121.00** · 2026-12-13 · New: Keep Linked: a Songless playlist follows a playlist on a service, so new songs come in and you decide about removed ones
+- **1.120.00** · 2026-12-13 · New: Playlists and albums of the services can be pinned to the top, and pins can be put in order
+- **1.119.00** · 2026-12-13 · New: Folders show in the sidebar too, and playlists can be dragged into them
+- **1.118.00** · 2026-12-13 · New: Folders for playlists in Library, with Move to Folder in the menus of playlists from every service
+- **1.117.00** · 2026-12-13 · New: Smart playlists fill themselves by rules such as most played this month, liked but not heard for a while, or a tempo range, with a live preview and examples to start from
+- **1.116.00** · 2026-12-13 · New: Artist pages have a "…" menu
+- **1.115.00** · 2026-12-13 · New: The links songless://yourmix and songless://continue play Your Mix and go on where you stopped
+- **1.114.00** · 2026-12-13 · New: Release Radar: new albums and singles by artists you follow or play a lot, with a notification if you want one
+- **1.113.00** · 2026-12-13 · New: Finds: suggested songs you heard to the end are collected, so you can keep them
+- **1.112.00** · 2026-12-13 · New: Your Mix: a new mix every day from what you play and like, with some songs new to you
+- **1.111.00** · 2026-12-13 · New: Don't Suggest Again for songs and artists, with a list in Settings > Suggestions to take it back
+- **1.110.00** · 2026-12-13 · New: Continue Listening on Home: go on with an album, playlist or queue at the song where you stopped
+- **1.109.00** · 2026-12-13 · New: Play in Sync: while one device is in a Private Session, none of the devices remembers the songs you play together
+- **1.108.00** · 2026-12-13 · New: Play in Sync: a delay slider for each device makes up for Bluetooth speakers that sound late
+- **1.107.00** · 2026-12-13 · New: Play in Sync: your paired devices play the same song at the same time, and play, pause, skip and the queue count for all of them
+- **1.106.00** · 2026-12-13 · New: Songs that guests wished for show who wished for them in the queue
+- **1.105.00** · 2026-12-13 · New: Party: you decide whether wishes need your OK and how many each guest has, and you can remove wishes, block guests or end the party at any time
+- **1.104.00** · 2026-12-13 · New: Party: guests in your Wi-Fi scan a QR code, wish for songs and vote on a small web page, without an app or an account
 - **1.103.02** · 2026-12-12 · Fix: German: the sleep timer's "End of Song" now reads "Ende des Songs"
 - **1.103.01** · 2026-12-12 · Fix: The keys for Like, Shuffle and Repeat, also the global hotkeys, act on the song in the bar when it shows another device, instead of this PC's hidden song
 - **1.103.00** · 2026-12-12 · New: songless://volume?level=40 sets the volume from a shortcut or a Stream Deck

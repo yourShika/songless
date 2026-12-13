@@ -3358,5 +3358,685 @@
   "kind": "fix",
   "commit": "",
   "text": "German: the sleep timer's \"End of Song\" now reads \"Ende des Songs\""
+ },
+ {
+  "app": "ios",
+  "version": "1.118.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Party: guests in your Wi-Fi scan a QR code, wish for songs and vote on a small web page, without an app or an account"
+ },
+ {
+  "app": "windows",
+  "version": "1.104.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Party: guests in your Wi-Fi scan a QR code, wish for songs and vote on a small web page, without an app or an account"
+ },
+ {
+  "app": "ios",
+  "version": "1.119.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Party: you decide whether wishes need your OK and how many each guest has, and you can remove wishes, block guests or end the party at any time"
+ },
+ {
+  "app": "windows",
+  "version": "1.105.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Party: you decide whether wishes need your OK and how many each guest has, and you can remove wishes, block guests or end the party at any time"
+ },
+ {
+  "app": "ios",
+  "version": "1.120.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songs that guests wished for show who wished for them in the queue"
+ },
+ {
+  "app": "windows",
+  "version": "1.106.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songs that guests wished for show who wished for them in the queue"
+ },
+ {
+  "app": "ios",
+  "version": "1.121.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Play in Sync: your paired devices play the same song at the same time, and play, pause, skip and the queue count for all of them"
+ },
+ {
+  "app": "windows",
+  "version": "1.107.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Play in Sync: your paired devices play the same song at the same time, and play, pause, skip and the queue count for all of them"
+ },
+ {
+  "app": "ios",
+  "version": "1.122.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Play in Sync: a delay slider for each device makes up for Bluetooth speakers that sound late"
+ },
+ {
+  "app": "windows",
+  "version": "1.108.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Play in Sync: a delay slider for each device makes up for Bluetooth speakers that sound late"
+ },
+ {
+  "app": "ios",
+  "version": "1.123.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Play in Sync: while one device is in a Private Session, none of the devices remembers the songs you play together"
+ },
+ {
+  "app": "windows",
+  "version": "1.109.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Play in Sync: while one device is in a Private Session, none of the devices remembers the songs you play together"
+ },
+ {
+  "app": "ios",
+  "version": "1.124.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Continue Listening on Home: go on with an album, playlist or queue at the song where you stopped"
+ },
+ {
+  "app": "windows",
+  "version": "1.110.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Continue Listening on Home: go on with an album, playlist or queue at the song where you stopped"
+ },
+ {
+  "app": "ios",
+  "version": "1.125.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Don't Suggest Again for songs and artists, with a list in Settings > Suggestions to take it back"
+ },
+ {
+  "app": "windows",
+  "version": "1.111.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Don't Suggest Again for songs and artists, with a list in Settings > Suggestions to take it back"
+ },
+ {
+  "app": "ios",
+  "version": "1.126.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Your Mix: a new mix every day from what you play and like, with some songs new to you"
+ },
+ {
+  "app": "windows",
+  "version": "1.112.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Your Mix: a new mix every day from what you play and like, with some songs new to you"
+ },
+ {
+  "app": "ios",
+  "version": "1.127.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Finds: suggested songs you heard to the end are collected, so you can keep them"
+ },
+ {
+  "app": "windows",
+  "version": "1.113.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Finds: suggested songs you heard to the end are collected, so you can keep them"
+ },
+ {
+  "app": "ios",
+  "version": "1.128.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Release Radar: new albums and singles by artists you follow or play a lot, with a notification if you want one"
+ },
+ {
+  "app": "windows",
+  "version": "1.114.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Release Radar: new albums and singles by artists you follow or play a lot, with a notification if you want one"
+ },
+ {
+  "app": "ios",
+  "version": "1.129.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "The links songless://yourmix and songless://continue play Your Mix and go on where you stopped"
+ },
+ {
+  "app": "windows",
+  "version": "1.115.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "The links songless://yourmix and songless://continue play Your Mix and go on where you stopped"
+ },
+ {
+  "app": "ios",
+  "version": "1.130.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Siri and Shortcuts can play Your Mix and go on where you stopped"
+ },
+ {
+  "app": "windows",
+  "version": "1.116.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Artist pages have a \"…\" menu"
+ },
+ {
+  "app": "ios",
+  "version": "1.131.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart playlists fill themselves by rules such as most played this month, liked but not heard for a while, or a tempo range, with a live preview and examples to start from"
+ },
+ {
+  "app": "windows",
+  "version": "1.117.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart playlists fill themselves by rules such as most played this month, liked but not heard for a while, or a tempo range, with a live preview and examples to start from"
+ },
+ {
+  "app": "ios",
+  "version": "1.132.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Folders for playlists in Library, with Move to Folder in the menus of playlists from every service"
+ },
+ {
+  "app": "windows",
+  "version": "1.118.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Folders for playlists in Library, with Move to Folder in the menus of playlists from every service"
+ },
+ {
+  "app": "windows",
+  "version": "1.119.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Folders show in the sidebar too, and playlists can be dragged into them"
+ },
+ {
+  "app": "ios",
+  "version": "1.133.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Playlists and albums of the services can be pinned to the top, and pins can be put in order"
+ },
+ {
+  "app": "windows",
+  "version": "1.120.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Playlists and albums of the services can be pinned to the top, and pins can be put in order"
+ },
+ {
+  "app": "ios",
+  "version": "1.134.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Keep Linked: a Songless playlist follows a playlist on a service, so new songs come in and you decide about removed ones"
+ },
+ {
+  "app": "windows",
+  "version": "1.121.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Keep Linked: a Songless playlist follows a playlist on a service, so new songs come in and you decide about removed ones"
+ },
+ {
+  "app": "ios",
+  "version": "1.135.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sort for Flow puts a playlist in an order with good transitions, with a preview and undo"
+ },
+ {
+  "app": "windows",
+  "version": "1.122.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sort for Flow puts a playlist in an order with good transitions, with a preview and undo"
+ },
+ {
+  "app": "ios",
+  "version": "1.136.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Clean Up finds duplicates, other versions and songs that can't be played any more, and can look for replacements"
+ },
+ {
+  "app": "windows",
+  "version": "1.123.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Clean Up finds duplicates, other versions and songs that can't be played any more, and can look for replacements"
+ },
+ {
+  "app": "ios",
+  "version": "1.137.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Backups also carry playlist folders and pinned playlists"
+ },
+ {
+  "app": "windows",
+  "version": "1.124.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Backups also carry playlist folders and pinned playlists"
+ },
+ {
+  "app": "ios",
+  "version": "1.138.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart Downloads: songs you'll probably hear save themselves, up to a limit you choose (off by default)"
+ },
+ {
+  "app": "windows",
+  "version": "1.125.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart Downloads: songs you'll probably hear save themselves, up to a limit you choose (off by default)"
+ },
+ {
+  "app": "ios",
+  "version": "1.139.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Choose what Smart Downloads keep (up next, most played, newest liked songs, playlists) and see how much space they use"
+ },
+ {
+  "app": "windows",
+  "version": "1.126.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Choose what Smart Downloads keep (up next, most played, newest liked songs, playlists) and see how much space they use"
+ },
+ {
+  "app": "ios",
+  "version": "1.140.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Keep Download: a song Smart Downloads saved stays for good, also from an album's or playlist's page"
+ },
+ {
+  "app": "windows",
+  "version": "1.127.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Keep Download: a song Smart Downloads saved stays for good, also from an album's or playlist's page"
+ },
+ {
+  "app": "ios",
+  "version": "1.141.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Recap for the last week and month in Stats, with earlier ones and a picture to share"
+ },
+ {
+  "app": "windows",
+  "version": "1.128.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Recap for the last week and month in Stats, with earlier ones and a picture to share"
+ },
+ {
+  "app": "ios",
+  "version": "1.142.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Home shows a new Recap; close it there or turn it off in Stats"
+ },
+ {
+  "app": "windows",
+  "version": "1.129.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Home shows a new Recap; close it there or turn it off in Stats"
+ },
+ {
+  "app": "ios",
+  "version": "1.143.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Links for All Services: a song's, album's or playlist's links on every service, and a Songless link that plays it at once"
+ },
+ {
+  "app": "windows",
+  "version": "1.130.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Links for All Services: a song's, album's or playlist's links on every service, and a Songless link that plays it at once"
+ },
+ {
+  "app": "ios",
+  "version": "1.144.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Other Versions: find live, remix, acoustic and other versions of a song, and replace it in a Songless playlist"
+ },
+ {
+  "app": "windows",
+  "version": "1.131.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Other Versions: find live, remix, acoustic and other versions of a song, and replace it in a Songless playlist"
+ },
+ {
+  "app": "ios",
+  "version": "1.144.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "A song you queued yourself stays next when you turn shuffle off"
+ },
+ {
+  "app": "ios",
+  "version": "1.145.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Lyrics that run early or late can be moved in small steps or by tapping the line you hear, and Songless remembers it for the song"
+ },
+ {
+  "app": "windows",
+  "version": "1.132.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Lyrics that run early or late can be moved in small steps or by tapping the line you hear, and Songless remembers it for the song"
+ },
+ {
+  "app": "ios",
+  "version": "1.146.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Choose Lyrics… picks another version of a song's lyrics, or none at all"
+ },
+ {
+  "app": "windows",
+  "version": "1.133.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Choose Lyrics… picks another version of a song's lyrics, or none at all"
+ },
+ {
+  "app": "ios",
+  "version": "1.147.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Search finds your songs by a line of their lyrics and plays them from that line; only lyrics kept on the device are searched"
+ },
+ {
+  "app": "windows",
+  "version": "1.134.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Search finds your songs by a line of their lyrics and plays them from that line; only lyrics kept on the device are searched"
+ },
+ {
+  "app": "ios",
+  "version": "1.148.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "The lyrics of songs you listened to stay on the device and show without internet; Keep Lyrics in the settings turns it off"
+ },
+ {
+  "app": "windows",
+  "version": "1.135.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "The lyrics of songs you listened to stay on the device and show without internet; Keep Lyrics in the settings turns it off"
+ },
+ {
+  "app": "ios",
+  "version": "1.149.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Translate Lyrics shows a translation below each line, made on the iPhone itself"
+ },
+ {
+  "app": "windows",
+  "version": "1.136.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Lyrics show a translation below each line when the lyrics bring one or your iPhone made one and shared it over your Songless Hub"
+ },
+ {
+  "app": "ios",
+  "version": "1.150.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sound Picture: songs without a Canvas can get a moving picture in the cover's colors (off by default)"
+ },
+ {
+  "app": "windows",
+  "version": "1.137.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sound Picture: songs without a Canvas can get a moving picture in the cover's colors (off by default)"
+ },
+ {
+  "app": "ios",
+  "version": "1.151.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Long sets show their tracklist: see which song plays, jump between songs, search the list and add songs to a playlist"
+ },
+ {
+  "app": "windows",
+  "version": "1.138.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Long sets show their tracklist: see which song plays, jump between songs, search the list and add songs to a playlist"
+ },
+ {
+  "app": "windows",
+  "version": "1.139.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "The command palette (Ctrl+K) has Choose Lyrics and Translate Lyrics"
+ },
+ {
+  "app": "ios",
+  "version": "1.152.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "A song's tempo, its own start and end, and the Canvas you chose are the same on all devices connected to your hub"
+ },
+ {
+  "app": "windows",
+  "version": "1.140.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "A song's tempo, its own start and end, and the Canvas you chose are the same on all devices connected to your hub"
+ },
+ {
+  "app": "ios",
+  "version": "1.153.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Same Equalizer on All Devices: a new switch on the equalizer page, off by default"
+ },
+ {
+  "app": "windows",
+  "version": "1.141.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Same Equalizer on All Devices: a new switch on the equalizer page, off by default"
+ },
+ {
+  "app": "ios",
+  "version": "1.154.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Beats and silence measured on one device are used by your other devices, so songs are measured less often"
+ },
+ {
+  "app": "windows",
+  "version": "1.142.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Beats and silence measured on one device are used by your other devices, so songs are measured less often"
+ },
+ {
+  "app": "ios",
+  "version": "1.155.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "At home, downloads come from your other device when the song is already saved there, instead of from the internet. The switch is in Devices & Hub"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "At home, downloads come from your other device when the song is already saved there, instead of from the internet. The switch is in Devices & Hub"
+ },
+ {
+  "app": "ios",
+  "version": "1.155.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "If the hub's library is lost or reset, your devices fill it again with playlists, plays and transitions"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "If the hub's library is lost or reset, your devices fill it again with playlists, plays and transitions"
+ },
+ {
+  "app": "ios",
+  "version": "1.155.02",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "A playlist conversion that was interrupted continues without adding songs twice or leaving any out, and only on the account it was started with"
+ },
+ {
+  "app": "ios",
+  "version": "1.156.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "After an interrupted conversion you can check the remaining songs again, or leave that playlist and make a new one"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.02",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Artists in the statistics open their page even if the first counted play didn't name it"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.03",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "A chosen Canvas is no longer lost when another program is holding the file with your choices"
  }
 ]
