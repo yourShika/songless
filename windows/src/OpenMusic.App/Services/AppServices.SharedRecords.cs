@@ -24,6 +24,7 @@ public sealed partial class AppServices
     {
         var store = new SharedRecordStore(demo ? null : Path.Combine(DataDirectory, "shared")) { IsPrivate = () => IsPrivateNow };
         store.SaveError += Log.Info;
+        store.ListenerFailed += (collection, e) => Log.Error($"hub: library: changes of {collection} couldn't be taken", e);
         AppDomain.CurrentDomain.ProcessExit += (_, _) => store.Flush();
         // Later: the files are still being read in the background.
         Dispatcher.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>

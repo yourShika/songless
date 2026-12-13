@@ -801,8 +801,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         slot.silenceTask = nil
         slot.silence = nil
         guard ownStyle.skipSilence, let track = slot.track, let stream = slot.stream, let item = slot.item else { return }
-        let key = SilenceAnalyzer.key(for: track, stream: stream)
-        if let known = SilenceAnalyzer.shared.cached(key) {
+        if let known = SilenceAnalyzer.shared.cached(for: track, stream: stream) {
             setSilence(known, slot: slot, item: item, late: false)
             return
         }

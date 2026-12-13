@@ -66,7 +66,7 @@ public sealed partial class TrackList
             var row = _shown[i];
             row.HasNext = i + 1 < _shown.Count;
             row.PairLine = row.HasNext && flow.TransitionBetween(row.Track.Id, _shown[i + 1].Track.Id) is { } pair ? FlowText.Line(pair) : "";
-            if (row.FlowLine.Length == 0 && analyzer.Cached(row.Track) is { } info) row.FlowLine = Describe(info);
+            if (row.FlowLine.Length == 0 && analyzer.Shown(row.Track) is { } info) row.FlowLine = Describe(info);
         }
     }
 
@@ -78,7 +78,7 @@ public sealed partial class TrackList
     private void List_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (!_flow || args.InRecycleQueue || args.Item is not TrackRow row || row.FlowLine.Length > 0) return;
-        if (App.Services.FlowAnalyzer.Cached(row.Track) is { } info) row.FlowLine = Describe(info);
+        if (App.Services.FlowAnalyzer.Shown(row.Track) is { } info) row.FlowLine = Describe(info);
         ScheduleVisible();
     }
 
@@ -116,7 +116,7 @@ public sealed partial class TrackList
         foreach (var row in visible)
         {
             if (row.FlowLine.Length > 0 || analyzer.IsMeasuring(row.Track) || _waiting.Contains(row)) continue;
-            if (analyzer.Cached(row.Track) is { } info) row.FlowLine = Describe(info);
+            if (analyzer.Shown(row.Track) is { } info) row.FlowLine = Describe(info);
             else _waiting.Add(row);
         }
         Pump();

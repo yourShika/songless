@@ -14,6 +14,7 @@ struct HubSettingsPage: View {
     @State private var confirmDisconnect = false
     @State private var removing: HubDeviceView?
     @State private var myName = ""
+    @AppStorage(SongsFromDevices.key) private var songsFromDevices = true
 
     var body: some View {
         Form {
@@ -55,6 +56,12 @@ struct HubSettingsPage: View {
                         Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this iPhone.")
                             .foregroundStyle(.secondaryText)
                     }
+                }
+                Section {
+                    Toggle("Get Downloads From Your Devices", isOn: $songsFromDevices)
+                } footer: {
+                    Text("At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.")
+                        .foregroundStyle(.secondaryText)
                 }
                 Section {
                     ForEach(hub.otherDevices) { device in

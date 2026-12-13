@@ -72,6 +72,7 @@ public class BackupTests
         Assert.Equal(5, state.SmartLimit);
         Assert.Equal(["played", "playlists"], state.SmartSources);
         Assert.Equal(["playlist:spotify:p9"], state.SmartPlaylists.Select(k => k.Id));
+        Assert.False(state.SongsFromDevices);
         Assert.Equal(["album:spotify:alb1", "playlist:youtubeMusic:PL123", "mix:6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162"], state.Kept.Select(k => k.Id));
         Assert.Equal("vid12345678", (string?)state.CanvasChoices["youtubeMusic:yt1"]["video"]!["id"]);
         Assert.NotNull(state.CanvasChoices["spotify:sp1"]["off"]);

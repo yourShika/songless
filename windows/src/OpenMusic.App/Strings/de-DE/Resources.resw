@@ -260,6 +260,10 @@
     <value>Meine Playlists</value>
     <comment>My Playlists</comment>
   </data>
+  <data name="T_07079825" xml:space="preserve">
+    <value>Von deinem iPhone</value>
+    <comment>From your iPhone</comment>
+  </data>
   <data name="T_071924B2" xml:space="preserve">
     <value>Die Suche hat nicht geklappt. Versuch es noch einmal.</value>
     <comment>The search didn't go through. Try searching again.</comment>
@@ -327,6 +331,10 @@
   <data name="T_0829ABA1" xml:space="preserve">
     <value>{0} Playlists wiederhergestellt. Einstellungen gelten ab dem nächsten Start von Songless.</value>
     <comment>Restored {0} playlists. Settings take effect the next time Songless starts.</comment>
+  </data>
+  <data name="T_0834DEFB" xml:space="preserve">
+    <value>So lassen und neue Playlist erstellen</value>
+    <comment>Leave It and Make a New Playlist</comment>
   </data>
   <data name="T_0855387F" xml:space="preserve">
     <value>Karte</value>
@@ -535,6 +543,10 @@
   <data name="T_0C18EC73" xml:space="preserve">
     <value>{0} lässt Songless keine Playlists anlegen.</value>
     <comment>{0} doesn't let Songless make playlists.</comment>
+  </data>
+  <data name="T_0C27967B" xml:space="preserve">
+    <value>Zu Hause kommt ein Song, der auf einem anderen Gerät schon heruntergeladen ist, von dort statt aus dem Internet, und deine anderen Geräte können die Downloads dieses iPhones bekommen, solange Songless offen ist.</value>
+    <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.</comment>
   </data>
   <data name="T_0C43BA03" xml:space="preserve">
     <value>Spotify-Titel, die hier nicht spielen können, kommen stattdessen von YouTube Music, passend nach Titel, Künstler und Länge. Ebenso SoundCloud-Vorschauen.</value>
@@ -1007,6 +1019,10 @@
   <data name="T_14E949B9" xml:space="preserve">
     <value>Keine Tracklist</value>
     <comment>No Tracklist</comment>
+  </data>
+  <data name="T_1502F51D" xml:space="preserve">
+    <value>Songs noch einmal prüfen</value>
+    <comment>Check Songs Again</comment>
   </data>
   <data name="T_1554E1DE" xml:space="preserve">
     <value>Eine Playlist gibt es nur bei ihrem eigenen Dienst. „Playlist übertragen“ legt bei einem anderen eine Kopie an.</value>
@@ -2652,6 +2668,10 @@
     <value>„{0}“ ist jetzt für Flow geordnet</value>
     <comment>“{0}” is sorted for Flow now</comment>
   </data>
+  <data name="T_37D3EFEA" xml:space="preserve">
+    <value>Zu Hause kommt ein Song, der auf einem anderen Gerät schon heruntergeladen ist, von dort statt aus dem Internet, und deine anderen Geräte können die Downloads dieses PCs bekommen.</value>
+    <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.</comment>
+  </data>
   <data name="T_37E5DA4F" xml:space="preserve">
     <value>Songs eines Albums gehen direkt ineinander über, so wie die Platte gemacht wurde. Überblenden funktioniert bei Songs von YouTube Music; Spotify nutzt die eigene Einstellung in der Spotify-App.</value>
     <comment>Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</comment>
@@ -3883,6 +3903,10 @@
   <data name="T_53DD2170" xml:space="preserve">
     <value>{0} ist auf diesem Gerät nicht angemeldet.</value>
     <comment>{0} isn't signed in on this device.</comment>
+  </data>
+  <data name="T_53E15E1B" xml:space="preserve">
+    <value>Canvas konnte nicht gespeichert werden. Versuch es noch einmal.</value>
+    <comment>The Canvas couldn't be saved. Try again.</comment>
   </data>
   <data name="T_53F2F4C3" xml:space="preserve">
     <value>Wiederholen: alle</value>
@@ -5600,6 +5624,10 @@
     <value>Code</value>
     <comment>Code</comment>
   </data>
+  <data name="T_79759D1E" xml:space="preserve">
+    <value>Was du hier änderst, ändert sich auch auf deinen anderen Geräten, auf denen das eingeschaltet ist, und umgekehrt. Lass es aus, wenn du mit verschiedenen Kopfhörern oder Lautsprechern hörst.</value>
+    <comment>What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.</comment>
+  </data>
   <data name="T_799468B8" xml:space="preserve">
     <value>{0} konnte den Schlüssel für deine Anmeldedaten nicht sichern und versucht es gleich noch einmal.</value>
     <comment>{0} couldn't save the key for your sign-ins. It tries again in a moment.</comment>
@@ -6255,6 +6283,10 @@
   <data name="T_89A71BBA" xml:space="preserve">
     <value>Synchronisierung</value>
     <comment>Sync</comment>
+  </data>
+  <data name="T_89CF5CE4" xml:space="preserve">
+    <value>Von deinem anderen Gerät</value>
+    <comment>From your other device</comment>
   </data>
   <data name="T_89D3D397" xml:space="preserve">
     <value>Gemeinsam hören starten</value>
@@ -8028,6 +8060,10 @@
     <value>Großes Cover</value>
     <comment>Big Cover</comment>
   </data>
+  <data name="T_B112C2DF" xml:space="preserve">
+    <value>Dafür muss „Playlists, Wiedergaben und mehr teilen“ an sein („Einstellungen“ › „Geräte &amp; Hub“).</value>
+    <comment>For this, “Share Playlists, Plays and More” has to be on in Settings › Devices &amp; Hub.</comment>
+  </data>
   <data name="T_B11B4A42" xml:space="preserve">
     <value>Abspielen oder Pause</value>
     <comment>Play or Pause</comment>
@@ -9051,6 +9087,10 @@
   <data name="T_C70AC80C" xml:space="preserve">
     <value>Mit dem letzten Song, Album oder der letzten Playlist weitermachen</value>
     <comment>Go on with the last song, album or playlist</comment>
+  </data>
+  <data name="T_C70CE6C2" xml:space="preserve">
+    <value>Downloads von deinen Geräten holen</value>
+    <comment>Get Downloads From Your Devices</comment>
   </data>
   <data name="T_C72F6534" xml:space="preserve">
     <value>Die Playlist füllt sich selbst mit Songs, die Songless kennt: gespielte, markierte, geladene und die aus deinen Songless-Playlists.</value>
@@ -10960,6 +11000,10 @@
     <value>Solange läuft jeder Song ganz und so, wie er ist: Übergänge, Flow, Stille überspringen, eigenes Tempo und eigener Anfang und Schluss ruhen auf allen Geräten. Songs, die nur die Spotify-App abspielen kann, spielen nicht mit.</value>
     <comment>Meanwhile every song plays whole and as it is: transitions, Flow, Skip Silence, a song's own tempo and its own start and end rest on every device. Songs that only Spotify's app can play don't play along.</comment>
   </data>
+  <data name="T_F2A8429D" xml:space="preserve">
+    <value>Von deinem PC</value>
+    <comment>From your PC</comment>
+  </data>
   <data name="T_F2AA21DB" xml:space="preserve">
     <value>Bei {0} angemeldet</value>
     <comment>Signed in to {0}</comment>
@@ -11051,6 +11095,10 @@
   <data name="T_F570E67A" xml:space="preserve">
     <value>Steuer-Schlüssel kopieren</value>
     <comment>Copy Control Key</comment>
+  </data>
+  <data name="T_F5743460" xml:space="preserve">
+    <value>Gleicher Equalizer auf allen Geräten</value>
+    <comment>Same Equalizer on All Devices</comment>
   </data>
   <data name="T_F5860B1A" xml:space="preserve">
     <value>Windows-Firewall</value>

@@ -50,6 +50,9 @@ public enum HubMessageType {
     public static let syncSet = "sync.set"
     public static let syncQueue = "sync.queue"
     public static let syncReport = "sync.report"
+    public static let songAsk = "song.ask"
+    /// From the asked device; `song.ask` is answered with it.
+    public static let songPart = "song.part"
     // Hub to client
     public static let welcome = "welcome"
     public static let ok = "ok"
@@ -65,6 +68,7 @@ public enum HubMessageType {
     public static let partySearch = "party.search"
     public static let partyEnded = "party.ended"
     public static let syncChanged = "sync.changed"
+    public static let songAsked = "song.asked"
 }
 
 /// What a hub can do beyond protocol 1's core (`welcome.features`).
@@ -75,6 +79,8 @@ public enum HubFeature {
     public static let party = "party"
     /// Several devices play the same song at the same time (section 7c).
     public static let sync = "sync"
+    /// Song files from device to device (section 7d).
+    public static let songFiles = "songFiles"
 }
 
 /// Error codes in `error` messages and HTTP error bodies. Unknown codes may appear.

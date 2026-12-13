@@ -1,5 +1,6 @@
 import AVFoundation
 import OpenMusicCore
+import SonglessHubKit
 import SoundCloudKit
 import SwiftUI
 import SpotifyKit
@@ -99,6 +100,8 @@ extension AppModel {
     func setCanvasChoice(_ choice: CanvasChoice?, for track: Track, clip: URL? = nil) {
         let key = YouTubeMusicProvider.canvasKey(track)
         CanvasChoices.set(choice, for: key)
+        let record = choice.flatMap { try? HubJSON.from($0) }
+        if choice == nil || record != nil { sharing.canvases?.changed(key, to: record) }
         canvasCache[key] = nil
         canvasMisses[key] = nil
         switch choice {
@@ -115,10 +118,11 @@ extension AppModel {
     }
 
     /// A restored backup's Canvases, chosen by hand: they join the ones here. A changed song's saved clip goes, and the
-    /// chosen stretch is cut when the song plays.
-    func restoreCanvasChoices(_ choices: [String: CanvasChoice]) {
-        let changed = CanvasChoices.merge(choices)
+    /// chosen stretch is cut when the song plays. `alsoChanged`: songs whose choice was taken back on another device.
+    func restoreCanvasChoices(_ choices: [String: CanvasChoice], alsoChanged: Set<String> = []) {
+        let changed = CanvasChoices.merge(choices).union(alsoChanged)
         guard !changed.isEmpty else { return }
+        sharing.canvases?.restored()
         for key in changed {
             canvasCache[key] = nil
             canvasMisses[key] = nil

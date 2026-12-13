@@ -18,6 +18,9 @@ public struct DownloadedSong: Codable, Sendable, Hashable, Identifiable {
     public var lyricsSaved: Bool
     /// The Canvas clip saved with it (a file in the Downloads folder).
     public var canvasFile: String?
+    /// The kind of the listener's device the file came from over the hub (`pc`, `iphone`); nil when it was downloaded from its
+    /// service.
+    public var fromDevice: String?
 
     public var id: String { track.id }
 

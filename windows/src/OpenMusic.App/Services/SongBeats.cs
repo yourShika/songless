@@ -19,5 +19,5 @@ public static class SongBeats
     }
 
     public static FlowInfo? Of(string id, FlowAnalyzer analyzer, IReadOnlyDictionary<string, string> copies) =>
-        analyzer.Cached(id) ?? (copies.TryGetValue(id, out var copy) ? analyzer.Cached(copy) : null);
+        analyzer.Shown(id) ?? (copies.TryGetValue(id, out var copy) ? analyzer.Shown(copy) : null);
 }

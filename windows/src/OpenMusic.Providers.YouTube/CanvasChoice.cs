@@ -33,32 +33,26 @@ public sealed class CanvasChoices(string path)
 
     public CanvasChoice? Choice(string song)
     {
-        lock (Gate) return Read().GetValueOrDefault(song);
+        lock (Gate) return Read()?.GetValueOrDefault(song);
     }
 
-    /// <summary>Sets (or, null, forgets: back to automatic) the song's choice.</summary>
-    public void Set(CanvasChoice? choice, string song)
+    /// <summary>Sets (or, null, forgets: back to automatic) the song's choice. False (and nothing changed) when the file can't
+    /// be read or written now: without the other choices it isn't written.</summary>
+    public bool Set(CanvasChoice? choice, string song)
     {
         lock (Gate)
         {
-            var all = Read();
+            if (Read(tries: 4) is not { } all) return false;
             if (choice is null) all.Remove(song);
             else all[song] = choice;
-            try
-            {
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
-                File.WriteAllBytes(Path, Encode(all));
-            }
-            catch (IOException)
-            {
-            }
+            return Write(all);
         }
     }
 
     /// <summary>Every choice, by song (for a backup).</summary>
     public Dictionary<string, CanvasChoice> All
     {
-        get { lock (Gate) return Read(); }
+        get { lock (Gate) return Read() ?? new(StringComparer.Ordinal); }
     }
 
     /// <summary>A restored backup's choices join the ones here, and win for the same song. Returns how many are new or
@@ -67,7 +61,7 @@ public sealed class CanvasChoices(string path)
     {
         lock (Gate)
         {
-            var all = Read();
+            if (Read(tries: 4) is not { } all) return 0;
             var changed = 0;
             foreach (var (song, choice) in restored)
             {
@@ -75,29 +69,39 @@ public sealed class CanvasChoices(string path)
                 all[song] = choice;
                 changed++;
             }
-            if (changed == 0) return 0;
-            try
-            {
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
-                File.WriteAllBytes(Path, Encode(all));
-            }
-            catch (IOException)
-            {
-                return 0;
-            }
-            return changed;
+            return changed > 0 && Write(all) ? changed : 0;
         }
     }
 
-    private Dictionary<string, CanvasChoice> Read()
+    /// <summary>Null when the file can't be read: that isn't the same as no choices. <paramref name="tries"/>: a backup program
+    /// or a virus scanner holds it only for a moment.</summary>
+    private Dictionary<string, CanvasChoice>? Read(int tries = 1)
+    {
+        while (true)
+        {
+            try
+            {
+                return File.Exists(Path) ? Decode(File.ReadAllBytes(Path)) : new(StringComparer.Ordinal);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                if (--tries <= 0) return null;
+                Thread.Sleep(40);
+            }
+        }
+    }
+
+    private bool Write(Dictionary<string, CanvasChoice> all)
     {
         try
         {
-            return File.Exists(Path) ? Decode(File.ReadAllBytes(Path)) : new(StringComparer.Ordinal);
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
+            File.WriteAllBytes(Path, Encode(all));
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return new(StringComparer.Ordinal);
+            return false;
         }
     }
 
@@ -147,12 +151,8 @@ public sealed class CanvasChoices(string path)
                 if (entry.Value.TryGetProperty("off", out _)) all[entry.Name] = new CanvasChoice.Off();
                 else if (entry.Value.TryGetProperty("video", out var v) && v.ValueKind == JsonValueKind.Object
                          && v.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
-                         && v.TryGetProperty("start", out var start) && start.TryGetDouble(out var s)
-                         && v.TryGetProperty("length", out var length) && length.TryGetDouble(out var l))
-                {
-                    var pan = v.TryGetProperty("pan", out var p) && p.TryGetDouble(out var pv) ? pv : 0;
-                    all[entry.Name] = new CanvasChoice.Video(id.GetString()!, s, l, pan);
-                }
+                         && Number(v, "start", 1_000_000) is { } s && Number(v, "length", 1_000_000) is { } l)
+                    all[entry.Name] = new CanvasChoice.Video(id.GetString()!, s, l, Number(v, "pan", 1000) ?? 0);
             }
         }
         catch (JsonException)
@@ -160,6 +160,11 @@ public sealed class CanvasChoices(string path)
         }
         return all;
     }
+
+    /// <summary>A number a video can have. Another device or an edited backup may say anything.</summary>
+    private static double? Number(JsonElement video, string name, double below) =>
+        video.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) && Math.Abs(number) < below
+            ? number : null;
 }
 
 /// <summary>A video's scrub-preview thumbnails: sprite sheets of small frames, a few seconds apart over the whole video

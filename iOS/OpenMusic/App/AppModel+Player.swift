@@ -30,8 +30,7 @@ extension AppModel {
         let newer = player.addSavedSongRecords(tempos: tempos.records, trims: trims.records)
         if newer.tempos { tempoStore.save(player.tempos) }
         if newer.trims { trimStore.save(player.trims) }
-        player.onTemposChanged = { tempoStore.save($0) }
-        player.onTrimsChanged = { trimStore.save($0) }
+        startSharing(saveTempos: { tempoStore.save($0) }, saveTrims: { trimStore.save($0) })
         return [(FileProblem.Kind.earlierQueues, read.problem), (.tempos, tempos.problem), (.trims, trims.problem)]
             .compactMap { kind, problem in problem.map { FileProblem(kind: kind, problem: $0) } }
     }

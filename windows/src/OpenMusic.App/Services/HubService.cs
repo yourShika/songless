@@ -205,7 +205,7 @@ public sealed partial class HubService
         Kind = H.DeviceKinds.Pc,
         Model = "Windows",
         AppVersion = ProductInfo.Version,
-        Commands = [.. H.CommandKinds.Announced],
+        Commands = [.. H.CommandKinds.Announced, H.SongFiles.Gives],
     };
 
     // ---------------------------------------------------------------------------------------------------------
@@ -335,6 +335,7 @@ public sealed partial class HubService
         {
             Device = ThisDevice(_settings),
             CommandHandler = HandleCommandAsync,
+            SongHandler = GiveSongAsync,
             // The hub's address changed: it is looked for by its id. Not for this PC's own hub, which is at loopback.
             Locate = credentials.HubUrl.IsLoopback || _demo ? null
                 : (wanted, stop) => HubDiscovery.FindAsync(wanted, TimeSpan.FromSeconds(3), stop),
@@ -371,6 +372,7 @@ public sealed partial class HubService
             _lastPublished = "";
             _ui.TryEnqueue(SchedulePublish);
             _ui.TryEnqueue(async () => await CatchUpAsync(client, library));
+            _ui.TryEnqueue(() => DownloadCenter.Shared.DevicesChanged());
             RaiseChanged();
         };
         // In the order the hub sent them: the dispatcher queue keeps it.
@@ -648,7 +650,12 @@ public sealed partial class HubService
             {
                 var page = await client.LibrarySyncAsync(since);
                 if (!IsCurrent(client, library)) return;
-                library.Answered(since, page.Revision);
+                if (library.Answered(since, page.Revision, page.Library))
+                {
+                    Log.Info("hub: library: the hub started over");
+                    since = 0;
+                    continue;
+                }
                 library.Apply(page.Records.Select(FromHub));
                 received += page.Records.Count;
                 since = page.Revision;
@@ -659,6 +666,7 @@ public sealed partial class HubService
                 everything = true;
                 since = 0;
             }
+            library.CaughtUp();
             if (library.GiveUpOnParts() is > 0 and var missing) Log.Info($"hub: library: {missing} playlist(s) without all of their parts");
             if (received > 0) Log.Info($"hub: library: took {received} change(s) from the other devices");
             await PushLibraryAsync(afterCatchUp: true);
@@ -753,6 +761,7 @@ public sealed partial class HubService
         var shared = _sharedWaits ? 0 : await PutSharedAsync(client, library);
         if (mixes > 0 || plays > 0 || transitions > 0 || shared > 0)
             Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s), {transitions} transition change(s) and {shared} other change(s)");
+        SendBulkLater(library);
     }
 
     /// <summary>Sends records in order. One the hub refuses is left out and the rest go on. Returns how many it took.</summary>

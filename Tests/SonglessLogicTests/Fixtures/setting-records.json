@@ -1,0 +1,26 @@
+{
+  "about": "A song's start and end, tempo and Canvas, and the equalizer, as the hub carries them (hub/PROTOCOL.md 7a). 'json' is read and 'written' is what the app writes for it (missing: 'json' itself, null: there is nothing to write). Run by windows/tests/OpenMusic.Core.Tests/SongSettingRecordsTests.cs and Tests/SonglessHubKitTests/SongSettingRecordsTests.swift.",
+  "trim": [
+    { "json": { "startMs": 12000, "endMs": 180500 } },
+    { "json": { "startMs": 12000 } },
+    { "json": { "endMs": 180500, "later": 1 }, "written": { "endMs": 180500 } },
+    { "json": { "startMs": 12000.7, "endMs": null }, "written": { "startMs": 12000 } },
+    { "json": { "startMs": 1e300 }, "written": {} }
+  ],
+  "speed": [
+    { "json": { "rate": 1.25, "keepPitch": false } },
+    { "json": { "rate": 0.8, "keepPitch": true } },
+    { "json": { "rate": 2 } },
+    { "json": { "rate": 1e300, "keepPitch": true }, "written": { "keepPitch": true } },
+    { "json": { "rate": 1.2, "keepPitch": 3 }, "written": null }
+  ],
+  "canvas": [
+    { "json": { "off": {} } },
+    { "json": { "video": { "id": "vid12345678", "start": 41.5, "length": 8, "pan": -0.25 } } }
+  ],
+  "setting": [
+    { "json": { "on": true, "preset": "rock", "gains": [4.5, 3.5, 2, 0.5, -1, -1, 0.5, 2, 3.5, 4] } },
+    { "json": { "on": false, "gains": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1.5] } },
+    { "json": { "gains": "loud" }, "written": null }
+  ]
+}

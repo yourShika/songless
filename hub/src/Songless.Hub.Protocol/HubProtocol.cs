@@ -73,6 +73,8 @@ public static class MessageTypes
     public const string SyncSet = "sync.set";
     public const string SyncQueue = "sync.queue";
     public const string SyncReport = "sync.report";
+    public const string SongAsk = "song.ask";
+    public const string SongPart = "song.part";
 
     // Hub to client
     public const string Welcome = "welcome";
@@ -89,6 +91,7 @@ public static class MessageTypes
     public const string PartySearch = "party.search";
     public const string PartyEnded = "party.ended";
     public const string SyncChanged = "sync.changed";
+    public const string SongAsked = "song.asked";
 }
 
 /// <summary>What a hub can do beyond protocol 1's core (<c>welcome.features</c>). Older hubs send none.</summary>
@@ -100,6 +103,8 @@ public static class HubFeatures
     public const string Party = "party";
     /// <summary>Playing in sync (section 7c): <c>sync.*</c>.</summary>
     public const string Sync = "sync";
+    /// <summary><c>song.ask</c>, <c>song.asked</c> and <c>song.part</c>: a downloaded song from device to device.</summary>
+    public const string SongFiles = "songFiles";
 }
 
 /// <summary>The shared records the hub itself understands (PROTOCOL.md section 7a); it only stores all others.</summary>
@@ -109,6 +114,9 @@ public static class LibraryRecords
     /// <summary>The record in <see cref="Plays"/> that clears the statistics: every play up to its data's
     /// <c>before</c> (Unix ms) is gone, on the hub too.</summary>
     public const string ClearedId = "cleared";
+    /// <summary>What a device measured in a song and any other can measure again: the first to go when the hub is
+    /// full.</summary>
+    public static readonly IReadOnlySet<string> Measurements = new HashSet<string>(StringComparer.Ordinal) { "beats", "silence" };
 }
 
 /// <summary>Error codes carried in <c>error</c> messages and HTTP error bodies.</summary>

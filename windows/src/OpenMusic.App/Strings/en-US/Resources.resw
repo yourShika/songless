@@ -204,6 +204,10 @@
     <value>In the Last</value>
     <comment>In the Last</comment>
   </data>
+  <data name="T_07079825" xml:space="preserve">
+    <value>From your iPhone</value>
+    <comment>From your iPhone</comment>
+  </data>
   <data name="T_071924B2" xml:space="preserve">
     <value>The search didn't go through. Try searching again.</value>
     <comment>The search didn't go through. Try searching again.</comment>
@@ -247,6 +251,10 @@
   <data name="T_08115D66" xml:space="preserve">
     <value>Measure Downloaded Songs</value>
     <comment>Measure Downloaded Songs</comment>
+  </data>
+  <data name="T_0834DEFB" xml:space="preserve">
+    <value>Leave It and Make a New Playlist</value>
+    <comment>Leave It and Make a New Playlist</comment>
   </data>
   <data name="T_085AB5A4" xml:space="preserve">
     <value>{0} couldn't be asked.</value>
@@ -403,6 +411,10 @@
   <data name="T_0C18EC73" xml:space="preserve">
     <value>{0} doesn't let Songless make playlists.</value>
     <comment>{0} doesn't let Songless make playlists.</comment>
+  </data>
+  <data name="T_0C27967B" xml:space="preserve">
+    <value>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.</value>
+    <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.</comment>
   </data>
   <data name="T_0C665263" xml:space="preserve">
     <value>Follows your iPhone's language.</value>
@@ -731,6 +743,10 @@
   <data name="T_14E949B9" xml:space="preserve">
     <value>No Tracklist</value>
     <comment>No Tracklist</comment>
+  </data>
+  <data name="T_1502F51D" xml:space="preserve">
+    <value>Check Songs Again</value>
+    <comment>Check Songs Again</comment>
   </data>
   <data name="T_1554E1DE" xml:space="preserve">
     <value>A playlist is only on its own service. Convert Playlist makes a copy on another one.</value>
@@ -3916,6 +3932,10 @@
     <value>Code</value>
     <comment>Code</comment>
   </data>
+  <data name="T_79759D1E" xml:space="preserve">
+    <value>What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.</value>
+    <comment>What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.</comment>
+  </data>
   <data name="T_799468B8" xml:space="preserve">
     <value>{0} couldn't save the key for your sign-ins. It tries again in a moment.</value>
     <comment>{0} couldn't save the key for your sign-ins. It tries again in a moment.</comment>
@@ -4387,6 +4407,10 @@
   <data name="T_89A71BBA" xml:space="preserve">
     <value>Sync</value>
     <comment>Sync</comment>
+  </data>
+  <data name="T_89CF5CE4" xml:space="preserve">
+    <value>From your other device</value>
+    <comment>From your other device</comment>
   </data>
   <data name="T_89D3D397" xml:space="preserve">
     <value>Start Playing in Sync</value>
@@ -5556,6 +5580,10 @@
     <value>Nothing Played Yet</value>
     <comment>Nothing Played Yet</comment>
   </data>
+  <data name="T_B112C2DF" xml:space="preserve">
+    <value>For this, “Share Playlists, Plays and More” has to be on in Settings › Devices &amp; Hub.</value>
+    <comment>For this, “Share Playlists, Plays and More” has to be on in Settings › Devices &amp; Hub.</comment>
+  </data>
   <data name="T_B1360C38" xml:space="preserve">
     <value>Sign In with Google</value>
     <comment>Sign In with Google</comment>
@@ -6247,6 +6275,10 @@
   <data name="T_C70AC80C" xml:space="preserve">
     <value>Go on with the last song, album or playlist</value>
     <comment>Go on with the last song, album or playlist</comment>
+  </data>
+  <data name="T_C70CE6C2" xml:space="preserve">
+    <value>Get Downloads From Your Devices</value>
+    <comment>Get Downloads From Your Devices</comment>
   </data>
   <data name="T_C72F6534" xml:space="preserve">
     <value>The playlist fills itself with songs Songless knows: the ones you played, liked, downloaded or have in a Songless playlist.</value>
@@ -7528,6 +7560,10 @@
     <value>Meanwhile every song plays whole and as it is: transitions, Flow, Skip Silence, a song's own tempo and its own start and end rest on every device. Songs that only Spotify's app can play don't play along.</value>
     <comment>Meanwhile every song plays whole and as it is: transitions, Flow, Skip Silence, a song's own tempo and its own start and end rest on every device. Songs that only Spotify's app can play don't play along.</comment>
   </data>
+  <data name="T_F2A8429D" xml:space="preserve">
+    <value>From your PC</value>
+    <comment>From your PC</comment>
+  </data>
   <data name="T_F2AA21DB" xml:space="preserve">
     <value>Signed in to {0}</value>
     <comment>Signed in to {0}</comment>
@@ -7599,6 +7635,10 @@
   <data name="T_F4FEED41" xml:space="preserve">
     <value>Continue Listening</value>
     <comment>Continue Listening</comment>
+  </data>
+  <data name="T_F5743460" xml:space="preserve">
+    <value>Same Equalizer on All Devices</value>
+    <comment>Same Equalizer on All Devices</comment>
   </data>
   <data name="T_F59D05FC" xml:space="preserve">
     <value>Unexpected sync response: {0}</value>

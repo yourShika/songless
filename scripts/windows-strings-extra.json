@@ -972,7 +972,9 @@
     "Ukrainian": "Ukrainisch",
     "Vietnamese": "Vietnamesisch",
     "Chinese (Simplified)": "Chinesisch (vereinfacht)",
-    "Chinese (Traditional)": "Chinesisch (traditionell)"
+    "Chinese (Traditional)": "Chinesisch (traditionell)",
+    "At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.": "Zu Hause kommt ein Song, der auf einem anderen Gerät schon heruntergeladen ist, von dort statt aus dem Internet, und deine anderen Geräte können die Downloads dieses PCs bekommen.",
+    "The Canvas couldn't be saved. Try again.": "Canvas konnte nicht gespeichert werden. Versuch es noch einmal."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1948,6 +1950,8 @@
     "Ukrainian": "ukraiński",
     "Vietnamese": "wietnamski",
     "Chinese (Simplified)": "chiński (uproszczony)",
-    "Chinese (Traditional)": "chiński (tradycyjny)"
+    "Chinese (Traditional)": "chiński (tradycyjny)",
+    "At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.": "W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym komputerze.",
+    "The Canvas couldn't be saved. Try again.": "Nie udało się zapisać Canvas. Spróbuj ponownie."
   }
 }

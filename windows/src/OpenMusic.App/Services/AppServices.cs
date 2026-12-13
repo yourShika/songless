@@ -266,6 +266,7 @@ public sealed partial class AppServices
         Lyrics = new LyricsService(Player, SharedRecords, Settings, Private, Path.Combine(DataDirectory, options.IsDemo ? "lyrics-demo" : "lyrics"), options.IsDemo);
         StartPlayerExtras();
         Suggestions = new SuggestionCenter(this);
+        StartSharing();
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
         if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
         // Screenshots come from the demo: a made-up name there, never this PC's own.

@@ -13,6 +13,6 @@ nonisolated enum SongBeats {
     }
 
     static func info(_ id: String, copies: [String: String]) -> FlowInfo? {
-        FlowAnalyzer.shared.cached(id: id) ?? copies[id].flatMap { FlowAnalyzer.shared.cached(id: $0) }
+        FlowAnalyzer.shared.shown(id: id) ?? copies[id].flatMap { FlowAnalyzer.shared.shown(id: $0) }
     }
 }

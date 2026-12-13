@@ -234,6 +234,7 @@ public static class SelfTest
                 if (await SelfTestPlayback.Run(parts[0], arg)) break;
                 if (SelfTestShared.Run(parts[0], arg)) break;
                 if (await SelfTestPlaylists.Run(parts[0], arg)) break;
+                if (await SelfTestHub.RunAsync(parts[0], arg)) break;
                 if (await SelfTestPlayer.Run(parts[0], arg)) break;
                 if (await SelfTestWindow.Run(parts[0], arg)) break;
                 if (await SelfTestTogether.Run(parts[0], arg)) break;

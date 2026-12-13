@@ -23,6 +23,9 @@ public sealed record DownloadedSong
     /// <summary>The loudness its stream had (<see cref="PlayableStream.LoudnessDb"/>, iOS <c>loudnessDB</c>), so Sound Check
     /// works with the file too. Null in older downloads.</summary>
     public double? LoudnessDb { get; init; }
+    /// <summary>The kind of the listener's device the file came from over the hub (<c>pc</c>, <c>iphone</c>); null when it was
+    /// downloaded from its service (iOS <c>fromDevice</c>).</summary>
+    public string? FromDevice { get; init; }
 
     public string Id => Track.Id;
 
@@ -227,6 +230,7 @@ public sealed class DownloadStore
             if (s.Duration is { } d) node["duration"] = d;
             if (s.CanvasFile is { } canvas) node["canvasFile"] = canvas;
             if (s.LoudnessDb is { } loudness && double.IsFinite(loudness)) node["loudnessDB"] = loudness;
+            if (s.FromDevice is { } device) node["fromDevice"] = device;
             array.Add((JsonNode)node);
         }
         return array.ToJsonString(MixStore.Indented);
@@ -279,6 +283,7 @@ public sealed class DownloadStore
             Duration = node["duration"]?.GetValue<double>(),
             CanvasFile = node["canvasFile"]?.GetValue<string>(),
             LoudnessDb = node["loudnessDB"]?.GetValue<double>(),
+            FromDevice = node["fromDevice"]?.GetValue<string>(),
         };
     }
 }
@@ -318,10 +323,15 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         /// <summary>Saved by itself (<see cref="SmartDownloads"/>): behind whatever the listener asks for, and when it fails
         /// it is simply left out.</summary>
         public bool Smart { get; init; }
+
+        /// <summary>Its place in line: lower ones go first.</summary>
+        internal long Place { get; init; }
     }
 
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
     private readonly List<Job> _waiting = [];
+    /// <summary>The places (<see cref="Job.Place"/>) given last, at the front of the line and at its end.</summary>
+    private long _front, _back;
     private readonly Dictionary<string, Job> _running = [];
     private readonly Dictionary<string, string> _failed = [];
     private readonly HashSet<string> _unplayable = [];
@@ -360,7 +370,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
             if (IsQueued(job.Id) || skip?.Invoke(track) == true) continue;
             _failed.Remove(job.Id);
             var behind = _waiting.FindIndex(j => j.Smart);
-            _waiting.Insert(last = behind < 0 ? _waiting.Count : behind, job);
+            _waiting.Insert(last = behind < 0 ? _waiting.Count : behind, job with { Place = ++_back });
             added++;
         }
         // One song into an empty queue: downloaded on its own (decided now, so the last song of a batch isn't).
@@ -371,7 +381,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     /// <summary>Puts a song in line that is saved by itself (<see cref="Job.Smart"/>), unless it's there already.</summary>
     public bool EnqueueSmart(Track track)
     {
-        var job = new Job(track) { Smart = true };
+        var job = new Job(track) { Smart = true, Place = long.MaxValue }; // behind all others
         if (IsQueued(job.Id)) return false;
         _waiting.Add(job);
         return true;
@@ -387,11 +397,11 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     {
         if (_running.TryGetValue(songId, out var running) && running.Smart)
         {
-            _running[songId] = running with { Smart = false };
+            _running[songId] = running with { Smart = false, Place = ++_back };
             return true;
         }
         var at = _waiting.FindIndex(j => j.Smart && j.Id == songId);
-        if (at >= 0) _waiting[at] = _waiting[at] with { Smart = false };
+        if (at >= 0) _waiting[at] = _waiting[at] with { Smart = false, Place = ++_back };
         return at >= 0;
     }
 
@@ -414,6 +424,27 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         _running[job.Id] = job;
         return job;
     }
+
+    /// <summary>The first waiting song <paramref name="which"/> says yes to, started although a pause runs (it comes from
+    /// another device, not from YouTube). <see cref="PutBack"/> when that didn't work out.</summary>
+    public Job? TakeWaiting(Func<Job, bool> which)
+    {
+        if (_running.Count >= MaxRunning || _waiting.FindIndex(j => which(j)) is not (>= 0 and var at)) return null;
+        var job = _waiting[at];
+        _waiting.RemoveAt(at);
+        return _running[job.Id] = job;
+    }
+
+    /// <summary>A song <see cref="TakeWaiting"/> started waits again, where it was in line.</summary>
+    public void PutBack(Job job)
+    {
+        if (!_running.Remove(job.Id)) return;
+        var at = _waiting.FindIndex(j => j.Place > job.Place);
+        _waiting.Insert(at < 0 ? _waiting.Count : at, job);
+    }
+
+    /// <summary>It goes next.</summary>
+    private void PutFirst(Job job) => _waiting.Insert(0, job with { Place = --_front });
 
     public void Complete(string songId)
     {
@@ -461,7 +492,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         if (IsBotCheck(message))
         {
             YouTubeBotCheck.Note(message);
-            if (job is { Smart: false }) _waiting.Insert(0, job);
+            if (job is { Smart: false }) PutFirst(job);
             PausedUntil ??= _clock() + BotPause;
             return Outcome.Paused;
         }
@@ -470,7 +501,8 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
             var failures = _networkFailures[songId] = _networkFailures.GetValueOrDefault(songId) + 1;
             if (failures < NetworkTries)
             {
-                _waiting.Insert(job.Smart ? _waiting.Count : 0, job);
+                if (job.Smart) _waiting.Add(job);
+                else PutFirst(job);
                 RetryAt = _clock() + TimeSpan.FromSeconds(failures == 1 ? 5 : 30);
                 return Outcome.Retrying;
             }

@@ -24,6 +24,12 @@ public final class SharedRecordStore {
         SharedSpec<SmartRules>.rule,
         SharedSpec<PlaylistLink>.link,
         SharedSpec<LyricsRecord>.lyrics, SharedSpec<TranslationRecord>.translation,
+        SharedSpec<TrimRecord>.trim,
+        SharedSpec<SpeedRecord>.speed,
+        SharedSpec<HubJSON>.canvas,
+        SharedSpec<EqualizerRecord>.setting,
+        SharedSpec<BeatsRecord>.beats,
+        SharedSpec<SilenceRecord>.silence,
         // shared-collections:end
     ]
 
@@ -159,6 +165,30 @@ public final class SharedRecordStore {
         }
     }
 
+    /// So many measurements go at once, with a pause in between (`bulkPause`): a hub on a small computer takes them beside
+    /// everything else.
+    public static let bulkPerPut = 100
+    public static let bulkPause: Duration = .seconds(10)
+
+    /// Whether measurements wait to be sent.
+    public var hasBulk: Bool {
+        collections.contains { collection in
+            guard collection.isBulk else { return false }
+            collection.load()
+            return !collection.ledger.pending.isEmpty
+        }
+    }
+
+    /// Sends the next few measurements the hub doesn't have. True when more wait: call it again after `bulkPause`. Ones the
+    /// hub refuses wait for the next connection.
+    public func sendBulk(hubNow: @MainActor () -> Int64, put: @MainActor ([HubLibraryRecord]) async throws -> [HubLibraryRecord]) async throws -> Bool {
+        let records = pending(hubNow: hubNow(), limit: Self.bulkPerPut, bulk: true)
+        guard !records.isEmpty else { return false }
+        let taken = try await put(records)
+        sent(taken)
+        return !taken.isEmpty && hasBulk
+    }
+
     /// The hub answered with a lower revision than the one asked for: its library was started again.
     public func hubStartedOver() {
         for collection in collections { collection.syncState { $0.hubStartedOver() } }
@@ -174,13 +204,15 @@ public final class SharedRecordStore {
     /// - Parameters:
     ///   - hubNow: the hub's clock, unix ms.
     ///   - except: what it refused (`key(_:)`).
-    func pending(hubNow: Int64, except refused: Set<String> = [], limit: Int = SharedRecordStore.recordsPerPut) -> [HubLibraryRecord] {
+    ///   - bulk: the collections that wait for the local network (`SharedSpec.isBulk`) instead of the others.
+    func pending(hubNow: Int64, except refused: Set<String> = [], limit: Int = SharedRecordStore.recordsPerPut, bulk: Bool = false) -> [HubLibraryRecord] {
         var records: [HubLibraryRecord] = []
         var bytes = 0
         // As `HubEnvelope` writes them.
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
         for collection in collections {
+            guard collection.isBulk == bulk else { continue }
             collection.load()
             guard !collection.ledger.pending.isEmpty else { continue }
             collection.syncState { $0.correctDates(hubNow: hubNow) }

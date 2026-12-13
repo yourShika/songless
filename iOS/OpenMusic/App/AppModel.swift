@@ -73,6 +73,9 @@ final class AppModel {
 
     /// Smart and linked playlists, and Library's sheets for them (Lists/PlaylistLists.swift).
     @ObservationIgnored private(set) lazy var lists = PlaylistLists(model: self)
+
+    /// Tempo, start and end, Canvas and equalizer on every device (`AppModel+Sharing.swift`).
+    @ObservationIgnored let sharing = SettingSharing()
     /// The weekly backup into a folder (Settings › Backup).
     let autoBackup = AutoBackup()
     let autoMode = AutoMode()
@@ -388,7 +391,10 @@ final class AppModel {
         }
         // Stats count every play from now on, starting with what History already holds.
         let log = playLog
-        player.onTrackPlayed = { log.record($0) }
+        player.onTrackPlayed = { [weak self] played in
+            log.record(played)
+            self?.shareMeasurements(of: played.track)
+        }
         log.merge(player.recentlyPlayed)
         await resumeSessions()
         playerIsReady()

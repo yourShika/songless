@@ -211,7 +211,9 @@ public static class BackupKeys
         new("eq.on", BackupValueKind.Bool),
         new("eq.preset", BackupValueKind.Text),
         new("eq.gains", BackupValueKind.Numbers),
+        new("eq.allDevices", BackupValueKind.Bool),
         new("downloads.liked", BackupValueKind.Bool),
+        new("downloads.fromDevices", BackupValueKind.Bool),
         new("downloads.kept", BackupValueKind.Kept),
         new("downloads.cellular", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("downloads.smart", BackupValueKind.Bool),
@@ -282,6 +284,9 @@ public sealed class BackupState
 
     /// <summary>Stats and the Recap on Home.</summary>
     public bool HomeStats { get; set; } = true;
+
+    public bool SameEqualizer { get; set; }
+    public bool SongsFromDevices { get; set; } = true;
     public bool DownloadLiked { get; set; }
     /// <summary>Keep Downloaded (a restore joins these).</summary>
     public List<KeptCollection> Kept { get; set; } = [];
@@ -350,11 +355,13 @@ public static class BackupSettings
             ["suggest.finds"] = state.Finds,
             ["suggest.releaseRadar"] = state.ReleaseRadar,
             ["suggest.releaseNotices"] = state.ReleaseNotices,
-            ["downloads.liked"] = state.DownloadLiked,
             ["downloads.smart"] = state.SmartDownloads,
             ["downloads.smartLimit"] = (double)state.SmartLimit,
             ["downloads.smartSources"] = Strings(state.SmartSources),
             ["home.stats"] = state.HomeStats,
+            ["eq.allDevices"] = state.SameEqualizer,
+            ["downloads.liked"] = state.DownloadLiked,
+            ["downloads.fromDevices"] = state.SongsFromDevices,
             ["app.language"] = state.Language,
         };
         if (state.OutputDevice is { Length: > 0 } device) d["playback.outputDeviceUID"] = device;
@@ -471,6 +478,7 @@ public static class BackupSettings
                 case "app.accent": ok = Text(value, v => state.Accent = AccentShades.Valid(v)); break;
                 case "eq.on": ok = Bool(value, v => state.Equalizer.IsOn = v); break;
                 case "eq.preset": ok = Text(value, v => preset = v); break;
+                case "eq.allDevices": ok = Bool(value, v => state.SameEqualizer = v); break;
                 case "eq.gains": ok = (gains = ParseNumbers(value)) is not null; break;
                 case "suggest.continueListening": ok = Bool(value, v => state.ContinueListening = v); break;
                 case "suggest.dailyMix": ok = Bool(value, v => state.DailyMix = v); break;
@@ -479,6 +487,7 @@ public static class BackupSettings
                 case "suggest.releaseNotices": ok = Bool(value, v => state.ReleaseNotices = v); break;
                 case "downloads.liked": ok = Bool(value, v => state.DownloadLiked = v); break;
                 case "home.stats": ok = Bool(value, v => state.HomeStats = v); break;
+                case "downloads.fromDevices": ok = Bool(value, v => state.SongsFromDevices = v); break;
                 case "downloads.kept":
                     ok = ParseKept(value) is { } kept && Apply(() =>
                     {

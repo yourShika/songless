@@ -21,14 +21,18 @@ public struct SharedSpec<Value: Codable & Sendable>: Sendable {
     /// written, except by hand (`set(_:for:byHand:)`).
     public let isAutomatic: Bool
     public let isInBackup: Bool
+    /// Many and never urgent (measurements): sent last, a few at a time, and only while the hub is reached over the local
+    /// network (`SharedRecordStore.sendBulk`).
+    public let isBulk: Bool
 
     /// - Parameter name: at most 32 characters, the same on both apps.
-    public init(_ name: String, cap: Int, whenFull: WhenFull = .dropOldest, isAutomatic: Bool = false, isInBackup: Bool = true) {
+    public init(_ name: String, cap: Int, whenFull: WhenFull = .dropOldest, isAutomatic: Bool = false, isInBackup: Bool = true, isBulk: Bool = false) {
         self.name = name
         self.cap = cap
         self.whenFull = whenFull
         self.isAutomatic = isAutomatic
         self.isInBackup = isInBackup
+        self.isBulk = isBulk
     }
 }
 
@@ -81,6 +85,7 @@ public class AnySharedCollection {
 
     @ObservationIgnored let refusesWhenFull: Bool
     @ObservationIgnored let isAutomatic: Bool
+    @ObservationIgnored let isBulk: Bool
     @ObservationIgnored let url: URL?
     @ObservationIgnored unowned let store: SharedRecordStore
     /// Use `load()` first.
@@ -90,13 +95,14 @@ public class AnySharedCollection {
     @ObservationIgnored private var readProblem: SharedFileProblem?
     @ObservationIgnored private var observers: [UUID: @MainActor (SharedChange) -> Void] = [:]
 
-    fileprivate init(name: String, cap: Int, refusesWhenFull: Bool, isAutomatic: Bool, isInBackup: Bool, store: SharedRecordStore,
+    fileprivate init(name: String, cap: Int, refusesWhenFull: Bool, isAutomatic: Bool, isInBackup: Bool, isBulk: Bool, store: SharedRecordStore,
                      url: URL?, files: any SharedRecordFiles, decodeAll: @escaping @Sendable (SharedLedger) -> any Sendable) {
         self.name = name
         self.cap = cap
         self.refusesWhenFull = refusesWhenFull
         self.isAutomatic = isAutomatic
         self.isInBackup = isInBackup
+        self.isBulk = isBulk
         self.store = store
         self.url = url
         guard let url else { return }
@@ -142,6 +148,13 @@ public class AnySharedCollection {
         load()
         _ = version
         return ledger.records[id] != nil
+    }
+
+    /// Every record's id.
+    public var ids: [String] {
+        load()
+        _ = version
+        return Array(ledger.records.keys)
     }
 
     /// When a record last changed (unix ms). Nil: there is none.
@@ -237,6 +250,7 @@ public class AnySharedCollection {
     }
 
     fileprivate func set(_ id: String, _ data: HubJSON, now: Int64) -> Bool { ledger.set(id, data, now: now) }
+    fileprivate func removeNow(_ id: String, now: Int64) -> Bool { ledger.remove(id, now: now) }
 
     fileprivate func finish(_ changed: Set<String>, isRemote: Bool) {
         var changed = changed
@@ -273,7 +287,7 @@ public final class SharedCollection<Value: Codable & Sendable>: AnySharedCollect
 
     init(_ spec: SharedSpec<Value>, store: SharedRecordStore, url: URL?, files: any SharedRecordFiles) {
         super.init(name: spec.name, cap: spec.cap, refusesWhenFull: spec.whenFull == .refuse, isAutomatic: spec.isAutomatic,
-                   isInBackup: spec.isInBackup, store: store, url: url, files: files) { ledger in
+                   isInBackup: spec.isInBackup, isBulk: spec.isBulk, store: store, url: url, files: files) { ledger in
             ledger.records.compactMapValues { try? $0.data.decode(Value.self) }
         }
     }
@@ -319,6 +333,37 @@ public final class SharedCollection<Value: Codable & Sendable>: AnySharedCollect
         }
         finish(changed, isRemote: false)
         return Dictionary(uniqueKeysWithValues: result)
+    }
+
+    /// A change kept elsewhere on this device, with the time it was made (unix ms); no value is a removal.
+    public struct Dated: Sendable {
+        public var value: Value?
+        public var at: Int64
+
+        public init(_ value: Value?, at: Int64) {
+            self.value = value
+            self.at = at
+        }
+    }
+
+    /// Takes the changes that are later than what is known of the record here, with their times. Returns the ids that changed.
+    @discardableResult
+    public func take(_ changes: [String: Dated]) -> Set<String> {
+        load()
+        var changed: Set<String> = []
+        for (id, change) in changes {
+            let known = ledger.records[id]?.at
+            guard change.at > 0, change.at <= SharedLedger.maxTime, change.at > max(known ?? 0, ledger.removals[id] ?? 0) else { continue }
+            if let value = change.value {
+                guard known != nil || !refusesWhenFull || ledger.records.count < cap, let data = merged(value, into: id), Self.fits(id, data),
+                      set(id, data, now: change.at) else { continue }
+            } else if !removeNow(id, now: change.at) {
+                continue
+            }
+            changed.insert(id)
+        }
+        finish(changed, isRemote: false)
+        return changed
     }
 
     /// The value as JSON, with the fields of the record here that this version doesn't know.

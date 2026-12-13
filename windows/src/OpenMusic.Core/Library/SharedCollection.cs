@@ -24,6 +24,10 @@ public enum WhenFull
 /// Session nothing is written, except by hand (<c>byHand</c>).</param>
 public abstract record SharedSpec(string Name, int Cap, WhenFull WhenFull, bool IsAutomatic, bool IsInBackup)
 {
+    /// <summary>Many and never urgent (measurements): sent last, a few at a time, and only while the hub is reached over the
+    /// local network (<see cref="SharedRecordStore.SendBulkAsync"/>).</summary>
+    public bool IsBulk { get; init; }
+
     internal abstract SharedCollection Make(SharedRecordStore store, string? path);
 }
 
@@ -111,6 +115,7 @@ public abstract class SharedCollection
     public string Name => _spec.Name;
     public int Cap => _spec.Cap;
     public bool IsInBackup => _spec.IsInBackup;
+    internal bool IsBulk => _spec.IsBulk;
     private protected bool IsAutomatic => _spec.IsAutomatic;
     private protected bool RefusesWhenFull => _spec.WhenFull == WhenFull.Refuse;
 
@@ -124,6 +129,9 @@ public abstract class SharedCollection
     public int Count => Ledger.Records.Count;
 
     public bool Contains(string id) => Ledger.Records.ContainsKey(id);
+
+    /// <summary>Every record's id.</summary>
+    public IReadOnlyList<string> Ids => [.. Ledger.Records.Keys];
 
     /// <summary>When a record last changed (Unix ms). Null: there is none.</summary>
     public long? ChangedAt(string id) => Ledger.Records.TryGetValue(id, out var entry) ? entry.At : null;
@@ -198,8 +206,25 @@ public abstract class SharedCollection
         if (remote || changed.Count > 0) Store.Touched(this);
         if (changed.Count == 0) return;
         Forget(changed);
-        Changed?.Invoke(new SharedChange(changed, remote));
-        if (!remote) Store.RaiseLocalChanged();
+        var change = new SharedChange(changed, remote);
+        if (!remote)
+        {
+            Changed?.Invoke(change);
+            Store.RaiseLocalChanged();
+            return;
+        }
+        // The records are here now. Whoever can't take one of them doesn't keep the rest of the library from coming.
+        foreach (var listener in (Changed?.GetInvocationList() ?? []).Cast<Action<SharedChange>>())
+        {
+            try
+            {
+                listener(change);
+            }
+            catch (Exception e)
+            {
+                Store.RaiseListenerFailed(Name, e);
+            }
+        }
     }
 
     private protected static bool Fits(string id, string json) =>
@@ -281,6 +306,24 @@ public sealed class SharedCollection<T> : SharedCollection where T : class
         }
         Finish(changed, remote: false);
         return result;
+    }
+
+    /// <summary>Changes kept elsewhere on this device, each with the time it was made (Unix ms; a null value is a removal):
+    /// the ones later than what is known of the record here are taken, with that time. Returns the ids that changed.</summary>
+    public IReadOnlySet<string> Take(IEnumerable<(string Id, T? Value, long At)> changes)
+    {
+        var ledger = Ledger;
+        var changed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (id, value, at) in changes)
+        {
+            var has = ledger.Records.TryGetValue(id, out var entry);
+            if (at is <= 0 or > SharedLedger.MaxTime || at <= Math.Max(has ? entry.At : 0, ledger.Removals.GetValueOrDefault(id))) continue;
+            if (value is null ? ledger.Remove(id, at)
+                : (has || !RefusesWhenFull || ledger.Records.Count < Cap) && Merged(id, value) is { } json && Fits(id, json) && ledger.Set(id, json, at)) changed.Add(id);
+        }
+        var told = changed.ToHashSet(StringComparer.Ordinal);
+        Finish(changed, remote: false);
+        return told;
     }
 
     /// <summary>The value as JSON, with the fields of the record here that this version doesn't know.</summary>

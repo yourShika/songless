@@ -289,6 +289,8 @@ public sealed partial class SettingsPage
             Finds = v.Finds,
             ReleaseRadar = v.ReleaseRadar,
             ReleaseNotices = v.ReleaseNotices,
+            SameEqualizer = v.SameEqualizer,
+            SongsFromDevices = v.SongsFromDevices,
             DownloadLiked = v.DownloadLiked,
             HomeStats = v.HomeStats,
             SmartDownloads = v.SmartDownloads,
@@ -337,6 +339,8 @@ public sealed partial class SettingsPage
         v.Finds = state.Finds;
         v.ReleaseRadar = state.ReleaseRadar;
         v.ReleaseNotices = state.ReleaseNotices;
+        v.SameEqualizer = state.SameEqualizer;
+        v.SongsFromDevices = state.SongsFromDevices;
         v.Language = state.Language;
         v.HomeStats = state.HomeStats;
         v.BackupCarried = state.Carried.Select(p => (p.Key, Value: CarriedElement(p.Value)))

@@ -75,6 +75,7 @@ final class HubSession {
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
     @ObservationIgnored private var pathSatisfied = true
     @ObservationIgnored private var isForeground = true
+    @ObservationIgnored private var isInBackground = false
     @ObservationIgnored private var wasPlaying = false
     /// Playback started here before the hub was connected (Siri or a link started Songless): whoever played then pauses
     /// once it is. Not for a connection that only comes back much later.
@@ -101,6 +102,7 @@ final class HubSession {
         if wasPlaying { startedUnconnected = Date() }
         // Siri can start Songless without a window, and then no scene says so.
         isForeground = UIApplication.shared.applicationState != .background
+        isInBackground = UIApplication.shared.applicationState == .background
         changeHandler = model.player.addChangeHandler { [weak self] change in self?.playerChanged(change) }
         model.extensions.urlHandlers.insert({ [weak self] url in self?.handle(url) ?? false }, at: 0)
         let monitor = NWPathMonitor()
@@ -122,9 +124,13 @@ final class HubSession {
 
     var isPaired: Bool { client != nil }
 
-    /// The scene became active or went to the background.
-    func setForeground(_ active: Bool) {
+    /// iOS lets Songless run on: it is on screen (also behind Control Center) or plays.
+    var keepsRunning: Bool { !isInBackground || model?.player.isPlaying == true }
+
+    /// The scene became active, inactive or went to the background.
+    func setForeground(_ active: Bool, inBackground: Bool) {
         isForeground = active
+        isInBackground = inBackground
         if active, let client, client.connectionState == .stopped, client.stopCode == HubCloseCode.replaced {
             // Another connection with this iPhone's token took over (an older one that iOS kept, a restored backup).
             // Brought to the front, this one takes it back.
@@ -149,12 +155,16 @@ final class HubSession {
             suspendTask?.cancel()
             suspendTask = nil
             client.start()
-        } else if suspendTask == nil {
+            return
+        }
+        if isInBackground { model.downloads.devicesOutOfReach() }
+        if suspendTask == nil {
             suspendTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(8))
                 guard !Task.isCancelled, let self else { return }
                 self.suspendTask = nil
                 guard !self.isForeground, !(self.model?.player.isPlaying ?? false) else { return }
+                self.model?.downloads.devicesOutOfReach()
                 self.client?.suspend()
             }
         }
@@ -164,7 +174,9 @@ final class HubSession {
         // The hub keeps the name; hello only tells it what this device is.
         let client = HubClient(credentials: credentials,
                                device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: ThisDevice.model, appVersion: ThisDevice.appVersion,
-                                                     commands: HubCommandKind.announced))
+                                                     commands: HubCommandKind.announced + [SongFiles.gives]))
+        giveSongs(client)
+        model?.downloads.hub = self
         client.commandHandler = { [weak self] incoming in
             guard let self else { return .failure(HubCommandFailure.failed) }
             return await self.run(incoming)
@@ -182,6 +194,7 @@ final class HubSession {
             if let client { library?.connected(client) }
             self?.party.connected()
             self?.sync.connected()
+            self?.model?.downloads.devicesChanged()
         }
         client.onLibraryChanged = { [weak client] change in
             if let client { library?.changed(change, client) }

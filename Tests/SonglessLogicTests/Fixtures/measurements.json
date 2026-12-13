@@ -1,0 +1,456 @@
+{
+ "about": "What one device measured in a song, for the others (hub/PROTOCOL.md 7a, collections beats and silence). 'beats': a record and whether it can be used, with the energy it stands for. 'offsets': the first beats of songs both apps measured, [other app's, this one's, other's BPM, this one's BPM, confidence], and how far apart the apps are (null: not known). 'earlier': a grid with every time moved. 'silence': a record as a device uses it, [leading, trailing, soundEnd]. Run by windows/tests/OpenMusic.Core.Tests/MeasurementsTests.cs and Tests/SonglessHubKitTests/MeasurementsTests.swift.",
+ "beats": [
+  {
+   "name": "both ends",
+   "json": {
+    "v": 1,
+    "by": "ios",
+    "lead": 0.12,
+    "length": 201.5,
+    "intro": {
+     "bpm": 120.0,
+     "firstBeat": 0.5,
+     "barPhase": 1,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "tail": {
+     "bpm": 120.0,
+     "firstBeat": 141.25,
+     "barPhase": 3,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    }
+   },
+   "usable": true,
+   "energy": [
+    0.04,
+    0.252,
+    1,
+    0
+   ]
+  },
+  {
+   "name": "no clear beat anywhere",
+   "json": {
+    "v": 1,
+    "by": "windows",
+    "lead": 0
+   },
+   "usable": true
+  },
+  {
+   "name": "another version of the analyzer",
+   "json": {
+    "v": 2,
+    "by": "ios",
+    "lead": 0,
+    "intro": {
+     "bpm": 120.0,
+     "firstBeat": 0.5,
+     "barPhase": 1,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    }
+   },
+   "usable": false
+  },
+  {
+   "name": "a tempo nobody measured",
+   "json": {
+    "v": 1,
+    "by": "ios",
+    "lead": 0,
+    "intro": {
+     "bpm": 0,
+     "firstBeat": 0.5,
+     "barPhase": 1,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    }
+   },
+   "usable": false
+  },
+  {
+   "name": "a bar of five",
+   "json": {
+    "v": 1,
+    "by": "ios",
+    "lead": 0,
+    "intro": {
+     "bpm": 120.0,
+     "firstBeat": 0.5,
+     "barPhase": 4,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    }
+   },
+   "usable": false
+  },
+  {
+   "name": "energy that isn't base64",
+   "json": {
+    "v": 1,
+    "by": "ios",
+    "lead": 0,
+    "intro": {
+     "bpm": 120.0,
+     "firstBeat": 0.5,
+     "barPhase": 1,
+     "confidence": 0.8,
+     "energy": "%%"
+    }
+   },
+   "usable": false
+  }
+ ],
+ "offsets": [
+  {
+   "name": "three agree",
+   "pairs": [
+    [
+     0.546,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     1.247,
+     1.2,
+     90,
+     90,
+     0.9
+    ],
+    [
+     0.085,
+     0.04,
+     128,
+     128,
+     0.5
+    ]
+   ],
+   "offset": 0.046
+  },
+  {
+   "name": "two aren't enough",
+   "pairs": [
+    [
+     0.546,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     1.247,
+     1.2,
+     90,
+     90,
+     0.9
+    ]
+   ],
+   "offset": null
+  },
+  {
+   "name": "one beat later is the same beat",
+   "pairs": [
+    [
+     1.02,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     1.52,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.02,
+     0.5,
+     120,
+     120,
+     0.8
+    ]
+   ],
+   "offset": 0.02
+  },
+  {
+   "name": "earlier than this app",
+   "pairs": [
+    [
+     0.47,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.471,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.469,
+     0.5,
+     120,
+     120,
+     0.8
+    ]
+   ],
+   "offset": -0.03
+  },
+  {
+   "name": "another tempo or no clear beat says nothing",
+   "pairs": [
+    [
+     0.52,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.52,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.52,
+     0.5,
+     120,
+     60,
+     0.8
+    ],
+    [
+     0.52,
+     0.5,
+     120,
+     120,
+     0.2
+    ]
+   ],
+   "offset": null
+  },
+  {
+   "name": "songs that disagree",
+   "pairs": [
+    [
+     0.5,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.501,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.502,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.6,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.4,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.7,
+     0.5,
+     120,
+     120,
+     0.8
+    ]
+   ],
+   "offset": null
+  },
+  {
+   "name": "one that is off among many",
+   "pairs": [
+    [
+     0.51,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.511,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.512,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.7,
+     0.5,
+     120,
+     120,
+     0.8
+    ]
+   ],
+   "offset": 0.01200000000000001
+  }
+ ],
+ "earlier": [
+  {
+   "name": "moved",
+   "grid": {
+    "bpm": 120.0,
+    "firstBeat": 0.5,
+    "barPhase": 1,
+    "confidence": 0.8,
+    "energy": "M4D/AA=="
+   },
+   "by": 0.046,
+   "firstBeat": 0.454,
+   "barPhase": 1,
+   "beats": 4
+  },
+  {
+   "name": "the first beat goes when it comes before the song",
+   "grid": {
+    "bpm": 120.0,
+    "firstBeat": 0.02,
+    "barPhase": 1,
+    "confidence": 0.8,
+    "energy": "M4D/AA=="
+   },
+   "by": 0.05,
+   "firstBeat": 0.47,
+   "barPhase": 0,
+   "beats": 3
+  },
+  {
+   "name": "the bar's first beat goes",
+   "grid": {
+    "bpm": 120.0,
+    "firstBeat": 0.02,
+    "barPhase": 0,
+    "confidence": 0.8,
+    "energy": "M4D/AA=="
+   },
+   "by": 0.05,
+   "firstBeat": 0.47,
+   "barPhase": 3,
+   "beats": 3
+  }
+ ],
+ "silence": [
+  {
+   "name": "its own kind of device",
+   "json": {
+    "v": 1,
+    "by": "ios",
+    "leading": 1.2,
+    "trailing": 4.5,
+    "soundEnd": 180.25,
+    "length": 184.75
+   },
+   "device": "ios",
+   "used": [
+    1.2,
+    4.5,
+    180.25
+   ]
+  },
+  {
+   "name": "the other app's: never cut closer",
+   "json": {
+    "v": 1,
+    "by": "windows",
+    "leading": 1.2,
+    "trailing": 4.5,
+    "soundEnd": 180.25,
+    "length": 184.75
+   },
+   "device": "ios",
+   "used": [
+    1.15,
+    4.45,
+    180.3
+   ]
+  },
+  {
+   "name": "a stream's two pieces",
+   "json": {
+    "v": 1,
+    "by": "windows",
+    "leading": 0.02,
+    "trailing": 0
+   },
+   "device": "ios",
+   "used": [
+    0,
+    0,
+    null
+   ]
+  },
+  {
+   "name": "the end not measured",
+   "json": {
+    "v": 1,
+    "by": "windows",
+    "leading": 2
+   },
+   "device": "windows",
+   "used": [
+    2,
+    null,
+    null
+   ]
+  },
+  {
+   "name": "another version",
+   "json": {
+    "v": 2,
+    "by": "ios",
+    "leading": 2
+   },
+   "device": "ios",
+   "used": null
+  },
+  {
+   "name": "no start",
+   "json": {
+    "v": 1,
+    "by": "ios",
+    "trailing": 2
+   },
+   "device": "ios",
+   "used": null
+  }
+ ]
+}

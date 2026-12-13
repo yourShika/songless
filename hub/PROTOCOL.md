@@ -276,7 +276,7 @@ after the current track. Publish again when songs of the window change, also whi
 `{ "id", "name", "kind", "model"?, "appVersion"?, "online": bool, "lastSeenAt": int, "pairedAt": int, "commands"?: [string] }`
 
 `commands`: the announced commands (section 8) the device runs; only while it is online. Missing: the device or the hub
-doesn't know them. Accept names you don't know.
+doesn't know them. Accept names you don't know. `songFile` in it says that the device gives its downloaded songs (7d).
 
 ### `HubCommand`
 
@@ -298,6 +298,7 @@ doesn't know them. Accept names you don't know.
 | `device.rename` | `{ deviceId, name }` | none | `notFound`, `badRequest` |
 | `device.remove` | `{ deviceId }` | none | `notFound` |
 | `pairing.create` | none | `{ code, expiresAt, uri?, fingerprint?, hubUrl? }` | |
+| `song.ask`, `song.part` | see 7d | | |
 
 Send `command.send` and `transfer` **with** an `id`: their outcome arrives only as the reply, so without one a failure
 goes unreported. `commandId` in `command.send` is the client's idempotency key: send the same one again (after a reconnect) within 60
@@ -315,6 +316,7 @@ rename or remove any device, and make pairing codes: all devices are equal.
 | `state.changed` | `{ deviceId, state: PlaybackState \| null }` | Another device published or cleared its state, or went offline while playing (then `isPlaying` is `false`). Not sent back to the publisher. |
 | `active.changed` | `{ deviceId: string \| null }` | The active device changed (section 9). Sent to everyone. |
 | `command` | `{ commandId, from, command: HubCommand, expiresAt }` | Another device wants this one to do something |
+| `song.asked` | see 7d | Another device wants a part of a song that is downloaded here |
 | `revoked` | `{ reason }` | This device was removed; the connection closes with 4403 right after |
 
 Examples:
@@ -347,7 +349,7 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 
 | Type | `data` | Reply `ok` data |
 | --- | --- | --- |
-| `library.sync` | `{ since: revision, limit?: 1–500 }` | `{ records, revision, more }` |
+| `library.sync` | `{ since: revision, limit?: 1–500 }` | `{ records, revision, more, library? }` |
 | `library.put` | `{ records: LibraryRecord[] (≤ 500) }` | `{ revision, applied }` |
 | `library.changed` (hub to client) | `{ records, revision }` | |
 
@@ -357,6 +359,10 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 - **Catching up.** After `welcome`, a device sends `library.sync` with the last `revision` it saw (0 the first time)
   and repeats from the reply's `revision` while `more` is true; then it puts what changed on it while it was away.
   A `since` past the hub's counter (the hub's data was reset) returns everything from the start.
+- **A library that was started again** (its file was lost): `library` is the id of the hub's library, a new one for a new
+  library. A device that sees another id than before, or a `revision` lower than the `since` it asked for (hubs from before
+  send no id), reads everything from 0 and then puts the playlists, removals, plays and transitions that didn't come. Until
+  that is done it keeps the old `revision` and id, so one that was closed in between finds out again.
 - **Live.** Every applied put goes to the other online devices as `library.changed` (not back to the sender), in
   pieces under the message limit. Its `revision` is the hub's counter after the put.
 - Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated,
@@ -441,6 +447,14 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 | `daily` | the day, `YYYY-MM-DD` (it starts at four in the morning) | `{ tracks: [Track], fresh: ["<provider>:<trackId>"], at: unix ms }`: Your Mix of that day; `fresh` are the songs new to the listener. Whichever device makes it first, the others show the same. Written automatically, not in the backup | 4, drops the oldest |
 | `lyrics` | `<provider>:<trackId>` | `{ offsetMs?, choice? }`: how the listener wants a song's lyrics. `offsetMs` shows them later by so many ms (earlier when negative, at most 600 000 either way); `choice` is `lrclib:<id>` for a version picked by hand or `none` for no lyrics at all. No record: as Songless finds them. The lyrics themselves are never in a record | 5000, refuses |
 | `translation` | `<language>:<provider>:<trackId>` | `{ from?, lines: { <key>: text } }`: a song's lines in another language, made by an iPhone on the iPhone itself, so a device that can't translate shows them too. The key is made from the original line (`LyricsTranslation.key`), `from` the language it was sung in. Not written in a Private Session, not in a backup | 400, the oldest goes |
+| `trim` | song id | `{ startMs?, endMs? }`: where the song starts and ends for the listener | 5000, oldest go |
+| `speed` | song id | `{ rate, keepPitch }`: the song's own tempo, 0.5 to 2 | 5000, oldest go |
+| `canvas` | song id | the Canvas the listener chose, as in the backup's `canvas.choices.v1`: `{ "off": {} }` or `{ "video": { id, start, length, pan } }`. No record: automatic | 5000, refuses |
+| `setting` | `eq` | `{ on, preset?, gains }`: the equalizer (ten gains in dB, 32 Hz to 16 kHz), written and taken only by devices on which "Same Equalizer on All Devices" is on | 50, refuses |
+| `beats` | the audio's id, `<provider>:<track id>` | `{ v, by, intro?, tail?, lead, length? }`: Flow's beats at the song's start and end. `v` the analyzer's version (1), `by` the app that measured (`ios` or `windows`), `lead` and `length` in seconds, `intro`/`tail` `{ bpm, firstBeat, barPhase, confidence, energy }` with `energy` one byte a beat in base64: 255 times the square root of its loudness | 3000, oldest go |
+| `silence` | the audio's id | `{ v, by, leading, trailing?, soundEnd?, length? }`: Skip Silence's seconds; the last two only when the whole file was measured | 4000, oldest go |
+
+A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it stands in for).
 
 - **Data** is always an object, with fields that don't apply left out. An app that writes a record keeps the fields it
   doesn't know. A record it can't read is kept and passed on, but not shown. A name never gets another meaning.
@@ -471,6 +485,18 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 - **Not shared** (the library isn't shared with this hub, or the hub has no library): changes wait on the device.
   **Private Session**: what the apps write by themselves while music plays isn't written at all; what the listener does
   by hand is, and records of other devices still come in.
+- **`beats` and `silence`** are measurements, so a song one device measured isn't fetched and measured again on the others. A
+  device writes one only where there is none or an older `v` (for `silence` also a whole file's over a stream's two pieces),
+  uses only its own `v`, and prefers what it measured itself. They go last, at most 100 records every 10 seconds, only while
+  the hub is reached over the local network, never from a Private Session, and are in no backup. The analysis is the same on
+  both apps, but their decoders may put a song's first sample some milliseconds apart. Silence measured by the other app
+  therefore counts 0.05 s shorter at each end. Beats measured by the other app show the tempo at once, but are only mixed on
+  after three songs of the same service, measured by both, agreed on how far apart the apps are (within 12 ms); every time is
+  moved by that much. Until then the song is measured as before.
+- **`trim`, `speed` and `canvas`** have stores of their own in the apps. Tempo, start and end keep the time of each change and
+  removal there, so what was set before the library was shared goes out with that time. A Canvas has none: the choices
+  from before are dated 1000 (long ago) and lose to any choice made since. Cases for the JSON of all four:
+  `Tests/SonglessLogicTests/Fixtures/setting-records.json`.
 - **Deleting a folder** removes only the `folder` record. A `place` whose `folder` isn't there counts as in no folder, on
   every device: its playlist is in Library as before. The `place` keeps the id, so undoing the deletion, or a change of
   the folder made later on another device (the later one wins), brings it back with everything in it. A playlist put into
@@ -647,6 +673,47 @@ on every device: crossfades, Flow, Skip Silence, a song's own tempo and its own 
 Two more commands (section 8) are for the group: `syncJoin` asks a device to play along, `syncLeave` to stop. Both
 clients test the same cases in `Tests/SonglessLogicTests/Fixtures/sync.json`.
 
+## 7d. Song files (a downloaded song from device to device)
+
+A device can fetch a song that is downloaded on another one instead of streaming it from its service: the iPhone asks the PC,
+or the PC the iPhone. Available when `welcome.features` contains `songFiles`; only a device with the word `songFile` in
+`DeviceView.commands` is asked (it isn't a command, it says that the device gives songs). An older hub has neither, so
+nothing changes there.
+
+| Type | Direction | `data` |
+| --- | --- | --- |
+| `song.ask` | client → hub, with an `id` | `{ target: deviceId, song: "provider:trackId", formats: [string], offset: int, hash?: string }` |
+| `song.asked` | hub → the target | `{ askId, from: deviceId, song, formats, offset, hash?, expiresAt }` |
+| `song.part` | the target → hub | `{ askId, offset, size, hash, format, data, source?: Track, durationMs?, loudnessDb? }` or `{ askId, reason }` |
+
+The hub answers `song.ask` with the part as its `ok` data, or with `commandFailed` and the `reason`, `targetOffline`,
+`notFound`, `targetIsSelf`, `badRequest`, or `timeout` after 20 s. It passes parts on and keeps nothing of them.
+
+```json
+→ {"type":"song.ask","id":"r9","data":{"target":"9e41…","song":"youtubeMusic:abc","formats":["m4a","mp3"],"offset":393216,"hash":"5f2c…"}}
+   (the target receives) ← {"type":"song.asked","data":{"askId":"s_1a…","from":"d1e1…","song":"youtubeMusic:abc","formats":["m4a","mp3"],"offset":393216,"hash":"5f2c…","expiresAt":1765396820000}}
+   (the target answers)  → {"type":"song.part","data":{"askId":"s_1a…","offset":393216,"size":3400000,"hash":"5f2c…","format":"m4a","data":"AAAA…"}}
+← {"type":"ok","re":"r9","data":{"askId":"s_1a…","offset":393216,"size":3400000,"hash":"5f2c…","format":"m4a","data":"AAAA…"}}
+```
+
+- `song` is the song as the listener chose it. `source` comes with the first part when the file holds another song's audio (a
+  Spotify song's copy on YouTube Music), so the asking device keeps it as its own download of that copy would be kept.
+- `formats` are the file extensions the asking device plays. An iPhone names `m4a`, `mp3`, `aac` and `wav`; it plays no
+  Opus and no WebM, and a file in another format is refused with `format`, never converted.
+- A part is at most 393 216 bytes (384 KiB) before base64, a file at most 120 MiB. `size` and `hash` (SHA-256 of the whole
+  file, lower-case hexadecimal) are the same in every part.
+- The asking device asks for one part after the other, each time with the offset it has reached and the `hash`. A part with
+  another offset, size or hash than expected ends the transfer. After a lost connection it goes on at the same offset. At the
+  end the file's hash has to be right, or the file is thrown away.
+- Reasons: `notThere`, `off` (turned off there, or that device isn't at home), `format`, `tooLarge`, `changed` (another file
+  than the one begun: once again from the start), `busy` (a moment later), `failed`. Whatever the reason, the asking device
+  then downloads the song from its service as before.
+- **Only at home and only encrypted.** The apps ask and answer only while they reach the hub over the local network (a
+  private or link-local address, on the iPhone not over a mobile connection) and with TLS, which is what a hub in the Windows
+  app has; a hub on the same machine (loopback) counts as both. The hub itself, which is the listener's, could read the parts
+  (section 15).
+- Limits: a device has at most 4 asks open; a device gives at most 13 parts a second (5 MB/s) after a first burst of 26.
+
 ## 8. Commands
 
 | `kind` | Fields | The target should |
@@ -788,6 +855,8 @@ the truth.
 | Track: id 256, title/artist/album 500, artists 20, URL 2048, extra 16 entries (key 64, value 1024) | |
 | Queue window, songs of a `queueNext` or `queueAdd` | 500 tracks |
 | Announced commands | 64 short words |
+| A song file's part / a song file | 384 KiB / 120 MiB |
+| Open `song.ask` per connection | 4 |
 | Messages per connection | 50/s sustained, bursts of 200 |
 | Devices per hub | 64 |
 | Valid pairing codes at once | 5 |

@@ -15,7 +15,7 @@ internal readonly record struct PairOutcome(int Status, PairResponse? Response, 
 /// The hub's state machine, independent of the transport: devices, sessions, published states, the active device,
 /// commands and transfers, pairing and presence. All state is guarded by one lock; nothing awaits while holding it.
 /// </summary>
-internal sealed class HubEngine
+internal sealed partial class HubEngine
 {
     private readonly object _gate = new();
     private readonly HubStore _store;
@@ -302,6 +302,12 @@ internal sealed class HubEngine
                     case MessageTypes.SyncStart or MessageTypes.SyncJoin or MessageTypes.SyncLeave or MessageTypes.SyncSet or MessageTypes.SyncQueue or MessageTypes.SyncReport:
                         SyncLocked(session, envelope);
                         return Task.CompletedTask;
+                    case MessageTypes.SongAsk:
+                        SongAskLocked(session, envelope);
+                        return Task.CompletedTask;
+                    case MessageTypes.SongPart:
+                        SongPartLocked(session, envelope);
+                        return Task.CompletedTask;
                     case MessageTypes.PairingCreate:
                         creator = Name(session.DeviceId);
                         break; // the code is made outside the lock (it raises an event)
@@ -406,7 +412,7 @@ internal sealed class HubEngine
                 States = _states.Select(kv => new DeviceStateEntry { DeviceId = kv.Key, State = kv.Value }).ToList(),
                 ActiveDeviceId = _activeDeviceId,
             },
-            Features = Party is { IsPossible: true } ? [HubFeatures.Library, HubFeatures.Sync, HubFeatures.Party] : [HubFeatures.Library, HubFeatures.Sync],
+            Features = [HubFeatures.Library, HubFeatures.SongFiles, HubFeatures.Sync, .. Party is { IsPossible: true } ? new[] { HubFeatures.Party } : []],
         };
         SendLocked(session, Envelope.Create(MessageTypes.Welcome, welcome, re: envelope.Id));
         Party?.CameBack(device.Id);
@@ -438,7 +444,7 @@ internal sealed class HubEngine
             if (record.UpdatedAt <= 0) throw Validation.Bad("updatedAt is required");
             if (!record.Deleted && record.Data is not { ValueKind: JsonValueKind.Object or JsonValueKind.Array })
                 throw Validation.Bad("data is required unless deleted");
-            if (record.Data is { } element && element.GetRawText().Length > LibraryStore.MaxRecordBytes)
+            if (record.Data is { } element && LibraryStore.DataBytes(element) > LibraryStore.MaxRecordBytes)
                 throw Validation.Bad("a record's data is too large");
         }
         var applied = _library.Apply(data.Records, session.DeviceId!, Now);
@@ -737,6 +743,7 @@ internal sealed class HubEngine
 
     private void FailPendingForLocked(string target, string code, string message)
     {
+        FailAsksForLocked(target, code, message);
         foreach (var pending in _pending.Values.Where(p => p.Target == target).ToList())
         {
             _pending.Remove(pending.CommandId);
@@ -781,6 +788,7 @@ internal sealed class HubEngine
                 _pending.Remove(pending.CommandId);
                 pending.Completion.TrySetResult(new CommandOutcome(false, ErrorCodes.Timeout, null, $"{Name(pending.Target)} didn't answer in time"));
             }
+            ExpireAsksLocked(now);
             foreach (var (key, entry) in _dedupe.Where(kv => kv.Value.ExpiresAt <= now).ToList()) _dedupe.Remove(key);
             _pairing.Sweep(now);
             _sync.Sweep();

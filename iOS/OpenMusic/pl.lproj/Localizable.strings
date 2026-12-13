@@ -2179,3 +2179,13 @@
 "The tracklist only has names. Pick the right song to add it to a playlist." = "Na trackliście są tylko nazwy. Wybierz właściwy utwór, aby dodać go do playlisty.";
 "Find “%@” as a song" = "Znajdź „%@” jako utwór";
 "Add “%@”" = "Dodaj „%@”";
+"Same Equalizer on All Devices" = "Ten sam korektor na wszystkich urządzeniach";
+"What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers." = "Zmiany tutaj działają też na innych urządzeniach, na których ta opcja jest włączona, i odwrotnie. Przy różnych słuchawkach lub głośnikach lepiej zostawić ją wyłączoną.";
+"Get Downloads From Your Devices" = "Pobieraj z innych urządzeń";
+"At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open." = "W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym iPhonie, gdy Songless jest otwarty.";
+"From your PC" = "Z komputera";
+"From your iPhone" = "Z iPhone’a";
+"From your other device" = "Z innego urządzenia";
+"Check Songs Again" = "Sprawdź utwory ponownie";
+"Leave It and Make a New Playlist" = "Zostaw ją i utwórz nową playlistę";
+"For this, “Share Playlists, Plays and More” has to be on in Settings › Devices & Hub." = "Wymaga włączonej opcji „Udostępniaj playlisty, odtworzenia i więcej” (Ustawienia › Urządzenia i hub).";
