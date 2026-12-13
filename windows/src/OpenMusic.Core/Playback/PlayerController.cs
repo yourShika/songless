@@ -481,6 +481,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     public bool IsLatestStart(int ticket) => ticket == _startTicket;
 
+    /// <summary>The ticket of what was started last: for a caller whose start took it itself (<see cref="PlayRadioAsync(Track)"/>).</summary>
+    public int LatestStart => _startTicket;
+
     /// <summary>Replace the queue with <paramref name="tracks"/> and start playing.</summary>
     /// <param name="startAt">The track to start with. Null starts at the first track, or a random one when shuffling.</param>
     /// <param name="shuffled">True or false turns shuffle on or off; null keeps the current setting.</param>

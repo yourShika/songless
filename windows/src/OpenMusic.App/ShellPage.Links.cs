@@ -78,10 +78,13 @@ public sealed partial class ShellPage
             _ = PlaySearchAsync(words);
             return;
         }
-        // Whatever the link is, it plays once it's loaded, unless something else was started meanwhile.
+        // Whatever the link is, it plays once it's loaded, unless something else was started meanwhile. A linked song
+        // plays, too, and a short link may lead to one: it counts as the choice from the click on.
         var player = App.Services.Player;
-        var start = play ? player.BeginStart() : 0;
-        bool Plays() => player.IsLatestStart(start);
+        var starts = play || link is ServiceLink.Item { What: ServiceLink.Kind.Track } or ServiceLink.SoundCloudPage or ServiceLink.Short;
+        var start = starts ? player.BeginStart() : 0;
+        bool Plays() => !starts || player.IsLatestStart(start);
+        var hint = starts ? MediaMenus.LoadingHint(start) : null;
         void Show(Action open)
         {
             if (bringUp) _window.BringToFront();
@@ -95,7 +98,8 @@ public sealed partial class ShellPage
                 using var response = await ShortLinks.SendAsync(request);
                 if (response.RequestMessage?.RequestUri is not { } final || ServiceLink.Parse(final) is not { } parsed || parsed == link)
                 {
-                    ShowNotice(Strings.T("This link doesn't lead to music Songless can open."), InfoBarSeverity.Warning);
+                    // Something else was chosen meanwhile: the failed link isn't worth a word.
+                    if (Plays()) ShowNotice(Strings.T("This link doesn't lead to music Songless can open."), InfoBarSeverity.Warning);
                     return;
                 }
                 link = parsed;
@@ -107,8 +111,6 @@ public sealed partial class ShellPage
                 return;
             }
             var provider = services.ProviderFor(link.Provider);
-            // A linked song plays, too.
-            if (!play && link is (ServiceLink.Item { What: ServiceLink.Kind.Track } or ServiceLink.SoundCloudPage)) start = player.BeginStart();
             switch (link)
             {
                 case ServiceLink.Item { What: ServiceLink.Kind.Track, Id: var id }:
@@ -152,7 +154,7 @@ public sealed partial class ShellPage
         }
         catch (Exception e)
         {
-            if (play && !Plays()) return;
+            if (!Plays()) return;
             if (play && words.Length > 0)
             {
                 _ = PlaySearchAsync(words);
@@ -161,6 +163,10 @@ public sealed partial class ShellPage
             Log.Info($"link: couldn't open a {link.Provider.RawValue()} link: {Log.Redact(e.Message)}");
             ShowNotice(e is ProviderException { Kind: ProviderErrorKind.NotFound } ? Strings.T("This link doesn't lead to music Songless can open.") : e.Message,
                 InfoBarSeverity.Warning);
+        }
+        finally
+        {
+            hint?.Cancel();
         }
     }
 

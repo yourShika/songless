@@ -101,18 +101,12 @@ public sealed partial class ShellPage
         Say(SleepTimerMenu.Status() ?? Strings.T("Sleep timer off"));
     }
 
-    /// <summary>"Loading the songs…" after half a second, while <paramref name="start"/> is still the newest choice.</summary>
-    private static DispatcherTimerLite LoadingHint(int start) => DispatcherTimerLite.After(TimeSpan.FromSeconds(0.5), () =>
-    {
-        if (App.Services.Player.IsLatestStart(start)) Say(Strings.T("Loading the songs…"));
-    });
-
     /// <summary>Loads songs and plays them, unless something else was started meanwhile.</summary>
     private static async Task PlayLoadedAsync(Func<Task<List<Track>>> load, bool shuffled, PlaybackContext context, string nothing)
     {
         var player = App.Services.Player;
         var start = player.BeginStart();
-        var hint = LoadingHint(start);
+        var hint = MediaMenus.LoadingHint(start);
         try
         {
             var tracks = await load();
@@ -149,7 +143,7 @@ public sealed partial class ShellPage
         }
         var player = App.Services.Player;
         var start = player.BeginStart();
-        var hint = LoadingHint(start);
+        var hint = MediaMenus.LoadingHint(start);
         Playlist? found = null;
         try
         {
@@ -211,7 +205,7 @@ public sealed partial class ShellPage
             return;
         }
         var start = player.BeginStart();
-        var hint = LoadingHint(start);
+        var hint = MediaMenus.LoadingHint(start);
         var liked = new List<Track>();
         try
         {

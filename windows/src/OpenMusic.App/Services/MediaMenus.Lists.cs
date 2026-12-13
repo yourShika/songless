@@ -43,10 +43,7 @@ public static partial class MediaMenus
     public static Task PlayPlaylistAsync(Playlist playlist, bool shuffled) => Reported(playlist.Title, async () =>
     {
         var start = S.Player.BeginStart();
-        var hint = DispatcherTimerLite.After(TimeSpan.FromSeconds(0.5), () =>
-        {
-            if (S.Player.IsLatestStart(start)) Shell.ShowNotice(T("Loading the songs…"), InfoBarSeverity.Informational);
-        });
+        var hint = LoadingHint(start);
         Playlist info;
         PlaylistPager pager;
         try
@@ -188,12 +185,17 @@ public static partial class MediaMenus
         return [.. picked.OrderBy(t => t.Mix is null)];
     }
 
-    private static void Used(Target target)
+    private static void Used(Target target) => Used(target.Key);
+
+    /// <summary>Songs went into this Songless playlist another way (Add Songs on its page).</summary>
+    internal static void UsedMix(Guid mix) => Used("mix:" + mix);
+
+    private static void Used(string key)
     {
         var recent = S.Settings.Values.RecentPlaylists;
-        if (recent.FirstOrDefault() == target.Key) return;
-        recent.Remove(target.Key);
-        recent.Insert(0, target.Key);
+        if (recent.FirstOrDefault() == key) return;
+        recent.Remove(key);
+        recent.Insert(0, key);
         if (recent.Count > MenuPlaylists) recent.RemoveRange(MenuPlaylists, recent.Count - MenuPlaylists);
         S.Settings.Save();
     }
@@ -308,6 +310,6 @@ public static partial class MediaMenus
     }
 
     public static void LogPlaylistMenu(Track track) =>
-        Log.Info($"selftest: playlist menu [{string.Join(", ", AddToPlaylistMenu([track], P(track.Provider)).Items.OfType<MenuFlyoutItem>().Select(i => i.Text))}]");
+        Log.Info($"selftest: playlist menu [{string.Join(", ", AddToPlaylistMenu([track], P(track.Provider), null, null, out _).Items.OfType<MenuFlyoutItem>().Select(i => i.Text))}]");
 #endif
 }

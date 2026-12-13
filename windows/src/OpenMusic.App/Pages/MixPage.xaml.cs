@@ -13,7 +13,7 @@ namespace OpenMusic.App.Pages;
 
 /// <summary>
 /// A Songless playlist: a cover mosaic, its name, which services its songs come from, Play and Shuffle, and its songs
-/// (each plays through its own service). Songs are added from any song's menu (Add to Playlist).
+/// (each plays through its own service). Songs are added here with Add Songs, or from any song's menu (Add to Playlist).
 /// </summary>
 public sealed partial class MixPage : Page, IFindable
 {
@@ -31,6 +31,8 @@ public sealed partial class MixPage : Page, IFindable
         OpenMusic.App.Services.Strings.Localize(this);
         _header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _header.ColumnDefinitions.Add(new ColumnDefinition());
+        _header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _list.Header = _header;
         _list.Filterable = true;
         _list.Sortable = true;
@@ -148,6 +150,13 @@ public sealed partial class MixPage : Page, IFindable
         var player = App.Services.Player;
         buttons.Children.Add(Action("", Strings.Get("Play", "Play"), () => player.Play(_list.SortedTracks ?? mix.Tracks.ToList(), shuffled: false, context: mix.Context), accent: true));
         buttons.Children.Add(Action("", Strings.Get("Shuffle", "Shuffle"), () => player.Play(mix.Tracks.ToList(), shuffled: true, context: mix.Context)));
+        var takes = MediaMenus.TakesSongs(mix.Id);
+        if (takes && mix.Tracks.Count > 0)
+        {
+            var add = Action("\uE710", Strings.T("Add Songs"), () => _ = AddSongsDialog.ShowAsync(mix.Id));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(add, "MixAddSongs");
+            buttons.Children.Add(add);
+        }
         // win-flow: the playlist's Flow switch.
         _list.Context = mix.Context;
         buttons.Children.Add(FlowToggle.Make(_list, () => mix.Context));
@@ -160,7 +169,15 @@ public sealed partial class MixPage : Page, IFindable
             () => Task.FromResult<IReadOnlyList<OpenMusic.Core.Track>?>(mix.Tracks.ToList())));
         _header.Children.Add(text);
 
-        if (mix.Tracks.Count == 0 && MediaMenus.TakesSongs(mix.Id))
-            text.Children.Add(Secondary(Strings.Get("Mix_Empty", "Add songs from any service: right-click a song and choose Add to Playlist.")));
+        if (mix.Tracks.Count > 0 || !takes) return;
+        // Empty: what to do about it, with the button that does it.
+        var empty = EmptyState(Strings.T("No Songs Yet"), Strings.T("Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu."), 32);
+        var first = SongRows.Button("\uE710", Strings.T("Add Songs"), "MixAddSongs", () => _ = AddSongsDialog.ShowAsync(mix.Id), accent: true);
+        first.Margin = new Thickness(0, 8, 0, 0);
+        first.Padding = new Thickness(20, 10, 20, 11);
+        empty.Children.Add(first);
+        Grid.SetRow(empty, 1);
+        Grid.SetColumnSpan(empty, 2);
+        _header.Children.Add(empty);
     }
 }

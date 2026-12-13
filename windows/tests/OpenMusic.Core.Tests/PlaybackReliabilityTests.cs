@@ -66,6 +66,7 @@ public class PlaybackReliabilityTests
         Assert.False(player.IsLatestStart(first));
         var second = player.BeginStart();
         var third = player.BeginStart();
+        Assert.Equal(third, player.LatestStart);
         Assert.False(player.IsLatestStart(second));
         Assert.True(player.IsLatestStart(third));
         await player.SettleAsync();

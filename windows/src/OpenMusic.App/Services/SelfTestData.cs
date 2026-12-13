@@ -94,6 +94,17 @@ internal static class SelfTestData
                     services.Mixes.Edit(target.Id, target.Title, fields.Length > 2 ? fields[2] : "", jpeg);
                 }
                 return true;
+            case "add-songs":
+                // "add-songs", then "add-songs type <words>", "add-songs ask <words>" (Enter) and "add-songs press <n>": the open playlist's Add Songs.
+                var step = arg.Split(' ', 2);
+                if (arg.Length == 0 && shell.ContentFrameElement.Content is Pages.MixPage filled) _ = Controls.AddSongsDialog.ShowAsync(filled.MixId);
+                else if (Controls.AddSongsDialog.Current is { } adding)
+                {
+                    if (step[0] == "press") Log.Info($"selftest: add-songs {adding.Press(int.Parse(step[1], System.Globalization.CultureInfo.InvariantCulture))}");
+                    else await adding.TypeAsync(step.Length > 1 ? step[1] : "", step[0] == "ask");
+                }
+                await Task.Delay(800);
+                return true;
             case "snap-popup":
                 // "snap-popup <file.png>": each open dialog or menu as <file>-<n>.png (window snaps can't see popups).
                 var n = 0;

@@ -93,10 +93,7 @@ public static partial class MediaMenus
     {
         var start = S.Player.BeginStart();
         bool IsLatest() => S.Player.IsLatestStart(start);
-        var hint = DispatcherTimerLite.After(TimeSpan.FromSeconds(0.5), () =>
-        {
-            if (IsLatest()) Shell.ShowNotice(T("Loading the songs…"), InfoBarSeverity.Informational);
-        });
+        var hint = LoadingHint(start);
         try { await run(IsLatest); }
         catch (Exception) when (!IsLatest()) { } // its error is no news any more
         finally { hint.Cancel(); }
