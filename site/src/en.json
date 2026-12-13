@@ -1,32 +1,39 @@
 {
  "title": "Songless: YouTube Music, Spotify and SoundCloud in one player",
- "description": "Songless is a free, open player for iPhone and Windows that plays YouTube Music, Spotify and SoundCloud side by side. No account, no tracking.",
+ "description": "Songless is a free, open player for iPhone, Windows and Android that plays YouTube Music, Spotify and SoundCloud side by side. No account, no tracking.",
  "skip": "Skip to content",
  "nav": {"features": "Features", "install": "Install", "updates": "Updates", "get": "Download"},
  "hero": {
   "h": "All your music. One player.",
-  "p": "Songless plays YouTube Music, Spotify and SoundCloud side by side, on iPhone and Windows. Free and open.",
-  "ios": "Get it for iPhone", "win": "Get it for Windows",
-  "alt": "Songless for Windows with the Home page", "phone": "Songless on the iPhone: Now Playing"
+  "p": "Songless plays YouTube Music, Spotify and SoundCloud side by side, on iPhone, Windows and Android. Free and open.",
+  "ios": "Get it for iPhone", "win": "Get it for Windows", "android": "Get it for Android", "get": "Get Songless", "how": "How to install",
+  "alt": "Songless for Windows with the Home page", "phone": "Songless on the iPhone: Now Playing", "droid": "Songless on Android: Now Playing"
  },
  "say": "Your favorites are on three services. Your playlist doesn't have to care. Songless puts them together, finds a song elsewhere when one service won't play it, and remembers everything you heard.",
  "mix": {
   "h": "One playlist. Three services.",
   "p": "Put a Spotify song next to a SoundCloud remix and a live version from YouTube. Give the playlist a cover, sort it, take it offline. Convert the playlists you already have, or keep them linked to the original.",
-  "alt": "A Songless playlist with songs from three services"
+  "alt": "A Songless playlist with songs from three services", "small": "The same playlist on Android"
  },
  "look": {
   "h": "Made for listening. And for watching.",
   "full": ["Full screen", "Lyrics in time with the song, the cover beside them and a loop from the music video behind it all. With karaoke, if you like.", "Full screen with lyrics"],
   "flow": ["Flow", "Songs run into each other like in a DJ set: on the beat, with a filter or an echo. Or draw the transition yourself."],
   "discover": ["Shuffle & Discover", "Mixes new songs into your playlist that fit in between. What you don't like never comes back."],
-  "eq": ["Equalizer, tempo and pitch", "Ten bands with presets. Slow a song down, speed it up, or cut its intro for good."],
+  "eq": ["Equalizer, tempo and pitch", "Ten bands with presets. Slow a song down, speed it up, or cut its intro for good.", ["Flat", "Bass Booster", "Vocal Booster", "Electronic"]],
   "stats": ["Stats and Recap", "Your week, your month and your year in music, counted across every service.", "The Stats page with the yearly Recap"]
  },
  "devices": {
   "h": "Start on the PC. Go on with the iPhone.",
   "p": "See what plays on your other device, control it, and take the song along at the same second. Playlists, stats and transitions stay the same on both. It all runs over a small hub on your own PC, not over a cloud.",
-  "alt": "The library on Windows"
+  "alt": "Now Playing on Windows",
+  "first": "Playing on the PC", "then": "Playing on the iPhone, at the same second"
+ },
+ "android": {
+  "h": "New on Android.",
+  "p": "Synced lyrics, the queue, search and your library: the player you know from the iPhone, for phones with Android 9 or newer. With crossfade, a sleep timer and controls on the lock screen.",
+  "yet": "It's the first version. Downloads, the hub and the equalizer aren't in it yet.",
+  "home": "The Home page on Android", "queue": "The queue on Android"
  },
  "more": {
   "h": "And there is more.", "back": "Show previous", "on": "Show more",
@@ -46,7 +53,7 @@
   "facts": [
    ["No account with us", "There is none. Sign in to the services you use, or don't: YouTube Music and SoundCloud work without."],
    ["No tracking", "Songless sends no usage data to anyone. This website doesn't set cookies either."],
-   ["Your data stays with you", "Playlists, history and stats live on your devices. A backup is one file that both apps can read."],
+   ["Your data stays with you", "Playlists, history and stats live on your devices. A backup is one file that the iPhone and the PC both read."],
    ["Open code", "Everything is on GitHub under the MIT license. Look inside, or build it yourself."]
   ]
  },
@@ -54,6 +61,7 @@
   "h": "Get Songless.",
   "ios": ["iPhone", "For iOS 26. Installed with SideStore, Sideloadly or AltStore and your own Apple ID, a free one is enough.", "Download the IPA"],
   "win": ["Windows", "For Windows 10 (2004 or later) and 11, 64-bit. Installs without admin rights and updates itself.", "Download the installer"],
+  "android": ["Android", "For Android 9 or newer, 64-bit. Installed from a file, and it offers its updates itself.", "Download the APK"],
   "how": "How to install"
  },
  "faq": {
@@ -67,7 +75,7 @@
   ]
  },
  "install": {
-  "title": "Install Songless", "h": "Install Songless", "p": "About five minutes on the iPhone, one minute on Windows.",
+  "title": "Install Songless", "h": "Install Songless", "p": "About five minutes on the iPhone, one minute on Windows and Android.",
   "ios": "iPhone with SideStore or AltStore", "iosp": "Both keep Songless running and show updates by themselves. SideStore needs a computer only once, to set it up. AltStore Classic needs AltServer on a computer in the same Wi-Fi.",
   "iossteps": [
    ["Set up SideStore or AltStore Classic", "Follow the guide on sidestore.io or altstore.io. You need an Apple ID; a free one is enough.", ["https://sidestore.io", "Open sidestore.io"], ["https://altstore.io", "Open altstore.io"]],
@@ -82,16 +90,23 @@
    ["Open it", "Windows may say that it doesn't know the publisher. Choose More info, then Run anyway."],
    ["That's it", "From now on Songless finds its own updates, and installs them when you say so."]
   ],
+  "droid": "Android", "droidp": "Open this page on the phone, so the file is where you need it.",
+  "droidsteps": [
+   ["Download the APK", "It's a single file from GitHub."],
+   ["Open it", "Android asks once whether your browser or file app may install apps. Allow it, then tap Install."],
+   ["That's it", "From now on Songless offers its own updates."]
+  ],
   "spotify": "Connect Spotify", "spotifyp": "YouTube Music and SoundCloud work right away. Spotify needs Premium and a Client ID of your own. The guide shows every click.", "spotifylink": "Open the Spotify guide",
   "link": "Connect iPhone and PC", "linkp": "On the PC, open Settings, Devices & Hub, and turn the hub on. A code appears. Scan it with the iPhone's camera and confirm. Both must be in the same Wi-Fi the first time.",
   "help": "Something doesn't work?", "helpp": "Most problems are solved in two minutes.", "helplink": "Open troubleshooting",
   "copy": "Copy address", "done": "Copied", "add": "Add in SideStore", "addalt": "Add in AltStore"
  },
  "updates": {
-  "title": "What's new in Songless", "h": "What's new", "p": "Songless gets better nearly every week. Both apps tell you when there is a new version.",
+  "title": "What's new in Songless", "h": "What's new", "p": "Songless gets better nearly every week. Every app tells you when there is a new version.",
   "now": "Current versions", "list": "The full list of changes", "listp": "Every version with its date.", "listlink": "Open the changelog",
-  "how": "How updates arrive", "howp": "On the iPhone, SideStore or AltStore offers the new version. Songless itself also shows a note, and what has changed. On Windows, Songless downloads the new installer in the background and asks before it restarts. Your playlists, downloads and settings stay.",
+  "how": "How updates arrive", "howp": "On the iPhone, SideStore or AltStore offers the new version. Songless itself also shows a note, and what has changed. On Windows, Songless downloads the new installer in the background and asks before it restarts. On Android, Songless shows the new version and installs it when you tap it. Your playlists, downloads and settings stay.",
   "news": [
+   ["Android, for the first time", "Songless now runs on Android phones: player, synced lyrics, queue, search, your library, your own playlists, history and stats. Downloads, the hub and the equalizer aren't in it yet."],
    ["Songs and playlists", "Smart playlists with rules, folders, linked playlists, earlier queues, Finds, Your Mix and Release Radar. Share a playlist with its transitions as a file, or make one from a screenshot."],
    ["Sound", "Tempo and pitch, your own start and end for a song, a soft Next, songs at the same loudness on Windows, and starts without a gap."],
    ["Together", "The remote shows the queue and lyrics of the other device. Party queue, listening together on several devices, and songs from the PC to the iPhone over Wi-Fi."],
