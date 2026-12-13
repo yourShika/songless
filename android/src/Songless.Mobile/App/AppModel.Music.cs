@@ -55,6 +55,7 @@ public sealed partial class AppModel
             Show(L.F("%@ isn't available.", tracks[i].DisplayTitle), "nosign");
             return;
         }
+        if (NeedsConnection(tracks, startAt)) return;
         Player.Play(tracks, startAt, shuffled, context);
     }
 
@@ -154,6 +155,7 @@ public sealed partial class AppModel
     /// <summary>A Spotify song, or a SoundCloud preview, from YouTube Music instead: matched by title, artist and length.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
+        if (Downloads.StandInFor(track) is { } saved) return saved;
         if (track.Provider == ProviderId.YouTubeMusic || !Settings.YouTubeStandIn) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
         if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true);
@@ -216,6 +218,7 @@ public sealed partial class AppModel
         try
         {
             await ProviderOfLike(track)!.SetLikedAsync(Original(track), liked);
+            if (liked) Downloads.Liked(Original(track));
             Forget("library:");
         }
         catch (Exception e)

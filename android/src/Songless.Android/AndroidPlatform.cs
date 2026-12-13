@@ -21,6 +21,7 @@ public sealed partial class AndroidPlatform : Platform
     public AndroidPlatform(Context context)
     {
         _context = context;
+        WatchNetwork();
         Haptics.Play = kind => MainActivity.Current?.Window?.DecorView.PerformHapticFeedback(kind switch
         {
             0 => FeedbackConstants.ClockTick,
@@ -35,7 +36,7 @@ public sealed partial class AndroidPlatform : Platform
     public override string Version => _context.PackageManager?.GetPackageInfo(_context.PackageName!, 0)?.VersionName ?? "";
 
     public override IPlaybackEngine MakeEngine(IStreamResolver streams) =>
-        new ExoEngine(_context, SonglessApp.Demo ? new DemoAudio(Path.Combine(CacheDirectory, "demo-audio")) : streams);
+        new ExoEngine(_context, SonglessApp.Demo && streams is Streams all ? all.ForAll(new DemoAudio(Path.Combine(CacheDirectory, "demo-audio"))) : streams);
 
     // MARK: Sign-ins, sealed with a key that never leaves the phone's key store
 

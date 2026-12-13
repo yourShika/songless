@@ -18,7 +18,7 @@ public sealed record PageTint(ArtworkPalette? Palette)
 }
 
 /// <summary>The pieces pages are made of, with the iPhone app's measures (Components.swift, PageColor.swift).</summary>
-public static class Parts
+public static partial class Parts
 {
     private static AppModel Model => AppModel.Current;
 
@@ -136,6 +136,7 @@ public static class Parts
             rank is { } r ? Ui.Text(r.ToString(), Style.Callout, Look.Secondary, FontWeight.SemiBold).Centered().Frame(width: 22) : null,
             leading,
             Ui.Column(2, Ui.Row(4, title, track.IsExplicit ? ExplicitBadge() : null), below).At(HorizontalAlignment.Stretch).Grow(),
+            DownloadMark(track),
             heart,
             duration && track.Duration is > 0 and var length ? Ui.Text(Ui.Clock(length), Style.Subheadline, Look.Secondary) : null,
             new Press { Child = Ui.Icon("ellipsis", 20, Look.Secondary).Center(), Width = 32, Height = 44, Shrink = 0.86 }
@@ -239,6 +240,7 @@ public static class Parts
             {
                 if (e is not OperationCanceledException) Log.Error("page", e);
                 var offline = e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException;
+                if (Model.IsOffline) { Put(Offline(Start), fade: false); return; }
                 Put(Unavailable(L.T(offline ? "You're Offline" : "Couldn't Load This"), offline ? "wifi.slash" : "exclamationmark.triangle.fill", AppModel.Describe(e), Look.Tint("orange"),
                     Button(L.T("Try Again"), Start)), fade: false);
             }

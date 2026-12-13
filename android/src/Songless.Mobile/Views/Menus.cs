@@ -35,6 +35,7 @@ public static partial class Menus
                 var liked = Model.IsLiked(track);
                 lines.Add(new(L.T(liked ? "Unlike" : "Like"), liked ? "heart.slash" : "heart", () => Model.ToggleLike(track)));
             }
+            lines.AddRange(DownloadLines(track));
             lines.Add(MenuLine.Gap);
             if (Model.Can(ProviderCapabilities.Radio, track.Provider)) lines.Add(new(L.T("Start Radio"), "dot.radiowaves.left.and.right", () => Model.StartRadio(track)));
             lines.Add(new(L.T("Go to Album"), "square.stack", () => Model.GoToAlbum(track)));
@@ -48,6 +49,7 @@ public static partial class Menus
             lines.Add(new(L.T("Play Next"), "text.line.first.and.arrowtriangle.forward", () => Model.PlayNext(item)));
             lines.Add(new(L.T("Add to Queue"), "text.line.last.and.arrowtriangle.forward", () => Model.AddToQueue(item)));
             if (item is not MediaItem.ArtistItem) lines.Add(AddTo(item));
+            lines.Add(Download(item));
             if (Model.Provider(item.Provider) is { IsSignedIn: true } provider && provider.Capabilities.HasFlag(ProviderCapabilities.Library))
             {
                 lines.Add(MenuLine.Gap);

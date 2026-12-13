@@ -51,7 +51,7 @@ public sealed partial class AppModel
         Settings = MobileSettings.Load(demo ? null : Path.Combine(data, "settings.json"));
         L.Apply(Settings.Language);
         TitleNoise.Enabled = Settings.CleanTitles;
-        var streams = new Streams();
+        var streams = Streams;
         if (demo)
         {
             Engine = platform.MakeEngine(streams);
@@ -109,6 +109,7 @@ public sealed partial class AppModel
         Player.IsPrivate = Private.IsOn;
         Private.Changed += () => Player.IsPrivate = Private.IsOn;
         Lyrics = new LyricsCenter(this, demo ? Path.Combine(data, "lyrics-demo") : Path.Combine(data, "lyrics"));
+        SetUpDownloads(data);
         if (demo) SeedDemo();
         else Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(data, "queue.json")));
 
@@ -163,6 +164,7 @@ public sealed partial class AppModel
         {
             try { await p.RestoreSessionAsync(); } catch (Exception e) { Log.Error("restore " + p.Id.RawValue(), e); }
         }));
+        Downloads.Start();
         if (!IsDemo) _ = Task.Run(ArtworkLoader.Shared.Trim);
     }
 
@@ -171,6 +173,7 @@ public sealed partial class AppModel
     {
         Settings.Flush();
         PlayLog.Flush();
+        Downloads.Flush();
         Persistence?.FlushSynchronously();
     }
 

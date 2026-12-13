@@ -55,6 +55,45 @@ void Shot(string name)
     frame!.Save(path);
     Console.WriteLine(path);
 }
+// Downloads, smart downloads, and the app without a connection.
+void DownloadShots(SearchResults songs)
+{
+    if (only.Count > 0 && !only.Any(n => n.StartsWith("down") || n.StartsWith("offline") || n.StartsWith("smart"))) return;
+    var downloads = model.Downloads;
+    model.Streams.Fallback = new SlowAudio(songs.Tracks.Skip(5).Select(t => t.Id).ToHashSet());
+    model.Tab = AppTab.Library;
+    Take("downloads-empty", 1.5, () => model.Open(new DownloadsPage()));
+    shell.Stack.Pop(); Wait(0.8);
+    downloads.Download(songs.Tracks.Take(5));
+    downloads.Download(model.Mixes.Sorted[0].Tracks.Where(t => t.Provider == ProviderId.Spotify).Take(2));
+    Wait(1.5);
+    downloads.Download(songs.Tracks.Skip(5).Take(3));
+    Take("downloads", 2.5, () => model.Open(new DownloadsPage()));
+    Take("downloads-song", 0.8, () => Songless.Mobile.Views.Menus.Show(shell.Bar, MediaItem.Of(songs.Tracks[0])));
+    shell.CloseOverlays(); Wait(0.4);
+    if (songs.Albums.Count > 0) Take("download-album", 2, () => model.Open(MediaItem.Of(songs.Albums[0])));
+    shell.Stack.Pop(); Wait(0.8);
+    if (Get(you.LibraryAsync(LibraryKind.Playlists, null)).Items.FirstOrDefault() is { } list)
+    {
+        Take("download-playlist", 2, () => model.Open(list));
+        shell.Stack.Pop(); Wait(0.8);
+    }
+    Take("downloads-settings", 1.2, () => model.ShowSheet(new SettingsSheet().ToDownloads()));
+    shell.CloseOverlays(); Wait(0.5);
+    downloads.Smart.IsOn = true;
+    Take("smart", 1.2, () => model.ShowSheet(new SettingsSheet().ToSmart()));
+    shell.CloseOverlays(); Wait(0.5);
+    downloads.ForceOffline(true);
+    Take("offline-downloads", 1.5, () => { });
+    shell.Stack.Pop(); Wait(0.8);
+    Take("offline-library", 1, () => { });
+    Take("offline-liked", 1.5, () => model.Open(new LibraryListPage(LibraryKind.LikedSongs)));
+    shell.Stack.Pop(); Wait(0.8);
+    downloads.ForceOffline(null);
+    downloads.Smart.IsOn = false;
+    downloads.RemoveAll();
+    Wait(0.6);
+}
 void Take(string name, double wait, Action set)
 {
     if (only.Count > 0 && !only.Contains(name)) return;
@@ -90,9 +129,11 @@ Take("results", 2, () => ((SearchPage)shell.Stack.Top).Submit("love"));
 if (songs.Albums.Count > 0) Take("album", 2, () => model.Open(MediaItem.Of(songs.Albums[0])));
 Take("artist", 2, () => model.GoToArtist(songs.Tracks[0]));
 if (songs.Playlists.Count > 0) Take("playlist", 2, () => model.Open(MediaItem.Of(songs.Playlists[0])));
+DownloadShots(songs);
 Take("settings", 1.2, () => model.ShowSheet(new SettingsSheet()));
 shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 Take("lyrics", 2.2, () => { shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); model.Player.Seek(40); });
 Take("queue", 1.2, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Queue));
+try { Directory.Delete(data, true); } catch (IOException) { }
 Environment.Exit(0);

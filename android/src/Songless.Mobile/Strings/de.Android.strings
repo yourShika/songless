@@ -1,4 +1,21 @@
 /* What only the Android app says. */
+"%lld of %lld on this phone" = "%1$lld von %2$lld auf diesem Handy";
+"%lld of about %lld on this phone" = "%1$lld von etwa %2$lld auf diesem Handy";
+"%lld on this phone so far" = "Bisher %lld auf diesem Handy";
+"Already downloaded" = "Schon geladen";
+"Choose Download in a song's menu to save it on this phone. Downloaded songs play without a connection." = "Wähle „Laden“ im Menü eines Songs, um ihn auf diesem Handy zu speichern. Geladene Songs spielen auch ohne Verbindung.";
+"Damaged" = "Beschädigt";
+"Downloads are paused. The songs wait." = "Downloads sind pausiert. Die Songs warten.";
+"No copy of this song on YouTube Music to download." = "Auf YouTube Music gibt es keine Kopie dieses Songs zum Laden.";
+"Resume" = "Fortsetzen";
+"Saves songs you'll probably want to hear, one every few minutes: only on Wi-Fi, and only while the phone is charging or has at least 30% battery. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay." = "Speichert Songs, die du wahrscheinlich hören willst, alle paar Minuten einen: nur im WLAN und nur, wenn das Handy lädt oder mindestens 30 % Akku hat. Ist das Limit erreicht, machen so gespeicherte Songs Platz für andere. Songs, die du selbst lädst, bleiben immer.";
+"The connection broke off." = "Die Verbindung ist abgebrochen.";
+"The download came back empty." = "Der Download kam leer zurück.";
+"The download of “%@” is damaged. Download it again." = "Der Download von „%@“ ist beschädigt. Lade ihn noch einmal.";
+"The saved songs are deleted from this phone. Your liked songs and playlists stay." = "Die gespeicherten Songs werden von diesem Handy gelöscht. Deine Lieblingssongs und Playlists bleiben.";
+"There isn't enough free space on this phone." = "Auf diesem Handy ist nicht genug Platz frei.";
+"This song only streams in pieces (HLS) and can't be downloaded." = "Dieser Song kommt nur in Stücken (HLS) und lässt sich nicht laden.";
+"Songs are downloading" = "Songs werden geladen";
 "%@ can't play here." = "%@ kann hier nicht abgespielt werden.";
 "Acknowledgements" = "Danksagungen";
 "Appearance" = "Darstellung";

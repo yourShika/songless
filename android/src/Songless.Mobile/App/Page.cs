@@ -127,7 +127,7 @@ public abstract class Page : Panel
 
     private void Room()
     {
-        var safe = Shell.Current.Safe;
+        var safe = Shell.Current.PageSafe;
         _bar.Height = 44;
         _bar.Margin = new Thickness(0, safe.Top + 4, 0, 0);
         _edge.Height = safe.Top + 44 + 26;

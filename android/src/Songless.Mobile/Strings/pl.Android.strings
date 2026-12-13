@@ -1,4 +1,21 @@
 /* What only the Android app says. */
+"%lld of %lld on this phone" = "%1$lld z %2$lld na tym telefonie";
+"%lld of about %lld on this phone" = "%1$lld z około %2$lld na tym telefonie";
+"%lld on this phone so far" = "Na tym telefonie na razie: %lld";
+"Already downloaded" = "Już pobrane";
+"Choose Download in a song's menu to save it on this phone. Downloaded songs play without a connection." = "Wybierz „Pobierz” w menu utworu, aby zapisać go na tym telefonie. Pobrane utwory grają bez połączenia.";
+"Damaged" = "Uszkodzony";
+"Downloads are paused. The songs wait." = "Pobieranie jest wstrzymane. Utwory czekają.";
+"No copy of this song on YouTube Music to download." = "W YouTube Music nie ma kopii tego utworu do pobrania.";
+"Resume" = "Wznów";
+"Saves songs you'll probably want to hear, one every few minutes: only on Wi-Fi, and only while the phone is charging or has at least 30% battery. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay." = "Zapisuje utwory, których prawdopodobnie zechcesz słuchać, po jednym co kilka minut: tylko przez Wi-Fi i tylko gdy telefon się ładuje albo ma co najmniej 30% baterii. Po osiągnięciu limitu utwory zapisane w ten sposób robią miejsce innym. Utwory pobrane samodzielnie zawsze zostają.";
+"The connection broke off." = "Połączenie zostało przerwane.";
+"The download came back empty." = "Pobrany plik jest pusty.";
+"The download of “%@” is damaged. Download it again." = "Pobrany plik „%@” jest uszkodzony. Pobierz go ponownie.";
+"The saved songs are deleted from this phone. Your liked songs and playlists stay." = "Zapisane utwory zostaną usunięte z tego telefonu. Polubione utwory i playlisty zostają.";
+"There isn't enough free space on this phone." = "Na tym telefonie brakuje wolnego miejsca.";
+"This song only streams in pieces (HLS) and can't be downloaded." = "Ten utwór jest przesyłany tylko w kawałkach (HLS) i nie da się go pobrać.";
+"Songs are downloading" = "Trwa pobieranie utworów";
 "%@ can't play here." = "%@ nie może tu odtwarzać.";
 "Acknowledgements" = "Podziękowania";
 "Appearance" = "Wygląd";

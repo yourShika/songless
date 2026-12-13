@@ -65,6 +65,8 @@ public sealed partial class LibraryPage : Page
                 Body.Children.Add(Ui.Divider(74));
                 Body.Children.Add(Row(kind.Symbol(), kind.Color(), kind.Name(), () => Model.Open(new LibraryListPage(kind))));
             }
+        Body.Children.Add(Ui.Divider(74));
+        Body.Children.Add(new DownloadsRow());
 
         Body.Children.Add(Parts.SectionHeader(L.T("Songless Playlists")).Pad(0, 26, 0, 6));
         Body.Children.Add(new RowPress

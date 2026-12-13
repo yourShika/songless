@@ -121,6 +121,7 @@ public sealed class AlbumPage(Album album) : CoverPage
             artist is null ? null : () => Model.Open(new ArtistPage(new Artist { ProviderID = artist.Id!, Provider = shown.Provider, Name = artist.Name })),
             string.Join(" · ", new[] { Parts.Kind(shown.Kind), shown.Year?.ToString(), SongsLine(tracks) }.OfType<string>())));
         column.Children.Add(Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == context, () => Model.Play(tracks, context), () => Model.Play(tracks, context, shuffled: true), tracks.Count > 0).Pad(0, 0, 0, 20));
+        column.Children.Add(new DownloadRow(() => tracks, KeptCollection.Of(shown), Tint));
         if (!string.IsNullOrEmpty(detail.Summary)) column.Children.Add(Summary(detail.Summary));
         for (var i = 0; i < tracks.Count; i++)
         {
@@ -140,7 +141,7 @@ public sealed class AlbumPage(Album album) : CoverPage
     }
 }
 
-public sealed class PlaylistPage(Playlist playlist) : CoverPage
+public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
 {
     private Playlist _playlist = playlist;
     private readonly List<Track> _tracks = [];
@@ -183,6 +184,7 @@ public sealed class PlaylistPage(Playlist playlist) : CoverPage
             Header(new ArtworkView(playlist.Artwork ?? shown.Artwork) { CornerRadius = 14, HasBorder = true, Placeholder = "music.note.list" }, shown.Title, shown.Owner, null,
                 string.Join(" · ", new[] { shown.Provider.DisplayName(), count }.OfType<string>())),
             Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == context, () => Play(null), () => Play(null, true), _tracks.Count > 0).Pad(0, 0, 0, 20),
+            _downloads = new DownloadRow(() => _tracks, KeptCollection.Of(shown), Tint, () => _next is not null, LoadAllAsync, shown.TrackCount),
             string.IsNullOrEmpty(shown.Summary) ? null : Summary(shown.Summary), _list);
     }
 
@@ -196,6 +198,7 @@ public sealed class PlaylistPage(Playlist playlist) : CoverPage
             _next = page.Continuation == next ? null : page.Continuation;
             _tracks.AddRange(page.Items);
             if (_list is not null) _list.Count = _tracks.Count;
+            _downloads?.Again();
         }
         catch (Exception e) { _next = null; Model.Report(e); }
         finally { _loading = false; }
@@ -237,6 +240,7 @@ public sealed partial class MixPage(Guid id) : CoverPage
                 new(L.T("Add to Queue"), "text.line.last.and.arrowtriangle.forward", () => { Model.Player.AddToQueue(mix.Tracks, mix.Context); Model.Show(L.T("Added to Queue"), "text.append"); }),
                 new(L.T("Rename…"), "pencil", () => Ask.ForText(L.T("Rename Playlist"), L.T("Playlist Name"), mix.Title, L.T("Save"), name => Model.Mixes.Rename(id, name))),
                 new(mix.Pinned is null ? L.T("Pin") : L.T("Unpin"), "pin", () => Model.Mixes.SetPinned(id, mix.Pinned is null)),
+                .. Menus.Downloads(mix),
                 MenuLine.Gap,
                 new(L.T("Delete Playlist"), "trash", () =>
                 {

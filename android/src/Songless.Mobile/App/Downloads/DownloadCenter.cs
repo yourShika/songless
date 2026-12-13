@@ -1,0 +1,527 @@
+using Avalonia.Threading;
+using OpenMusic.Core;
+using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
+using OpenMusic.Providers.YouTube;
+
+namespace Songless.Mobile.App;
+
+/// <summary>Saves songs for listening without a connection (the iPhone's DownloadCenter, on the Windows app's queue): each
+/// song's audio is fetched the way the player streams it, a Spotify song's from its YouTube Music copy, into the app's own
+/// folder. Two at a time. What waits is on the disk, so it goes on at the next start. A saved song then plays from its file,
+/// online or not. Everything on the UI thread; only the fetching isn't.</summary>
+public sealed partial class DownloadCenter
+{
+    public enum Status { None, Queued, Downloading, Downloaded, Failed }
+
+    private sealed class Active(DownloadQueue.Job job)
+    {
+        public DownloadQueue.Job Job { get; } = job;
+        public CancellationTokenSource Cts { get; } = new();
+        public double Progress { get; set; }
+    }
+
+    private readonly AppModel _model;
+    private readonly DownloadQueue _queue = new();
+    private readonly Dictionary<string, Active> _active = [];
+    private readonly Dictionary<string, Track> _failedTracks = [];
+    /// <summary>The copy a stand-in was playing from: saved instead of looked for again.</summary>
+    private readonly Dictionary<string, Track> _sources = [];
+    /// <summary>Songs a setting asked for (liked, or new in a kept list): these wait for Wi-Fi.</summary>
+    private readonly HashSet<string> _auto = [];
+    /// <summary>The kept list a waiting song came from.</summary>
+    private readonly Dictionary<string, string> _from = [];
+    private readonly HashSet<string> _damaged = [];
+    private readonly HashSet<string> _playedFromFile = [];
+    private DispatcherTimer? _resume;
+    private long _lastProgress;
+    private bool _started;
+
+    public DownloadStore Store { get; }
+    public SmartDownloader Smart { get; }
+
+    /// <summary>A song was saved, removed, queued, failed; the network or a pause changed.</summary>
+    public event Action? Changed;
+    /// <summary>A running download got further: the song's id.</summary>
+    public event Action<string>? Progressed;
+
+    public DownloadCenter(AppModel model, string folder)
+    {
+        _model = model;
+        Store = new DownloadStore(folder);
+        if (Store.LoadError is { } error) Log.Info("downloads: the list couldn't be read in full: " + error);
+        Smart = new SmartDownloader(this, model);
+        _line = new DownloadQueueFile(folder);
+        _autoLine = new DownloadQueueFile(Path.Combine(folder, "auto"));
+        Store.Changed += () => Dispatcher.UIThread.Post(() => { _covers = null; Raise(); });
+        (IsOnline, IsMetered) = (Platform.Current.IsOnline, Platform.Current.IsMetered);
+        Platform.Current.NetworkChanged += CheckNetwork;
+        ResumeLine();
+    }
+
+    /// <summary>Once the services have their sign-ins back.</summary>
+    public void Start()
+    {
+        if (_started) return;
+        _started = true;
+        SongFetch.CleanUp(Store.Folder);
+        CheckNetwork();
+        Pump();
+        SyncLiked(atStart: true);
+        SyncKept();
+        Smart.Start();
+    }
+
+    // MARK: Questions
+
+    public static string SongId(Track track) => DownloadStore.SongId(track);
+
+    public bool IsDownloaded(Track track) => Store.IsDownloaded(track) && !_damaged.Contains(SongId(track));
+
+    public Status StatusOf(Track track) => StatusOf(track, out _);
+
+    public Status StatusOf(Track track, out double progress)
+    {
+        var id = SongId(track);
+        progress = 0;
+        if (IsDownloaded(track)) return Status.Downloaded;
+        if (_active.TryGetValue(id, out var active))
+        {
+            progress = active.Progress;
+            return Status.Downloading;
+        }
+        if (_queue.IsQueued(id)) return Status.Queued;
+        return _queue.Failed.ContainsKey(id) ? Status.Failed : Status.None;
+    }
+
+    /// <summary>Running songs, then the waiting ones in order.</summary>
+    public IReadOnlyList<Track> Pending => [.. _active.Values.Select(a => a.Job.Track), .. _queue.Waiting.Select(j => j.Track)];
+    public int PendingCount => _active.Count + _queue.Waiting.Count;
+
+    public IReadOnlyList<(Track Track, string Message)> Failures =>
+        [.. _queue.Failed.Where(f => _failedTracks.ContainsKey(f.Key)).Select(f => (_failedTracks[f.Key], f.Value))];
+
+    /// <summary>YouTube asked to confirm this isn't a bot: downloads wait until then.</summary>
+    public DateTimeOffset? PausedUntil => Later(_queue.PausedUntil) ?? (_queue.Waiting.Count > 0 ? YouTubeBotCheck.PausedUntil : null);
+    private static DateTimeOffset? Later(DateTimeOffset? at) => at > DateTimeOffset.UtcNow ? at : null;
+
+    /// <summary>A setting's song, held back until there is Wi-Fi.</summary>
+    public bool WaitsForWifi(Track track) => IsMetered && !OverCellular && _auto.Contains(SongId(track));
+
+    /// <summary>"84.2 MB", counted as iOS does.</summary>
+    public static string Size(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB"];
+        double value = bytes;
+        var unit = 0;
+        while (value >= 1000 && unit < units.Length - 1) (value, unit) = (value / 1000, unit + 1);
+        return value.ToString(unit < 2 || value >= 100 ? "0" : unit == 2 ? "0.#" : "0.##", L.Culture) + " " + units[unit];
+    }
+
+    /// <summary>"12 songs · 84 MB".</summary>
+    public string Summary => Songs(Store.Count) + " · " + Size(Store.TotalBytes);
+    public static string Songs(int count) => count == 1 ? L.T("1 song") : L.F("%lld songs", count);
+
+    // MARK: Playing
+
+    /// <summary>The saved file for a song the player asks for. A copy from another service only stands in: it plays where it
+    /// is one, and for the song itself while there is no connection. A file that was just handed out and is asked for
+    /// <paramref name="again"/> couldn't be played: the song streams, and can be downloaded again.</summary>
+    public PlayableStream? Local(Track track, bool again)
+    {
+        var id = SongId(track);
+        if (Store.Get(id) is not { } song || _damaged.Contains(id)) return null;
+        if (song.Source is not null && track.Id == song.Id && IsOnline) return null;
+        var path = Store.PathOf(song);
+        if (!File.Exists(path)) return null;
+        if (again && _playedFromFile.Contains(id))
+        {
+            Damaged(song);
+            return null;
+        }
+        _playedFromFile.Add(id);
+        return new PlayableStream(new Uri(path)) { Duration = song.Duration, MimeType = SongFetch.MimeOf(path), LoudnessDb = song.LoudnessDb };
+    }
+
+    private void Damaged(DownloadedSong song)
+    {
+        _damaged.Add(song.Id);
+        Log.Info($"downloads: the file of a {song.Track.Provider.RawValue()} song can't be played, it streams instead");
+        _model.Show(L.F("The download of “%@” is damaged. Download it again.", song.Track.DisplayTitle), "exclamationmark.triangle");
+        Raise();
+    }
+
+    public bool PlaysOffline(Track track) => IsDownloaded(track) && Store.PlayableFile(track) is not null;
+
+    /// <summary>The saved copy that plays a song its own service can't.</summary>
+    public Track? StandInFor(Track track) => Store.Get(SongId(track)) is { Source: not null } song && PlaysOffline(track) ? song.PlayableTrack : null;
+
+    // MARK: Commands
+
+    /// <summary>Puts songs in line and says how many are new. <paramref name="auto"/>: a setting asked, not the listener; these
+    /// wait for Wi-Fi, go after the others, and aren't tried again by themselves once they failed. <paramref name="kept"/>:
+    /// the kept list they come from.</summary>
+    public int Download(IEnumerable<Track> tracks, bool auto = false, string? kept = null)
+    {
+        var songs = new List<Track>();
+        foreach (var track in tracks)
+        {
+            var stands = track.Extra.ContainsKey("substituteFor");
+            if (!track.IsPlayable && !stands) continue;
+            // A stand-in is saved as the song it stands in for, with the audio it plays now.
+            var song = stands ? SmartDownloads.Chosen(track) : track;
+            if (song.Id != SongId(track)) continue;
+            if (stands && song.Id != track.Id) _sources[song.Id] = WebLinks.AsItself(track);
+            songs.Add(song);
+        }
+        Smart.Claim(songs);
+        if (auto) songs.RemoveAll(t => _queue.Failed.ContainsKey(t.Id));
+        foreach (var song in songs)
+        {
+            if (kept is not null && !IsDownloaded(song)) _from[song.Id] = kept;
+            if (auto)
+            {
+                if (!_queue.IsQueued(song.Id) && !IsDownloaded(song)) _auto.Add(song.Id);
+                continue;
+            }
+            _auto.Remove(song.Id);
+            _failedTracks.Remove(song.Id);
+        }
+        var added = _queue.Enqueue(songs, IsDownloaded);
+        if (added > 0) WriteLine(); // at once: the app may be closed right after
+        Pump();
+        Raise();
+        return added;
+    }
+
+    public void Cancel(Track track)
+    {
+        var id = SongId(track);
+        if (_queue.IsSmart(id)) Smart.Decline(track);
+        Stop(id);
+        WriteLine(); // at once: what was cancelled must not come back at the next start
+        Pump();
+        Raise();
+    }
+
+    private void Stop(string id)
+    {
+        if (_active.Remove(id, out var active)) active.Cts.Cancel();
+        _queue.Cancel(id);
+        Forget(id);
+    }
+
+    /// <summary>It isn't in line any more.</summary>
+    private void Forget(string id)
+    {
+        _auto.Remove(id);
+        _from.Remove(id);
+        _sources.Remove(id);
+    }
+
+    /// <summary>What would queue the waiting songs again later: the kept lists they came from, and Download Liked Songs.</summary>
+    public (IReadOnlyList<KeptCollection> Kept, bool Liked) QueueAgain
+    {
+        get
+        {
+            var ids = _from.Values.ToHashSet();
+            return ([.. Kept.Where(k => ids.Contains(k.Id))], DownloadLiked && _auto.Any(id => !_from.ContainsKey(id)));
+        }
+    }
+
+    /// <summary>Ends every waiting and running download. What it returns puts them back.</summary>
+    public Action CancelAll()
+    {
+        var gone = _active.Values.Select(a => a.Job).Concat(_queue.Waiting).Where(j => !_queue.IsSmart(j.Id))
+            .Select(j => (j.Track, Auto: _auto.Contains(j.Id), Kept: _from.GetValueOrDefault(j.Id))).ToList();
+        foreach (var active in _active.Values) active.Cts.Cancel();
+        _active.Clear();
+        _queue.CancelAll();
+        _auto.Clear();
+        _from.Clear();
+        _sources.Clear();
+        Smart.Rest();
+        WriteLine();
+        Pump();
+        Raise();
+        return () =>
+        {
+            foreach (var list in gone.GroupBy(g => (g.Auto, g.Kept)).OrderBy(g => g.Key.Auto)) Download(list.Select(g => g.Track), list.Key.Auto, list.Key.Kept);
+        };
+    }
+
+    public void Remove(Track track) => Remove([track]);
+
+    public void Remove(IEnumerable<Track> tracks)
+    {
+        foreach (var track in tracks)
+        {
+            Stop(SongId(track));
+            Smart.Decline(track);
+            Drop(SongId(track));
+        }
+        WriteLine();
+        Pump();
+        Raise();
+    }
+
+    /// <summary>A saved song's files.</summary>
+    internal void Drop(string id)
+    {
+        if (Store.Get(id) is { } song) DeleteCover(song);
+        Store.Remove(id);
+        _damaged.Remove(id);
+        _playedFromFile.Remove(id);
+    }
+
+    public void RemoveAll()
+    {
+        CancelAll();
+        Smart.Rest(removed: true);
+        foreach (var song in Store.All) DeleteCover(song);
+        Store.RemoveAll();
+        _damaged.Clear();
+        _playedFromFile.Clear();
+    }
+
+    public void DismissFailure(Track track)
+    {
+        _queue.DismissFailure(SongId(track));
+        _failedTracks.Remove(SongId(track));
+        Raise();
+    }
+
+    /// <summary>The listener's own pause: running songs go back in line until he goes on, also after a restart.</summary>
+    public bool IsPaused
+    {
+        get => _model.Settings.DownloadsPaused;
+        set
+        {
+            if (IsPaused == value) return;
+            _model.Settings.DownloadsPaused = value;
+            _model.Settings.Save();
+            if (value) HoldBack(_ => true);
+            Pump();
+            Raise();
+        }
+    }
+
+    /// <summary>Download over Cellular.</summary>
+    public bool OverCellular
+    {
+        get => _model.Settings.OverCellular;
+        set
+        {
+            if (OverCellular == value) return;
+            _model.Settings.OverCellular = value;
+            _model.Settings.Save();
+            if (IsMetered && !value) HoldBack(j => _auto.Contains(j.Id));
+            Pump();
+            Raise();
+        }
+    }
+
+    internal void Raise() => Changed?.Invoke();
+
+    // MARK: Running
+
+    /// <summary>Running songs stop and wait again, where they were in line.</summary>
+    private void HoldBack(Func<DownloadQueue.Job, bool> which)
+    {
+        foreach (var active in _active.Values.Where(a => which(a.Job)).ToList())
+        {
+            _active.Remove(active.Job.Id);
+            active.Cts.Cancel();
+            _queue.PutBack(active.Job);
+        }
+    }
+
+    /// <summary>Starts what may start now.</summary>
+    private void Pump()
+    {
+        if (_started && IsOnline && !IsPaused && YouTubeBotCheck.PausedUntil is null)
+            while (Next() is { } job)
+                _ = RunAsync(_active[job.Id] = new Active(job));
+        ScheduleResume();
+        KeepAlive();
+    }
+
+    /// <summary>The next song: the listener's own before what a setting asked for, which may have to wait for Wi-Fi.</summary>
+    private DownloadQueue.Job? Next()
+    {
+        if (_queue.TakeNext() is not { } job) return null;
+        bool IsOwn(DownloadQueue.Job j) => !j.Smart && !_auto.Contains(j.Id);
+        bool MayRun(DownloadQueue.Job j) => IsOwn(j) || !IsMetered || !j.Smart && OverCellular;
+        if (IsOwn(job) || MayRun(job) && !_queue.Waiting.Any(IsOwn)) return job;
+        _queue.PutBack(job);
+        return _queue.TakeWaiting(IsOwn) ?? _queue.TakeWaiting(MayRun);
+    }
+
+    /// <summary>One timer for the end of a pause after a bot check or a lost connection; nothing runs until then.</summary>
+    private void ScheduleResume()
+    {
+        _resume?.Stop();
+        if (!_started || !IsOnline || IsPaused || _queue.Waiting.Count == 0) return;
+        if ((YouTubeBotCheck.PausedUntil ?? Later(_queue.PausedUntil) ?? _queue.RetryAt) is not { } until) return;
+        if (_resume is null)
+        {
+            _resume = new DispatcherTimer();
+            _resume.Tick += (_, _) => { _resume.Stop(); Pump(); Raise(); };
+        }
+        var wait = until - DateTimeOffset.UtcNow;
+        _resume.Interval = (wait > TimeSpan.Zero ? wait : TimeSpan.Zero) + TimeSpan.FromSeconds(1);
+        _resume.Start();
+    }
+
+    private string? _told;
+
+    /// <summary>Android keeps the app running while the listener's songs download. Smart ones have time.</summary>
+    private void KeepAlive()
+    {
+        var running = _active.Values.FirstOrDefault(a => !_queue.IsSmart(a.Job.Id));
+        // Between two tries after a dropped connection it stays, too: it is a matter of seconds.
+        var works = running is not null || _queue.RetryAt is not null && _queue.Waiting.Count > 0 && IsOnline && !IsPaused;
+        var line = !works ? null : PendingCount == 1 ? Pending[0].DisplayTitle : L.F("%lld downloading", PendingCount);
+        if (line == _told) return;
+        _told = line;
+        Platform.Current.KeepDownloading(line);
+    }
+
+    private async Task RunAsync(Active active)
+    {
+        var job = active.Job;
+        var (track, ct) = (job.Track, active.Cts.Token);
+        bool IsCurrent() => _active.GetValueOrDefault(job.Id) == active;
+        try
+        {
+            var (target, source) = await SourceAsync(track, ct);
+            // Background work: a download never takes the one try a bot-check pause leaves the played song.
+            using var background = YouTubeBotCheck.Background();
+            PlayableStream stream;
+            try { stream = await _model.Streams.ResolveOnlineAsync(target, ct); }
+            catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && target.Provider == ProviderId.SoundCloud && _model.Settings.YouTubeStandIn)
+            {
+                // A Go+ preview, protected, or blocked here: the YouTube Music copy, as when it plays.
+                if (await CopyAsync(target, ct) is not { } copy) throw;
+                (target, source) = (copy, copy);
+                stream = await _model.Streams.ResolveOnlineAsync(copy, ct);
+            }
+            var progress = new Progress<double>(p =>
+            {
+                if (!IsCurrent()) return;
+                active.Progress = p;
+                var now = Environment.TickCount64;
+                if (now - _lastProgress < 250 && p < 1) return;
+                _lastProgress = now;
+                Progressed?.Invoke(job.Id);
+            });
+            var folder = Store.Folder;
+            string file;
+            long bytes;
+            try { (file, bytes) = await Task.Run(() => SongFetch.SaveAsync(stream, folder, job.Id, target.Provider == ProviderId.SoundCloud, progress, ct), ct); }
+            catch (HttpRequestException e) when (e.StatusCode is not null && target.Provider == ProviderId.YouTubeMusic)
+            {
+                // The remembered link is dead: the next try asks for another.
+                _model.YouTube?.StreamResolver.Invalidate(target.ProviderID);
+                throw;
+            }
+            if (!IsCurrent())
+            {
+                // Cancelled as it finished.
+                if (Store.Get(job.Id) is null && !_active.ContainsKey(job.Id)) File.Delete(Path.Combine(folder, file));
+                return;
+            }
+            var song = new DownloadedSong
+            {
+                Track = track, Source = source, File = file, Bytes = bytes, Date = DateTimeOffset.UtcNow,
+                Duration = stream.Duration ?? source?.Duration ?? track.Duration, LoudnessDb = stream.LoudnessDb,
+            };
+            // Known as Smart Downloads' first: it counts for their limit, and goes when others need the space.
+            if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
+            Store.Save(song);
+            _damaged.Remove(job.Id);
+            _playedFromFile.Remove(job.Id);
+            _queue.Complete(job.Id);
+            Forget(job.Id);
+            Log.Info($"downloads: saved a {track.Provider.RawValue()} song, {bytes / 1024} KB{(source is null ? "" : " from its copy")}");
+            _ = WithItAsync(song);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+        catch (Exception e)
+        {
+            if (!IsCurrent()) return;
+            CheckNetwork();
+            // That may have put it back in line already.
+            if (!IsCurrent()) return;
+            Failed(job, e);
+        }
+        _active.Remove(job.Id);
+        SaveLine();
+        Pump();
+        Raise();
+        if (job.Smart) Smart.Step();
+    }
+
+    private void Failed(DownloadQueue.Job job, Exception e)
+    {
+        var provider = job.Track.Provider.RawValue();
+        var disk = e is UnauthorizedAccessException || IsDiskFull(e);
+        if (!IsOnline && !disk)
+        {
+            // No connection: that is why, whatever it says. It waits for the next one.
+            _queue.PutBack(job);
+            return;
+        }
+        var smart = _queue.IsSmart(job.Id);
+        switch (_queue.Fail(job.Id, Why(e), DownloadQueue.IsNetworkFailure(e), DownloadQueue.IsAboutSong(e)))
+        {
+            case DownloadQueue.Outcome.Paused:
+                Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause");
+                if (smart) Smart.Failed(job.Id, SmartDownloader.Failure.BotCheck);
+                break;
+            case DownloadQueue.Outcome.Retrying:
+                Log.Info($"downloads: the network failed a {provider} song, it's tried again: {e.GetType().Name}");
+                break;
+            default:
+                if (smart) Smart.Failed(job.Id, disk ? SmartDownloader.Failure.Disk : SmartDownloads.IsLasting(e) ? SmartDownloader.Failure.Lasting : SmartDownloader.Failure.Passing);
+                // What a setting asked for fails quietly, as on the iPhone, and is tried again after the next start.
+                else if (!_auto.Contains(job.Id)) _failedTracks[job.Id] = job.Track;
+                Forget(job.Id);
+                Log.Info($"downloads: couldn't save a {provider} song: {e.GetType().Name}: {e.Message}");
+                break;
+        }
+    }
+
+    private static bool IsDiskFull(Exception e) => e is IOException { HResult: SongFetch.DiskFull or SongFetch.DiskFullHere };
+
+    /// <summary>What the list says about a song that couldn't be saved.</summary>
+    private static string Why(Exception e) => e switch
+    {
+        // The queue knows a bot check by its words.
+        _ when YouTubeBotCheck.IsBotCheck(e.Message) => e.Message,
+        // Its reason alone: "can't play this song" isn't what went wrong here.
+        ProviderException { Kind: ProviderErrorKind.Unplayable, Detail: { Length: > 0 } reason } => L.T(reason),
+        _ when IsDiskFull(e) => L.T("There isn't enough free space on this phone."),
+        IOException or HttpRequestException => L.T("The connection broke off."),
+        _ => AppModel.Describe(e),
+    };
+
+    // MARK: The audio
+
+    /// <summary>The track whose audio is saved, and the copy when that isn't the song itself. Spotify's own audio is
+    /// protected and never saved: the same song on YouTube Music is.</summary>
+    private async Task<(Track Target, Track? Source)> SourceAsync(Track track, CancellationToken ct)
+    {
+        if (_sources.GetValueOrDefault(track.Id) is { } known) return (known, known);
+        if (track.Provider != ProviderId.Spotify) return (track, null);
+        var copy = await CopyAsync(track, ct) ?? throw ProviderException.Unplayable("No copy of this song on YouTube Music to download.");
+        return (copy, copy);
+    }
+
+    private async Task<Track?> CopyAsync(Track track, CancellationToken ct)
+    {
+        if (_model.YouTube is { } youtube) return await youtube.MatchSongAsync(track, ct, throwOffline: true) is { } found ? WebLinks.AsItself(found) : null;
+        var results = await _model.Provider(ProviderId.YouTubeMusic)!.SearchAsync($"{track.Artists.FirstOrDefault()?.Name} {track.Title}", SearchScope.Songs, ct);
+        return SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
+    }
+}

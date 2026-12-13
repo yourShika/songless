@@ -6,6 +6,7 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <application android:label="Songless" android:icon="@mipmap/appicon" android:allowBackup="false" android:supportsRtl="false" android:theme="@style/Songless">
     <!-- Lends Android's installer the update that was loaded, and nothing else. -->
