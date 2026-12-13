@@ -11,10 +11,6 @@ public sealed record CommandAnswer(string Text, string Symbol = "checkmark.circl
 /// (AppModel+Commands.swift).</summary>
 public sealed partial class AppModel
 {
-    /// <summary>Runs the commands of parts that aren't in this file (Flow, Auto Mode, downloads). Their links are only
-    /// listed in Settings once it is there. Null as the answer says nothing.</summary>
-    public Func<SonglessCommand, Task<CommandAnswer?>>? RunsMore { get; set; }
-
     public async void Run(SonglessCommand command)
     {
         try
@@ -97,7 +93,12 @@ public sealed partial class AppModel
                 else if (hours is { } length) Private.StartUntil(DateTimeOffset.Now.AddHours(length));
                 else if (!Private.IsOn) Private.Start(PrivateSession.Length.UntilOff);
                 return Private.IsOn ? new(L.T("Private Session on"), "eye.slash.fill") : new(L.T("Private Session off"), "eye.fill");
-            default: return RunsMore is { } more ? await more(command) : null;
+            case SonglessCommand.Downloads { Shuffle: var shuffled }: return PlayDownloads(shuffled);
+            case SonglessCommand.Flow { To: var to }:
+                Flow.Flow = to == SonglessCommand.Switch.On || to == SonglessCommand.Switch.Toggle && !Flow.Flow;
+                Flow.Changed?.Invoke();
+                return new(L.T(Flow.Flow ? "Flow On" : "Flow Off"), "waveform.path.ecg");
+            default: return null;
         }
     }
 
@@ -109,8 +110,13 @@ public sealed partial class AppModel
         if (Shell.Current.Stack.Top is not Pages.SearchPage) TabAgain?.Invoke(AppTab.Search);
     }
 
-    /// <summary>Whether a link does something here.</summary>
-    public bool Runs(string link) => RunsMore is not null || !(link.StartsWith("songless://downloads", StringComparison.Ordinal) || link.StartsWith("songless://flow", StringComparison.Ordinal));
+    private CommandAnswer PlayDownloads(bool shuffled)
+    {
+        var saved = Downloads.Store.All.Where(s => Downloads.IsDownloaded(s.Track)).Select(s => s.Track).ToList();
+        if (saved.Count == 0) return new(L.T("No Downloads"), "arrow.down.circle");
+        Play(saved, Pages.DownloadsPage.Context, null, shuffled);
+        return Plays(L.T("Downloads"));
+    }
 
     private CommandAnswer Plays(string what) => new(L.F("Playing %@", what), "play.fill");
 
@@ -242,7 +248,7 @@ public sealed partial class AppModel
         switch (request.Wanted)
         {
             case MusicRequest.Kind.Liked: return await PlayLikedAsync(true);
-            case MusicRequest.Kind.Downloads: return RunsMore is { } more ? await more(new SonglessCommand.Downloads(true)) : null;
+            case MusicRequest.Kind.Downloads: return PlayDownloads(true);
             case MusicRequest.Kind.Anything:
                 if (Player.Current is not { } now) return await PlayLikedAsync(true);
                 Player.Resume();

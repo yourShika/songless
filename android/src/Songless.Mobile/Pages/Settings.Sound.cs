@@ -194,7 +194,22 @@ public sealed partial class SettingsSheet
     private Vector _presetsAt;
 
     /// <summary>"Same Equalizer on All Devices", once a hub is paired.</summary>
-    partial void EqualizerSharing(Stack into);
+    private void EqualizerSharing(Stack into)
+    {
+        if (!Model.Hub.IsPaired && !Model.Settings.SameEqualizer || Model.EqualizerSharing is not { } sharing) return;
+        var same = Switch(L.T("Same Equalizer on All Devices"), Model.Settings.SameEqualizer, on =>
+        {
+            Model.Settings.SameEqualizer = on;
+            if (on) sharing.TurnedOn();
+            Keep();
+            Write();
+        });
+        // It travels with the shared library.
+        same.IsEnabled = Model.Hub.SharesLibrary || Model.Settings.SameEqualizer;
+        same.Opacity = same.IsEnabled ? 1 : 0.45;
+        var note = L.T("What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.");
+        Section(into, null, Model.Hub.SharesLibrary ? note : L.T("For this, “Share Playlists, Plays and More” has to be on in Settings › Devices & Hub.") + "\n" + note, same);
+    }
 }
 
 /// <summary>The curve drawn small: the outgoing song in gray, the incoming one in the accent color.</summary>

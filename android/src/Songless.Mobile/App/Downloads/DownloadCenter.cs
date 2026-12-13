@@ -19,6 +19,8 @@ public sealed partial class DownloadCenter
         public DownloadQueue.Job Job { get; } = job;
         public CancellationTokenSource Cts { get; } = new();
         public double Progress { get; set; }
+        /// <summary>The kind of the listener's device it comes from.</summary>
+        public string? Device { get; set; }
     }
 
     private readonly AppModel _model;
@@ -340,8 +342,11 @@ public sealed partial class DownloadCenter
     private void Pump()
     {
         if (_started && IsOnline && !IsPaused && YouTubeBotCheck.PausedUntil is null)
-            while (Next() is { } job)
-                _ = RunAsync(_active[job.Id] = new Active(job));
+        {
+            _askedInPause.Clear();
+            while (Next() is { } job) _ = RunAsync(_active[job.Id] = new Active(job));
+        }
+        else if (_started && IsOnline && !IsPaused) PumpFromDevices();
         ScheduleResume();
         KeepAlive();
     }
@@ -394,57 +399,14 @@ public sealed partial class DownloadCenter
         bool IsCurrent() => _active.GetValueOrDefault(job.Id) == active;
         try
         {
-            var (target, source) = await SourceAsync(track, ct);
-            // Background work: a download never takes the one try a bot-check pause leaves the played song.
-            using var background = YouTubeBotCheck.Background();
-            PlayableStream stream;
-            try { stream = await _model.Streams.ResolveOnlineAsync(target, ct); }
-            catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && target.Provider == ProviderId.SoundCloud && _model.Settings.YouTubeStandIn)
-            {
-                // A Go+ preview, protected, or blocked here: the YouTube Music copy, as when it plays.
-                if (await CopyAsync(target, ct) is not { } copy) throw;
-                (target, source) = (copy, copy);
-                stream = await _model.Streams.ResolveOnlineAsync(copy, ct);
-            }
-            var progress = new Progress<double>(p =>
-            {
-                if (!IsCurrent()) return;
-                active.Progress = p;
-                var now = Environment.TickCount64;
-                if (now - _lastProgress < 250 && p < 1) return;
-                _lastProgress = now;
-                Progressed?.Invoke(job.Id);
-            });
-            var folder = Store.Folder;
-            string file;
-            long bytes;
-            try { (file, bytes) = await Task.Run(() => SongFetch.SaveAsync(stream, folder, job.Id, target.Provider == ProviderId.SoundCloud, progress, ct), ct); }
-            catch (HttpRequestException e) when (e.StatusCode is not null && target.Provider == ProviderId.YouTubeMusic)
-            {
-                // The remembered link is dead: the next try asks for another.
-                _model.YouTube?.StreamResolver.Invalidate(target.ProviderID);
-                throw;
-            }
+            var song = await FromDeviceAsync(active, ct) ?? await FromServiceAsync(active, ct);
             if (!IsCurrent())
             {
                 // Cancelled as it finished.
-                if (Store.Get(job.Id) is null && !_active.ContainsKey(job.Id)) File.Delete(Path.Combine(folder, file));
+                if (Store.Get(job.Id) is null && !_active.ContainsKey(job.Id)) File.Delete(Path.Combine(Store.Folder, song.File));
                 return;
             }
-            var song = new DownloadedSong
-            {
-                Track = track, Source = source, File = file, Bytes = bytes, Date = DateTimeOffset.UtcNow,
-                Duration = stream.Duration ?? source?.Duration ?? track.Duration, LoudnessDb = stream.LoudnessDb,
-            };
-            // Known as Smart Downloads' first: it counts for their limit, and goes when others need the space.
-            if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
-            Store.Save(song);
-            _damaged.Remove(job.Id);
-            _playedFromFile.Remove(job.Id);
-            _queue.Complete(job.Id);
-            Forget(job.Id);
-            Log.Info($"downloads: saved a {track.Provider.RawValue()} song, {bytes / 1024} KB{(source is null ? "" : " from its copy")}");
-            _ = WithItAsync(song);
+            Saved(job, song);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
         catch (Exception e)
@@ -460,6 +422,60 @@ public sealed partial class DownloadCenter
         Pump();
         Raise();
         if (job.Smart) Smart.Step();
+    }
+
+    private void Saved(DownloadQueue.Job job, DownloadedSong song)
+    {
+        // Known as Smart Downloads' first: it counts for their limit, and goes when others need the space.
+        if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
+        Store.Save(song);
+        _damaged.Remove(job.Id);
+        _playedFromFile.Remove(job.Id);
+        _queue.Complete(job.Id);
+        Forget(job.Id);
+        Log.Info($"downloads: saved a {song.Track.Provider.RawValue()} song, {song.Bytes / 1024} KB{(song.FromDevice is { } device ? $" from another device ({device})" : song.Source is null ? "" : " from its copy")}");
+        _ = WithItAsync(song);
+    }
+
+    private async Task<DownloadedSong> FromServiceAsync(Active active, CancellationToken ct)
+    {
+        var (job, track) = (active.Job, active.Job.Track);
+        var (target, source) = await SourceAsync(track, ct);
+        // Background work: a download never takes the one try a bot-check pause leaves the played song.
+        using var background = YouTubeBotCheck.Background();
+        PlayableStream stream;
+        try { stream = await _model.Streams.ResolveOnlineAsync(target, ct); }
+        catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && target.Provider == ProviderId.SoundCloud && _model.Settings.YouTubeStandIn)
+        {
+            // A Go+ preview, protected, or blocked here: the YouTube Music copy, as when it plays.
+            if (await CopyAsync(target, ct) is not { } copy) throw;
+            (target, source) = (copy, copy);
+            stream = await _model.Streams.ResolveOnlineAsync(copy, ct);
+        }
+        var progress = new Progress<double>(p =>
+        {
+            if (_active.GetValueOrDefault(job.Id) != active) return;
+            active.Progress = p;
+            var now = Environment.TickCount64;
+            if (now - _lastProgress < 250 && p < 1) return;
+            _lastProgress = now;
+            Progressed?.Invoke(job.Id);
+        });
+        var folder = Store.Folder;
+        string file;
+        long bytes;
+        try { (file, bytes) = await Task.Run(() => SongFetch.SaveAsync(stream, folder, job.Id, target.Provider == ProviderId.SoundCloud, progress, ct), ct); }
+        catch (HttpRequestException e) when (e.StatusCode is not null && target.Provider == ProviderId.YouTubeMusic)
+        {
+            // The remembered link is dead: the next try asks for another.
+            _model.YouTube?.StreamResolver.Invalidate(target.ProviderID);
+            throw;
+        }
+        return new DownloadedSong
+        {
+            Track = track, Source = source, File = file, Bytes = bytes, Date = DateTimeOffset.UtcNow,
+            Duration = stream.Duration ?? source?.Duration ?? track.Duration, LoudnessDb = stream.LoudnessDb,
+        };
     }
 
     private void Failed(DownloadQueue.Job job, Exception e)

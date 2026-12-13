@@ -142,7 +142,7 @@ internal static class SongFetch
 
     public static string MimeOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
-        ".mp3" => "audio/mpeg", ".wav" => "audio/wav", ".webm" => "audio/webm", ".ogg" => "audio/ogg", _ => "audio/mp4",
+        ".mp3" => "audio/mpeg", ".wav" => "audio/wav", ".webm" => "audio/webm", ".ogg" => "audio/ogg", ".flac" => "audio/flac", ".aac" => "audio/aac", _ => "audio/mp4",
     };
 
     // MARK: Pieces (HLS)

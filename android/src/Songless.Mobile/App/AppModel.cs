@@ -115,7 +115,9 @@ public sealed partial class AppModel
         StartDiscover();
         if (demo) SeedDemo();
         else Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(data, "queue.json")));
+        JoinParts();
         OpenHub(data);
+        StartSharing();
 
         foreach (var provider in Providers)
         {

@@ -85,10 +85,10 @@ public class MeasurementsTests
         public readonly MeasurementSharing Sharing;
         public bool IsPrivate { get; set; }
 
-        public Device(string kind)
+        public Device(string kind, bool givesBeats = true)
         {
             Store = new SharedRecordStore(null, now: () => 1_773_518_400_000) { IsPrivate = () => IsPrivate };
-            Sharing = new(Store, kind, run => run(), t => t.Provider == ProviderId.Spotify ? null : t.Id, id => Own.GetValueOrDefault(id));
+            Sharing = new(Store, kind, run => run(), t => t.Provider == ProviderId.Spotify ? null : t.Id, id => Own.GetValueOrDefault(id), givesBeats);
             Store.Adopt("hub", seen: 0);
         }
 
@@ -180,6 +180,30 @@ public class MeasurementsTests
         Assert.True(await pc.Store.SendBulkAsync(() => 1_773_518_400_000, Put));
         Assert.False(await pc.Store.SendBulkAsync(() => 1_773_518_400_000, Put));
         Assert.Equal([SharedRecordStore.BulkPerPut, 50], sizes);
+    }
+
+    /// <summary>The iPhone and the PC start a song at different places: a phone with a third decoder learns each apart, and
+    /// gives neither its own.</summary>
+    [Fact]
+    public void AThirdAppLearnsEachOthersOffsetByItself()
+    {
+        var phone = new Device(Measured.Android, givesBeats: false);
+        var beats = phone.Store.Get(MeasurementSharing.Beats);
+        for (var i = 0; i < 3; i++)
+        {
+            beats.Set($"youtubeMusic:i{i}", BeatsRecord.Of(Beat(0.5), Measured.IPhone));
+            beats.Set($"youtubeMusic:w{i}", BeatsRecord.Of(Beat(0.44), Measured.Windows));
+        }
+        beats.Set("youtubeMusic:i9", BeatsRecord.Of(Beat(0.5), Measured.IPhone));
+        beats.Set("youtubeMusic:w9", BeatsRecord.Of(Beat(0.44), Measured.Windows));
+        for (var i = 0; i < 3; i++) phone.Measure(Song($"i{i}"), Beat(0.45));
+        Assert.Equal(0.45, phone.Sharing.BeatsOf(Song("i9"))!.Intro!.FirstBeat, 3);
+        Assert.Null(phone.Sharing.BeatsOf(Song("w9")));
+        for (var i = 0; i < 3; i++) phone.Measure(Song($"w{i}"), Beat(0.43));
+        Assert.Equal(0.43, phone.Sharing.BeatsOf(Song("w9"))!.Intro!.FirstBeat, 3);
+        Assert.Equal(0.45, phone.Sharing.BeatsOf(Song("i9"))!.Intro!.FirstBeat, 3);
+        phone.Measure(Song("new"), Beat(0.5));
+        Assert.Null(beats.Get("youtubeMusic:new"));
     }
 
     private sealed class Decoder : IFlowDecoder

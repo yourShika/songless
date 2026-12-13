@@ -12,7 +12,7 @@ public static class Measured
     /// <summary>Raise these when the analyzers (BeatAnalyzer, Silence) find something else in the same song, on both apps
     /// together: a measurement of another version isn't used, and an older one is replaced.</summary>
     public const int BeatsVersion = 1, SilenceVersion = 1;
-    public const string IPhone = "ios", Windows = "windows";
+    public const string IPhone = "ios", Windows = "windows", Android = "android";
 }
 
 /// <summary>A <see cref="BeatGrid"/>, small enough to share.</summary>
@@ -69,7 +69,7 @@ public sealed record GridRecord
 public sealed record BeatsRecord
 {
     public required int V { get; init; }
-    /// <summary><see cref="Measured.IPhone"/> or <see cref="Measured.Windows"/>: their decoders may start a song some
+    /// <summary><see cref="Measured.IPhone"/>, <see cref="Measured.Windows"/> or <see cref="Measured.Android"/>: their decoders may start a song some
     /// milliseconds apart (<see cref="BeatOffsets"/>).</summary>
     public required string By { get; init; }
     public GridRecord? Intro { get; init; }
@@ -189,21 +189,26 @@ public sealed class MeasurementSharing
     private readonly Action<Action> _post;
     private readonly Func<Track, string?> _audioId;
     private readonly Func<string, FlowInfo?> _ownBeats;
+    private readonly bool _givesBeats;
     private readonly Lock _lock = new();
     private IReadOnlyDictionary<string, BeatsRecord> _allBeats;
     private IReadOnlyDictionary<string, SilenceRecord> _allSilences;
-    /// <summary>Songs this PC and the other app both measured, by service.</summary>
+    /// <summary>Songs this device and another app both measured, by service and app.</summary>
     private readonly Dictionary<string, Dictionary<string, (BeatsRecord Other, BeatsRecord Own)>> _pairs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, BeatOffsets> _offsets = new(StringComparer.Ordinal);
     private readonly Dictionary<string, FlowInfo?> _ready = new(StringComparer.Ordinal);
 
     /// <summary>On the UI thread, as the collections.</summary>
-    /// <param name="device"><see cref="Measured.IPhone"/> or <see cref="Measured.Windows"/>.</param>
+    /// <param name="device"><see cref="Measured.IPhone"/>, <see cref="Measured.Windows"/> or <see cref="Measured.Android"/>.</param>
     /// <param name="post">Runs something on the UI thread.</param>
     /// <param name="audioId">The id of the audio that plays for a track (a stand-in's, a download's); null: nothing to share.</param>
     /// <param name="ownBeats">What this PC measured itself, by the audio's id.</param>
-    public MeasurementSharing(SharedRecordStore store, string device, Action<Action> post, Func<Track, string?> audioId, Func<string, FlowInfo?> ownBeats)
+    /// <param name="givesBeats">Whether this device's beats go to the others. Not Android's: the iPhone learns one offset for
+    /// all that isn't its own (the PC's), and another decoder's would be mixed in with it.</param>
+    public MeasurementSharing(SharedRecordStore store, string device, Action<Action> post, Func<Track, string?> audioId, Func<string, FlowInfo?> ownBeats,
+        bool givesBeats = true)
     {
+        _givesBeats = givesBeats;
         (_device, _post, _audioId, _ownBeats) = (device, post, audioId, ownBeats);
         _beats = store.Get(Beats);
         _silences = store.Get(Silences);
@@ -236,7 +241,7 @@ public sealed class MeasurementSharing
         {
             if (_ready.TryGetValue(id, out var known)) return known;
             if (_allBeats.GetValueOrDefault(id) is not { } record) return null;
-            return _ready[id] = record.By == _device ? record.Info : record.InTimeOf(_offsets.GetValueOrDefault(Service(id)))?.Info;
+            return _ready[id] = record.By == _device ? record.Info : record.InTimeOf(_offsets.GetValueOrDefault(Pair(id, record)))?.Info;
         }
     }
 
@@ -271,7 +276,7 @@ public sealed class MeasurementSharing
                     lock (_lock)
                         if (Compare(id, record, beats)) _ready.Clear();
                 }
-                else _beats.Set(id, BeatsRecord.Of(beats, _device));
+                else if (_givesBeats) _beats.Set(id, BeatsRecord.Of(beats, _device));
             }
             if (silence is not null)
             {
@@ -282,13 +287,14 @@ public sealed class MeasurementSharing
         });
     }
 
-    private static string Service(string id) => id[..Math.Max(0, id.IndexOf(':', StringComparison.Ordinal))];
+    /// <summary>The service and who measured: each app's decoder starts a song at its own place.</summary>
+    private static string Pair(string id, BeatsRecord record) => id[..Math.Max(0, id.IndexOf(':', StringComparison.Ordinal))] + "/" + record.By;
 
     /// <summary>Another pair to learn the offset from. True when it moved.</summary>
     private bool Compare(string id, BeatsRecord record, FlowInfo? own)
     {
         if (own is null || record.By == _device || record.V != Measured.BeatsVersion) return false;
-        var service = Service(id);
+        var service = Pair(id, record);
         if (!_pairs.TryGetValue(service, out var pairs)) _pairs[service] = pairs = new(StringComparer.Ordinal);
         // Enough to know: the rest would say the same.
         if (pairs.Count >= 60 && !pairs.ContainsKey(id)) return false;

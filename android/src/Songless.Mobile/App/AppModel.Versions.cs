@@ -39,7 +39,8 @@ public sealed partial class AppModel
     /// <summary>Puts <paramref name="version"/> where <paramref name="song"/> is in a Songless playlist, with Undo.</summary>
     public void ReplaceInMix(Track song, Track version, Guid id)
     {
-        if (Mixes.Get(id) is not { } mix) return;
+        // A smart playlist picks its songs itself.
+        if (Mixes.Get(id) is not { } mix || !TakesSongs(id)) return;
         var at = mix.Tracks.ToList().FindIndex(t => t.Id == song.Id);
         if (at < 0) { Show(L.F("“%@” is no longer in %@", song.DisplayTitle, mix.Title), "music.note.list"); return; }
         if (mix.Tracks.Any(t => t.Id == version.Id)) { Show(L.F("Already in %@", mix.Title), "checkmark.circle"); return; }

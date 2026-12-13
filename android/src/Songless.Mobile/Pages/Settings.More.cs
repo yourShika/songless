@@ -217,7 +217,7 @@ public sealed partial class SettingsSheet
     {
         for (var i = 0; i < SonglessCommand.Help.Count; i++)
             Section(into, L.T(LinkTitles[i]), i == SonglessCommand.Help.Count - 1 ? L.T("Tap a link to copy it. Automation apps, widgets and NFC tags can open such a link. Hold down the Songless icon on the Home screen for the shortcuts that are there already.") : null,
-                [.. SonglessCommand.Help[i].Where(h => Model.Runs(h.Link)).Select(h => LinkRow(h.Link, Ui.Text(L.T(h.What), lines: 3)))]);
+                [.. SonglessCommand.Help[i].Select(h => LinkRow(h.Link, Ui.Text(L.T(h.What), lines: 3)))]);
         Section(into, L.T("Recipes"), L.T("For an app that runs automations, such as the phone maker's own routines, MacroDroid or Tasker. The link opens Songless, so the phone has to be unlocked."),
             [.. Recipes.Select(r => LinkRow(r.Link, Ui.Text(L.T(r.Title)), Ui.Text(L.T(r.Steps), Style.Subheadline, Look.Secondary, lines: 6), r.Symbol))]);
     }

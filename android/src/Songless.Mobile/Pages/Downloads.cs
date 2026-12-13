@@ -66,7 +66,7 @@ public sealed class DownloadsPage : Page
             : Parts.Unavailable(L.T("No Downloads"), "arrow.down.circle.fill", L.T("Choose Download in a song's menu to save it on this phone. Downloaded songs play without a connection."), Green).Pad(36, 40, 36, 28));
     }
 
-    private static PlaybackContext Context => new(PlaybackContextKind.Library, L.T("Downloads")) { Id = "downloads" };
+    internal static PlaybackContext Context => new(PlaybackContextKind.Library, L.T("Downloads")) { Id = "downloads" };
 
     private void Play(int? at = null, bool? shuffled = null) => Model.Play([.. _songs.Select(s => s.Track)], Context, at, shuffled);
 
@@ -85,6 +85,7 @@ public sealed class DownloadsPage : Page
         {
             DownloadCenter.Size(song.Bytes),
             song.Source is { } source ? L.T(source.Provider == ProviderId.SoundCloud ? "Downloaded from SoundCloud" : "Downloaded from YouTube Music") : null,
+            DownloadCenter.FromDevice(song.FromDevice),
             Center.Smart.IsSmart(song.Track) ? L.T("Smart Download") : null,
             Center.IsDownloaded(song.Track) ? null : L.T("Damaged"),
         }.OfType<string>());
@@ -173,8 +174,9 @@ public sealed class DownloadsPage : Page
             void Show()
             {
                 var loads = Center.StatusOf(track, out var progress) == DownloadCenter.Status.Downloading;
-                (bar.IsVisible, words.IsVisible, bar.Value) = (loads, !loads, progress);
-                if (!loads) words.Text = Center.IsPaused ? L.T("Paused") : Model.IsOffline ? L.T("Waiting for the internet connection")
+                var from = loads ? Center.ComesFrom(track) : null;
+                (bar.IsVisible, words.IsVisible, bar.Value) = (loads, !loads || from is not null, progress);
+                words.Text = from is not null ? from : Center.IsPaused ? L.T("Paused") : Model.IsOffline ? L.T("Waiting for the internet connection")
                     : Center.PausedUntil is { } until ? L.F("YouTube asked for a break: downloads go on at %@", until.ToLocalTime().ToString("t", L.Culture))
                     : L.T(Center.WaitsForWifi(track) ? "Waiting for Wi-Fi" : "Waiting");
             }
