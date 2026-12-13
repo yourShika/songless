@@ -14,6 +14,7 @@ string? Option(string name) => Array.IndexOf(args, name) is >= 0 and var i && i 
 var size = (Option("--size") ?? "412x915").Split('x').Select(double.Parse).ToArray();
 var only = args.Skip(1).Where(a => !a.StartsWith('-') && a != Option("--lang") && a != Option("--size")).ToHashSet();
 Directory.CreateDirectory(folder);
+Platform.Current = new ShotPlatform(folder);
 
 Log.Sink = text => Console.Error.WriteLine(text);
 SonglessApp.Demo = true;
@@ -43,6 +44,11 @@ void Wait(double seconds)
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Thread.Sleep(8);
     }
+}
+void Tap(double x, double y)
+{
+    window.MouseDown(new Point(x, y), Avalonia.Input.MouseButton.Left);
+    window.MouseUp(new Point(x, y), Avalonia.Input.MouseButton.Left);
 }
 T Get<T>(Task<T> task) { await_(task); return task.Result; }
 void await_(Task task) { while (!task.IsCompleted) Wait(0.02); task.GetAwaiter().GetResult(); }
@@ -110,6 +116,14 @@ Take("home-playing", 1, () => { });
 Take("home-scrolled", 1.2, () => { shell.Stack.Top.ScrollBy(700); shell.Bar.Fold(true); });
 shell.Stack.Top.ScrollBy(-5000);
 shell.Bar.Fold(false);
+Take("home-suggestions", 0.8, () => shell.Stack.Top.ScrollBy(420));
+shell.Stack.Top.ScrollBy(-5000);
+Take("your-mix", 1.8, () => model.Open(new YourMixPage()));
+shell.Stack.Pop(); Wait(0.8);
+Take("finds", 1.5, () => model.Open(new FindsPage()));
+shell.Stack.Pop(); Wait(0.8);
+Take("release-radar", 1.5, () => model.Open(new ReleaseRadarPage()));
+shell.Stack.Pop(); Wait(0.8);
 Take("menu", 0.8, () => Songless.Mobile.Views.Menus.Show(shell.Bar, MediaItem.Of(songs.Tracks[0])));
 shell.CloseOverlays(); Wait(0.4);
 Take("new", 1.5, () => model.Open(new NewPage()));
@@ -122,8 +136,27 @@ shell.Stack.Pop(); Wait(0.8);
 Take("mix", 1.8, () => model.Open(new MixPage(model.Mixes.Sorted[0].Id)));
 shell.Stack.Pop(); Wait(0.8);
 ListShots.Run(Take, Wait, model, shell);
-Take("stats", 1.5, () => model.Open(new StatsPage()));
+Take("stats", 2, () => model.Open(new StatsPage()));
+Take("stats-more", 1, () => shell.Stack.Top.ScrollBy(900));
+Take("stats-end", 1, () => shell.Stack.Top.ScrollBy(5000));
 shell.Stack.Pop(); Wait(0.8);
+void Recap(OpenMusic.Core.Library.RecapSpan span, string name, params OpenMusic.Core.Library.RecapPage[] pages)
+{
+    if (only.Count > 0 && !only.Any(o => o.StartsWith(name))) return;
+    var story = new RecapView(span);
+    shell.Present(story);
+    Wait(0.8);
+    foreach (var page in pages.Where(p => story.Pages.Contains(p))) Take($"{name}-{page.ToString().ToLowerInvariant()}", 3, () => story.GoTo(page));
+    shell.CloseOverlays(); Wait(0.4);
+}
+Recap(OpenMusic.Core.Library.RecapSpan.Last(OpenMusic.Core.Library.RecapKind.Year, DateTimeOffset.Now).Moved(1), "recap-year", Enum.GetValues<OpenMusic.Core.Library.RecapPage>());
+Recap(OpenMusic.Core.Library.RecapSpan.Last(OpenMusic.Core.Library.RecapKind.Month, DateTimeOffset.Now), "recap-month", OpenMusic.Core.Library.RecapPage.Intro, OpenMusic.Core.Library.RecapPage.Days);
+Recap(OpenMusic.Core.Library.RecapSpan.Last(OpenMusic.Core.Library.RecapKind.Week, DateTimeOffset.Now), "recap-week", OpenMusic.Core.Library.RecapPage.Intro, OpenMusic.Core.Library.RecapPage.Days, OpenMusic.Core.Library.RecapPage.Summary);
+Take("history-import", 1.2, () => model.ShowSheet(SettingsSheet.ForHistoryImport()));
+Take("history-check", 1.5, () => Tap(200, 160));
+Take("history-imported", 2, () => Tap(200, 590));
+Take("recap-shared", 2, () => { var plays = model.PlayLog.Plays; var span = OpenMusic.Core.Library.RecapSpan.Year(DateTime.Now.Year); await_(Songless.Mobile.Design.Picture.ShareAsync(RecapView.Card(span, new OpenMusic.Core.Library.RecapNumbers(span, plays).Stats), 360, "Songless 2026", "Recap")); });
+shell.CloseOverlays(); Wait(0.5);
 Take("history", 1.5, () => model.Tab = AppTab.History);
 Take("search", 1.5, () => model.Tab = AppTab.Search);
 Take("results", 2, () => ((SearchPage)shell.Stack.Top).Submit("love"));
@@ -134,9 +167,25 @@ DownloadShots(songs);
 Take("settings", 1.2, () => model.ShowSheet(new SettingsSheet()));
 shell.CloseOverlays(); Wait(0.5);
 SoundShots.Take(model, shell, Take, Wait);
+Take("settings-suggestions", 1.2, () => { model.Suggestions.Block(songs.Tracks[1]); model.Suggestions.BlockArtist("Nova Lane"); model.ShowSheet(new SettingsSheet().To("suggestions")); });
+shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 Take("lyrics", 2.2, () => { shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); model.Player.Seek(40); });
 Take("queue", 1.2, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Queue));
 HubShots.Run(model, shell, songs.Tracks, Take, Wait);
 try { Directory.Delete(data, true); } catch (IOException) { }
 Environment.Exit(0);
+
+/// <summary>Picks a made-up listening history, and leaves what is shared next to the screenshots.</summary>
+internal sealed class ShotPlatform(string folder) : Platform
+{
+    public override Task<IReadOnlyList<string>> PickFileAsync(bool several, params string[] types)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "songless-shots-history.json");
+        var plays = Enumerable.Range(0, 400).Select(i => $$"""{"ts":"2024-{{i % 12 + 1:00}}-{{i % 27 + 1:00}}T{{i % 24:00}}:10:00Z","ms_played":{{(i % 9 == 0 ? 9000 : 190000)}},"master_metadata_track_name":"Paper Lanterns {{i % 30}}","master_metadata_album_artist_name":"Nova Lane","master_metadata_album_album_name":"Made Up","spotify_track_uri":null}""");
+        File.WriteAllText(path, $"[{string.Join(',', plays)}]");
+        return Task.FromResult<IReadOnlyList<string>>([path]);
+    }
+
+    public override void ShareFile(string path, string title, string type) => File.Copy(path, Path.Combine(folder, "shared-" + Path.GetFileName(path)), overwrite: true);
+}

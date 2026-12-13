@@ -63,7 +63,7 @@ public sealed partial class SettingsSheet : Panel, IPages
     {
         var (title, fill) = _pages[^1];
         _bar.Children.Clear();
-        _bar.Children.Add(Ui.Text(_pages.Count == 1 ? L.T(_root) : title, Style.Headline).Center());
+        _bar.Children.Add(Ui.Text(_pages.Count == 1 && !_alone ? L.T(_root) : title, Style.Headline).Center());
         if (_pages.Count > 1) _bar.Children.Add(Glassy.Circle("chevron.left", Back, L.T("Back")).At(HorizontalAlignment.Left));
         else
             _bar.Children.Add(new Press
@@ -134,7 +134,8 @@ public sealed partial class SettingsSheet : Panel, IPages
             Tile(L.T("Transitions"), "arrow.triangle.merge", Look.Tint("purple"), TransitionsNow(), () => Open(L.T("Transitions"), Transitions)),
             Tile(L.T("Equalizer"), "slider.vertical.3", Look.Tint("indigo"), EqualizerNow(), () => Open(L.T("Equalizer"), EqualizerPage)),
             Tile(L.T("Now Playing"), "play.rectangle.fill", Look.Tint("pink"), null, () => Open(L.T("Now Playing"), NowPlaying)),
-            Tile(L.T("Downloads"), "arrow.down.circle.fill", Look.Tint("green"), Center.Store.Count > 0 ? DownloadCenter.Size(Center.Store.TotalBytes) : null, () => Open(L.T("Downloads"), DownloadSettings)));
+            Tile(L.T("Downloads"), "arrow.down.circle.fill", Look.Tint("green"), Center.Store.Count > 0 ? DownloadCenter.Size(Center.Store.TotalBytes) : null, () => Open(L.T("Downloads"), DownloadSettings)),
+            Tile(L.T("Suggestions"), "wand.and.sparkles", Look.Tint("teal"), null, () => Open(L.T("Suggestions"), Suggested)));
         Section(into, null, L.T("While it's on, songs you play don't go to History or Stats."),
             Switch(L.T("Private Session"), Model.Private.IsOn, on => { if (on) Model.Private.Start(OpenMusic.Core.Library.PrivateSession.Length.UntilOff); else Model.Private.Stop(); }));
         Section(into, null, null,

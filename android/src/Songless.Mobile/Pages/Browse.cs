@@ -182,6 +182,7 @@ public sealed partial class HomePage : Page
 
     protected override void Build()
     {
+        Body.Children.Add(new HomeTop());
         Body.Children.Add(Parts.Loading(() => Model.CachedAsync("home", () => Model.ShelvesAsync(ProviderCapabilities.Home)), shelves => shelves.Count == 0
             ? Parts.Unavailable(L.T("Nothing Here Yet"), "music.note.house", L.T("Play some music and Home fills up with picks for you."))
             : Shelves.Stacked(shelves).Pad(0, 10, 0, 0), Model.Cached<IReadOnlyList<(ProviderId, Shelf)>>("home")));

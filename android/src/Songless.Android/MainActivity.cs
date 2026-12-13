@@ -40,7 +40,7 @@ public sealed class SonglessApplication(IntPtr handle, JniHandleOwnership owners
         | ConfigChanges.Density | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.FontScale | ConfigChanges.Locale | ConfigChanges.LayoutDirection)]
 [IntentFilter([Intent.ActionSend], Categories = [Intent.CategoryDefault], DataMimeType = "text/plain", Label = "Songless")]
 [IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataSchemes = ["songless", "openmusic"], DataHost = "pair", Label = "Songless")]
-public sealed class MainActivity : AvaloniaMainActivity
+public sealed partial class MainActivity : AvaloniaMainActivity
 {
     public static MainActivity? Current { get; private set; }
 
@@ -73,13 +73,16 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         base.OnStart();
         Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Hub.SetVisible(true));
+        IsOnScreen = true;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Updates.Opened(), Avalonia.Threading.DispatcherPriority.Background);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.CameBack(), Avalonia.Threading.DispatcherPriority.Background);
     }
 
     protected override void OnStop()
     {
         base.OnStop();
         AppModel.Current?.Hub.SetVisible(false);
+        IsOnScreen = false;
         AppModel.Current?.Flush();
     }
 
@@ -94,6 +97,12 @@ public sealed class MainActivity : AvaloniaMainActivity
         {
             intent.SetAction(null);
             Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Hub.Open(pairing), Avalonia.Threading.DispatcherPriority.Background);
+            return;
+        }
+        if (intent?.GetStringExtra(Opens) is { } opens)
+        {
+            intent.RemoveExtra(Opens);
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.OpenFrom(opens), Avalonia.Threading.DispatcherPriority.Background);
             return;
         }
         if (intent?.Action != Intent.ActionSend || intent.GetStringExtra(Intent.ExtraText) is not { } text) return;

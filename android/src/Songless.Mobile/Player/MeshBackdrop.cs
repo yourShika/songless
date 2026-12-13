@@ -37,7 +37,7 @@ public sealed class MeshBackdrop : Control
         _motion.Ease(1, 0.9);
     }
 
-    private static SKImage Paint(ArtworkPalette palette)
+    internal static SKImage Paint(ArtworkPalette palette)
     {
         const int wide = 45, tall = 90;
         using var picture = new SKBitmap(new SKImageInfo(wide, tall, SKColorType.Rgba8888, SKAlphaType.Opaque));

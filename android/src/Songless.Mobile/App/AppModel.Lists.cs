@@ -112,6 +112,7 @@ public sealed partial class AppModel
         if (tracks.Count == 0 || Mixes.Get(id) is not { } mix) return;
         LastPlaylist = "mix:" + id;
         var added = Mixes.Add(Chosen(tracks), id);
+        Suggestions.Added(tracks);
         if (added == 0) Show(L.F(tracks.Count == 1 ? "Already in %@" : "Already all in %@", mix.Title), "checkmark.circle");
         else Show(added == 1 ? L.F("Added to %@", mix.Title) : L.F("Added %lld songs to %@", added, mix.Title), "text.badge.plus");
     }
@@ -143,6 +144,7 @@ public sealed partial class AppModel
         try
         {
             await provider.AddAsync(Chosen(tracks), playlist.ProviderID);
+            Suggestions.Added(tracks);
             LastPlaylist = "service:" + playlist.Id;
             Forget("playlist:" + playlist.Id);
             Show(tracks.Count == 1 ? L.F("Added to %@", playlist.Title) : L.F("Added %lld songs to %@", tracks.Count, playlist.Title), "text.badge.plus");

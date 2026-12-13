@@ -219,6 +219,7 @@ public sealed partial class AppModel
         {
             await ProviderOfLike(track)!.SetLikedAsync(Original(track), liked);
             if (liked) Downloads.Liked(Original(track));
+            if (liked) Suggestions.Added([track]);
             Forget("library:");
             _ = Smart.Liked.NoteAsync(SmartLibrary.Chosen(track), liked);
         }
@@ -254,6 +255,7 @@ public sealed partial class AppModel
     public void CreateMix(string title, IReadOnlyList<Track> tracks)
     {
         var mix = Mixes.Create(title, tracks);
+        Suggestions.Added(tracks);
         Show(L.F("Saved as %@", mix.Title), "text.badge.plus");
     }
 
@@ -363,6 +365,8 @@ public sealed partial class AppModel
             }
         }
         PlayLog.MergeRemote(plays.OrderBy(p => p.At));
+        SeedDiscover(own, other);
+        Player.MergeHistory(plays.OrderByDescending(p => p.At).Take(60).Select(DemoPlayed));
         Player.MergeHistory(plays.OrderByDescending(p => p.At).Take(60).Select(p => new PlayedTrack(p.Track, p.At)));
         SeedLists(mixed);
     }
