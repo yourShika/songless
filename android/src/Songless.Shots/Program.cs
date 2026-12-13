@@ -133,6 +133,21 @@ Take("settings-lyrics", 1.2, () => { model.Settings.LyricsStyle = "glow"; model.
 model.Settings.LyricsStyle = "classic";
 shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
+Songless.Mobile.Onboarding.FirstRunView.SetUpHub = () => { };
+var intro = new Songless.Mobile.Onboarding.FirstRunView(model);
+Take("first-run", 1, () => shell.Present(intro));
+Take("first-run-music", 1, () => Tap(200, 850));
+Take("first-run-spotify", 1.2, () => model.ShowSheet(SettingsSheet.ForAccount(ProviderId.Spotify)));
+if (shell.Back()) Wait(0.6);
+Take("first-run-devices", 1, intro.Next);
+Take("first-run-new", 1, () =>
+{
+    foreach (var service in model.Providers) _ = service.TrySignOutAsync();
+    shell.Back();
+});
+Take("first-run-free", 1, () => Tap(290, 478));
+intro.Dismiss(); Wait(0.6);
+foreach (var service in model.Providers.OfType<OpenMusic.Core.Mock.MockProvider>().Where(p => p.Id != ProviderId.SoundCloud)) service.SignIn();
 Take("versions", 1.8, () => { shell.NowPlaying.Show(false); model.Open(new VersionsPage(model.Player.Current!, model.Mixes.Sorted[0].Id)); });
 Take("versions-menu", 0.8, () => Tap(350, 70));
 shell.CloseOverlays(); shell.Stack.Pop(); Wait(0.8);

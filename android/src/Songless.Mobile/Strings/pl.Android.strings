@@ -67,3 +67,5 @@
 "To translate from %@ into %@, your phone needs to download these languages once." = "Aby tłumaczyć (%@ → %@), telefon musi raz pobrać te języki.";
 "When your phone has the languages, the lyrics can be translated." = "Gdy telefon będzie mieć te języki, tekst można przetłumaczyć.";
 "Your phone can't translate from %@ into %@." = "Telefon nie potrafi tego przetłumaczyć (%@ → %@).";
+"With a Songless Hub, this phone and your computer see what the other plays, control it, and move playback between them." = "Dzięki Songless Hub ten telefon i Twój komputer widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.";
+"Optional. Needs a free Client ID of your own; the songs play from YouTube Music." = "Opcjonalnie. Wymaga własnego bezpłatnego Client ID; utwory są odtwarzane z YouTube Music.";
