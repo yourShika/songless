@@ -60,6 +60,18 @@ static class ListShots
         Close();
         take("mix-details", 1.2, () => model.ShowSheet(new MixDetailsSheet(Named("Late Night Drive"))));
         Close();
+        // Songs as another list would name them: a live take, another length, one nobody has.
+        var songs = Named("Late Night Drive").Tracks;
+        var other = model.Mixes.Create("Summer 2019", [songs[0], songs[1] with { ProviderID = "cut", Duration = songs[1].Duration - 21 }, songs[2] with { ProviderID = "live", Title = songs[2].Title + " (Live)", Duration = songs[2].Duration + 48 },
+            songs[3] with { ProviderID = "long", Title = songs[3].Title, Duration = songs[3].Duration + 95 },
+            songs[4] with { ProviderID = "gone", Title = "A Song Nobody Has", Artists = [new ArtistRef(null, "Unknown")] }, songs[5]]);
+        ConvertSheet? convert = null;
+        take("convert-target", 1.4, () => model.ShowSheet(convert = new ConvertSheet(ConvertSource.Of(other))));
+        take("convert-review", 4, () => convert!.Work.Start(ProviderId.Spotify));
+        take("convert-matched", 1, () => convert!.ShowMatched());
+        take("convert-unsure", 1, () => convert!.ScrollBy(700));
+        take("convert-search", 2, () => convert!.Search(^1));
+        Close();
         take("recently-deleted", 1.2, () => model.Open(new RecentlyDeletedPage()));
         Back();
     }

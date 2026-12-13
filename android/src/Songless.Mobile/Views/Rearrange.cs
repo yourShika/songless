@@ -54,7 +54,9 @@ public sealed class DragList : Panel
         Children.Add(_ghost);
         if (_slots.TryGetValue(at, out var slot)) slot.Opacity = 0;
         Haptics.Impact();
-        // The list keeps the finger: the row under it may scroll out of what is drawn.
+        // The list keeps the finger: the row under it may scroll out of what is drawn. The page around it must not take it
+        // for a scroll.
+        e.PreventGestureRecognition();
         e.Pointer.Capture(this);
         e.Handled = true;
         Follow();

@@ -16,6 +16,7 @@ public sealed partial class AppModel
 
     private void OpenLists(string? directory)
     {
+        _data = directory;
         OpenFolders();
         Smart = new SmartPlaylists(this, directory);
         Links = new PlaylistLinks(this, directory);

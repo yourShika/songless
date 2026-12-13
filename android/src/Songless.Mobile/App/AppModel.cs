@@ -51,7 +51,7 @@ public sealed partial class AppModel
         Settings = MobileSettings.Load(demo ? null : Path.Combine(data, "settings.json"));
         L.Apply(Settings.Language);
         TitleNoise.Enabled = Settings.CleanTitles;
-        var streams = new Streams();
+        var streams = _streams;
         if (demo)
         {
             Engine = platform.MakeEngine(streams);

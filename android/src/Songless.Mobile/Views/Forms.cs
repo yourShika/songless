@@ -252,6 +252,46 @@ public static class Forms
         }, Checked: same.Equals(a.Value, picked)))]);
     }
 
+    /// <summary>A few choices side by side (a segmented picker).</summary>
+    public static Control Segments<T>(IReadOnlyList<(T Value, string Text)> all, T picked, Action<T> pick)
+    {
+        var row = new Grid();
+        var marks = new List<(Border Back, TextBlock Text)>();
+        void Show()
+        {
+            for (var i = 0; i < all.Count; i++)
+            {
+                var on = EqualityComparer<T>.Default.Equals(all[i].Value, picked);
+                marks[i].Back.Background = !on ? Brushes.Transparent : Look.IsDark ? Look.Solid(Color.Parse("#636366")) : Brushes.White;
+                marks[i].Text.FontWeight = on ? FontWeight.SemiBold : FontWeight.Medium;
+            }
+        }
+        for (var i = 0; i < all.Count; i++)
+        {
+            var (value, text) = all[i];
+            var word = Ui.Text(text, Style.Footnote).Center();
+            var back = new Border { CornerRadius = new CornerRadius(15), Margin = new Thickness(2), Padding = new Thickness(6, 0), Child = word };
+            marks.Add((back, word));
+            var press = new Press
+            {
+                Shrink = 1, Dim = 0.7, Child = back,
+                OnTap = () =>
+                {
+                    if (EqualityComparer<T>.Default.Equals(value, picked)) return;
+                    picked = value;
+                    Haptics.Selection();
+                    Show();
+                    pick(value);
+                },
+            }.Named(text);
+            row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            Grid.SetColumn(press, i);
+            row.Children.Add(press);
+        }
+        Show();
+        return new Border { Background = Look.Fill, CornerRadius = new CornerRadius(17), Height = 34, Child = row };
+    }
+
     /// <summary>A line to type in.</summary>
     public static Field Line(string placeholder, string? text, Action<string> changed, bool isName = false)
     {

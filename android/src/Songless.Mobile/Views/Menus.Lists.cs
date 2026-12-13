@@ -68,6 +68,7 @@ public static partial class Menus
     private static IEnumerable<MenuLine> SendLines(Mix mix)
     {
         if (mix.Tracks.Count == 0) yield break;
+        yield return new(L.T("Copy to Another Service…"), "arrow.triangle.2.circlepath", () => Model.Convert(ConvertSource.Of(mix)));
         yield return new(L.T("Share…"), "square.and.arrow.up", () => Platform.Current.Share(MixSharing.ShareText(mix), mix.Title));
     }
 
@@ -95,6 +96,7 @@ public static partial class Menus
     /// <summary>What the menu of a service's playlist or album offers for Library and Songless playlists.</summary>
     private static IEnumerable<MenuLine> ListLines(MediaItem item)
     {
+        if (item is MediaItem.AlbumItem or MediaItem.PlaylistItem) yield return new(L.T("Copy to Another Service…"), "arrow.triangle.2.circlepath", () => Model.Convert(ConvertSource.Of(item)));
         if (ListedPlaylist.Of(item) is not { } listed) yield break;
         foreach (var line in PlaceLines(listed)) yield return line;
         if (item is MediaItem.PlaylistItem { Playlist: var playlist }) yield return new(L.T("Keep Linked…"), "link", () => Model.ShowSheet(new LinkSheet(playlist)));
