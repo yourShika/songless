@@ -1,7 +1,7 @@
 # Changelog
 
 Versions are `x.xx.xx`: major . features . fixes. A new feature or function raises the middle number and
-sets the fixes back to 00; a fix raises the last one. The iPhone and the Windows app count on their own.
+sets the fixes back to 00; a fix raises the last one. Each app counts on its own.
 Versions before 2026-12-11 were filled in from the git history; "released as" gives the number a release
 had under the old numbering. Written by `scripts/version.py` from `docs/versions.json`.
 
@@ -559,3 +559,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 - **0.03.00** · 2026-12-10 · New: Windows: Settings pages, crossfade engine, languages, Overtone (6d66802)
 - **0.02.00** · 2026-12-10 · New: Windows: Songless look, local playlists and history (bedf4d9)
 - **0.01.00** · 2026-12-10 · New: Windows: rebrand to Songless (name, icon, sea-green accent, brand colors) (b6731ff)
+
+## Songless for Android
+
+- **1.00.00** · 2026-12-13 · Major: The first version: the iPhone app's screens on Android, with playback, lyrics, queue, library and updates from GitHub

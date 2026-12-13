@@ -5,7 +5,7 @@
 <h1 align="center">Songless</h1>
 
 <p align="center">
-  YouTube Music, Spotify and SoundCloud in one player, for iPhone and Windows.<br>
+  YouTube Music, Spotify and SoundCloud in one player, for iPhone, Windows and Android.<br>
   Your playlists across all of them. No account of ours, no server of ours.
 </p>
 
@@ -18,6 +18,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0B1319"></a>
   <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-3F6B6F">
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-3F6B6F">
+  <img alt="Android 9 and newer" src="https://img.shields.io/badge/Android-9%2B-3F6B6F">
 </p>
 
 ---
@@ -104,6 +105,9 @@ Both apps can do what is listed here, unless it says otherwise.
 - **Stream Deck and OBS:** buttons, an overlay and text files for your stream ([how](docs/local-api.md)).
 - Start with Windows, and pause or hand over the music when you lock the PC.
 
+**On Android** Songless is new and does less so far: it has the iPhone's player, lyrics, queue, search and library, but no
+downloads, hub, equalizer or backup yet ([what is missing](android/README.md#what-it-cant-do-yet)).
+
 **Also:** a weekly backup into a folder you choose, and the song you play as your Discord status. Both are off until you
 turn them on. In English, German and Polish.
 
@@ -113,13 +117,13 @@ There is no Songless account, no Songless server and no telemetry. Songless talk
 
 - the services you use (YouTube Music, Spotify, SoundCloud), also for Your Mix, Release Radar and linked playlists, and
   LRCLIB for lyrics;
-- GitHub, to see whether there is a newer version (you can turn that off on Windows);
+- GitHub, to see whether there is a newer version (you can turn that off on Windows and Android);
 - Apple, when you turn on Translate Lyrics and the iPhone has to download a language;
 - Discord, only after you turn the status on.
 
 Playlists, history, stats, downloads and settings live on your device. **Settings › Backup** saves them (without the
-downloads) as one file that both apps read ([docs/backup.md](docs/backup.md)). Sign-ins stay in the iPhone's Keychain or
-sealed by Windows, and are never part of a backup. What is asked when, and how to turn it off:
+downloads) as one file that both apps read ([docs/backup.md](docs/backup.md)). Sign-ins stay in the iPhone's Keychain, or
+sealed by Windows or Android, and are never part of a backup. What is asked when, and how to turn it off:
 [docs/privacy.md](docs/privacy.md).
 
 Want your iPhone and PC to see and control each other? Pair them with your **own** Songless Hub, a small relay that runs
@@ -150,9 +154,17 @@ Take the newest `Songless-<version>-x64.msi` from [Releases](https://github.com/
 `windows-v…`) and open it. It installs for your user, without admin rights. The installer isn't signed, so SmartScreen
 asks first: **More info › Run anyway**. After that Songless updates itself (Settings › About Songless).
 
+### Android
+
+Needs Android 9 or newer on a 64-bit phone.
+
+Take the newest `Songless-<version>-arm64.apk` from [Releases](https://github.com/yourShika/songless/releases) (tags
+`android-v…`) and open it on the phone. Android asks once whether your browser or file app may install apps. After that
+Songless offers its updates itself (Settings › About Songless).
+
 ### Good to know
 
-- YouTube Music and SoundCloud work without an account. **Spotify** needs Premium and, on Windows, a Client ID of your own
+- YouTube Music and SoundCloud work without an account. **Spotify** needs Premium and, on Windows and Android, a Client ID of your own
   that you make once on Spotify's website. The iPhone works without one, and better with one:
   [docs/spotify.md](docs/spotify.md).
 - Something doesn't work? [docs/troubleshooting.md](docs/troubleshooting.md).
@@ -165,6 +177,7 @@ asks first: **More info › Run anyway**. After that Songless updates itself (Se
 | iPhone, on a Mac | `xcodegen generate --spec iOS/project.yml`, then open `iOS/OpenMusic.xcodeproj` ([iOS/README.md](iOS/README.md)) |
 | iPhone, on Linux | `scripts/server-ios.sh release` makes the unsigned `build/Songless.ipa` with [xtool](https://github.com/xtool-org/xtool) ([how](docs/maintainers.md#the-iphone-app-on-linux)) |
 | Windows | `powershell -File windows\scripts\build-msi.ps1` makes the MSI; a plain build needs only the .NET 10 SDK ([windows/README.md](windows/README.md)) |
+| Android | `dotnet build -c Release` in `android/src/Songless.Android` makes the APK ([android/README.md](android/README.md)) |
 | Songless Hub | `dotnet run --project hub/src/Songless.Hub.Server` ([hub/README.md](hub/README.md)) |
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the repository map, the tests and the rules; [docs/](docs/README.md) the rest.

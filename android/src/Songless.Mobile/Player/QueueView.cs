@@ -1,0 +1,182 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using OpenMusic.Core;
+
+namespace Songless.Mobile.PlayerViews;
+
+/// <summary>The queue (QueueView.swift): shuffle, repeat and autoplay on top, what was played folded away, then what comes
+/// next: a tap jumps there, the handle moves a song, a swipe to the left takes it out.</summary>
+public sealed class QueueView : Panel
+{
+    private const double RowHeight = 58;
+
+    private readonly AppModel _model;
+    private readonly PlayerController _player;
+    private readonly Stack _column = new() { Margin = new Thickness(0, 12, 0, 28) };
+    private readonly ScrollViewer _scroll;
+    private readonly Panel _toggles = new();
+    private bool _before, _moving;
+
+    public QueueView(AppModel model)
+    {
+        (_model, _player) = (model, model.Player);
+        _scroll = new ScrollViewer
+        {
+            Content = _column, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            OpacityMask = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                GradientStops = { new(Colors.Transparent, 0), new(Colors.Black, 0.035), new(Colors.Black, 0.93), new(Colors.Transparent, 1) },
+            },
+        };
+        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { _toggles, _scroll } };
+        Grid.SetRow(_scroll, 1);
+        Children.Add(grid);
+        this.OnPlayer(Toggles, nameof(PlayerController.Shuffle), nameof(PlayerController.RepeatMode), nameof(PlayerController.Autoplay));
+        this.OnPlayer(() => { if (!_moving) Write(); }, nameof(PlayerController.Queue), nameof(PlayerController.CurrentIndex), nameof(PlayerController.Current));
+    }
+
+    private void Toggles()
+    {
+        static Control One(string icon, string name, bool on, Action tapped) => new Press
+        {
+            Shrink = 0.94, OnTap = () => { Haptics.Selection(); tapped(); },
+            Child = Ui.Rounded(Ui.Icon(icon, 20, on ? Brushes.Black : Brushes.White).Center(), on ? Look.White(0.92) : Look.White(0.14), 18).Frame(height: 36),
+        }.Named(name).Grow();
+        _toggles.Children.Clear();
+        _toggles.Children.Add(Ui.Row(10, One("shuffle", L.T("Shuffle"), _player.Shuffle, () => _player.Shuffle = !_player.Shuffle),
+            One(_player.RepeatMode == RepeatMode.One ? "repeat.1" : "repeat", L.T("Repeat"), _player.RepeatMode != RepeatMode.Off,
+                () => _player.RepeatMode = _player.RepeatMode switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off }),
+            One("infinity", L.T("Autoplay"), _player.Autoplay, () => { _player.Autoplay = !_player.Autoplay; _model.Settings.Autoplay = _player.Autoplay; _model.Settings.Save(); })).Pad(24, 6, 24, 4));
+    }
+
+    private void Write()
+    {
+        _column.Children.Clear();
+        var earlier = _player.PreviousEntries;
+        if (earlier.Count > 0)
+        {
+            _column.Children.Add(new RowPress
+            {
+                Height = 44, OnTap = () => { _before = !_before; Write(); },
+                Child = Ui.Row(8, Ui.Text(L.T("Played Before"), Style.Headline, Brushes.White), Ui.Text(earlier.Count.ToString(), Style.Subheadline, Look.White(0.5)).Grow(),
+                    Ui.Icon(_before ? "chevron.down" : "chevron.right", 15, Look.White(0.5))).PadX(24),
+            });
+            if (_before)
+                _column.Children.Add(new Lazy(earlier.Count, i => new RowPress
+                {
+                    OnTap = () => _player.Jump(earlier[i].Uid),
+                    Child = Ui.Row(12, new ArtworkView(earlier[i].Track.Artwork) { CornerRadius = 5, Width = 36, Height = 36 }, Words(earlier[i].Track)).PadX(24).Do(r => r.Opacity = 0.7),
+                }) { Extent = 48 });
+        }
+        var next = _player.UpNext;
+        var context = next.FirstOrDefault()?.Context ?? _player.CurrentContext;
+        var from = next.Count > 0 && next[0].IsAutoplay ? L.T("Autoplay: similar music") : context is { Title.Length: > 0, Kind: not PlaybackContextKind.Autoplay } ? L.F("From %@", context.Title) : null;
+        _column.Children.Add(Ui.Row(8, Ui.Column(1, Ui.Text(L.T("Playing Next"), Style.Headline, Brushes.White), from is null ? null : Ui.Text(from, Style.Subheadline, Look.White(0.6))).Grow(),
+            new Press { Width = 40, Height = 40, Shrink = 0.86, Child = Ui.Icon("ellipsis", 21, Look.White(0.8)).Center() }.Do(p => p.OnTap = () => QueueMenu(p)).Named(L.T("More"))).Pad(24, 10, 14, 8));
+        if (next.Count == 0)
+        {
+            _column.Children.Add(Ui.Text(L.T(_player.Autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next."), Style.Subheadline, Look.White(0.6), lines: 3).Pad(24, 8, 24, 8));
+            return;
+        }
+        _column.Children.Add(new Lazy(next.Count, i => new QueueRow(this, next[i], i, next.Count)) { Extent = RowHeight });
+    }
+
+    private static Control Words(Track track) =>
+        Ui.Column(1, Ui.Text(track.DisplayTitle, Style.Body, Brushes.White), Ui.Text(track.ArtistLine, Style.Subheadline, Look.White(0.6))).Grow();
+
+    private void QueueMenu(Control from) => Menus.Show(from,
+    [
+        new(L.T("Save Queue as Playlist"), "music.note.list", () => Ask.ForText(L.T("New Playlist"), L.T("Playlist Name"), _player.CurrentContext?.Title ?? "", L.T("Create"),
+            name => _model.CreateMix(name, [.. _player.Queue.Where(e => !e.IsAutoplay).Select(e => e.Track)]))),
+        MenuLine.Gap,
+        new(L.T("Clear Queue"), "trash", () =>
+        {
+            if (_player.ClearUpNext(includingAutoplay: true) is { } cleared) _model.Show(L.T("Queue cleared"), "trash", () => _player.RestoreUpNext(cleared));
+        }, Destructive: true),
+    ], dark: true);
+
+    private void Remove(QueueEntry entry, int at)
+    {
+        _player.Remove(entry.Uid);
+        _model.Show(L.F("Removed “%@”", entry.Track.DisplayTitle), "minus.circle", () => _player.InsertAtUpNextOffset([entry.Track], at, entry.Context));
+    }
+
+    /// <summary>One song to come.</summary>
+    private sealed class QueueRow : Panel
+    {
+        private readonly QueueView _queue;
+        private readonly QueueEntry _entry;
+        private readonly int _at, _count;
+        private readonly Motion _side, _lift;
+        private readonly Control _row;
+        private readonly Border _bin;
+        private bool _down, _swiping, _dragging;
+        private Point _start;
+
+        public QueueRow(QueueView queue, QueueEntry entry, int at, int count)
+        {
+            (_queue, _entry, _at, _count) = (queue, entry, at, count);
+            ClipToBounds = false;
+            var handle = new Border { Width = 44, Background = Brushes.Transparent, Child = Ui.Icon("line.3.horizontal", 20, Look.White(0.4)).Center() };
+            _bin = new Border { Background = Look.Solid(Color.Parse("#FF453A")), Child = Ui.Icon("trash", 22, Brushes.White).At(HorizontalAlignment.Right).Pad(0, 0, 28, 0), Opacity = 0 };
+            _row = new RowPress
+            {
+                OnTap = () => queue._player.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true),
+                Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, Words(entry.Track), handle).Pad(24, 0, 12, 0),
+            }.Named(entry.Track.DisplayTitle);
+            Children.Add(_bin);
+            Children.Add(_row);
+            _side = new Motion(this, v =>
+            {
+                _row.RenderTransform = new TranslateTransform(v, 0);
+                _bin.Opacity = Math.Clamp(-v / 60, 0, 1);
+            });
+            _lift = new Motion(this, v => RenderTransform = new TranslateTransform(0, v));
+
+            AddHandler(PointerPressedEvent, (_, e) => { (_down, _swiping, _start) = (true, false, e.GetPosition(_queue)); }, RoutingStrategies.Tunnel);
+            AddHandler(PointerMovedEvent, (_, e) =>
+            {
+                if (!_down || _dragging) return;
+                var d = e.GetPosition(_queue) - _start;
+                if (!_swiping && d.X < -14 && Math.Abs(d.X) > Math.Abs(d.Y) * 1.5) { _swiping = true; e.Pointer.Capture(this); }
+                if (_swiping) { _side.Set(Math.Min(0, d.X)); e.Handled = true; }
+            }, RoutingStrategies.Tunnel);
+            AddHandler(PointerReleasedEvent, (_, _) => Let(), RoutingStrategies.Tunnel, handledEventsToo: true);
+            PointerCaptureLost += (_, _) => Let();
+
+            handle.PointerPressed += (_, e) => { _dragging = _queue._moving = true; _start = e.GetPosition(_queue); ZIndex = 5; (Parent as Control)?.SetValue(ZIndexProperty, 5); Haptics.Impact(); e.Pointer.Capture(handle); e.Handled = true; _row.Opacity = 0.9; };
+            handle.PointerMoved += (_, e) => { if (_dragging) _lift.Set(e.GetPosition(_queue).Y - _start.Y); };
+            handle.PointerReleased += (_, _) => Drop();
+            handle.PointerCaptureLost += (_, _) => Drop();
+        }
+
+        private void Let()
+        {
+            _down = false;
+            if (!_swiping) return;
+            _swiping = false;
+            if (_side.Value < -90) { Haptics.Impact(); _side.Ease(-Bounds.Width, 0.16, () => _queue.Remove(_entry, _at)); }
+            else _side.Spring(0, 0.3, 0.9);
+        }
+
+        private void Drop()
+        {
+            if (!_dragging) return;
+            _dragging = _queue._moving = false;
+            ZIndex = 0;
+            _row.Opacity = 1;
+            var to = Math.Clamp(_at + (int)Math.Round(_lift.Value / RowHeight), 0, _count - 1);
+            _lift.Set(0);
+            // A move names the place before which the song goes, as SwiftUI's lists do.
+            if (to != _at) _queue._player.MoveUpNext([_at], to > _at ? to + 1 : to);
+            _queue.Write();
+        }
+    }
+}

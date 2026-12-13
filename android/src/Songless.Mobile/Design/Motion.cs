@@ -1,0 +1,119 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
+
+namespace Songless.Mobile.Design;
+
+/// <summary>One animated number: iOS's springs (response, damping) and eases, driven by the screen's frames. Changing the
+/// goal on the way keeps the speed, as SwiftUI does. Stands still (and costs nothing) once it has arrived.</summary>
+public sealed class Motion(Visual owner, Action<double> apply)
+{
+    /// <summary>The phone's "remove animations": everything jumps.</summary>
+    public static bool Reduced { get; set; }
+
+    private double _value, _goal, _speed, _response, _damping;
+    private double _from, _seconds;
+    private bool _spring, _running;
+    private TimeSpan? _last, _start;
+    private Action? _done;
+
+    /// <summary>Told of every step too.</summary>
+    public Action? Also { get; set; }
+
+    private void Apply(double value)
+    {
+        apply(value);
+        Also?.Invoke();
+    }
+
+    public double Value => _value;
+    public double Goal => _goal;
+    public bool IsRunning => _running;
+
+    public void Set(double value)
+    {
+        _running = false;
+        _done = null;
+        (_value, _goal, _speed) = (value, value, 0);
+        Apply(value);
+    }
+
+    /// <param name="response">Seconds of one swing.</param>
+    /// <param name="damping">1 settles without overshoot.</param>
+    /// <param name="speed">The finger's speed when it let go, in units a second.</param>
+    public void Spring(double goal, double response = 0.4, double damping = 0.86, double? speed = null, Action? done = null)
+    {
+        _goal = goal;
+        if (speed is { } s) _speed = s;
+        (_response, _damping, _spring, _done) = (response, damping, true, done);
+        Run();
+    }
+
+    /// <summary>Ease in and out.</summary>
+    public void Ease(double goal, double seconds, Action? done = null)
+    {
+        (_from, _goal, _seconds, _spring, _done, _start) = (_value, goal, seconds, false, done, null);
+        _speed = 0;
+        Run();
+    }
+
+    private void Run()
+    {
+        var top = TopLevel.GetTopLevel(owner);
+        if (Reduced || top is null)
+        {
+            var done = _done;
+            Set(_goal);
+            done?.Invoke();
+            return;
+        }
+        if (_running) return;
+        _running = true;
+        _last = null;
+        top.RequestAnimationFrame(Step);
+    }
+
+    private void Step(TimeSpan now)
+    {
+        if (!_running) return;
+        bool arrived;
+        if (_spring)
+        {
+            var dt = Math.Clamp((now - (_last ?? now)).TotalSeconds, 0, 0.05);
+            if (_last is null) dt = 1 / 120.0;
+            var stiffness = Math.Pow(2 * Math.PI / _response, 2);
+            var friction = 4 * Math.PI * _damping / _response;
+            // Small steps: stable for stiff springs on slow frames.
+            for (var left = dt; left > 0; left -= 1 / 240.0)
+            {
+                var step = Math.Min(left, 1 / 240.0);
+                _speed += (-stiffness * (_value - _goal) - friction * _speed) * step;
+                _value += _speed * step;
+            }
+            var scale = Math.Max(1, Math.Abs(_goal - _from));
+            arrived = Math.Abs(_value - _goal) < 0.0008 * scale && Math.Abs(_speed) < 0.01 * scale;
+        }
+        else
+        {
+            _start ??= now;
+            var t = _seconds <= 0 ? 1 : Math.Clamp((now - _start.Value).TotalSeconds / _seconds, 0, 1);
+            _value = _from + (_goal - _from) * (t * t * (3 - 2 * t));
+            arrived = t >= 1;
+        }
+        _last = now;
+        if (arrived)
+        {
+            _running = false;
+            _value = _goal;
+            _speed = 0;
+            Apply(_value);
+            var done = _done;
+            _done = null;
+            done?.Invoke();
+            return;
+        }
+        Apply(_value);
+        if (TopLevel.GetTopLevel(owner) is { } top) top.RequestAnimationFrame(Step);
+        else Set(_goal);
+    }
+}

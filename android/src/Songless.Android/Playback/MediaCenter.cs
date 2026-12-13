@@ -1,0 +1,325 @@
+using Android.App;
+using Android.Content;
+using Android.Content.PM;
+using Android.Graphics;
+using Android.Media;
+using Android.Media.Session;
+using Android.OS;
+using Avalonia.Threading;
+using OpenMusic.Core;
+using Songless.Mobile.App;
+using Songless.Mobile.Design;
+using AndroidPlayback = Android.Media.Session.PlaybackState;
+using AndroidState = Android.Media.Session.PlaybackStateCode;
+using CorePlayback = OpenMusic.Core.PlaybackState;
+using Track = OpenMusic.Core.Track;
+
+namespace Songless.Droid.Playback;
+
+/// <summary>What Android knows of the music: the media session (lock screen, quick settings, headset buttons, watches),
+/// its notification, who may play right now (audio focus), and a service that keeps the app alive while a song plays.</summary>
+public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusChangeListener
+{
+    private const string Channel = "playback", LikeAction = "like";
+    public const int NoticeId = 1;
+
+    private readonly Context _context;
+    private readonly AppModel _model;
+    private readonly PlayerController _player;
+    private readonly MediaSession _session;
+    private readonly AudioManager _audio;
+    private readonly NotificationManager _notices;
+    private readonly AudioFocusRequestClass _focus;
+    private readonly Noisy _noisy;
+    private readonly DispatcherTimer _rest;
+    private Bitmap? _cover;
+    private string? _coverFor;
+    private bool _focused, _resume, _listening;
+    private double _told;
+    private DateTime _toldAt;
+
+    public static MediaCenter? Current { get; private set; }
+
+    public MediaCenter(Context context, AppModel model)
+    {
+        Current = this;
+        (_context, _model, _player) = (context, model, model.Player);
+        _audio = (AudioManager)context.GetSystemService(Context.AudioService)!;
+        _notices = (NotificationManager)context.GetSystemService(Context.NotificationService)!;
+        _notices.CreateNotificationChannel(new NotificationChannel(Channel, L.T("Playback"), NotificationImportance.Low) { LockscreenVisibility = NotificationVisibility.Public });
+        _session = new MediaSession(context, "Songless");
+        _session.SetCallback(new Callback(this));
+        _session.SetSessionActivity(OpenApp());
+        _focus = new AudioFocusRequestClass.Builder(AudioFocus.Gain)!
+            .SetAudioAttributes(new AudioAttributes.Builder().SetUsage(AudioUsageKind.Media)!.SetContentType(AudioContentType.Music)!.Build()!)!
+            .SetOnAudioFocusChangeListener(this)!.Build()!;
+        _noisy = new Noisy(() => { if (_player.IsPlaying) _player.Pause(); });
+        // Paused for long: the service may go.
+        _rest = new DispatcherTimer(TimeSpan.FromMinutes(10), DispatcherPriority.Background, (_, _) => Rest());
+        _rest.Stop();
+        _player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(PlayerController.Current)) SongChanged();
+            if (e.PropertyName is nameof(PlayerController.State) or nameof(PlayerController.IsPlaying) or nameof(PlayerController.Duration)) StateChanged();
+            // A jump: Android counts on from the time it was told.
+            if (e.PropertyName is nameof(PlayerController.CurrentTime) && _player.IsPlaying
+                && Math.Abs(_player.ExactTime - _told - (DateTime.UtcNow - _toldAt).TotalSeconds) > 1.5) StateChanged();
+        };
+        _model.LikeChanged += id => { if (id == _player.Current?.Id) StateChanged(); };
+        if (_player.Current is not null) SongChanged();
+    }
+
+    private PendingIntent OpenApp() => PendingIntent.GetActivity(_context, 0,
+        new Intent(_context, typeof(MainActivity)).SetFlags(ActivityFlags.SingleTop), PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent)!;
+
+    // MARK: The song
+
+    private async void SongChanged()
+    {
+        if (_player.Current is not { } track)
+        {
+            _session.Active = false;
+            PlaybackService.End(_context);
+            _notices.Cancel(NoticeId);
+            Listen(false);
+            return;
+        }
+        Describe(track);
+        StateChanged();
+        _ = _model.CheckLikedAsync(track);
+        if (_coverFor == track.Id) return;
+        var cover = await LoadCoverAsync(track);
+        if (_player.Current?.Id != track.Id) return;
+        (_cover, _coverFor) = (cover, track.Id);
+        Describe(track);
+        Notify();
+    }
+
+    private static async Task<Bitmap?> LoadCoverAsync(Track track)
+    {
+        try
+        {
+            if (track.Artwork?.Url(600) is not { } url || await ArtworkLoader.Shared.LoadAsync(url, 600) is not { } picture) return null;
+            using var bytes = new MemoryStream();
+            picture.Save(bytes);
+            return await BitmapFactory.DecodeByteArrayAsync(bytes.GetBuffer(), 0, (int)bytes.Length);
+        }
+        catch (Exception e)
+        {
+            Log.Error("cover for the notification", e);
+            return null;
+        }
+    }
+
+    private void Describe(Track track)
+    {
+        var about = new MediaMetadata.Builder()
+            .PutString(MediaMetadata.MetadataKeyTitle, track.DisplayTitle)!
+            .PutString(MediaMetadata.MetadataKeyArtist, track.ArtistLine)!
+            .PutString(MediaMetadata.MetadataKeyAlbum, track.Album?.Title)!
+            .PutLong(MediaMetadata.MetadataKeyDuration, (long)((_player.Duration ?? track.Duration ?? 0) * 1000))!;
+        if (_coverFor == track.Id && _cover is not null) about.PutBitmap(MediaMetadata.MetadataKeyAlbumArt, _cover);
+        _session.SetMetadata(about.Build());
+    }
+
+    // MARK: Playing or not
+
+    private void StateChanged()
+    {
+        if (_player.Current is not { } track) return;
+        var plays = _player.IsPlaying;
+        var state = _player.State switch
+        {
+            CorePlayback.Loading or CorePlayback.Buffering when plays => AndroidState.Buffering,
+            CorePlayback.Failed => AndroidState.Error,
+            _ => plays ? AndroidState.Playing : AndroidState.Paused,
+        };
+        (_told, _toldAt) = (_player.ExactTime, DateTime.UtcNow);
+        var builder = new AndroidPlayback.Builder()
+            .SetActions(AndroidPlayback.ActionPlay | AndroidPlayback.ActionPause | AndroidPlayback.ActionPlayPause | AndroidPlayback.ActionSkipToNext
+                | AndroidPlayback.ActionSkipToPrevious | AndroidPlayback.ActionSeekTo | AndroidPlayback.ActionStop)!
+            .SetState(state, (long)(_told * 1000), plays ? 1 : 0)!;
+        if (_model.CanLike(track))
+            builder.AddCustomAction(new AndroidPlayback.CustomAction.Builder(LikeAction, L.T("Like"), _model.IsLiked(track) ? Resource.Drawable.ic_heart_fill : Resource.Drawable.ic_heart).Build());
+        _session.SetPlaybackState(builder.Build());
+        _session.Active = true;
+        Describe(track);
+        Listen(plays);
+        if (plays)
+        {
+            _rest.Stop();
+            PlaybackService.Begin(_context);
+        }
+        else if (PlaybackService.IsRunning) _rest.Start();
+        Notify();
+    }
+
+    private void Rest()
+    {
+        _rest.Stop();
+        if (!_player.IsPlaying) PlaybackService.End(_context);
+    }
+
+    public Notification Notice()
+    {
+        var track = _player.Current;
+        var plays = _player.IsPlaying;
+        Notification.Action Act(int icon, string name, string action) => new Notification.Action.Builder(
+            Android.Graphics.Drawables.Icon.CreateWithResource(_context, icon), name,
+            PendingIntent.GetService(_context, action.GetHashCode(), new Intent(_context, typeof(PlaybackService)).SetAction(action), PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent)).Build()!;
+        return new Notification.Builder(_context, Channel)
+            .SetSmallIcon(Resource.Drawable.ic_notice)!
+            .SetContentTitle(track?.DisplayTitle ?? "Songless")!
+            .SetContentText(track?.ArtistLine)!
+            .SetLargeIcon(_coverFor == track?.Id ? _cover : null)!
+            .SetContentIntent(OpenApp())!
+            .SetOngoing(plays)!
+            .SetShowWhen(false)!
+            .SetVisibility(NotificationVisibility.Public)!
+            .AddAction(Act(Resource.Drawable.ic_previous, L.T("Previous"), PlaybackService.Previous))!
+            .AddAction(Act(plays ? Resource.Drawable.ic_pause : Resource.Drawable.ic_play, L.T(plays ? "Pause" : "Play"), PlaybackService.Toggle))!
+            .AddAction(Act(Resource.Drawable.ic_next, L.T("Next"), PlaybackService.Next))!
+            .SetStyle(new Notification.MediaStyle().SetMediaSession(_session.SessionToken)!.SetShowActionsInCompactView(0, 1, 2))!
+            .Build()!;
+    }
+
+    private void Notify()
+    {
+        if (PlaybackService.IsRunning) _notices.Notify(NoticeId, Notice());
+    }
+
+    public void Do(string? action)
+    {
+        switch (action)
+        {
+            case PlaybackService.Toggle: _player.TogglePlayPause(); break;
+            case PlaybackService.Next: _player.Next(); break;
+            case PlaybackService.Previous: _player.Previous(); break;
+        }
+    }
+
+    // MARK: Focus
+
+    /// <summary>Asks for the sound while a song plays, and hears of unplugged headphones.</summary>
+    private void Listen(bool plays)
+    {
+        if (plays && !_focused) _focused = _audio.RequestAudioFocus(_focus) == AudioFocusRequest.Granted;
+        if (plays) _resume = false;
+        if (plays == _listening) return;
+        _listening = plays;
+        if (plays) _context.RegisterReceiver(_noisy, new IntentFilter(AudioManager.ActionAudioBecomingNoisy));
+        else _context.UnregisterReceiver(_noisy);
+    }
+
+    public void OnAudioFocusChange(AudioFocus change)
+    {
+        switch (change)
+        {
+            // A call, a voice message: on again afterwards. (Short sounds: Android turns the music down itself.)
+            case AudioFocus.LossTransient when _player.IsPlaying:
+                _player.Pause();
+                _resume = true;
+                break;
+            case AudioFocus.Loss:
+                (_focused, _resume) = (false, false);
+                if (_player.IsPlaying) _player.Pause();
+                break;
+            case AudioFocus.Gain when _resume:
+                _resume = false;
+                _player.Resume();
+                break;
+        }
+    }
+
+    private sealed class Noisy(Action unplugged) : BroadcastReceiver
+    {
+        public override void OnReceive(Context? context, Intent? intent)
+        {
+            if (intent?.Action == AudioManager.ActionAudioBecomingNoisy) unplugged();
+        }
+    }
+
+    private sealed class Callback(MediaCenter center) : MediaSession.Callback
+    {
+        public override void OnPlay() => center._player.Resume();
+        public override void OnPause() => center._player.Pause();
+        public override void OnStop() => center._player.Pause();
+        public override void OnSkipToNext() => center._player.Next();
+        public override void OnSkipToPrevious() => center._player.Previous();
+        public override void OnSeekTo(long pos) => center._player.Seek(pos / 1000.0);
+        public override void OnCustomAction(string action, Bundle? extras)
+        {
+            if (action == LikeAction && center._player.Current is { } track) center._model.ToggleLike(track);
+        }
+    }
+}
+
+/// <summary>Keeps the app running while music plays and the screen is off or another app in front.</summary>
+[Service(Exported = false, ForegroundServiceType = ForegroundService.TypeMediaPlayback)]
+public sealed class PlaybackService : Service
+{
+    public const string Toggle = "toggle", Next = "next", Previous = "previous";
+
+    public static bool IsRunning { get; private set; }
+    /// <summary>Android has it running; between asking for it and that, it may not be stopped (Android ends the app).</summary>
+    private static bool _up;
+    private static bool _unwanted;
+
+    public static void Begin(Context context)
+    {
+        _unwanted = false;
+        if (IsRunning) return;
+        try
+        {
+            context.StartForegroundService(new Intent(context, typeof(PlaybackService)));
+            IsRunning = true;
+        }
+        catch (Exception e)
+        {
+            // Not allowed from the background: the song plays as long as Android lets the app live.
+            Log.Error("playback service", e);
+        }
+    }
+
+    public static void End(Context context)
+    {
+        if (!IsRunning) return;
+        if (!_up) { _unwanted = true; return; }
+        (IsRunning, _up) = (false, false);
+        context.StopService(new Intent(context, typeof(PlaybackService)));
+    }
+
+    public override IBinder? OnBind(Intent? intent) => null;
+
+    public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
+    {
+        if (MediaCenter.Current is not { } center)
+        {
+            StopSelf();
+            return StartCommandResult.NotSticky;
+        }
+        (IsRunning, _up) = (true, true);
+        if (OperatingSystem.IsAndroidVersionAtLeast(29)) StartForeground(MediaCenter.NoticeId, center.Notice(), ForegroundService.TypeMediaPlayback);
+        else StartForeground(MediaCenter.NoticeId, center.Notice());
+        center.Do(intent?.Action);
+        if (_unwanted)
+        {
+            _unwanted = false;
+            End(this);
+        }
+        return StartCommandResult.NotSticky;
+    }
+
+    public override void OnDestroy()
+    {
+        (IsRunning, _up) = (false, false);
+        base.OnDestroy();
+    }
+
+    /// <summary>Swiped out of the recent apps: the music goes on while it plays, else everything ends.</summary>
+    public override void OnTaskRemoved(Intent? rootIntent)
+    {
+        if (!AppModel.Current.Player.IsPlaying) End(this);
+        base.OnTaskRemoved(rootIntent);
+    }
+}

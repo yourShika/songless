@@ -22,7 +22,7 @@ The repository is public: no real names, email addresses, machine names, home ne
 
 ## Releasing
 
-Both apps are released from the one repository, `yourShika/songless`, each under its own tag prefix, so their releases never mix:
+The apps are released from the one repository, `yourShika/songless`, each under its own tag prefix, so their releases never mix:
 
 - **iPhone:** tag `ios-v<version>` (`ios-v1.67.00`), the version from `iOS/project.yml` (`MARKETING_VERSION`). The release carries `Songless-<version>.ipa`, and its URL (`…/releases/download/ios-v1.73.00/Songless-1.73.00.ipa`) goes into `sidestore/source.json`. Releases up to 1.2.1 were tagged `v<version>` and keep those tags (SideStore's source links them).
 
@@ -35,6 +35,7 @@ Both apps are released from the one repository, `yourShika/songless`, each under
 
   SideStore ignores fields it doesn't know, and a missing language falls back to the English text. Entries already published stay as they are.
 - **Windows:** tag `windows-v<version>` (`windows-v1.35.00`), the version from `windows/Directory.Build.props`. The release carries the MSI exactly as `windows/scripts/build-msi.ps1` names it, `Songless-<version>-x64.msi`. The updater (`windows/src/OpenMusic.Core/Support/AppUpdates.cs`) reads the version from that file name, not from the tag, skips releases without an MSI and every `ios-v…` release (even one with an MSI attached by mistake), and offers a prerelease only with Include Prereleases.
+- **Android:** tag `android-v<version>` (`android-v1.00.00`), the version from `android/Directory.Build.props`. The release carries `Songless-<version>-arm64.apk`; the app's updater (`android/src/Songless.Mobile/App/Updates.cs`) takes only that name, only from `android-v…` releases, and only with the SHA-256 GitHub shows for it. Every APK must be signed with the same key: `dotnet publish -c Release -p:SigningFolder=<folder>` from `android/src/Songless.Android`, where the folder holds `songless-release.keystore` and `password.txt` (the password twice, one line each). The key is not in this repository; without it no update can be installed over the app people have. `scripts/android-notices.py` rewrites `android/THIRD-PARTY-NOTICES.txt` when a package changes.
 
 Versions are x.xx.xx (major . features . fixes, `scripts/version.py`) wherever people see them: About, the MSI's file name, the tags, `CHANGELOG.md`. Only the MSI's internal ProductVersion differs, since Windows Installer allows at most 255.255.65535 and the feature number keeps rising: `build-msi.ps1` maps it to `major . (100 + features / 100) . (features mod 100 × 100 + fixes)`, so 1.35.00 → 1.100.3500, 1.35.01 → 1.100.3501, 1.135.07 → 1.101.3507. That keeps rising with every version and lies above the MSIs built before the mapping (1.1.0, 1.2.0, 1.35.0), so each MSI upgrades the installed one in place (`MajorUpgrade` in `windows/installer/Songless.wxs`; a rebuilt MSI of the same version replaces it too, an older one refuses). Windows' list of installed apps shows that ProductVersion; the MSI's comments and the app's About show x.xx.xx.
 
@@ -44,7 +45,7 @@ Versions are x.xx.xx (major . features . fixes, `scripts/version.py`) wherever p
 
 1. CI is green on `main`: Linux (C# core, hub, strings, Foundation-only Swift tests), macOS (`swift test`), Windows (the MSI). The iOS build workflow only runs when you start it.
 2. `scripts/check-public.sh --strict`.
-3. Raise the version with `python -I scripts/version.py bump ios|windows feature|fix "…"`; it writes `docs/versions.json`, `CHANGELOG.md` and the version in the app's project.
+3. Raise the version with `python -I scripts/version.py bump ios|windows|android feature|fix "…"`; it writes `docs/versions.json`, `CHANGELOG.md` and the version in the app's project.
 4. Build the IPA (above) or the MSI (`build-msi.ps1`), install it once over the previous version and play a song.
 5. Make the release with its tag and file, then add the version to `sidestore/source.json` (iPhone): UTF-8, and the size in bytes of the uploaded IPA. SideStore and AltStore Classic read that file directly; AltStore has no submission or review. [AltStore's page for it](https://altstore.io/source/raw.githubusercontent.com/yourShika/songless/main/sidestore/source.json?app=dev.openmusic.OpenMusicMobile) shows whether it can read it.
 6. SideStore Connect is its own store with a review: make the new version there, fill in What's New, and under Build choose **GitHub Releases** with `yourshika` / `songless`. It finds the release with that version by itself, sometimes only after Synchronize Now or a few minutes. Then Submit for Review. Screenshots must be exactly 1179 × 2556, the icon at least 1024 × 1024.

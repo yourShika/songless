@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Android app: hosts the screens of Songless.Mobile and does what only the phone can (sound, media controls,
+       sign-in pages, the key store). Needs the .NET android workload; see android/README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Songless.Droid</RootNamespace>
+    <AssemblyName>Songless.Android</AssemblyName>
+    <ApplicationId>io.github.yourshika.songless</ApplicationId>
+    <ApplicationTitle>Songless</ApplicationTitle>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <!-- Android takes only a higher number as an update: 1.02.03 is 1002003. -->
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($(Version.Split('.')[0]), 1000000)), $([MSBuild]::Multiply($(Version.Split('.')[1]), 1000)))), $(Version.Split('.')[2])))</ApplicationVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <EnableDefaultAndroidItems>true</EnableDefaultAndroidItems>
+    <!-- The core reads JSON by reflection in places, so nothing of ours may be trimmed away. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <TrimMode>partial</TrimMode>
+    <!-- Phones; -p:Abi=android-x64 for the emulator on a PC. -->
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(Abi)' != ''">$(Abi)</RuntimeIdentifier>
+  </PropertyGroup>
+  <!-- The key releases are signed with lies outside the repository: -p:SigningFolder=<folder>. Every update must be signed
+       with the same one. Without it the build is signed with this PC's own test key. -->
+  <PropertyGroup Condition="'$(SigningFolder)' != ''">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(SigningFolder)/songless-release.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>songless</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>file:$(SigningFolder)/password.txt</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>file:$(SigningFolder)/password.txt</AndroidSigningKeyPass>
+  </PropertyGroup>
+  <!-- dotnet build -p:Demo=true: made-up music, no network, installed next to the real app. -->
+  <PropertyGroup Condition="'$(Demo)' == 'true'">
+    <DefineConstants>$(DefineConstants);DEMO</DefineConstants>
+    <ApplicationId>io.github.yourshika.songless.demo</ApplicationId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.11.1" />
+    <!-- SoundCloud and some YouTube songs come as HLS. -->
+    <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer.Hls" Version="1.11.1" />
+    <ProjectReference Include="..\Songless.Mobile\Songless.Mobile.csproj" />
+  </ItemGroup>
+</Project>
