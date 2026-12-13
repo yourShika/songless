@@ -169,6 +169,7 @@ public sealed partial class AppModel
             try { await p.RestoreSessionAsync(); } catch (Exception e) { Log.Error("restore " + p.Id.RawValue(), e); }
         }));
         Downloads.Start();
+        Backups.Start();
         if (!IsDemo) _ = Task.Run(ArtworkLoader.Shared.Trim);
         StartLists();
         Suggestions.StartDay();

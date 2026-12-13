@@ -142,7 +142,7 @@ public sealed partial class SettingsSheet : Panel, IPages
             Tile(L.T("Appearance"), "circle.lefthalf.filled", Look.Tint("indigo"), L.T(s.Theme switch { "light" => "Light", "dark" => "Dark", _ => "Automatic" }), () => Open(L.T("Appearance"), Appearance)),
             Tile(L.T("Accent Color"), "paintpalette.fill", Look.Tint("songless"), null, () => Open(L.T("Accent Color"), AccentColor)),
             Tile(L.T("Language"), "globe", Look.Tint("blue"), LanguageName(s.Language), () => Open(L.T("Language"), Language)));
-        Section(into, null, null, HubRow());
+        Section(into, null, null, HubRow(), BackupRow());
         Section(into, null, null, Tile(L.F("About %@", "Songless"), "info.circle.fill", Look.Tint("gray"), null, () => Open(L.F("About %@", "Songless"), About)));
     }
 

@@ -89,3 +89,11 @@
 "Copied text" = "Skopiowany tekst";
 "Paste" = "Wklej";
 "Songless for Android can't do what this link asks for yet." = "Songless na Androida nie potrafi jeszcze zrobić tego, o co prosi ten link.";
+"A backup holds your playlists (%lld), your listening history and your settings, in one file you can keep wherever you like. It also opens in Songless on an iPhone or a PC. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again." = "Kopia zapasowa zawiera Twoje playlisty (%lld), historię słuchania i ustawienia w jednym pliku, który możesz trzymać, gdzie chcesz. Otworzysz go też w Songless na iPhonie lub komputerze. Nie ma w niej danych logowania: po przywróceniu na nowym telefonie zaloguj się ponownie do serwisów.";
+"From %@, with your settings. Playlists: %lld. Songs in History: %lld. Playlists that are in it and on this phone are replaced by the backup's." = "Z %@, z Twoimi ustawieniami. Playlisty: %lld. Utwory w historii: %lld. Playlisty, które są i w kopii, i na tym telefonie, zostaną zastąpione tymi z kopii.";
+"Once a week, when you open or leave Songless. The folder keeps the last %lld backups of this phone, older ones are deleted." = "Raz w tygodniu, gdy otwierasz Songless lub z niego wychodzisz. W folderze zostaje ostatnich %lld kopii z tego telefonu, starsze są usuwane.";
+"Pick a folder. Songless saves a backup there once a week." = "Wybierz folder. Songless zapisze w nim kopię zapasową raz w tygodniu.";
+"Saving…" = "Zapisywanie…";
+"Share Backup…" = "Udostępnij kopię…";
+"Songless Backup" = "Kopia zapasowa Songless";
+"That file isn't a Songless backup." = "Ten plik nie jest kopią zapasową Songless.";

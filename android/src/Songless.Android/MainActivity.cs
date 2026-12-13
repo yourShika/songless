@@ -76,6 +76,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         IsOnScreen = true;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Updates.Opened(), Avalonia.Threading.DispatcherPriority.Background);
         Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.CameBack(), Avalonia.Threading.DispatcherPriority.Background);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => AppModel.Current?.Backups.RunIfDue(), Avalonia.Threading.DispatcherPriority.Background);
     }
 
     protected override void OnStop()
@@ -84,6 +85,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         AppModel.Current?.Hub.SetVisible(false);
         IsOnScreen = false;
         AppModel.Current?.Flush();
+        AppModel.Current?.Backups.RunIfDue();
     }
 
     /// <summary>A Spotify, YouTube or SoundCloud link shared with Songless: it plays or opens.</summary>

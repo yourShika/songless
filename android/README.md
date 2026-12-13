@@ -22,7 +22,7 @@ The signed APK is in `bin/Release/net10.0-android/<rid>/`. `-p:Demo=true` makes 
 
 ## What it can't do yet
 
-Downloads, the hub (other devices, transfer, remote control), smart playlists and playlist conversion, the equalizer, transitions per song, backup, and playing through the Spotify app: Spotify songs play from YouTube Music.
+The hub (other devices, transfer, remote control), smart playlists and playlist conversion, the equalizer, transitions per song, and playing through the Spotify app: Spotify songs play from YouTube Music.
 
 ## Licenses
 
