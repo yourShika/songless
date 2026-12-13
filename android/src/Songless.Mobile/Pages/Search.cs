@@ -112,9 +112,9 @@ public sealed partial class SearchPage : Page
         _scopes.Children.Add(MineChip());
         var (query, wanted) = (_submitted, _scope);
         if (_mine) { Put(Mine(query)); return; }
-        Put(Parts.Loading(() => Model.SearchAsync(query, wanted), r => r.IsEmpty
+        Put(Ui.Column(0, Parts.Loading(() => Model.SearchAsync(query, wanted), r => r.IsEmpty
             ? Parts.Unavailable(L.F("No Results for “%@”", query), "magnifyingglass", L.T("Check the spelling or try a new search."))
-            : wanted == SearchScope.All ? Top(r) : Scoped(r, wanted), Model.Cached<SearchResults>($"search:{wanted}:{query.ToLowerInvariant()}")));
+            : wanted == SearchScope.All ? Top(r) : Scoped(r, wanted), Model.Cached<SearchResults>($"search:{wanted}:{query.ToLowerInvariant()}")), wanted is SearchScope.All or SearchScope.Songs ? InLyrics(query) : null));
     }
 
     // MARK: Before a search

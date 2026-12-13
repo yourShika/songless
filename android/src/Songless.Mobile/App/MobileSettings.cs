@@ -90,6 +90,6 @@ internal sealed partial class MobileJson : JsonSerializerContext;
 public static class Log
 {
     public static Action<string> Sink { get; set; } = _ => { };
-    public static void Info(string text) => Sink(text);
-    public static void Error(string where, Exception e) => Sink($"{where}: {e.GetType().Name}: {e.Message}");
+    public static void Info(string text) => Sink(Diagnostics.Note(text));
+    public static void Error(string where, Exception e) => Info($"{where}: {e.GetType().Name}: {e.Message}");
 }

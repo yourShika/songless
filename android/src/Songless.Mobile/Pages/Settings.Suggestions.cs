@@ -13,6 +13,13 @@ public sealed partial class SettingsSheet
     public SettingsSheet To(string page)
     {
         if (page == "suggestions") Open(L.T("Suggestions"), Suggested);
+        if (page == "player") Open(L.T("Now Playing"), NowPlaying);
+        if (page == "lyrics") Open(L.T("Lyrics Style"), LyricsStylePage);
+        if (page == "playback") Open(L.T("Playback"), Playback);
+        if (page == "links") Open(L.T("Shortcuts & Links"), LinksPage);
+        if (page == "about") Open(L.F("About %@", "Songless"), About);
+        if (page == "log") Open(L.T("Diagnostics Log"), LogPage);
+        if (page == "news") Open(L.T("What's New"), WhatsNew);
         return this;
     }
 

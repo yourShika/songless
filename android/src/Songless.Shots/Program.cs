@@ -183,8 +183,90 @@ shell.CloseOverlays(); Wait(0.5);
 SoundShots.Take(model, shell, Take, Wait);
 Take("settings-suggestions", 1.2, () => { model.Suggestions.Block(songs.Tracks[1]); model.Suggestions.BlockArtist("Nova Lane"); model.ShowSheet(new SettingsSheet().To("suggestions")); });
 shell.CloseOverlays(); Wait(0.5);
+Take("settings-player", 1.2, () => model.ShowSheet(new SettingsSheet().To("player")));
+shell.CloseOverlays(); Wait(0.5);
+Take("settings-lyrics", 1.2, () => { model.Settings.LyricsStyle = "glow"; model.ShowSheet(new SettingsSheet().To("lyrics")); });
+model.Settings.LyricsStyle = "classic";
+shell.CloseOverlays(); Wait(0.5);
+Take("settings-root", 1.2, () => model.ShowSheet(new SettingsSheet()));
+Take("settings-private", 0.8, () => Tap(300, 722));
+shell.CloseOverlays(); Wait(0.5);
+Take("settings-playback", 1.2, () => { model.Player.SetSleepTimer(30); model.ShowSheet(new SettingsSheet().To("playback")); });
+Take("settings-sleep", 0.8, () => Tap(300, 731));
+model.Player.CancelSleepTimer(); shell.CloseOverlays(); Wait(0.5);
+Take("settings-youtube", 1.2, () => model.ShowSheet(new SettingsSheet().To(ProviderId.YouTubeMusic)));
+shell.CloseOverlays(); Wait(0.5);
+Take("settings-links", 1.2, () => model.ShowSheet(new SettingsSheet().To("links")));
+shell.CloseOverlays(); Wait(0.5);
+Take("settings-about", 1.2, () => model.ShowSheet(new SettingsSheet().To("about")));
+shell.CloseOverlays(); Wait(0.5);
+Take("settings-log", 1.6, () =>
+{
+    for (var i = 0; i < 45; i++) Log.Info($"sample: request {i} answered 200 in {80 + i * 7 % 90} ms{(i % 6 == 0 ? ", a longer line that goes on past the end of the screen" : "")}");
+    model.ShowSheet(new SettingsSheet().To("log"));
+});
+shell.CloseOverlays(); Wait(0.5);
+Take("settings-news", 1.6, () =>
+{
+    string Release(string version, string notes) => $$"""{"tag_name":"android-v{{version}}","name":"{{version}}","draft":false,"prerelease":false,"published_at":"2026-01-01T00:00:00Z","body":"{{notes}}","assets":[{"name":"Songless-{{version}}-arm64.apk","state":"uploaded","size":1000,"digest":"sha256:{{new string('a', 64)}}","browser_download_url":"https://github.com/yourShika/songless/releases/download/android-v{{version}}/Songless-{{version}}-arm64.apk"}]}""";
+    Updates.TestFeed = Path.Combine(Path.GetTempPath(), "songless-shots-releases.json");
+    File.WriteAllText(Updates.TestFeed, $"[{Release("1.01.00", "- Sample: a first change.\\n- Sample: a second change that needs a little more room than one line.")},{Release("1.00.00", "- The first version.")}]");
+    model.ShowSheet(new SettingsSheet().To("news"));
+});
+shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
+Songless.Mobile.Onboarding.FirstRunView.SetUpHub = () => { };
+var intro = new Songless.Mobile.Onboarding.FirstRunView(model);
+Take("first-run", 1, () => shell.Present(intro));
+Take("first-run-music", 1, () => Tap(200, 850));
+Take("first-run-spotify", 1.2, () => model.ShowSheet(SettingsSheet.ForAccount(ProviderId.Spotify)));
+if (shell.Back()) Wait(0.6);
+Take("first-run-devices", 1, intro.Next);
+Take("first-run-new", 1, () =>
+{
+    foreach (var service in model.Providers) _ = service.TrySignOutAsync();
+    shell.Back();
+});
+Take("first-run-free", 1, () => Tap(290, 478));
+intro.Dismiss(); Wait(0.6);
+foreach (var service in model.Providers.OfType<OpenMusic.Core.Mock.MockProvider>().Where(p => p.Id != ProviderId.SoundCloud)) service.SignIn();
+Take("versions", 1.8, () => { shell.NowPlaying.Show(false); model.Open(new VersionsPage(model.Player.Current!, model.Mixes.Sorted[0].Id)); });
+Take("versions-menu", 0.8, () => Tap(350, 70));
+shell.CloseOverlays(); shell.Stack.Pop(); Wait(0.8);
+Take("sound-picture", 2, () => { model.Settings.SoundPicture = true; shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork); });
+Take("sound-picture-later", 1, () => model.Player.Seek(33));
+model.Settings.SoundPicture = false; shell.NowPlaying.Watch();
+Take("tracklist-row", 1.6, () =>
+{
+    var length = model.Player.Duration ?? 240;
+    var names = new (string Title, string? Artist)[] { ("Intro", null), ("First Test Song", "Sample Artist"), ("Second Test Song (Sample Remix)", "Another Artist"), ("ID", "ID"), ("Golden", null), ("A Test Song With a Rather Long Name to See Where It Ends", "Sample Artist"), ("Last Test Song", "Third Artist") };
+    OpenMusic.Core.Support.TracklistStore.Shared.Put(new([.. names.Select((s, i) => new OpenMusic.Core.Support.TracklistEntry(Math.Round(i * length / names.Length), s.Title, s.Artist))]), model.Player.Current!.Id);
+    shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork);
+    model.Player.Seek(length * 0.35);
+});
+Take("tracklist", 1.6, () => model.ShowSheet(SettingsSheet.ForTracklist()));
+Take("tracklist-song", 2, () => Tap(380, 285));
+shell.CloseOverlays(); Wait(0.5);
+Take("stream-info", 1.2, () => model.ShowSheet(SettingsSheet.ForStreamInfo()));
+shell.CloseOverlays(); Wait(0.5);
+Take("song-picture", 2, () => model.ShowSheet(new NowPlayingCardSheet(model.Player.Current!)));
+Take("song-picture-square", 1.2, () => { Tap(300, 790); Tap(330, 850); });
+Take("song-picture-shared", 2, () => Tap(370, 94));
+shell.CloseOverlays(); Wait(0.5);
+Take("song-menu", 0.8, () => Songless.Mobile.Views.Menus.Show(shell.NowPlaying, MediaItem.Of(model.Player.Current!), dark: true));
+shell.CloseOverlays(); Wait(0.5);
 Take("lyrics", 2.2, () => { shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); model.Player.Seek(40); });
+void Lyric(string name, double wait, Action set) => Take(name, wait, () => { set(); shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); });
+foreach (var style in new[] { "glow", "focus", "bounce", "wave" }) Lyric("lyrics-" + style, 2.2, () => model.Settings.LyricsStyle = style);
+Lyric("karaoke", 2.2, () => (model.Settings.LyricsStyle, model.Settings.Karaoke) = ("classic", true));
+Lyric("karaoke-translated", 2.5, () => model.Settings.LyricsTranslate = true);
+Lyric("lyrics-translated", 2.5, () => model.Settings.Karaoke = false);
+Take("lyrics-menu", 1, () => Tap(376, 290));
+Take("lyrics-timing", 1.5, () => Tap(250, 353));
+Take("lyrics-share", 2, () => { shell.CloseOverlays(); Wait(0.4); var track = model.Player.Current!; model.ShowSheet(new LyricsCardSheet(track, Get(model.Lyrics.LoadAsync(track))!, ArtworkPalette.Cached(track.Artwork)?.Accent ?? Avalonia.Media.Colors.White, 4)); });
+shell.CloseOverlays(); Wait(0.4);
+Take("lyrics-versions", 1.5, () => model.ShowSheet(SettingsSheet.ForLyricsVersions(model.Player.Current!)));
+shell.CloseOverlays(); Wait(0.4);
 Take("queue", 1.2, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Queue));
 HubShots.Run(model, shell, songs.Tracks, Take, Wait);
 try { Directory.Delete(data, true); } catch (IOException) { }
@@ -200,6 +282,15 @@ internal sealed class ShotPlatform(string folder) : Platform
         File.WriteAllText(path, $"[{string.Join(',', plays)}]");
         return Task.FromResult<IReadOnlyList<string>>([path]);
     }
+
+    public override async Task<Translation> TranslateAsync(IReadOnlyList<string> texts, string to)
+    {
+        await Task.Delay(300);
+        return new(TranslationState.Done, "en", [.. texts.Select((_, i) => $"Übersetzte Beispielzeile {i + 1}")]);
+    }
+
+    public override StreamFacts? StreamFacts(Track track) => new(false, "audio/webm; codecs=\"opus\"", null, 141_000, null, 48000, 2, 3.4);
+    public override string? OutputName => "Sample Headphones";
 
     public override void ShareFile(string path, string title, string type) => File.Copy(path, Path.Combine(folder, "shared-" + Path.GetFileName(path)), overwrite: true);
 }

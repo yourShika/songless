@@ -69,13 +69,14 @@ public sealed partial class NowPlayingView : Panel
             _model.Lyrics.Changed += LyricsChanged;
             Platform.Current.SetBars(true);
             Platform.Current.AllowLandscape(!IsRemote);
+            Watch();
         }
         else
         {
             _rise.Spring(0, 0.4, 1, done: () => { if (!IsShown) IsVisible = false; });
             _model.Lyrics.Changed -= LyricsChanged;
             Platform.Current.SetBars(Look.IsDark);
-            Platform.Current.KeepScreenOn(false);
+            Watch();
             Platform.Current.AllowLandscape(false);
         }
     }
@@ -92,8 +93,8 @@ public sealed partial class NowPlayingView : Panel
 
     private void LyricsChanged(string id)
     {
-        if (_sideways) { if (id == _player.Current?.Id) _beside?.Invoke(); return; }
-        if (_mode == PlayerMode.Lyrics && id == _player.Current?.Id) Switch(_mode);
+        // The lyrics themselves follow on their own; sideways, the queue takes their place when there are none.
+        if (_sideways && id == _player.Current?.Id) _beside?.Invoke();
     }
 
     /// <summary>From lyrics or queue back to the cover first.</summary>
@@ -179,11 +180,11 @@ public sealed partial class NowPlayingView : Panel
             (_mesh.Parent as Panel)?.Children.Remove(_mesh);
             (_veil.Parent as Panel)?.Children.Remove(_veil);
             var across = Sideways();
-            _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, shade, _veil, across } };
+            _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, Lights(), shade, _veil, across } };
             _room = () => across.Margin = new Thickness(Math.Max(Shell.Current.Safe.Left, 20), Math.Max(Shell.Current.Safe.Top, 8), Math.Max(Shell.Current.Safe.Right, 20), Math.Max(Shell.Current.Safe.Bottom, 8));
             _room();
             _dim.Ease(0.22, 0.3);
-            Platform.Current.KeepScreenOn(_model.Settings.KeepScreenOnWithLyrics);
+            Watch();
             return;
         }
         _middle = new Panel();
@@ -194,7 +195,7 @@ public sealed partial class NowPlayingView : Panel
         void Room() => column.Margin = new Thickness(0, Shell.Current.Safe.Top + 6, 0, Math.Max(Shell.Current.Safe.Bottom, 14) + 2);
         (_mesh.Parent as Panel)?.Children.Remove(_mesh);
         (_veil.Parent as Panel)?.Children.Remove(_veil);
-        _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, shade, _veil, column } };
+        _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, Lights(), shade, _veil, column } };
         _room = Room;
         Room();
         Pull(top);
@@ -219,7 +220,7 @@ public sealed partial class NowPlayingView : Panel
             Shrink = 0.88, Width = 44, Height = 44, OnTap = () => Show(false), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
             Child = Ui.Rounded(Ui.Icon("chevron.down", 18, Brushes.White).Center(), Look.White(0.16), 18).Frame(36, 36).Center(),
         }.Named(L.T("Close"));
-        var song = Ui.Column(8, Ui.Layers(art, close), TitleRow(Style.Headline, Style.Subheadline), new Scrubber(_player), Transport());
+        var song = Ui.Column(8, Ui.Layers(art, close), TitleRow(Style.Headline, Style.Subheadline), new TracklistRow(_player), new Scrubber(_player), Transport());
         song.VerticalAlignment = VerticalAlignment.Center;
         song.Width = wide;
         var beside = new Panel();
@@ -293,12 +294,7 @@ public sealed partial class NowPlayingView : Panel
     {
         var lines = Menus.For(MediaItem.Of(track)).ToList();
         lines.Add(MenuLine.Gap);
-        lines.Add(new(L.T("Sleep Timer"), "moon.zzz", More: () => Task.FromResult<IReadOnlyList<MenuLine>>(
-        [
-            new(L.T("Off"), null, _player.CancelSleepTimer, Checked: _player.SleepTimer == SleepTimer.Off),
-            .. new[] { 5, 15, 30, 45, 60 }.Select(m => new MenuLine(L.F("%lld min", m), null, () => { _player.SetSleepTimer(m); _model.Show(L.F("Stops in %lld min", m), "moon.zzz"); })),
-            new(L.T("End of Song"), null, _player.SetSleepTimerEndOfTrack, Checked: _player.SleepTimer == SleepTimer.EndOfTrack),
-        ])));
+        lines.Add(new(L.T("Sleep Timer"), "moon.zzz", More: () => Task.FromResult(Menus.SleepLines())));
         Menus.Show(from, lines, dark: true);
     }
 
@@ -314,7 +310,7 @@ public sealed partial class NowPlayingView : Panel
         _lyricsOn.IsVisible = mode == PlayerMode.Lyrics;
         _queueOn.IsVisible = mode == PlayerMode.Queue;
         _dim.Ease(mode == PlayerMode.Artwork ? 0 : 0.22, 0.3);
-        Platform.Current.KeepScreenOn(mode == PlayerMode.Lyrics && _model.Settings.KeepScreenOnWithLyrics);
+        Watch();
         if (!changed) return;
         _swap.Set(0.1);
         _swap.Ease(1, 0.28);
@@ -394,7 +390,7 @@ public sealed partial class NowPlayingView : Panel
         (_queueButton, _queueOn) = ModeButton("list.bullet", L.T("Queue"), PlayerMode.Queue);
         var row = Ui.Row(0, Button("hifispeaker", 22, _ => Platform.Current.ShowOutputs(), L.T("Speakers and Devices")), DevicesButton(), Ui.Spacer(), _lyricsButton, Ui.Spacer(), _queueButton);
         row.Margin = new Thickness(Side - 4, 16, Side - 4, 0);
-        return Ui.Column(0, scrubber, transport, row);
+        return Ui.Column(0, new TracklistRow(_player) { Margin = new Thickness(Side, 12, Side, 0) }, scrubber, transport, row);
     }
 
     private Control Transport()
@@ -611,6 +607,7 @@ public sealed class Scrubber : Control
         context.DrawRectangle(Look.White(0.24), null, new RoundedRect(line, tall / 2));
         IBrush ink = AppModel.Current.Settings.SongColoredProgress && _palette is { IsColorful: true } p ? Look.Solid(p.Accent.Mix(Colors.White, 0.25)) : Brushes.White;
         context.DrawRectangle(ink, null, new RoundedRect(line.WithWidth(Math.Max(tall, Bounds.Width * part)), tall / 2));
+        TracklistMarks.Draw(context, _player, Bounds.Width, length, y);
         var knob = 12 + 4 * _grow.Value;
         context.DrawEllipse(Brushes.White, null, new Point(Math.Max(knob / 2, Math.Min(Bounds.Width * part, Bounds.Width - knob / 2)), y), knob / 2, knob / 2);
         Draw(Ui.Clock(seconds), false);

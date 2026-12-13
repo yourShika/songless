@@ -17,8 +17,9 @@ public sealed class SonglessApplication(IntPtr handle, JniHandleOwnership owners
 {
     public override void OnCreate()
     {
+        Diagnostics.Start(CacheDir?.AbsolutePath);
         Log.Sink = text => Android.Util.Log.Info("Songless", text);
-        AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => Android.Util.Log.Error("Songless", e.Exception.ToString());
+        AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => { Android.Util.Log.Error("Songless", e.Exception.ToString()); Log.Error("crash", e.Exception); Diagnostics.Flush(); };
         TaskScheduler.UnobservedTaskException += (_, e) => { Log.Error("unobserved", e.Exception); e.SetObserved(); };
         Platform.Current = new AndroidPlatform(this);
         // Made-up music and no network: build with -p:Demo=true.
@@ -94,7 +95,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
 #if DEMO
         if (intent?.GetStringExtra("do") is { } said) Avalonia.Threading.Dispatcher.UIThread.Post(() => DemoCommands.Run(said));
 #endif
-        if (TakePlaylist(intent)) return;
+        if (TakeCommand(intent) || TakePlaylist(intent)) return;
         // A pairing link, from a QR code or a message: the app shows where it leads and asks.
         if (intent is { Action: Intent.ActionView, DataString: { } pairing })
         {

@@ -518,6 +518,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
         public IExoPlayer Player { get; }
         public double? LoudnessDb { get; private set; }
+        public PlayableStream? Stream { get; private set; }
         public SongSound Sound { get; } = new();
         public bool IsPlaying => Player.IsPlaying;
 
@@ -615,7 +616,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
                 source = new ProgressiveMediaSource.Factory(new StreamSource.Factory(_stream, uri)).CreateMediaSource(MediaItem.FromUri(uri)!)!;
             }
             var opening = _opening = new TaskCompletionSource();
-            LoudnessDb = stream.LoudnessDb;
+            (LoudnessDb, Stream) = (stream.LoudnessDb, stream);
             Player.Volume = 0;
             Player.PlayWhenReady = false;
             if (startAt > 0) Player.SetMediaSource(source, (long)(startAt * 1000));

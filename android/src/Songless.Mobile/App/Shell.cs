@@ -74,6 +74,8 @@ public sealed partial class Shell : Panel
         FollowHub();
         L.Changed += Rebuild;
         WatchConnection();
+        model.Screen.Watch(this);
+        Onboarding.FirstRunView.ShowIfNew(this, model);
     }
 
     public event Action? SafeAreaChanged;
