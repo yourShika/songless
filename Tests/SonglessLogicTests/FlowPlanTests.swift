@@ -223,6 +223,19 @@ import Testing
 /// Transitions taken apart: the styles' parts, hand-drawn curves, and the choice's JSON as the iPhone saves it (the
 /// Windows app reads the same, TransitionMixTests.cs).
 @Suite struct TransitionMixTests {
+    @Test func theSoftNextGoesThroughAFilter() {
+        let start = TransitionMix.softNext(at: 0), middle = TransitionMix.softNext(at: 0.5), end = TransitionMix.softNext(at: 1)
+        // The song that is left: at full volume and open, then closing, then gone.
+        #expect(start.a.gain == 1 && start.a.lowPass == 18000)
+        #expect(middle.a.gain == 1 && middle.a.lowPass > 2000 && middle.a.lowPass < 2300)
+        #expect(abs(end.a.gain) < 0.001 && abs(end.a.lowPass - 250) < 0.1)
+        // The next one: silent and thin, then opening, then as it is.
+        #expect(start.b.gain == 0 && start.b.highPass == 1800)
+        #expect(middle.b.gain > 0.9 && middle.b.highPass > 180 && middle.b.highPass < 200)
+        #expect(abs(end.b.gain - 1) < 0.001 && end.b.highPass == 0 && end.b.lowPass == 0)
+        #expect(TransitionMix.softNext(at: 2) == end && TransitionMix.softNext(at: -1) == start)
+    }
+
     @Test func blendSwapsTheBassInTheMiddle() {
         let plan = FlowPlan(style: .blend, outStart: 100, outEnd: 108, inStart: 0, rate: 1, beat: 0.5, beats: 16)
         let before = plan.fx(at: 3.5)  // beat 7

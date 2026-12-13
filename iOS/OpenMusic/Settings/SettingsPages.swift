@@ -179,10 +179,16 @@ struct CrossfadeSettingsPage: View {
             Section {
                 Toggle("Soft Next", isOn: $settings.softNext)
             } footer: {
-                Text("Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.")
+                Text(verbatim: softNextText(mode))
             }
         }
         .navigationTitle("Transitions")
+    }
+
+    private func softNextText(_ mode: TransitionMode) -> String {
+        let text = String(localized: "Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.", bundle: .app)
+        guard mode == .flow else { return text }
+        return text + " " + String(localized: "With Flow, the song you leave goes out through a filter while the next one opens up.", bundle: .app)
     }
 
     @ViewBuilder private func crossfadeSections(_ settings: PlaybackSettings) -> some View {
