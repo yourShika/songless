@@ -101,6 +101,25 @@ import Testing
         #expect(other.asked.count == 1)
     }
 
+    /// The iPhone's app was left in the middle of a file, and the hub's connection let go: no waiting for it to come back, so
+    /// the song can come from its service before iOS suspends the app.
+    @Test func aSongGivenUpInTheMiddleEndsAtOnce() async throws {
+        let desk = try Desk()
+        try desk.write(Self.bytes(SongFiles.partBytes * 3))
+        let giver = desk.giver()
+        await #expect(throws: CancellationError.self) {
+            _ = try await desk.fetch { ask in
+                if desk.note(ask.offset) == 1 {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    throw HubError.disconnected
+                }
+                return try await Self.through(giver, ask)
+            }
+        }
+        #expect(desk.asked == [0, Self.part])
+        #expect(!FileManager.default.fileExists(atPath: desk.file("got").path))
+    }
+
     @Test func whatIsntTheSongIsThrownAway() async throws {
         func fails(at: Int = 1, _ change: @escaping @Sendable (inout SongPart) -> Void) async throws {
             let desk = try Desk()
@@ -212,6 +231,15 @@ extension HubClientTests {
         #expect(got.offset == 7)
         #expect(got.data == "AAAA")
         #expect(got.source == nil)
+
+        // Given up: it doesn't wait for the answer, and a late one harms nothing.
+        let given = Task { try await client.askSong(ask) }
+        #expect(await eventually { socket.sent(HubMessageType.songAsk).count == 2 })
+        given.cancel()
+        await #expect(throws: CancellationError.self) { _ = try await given.value }
+        let late = try #require(socket.sent(HubMessageType.songAsk).last)
+        socket.hubSends(#"{"type":"ok","re":"\#(late.id ?? "")","data":{"askId":"s3","offset":7,"size":9,"hash":"h","format":"m4a","data":"AAAA"}}"#)
+        #expect(client.connectionState == .connected)
         client.stop()
     }
 }

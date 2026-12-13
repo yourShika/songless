@@ -297,6 +297,8 @@ public enum SongFileFetcher {
             do {
                 part = try await ask(SongAsk(target: target, song: song, formats: formats, offset: offset, hash: first?.hash))
             } catch let error as HubError {
+                // Given up meanwhile (the iPhone's app was left): no waiting for a connection that was let go.
+                try Task.checkCancellation()
                 if error.reason == SongFileReason.busy, busy < maxBusy {
                     busy += 1
                     try await wait(0.5)

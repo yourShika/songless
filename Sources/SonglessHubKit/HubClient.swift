@@ -547,7 +547,13 @@ public final class HubClient {
     /// One part of a song that is downloaded on another device. Throws `HubError`, with the other device's reason
     /// (`SongFileReason`) when it doesn't give it.
     public func askSong(_ ask: SongAsk) async throws -> SongPart {
-        let reply = try await request(HubMessageType.songAsk, data: ask, timeout: options.requestTimeout)
+        // Cancelled, it doesn't wait for the answer.
+        let id = newRequestID()
+        let reply = try await withTaskCancellationHandler {
+            try await request(HubMessageType.songAsk, data: ask, timeout: options.requestTimeout, id: id)
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.pending.removeValue(forKey: id)?.resume(throwing: CancellationError()) }
+        }
         guard let part = await Task.detached(operation: { reply.data(as: SongPart.self) }).value else {
             throw HubError(HubErrorCode.internal, "empty song part")
         }
@@ -577,10 +583,14 @@ public final class HubClient {
         return rtt
     }
 
-    private func request<T: Encodable>(_ type: String, data: T?, timeout: TimeInterval) async throws -> HubEnvelope {
-        guard connectionState == .connected, let socket else { throw HubError.disconnected }
+    private func newRequestID() -> String {
         nextRequestID += 1
-        let id = "r\(nextRequestID)"
+        return "r\(nextRequestID)"
+    }
+
+    private func request<T: Encodable>(_ type: String, data: T?, timeout: TimeInterval, id: String? = nil) async throws -> HubEnvelope {
+        guard connectionState == .connected, let socket else { throw HubError.disconnected }
+        let id = id ?? newRequestID()
         let text = try data.map { try HubEnvelope.encode(type, id: id, data: $0) } ?? HubEnvelope.encode(type, id: id)
         let timer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))

@@ -70,6 +70,7 @@ final class HubSession {
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
     @ObservationIgnored private var pathSatisfied = true
     @ObservationIgnored private var isForeground = true
+    @ObservationIgnored private var isInBackground = false
     @ObservationIgnored private var wasPlaying = false
     /// Commands from other devices under way: playback they start doesn't pause the others.
     @ObservationIgnored private var runningCommands = 0
@@ -88,6 +89,7 @@ final class HubSession {
     func start() {
         guard let model, changeHandler == nil else { return }
         wasPlaying = model.player.isPlaying
+        isInBackground = UIApplication.shared.applicationState == .background
         changeHandler = model.player.addChangeHandler { [weak self] change in self?.playerChanged(change) }
         model.extensions.urlHandlers.insert({ [weak self] url in self?.handle(url) ?? false }, at: 0)
         let monitor = NWPathMonitor()
@@ -109,9 +111,13 @@ final class HubSession {
 
     var isPaired: Bool { client != nil }
 
-    /// The scene became active or went to the background.
-    func setForeground(_ active: Bool) {
+    /// iOS lets Songless run on: it is on screen (also behind Control Center) or plays.
+    var keepsRunning: Bool { !isInBackground || model?.player.isPlaying == true }
+
+    /// The scene became active, inactive or went to the background.
+    func setForeground(_ active: Bool, inBackground: Bool) {
         isForeground = active
+        isInBackground = inBackground
         if active, let client, client.connectionState == .stopped, client.stopCode == HubCloseCode.replaced {
             // Another connection with this iPhone's token took over (an older one that iOS kept, a restored backup).
             // Brought to the front, this one takes it back.
@@ -136,12 +142,16 @@ final class HubSession {
             suspendTask?.cancel()
             suspendTask = nil
             client.start()
-        } else if suspendTask == nil {
+            return
+        }
+        if isInBackground { model.downloads.devicesOutOfReach() }
+        if suspendTask == nil {
             suspendTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(8))
                 guard !Task.isCancelled, let self else { return }
                 self.suspendTask = nil
                 guard !self.isForeground, !(self.model?.player.isPlaying ?? false) else { return }
+                self.model?.downloads.devicesOutOfReach()
                 self.client?.suspend()
             }
         }

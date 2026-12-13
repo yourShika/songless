@@ -27,9 +27,10 @@ extension HubSession {
         client.address.scheme == "https" && client.address.host().map(HubAddress.isLocal(host:)) == true && model?.downloads.isExpensive == false
     }
 
-    /// The devices that can give songs now, the PC first.
+    /// The devices that can give songs now, the PC first. Not in the background without music: iOS suspends Songless there, and
+    /// the file with it (`DownloadCenter.devicesOutOfReach`).
     private var songGivers: [HubDeviceView] {
-        guard SongsFromDevices.isOn, let client, client.connectionState == .connected, client.hasSongFiles, isAtHome(client) else { return [] }
+        guard SongsFromDevices.isOn, keepsRunning, let client, client.connectionState == .connected, client.hasSongFiles, isAtHome(client) else { return [] }
         let givers = client.otherDevices.filter { $0.online && $0.commands?.contains(SongFiles.gives) == true }
         return givers.filter { $0.kind == HubDeviceKind.pc } + givers.filter { $0.kind != HubDeviceKind.pc }
     }

@@ -168,6 +168,10 @@ final class DownloadCenter {
     @ObservationIgnored weak var hub: HubSession?
     /// Songs coming from another device now, by `Job.token`: the device's kind.
     private var deviceSources: [String: String] = [:]
+    /// The same songs' transfers, to end them (`devicesOutOfReach`).
+    @ObservationIgnored private var deviceTransfers: [String: Task<HubSession.DeviceSong?, Never>] = [:]
+    /// The time asked from iOS until the downloads go on without Songless.
+    @ObservationIgnored private var handover = UIBackgroundTaskIdentifier.invalid
     /// Songs no other device had during this bot-check pause.
     @ObservationIgnored private var askedInPause: Set<String> = []
 
@@ -644,6 +648,8 @@ final class DownloadCenter {
             phases[id] = .queued
             cancelTasks(token: job.token)
             YouTubeBotCheck.note(message) // Canvas lookups wait too
+            // The place is free for a song another device has.
+            defer { pumpFromDevices() }
             guard pausedUntil == nil else { return }
             pausedUntil = Date().addingTimeInterval(Self.botPause)
             diag("downloads", "YouTube asks to confirm this isn't a bot: downloads pause for \(Int(Self.botPause / 60)) min")
@@ -787,12 +793,17 @@ extension DownloadCenter {
         guard let hub, hub.hasSongGivers, let job = jobs.first(where: { $0.id == id }), job.plan == nil, job.askedDevices != true else { return false }
         let token = job.token
         let file = partURL(token, 0)
-        let found = await hub.fetchSong(job.track, to: file) { [weak self] device, fraction in
-            guard let self, self.isCurrent(id, token) else { return false }
-            self.deviceSources[token] = device
-            if fraction >= 0 { self.phases[id] = .downloading(fraction) }
-            return true
+        let transfer = Task {
+            await hub.fetchSong(job.track, to: file) { [weak self] device, fraction in
+                guard let self, self.isCurrent(id, token) else { return false }
+                self.deviceSources[token] = device
+                if fraction >= 0 { self.phases[id] = .downloading(fraction) }
+                return true
+            }
         }
+        deviceTransfers[token] = transfer
+        let found = await transfer.value
+        deviceTransfers[token] = nil
         deviceSources[token] = nil
         guard isCurrent(id, token), var job = jobs.first(where: { $0.id == id }) else {
             try? FileManager.default.removeItem(at: file)
@@ -824,11 +835,44 @@ extension DownloadCenter {
             running.insert(id)
             Task {
                 if await takeFromDevice(id) { return }
+                // The connection or the app went in the middle of it: once more when it is back.
+                if !hub.hasSongGivers { askedInPause.remove(id) }
                 running.remove(id)
                 phases[id] = .queued
                 pump()
             }
         }
+    }
+
+    /// Songless was left without music playing, or the hub's connection is let go: iOS suspends the app soon, and a file from
+    /// another device stops with it. Those songs come from their service now, as background downloads: they go on by
+    /// themselves, and iOS wakes Songless for the next ones. Until they run, iOS is asked for time.
+    func devicesOutOfReach() {
+        let isSaving = jobs.contains { running.contains($0.id) && $0.fromDevice != nil }
+        guard !deviceTransfers.isEmpty || isSaving else { return }
+        diag("downloads", "the other devices are out of reach, \(deviceTransfers.count) song(s) come from their service")
+        for transfer in deviceTransfers.values { transfer.cancel() }
+        guard handover == .invalid else { return }
+        handover = UIApplication.shared.beginBackgroundTask(withName: "Songless downloads") { [weak self] in
+            MainActor.assumeIsolated { self?.endHandover() }
+        }
+        Task {
+            while handover != .invalid, await !isHandedOver() { try? await Task.sleep(for: .milliseconds(500)) }
+            endHandover()
+        }
+    }
+
+    /// Every running download is one iOS goes on with by itself.
+    private func isHandedOver() async -> Bool {
+        let tasks = await session?.allTasks.compactMap(\.taskDescription) ?? []
+        return deviceTransfers.isEmpty
+            && jobs.allSatisfy { job in !running.contains(job.id) || tasks.contains { $0.hasPrefix(job.token + "|") } }
+    }
+
+    private func endHandover() {
+        guard handover != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(handover)
+        handover = .invalid
     }
 }
 
