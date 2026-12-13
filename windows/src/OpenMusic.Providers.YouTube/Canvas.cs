@@ -37,12 +37,33 @@ public sealed partial class YouTubeMusicProvider
     /// <summary>At most this many videos are asked for per song and play: each is a player request.</summary>
     private const int CanvasTries = 2;
 
-    /// <summary>The videos YouTube has for the song's Canvas, best first (<see cref="CanvasMatching"/>); null when the search
-    /// itself failed.</summary>
-    private async Task<IReadOnlyList<CanvasMatching.Pick>?> CanvasCandidatesAsync(Track track, CancellationToken ct)
+    /// <summary>How long a song has to stay on before YouTube is asked for its Canvas. Set by the app: clicking through ten
+    /// songs otherwise asks for ten Canvases in half a minute, which is how YouTube comes to ask back (the bot check).
+    /// A clip that is saved already shows at once.</summary>
+    public TimeSpan CanvasAfter { get; set; }
+
+    /// <summary>The wait before the first request, then one request from the Canvas budget; false when nothing may be asked
+    /// now (YouTube's bot check, or enough was asked lately).</summary>
+    private async Task<bool> MayAskForCanvasAsync(Track track, bool first, CancellationToken ct)
     {
-        foreach (var query in CanvasMatching.Queries(track))
+        if (YouTubeBotCheck.IsPaused || YouTubeBotCheck.ExtrasAreResting) return false;
+        if (first && CanvasAfter > TimeSpan.Zero) await Task.Delay(CanvasAfter, ct).ConfigureAwait(false);
+        if (YouTubeRequests.TryExtra(YouTubeExtra.Canvas)) return true;
+        Diag($"{track.Title}: not asking YouTube now ({YouTubeRequests.Summary()})");
+        return false;
+    }
+
+    /// <summary>The videos YouTube has for the song's Canvas, best first (<see cref="CanvasMatching"/>); null when the search
+    /// itself failed, or when it found nothing and the song has another wording left: one search per play, the next play
+    /// goes on with that one (<paramref name="searches"/> remembers which).</summary>
+    private async Task<IReadOnlyList<CanvasMatching.Pick>?> CanvasCandidatesAsync(Track track, CanvasIndex searches, CancellationToken ct)
+    {
+        var key = CanvasKey(track);
+        var queries = CanvasMatching.Queries(track);
+        var at = int.TryParse(searches.VideoId(key), out var next) && next < queries.Count ? next : 0;
+        if (queries.Count > 0)
         {
+            var query = queries[at];
             IReadOnlyList<Track> found;
             try
             {
@@ -59,6 +80,12 @@ public sealed partial class YouTubeMusicProvider
             Diag($"{track.Title}: \"{query}\" gave {found.Count} videos, {picks.Count} usable" + (summary.Length == 0 ? "" : $"; turned down: {summary}"));
             foreach (var pick in picks.Take(3)) Diag($"  candidate {pick.Video.ProviderID} {pick.Video.Title} – {pick.Video.ArtistLine} ({pick.Why})");
             if (picks.Count > 0) return picks;
+            if (at + 1 < queries.Count)
+            {
+                searches.Remember((at + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), key);
+                return null;
+            }
+            searches.Forget(key);
         }
         return [];
     }
@@ -124,6 +151,7 @@ public sealed partial class YouTubeMusicProvider
             case CanvasChoice.Video video:
                 var chosen = ChosenFile(folder, video);
                 if (System.IO.File.Exists(chosen)) return new CanvasClip.File(chosen);
+                if (!await MayAskForCanvasAsync(track, true, ct).ConfigureAwait(false)) return null;
                 try
                 {
                     return new CanvasClip.File(await CutChosenCanvasAsync(video, folder, null, ct).ConfigureAwait(false));
@@ -156,24 +184,33 @@ public sealed partial class YouTubeMusicProvider
                 System.Globalization.DateTimeStyles.RoundtripKind, out var at) && DateTimeOffset.UtcNow - at < TimeSpan.FromDays(3))
             return null;
         var tried = 0;
+        var asked = false;
         // The song's own video first, when it is one: no search needed.
         if (CanvasMatching.OwnVideoProblem(track) is not { } problem)
         {
             if (checkedText.VideoId(track.ProviderID) is null or "ok")
             {
+                // The song plays from this very video more often than not, and then nothing is asked again.
+                if (!System.IO.File.Exists(Path.Combine(folder, track.ProviderID + ".mp4")) && Client.RecentPlayer(track.ProviderID, InnerTubeProfile.VisionOS) is null)
+                {
+                    if (!await MayAskForCanvasAsync(track, true, ct).ConfigureAwait(false)) return null;
+                    asked = true;
+                }
                 tried++;
                 var (own, why) = await CutCanvasAsync(track, track, folder, index, checkedText, ct).ConfigureAwait(false);
                 if (why is NoClip.None or NoClip.Failed) return own;
             }
         }
         else if (problem is not ("not a video" or "song without video")) Diag($"{track.Title}: its own video is a {problem}, looking for another");
-        if (YouTubeBotCheck.IsPaused) return null;
-        if (await CanvasCandidatesAsync(track, ct).ConfigureAwait(false) is not { } candidates) return null;
+        if (!await MayAskForCanvasAsync(track, !asked, ct).ConfigureAwait(false)) return null;
+        if (await CanvasCandidatesAsync(track, new CanvasIndex(Path.Combine(folder, "searches.json")), ct).ConfigureAwait(false) is not { } candidates) return null;
         var untried = candidates.Where(c => checkedText.VideoId(c.Video.ProviderID) is null or "ok").ToList();
         // More than that are left: the next play goes on with them.
         var rests = untried.Count <= CanvasTries - tried;
         foreach (var pick in untried.Take(CanvasTries - tried))
         {
+            if (!System.IO.File.Exists(Path.Combine(folder, pick.Video.ProviderID + ".mp4")) && Client.RecentPlayer(pick.Video.ProviderID, InnerTubeProfile.VisionOS) is null
+                && !await MayAskForCanvasAsync(track, false, ct).ConfigureAwait(false)) return null;
             var (clip, why) = await CutCanvasAsync(pick.Video, track, folder, index, checkedText, ct).ConfigureAwait(false);
             if (why is NoClip.None or NoClip.Failed) return clip;
             // Depends on YouTube's answer more than the video, so it isn't turned down, but the song rests.
@@ -201,7 +238,6 @@ public sealed partial class YouTubeMusicProvider
     /// <summary>Cuts the loop out of <paramref name="video"/> and remembers it for the song.</summary>
     private async Task<(CanvasClip? Clip, NoClip Why)> CutCanvasAsync(Track video, Track track, string folder, CanvasIndex index, CanvasIndex checkedText, CancellationToken ct)
     {
-        if (YouTubeBotCheck.IsPaused) return (null, NoClip.Failed);
         var key = CanvasKey(track);
         var videoId = video.ProviderID;
         var official = CanvasMatching.IsOfficial(video);
@@ -215,7 +251,7 @@ public sealed partial class YouTubeMusicProvider
         Playback.PlayerInfo info;
         try
         {
-            info = await Client.PlayerAsync(videoId, InnerTubeProfile.VisionOS, ct).ConfigureAwait(false);
+            info = Client.RecentPlayer(videoId, InnerTubeProfile.VisionOS) ?? await Client.PlayerAsync(videoId, InnerTubeProfile.VisionOS, ct).ConfigureAwait(false);
         }
         catch (ProviderException e)
         {

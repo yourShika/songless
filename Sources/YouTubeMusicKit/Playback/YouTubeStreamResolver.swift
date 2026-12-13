@@ -147,6 +147,11 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
 
     let client: InnerTubeClient
     private var cache: [String: Resolution] = [:]
+    private let memory: YouTubeMemory?
+    /// Links from before this launch ("s|id" streams, "f|id" files): the network may be another one now, which they don't
+    /// hold on, so the first use tries them once (a range request to the file server, not to YouTube's player).
+    private var restored: Set<String> = []
+    private static let cacheLimit = 150
     private var inFlight: [String: Task<Resolution, any Error>] = [:]
     private var directCache: [String: PlayableStream] = [:]
     private var directMisses: [String: Date] = [:]
@@ -172,9 +177,40 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     /// Uncached lookups performed. Tests and the probe.
     private(set) var fetchCount = 0
 
-    init(client: InnerTubeClient, fetchOverride: (@Sendable (String) async throws -> Resolution)? = nil) {
+    init(client: InnerTubeClient, memory: YouTubeMemory? = nil, fetchOverride: (@Sendable (String) async throws -> Resolution)? = nil) {
         self.client = client
+        self.memory = memory
         self.fetchOverride = fetchOverride
+        if let saved = memory?.saved {
+            cache = saved.streams.mapValues(\.resolution)
+            directCache = saved.files.mapValues(\.resolution.stream)
+            restored = Set(saved.streams.keys.map { "s|" + $0 }).union(saved.files.keys.map { "f|" + $0 })
+        }
+    }
+
+    /// Whether a link of the last launch still serves the song here. Dropped when it's refused; without an answer it
+    /// stays for another time, but isn't used now.
+    private func stillServes(_ stream: PlayableStream, _ key: String) async -> Bool {
+        var request = URLRequest(url: stream.url, timeoutInterval: 8)
+        for (k, v) in stream.httpHeaders { request.setValue(v, forHTTPHeaderField: k) }
+        request.setValue("bytes=0-1", forHTTPHeaderField: "Range")
+        guard let (_, response) = try? await client.session.data(for: request), let http = response as? HTTPURLResponse else { return false }
+        restored.remove(key)
+        if http.statusCode == 206 || http.statusCode == 200 { return true }
+        let id = String(key.dropFirst(2))
+        if key.hasPrefix("s|") { cache[id] = nil } else { directCache[id] = nil }
+        memory?.set(nil, for: id, asFile: key.hasPrefix("f|"))
+        return false
+    }
+
+    /// The song's stream out of an answer YouTube's player gave within the last hour, without asking it again.
+    private func fromRecent(_ videoId: String, directOnly: Bool = false) async -> Resolution? {
+        for (name, profile) in Self.order where !(directOnly && name == "IOS") {
+            guard let known = await client.recentPlayer(videoId: videoId, profile: profile),
+                  let resolution = try? await usable(known.info, client: name, profile: profile, directOnly: directOnly, answered: known.at) else { continue }
+            return resolution
+        }
+        return nil
     }
 
     public func resolveStream(for track: Track) async throws -> PlayableStream {
@@ -204,13 +240,22 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         if forceRefresh {
             directCache.removeValue(forKey: videoId)
             directMisses.removeValue(forKey: videoId)
+            restored.remove("f|" + videoId)
+            await client.forgetPlayer(videoId: videoId)
         }
-        if let hit = directCache[videoId], let expiry = hit.expiresAt, expiry.timeIntervalSinceNow > 600 { return hit }
+        if let hit = directCache[videoId], let expiry = hit.expiresAt, expiry.timeIntervalSinceNow > 600 {
+            if !restored.contains("f|" + videoId) { return hit }
+            if await stillServes(hit, "f|" + videoId) { return hit }
+        }
         if let miss = directMisses[videoId], Date().timeIntervalSince(miss) < 30 * 60 { return nil }
         if YouTubeBotCheck.isPaused { return nil }
         if let directBotCheck, Date().timeIntervalSince(directBotCheck) < YouTubeBotCheck.probeInterval { return nil }
         if let task = directInFlight[videoId] { return await task.value.stream }
         let task = Task<(stream: PlayableStream?, botCheck: Bool), Never> {
+            if let known = await self.fromRecent(videoId, directOnly: true) {
+                self.memory?.set(known, for: videoId, asFile: true)
+                return (known.stream, false)
+            }
             for (name, profile) in Self.order where name != "IOS" {
                 guard let info = try? await self.client.player(videoId: videoId, profile: profile) else { continue }
                 guard info.status == "OK" else {
@@ -221,6 +266,7 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
                     continue
                 }
                 guard let resolution = try? await self.usable(info, client: name, profile: profile, directOnly: true) else { continue }
+                self.memory?.set(resolution, for: videoId, asFile: true)
                 diag("youtube", "direct audio for the vocal filter from \(name), itag \(resolution.itag.map(String.init) ?? "?")")
                 return (resolution.stream, false)
             }
@@ -238,7 +284,7 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
             YouTubeBotCheck.noteAnswered()
             directCache[videoId] = stream
             directMisses[videoId] = nil
-            if directCache.count > 64, let oldest = directCache.min(by: { ($0.value.expiresAt ?? .distantPast) < ($1.value.expiresAt ?? .distantPast) })?.key {
+            if directCache.count > Self.cacheLimit, let oldest = directCache.min(by: { ($0.value.expiresAt ?? .distantPast) < ($1.value.expiresAt ?? .distantPast) })?.key {
                 directCache.removeValue(forKey: oldest)
             }
         } else {
@@ -253,8 +299,11 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         let userInitiated = !YouTubeBotCheck.background
         if forceRefresh {
             cache.removeValue(forKey: videoId)
+            restored.remove("s|" + videoId)
+            await client.forgetPlayer(videoId: videoId)
         } else if let hit = cache[videoId], let expiry = hit.stream.expiresAt, expiry.timeIntervalSinceNow > 600 {
-            return hit
+            if !restored.contains("s|" + videoId) { return hit }
+            if await stillServes(hit.stream, "s|" + videoId) { return hit }
         }
         // An in-flight lookup is a new request to InnerTube, not the cached URL, so joining it is fine.
         if !forceRefresh, let known = refused[videoId], Date().timeIntervalSince(known.at) < Self.refusedFor {
@@ -279,9 +328,10 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
             throw ProviderError.unplayable(why)
         }
         cache[videoId] = result
+        memory?.set(result, for: videoId, asFile: false)
         // YouTube answers again (a fresh visitor id cleared the bot check): the direct lookup may ask too.
         directBotCheck = nil
-        if cache.count > 64, let oldest = cache.min(by: { ($0.value.stream.expiresAt ?? .distantPast) < ($1.value.stream.expiresAt ?? .distantPast) })?.key {
+        if cache.count > Self.cacheLimit, let oldest = cache.min(by: { ($0.value.stream.expiresAt ?? .distantPast) < ($1.value.stream.expiresAt ?? .distantPast) })?.key {
             cache.removeValue(forKey: oldest)
         }
         return result
@@ -297,11 +347,15 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     public func invalidate(videoId: String) {
         cache.removeValue(forKey: videoId)
         directCache.removeValue(forKey: videoId)
+        memory?.set(nil, for: videoId, asFile: false)
+        memory?.set(nil, for: videoId, asFile: true)
+        Task { await client.forgetPlayer(videoId: videoId) }
     }
 
     private func resolveUncached(videoId: String, userInitiated: Bool = true) async throws -> Resolution {
         fetchCount += 1
         if let fetchOverride { return try await fetchOverride(videoId) }
+        if let known = await fromRecent(videoId) { return known }
         // YouTube refused this network a few minutes ago and stand-ins can play, or it refused it and this isn't the
         // one try per few minutes (or it is, but this is background work, which never takes it): don't ask it again yet.
         if YouTubeBotCheck.skipsPlayer || !YouTubeBotCheck.mayAskPlayer(userInitiated: userInitiated) {
@@ -325,6 +379,8 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
             do {
                 let resolution = try await resolveOnce(videoId: videoId)
                 YouTubeBotCheck.noteAnswered()
+                // Cleared this time; whatever no song needs stays quiet for a while all the same.
+                YouTubeBotCheck.noteWarning()
                 return resolution
             } catch {
                 // Still refused with a fresh visitor id: this network is flagged for a while.
@@ -390,8 +446,8 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         return raw
     }
 
-    private func usable(_ info: PlayerInfo, client name: String, profile: InnerTubeProfile, directOnly: Bool = false) async throws -> Resolution? {
-        let expires = Date().addingTimeInterval(info.expiresIn ?? 6 * 3600)
+    private func usable(_ info: PlayerInfo, client name: String, profile: InnerTubeProfile, directOnly: Bool = false, answered: Date = Date()) async throws -> Resolution? {
+        let expires = answered.addingTimeInterval(info.expiresIn ?? 6 * 3600)
         let headers = ["User-Agent": profile.userAgent]
         let mode = directOnly ? "direct" : LaunchEnvironment.current["OPENMUSIC_YTM_STREAM"] // "hls" | "direct" (testing)
         // The same audio as a file with a segment index: Skip Silence fetches its first and last seconds from it.
@@ -430,9 +486,20 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         if YouTubeBotCheck.isPaused { throw ProviderError.unplayable(Self.skippedForBotCheck) }
         var failures: [String] = []
         var refusals: Set<YouTubeRefusal> = []
+        // A row of songs asks one after the other, not as fast as it can.
+        if await client.recentPlayer(videoId: videoId, profile: .visionOS) == nil {
+            let wait = YouTubeRequests.takeDownloadTurn()
+            if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
+            if YouTubeBotCheck.isPaused { throw ProviderError.unplayable(Self.skippedForBotCheck) }
+        }
         for (name, profile) in Self.order where name != "IOS" {
             do {
-                let info = try await client.player(videoId: videoId, profile: profile)
+                let info: PlayerInfo
+                if let known = await client.recentPlayer(videoId: videoId, profile: profile) {
+                    info = known.info
+                } else {
+                    info = try await client.player(videoId: videoId, profile: profile)
+                }
                 guard info.status == "OK" else {
                     failures.append("\(name): \(info.reason ?? info.status)")
                     if let refusal = YouTubeRefusal(status: info.status, reason: info.reason) { refusals.insert(refusal) }

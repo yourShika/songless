@@ -378,7 +378,23 @@ extension InnerTubeClient {
         let info = PlayerInfo(root)
         // A long set lists its songs there: nothing more is asked for.
         TracklistStore.note(info.description, duration: info.lengthSeconds, for: "\(ProviderID.youtubeMusic.rawValue):\(videoId)")
+        if info.status == "OK" {
+            playerAnswers["\(profile.clientName)|\(videoId)"] = (Date(), info)
+            if playerAnswers.count > 24, let oldest = playerAnswers.min(by: { $0.value.at < $1.value.at })?.key { playerAnswers[oldest] = nil }
+        }
         return info
+    }
+
+    /// What the player said about the video within the last hour (its links hold about six), without asking again: one
+    /// answer holds both the song's stream and its plain file, and its Canvas is often cut from the same video.
+    func recentPlayer(videoId: String, profile: InnerTubeProfile) -> (at: Date, info: PlayerInfo)? {
+        guard let known = playerAnswers["\(profile.clientName)|\(videoId)"], Date().timeIntervalSince(known.at) < 3600 else { return nil }
+        return known
+    }
+
+    /// A link out of these answers was refused: the next lookup asks again.
+    func forgetPlayer(videoId: String) {
+        for key in Array(playerAnswers.keys) where key.hasSuffix("|\(videoId)") { playerAnswers[key] = nil }
     }
 }
 

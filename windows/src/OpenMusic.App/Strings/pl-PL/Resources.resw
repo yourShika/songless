@@ -32,6 +32,10 @@
     <value>Redukcja sopranów</value>
     <comment>Treble Reducer</comment>
   </data>
+  <data name="T_012BA8CB" xml:space="preserve">
+    <value>YouTube prosi o potwierdzenie, że to nie bot. Pobieranie poczeka godzinę.</value>
+    <comment>YouTube asks to confirm this isn't a bot. Downloads wait an hour.</comment>
+  </data>
   <data name="T_0136E1A9" xml:space="preserve">
     <value>Sesja prywatna włączona</value>
     <comment>Private Session on</comment>
@@ -171,10 +175,6 @@
   <data name="T_05AAB762" xml:space="preserve">
     <value>Dodaj do statystyk</value>
     <comment>Add to Stats</comment>
-  </data>
-  <data name="T_05B386C4" xml:space="preserve">
-    <value>YouTube prosi o potwierdzenie, że to nie bot. Pobieranie poczeka 30 minut.</value>
-    <comment>YouTube asks to confirm this isn't a bot. Downloads wait 30 minutes.</comment>
   </data>
   <data name="T_06012CA9" xml:space="preserve">
     <value>Zbyt wiele żądań. Spróbuj ponownie za chwilę.</value>

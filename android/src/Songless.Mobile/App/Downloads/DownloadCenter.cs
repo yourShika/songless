@@ -444,6 +444,7 @@ public sealed partial class DownloadCenter
         // Background work: a download never takes the one try a bot-check pause leaves the played song.
         using var background = YouTubeBotCheck.Background();
         PlayableStream stream;
+        if (target.Provider == ProviderId.YouTubeMusic) await Task.Delay(YouTubeRequests.TakeDownloadTurn(), ct);
         try { stream = await _model.Streams.ResolveOnlineAsync(target, ct); }
         catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && target.Provider == ProviderId.SoundCloud && _model.Settings.YouTubeStandIn)
         {

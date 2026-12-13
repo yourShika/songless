@@ -9,7 +9,7 @@ namespace OpenMusic.App.Services;
 /// Saves songs for offline listening (the iPhone's <c>DownloadCenter</c>): each song's audio is fetched the way the
 /// player streams it (the same stream resolvers, headers and 4 MB ranges, YouTube's fragmented MP4 written out as the
 /// flat file the player builds anyway), a Spotify song's from its YouTube Music copy, into <c>&lt;data&gt;\Downloads</c>.
-/// Two at a time; a YouTube bot check pauses everything for 30 minutes. A downloaded song then plays from disk
+/// Two at a time; a YouTube bot check pauses everything for an hour. A downloaded song then plays from disk
 /// (<see cref="ServiceStreamResolver.Local"/>), online or not. UI thread.
 /// </summary>
 public sealed partial class DownloadCenter
@@ -280,6 +280,7 @@ public sealed partial class DownloadCenter
             using var background = YouTubeBotCheck.Background();
             try
             {
+                if (target.Provider == ProviderId.YouTubeMusic) await Task.Delay(YouTubeRequests.TakeDownloadTurn(), ct);
                 stream = await _services.Streams.ResolveStreamAsync(target, forceRefresh: false, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException && target.Provider == ProviderId.YouTubeMusic)
@@ -344,10 +345,10 @@ public sealed partial class DownloadCenter
             switch (_queue.Fail(job.Id, Why(e, track), DownloadQueue.IsNetworkFailure(e) || LostConnection(e), DownloadQueue.IsAboutSong(e)))
             {
                 case DownloadQueue.Outcome.Paused:
-                    Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for 30 min");
+                    Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for an hour");
                     if (smart) Smart.Failed(job.Id, SmartDownloader.Failure.BotCheck);
                     if (smart && _queue.Waiting.Count == 0) break;
-                    ShellPage.Current?.ShowNotice(Strings.T("YouTube asks to confirm this isn't a bot. Downloads wait 30 minutes."), InfoBarSeverity.Warning);
+                    ShellPage.Current?.ShowNotice(Strings.T("YouTube asks to confirm this isn't a bot. Downloads wait an hour."), InfoBarSeverity.Warning);
                     break;
                 case DownloadQueue.Outcome.Retrying:
                     Log.Info($"downloads: the network failed a {track.Provider.RawValue()} song, it's tried again: {Log.Redact(message)}");

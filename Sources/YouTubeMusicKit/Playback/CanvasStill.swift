@@ -182,6 +182,29 @@ enum CanvasStills {
     }
 }
 
+/// Which of a song's Canvas searches is due (`CanvasMatching.queries`): one per play, the next one only when it found
+/// nothing.
+enum CanvasSearches {
+    private static let key = "canvas.searches"
+    private static let lock = NSLock()
+
+    static func next(_ song: String) -> Int {
+        lock.lock(); defer { lock.unlock() }
+        return (UserDefaults.standard.dictionary(forKey: key) as? [String: Int])?[song] ?? 0
+    }
+
+    /// 0 forgets the song.
+    static func set(_ next: Int, for song: String) {
+        lock.lock(); defer { lock.unlock() }
+        var all = (UserDefaults.standard.dictionary(forKey: key) as? [String: Int]) ?? [:]
+        guard (all[song] ?? 0) != next else { return }
+        all[song] = next == 0 ? nil : next
+        // Songs dropped here just start with their first search again.
+        while all.count > 400, let any = all.keys.first(where: { $0 != song }) { all[any] = nil }
+        UserDefaults.standard.set(all, forKey: key)
+    }
+}
+
 /// Songs for which no usable video was found: not searched again for three days.
 enum CanvasMisses {
     /// ("2" since the rules got wider: what was missed before is looked for again.)

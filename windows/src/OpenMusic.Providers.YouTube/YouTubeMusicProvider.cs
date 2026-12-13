@@ -37,6 +37,10 @@ public sealed class YouTubeMusicProviderOptions
     public Func<YouTubeStreamResolver, IPlaybackEngine>? PlaybackEngineFactory { get; init; }
 
     public TimeProvider? Time { get; init; }
+
+    /// <summary>Where the visitor id, the stream links that still hold and the pause after YouTube's bot check are kept
+    /// from one launch to the next (<see cref="YouTubeMemory"/>). Null: nowhere.</summary>
+    public string? MemoryFile { get; init; }
 }
 
 /// <summary>
@@ -110,6 +114,7 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
         _clearWebSignIn = options.ClearWebSignIn;
         Client = new InnerTubeClient(handler: _handler, time: options.Time) { CredentialsRotated = SaveRotation };
         StreamResolver = new YouTubeStreamResolver(Client, options.StreamPreference, time: options.Time);
+        if (options.MemoryFile is { } memory) _ = new YouTubeMemory(memory, Client, StreamResolver, options.Time);
         PlaybackEngine = options.PlaybackEngineFactory?.Invoke(StreamResolver) ?? new StreamOnlyPlaybackEngine(StreamResolver);
         _context = SynchronizationContext.Current;
         _validateAccount = options.ValidateAccount ?? (async (creds, ct) =>

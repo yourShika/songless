@@ -119,9 +119,20 @@ internal sealed class FakeYouTube
 [Collection("YouTubeBotCheck")]
 public class StreamResolverFallbackTests : IDisposable
 {
-    public StreamResolverFallbackTests() => YouTubeBotCheck.Reset();
+    DateTimeOffset _now = DateTimeOffset.UtcNow;
 
-    public void Dispose() => YouTubeBotCheck.Reset();
+    public StreamResolverFallbackTests()
+    {
+        YouTubeBotCheck.Reset();
+        YouTubeBotCheck.Now = () => _now;
+    }
+
+    public void Dispose()
+    {
+        YouTubeBotCheck.Reset();
+        YouTubeBotCheck.Changed = null;
+        YouTubeBotCheck.Now = () => DateTimeOffset.UtcNow;
+    }
 
     static (YouTubeStreamResolver, FakeYouTube, InnerTubeClient) Make(StreamPreference preference = StreamPreference.Direct)
     {
@@ -335,6 +346,8 @@ public class StreamResolverFallbackTests : IDisposable
         Assert.Equal(2, fake.ServiceWorkerFetches);
         Assert.Equal(["VISIONOS", "VISIONOS"], fake.PlayerCalls());
         Assert.False(YouTubeBotCheck.IsPaused);
+        // A warning all the same: no Canvas, no beats in lists for a while.
+        Assert.True(YouTubeBotCheck.ExtrasAreResting);
     }
 
     /// <summary>Refused everywhere: two player requests in all (not the three clients twice over), then the pause runs:
@@ -350,8 +363,13 @@ public class StreamResolverFallbackTests : IDisposable
         Assert.Equal(2, fake.ServiceWorkerFetches);
         Assert.True(YouTubeBotCheck.IsPaused);
 
-        // The pause's one try: one request, no fresh visitor id.
+        // The refused song was a try: the next one right after it asks nothing.
         fake.Handler.Requests.Clear();
+        Assert.Equal(YouTubeBotCheck.QuietMessage, (await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid2"))).Detail);
+        Assert.Empty(fake.PlayerCalls());
+
+        // The pause's one try: one request, no fresh visitor id.
+        _now += YouTubeBotCheck.ProbeInterval;
         await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid2"));
         Assert.Equal(["VISIONOS"], fake.PlayerCalls());
         Assert.Equal(2, fake.ServiceWorkerFetches);
@@ -361,6 +379,72 @@ public class StreamResolverFallbackTests : IDisposable
         var quiet = await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid3"));
         Assert.Equal(YouTubeBotCheck.QuietMessage, quiet.Detail);
         Assert.Empty(fake.PlayerCalls());
+    }
+
+    /// <summary>The next launch: the same visitor id, the links that still hold (tried once, as the network may be another
+    /// one) and the pause, so starting the app again asks YouTube's player nothing it was asked before.</summary>
+    [Fact]
+    public async Task TheNextLaunchAsksNothingTwice()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "songless-memory-" + Guid.NewGuid().ToString("N"), "youtube.json");
+        try
+        {
+            var (first, _, firstClient) = Make();
+            var memory = new YouTubeMemory(file, firstClient, first, delay: TimeSpan.FromMilliseconds(20));
+            var link = await first.ResolveAsync("vid1");
+            await first.ResolveAsync("gone");
+            YouTubeBotCheck.Note("Sign in to confirm you’re not a bot");
+            memory.Save();
+            var visitor = firstClient.VisitorData;
+            Assert.NotNull(visitor);
+
+            YouTubeBotCheck.Changed = null;
+            YouTubeBotCheck.Reset();
+            var (second, fake, secondClient) = Make();
+            _ = new YouTubeMemory(file, secondClient, second, delay: TimeSpan.FromMinutes(1));
+            Assert.Equal(visitor, secondClient.VisitorData);
+            Assert.True(YouTubeBotCheck.IsPaused);
+            // Also ahead of time, and while the pause runs.
+            StreamResolution again;
+            using (YouTubeBotCheck.Background()) again = await second.ResolveAsync("vid1");
+            Assert.Equal(link.Stream.Url, again.Stream.Url);
+            Assert.Equal(link.Stream.Duration, again.Stream.Duration);
+            Assert.Equal(link.Stream.HttpHeaders, again.Stream.HttpHeaders);
+            Assert.Equal(1, fake.Handler.Requests.Count(r => r.Url.Host == "rr1.googlevideo.com"));
+            await second.ResolveAsync("vid1");
+            Assert.Equal(1, fake.Handler.Requests.Count(r => r.Url.Host == "rr1.googlevideo.com"));
+            Assert.Empty(fake.PlayerCalls());
+
+            // On another network the link is refused: asked for again (here: the pause's try).
+            fake.Answers["VISIONOS"].Probe = HttpStatusCode.Forbidden;
+            _now += YouTubeBotCheck.ProbeInterval;
+            Assert.Equal("ANDROID_VR", (await second.ResolveAsync("gone")).Client);
+            Assert.Equal(["VISIONOS", "ANDROID_VR"], fake.PlayerCalls());
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ADamagedOrForeignMemoryIsLeftOut()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "songless-memory-" + Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var file = Path.Combine(folder, "youtube.json");
+            File.WriteAllText(file, "{ not json");
+            var (resolver, _, client) = Make();
+            _ = new YouTubeMemory(file, client, resolver);
+            File.WriteAllText(file, $$"""{"Version":1,"Streams":[{"Id":"a","Url":"https://example.com/a","Headers":{},"Expires":"{{DateTimeOffset.UtcNow.AddHours(3):O}}","Client":"VISIONOS"},{"Id":"b","Url":"https://rr1.googlevideo.com/b","Headers":{},"Expires":"{{DateTimeOffset.UtcNow.AddHours(3):O}}","Client":"VISIONOS"},{"Id":"c","Url":"https://rr1.googlevideo.com/c","Headers":{},"Expires":"{{DateTimeOffset.UtcNow.AddMinutes(3):O}}","Client":"VISIONOS"}]}""");
+            _ = new YouTubeMemory(file, client, resolver);
+            Assert.Equal(["b"], resolver.Known().Select(k => k.Id));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>A fresh visitor id is tried once per pause: a bot check soon after one that a fresh id cleared stops at
@@ -375,6 +459,7 @@ public class StreamResolverFallbackTests : IDisposable
         await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid1"));
         // YouTube answers again (the pause's try plays), then refuses again a song later.
         Volatile.Write(ref refuse, false);
+        _now += YouTubeBotCheck.ProbeInterval;
         Assert.Equal("VISIONOS", (await resolver.ResolveAsync("vid2")).Client);
         Assert.False(YouTubeBotCheck.IsPaused);
         Volatile.Write(ref refuse, true);
@@ -408,6 +493,7 @@ public class StreamResolverFallbackTests : IDisposable
         Assert.Equal(fetches, resolver.FetchCount);
         Assert.Empty(fake.PlayerCalls());
         // The listener plays a song: the pause's one try, which ends the pause.
+        _now += YouTubeBotCheck.ProbeInterval;
         Assert.Equal("VISIONOS", (await resolver.ResolveAsync("played")).Client);
         Assert.Equal(["VISIONOS"], fake.PlayerCalls());
         Assert.False(YouTubeBotCheck.IsPaused);

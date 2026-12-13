@@ -188,6 +188,7 @@ public sealed partial class AppServices
                 PlaybackEngineFactory = resolver => engine = new MediaPlaybackEngine(Streams.With(ProviderId.YouTubeMusic, resolver), dispatcher),
                 ClearWebSignIn = YouTubeSignInWindow.ClearWebProfileAsync,
                 StreamPreference = Settings.Values.StreamPreference == "hls" ? StreamPreference.Hls : StreamPreference.Direct,
+                MemoryFile = Path.Combine(DataDirectory, "cache", "youtube.json"),
             });
             Engine = engine ?? throw new InvalidOperationException("The YouTube provider didn't make its engine.");
             YouTube.Log = text => Log.Info(text);
@@ -424,6 +425,7 @@ public sealed partial class AppServices
             var source = YouTube ?? (Options.LiveCanvas ? _canvasSource ??= new YouTubeMusicProvider(new YouTubeMusicProviderOptions()) : null);
             if (source is null) return null;
             source.CanvasLog ??= text => Log.Info(text);
+            source.CanvasAfter = TimeSpan.FromSeconds(8);
             source.CanvasCheck ??= CanvasPicture.CheckAsync;
             source.CanvasStoryboardCheck ??= CanvasPicture.StoryboardAsync;
             source.CanvasChoices ??= Services.CanvasVideos.Choices;

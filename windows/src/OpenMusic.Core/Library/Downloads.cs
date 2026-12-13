@@ -314,7 +314,7 @@ public sealed class DownloadStore
 /// </summary>
 public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
 {
-    public static readonly TimeSpan BotPause = TimeSpan.FromMinutes(30);
+    public static readonly TimeSpan BotPause = YouTubeBotCheck.Pause;
     public const int MaxRunning = 2;
     /// <summary>How often a song is started in all while the network fails it.</summary>
     public const int NetworkTries = 3;

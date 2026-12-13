@@ -50,6 +50,10 @@ public sealed class YouTubeStreamResolver : IStreamResolver
     readonly TimeProvider _time;
     readonly Lock _lock = new();
     readonly Dictionary<string, StreamResolution> _cache = new(StringComparer.Ordinal);
+    /// <summary>Links from before this launch: the network may be another one now, which they don't hold on, so the first
+    /// use tries them once (a range request to the file server, not to YouTube's player).</summary>
+    readonly HashSet<string> _restored = new(StringComparer.Ordinal);
+    const int CacheLimit = 200;
     readonly Dictionary<string, Task<StreamResolution>> _inFlight = new(StringComparer.Ordinal);
     string? _preferred;
     int _fetchCount;
@@ -92,14 +96,15 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             if (forceRefresh)
             {
                 _cache.Remove(videoId, out var refused);
+                _restored.Remove(videoId);
                 if (refused is null || refused.Stream.MimeType != HlsMimeType) preference = StreamPreference.Hls;
             }
-            else if (_cache.TryGetValue(videoId, out var hit) && hit.Stream.ExpiresAt is { } expiry && expiry - _time.GetUtcNow() > TimeSpan.FromSeconds(600))
+            else if (Valid(videoId) is { } hit && !_restored.Contains(videoId))
             {
                 return hit;
             }
             // Background work waits out the bot-check pause without asking, and without a lookup a played song could join.
-            if (!userInitiated && _fetchOverride == null && YouTubeBotCheck.IsPaused) throw ProviderException.Unplayable(YouTubeBotCheck.QuietMessage);
+            if (!userInitiated && _fetchOverride == null && YouTubeBotCheck.IsPaused && !_restored.Contains(videoId)) throw ProviderException.Unplayable(YouTubeBotCheck.QuietMessage);
             // An in-flight lookup is a new request to InnerTube, not the cached URL, so joining it is fine.
             if (!_inFlight.TryGetValue(videoId, out task!))
             {
@@ -114,21 +119,67 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         return await task.WaitAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>The remembered link with more than ten minutes left. Under the lock.</summary>
+    StreamResolution? Valid(string videoId) =>
+        _cache.TryGetValue(videoId, out var hit) && hit.Stream.ExpiresAt is { } expiry && expiry - _time.GetUtcNow() > TimeSpan.FromSeconds(600) ? hit : null;
+
+    /// <summary>A link was found or dropped (outside the lock): <see cref="YouTubeMemory"/> keeps them.</summary>
+    internal Action? Remembered { get; set; }
+
+    /// <summary>A link of the last launch.</summary>
+    internal void Restore(string videoId, StreamResolution resolution)
+    {
+        lock (_lock)
+        {
+            if (_cache.TryAdd(videoId, resolution)) _restored.Add(videoId);
+        }
+    }
+
+    /// <summary>The links that still hold.</summary>
+    internal List<(string Id, StreamResolution Resolution)> Known()
+    {
+        lock (_lock) return [.. _cache.Keys.ToList().Select(id => (id, Valid(id))).Where(k => k.Item2 is { Stream.Url.IsFile: false }).Select(k => (k.id, k.Item2!))];
+    }
+
+    /// <summary>A link of the last launch that still serves the song here, or null (dropped then).</summary>
+    async Task<StreamResolution?> RestoredAsync(string videoId, CancellationToken ct)
+    {
+        StreamResolution? known;
+        lock (_lock)
+        {
+            if (!_restored.Remove(videoId)) return null;
+            known = Valid(videoId);
+        }
+        if (known is null) return null;
+        Exception? lost = null;
+        if (await ProbeAsync(known.Stream.Url, null, known.Stream.HttpHeaders, e => lost = e, ct).ConfigureAwait(false)) return known;
+        lock (_lock)
+        {
+            // No answer says nothing about the link: kept, tried again next time.
+            if (lost is null) _cache.Remove(videoId);
+            else _restored.Add(videoId);
+        }
+        return null;
+    }
+
     async Task RunAsync(string videoId, bool userInitiated, StreamPreference preference, TaskCompletionSource<StreamResolution> done)
     {
         try
         {
-            var result = await Task.Run(() => ResolveUncachedAsync(videoId, userInitiated, preference, CancellationToken.None)).ConfigureAwait(false);
+            var result = await Task.Run(async () => await RestoredAsync(videoId, CancellationToken.None).ConfigureAwait(false)
+                ?? await ResolveUncachedAsync(videoId, userInitiated, preference, CancellationToken.None).ConfigureAwait(false)).ConfigureAwait(false);
             lock (_lock)
             {
                 _cache[videoId] = result;
-                if (_cache.Count > 64)
+                if (_cache.Count > CacheLimit)
                 {
                     var oldest = _cache.MinBy(kv => kv.Value.Stream.ExpiresAt ?? DateTimeOffset.MinValue).Key;
                     _cache.Remove(oldest);
+                    _restored.Remove(oldest);
                 }
                 _inFlight.Remove(videoId);
             }
+            Remembered?.Invoke();
             done.TrySetResult(result);
         }
         catch (Exception e)
@@ -151,7 +202,12 @@ public sealed class YouTubeStreamResolver : IStreamResolver
 
     public void Invalidate(string videoId)
     {
-        lock (_lock) _cache.Remove(videoId);
+        lock (_lock)
+        {
+            _cache.Remove(videoId);
+            _restored.Remove(videoId);
+        }
+        Remembered?.Invoke();
     }
 
     async Task<StreamResolution> ResolveUncachedAsync(string videoId, bool userInitiated, StreamPreference preference, CancellationToken ct)
@@ -183,6 +239,8 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             {
                 var resolution = await ResolveOnceAsync(videoId, preference, ct).ConfigureAwait(false);
                 YouTubeBotCheck.NoteAnswered();
+                // Cleared this time; whatever no song needs stays quiet for a while all the same.
+                YouTubeBotCheck.NoteWarning();
                 return resolution;
             }
             catch (ProviderException again) when (YouTubeBotCheck.Note(again.Detail))

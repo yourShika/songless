@@ -457,7 +457,25 @@ public sealed partial class InnerTubeClient
         var info = new PlayerInfo(root);
         // A long set lists its songs there: nothing more is asked for.
         TracklistStore.Note(info.Description, info.LengthSeconds, $"{ProviderId.YouTubeMusic.RawValue()}:{videoId}");
+        if (info.Status == "OK")
+        {
+            lock (_answers)
+            {
+                _answers[$"{profile.ClientName}|{videoId}"] = (_time.GetUtcNow(), info);
+                if (_answers.Count > 24) _answers.Remove(_answers.MinBy(a => a.Value.At).Key);
+            }
+        }
         return info;
+    }
+
+    readonly Dictionary<string, (DateTimeOffset At, PlayerInfo Info)> _answers = new(StringComparer.Ordinal);
+
+    /// <summary>What the player said about the video within the last hour (its links hold about six), without asking
+    /// again: the song that plays was just looked up, and its Canvas is often cut from the same video.</summary>
+    internal PlayerInfo? RecentPlayer(string videoId, InnerTubeProfile profile)
+    {
+        lock (_answers)
+            return _answers.TryGetValue($"{profile.ClientName}|{videoId}", out var known) && _time.GetUtcNow() - known.At < TimeSpan.FromHours(1) ? known.Info : null;
     }
 }
 

@@ -66,11 +66,13 @@ public sealed partial class AppModel
             ArtworkLoader.Shared.CacheDirectory = Path.Combine(platform.CacheDirectory, "artwork");
             var secrets = platform.Seal is { } seal && platform.Unseal is { } unseal ? new SecretStore(Path.Combine(data, "secrets"), seal, unseal) : null;
             IPlaybackEngine? engine = null;
+            YouTubeBotCheck.Log = Log.Info;
             YouTube = new YouTubeMusicProvider(new YouTubeMusicProviderOptions
             {
                 Store = secrets is null ? new MemoryCredentialStore() : new ProtectedFileCredentialStore(Path.Combine(data, "secrets"), secrets),
                 PlaybackEngineFactory = resolver => engine = platform.MakeEngine(streams.With(ProviderId.YouTubeMusic, resolver)),
                 ClearWebSignIn = () => platform.ClearWebSignInAsync(ProviderId.YouTubeMusic),
+                MemoryFile = Path.Combine(platform.CacheDirectory, "youtube.json"),
             });
             Engine = engine!;
             YouTube.Log = Log.Info;

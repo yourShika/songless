@@ -214,6 +214,8 @@ extension AppModel {
         // On cellular the clip is cut from 720p, about half the bytes of 1080p.
         YouTubeMusicProvider.canvasOnExpensiveNetwork = downloads.isExpensive
         let clip = await youtube.canvasClip(for: track)
+        // Left before the lookup began: nothing was looked for.
+        if clip == nil, Task.isCancelled { return nil }
         if clip == nil { canvasMisses[key] = Date() }
         // A downloaded song without a Canvas (none found then, or back to automatic) keeps this one for offline.
         if case .file(let url)? = clip, let song = downloads.song(track), song.canvasFile == nil { downloads.setCanvas(url, for: track) }

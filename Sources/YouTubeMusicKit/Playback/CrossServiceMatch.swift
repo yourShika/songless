@@ -152,12 +152,14 @@ extension YouTubeMusicProvider {
 
     /// The song's video for its Canvas: its own when it is one, else the best search result (see `CanvasMatching`).
     public func musicVideoID(for track: Track) async -> String? {
-        await canvasCandidates(for: track)?.first?.video.providerID
+        await canvasCandidates(for: track)?.picks.first?.video.providerID
     }
 
     /// The videos to try for a song's Canvas, best first: the song's own video when it is one (an official video or
     /// an upload), then the search results that name the song well enough. Nil when the search failed.
-    func canvasCandidates(for track: Track) async -> [CanvasMatching.Pick]? {
+    /// One search at most: the song's own video needs none, and when one finds nothing, the next wording is searched on a
+    /// later play. `complete`: nothing is left to look at after these.
+    func canvasCandidates(for track: Track) async -> (picks: [CanvasMatching.Pick], complete: Bool)? {
         var picks: [CanvasMatching.Pick] = []
         switch CanvasMatching.ownVideoProblem(track) {
         case nil: picks.append(CanvasMatching.Pick(video: track, score: 1000, why: "the song's own video"))
@@ -165,15 +167,21 @@ extension YouTubeMusicProvider {
         case let why?: diag("canvas", "\(track.title): its own video is a \(why), looking for another")
         }
         // An official video of its own needs no search.
-        if !picks.isEmpty, track.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" { return picks }
-        for query in CanvasMatching.queries(for: track) {
+        if !picks.isEmpty, track.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" { return (picks, true) }
+        // Nor does the song's own upload: others are looked for once it was turned down.
+        if !picks.isEmpty, !CanvasStills.contains(track.providerID) { return (picks, false) }
+        let key = track.extra["substituteFor"] ?? track.id
+        let queries = CanvasMatching.queries(for: track)
+        let at = CanvasSearches.next(key) < queries.count ? CanvasSearches.next(key) : 0
+        if !queries.isEmpty {
+            let query = queries[at]
             let found: [Track]
             do {
                 found = try await client.searchVideos(query)
             } catch {
                 YouTubeBotCheck.note(error.localizedDescription)
                 diag("canvas", "\(track.title): video search failed (\(error.localizedDescription))")
-                return picks.isEmpty ? nil : picks
+                return picks.isEmpty ? nil : (picks, false)
             }
             let (ranked, rejected) = CanvasMatching.rank(found.filter(\.isPlayable), for: track)
             var counts: [String: Int] = [:]
@@ -186,10 +194,31 @@ extension YouTubeMusicProvider {
             for r in rejected.prefix(3) where !r.why.hasPrefix("title differs") && !r.why.hasPrefix("artist missing") {
                 diag("canvas", "  not \(r.video.providerID) \(r.video.title): \(r.why)")
             }
-            // The next search only when this one found nothing.
-            if !ranked.isEmpty { return picks + ranked }
+            if !ranked.isEmpty { return (picks + ranked, true) }
+            // The next search only when this one found nothing, on a later play.
+            let more = at + 1 < queries.count
+            CanvasSearches.set(more ? at + 1 : 0, for: key)
+            return (picks, !more)
         }
-        return picks
+        return (picks, true)
+    }
+
+    /// How long a song has to stay on before YouTube is asked for its Canvas: clicking through ten songs otherwise asks for
+    /// ten Canvases in half a minute, which is how YouTube comes to ask back (the bot check). A clip that is saved already
+    /// shows at once.
+    nonisolated(unsafe) public static var canvasAfter: TimeInterval = 8
+
+    /// The wait before a lookup's `first` request, then one request from the Canvas budget; false when nothing may be asked
+    /// now (the song was left, YouTube's bot check, or enough was asked lately).
+    private static func mayAskForCanvas(_ track: Track, first: Bool) async -> Bool {
+        guard !YouTubeBotCheck.isPaused, !YouTubeBotCheck.extrasAreResting else {
+            diag("canvas", "\(track.title): YouTube refused lately, not looking now")
+            return false
+        }
+        if first, (try? await Task.sleep(for: .seconds(canvasAfter))) == nil { return false }
+        if YouTubeRequests.tryExtra(.canvas) { return true }
+        diag("canvas", "\(track.title): not asking YouTube now (\(YouTubeRequests.summary))")
+        return false
     }
 
     /// Set by the app while the network is expensive (cellular, Low Data Mode): Canvas clips are cut from 720p instead
@@ -214,7 +243,7 @@ extension YouTubeMusicProvider {
         case .video(let id, let start, let length, let pan)?:
             let file = Self.chosenFile(id: id, start: start, length: length, pan: pan)
             if FileManager.default.fileExists(atPath: file.path) { return .file(file) }
-            guard !YouTubeBotCheck.isPaused else { return nil }
+            guard await Self.mayAskForCanvas(track, first: true) else { return nil }
             do {
                 return .file(try await cutChosenCanvas(id: id, start: start, length: length, pan: pan))
             } catch {
@@ -228,7 +257,7 @@ extension YouTubeMusicProvider {
         // turned down are checked once more (one request), and a visualizer goes.
         var askedPlayer = false
         if let known = CanvasIndex.videoID(for: key), !CanvasIndex.isChecked(known), !YouTubeBotCheck.isPaused,
-           FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(known).mp4").path),
+           FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(known).mp4").path), YouTubeRequests.tryExtra(.canvas),
            let info = try? await client.player(videoId: known, profile: .visionOS) {
             if info.status == "OK" {
                 askedPlayer = true
@@ -269,7 +298,7 @@ extension YouTubeMusicProvider {
                 return .file(file)
             }
             // The clip was cleared from the cache: cut it again, no search (this lookup's one player request).
-            guard !YouTubeBotCheck.isPaused else { return nil }
+            guard await Self.mayAskForCanvas(track, first: true) else { return nil }
             switch await cutCanvas(known, for: track, checkStill: false) {
             case .clip(let clip):
                 return clip
@@ -288,17 +317,13 @@ extension YouTubeMusicProvider {
             }
             return nil
         }
-        guard !YouTubeBotCheck.isPaused else {
-            diag("canvas", "\(track.title): YouTube's bot check is on, not looking now")
-            return nil
-        }
         // The saved clip was checked (one player request) and then found a lyric video: another on a later play.
         if askedPlayer { return nil }
         if CanvasMisses.isResting(key) {
             diag("canvas", "\(track.title): no video found lately, not looking again yet")
             return nil
         }
-        guard let candidates = await canvasCandidates(for: track) else { return nil }
+        guard await Self.mayAskForCanvas(track, first: true), let (candidates, complete) = await canvasCandidates(for: track) else { return nil }
         try? FileManager.default.removeItem(at: Self.cachesFolder.appendingPathComponent("Canvas", isDirectory: true)) // the old 480p clips
         // The best ones not turned down before, two per lookup (two player requests).
         let untried = candidates.filter { !CanvasStills.contains($0.video.providerID) }
@@ -306,10 +331,14 @@ extension YouTubeMusicProvider {
             diag("canvas", "\(track.title): \(candidates.count - untried.count) candidate(s) turned down before, skipped")
         }
         // More than that are left: the next play goes on with them.
-        var rests = untried.count <= Self.canvasTries
+        var rests = complete && untried.count <= Self.canvasTries
         for pick in untried.prefix(Self.canvasTries) {
             if Task.isCancelled { return nil }
             let id = pick.video.providerID
+            if await client.recentPlayer(videoId: id, profile: .visionOS) == nil,
+               !FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(id).mp4").path) {
+                guard await Self.mayAskForCanvas(track, first: false) else { return nil }
+            }
             switch await cutCanvas(id, for: track, checkStill: true) {
             case .clip(let clip):
                 diag("canvas", "\(track.title): Canvas from \(id) \(pick.video.title) (\(pick.why))")
@@ -391,7 +420,12 @@ extension YouTubeMusicProvider {
         }
         let info: PlayerInfo
         do {
-            info = try await client.player(videoId: videoID, profile: .visionOS)
+            // The song that plays was just looked up, and often this is its video.
+            if let known = await client.recentPlayer(videoId: videoID, profile: .visionOS) {
+                info = known.info
+            } else {
+                info = try await client.player(videoId: videoID, profile: .visionOS)
+            }
         } catch {
             return .failed(error.localizedDescription)
         }

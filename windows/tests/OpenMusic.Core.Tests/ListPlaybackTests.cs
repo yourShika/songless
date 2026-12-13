@@ -368,12 +368,12 @@ public class DownloadRetryTests : IDisposable
 
         now += TimeSpan.FromMinutes(10);
         var saved = new DownloadQueueFile(_folder).Load();
-        Assert.Equal(now + TimeSpan.FromMinutes(20), saved.PausedUntil);
+        Assert.Equal(now + TimeSpan.FromMinutes(50), saved.PausedUntil);
         var next = new DownloadQueue(() => now);
         next.Enqueue(saved.Songs);
         next.PauseUntil(saved.PausedUntil!.Value);
         Assert.Null(next.TakeNext());
-        now += TimeSpan.FromMinutes(21);
+        now += TimeSpan.FromMinutes(51);
         Assert.NotNull(next.TakeNext());
 
         // Long over, or a clock that was wrong: no pause, never more than a full one.

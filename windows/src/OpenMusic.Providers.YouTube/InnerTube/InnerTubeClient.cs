@@ -204,6 +204,15 @@ public sealed partial class InnerTubeClient : IDisposable
         lock (_lock) return _bootstrapTask ??= LoadServiceWorkerDataAsync();
     }
 
+    /// <summary>A visitor id arrived (outside the lock): <see cref="Playback.YouTubeMemory"/> keeps it.</summary>
+    internal Action? VisitorChanged { get; set; }
+
+    /// <summary>The visitor id of the last launch: one app keeps one, as a browser does.</summary>
+    internal void RestoreVisitor(string visitor)
+    {
+        lock (_lock) _visitorData ??= visitor;
+    }
+
     /// <summary>Drops the visitor id and fetches a new one.</summary>
     public async Task RefreshVisitorAsync()
     {
@@ -223,11 +232,13 @@ public sealed partial class InnerTubeClient : IDisposable
             var text = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
             var version = FirstMatch(VersionRegex(), text);
             var visitor = ServiceWorkerVisitor(text);
+            var changed = false;
             lock (_lock)
             {
                 if (version != null) _webRemixVersion = version;
-                if (_visitorData == null && visitor != null) _visitorData = visitor;
+                if (_visitorData == null && visitor != null) (_visitorData, changed) = (visitor, true);
             }
+            if (changed) VisitorChanged?.Invoke();
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
         {
@@ -372,13 +383,15 @@ public sealed partial class InnerTubeClient : IDisposable
 
         var data = await SendAsync(Build, useAuth, generation, idempotent, cancellationToken, refusalIsSignOut).ConfigureAwait(false);
         var json = ParseObject(data);
+        var gotVisitor = false;
         lock (_lock)
         {
-            if (_visitorData == null && sendVisitor && json.S("responseContext", "visitorData") is { } v) _visitorData = v;
+            if (_visitorData == null && sendVisitor && json.S("responseContext", "visitorData") is { } v) (_visitorData, gotVisitor) = (v, true);
             // A late answer sent with replaced credentials never fills the new account's cache (Sol's review; Swift has
             // the same gap).
             if (key != null && generation == _credentialGeneration) StoreLocked(key, data);
         }
+        if (gotVisitor) VisitorChanged?.Invoke();
         return json;
     }
 
@@ -393,6 +406,7 @@ public sealed partial class InnerTubeClient : IDisposable
         for (var attempt = 1; ; attempt++)
         {
             using var request = build();
+            YouTubeRequests.Note(request.RequestUri?.Segments[^1] ?? "?");
             HttpResponseMessage response;
             byte[] data;
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

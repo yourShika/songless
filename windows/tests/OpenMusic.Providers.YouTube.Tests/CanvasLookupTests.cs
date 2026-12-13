@@ -12,8 +12,16 @@ public sealed class CanvasLookupTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "songless-canvas-" + Guid.NewGuid().ToString("N"));
 
+    public CanvasLookupTests()
+    {
+        YouTubeBotCheck.Reset();
+        YouTubeRequests.Reset();
+    }
+
     public void Dispose()
     {
+        YouTubeBotCheck.Reset();
+        YouTubeRequests.Reset();
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
@@ -96,23 +104,55 @@ public sealed class CanvasLookupTests : IDisposable
         var (provider, server, _) = Make(q => q == "Młody Manson Young Multi" ? Videos()
             : Videos(("still000001", "Młody Manson", "Young Multi", "2:54", "MUSIC_VIDEO_TYPE_UGC"), ("moving00001", "Young Multi - Młody Manson", "Fan", "2:58", "MUSIC_VIDEO_TYPE_UGC")));
         provider.CanvasStoryboardCheck = (board, _) => Task.FromResult(board.Sheets[0].ToString().Contains("still", StringComparison.Ordinal) ? "is a still picture" : null);
+        // Nothing under the short name: one search per play, the title as written is searched the next time it plays.
+        Assert.Null(await provider.CanvasClipAsync(Song, _folder));
+        Assert.Equal(["Młody Manson Young Multi"], Asked(server, "search", "query"));
         Assert.Equal("moving00001", VideoOf(await provider.CanvasClipAsync(Song, _folder)));
-        // Nothing under the short name, so the title as written was searched too.
         Assert.Equal(["Młody Manson Young Multi", "Young Multi Młody Manson (feat. Lucassi)"], Asked(server, "search", "query"));
         Assert.Equal(["still000001", "moving00001"], Asked(server, "player", "videoId"));
-        await provider.CanvasClipAsync(Song, _folder);
-        Assert.Equal("moving00001", Asked(server, "player", "videoId")[^1]);
-        Assert.Equal(3, Asked(server, "player", "videoId").Count);
+        // Played again soon after: YouTube's answer still holds, nothing is asked twice.
+        Assert.Equal("moving00001", VideoOf(await provider.CanvasClipAsync(Song, _folder)));
+        Assert.Equal(2, Asked(server, "player", "videoId").Count);
     }
 
     [Fact]
     public async Task ASongWithoutAVideoRests()
     {
         var (provider, server, _) = Make(_ => Videos(("other000001", "Something Else", "Young Multi", "2:54", "MUSIC_VIDEO_TYPE_OMV")));
-        Assert.Null(await provider.CanvasClipAsync(Song, _folder));
-        Assert.Null(await provider.CanvasClipAsync(Song, _folder));
+        for (var play = 0; play < 4; play++) Assert.Null(await provider.CanvasClipAsync(Song, _folder));
         Assert.Equal(2, Asked(server, "search", "query").Count);
         Assert.Empty(Asked(server, "player", "videoId"));
+    }
+
+    /// <summary>Clicking through songs: none of them stays on long enough to be looked up.</summary>
+    [Fact]
+    public async Task SongsClickedThroughAskNothing()
+    {
+        var (provider, server, _) = Make(_ => Videos(("official001", "Młody Manson", "Young Multi", "2:54", "MUSIC_VIDEO_TYPE_OMV")));
+        provider.CanvasAfter = TimeSpan.FromMilliseconds(400);
+        for (var i = 0; i < 8; i++)
+        {
+            using var skipped = new CancellationTokenSource(20);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => provider.CanvasClipAsync(Song with { ProviderID = $"song{i:0000000}" }, _folder, skipped.Token));
+        }
+        await Task.Delay(600);
+        Assert.Empty(Asked(server, "search", "query"));
+        Assert.Equal("official001", VideoOf(await provider.CanvasClipAsync(Song, _folder)));
+        Assert.Single(Asked(server, "search", "query"));
+    }
+
+    [Fact]
+    public async Task TheBudgetAndTheRestAfterABotCheckHoldCanvasBack()
+    {
+        var (provider, server, _) = Make(_ => Videos(("other000001", "Something Else", "Young Multi", "2:54", "MUSIC_VIDEO_TYPE_OMV")));
+        for (var i = 0; i < 40; i++) await provider.CanvasClipAsync(Song with { ProviderID = $"song{i:0000000}", Title = $"Song {i}" }, _folder);
+        Assert.Equal(YouTubeRequests.ExtrasShort, Asked(server, "search", "query").Count);
+
+        YouTubeRequests.Reset();
+        YouTubeBotCheck.Note("Sign in to confirm you’re not a bot");
+        YouTubeBotCheck.NoteAnswered(); // a song plays again
+        Assert.Null(await provider.CanvasClipAsync(Song, _folder));
+        Assert.Equal(YouTubeRequests.ExtrasShort, Asked(server, "search", "query").Count);
     }
 
     [Fact]

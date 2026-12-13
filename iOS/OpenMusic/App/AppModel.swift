@@ -296,7 +296,8 @@ final class AppModel {
         } else if options.mock {
             providers = [MockProvider(id: .youtubeMusic, signedIn: !options.signedOut), MockProvider(id: .spotify, signedIn: false)]
         } else {
-            providers = [YouTubeMusicProvider(), SpotifyProvider(), SoundCloudProvider()]
+            let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            providers = [YouTubeMusicProvider(memoryFile: caches.appendingPathComponent("youtube.json")), SpotifyProvider(), SoundCloudProvider()]
         }
         for provider in providers { player.register(provider) }
         playLog = PlayLog(file: options.mock || options.demo ? nil : PlayLog.defaultURL)

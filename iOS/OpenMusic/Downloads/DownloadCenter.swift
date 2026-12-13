@@ -505,7 +505,7 @@ final class DownloadCenter {
     /// YouTube asked to confirm we're not a bot: too many requests from this network. Everything waits a while,
     /// since every further request makes it worse and the player needs YouTube too.
     private(set) var pausedUntil: Date?
-    static let botPause: TimeInterval = 30 * 60
+    static let botPause: TimeInterval = YouTubeBotCheck.pause
 
     private func pump() {
         guard restored, isOnline, hooks != nil else { return }

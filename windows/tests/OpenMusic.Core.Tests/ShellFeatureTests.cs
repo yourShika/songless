@@ -371,7 +371,7 @@ public class DownloadTests : IDisposable
     }
 
     [Fact]
-    public void ABotCheckPausesEverythingForHalfAnHour()
+    public void ABotCheckPausesEverythingForAnHour()
     {
         var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
         var queue = new DownloadQueue(() => now);
@@ -379,11 +379,11 @@ public class DownloadTests : IDisposable
         var a = queue.TakeNext()!;
         queue.TakeNext();
         Assert.Equal(DownloadQueue.Outcome.Paused, queue.Fail(a.Id, "Sign in to confirm you're not a bot"));
-        Assert.Equal(now + TimeSpan.FromMinutes(30), queue.PausedUntil);
+        Assert.Equal(now + TimeSpan.FromHours(1), queue.PausedUntil);
         Assert.Equal("youtubeMusic:a", queue.Waiting[0].Id); // back in line, first
         queue.Complete("youtubeMusic:b");
         Assert.Null(queue.TakeNext());
-        now += TimeSpan.FromMinutes(29);
+        now += TimeSpan.FromMinutes(59);
         Assert.Null(queue.TakeNext());
         now += TimeSpan.FromMinutes(2);
         Assert.Equal("youtubeMusic:a", queue.TakeNext()!.Id);

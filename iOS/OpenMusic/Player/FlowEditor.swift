@@ -59,6 +59,9 @@ final class FlowLab {
         // YouTube refused this network for a while: measuring waits (the rows ask again when they show up).
         while running < 2, !queue.isEmpty, !YouTubeBotCheck.isPaused {
             let track = queue.removeFirst()
+            // A tempo in a list is no reason to ask YouTube for a whole page of songs: a few at a time, the others when the
+            // list is looked at again (`YouTubeRequests`). Songs kept on the iPhone are measured from their file.
+            if track.provider != .soundcloud, !model.downloads.isDownloaded(track), !YouTubeRequests.tryExtra(.listBeats) { continue }
             running += 1
             measuring.insert(track.id)
             Task {

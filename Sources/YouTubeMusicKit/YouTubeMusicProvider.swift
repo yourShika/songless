@@ -42,8 +42,11 @@ public final class YouTubeMusicProvider: MusicProvider {
     /// don't call it (see the transfer).
     @ObservationIgnored var sessionDidChange: (@MainActor () -> Void)?
 
-    public convenience init() {
-        self.init(validateAccount: { creds in
+    /// `memoryFile`: where the visitor id, the stream links that still hold and the pause after YouTube's bot check are
+    /// kept from one launch to the next (`YouTubeMemory`). Nil: nowhere.
+    public convenience init(memoryFile: URL? = nil) {
+        let memory = memoryFile.map { YouTubeMemory(file: $0) }
+        self.init(client: InnerTubeClient(memory: memory), memory: memory, validateAccount: { creds in
             // A throwaway client that never writes rotated cookies to the Keychain, so checking cookies
             // changes nothing until the sign-in commits.
             let probe = InnerTubeClient()
@@ -52,8 +55,8 @@ public final class YouTubeMusicProvider: MusicProvider {
         })
     }
 
-    init(client: InnerTubeClient = InnerTubeClient(), validateAccount: @escaping @Sendable (YTMCredentials) async throws -> AccountInfo) {
-        let resolver = YouTubeStreamResolver(client: client)
+    init(client: InnerTubeClient = InnerTubeClient(), memory: YouTubeMemory? = nil, validateAccount: @escaping @Sendable (YTMCredentials) async throws -> AccountInfo) {
+        let resolver = YouTubeStreamResolver(client: client, memory: memory)
         self.client = client
         self.streamResolver = resolver
         self.playbackEngine = AVPlaybackEngine(resolver: resolver)

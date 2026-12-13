@@ -58,7 +58,13 @@ actor InnerTubeClient {
     static let fallbackWebRemixVersion = "1.20261027.10.00"
 
     private(set) var webRemixVersion = InnerTubeClient.fallbackWebRemixVersion
-    private(set) var visitorData: String?
+    /// One app keeps one visitor id, as a browser does: from the last launch when there is one (`YouTubeMemory`).
+    private(set) var visitorData: String? {
+        didSet { if visitorData != oldValue, visitorData != nil { memory?.set(visitor: visitorData) } }
+    }
+    private let memory: YouTubeMemory?
+    /// The player's answers of the last hour (`recentPlayer`), the newest 24.
+    var playerAnswers: [String: (at: Date, info: PlayerInfo)] = [:]
     private var credentials: YTMCredentials?
     /// Whether rotated cookies are written back to the Keychain (false for probe sessions).
     private var persistCredentials = true
@@ -77,7 +83,7 @@ actor InnerTubeClient {
     let session: URLSession
 
     /// `configuration`: tests only (a stub `URLProtocol`); the app uses an ephemeral session without cookies or cache.
-    init(credentials: YTMCredentials? = nil, configuration: URLSessionConfiguration? = nil) {
+    init(credentials: YTMCredentials? = nil, configuration: URLSessionConfiguration? = nil, memory: YouTubeMemory? = nil) {
         let config = configuration ?? .ephemeral
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false
@@ -86,6 +92,8 @@ actor InnerTubeClient {
         config.httpMaximumConnectionsPerHost = 6
         session = URLSession(configuration: config)
         self.credentials = credentials
+        self.memory = memory
+        visitorData = memory?.saved.visitor
         // `hl` stays "en": a few heuristics read English labels ("Single", "EP", "songs").
         // `gl` follows the user's region so charts and availability match where they are.
         if let region = Locale.current.region?.identifier { gl = region }
@@ -292,6 +300,7 @@ actor InnerTubeClient {
     /// `generation`: the credentials the request was sent with (`credentialGeneration` when it was built).
     /// `refusalIsSignOut`: a 403 to a signed-in request reads as "sign in again"; false tells it apart from a 401.
     private func send(_ request: URLRequest, authenticated: Bool, generation: Int, refusalIsSignOut: Bool = true) async throws -> Data {
+        YouTubeRequests.note(request.url?.lastPathComponent ?? "?")
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await session.data(for: request)

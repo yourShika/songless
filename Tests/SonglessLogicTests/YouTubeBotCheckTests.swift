@@ -6,8 +6,17 @@ import Testing
 /// answer ending it, and stand-ins taking over playback. One suite, run in order: the pause is shared state.
 @Suite(.serialized) struct YouTubeBotCheckTests {
     init() {
-        YouTubeBotCheck.noteAnswered()
+        YouTubeBotCheck.reset()
+        YouTubeBotCheck.now = { Date() }
+        YouTubeRequests.reset()
         YouTubeBotCheck.standInsPlay = false
+    }
+
+    /// A clock the test moves.
+    private final class Clock: @unchecked Sendable {
+        var now = Date(timeIntervalSince1970: 1_765_000_000)
+        init() { YouTubeBotCheck.now = { self.now } }
+        func pass(_ minutes: Double) { now += minutes * 60 }
     }
 
     @Test func onlyTheBotCheckCounts() {
@@ -26,13 +35,90 @@ import Testing
         let until = try #require(YouTubeBotCheck.pausedUntil)
         #expect(until >= before.addingTimeInterval(YouTubeBotCheck.pause - 1))
         #expect(until <= Date().addingTimeInterval(YouTubeBotCheck.pause + 1))
-        // While paused, one lookup may ask YouTube's player; the next ones wait for the probe interval.
-        #expect(YouTubeBotCheck.mayAskPlayer())
+        // The refused request was a try itself: the next one waits.
         #expect(!YouTubeBotCheck.mayAskPlayer())
         YouTubeBotCheck.noteAnswered()
         #expect(!YouTubeBotCheck.isPaused)
         #expect(YouTubeBotCheck.mayAskPlayer())
         #expect(YouTubeBotCheck.mayAskPlayer())
+    }
+
+    @Test func triesComeFurtherAndFurtherApart() {
+        let clock = Clock()
+        YouTubeBotCheck.note("not a bot")
+        for wait in [3.0, 6, 12, 24, 30, 30] {
+            clock.pass(wait - 1)
+            #expect(!YouTubeBotCheck.mayAskPlayer())
+            clock.pass(1)
+            #expect(!YouTubeBotCheck.mayAskPlayer(userInitiated: false))
+            #expect(YouTubeBotCheck.mayAskPlayer())
+            #expect(!YouTubeBotCheck.mayAskPlayer())
+            YouTubeBotCheck.note("not a bot")
+        }
+        clock.pass(60)
+        #expect(!YouTubeBotCheck.isPaused)
+        #expect(YouTubeBotCheck.mayAskPlayer())
+    }
+
+    @Test func thePauseOutlivesTheApp() throws {
+        let clock = Clock()
+        YouTubeBotCheck.note("not a bot")
+        let saved = try JSONDecoder().decode(YouTubeBotCheck.Saved.self, from: JSONEncoder().encode(YouTubeBotCheck.saved))
+        YouTubeBotCheck.reset()
+        clock.pass(2)
+        YouTubeBotCheck.restore(saved)
+        #expect(YouTubeBotCheck.isPaused)
+        #expect(YouTubeBotCheck.extrasAreResting)
+        #expect(!YouTubeBotCheck.mayAskPlayer())
+        clock.pass(1)
+        #expect(YouTubeBotCheck.mayAskPlayer())
+        // Over meanwhile, or from a clock that ran ahead: nothing to take up.
+        YouTubeBotCheck.reset()
+        clock.pass(180)
+        YouTubeBotCheck.restore(saved)
+        #expect(!YouTubeBotCheck.isPaused)
+        clock.pass(-2 * 24 * 60)
+        YouTubeBotCheck.restore(saved)
+        #expect(!YouTubeBotCheck.isPaused)
+        #expect(!YouTubeBotCheck.extrasAreResting)
+    }
+
+    @Test func extrasHaveABudget() {
+        let clock = Clock()
+        #expect((0..<20).filter { _ in YouTubeRequests.tryExtra(.canvas) }.count == YouTubeRequests.extrasShort)
+        // Each kind has its own.
+        #expect(YouTubeRequests.tryExtra(.listBeats))
+        clock.pass(11)
+        #expect(YouTubeRequests.tryExtra(.canvas))
+        // Much is asked anyway: no room.
+        for _ in 0..<YouTubeRequests.busyShort { YouTubeRequests.note("player") }
+        #expect(!YouTubeRequests.tryExtra(.canvas))
+        #expect(YouTubeRequests.summary.hasPrefix("60 requests in 10 min (player 60)"))
+        clock.pass(11)
+        #expect(YouTubeRequests.tryExtra(.canvas))
+    }
+
+    @Test func extrasRestAfterARefusalEvenWhenSongsPlayAgain() {
+        let clock = Clock()
+        YouTubeBotCheck.note("not a bot")
+        YouTubeBotCheck.noteAnswered()
+        #expect(!YouTubeBotCheck.isPaused)
+        #expect(!YouTubeRequests.tryExtra(.canvas))
+        clock.pass(121)
+        #expect(YouTubeRequests.tryExtra(.canvas))
+        YouTubeBotCheck.noteWarning()
+        #expect(!YouTubeBotCheck.isPaused)
+        #expect(!YouTubeRequests.tryExtra(.canvas))
+    }
+
+    @Test func downloadsTakeTurns() {
+        let clock = Clock()
+        #expect(YouTubeRequests.takeDownloadTurn() == 0)
+        #expect(YouTubeRequests.takeDownloadTurn() == YouTubeRequests.downloadGap)
+        clock.pass(1)
+        #expect(YouTubeRequests.takeDownloadTurn() == 0)
+        clock.pass(-24 * 60)
+        #expect(YouTubeRequests.takeDownloadTurn() == 0)
     }
 
     @Test func songlessOwnRefusalsDontStartThePause() {
