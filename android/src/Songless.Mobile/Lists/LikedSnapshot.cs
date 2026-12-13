@@ -63,6 +63,9 @@ public sealed class LikedSnapshot
         }
     }
 
+    /// <summary>Services whose list was never read in full.</summary>
+    public IReadOnlyList<ProviderId> Unread => [.. Services.Where(s => Of(s) is not { At: > 0 }).Select(s => s.Id)];
+
     /// <summary>Some list was never read, or not for a day, and can be.</summary>
     public bool IsStale => Missing.Count > 0;
 

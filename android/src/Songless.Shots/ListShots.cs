@@ -91,5 +91,22 @@ static class ListShots
         Close();
         take("recently-deleted", 1.2, () => model.Open(new RecentlyDeletedPage()));
         Back();
+        var liked = new LibraryListPage(LibraryKind.LikedSongs);
+        take("library-songs", 2, () => model.Open(liked));
+        take("library-find", 1.2, () => liked.Find("lo"));
+        take("library-nothing", 1.2, () => liked.Find("zzz"));
+        Back();
+        take("library-albums", 2, () => model.Open(new LibraryListPage(LibraryKind.Albums)));
+        Back();
+        var own = model.Provider(ProviderId.YouTubeMusic)!.LibraryAsync(LibraryKind.Playlists, null).Result.Items.OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist).FirstOrDefault(p => p.IsEditable);
+        if (own is not null)
+        {
+            take("service-playlist", 2, () => model.Open(new PlaylistPage(own)));
+            take("service-order", 2, () => model.ShowSheet(new ServiceOrderSheet(own, _ => { })));
+            Close();
+            Back();
+        }
+        take("search-mine", 2.4, () => { model.Tab = AppTab.Search; wait(1); (shell.Stack.Top as SearchPage)?.SubmitMine("night"); });
+        take("search-mine-nothing", 1.6, () => (shell.Stack.Top as SearchPage)?.SubmitMine("qqqq"));
     }
 }

@@ -140,7 +140,7 @@ public sealed class AlbumPage(Album album) : CoverPage
     }
 }
 
-public sealed class PlaylistPage(Playlist playlist) : CoverPage
+public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
 {
     public string Id => playlist.Id;
     private Playlist _playlist = playlist;
@@ -167,8 +167,9 @@ public sealed class PlaylistPage(Playlist playlist) : CoverPage
         _tracks.Clear();
         _tracks.AddRange(detail.Tracks);
         _next = detail.Continuation;
+        Place(detail.Tracks, detail.Positions, first: true);
         var host = new Panel();
-        ColorFrom(playlist.Artwork ?? detail.Playlist.Artwork, () => { host.Children.Clear(); host.Children.Add(Write(detail)); });
+        ColorFrom(playlist.Artwork ?? detail.Playlist.Artwork, () => { host.Children.Clear(); host.Children.Add(WithOrder(Write(detail))); });
         return host;
     }
 
@@ -189,37 +190,17 @@ public sealed class PlaylistPage(Playlist playlist) : CoverPage
 
     private async void LoadMore()
     {
-        if (_loading || _next is not { } next || Model.Provider(playlist.Provider) is not { } provider) return;
+        if (_loading || _restFailed || _next is not { } next || Model.Provider(playlist.Provider) is not { } provider) return;
         _loading = true;
         try
         {
             var page = await provider.PlaylistTracksAsync(next);
             _next = page.Continuation == next ? null : page.Continuation;
-            _tracks.AddRange(page.Items);
+            _tracks.AddRange(page.Items); Place(page.Items, page.Positions);
             if (_list is not null) _list.Count = _tracks.Count;
         }
-        catch (Exception e) { _next = null; Model.Report(e); }
+        catch (Exception e) { RestFailed(e); }
         finally { _loading = false; }
-    }
-
-    private async void Remove(Track track)
-    {
-        var at = _tracks.IndexOf(track);
-        if (at < 0 || Model.Provider(playlist.Provider) is not { } provider) return;
-        _tracks.RemoveAt(at);
-        _list?.Refresh(_tracks.Count);
-        try
-        {
-            await provider.RemoveAsync([track], playlist.ProviderID);
-            Model.Forget(Key);
-            Model.Show(L.F("Removed from %@", _playlist.Title), "minus.circle");
-        }
-        catch (Exception e)
-        {
-            _tracks.Insert(at, track);
-            _list?.Refresh(_tracks.Count);
-            Model.Report(e);
-        }
     }
 }
 

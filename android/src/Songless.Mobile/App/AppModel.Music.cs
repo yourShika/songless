@@ -218,6 +218,7 @@ public sealed partial class AppModel
             await ProviderOfLike(track)!.SetLikedAsync(Original(track), liked);
             Forget("library:");
             _ = Smart.Liked.NoteAsync(SmartLibrary.Chosen(track), liked);
+            NoteEdit(MediaItem.Of(SmartLibrary.Chosen(track)), liked);
         }
         catch (Exception e)
         {
@@ -238,6 +239,7 @@ public sealed partial class AppModel
             await (Provider(item.Provider) ?? throw ProviderException.NotFound()).SetSavedAsync(item, saved);
             _saved[item.Id] = saved;
             Forget("library:");
+            NoteEdit(item, saved);
             Show(L.T(saved ? "Added to Library" : "Removed from Library"), saved ? "checkmark.circle.fill" : "minus.circle.fill");
         }
         catch (Exception e)
