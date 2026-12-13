@@ -182,11 +182,14 @@ public static class Appearance
     private static SolidColorBrush? Find(string theme, string key) => Lookup(theme, key) as SolidColorBrush;
 
     /// <summary>A theme brush for the window's current theme (the app's own theme can differ from Windows').</summary>
-    public static Brush ThemeBrush(string key)
-    {
-        var dark = App.MainWindow?.Shell.ActualTheme == ElementTheme.Dark;
-        return Lookup(dark ? "Dark" : "Light", key) as Brush ?? (Application.Current.Resources.TryGetValue(key, out var b) ? b as Brush : null) ?? new SolidColorBrush(Colors.Gray);
-    }
+    public static Brush ThemeBrush(string key) => ThemeBrush(key, App.MainWindow?.Shell.ActualTheme ?? ElementTheme.Light);
+
+    public static Brush ThemeBrush(string key, ElementTheme theme) =>
+        (Contrast.HighContrast ? null : Lookup(theme == ElementTheme.Dark ? "Dark" : "Light", key) as Brush)
+        ?? (Application.Current.Resources.TryGetValue(key, out var b) ? b as Brush : null) ?? new SolidColorBrush(Colors.Gray);
+
+    /// <summary>High Contrast has the system's colors in every theme.</summary>
+    private static readonly Windows.UI.ViewManagement.AccessibilitySettings Contrast = new();
 
     private static object? Lookup(string theme, string key)
     {

@@ -6,9 +6,10 @@ namespace OpenMusic.App.Controls;
 
 /// <summary>
 /// Words in lines that wrap like text (iOS <c>FlowLayout</c>): left-aligned for the lyrics, centered for karaoke. Each
-/// word is its own element, so it can move (Wave) or fill (karaoke) on its own.
+/// word is its own element, so it can move (Wave) or fill (karaoke) on its own. Also a row of buttons that may need a
+/// second line.
 /// </summary>
-internal sealed partial class FlowPanel : Panel
+public sealed partial class FlowPanel : Panel
 {
     public bool Centered { get; set; }
     public double Spacing { get; set; }
@@ -24,6 +25,8 @@ internal sealed partial class FlowPanel : Panel
         for (var i = 0; i < Children.Count; i++)
         {
             var size = Children[i].DesiredSize;
+            // Hidden: no gap either.
+            if (size.Width == 0 && size.Height == 0) continue;
             var w = Math.Min(size.Width, maxWidth);
             var needed = items.Count == 0 ? w : width + Spacing + w;
             // A pixel of slack: arranged at its own measured width (rounded), a row must not wrap again.

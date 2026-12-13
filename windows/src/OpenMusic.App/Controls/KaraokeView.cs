@@ -92,6 +92,10 @@ internal sealed partial class KaraokeView : Grid
     /// <summary>White on Now Playing's colors; the theme's text color in the pane.</summary>
     private Windows.UI.Color Ink => ActualTheme == ElementTheme.Light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
 
+    /// <summary>The sung words: the song's color, darkened on the light pane as on the player bar.</summary>
+    private Windows.UI.Color Sung(ArtworkPalette palette) =>
+        ActualTheme == ElementTheme.Light ? ArtworkPalette.Mix(palette.Accent, Microsoft.UI.Colors.Black, 0.5) : palette.Accent;
+
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
@@ -117,7 +121,7 @@ internal sealed partial class KaraokeView : Grid
     private void OnPalette(ArtworkPalette palette)
     {
         foreach (var fill in _fills)
-            foreach (var stop in fill.Accent) stop.Color = palette.Accent;
+            foreach (var stop in fill.Accent) stop.Color = Sung(palette);
     }
 
     private void Anchor()
@@ -206,7 +210,7 @@ internal sealed partial class KaraokeView : Grid
         if (index is { } i && i < _timing.Count && _timing[i] is { Words.Count: > 0 } timing)
         {
             var panel = new FlowPanel { Centered = true, Spacing = _size * 0.27, LineSpacing = _size * 0.1, HorizontalAlignment = HorizontalAlignment.Stretch };
-            var accent = Player.Palette.Accent;
+            var accent = Sung(Player.Palette);
             var dim = Windows.UI.Color.FromArgb(0x8C, ink.R, ink.G, ink.B);
             foreach (var word in timing.Words)
             {

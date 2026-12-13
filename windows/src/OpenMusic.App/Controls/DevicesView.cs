@@ -279,7 +279,7 @@ public sealed partial class DevicesView : UserControl
         {
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0) };
+            var actions = new FlowPanel { Spacing = 8, LineSpacing = 8, Margin = new Thickness(0, 10, 0, 0) };
             foreach (var b in buttons) actions.Children.Add(b);
             Grid.SetRow(actions, 1);
             Grid.SetColumn(actions, 1);
