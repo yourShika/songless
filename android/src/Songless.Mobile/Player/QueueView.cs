@@ -79,6 +79,7 @@ public sealed partial class QueueView : Panel
         var context = next.FirstOrDefault()?.Context ?? _player.CurrentContext;
         var from = next.Count > 0 && next[0].IsAutoplay ? L.T("Autoplay: similar music") : context is { Title.Length: > 0, Kind: not PlaybackContextKind.Autoplay } ? L.F("From %@", context.Title) : null;
         _column.Children.Add(Ui.Row(8, Ui.Column(1, Ui.Text(L.T("Playing Next"), Style.Headline, Brushes.White), from is null ? null : Ui.Text(from, Style.Subheadline, Look.White(0.6))).Grow(),
+            TransitionButton(),
             new Press { Width = 40, Height = 40, Shrink = 0.86, Child = Ui.Icon("ellipsis", 21, Look.White(0.8)).Center() }.Do(p => p.OnTap = () => QueueMenu(p)).Named(L.T("More"))).Pad(24, 10, 14, 8));
         if (next.Count == 0)
         {
@@ -86,6 +87,20 @@ public sealed partial class QueueView : Panel
             return;
         }
         _column.Children.Add(new Lazy(next.Count, i => new QueueRow(this, next[i], i, next.Count)) { Extent = RowHeight });
+    }
+
+    /// <summary>The transition out of the song playing now.</summary>
+    private Press TransitionButton()
+    {
+        var icon = Ui.Icon("arrow.triangle.merge", 20, Look.White(0.8));
+        var press = new Press { Width = 44, Height = 44, Shrink = 0.86, Child = icon.Center() }.Named(L.T("Transition into the Next Song"));
+        press.OnTap = () => { if (_player.Current is { } track) Menus.Show(press, Menus.Transitions(track), dark: true); };
+        void Now()
+        {
+            press.IsVisible = _player.Current is not null;
+            if (_player.Current is { } track) icon.Icon = Menus.Transition(track).Symbol!;
+        }
+        return press.While(() => { _model.FlowChanged += Now; Now(); }, () => _model.FlowChanged -= Now);
     }
 
     private static Control Words(Track track) =>
@@ -128,7 +143,7 @@ public sealed partial class QueueView : Panel
             _bin = new Border { Background = Look.Solid(Color.Parse("#FF453A")), Child = Ui.Icon("trash", 22, Brushes.White).At(HorizontalAlignment.Right).Pad(0, 0, 28, 0), Opacity = 0 };
             _row = new RowPress
             {
-                OnTap = () => queue._player.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true),
+                OnTap = () => queue._player.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true, more: Menus.Transition(entry.Track)),
                 Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, Words(entry), handle).Pad(24, 0, 12, 0),
             }.Named(entry.Track.DisplayTitle);
             Children.Add(_bin);

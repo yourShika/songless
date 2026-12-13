@@ -125,12 +125,13 @@ public static partial class Menus
         var flow = Model.Flow;
         var id = AppModel.FlowId(track);
         var own = flow.TransitionAfter(id);
-        var lines = new List<MenuLine> { new(L.T(flow.Flow ? "Like All Songs" : "No Transition"), null, () => flow.SetTransition(null, id), Checked: own is null) };
+        var lines = new List<MenuLine> { new(L.T("Into the Next Song"), IsHeader: true), new(L.T(flow.Flow ? "Like All Songs" : "No Transition"), null, () => flow.SetTransition(null, id), Checked: own is null) };
         // Flow (Automatic) picks the length too; another style keeps the length as it was.
         lines.AddRange(TransitionStyles.All.Select(style => new MenuLine(FlowText.Title(style), FlowText.Symbol(style),
             () => flow.SetTransition(new TransitionChoice { Style = style, Beats = style == TransitionStyle.Auto ? TransitionChoice.AutomaticBeats : (own ?? flow.FlowDefault).Beats }, id), Checked: own?.Style == style)));
         if (own is null || own.Style == TransitionStyle.Cut) return lines;
         lines.Add(MenuLine.Gap);
+        lines.Add(new(L.T("Length"), IsHeader: true));
         lines.AddRange(TransitionChoice.LengthOptions.Select(beats => new MenuLine(FlowText.Length(beats), null, () => flow.SetTransition(new TransitionChoice { Style = own.Style, Beats = beats }, id),
             Checked: beats == TransitionChoice.AutomaticBeats ? own.IsAutomaticLength : own.Beats == beats)));
         return lines;

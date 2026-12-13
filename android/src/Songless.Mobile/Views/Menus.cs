@@ -11,12 +11,15 @@ public static partial class Menus
 {
     private static AppModel Model => AppModel.Current;
 
-    public static void Show(Control from, MediaItem item, Action? remove = null, string removeText = "Remove from This Playlist", bool dark = false)
+    public static void Show(Control from, MediaItem item, Action? remove = null, string removeText = "Remove from This Playlist", bool dark = false, MenuLine? more = null)
     {
         var header = Ui.Row(11, new ArtworkView(item.Artwork) { CornerRadius = 7, IsCircle = item is MediaItem.ArtistItem, Width = 44, Height = 44, Placeholder = Parts.Placeholder(item) },
             Ui.Column(1, Ui.Text(item.DisplayTitle, Style.Headline, dark ? Avalonia.Media.Brushes.White : null),
                 string.IsNullOrEmpty(item.Subtitle) ? null : Ui.Text(item.Subtitle, Style.Subheadline, dark ? Look.White(0.6) : Look.Secondary)).Grow()).Pad(18, 8, 18, 4);
-        Show(from, For(item, remove, removeText), header, dark);
+        var lines = For(item, remove, removeText);
+        // Before what takes the song out.
+        if (more is not null) lines = remove is null ? [.. lines, MenuLine.Gap, more] : [.. lines.SkipLast(2), MenuLine.Gap, more, .. lines.TakeLast(2)];
+        Show(from, lines, header, dark);
     }
 
     public static void Show(Control from, IReadOnlyList<MenuLine> lines, Control? header = null, bool dark = false) =>

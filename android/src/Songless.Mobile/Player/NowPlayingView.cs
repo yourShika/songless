@@ -76,6 +76,7 @@ public sealed partial class NowPlayingView : Panel
         }
         else
         {
+            TrimEditing.Set(null);
             _rise.Spring(0, 0.4, 1, done: () => { if (!IsShown) IsVisible = false; });
             _model.Lyrics.Changed -= LyricsChanged;
             Platform.Current.SetBars(Look.IsDark);
@@ -226,7 +227,7 @@ public sealed partial class NowPlayingView : Panel
             Shrink = 0.88, Width = 44, Height = 44, OnTap = () => Show(false), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
             Child = Ui.Rounded(Ui.Icon("chevron.down", 18, Brushes.White).Center(), Look.White(0.16), 18).Frame(36, 36).Center(),
         }.Named(L.T("Close"));
-        var song = Ui.Column(8, Ui.Layers(art, close), TitleRow(Style.Headline, Style.Subheadline), new TracklistRow(_player), new Scrubber(_player), Transport());
+        var song = Ui.Column(8, Ui.Layers(art, close), TitleRow(Style.Headline, Style.Subheadline), new TracklistRow(_player), new SongBar(_player), Transport());
         song.VerticalAlignment = VerticalAlignment.Center;
         song.Width = wide;
         var beside = new Panel();
@@ -300,6 +301,9 @@ public sealed partial class NowPlayingView : Panel
     {
         var lines = Menus.For(MediaItem.Of(track)).ToList();
         lines.Add(MenuLine.Gap);
+        lines.Add(Menus.Transition(track));
+        lines.AddRange(Menus.Adjust(track));
+        if (_model.Can(ProviderCapabilities.Lyrics, track.Provider)) lines.Add(new(L.T("Choose Lyrics…"), "text.magnifyingglass", () => _model.ShowSheet(Pages.SettingsSheet.ForLyricsVersions(track))));
         lines.Add(new(L.T("Sleep Timer"), "moon.zzz", More: () => Task.FromResult(Menus.SleepLines())));
         Menus.Show(from, lines, dark: true);
     }
@@ -389,7 +393,7 @@ public sealed partial class NowPlayingView : Panel
 
     private Control Bottom()
     {
-        var scrubber = new Scrubber(_player) { Margin = new Thickness(Side, 14, Side, 0) };
+        var scrubber = new SongBar(_player) { Margin = new Thickness(Side, 14, Side, 0) };
         var transport = Transport();
         transport.Margin = new Thickness(Side - 10, 12, Side - 10, 0);
         (_lyricsButton, _lyricsOn) = ModeButton("quote.bubble", L.T("Lyrics"), PlayerMode.Lyrics);
@@ -553,11 +557,16 @@ public sealed class BigArtwork : Panel
     }
 }
 
-/// <summary>The line of the song: thicker with a knob while it is dragged, the times below.</summary>
+/// <summary>The line of the song: thicker with a knob while it is dragged, the times below; where Flow brings in the next
+/// song and the song's own start and end are marked on it.</summary>
 public sealed class Scrubber : Control
 {
     private readonly PlayerController _player;
     private readonly Motion _grow;
+    /// <summary>How far down the line itself is.</summary>
+    public const double LineAt = 14;
+
+    private readonly ScrubFinger _finger = new();
     private double? _drag;
     private DispatcherTimer? _tick;
     private ArtworkPalette? _palette;
@@ -570,8 +579,15 @@ public sealed class Scrubber : Control
         _grow = new Motion(this, _ => InvalidateVisual());
         this.OnPlayer(InvalidateVisual, nameof(PlayerController.CurrentTime), nameof(PlayerController.Duration), nameof(PlayerController.State));
         this.OnPlayer(async () => { _palette = await ArtworkPalette.LoadAsync(player.Current?.Artwork); InvalidateVisual(); }, nameof(PlayerController.Current));
-        PointerPressed += (_, e) => { _drag = At(e); e.Pointer.Capture(this); _grow.Spring(1, 0.25, 0.8); e.Handled = true; InvalidateVisual(); };
-        PointerMoved += (_, e) => { if (_drag is null) return; _drag = At(e); InvalidateVisual(); };
+        PointerPressed += (_, e) => _finger.Press(e, this);
+        PointerMoved += (_, e) =>
+        {
+            if (Length <= 0 || !_finger.Move(e, this, Bounds.Width, () => _player.ExactTime / Length)) return;
+            if (_drag is null) { e.Pointer.Capture(this); _grow.Spring(1, 0.25, 0.8); }
+            _drag = _finger.Fraction;
+            e.Handled = true;
+            InvalidateVisual();
+        };
         PointerReleased += (_, _) => Let(true);
         PointerCaptureLost += (_, _) => Let(false);
     }
@@ -590,10 +606,12 @@ public sealed class Scrubber : Control
     }
 
     private double Length => _player.Duration ?? _player.Current?.Duration ?? 0;
-    private double At(PointerEventArgs e) => Math.Clamp(e.GetPosition(this).X / Math.Max(1, Bounds.Width), 0, 1);
+    /// <summary>The handles show instead of the marks.</summary>
+    public bool HidesTrim { get; set; }
 
     private void Let(bool take)
     {
+        _finger.Let();
         if (_drag is not { } at) return;
         _drag = null;
         _grow.Spring(0, 0.3, 0.85);
@@ -608,12 +626,23 @@ public sealed class Scrubber : Control
         var seconds = _drag is { } d ? d * length : _player.ExactTime;
         var part = length > 0 ? Math.Clamp(seconds / length, 0, 1) : 0;
         var tall = 4 + 2 * _grow.Value;
-        var y = 14.0;
+        var y = LineAt;
         var line = new Rect(0, y - tall / 2, Bounds.Width, tall);
         context.DrawRectangle(Look.White(0.24), null, new RoundedRect(line, tall / 2));
         IBrush ink = AppModel.Current.Settings.SongColoredProgress && _palette is { IsColorful: true } p ? Look.Solid(p.Accent.Mix(Colors.White, 0.25)) : Brushes.White;
         context.DrawRectangle(ink, null, new RoundedRect(line.WithWidth(Math.Max(tall, Bounds.Width * part)), tall / 2));
         TracklistMarks.Draw(context, _player, Bounds.Width, length, y);
+        if (length > 0 && AppModel.Current.Settings.FlowMarker && Audio.FlowMarker.Range(_player.Current?.Id) is { } flow)
+        {
+            // Where the next song comes in, and how long both play together.
+            var from = Bounds.Width * Math.Clamp(flow.Start / length, 0, 1);
+            var wide = Math.Max(3, Bounds.Width * Math.Clamp(flow.End / length, 0, 1) - from);
+            context.DrawRectangle(Look.White(0.45), null, new RoundedRect(new Rect(from, y - tall / 2, wide, tall), tall / 2));
+            context.DrawRectangle(Brushes.White, null, new RoundedRect(new Rect(from - 1.25, y - 6, 2.5, 12), 1.25));
+        }
+        if (!HidesTrim && length > SongTrim.MinLength && _player.CurrentTrim is { IsEmpty: false } trim)
+            foreach (var own in new[] { trim.Start, trim.End })
+                if (own is { } mark) context.DrawRectangle(Brushes.White, null, new RoundedRect(new Rect(Bounds.Width * mark / length - 1.25, y - 7, 2.5, 14), 1.25));
         var knob = 12 + 4 * _grow.Value;
         context.DrawEllipse(Brushes.White, null, new Point(Math.Max(knob / 2, Math.Min(Bounds.Width * part, Bounds.Width - knob / 2)), y), knob / 2, knob / 2);
         Draw(Ui.Clock(seconds), false);
