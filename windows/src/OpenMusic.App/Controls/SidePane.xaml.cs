@@ -158,7 +158,7 @@ public sealed partial class SidePane : UserControl
         }
         var title = OpenMusic.Core.Library.MixSharing.QueueTitle(player.CurrentContext, DateTimeOffset.Now,
             name => Strings.F("{0} Queue", name),
-            date => Strings.F("Queue of {0}", date.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)));
+            date => Strings.F("Queue of {0}", OpenMusic.Core.Support.RegionFormats.ShortDay(date.DateTime)));
         var mix = App.Services.Mixes.Create(title, tracks);
         ShellPage.Current.ShowNotice(Strings.F("Saved as {0}", mix.Title), InfoBarSeverity.Success, Strings.T("Show"),
             () => ShellPage.Current.Navigate("mix", mix.Id.ToString()));

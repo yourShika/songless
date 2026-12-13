@@ -69,6 +69,19 @@ public sealed class PluralsTests
         Assert.Equal("1.2K plays", Plurals.Fill(text, "en", Culture, "1.2K"));
     }
 
+    /// <summary>The words under the big numbers of Stats ("1 Minute", not "1 Minuten").</summary>
+    [Theory]
+    [InlineData("en-US", "Minute|Minutes", "Song|Songs", "Artist|Artists", "Day in a Row|Days in a Row")]
+    [InlineData("de-DE", "Minute|Minuten", "Song|Songs", "Künstler|Künstler", "Tag am Stück|Tage am Stück")]
+    [InlineData("pl-PL", "Minuta|Minut", "Utwór|Utworów", "Wykonawca|Wykonawców", "Dzień z rzędu|Dni z rzędu")]
+    public void TheNumberTilesHaveAWordForOne(string folder, params string[] labels)
+    {
+        var texts = XDocument.Load(Path.Combine(RepoRoot(), "windows", "src", "OpenMusic.App", "Strings", folder, "Resources.resw"))
+            .Descendants("data").Select(d => d.Element("value")!.Value).Where(Plurals.Has).ToList();
+        foreach (var label in labels)
+            Assert.Contains(texts, t => $"{Plurals.Fill(t, folder[..2], Culture, 1, 1, 1, 1)}|{Plurals.Fill(t, folder[..2], Culture, 5, 5, 5, 5)}" == label);
+    }
+
     /// <summary>Every count text in the app's resources can be filled in, for every form; and "{0} songs" is there as the
     /// iPhone has it.</summary>
     [Theory]

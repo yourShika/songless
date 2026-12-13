@@ -286,6 +286,7 @@ public class GameWatchTests
         Assert.False(watch.Active);
         Assert.True(watch.Step(2, (1, Game), _ => true));
         Assert.Equal("eldenring", watch.Program);
+        Assert.Equal((IntPtr)1, watch.Window);
         // Songless on the other screen is clicked: the game still fills its own.
         Assert.False(watch.Step(5, (2, Songless), hwnd => hwnd == 1));
         Assert.True(watch.Active);
@@ -294,6 +295,15 @@ public class GameWatchTests
         Assert.False(watch.Active);
         Assert.Equal("", watch.Program);
     }
+
+    /// <summary>The Canvas may go on only where the game surely isn't.</summary>
+    [Theory]
+    [InlineData("DISPLAY1", "DISPLAY2", true)]
+    [InlineData("DISPLAY1", "DISPLAY1", false)]
+    [InlineData("", "DISPLAY2", false)]
+    [InlineData("DISPLAY1", "", false)]
+    public void AGameOnAnotherScreenIsElsewhere(string game, string own, bool elsewhere) =>
+        Assert.Equal(elsewhere, GameWatch.IsElsewhere(game, own));
 
     [Fact]
     public void AFilmInABrowserIsNoGame()

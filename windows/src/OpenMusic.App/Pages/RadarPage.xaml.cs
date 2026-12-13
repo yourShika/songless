@@ -39,8 +39,7 @@ public sealed partial class RadarPage : Page
         var releases = App.Services.Suggestions.Releases;
         if (releases.Count == 0)
         {
-            _list.Children.Add(Section(T("Nothing New Yet")));
-            _list.Children.Add(Secondary(App.Services.Settings.Values.ReleaseRadar
+            _list.Children.Add(EmptyState(T("Nothing New Yet"), App.Services.Settings.Values.ReleaseRadar
                 ? T("From now on, what your artists bring out shows up here. The first look at every artist takes a few days.")
                 : T("Release Radar is switched off in Settings › Suggestions.")));
             return;
@@ -50,7 +49,7 @@ public sealed partial class RadarPage : Page
             var some = releases.Where(r => DaysAgo(r) is var days && days >= from && days <= to).ToList();
             if (some.Count == 0) continue;
             _list.Children.Add(Section(title));
-            var grid = new WrapGrid { ItemWidth = 188, Spacing = 12 };
+            var grid = CardGrid(12);
             foreach (var release in some) grid.Children.Add(Card(release));
             _list.Children.Add(grid);
         }
@@ -64,17 +63,18 @@ public sealed partial class RadarPage : Page
         var item = release.Item;
         var art = new ArtworkView { Source = item.Artwork?.Url(360), Pixels = 172, Width = 172, Height = 172, CornerRadius = new CornerRadius(8) };
         var card = PageParts.Card(art, item.DisplayTitle, Line(release), () => ShellPage.Current.Open(item),
-            BrandMarks.For(item.Provider, 12));
+            BrandMarks.For(item.Provider, 12), twoLines: true);
+        ToolTipService.SetToolTip(card, $"{item.DisplayTitle}\n{Line(release)}");
         AutomationProperties.SetName(card, $"{item.DisplayTitle}, {Line(release)}");
         card.ContextFlyout = MediaMenus.For(item);
         return card;
     }
 
-    /// <summary>"Queen · Single · 14 Mar".</summary>
+    /// <summary>"14 Mar · Single · Queen": the day first, which a long name would push out of the card.</summary>
     internal static string Line(ReleaseRadar.Release release)
     {
         var kind = release.Item is Core.MediaItem.AlbumItem { Album.Kind: not Core.AlbumKind.Album and var k } ? ViewModels.Format.AlbumKind(k) : null;
-        var day = DateTime.TryParse(release.Day, CultureInfo.InvariantCulture, out var date) ? date.ToString(CultureInfo.CurrentCulture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM"), CultureInfo.CurrentCulture) : null;
-        return string.Join(" · ", new[] { release.Artist, kind, day }.Where(s => s is not null));
+        var day = DateTime.TryParse(release.Day, CultureInfo.InvariantCulture, out var date) ? Core.Support.RegionFormats.ShortDay(date) : null;
+        return string.Join(" · ", new[] { day, kind, release.Artist }.Where(s => s is not null));
     }
 }

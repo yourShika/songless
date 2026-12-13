@@ -31,9 +31,10 @@ public sealed partial class SettingsPage
                 buttons.Children.Add(Plain(T("Not Now"), "AutoBackupNotNow", () => { AutoBackup.AnswerOffer(); return Task.CompletedTask; }));
                 panel.Children.Add(Card("\uE823", T("Back up every week by itself?"),
                     T("Pick a folder, for example on another drive or in OneDrive. Songless saves a backup there once a week."), buttons, "AutoBackupOffer"));
+                // The switch comes with the answer.
+                return;
             }
-            var toggle = new ToggleSwitch { IsOn = values.AutoBackup, OnContent = "", OffContent = "", MinWidth = 0 };
-            AutomationProperties.SetAutomationId(toggle, "AutoBackupSwitch");
+            var toggle = Toggle(values.AutoBackup, _ => { }, "AutoBackupSwitch");
             AutomationProperties.SetName(toggle, T("Back Up Every Week"));
             toggle.Toggled += async (_, _) =>
             {

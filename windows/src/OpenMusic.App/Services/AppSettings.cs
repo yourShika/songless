@@ -63,6 +63,8 @@ public sealed partial class AppSettings
         // Songless (the iPhone app's settings, same meaning; Backup maps them to its keys).
         /// <summary>Seconds of overlap between songs, 0 (off) to 12.</summary>
         [JsonPropertyName("crossfadeSeconds")] public double CrossfadeSeconds { get; set; }
+        /// <summary>The crossfade's length before it was turned off, for when it is chosen again (iOS "playback.crossfadeLast").</summary>
+        [JsonPropertyName("crossfadeLast")] public double CrossfadeLast { get; set; }
         /// <summary>smooth, linear, gentle or dip (CrossfadeCurve's raw values).</summary>
         [JsonPropertyName("crossfadeCurve")] public string CrossfadeCurve { get; set; } = "smooth";
         [JsonPropertyName("gaplessAlbums")] public bool GaplessAlbums { get; set; } = true;

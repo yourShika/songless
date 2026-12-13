@@ -7,6 +7,8 @@ public sealed class GameWatch
     private IntPtr _game;
 
     public bool Active { get; private set; }
+    /// <summary>The game's window, zero without one.</summary>
+    public IntPtr Window => _game;
     /// <summary>The game's program, for Settings.</summary>
     public string Program { get; private set; } = "";
 
@@ -22,6 +24,9 @@ public sealed class GameWatch
         if (!Active) Program = "";
         return Active != before;
     }
+
+    /// <summary>The game doesn't need the screen the app is on: both screens are known and differ.</summary>
+    public static bool IsElsewhere(string gameScreen, string ownScreen) => gameScreen.Length > 0 && ownScreen.Length > 0 && gameScreen != ownScreen;
 
     /// <summary>Not looking any more.</summary>
     public bool Stop()

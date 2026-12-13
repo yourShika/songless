@@ -44,7 +44,7 @@ internal sealed partial class RemoteNowPlaying : Grid
     private readonly Button _heart = Round("\uEB51");
     private readonly Button _more = Round("\uE712");
     private readonly RemotePane _pane = new() { Visibility = Visibility.Collapsed };
-    private readonly Button _paneButton = new();
+    private readonly Microsoft.UI.Xaml.Controls.Primitives.ToggleButton _paneButton = new();
     /// <summary>The pane shown or hidden by the user; null: beside the song where there is room for it.</summary>
     private static bool? _wantsPane;
     private readonly DispatcherQueueTimer _tick;
@@ -168,8 +168,7 @@ internal sealed partial class RemoteNowPlaying : Grid
 
         // Beside Close: what plays next there, and the lyrics.
         _paneButton.Content = new FontIcon { Glyph = "\uE8FD", FontSize = 16 };
-        _paneButton.Style = Ui.Style("BarIconButtonStyle");
-        _paneButton.Foreground = White(0xFF);
+        _paneButton.Style = Ui.Style("BarIconToggleStyle");
         _paneButton.HorizontalAlignment = HorizontalAlignment.Right;
         _paneButton.VerticalAlignment = VerticalAlignment.Top;
         _paneButton.Margin = new Thickness(0, 12, 60, 0);
@@ -300,6 +299,7 @@ internal sealed partial class RemoteNowPlaying : Grid
         var label = pane ? Strings.T("Hide Playing Next and Lyrics") : Strings.T("Show Playing Next and Lyrics");
         AutomationProperties.SetName(_paneButton, label);
         ToolTipService.SetToolTip(_paneButton, label);
+        _paneButton.IsChecked = pane;
     }
 
     private static Button Round(string glyph) => new()

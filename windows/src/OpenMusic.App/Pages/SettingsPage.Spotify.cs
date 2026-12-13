@@ -50,7 +50,7 @@ public sealed partial class SettingsPage
                     DefaultButton = ContentDialogButton.Close,
                     XamlRoot = XamlRoot,
                 };
-                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+                if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
                 try
                 {
                     await provider.TrySignOutAsync();

@@ -161,9 +161,15 @@ internal static class LyricsVersionsDialog
             lines.Margin = new Thickness(0, 2, 0, 0);
             text.Children.Add(lines);
         }
-        var side = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
-        if (length is > 0) side.Children.Add(Caption(Format.Time(length)));
-        if (badge is not null) side.Children.Add(Caption(badge));
+        TextBlock Aside(string value)
+        {
+            var caption = Caption(value);
+            caption.TextAlignment = TextAlignment.Right;
+            return caption;
+        }
+        var side = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 8, 0) };
+        if (length is > 0) side.Children.Add(Aside(Format.Time(length)));
+        if (badge is not null) side.Children.Add(Aside(badge));
         var check = new FontIcon { Glyph = "", FontSize = 14, Opacity = selected ? 1 : 0, VerticalAlignment = VerticalAlignment.Center };
         var row = new Grid { ColumnSpacing = 14, Padding = new Thickness(0, 8, 0, 8), MinHeight = 44, HorizontalAlignment = HorizontalAlignment.Stretch };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

@@ -173,7 +173,7 @@ public sealed partial class ArtistViewModel : PageViewModel
 
     private static string Compact(int n)
     {
-        var culture = CultureInfo.CurrentUICulture;
+        var culture = CultureInfo.CurrentCulture;
         return n switch
         {
             >= 1_000_000_000 => (n / 1e9).ToString("0.#", culture) + "B",

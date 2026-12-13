@@ -1237,5 +1237,85 @@
 			<string>%1$lld utworu (%2$@) zniknie z tego komputera. Utwory zostają w swoich serwisach i na Twoich playlistach.</string>
 		</dict>
 	</dict>
+	<key>[label] %lld Minutes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Minuty</string>
+			<key>many</key>
+			<string>Minut</string>
+			<key>one</key>
+			<string>Minuta</string>
+			<key>other</key>
+			<string>Minut</string>
+		</dict>
+	</dict>
+	<key>[label] %lld Songs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Utwory</string>
+			<key>many</key>
+			<string>Utworów</string>
+			<key>one</key>
+			<string>Utwór</string>
+			<key>other</key>
+			<string>Utworów</string>
+		</dict>
+	</dict>
+	<key>[label] %lld Artists</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Wykonawcy</string>
+			<key>many</key>
+			<string>Wykonawców</string>
+			<key>one</key>
+			<string>Wykonawca</string>
+			<key>other</key>
+			<string>Wykonawców</string>
+		</dict>
+	</dict>
+	<key>[label] %lld Days in a Row</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Dni z rzędu</string>
+			<key>many</key>
+			<string>Dni z rzędu</string>
+			<key>one</key>
+			<string>Dzień z rzędu</string>
+			<key>other</key>
+			<string>Dni z rzędu</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

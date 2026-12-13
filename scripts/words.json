@@ -9,7 +9,8 @@
       {"use": "Lieblingssongs", "not": ["lieblingstitel", "lieblingslied"]},
       {"use": "Mediathek", "not": ["\\bbibliothek"]},
       {"use": "Künstler", "not": ["\\binterpret"]},
-      {"use": "Playlist", "not": ["wiedergabelisten?\\b"]}
+      {"use": "Playlist", "not": ["wiedergabelisten?\\b"]},
+      {"use": "Fortschrittsbalken", "not": ["fortschrittsleiste"]}
     ],
     "pl": [
       {"use": "utwór", "not": ["\\bpiosen", "\\bkawałk", "\\bkawałek"]},

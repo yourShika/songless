@@ -1435,7 +1435,7 @@
 "Ends by Itself" = "Ends by Itself";
 "The page closes after this time, also when you forget it." = "The page closes after this time, also when you forget it.";
 "%lld hours" = "%lld hours";
-"Listening Together" = "Listening Together";
+"Listening Together" = "Listening With Others and on Several Devices";
 "Running" = "Running";
 "Guests: %lld" = "Guests: %lld";
 "Waiting for your OK: %lld" = "Waiting for your OK: %lld";
@@ -1528,8 +1528,8 @@
 "Nothing New Yet" = "Nothing New Yet";
 "From now on, what your artists bring out shows up here. The first look at every artist takes a few days." = "From now on, what your artists bring out shows up here. The first look at every artist takes a few days.";
 "Release Radar is switched off in Settings › Suggestions." = "Release Radar is switched off in Settings › Suggestions.";
-"This Week" = "This Week";
-"This Month" = "This Month";
+"This Week" = "Last 7 Days";
+"This Month" = "Last 30 Days";
 "New from your artists" = "New from your artists";
 "%@ and more" = "%@ and more";
 "On Home" = "On Home";
@@ -1884,3 +1884,10 @@
 "Today's mix waits for a connection without a data limit. Open Your Mix to make it now." = "Today's mix waits for a connection without a data limit. Open Your Mix to make it now.";
 "Today's mix waits while Low Power Mode is on. Open Your Mix to make it now." = "Today's mix waits while Low Power Mode is on. Open Your Mix to make it now.";
 "Its songs are saved as smart downloads: one every few minutes, up to their limit." = "Its songs are saved as smart downloads: one every few minutes, up to their limit.";
+"Played a Year Ago" = "Played a Year Ago";
+"A Year Ago Today" = "A Year Ago Today";
+"What you played around this day last year" = "What you played around this day last year";
+"Days Before and After" = "Days Before and After";
+"played a year ago, give or take %@" = "played a year ago, give or take %@";
+"not played a year ago, give or take %@" = "not played a year ago, give or take %@";
+"With Flow, the song you leave goes out through a filter while the next one opens up." = "With Flow, the song you leave goes out through a filter while the next one opens up.";

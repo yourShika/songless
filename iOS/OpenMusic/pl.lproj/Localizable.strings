@@ -1435,7 +1435,7 @@
 "Ends by Itself" = "Kończy się sama";
 "The page closes after this time, also when you forget it." = "Po tym czasie strona się zamknie, nawet jeśli o tym zapomnisz.";
 "%lld hours" = "%lld godz.";
-"Listening Together" = "Wspólne słuchanie";
+"Listening Together" = "Z innymi i na kilku urządzeniach";
 "Running" = "Trwa";
 "Guests: %lld" = "Goście: %lld";
 "Waiting for your OK: %lld" = "Czekają na zgodę: %lld";
@@ -1528,8 +1528,8 @@
 "Nothing New Yet" = "Nie ma jeszcze nic nowego";
 "From now on, what your artists bring out shows up here. The first look at every artist takes a few days." = "Od teraz pojawią się tu premiery Twoich wykonawców. Pierwsze sprawdzenie wszystkich potrwa kilka dni.";
 "Release Radar is switched off in Settings › Suggestions." = "Radar premier jest wyłączony w Ustawieniach › Propozycje.";
-"This Week" = "W tym tygodniu";
-"This Month" = "W tym miesiącu";
+"This Week" = "Ostatnie 7 dni";
+"This Month" = "Ostatnie 30 dni";
 "New from your artists" = "Nowości Twoich wykonawców";
 "%@ and more" = "%@ i więcej";
 "On Home" = "W zakładce Główna";
@@ -1884,3 +1884,10 @@
 "Today's mix waits for a connection without a data limit. Open Your Mix to make it now." = "Dzisiejszy miks czeka na połączenie bez limitu danych. Otwórz „Twój miks”, aby powstał teraz.";
 "Today's mix waits while Low Power Mode is on. Open Your Mix to make it now." = "Dzisiejszy miks czeka, dopóki włączony jest tryb niskiego zużycia energii. Otwórz „Twój miks”, aby powstał teraz.";
 "Its songs are saved as smart downloads: one every few minutes, up to their limit." = "Jej utwory zapisuje inteligentne pobieranie: jeden co kilka minut, do ustawionego limitu.";
+"Played a Year Ago" = "Odtwarzane rok temu";
+"A Year Ago Today" = "Dzisiaj rok temu";
+"What you played around this day last year" = "To, co było odtwarzane rok temu w okolicach tego dnia";
+"Days Before and After" = "Dni przed i po";
+"played a year ago, give or take %@" = "odtwarzane rok temu, z różnicą do %@";
+"not played a year ago, give or take %@" = "nieodtwarzane rok temu, z różnicą do %@";
+"With Flow, the song you leave goes out through a filter while the next one opens up." = "Z Flow opuszczany utwór znika w filtrze, a następny się otwiera.";

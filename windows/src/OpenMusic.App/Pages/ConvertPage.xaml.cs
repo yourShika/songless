@@ -28,7 +28,7 @@ public sealed partial class ConvertPage : Page
     private readonly ListView _list;
     private readonly TextBlock _title = Title("");
     private readonly TextBox _name = new() { Header = T("Playlist Name"), Width = 400, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly ToggleSwitch _mix = new() { Header = T("Make a Songless Playlist") };
+    private readonly ToggleSwitch _mix = new() { Header = T("Make a Songless Playlist"), OnContent = T("On"), OffContent = T("Off") };
     private readonly TextBlock _mixNote = Secondary("");
     private readonly StackPanel _mixPanel = new() { Spacing = 4, Margin = new Thickness(0, 12, 0, 0) };
     private readonly Button _create = new() { Style = Style("AccentButtonStyle"), MinWidth = 180 };

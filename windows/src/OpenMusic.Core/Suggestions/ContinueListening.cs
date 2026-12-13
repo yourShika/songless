@@ -9,7 +9,7 @@ namespace OpenMusic.Core.Suggestions;
 /// </summary>
 public static class ContinueListening
 {
-    /// <summary>So many places are shown.</summary>
+    /// <summary>So many places are shown, the pinned playlists with them.</summary>
     public const int Limit = 8;
     /// <summary>A song this long (seconds) is a mix or a set: one alone is a place to come back to.</summary>
     public const double LongSong = 15 * 60;
@@ -21,8 +21,9 @@ public static class ContinueListening
     private static readonly TimeSpan Oldest = TimeSpan.FromDays(60);
 
     /// <summary><see cref="Over"/>: no place itself. Its list was played to the end, so what the history says of it until
-    /// then is none either.</summary>
-    public enum Kind { Now, Queue, History, Over }
+    /// then is none either. <see cref="Pinned"/>: a pinned playlist, which stays a place when it wasn't played for long or is
+    /// over.</summary>
+    public enum Kind { Now, Queue, History, Over, Pinned }
 
     /// <summary>Something that could be gone on with.</summary>
     /// <param name="List">The album or playlist it is in, as text; null when it is in none that can be opened again.</param>
@@ -72,15 +73,16 @@ public static class ContinueListening
 
     /// <summary>Which of <paramref name="places"/> are shown, in order: the one in the player first, then the newest. Each
     /// album or playlist once: the player's and a kept queue know the exact place, the history only the song. A history entry
-    /// without a list is no place.</summary>
+    /// without a list is no place. Pinned playlists that aren't among those follow in the order given, where there is room up to
+    /// <see cref="Limit"/>.</summary>
     public static List<int> Pick(IReadOnlyList<Place> places, DateTimeOffset now, int limit = Limit)
     {
         var lists = new HashSet<string>(StringComparer.Ordinal);
         var over = places.Where(p => p.Kind == Kind.Over).ToList();
-        return Enumerable.Range(0, places.Count)
+        var order = Enumerable.Range(0, places.Count)
             .Where(i => places[i] switch
             {
-                { Kind: Kind.Over } => false,
+                { Kind: Kind.Over or Kind.Pinned } => false,
                 { Kind: Kind.History } place => place.List is not null && now - place.At < Oldest && !over.Any(o => o.List == place.List && place.At <= o.At),
                 _ => true,
             })
@@ -90,5 +92,8 @@ public static class ContinueListening
             .ToList()
             .OrderBy(i => places[i].Kind == Kind.Now ? 0 : 1).ThenByDescending(i => places[i].At).ThenBy(i => i)
             .Take(limit).ToList();
+        var shown = order.Select(i => places[i].List).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var pinned = Enumerable.Range(0, places.Count).Where(i => places[i].Kind == Kind.Pinned && (places[i].List is not { } list || !shown.Contains(list)));
+        return [.. order, .. pinned.Take(Math.Max(0, Limit - order.Count))];
     }
 }

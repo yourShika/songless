@@ -53,12 +53,10 @@ internal sealed class TrimHandles
             Padding = new Thickness(8, 4, 8, 5),
             CornerRadius = new CornerRadius(4),
             BorderThickness = new Thickness(1),
-            Background = (Brush)Application.Current.Resources["SolidBackgroundFillColorQuarternaryBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["SurfaceStrokeColorFlyoutBrush"],
             Child = _time,
             IsHitTestVisible = false,
             Visibility = Visibility.Collapsed,
-        };
+        }.Painted((b, color) => (b.Background, b.BorderBrush) = (color("SolidBackgroundFillColorQuarternaryBrush"), color("SurfaceStrokeColorFlyoutBrush")));
         _canvas.Children.Add(_start);
         _canvas.Children.Add(_end);
         _canvas.Children.Add(_bubble);

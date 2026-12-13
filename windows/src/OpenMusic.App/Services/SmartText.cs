@@ -17,6 +17,8 @@ public static class SmartText
             SmartRules.Of(SmartOrder.MostPlayed, 50, SmartRule.Of(SmartKind.Played) with { Days = 30 })),
         new("forgotten", T("Forgotten Favorites"), T("Songs you like and haven't heard for three months"), "",
             SmartRules.Of(SmartOrder.Random, 50, SmartRule.Of(SmartKind.Liked), SmartRule.Of(SmartKind.Unheard) with { Days = 90 })),
+        new("yearAgo", T("A Year Ago Today"), T("What you played around this day last year"), "\uE787",
+            SmartRules.Of(SmartOrder.MostPlayed, 50, SmartRule.Of(SmartKind.YearAgo) with { Days = 3 })),
         new("new", T("Newly Added"), T("Songs you added in the last 30 days"), "",
             SmartRules.Of(SmartOrder.Newest, 100, SmartRule.Of(SmartKind.Added) with { Days = 30 })),
         new("once", T("Heard Only Once"), T("Songs you played once, and not in the last week"), "",
@@ -32,6 +34,7 @@ public static class SmartText
     {
         SmartKind.Played => T("Played"),
         SmartKind.Unheard => T("Not Heard For"),
+        SmartKind.YearAgo => T("Played a Year Ago"),
         SmartKind.Liked => T("Liked"),
         SmartKind.Artist => T("Artist"),
         SmartKind.Service => T("Service"),
@@ -51,12 +54,12 @@ public static class SmartText
         _ => T("Tempo, Slow to Fast"),
     };
 
-    /// <summary>"liked · not heard for 90 days · Random, New Each Day · up to 50 songs".</summary>
+    /// <summary>"Liked · not heard for 90 days · Random, New Each Day · up to 50 songs".</summary>
     public static string Describe(SmartRules rules)
     {
         var what = string.Join(rules.All ? " · " : $" {T("or")} ", rules.Rules.Where(r => r.IsComplete).Select(Describe));
         var limit = rules.Limit is not > 0 ? null : rules.IsInMinutes ? F("up to {0} minutes", rules.Limit) : F("up to {0} songs", rules.Limit);
-        return string.Join(" · ", new[] { what, rules.KnownOrder is { } order ? Name(order) : null, limit }.Where(p => !string.IsNullOrEmpty(p)));
+        return Controls.RecapText.Capital(string.Join(" · ", new[] { what, rules.KnownOrder is { } order ? Name(order) : null, limit }.Where(p => !string.IsNullOrEmpty(p))));
     }
 
     private static string Describe(SmartRule rule)
@@ -73,6 +76,7 @@ public static class SmartText
                 return times == 1 ? span is null ? T("never played") : F("not heard for {0}", span)
                     : span is null ? F("played fewer than {0} times", times) : F("played fewer than {0} times in the last {1}", times, span);
             case SmartKind.Unheard: return F("not heard for {0}", span ?? "");
+            case SmartKind.YearAgo: return F(not ? "not played a year ago, give or take {0}" : "played a year ago, give or take {0}", span ?? "");
             case SmartKind.Liked: return T(not ? "not liked" : "liked");
             case SmartKind.Downloaded: return T(not ? "not downloaded" : "downloaded");
             case SmartKind.Artist: return F(not ? "not by {0}" : "by {0}", rule.Text?.Trim() ?? "");

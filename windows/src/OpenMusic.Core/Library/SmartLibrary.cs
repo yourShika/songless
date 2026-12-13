@@ -87,7 +87,7 @@ public static class SmartLibrary
     /// <summary>Whether the liked songs change what the rules find: not when every song has to have been played or
     /// downloaded, and no rule asks for hearts.</summary>
     public static bool NeedsLiked(SmartRules rules) => rules.Rules.Any(r => r.Known == SmartKind.Liked)
-        || !(rules.All && rules.Rules.Any(r => r.Known is SmartKind.Played or SmartKind.Downloaded && r.Not != true));
+        || !(rules.All && rules.Rules.Any(r => r.Known is SmartKind.Played or SmartKind.YearAgo or SmartKind.Downloaded && r.Not != true));
 
     /// <summary>Whether the rules ask for what only this device knows: its downloads, the day it first saw a song, and the
     /// tempos it measured.</summary>

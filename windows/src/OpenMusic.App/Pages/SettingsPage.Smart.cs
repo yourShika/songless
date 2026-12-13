@@ -19,7 +19,7 @@ public sealed partial class SettingsPage
     /// <param name="alongside">Drawn again with it, when a download came or went.</param>
     private static FrameworkElement SmartDownloadsSection(Action alongside)
     {
-        var panel = new StackPanel { Spacing = 4, Margin = new Thickness(0, 12, 0, 12) };
+        var panel = new StackPanel { Spacing = 4 };
         var options = new StackPanel { Spacing = 4 };
         var toggle = Toggle(Smart.IsOn, on => Smart.IsOn = on, "SmartDownloadsSwitch");
         AutomationProperties.SetName(toggle, T("Smart Downloads"));
@@ -43,10 +43,12 @@ public sealed partial class SettingsPage
         var sources = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
         foreach (var (source, text) in new[]
         {
-            (SmartDownloads.Next, T("What Plays Next")), (SmartDownloads.Played, T("Most Played Songs")),
+            (SmartDownloads.Next, T("What Plays Next")), (SmartDownloads.Played, T("Most Played Songs")), (SmartDownloads.DailyMix, T("Your Mix")),
             (SmartDownloads.Liked, T("Newest Liked Songs")), (SmartDownloads.Playlists, T("Chosen Playlists")),
         })
         {
+            // Your Mix only while it is made (Settings › Suggestions).
+            if (source == SmartDownloads.DailyMix && !S.Settings.Values.DailyMix) continue;
             var box = new CheckBox { Content = text, IsChecked = Smart.Sources.Contains(source) };
             AutomationProperties.SetAutomationId(box, "SmartSource-" + source);
             box.Click += (_, _) => Smart.SetSource(source, box.IsChecked == true);

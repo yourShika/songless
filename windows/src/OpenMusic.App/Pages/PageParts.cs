@@ -108,21 +108,35 @@ internal static class PageParts
 
     private static FontIcon KindMark(string glyph, string name, double size)
     {
-        var pin = new FontIcon { Glyph = glyph, FontSize = size, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
+        var pin = new FontIcon { Glyph = glyph, FontSize = size }.Colored("TextFillColorSecondaryBrush");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pin, name);
         ToolTipService.SetToolTip(pin, name);
         return pin;
     }
 
+    /// <summary>A page with nothing on it yet: a heading, and what would be here.</summary>
+    /// <param name="above">So that it starts 24 px under the page's introduction.</param>
+    public static StackPanel EmptyState(string title, string? text, double above = 24)
+    {
+        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, above, 0, 0), Children = { new TextBlock { Text = title, Style = Style("SubtitleTextBlockStyle"), TextWrapping = TextWrapping.Wrap } } };
+        if (text is not null) panel.Children.Add(Secondary(text));
+        return panel;
+    }
+
+    /// <summary>A grid of <see cref="Card"/>s: their covers stand under the heading's edge, not 8 px (a card's own room) further in.</summary>
+    public static WrapGrid CardGrid(double spacing, bool justify = false) =>
+        new() { ItemWidth = 188, Spacing = spacing, Justify = justify, Margin = new Thickness(-8, 0, -8, 0) };
+
     /// <summary>A card: artwork, then a title and a line under it. <paramref name="open"/> runs on click.</summary>
-    public static Button Card(FrameworkElement art, string title, string subtitle, Action open, FrameworkElement? badge = null, double width = 172)
+    /// <param name="twoLines">The title gets two lines, as the cards on Home have them.</param>
+    public static Button Card(FrameworkElement art, string title, string subtitle, Action open, FrameworkElement? badge = null, double width = 172, bool twoLines = false)
     {
         var stack = new StackPanel { Width = width, Spacing = 2 };
         stack.Children.Add(art);
         stack.Children.Add(new TextBlock
         {
             Text = title,
-            Style = Style("CardTitleTextStyle"),
+            Style = Style(twoLines ? "CardTwoLineTitleTextStyle" : "CardTitleTextStyle"),
             Margin = new Thickness(0, 8, 0, 0),
         });
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -178,9 +192,7 @@ internal static class PageParts
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             CornerRadius = new CornerRadius(6),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-            BorderThickness = new Thickness(0),
-        };
+        }.AsCard();
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
         button.Click += (_, _) => open();
         return button;
@@ -201,8 +213,18 @@ internal sealed partial class WrapGrid : Panel
     /// <summary>Cards keep their width, but the gaps between columns grow so the rows end flush with the right edge
     /// (no ragged gap there); the last, shorter row keeps the same columns.</summary>
     public bool Justify { get; set; }
+    /// <summary>Justified also with fewer items than columns: several grids under each other keep the same columns.</summary>
+    public bool JustifyFew { get; set; }
+    /// <summary>No item alone in the last row: four tiles stand as four, or as two and two.</summary>
+    public bool Paired { get; set; }
 
-    private int Columns(double width) => Math.Max(1, (int)((width + Spacing) / (ItemWidth + Spacing)));
+    private int Columns(double width)
+    {
+        var columns = Math.Max(1, (int)((width + Spacing) / (ItemWidth + Spacing)));
+        if (!Paired) return columns;
+        columns = Math.Min(columns, Math.Max(1, Children.Count));
+        return columns > 1 && columns < Children.Count ? columns - columns % 2 : columns;
+    }
 
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size available)
     {
@@ -227,7 +249,7 @@ internal sealed partial class WrapGrid : Panel
     {
         var columns = Columns(final.Width);
         var cell = Stretch ? (final.Width - Spacing * (columns - 1)) / columns : ItemWidth;
-        var step = Justify && !Stretch && columns > 1 && Children.Count >= columns ? (final.Width - ItemWidth) / (columns - 1) : cell + Spacing;
+        var step = Justify && !Stretch && columns > 1 && (JustifyFew || Children.Count >= columns) ? (final.Width - ItemWidth) / (columns - 1) : cell + Spacing;
         double y = 0;
         for (var start = 0; start < Children.Count; start += columns)
         {

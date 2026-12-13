@@ -83,7 +83,7 @@ public static partial class MediaMenus
             menu.Items.Add(Item(T("Go to Artist"), ArtistGlyph, "MenuGoToArtist", () => _ = GoToArtistAsync(track)));
             menu.Items.Add(VersionsItem(track, inMix));
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(AddToPlaylistMenu([track], service));
+            AddPlaylistItems(menu, [track], service, here: ListKey(inMix, inPlaylist));
             if (signedIn && caps.HasFlag(ProviderCapabilities.Like)) menu.Items.Add(LikeItem(track, account));
             if (inMix is { } mixId)
                 menu.Items.Add(RemoveFromPlaylistItem(() => RemoveFromMix([track], mixId, removed)));
@@ -116,7 +116,7 @@ public static partial class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             // A service's playlist holds only its own songs: offered when they're all from one service.
             var services = tracks.Select(t => t.Provider).Distinct().ToList();
-            menu.Items.Add(AddToPlaylistMenu(tracks, services.Count == 1 ? P(services[0]) : null));
+            AddPlaylistItems(menu, tracks, services.Count == 1 ? P(services[0]) : null, here: ListKey(inMix, inPlaylist));
             if (inMix is { } mixId)
                 menu.Items.Add(RemoveFromPlaylistItem(() => RemoveFromMix(tracks, mixId, removed)));
             else if (inPlaylist is { IsEditable: true } playlist && P(playlist.Provider) is { IsSignedIn: true } owner
@@ -180,7 +180,7 @@ public static partial class MediaMenus
             if (album.Artists.FirstOrDefault(a => a.Id is not null) is { } artist)
                 menu.Items.Add(Item(T("Go to Artist"), ArtistGlyph, "MenuGoToArtist", () => Shell.Navigate("artist", AppServices.PageId(album.Provider, artist.Id!))));
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(AddToPlaylistMenu([], P(album.Provider), album));
+            AddPlaylistItems(menu, [], P(album.Provider), album);
             AddLibraryItem(menu, MediaItem.Of(album), inLibrary);
             AddPlaceItems(menu, ListedPlaylist.Of(album));
             menu.Items.Add(new MenuFlyoutSeparator());
@@ -304,11 +304,23 @@ public static partial class MediaMenus
         return item;
     }
 
+    private static string? ListKey(Guid? mix, Playlist? playlist) =>
+        mix is { } id ? "mix:" + id : playlist is null ? null : AppServices.PageId(playlist.Provider, playlist.ProviderID);
+
+    /// <summary>The playlist songs were added to last, one click away, then Add to Playlist › with all of them.</summary>
+    /// <param name="here">The list the songs are shown in: not offered, it has them already.</param>
+    private static void AddPlaylistItems(MenuFlyout menu, IReadOnlyList<Track> tracks, IMusicProvider? source, Album? album = null, string? here = null)
+    {
+        var sub = AddToPlaylistMenu(tracks, source, album, here, out var last);
+        if (last is not null) menu.Items.Add(last);
+        menu.Items.Add(sub);
+    }
+
     /// <summary>Add to Playlist ›: New Playlist… (a Songless playlist), the Songless playlists, then the listener's
     /// editable playlists on the songs' own service (<paramref name="source"/>, when signed in and it can edit them:
     /// a service's playlist holds only its own songs). More than fit: the last used ones, and All Playlists… with a
     /// search. An <paramref name="album"/> resolves its songs on a click.</summary>
-    private static MenuFlyoutSubItem AddToPlaylistMenu(IReadOnlyList<Track> tracks, IMusicProvider? source, Album? album = null)
+    private static MenuFlyoutSubItem AddToPlaylistMenu(IReadOnlyList<Track> tracks, IMusicProvider? source, Album? album, string? here, out MenuFlyoutItem? last)
     {
         var sub = new MenuFlyoutSubItem { Text = T("Add to Playlist"), Icon = new FontIcon { Glyph = AddToPlaylistGlyph } };
         AutomationProperties.SetAutomationId(sub, "MenuAddToPlaylist");
@@ -323,6 +335,10 @@ public static partial class MediaMenus
         var service = source is { IsSignedIn: true } && source.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing) ? source : null;
         var account = service is null ? null : WriteAccount(service);
         var all = Targets(service);
+        // Still there, and it takes these songs.
+        last = S.Settings.Values.RecentPlaylists.FirstOrDefault() is { } key && key != here && all.FirstOrDefault(t => t.Key == key) is { } used
+            ? Item(Strings.F("Add to “{0}”", used.Title), AddToPlaylistGlyph, "MenuAddToLast", () => _ = AddToAsync(used, Resolve, what, used.Playlist is null ? null : account))
+            : null;
         var targets = MenuTargets(all);
         if (targets.Count < all.Count)
             sub.Items.Add(Item(T("All Playlists…"), AllPlaylistsGlyph, "MenuAllPlaylists", () => _ = PickPlaylistAsync(service, Resolve, what, account)));
@@ -529,7 +545,7 @@ public static partial class MediaMenus
     {
         try
         {
-            await S.Player.PlayRadioAsync(track);
+            await HintedAsync(S.Player.PlayRadioAsync(track));
             S.Settings.AddStation(new AppSettings.RecentStation { Seed = track.ProviderID, Kind = "track", Name = track.Title, Detail = track.ArtistLine, Artwork = track.Artwork?.Url(300)?.AbsoluteUri });
         }
         catch (Exception e)
@@ -541,6 +557,7 @@ public static partial class MediaMenus
     public static async Task StartArtistRadioAsync(Artist artist)
     {
         var start = S.Player.BeginStart();
+        var hint = LoadingHint(start);
         try
         {
             var detail = await S.Cache.GetAsync($"artist:{AppServices.PageId(artist.Provider, artist.ProviderID)}", () => P(artist.Provider).ArtistAsync(artist.ProviderID));
@@ -550,11 +567,16 @@ public static partial class MediaMenus
                 Shell.ShowNotice(Strings.F("{0} has no radio.", artist.Name), InfoBarSeverity.Informational);
                 return;
             }
+            hint.Cancel();
             await StartSeedRadioAsync(seed, $"{detail.Artist.Name}", (detail.Artist.Artwork ?? artist.Artwork)?.Url(300), "artist");
         }
         catch (Exception e)
         {
             Shell.ShowNotice(Strings.F("Couldn't start the radio. {0}", e.Message), InfoBarSeverity.Error);
+        }
+        finally
+        {
+            hint.Cancel();
         }
     }
 
@@ -562,7 +584,7 @@ public static partial class MediaMenus
     {
         try
         {
-            await S.Player.PlayRadioAsync(seed, provider ?? Provider.Id, title);
+            await HintedAsync(S.Player.PlayRadioAsync(seed, provider ?? Provider.Id, title));
             S.Settings.AddStation(new AppSettings.RecentStation { Seed = seed, Kind = kind, Name = title, Artwork = artwork?.AbsoluteUri });
         }
         catch (Exception e)

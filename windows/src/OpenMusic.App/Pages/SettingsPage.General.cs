@@ -14,7 +14,7 @@ namespace OpenMusic.App.Pages;
 /// <summary>Settings › General: the tray, song notifications and system-wide hotkeys (Windows only).</summary>
 public sealed partial class SettingsPage
 {
-    private static string GeneralSummary() => $"{T("Close to Tray")}, {T("Song Notifications")}, {T("Start with Windows")}, {T("Global Hotkeys")}";
+    private static string GeneralSummary() => $"{T("Close to Tray")}, {T("Song Notifications")}, {T("Overlay at a Song Change")}, {T("Start with Windows")}, {T("Global Hotkeys")}";
 
     private void BuildGeneralPage()
     {
@@ -33,11 +33,12 @@ public sealed partial class SettingsPage
         BuildGameModeSection();
         BuildAutostart(values);
 
-        Body.Children.Add(Header(T("Global Hotkeys")));
+        Body.Children.Add(Header(T("Keyboard")));
         var list = new StackPanel { Spacing = 4 };
         var allowed = GlobalHotkeys.Current?.Allowed ?? false;
         var caption = allowed
             ? F("Control {0} from any app with these keys, also while it's in the background. The media keys on your keyboard work without them.", ProductInfo.Name)
+              + "\n" + T("Click a box, then press the keys. Backspace clears them.")
             : T("Off in demo runs.");
         Body.Children.Add(Card("", T("Global Hotkeys"), caption,
             Toggle(values.GlobalHotkeys, on =>
@@ -67,6 +68,22 @@ public sealed partial class SettingsPage
         _ => action.ToString(),
     };
 
+    private static string HotkeyGlyph(HotkeyAction action) => action switch
+    {
+        HotkeyAction.PlayPause => "\uE768",
+        HotkeyAction.Next => "\uE893",
+        HotkeyAction.Previous => "\uE892",
+        HotkeyAction.Like => "\uEB51",
+        HotkeyAction.VolumeUp => "\uE995",
+        HotkeyAction.VolumeDown => "\uE993",
+        HotkeyAction.WhatsPlaying => "\uE7F4",
+        HotkeyAction.Back10 => "\uED3C",
+        HotkeyAction.Forward10 => "\uED3D",
+        HotkeyAction.Shuffle => "\uE8B1",
+        HotkeyAction.MiniPlayer => "\uE8A7",
+        _ => "\uE765",
+    };
+
     /// <summary>One action: its keys in a box that records the next combination pressed, and Reset.</summary>
     private FrameworkElement HotkeyRow(HotkeyAction action)
     {
@@ -81,7 +98,12 @@ public sealed partial class SettingsPage
         {
             box.Text = Shortcuts.KeysText(Current());
             var taken = GlobalHotkeys.Current?.Failures.ContainsKey(action) == true;
-            status.Text = taken ? T("Another app uses these keys.") : T("Click the box, then press the keys. Backspace clears them.");
+            Say(taken ? T("Another app uses these keys.") : "");
+        }
+        void Say(string text)
+        {
+            status.Text = text;
+            status.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         void Save(string text)
         {
@@ -111,7 +133,7 @@ public sealed partial class SettingsPage
             var gesture = new HotkeyGesture(mods, key);
             if (!gesture.IsValid)
             {
-                status.Text = T("Use Ctrl, Alt, Shift or Win with a key.");
+                Say(T("Use Ctrl, Alt, Shift or Win with a key."));
                 return;
             }
             Save(gesture.ToString());
@@ -134,7 +156,7 @@ public sealed partial class SettingsPage
             hotkeys.Changed += Refresh;
             box.Unloaded += (_, _) => hotkeys.Changed -= Refresh;
         }
-        return Card("", HotkeyTitle(action), status, right, "HotkeyRow-" + name);
+        return Card(HotkeyGlyph(action), HotkeyTitle(action), status, right, "HotkeyRow-" + name);
     }
 
     private static bool Down(VirtualKey key) => InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);

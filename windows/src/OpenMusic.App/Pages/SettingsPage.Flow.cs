@@ -6,11 +6,11 @@ using static OpenMusic.App.Services.Strings;
 
 namespace OpenMusic.App.Pages;
 
-/// <summary>win-flow: Settings › Playback › Flow (the iPhone's PlaybackSettingsView Flow section): on or off, the style
-/// and length every song gets unless it has its own (Automatic first: Flow picks the length for each pair).</summary>
+/// <summary>win-flow: Settings › Transitions with Flow chosen (the iPhone's FlowSettingsSection): the style and length every
+/// song gets unless it has its own (Automatic first: Flow picks the length for each pair).</summary>
 public sealed partial class SettingsPage
 {
-    private void BuildFlowSection()
+    private static void BuildFlowSection(StackPanel place)
     {
         var flow = S.Flow;
         var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -18,7 +18,7 @@ public sealed partial class SettingsPage
         ComboBox? length = null;
         // Under the length: what Automatic does (Flow (Automatic)'s own text already says it).
         var lengthCaption = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
-        Body.Children.Add(Header(T("Flow")));
+        place.Children.Add(Header(T("Flow")));
         var style = Combo(
             [.. TransitionStyles.All.Select(s => (s.RawValue(), FlowText.Title(s)))],
             flow.FlowDefault.Style.RawValue(),
@@ -42,24 +42,14 @@ public sealed partial class SettingsPage
         styleCard = Card("\uE790", T("Style"), FlowText.Detail(flow.FlowDefault.Style), style);
         var lengthCard = Card("\uE916", T("Length"), lengthCaption, length);
         ShowLength();
-        style.IsEnabled = flow.Flow;
-        Body.Children.Add(Card("\uE8AB", T("Flow"),
-            T("Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next."),
-            Toggle(flow.Flow, on =>
-            {
-                flow.Flow = on;
-                style.IsEnabled = on;
-                ShowLength();
-                flow.Changed?.Invoke();
-            }, "FlowSwitch")));
-        Body.Children.Add(styleCard);
-        Body.Children.Add(lengthCard);
+        place.Children.Add(styleCard);
+        place.Children.Add(lengthCard);
         var values = S.Settings.Values;
-        Body.Children.Add(Card("\uE9D2", T("Show Transitions on the Progress Bar"),
+        place.Children.Add(Card("\uE9D2", T("Show Transitions on the Progress Bar"),
             T("The progress bar marks where the next song comes in and how long both play together."),
             Toggle(values.FlowMarker, on => { values.FlowMarker = on; S.Settings.Save(); }, "FlowMarkerSwitch")));
         if (!FlowHost.EffectsAvailable)
-            Body.Children.Add(new TextBlock
+            place.Children.Add(new TextBlock
             {
                 Text = T("The equalizer can't run on this PC, so Flow crossfades without filters or echo."),
                 TextWrapping = TextWrapping.Wrap,
@@ -83,7 +73,7 @@ public sealed partial class SettingsPage
             lengthCaption.Text = c.IsAutomaticLength && c.Style is not (TransitionStyle.Auto or TransitionStyle.Cut) ? FlowText.AutomaticLengthDetail : "";
             lengthCaption.Visibility = lengthCaption.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (length is null) return;
-            length.IsEnabled = flow.Flow && c.Style != TransitionStyle.Cut;
+            length.IsEnabled = c.Style != TransitionStyle.Cut;
             var tag = LengthTag(c);
             if ((length.SelectedItem as ComboBoxItem)?.Tag as string != tag)
                 length.SelectedItem = length.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag as string == tag);

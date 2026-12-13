@@ -113,14 +113,17 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
         var outgoing = Active;
         var outgoingSource = _source;
         var from = _track;
+        // Flow joins these two songs: as a DJ's, through a filter.
+        var filters = FlowHost.EffectsAvailable && from is not null && FlowTransition(from, next) is not null;
+        if (filters) FlowHost.Control(1 - _active).Set(TransitionMix.SoftNext(0).B);
         TakeStandby(standby);
         Active.Volume = 0;
         Active.Play();
-        Log.Info(FormattableString.Invariant($"engine: soft next, {seconds:F1}s from {from?.Title} to {_track?.Title}"));
+        Log.Info(FormattableString.Invariant($"engine: soft next, {seconds:F1}s from {from?.Title} to {_track?.Title}{(filters ? ", through a filter" : "")}"));
         _fade = new Fade
         {
             Start = DateTime.UtcNow, Seconds = seconds, Outgoing = outgoing, OutgoingSource = outgoingSource, Curve = Style.Curve,
-            WaitsFrom = CurrentTime,
+            WaitsFrom = CurrentTime, Filters = filters,
         };
         _fadeTimer.Start();
         return true;

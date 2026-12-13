@@ -65,38 +65,42 @@ public sealed partial class SettingsPage : Page
 
     private sealed record Category(string Key, string Glyph, string Title, string Caption)
     {
-        /// <summary>What is on the page, for the command palette.</summary>
-        public string Also { get; init; } = "";
+        /// <summary>What is on the page (the English names), for the command palette.</summary>
+        public string[] Also { get; init; } = [];
     }
-
-    /// <summary>Names from the pages, translated and in English.</summary>
-    private static string Names(params string[] english) => string.Join(' ', english.Select(e => T(e) == e ? e : $"{T(e)} {e}"));
 
     private static IEnumerable<Category> Categories()
     {
-        yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = Names("Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Global Hotkeys") };
-        yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = Names("YouTube Music", "Spotify", "SoundCloud") };
-        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = Names("Flow", "Spotify Songs", "SoundCloud Previews", "Play On", "When Someone Speaks") };
-        yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = Names("Crossfade") };
-        yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()) { Also = Names("Same Equalizer on All Devices") }; // win-eq
-        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = Names("Clean Up Song Titles", "Sound Picture") };
-        yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary()) { Also = Names("Notify About New Releases", "Not Suggested") };
-        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = Names("Keep Downloaded", "Smart Downloads") };
-        yield return new("devices", "", T("Devices & Hub"), DevicesSummary()) { Also = Names("Run the Hub on This PC", "Locking This PC", "Get Downloads From Your Devices") };
+        yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = ["Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Global Hotkeys"] };
+        yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = ["YouTube Music", "Spotify", "SoundCloud"] };
+        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Spotify Songs", "SoundCloud Previews", "Play On", "When Someone Speaks"] };
+        yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = ["Crossfade", "Flow", "Curve", "Gapless Albums", "Fade on Play & Pause", "Skip Silence", "Soft Next", "Show Transitions on the Progress Bar"] };
+        yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()) { Also = ["Same Equalizer on All Devices"] }; // win-eq
+        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = ["Clean Up Song Titles", "Sound Picture"] };
+        yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary()) { Also = ["Notify About New Releases", "Not Suggested"] };
+        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = ["Keep Downloaded", "Smart Downloads"] };
+        yield return new("devices", "", T("Devices & Hub"), DevicesSummary()) { Also = ["Run the Hub on This PC", "Locking This PC", "Get Downloads From Your Devices"] };
         yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
-        yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows")) { Also = Names("Theme", "Color Scheme", "Accent Color", "Lyrics Size", "Lyrics Alignment", "Cover in Full-Screen Lyrics", "Translate Lyrics", "Translate into", "Keep Lyrics on This PC") };
+        yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows")) { Also = ["Theme", "Color Scheme", "Accent Color", "Lyrics Size", "Lyrics Alignment", "Cover in Full-Screen Lyrics", "Translate Lyrics", "Translate into", "Keep Lyrics on This PC"] };
         yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));
-        yield return new("shortcuts", "\uE71B", T("Shortcuts & Links"), T("songless:// links for desktop shortcuts, hotkeys and the Stream Deck")) { Also = Names("Recipes") };
-        yield return new("streamdeck", "\uE93E", T("Stream Deck & OBS"), LocalInterfaceSummary()) { Also = Names("Overlay for OBS", "Files for OBS") };
-        yield return new("backup", "", T("Backup"), T("Save a backup of your playlists, history and settings as a file.")) { Also = Names("Automatic Backup") };
+        yield return new("shortcuts", "\uE71B", T("Shortcuts & Links"), T("songless:// links for desktop shortcuts, hotkeys and the Stream Deck")) { Also = ["Recipes"] };
+        yield return new("streamdeck", "\uE93E", T("Stream Deck & OBS"), LocalInterfaceSummary()) { Also = ["Overlay for OBS", "Files for OBS"] };
+        yield return new("backup", "\uE74E", T("Backup"), T("Save a backup of your playlists, history and settings as a file.")) { Also = ["Automatic Backup"] };
         yield return new("log", "", T("Diagnostics Log"), T("The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play."));
-        yield return new("about", "", F("About {0}", ProductInfo.Name), F("Version {0}", ProductInfo.Version)) { Also = Names("Updates") };
+        yield return new("about", "", F("About {0}", ProductInfo.Name), F("Version {0}", ProductInfo.Version)) { Also = ["Updates"] };
     }
+
+    private static TransitionMode TransitionMode => TransitionModes.Of(S.Flow.Flow, S.Settings.Values.CrossfadeSeconds);
 
     private static string CrossfadeSummary()
     {
-        var seconds = S.Settings.Values.CrossfadeSeconds;
-        return seconds <= 0 ? T("Off") : F("{0} s", (int)Math.Round(seconds)) + " · " + CurveTitle(CrossfadeCurves.Parse(S.Settings.Values.CrossfadeCurve));
+        var values = S.Settings.Values;
+        return TransitionMode switch
+        {
+            TransitionMode.Flow => $"{T("Flow")} · {FlowText.Title(S.Flow.FlowDefault.Style)}",
+            TransitionMode.Crossfade => F("Crossfade · {0} s", (int)Math.Round(values.CrossfadeSeconds)) + " · " + CurveTitle(CrossfadeCurves.Parse(values.CrossfadeCurve)),
+            _ => T("Off"),
+        };
     }
 
     private void Show(string page)
@@ -202,7 +206,10 @@ public sealed partial class SettingsPage : Page
             Toggle(S.Player.NormalizationEnabled, on => S.Player.NormalizationEnabled = on, "SoundCheckSwitch")));
         Body.Children.Add(SleepTimerCard());
         Body.Children.Add(OutputDeviceCard());
-        BuildFlowSection(); // win-flow
+        // Flow and the crossfade are one choice, on their own page.
+        var transitions = NavCard("\uE8AB", T("Transitions"), CrossfadeSummary(), () => ShellPage.Current.Navigate("settings", "crossfade"));
+        AutomationProperties.SetAutomationId(transitions, "PlaybackTransitions");
+        Body.Children.Add(transitions);
 
         // One place for what happens when a service can't play a song (it was split between here and Settings › Spotify).
         Body.Children.Add(Header(T("When a Song Can't Play")));
@@ -288,84 +295,13 @@ public sealed partial class SettingsPage : Page
         return Card("", T("Sleep Timer"), caption, combo);
     }
 
-    private void BuildCrossfadePage()
-    {
-        var values = S.Settings.Values;
-        var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MinWidth = 44, TextAlignment = TextAlignment.Right };
-        void Label(double v) => label.Text = v <= 0 ? T("Off") : F("{0} s", (int)Math.Round(v));
-        var slider = new Slider { Minimum = 0, Maximum = PlayerController.MaxCrossfade, StepFrequency = 1, TickFrequency = 1, Value = values.CrossfadeSeconds, Width = 240, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetAutomationId(slider, "CrossfadeSlider");
-        AutomationProperties.SetName(slider, T("Crossfade"));
-        slider.ValueChanged += (_, e) =>
-        {
-            values.CrossfadeSeconds = e.NewValue;
-            S.Settings.Save();
-            Label(e.NewValue);
-        };
-        Label(values.CrossfadeSeconds);
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { slider, label } };
-        Body.Children.Add(Card("", T("Crossfade"), T("Songs blend into each other at the end."), right));
-
-        Body.Children.Add(Header(T("Curve")));
-        var curves = new Grid { ColumnSpacing = 8 };
-        var current = CrossfadeCurves.Parse(values.CrossfadeCurve);
-        for (var i = 0; i < CrossfadeCurves.All.Length; i++)
-        {
-            var curve = CrossfadeCurves.All[i];
-            curves.ColumnDefinitions.Add(new ColumnDefinition());
-            var radio = new RadioButton
-            {
-                GroupName = "Curve",
-                IsChecked = curve == current,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Content = new StackPanel
-                {
-                    Spacing = 6,
-                    Children =
-                    {
-                        CurvePreview(curve),
-                        new TextBlock { Text = CurveTitle(curve), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
-                        new TextBlock { Text = CurveDetail(curve), Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap },
-                    },
-                },
-            };
-            AutomationProperties.SetAutomationId(radio, "Curve-" + curve.RawValue());
-            radio.Checked += (_, _) =>
-            {
-                values.CrossfadeCurve = curve.RawValue();
-                S.Settings.Save();
-            };
-            var cell = new Border
-            {
-                Padding = new Thickness(14, 12, 10, 12),
-                CornerRadius = new CornerRadius(6),
-                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-                BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-                BorderThickness = new Thickness(1),
-                Child = radio,
-            };
-            Grid.SetColumn(cell, i);
-            curves.Children.Add(cell);
-        }
-        Body.Children.Add(curves);
-        Body.Children.Add(Header(T("Options")));
-        Body.Children.Add(Card("", T("Gapless Albums"), T("Songs from the same album follow each other without a crossfade."),
-            Toggle(values.GaplessAlbums, on => { values.GaplessAlbums = on; S.Settings.Save(); }, "GaplessSwitch")));
-        Body.Children.Add(Card("", T("Fade on Play & Pause"), T("Play and pause fade in and out over a moment instead of cutting."),
-            Toggle(values.FadeOnPause, on => { values.FadeOnPause = on; S.Settings.Save(); }, "FadeOnPauseSwitch")));
-        Body.Children.Add(Card("\uE74F", T("Skip Silence"), T("Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts."),
-            Toggle(values.SkipSilence, on => { values.SkipSilence = on; S.Settings.Save(); }, "SkipSilenceSwitch")));
-        Body.Children.Add(Card("\uE893", T("Soft Next"), T("Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once."),
-            Toggle(values.SoftNext, on => { values.SoftNext = on; S.Settings.Save(); }, "SoftNextSwitch")));
-    }
-
     /// <summary>The curve as two lines over the overlap: the next song rising (accent) and this one falling.</summary>
     private static FrameworkElement CurvePreview(CrossfadeCurve curve)
     {
         const double w = 120, h = 44;
         var canvas = new Canvas { Width = w, Height = h, HorizontalAlignment = HorizontalAlignment.Left };
-        var incoming = new Polyline { Stroke = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"], StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round };
-        var outgoing = new Polyline { Stroke = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"], StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
+        var incoming = new Polyline { StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round }.Painted((line, brush) => line.Stroke = brush("AccentFillColorDefaultBrush"));
+        var outgoing = new Polyline { StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round }.Painted((line, brush) => line.Stroke = brush("TextFillColorTertiaryBrush"));
         for (var i = 0; i <= 32; i++)
         {
             var p = i / 32.0;
@@ -614,12 +550,23 @@ public sealed partial class SettingsPage : Page
                 using var reader = new StreamReader(stream);
                 var lines = (await reader.ReadToEndAsync()).Split('\n');
                 box.Text = string.Join('\n', lines.TakeLast(400));
-                box.SelectionStart = box.Text.Length;
+                // The newest lines are at the end.
+                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                {
+                    box.UpdateLayout();
+                    if (Inside(box) is { } scroller) scroller.ChangeView(0, scroller.ScrollableHeight, null, disableAnimation: true);
+                });
             }
             catch (Exception e)
             {
                 box.Text = e.Message;
             }
+        }
+        static ScrollViewer? Inside(DependencyObject root)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+                if (VisualTreeHelper.GetChild(root, i) is var child && (child as ScrollViewer ?? Inside(child)) is { } found) return found;
+            return null;
         }
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         buttons.Children.Add(Plain(T("Refresh"), "LogRefresh", Load));
@@ -634,7 +581,8 @@ public sealed partial class SettingsPage : Page
             await Windows.System.Launcher.LaunchFolderPathAsync(System.IO.Path.GetDirectoryName(Log.Path)!)));
         Body.Children.Add(Card("", T("Diagnostics Log"), T("What Songless did recently. Sign-in tokens are left out."), buttons));
         Body.Children.Add(box);
-        _ = Load();
+        if (box.IsLoaded) _ = Load();
+        else box.Loaded += (_, _) => _ = Load();
     }
 
     // MARK: About
@@ -671,10 +619,7 @@ public sealed partial class SettingsPage : Page
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             CornerRadius = new CornerRadius(6),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-            BorderThickness = new Thickness(1),
-        };
+        }.AsCard();
         AutomationProperties.SetName(button, title);
         button.Click += (_, _) => open();
         return button;

@@ -37,7 +37,8 @@ internal static class StreamInfoDialog
         };
         var rows = new StackPanel();
         // In a narrow window the dialog is narrower than its usual width.
-        var body = new StackPanel { MinWidth = ShellPage.Current.ActualWidth < 600 ? 0 : 420, Children = { head, rows } };
+        var wide = ShellPage.Current.ActualWidth >= 600;
+        var body = new StackPanel { MinWidth = wide ? 420 : 0, Children = { head, rows } };
         AutomationProperties.SetAutomationId(body, "StreamInfo");
         IReadOnlyList<StreamInfo.Line> lines = [];
         Track? shown = null;
@@ -52,7 +53,7 @@ internal static class StreamInfoDialog
             artist.Text = track.ArtistLine;
             art.Source = track.Artwork?.Url(120);
             rows.Children.Clear();
-            foreach (var line in now) rows.Children.Add(Row(line));
+            foreach (var line in now) rows.Children.Add(Row(line, wide));
         }
 
         // The codec and the measured silence arrive a moment after the song starts.
@@ -94,10 +95,10 @@ internal static class StreamInfoDialog
         }
     }
 
-    private static Grid Row(StreamInfo.Line line)
+    private static Grid Row(StreamInfo.Line line, bool wide)
     {
         var row = new Grid { ColumnSpacing = 24, Padding = new Thickness(0, 6, 0, 6) };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = wide ? new GridLength(180) : new GridLength(2, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
         row.Children.Add(new TextBlock { Text = line.Title, Style = Ui.Style("OpenMusicSecondaryTextStyle"), TextWrapping = TextWrapping.Wrap });
         var value = new TextBlock { Text = line.Value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };

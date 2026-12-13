@@ -245,11 +245,18 @@ public sealed partial class NowPlayingBar : UserControl
         _wide = width >= 1180;
         VolumeSlider.Visibility = _wide ? Visibility.Visible : Visibility.Collapsed;
         SyncVolume();
-        DevicesButton.Visibility = width >= 900 ? Visibility.Visible : Visibility.Collapsed;
+        _hasDevicesRoom = width >= 900;
+        ShowDevicesButton();
         Center.Width = width switch { >= 1280 => 560, >= 1000 => 440, >= 880 => 360, _ => 300 };
+        if (_remoteCenter is not null) _remoteCenter.Width = Center.Width;
         _side = (width - Center.Width - 28 - 24) / 2;
         LayoutSides();
     }
+
+    private bool _hasDevicesRoom = true;
+
+    /// <summary>Narrow windows leave it out, except while the bar is another device's remote: only Volume is beside it then.</summary>
+    private void ShowDevicesButton() => DevicesButton.Visibility = _hasDevicesRoom || RemoteDevice is not null ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The room on either side of the transport.</summary>
     private double _side;

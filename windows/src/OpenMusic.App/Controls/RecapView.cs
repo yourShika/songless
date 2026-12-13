@@ -319,10 +319,10 @@ public sealed partial class RecapView : Grid
         var days = _stats.Minutes / 1440.0;
         var equal = days >= 1
             ? Strings.F("That's {0} days of music.", days.ToString("0.0", CultureInfo.CurrentCulture))
-            : Strings.F("That's {0} hours of music.", _stats.Minutes / 60);
+            : Strings.F("That's {0} hours of music.", Strings.Count(_stats.Minutes / 60));
         if (_span.Kind != RecapKind.Year) equal = Compared();
         if (equal.Length > 0) stack.Children.Add(Motion.Rise(Text(equal, 22, FontWeights.SemiBold, 0.85), 1.6));
-        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} plays · {1} different songs", _stats.Plays, _stats.Songs), 18, FontWeights.SemiBold, 0.75), 2.0));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} plays · {1} different songs", Strings.Count(_stats.Plays), Strings.Count(_stats.Songs)), 18, FontWeights.SemiBold, 0.75), 2.0));
         return stack;
     }
 
@@ -365,7 +365,7 @@ public sealed partial class RecapView : Grid
         frame.Translation = new System.Numerics.Vector3(0, 0, 32);
         stack.Children.Add(Motion.Spin(frame, 0.2));
         stack.Children.Add(Motion.Rise(Text(artist.Name, 48, FontWeights.Black, align: TextAlignment.Center), 0.7));
-        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} plays · {1} minutes", artist.Plays, artist.Minutes), 19, FontWeights.SemiBold, 0.85, TextAlignment.Center), 1.0));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} plays · {1} minutes", Strings.Count(artist.Plays), Strings.Count(artist.Minutes)), 19, FontWeights.SemiBold, 0.85, TextAlignment.Center), 1.0));
         return stack;
     }
 
@@ -377,7 +377,7 @@ public sealed partial class RecapView : Grid
         foreach (var artist in _stats.TopArtists.Take(5))
         {
             var row = Ranked(++i, new ArtworkView { Width = 62, Height = 62, CornerRadius = new CornerRadius(31), Source = artist.Artwork?.Url(124), Pixels = 124 },
-                artist.Name, Strings.F("{0} plays", artist.Plays));
+                artist.Name, Strings.F("{0} plays", Strings.Count(artist.Plays)));
             stack.Children.Add(Motion.Rise(row, 0.25 + (i - 1) * 0.18, fromX: 60));
         }
         return stack;
@@ -497,7 +497,7 @@ public sealed partial class RecapView : Grid
         var kind = ListeningStats.Kind(_stats.Hours);
         var stack = Column(20);
         stack.Children.Add(Motion.Rise(Text(StatsParts.KindTitle(kind), 56, FontWeights.Black), 0));
-        stack.Children.Add(Motion.Rise(Text(StatsParts.KindSentence(kind), 22, FontWeights.SemiBold, 0.85), 0.2));
+        stack.Children.Add(Motion.Rise(Text(StatsParts.KindDetail(kind), 22, FontWeights.SemiBold, 0.85), 0.2));
         stack.Children.Add(Motion.Rise(StatsParts.HourChart(_stats.Hours, Microsoft.UI.Colors.White, 180, new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)), 0.5), 0.4));
         if (ListeningStats.PeakHour(_stats.Hours) is { } peak)
             stack.Children.Add(Motion.Rise(Text(Strings.F("Most played at {0}", StatsParts.HourText(peak)), 18, FontWeights.SemiBold, 0.8), 1.5));
@@ -515,7 +515,7 @@ public sealed partial class RecapView : Grid
         {
             var block = Column(4);
             block.Children.Add(Text(day.Date.ToString("M", CultureInfo.CurrentCulture), 40, FontWeights.Black));
-            block.Children.Add(Text(Strings.F("your biggest day: {0} minutes", day.Minutes), 18, FontWeights.SemiBold, 0.8));
+            block.Children.Add(Text(Strings.F("your biggest day: {0} minutes", Strings.Count(day.Minutes)), 18, FontWeights.SemiBold, 0.8));
             stack.Children.Add(Motion.Rise(block, 0.8));
         }
         return stack;
@@ -537,7 +537,7 @@ public sealed partial class RecapView : Grid
         var names = CultureInfo.CurrentCulture.DateTimeFormat.MonthNames;
         var stack = Column(20);
         stack.Children.Add(Motion.Rise(Text(Strings.T("Your year, month by month"), 44, FontWeights.ExtraBold), 0));
-        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} was your biggest month.", CultureInfo.CurrentCulture.TextInfo.ToTitleCase(names[best])), 22, FontWeights.SemiBold, 0.85), 0.2));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} was your biggest month.", RecapText.Capital(names[best])), 22, FontWeights.SemiBold, 0.85), 0.2));
         var chart = new Grid { ColumnSpacing = 8, Height = 220 };
         for (var m = 0; m < 12; m++)
         {
@@ -549,7 +549,7 @@ public sealed partial class RecapView : Grid
             var bar = new Border { CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(Color.FromArgb(m == best ? (byte)255 : (byte)115, 255, 255, 255)) };
             Grid.SetRow(bar, 1);
             column.Children.Add(Motion.Grow(bar, vertical: true, 0.4 + m * 0.06));
-            var label = Text(names[m].Length > 0 ? names[m][..1].ToUpper(CultureInfo.CurrentCulture) : "", 13, FontWeights.Bold, 0.8, TextAlignment.Center);
+            var label = Text(names[m].Length > 0 ? names[m][..1].ToUpper(CultureInfo.CurrentUICulture) : "", 13, FontWeights.Bold, 0.8, TextAlignment.Center);
             Grid.SetRow(label, 2);
             column.Children.Add(label);
             Grid.SetColumn(column, m);
@@ -601,10 +601,15 @@ public sealed partial class RecapView : Grid
         var stack = Column(22, HorizontalAlignment.Center);
         _summaryCard = Card(_span, _stats);
         stack.Children.Add(Motion.Rise(_summaryCard, 0));
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
+        var buttons = new FlowPanel { Centered = true, Spacing = 12, LineSpacing = 12 };
         buttons.Children.Add(Pill("", Strings.T("Copy Picture"), () => _ = CopyPictureAsync(), "RecapCopy", solid: true));
         buttons.Children.Add(Pill("", Strings.T("Save Picture…"), () => _ = SavePictureAsync(), "RecapSave"));
         if (HasPlayableSongs || _stats.TopSongs.Count == 0) buttons.Children.Add(Pill("", Strings.T("Play"), PlayTopSongs, "RecapPlay"));
+        if (HasPlayableSongs) buttons.Children.Add(Pill("\uE710", Strings.T("Save as Playlist"), () =>
+        {
+            if (!_paused) TogglePause();
+            StatsParts.SaveTopSongs(_stats, $"{Strings.T("Top Songs")} {Title}", opening: Close);
+        }, "RecapSavePlaylist"));
         stack.Children.Add(Motion.Rise(buttons, 0.4));
         return stack;
     }
@@ -645,7 +650,7 @@ public sealed partial class RecapView : Grid
         lists.Children.Add(songs);
         stack.Children.Add(lists);
         var facts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 26 };
-        foreach (var (value, label) in new[] { (stats.Minutes, Strings.T("Minutes")), (stats.Songs, Strings.T("Songs")), (stats.Artists, Strings.T("Artists")) })
+        foreach (var (value, label) in new[] { (stats.Minutes, Strings.F("[label] {0} Minutes", stats.Minutes)), (stats.Songs, Strings.F("[label] {0} Songs", stats.Songs)), (stats.Artists, Strings.F("[label] {0} Artists", stats.Artists)) })
         {
             var fact = new StackPanel();
             fact.Children.Add(Text(value.ToString("N0", CultureInfo.CurrentCulture), 26, FontWeights.Black));
@@ -673,7 +678,7 @@ public sealed partial class RecapView : Grid
     private static StackPanel Top(string title, IEnumerable<string> items)
     {
         var column = new StackPanel { Spacing = 5 };
-        column.Children.Add(Text(title.ToUpper(CultureInfo.CurrentCulture), 12, FontWeights.ExtraBold, 0.75));
+        column.Children.Add(Text(title.ToUpper(CultureInfo.CurrentUICulture), 12, FontWeights.ExtraBold, 0.75));
         var i = 0;
         foreach (var item in items)
         {

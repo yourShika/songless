@@ -43,7 +43,7 @@ internal static class StreamInfo
             var kbps = StreamText.Kbps(stream?.Bitrate, saved?.Bytes, stream?.Duration ?? S.Player.Duration) ?? StreamText.Kbps((int?)decoded?.Bitrate);
             Add("bitrate", T("Bitrate"), kbps is { } k ? F("{0} kbps", k) : T("Not known"));
             if (decoded is { SampleRate: > 0 } d)
-                Add("samplerate", T("Sample Rate"), F("{0} kHz", (d.SampleRate / 1000.0).ToString("0.#", CultureInfo.CurrentUICulture))
+                Add("samplerate", T("Sample Rate"), F("{0} kHz", (d.SampleRate / 1000.0).ToString("0.#", CultureInfo.CurrentCulture))
                     + (d.Channels switch { 1 => " · " + T("Mono"), 2 => " · " + T("Stereo"), _ => "" }));
             Add("loudness", T("Loudness Adjustment"), Loudness(stream?.LoudnessDb));
         }
@@ -62,7 +62,7 @@ internal static class StreamInfo
         if (!S.Player.NormalizationEnabled) return T("Sound Check is off");
         // A quiet song is raised only as far as the volume leaves room (Loudness.PlayerVolume).
         if (StreamText.AdjustmentDb(db, StreamText.RoomDb(S.Engine.Volume)) is not { } change) return T("Not known");
-        var number = change.ToString("+0.0;\u22120.0;0", CultureInfo.CurrentUICulture);
+        var number = change.ToString("+0.0;\u22120.0;0", CultureInfo.CurrentCulture);
         return change < StreamText.AdjustmentDb(db) ? F("{0} dB · can't get any louder", number) : F("{0} dB", number);
     }
 

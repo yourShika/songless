@@ -515,8 +515,9 @@ A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it st
 A `rule` record makes the Songless playlist with its id fill itself. The songs found are written into the playlist itself
 (section 7a's `mix`), so an app that doesn't know the collection has a normal playlist with the songs last found.
 
-- `kind` is one of `played`, `unheard`, `liked`, `artist`, `service`, `length` (seconds), `tempo` (BPM), `added`,
-  `downloaded`, `title`; `order` one of `mostPlayed`, `newest`, `longestUnheard`, `random`, `tempo`. What each finds is in
+- `kind` is one of `played`, `unheard`, `yearAgo` (played 365 days ago, at most `days` days before or after), `liked`,
+  `artist`, `service`, `length` (seconds), `tempo` (BPM), `added`, `downloaded`, `title`; `order` one of `mostPlayed`,
+  `newest`, `longestUnheard`, `random`, `tempo`. What each finds is in
   `Tests/SonglessLogicTests/Fixtures/smart-playlists.json`. `random` is the same on every device for a day: it is mixed by
   the day, the playlist's id and the song's id.
 - **Who writes**: the device whose listener opens the playlist or changes its rules, and nobody when the songs found are
@@ -528,8 +529,8 @@ A `rule` record makes the Songless playlist with its id fill itself. The songs f
   - a device that found nothing, in a playlist another device filled;
   - any device while the liked songs aren't known in full: a list that wasn't read to its end yet, or a service that was
     signed out and whose list was read in the last 30 days. Rules about other things choose from the liked songs too; only
-    when every song has to have been played or downloaded don't they matter. With no service signed in, nobody writes a
-    playlist with a `liked` rule;
+    when every song has to have been played (`played`, `yearAgo`) or downloaded don't they matter. With no service signed
+    in, nobody writes a playlist with a `liked` rule;
   - another device than the one that filled it last, when the rules ask for what only each device knows: its downloads
     (`downloaded`), the day it first saw a song (`added`, `newest`) and the tempos it measured (`tempo`), or when it has no
     liked songs to choose from. It may once `filled` is more than 14 days old.

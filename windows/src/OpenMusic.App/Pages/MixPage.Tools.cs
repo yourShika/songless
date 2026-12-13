@@ -29,13 +29,13 @@ public sealed partial class MixPage
             var when = DateTimeOffset.FromUnixTimeMilliseconds(at).ToLocalTime();
             parts.Add(Strings.F("checked {0}", when.ToString(when.Date == DateTimeOffset.Now.Date ? "t" : "g", System.Globalization.CultureInfo.CurrentCulture)));
         }
-        var row = new Controls.FlowPanel { Spacing = 4 };
+        var row = new Controls.FlowPanel { Spacing = 16 };
         row.Children.Add(new TextBlock { Text = string.Join(" · ", parts), Style = Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap });
         row.Children.Add(Link(Strings.T("Check Now"), "MixCheckLink", () => _ = MediaMenus.CheckLinkAsync(mix), !looking));
         row.Children.Add(Link(Strings.T("Options…"), "MixLinkOptions", () => _ = MediaMenus.LinkOptionsAsync(mix)));
         text.Children.Add(row);
         if (link.Gone is not { Count: > 0 and var gone }) return;
-        var waiting = new Controls.FlowPanel { Spacing = 4 };
+        var waiting = new Controls.FlowPanel { Spacing = 16 };
         waiting.Children.Add(new TextBlock { Text = gone == 1 ? Strings.T("1 song is no longer there.") : Strings.F("{0} songs are no longer there.", gone), Style = Style("BodyStrongTextBlockStyle") });
         waiting.Children.Add(Link(Strings.T("Keep or Remove…"), "MixLinkGone", () => _ = MediaMenus.GoneAsync(mix)));
         text.Children.Add(waiting);
@@ -43,7 +43,7 @@ public sealed partial class MixPage
 
     private static HyperlinkButton Link(string text, string id, Action run, bool enabled = true)
     {
-        var link = new HyperlinkButton { Content = text, Padding = new Thickness(8, 4, 8, 4), IsEnabled = enabled };
+        var link = new HyperlinkButton { Content = text, Padding = new Thickness(0, 4, 0, 4), IsEnabled = enabled };
         AutomationProperties.SetAutomationId(link, id);
         link.Click += (_, _) => run();
         return link;
@@ -60,7 +60,7 @@ public sealed partial class MixPage
         var words = new TextBlock { Text = SmartText.Describe(rules), Style = Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         var edit = Link(Strings.T("Edit Rules…"), "MixEditRules", () => ShellPage.Current.Navigate("smart", mix.Id.ToString()));
         edit.VerticalAlignment = VerticalAlignment.Center;
-        var row = new Grid { ColumnSpacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
+        var row = new Grid { ColumnSpacing = 16, HorizontalAlignment = HorizontalAlignment.Left };
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.Children.Add(words);
@@ -69,7 +69,7 @@ public sealed partial class MixPage
         text.Children.Add(row);
         if (App.Services.Smart.IsFilledElsewhere(mix.Id))
         {
-            var elsewhere = new Controls.FlowPanel { Spacing = 4 };
+            var elsewhere = new Controls.FlowPanel { Spacing = 16 };
             elsewhere.Children.Add(new TextBlock
             {
                 Text = Strings.T("Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device."),

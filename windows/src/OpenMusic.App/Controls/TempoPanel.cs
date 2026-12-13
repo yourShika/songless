@@ -211,7 +211,7 @@ internal sealed partial class TempoBadge : Button
         FontFamily = new FontFamily("Segoe UI Variable");
         FontSize = 12;
         FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-        Foreground = (Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"];
+        this.Painted((badge, brush) => badge.Foreground = brush("AccentTextFillColorPrimaryBrush"));
         AutomationProperties.SetAutomationId(this, "TempoBadge");
         ContextFlyout = TempoPanel.Build();
         Click += (_, _) => App.Services.Player.ResetTempo();

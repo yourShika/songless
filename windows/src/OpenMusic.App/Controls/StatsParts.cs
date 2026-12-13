@@ -37,7 +37,7 @@ internal static class StatsParts
             name.Children.Add(new TextBlock { Text = service.DisplayName(), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             head.Children.Add(name);
             var share = (int)Math.Round((double)minutes / total * 100);
-            var value = new TextBlock { Text = $"{minutes.ToString("N0", CultureInfo.CurrentCulture)} min · {share} %", VerticalAlignment = VerticalAlignment.Center };
+            var value = new TextBlock { Text = $"{Strings.F("{0} min", Strings.Count(minutes))} · {share} %", VerticalAlignment = VerticalAlignment.Center };
             if (secondary is not null) value.Foreground = secondary;
             else value.Style = Ui.Style("SecondaryBodyTextStyle");
             Grid.SetColumn(value, 1);
@@ -111,6 +111,29 @@ internal static class StatsParts
         ListenerKind.NightOwl => Strings.T("Night Owl: most of your music plays late at night."),
         _ => "",
     };
+
+    /// <summary>The sentence under the title: without the name it starts with.</summary>
+    public static string KindDetail(ListenerKind kind) => KindSentence(kind) is var text && text.IndexOf(": ", StringComparison.Ordinal) is > 0 and var at ? RecapText.Capital(text[(at + 2)..]) : text;
+
+    /// <summary>Makes a Songless playlist of the top songs, all of them.</summary>
+    /// <param name="opening">Before the notice's Show opens it.</param>
+    public static void SaveTopSongs(ListeningStats stats, string title, Action? opening = null)
+    {
+        var songs = stats.TopSongs.Select(s => s.Track).ToList();
+        if (songs.Any(ImportedSong.IsNameOnly))
+        {
+            // Songs an import only names are looked up first, on a page of its own (not under the Recap).
+            opening?.Invoke();
+            _ = PlaylistTransfer.ReviewNamesAsync(title, songs);
+            return;
+        }
+        var mix = App.Services.Mixes.Create(title, songs);
+        ShellPage.Current.ShowNotice(Strings.F("Saved as {0}", mix.Title), InfoBarSeverity.Success, Strings.T("Show"), () =>
+        {
+            opening?.Invoke();
+            ShellPage.Current.Navigate("mix", mix.Id.ToString());
+        });
+    }
 
     public static string KindTitle(ListenerKind kind) => kind switch
     {

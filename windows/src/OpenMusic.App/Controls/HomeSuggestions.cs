@@ -39,6 +39,7 @@ public sealed partial class HomeSuggestions : StackPanel
             S.Player.PropertyChanged += Player_PropertyChanged;
             DownloadCenter.Shared.OnlineChanged += PlacesChanged;
             S.Private.Changed += PlacesChanged;
+            S.Mixes.Changed += PlacesChanged;
             S.Suggestions.DailyChanged += ForYouChanged;
             S.Suggestions.FindsChanged += ForYouChanged;
             S.Suggestions.RadarChanged += RadarChanged;
@@ -49,6 +50,7 @@ public sealed partial class HomeSuggestions : StackPanel
             S.Player.PropertyChanged -= Player_PropertyChanged;
             DownloadCenter.Shared.OnlineChanged -= PlacesChanged;
             S.Private.Changed -= PlacesChanged;
+            S.Mixes.Changed -= PlacesChanged;
             S.Suggestions.DailyChanged -= ForYouChanged;
             S.Suggestions.FindsChanged -= ForYouChanged;
             S.Suggestions.RadarChanged -= RadarChanged;
@@ -109,10 +111,10 @@ public sealed partial class HomeSuggestions : StackPanel
 
     private void DrawPlaces()
     {
-        var places = S.Settings.Values.ContinueListening ? S.Suggestions.Places() : [];
+        var places = S.Settings.Values.ContinueListening ? S.Suggestions.Places(withPinned: true) : [];
         var saved = S.Settings.Values.ContinueListening && !DownloadCenter.Shared.IsOnline ? DownloadCenter.Shared.Store.Count : 0;
         // The same ones: the keyboard focus and the covers stay.
-        var now = string.Join('\n', places.Select(p => $"{p.Title}|{p.Detail}|{p.Song.Id}")) + $"\n{saved > 0}";
+        var now = string.Join('\n', places.Select(p => $"{p.Title}|{p.Detail}|{p.Song.Id}|{(p.Pinned is { } m ? $"{m.Id} {string.Join(' ', m.Covers(160))}" : "")}")) + $"\n{saved > 0}";
         if (now == _drawnPlaces && _places.Children.Count > 0 == (places.Count + saved > 0))
         {
             // What a tile starts can be another queue of the same name.
@@ -126,7 +128,8 @@ public sealed partial class HomeSuggestions : StackPanel
         _places.Children.Add(Header(T("Continue Listening"), first: true));
         var grid = new WrapGrid { ItemWidth = 300, Spacing = 8, Stretch = true };
         foreach (var place in places)
-            grid.Children.Add(Tile(new ArtworkView { Source = place.Song.Artwork?.Url(160), Pixels = 64, Width = 64, Height = 64 }, place.Title, place.Detail, place.Run, "ContinuePlace"));
+            grid.Children.Add(Tile(place.Pinned is { } mix ? PageParts.MixCover(mix, 64) : new ArtworkView { Source = place.Song.Artwork?.Url(160), Pixels = 64, Width = 64, Height = 64 },
+                place.Title, place.Detail, place.Run, "ContinuePlace"));
         if (saved > 0)
             grid.Children.Add(Tile(Glyph("", 64), T("Shuffle Downloads"), Format.SongCount(saved), () =>
                 S.Player.Play([.. DownloadCenter.Shared.Store.All.Select(s => s.Track)], shuffled: true, context: new PlaybackContext(PlaybackContextKind.Playlist, T("Downloads"), "downloads")), "ShuffleDownloads"));
@@ -147,10 +150,9 @@ public sealed partial class HomeSuggestions : StackPanel
         grid.Children.Add(text);
         var button = new Button
         {
-            Content = grid, Tag = run, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(6),
+            Content = grid, Tag = run, Padding = new Thickness(0), CornerRadius = new CornerRadius(6),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-        };
+        }.AsCard();
         AutomationProperties.SetName(button, $"{title}, {detail}");
         AutomationProperties.SetAutomationId(button, id);
         ToolTipService.SetToolTip(button, $"{title}\n{detail}");
@@ -196,19 +198,22 @@ public sealed partial class HomeSuggestions : StackPanel
         var artists = mix.Tracks.Where(t => !mix.IsNew(t) && t.Artists.Count > 0).Select(t => t.Artists[0].Name).Distinct().Take(3).ToList();
         if (artists.Count == 3) text += " " + F("With {0}, {1} and {2}.", artists[0], artists[1], artists[2]);
         if (mix.IsToday) return text;
-        return (OwnAccord.Held is null or OwnAccord.Hold.Offline || !S.Settings.Values.DailyMix ? T("From another day. Today's comes when you're online.")
-            : T("From another day.") + " " + WaitText()) + " " + text;
+        var made = S.Settings.Values.DailyMix;
+        if (made && !S.Suggestions.IsMakingMix && OwnAccord.Held is OwnAccord.Hold.Offline) return T("From another day. Today's comes when you're online.") + " " + text;
+        // Switched off, there is no new one to wait for.
+        return T("From another day.") + " " + (made ? WaitText() + " " : "") + text;
     }
 
     internal static string NoMixText() =>
         !S.Settings.Values.DailyMix ? T("Your Mix is switched off in Settings › Suggestions.")
-        : S.Suggestions.IsMakingMix ? T("Today's mix is being put together…")
-        : S.Suggestions.KnowsTooLittle ? T("Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.")
+        : S.Suggestions.KnowsTooLittle && !S.Suggestions.IsMakingMix ? T("Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.")
         : WaitText();
 
     /// <summary>What today's mix waits for.</summary>
     private static string WaitText() =>
-        OwnAccord.Held switch
+        // Also on a metered connection, when the listener opened its page.
+        S.Suggestions.IsMakingMix ? T("Today's mix is being put together…")
+        : OwnAccord.Held switch
         {
             OwnAccord.Hold.Private => T("No mix is made while Private Session is on."),
             OwnAccord.Hold.Offline => T("Today's mix comes when you're online."),
@@ -236,10 +241,10 @@ public sealed partial class HomeSuggestions : StackPanel
         inner.Children.Add(text);
         var card = new Button
         {
-            Content = inner, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(8),
+            Content = inner, Padding = new Thickness(0), CornerRadius = new CornerRadius(8),
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-        };
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        }.AsCard();
         AutomationProperties.SetName(card, $"{title}. {about}");
         AutomationProperties.SetAutomationId(card, id);
         card.Click += (_, _) => open();

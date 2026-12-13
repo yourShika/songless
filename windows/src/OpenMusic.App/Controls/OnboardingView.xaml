@@ -211,7 +211,7 @@
                         </StackPanel>
 
                         <!-- 3. Your iPhone: the Songless Hub (optional) -->
-                        <StackPanel x:Name="DevicesStep" Visibility="Collapsed" Spacing="16" MaxWidth="520" HorizontalAlignment="Left">
+                        <StackPanel x:Name="DevicesStep" Visibility="Collapsed" Spacing="16">
                             <Grid x:Name="HubRow" Style="{StaticResource ServiceRowStyle}" AutomationProperties.Name="Songless Hub">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />

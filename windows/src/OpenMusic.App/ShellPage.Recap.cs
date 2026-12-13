@@ -45,11 +45,13 @@ public sealed partial class ShellPage
         Grid.SetRowSpan(recap, 2);
         recap.Closed += () =>
         {
-            Root.Children.Remove(recap);
-            if (_recap == recap) _recap = null;
+            if (_recap == recap) CloseRecap();
+            else Root.Children.Remove(recap);
         };
         _recap = recap;
         Root.Children.Add(recap);
+        // What a button in it did ("Saved as …", with Show) is said over it, not behind it.
+        Canvas.SetZIndex(Toast, 1);
         return recap;
     }
 
@@ -64,5 +66,8 @@ public sealed partial class ShellPage
         if (_recap is null) return;
         Root.Children.Remove(_recap);
         _recap = null;
+        Canvas.SetZIndex(Toast, 0);
+        // A problem said over the Recap has its InfoBar now.
+        if (NoticeBar.IsOpen && ToastText.Text == NoticeBar.Message) HideToast();
     }
 }

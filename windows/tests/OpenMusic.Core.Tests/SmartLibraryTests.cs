@@ -149,6 +149,17 @@ public class SmartLibraryTests
         Assert.Equal(SmartLibrary.Liked.None, SmartLibrary.LikedKnown([], [1], 100 * day));
     }
 
+    /// <summary>"A year ago" finds only played songs, so the liked ones change nothing, unless it is turned around.</summary>
+    [Fact]
+    public void AYearAgoDoesNotWaitForTheLikedSongs()
+    {
+        var rule = new SmartRule { Kind = "yearAgo", Days = 3 };
+        Assert.False(SmartLibrary.NeedsLiked(new SmartRules { Rules = [rule] }));
+        Assert.True(SmartLibrary.NeedsLiked(new SmartRules { Rules = [rule with { Not = true }] }));
+        Assert.True(SmartLibrary.NeedsLiked(new SmartRules { Rules = [rule, new SmartRule { Kind = "liked" }] }));
+        Assert.True(SmartLibrary.NeedsLiked(new SmartRules { Rules = [rule, new SmartRule { Kind = "artist", Text = "A" }], All = false }));
+    }
+
     [Fact]
     public void PlaylistsThatFillThemselvesStayWhereTheyAre()
     {

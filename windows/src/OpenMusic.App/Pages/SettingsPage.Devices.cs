@@ -55,7 +55,7 @@ public sealed partial class SettingsPage
         Body.Children.Add(Header(hub.IsPaired ? T("Pair With Another Hub") : T("Pair With a Hub")));
         Body.Children.Add(PairCard());
 
-        Body.Children.Add(Header(T("Run the Hub on This PC")));
+        Body.Children.Add(Header(T("This PC")));
         Body.Children.Add(HostCard());
 
         AddLockSection();
@@ -75,14 +75,13 @@ public sealed partial class SettingsPage
         {
             var dialog = new ContentDialog
             {
-                XamlRoot = XamlRoot,
                 Title = F("Forget {0}?", hub.HubName),
                 Content = T("This PC stops showing and controlling your other devices. To use the hub again, pair with a new code."),
                 PrimaryButtonText = T("Forget"),
                 CloseButtonText = T("Cancel"),
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary) await hub.ForgetAsync();
+            if (await Dialogs.ShowAsync(dialog) == ContentDialogResult.Primary) await hub.ForgetAsync();
         });
         var details = new StackPanel { Spacing = 2 };
         details.Children.Add(Caption(hub.StatusText));
@@ -282,6 +281,7 @@ public sealed partial class SettingsPage
         {
             error.Message = message;
             error.IsOpen = true;
+            error.Visibility = Visibility.Visible;
         }
 
         var browse = Plain(T("Find on This Network"), "HubBrowse", async () =>
@@ -306,6 +306,7 @@ public sealed partial class SettingsPage
             {
                 found.Children.Add(Caption(e.Message));
             }
+            found.Visibility = found.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         });
 
         var fields = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
@@ -323,6 +324,9 @@ public sealed partial class SettingsPage
         shareRow.Children.Add(shareNote);
         stack.Children.Add(shareRow);
         stack.Children.Add(buttons);
+        // Only as high as what they say: empty they would leave a gap.
+        found.Visibility = error.Visibility = Visibility.Collapsed;
+        error.Closed += (_, _) => error.Visibility = Visibility.Collapsed;
         stack.Children.Add(found);
         stack.Children.Add(error);
         return new Border { Style = Ui.Style("OpenMusicCardStyle"), Padding = new Thickness(16), Child = stack };
@@ -438,10 +442,10 @@ public sealed partial class SettingsPage
         if (code.Fingerprint is { } fp) content.Children.Add(CertificateLink(fp));
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot,
             Title = T("Pair a New Device"),
             Content = content,
             CloseButtonText = T("Done"),
+            DefaultButton = ContentDialogButton.Close,
         };
         if (code.Uri is { } link)
         {
@@ -454,7 +458,7 @@ public sealed partial class SettingsPage
                 args.Cancel = true;
             };
         }
-        await dialog.ShowAsync();
+        await Dialogs.ShowAsync(dialog);
     }
 
     internal static async Task<BitmapImage> QrImageAsync(string text)

@@ -32,7 +32,7 @@ public sealed partial class SettingsPage
         Body.Children.Add(new TextBlock
         {
             Text = T("Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Controls and switches leave the window where it is. Click a link to copy it."),
-            Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8, 4, 0),
+            Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0),
         });
         Body.Children.Add(Header(T("Recipes")));
         Body.Children.Add(Recipe("\uE787", T("Wake up with music"), "songless://liked?shuffle=1",
@@ -81,9 +81,7 @@ public sealed partial class SettingsPage
         {
             Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(16, 10, 16, 10), CornerRadius = new CornerRadius(6),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(1),
-        };
+        }.AsCard();
         ToolTipService.SetToolTip(row, T("Copy"));
         AutomationProperties.SetName(row, what);
         AutomationProperties.SetAutomationId(row, "ShortcutLink-" + link.Split('?')[0].Replace("songless://", ""));
@@ -141,10 +139,10 @@ public sealed partial class SettingsPage
             Body.Children.Add(new TextBlock
             {
                 Text = T("New songs added to these albums and playlists download by themselves."),
-                Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 0),
+                Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
             });
         }
-        removeAll = Plain(T("Remove All Downloads"), "SettingsRemoveAllDownloads", async () =>
+        removeAll = Plain(T("Remove All…"), "SettingsRemoveAllDownloads", async () =>
         {
             var dialog = new ContentDialog
             {
@@ -158,7 +156,7 @@ public sealed partial class SettingsPage
         });
         removeAll.IsEnabled = store.Count > 0 || center.Pending.Count > 0;
         var removeCard = Card("\uE74D", T("Remove All Downloads"), "", removeAll);
-        removeCard.Margin = new Thickness(0, 16, 0, 0);
+        AutomationProperties.SetName(removeAll, T("Remove All Downloads"));
         Body.Children.Add(removeCard);
     }
 

@@ -57,6 +57,7 @@ public sealed partial class NowPlayingBar
             _remoteTick?.Stop();
             ShellPage.Current?.ShowRemoteNowPlaying(false);
             ShowLocalOnly(true);
+            ShowDevicesButton();
             SyncVolume();
             return;
         }
@@ -67,6 +68,7 @@ public sealed partial class NowPlayingBar
         _remoteLeft!.Visibility = Visibility.Visible;
         _remoteCenter!.Visibility = Visibility.Visible;
         ShowLocalOnly(false);
+        ShowDevicesButton();
         _remoteTitle!.Text = OpenMusic.Core.Support.TitleNoise.Display(track.Title);
         _remoteArtist!.Text = string.Join(", ", track.Artists.Select(a => a.Name));
         _remoteDevice!.Text = Strings.F("Playing on {0}", device.Name);
@@ -111,17 +113,21 @@ public sealed partial class NowPlayingBar
         _remoteLeft.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
         _remoteLeft.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _remoteArt = new Image { Width = 56, Height = 56, Stretch = Stretch.UniformToFill };
-        var artBox = new Grid { Width = 56, Height = 56, CornerRadius = new CornerRadius(6), Background = (Brush)Application.Current.Resources["CardBackgroundFillColorSecondaryBrush"] };
-        artBox.Children.Add(new FontIcon { Glyph = "", FontSize = 20, Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"] });
+        var artBox = new Grid { Width = 56, Height = 56, CornerRadius = new CornerRadius(6) }
+            .Painted((box, brush) => box.Background = brush("CardBackgroundFillColorSecondaryBrush"));
+        artBox.Children.Add(new FontIcon { Glyph = "", FontSize = 20 }.Colored("TextFillColorTertiaryBrush"));
         artBox.Children.Add(_remoteArt);
         _remoteLeft.Children.Add(artBox);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
         _remoteTitle = new TextBlock { Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
         _remoteArtist = new TextBlock { Style = (Style)Application.Current.Resources["CardSubtitleTextStyle"], TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
-        var deviceLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        var deviceLine = new Grid { ColumnSpacing = 6 };
+        deviceLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        deviceLine.ColumnDefinitions.Add(new ColumnDefinition());
         deviceLine.Children.Add(new FontIcon { Glyph = "", FontSize = 12, Foreground = _tint });
         _remoteDevice = new TextBlock { FontSize = 12, Foreground = _tint, TextTrimming = TextTrimming.CharacterEllipsis };
         AutomationProperties.SetAutomationId(_remoteDevice, "RemoteDeviceLabel");
+        Grid.SetColumn(_remoteDevice, 1);
         deviceLine.Children.Add(_remoteDevice);
         text.Children.Add(_remoteTitle);
         text.Children.Add(_remoteArtist);
@@ -138,7 +144,7 @@ public sealed partial class NowPlayingBar
         BarRoot.Children.Add(_remoteLeft);
 
         // Center: the device's transport and position.
-        _remoteCenter = new StackPanel { Width = 560, VerticalAlignment = VerticalAlignment.Center };
+        _remoteCenter = new StackPanel { Width = Center.Width, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(_remoteCenter, 1);
         var transport = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Orientation = Orientation.Horizontal, Spacing = 6 };
         transport.Children.Add(RemoteButton("", Shortcuts.Tip(Strings.T("Previous"), "previous"), H.CommandKinds.Previous, "TransportButtonStyle"));

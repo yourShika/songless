@@ -65,6 +65,15 @@ public sealed class SmartPlaylists
     private long? Mine(Guid id) => _filled.TryGetValue(SharedRecords.MixId(id), out var mine) ? mine : null;
     private static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
+    /// <summary>The liked songs of the signed-in services, the last ones first and the services taking turns (Add Songs).</summary>
+    /// <param name="read">Asks the services for what was never read, or not for a day.</param>
+    internal async Task<IReadOnlyList<Track>> LikedSongsAsync(bool read)
+    {
+        if (read) await _liked.ReadAsync();
+        else await _liked.LoadedAsync();
+        return [.. _liked.Songs.SelectMany(l => l.Songs.Select((song, i) => (song, i))).OrderBy(x => x.i).Select(x => x.song)];
+    }
+
     // MARK: Choosing
 
     private Task<SmartPool>? _pool;
