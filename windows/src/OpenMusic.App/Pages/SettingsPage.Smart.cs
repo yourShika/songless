@@ -34,7 +34,9 @@ public sealed partial class SettingsPage
             Smart.Limit.ToString(System.Globalization.CultureInfo.InvariantCulture), tag => Smart.Limit = int.Parse(tag, System.Globalization.CultureInfo.InvariantCulture), "SmartDownloadsLimit");
         limit.MinWidth = 110;
         AutomationProperties.SetName(limit, T("Limit"));
-        options.Children.Add(Card("\uEDA2", T("Limit"), used, limit));
+        // Also while only a kept smart playlist is saved.
+        var limitCard = Card("\uEDA2", T("Limit"), used, limit);
+        panel.Children.Insert(1, limitCard);
 
         var chosen = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
         var choose = Plain(T("Choose…"), "SmartDownloadsPlaylists", ChooseSmartPlaylistsAsync);
@@ -70,6 +72,7 @@ public sealed partial class SettingsPage
         {
             if (toggle.IsOn != Smart.IsOn) toggle.IsOn = Smart.IsOn;
             options.Visibility = Smart.IsOn ? Visibility.Visible : Visibility.Collapsed;
+            limitCard.Visibility = Smart.Runs ? Visibility.Visible : Visibility.Collapsed;
             remove.Visibility = Smart.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             playlists.Visibility = Smart.Sources.Contains(SmartDownloads.Playlists) ? Visibility.Visible : Visibility.Collapsed;
             chosen.Text = T("Their most played, liked and newest songs.") + "\n"
@@ -113,7 +116,7 @@ public sealed partial class SettingsPage
             PrimaryButtonText = T("Done"), CloseButtonText = T("Cancel"), DefaultButton = ContentDialogButton.Primary,
         };
         AutomationProperties.SetAutomationId(dialog, "SmartPlaylistsDialog");
-        var mixes = S.Mixes.Sorted.Select(KeptCollection.Of).ToList();
+        var mixes = S.Mixes.Sorted.Select(KeptCollection.Of).Where(DownloadCenter.Shared.CanStayDownloaded).ToList();
         Add(T("Songless Playlists"), mixes);
         var wait = new ProgressRing { IsActive = true, Width = 20, Height = 20, Margin = new Thickness(0, 12, 0, 12) };
         AutomationProperties.SetName(wait, T("Loading…"));

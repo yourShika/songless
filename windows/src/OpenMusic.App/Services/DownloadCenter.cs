@@ -87,10 +87,14 @@ public sealed partial class DownloadCenter
         services.Player.PlaysOffline = track => center.LocalStream(track) is not null;
         center.OnlineChanged += services.Player.ConnectionChanged;
         // Download Liked Songs and Keep Downloaded once the services restored their sign-ins; songs added to a kept
-        // Songless playlist (here or on another device) download too.
-        services.Mixes.Changed += () =>
+        // Songless playlist (here or on another device) download too. What the services have is looked at again when
+        // nothing holds it back any more, and when Songless comes to the front.
+        services.Mixes.Changed += () => services.Dispatcher.TryEnqueue(center.MixesChanged);
+        services.Smart.Changed += () => services.Dispatcher.TryEnqueue(center.MixesChanged);
+        OwnAccord.Resumed += () =>
         {
-            if (center.Kept.Any(k => k.Kind == "mix")) services.Dispatcher.TryEnqueue(() => center.SyncKept(force: true));
+            center.SyncKept();
+            center.MeasureLoudness();
         };
         // Held in a field: nothing else keeps a timer from being collected before it ticks.
         var later = _atStart = services.Dispatcher.CreateTimer();
@@ -98,10 +102,13 @@ public sealed partial class DownloadCenter
         later.Interval = TimeSpan.FromSeconds(8);
         later.Tick += (_, _) =>
         {
+            center._started = true;
             center.Pump(); // the songs still waiting when the app was closed
             center.SyncLiked();
+            center.SyncKeptMixes();
             center.SyncKept(force: true);
             center.Smart.Start();
+            center.MeasureLoudness();
         };
         later.Start();
         // A song whose own service can't play it now (Spotify offline or without Connect) plays its saved copy. Not a song
@@ -312,8 +319,7 @@ public sealed partial class DownloadCenter
                 File.Delete(Path.Combine(Store.Folder, file));
                 return;
             }
-            if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
-            Store.Save(new DownloadedSong
+            Saved(job, new DownloadedSong
             {
                 Track = track,
                 Source = source,
@@ -323,7 +329,6 @@ public sealed partial class DownloadCenter
                 Duration = stream.Duration ?? source?.Duration ?? track.Duration,
                 LoudnessDb = stream.LoudnessDb,
             });
-            _damaged.TryRemove(job.Id, out _);
             Log.Info($"downloads: saved a {track.Provider.RawValue()} song, {bytes / 1024} KB{(source is null ? "" : $" from its {source.Provider.DisplayName()} copy")}");
             _queue.Complete(job.Id);
             // The Canvas clip goes with it (in the background: the next song needn't wait), when the song was downloaded
@@ -363,6 +368,22 @@ public sealed partial class DownloadCenter
         {
             _active.Remove(job.Id);
         }
+        Ended(job);
+    }
+
+    /// <summary>The song's file is there, from its service or another device. One of Smart Downloads is known as theirs first:
+    /// it counts for their limit and goes when others need the space.</summary>
+    private void Saved(DownloadQueue.Job job, DownloadedSong song)
+    {
+        if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
+        Store.Save(song);
+        _damaged.TryRemove(job.Id, out _);
+        if (LacksLoudness(song)) MeasureLoudness();
+    }
+
+    /// <summary>A download is through, whatever became of it: on with the next one.</summary>
+    private void Ended(DownloadQueue.Job job)
+    {
         SaveQueue();
         Pump();
         Raise();

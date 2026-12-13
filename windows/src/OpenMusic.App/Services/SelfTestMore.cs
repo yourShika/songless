@@ -49,7 +49,7 @@ internal static class SelfTestMore
                 }
                 return true;
             case "versions":
-                // "versions [mix]": Other Versions of the demo's first song, some of them made up on every service.
+                // "versions [mix|smart]": Other Versions of the demo's first song, some of them made up on every service; opened from a playlist or a smart one.
                 if (services.Mock is { } versions)
                 {
                     MirrorFirstArtist(versions);
@@ -59,10 +59,11 @@ internal static class SelfTestMore
                         foreach (var (kind, i) in new[] { "Live", "Night Drive Remix", "Acoustic", "Sped Up", "Slowed + Reverb", "Instrumental", "Cover", "Radio Edit" }.Select((k, i) => (k, i)))
                             if (i % 3 != n)
                                 service.Catalog.AlbumTracks.Values.First().Add(song with { Provider = service.Id, ProviderID = $"v{n}{i}", Title = $"{song.Title} ({kind})", Duration = (song.Duration ?? 200) + i * 9 + n * 5 });
-                    Guid? mix = arg == "mix" ? services.Mixes.Create("Road Trip", tracks.Take(3)).Id : null;
+                    Guid? mix = arg == "mix" ? services.Mixes.Create("Road Trip", tracks.Take(3)).Id
+                        : arg == "smart" ? services.Mixes.Sorted.First(m => services.Smart.IsSmart(m.Id)).Id : null;
                     shell.Navigate("versions", new Pages.VersionsPage.Request(song, mix));
                     await Task.Delay(1200);
-                    if (mix is { } id)
+                    if (arg == "mix" && mix is { } id)
                     {
                         MediaMenus.ReplaceInMix(song, song with { ProviderID = "v01", Title = song.Title + " (Night Drive Remix)" }, id);
                         Log.Info($"selftest: versions: {string.Join(" | ", services.Mixes.Get(id)!.Tracks.Select(t => t.Title))}");

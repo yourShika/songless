@@ -103,6 +103,22 @@ public static class SmartLibrary
     public static bool IsFilledElsewhere(SmartRules rules, long? mine, long now) =>
         rules.IsUnderstood && AsksForOwnFacts(rules) && !IsKeeper(rules, mine) && !IsForgotten(rules, now);
 
+    /// <summary>This device fills the playlists whose rules came out of a backup: the times they were filled last become its
+    /// own.</summary>
+    /// <param name="mine">The <see cref="SmartRules.Filled"/> this device wrote last, by record.</param>
+    /// <param name="now">Unix ms.</param>
+    /// <returns>Rules that had no time, with one: they have to be written.</returns>
+    public static IReadOnlyList<(string Id, SmartRules Rules)> TakeOver(IEnumerable<(string Id, SmartRules Rules)> restored, IDictionary<string, long> mine, long now)
+    {
+        var undated = new List<(string, SmartRules)>();
+        foreach (var (id, rules) in restored)
+        {
+            mine[id] = rules.Filled ?? now;
+            if (rules.Filled is null) undated.Add((id, rules with { Filled = now }));
+        }
+        return undated;
+    }
+
     private static bool IsForgotten(SmartRules rules, long now) => rules.Filled is not { } filled || now - filled > Forgotten;
 
     /// <summary>Whether what the rules found goes into the playlist. One device keeps a playlist up to date (the one that

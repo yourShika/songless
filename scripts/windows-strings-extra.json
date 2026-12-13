@@ -706,7 +706,9 @@
     "The Canvas couldn't be saved. Try again.": "Canvas konnte nicht gespeichert werden. Versuch es noch einmal.",
     "{0} Mini Player": "{0}-Miniplayer",
     "Starting…": "Wird gestartet …",
-    "Loading…": "Wird geladen …"
+    "Loading…": "Wird geladen …",
+    "Today's mix waits while Energy Saver is on. Open Your Mix to make it now.": "Der heutige Mix wartet, solange der Energiesparmodus an ist. Öffne „Dein Mix“, um ihn jetzt zu machen.",
+    "Today's mix waits until the game is over.": "Der heutige Mix wartet, bis das Spiel vorbei ist."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1416,6 +1418,8 @@
     "{0} Mini Player": "Miniodtwarzacz {0}",
     "Starting…": "Uruchamianie…",
     "Loading…": "Wczytywanie…",
-    "Continue on {0}": "Kontynuuj na {0}"
+    "Continue on {0}": "Kontynuuj na {0}",
+    "Today's mix waits while Energy Saver is on. Open Your Mix to make it now.": "Dzisiejszy miks czeka, dopóki włączone jest oszczędzanie energii. Otwórz „Twój miks”, aby powstał teraz.",
+    "Today's mix waits until the game is over.": "Dzisiejszy miks czeka, aż gra się skończy."
   }
 }

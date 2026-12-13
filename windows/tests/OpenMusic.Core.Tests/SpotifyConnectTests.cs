@@ -73,7 +73,7 @@ public class SpotifyConnectTests
 
     private static async Task<bool> Until(Func<bool> done)
     {
-        for (var i = 0; i < 300; i++)
+        for (var i = 0; i < 3000; i++)
         {
             if (done()) return true;
             await Task.Delay(10);
@@ -108,19 +108,20 @@ public class SpotifyConnectTests
         var (engine, http, device, _) = await Playing(at: 100);
         engine.PollInterval = 60;
         await Task.Delay(150);
-        using var asked = new ManualResetEventSlim();
+        // Awaited, with plenty of time: on a busy PC the engine's work has to find a thread first.
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var answer = new ManualResetEventSlim();
         http.Respond = r =>
         {
             if (r.Path == "/v1/me/player/seek")
             {
-                asked.Set();
-                answer.Wait(5000);
+                asked.TrySetResult();
+                answer.Wait(60_000);
             }
             return device.Answer(r);
         };
         var jump = Task.Run(() => engine.Seek(20));
-        Assert.True(asked.Wait(5000));
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(60));
         Assert.InRange(engine.CurrentTime, 20, 24);
         answer.Set();
         await jump;
@@ -183,24 +184,27 @@ public class SpotifyConnectTests
         var (engine, http, device, events) = await Playing(at: 40);
         device.Set("spotify:track:other", 3, 90);
         Assert.True(await Until(() => events.LastOrDefault() is PlaybackEvent.StateChanged { State: PlaybackState.Paused }));
-        using var asked = new ManualResetEventSlim();
+        // Awaited, with plenty of time: on a busy PC the engine's work has to find a thread first.
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var answer = new ManualResetEventSlim();
         http.Respond = r =>
         {
             if (r.Path == "/v1/me/player/play" && r.Body?.Contains("own", StringComparison.Ordinal) == true)
             {
-                asked.Set();
-                answer.Wait(5000);
+                asked.TrySetResult();
+                answer.Wait(60_000);
             }
             return device.Answer(r);
         };
         var before = Commands(http).Count;
         var play = Task.Run(engine.Play);
-        Assert.True(asked.Wait(5000));
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(60));
         engine.Stop();
         if (anotherSpotifySong) await engine.LoadAsync(Own with { ProviderID = "new" }, 0, autoplay: true, CancellationToken.None);
         answer.Set();
         await play;
+        // Play comes back before Spotify answered: the pause follows when it did.
+        if (!anotherSpotifySong) Assert.True(await Until(() => Commands(http).Skip(before).Contains("pause")));
         await Task.Delay(50);
         var sent = Commands(http).Skip(before).ToList();
         Assert.StartsWith("play", sent[0]);

@@ -161,10 +161,10 @@ public sealed class LocalInterface : ILocalHost
 
     private bool IsWanted => _server is not null || _settings.Values.ObsFiles;
 
-    /// <summary>Something changed: told once the rest of the same change is in (a new song changes several things).</summary>
     /// <summary>A Private Session of a device this PC plays in sync with began or ended.</summary>
     public void PrivacyChanged() => Changed();
 
+    /// <summary>Something changed: told once the rest of the same change is in (a new song changes several things).</summary>
     private void Changed()
     {
         if (_pending || !IsWanted) return;
@@ -194,6 +194,7 @@ public sealed class LocalInterface : ILocalHost
         {
             State = current is null ? "stopped" : !player.IsPlaying ? "paused" : player.State == PlaybackState.Playing ? "playing" : "loading",
             Private = _services.Private.IsOn,
+            PrivateElsewhere = _services.IsPrivateNow && !_services.Private.IsOn,
             Track = current is null ? null : LocalTrack.From(current, length, vm.Artwork),
             Position = current is null ? 0 : Math.Round(player.CurrentTime, 2),
             Duration = current is null ? null : length,

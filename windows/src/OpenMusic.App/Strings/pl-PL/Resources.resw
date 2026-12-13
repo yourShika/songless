@@ -2960,6 +2960,10 @@
     <value>Każdy utwór i wykonawca z listy może znów być w propozycjach, także na urządzeniach połączonych z tym samym hubem.</value>
     <comment>Every song and artist on the list can be suggested again, also on the devices that share a hub with this one.</comment>
   </data>
+  <data name="T_4A264FFA" xml:space="preserve">
+    <value>Dzisiejszy miks czeka, dopóki włączone jest oszczędzanie energii. Otwórz „Twój miks”, aby powstał teraz.</value>
+    <comment>Today's mix waits while Energy Saver is on. Open Your Mix to make it now.</comment>
+  </data>
   <data name="T_4A426CAE" xml:space="preserve">
     <value>Sprawdzaj też raz dziennie</value>
     <comment>Also Check Once a Day</comment>
@@ -4135,6 +4139,10 @@
   <data name="T_693FDDB7" xml:space="preserve">
     <value>Flow (automatycznie)</value>
     <comment>Flow (Automatic)</comment>
+  </data>
+  <data name="T_694DB8D1" xml:space="preserve">
+    <value>Dzisiejszy miks czeka, aż gra się skończy.</value>
+    <comment>Today's mix waits until the game is over.</comment>
   </data>
   <data name="T_6964BB19" xml:space="preserve">
     <value>Pobierz</value>

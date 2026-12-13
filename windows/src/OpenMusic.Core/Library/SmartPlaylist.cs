@@ -95,6 +95,9 @@ public sealed record SmartRules : IJsonOnDeserialized
     [JsonIgnore] public static SharedSpec<SmartRules> Shared { get; } = new("rule", PlaylistRecordsJson.Default.SmartRules, Cap: 500, WhenFull.Refuse);
 
     [JsonIgnore] public bool IsInMinutes => Unit == "minutes";
+
+    /// <summary>What is on this device decides what is in it: keeping it downloaded would change it, again and again.</summary>
+    [JsonIgnore] public bool AsksForDownloads => Rules.Any(r => r.Known is SmartKind.Downloaded);
     [JsonIgnore] public SmartOrder? KnownOrder => SmartNames.Order(Order);
 
     /// <summary>False: a later version of Songless wrote rules this one doesn't know. The songs stay as that one found

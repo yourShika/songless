@@ -10,7 +10,9 @@ playback across devices, like Spotify Connect's "play on this device":
 - which device is the active one;
 - a party: guests in the same Wi-Fi scan a QR code, wish for songs and vote on a small page the hub serves for the phone
   that plays (the Windows app serves it itself);
-- if a device shares them: the same Songless playlists, plays and Flow transitions on every device.
+- for devices that play in sync: one queue and one clock;
+- if a device shares them: the same Songless playlists, folders, plays, Flow transitions, songs' settings and more on every
+  device ([the whole list](#what-the-hub-stores)).
 
 No accounts, no cloud, no telemetry, no third-party services. It replaces the hosted Convex + Clerk sync of OpenMusic
 for presence and remote control. Devices pair with a one-time code; everything else is in [PROTOCOL.md](PROTOCOL.md).
@@ -200,7 +202,8 @@ walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
 Downloaded songs that go from one device to another (on by default, only encrypted and in the local network; each app's
 Get Downloads From Your Devices turns it off) are passed on and never stored.
 
-Playback states live in memory only; devices publish theirs again when they reconnect. On Unix every file is readable by
+Playback states, the queue of devices that play in sync, and a party's guests, wishes and votes live in memory only;
+devices publish their states again when they reconnect. On Unix every file is readable by
 its owner only.
 
 ## License

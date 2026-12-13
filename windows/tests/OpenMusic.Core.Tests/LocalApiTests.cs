@@ -143,18 +143,24 @@ public sealed class LocalApiTests : IAsyncLifetime
         Assert.Equal(10, (playing with { State = "paused" }).For(LocalAccess.View, at.AddSeconds(9)).Position);
     }
 
-    [Fact]
-    public async Task APrivateSessionShowsItsSongOnlyToWhoMayControl()
+    /// <param name="here">On this PC, or only on a device it plays in sync with.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APrivateSessionShowsItsSongOnlyToWhoMayControl(bool here)
     {
-        _server.Publish(Playing(isPrivate: true));
+        _server.Publish(Playing(isPrivate: here) with { PrivateElsewhere = !here });
         var seen = await _http.GetStringAsync(Url("/api/status", Tokens.View));
         Assert.DoesNotContain("Song\"", seen);
         Assert.DoesNotContain("Artist", seen);
         Assert.DoesNotContain("Next\"", seen);
         Assert.Contains("\"track\":null", seen);
+        Assert.Contains("\"private\":true", seen);
+        Assert.DoesNotContain("lsewhere", seen);
         Assert.Equal(HttpStatusCode.NotFound, await Ask("/api/cover", Tokens.View));
         var own = await _http.GetFromJsonAsync<JsonElement>(Url("/api/status", Tokens.Control));
-        Assert.True(own.GetProperty("private").GetBoolean());
+        // What the private command switches: the PC's own session.
+        Assert.Equal(here, own.GetProperty("private").GetBoolean());
         Assert.Equal("Song", own.GetProperty("track").GetProperty("title").GetString());
         Assert.Equal(HttpStatusCode.OK, await Ask("/api/cover", Tokens.Control));
     }

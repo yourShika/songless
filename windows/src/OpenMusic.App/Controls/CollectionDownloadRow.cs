@@ -20,6 +20,7 @@ public sealed class CollectionDownloadRow : StackPanel
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Style = Ui.Style("OpenMusicSecondaryCaptionStyle") };
     private readonly HyperlinkButton _download = new() { Padding = new Thickness(6, 2, 6, 2) };
     private readonly HyperlinkButton _remove = new() { Padding = new Thickness(6, 2, 6, 2) };
+    private readonly TextBlock _keepLabel;
     private readonly ToggleSwitch _keep = new() { OnContent = "", OffContent = "", MinWidth = 0 };
     /// <summary>Songs Smart Downloads saved and may take away again.</summary>
     private readonly StackPanel _smart = new() { Orientation = Orientation.Horizontal, Spacing = 8, Visibility = Visibility.Collapsed };
@@ -45,14 +46,16 @@ public sealed class CollectionDownloadRow : StackPanel
         // An album gets no new songs: there the switch keeps the whole album on this PC.
         var album = collection.Kind == "album";
         var keep = album ? Strings.T("Keep Offline") : Strings.T("Keep Downloaded");
-        var keepLabel = new TextBlock { Text = keep, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        _keepLabel = new TextBlock { Text = keep, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         AutomationProperties.SetName(_keep, keep);
-        ToolTipService.SetToolTip(_keep, album ? Strings.T("The whole album stays on this PC.") : Strings.T("New songs download by themselves."));
+        ToolTipService.SetToolTip(_keep, album ? Strings.T("The whole album stays on this PC.")
+            : DownloadCenter.Shared.IsSmartPlaylist(collection) ? Strings.T("Its songs are saved as smart downloads: one every few minutes, up to their limit.")
+            : Strings.T("New songs download by themselves."));
         line.Children.Add(icon);
         line.Children.Add(_status);
         line.Children.Add(_download);
         line.Children.Add(_remove);
-        line.Children.Add(keepLabel);
+        line.Children.Add(_keepLabel);
         line.Children.Add(_keep);
         var keepSmart = new HyperlinkButton { Content = Strings.T("Keep Download"), Padding = new Thickness(6, 2, 6, 2) };
         AutomationProperties.SetAutomationId(keepSmart, "CollectionKeepSmart");
@@ -116,6 +119,7 @@ public sealed class CollectionDownloadRow : StackPanel
         _smart.Visibility = smart > 0 ? Visibility.Visible : Visibility.Collapsed;
         _updating = true;
         _keep.IsOn = center.IsKept(_collection);
+        _keep.Visibility = _keepLabel.Visibility = center.IsKept(_collection) || center.CanStayDownloaded(_collection) ? Visibility.Visible : Visibility.Collapsed;
         _updating = false;
     }
 }

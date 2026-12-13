@@ -30,8 +30,22 @@ public sealed partial class SharedRecordStoreTests : IDisposable
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"shared-records-{Guid.NewGuid():N}");
 
+    /// <summary>Every store of this test. Each reads its files in the background from its start on, also the collections a
+    /// test never looks at.</summary>
+    private readonly List<SharedRecordStore> _stores = [];
+
+    private SharedRecordStore Opened(SharedRecordStore store)
+    {
+        _stores.Add(store);
+        return store;
+    }
+
+    /// <summary>Windows doesn't delete a file that is still being read.</summary>
+    private static void AwaitReading(SharedRecordStore store) => _ = store.Problems;
+
     public void Dispose()
     {
+        foreach (var store in _stores) AwaitReading(store);
         if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
@@ -84,8 +98,9 @@ public sealed partial class SharedRecordStoreTests : IDisposable
             .ToDictionary(v => v.Record.Id, v => SharedLedger.Canonical(v.Record.Data) ?? v.Record.Data!.ToJsonString());
     }
 
-    private sealed class World(string folder)
+    private sealed class World(string folder, Func<SharedRecordStore, SharedRecordStore> opened)
     {
+        public SharedRecordStore Opened(SharedRecordStore store) => opened(store);
         private readonly Dictionary<string, Hub> _hubs = [];
         private readonly Dictionary<string, Device> _devices = [];
         public string Folder => folder;
@@ -128,7 +143,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
         {
             foreach (var sync in _syncs.Values) sync.Close();
             _syncs.Clear();
-            Store = new SharedRecordStore(Path.Combine(Folder, "shared"), Specs, () => _world.Now + Ahead, _ => TimeSpan.FromHours(1)) { IsPrivate = () => IsPrivate };
+            Store = _world.Opened(new SharedRecordStore(Path.Combine(Folder, "shared"), Specs, () => _world.Now + Ahead, _ => TimeSpan.FromHours(1)) { IsPrivate = () => IsPrivate });
         }
 
         public void Restart()
@@ -201,7 +216,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
     public async Task TheSharedCasesComeOutAsOnTheIPhone(string name)
     {
         var steps = Fixture().Single(c => (string)c!["name"]! == name)!["steps"]!.AsArray();
-        var world = new World(_folder).With("first");
+        var world = new World(_folder, Opened).With("first");
         for (var i = 0; i < steps.Count; i++)
         {
             try
@@ -276,6 +291,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
             case "restore": Assert.Equal((int)step["changes"]!, device.Store.Restore(device.Saved)); break;
             case "damage":
                 device.Store.Flush();
+                AwaitReading(device.Store);
                 File.WriteAllText(Path.Combine(device.Folder, "shared", "test.json"), "{ \"records\": ");
                 File.Delete(Path.Combine(device.Folder, "shared", "test.json.bak"));
                 device.Open();
@@ -289,7 +305,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
 
     /// <summary>Saved after an hour (only by Flush), unless the test runs as the UI thread does.</summary>
     private SharedRecordStore Store(bool saved = true, double delay = 3600, SharedSpec[]? specs = null) =>
-        new(saved ? _folder : null, specs ?? Specs, () => StartTime, _ => TimeSpan.FromSeconds(delay));
+        Opened(new(saved ? _folder : null, specs ?? Specs, () => StartTime, _ => TimeSpan.FromSeconds(delay)));
 
     private string FileOf(string collection) => Path.Combine(_folder, collection + ".json");
 
@@ -365,7 +381,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
     [Fact]
     public void AWriteThatFailsWhileTheAppClosesIsWrittenLater() => MainThreadContext.Run(async () =>
     {
-        var store = new SharedRecordStore(_folder, Specs, () => StartTime, _ => TimeSpan.FromHours(1), TimeSpan.FromSeconds(0.05));
+        var store = Opened(new SharedRecordStore(_folder, Specs, () => StartTime, _ => TimeSpan.FromHours(1), TimeSpan.FromSeconds(0.05)));
         var saved = false;
         Directory.CreateDirectory(FileOf("test") + ".tmp"); // nothing can be written there
         store.Get(Test).Set("a", new TestRecord { Name = "x" });
@@ -382,7 +398,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
     [Fact]
     public void WhatWaitsForALaterWriteWaitsForAFailedOneToo() => MainThreadContext.Run(async () =>
     {
-        var store = new SharedRecordStore(_folder, Specs, () => StartTime, _ => TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+        var store = Opened(new SharedRecordStore(_folder, Specs, () => StartTime, _ => TimeSpan.FromHours(1), TimeSpan.FromHours(1)));
         var saved = false;
         Directory.CreateDirectory(FileOf("test") + ".tmp");
         store.Get(Test).Set("a", new TestRecord { Name = "x" });

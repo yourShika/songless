@@ -15,6 +15,18 @@ internal static class SelfTestSuggest
     private static List<Track> Songs(int count, int from = 0) =>
         [.. S.Mock!.Catalog.AllTracks.Where((_, i) => i % 7 == 3).Skip(from).Take(count)];
 
+    private static async Task DayAsync(int times)
+    {
+        var before = S.Suggestions.RadiosAsked;
+        for (var i = 0; i < times; i++)
+        {
+            S.Suggestions.TestNewDay();
+            await Task.Delay(700);
+        }
+        Log.Info($"selftest: {times} looks for Your Mix asked {S.Suggestions.RadiosAsked - before} radios, held by {OwnAccord.Held?.ToString() ?? "nothing"}, "
+            + $"{S.Suggestions.Mix?.Tracks.Count.ToString(CultureInfo.InvariantCulture) ?? "no"} songs in the mix");
+    }
+
     public static bool Run(string command, string arg)
     {
         var count = int.TryParse(arg, out var n) ? n : 0;
@@ -42,6 +54,10 @@ internal static class SelfTestSuggest
             case "sg-clear":
                 S.Suggestions.TestFirstDay();
                 S.SharedRecords.Get(SuggestionSpecs.Find).Remove([.. S.SharedRecords.Get(SuggestionSpecs.Find).All.Keys]);
+                return true;
+            case "sg-day":
+                // The quarter-hourly look, some times: how many radios it asked, and what holds it back.
+                _ = DayAsync(Math.Max(1, count));
                 return true;
             case "sg-state":
                 Log.Info($"selftest: suggestions {S.Suggestions.Mix?.Tracks.Count.ToString(CultureInfo.InvariantCulture) ?? "no"} in the mix, {S.Suggestions.Found.Count} finds, "

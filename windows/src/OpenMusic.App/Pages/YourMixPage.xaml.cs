@@ -33,7 +33,11 @@ public sealed partial class YourMixPage : Page
         Unloaded += (_, _) => { App.Services.Suggestions.DailyChanged -= Draw; App.Services.Mixes.Changed -= Draw; };
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e) => Draw();
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        Draw();
+        App.Services.Suggestions.OpenedMix();
+    }
 
     private void Draw()
     {

@@ -9,8 +9,8 @@ namespace OpenMusic.App.Services;
 
 /// <summary>
 /// Your Mix: made once a day from what is known here (the plays, the likes, the Songless playlists) and at most six radios
-/// asked one after another. A mix another device made today is shown instead. Nothing is made in a Private Session, offline
-/// or while a game runs; what is there stays.
+/// asked one after another. A mix another device made today is shown instead. Nothing is made while
+/// <see cref="OwnAccord"/> holds it back (a Private Session, no or a metered connection, a game); what is there stays.
 /// </summary>
 public sealed partial class SuggestionCenter
 {
@@ -22,6 +22,10 @@ public sealed partial class SuggestionCenter
     /// <summary>The day nothing new could be had, and how often that was.</summary>
     private (string Day, int Times) _withoutNew;
     private bool _tooLittle;
+    /// <summary>Today's mix, which couldn't be kept yet.</summary>
+    private (string Day, DailyMixRecord Mix)? _unkept;
+    /// <summary>How many radios were asked for Your Mix since the start (for the self-test).</summary>
+    internal int RadiosAsked { get; private set; }
 
     /// <summary>Your Mix changed: a new one is here, or it is known that there can't be one yet.</summary>
     public event Action? DailyChanged;
@@ -42,6 +46,9 @@ public sealed partial class SuggestionCenter
         .OrderByDescending(d => d.Key, StringComparer.Ordinal).Select(d => MixOf(d.Key, d.Value)).FirstOrDefault();
 
 #if DEBUG
+    /// <summary>Self-test: the look every quarter of an hour, now.</summary>
+    internal void TestNewDay() => NewDay();
+
     /// <summary>Self-test: as on the first day, with nothing heard or liked yet.</summary>
     internal void TestFirstDay()
     {
@@ -76,14 +83,9 @@ public sealed partial class SuggestionCenter
         _hour.Interval = TimeSpan.FromMinutes(15);
         _hour.Tick += (_, _) => NewDay();
         _hour.Start();
-        DownloadCenter.Shared.OnlineChanged += Resume;
-        S.Private.Changed += Resume;
-
-        // Online again, or the Private Session is over.
-        void Resume()
-        {
-            if (DownloadCenter.Shared.IsOnline && !S.Private.IsOn) NewDay();
-        }
+        // Online again, or the Private Session (here, or of a device this PC plays in sync with) is over.
+        OwnAccord.Resumed += NewDay;
+        OwnAccord.Changed += () => DailyChanged?.Invoke(); // why there is none yet
     }
 
     private void NewDay()
@@ -101,11 +103,20 @@ public sealed partial class SuggestionCenter
         NewDay();
     }
 
-    private async Task MakeMixAsync()
+    /// <summary>The listener opened Your Mix: today's is made now, also on a metered connection, with Energy Saver on and
+    /// during a game.</summary>
+    public void OpenedMix()
+    {
+        if (_hour is not null) _ = MakeMixAsync(byHand: true);
+    }
+
+    private async Task MakeMixAsync(bool byHand = false)
     {
         var day = DailyMix.Day(DateTimeOffset.Now);
-        if (_makingMix || !S.Settings.Values.DailyMix || S.Private.IsOn || _daily.Contains(day) || !DownloadCenter.Shared.IsOnline) return;
-        if (GameMode.HoldsBack(NewDay)) return;
+        if (_makingMix || !S.Settings.Values.DailyMix || _daily.Contains(day)) return;
+        if (S.IsPrivateNow) return;
+        if (_unkept is { } made && made.Day == day && Keep(day, made.Mix)) return;
+        if (!MayMakeMix(byHand)) return;
         _makingMix = true;
         DailyChanged?.Invoke();
         try
@@ -129,6 +140,13 @@ public sealed partial class SuggestionCenter
             {
                 if (seed.Provider == ProviderId.YouTubeMusic && YouTubeBotCheck.IsPaused) continue;
                 if (radios.Count > 0) await Task.Delay(S.Mock is not null ? 10 : Random.Shared.Next(1500, 4000));
+                // A Private Session began meanwhile, or the connection is metered now: no further one is asked.
+                if (!MayMakeMix(byHand))
+                {
+                    if (radios.Count == 0) return;
+                    break;
+                }
+                RadiosAsked++;
                 try
                 {
                     radios.Add(await S.ProviderFor(seed.Provider).RadioAsync(seed));
@@ -138,7 +156,7 @@ public sealed partial class SuggestionCenter
                     Log.Info($"your mix: no radio from {seed.Provider.RawValue()}: {Log.Redact(e.Message)}");
                 }
             }
-            if (S.Private.IsOn || _daily.Contains(day)) return; // another device was quicker
+            if (_daily.Contains(day)) return; // another device was quicker
             if (DailyMix.Arrange(familiar, radios, known, day, services, Blocks) is not { } mix) return;
             if (mix.Fresh.Count == 0)
             {
@@ -146,8 +164,8 @@ public sealed partial class SuggestionCenter
                 _withoutNew = _withoutNew.Day == day ? (day, _withoutNew.Times + 1) : (day, 1);
                 if (_withoutNew.Times < 3) return;
             }
-            _daily.Set(day, new DailyMixRecord { Tracks = mix.Tracks, Fresh = mix.Fresh, At = Now });
-            Log.Info($"your mix: {mix.Tracks.Count} songs for {day}, {mix.Fresh.Count} of them new, from {radios.Count} radios");
+            if (Keep(day, new DailyMixRecord { Tracks = mix.Tracks, Fresh = mix.Fresh, At = Now }))
+                Log.Info($"your mix: {mix.Tracks.Count} songs for {day}, {mix.Fresh.Count} of them new, from {radios.Count} radios");
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -160,6 +178,17 @@ public sealed partial class SuggestionCenter
         }
     }
 
+    private bool MayMakeMix(bool byHand) => byHand ? DownloadCenter.Shared.IsOnline && !S.IsPrivateNow : OwnAccord.MayLoad(NewDay);
+
+    /// <summary>False: not now, a Private Session began with the last radio. The mix is kept in mind until that is over, so
+    /// nobody is asked for it again.</summary>
+    private bool Keep(string day, DailyMixRecord mix)
+    {
+        var kept = _daily.Set(day, mix);
+        _unkept = kept is SharedWrite.Paused ? (day, mix) : null;
+        return kept.IsDone();
+    }
+
     /// <summary>The plays (imported ones too), the likes (all of them once Liked Songs was loaded, else the newest) and the
     /// Songless playlists.</summary>
     private async Task<DailyMix.Source> SourceAsync()
@@ -167,7 +196,7 @@ public sealed partial class SuggestionCenter
         var plays = S.PlayImports.IsEmpty ? [.. S.PlayLog.Plays] : (await S.PlayImports.JoinedAsync()).Plays;
         var liked = await LibraryViewModel.KnownLikedSongsAsync(DailyMix.Day(DateTimeOffset.Now));
         var since = DateTimeOffset.Now.AddYears(-2);
-        return new DailyMix.Source([.. plays.Where(p => p.At > since).Select(p => new DailyMix.Heard(p.Track, p.At))], liked, [.. S.Mixes.All.SelectMany(m => m.Tracks)]);
+        return new DailyMix.Source([.. plays.Where(p => p.At > since).Select(p => new DailyMix.Heard(p.Track, p.At))], liked, [.. OwnPlaylists.SelectMany(m => m.Tracks)]);
     }
 
     /// <summary>The services whose songs play here now.</summary>

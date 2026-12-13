@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
-using Windows.Networking.Connectivity;
 using Windows.System.Power;
 
 namespace OpenMusic.App.Services;
@@ -11,7 +10,8 @@ namespace OpenMusic.App.Services;
 /// Smart Downloads (off by default; iOS <c>SmartDownloader</c>): keeps what plays next, the songs played most, the newest
 /// likes and chosen playlists offline, up to a limit (<see cref="SmartDownloads"/> decides). One song at a time with
 /// minutes in between, only on a connection that isn't metered, not on a low battery, not while a full-screen game runs,
-/// and after YouTube's bot check only hours later. When space is needed, only songs it saved itself go. UI thread.
+/// and after YouTube's bot check only hours later. When space is needed, only songs it saved itself go. Smart playlists that
+/// are kept downloaded are saved this way too, also while Smart Downloads is off. UI thread.
 /// </summary>
 public sealed class SmartDownloader
 {
@@ -74,9 +74,21 @@ public sealed class SmartDownloader
             if (Values.SmartDownloads == value) return;
             Values.SmartDownloads = value;
             SettingsChanged();
-            if (!value) _center.DropSmart();
+            if (!Runs) _center.DropSmart();
             Watch();
         }
+    }
+
+    /// <summary>There is something to save: it's on, or a smart playlist is kept downloaded.</summary>
+    public bool Runs => IsOn || _center.KeptSmart.Any();
+
+    /// <summary>A collection is kept downloaded or no more, or a kept playlist has other songs.</summary>
+    internal void KeptChanged()
+    {
+        if (!_started) return;
+        if (_center.KeptSmart.Any()) _quiet.Until = 0;
+        else if (IsOn || _timer is not { IsRunning: true }) return;
+        Watch();
     }
 
     /// <summary>What the songs may take, in GB.</summary>
@@ -156,7 +168,7 @@ public sealed class SmartDownloader
     /// <summary>The listener removed a download or stopped this one: not again by itself.</summary>
     internal void Decline(Track track)
     {
-        if (!IsOn && !IsSmart(track)) return;
+        if (!Runs && !IsSmart(track)) return;
         _record.Decline(DownloadStore.SongId(track));
         _quiet.Until = 0;
         Save();
@@ -165,7 +177,7 @@ public sealed class SmartDownloader
     /// <summary>Cancel All, Remove All: nothing starts by itself for an hour.</summary>
     internal void Rest(bool removed = false)
     {
-        if (!IsOn && _record.Songs.Count == 0) return;
+        if (!Runs && _record.Songs.Count == 0) return;
         if (removed) _record.Songs.Clear();
         _record.Rest(SmartDownloads.StopRest, Now);
         Save();
@@ -180,9 +192,10 @@ public sealed class SmartDownloader
         _quiet.Until = 0;
     }
 
-    /// <summary>Removes every song saved this way and turns it off.</summary>
+    /// <summary>Removes every song saved this way and turns it off; smart playlists aren't kept downloaded any more.</summary>
     public void RemoveAll()
     {
+        foreach (var playlist in _center.KeptSmart.ToList()) _center.StopKeeping(playlist);
         IsOn = false;
         foreach (var song in Saved.ToList()) _center.Store.Remove(song.Id);
         _record.Songs.Clear();
@@ -236,9 +249,10 @@ public sealed class SmartDownloader
 
     private void Watch()
     {
-        if (!IsOn)
+        if (!Runs)
         {
             _timer?.Stop();
+            _center.DropSmart();
             GameMode.Forget(Step);
             Say(State.Off);
             return;
@@ -265,7 +279,7 @@ public sealed class SmartDownloader
     private (State, string)? Hold()
     {
         if (!_center.IsOnline) return (State.Offline, "");
-        if (IsMetered()) return (State.Metered, "");
+        if (OwnAccord.IsMetered()) return (State.Metered, "");
         if (!BatteryAllows()) return (State.Battery, "");
         if (GameMode.HoldsBack(Step)) return (State.Game, "");
         if (YouTubeBotCheck.PausedUntil is { } pause) return (State.BotCheck, Clock(pause.ToUnixTimeSeconds()));
@@ -277,7 +291,7 @@ public sealed class SmartDownloader
 
     internal async void Step()
     {
-        if (_stepping || !IsOn || !_started) return;
+        if (_stepping || !Runs || !_started) return;
         _stepping = true;
         try
         {
@@ -296,7 +310,7 @@ public sealed class SmartDownloader
     private async Task StepAsync()
     {
         await TrimAsync();
-        if (!IsOn) return;
+        if (!Runs) return;
         if (Hold() is var (state, detail))
         {
             // Now metered or on a low battery: the song that is loading stops, too.
@@ -322,7 +336,7 @@ public sealed class SmartDownloader
         {
             if (Status.State == State.Off) Say(State.Waiting);
             await LoadAsync(due);
-            if (!IsOn || Hold() is not null || _center.Pending.Count > 0) return;
+            if (!Runs || Hold() is not null || _center.Pending.Count > 0) return;
         }
         if (_record.NextAt(isFull: false) is var next && next > Now)
         {
@@ -335,7 +349,7 @@ public sealed class SmartDownloader
             return;
         }
         var (order, songs) = await OrderAsync();
-        if (!IsOn || Hold() is not null || _center.Pending.Count > 0) return;
+        if (!Runs || Hold() is not null || _center.Pending.Count > 0) return;
         if (order.Count == 0)
         {
             Say(State.Nothing);
@@ -370,7 +384,7 @@ public sealed class SmartDownloader
         if (_record.Songs.Count == 0 || (_trimmedAt <= now && now - _trimmedAt < 300)) return;
         if (!SmartDownloads.IsOver(Sizes, Held(), LimitBytes, FreeBytes())) return;
         var (order, _) = await OrderAsync();
-        if (!IsOn) return;
+        if (!Runs) return;
         _trimmedAt = now;
         Remove(SmartDownloads.Surplus(order, Sizes, Held(), LimitBytes, FreeBytes()), "the limit");
     }
@@ -417,7 +431,7 @@ public sealed class SmartDownloader
 
     private async Task<(List<SmartDownloads.Song> Order, Dictionary<string, Track> Songs)> OrderAsync()
     {
-        var sources = Sources;
+        var sources = InUse;
         var player = _services.Player;
         // A private session leaves no trace, also not in the downloads.
         List<Track> next = sources.Contains(SmartDownloads.Next) && !_services.IsPrivateNow
@@ -427,6 +441,8 @@ public sealed class SmartDownloader
         var lists = Lists;
         List<List<Track>> liked = [.. lists.Where(l => l.Key.StartsWith("liked:", StringComparison.Ordinal)).OrderBy(l => l.Key, StringComparer.Ordinal).Select(l => l.Value.Tracks.ToList())];
         List<List<Track>> playlists = sources.Contains(SmartDownloads.Playlists) ? [.. Playlists.Select(SongsOf).OfType<IReadOnlyList<Track>>().Select(l => l.ToList())] : [];
+        // What is kept downloaded goes first, after what plays next.
+        List<List<Track>> kept = [.. _center.KeptSmart.Select(SongsOf).OfType<IReadOnlyList<Track>>().Select(l => l.ToList())];
         var now = Now;
         var leftOut = _record.Declined.Concat(_record.Failed.Where(f => f.Value > now).Select(f => f.Key)).ToHashSet(StringComparer.Ordinal);
         var services = _services.Providers.Select(p => p.Id).ToHashSet();
@@ -452,7 +468,8 @@ public sealed class SmartDownloader
             var allowed = Ids(recent.Select(p => p.Song)).ToHashSet(StringComparer.Ordinal);
             var heard = SmartDownloads.Heard(recent.Where(p => allowed.Contains(p.Song.Id)).Select(p => (p.Song.Id, p.At)), now);
             var chosen = SmartDownloads.Turns([.. playlists.Select(l => SmartDownloads.Playlist(Ids(l), heard, lovedIds))]);
-            var order = SmartDownloads.Turns([[.. first, .. SmartDownloads.Turns([
+            var keptSongs = SmartDownloads.Turns([.. kept.Select(l => (IReadOnlyList<string>)Ids(l))]);
+            var order = SmartDownloads.Turns([[.. first, .. keptSongs, .. SmartDownloads.Turns([
                 sources.Contains(SmartDownloads.Played) ? heard : [],
                 sources.Contains(SmartDownloads.Liked) ? [.. SmartDownloads.Turns(loved).Take(200)] : [],
                 chosen])]]);
@@ -461,7 +478,7 @@ public sealed class SmartDownloader
     }
 
     private IReadOnlyList<Track>? SongsOf(KeptCollection playlist) =>
-        playlist.Kind == "mix" ? Guid.TryParse(playlist.ProviderID, out var id) ? _services.Mixes.Get(id)?.Tracks : null : Lists.GetValueOrDefault(playlist.Id)?.Tracks;
+        playlist.Kind == "mix" ? _center.CanStayDownloaded(playlist) && Guid.TryParse(playlist.ProviderID, out var id) ? _services.Mixes.Get(id)?.Tracks : null : Lists.GetValueOrDefault(playlist.Id)?.Tracks;
 
     private static string LikedKey(ProviderId service) => "liked:" + service.RawValue();
 
@@ -490,9 +507,13 @@ public sealed class SmartDownloader
         }
     }
 
+    /// <summary>The sources that count now: none while only smart playlists are saved.</summary>
+    private IReadOnlyList<string> InUse => IsOn ? Sources : [];
+
     /// <summary>The next list that is missing or too old.</summary>
     private string? DueList()
     {
+        if (!IsOn) return null; // the smart playlists are here
         var wanted = new List<string>();
         // Also for playlists: their liked songs come first.
         if (Sources.Contains(SmartDownloads.Liked) || (Sources.Contains(SmartDownloads.Playlists) && Playlists.Count > 0))
@@ -555,23 +576,6 @@ public sealed class SmartDownloader
 
     // MARK: The PC
 
-    /// <summary>A hotspot, a connection Windows was told is metered, one over its data limit. Can't tell: not.</summary>
-    private static bool IsMetered()
-    {
-#if DEBUG
-        if (_forcedMetered is { } forced) return forced;
-#endif
-        try
-        {
-            return NetworkInformation.GetInternetConnectionProfile()?.GetConnectionCost() is { } cost
-                && (cost.NetworkCostType is NetworkCostType.Fixed or NetworkCostType.Variable || cost.Roaming || cost.OverDataLimit);
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
     private static bool BatteryAllows()
     {
         try
@@ -587,12 +591,10 @@ public sealed class SmartDownloader
     }
 
 #if DEBUG
-    private static bool? _forcedMetered;
-
     /// <summary>Debug self-test: as if the connection were metered (or not), null as it is.</summary>
     internal void ForceMetered(bool? metered)
     {
-        _forcedMetered = metered;
+        OwnAccord.ForceMetered(metered);
         Step();
     }
 

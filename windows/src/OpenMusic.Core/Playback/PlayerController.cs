@@ -1556,8 +1556,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (_sleepTimer.Kind == SleepTimerKind.EndOfTrack)
         {
             SleepTimer = SleepTimer.Off;
+            // In sync this is an order, not just the song's end, which the first device to get there decides: with one that
+            // was a moment earlier and plays on, the timer's stop would come to nothing.
+            _syncAtEnd = false;
             if (NextIndex(_repeatMode == RepeatMode.All) is { } next) StartEntry(next, autoplay: false);
-            else EndQueue();
+            else EndQueue(stops: true);
             return;
         }
         if (_repeatMode == RepeatMode.One && _sync is not null && _currentIndex is { } again)
@@ -1636,7 +1639,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         return null;
     }
 
-    private void EndQueue()
+    /// <param name="stops">As <see cref="ISyncGate.QueueEnded"/> has it.</param>
+    private void EndQueue(bool stops = false)
     {
         _activeEngine?.PrepareNext(null);
         _activeEngine?.Stop();
@@ -1646,7 +1650,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         CurrentTime = 0;
         Notify(PlayerChange.State);
         _syncWaits = false;
-        _sync?.QueueEnded();
+        _sync?.QueueEnded(stops);
     }
 
     /// <summary>Tell the engine what plays after the current entry so it can resolve and buffer it early.</summary>
