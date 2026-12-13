@@ -13,11 +13,10 @@ Reports, and exits 1 on any:
     Windows-only translations that repeat the iPhone's,
   - words the word list (scripts/words.json) has another word for, in both apps' texts.
 
-Usage: scripts/check-strings.py [--also EXTRA.strings ...] [--scan FILE_OR_DIR ...] [--list] [--words]
+Usage: scripts/check-strings.py [--also EXTRA.strings ...] [--scan FILE_OR_DIR ...] [--list]
   --also   more English .strings to count as present (work in progress, before it's merged)
   --scan   only scan these Swift files or folders for code keys (default: the app and the packages)
   --list   print every UI string found in code with its key, not only the missing ones
-  --words  report the word list's findings as problems even while words.json has "enforced": false
 """
 import argparse
 import json
@@ -361,7 +360,6 @@ def main():
     ap.add_argument("--also", action="append", default=[])
     ap.add_argument("--scan", action="append", default=[])
     ap.add_argument("--list", action="store_true")
-    ap.add_argument("--words", action="store_true")
     args = ap.parse_args()
 
     problems, tables, dicts = [], {}, {}
@@ -421,12 +419,7 @@ def main():
     extras = json.loads((ROOT / "scripts" / "windows-strings-extra.json").read_text(encoding="utf-8"))
     problems += count_problems(list(dict.fromkeys([*en, *(k for table in extras.values() for k in table)])), dicts["en"])
     problems += unused_problems(tables, extras)
-    words = list(word_problems(tables, dicts, extras))
-    if json.loads((ROOT / "scripts" / "words.json").read_text(encoding="utf-8"))["enforced"] or args.words:
-        problems += words
-    elif words:
-        # words.json has "enforced": false until the texts are through.
-        print(f"NOT ENFORCED YET: {len(words)} places against the word list (scripts/words.json), listed with --words")
+    problems += word_problems(tables, dicts, extras)
 
     for p in problems:
         print(p)

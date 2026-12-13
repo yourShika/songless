@@ -1,6 +1,5 @@
 {
-  "about": "One word for one thing, the same in both apps. check-strings.py reads this list: 'not' are patterns (Python, capitals don't matter) that no translation may contain, 'pages' the fixed names of pages and buttons other texts point to. 'allowed' lists, for a language, the keys (the English text, with %@ and %lld as in Localizable.strings) whose translation may contain such a word, each with the reason. Names of other companies' things (Apple-ID, Spotify's own words) stay as they are there.",
-  "enforced": false,
+  "about": "One word for one thing, the same in both apps. check-strings.py reads this list: 'not' are patterns (Python, capitals don't matter) that no translation may contain, 'pages' the fixed names of pages and buttons other texts point to. 'allowed' lists, for a language, the keys (the English text, with %@ and %lld as in Localizable.strings) whose translation may contain such a word, each with the reason. Names of other companies' things (Apple-ID, Spotify's own words) stay as they are there. AppShortcuts.strings isn't checked: it holds the words people say to Siri, so it has Lied and piosenka too.",
   "words": {
     "de": [
       {"use": "Song", "not": ["\\btiteln?\\b", "\\btitels\\b", "\\blied(er|ern|es|s)?\\b", "\\btracks?\\b"], "note": "Titel only for the name of something (a title field, a window's title)"},
@@ -13,13 +12,14 @@
       {"use": "Playlist", "not": ["wiedergabelisten?\\b"]}
     ],
     "pl": [
-      {"use": "utwór", "not": ["\\bpiosen", "\\bkawałk", "\\bkawałek", "\\bnagrani"]},
+      {"use": "utwór", "not": ["\\bpiosen", "\\bkawałk", "\\bkawałek"]},
       {"use": "tekst, tekst utworu", "not": ["\\bliryk", "\\bsłowa (utworu|piosenki)"]},
       {"use": "kolejka", "not": ["list\\w* oczekując"]},
       {"use": "konto", "not": ["\\baccount"]},
       {"use": "polubione utwory", "not": ["\\bulubion"]},
       {"use": "biblioteka", "not": ["\\bmediatek"]},
       {"use": "wykonawca", "not": ["\\bartyst"]},
+      {"use": "serwis", "not": ["\\busług"]},
       {"use": "playlista", "not": ["list\\w* odtwarzania"]},
       {"use": "words without a gender for the listener (Odtworzono, not Odtworzyłeś)", "not": ["\\w(łeś|łaś|łbyś|łabyś)\\b"]}
     ],
@@ -40,8 +40,23 @@
     "Lyrics": {"de": "Songtext", "pl": "Tekst"}
   },
   "allowed": {
-    "de": {},
-    "pl": {},
+    "de": {
+      "Title": "the name of a song, as a column and a field",
+      "Title and artist": "the name of a song",
+      "The title comes first": "the name of a song",
+      "One song per line, such as Artist - Title": "the name of a song",
+      "No songs found in the picture. A screenshot of the list with titles and artists works best.": "the name of a song",
+      "title with “%@”": "the name of a song",
+      "title without “%@”": "the name of a song",
+      "Each song is looked up on the service by its name, artist and length. You check the songs Songless isn't sure about before anything is created.": "the name of a song",
+      "Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length.": "the name of a song",
+      "Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same.": "a tag as it stands in the names"
+    },
+    "pl": {
+      "This song only streams in pieces (HLS) and can't be downloaded.": "w kawałkach: in pieces, not songs",
+      "Forgotten Favorites": "the name of a smart playlist",
+      "One key for your favorite playlist": "a playlist, not the liked songs"
+    },
     "en": {}
   }
 }
