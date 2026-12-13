@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.162.08",
+          "buildVersion": "169",
+          "date": "2026-12-13",
+          "localizedDescription": "Songless asks YouTube far less, so YouTube should block your network less often.\n\n• Canvas is looked up once a song has been on for 8 seconds, not for every song you click past. Saved clips still show at once\n• The tempo in lists is worked out for a few songs at a time, and downloads start a few seconds apart\n• Starting Songless again asks YouTube nothing it already answered\n• After a block Songless tries less and less often, and downloads wait an hour",
+          "songlessNotes": {
+            "de": "Songless fragt YouTube viel seltener. Damit sollte YouTube dein Netz seltener sperren.\n\n• Canvas wird erst gesucht, wenn ein Song 8 Sekunden läuft, nicht bei jedem angeklickten. Gespeicherte Clips erscheinen weiter sofort\n• Das Tempo in Listen wird nur für wenige Songs auf einmal ermittelt, und Downloads starten mit ein paar Sekunden Abstand\n• Nach einem Neustart fragt Songless nichts ab, was YouTube schon beantwortet hat\n• Nach einer Sperre versucht Songless es in immer größeren Abständen, und Downloads warten eine Stunde",
+            "pl": "Songless znacznie rzadziej pyta YouTube, więc YouTube powinien rzadziej blokować Twoją sieć.\n\n• Canvas jest szukany dopiero, gdy utwór gra od 8 sekund, a nie przy każdym klikniętym. Zapisane klipy nadal pojawiają się od razu\n• Tempo na listach jest ustalane tylko dla kilku utworów naraz, a pobierania zaczynają się co kilka sekund\n• Po ponownym uruchomieniu Songless nie pyta o to, na co YouTube już odpowiedział\n• Po blokadzie Songless próbuje coraz rzadziej, a pobieranie czeka godzinę"
+          },
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.162.08/Songless-1.162.08.ipa",
+          "size": 11699482,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.162.07",
           "buildVersion": "168",
           "date": "2026-12-13",
