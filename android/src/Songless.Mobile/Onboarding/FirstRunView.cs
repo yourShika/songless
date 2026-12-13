@@ -120,8 +120,7 @@ public sealed class FirstRunView : Panel, IOverlay
         var tile = new Border
         {
             Width = 132, Height = 132, CornerRadius = new CornerRadius(30), HorizontalAlignment = HorizontalAlignment.Center,
-            BoxShadow = new BoxShadows(new BoxShadow { Blur = 44, OffsetY = 8, Color = Look.Tint("songless").Fade(0.45) }),
-            Child = new Border { CornerRadius = new CornerRadius(30), ClipToBounds = true, Child = logo },
+            Child = Shade.Under(new Border { CornerRadius = new CornerRadius(30), ClipToBounds = true, Child = logo }, 30, (44, 8, Look.Tint("songless").Fade(0.45))),
         };
         return (Ui.Column(0, tile, Ui.Text("Songless", Style.LargeTitle, weight: FontWeight.Bold).Centered().Pad(0, 28, 0, 0),
             Ui.Text(L.T("YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them."), Style.Title3, Look.Secondary, lines: 8).Centered().Pad(8, 10, 8, 0)), Primary(L.T("Get Started"), Next));

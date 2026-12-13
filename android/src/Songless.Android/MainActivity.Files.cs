@@ -10,27 +10,18 @@ using Songless.Mobile.Design;
 
 namespace Songless.Droid;
 
-// Playlist files and songless:// links from other apps. A Songless playlist has no type Android knows: file apps and
+// Playlist files from other apps. A Songless playlist has no type Android knows: file apps and
 // messengers hand it over as "some file", so Songless is offered for those, and says so when it is something else.
 [IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault], DataScheme = "content", DataMimeTypes = ["application/octet-stream", "application/x-songless"], Label = "Songless")]
-[IntentFilter([Intent.ActionView], Categories = [Intent.CategoryDefault, Intent.CategoryBrowsable], DataSchemes = ["songless", "openmusic"], Label = "Songless")]
 [IntentFilter([Intent.ActionSend], Categories = [Intent.CategoryDefault], Label = "Songless",
     DataMimeTypes = ["application/octet-stream", "audio/x-mpegurl", "audio/mpegurl", "application/x-mpegurl", "application/vnd.apple.mpegurl", "text/csv", "text/comma-separated-values"])]
 public sealed partial class MainActivity
 {
-    /// <summary>A playlist file, a songless:// link or a list of songs. False: it is for someone else here.</summary>
+    /// <summary>A playlist file or a list of songs. False: it is for someone else here.</summary>
     private static bool TakePlaylist(Intent? intent)
     {
         if (intent is null) return false;
-        if (intent.Action == Intent.ActionView && intent.Data is { } address)
-        {
-            if (address.Scheme == "content") { TakeFile(intent, address); return true; }
-            // Pairing links and the like aren't commands.
-            if (!Uri.TryCreate(intent.DataString, UriKind.Absolute, out var link) || SonglessCommand.Parse(link) is null) return false;
-            intent.SetAction(null);
-            Dispatcher.UIThread.Post(() => AppModel.Current?.Open(link), DispatcherPriority.Background);
-            return true;
-        }
+        if (intent is { Action: Intent.ActionView, Data: { Scheme: "content" } address }) { TakeFile(intent, address); return true; }
         if (intent.Action != Intent.ActionSend) return false;
 #pragma warning disable CA1422, CS0618
         if (intent.GetParcelableExtra(Intent.ExtraStream) is Android.Net.Uri file) { TakeFile(intent, file); return true; }

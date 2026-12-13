@@ -53,8 +53,7 @@ public sealed class YourMixPage : CoverPage
         var cover = new Border
         {
             Width = 200, Height = 200, CornerRadius = new CornerRadius(16), HorizontalAlignment = HorizontalAlignment.Center,
-            Child = MixPage.Cover(new Mix { Id = Guid.Empty, Title = Title, Tracks = tracks }, 16),
-            BoxShadow = new BoxShadows(new BoxShadow { Blur = 40, OffsetY = 12, Color = glow.Fade(0.5) }),
+            Child = Shade.Under(MixPage.Cover(new Mix { Id = Guid.Empty, Title = Title, Tracks = tracks }, 16), 16, (40, 12, glow.Fade(0.5))),
         };
         var header = Ui.Column(8, cover.Pad(0, 0, 0, 8), Ui.Text(Title, Style.Title2, weight: FontWeight.Bold).Centered(),
             Ui.Text(Center.MixText, Style.Subheadline, Look.Secondary, lines: 6).Centered().PadX(16)).Pad(Ui.Gutter, 8, Ui.Gutter, 16);

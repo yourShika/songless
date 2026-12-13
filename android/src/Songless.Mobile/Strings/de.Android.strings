@@ -139,3 +139,5 @@
 "Make an automation that starts when the alarm is turned off, and let it open this link." = "Erstelle eine Automation, die startet, wenn der Wecker ausgeschaltet wird, und lass sie diesen Link öffnen.";
 "Make an automation for your car's Bluetooth, and let it open this link: the music goes on where you stopped." = "Erstelle eine Automation für das Bluetooth deines Autos und lass sie diesen Link öffnen: Die Musik geht da weiter, wo du aufgehört hast.";
 "Make an automation that starts with your bedtime, and let it open this link: the music stops after half an hour." = "Erstelle eine Automation, die mit deiner Schlafenszeit startet, und lass sie diesen Link öffnen: Die Musik stoppt nach einer halben Stunde.";
+"Reduce Transparency" = "Transparenz reduzieren";
+"Bars and menus become plain instead of glass. Saves energy, and helps if scrolling stutters." = "Leisten und Menüs werden schlicht statt aus Glas. Das spart Energie und hilft, falls das Scrollen ruckelt.";

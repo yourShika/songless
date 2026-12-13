@@ -44,8 +44,8 @@ public abstract class CoverPage : Page
         var glow = Tint.Palette?.Colors[4] ?? Colors.Black;
         _cover = new Border
         {
-            Width = Side, Height = Side, CornerRadius = new CornerRadius(14), HorizontalAlignment = HorizontalAlignment.Center, Child = cover, RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative),
-            BoxShadow = new BoxShadows(new BoxShadow { Blur = 44, OffsetY = 14, Color = glow.Fade(0.6) }, [new BoxShadow { Blur = 14, OffsetY = 4, Color = Colors.Black.Fade(0.2) }]),
+            Width = Side, Height = Side, CornerRadius = new CornerRadius(14), HorizontalAlignment = HorizontalAlignment.Center, RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative),
+            Child = Shade.Under(cover, 14, (14, 4, Colors.Black.Fade(0.2)), (44, 14, glow.Fade(0.6))),
         };
         Control? link = null;
         if (!string.IsNullOrEmpty(artist))
@@ -272,7 +272,6 @@ public sealed class ArtistPage(Artist artist) : Page
         var name = new TextBlock
         {
             Text = _artist.Name, FontSize = 46, LineHeight = 56, FontWeight = FontWeight.Bold, Foreground = Look.Label, TextWrapping = TextWrapping.Wrap, MaxLines = 2, LetterSpacing = Ui.Tracking(46),
-            Effect = new DropShadowEffect { BlurRadius = 22, OffsetX = 0, OffsetY = 0, Color = Look.IsDark ? Colors.Black : Colors.White, Opacity = 0.45 },
         };
         var words = Ui.Column(8, name, string.IsNullOrEmpty(_artist.Subtitle) ? null
             : Ui.Row(6, Parts.ServiceMark(_artist.Provider), Ui.Text(_artist.Subtitle, Style.Subheadline, Look.Secondary, FontWeight.SemiBold))).Pad(Ui.Gutter, 0, Ui.Gutter, 4).Bottom();

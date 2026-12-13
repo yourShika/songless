@@ -43,8 +43,10 @@ internal sealed class SyncedLyrics : Panel
         _scroll.ScrollChanged += (_, _) =>
         {
             if (_follow.IsRunning || !_touched) return;
-            if (_handUntil == 0) foreach (var row in _rows) row.Blurred(0);
+            var started = _handUntil == 0;
             _handUntil = Environment.TickCount64 + 4000;
+            // All lines alike while the listener looks around.
+            if (started) _at = -2;
             Run();
         };
         _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Input, (_, _) => { Follow(false); Run(); });

@@ -307,8 +307,8 @@ public sealed partial class Ask : Panel, IOverlay
         column.Margin = new Thickness(22);
         _card = new Border
         {
-            Background = Look.Sheet, CornerRadius = new CornerRadius(32), Child = column, MaxWidth = 340, Margin = new Thickness(28, 0),
-            VerticalAlignment = VerticalAlignment.Center, BoxShadow = new BoxShadows(new BoxShadow { Blur = 40, OffsetY = 10, Color = Color.FromArgb(0x60, 0, 0, 0) }),
+            Background = Look.Sheet, CornerRadius = new CornerRadius(32), Child = Shade.Under(column, 32, (40, 10, Color.FromArgb(0x60, 0, 0, 0))), MaxWidth = 340, Margin = new Thickness(28, 0),
+            VerticalAlignment = VerticalAlignment.Center,
         };
         _motion = new Motion(this, v =>
         {

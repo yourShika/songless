@@ -558,4 +558,5 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.00.01** · 2026-12-13 · Fix: Much smoother: glass, blur and shadows cost a phone's graphics a fraction of what they did, pages open without a stutter, and Reduce Transparency is new under Appearance
 - **1.00.00** · 2026-12-13 · Major: The first version: the iPhone app's screens on Android, with playback, lyrics, queue, library and updates from GitHub

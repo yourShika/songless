@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using OpenMusic.Core;
+using SkiaSharp;
 
 namespace Songless.Mobile.Views;
 
@@ -73,31 +74,52 @@ public sealed class SongGlow : Backdrop
         _motion.Ease(1, 0.8);
     }
 
+    private readonly Dictionary<(ArtworkPalette?, bool, int), SKImage?> _painted = [];
+
     public override void Render(DrawingContext context)
     {
-        if (_brand)
-            Down(context, new Rect(0, 0, Bounds.Width, 560), (Look.Glow.Fade(0.55), 0), (Look.Deep.Fade(Look.IsDark ? 0.35 : 0.06), 0.5), (Look.Deep.Fade(0), 1));
-        if (_before is { } old && _blend < 1) Draw(context, old, 1 - _blend);
-        if (_palette is { } now) Draw(context, now, _blend);
+        if (_brand) Painted.Draw(context, Field(null), 1);
+        if (_before is { } old && _blend < 1) Painted.Draw(context, Field(old), 1 - _blend);
+        if (_palette is { } now) Painted.Draw(context, Field(now), _blend);
     }
 
-    private void Draw(DrawingContext context, ArtworkPalette p, double strength)
+    /// <summary>The brand's light, or a cover's: painted once, then only faded.</summary>
+    private SKImage? Field(ArtworkPalette? p)
     {
-        var box = new Rect(0, 0, Bounds.Width, 520);
-        var dark = Look.IsDark;
-        var mask = new LinearGradientBrush
+        var key = (p, Look.IsDark, (int)Bounds.Width);
+        if (_painted.TryGetValue(key, out var known)) return known;
+        if (_painted.Count > 6) _painted.Clear();
+        var size = new Size(Bounds.Width, p is null ? 560 : 520);
+        return _painted[key] = Painted.Make(size, canvas =>
         {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new(Colors.Black, 0), new(Colors.Black.Fade(0.6), 0.45), new(Colors.Transparent, 1) },
-        };
-        using (context.PushOpacity(0.9 * _fade * strength * (dark ? 1 : 0.5)))
-        using (context.PushOpacityMask(mask, box))
-        {
-            Glow(context, box, new Point(0, 0), 460, p.Colors[0].Mix(Colors.Black, dark ? 0.2 : 0));
-            Glow(context, box, new Point(box.Width, 0), 400, p.Colors[2].Mix(Colors.Black, dark ? 0.3 : 0));
-            Glow(context, box, new Point(box.Width / 2, 182), 300, p.Colors[4].Mix(Colors.Black, dark ? 0.35 : 0).Fade(0.7));
-        }
+            var all = new SKRect(0, 0, (float)size.Width, (float)size.Height);
+            void Run(SKColor[] colors, float[] at, SKBlendMode mode)
+            {
+                using var shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, all.Height), colors, at, SKShaderTileMode.Clamp);
+                using var paint = new SKPaint { Shader = shader, BlendMode = mode };
+                canvas.DrawRect(all, paint);
+            }
+            void Spot(double x, double y, double radius, Color color)
+            {
+                using var shader = SKShader.CreateRadialGradient(new SKPoint((float)x, (float)y), (float)radius, [Of(color), Of(color.Fade(0))], SKShaderTileMode.Clamp);
+                using var paint = new SKPaint { Shader = shader };
+                canvas.DrawRect(all, paint);
+            }
+            if (p is null)
+            {
+                Run([Of(Look.Glow.Fade(0.55)), Of(Look.Deep.Fade(Look.IsDark ? 0.35 : 0.06)), Of(Look.Deep.Fade(0))], [0, 0.5f, 1], SKBlendMode.SrcOver);
+                return;
+            }
+            var dark = Look.IsDark;
+            Spot(0, 0, 460, p.Colors[0].Mix(Colors.Black, dark ? 0.2 : 0));
+            Spot(all.Width, 0, 400, p.Colors[2].Mix(Colors.Black, dark ? 0.3 : 0));
+            Spot(all.Width / 2, 182, 300, p.Colors[4].Mix(Colors.Black, dark ? 0.35 : 0).Fade(0.7));
+            var strong = 0.9 * _fade * (dark ? 1 : 0.5);
+            Run([Of(Colors.Black.Fade(strong)), Of(Colors.Black.Fade(0.6 * strong)), SKColors.Transparent], [0, 0.45f, 1], SKBlendMode.DstIn);
+        });
     }
+
+    private static SKColor Of(Color c) => new(c.R, c.G, c.B, c.A);
 }
 
 /// <summary>An album's or playlist's page in the colors of its cover (PaletteBackground).</summary>

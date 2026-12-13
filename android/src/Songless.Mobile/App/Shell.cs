@@ -39,6 +39,8 @@ public sealed partial class Shell : Panel
         _safe = FixedSafeArea ?? default;
         _bar = new BottomBar(model);
         _player = new NowPlayingView(model);
+        // What nobody sees isn't drawn.
+        _player.CoveringChanged += () => _tabs.Opacity = _bar.Opacity = _player.IsCovering ? 0 : 1;
         Children.Add(_tabs);
         Children.Add(_offline);
         Children.Add(_bar);

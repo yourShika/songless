@@ -28,6 +28,9 @@ public sealed class Glass : Decorator
     public bool HasShadow { get; set; }
     /// <summary>Colors the blur stronger, as iOS does behind glass.</summary>
     public double Saturation { get; set; } = 1.5;
+    /// <summary>The bar's edge this pane lies on: it has already looked at what's beneath.</summary>
+    public EdgeBlur? From { get; set; }
+    private Frost? _own;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -48,14 +51,13 @@ public sealed class Glass : Decorator
         var dark = _always || Look.IsDark;
         var tint = _tint ?? (dark ? Color.FromArgb(0x80, 0x1E, 0x1E, 0x22) : Color.FromArgb(0xA6, 0xFB, 0xFB, 0xFD));
         var radius = Math.Min(_radius, Math.Min(box.Width, box.Height) / 2);
-        if (HasShadow)
-            context.DrawRectangle(Brushes.Transparent, null, new RoundedRect(box, radius),
-                new BoxShadows(new BoxShadow { Blur = 24, OffsetY = 6, Color = Color.FromArgb(dark ? (byte)0x50 : (byte)0x26, 0, 0, 0) }));
-        context.Custom(new Pane(box, (float)radius, (float)Blur, (float)Saturation, tint, dark));
+        if (HasShadow) Shade.Draw(context, box, radius, 24, 6, Color.FromArgb(dark ? (byte)0x50 : (byte)0x26, 0, 0, 0));
+        var shared = From is { IsEffectivelyVisible: true } edge ? edge.Frost : null;
+        context.Custom(new Pane(box, (float)radius, (float)Blur, (float)Saturation, tint, dark, shared ?? (_own ??= new Frost()), shared is null));
         base.Render(context);
     }
 
-    private sealed class Pane(Rect box, float radius, float blur, float saturation, Color tint, bool dark) : ICustomDrawOperation
+    private sealed class Pane(Rect box, float radius, float blur, float saturation, Color tint, bool dark, Frost frost, bool takes) : ICustomDrawOperation
     {
         public Rect Bounds => box;
         public void Dispose() { }
@@ -69,18 +71,27 @@ public sealed class Glass : Decorator
             var canvas = lease.SkCanvas;
             var rect = new SKRect(0, 0, (float)box.Width, (float)box.Height);
             using var shape = new SKRoundRect(rect, radius);
+            var opacity = (float)lease.CurrentOpacity;
+            if (opacity <= 0) return;
+            if (takes && !Frost.IsOff) frost.Take(lease, SKRect.Inflate(rect, blur * 1.5f, blur * 1.5f));
             canvas.Save();
             canvas.ClipRoundRect(shape, SKClipOperation.Intersect, true);
-            using (var filter = Backdrop.Filter(blur, saturation))
+            var solid = true;
+            if (!Frost.IsOff && frost.Soft(blur, out var at) is { } soft)
             {
-                canvas.SaveLayer(new SKCanvasSaveLayerRec { Backdrop = filter, Bounds = rect });
-                using var fill = new SKPaint { Color = new SKColor(tint.R, tint.G, tint.B, tint.A) };
-                canvas.DrawRect(rect, fill);
-                canvas.Restore();
+                using var color = Vivid(saturation);
+                using var under = new SKPaint { ColorFilter = color, Color = SKColors.White.WithAlpha((byte)(255 * opacity)) };
+                var matrix = canvas.TotalMatrix;
+                canvas.SetMatrix(SKMatrix.Identity);
+                canvas.DrawImage(soft, at, new SKSamplingOptions(SKFilterMode.Linear), under);
+                canvas.SetMatrix(matrix);
+                solid = false;
             }
+            using (var fill = new SKPaint { Color = new SKColor(tint.R, tint.G, tint.B, (byte)((solid ? Math.Max(tint.A, (byte)0xF2) : tint.A) * opacity)) })
+                canvas.DrawRect(rect, fill);
             canvas.Restore();
             // The edge: bright where the light falls, at the top left, and again faintly at the bottom right.
-            using var edge = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 0.8f };
+            using var edge = new SKPaint { IsAntialias = true, Color = SKColors.White.WithAlpha((byte)(255 * opacity)), Style = SKPaintStyle.Stroke, StrokeWidth = 0.8f };
             var bright = SKColors.White.WithAlpha(dark ? (byte)0x58 : (byte)0xE0);
             var faint = dark ? SKColors.White.WithAlpha(0x12) : SKColors.Black.WithAlpha(0x0E);
             var low = SKColors.White.WithAlpha(dark ? (byte)0x2C : (byte)0x90);
@@ -90,18 +101,13 @@ public sealed class Glass : Decorator
             canvas.DrawRoundRect(line, Math.Max(0, radius - 0.4f), Math.Max(0, radius - 0.4f), edge);
         }
     }
-}
 
-internal static class Backdrop
-{
-    /// <summary>Blur, then more color.</summary>
-    public static SKImageFilter Filter(float blur, float saturation)
+    /// <summary>More color, as behind iOS's glass.</summary>
+    private static SKColorFilter? Vivid(float s)
     {
-        var soft = SKImageFilter.CreateBlur(blur, blur, SKShaderTileMode.Clamp);
-        if (Math.Abs(saturation - 1) < 0.01) return soft;
-        float s = saturation, r = 0.2126f * (1 - s), g = 0.7152f * (1 - s), b = 0.0722f * (1 - s);
-        using var color = SKColorFilter.CreateColorMatrix([r + s, g, b, 0, 0, r, g + s, b, 0, 0, r, g, b + s, 0, 0, 0, 0, 0, 1, 0]);
-        using (soft) return SKImageFilter.CreateColorFilter(color, soft);
+        if (Math.Abs(s - 1) < 0.01) return null;
+        float r = 0.2126f * (1 - s), g = 0.7152f * (1 - s), b = 0.0722f * (1 - s);
+        return SKColorFilter.CreateColorMatrix([r + s, g, b, 0, 0, r, g + s, b, 0, 0, r, g, b + s, 0, 0, 0, 0, 0, 1, 0]);
     }
 }
 
@@ -111,6 +117,9 @@ public sealed class EdgeBlur : Control
 {
     private double _strength = 1;
 
+    internal Frost Frost { get; } = new();
+    /// <summary>How far beyond the fading edge panes of glass lie that take their blur from here.</summary>
+    public double Reach { get; set; }
     public bool AtBottom { get; init; }
     /// <summary>How much of the page's color lies over the blur at the edge itself.</summary>
     public double Cover { get; init; } = 0.82;
@@ -143,13 +152,13 @@ public sealed class EdgeBlur : Control
 
     public override void Render(DrawingContext context)
     {
-        if (_strength <= 0.004 || Bounds.Width <= 0 || Bounds.Height <= 0) return;
-        context.Custom(new Edge(new Rect(Bounds.Size), AtBottom, (float)_strength, (float)Cover, Color ?? Look.Background.Color));
+        if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        context.Custom(new Edge(new Rect(Bounds.Size), (float)Reach, AtBottom, (float)_strength, (float)Cover, Color ?? Look.Background.Color, Frost));
     }
 
-    private sealed class Edge(Rect box, bool bottom, float strength, float cover, Color color) : ICustomDrawOperation
+    private sealed class Edge(Rect box, float reach, bool bottom, float strength, float cover, Color color, Frost frost) : ICustomDrawOperation
     {
-        public Rect Bounds => box;
+        public Rect Bounds { get; } = new(0, bottom ? -reach : 0, box.Width, box.Height + reach);
         public void Dispose() { }
         public bool HitTest(Point p) => false;
         public bool Equals(ICustomDrawOperation? other) => false;
@@ -159,28 +168,27 @@ public sealed class EdgeBlur : Control
             if (context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is not { } feature) return;
             using var lease = feature.Lease();
             var canvas = lease.SkCanvas;
+            if (!Frost.IsOff) frost.Take(lease, new SKRect(0, (float)Bounds.Y, (float)Bounds.Width, (float)Bounds.Bottom));
+            var shown = strength * (float)lease.CurrentOpacity;
+            if (shown <= 0.004f) return;
             var rect = new SKRect(0, 0, (float)box.Width, (float)box.Height);
-            canvas.Save();
-            canvas.ClipRect(rect);
-            using var filter = Backdrop.Filter(10, 1);
-            canvas.SaveLayer(new SKCanvasSaveLayerRec { Backdrop = filter, Bounds = rect });
             var page = new SKColor(color.R, color.G, color.B);
             var (from, to) = bottom ? (new SKPoint(0, rect.Height), new SKPoint(0, 0)) : (new SKPoint(0, 0), new SKPoint(0, rect.Height));
-            using (var tint = new SKPaint())
+            if (!Frost.IsOff && frost.Soft(10, out var at) is { } soft && canvas.TotalMatrix.TryInvert(out var back))
             {
-                using var fade = SKShader.CreateLinearGradient(from, to, [page.WithAlpha((byte)(255 * cover)), page.WithAlpha((byte)(255 * cover * 0.7)), page.WithAlpha(0)], [0, 0.55f, 1], SKShaderTileMode.Clamp);
-                tint.Shader = fade;
-                canvas.DrawRect(rect, tint);
-            }
-            using (var mask = new SKPaint { BlendMode = SKBlendMode.DstIn })
-            {
-                var full = SKColors.Black.WithAlpha((byte)(255 * strength));
+                // The blur fades out with the gradient; both in one go, so no layer is needed.
+                var place = SKMatrix.CreateScaleTranslation(at.Width / soft.Width, at.Height / soft.Height, at.Left, at.Top).PostConcat(back);
+                using var picture = soft.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, new SKSamplingOptions(SKFilterMode.Linear), place);
+                var full = SKColors.Black.WithAlpha((byte)(255 * shown));
                 using var fade = SKShader.CreateLinearGradient(from, to, [full, full, SKColors.Transparent], [0, 0.6f, 1], SKShaderTileMode.Clamp);
-                mask.Shader = fade;
-                canvas.DrawRect(rect, mask);
+                using var both = SKShader.CreateCompose(fade, picture, SKBlendMode.SrcIn);
+                using var under = new SKPaint { Shader = both };
+                canvas.DrawRect(rect, under);
             }
-            canvas.Restore();
-            canvas.Restore();
+            using var run = SKShader.CreateLinearGradient(from, to,
+                [page.WithAlpha((byte)(255 * cover * shown)), page.WithAlpha((byte)(255 * cover * 0.7f * shown)), page.WithAlpha(0)], [0, 0.55f, 1], SKShaderTileMode.Clamp);
+            using var tint = new SKPaint { Shader = run };
+            canvas.DrawRect(rect, tint);
         }
     }
 }

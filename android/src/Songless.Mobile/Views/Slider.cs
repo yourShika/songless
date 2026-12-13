@@ -92,7 +92,8 @@ public sealed class Slider : Control
         context.DrawRectangle(Look.Fill, null, new RoundedRect(Along(0, length + KnobLength, 6), 3));
         context.DrawRectangle(ink, null, new RoundedRect(Along(origin, at, 6), 3));
         var grown = 1 + 0.08 * _press.Value;
-        context.DrawRectangle(Brushes.White, null, new RoundedRect(Along(at - KnobLength / 2 * grown, at + KnobLength / 2 * grown, KnobWidth * grown), KnobWidth * grown / 2),
-            new BoxShadows(new BoxShadow { Blur = 6, OffsetY = 2, Color = Color.FromArgb(0x38, 0, 0, 0) }));
+        var knob = Along(at - KnobLength / 2 * grown, at + KnobLength / 2 * grown, KnobWidth * grown);
+        Shade.Draw(context, knob, KnobWidth * grown / 2, 6, 2, Color.FromArgb(0x38, 0, 0, 0));
+        context.DrawRectangle(Brushes.White, null, new RoundedRect(knob, KnobWidth * grown / 2));
     }
 }

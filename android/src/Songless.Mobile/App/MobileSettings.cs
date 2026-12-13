@@ -12,6 +12,8 @@ public sealed partial class MobileSettings
     public string Theme { get; set; } = "system";
     /// <summary>The iPhone's accent names: "songless", "song", a color name.</summary>
     public string Accent { get; set; } = "songless";
+    /// <summary>Plain bars instead of glass.</summary>
+    public bool ReduceTransparency { get; set; }
     public bool Autoplay { get; set; } = true;
     public bool Normalize { get; set; } = true;
     public double Crossfade { get; set; }

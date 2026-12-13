@@ -82,7 +82,8 @@ public sealed class SpanSlider : Control
         var (here, from) = (At(_value), Origin <= _least ? 0 : At(Origin));
         context.DrawRectangle(Ink is null ? Look.FillStrong : Look.White(0.24), null, new RoundedRect(new Rect(0, y - 2, Bounds.Width, 4), 2));
         context.DrawRectangle(Ink ?? Look.Accent, null, new RoundedRect(new Rect(Math.Min(here, from), y - 2, Math.Abs(here - from), 4), 2));
-        context.DrawRectangle(Brushes.White, null, new RoundedRect(new Rect(here - Knob / 2, y - Knob / 2, Knob, Knob), Knob / 2),
-            new BoxShadows(new BoxShadow { Blur = 8, OffsetY = 2, Color = Colors.Black.Fade(0.3) }));
+        var knob = new Rect(here - Knob / 2, y - Knob / 2, Knob, Knob);
+        Shade.Draw(context, knob, Knob / 2, 8, 2, Colors.Black.Fade(0.3));
+        context.DrawRectangle(Brushes.White, null, new RoundedRect(knob, Knob / 2));
     }
 }

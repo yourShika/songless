@@ -53,6 +53,9 @@ public sealed partial class NowPlayingView : Panel
     }
 
     public bool IsShown { get; private set; }
+    /// <summary>Nothing of the pages behind is to be seen.</summary>
+    public bool IsCovering { get; private set; }
+    public event Action? CoveringChanged;
     public PlayerMode Mode => _mode;
 
     /// <summary>Out of the mini player, or back into it.</summary>
@@ -116,6 +119,9 @@ public sealed partial class NowPlayingView : Panel
         _sheet.RenderTransform = new TranslateTransform(0, (1 - v) * tall);
         var round = v >= 0.999 ? 0 : 38 * Math.Min(1, (1 - v) * 12);
         _sheet.CornerRadius = new CornerRadius(round, round, 0, 0);
+        if (v >= 0.999 == IsCovering) return;
+        IsCovering = !IsCovering;
+        CoveringChanged?.Invoke();
     }
 
     protected override Size ArrangeOverride(Size final)
@@ -400,7 +406,7 @@ public sealed partial class NowPlayingView : Panel
         var disc = new Press
         {
             Shrink = 0.9, Dim = 1, Width = 78, Height = 78, OnTap = () => { Haptics.Impact(); _player.TogglePlayPause(); },
-            Child = Ui.Layers(new Border { Width = 70, Height = 70, CornerRadius = new CornerRadius(35), Background = Brushes.White, Child = play.Center(), BoxShadow = new BoxShadows(new BoxShadow { Blur = 18, OffsetY = 6, Color = Colors.Black.Fade(0.25) }) }.Center(), ring),
+            Child = Ui.Layers(new Border { Width = 70, Height = 70, CornerRadius = new CornerRadius(35), Background = Brushes.White, Child = Shade.Under(play.Center(), 35, (18, 6, Colors.Black.Fade(0.25))) }.Center(), ring),
         }.Named(L.T("Play"));
         disc.OnPlayer(() =>
         {
@@ -460,7 +466,7 @@ public sealed class BigArtwork : Panel
     {
         _player = player;
         Background = Brushes.Transparent;
-        _frame = new Border { Child = _now, CornerRadius = new CornerRadius(14), BoxShadow = new BoxShadows(new BoxShadow { Blur = 50, OffsetY = 18, Color = Colors.Black.Fade(0.42) }) };
+        _frame = new Border { Child = Shade.Under(_now, 14, (50, 18, Colors.Black.Fade(0.42))), CornerRadius = new CornerRadius(14) };
         _slide = new Motion(this, _ => Place());
         _size = new Motion(this, _ => Place());
         _size.Set(1);

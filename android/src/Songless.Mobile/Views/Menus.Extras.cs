@@ -23,7 +23,7 @@ public static partial class Menus
     public static IReadOnlyList<MenuLine> ForMatch(Track track)
     {
         var item = MediaItem.Of(track);
-        List<MenuLine> lines = [AddTo(item), new(L.T("Play Next"), "text.line.first.and.arrowtriangle.forward", () => Model.PlayNext(item))];
+        List<MenuLine> lines = [.. AddTo(item), new(L.T("Play Next"), "text.line.first.and.arrowtriangle.forward", () => Model.PlayNext(item))];
         if (Model.CanLike(track))
         {
             var liked = Model.IsLiked(track);

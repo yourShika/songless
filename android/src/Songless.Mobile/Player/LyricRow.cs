@@ -33,7 +33,7 @@ internal sealed class LyricRow : Press
     private readonly ScaleTransform _size;
     private readonly TranslateTransform _lift = new();
     private (double Opacity, double Size, double Glow) _from, _to;
-    private double _blur, _glow;
+    private double _far = 1, _glow;
     private int _where = 1;
 
     /// <param name="below">The line in the listener's language.</param>
@@ -78,14 +78,16 @@ internal sealed class LyricRow : Press
     };
 
     private (double Opacity, double Size, double Glow) LookOf(int where) => where == 0 ? (1, 1, 1)
-        : ((where < 0 ? 0.5 : 0.56) * (_style == "focus" ? 0.9 : 1), Motion.Reduced ? 1 : _style == "focus" ? 0.86 : 0.95, 0);
+        : ((where < 0 ? 0.5 : 0.56) * (_style == "focus" ? 0.9 : 1) * _far, Motion.Reduced ? 1 : _style == "focus" ? 0.86 : 0.95, 0);
 
     /// <param name="where">-1 sung, 0 now, 1 to come.</param>
     /// <param name="distance">Lines away from the sung one; 0 while the listener looks around.</param>
     public void Show(int where, int distance, bool atOnce)
     {
-        Blurred(where == 0 || distance == 0 ? 0 : _style == "focus" ? Math.Min(6, 1.2 + (distance - 1) * 1.4) : distance == 1 ? 0 : Math.Min(2.4, (distance - 1) * 0.8));
-        if (where == _where && !atOnce) return;
+        // Lines further off are fainter. The iPhone blurs them; a blur for each line takes phones' graphics too long.
+        var far = where == 0 || distance == 0 ? 1 : _style == "focus" ? Math.Max(0.35, 0.75 - (distance - 1) * 0.15) : Math.Max(0.55, 1 - (distance - 1) * 0.15);
+        if (where == _where && Math.Abs(far - _far) < 0.01 && !atOnce) return;
+        _far = far;
         var before = _where;
         _where = where;
         (_from, _to) = ((_body.Opacity, _size.ScaleX, _glow), LookOf(where));
@@ -104,20 +106,12 @@ internal sealed class LyricRow : Press
         if (where == 0) { _wave.Set(0); _wave.Even(Risen, Risen); }
     }
 
-    public void Blurred(double radius)
-    {
-        if (Motion.Reduced) radius = 0;
-        if (Math.Abs(radius - _blur) < 0.01) return;
-        _blur = radius;
-        if (_glow <= 0) _body.Effect = radius <= 0 ? null : new ImmutableBlurEffect(radius * 2);
-    }
-
     /// <summary>A close light and a wide one in the song's color.</summary>
     private void Glow(double strength)
     {
         _glow = strength;
         _words.Effect = strength <= 0.01 ? null : new ImmutableDropShadowEffect(0, 0, 10, _accent, 0.95 * strength);
-        _body.Effect = strength > 0.01 ? new ImmutableDropShadowEffect(0, 0, 32, _accent, 0.7 * strength) : _blur <= 0 ? null : new ImmutableBlurEffect(_blur * 2);
+        _body.Effect = strength > 0.01 ? new ImmutableDropShadowEffect(0, 0, 32, _accent, 0.7 * strength) : null;
     }
 
     /// <summary>Smaller on the way down, a little larger on the way up.</summary>

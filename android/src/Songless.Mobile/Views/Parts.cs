@@ -208,8 +208,7 @@ public static partial class Parts
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
             GradientStops = { new(color.Mix(Colors.White, 0.15), 0), new(color.Mix(Colors.Black, 0.25), 1) },
         },
-        BoxShadow = new BoxShadows(new BoxShadow { Blur = 10, OffsetY = 2, Color = color.Fade(0.35) }),
-        Child = Ui.Icon(symbol, size * 0.52, Brushes.White).Center(),
+        Child = Shade.Under(Ui.Icon(symbol, size * 0.52, Brushes.White).Center(), size * 0.26, (10, 2, color.Fade(0.35))),
     };
 
     /// <summary>An empty, offline or error page (TileUnavailableView).</summary>

@@ -49,7 +49,7 @@ public sealed class DragList : Panel
         _ghost = new Border
         {
             Background = Look.IsDark ? Look.Solid(Color.Parse("#E62C2C2E")) : Look.Card, CornerRadius = new CornerRadius(14), Height = _extent, IsHitTestVisible = false,
-            BoxShadow = new BoxShadows(new BoxShadow { Blur = 22, OffsetY = 6, Color = Color.FromArgb(0x50, 0, 0, 0) }), Child = Ui.Row(0, _make(at).Grow(), Handle()),
+            Child = Shade.Under(Ui.Row(0, _make(at).Grow(), Handle()), 14, (22, 6, Color.FromArgb(0x50, 0, 0, 0))),
         }.Top();
         Children.Add(_ghost);
         if (_slots.TryGetValue(at, out var slot)) slot.Opacity = 0;

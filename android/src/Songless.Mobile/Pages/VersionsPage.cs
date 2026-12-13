@@ -4,11 +4,6 @@ using OpenMusic.Core.Support;
 
 namespace Songless.Mobile.Pages;
 
-public sealed partial class MixPage
-{
-    public Guid Id => id;
-}
-
 /// <summary>Other Versions: a song's remixes, live and acoustic takes, sped up and slowed ones, instrumentals and covers from
 /// every service, in groups. One search per service when the page opens, another one per service for each kind picked under
 /// Look for More. Opened from a song in a Songless playlist, a version can take its place there (VersionsPage.swift).</summary>

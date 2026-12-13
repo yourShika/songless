@@ -88,16 +88,16 @@ public sealed partial class BottomBar
             Shrink = 0.98, Dim = 1, OnTap = () => _model.ShowSheet(Pages.SettingsSheet.Devices()),
             Child = new Border
             {
-                Background = Look.Accent, CornerRadius = new CornerRadius(Banner / 2), BoxShadow = new BoxShadows(new BoxShadow { Blur = 16, OffsetY = 5, Color = Colors.Black.Fade(0.2) }),
-                Child = Ui.Row(9, Ui.Icon(Pages.SettingsSheet.DeviceSymbol(remote.Device.Kind), 18, Look.OnAccent), Ui.Text(L.F("Playing on %@", remote.Device.Name), Style.Footnote, Look.OnAccent, FontWeight.SemiBold).Grow(),
-                    Here(busy, Look.Solid(Look.OnAccent.Color.Fade(0.2)), Look.OnAccent, () => { if (hub.DeviceId is { } me) _ = hub.PlayOnAsync(me); })).Pad(15, 0, 6, 0),
+                Background = Look.Accent, CornerRadius = new CornerRadius(Banner / 2),
+                Child = Shade.Under(Ui.Row(9, Ui.Icon(Pages.SettingsSheet.DeviceSymbol(remote.Device.Kind), 18, Look.OnAccent), Ui.Text(L.F("Playing on %@", remote.Device.Name), Style.Footnote, Look.OnAccent, FontWeight.SemiBold).Grow(),
+                    Here(busy, Look.Solid(Look.OnAccent.Color.Fade(0.2)), Look.OnAccent, () => { if (hub.DeviceId is { } me) _ = hub.PlayOnAsync(me); })).Pad(15, 0, 6, 0), Banner / 2, (16, 5, Colors.Black.Fade(0.2))),
             },
         }.Named(L.F("Playing on %@", remote.Device.Name));
     }
 
     private Control Offered(RemotePlayback offer, bool busy) => new Glass
     {
-        CornerRadius = Banner / 2, HasShadow = true,
+        From = _edge, CornerRadius = Banner / 2, HasShadow = true,
         Child = Ui.Row(9, Ui.Icon(Pages.SettingsSheet.DeviceSymbol(offer.Device.Kind), 18),
             Ui.Column(0, Ui.Text(L.F("Continue from %@", offer.Device.Name), Style.Subheadline, weight: FontWeight.SemiBold), Ui.Text(HubTracks.DisplayTitle(offer.Track), Style.Caption, Look.Secondary)).Grow(),
             Here(busy, Look.Accent, Look.OnAccent, () => _model.Hub.Take(offer)),

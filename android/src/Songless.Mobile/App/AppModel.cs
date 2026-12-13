@@ -49,6 +49,7 @@ public sealed partial class AppModel
         var platform = Platform.Current;
         var data = dataDirectory ?? platform.DataDirectory;
         Settings = MobileSettings.Load(demo ? null : Path.Combine(data, "settings.json"));
+        Frost.IsOff = Settings.ReduceTransparency;
         L.Apply(Settings.Language);
         TitleNoise.Enabled = Settings.CleanTitles;
         var streams = Streams;

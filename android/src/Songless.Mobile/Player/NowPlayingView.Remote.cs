@@ -135,7 +135,7 @@ public sealed partial class NowPlayingView
     private Control RemoteArtwork()
     {
         var art = new ArtworkView(null) { CornerRadius = 14, HasBorder = true };
-        var frame = new Border { Child = art, CornerRadius = new CornerRadius(14), BoxShadow = new BoxShadows(new BoxShadow { Blur = 50, OffsetY = 18, Color = Colors.Black.Fade(0.42) }), RenderTransformOrigin = RelativePoint.Center };
+        var frame = new Border { Child = Shade.Under(art, 14, (50, 18, Colors.Black.Fade(0.42))), CornerRadius = new CornerRadius(14), RenderTransformOrigin = RelativePoint.Center };
         var size = new Motion(frame, v => frame.RenderTransform = new ScaleTransform(v, v));
         size.Set(1);
         var square = new Square { Child = frame, Background = Brushes.Transparent };
@@ -301,7 +301,7 @@ public sealed partial class NowPlayingView
         var disc = new Press
         {
             Shrink = 0.9, Dim = 1, Width = 78, Height = 78, OnTap = () => { Haptics.Impact(); Hub.Send(Hub.Remote?.State.IsPlaying == true ? H.CommandKinds.Pause : H.CommandKinds.Play); },
-            Child = new Border { Width = 70, Height = 70, CornerRadius = new CornerRadius(35), Background = Brushes.White, Child = play.Center(), BoxShadow = new BoxShadows(new BoxShadow { Blur = 18, OffsetY = 6, Color = Colors.Black.Fade(0.25) }) }.Center(),
+            Child = new Border { Width = 70, Height = 70, CornerRadius = new CornerRadius(35), Background = Brushes.White, Child = Shade.Under(play.Center(), 35, (18, 6, Colors.Black.Fade(0.25))) }.Center(),
         }.Named(L.T("Play"));
         var shuffle = Toggle("shuffle", L.T("Shuffle"), () => Hub.Send(new H.HubCommand { Kind = H.CommandKinds.SetShuffle, Shuffle = Hub.Remote?.State.Shuffle != true }));
         var repeat = Toggle("repeat", L.T("Repeat"), () => Hub.Send(new H.HubCommand { Kind = H.CommandKinds.SetRepeat, Repeat = Hub.Remote?.State.Repeat switch { "all" => "one", "one" => "off", _ => "all" } }));

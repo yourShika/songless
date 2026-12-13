@@ -211,6 +211,13 @@ public sealed partial class SettingsSheet : Panel, IPages
             Keep();
             Shell.Current.FollowSystemLook();
         }))]);
+        Section(into, null, L.T("Bars and menus become plain instead of glass. Saves energy, and helps if scrolling stutters."),
+            Switch(L.T("Reduce Transparency"), s.ReduceTransparency, on =>
+            {
+                s.ReduceTransparency = Frost.IsOff = on;
+                Keep();
+                Look.Refresh();
+            }));
     }
 
     private static readonly (string Name, string Hex)[] Presets =
