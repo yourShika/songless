@@ -1,32 +1,39 @@
 {
  "title": "Songless: YouTube Music, Spotify i SoundCloud w jednym odtwarzaczu",
- "description": "Songless to darmowy, otwarty odtwarzacz na iPhone'a i Windows. Gra YouTube Music, Spotify i SoundCloud obok siebie. Bez konta, bez śledzenia.",
+ "description": "Songless to darmowy, otwarty odtwarzacz na iPhone'a, Windows i Androida. Gra YouTube Music, Spotify i SoundCloud obok siebie. Bez konta, bez śledzenia.",
  "skip": "Przejdź do treści",
  "nav": {"features": "Funkcje", "install": "Instalacja", "updates": "Nowości", "get": "Pobierz"},
  "hero": {
   "h": "Cała twoja muzyka. Jeden odtwarzacz.",
-  "p": "Songless gra YouTube Music, Spotify i SoundCloud obok siebie, na iPhonie i w Windows. Za darmo i z otwartym kodem.",
-  "ios": "Pobierz na iPhone'a", "win": "Pobierz na Windows",
-  "alt": "Songless dla Windows, strona główna", "phone": "Songless na iPhonie: teraz odtwarzane"
+  "p": "Songless gra YouTube Music, Spotify i SoundCloud obok siebie, na iPhonie, w Windows i na Androidzie. Za darmo i z otwartym kodem.",
+  "ios": "Pobierz na iPhone'a", "win": "Pobierz na Windows", "android": "Pobierz na Androida", "get": "Pobierz Songless", "how": "Jak zainstalować",
+  "alt": "Songless dla Windows, strona główna", "phone": "Songless na iPhonie: teraz odtwarzane", "droid": "Songless na Androidzie: teraz odtwarzane"
  },
  "say": "Twoje ulubione utwory są w trzech serwisach. Twojej playliście to nie przeszkadza. Songless łączy je razem, znajduje utwór gdzie indziej, gdy jeden serwis go nie odtworzy, i pamięta wszystko, czego słuchasz.",
  "mix": {
   "h": "Jedna playlista. Trzy serwisy.",
   "p": "Utwór ze Spotify obok remiksu z SoundCloud i wersji na żywo z YouTube. Dodaj okładkę, ułóż kolejność, słuchaj offline. Istniejące playlisty przekonwertujesz albo połączysz na stałe z oryginałem.",
-  "alt": "Playlista Songless z utworami z trzech serwisów"
+  "alt": "Playlista Songless z utworami z trzech serwisów", "small": "Ta sama playlista na Androidzie"
  },
  "look": {
   "h": "Do słuchania. I do patrzenia.",
   "full": ["Pełny ekran", "Tekst w rytm utworu, obok okładka, a w tle pętla z teledysku. Jeśli chcesz, także karaoke.", "Pełny ekran z tekstem utworu"],
   "flow": ["Flow", "Utwory przechodzą jeden w drugi jak w secie DJ-a: w takt, z filtrem albo echem. Przejście możesz też narysować samodzielnie."],
   "discover": ["Losowo i odkrywaj", "Dodaje do playlisty nowe utwory, które do niej pasują. Co ci się nie podoba, już nie wróci."],
-  "eq": ["Korektor, tempo i tonacja", "Dziesięć pasm z ustawieniami. Zwolnij utwór, przyspiesz go albo na stałe wytnij intro."],
+  "eq": ["Korektor, tempo i tonacja", "Dziesięć pasm z ustawieniami. Zwolnij utwór, przyspiesz go albo na stałe wytnij intro.", ["Płasko", "Wzmocnienie basów", "Wzmocnienie wokalu", "Elektroniczna"]],
   "stats": ["Statystyki i podsumowanie", "Twój tydzień, miesiąc i rok w muzyce, liczone ze wszystkich serwisów.", "Strona statystyk z podsumowaniem roku"]
  },
  "devices": {
   "h": "Zacznij na PC. Słuchaj dalej na iPhonie.",
   "p": "Zobacz, co gra na drugim urządzeniu, steruj nim i zabierz utwór co do sekundy. Playlisty, statystyki i przejścia są takie same na obu. Wszystko działa przez mały hub na twoim własnym komputerze, a nie przez chmurę.",
-  "alt": "Biblioteka w Windows"
+  "alt": "Teraz odtwarzane w Windows",
+  "first": "Gra na PC", "then": "Gra na iPhonie, co do sekundy"
+ },
+ "android": {
+  "h": "Nowość: Android.",
+  "p": "Teksty w rytm utworu, kolejka, wyszukiwarka i twoja biblioteka: odtwarzacz znany z iPhone'a, na telefony z Androidem 9 lub nowszym. Z płynnym przejściem, wyłącznikiem czasowym i sterowaniem na ekranie blokady.",
+  "yet": "To pierwsza wersja. Nie ma w niej jeszcze pobierania, huba i korektora.",
+  "home": "Strona główna na Androidzie", "queue": "Kolejka na Androidzie"
  },
  "more": {
   "h": "A to jeszcze nie wszystko.", "back": "Pokaż poprzednie", "on": "Pokaż więcej",
@@ -46,7 +53,7 @@
   "facts": [
    ["Bez konta u nas", "Nie istnieje. Zaloguj się do serwisów, z których korzystasz, albo nie: YouTube Music i SoundCloud działają też bez logowania."],
    ["Bez śledzenia", "Songless nikomu nie wysyła danych o użyciu. Ta strona też nie zapisuje ciasteczek."],
-   ["Twoje dane zostają u ciebie", "Playlisty, historia i statystyki są na twoich urządzeniach. Kopia zapasowa to jeden plik, który czytają obie aplikacje."],
+   ["Twoje dane zostają u ciebie", "Playlisty, historia i statystyki są na twoich urządzeniach. Kopia zapasowa to jeden plik, który czyta iPhone i PC."],
    ["Otwarty kod", "Wszystko jest na GitHubie na licencji MIT. Zajrzyj do środka albo zbuduj aplikację samodzielnie."]
   ]
  },
@@ -54,6 +61,7 @@
   "h": "Pobierz Songless.",
   "ios": ["iPhone", "Dla iOS 26. Instalacja przez SideStore, Sideloadly lub AltStore z własnym Apple ID, wystarczy darmowe.", "Pobierz plik IPA"],
   "win": ["Windows", "Dla Windows 10 (od wersji 2004) i 11, 64-bit. Instaluje się bez uprawnień administratora i sam się aktualizuje.", "Pobierz instalator"],
+  "android": ["Android", "Dla Androida 9 lub nowszego, 64-bit. Instaluje się z pliku i sam proponuje aktualizacje.", "Pobierz plik APK"],
   "how": "Jak zainstalować"
  },
  "faq": {
@@ -67,7 +75,7 @@
   ]
  },
  "install": {
-  "title": "Instalacja Songless", "h": "Instalacja Songless", "p": "Około pięciu minut na iPhonie, minuta w Windows.",
+  "title": "Instalacja Songless", "h": "Instalacja Songless", "p": "Około pięciu minut na iPhonie, minuta w Windows i na Androidzie.",
   "ios": "iPhone z SideStore lub AltStore", "iosp": "Oba dbają o to, by Songless działał, i same pokazują aktualizacje. SideStore potrzebuje komputera tylko raz, do konfiguracji. AltStore Classic wymaga AltServer na komputerze w tej samej sieci Wi-Fi.",
   "iossteps": [
    ["Skonfiguruj SideStore lub AltStore Classic", "Postępuj według instrukcji na sidestore.io lub altstore.io. Potrzebne jest Apple ID, wystarczy darmowe.", ["https://sidestore.io", "Otwórz sidestore.io"], ["https://altstore.io", "Otwórz altstore.io"]],
@@ -82,16 +90,23 @@
    ["Otwórz go", "Windows może napisać, że nie zna wydawcy. Wybierz „Więcej informacji”, a potem „Uruchom mimo to”."],
    ["Gotowe", "Od teraz Songless sam znajduje aktualizacje i instaluje je za twoją zgodą."]
   ],
+  "droid": "Android", "droidp": "Najlepiej otwórz tę stronę od razu na telefonie, wtedy plik trafi tam, gdzie go potrzebujesz.",
+  "droidsteps": [
+   ["Pobierz plik APK", "Jeden plik z GitHuba."],
+   ["Otwórz go", "Android zapyta raz, czy przeglądarka lub menedżer plików może instalować aplikacje. Zezwól i stuknij „Zainstaluj”."],
+   ["Gotowe", "Od teraz Songless sam proponuje aktualizacje."]
+  ],
   "spotify": "Połącz Spotify", "spotifyp": "YouTube Music i SoundCloud działają od razu. Spotify wymaga Premium i własnego Client ID. Instrukcja pokazuje każde kliknięcie (po angielsku).", "spotifylink": "Otwórz instrukcję Spotify",
   "link": "Połącz iPhone'a z PC", "linkp": "Na PC otwórz Ustawienia, Urządzenia i hub, i włącz hub. Pojawi się kod. Zeskanuj go aparatem iPhone'a i potwierdź. Za pierwszym razem oba urządzenia muszą być w tej samej sieci Wi-Fi.",
   "help": "Coś nie działa?", "helpp": "Większość problemów da się rozwiązać w dwie minuty (po angielsku).", "helplink": "Otwórz pomoc",
   "copy": "Kopiuj adres", "done": "Skopiowano", "add": "Dodaj w SideStore", "addalt": "Dodaj w AltStore"
  },
  "updates": {
-  "title": "Nowości w Songless", "h": "Nowości", "p": "Songless jest lepszy prawie co tydzień. Obie aplikacje informują o nowej wersji.",
+  "title": "Nowości w Songless", "h": "Nowości", "p": "Songless jest lepszy prawie co tydzień. Każda aplikacja informuje o nowej wersji.",
   "now": "Aktualne wersje", "list": "Wszystkie zmiany", "listp": "Każda wersja z datą, po angielsku.", "listlink": "Otwórz listę zmian",
-  "how": "Jak przychodzą aktualizacje", "howp": "Na iPhonie nową wersję proponuje SideStore lub AltStore. Songless sam też pokazuje informację i listę zmian. W Windows Songless pobiera nowy instalator w tle i pyta, zanim uruchomi się ponownie. Playlisty, pobrane utwory i ustawienia zostają.",
+  "how": "Jak przychodzą aktualizacje", "howp": "Na iPhonie nową wersję proponuje SideStore lub AltStore. Songless sam też pokazuje informację i listę zmian. W Windows Songless pobiera nowy instalator w tle i pyta, zanim uruchomi się ponownie. Na Androidzie Songless pokazuje nową wersję i instaluje ją, gdy ją stukniesz. Playlisty, pobrane utwory i ustawienia zostają.",
   "news": [
+   ["Po raz pierwszy na Androidzie", "Songless działa teraz na telefonach z Androidem: odtwarzacz, teksty w rytm utworu, kolejka, wyszukiwarka, biblioteka, własne playlisty, historia i statystyki. Nie ma jeszcze pobierania, huba i korektora."],
    ["Utwory i playlisty", "Inteligentne playlisty z regułami, foldery, połączone playlisty, poprzednie kolejki, znaleziska, Twój miks i radar premier. Wyślij playlistę z przejściami jako plik albo zrób ją ze zrzutu ekranu."],
    ["Dźwięk", "Tempo i tonacja, własny początek i koniec utworu, miękkie przejście dalej, równa głośność utworów w Windows i start bez przerwy."],
    ["Razem", "Pilot pokazuje kolejkę i tekst z drugiego urządzenia. Do tego kolejka na imprezę, wspólne słuchanie na kilku urządzeniach i utwory z PC na iPhone'a przez Wi-Fi."],
