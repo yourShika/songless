@@ -62,6 +62,7 @@ public static partial class Menus
             lines.Add(new(L.T("Copy Link"), "link", () => { Platform.Current.Copy(page.AbsoluteUri); Model.Show(L.T("Link copied"), "link"); }));
             lines.Add(new(L.T("Share…"), "square.and.arrow.up", () => Platform.Current.Share(page.AbsoluteUri, item.DisplayTitle)));
         }
+        lines.AddRange(LinkLines(item));
         if (remove is not null)
         {
             lines.Add(MenuLine.Gap);

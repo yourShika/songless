@@ -39,7 +39,7 @@ public sealed class SonglessApplication(IntPtr handle, JniHandleOwnership owners
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.SmallestScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.UiMode
         | ConfigChanges.Density | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.FontScale | ConfigChanges.Locale | ConfigChanges.LayoutDirection)]
 [IntentFilter([Intent.ActionSend], Categories = [Intent.CategoryDefault], DataMimeType = "text/plain", Label = "Songless")]
-public sealed class MainActivity : AvaloniaMainActivity
+public sealed partial class MainActivity : AvaloniaMainActivity
 {
     public static MainActivity? Current { get; private set; }
 
@@ -83,6 +83,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     /// <summary>A Spotify, YouTube or SoundCloud link shared with Songless: it plays or opens.</summary>
     private static void Take(Intent? intent)
     {
+        if (TakePlaylist(intent)) return;
         if (intent?.Action != Intent.ActionSend || intent.GetStringExtra(Intent.ExtraText) is not { } text) return;
         intent.SetAction(null);
         var word = text.Split([' ', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => w.StartsWith("http", StringComparison.OrdinalIgnoreCase));
