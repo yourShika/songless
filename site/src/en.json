@@ -29,12 +29,12 @@
   "alt": "The library on Windows"
  },
  "more": {
-  "h": "And there is more.",
+  "h": "And there is more.", "back": "Show previous", "on": "Show more",
   "cards": [
-   ["Made for You", "A fresh mix every day from what you love and what you don't know yet, from all three services."],
+   ["Your Mix", "A fresh mix every day from what you love and what you don't know yet, from all three services."],
    ["Smart playlists", "Set rules instead of sorting: top songs of the last 30 days, not heard in a year, 120 to 128 BPM."],
    ["Hey Siri", "Play a playlist, your liked songs or your downloads by voice or from the Shortcuts app."],
-   ["Auto mode", "A big cover and very big buttons for the car. It can open by itself when your car connects."],
+   ["Auto Mode", "A big cover and very big buttons for the car. It can open by itself when your car connects."],
    ["Party", "Guests scan a code and wish for songs. You decide what gets into the queue."],
    ["Release Radar", "New albums and singles by the artists you really listen to."],
    ["Lyrics, translated", "A translation under every line, made on your device."],

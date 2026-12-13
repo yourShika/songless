@@ -99,7 +99,8 @@ def index(t, up, here):
 <div class="window rise">{picture(up, "library", t["devices"]["alt"], "(max-width: 900px) 100vw, 640px")}</div>
 </div></section>
 <section class="next"><div class="wrap"><h2 class="rise">{e(t["more"]["h"])}</h2></div>
-<div class="row" tabindex="0" role="region" aria-label="{e(t["more"]["h"])}">{cards}</div></section>
+<div class="row" tabindex="0" role="region" aria-label="{e(t["more"]["h"])}">{cards}</div>
+<div class="wrap arrows" hidden><button type="button" class="back" aria-label="{e(t["more"]["back"])}"></button><button type="button" aria-label="{e(t["more"]["on"])}"></button></div></section>
 <section class="next"><div class="wrap"><h2 class="rise">{e(t["private"]["h"])}</h2><div class="facts">{facts}</div></div></section>
 <section id="get" class="next"><div class="wrap"><h2 class="rise">{e(t["get"]["h"])}</h2>{downloads(t)}
 <p class="lead"><a href="{here}install/">{e(t["get"]["how"])}</a></p></div></section>

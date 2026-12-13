@@ -29,7 +29,7 @@
   "alt": "Biblioteka w Windows"
  },
  "more": {
-  "h": "A to jeszcze nie wszystko.",
+  "h": "A to jeszcze nie wszystko.", "back": "Pokaż poprzednie", "on": "Pokaż więcej",
   "cards": [
    ["Twój miks", "Codziennie nowa mieszanka tego, co lubisz, i tego, czego jeszcze nie znasz. Ze wszystkich trzech serwisów."],
    ["Inteligentne playlisty", "Reguły zamiast układania: najczęściej grane z 30 dni, dawno niesłuchane, od 120 do 128 BPM."],

@@ -29,7 +29,7 @@
   "alt": "Die Mediathek unter Windows"
  },
  "more": {
-  "h": "Und da ist noch mehr.",
+  "h": "Und da ist noch mehr.", "back": "Vorherige anzeigen", "on": "Weitere anzeigen",
   "cards": [
    ["Dein Mix", "Jeden Tag eine neue Mischung aus dem, was du liebst, und dem, was du noch nicht kennst. Aus allen drei Diensten."],
    ["Schlaue Playlists", "Regeln statt Sortieren: die Top-Songs der letzten 30 Tage, lange nicht gehört, 120 bis 128 BPM."],
