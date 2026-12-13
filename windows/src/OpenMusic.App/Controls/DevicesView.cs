@@ -16,6 +16,7 @@ namespace OpenMusic.App.Controls;
 /// </summary>
 public sealed partial class DevicesView : UserControl
 {
+    private readonly StackPanel _top = new() { Spacing = 8 };
     private readonly StackPanel _list = new() { Spacing = 8 };
     private readonly DispatcherQueueTimer _tick;
     private string _shape = "";
@@ -23,13 +24,18 @@ public sealed partial class DevicesView : UserControl
 
     public DevicesView()
     {
-        Content = _list;
+        // The output card stays put: the list under it is built anew while music plays, which would close its drop-down.
+        var all = new StackPanel { Spacing = 8 };
+        all.Children.Add(_top);
+        all.Children.Add(_list);
+        Content = all;
         _tick = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _tick.Interval = TimeSpan.FromSeconds(1);
         _tick.Tick += (_, _) => Tick();
         Loaded += (_, _) =>
         {
             App.Services.Hub.Changed += Hub_Changed;
+            BuildTop();
             Rebuild(force: true);
             _tick.Start();
         };
@@ -59,6 +65,29 @@ public sealed partial class DevicesView : UserControl
 
     private readonly Dictionary<string, TextBlock> _hubPositions = [];
 
+    /// <summary>The flyout's title, and which speakers or headphones this PC plays on (also without a hub).</summary>
+    private void BuildTop()
+    {
+        _top.Children.Clear();
+        var box = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(box, "DevicesOutput");
+        AutomationProperties.SetName(box, Strings.T("Output Device"));
+        _ = OutputDevices.FillAsync(box);
+        if (!_compact)
+        {
+            box.MinWidth = 200;
+            box.MaxWidth = 320;
+            _top.Children.Add(Pages.SettingsPage.Card("\uE7F5", Strings.T("Output Device"), Strings.T("The speakers or headphones Songless plays on. Windows Default follows the sound settings."), box));
+            return;
+        }
+        _top.Children.Add(new TextBlock { Text = Strings.T("Devices"), Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"], Margin = new Thickness(0, 0, 0, 4) });
+        var card = DeviceCard("\uE7F5", Strings.T("Output Device"), Strings.T("This PC"), null, []);
+        var text = (StackPanel)((Grid)card.Child).Children[1];
+        box.Margin = new Thickness(0, 8, 0, 0);
+        text.Children.Add(box);
+        _top.Children.Add(card);
+    }
+
     /// <summary>Where the device cards go: the flyout's list, or two columns on the (wider) Devices page.</summary>
     private Panel CardPanel()
     {
@@ -87,7 +116,6 @@ public sealed partial class DevicesView : UserControl
         _shape = shape;
         _list.Children.Clear();
         _hubPositions.Clear();
-        if (_compact) _list.Children.Add(new TextBlock { Text = Strings.T("Devices"), Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"], Margin = new Thickness(0, 0, 0, 4) });
         if (!hub.IsPaired && App.Services.Options.DemoSync)
         {
             BuildPreview();

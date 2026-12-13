@@ -160,8 +160,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         get => _outputDeviceId;
         set
         {
+            if (_outputDeviceId == value) return;
             _outputDeviceId = value;
-            foreach (var p in _players) _ = ApplyOutputDevice(p, value);
+            if (value is not null) OutputDevices.Watch();
+            _ = ApplyOutputDeviceAsync();
         }
     }
 
@@ -170,6 +172,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         _resolver = resolver;
         _dispatcher = dispatcher;
         for (var i = 0; i < 2; i++) _players[i] = MakePlayer(i);
+        OutputDevices.Changed += OutputDevicesChanged;
         _ticker = dispatcher.CreateTimer();
         _ticker.Interval = TimeSpan.FromMilliseconds(250);
         _ticker.IsRepeating = true;
@@ -1011,15 +1014,45 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         }
     }
 
-    private static async Task ApplyOutputDevice(MediaPlayer player, string? id)
+    /// <summary>A player changing its output twice in a moment gives up its song (DecodingError), so changes keep apart:
+    /// the first goes through at once, and of those that follow right after (arrow keys through the list) only the last.</summary>
+    private static readonly TimeSpan OutputPause = TimeSpan.FromSeconds(1);
+    private bool _changingOutput, _outputChangedAgain;
+    /// <summary>The device both players are set to, null for Windows' default.</summary>
+    private string? _playsOn;
+
+    /// <summary>The picked one may have gone, or be back.</summary>
+    private void OutputDevicesChanged()
     {
+        if (_outputDeviceId is not null) _ = ApplyOutputDeviceAsync();
+    }
+
+    /// <summary>Puts both players on the picked device, or on Windows' default while that one isn't there.</summary>
+    private async Task ApplyOutputDeviceAsync()
+    {
+        _outputChangedAgain = true;
+        if (_changingOutput) return;
+        _changingOutput = true;
         try
         {
-            player.AudioDevice = id is null ? null : await DeviceInformation.CreateFromIdAsync(id);
+            while (_outputChangedAgain)
+            {
+                _outputChangedAgain = false;
+                var device = await OutputDevices.FindAsync(_outputDeviceId);
+                if (device?.Id == _playsOn) continue;
+                _playsOn = device?.Id;
+                Log.Info($"engine: plays on {(device is not null ? "the picked output" : _outputDeviceId is null ? "Windows' default output" : "Windows' default output, the picked one isn't there")}");
+                foreach (var p in _players) p.AudioDevice = device;
+                await Task.Delay(OutputPause);
+            }
         }
-        catch (Exception)
+        catch (Exception e)
         {
-            player.AudioDevice = null;
+            Log.Error($"engine: output device: {e.GetType().Name}");
+        }
+        finally
+        {
+            _changingOutput = false;
         }
     }
 
@@ -1028,6 +1061,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         _ticker.Stop();
         _fadeTimer.Stop();
         _flowTimer.Stop();
+        OutputDevices.Changed -= OutputDevicesChanged;
         foreach (var p in _players) p.Dispose();
     }
 }

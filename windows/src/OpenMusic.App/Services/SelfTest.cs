@@ -138,6 +138,10 @@ public static class SelfTest
                     await Snapshotter.Save(root, Path.GetFullPath(arg), (int)root.ActualWidth, (int)root.ActualHeight, root.ActualTheme);
                 break;
             case "volume": services.Player.Volume = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "output":
+                // "output 2": the second device in the list (0: Windows' default); "output gone": one that isn't there.
+                OutputDevices.Use(arg == "gone" ? "{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}" : (await OutputDevices.ListAsync())[int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)].Id);
+                break;
             case "search-service": Pages.SearchPage.LastService = ProviderIdExtensions.Parse(arg); break;
             case "queue-search":
                 // "queue-search @soundcloud lofi": adds the first song found to Up Next.

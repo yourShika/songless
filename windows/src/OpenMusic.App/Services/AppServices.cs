@@ -503,12 +503,14 @@ public sealed partial class AppServices
     private void ApplyPlaybackSettings()
     {
         var values = Settings.Values;
+        // The speakers picked in Devices, the volume panel or Settings › Playback (null: Windows' default). Before the
+        // rest: the player hands its own device to the engine along with every other sound setting.
+        if (Player.OutputDeviceId != values.OutputDevice) Player.OutputDeviceId = values.OutputDevice;
+        if (Engine.OutputDeviceId != values.OutputDevice) Engine.OutputDeviceId = values.OutputDevice;
         Player.CrossfadeDuration = Math.Clamp(values.CrossfadeSeconds, 0, PlayerController.MaxCrossfade);
         Player.SoftNext = values.SoftNext;
         var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause, values.SkipSilence);
         if (Engine.Style != style) Engine.Style = style;
-        // The speakers picked in the volume panel or Settings › Playback (null: Windows' default).
-        if (Engine.OutputDeviceId != values.OutputDevice) Engine.OutputDeviceId = values.OutputDevice;
         EqualizerHost.Publish(values.Equalizer);
         // Settings saved (a transition, Flow switched off, ...): plans are made again on every tick anyway; this lets a
         // pair that failed try again and calls off a waiting start when Flow is off.

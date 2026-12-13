@@ -73,7 +73,7 @@ public sealed partial class SettingsPage : Page
     {
         yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = ["Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Global Hotkeys"] };
         yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = ["YouTube Music", "Spotify", "SoundCloud"] };
-        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Spotify Songs", "SoundCloud Previews", "Play On", "When Someone Speaks"] };
+        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Spotify Songs", "SoundCloud Previews", "Output Device", "When Someone Speaks"] };
         yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = ["Crossfade", "Flow", "Curve", "Gapless Albums", "Fade on Play & Pause", "Skip Silence", "Soft Next", "Show Transitions on the Progress Bar"] };
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()) { Also = ["Same Equalizer on All Devices"] }; // win-eq
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = ["Clean Up Song Titles", "Sound Picture"] };
@@ -236,14 +236,14 @@ public sealed partial class SettingsPage : Page
         BuildDucking(values);
     }
 
-    /// <summary>The speakers or headphones Songless plays on (the volume panel has the same list).</summary>
+    /// <summary>The speakers or headphones Songless plays on (Devices and the volume panel have the same list).</summary>
     private static FrameworkElement OutputDeviceCard()
     {
         var box = new ComboBox { MinWidth = 200, MaxWidth = 320 };
         AutomationProperties.SetAutomationId(box, "OutputDeviceBox");
-        AutomationProperties.SetName(box, T("Play On"));
+        AutomationProperties.SetName(box, T("Output Device"));
         _ = OutputDevices.FillAsync(box);
-        return Card("\uE7F5", T("Play On"), T("The speakers or headphones Songless plays on. Windows Default follows the sound settings."), box);
+        return Card("\uE7F5", T("Output Device"), T("The speakers or headphones Songless plays on. Windows Default follows the sound settings."), box);
     }
 
     private FrameworkElement SleepTimerCard()

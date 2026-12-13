@@ -70,6 +70,7 @@ public sealed class PreviewPlayer
             source = await MediaPlaybackEngine.CreateSourceAsync(stream, run.Token);
             player = new MediaPlayer { AutoPlay = false, AudioCategory = MediaPlayerAudioCategory.Media, Volume = 0, IsMuted = AppOptions.Silent };
             player.CommandManager.IsEnabled = false;
+            player.AudioDevice = await OutputDevices.FindAsync(S.Settings.Values.OutputDevice);
             await OpenAsync(player, source, run.Token);
             var length = player.PlaybackSession.NaturalDuration.TotalSeconds is > 1 and var d ? d : play.Duration ?? 60;
             player.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, Math.Min(length * 0.3, length - Length - 2)));

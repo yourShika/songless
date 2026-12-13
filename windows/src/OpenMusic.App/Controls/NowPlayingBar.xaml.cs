@@ -444,7 +444,7 @@ public sealed partial class NowPlayingBar : UserControl
         row.Children.Add(_flyoutMute);
         row.Children.Add(_flyoutSlider);
         panel.Children.Add(row);
-        _outputBox = new ComboBox { Header = Strings.T("Play On"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        _outputBox = new ComboBox { Header = Strings.T("Output Device"), HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetAutomationId(_outputBox, "OutputDevice");
         panel.Children.Add(_outputBox);
         // win-eq: the equalizer, a click away from the volume (Settings › Equalizer).
