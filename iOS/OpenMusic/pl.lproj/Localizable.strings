@@ -28,7 +28,6 @@
 "Sound Check" = "Wyrównywanie głośności";
 "Plays songs at a similar volume." = "Odtwarza utwory z podobną głośnością.";
 "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "Gdy Spotify nie może odtworzyć utworu albo SoundCloud nie może odtworzyć go w całości (podgląd Go+, utwór chroniony lub zablokowany w Twoim kraju), ten sam utwór zostanie odtworzony z YouTube Music.";
-"%lld Minutes" = "%lld minut";
 "Turn Off" = "Wyłącz";
 "Sleep Timer" = "Wyłącznik czasowy";
 "Stops the music after a while, or at the end of the song." = "Zatrzymuje muzykę po pewnym czasie albo na końcu utworu.";
@@ -36,7 +35,6 @@
 "Until %@" = "Do %@";
 "Length" = "Długość";
 "12 s" = "12 s";
-"%lld seconds" = "%lld sekund";
 "How long the end of one song overlaps the start of the next." = "Jak długo koniec jednego utworu nakłada się na początek następnego.";
 "Style" = "Styl";
 "Fade on Play & Pause" = "Płynny start i pauza";
@@ -48,7 +46,7 @@
 "Follows your iPhone's language." = "Zgodnie z językiem iPhone’a.";
 "Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless." = "Część tekstów zmieni się dopiero po ponownym uruchomieniu Songless. Język możesz też wybrać w aplikacji Ustawienia, w sekcji Aplikacje › Songless.";
 "Version %@" = "Wersja %@";
-"YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself." = "YouTube Music, Spotify i SoundCloud w jednym odtwarzaczu, z własnymi playlistami łączącymi wszystkie serwisy. Bez naszego konta i bez naszego serwera: wszystko zostaje na Twoim telefonie albo na serwerze, który prowadzisz sam.";
+"YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself." = "YouTube Music, Spotify i SoundCloud w jednym odtwarzaczu, z własnymi playlistami łączącymi wszystkie serwisy. Bez naszego konta i bez naszego serwera: wszystko zostaje na Twoim telefonie albo na Twoim własnym serwerze.";
 "Source Code" = "Kod źródłowy";
 "Open source under the MIT License. Songless began as a fork of OpenMusic (© 2026 The OpenMusic Authors, MIT). Lyrics come from the services or LRCLIB." = "Otwarte oprogramowanie na licencji MIT. Songless powstał jako fork OpenMusic (© 2026 The OpenMusic Authors, MIT). Teksty pochodzą z serwisów lub z LRCLIB.";
 "About" = "Informacje";
@@ -113,7 +111,6 @@
 "Already in %@" = "Już jest na playliście „%@”";
 "Already all in %@" = "Wszystkie już są na playliście „%@”";
 "Added to %@" = "Dodano do „%@”";
-"Added %lld songs to %@" = "Dodano %1$lld utworów do „%2$@”";
 "Created %@" = "Utworzono „%@”";
 "Added to Library" = "Dodano do biblioteki";
 "Removed from Library" = "Usunięto z biblioteki";
@@ -176,8 +173,6 @@
 "Shows playlists for this mood or genre" = "Pokazuje playlisty dla tego nastroju lub gatunku";
 
 /* DetailPages.swift */
-"%lld songs, %@" = "%lld utworów, %@";
-"%lld songs" = "%lld utworów";
 "%lld hr %lld min" = "%lld godz. %lld min";
 "%lld min" = "%lld min";
 "More by %@" = "Więcej od: %@";
@@ -299,7 +294,6 @@
 "Play on %@" = "Odtwarzaj na %@";
 
 /* SyncSettings.swift */
-"Syncing with %lld other devices" = "Synchronizacja z %lld innymi urządzeniami";
 "Advanced" = "Zaawansowane";
 "Name" = "Nazwa";
 "Sign Out" = "Wyloguj się";
@@ -309,7 +303,6 @@
 "Sign out of %@?" = "Wylogować się z %@?";
 
 /* OpenMusicCore: Models.swift, MusicProvider.swift, PlayerController.swift, Keychain.swift */
-"%lld of the copies have no entry id to remove them by." = "%lld z kopii nie ma identyfikatora wpisu, by je usunąć.";
 "The sign-in changed before the request went out." = "Logowanie zmieniło się, zanim wysłano żądanie.";
 "Sign in to use this." = "Zaloguj się, aby z tego korzystać.";
 "%@ isn't supported." = "%@ nie jest obsługiwane.";
@@ -454,7 +447,6 @@
 "You're offline, and this song isn't downloaded." = "Jesteś offline, a ten utwór nie jest pobrany.";
 "No YouTube Music copy of this song was found." = "Nie znaleziono tego utworu w YouTube Music.";
 "Downloading 1 song" = "Pobieranie 1 utworu";
-"Downloading %lld songs" = "Pobieranie utworów: %lld";
 "The saved file doesn't play." = "Zapisanego pliku nie da się odtworzyć.";
 "Couldn't download %@: %@" = "Nie udało się pobrać „%@”: %@";
 "No Downloads" = "Brak pobranych";
@@ -470,7 +462,6 @@
 "You're Offline" = "Jesteś offline";
 "Downloaded songs play without a connection." = "Pobrane utwory grają bez połączenia.";
 "Show Downloads" = "Pokaż pobrane";
-"%lld downloading" = "Pobieranie: %lld";
 "Waiting" = "W kolejce";
 "Waiting for Wi-Fi" = "Czeka na Wi-Fi";
 
@@ -565,7 +556,7 @@
 "%@ has nothing to play." = "%@ nie ma nic do odtworzenia.";
 "%@ can't do that." = "%@ tego nie potrafi.";
 "Not connected to your hub." = "Brak połączenia z Twoim hubem.";
-"This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again." = "To nie jest hub, z którym sparowano ten iPhone. Jeśli skonfigurowałeś hub od nowa, sparuj ponownie.";
+"This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again." = "To nie jest hub, z którym sparowano ten iPhone. Jeśli hub został skonfigurowany od nowa, sparuj ponownie.";
 "Outside your local network the hub needs https." = "Poza Twoją siecią lokalną hub wymaga https.";
 "That code is wrong or has expired." = "Ten kod jest błędny lub wygasł.";
 "Too many tries. Wait a moment and try again." = "Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie.";
@@ -638,9 +629,6 @@
 "Shows this album from %@" = "Pokazuje ten album z %@";
 
 /* LibraryPages.swift */
-"%lld albums" = "Albumy: %lld";
-"%lld artists" = "Wykonawcy: %lld";
-"%lld playlists" = "Playlisty: %lld";
 "Protected on SoundCloud." = "Chroniony na SoundCloud.";
 "Not available on SoundCloud in your country." = "Niedostępny na SoundCloud w Twoim kraju.";
 "SoundCloud can't play this song." = "SoundCloud nie może odtworzyć tego utworu.";
@@ -700,8 +688,6 @@
 "Clear History" = "Wyczyść historię";
 "Restore this backup?" = "Przywrócić tę kopię zapasową?";
 "Restore" = "Przywróć";
-"From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's." = "Z %@: %lld playlist, %lld utworów historii i Twoje ustawienia. Playlisty, które są w kopii i na tym iPhonie, zostaną zastąpione wersją z kopii.";
-"Restored %lld playlists, your history and your settings." = "Przywrócono %lld playlist, historię i ustawienia.";
 
 /* Downloads: failures and pause */
 "Couldn't Download" = "Nie pobrano";
@@ -779,11 +765,9 @@
 "The last beat echoes away while the next song starts on the bar." = "Ostatni bit wybrzmiewa echem, a następny utwór zaczyna się na takcie.";
 "Straight into the next song, on the beat." = "Prosto w następny utwór, na bicie.";
 "A plain crossfade, without matching beats." = "Zwykłe przenikanie, bez dopasowania bitów.";
-"%@ · %lld beats" = "%1$@ · %2$lld bitów";
 "Like All Songs" = "Jak wszystkie utwory";
 "No Transition" = "Bez przejścia";
 "Into the Next Song" = "W następny utwór";
-"%lld beats" = "%lld bitów";
 "Automatic" = "Automatycznie";
 "%@ · Automatic Length" = "%@ · długość automatyczna";
 "Flow picks how many beats each transition takes, to fit the two songs." = "Flow wybiera, ile bitów trwa każde przejście, tak by pasowało do obu utworów.";
@@ -799,23 +783,17 @@
 "Previous Page" = "Poprzednia strona";
 "Your" = "Twój";
 "in music" = "w muzyce";
-"Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together." = "Wszystko, czego słuchałeś w Songless – YouTube Music, Spotify i SoundCloud razem.";
-"This year you listened for" = "W tym roku słuchałeś przez";
-"minutes" = "minut";
-"%lld plays · %lld different songs" = "%1$lld odtworzeń · %2$lld różnych utworów";
+"Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together." = "Wszystko, co grało w Songless – YouTube Music, Spotify i SoundCloud razem.";
+"This year you listened for" = "W tym roku muzyka grała przez";
 "One app, every service" = "Jedna aplikacja, wszystkie serwisy";
 "Most of your music came from %@." = "Najwięcej muzyki pochodziło z %@.";
 "Your top artist" = "Twój top wykonawca";
-"%lld plays · %lld minutes" = "%1$lld odtworzeń · %2$lld minut";
 "Your top artists" = "Twoi top wykonawcy";
-"%lld plays" = "%lld odtworzeń";
 "Your song of the year" = "Twój utwór roku";
-"You played it %lld times." = "Odtworzyłeś go %lld razy.";
 "Your top songs" = "Twoje top utwory";
 "Play Your Top Songs" = "Odtwórz swoje top utwory";
 "Most played at %@" = "Najczęściej słuchane o %@";
 "New to you" = "Nowe dla ciebie";
-"your biggest day: %lld minutes" = "twój największy dzień: %lld minut";
 "Your year, month by month" = "Twój rok, miesiąc po miesiącu";
 "%@ was your biggest month." = "%@ był twoim największym miesiącem.";
 "Recap %@" = "Podsumowanie %@";
@@ -823,7 +801,6 @@
 "Period" = "Okres";
 "Songs you play from now on are counted here, from every service." = "Utwory, których słuchasz od teraz, są tu liczone – ze wszystkich serwisów.";
 "Top Artists" = "Top wykonawcy";
-"%lld plays · %lld min" = "%1$lld odtworzeń · %2$lld min";
 "When You Listen" = "Kiedy słuchasz";
 "YOUR RECAP" = "TWOJE PODSUMOWANIE";
 "Your year in music, from every service" = "Twój rok w muzyce, ze wszystkich serwisów";
@@ -841,10 +818,7 @@
 "Daytime Listener: your music keeps you company through the day." = "Słuchacz dzienny: muzyka towarzyszy ci przez cały dzień.";
 "Evening Listener: your music comes on after the day is done." = "Słuchacz wieczorny: muzyka gra, gdy dzień się kończy.";
 "Night Owl: most of your music plays late at night." = "Nocny marek: najwięcej muzyki słuchasz późno w nocy.";
-"songs you heard for the first time" = "utworów usłyszanych po raz pierwszy";
-"days in a row with music, your longest streak" = "dni z rzędu z muzyką, twoja najdłuższa seria";
-"That's %@ days of music." = "To %@ dni muzyki.";
-"That's %lld hours of music." = "To %lld godzin muzyki.";
+"That's %@ days of music." = "To %@ dnia muzyki.";
 
 /* Hub */
 "Other devices see this iPhone while Songless is open or playing." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra.";
@@ -888,7 +862,7 @@
 
 /* Search */
 "Nothing of Yours Matches “%@”" = "Nic z Twojej muzyki nie pasuje do „%@”";
-"Your Music looks through your playlists, downloads, liked songs and everything you played." = "„Twoja muzyka” przeszukuje Twoje playlisty, pobrane, polubione utwory i wszystko, czego słuchałeś.";
+"Your Music looks through your playlists, downloads, liked songs and everything you played." = "„Twoja muzyka” przeszukuje Twoje playlisty, pobrane, polubione utwory i całą historię odtwarzania.";
 "Playlists, Albums and Artists" = "Playlisty, albumy i wykonawcy";
 
 /* Equalizer */
@@ -975,8 +949,6 @@
 "Drag a song sideways to move it, the right edge of the box to change how long they play together." = "Przeciągnij utwór w bok, aby go przesunąć, a prawą krawędź pola, aby zmienić, jak długo grają razem.";
 "Reset Positions" = "Resetuj pozycje";
 "Presets" = "Ustawienia wstępne";
-"%lld beats · %@ s" = "%lld bitów · %@ s";
-"Automatic · %lld beats · %@ s" = "Automatycznie · %1$lld bitów · %2$@ s";
 "Automatic · %@ s" = "Automatycznie · %@ s";
 "%@ s" = "%@ s";
 "Volume" = "Głośność";
@@ -1030,11 +1002,11 @@
 "Paired" = "Sparowano";
 "Your Other Devices" = "Twoje inne urządzenia";
 "With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them." = "Dzięki Songless Hub ten iPhone i Twój komputer widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.";
-"A small relay you run yourself, on a computer at home. Nothing goes through a cloud." = "Mały przekaźnik, który uruchamiasz sam, na komputerze w domu. Nic nie przechodzi przez chmurę.";
+"A small relay you run yourself, on a computer at home. Nothing goes through a cloud." = "Mały przekaźnik na Twoim własnym komputerze w domu. Nic nie przechodzi przez chmurę.";
 "Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub." = "Opcjonalnie. Songless działa w pełni bez niego; możesz go skonfigurować w dowolnym momencie w Ustawienia › Urządzenia i hub.";
 "Set Up the Hub" = "Skonfiguruj hub";
 /* Hub pairing confirmation */
-"Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it." = "Paruj tylko z hubem, który sam uruchamiasz. Sparowany hub widzi, co gra ten iPhone, i może nim sterować.";
+"Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it." = "Paruj tylko z własnym hubem. Sparowany hub widzi, co gra ten iPhone, i może nim sterować.";
 "This replaces the pairing with %@." = "To zastąpi parowanie z %@.";
 "A QR code from the hub or from a paired device fills in everything, without typing." = "Kod QR z huba lub ze sparowanego urządzenia wypełnia wszystko bez wpisywania.";
 
@@ -1113,7 +1085,6 @@
 "The song can't play on this iPhone right now." = "Nie można teraz odtworzyć tego utworu na tym iPhonie.";
 "Added back at the end of %@" = "Dodano ponownie na końcu „%@”";
 "Only %lld of %lld songs could be loaded." = "Udało się wczytać tylko %1$lld z %2$lld utworów.";
-"Only the first %lld songs could be loaded." = "Udało się wczytać tylko początek listy. Liczba utworów: %lld.";
 "The Whole Playlist Couldn't Be Loaded" = "Nie wczytano całej playlisty";
 "Continue with these anyway?" = "Kontynuować mimo to z tymi utworami?";
 "The rest couldn't be loaded." = "Nie udało się wczytać reszty.";
@@ -1153,7 +1124,6 @@
 "Keep Checking" = "Sprawdzaj dalej";
 "Nothing is created yet. Your choices are kept for the next time." = "Nic jeszcze nie zostało utworzone. Twoje wybory zostaną zapamiętane na następny raz.";
 "Continue on %@" = "Kontynuuj w %@";
-"“%@”: %lld of %lld songs are in" = "„%@”: dodano %lld z %lld utworów";
 "Not Finished" = "Nieukończone";
 "This conversion broke off. The missing songs go into the same playlist." = "To przenoszenie zostało przerwane. Brakujące utwory trafią do tej samej playlisty.";
 "Adding songs on %@…" = "Dodawanie utworów w %@…";
@@ -1161,7 +1131,6 @@
 "Leave It as It Is" = "Zostaw tak, jak jest";
 "Delete “%@” from %@?" = "Usunąć „%@” z %@?";
 "This can't be undone." = "Tego nie można cofnąć.";
-"%lld of %lld songs are in “%@” on %@." = "%lld z %lld utworów jest na playliście „%@” w %@.";
 "Clear Queue" = "Wyczyść kolejkę";
 "1 s" = "1 s";
 "Crossfade · %lld s" = "Płynne przejście · %lld s";
@@ -1322,8 +1291,6 @@
 "Add to Stats" = "Dodaj do statystyk";
 "Nothing New to Add" = "Nic nowego do dodania";
 "Check First" = "Najpierw sprawdź";
-"%lld plays added to Stats" = "Dodano do statystyk odtworzenia: %lld";
-"%lld plays · %@" = "Odtworzenia: %lld · %@";
 "Searches for the song" = "Wyszukuje utwór";
 "Imported Listening History" = "Zaimportowana historia słuchania";
 "Play a playlist from your library by name (service: spotify, youtube or soundcloud)" = "Odtwórz playlistę z biblioteki po nazwie (service: spotify, youtube lub soundcloud)";
@@ -1620,8 +1587,6 @@
 "Not Heard the Longest" = "Najdłużej nieodtwarzane";
 "Random, New Each Day" = "Losowo, codziennie inaczej";
 "Tempo, Slow to Fast" = "Tempo, od wolnych do szybkich";
-"up to %@ minutes" = "do %@ min";
-"up to %@ songs" = "do %@ utworów";
 "already played" = "już odtworzone";
 "played in the last %@" = "odtworzone w ciągu ostatnich %@";
 "played at least %@ times" = "odtworzone co najmniej %@ razy";
@@ -1737,8 +1702,6 @@
 "Sort for Flow" = "Ułóż pod Flow";
 "Sort for Flow…" = "Ułóż pod Flow…";
 "Songless hasn't measured enough of these songs yet." = "Songless nie zmierzył jeszcze wystarczająco wielu z tych utworów.";
-"%@ of %@ transitions are on the beat. There is no better order." = "Przejścia w rytmie: %1$@ z %2$@. Lepszej kolejności nie ma.";
-"%@ of %@ transitions are on the beat, instead of %@." = "Przejścia w rytmie: %1$@ z %2$@ zamiast %3$@.";
 "That happens when they play with Flow or are downloaded." = "Dzieje się to, gdy grają z Flow albo zostaną pobrane.";
 "not measured" = "niezmierzony";
 "no steady beat" = "brak stałego rytmu";
@@ -1764,13 +1727,6 @@
 "is replaced" = "do zastąpienia";
 "stays" = "zostaje";
 "Nothing is checked." = "Nic nie jest zaznaczone.";
-"%lld new songs came in" = "Nowe utwory: %lld";
-"%lld songs were removed" = "Usunięte utwory: %lld";
-"%lld songs are no longer there." = "%lld utworów już tam nie ma.";
-"%lld songs go" = "%lld utworów do usunięcia";
-"%lld songs are replaced" = "%lld utworów do zastąpienia";
-"%lld songs aren't measured yet and stand at the end." = "%lld utworów nie jest jeszcze zmierzonych i stoi na końcu.";
-"%lld of them are downloaded and can be measured now, without the internet." = "%lld z nich jest pobranych i można je zmierzyć teraz, bez internetu.";
 "New songs in “%@” on %@ come into a Songless playlist. Your own additions stay, and nothing is changed there." = "Nowe utwory z playlisty „%1$@” w %2$@ trafiają do playlisty Songless. Własne dodatki zostają, a tam nic się nie zmienia.";
 "Arrange Pins and Folders…" = "Ułóż przypięte i foldery…";
 "Arrange" = "Ułóż";
@@ -1795,12 +1751,10 @@
 "Your song of the week" = "Twój utwór tygodnia";
 "Your week, day by day" = "Twój tydzień, dzień po dniu";
 "Your month, day by day" = "Twój miesiąc, dzień po dniu";
-"%@ was your biggest day: %lld minutes." = "%1$@ – najwięcej muzyki: %2$lld min.";
 "Earlier Months and Weeks" = "Wcześniejsze miesiące i tygodnie";
 "Recap on Home" = "Podsumowanie w zakładce Główna";
 "Stats and Recap on Home" = "Statystyki i podsumowanie w zakładce Główna";
 "Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there." = "Główna pokazuje minuty z tego tygodnia, a na początku tygodnia lub miesiąca podsumowanie poprzedniego. Można je tam zamknąć.";
-"%lld minutes this week" = "%lld min w tym tygodniu";
 "Nothing played this week yet" = "W tym tygodniu jeszcze nic nie grało";
 "Hide from Home" = "Ukryj w zakładce Główna";
 "Links for All Services" = "Linki do wszystkich serwisów";

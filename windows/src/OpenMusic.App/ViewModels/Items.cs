@@ -33,7 +33,7 @@ public static class Format
     public static string Songs(int count, double totalSeconds)
     {
         var minutes = (int)(totalSeconds / 60);
-        return SongCount(count) + ", " + (minutes == 1 ? Strings.T("1 minute") : Strings.F("{0} minutes", minutes));
+        return SongCount(count) + ", " + Strings.F("{0} minutes", minutes);
     }
 }
 

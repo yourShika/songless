@@ -28,7 +28,6 @@
 "Sound Check" = "Sound Check";
 "Plays songs at a similar volume." = "Plays songs at a similar volume.";
 "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.";
-"%lld Minutes" = "%lld Minutes";
 "Turn Off" = "Turn Off";
 "Sleep Timer" = "Sleep Timer";
 "Stops the music after a while, or at the end of the song." = "Stops the music after a while, or at the end of the song.";
@@ -36,7 +35,6 @@
 "Until %@" = "Until %@";
 "Length" = "Length";
 "12 s" = "12 s";
-"%lld seconds" = "%lld seconds";
 "How long the end of one song overlaps the start of the next." = "How long the end of one song overlaps the start of the next.";
 "Style" = "Style";
 "Fade on Play & Pause" = "Fade on Play & Pause";
@@ -113,7 +111,6 @@
 "Already in %@" = "Already in %@";
 "Already all in %@" = "Already all in %@";
 "Added to %@" = "Added to %@";
-"Added %lld songs to %@" = "Added %lld songs to %@";
 "Created %@" = "Created %@";
 "Added to Library" = "Added to Library";
 "Removed from Library" = "Removed from Library";
@@ -176,8 +173,6 @@
 "Shows playlists for this mood or genre" = "Shows playlists for this mood or genre";
 
 /* DetailPages.swift */
-"%lld songs, %@" = "%lld songs, %@";
-"%lld songs" = "%lld songs";
 "%lld hr %lld min" = "%lld hr %lld min";
 "%lld min" = "%lld min";
 "More by %@" = "More by %@";
@@ -299,7 +294,6 @@
 "Play on %@" = "Play on %@";
 
 /* SyncSettings.swift */
-"Syncing with %lld other devices" = "Syncing with %lld other devices";
 "Advanced" = "Advanced";
 "Name" = "Name";
 "Sign Out" = "Sign Out";
@@ -309,7 +303,6 @@
 "Sign out of %@?" = "Sign out of %@?";
 
 /* OpenMusicCore: Models.swift, MusicProvider.swift, PlayerController.swift, Keychain.swift */
-"%lld of the copies have no entry id to remove them by." = "%lld of the copies have no entry id to remove them by.";
 "The sign-in changed before the request went out." = "The sign-in changed before the request went out.";
 "Sign in to use this." = "Sign in to use this.";
 "%@ isn't supported." = "%@ isn't supported.";
@@ -454,7 +447,6 @@
 "You're offline, and this song isn't downloaded." = "You're offline, and this song isn't downloaded.";
 "No YouTube Music copy of this song was found." = "No YouTube Music copy of this song was found.";
 "Downloading 1 song" = "Downloading 1 song";
-"Downloading %lld songs" = "Downloading %lld songs";
 "The saved file doesn't play." = "The saved file doesn't play.";
 "Couldn't download %@: %@" = "Couldn't download %@: %@";
 "No Downloads" = "No Downloads";
@@ -470,7 +462,6 @@
 "You're Offline" = "You're Offline";
 "Downloaded songs play without a connection." = "Downloaded songs play without a connection.";
 "Show Downloads" = "Show Downloads";
-"%lld downloading" = "%lld downloading";
 "Waiting" = "Waiting";
 "Waiting for Wi-Fi" = "Waiting for Wi-Fi";
 
@@ -638,9 +629,6 @@
 "Shows this album from %@" = "Shows this album from %@";
 
 /* LibraryPages.swift */
-"%lld albums" = "%lld albums";
-"%lld artists" = "%lld artists";
-"%lld playlists" = "%lld playlists";
 "Protected on SoundCloud." = "Protected on SoundCloud.";
 "Not available on SoundCloud in your country." = "Not available on SoundCloud in your country.";
 "SoundCloud can't play this song." = "SoundCloud can't play this song.";
@@ -700,8 +688,6 @@
 "Clear History" = "Clear History";
 "Restore this backup?" = "Restore this backup?";
 "Restore" = "Restore";
-"From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's." = "From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.";
-"Restored %lld playlists, your history and your settings." = "Restored %lld playlists, your history and your settings.";
 
 /* Downloads: failures and pause */
 "Couldn't Download" = "Couldn't Download";
@@ -779,11 +765,9 @@
 "The last beat echoes away while the next song starts on the bar." = "The last beat echoes away while the next song starts on the bar.";
 "Straight into the next song, on the beat." = "Straight into the next song, on the beat.";
 "A plain crossfade, without matching beats." = "A plain crossfade, without matching beats.";
-"%@ · %lld beats" = "%@ · %lld beats";
 "Like All Songs" = "Like All Songs";
 "No Transition" = "No Transition";
 "Into the Next Song" = "Into the Next Song";
-"%lld beats" = "%lld beats";
 "Automatic" = "Automatic";
 "%@ · Automatic Length" = "%@ · Automatic Length";
 "Flow picks how many beats each transition takes, to fit the two songs." = "Flow picks how many beats each transition takes, to fit the two songs.";
@@ -801,21 +785,15 @@
 "in music" = "in music";
 "Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together." = "Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.";
 "This year you listened for" = "This year you listened for";
-"minutes" = "minutes";
-"%lld plays · %lld different songs" = "%lld plays · %lld different songs";
 "One app, every service" = "One app, every service";
 "Most of your music came from %@." = "Most of your music came from %@.";
 "Your top artist" = "Your top artist";
-"%lld plays · %lld minutes" = "%lld plays · %lld minutes";
 "Your top artists" = "Your top artists";
-"%lld plays" = "%lld plays";
 "Your song of the year" = "Your song of the year";
-"You played it %lld times." = "You played it %lld times.";
 "Your top songs" = "Your top songs";
 "Play Your Top Songs" = "Play Your Top Songs";
 "Most played at %@" = "Most played at %@";
 "New to you" = "New to you";
-"your biggest day: %lld minutes" = "your biggest day: %lld minutes";
 "Your year, month by month" = "Your year, month by month";
 "%@ was your biggest month." = "%@ was your biggest month.";
 "Recap %@" = "Recap %@";
@@ -823,7 +801,6 @@
 "Period" = "Period";
 "Songs you play from now on are counted here, from every service." = "Songs you play from now on are counted here, from every service.";
 "Top Artists" = "Top Artists";
-"%lld plays · %lld min" = "%lld plays · %lld min";
 "When You Listen" = "When You Listen";
 "YOUR RECAP" = "YOUR RECAP";
 "Your year in music, from every service" = "Your year in music, from every service";
@@ -841,10 +818,7 @@
 "Daytime Listener: your music keeps you company through the day." = "Daytime Listener: your music keeps you company through the day.";
 "Evening Listener: your music comes on after the day is done." = "Evening Listener: your music comes on after the day is done.";
 "Night Owl: most of your music plays late at night." = "Night Owl: most of your music plays late at night.";
-"songs you heard for the first time" = "songs you heard for the first time";
-"days in a row with music, your longest streak" = "days in a row with music, your longest streak";
 "That's %@ days of music." = "That's %@ days of music.";
-"That's %lld hours of music." = "That's %lld hours of music.";
 
 /* Hub */
 "Other devices see this iPhone while Songless is open or playing." = "Other devices see this iPhone while Songless is open or playing.";
@@ -975,8 +949,6 @@
 "Drag a song sideways to move it, the right edge of the box to change how long they play together." = "Drag a song sideways to move it, the right edge of the box to change how long they play together.";
 "Reset Positions" = "Reset Positions";
 "Presets" = "Presets";
-"%lld beats · %@ s" = "%lld beats · %@ s";
-"Automatic · %lld beats · %@ s" = "Automatic · %lld beats · %@ s";
 "Automatic · %@ s" = "Automatic · %@ s";
 "%@ s" = "%@ s";
 "Volume" = "Volume";
@@ -1113,7 +1085,6 @@
 "The song can't play on this iPhone right now." = "The song can't play on this iPhone right now.";
 "Added back at the end of %@" = "Added back at the end of %@";
 "Only %lld of %lld songs could be loaded." = "Only %1$lld of %2$lld songs could be loaded.";
-"Only the first %lld songs could be loaded." = "Only the first %lld songs could be loaded.";
 "The Whole Playlist Couldn't Be Loaded" = "The Whole Playlist Couldn't Be Loaded";
 "Continue with these anyway?" = "Continue with these anyway?";
 "The rest couldn't be loaded." = "The rest couldn't be loaded.";
@@ -1153,7 +1124,6 @@
 "Keep Checking" = "Keep Checking";
 "Nothing is created yet. Your choices are kept for the next time." = "Nothing is created yet. Your choices are kept for the next time.";
 "Continue on %@" = "Continue on %@";
-"“%@”: %lld of %lld songs are in" = "“%@”: %lld of %lld songs are in";
 "Not Finished" = "Not Finished";
 "This conversion broke off. The missing songs go into the same playlist." = "This conversion broke off. The missing songs go into the same playlist.";
 "Adding songs on %@…" = "Adding songs on %@…";
@@ -1161,7 +1131,6 @@
 "Leave It as It Is" = "Leave It as It Is";
 "Delete “%@” from %@?" = "Delete “%@” from %@?";
 "This can't be undone." = "This can't be undone.";
-"%lld of %lld songs are in “%@” on %@." = "%lld of %lld songs are in “%@” on %@.";
 "Clear Queue" = "Clear Queue";
 "1 s" = "1 s";
 "Crossfade · %lld s" = "Crossfade · %lld s";
@@ -1322,8 +1291,6 @@
 "Add to Stats" = "Add to Stats";
 "Nothing New to Add" = "Nothing New to Add";
 "Check First" = "Check First";
-"%lld plays added to Stats" = "%lld plays added to Stats";
-"%lld plays · %@" = "%lld plays · %@";
 "Searches for the song" = "Searches for the song";
 "Imported Listening History" = "Imported Listening History";
 "Play a playlist from your library by name (service: spotify, youtube or soundcloud)" = "Play a playlist from your library by name (service: spotify, youtube or soundcloud)";
@@ -1620,8 +1587,6 @@
 "Not Heard the Longest" = "Not Heard the Longest";
 "Random, New Each Day" = "Random, New Each Day";
 "Tempo, Slow to Fast" = "Tempo, Slow to Fast";
-"up to %@ minutes" = "up to %@ minutes";
-"up to %@ songs" = "up to %@ songs";
 "already played" = "already played";
 "played in the last %@" = "played in the last %@";
 "played at least %@ times" = "played at least %@ times";
@@ -1737,8 +1702,6 @@
 "Sort for Flow" = "Sort for Flow";
 "Sort for Flow…" = "Sort for Flow…";
 "Songless hasn't measured enough of these songs yet." = "Songless hasn't measured enough of these songs yet.";
-"%@ of %@ transitions are on the beat. There is no better order." = "%@ of %@ transitions are on the beat. There is no better order.";
-"%@ of %@ transitions are on the beat, instead of %@." = "%@ of %@ transitions are on the beat, instead of %@.";
 "That happens when they play with Flow or are downloaded." = "That happens when they play with Flow or are downloaded.";
 "not measured" = "not measured";
 "no steady beat" = "no steady beat";
@@ -1764,13 +1727,6 @@
 "is replaced" = "is replaced";
 "stays" = "stays";
 "Nothing is checked." = "Nothing is checked.";
-"%lld new songs came in" = "%lld new songs came in";
-"%lld songs were removed" = "%lld songs were removed";
-"%lld songs are no longer there." = "%lld songs are no longer there.";
-"%lld songs go" = "%lld songs go";
-"%lld songs are replaced" = "%lld songs are replaced";
-"%lld songs aren't measured yet and stand at the end." = "%lld songs aren't measured yet and stand at the end.";
-"%lld of them are downloaded and can be measured now, without the internet." = "%lld of them are downloaded and can be measured now, without the internet.";
 "New songs in “%@” on %@ come into a Songless playlist. Your own additions stay, and nothing is changed there." = "New songs in “%@” on %@ come into a Songless playlist. Your own additions stay, and nothing is changed there.";
 "Arrange Pins and Folders…" = "Arrange Pins and Folders…";
 "Arrange" = "Arrange";
@@ -1795,12 +1751,10 @@
 "Your song of the week" = "Your song of the week";
 "Your week, day by day" = "Your week, day by day";
 "Your month, day by day" = "Your month, day by day";
-"%@ was your biggest day: %lld minutes." = "%@ was your biggest day: %lld minutes.";
 "Earlier Months and Weeks" = "Earlier Months and Weeks";
 "Recap on Home" = "Recap on Home";
 "Stats and Recap on Home" = "Stats and Recap on Home";
 "Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there." = "Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there.";
-"%lld minutes this week" = "%lld minutes this week";
 "Nothing played this week yet" = "Nothing played this week yet";
 "Hide from Home" = "Hide from Home";
 "Links for All Services" = "Links for All Services";

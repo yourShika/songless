@@ -46,7 +46,7 @@ public sealed partial class StatsPage
             var text = new StackPanel();
             text.Children.Add(new TextBlock { Text = $"{HistoryImport.Services(history)} · {HistoryImport.Span(history)}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             var count = added?.GetValueOrDefault(history.Id) ?? history.Plays.Count;
-            text.Children.Add(Secondary(Strings.F("{0} plays", count.ToString("N0", CultureInfo.CurrentCulture)) + " · " + history.Name));
+            text.Children.Add(Secondary(Strings.F("{0} plays", Strings.Count(count)) + " · " + history.Name));
             row.Children.Add(text);
             var remove = new Button { Content = T("Remove"), VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetAutomationId(remove, "HistoryImportRemove");

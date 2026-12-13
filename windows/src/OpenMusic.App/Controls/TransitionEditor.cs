@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using Windows.Foundation;
 using Windows.Media.Core;
 using Windows.Media.Playback;
@@ -634,7 +635,7 @@ public sealed class TransitionEditor
         if (_choice.OutShift != 0 || _choice.InShift != 0)
             text += " " + (NoBeat
                 ? F("Moved by {0} s and {1} s.", (_choice.OutShift * 0.5).ToString("+0.0;−0.0", CultureInfo.CurrentCulture), (_choice.InShift * 0.5).ToString("+0.0;−0.0", CultureInfo.CurrentCulture))
-                : F("Moved by {0} and {1} beats.", _choice.OutShift.ToString("+0;−0", CultureInfo.CurrentCulture), _choice.InShift.ToString("+0;−0", CultureInfo.CurrentCulture)));
+                : F("Moved by {0} and {1} beats.", new Counted(_choice.OutShift, _choice.OutShift.ToString("+0;−0", CultureInfo.CurrentCulture)), new Counted(_choice.InShift, _choice.InShift.ToString("+0;−0", CultureInfo.CurrentCulture))));
         return text;
     }
 

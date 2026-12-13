@@ -175,7 +175,7 @@ struct RecapView: View {
                     .minimumScaleFactor(0.4)
                     .lineLimit(1)
             }
-            Rise(0.4) { Text("minutes").font(.largeTitle.weight(.heavy)) }
+            Rise(0.4) { Text("[label] \(stats.minutes) minutes").font(.largeTitle.weight(.heavy)) }
             if span.kind == .year {
                 Rise(1.6) {
                     let days = Double(stats.minutes) / 1440
@@ -366,8 +366,8 @@ struct RecapView: View {
         VStack(alignment: .leading, spacing: 26) {
             Spacer()
             Rise(0) { Text("New to you").font(.largeTitle.weight(.heavy)) }
-            bigFact(delay: 0.2, value: stats.discoveries, label: "songs you heard for the first time")
-            if span.kind == .year || stats.streak >= 2 { bigFact(delay: 0.5, value: stats.streak, label: "days in a row with music, your longest streak") }
+            bigFact(delay: 0.2, value: stats.discoveries, label: "[label] \(stats.discoveries) songs you heard for the first time")
+            if span.kind == .year || stats.streak >= 2 { bigFact(delay: 0.5, value: stats.streak, label: "[label] \(stats.streak) days in a row with music, your longest streak") }
             // A week and a month have their own page for the days.
             if span.kind == .year, let day = stats.busiestDay {
                 Rise(0.8) {

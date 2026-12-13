@@ -185,7 +185,7 @@ struct FlowOrderView: View {
     }
 
     private func sentence(_ result: FlowOrder.Result) -> String {
-        let before = String(result.before), after = String(result.after), all = String(result.transitions)
+        let before = result.before, after = result.after, all = result.transitions
         if input.tracks.count - result.unmeasured.count < 2 { return String(localized: "Songless hasn't measured enough of these songs yet.", bundle: .app) }
         if result.isSame { return String(localized: "\(before) of \(all) transitions are on the beat. There is no better order.", bundle: .app) }
         return String(localized: "\(after) of \(all) transitions are on the beat, instead of \(before).", bundle: .app)

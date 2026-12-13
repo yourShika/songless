@@ -166,19 +166,20 @@ enum ArtistStats {
     static func stat(_ detail: ArtistDetail) -> Stat? {
         let artist = detail.artist
         let subtitle = artist.subtitle?.lowercased() ?? ""
+        // A small number is said in full: its word has a form of its own for one and for a few.
         func compact(_ n: Int) -> String { n.formatted(.number.notation(.compactName).locale(AppLanguage.locale)) }
         if let raw = artist.extra[Artist.followersKey], let n = Int(raw) {
-            return Stat(service: artist.provider, text: String(localized: "\(compact(n)) followers", bundle: .app))
+            return Stat(service: artist.provider, text: n < 1000 ? String(localized: "\(n) followers", bundle: .app) : String(localized: "\(compact(n)) followers", bundle: .app))
         }
         guard let n = number(in: subtitle) else { return nil }
         if subtitle.contains("monthly") || subtitle.contains("listener") || subtitle.contains("audience") {
-            return Stat(service: artist.provider, text: String(localized: "\(compact(n)) monthly listeners", bundle: .app))
+            return Stat(service: artist.provider, text: n < 1000 ? String(localized: "\(n) monthly listeners", bundle: .app) : String(localized: "\(compact(n)) monthly listeners", bundle: .app))
         }
         if subtitle.contains("subscriber") {
-            return Stat(service: artist.provider, text: String(localized: "\(compact(n)) subscribers", bundle: .app))
+            return Stat(service: artist.provider, text: n < 1000 ? String(localized: "\(n) subscribers", bundle: .app) : String(localized: "\(compact(n)) subscribers", bundle: .app))
         }
         if subtitle.contains("follower") {
-            return Stat(service: artist.provider, text: String(localized: "\(compact(n)) followers", bundle: .app))
+            return Stat(service: artist.provider, text: n < 1000 ? String(localized: "\(n) followers", bundle: .app) : String(localized: "\(compact(n)) followers", bundle: .app))
         }
         return nil
     }

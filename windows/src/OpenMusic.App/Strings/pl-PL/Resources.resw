@@ -105,7 +105,7 @@
     <comment>New Smart Playlist</comment>
   </data>
   <data name="T_037AF176" xml:space="preserve">
-    <value>W tym roku słuchałeś przez</value>
+    <value>W tym roku muzyka grała przez</value>
     <comment>This year you listened for</comment>
   </data>
   <data name="T_0399D979" xml:space="preserve">
@@ -121,7 +121,7 @@
     <comment>{0} asked {1} to slow down. Try again in a minute.</comment>
   </data>
   <data name="T_03EF03CC" xml:space="preserve">
-    <value>Brak równego bitu</value>
+    <value>Brak stałego rytmu</value>
     <comment>No steady beat</comment>
   </data>
   <data name="T_041BEEB7" xml:space="preserve">
@@ -245,7 +245,7 @@
     <comment>Bass Swap in the Middle</comment>
   </data>
   <data name="T_071CAEDA" xml:space="preserve">
-    <value>„Twoja muzyka” przeszukuje Twoje playlisty, pobrane, polubione utwory i wszystko, czego słuchałeś.</value>
+    <value>„Twoja muzyka” przeszukuje Twoje playlisty, pobrane, polubione utwory i całą historię odtwarzania.</value>
     <comment>Your Music looks through your playlists, downloads, liked songs and everything you played.</comment>
   </data>
   <data name="T_07272219" xml:space="preserve">
@@ -257,7 +257,7 @@
     <comment>You can close this tab and go back to {0}.</comment>
   </data>
   <data name="T_07B4FC13" xml:space="preserve">
-    <value>{0} utworów</value>
+    <value>{0, plural, one {{0} utwór} few {{0} utwory} many {{0} utworów} other {{0} utworów}}</value>
     <comment>{0} songs</comment>
   </data>
   <data name="T_07B91513" xml:space="preserve">
@@ -476,6 +476,10 @@
     <value>W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym iPhonie, gdy Songless jest otwarty.</value>
     <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.</comment>
   </data>
+  <data name="T_0C5320D8" xml:space="preserve">
+    <value>{0, plural, one {dzień z rzędu z muzyką, twoja najdłuższa seria} few {dni z rzędu z muzyką, twoja najdłuższa seria} many {dni z rzędu z muzyką, twoja najdłuższa seria} other {dni z rzędu z muzyką, twoja najdłuższa seria}}</value>
+    <comment>[label] {0} days in a row with music, your longest streak</comment>
+  </data>
   <data name="T_0C665263" xml:space="preserve">
     <value>Zgodnie z językiem iPhone’a.</value>
     <comment>Follows your iPhone's language.</comment>
@@ -485,7 +489,7 @@
     <comment>Check for Updates</comment>
   </data>
   <data name="T_0CCB8AB7" xml:space="preserve">
-    <value>To {0} dni muzyki.</value>
+    <value>To {0} dnia muzyki.</value>
     <comment>That's {0} days of music.</comment>
   </data>
   <data name="T_0CD1BCC1" xml:space="preserve">
@@ -496,6 +500,10 @@
     <value>Może to inne nagranie</value>
     <comment>May be another recording</comment>
   </data>
+  <data name="T_0CEA7E19" xml:space="preserve">
+    <value>Miniodtwarzacz {0}</value>
+    <comment>{0} Mini Player</comment>
+  </data>
   <data name="T_0D30AD68" xml:space="preserve">
     <value>Twoje konto służy do biblioteki, polubień i playlist. Utwory grają i bez niego, więc logowanie nie omija ograniczeń wiekowych ani prośby YouTube o potwierdzenie, że nie jesteś botem.</value>
     <comment>Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot.</comment>
@@ -505,7 +513,7 @@
     <comment>Ends by Itself</comment>
   </data>
   <data name="T_0D84E7FE" xml:space="preserve">
-    <value>Odtworzyłeś go {0} razy.</value>
+    <value>{0, plural, one {Odtworzono go raz.} few {Odtworzono go {0} razy.} many {Odtworzono go {0} razy.} other {Odtworzono go {0} razy.}}</value>
     <comment>You played it {0} times.</comment>
   </data>
   <data name="T_0DAFEF24" xml:space="preserve">
@@ -557,7 +565,7 @@
     <comment>Lowers what's sung in the middle of the mix. Works best on studio recordings.</comment>
   </data>
   <data name="T_0F1F6425" xml:space="preserve">
-    <value>do {0} utworów</value>
+    <value>{0, plural, one {do {0} utworu} few {do {0} utworów} many {do {0} utworów} other {do {0} utworów}}</value>
     <comment>up to {0} songs</comment>
   </data>
   <data name="T_0F2716D4" xml:space="preserve">
@@ -705,7 +713,7 @@
     <comment>Lower the Music</comment>
   </data>
   <data name="T_11743F05" xml:space="preserve">
-    <value>Wykonawcy: {0}</value>
+    <value>{0, plural, one {{0} wykonawca} few {{0} wykonawców} many {{0} wykonawców} other {{0} wykonawcy}}</value>
     <comment>{0} artists</comment>
   </data>
   <data name="T_119DA2F2" xml:space="preserve">
@@ -961,7 +969,7 @@
     <comment>New albums and singles of the artists you hear and follow. Songless looks once a day, a few artists at a time.</comment>
   </data>
   <data name="T_179491F6" xml:space="preserve">
-    <value>Dodano do statystyk odtworzenia: {0}</value>
+    <value>{0, plural, one {Dodano do statystyk {0} odtworzenie} few {Dodano do statystyk {0} odtworzenia} many {Dodano do statystyk {0} odtworzeń} other {Dodano do statystyk {0} odtworzeń}}</value>
     <comment>{0} plays added to Stats</comment>
   </data>
   <data name="T_1794FFFF" xml:space="preserve">
@@ -997,7 +1005,7 @@
     <comment>Add this Redirect URI exactly, then save:</comment>
   </data>
   <data name="T_182B9BB9" xml:space="preserve">
-    <value>Czekam na połączenie</value>
+    <value>Oczekiwanie na połączenie</value>
     <comment>Waiting for connection</comment>
   </data>
   <data name="T_183D7BC6" xml:space="preserve">
@@ -1141,7 +1149,7 @@
     <comment>Bass Swap at the End</comment>
   </data>
   <data name="T_1C9BEDD1" xml:space="preserve">
-    <value>Grane wcześniej</value>
+    <value>Odtworzone wcześniej</value>
     <comment>Played Before</comment>
   </data>
   <data name="T_1CAF5257" xml:space="preserve">
@@ -1289,7 +1297,7 @@
     <comment>Not signed in</comment>
   </data>
   <data name="T_209216F8" xml:space="preserve">
-    <value>Paruj tylko z hubem, który sam uruchamiasz. Sparowany hub widzi, co gra ten iPhone, i może nim sterować.</value>
+    <value>Paruj tylko z własnym hubem. Sparowany hub widzi, co gra ten iPhone, i może nim sterować.</value>
     <comment>Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it.</comment>
   </data>
   <data name="T_20956BEA" xml:space="preserve">
@@ -1345,7 +1353,7 @@
     <comment>Couldn't switch accounts. {0}</comment>
   </data>
   <data name="T_221792AA" xml:space="preserve">
-    <value>Z {0}: {1} playlist, {2} utworów historii i Twoje ustawienia. Playlisty, które są w kopii i na tym iPhonie, zostaną zastąpione wersją z kopii.</value>
+    <value>Z {0}: {1, plural, one {{1} playlista} few {{1} playlisty} many {{1} playlist} other {{1} playlist}}, {2, plural, one {{2} utwór} few {{2} utwory} many {{2} utworów} other {{2} utworów}} historii i Twoje ustawienia. Playlisty, które są w kopii i na tym iPhonie, zostaną zastąpione wersją z kopii.</value>
     <comment>From {0}: {1} playlists, {2} songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.</comment>
   </data>
   <data name="T_2219D2DD" xml:space="preserve">
@@ -1437,7 +1445,7 @@
     <comment>EQ</comment>
   </data>
   <data name="T_23ECEF42" xml:space="preserve">
-    <value>Przesunięte o {0} i {1} bitów.</value>
+    <value>Przesunięte o {0, plural, one {{0} bit} few {{0} bity} many {{0} bitów} other {{0} bitów}} i {1, plural, one {{1} bit} few {{1} bity} many {{1} bitów} other {{1} bitów}}.</value>
     <comment>Moved by {0} and {1} beats.</comment>
   </data>
   <data name="T_23F737F6" xml:space="preserve">
@@ -1945,7 +1953,7 @@
     <comment>Find a Match</comment>
   </data>
   <data name="T_3094D354" xml:space="preserve">
-    <value>Przywrócić tę kopię?</value>
+    <value>Przywrócić tę kopię zapasową?</value>
     <comment>Restore this backup?</comment>
   </data>
   <data name="T_30A2EBED" xml:space="preserve">
@@ -1961,11 +1969,11 @@
     <comment>Couldn't Read Saved Data</comment>
   </data>
   <data name="T_30BB1B97" xml:space="preserve">
-    <value>Z nich pobrane i do zmierzenia teraz, bez internetu: {0}.</value>
+    <value>{0, plural, one {{0} z nich jest pobrany i można go zmierzyć teraz, bez internetu.} few {{0} z nich są pobrane i można je zmierzyć teraz, bez internetu.} many {{0} z nich jest pobranych i można je zmierzyć teraz, bez internetu.} other {{0} z nich jest pobranych i można je zmierzyć teraz, bez internetu.}}</value>
     <comment>{0} of them are downloaded and can be measured now, without the internet.</comment>
   </data>
   <data name="T_30D070B6" xml:space="preserve">
-    <value>{0} utworów, {1}</value>
+    <value>{0, plural, one {{0} utwór, {1}} few {{0} utwory, {1}} many {{0} utworów, {1}} other {{0} utworów, {1}}}</value>
     <comment>{0} songs, {1}</comment>
   </data>
   <data name="T_30E8A338" xml:space="preserve">
@@ -2025,7 +2033,7 @@
     <comment>Turn Off</comment>
   </data>
   <data name="T_32115CF3" xml:space="preserve">
-    <value>Pobieranie utworów: {0}</value>
+    <value>{0, plural, one {Pobieranie {0} utworu} few {Pobieranie {0} utworów} many {Pobieranie {0} utworów} other {Pobieranie {0} utworów}}</value>
     <comment>Downloading {0} songs</comment>
   </data>
   <data name="T_3229F584" xml:space="preserve">
@@ -2361,7 +2369,7 @@
     <comment>Needs the latest Songless</comment>
   </data>
   <data name="T_3A90A80A" xml:space="preserve">
-    <value>twój największy dzień: {0} minut</value>
+    <value>twój największy dzień: {0, plural, one {{0} minuta} few {{0} minuty} many {{0} minut} other {{0} minut}}</value>
     <comment>your biggest day: {0} minutes</comment>
   </data>
   <data name="T_3AC6FFBA" xml:space="preserve">
@@ -2457,7 +2465,7 @@
     <comment>It can't be restored after that. The songs stay on their services.</comment>
   </data>
   <data name="T_3D15F13E" xml:space="preserve">
-    <value>{0} odtworzeń · {1} min</value>
+    <value>{0, plural, one {{0} odtworzenie} few {{0} odtworzenia} many {{0} odtworzeń} other {{0} odtworzeń}} · {1} min</value>
     <comment>{0} plays · {1} min</comment>
   </data>
   <data name="T_3DA40EBE" xml:space="preserve">
@@ -2965,7 +2973,7 @@
     <comment>Removed the downloads of “{0}”</comment>
   </data>
   <data name="T_4AA008B7" xml:space="preserve">
-    <value>Twoje playlisty ({0}), historia ({1} utworów) i ustawienia w jednym pliku. Aplikacja na iPhone'a też go otworzy. Logowania nie są w nim zapisane.</value>
+    <value>Twoje playlisty ({0}), historia ({1, plural, one {{1} utwór} few {{1} utwory} many {{1} utworów} other {{1} utworów}}) i ustawienia w jednym pliku. Aplikacja na iPhone'a też go otworzy. Logowania nie są w nim zapisane.</value>
     <comment>Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.</comment>
   </data>
   <data name="T_4AA0F5D4" xml:space="preserve">
@@ -2981,7 +2989,7 @@
     <comment>Save as New Playlist</comment>
   </data>
   <data name="T_4B021B10" xml:space="preserve">
-    <value>{0} min</value>
+    <value>{0, plural, one {{0} minuta} few {{0} minuty} many {{0} minut} other {{0} minut}}</value>
     <comment>{0} minutes</comment>
   </data>
   <data name="T_4B058728" xml:space="preserve">
@@ -3073,7 +3081,7 @@
     <comment>Couldn’t Load the Playlist</comment>
   </data>
   <data name="T_4DB02F4B" xml:space="preserve">
-    <value>{0} z {1} utworów jest w „{2}”.</value>
+    <value>{0} z {1, plural, one {{1} utworu} few {{1} utworów} many {{1} utworów} other {{1} utworów}} jest na playliście „{2}”.</value>
     <comment>{0} of {1} songs are in “{2}”.</comment>
   </data>
   <data name="T_4DE8DD35" xml:space="preserve">
@@ -3101,7 +3109,7 @@
     <comment>Find songs, albums, artists and playlists. Lyrics work too.</comment>
   </data>
   <data name="T_4E935226" xml:space="preserve">
-    <value>{0} odtworzeń</value>
+    <value>{0, plural, one {{0} odtworzenie} few {{0} odtworzenia} many {{0} odtworzeń} other {{0} odtworzeń}}</value>
     <comment>{0} plays</comment>
   </data>
   <data name="T_4E998C55" xml:space="preserve">
@@ -3113,7 +3121,7 @@
     <comment>Theme</comment>
   </data>
   <data name="T_4EBB075D" xml:space="preserve">
-    <value>Automatycznie · {0} bitów · {1} s</value>
+    <value>{0, plural, one {Automatycznie · {0} bit · {1} s} few {Automatycznie · {0} bity · {1} s} many {Automatycznie · {0} bitów · {1} s} other {Automatycznie · {0} bitów · {1} s}}</value>
     <comment>Automatic · {0} beats · {1} s</comment>
   </data>
   <data name="T_4EBBE4AE" xml:space="preserve">
@@ -3229,7 +3237,7 @@
     <comment>Kept until {0}</comment>
   </data>
   <data name="T_526BD9E4" xml:space="preserve">
-    <value>Paruj tylko z hubem, który sam uruchamiasz. Sparowany hub widzi, co gra ten komputer, i może nim sterować.</value>
+    <value>Paruj tylko z własnym hubem. Sparowany hub widzi, co gra ten komputer, i może nim sterować.</value>
     <comment>Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.</comment>
   </data>
   <data name="T_5275BCC9" xml:space="preserve">
@@ -3441,7 +3449,7 @@
     <comment>Playlist Converted</comment>
   </data>
   <data name="T_56EC03DF" xml:space="preserve">
-    <value>Utwory do usunięcia: {0}</value>
+    <value>{0, plural, one {{0} utwór do usunięcia} few {{0} utwory do usunięcia} many {{0} utworów do usunięcia} other {{0} utworów do usunięcia}}</value>
     <comment>{0} songs go</comment>
   </data>
   <data name="T_572E2DEF" xml:space="preserve">
@@ -3625,7 +3633,7 @@
     <comment>this album</comment>
   </data>
   <data name="T_5C513BBC" xml:space="preserve">
-    <value>Usunięte utwory: {0}</value>
+    <value>{0, plural, one {Usunięte utwory: {0}} few {Usunięte utwory: {0}} many {Usunięte utwory: {0}} other {Usunięte utwory: {0}}}</value>
     <comment>{0} songs were removed</comment>
   </data>
   <data name="T_5C7535ED" xml:space="preserve">
@@ -4261,7 +4269,7 @@
     <comment>Play Songless Playlist</comment>
   </data>
   <data name="T_6C540C8C" xml:space="preserve">
-    <value>Przy pierwszym uruchomieniu huba Windows zapyta, czy Songless może przyjmować połączenia. Zezwól w sieciach prywatnych (domowe Wi-Fi), aby iPhone mógł połączyć się z tym komputerem. Songless sam nie zmienia ustawień zapory; jeśli odmówiłeś, zezwól Songless w Zabezpieczeniach Windows › Zapora.</value>
+    <value>Przy pierwszym uruchomieniu huba Windows zapyta, czy Songless może przyjmować połączenia. Zezwól w sieciach prywatnych (domowe Wi-Fi), aby iPhone mógł połączyć się z tym komputerem. Songless sam nie zmienia ustawień zapory; po odmowie zezwól Songless w Zabezpieczeniach Windows › Zapora.</value>
     <comment>The first time the hub starts, Windows asks whether Songless may accept connections. Allow it on private networks (your home Wi-Fi) so your iPhone can reach this PC. Songless doesn't change firewall settings itself; if you said no, allow Songless in Windows Security › Firewall.</comment>
   </data>
   <data name="T_6C5F26CF" xml:space="preserve">
@@ -4345,7 +4353,7 @@
     <comment>Forget</comment>
   </data>
   <data name="T_6E5330A1" xml:space="preserve">
-    <value>Dodano {0} utworów do „{1}”</value>
+    <value>{0, plural, one {Dodano {0} utwór do „{1}”} few {Dodano {0} utwory do „{1}”} many {Dodano {0} utworów do „{1}”} other {Dodano {0} utworów do „{1}”}}</value>
     <comment>Added {0} songs to {1}</comment>
   </data>
   <data name="T_6E67BB4C" xml:space="preserve">
@@ -4389,7 +4397,7 @@
     <comment>Share as Picture</comment>
   </data>
   <data name="T_6F735A5E" xml:space="preserve">
-    <value>{0} · {1} bitów</value>
+    <value>{0} · {1, plural, one {{1} bit} few {{1} bity} many {{1} bitów} other {{1} bitów}}</value>
     <comment>{0} · {1} beats</comment>
   </data>
   <data name="T_6F858DC9" xml:space="preserve">
@@ -4505,7 +4513,7 @@
     <comment>Browse and play for free, or sign in for your library and mixes.</comment>
   </data>
   <data name="T_73117C70" xml:space="preserve">
-    <value>{0} minut</value>
+    <value>{0, plural, one {{0} minuta} few {{0} minuty} many {{0} minut} other {{0} minut}}</value>
     <comment>{0} Minutes</comment>
   </data>
   <data name="T_7311BDE7" xml:space="preserve">
@@ -4515,6 +4523,10 @@
   <data name="T_73301BA2" xml:space="preserve">
     <value>Ten komputer przestanie pokazywać i sterować innymi urządzeniami. Aby znów użyć huba, sparuj z nowym kodem.</value>
     <comment>This PC stops showing and controlling your other devices. To use the hub again, pair with a new code.</comment>
+  </data>
+  <data name="T_73727CEF" xml:space="preserve">
+    <value>Uruchamianie…</value>
+    <comment>Starting…</comment>
   </data>
   <data name="T_73770AED" xml:space="preserve">
     <value>SoundCloud streamuje tylko w formacie, do którego filtr nie ma dostępu. Pobierz utwór, żeby go użyć.</value>
@@ -4613,7 +4625,7 @@
     <comment>{0} starts when you sign in and waits in the notification area, without opening its window.</comment>
   </data>
   <data name="T_75F99C46" xml:space="preserve">
-    <value>{0} – najwięcej muzyki: {1} min.</value>
+    <value>{0} – najwięcej muzyki: {1, plural, one {{1} minuta} few {{1} minuty} many {{1} minut} other {{1} minut}}.</value>
     <comment>{0} was your biggest day: {1} minutes.</comment>
   </data>
   <data name="T_761354BE" xml:space="preserve">
@@ -4989,7 +5001,7 @@
     <comment>Nothing leaves this iPhone for a hub until you pair one.</comment>
   </data>
   <data name="T_7F4CC320" xml:space="preserve">
-    <value>{0} min w tym tygodniu</value>
+    <value>{0, plural, one {{0} minuta w tym tygodniu} few {{0} minuty w tym tygodniu} many {{0} minut w tym tygodniu} other {{0} minut w tym tygodniu}}</value>
     <comment>{0} minutes this week</comment>
   </data>
   <data name="T_7F656D9E" xml:space="preserve">
@@ -5035,10 +5047,6 @@
   <data name="T_80C0245C" xml:space="preserve">
     <value>iPhone może przejąć muzykę tylko wtedy, gdy Songless jest na nim otwarty. W innym razie muzyka zatrzyma się tutaj, a iPhone zaproponuje kontynuację po otwarciu Songless.</value>
     <comment>An iPhone can take over only while Songless is open on it. Otherwise the music pauses here, and the iPhone offers to continue it when you open Songless there.</comment>
-  </data>
-  <data name="T_80CB42A1" xml:space="preserve">
-    <value>{0} bity</value>
-    <comment>{0} beats (few)</comment>
   </data>
   <data name="T_80D6C1E0" xml:space="preserve">
     <value>Canvas wyłączony</value>
@@ -5161,7 +5169,7 @@
     <comment>Added “{0}” to the queue</comment>
   </data>
   <data name="T_84F85DEC" xml:space="preserve">
-    <value>To nie jest hub, z którym sparowano ten iPhone. Jeśli skonfigurowałeś hub od nowa, sparuj ponownie.</value>
+    <value>To nie jest hub, z którym sparowano ten iPhone. Jeśli hub został skonfigurowany od nowa, sparuj ponownie.</value>
     <comment>This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again.</comment>
   </data>
   <data name="T_85463F81" xml:space="preserve">
@@ -5265,7 +5273,7 @@
     <comment>Clean Up Song Titles</comment>
   </data>
   <data name="T_87EFCD04" xml:space="preserve">
-    <value>Przejścia w rytmie: {0} z {1}. Lepszej kolejności nie ma.</value>
+    <value>Przejścia w rytmie: {0} z {1, plural, one {{1}} few {{1}} many {{1}} other {{1}}}. Lepszej kolejności nie ma.</value>
     <comment>{0} of {1} transitions are on the beat. There is no better order.</comment>
   </data>
   <data name="T_880B15F0" xml:space="preserve">
@@ -5473,7 +5481,7 @@
     <comment>Loading the whole list…</comment>
   </data>
   <data name="T_8D90B349" xml:space="preserve">
-    <value>Pobieranie: {0}</value>
+    <value>{0, plural, one {Pobieranie: {0}} few {Pobieranie: {0}} many {Pobieranie: {0}} other {Pobieranie: {0}}}</value>
     <comment>{0} downloading</comment>
   </data>
   <data name="T_8DA9FDC0" xml:space="preserve">
@@ -5525,7 +5533,7 @@
     <comment>A global hotkey below can show it any time.</comment>
   </data>
   <data name="T_8F3184BC" xml:space="preserve">
-    <value>System</value>
+    <value>Systemowy</value>
     <comment>System</comment>
   </data>
   <data name="T_8F7725BE" xml:space="preserve">
@@ -5593,7 +5601,7 @@
     <comment>Say it after “Hey Siri”, always with “Songless” in it. Asked to play music, Siri asks back what you want to hear: a song, an artist, an album or a playlist. Your Songless playlists and what you play most also work in one sentence. The language is the one Siri is set to.</comment>
   </data>
   <data name="T_91563F03" xml:space="preserve">
-    <value>Albumy: {0}</value>
+    <value>{0, plural, one {{0} album} few {{0} albumy} many {{0} albumów} other {{0} albumu}}</value>
     <comment>{0} albums</comment>
   </data>
   <data name="T_917566C4" xml:space="preserve">
@@ -5836,10 +5844,6 @@
     <value>Wpisz coś w polu wyszukiwania powyżej, aby znaleźć utwory, albumy, wykonawców i playlisty. Albo przeglądaj:</value>
     <comment>Type in the search box above to find songs, albums, artists and playlists. Or browse:</comment>
   </data>
-  <data name="T_983277C4" xml:space="preserve">
-    <value>1 minuta</value>
-    <comment>1 minute</comment>
-  </data>
   <data name="T_98451FB4" xml:space="preserve">
     <value>Używaj bez konta</value>
     <comment>Use without an account</comment>
@@ -5933,7 +5937,7 @@
     <comment>Canvas On</comment>
   </data>
   <data name="T_9A2361D0" xml:space="preserve">
-    <value>{0} sekund</value>
+    <value>{0, plural, one {{0} sekunda} few {{0} sekundy} many {{0} sekund} other {{0} sekund}}</value>
     <comment>{0} seconds</comment>
   </data>
   <data name="T_9A73DB9B" xml:space="preserve">
@@ -5993,7 +5997,7 @@
     <comment>Screen</comment>
   </data>
   <data name="T_9BF8D980" xml:space="preserve">
-    <value>Gdy utwór nie może zagrać</value>
+    <value>Gdy utwór nie gra</value>
     <comment>When a Song Can't Play</comment>
   </data>
   <data name="T_9C218C54" xml:space="preserve">
@@ -6189,7 +6193,7 @@
     <comment>The same song live, as a remix or in another length. Check what you don't need.</comment>
   </data>
   <data name="T_A0E7C1EE" xml:space="preserve">
-    <value>Odtworzenia: {0} · {1}</value>
+    <value>{0, plural, one {{0} odtworzenie} few {{0} odtworzenia} many {{0} odtworzeń} other {{0} odtworzeń}} · {1}</value>
     <comment>{0} plays · {1}</comment>
   </data>
   <data name="T_A0FA7491" xml:space="preserve">
@@ -6329,7 +6333,7 @@
     <comment>{0}: some entries couldn't be read and were left out. The full file was kept as {1}.</comment>
   </data>
   <data name="T_A3A83B25" xml:space="preserve">
-    <value>{0} odtworzeń · {1} różnych utworów</value>
+    <value>{0, plural, one {{0} odtworzenie} few {{0} odtworzenia} many {{0} odtworzeń} other {{0} odtworzeń}} · {1, plural, one {{1} utwór} few {{1} różne utwory} many {{1} różnych utworów} other {{1} różnych utworów}}</value>
     <comment>{0} plays · {1} different songs</comment>
   </data>
   <data name="T_A3A949F9" xml:space="preserve">
@@ -6429,7 +6433,7 @@
     <comment>Size</comment>
   </data>
   <data name="T_A65578CC" xml:space="preserve">
-    <value>Nowe utwory: {0}</value>
+    <value>{0, plural, one {Nowe utwory: {0}} few {Nowe utwory: {0}} many {Nowe utwory: {0}} other {Nowe utwory: {0}}}</value>
     <comment>{0} new songs came in</comment>
   </data>
   <data name="T_A662E22F" xml:space="preserve">
@@ -6509,7 +6513,7 @@
     <comment>Your Own</comment>
   </data>
   <data name="T_A8DCF830" xml:space="preserve">
-    <value>Mały przekaźnik, który uruchamiasz sam, na tym komputerze lub innym komputerze w domu. Nic nie przechodzi przez chmurę.</value>
+    <value>Mały przekaźnik na Twoim własnym komputerze: tym albo innym w domu. Nic nie przechodzi przez chmurę.</value>
     <comment>A small relay you run yourself, on this PC or another computer at home. Nothing goes through a cloud.</comment>
   </data>
   <data name="T_A8DDFB4A" xml:space="preserve">
@@ -6521,7 +6525,7 @@
     <comment>Tempo {0}</comment>
   </data>
   <data name="T_A9070428" xml:space="preserve">
-    <value>Wszystko, czego słuchałeś w Songless – YouTube Music, Spotify i SoundCloud razem.</value>
+    <value>Wszystko, co grało w Songless – YouTube Music, Spotify i SoundCloud razem.</value>
     <comment>Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.</comment>
   </data>
   <data name="T_A90DC4B3" xml:space="preserve">
@@ -6668,10 +6672,6 @@
     <value>Odtwarza utwory podobne do tego, który teraz gra.</value>
     <comment>Plays songs like the one that's playing.</comment>
   </data>
-  <data name="T_ABA0DDE5" xml:space="preserve">
-    <value>Synchronizacja z {0} innymi urządzeniami</value>
-    <comment>Syncing with {0} other devices</comment>
-  </data>
   <data name="T_ABC28031" xml:space="preserve">
     <value>Galaktyka</value>
     <comment>Galaxy</comment>
@@ -6768,16 +6768,12 @@
     <value>Przeglądarka (loopback)</value>
     <comment>Browser (loopback)</comment>
   </data>
-  <data name="T_ADBCC5EE" xml:space="preserve">
-    <value>minut</value>
-    <comment>minutes</comment>
-  </data>
   <data name="T_ADE7D689" xml:space="preserve">
     <value>Otwórz Google Takeout</value>
     <comment>Open Google Takeout</comment>
   </data>
   <data name="T_ADE9F9B2" xml:space="preserve">
-    <value>{0} playlist i {1} utworów historii z {2}. Twoje playlisty zostają; playlista obecna w obu zostaje zastąpiona kopią z pliku.</value>
+    <value>{0, plural, one {{0} playlista} few {{0} playlisty} many {{0} playlist} other {{0} playlist}} i {1, plural, one {{1} utwór} few {{1} utwory} many {{1} utworów} other {{1} utworów}} historii z {2}. Twoje playlisty zostają; playlista obecna w obu zostaje zastąpiona kopią z pliku.</value>
     <comment>{0} playlists and {1} songs of history from {2}. Your playlists stay; a playlist that's in both is replaced by the file's copy.</comment>
   </data>
   <data name="T_ADEB8214" xml:space="preserve">
@@ -6829,7 +6825,7 @@
     <comment>Bottom Right</comment>
   </data>
   <data name="T_AFFCF2A5" xml:space="preserve">
-    <value>i {0} więcej</value>
+    <value>i jeszcze {0}</value>
     <comment>and {0} more</comment>
   </data>
   <data name="T_B01927CC" xml:space="preserve">
@@ -6889,7 +6885,7 @@
     <comment>Sign In with Google</comment>
   </data>
   <data name="T_B17284A7" xml:space="preserve">
-    <value>{0} odtworzeń · {1} minut</value>
+    <value>{0, plural, one {{0} odtworzenie} few {{0} odtworzenia} many {{0} odtworzeń} other {{0} odtworzeń}} · {1, plural, one {{1} minuta} few {{1} minuty} many {{1} minut} other {{1} minut}}</value>
     <comment>{0} plays · {1} minutes</comment>
   </data>
   <data name="T_B19772BD" xml:space="preserve">
@@ -6989,7 +6985,7 @@
     <comment>Unexpected response: {0}</comment>
   </data>
   <data name="T_B3849BDE" xml:space="preserve">
-    <value>{0} obserwujących</value>
+    <value>{0, plural, one {{0} obserwujący} few {{0} obserwujących} many {{0} obserwujących} other {{0} obserwujących}}</value>
     <comment>{0} followers</comment>
   </data>
   <data name="T_B3A06530" xml:space="preserve">
@@ -7061,7 +7057,7 @@
     <comment>Once a week, when you open or leave Songless. The folder keeps the last {0} backups of this iPhone, older ones are deleted.</comment>
   </data>
   <data name="T_B59D4D74" xml:space="preserve">
-    <value>{0} bitów</value>
+    <value>{0, plural, one {{0} bit} few {{0} bity} many {{0} bitów} other {{0} bitów}}</value>
     <comment>{0} beats</comment>
   </data>
   <data name="T_B59F98F6" xml:space="preserve">
@@ -7152,10 +7148,6 @@
     <value>Od teraz pojawią się tu premiery twoich wykonawców. Pierwsze sprawdzenie wszystkich potrwa kilka dni.</value>
     <comment>From now on, what your artists bring out shows up here. The first look at every artist takes a few days.</comment>
   </data>
-  <data name="T_B7F9064A" xml:space="preserve">
-    <value>dni z rzędu z muzyką, twoja najdłuższa seria</value>
-    <comment>days in a row with music, your longest streak</comment>
-  </data>
   <data name="T_B8091D1B" xml:space="preserve">
     <value>Od teraz ten utwór zaczyna się od {0}.</value>
     <comment>From now on this song starts at {0}.</comment>
@@ -7245,7 +7237,7 @@
     <comment>Couldn't load {0}</comment>
   </data>
   <data name="T_BAE58271" xml:space="preserve">
-    <value>{0} słuchaczy miesięcznie</value>
+    <value>{0, plural, one {{0} słuchacz miesięcznie} few {{0} słuchaczy miesięcznie} many {{0} słuchaczy miesięcznie} other {{0} słuchaczy miesięcznie}}</value>
     <comment>{0} monthly listeners</comment>
   </data>
   <data name="T_BAE7141D" xml:space="preserve">
@@ -7425,7 +7417,7 @@
     <comment>1 transition of its own</comment>
   </data>
   <data name="T_BDC959EA" xml:space="preserve">
-    <value>Playlisty: {0}</value>
+    <value>{0, plural, one {{0} playlista} few {{0} playlisty} many {{0} playlist} other {{0} playlisty}}</value>
     <comment>{0} playlists</comment>
   </data>
   <data name="T_BDDE7A57" xml:space="preserve">
@@ -7521,7 +7513,7 @@
     <comment>Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.</comment>
   </data>
   <data name="T_C01D99EE" xml:space="preserve">
-    <value>do {0} min</value>
+    <value>{0, plural, one {do {0} minuty} few {do {0} minut} many {do {0} minut} other {do {0} minut}}</value>
     <comment>up to {0} minutes</comment>
   </data>
   <data name="T_C086B082" xml:space="preserve">
@@ -7565,7 +7557,7 @@
     <comment>Searches for the song</comment>
   </data>
   <data name="T_C214A513" xml:space="preserve">
-    <value>To {0} godzin muzyki.</value>
+    <value>{0, plural, one {To {0} godzina muzyki.} few {To {0} godziny muzyki.} many {To {0} godzin muzyki.} other {To {0} godzin muzyki.}}</value>
     <comment>That's {0} hours of music.</comment>
   </data>
   <data name="T_C255B228" xml:space="preserve">
@@ -7609,7 +7601,7 @@
     <comment>Your hub connects the devices</comment>
   </data>
   <data name="T_C3B269AC" xml:space="preserve">
-    <value>Przejścia w rytmie: {0} z {1} zamiast {2}.</value>
+    <value>Przejścia w rytmie: {0} z {1, plural, one {{1}} few {{1}} many {{1}} other {{1}}} zamiast {2}.</value>
     <comment>{0} of {1} transitions are on the beat, instead of {2}.</comment>
   </data>
   <data name="T_C3CD04B5" xml:space="preserve">
@@ -7655,6 +7647,10 @@
   <data name="T_C4DED4A9" xml:space="preserve">
     <value>Połącz z Discordem</value>
     <comment>Connect Discord</comment>
+  </data>
+  <data name="T_C4E2F181" xml:space="preserve">
+    <value>Wczytywanie…</value>
+    <comment>Loading…</comment>
   </data>
   <data name="T_C4FA4E07" xml:space="preserve">
     <value>Wyłącz Canvas dla wszystkich utworów</value>
@@ -7984,6 +7980,10 @@
     <value>Zamknij</value>
     <comment>Close</comment>
   </data>
+  <data name="T_CD9F7D03" xml:space="preserve">
+    <value>{0, plural, one {utwór usłyszany po raz pierwszy} few {utwory usłyszane po raz pierwszy} many {utworów usłyszanych po raz pierwszy} other {utworów usłyszanych po raz pierwszy}}</value>
+    <comment>[label] {0} songs you heard for the first time</comment>
+  </data>
   <data name="T_CDB086DD" xml:space="preserve">
     <value>Szukaj „{0}” w swoich serwisach</value>
     <comment>Search for “{0}” on your services</comment>
@@ -8057,7 +8057,7 @@
     <comment>Couldn't measure</comment>
   </data>
   <data name="T_CF74F7BF" xml:space="preserve">
-    <value>Utwory, których już tam nie ma: {0}.</value>
+    <value>{0, plural, one {{0} utworu już tam nie ma.} few {{0} utworów już tam nie ma.} many {{0} utworów już tam nie ma.} other {{0} utworów już tam nie ma.}}</value>
     <comment>{0} songs are no longer there.</comment>
   </data>
   <data name="T_CF8AA3D1" xml:space="preserve">
@@ -8445,7 +8445,7 @@
     <comment>Evening Listener: your music comes on after the day is done.</comment>
   </data>
   <data name="T_D8F23A96" xml:space="preserve">
-    <value>{0} z kopii nie ma identyfikatora wpisu, by je usunąć.</value>
+    <value>{0, plural, one {{0} z kopii nie ma identyfikatora wpisu, by ją usunąć.} few {{0} z kopii nie mają identyfikatora wpisu, by je usunąć.} many {{0} z kopii nie ma identyfikatora wpisu, by je usunąć.} other {{0} z kopii nie ma identyfikatora wpisu, by je usunąć.}}</value>
     <comment>{0} of the copies have no entry id to remove them by.</comment>
   </data>
   <data name="T_D9243334" xml:space="preserve">
@@ -8636,10 +8636,6 @@
     <value>Nie sparowano z hubem.</value>
     <comment>Not paired with a hub.</comment>
   </data>
-  <data name="T_DE17C0A1" xml:space="preserve">
-    <value>utworów usłyszanych po raz pierwszy</value>
-    <comment>songs you heard for the first time</comment>
-  </data>
   <data name="T_DE281FEB" xml:space="preserve">
     <value>Wstrzymano</value>
     <comment>Paused</comment>
@@ -8653,7 +8649,7 @@
     <comment>This PC isn't in a home network right now. Connect it to the Wi-Fi your guests use.</comment>
   </data>
   <data name="T_DE9E516B" xml:space="preserve">
-    <value>Utwory do zastąpienia: {0}</value>
+    <value>{0, plural, one {{0} utwór do zastąpienia} few {{0} utwory do zastąpienia} many {{0} utworów do zastąpienia} other {{0} utworów do zastąpienia}}</value>
     <comment>{0} songs are replaced</comment>
   </data>
   <data name="T_DE9FF584" xml:space="preserve">
@@ -8705,11 +8701,11 @@
     <comment>Lyrics from {0}</comment>
   </data>
   <data name="T_E138531D" xml:space="preserve">
-    <value>{0} bitów · {1} s</value>
+    <value>{0, plural, one {{0} bit · {1} s} few {{0} bity · {1} s} many {{0} bitów · {1} s} other {{0} bitów · {1} s}}</value>
     <comment>{0} beats · {1} s</comment>
   </data>
   <data name="T_E1464F42" xml:space="preserve">
-    <value>{0} subskrybentów</value>
+    <value>{0, plural, one {{0} subskrybent} few {{0} subskrybentów} many {{0} subskrybentów} other {{0} subskrybentów}}</value>
     <comment>{0} subscribers</comment>
   </data>
   <data name="T_E14D2207" xml:space="preserve">
@@ -8725,7 +8721,7 @@
     <comment>Minimizing hides the window to the notification area instead of the taskbar.</comment>
   </data>
   <data name="T_E1F0BACB" xml:space="preserve">
-    <value>„{0}”: dodano {1} z {2} utworów</value>
+    <value>„{0}”: dodano {1} z {2, plural, one {{2} utworu} few {{2} utworów} many {{2} utworów} other {{2} utworów}}</value>
     <comment>“{0}”: {1} of {2} songs are in</comment>
   </data>
   <data name="T_E1F3786E" xml:space="preserve">
@@ -8801,7 +8797,7 @@
     <comment>Cut on the Beat</comment>
   </data>
   <data name="T_E323F1D1" xml:space="preserve">
-    <value>Paruj</value>
+    <value>Sparuj</value>
     <comment>Pair</comment>
   </data>
   <data name="T_E378AC53" xml:space="preserve">
@@ -9061,7 +9057,7 @@
     <comment>Blue</comment>
   </data>
   <data name="T_E9DD388E" xml:space="preserve">
-    <value>Niezmierzone utwory, które stoją na końcu: {0}.</value>
+    <value>{0, plural, one {{0} utwór nie jest jeszcze zmierzony i stoi na końcu.} few {{0} utwory nie są jeszcze zmierzone i stoją na końcu.} many {{0} utworów nie jest jeszcze zmierzonych i stoi na końcu.} other {{0} utworów nie jest jeszcze zmierzonych i stoi na końcu.}}</value>
     <comment>{0} songs aren't measured yet and stand at the end.</comment>
   </data>
   <data name="T_E9F859D4" xml:space="preserve">
@@ -9085,7 +9081,7 @@
     <comment>Open When a Car or Speaker Connects</comment>
   </data>
   <data name="T_EA50DBF5" xml:space="preserve">
-    <value>Udało się wczytać tylko początek listy. Liczba utworów: {0}.</value>
+    <value>{0, plural, one {Udało się wczytać tylko pierwszy utwór.} few {Udało się wczytać tylko początek listy. Liczba utworów: {0}.} many {Udało się wczytać tylko początek listy. Liczba utworów: {0}.} other {Udało się wczytać tylko początek listy. Liczba utworów: {0}.}}</value>
     <comment>Only the first {0} songs could be loaded.</comment>
   </data>
   <data name="T_EA618821" xml:space="preserve">
@@ -9213,7 +9209,7 @@
     <comment>In Song Lists</comment>
   </data>
   <data name="T_EE46E613" xml:space="preserve">
-    <value>YouTube Music, Spotify i SoundCloud w jednym odtwarzaczu, z własnymi playlistami łączącymi wszystkie serwisy. Bez naszego konta i bez naszego serwera: wszystko zostaje na Twoim telefonie albo na serwerze, który prowadzisz sam.</value>
+    <value>YouTube Music, Spotify i SoundCloud w jednym odtwarzaczu, z własnymi playlistami łączącymi wszystkie serwisy. Bez naszego konta i bez naszego serwera: wszystko zostaje na Twoim telefonie albo na Twoim własnym serwerze.</value>
     <comment>YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.</comment>
   </data>
   <data name="T_EEA3968C" xml:space="preserve">
@@ -9257,7 +9253,7 @@
     <comment>That isn't a listening history from Spotify or YouTube Music.</comment>
   </data>
   <data name="T_EF7CE39D" xml:space="preserve">
-    <value>{0} z {1} utworów jest w „{2}” w {3}.</value>
+    <value>{0} z {1, plural, one {{1} utworu} few {{1} utworów} many {{1} utworów} other {{1} utworów}} jest na playliście „{2}” w {3}.</value>
     <comment>{0} of {1} songs are in “{2}” on {3}.</comment>
   </data>
   <data name="T_EFC5BDB7" xml:space="preserve">
@@ -9305,7 +9301,7 @@
     <comment>Signed in as {0}</comment>
   </data>
   <data name="T_F0BE6158" xml:space="preserve">
-    <value>Żadnego z {0} utworów z {1} nie znaleziono w twoich serwisach.</value>
+    <value>{0, plural, one {Utworu z {1} nie znaleziono w twoich serwisach.} few {Żadnego z {0} utworów z {1} nie znaleziono w twoich serwisach.} many {Żadnego z {0} utworów z {1} nie znaleziono w twoich serwisach.} other {Żadnego z {0} utworów z {1} nie znaleziono w twoich serwisach.}}</value>
     <comment>None of the {0} songs in {1} were found on your services.</comment>
   </data>
   <data name="T_F0CE5203" xml:space="preserve">
@@ -9325,7 +9321,7 @@
     <comment>Allow Songless in your browser. This page updates when you're back.</comment>
   </data>
   <data name="T_F175CB1E" xml:space="preserve">
-    <value>Mały przekaźnik, który uruchamiasz sam, na komputerze w domu. Nic nie przechodzi przez chmurę.</value>
+    <value>Mały przekaźnik na Twoim własnym komputerze w domu. Nic nie przechodzi przez chmurę.</value>
     <comment>A small relay you run yourself, on a computer at home. Nothing goes through a cloud.</comment>
   </data>
   <data name="T_F1776509" xml:space="preserve">
@@ -9395,6 +9391,10 @@
   <data name="T_F345098C" xml:space="preserve">
     <value>Sparuj tego iPhone’a z Twoim Songless Hub, aby widzieć Twoje inne urządzenia i odtwarzać na nich muzykę.</value>
     <comment>Pair this iPhone with your Songless Hub to see your other devices and play on them.</comment>
+  </data>
+  <data name="T_F3827DD0" xml:space="preserve">
+    <value>{0, plural, one {minuta} few {minuty} many {minut} other {minut}}</value>
+    <comment>[label] {0} minutes</comment>
   </data>
   <data name="T_F3A8CB67" xml:space="preserve">
     <value>{0} ({1}) zniknie z tego komputera. Utwory zostają w swoich serwisach i na twoich playlistach.</value>
@@ -9513,7 +9513,7 @@
     <comment>Remove {0} from the Queue</comment>
   </data>
   <data name="T_F714D8B8" xml:space="preserve">
-    <value>Użyj utworów: {0}</value>
+    <value>{0, plural, one {Użyj {0} utworu} few {Użyj {0} utworów} many {Użyj {0} utworów} other {Użyj {0} utworów}}</value>
     <comment>Use {0} Songs</comment>
   </data>
   <data name="T_F715B338" xml:space="preserve">
@@ -9529,7 +9529,7 @@
     <comment>These two songs can't be measured right now (offline, or the service didn't give the audio).</comment>
   </data>
   <data name="T_F73F0723" xml:space="preserve">
-    <value>Wczytano tylko pierwsze utwory ({0})</value>
+    <value>{0, plural, one {Wczytano tylko pierwszy utwór} few {Wczytano tylko {0} pierwsze utwory} many {Wczytano tylko {0} pierwszych utworów} other {Wczytano tylko {0} pierwszych utworów}}</value>
     <comment>Only the first {0} songs loaded</comment>
   </data>
   <data name="T_F77AF95F" xml:space="preserve">
@@ -9545,7 +9545,7 @@
     <comment>Converted with {0}</comment>
   </data>
   <data name="T_F7D8715E" xml:space="preserve">
-    <value>Przywrócono {0} playlist, historię i ustawienia.</value>
+    <value>{0, plural, one {Przywrócono {0} playlistę, historię i ustawienia.} few {Przywrócono {0} playlisty, historię i ustawienia.} many {Przywrócono {0} playlist, historię i ustawienia.} other {Przywrócono {0} playlist, historię i ustawienia.}}</value>
     <comment>Restored {0} playlists, your history and your settings.</comment>
   </data>
   <data name="T_F7F62B49" xml:space="preserve">
