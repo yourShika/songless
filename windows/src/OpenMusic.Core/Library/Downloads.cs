@@ -230,6 +230,7 @@ public sealed class DownloadStore
             if (s.Duration is { } d) node["duration"] = d;
             if (s.CanvasFile is { } canvas) node["canvasFile"] = canvas;
             if (s.LoudnessDb is { } loudness && double.IsFinite(loudness)) node["loudnessDB"] = loudness;
+            if (s.FromDevice is { } device) node["fromDevice"] = device;
             array.Add((JsonNode)node);
         }
         return array.ToJsonString(MixStore.Indented);
@@ -282,6 +283,7 @@ public sealed class DownloadStore
             Duration = node["duration"]?.GetValue<double>(),
             CanvasFile = node["canvasFile"]?.GetValue<string>(),
             LoudnessDb = node["loudnessDB"]?.GetValue<double>(),
+            FromDevice = node["fromDevice"]?.GetValue<string>(),
         };
     }
 }
@@ -317,10 +319,15 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         /// <summary>Asked for on its own, with nothing else waiting or running: only such a song gets its Canvas with
         /// the download (many at once would each cost a search and a player request).</summary>
         public bool Single { get; init; }
+
+        /// <summary>Its place in line: lower ones go first.</summary>
+        internal long Place { get; init; }
     }
 
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
     private readonly List<Job> _waiting = [];
+    /// <summary>The places (<see cref="Job.Place"/>) given last, at the front of the line and at its end.</summary>
+    private long _front, _back;
     private readonly Dictionary<string, Job> _running = [];
     private readonly Dictionary<string, string> _failed = [];
     private readonly Dictionary<string, int> _networkFailures = [];
@@ -349,7 +356,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
             var job = new Job(track);
             if (IsQueued(job.Id) || skip?.Invoke(track) == true) continue;
             _failed.Remove(job.Id);
-            _waiting.Add(job);
+            _waiting.Add(job with { Place = ++_back });
             added++;
         }
         // One song into an empty queue: downloaded on its own (decided now, so the last song of a batch isn't).
@@ -387,11 +394,16 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         return _running[job.Id] = job;
     }
 
-    /// <summary>A song <see cref="TakeWaiting"/> started is first in line again.</summary>
+    /// <summary>A song <see cref="TakeWaiting"/> started waits again, where it was in line.</summary>
     public void PutBack(Job job)
     {
-        if (_running.Remove(job.Id)) _waiting.Insert(0, job);
+        if (!_running.Remove(job.Id)) return;
+        var at = _waiting.FindIndex(j => j.Place > job.Place);
+        _waiting.Insert(at < 0 ? _waiting.Count : at, job);
     }
+
+    /// <summary>It goes next.</summary>
+    private void PutFirst(Job job) => _waiting.Insert(0, job with { Place = --_front });
 
     public void Complete(string songId)
     {
@@ -438,7 +450,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         if (IsBotCheck(message))
         {
             YouTubeBotCheck.Note(message);
-            if (job is not null) _waiting.Insert(0, job);
+            if (job is not null) PutFirst(job);
             PausedUntil ??= _clock() + BotPause;
             return Outcome.Paused;
         }
@@ -447,7 +459,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
             var failures = _networkFailures[songId] = _networkFailures.GetValueOrDefault(songId) + 1;
             if (failures < NetworkTries)
             {
-                _waiting.Insert(0, job);
+                PutFirst(job);
                 RetryAt = _clock() + TimeSpan.FromSeconds(failures == 1 ? 5 : 30);
                 return Outcome.Retrying;
             }

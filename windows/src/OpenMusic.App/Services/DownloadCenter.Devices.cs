@@ -35,9 +35,11 @@ public sealed partial class DownloadCenter
     /// <summary>True when the song came from another device (it is saved then) or was cancelled on its way.</summary>
     private async Task<bool> TakeFromDeviceAsync(DownloadQueue.Job job, CancellationToken ct)
     {
-        if (!_services.Hub.HasGivers) return false;
+        // Its file here doesn't play: not the same one again, its service has another.
+        if (!_services.Hub.HasGivers || _damaged.ContainsKey(job.Id)) return false;
         var active = _active.GetValueOrDefault(job.Id);
         var part = Path.Combine(Store.Folder, DownloadStore.FileName(job.Id, "device.part"));
+        string? ready = null;
         try
         {
             Directory.CreateDirectory(Store.Folder);
@@ -52,15 +54,24 @@ public sealed partial class DownloadCenter
             }, ct);
             if (found is not var (file, source, device)) return false;
             ct.ThrowIfCancellationRequested();
+            // The hash only says that it is the other device's file, not that this PC plays it.
+            ready = await ReceivedSong.PrepareAsync(part, file.Format, file.DurationMs / 1000.0 ?? (source ?? job.Track).Duration, ct);
+            if (ready is null)
+            {
+                Log.Info($"downloads: the {file.Format} file from another device doesn't play here, the song comes from its service");
+                return false;
+            }
+            ct.ThrowIfCancellationRequested();
             var name = DownloadStore.FileName(job.Id, file.Format);
-            File.Move(part, Path.Combine(Store.Folder, name), overwrite: true);
+            var bytes = new FileInfo(ready).Length;
+            File.Move(ready, Path.Combine(Store.Folder, name), overwrite: true);
             Store.Save(new DownloadedSong
             {
-                Track = job.Track, Source = source, File = name, Bytes = file.Bytes, Date = DateTimeOffset.UtcNow,
+                Track = job.Track, Source = source, File = name, Bytes = bytes, Date = DateTimeOffset.UtcNow,
                 Duration = file.DurationMs is { } ms ? ms / 1000.0 : source?.Duration ?? job.Track.Duration, LoudnessDb = file.LoudnessDb, FromDevice = device,
             });
             _damaged.TryRemove(job.Id, out _);
-            Log.Info($"downloads: saved a {job.Track.Provider.RawValue()} song, {file.Bytes / 1024} KB from another device ({device})");
+            Log.Info($"downloads: saved a {job.Track.Provider.RawValue()} song, {bytes / 1024} KB from another device ({device})");
             if (job.Single) _ = SaveCanvasAsync(job.Track, job.Id, CancellationToken.None);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -75,7 +86,10 @@ public sealed partial class DownloadCenter
         finally
         {
             if (active is not null) active.Device = null;
-            try { File.Delete(part); } catch (IOException) { }
+            foreach (var left in new[] { part, ready })
+            {
+                try { if (left is not null) File.Delete(left); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
         }
         if (_active.GetValueOrDefault(job.Id) == active)
         {
@@ -106,6 +120,8 @@ public sealed partial class DownloadCenter
                 // Cancelled meanwhile (and maybe asked for again): nothing of this one is left.
                 if (_active.GetValueOrDefault(job.Id) != active) return;
                 _active.Remove(job.Id);
+                // The connection went in the middle of it: once more when it is back.
+                if (!_services.Hub.HasGivers) _askedInPause.Remove(job.Id);
                 _queue.PutBack(job);
                 Pump();
                 Raise();

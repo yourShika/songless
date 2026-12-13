@@ -19,7 +19,8 @@ internal static class SelfTestHub
         {
             case "hub-phone":
             {
-                // "hub-phone <ms>": hosts the hub and pairs the iPhone, which gives every song, each part after <ms>.
+                // "hub-phone <ms> [file]": hosts the hub and pairs the iPhone, which gives every song (or that file for each), each
+                // part after <ms>.
                 var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
                 listener.Start();
                 services.Settings.Values.HubPort = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
@@ -31,12 +32,15 @@ internal static class SelfTestHub
                     Log.Info($"selftest: failed, no hub: {services.Hub.HostError}");
                     return true;
                 }
-                var pause = int.TryParse(arg, out var ms) ? ms : 0;
+                var words = arg.Split(' ', 2);
+                var pause = int.TryParse(words[0], out var ms) ? ms : 0;
+                var given = words.Length > 1 ? words[1] : null;
                 var audio = new MockAudioResolver();
                 var songs = services.Mock!.Catalog.AllTracks.DistinctBy(t => t.Id).ToDictionary(t => t.Id);
                 var giver = new SongFileGiver(id =>
                 {
                     if (!songs.TryGetValue(id, out var track)) return null;
+                    if (given is not null) return new GivenSong(given, Path.GetExtension(given).TrimStart('.'), null, null, -9);
                     var stream = audio.ResolveStreamAsync(track, false, CancellationToken.None).GetAwaiter().GetResult();
                     return new GivenSong(stream.Url.LocalPath, "wav", null, (long)((stream.Duration ?? 0) * 1000), -9);
                 }, () => true);

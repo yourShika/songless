@@ -177,6 +177,31 @@ public class DownloadQueueTests
         Assert.NotNull(queue.PausedUntil);
     }
 
+    /// <summary>Every waiting song was asked for on another device that has none of them: the line is as it was.</summary>
+    [Fact]
+    public void SongsNoOtherDeviceHasKeepTheirPlaceInLine()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var queue = new DownloadQueue(() => now);
+        queue.Enqueue([Song("a"), Song("b"), Song("c"), Song("d"), Song("e")]);
+        queue.TakeNext();
+        queue.Fail("youtubeMusic:a", "Sign in to confirm you're not a bot"); // first again
+        var asked = new HashSet<string>();
+        DownloadQueue.Job? Next() => queue.TakeWaiting(j => asked.Add(j.Id));
+        for (var one = Next(); one is not null;)
+        {
+            // Two at a time, answered in either order.
+            var two = Next();
+            if (asked.Count % 4 == 0 && two is not null) (one, two) = (two, one);
+            queue.PutBack(one);
+            if (two is not null) queue.PutBack(two);
+            if (asked.Count == 4) queue.Enqueue([Song("f")]);
+            one = Next();
+        }
+        Assert.Equal(["a", "b", "c", "d", "e", "f"], queue.Waiting.Select(j => j.Track.ProviderID));
+        Assert.Equal(6, asked.Count);
+    }
+
     [Fact]
     public void CancelAllEmptiesTheLineButKeepsWhatFailed()
     {
