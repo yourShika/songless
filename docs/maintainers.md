@@ -14,10 +14,10 @@ The repository is public: no real names, email addresses, machine names, home ne
 
 ## The iPhone app on Linux
 
-`scripts/server-ios.sh release` builds the unsigned `build/Songless.ipa` with [xtool](https://github.com/xtool-org/xtool), XcodeGen and Apple's SDK taken out of `Xcode.xip`, so releases need no Mac. It runs `scripts/server-ios.py` first, which writes `iOS/project-server.yml` (gitignored) from `iOS/project.yml`; CI checks that step on every push. CI can't run the rest, since Apple's SDK may not be handed out; `ios-build.yml` compiles the same app with Xcode on a Mac runner instead and keeps an IPA and Simulator screenshots as artifacts.
+`scripts/server-ios.sh release` builds the unsigned `build/Songless.ipa` with [xtool](https://github.com/xtool-org/xtool), XcodeGen and Apple's SDK taken out of `Xcode.xip`, so releases need no Mac. It runs `scripts/server-ios.py` first, which writes `iOS/project-server.yml` (gitignored) from `iOS/project.yml`; CI checks that step on every push. CI can't run the rest, since Apple's SDK may not be handed out; `ios-build.yml`, started by hand, compiles the same app with Xcode on a Mac runner instead and keeps an IPA and Simulator screenshots as artifacts.
 
 - The app icon and accent color come already compiled from `iOS/Prebuilt/`, since Linux has no `actool`: refresh those files from an IPA Xcode built (`ios-build.yml`'s artifact) whenever `Assets.xcassets` changes.
-- The Discord status is built in only when Discord's Social SDK is on the machine (`DISCORD_SDK_DIR`, default `~/discord-sdk`). Its license lets it ship inside the app but not in this repository. Check that a release has it: without the SDK, Settings › Discord says the build has no Discord.
+- The Discord status is built in only when Discord's Social SDK is on the machine (`DISCORD_SDK_DIR`, default `~/discord-sdk`). Its license lets it ship inside the app but not in this repository. Check that a release has it: without the SDK, Settings has no Discord row.
 - Whatever the server build needs differently from Xcode belongs into `server-ios.py`, not into the sources. Strings files must stay UTF-8 (`STRINGS_FILE_INPUT_ENCODING: utf-8`).
 
 ## Releasing
@@ -42,7 +42,7 @@ Versions are x.xx.xx (major . features . fixes, `scripts/version.py`) wherever p
 
 ### Checklist
 
-1. CI is green on `main`: Linux (C# core, hub, strings, Foundation-only Swift tests), macOS (`swift test`), Windows (the MSI) and the iOS build.
+1. CI is green on `main`: Linux (C# core, hub, strings, Foundation-only Swift tests), macOS (`swift test`), Windows (the MSI). The iOS build workflow only runs when you start it.
 2. `scripts/check-public.sh --strict`.
 3. Raise the version with `python -I scripts/version.py bump ios|windows feature|fix "…"`; it writes `docs/versions.json`, `CHANGELOG.md` and the version in the app's project.
 4. Build the IPA (above) or the MSI (`build-msi.ps1`), install it once over the previous version and play a song.

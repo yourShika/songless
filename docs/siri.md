@@ -1,16 +1,17 @@
 # Siri and Shortcuts
 
 Songless brings its own actions for Siri and the Shortcuts app (`iOS/OpenMusic/Intents`). They run in the background,
-without opening the app, and use the same code as the `songless://` links (`AppModel+Commands.swift`).
+without opening the app (only Open Auto Mode opens it), and use the same code as the `songless://` links
+(`AppModel+Commands.swift`).
 
 ## What Siri can and can't do here
 
 | | |
 |---|---|
-| "Spiele Musik in Songless", "Play music in Songless" | Siri asks "Was möchtest du hören?" and plays the best match |
-| "Spiele Road Trip in Songless" | Songless playlists, "Dein Mix", "Weiterhören", and the artists and songs played most (Siri learns up to 100 names) |
-| "Spiele meine Lieblingssongs in Songless" | also downloads, go on playing, like, sleep timer, what's playing, turn a switch on or off |
-| "Spiele Bohemian Rhapsody von Queen in Songless", in one sentence | only when Siri has learned that name |
+| "Play music in Songless" ("Spiele Musik in Songless") | Two steps: Siri asks what you want to hear, you name it, and the best match plays |
+| "Play Road Trip in Songless" ("Spiele Road Trip in Songless") | Songless playlists, "Your Mix", "Continue Listening", and the artists and songs played most (Siri learns up to 100 names) |
+| "Play my liked songs in Songless" ("Spiele meine Lieblingssongs in Songless") | also downloads, go on playing, like, sleep timer, what's playing, turn a switch on or off |
+| "Play Bohemian Rhapsody by Queen in Songless", in one sentence | only when Siri has learned that name |
 
 The last one, any song in one sentence, needs `INPlayMediaIntent` and with it the entitlement
 `com.apple.developer.siri`. Apple gives it only to paid developer accounts

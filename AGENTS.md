@@ -8,7 +8,7 @@ One music player for YouTube Music, Spotify and SoundCloud, with playlists that 
 
 - **Songless for iPhone** (`iOS/`, on the shared Swift packages in `Sources/`): Swift 6, SwiftUI, iOS 26. Sideloaded as an IPA, offered through a SideStore source.
 - **Songless for Windows** (`windows/`): C#, .NET 10, WinUI 3. An MSI from GitHub releases that updates itself. Its logic is a port of the Swift code, in `OpenMusic.Core`.
-- **Songless Hub** (`hub/`): C#, .NET 10. A relay the listener runs at home, or inside the Windows app. It connects their devices: presence, remote control, moving playback, shared playlists, plays and transitions.
+- **Songless Hub** (`hub/`): C#, .NET 10. A relay the listener runs at home, or inside the Windows app. It connects their devices: presence, remote control, moving playback, Play in Sync, parties, and what the devices share (playlists, plays, transitions, suggestions, settings of single songs, downloads at home).
 
 There is no Songless account, no Songless server and no telemetry. Goals in priority order: feels native on each platform, fast (instant UI, no spinners for cached content), light (zero idle CPU while paused), and the same features with the same words and numbers on both apps.
 
@@ -38,18 +38,18 @@ Some strings keep an old name because existing installs depend on them. Never re
 | Path | What |
 | --- | --- |
 | `Package.swift` | Swift targets. macOS 15+, iOS 26+; with `SONGLESS_FOUNDATION_ONLY=1` only what builds on Linux. |
-| `Sources/SonglessLogic/` | Foundation-only logic: the models (`Track`, `QueueEntry`, `Mix`, …), song, upload and Canvas matching, Flow's plan and mix math, Shuffle & Discover, `YouTubeBotCheck`, the play log record, the downloads index. `OpenMusicCore` re-exports it, so app code imports only `OpenMusicCore`. |
+| `Sources/SonglessLogic/` | Foundation-only logic: the models (`Track`, `QueueEntry`, `Mix`, …), song, upload and Canvas matching, Flow's plan and mix math, Shuffle & Discover, smart and linked playlists, the suggestions, lyrics (timing, search, translation), playlist files, `SonglessCommand` (the `songless://` links), `YouTubeBotCheck`, the play log record, the downloads index. `OpenMusicCore` re-exports it, so app code imports only `OpenMusicCore`. |
 | `Sources/OpenMusicCore/` | `Contracts/` (`MusicProvider`, `PlaybackEngine`; changes are additive and ported to C#), `Playback/` (`PlayerController`, `AVPlaybackEngine`, Flow's audio, the equalizer, downloads), `System/` (Now Playing, queue persistence, audio session), `Support/` (HTTP, Keychain, `SafeJSONFile`, `ProductInfo`), `Mock/` (`MockProvider`). |
 | `Sources/YouTubeMusicKit/` | InnerTube API, Google sign-in, stream resolution. |
 | `Sources/SpotifyKit/` | Web API, OAuth PKCE, Spotify Connect ([docs/spotify.md](docs/spotify.md)). |
 | `Sources/SoundCloudKit/` | api-v2 (the web app's API) with a `client_id` read from soundcloud.com's scripts at run time, sign-in through soundcloud.com in a web view (its `oauth_token` cookie), HLS/MP3 streams. |
-| `Sources/SonglessHubKit/` | The iPhone's hub client. Foundation only. |
+| `Sources/SonglessHubKit/` | The iPhone's hub client and the records devices share (`SharedRecordStore`). Foundation only. |
 | `Sources/OpenMusicProbe/` | `openmusic-probe`: the providers from a terminal. |
 | `iOS/OpenMusic/` | The iPhone app ([iOS/README.md](iOS/README.md) has the folders). |
 | `windows/` | The Windows app and C# core ([windows/AGENTS.md](windows/AGENTS.md)). |
 | `hub/` | The hub, its .NET client and tests. [hub/PROTOCOL.md](hub/PROTOCOL.md) is the contract. |
 | `Tests/` | Swift Testing, one folder per target. Provider tests run against saved JSON (`SoundCloudKitTests` through a stub `URLProtocol`). |
-| `scripts/` | `version.py`, `check-strings.py`, `windows-strings.py`, `server-ios.sh`/`.py`, `check-public.sh`; the rest are the fork's Mac and VM helpers. |
+| `scripts/` | `version.py`, `check-strings.py`, `windows-strings.py`, `app-intents.py`, `server-ios.sh`/`.py`, `check-public.sh`, `windows-notices.py`; the rest are mostly the fork's Mac and VM helpers. |
 | `docs/versions.json`, `CHANGELOG.md`, `sidestore/source.json` | Versions and the iPhone's update source; written when releasing. |
 
 ## Building and checking
@@ -57,12 +57,13 @@ Some strings keep an old name because existing installs depend on them. Never re
 | What | How |
 | --- | --- |
 | Shared Swift logic | `SONGLESS_FOUNDATION_ONLY=1 swift test` (Linux or Mac, Swift 6.2+) |
-| iPhone app | Xcode through `iOS/project.yml` (XcodeGen), or on Linux `scripts/server-ios.sh` with xtool. CI (`ios-build.yml`) compiles it with Xcode. |
+| iPhone app | Xcode through `iOS/project.yml` (XcodeGen), or on Linux `scripts/server-ios.sh` with xtool. The workflow `ios-build.yml`, started by hand, compiles it with Xcode. |
 | All Swift tests | `swift test` on a Mac with Xcode 27; CI's macOS job runs them. |
 | Windows core and providers | `dotnet test windows/OpenMusic.Core.slnf` on any OS |
 | Windows app | `dotnet build windows/src/OpenMusic.App/OpenMusic.App.csproj -c Debug -p:Platform=x64` on Windows; the MSI with `windows/scripts/build-msi.ps1` |
 | Hub | `dotnet test hub/tests/Songless.Hub.Tests` |
 | Texts | `python -I scripts/check-strings.py`, `python -I scripts/windows-strings.py` (`--check` in CI) |
+| Siri's index | `python3 scripts/app-intents.py` after a change in `iOS/OpenMusic/Intents` (`--check` in CI), and commit `iOS/AppIntents` ([docs/siri.md](docs/siri.md)) |
 | Private text | `scripts/check-public.sh` before every commit; it needs the gitignored `scripts/private-patterns.txt` and warns when there is none ([docs/maintainers.md](docs/maintainers.md#before-anything-goes-public)) |
 
 - Code that should be testable without a Mac goes into `SonglessLogic`: no Apple-only frameworks, no `String(localized:)` with interpolation (Linux Foundation lacks it), and nothing called per audio sample (a cross-module call costs in the realtime filters, so `BeatAnalyzer` and `Biquad` stay in `OpenMusicCore`).
@@ -75,7 +76,7 @@ Some strings keep an old name because existing installs depend on them. Never re
 ## Keeping the two apps in step
 
 - `windows/src/OpenMusic.Core` mirrors the Swift sources. When a Swift model, `PlayerController`, a matching rule or Flow changes, port the change and its tests. `Tests/SonglessLogicTests/Fixtures` and `Tests/SoundCloudKitTests/Fixtures` are read by the tests of both sides: change a rule's cases there, once.
-- The saved formats are shared: playlists (`mixes.json`), the play log, the downloads index, transition choices, Convert Playlist's remembered choices, the backup. New fields are optional, old files must keep opening, and a side that writes a record back must carry every field the other one has.
+- The saved formats are shared: playlists (`mixes.json`), the play log, the downloads index, transition choices, Convert Playlist's remembered choices, `.songless` files ([docs/songless-file.md](docs/songless-file.md)), the backup. New fields are optional, old files must keep opening, and a side that writes a record back must carry every field the other one has.
 - **Backup** ([docs/backup.md](docs/backup.md)): a setting that should survive a backup goes into both key lists (`BackupService` on the iPhone, `BackupSettings` in `windows/src/OpenMusic.Core/Library/Backup.cs`: same key, same kind, same place), the table in docs/backup.md and both mappings. `BackupTests` fails when the lists differ. A restore applies at once, without a restart.
 - **Texts** exist in English, German (du) and Polish (neutral, no gendered past tense). Shared and iPhone texts are in `iOS/OpenMusic/{en,de,pl}.lproj/Localizable.strings`, Windows-only ones in `scripts/windows-strings-extra.json`; `scripts/windows-strings.py` writes the `.resw` files, which nobody edits by hand.
 - **First run** has the same steps on both ([docs/onboarding.md](docs/onboarding.md)).
@@ -116,11 +117,12 @@ Some strings keep an old name because existing installs depend on them. Never re
 - [hub/PROTOCOL.md](hub/PROTOCOL.md) is the contract between the hub, the C# client (`Songless.Hub.Client`) and the Swift client (`SonglessHubKit`). A change on the wire goes into all of them and their tests; readers ignore fields and message types they don't know, so old and new versions work together. What a device writes back to the shared library must carry the fields it got.
 - A pairing code works once and for 5 minutes. A pairing link asks before it pairs, shows the certificate's fingerprint, and pins it: a certificate that doesn't match stops there. The iPhone allows plain `http` only to local addresses.
 - The device token is a secret: the hub keeps only its HMAC, the apps keep it with the other sign-ins.
-- Sharing playlists, plays and transitions is the listener's choice per hub, off for a new pairing. Newest change wins; a deleted playlist is remembered for a month so it doesn't come back.
+- What the devices share is the listener's choice per hub (Share Playlists, Plays and More), off for a new pairing. Newest change wins; a deleted playlist is remembered for a month so it doesn't come back. What is shared and stored is listed in [hub/README.md](hub/README.md#what-the-hub-stores) and [docs/privacy.md](docs/privacy.md#the-hub): keep both true.
+- Downloads pass from device to device only encrypted and in the local network, and the hub keeps none. A party's page shows what plays and the wishes, nothing else of the listener's.
 
 ## Rules
 
-- **No dependencies.** The Swift code uses Apple frameworks only (Discord's SDK is optional and stays outside the repository). Windows: CommunityToolkit.Mvvm and the CommunityToolkit.WinUI controls; the C# core and the hub take no packages.
+- **No dependencies.** The Swift code uses Apple frameworks only (Discord's SDK is optional and stays outside the repository). Windows: CommunityToolkit.Mvvm, the CommunityToolkit.WinUI controls and QRCoder (pairing and party codes); the C# core, the local interface and the hub take no packages.
 - What works keeps working: a change doesn't alter a default, a look or a saved file beyond what it is for. Keep diffs focused.
 - A fixed bug gets a test where one is possible.
 - Every user-visible change counts a version: `scripts/version.py`, once per change, when it is released ([docs/maintainers.md](docs/maintainers.md#releasing)).

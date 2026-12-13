@@ -30,47 +30,93 @@
 
 ## What it does
 
+Both apps can do what is listed here, unless it says otherwise.
+
 **Your services together**
 
 - **One player for YouTube Music, Spotify and SoundCloud.** Browse, search and play them side by side; likes, playlists,
   albums and artists from every service in one library.
-- **Playlists that mix services**, with a cover, a description and a pin of their own. Convert a playlist from one service
-  to another, or (on Windows) import one from a file.
 - **When a song can't play**, Songless plays the same song from another service: YouTube Music for Spotify and
   SoundCloud, SoundCloud for what YouTube refuses.
-- **Downloads.** Keep songs, albums and playlists for offline (a Spotify song as its YouTube Music version).
+- **Links for All Services** shows where else a song, album or playlist is; **Other Versions** finds its live, acoustic and
+  remix recordings.
+- **Downloads.** Keep songs, albums and playlists for offline (a Spotify song as its YouTube Music version). Smart
+  Downloads can save the songs you'll probably play next. At home a download comes from your other device when the song is
+  already there.
+
+**Playlists**
+
+- **Playlists that mix services**, with a cover and a description of their own, in folders, with pins at the top.
+- **Smart playlists** fill themselves by rules, such as most played this month or a range of tempo.
+- **Keep Linked** lets a playlist follow one on a service. **Sort for Flow** puts songs that go together next to each other.
+  **Clean Up** finds duplicates and songs that can't be played any more.
+- **Convert** a playlist from one service to another and check the matches first. Share one as a
+  [`.songless` file](docs/songless-file.md), save it as M3U8 or CSV, or make one from such a file, pasted text or a
+  screenshot of a list.
+
+**Made for you**
+
+- On Home: **Continue Listening**, **Your Mix** (a new one every day), **Finds** (suggested songs you heard to the end) and
+  **Release Radar** (new releases by artists you follow or play a lot). Each can be turned off, and Don't Suggest Again
+  leaves a song or an artist out.
+- **History, Stats and a Recap** of the week, the month and the year across all services. Your listening history from
+  Spotify and YouTube Music can be imported. A **Private Session** stays out of all of them.
 
 **The sound**
 
 - **Flow.** DJ-style transitions: on the beat, with a blend, a filter sweep, an echo or a cut, chosen by itself or drawn
   by you in the transition editor.
-- **Crossfade, Gapless Albums, Skip Silence**, and an **Equalizer** with ten bands and presets.
+- **Crossfade, gapless albums, Skip Silence, Sound Check** (evens out the loudness) and an **Equalizer** with ten bands and
+  presets.
+- **For one song:** where it starts and ends, and Tempo & Pitch from 0.5× to 2×.
 - **Shuffle & Discover.** Shuffle your playlist with new songs that fit in between.
 
 **The picture**
 
 - **Canvas.** A few seconds of the song's music video loop behind Now Playing, in up to 1080p.
-- **Lyrics** in time with the song, in several styles, full screen, with karaoke; share a verse as a card.
+- **Lyrics** in time with the song, in several styles, full screen, with karaoke and translations. Move lyrics that run
+  early or late, pick another version, find a song by a line of its lyrics, or share a verse as a card.
 - **Your colors.** Color schemes, accent colors, light and dark.
 
-**Yours**
+**More than one device, more than one listener**
 
-- **History, Stats and a yearly Recap** across all services, and a **Private Session** that stays out of them.
-- **Your devices together.** See what the other one plays, control it, take the music along, through a hub of your own.
-- **Discord status**, if you want it: the song you play on your profile.
-- In English, German and Polish.
+- **Your devices together.** See what the other one plays with its queue and lyrics, control it, and take the music along,
+  through a [hub of your own](hub/README.md).
+- **Play in Sync.** Devices paired with your hub play the same song at the same time.
+- **Party.** Guests in your Wi-Fi scan a code, wish for songs and vote in their browser, without an app or an account. The
+  iPhone needs a hub for it.
+
+**On the iPhone**
+
+- **Siri and Shortcuts.** "Play music in Songless", and Siri asks what you want to hear ([what works](docs/siri.md)).
+- **Auto Mode:** a large cover and very large buttons, for the car.
+- Your playlists, downloaded albums and most played artists in the iPhone's search.
+
+**On Windows**
+
+- **Ctrl+K** finds commands, pages, playlists and songs. Global hotkeys, a mini player and notifications with Like and Next.
+- **Over games:** an overlay shows the new song, and Game Mode rests downloads and animations.
+- **When Someone Speaks:** the music gets quieter while somebody talks in Discord, TeamSpeak or a program you choose.
+- **Stream Deck and OBS:** buttons, an overlay and text files for your stream ([how](docs/local-api.md)).
+- Start with Windows, and pause or hand over the music when you lock the PC.
+
+**Also:** a weekly backup into a folder you choose, and the song you play as your Discord status. Both are off until you
+turn them on. In English, German and Polish.
 
 ## Private by design
 
 There is no Songless account, no Songless server and no telemetry. Songless talks to:
 
-- the services you use (YouTube Music, Spotify, SoundCloud), and LRCLIB for lyrics;
+- the services you use (YouTube Music, Spotify, SoundCloud), also for Your Mix, Release Radar and linked playlists, and
+  LRCLIB for lyrics;
 - GitHub, to see whether there is a newer version (you can turn that off on Windows);
+- Apple, when you turn on Translate Lyrics and the iPhone has to download a language;
 - Discord, only after you turn the status on.
 
 Playlists, history, stats, downloads and settings live on your device. **Settings › Backup** saves them (without the
 downloads) as one file that both apps read ([docs/backup.md](docs/backup.md)). Sign-ins stay in the iPhone's Keychain or
-sealed by Windows, and are never part of a backup. Details: [docs/privacy.md](docs/privacy.md).
+sealed by Windows, and are never part of a backup. What is asked when, and how to turn it off:
+[docs/privacy.md](docs/privacy.md).
 
 Want your iPhone and PC to see and control each other? Pair them with your **own** Songless Hub, a small relay that runs
 inside Songless for Windows or on a computer at home: **Settings › Devices & Hub** in both apps
@@ -99,8 +145,9 @@ asks first: **More info › Run anyway**. After that Songless updates itself (Se
 
 ### Good to know
 
-- YouTube Music and SoundCloud work without an account. **Spotify** needs Premium and a Client ID of your own, which is
-  made in two minutes: [docs/spotify.md](docs/spotify.md).
+- YouTube Music and SoundCloud work without an account. **Spotify** needs Premium and, on Windows, a Client ID of your own
+  that you make once on Spotify's website. The iPhone works without one, and better with one:
+  [docs/spotify.md](docs/spotify.md).
 - Something doesn't work? [docs/troubleshooting.md](docs/troubleshooting.md).
 - What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 

@@ -9,11 +9,11 @@ Songless is an iPhone app, a Windows app and a small relay between them, the Son
 | Path | What it holds |
 | --- | --- |
 | `iOS/` | The iPhone app: its sources and the XcodeGen spec `project.yml`. See [iOS/README.md](iOS/README.md). |
-| `Sources/SonglessLogic/` | Shared Swift logic that needs only Foundation: models, matching, Flow, downloads index. Builds and tests on Linux. |
-| `Sources/SonglessHubKit/` | The iPhone's client for the Songless Hub. Also builds and tests on Linux. |
+| `Sources/SonglessLogic/` | Shared Swift logic that needs only Foundation: models, matching, Flow, smart and linked playlists, suggestions, lyrics, playlist files, `songless://` links. Builds and tests on Linux. |
+| `Sources/SonglessHubKit/` | The iPhone's client for the Songless Hub, and the records the devices share. Also builds and tests on Linux. |
 | `Sources/OpenMusicCore/` | The `MusicProvider` and `PlaybackEngine` contracts, the player (queue, shuffle, autoplay, crossfade, Flow), Now Playing, Keychain, and `MockProvider` with sample data. |
 | `Sources/YouTubeMusicKit/`, `SpotifyKit/`, `SoundCloudKit/` | One provider per service. |
-| `windows/` | The Windows app (WinUI 3, .NET 10) and `OpenMusic.Core`, the C# port of the shared logic. See [windows/README.md](windows/README.md). |
+| `windows/` | The Windows app (WinUI 3, .NET 10), `OpenMusic.Core`, the C# port of the shared logic, and `OpenMusic.LocalApi`, the local interface for a Stream Deck and OBS. See [windows/README.md](windows/README.md). |
 | `hub/` | The Songless Hub (C#): protocol, server, .NET client, tests. See [hub/README.md](hub/README.md) and [hub/PROTOCOL.md](hub/PROTOCOL.md). |
 | `Tests/` | Swift Testing suites, one folder per target. Provider tests run against saved answers, never the network. |
 | `scripts/` | Versions, strings, the IPA on Linux, checks; also the fork's Mac and VM helpers. |
@@ -43,7 +43,7 @@ The project builds for the Simulator without a team. To run it on your iPhone, f
 SONGLESS_FOUNDATION_ONLY=1 swift test
 ```
 
-CI compiles the app itself on every push. How the released IPA is made on Linux is in [docs/maintainers.md](docs/maintainers.md#the-iphone-app-on-linux).
+CI doesn't compile the app itself on a push; the "iOS build" workflow (Actions › iOS build › Run workflow, also in your fork) does it with Xcode. How the released IPA is made on Linux is in [docs/maintainers.md](docs/maintainers.md#the-iphone-app-on-linux).
 
 ## Windows
 
@@ -75,13 +75,14 @@ Run the checks for what you changed:
 
 | You changed | Run |
 | --- | --- |
-| Swift (`Sources/`, `Tests/`, `iOS/`) | On a Mac `swift build`, `swift test` and the iPhone app in Xcode; elsewhere `SONGLESS_FOUNDATION_ONLY=1 swift test`, and let CI do the rest |
+| Swift (`Sources/`, `Tests/`, `iOS/`) | On a Mac `swift build`, `swift test` and the iPhone app in Xcode; elsewhere `SONGLESS_FOUNDATION_ONLY=1 swift test`, the "iOS build" workflow for the app, and CI for the rest |
 | C# (`windows/`) | `dotnet test windows/OpenMusic.Core.slnf`; for the app, build it on Windows and run it |
 | The hub (`hub/`) | `dotnet test hub/tests/Songless.Hub.Tests`; a change on the wire also goes into [PROTOCOL.md](hub/PROTOCOL.md) and both clients |
 | UI text (`.lproj`, `scripts/windows-strings-extra.json`) | `python -I scripts/check-strings.py` and `python -I scripts/windows-strings.py`, which writes the Windows resources |
+| Siri's actions (`iOS/OpenMusic/Intents`, `AppShortcuts.strings`) | `python3 scripts/app-intents.py`, and commit `iOS/AppIntents` ([docs/siri.md](docs/siri.md#the-index-metadataappintents)) |
 | Docs | Check that links resolve and commands work as written |
 
-CI runs on every pull request: the C# core and hub tests and a secrets scan, the string checks and the Foundation-only Swift tests on Linux, `swift build` and `swift test` on macOS, and the MSI on Windows. For UI changes, attach screenshots in light and dark, taken with demo data.
+CI runs on every pull request: the C# core and hub tests and a secrets scan, the checks of the strings and of Siri's index and the Foundation-only Swift tests on Linux, `swift build` and `swift test` on macOS, and the MSI on Windows. The iPhone app is compiled by the "iOS build" workflow, which is started by hand. For UI changes, attach screenshots in light and dark, taken with demo data.
 
 Never commit tokens, cookies, keys or personal data, in code, fixtures, logs or screenshots. gitleaks (`.gitleaks.toml`) fails on anything that looks like a secret; if it flags a value that is public by design, add the narrowest allowlist entry you can and say why.
 
