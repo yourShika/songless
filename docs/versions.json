@@ -4326,5 +4326,13 @@
   "kind": "fix",
   "commit": "",
   "text": "The shelf More by an artist on an album page is translated"
+ },
+ {
+  "app": "windows",
+  "version": "1.152.08",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Home no longer freezes at some window sizes, for example after leaving full screen or resizing the window"
  }
 ]

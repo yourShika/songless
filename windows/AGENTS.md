@@ -83,6 +83,7 @@ Tried and not used:
 ## Rules
 
 - No Electron, no web views for UI (WebView2 only for signing in). Packages: CommunityToolkit.Mvvm, CommunityToolkit.WinUI controls and QRCoder (the QR codes) are fine; ask before adding anything else. The core takes no packages.
+- A size set in code follows the size offered (`MeasureOverride`'s argument, the window), never the element's own in `SizeChanged`: where nothing stretches it, such as a shelf an `ItemsRepeater` has put aside, the two push each other until WinUI gives up ("Layout cycle detected") and the page stays dead. `OPENMUSIC_LAYOUT_TRACE=1` (Debug) writes what was laid out last to the debugger's output.
 - Zero idle CPU: no timers while paused (the engine's 250 ms ticker runs only while playing), no polling.
 - Dates, times and numbers on screen: `CultureInfo.CurrentCulture`, which `Strings.Apply` sets from `RegionFormats` (months and weekdays in the app's language, the rest as Windows' region has it). Upper case of the app's own words: `CurrentUICulture`. Files, the hub and parsing: `InvariantCulture`.
 - Never log tokens, cookies or account data (`Services/Log.cs` writes a plain file).
