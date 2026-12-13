@@ -62,9 +62,9 @@ internal static class SelfTestSuggest
             case "sg-state":
                 Log.Info($"selftest: suggestions {S.Suggestions.Mix?.Tracks.Count.ToString(CultureInfo.InvariantCulture) ?? "no"} in the mix, {S.Suggestions.Found.Count} finds, "
                     + $"{S.Suggestions.Releases.Count} releases, {S.Suggestions.BlockedSongs.Count} songs and {S.Suggestions.BlockedArtists.Count} artists blocked; places: "
-                    + string.Join("; ", S.Suggestions.Places().Select(p => $"{p.Title} ({p.Detail})")));
+                    + string.Join("; ", S.Suggestions.Places(withPinned: true).Select(p => $"{p.Title} ({p.Detail})")));
                 return true;
-            case "sg-continue": S.Suggestions.Places()[count].Run(); return true;
+            case "sg-continue": S.Suggestions.Places(withPinned: true)[count].Run(); return true;
             default: return false;
         }
     }

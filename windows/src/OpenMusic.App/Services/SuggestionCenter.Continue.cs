@@ -8,17 +8,19 @@ namespace OpenMusic.App.Services;
 /// <summary>A place to go on from, as Home shows it.</summary>
 /// <param name="Title">The album, playlist or radio, else the song.</param>
 /// <param name="Detail">The song it goes on with and where: "Blinding Lights · 3 of 24", "Set · 41 min left".</param>
-public sealed record ContinuePlace(string Title, string Detail, Track Song, Action Run);
+/// <param name="Pinned">A pinned Songless playlist, from its start ("Pinned · 24 songs").</param>
+public sealed record ContinuePlace(string Title, string Detail, Track Song, Action Run, Mix? Pinned = null);
 
-/// <summary>Continue Listening: the queue in the player, the earlier queues, and the albums and playlists of the history.
-/// Nothing is stored for it and nothing asked of a service until one is chosen.</summary>
+/// <summary>Continue Listening: the queue in the player, the earlier queues, the albums and playlists of the history, and the
+/// pinned Songless playlists. Nothing is stored for it and nothing asked of a service until one is chosen.</summary>
 public sealed partial class SuggestionCenter
 {
-    /// <summary>Two rows of tiles on Home.</summary>
+    /// <summary>Two rows of tiles on Home, and up to <see cref="ContinueListening.Limit"/> with the pinned playlists.</summary>
     public const int PlacesOnHome = 6;
 
-    /// <summary>The places, the player's first, then newest first. Offline only what plays from the downloads.</summary>
-    public IReadOnlyList<ContinuePlace> Places(int limit = PlacesOnHome)
+    /// <summary>The places, the player's first, then newest first, then the pinned playlists. Offline only what plays from the
+    /// downloads.</summary>
+    public IReadOnlyList<ContinuePlace> Places(int limit = PlacesOnHome, bool withPinned = false)
     {
         var player = S.Player;
         var offline = !DownloadCenter.Shared.IsOnline;
@@ -56,6 +58,15 @@ public sealed partial class SuggestionCenter
             if (played.Context is { } list && CanOpen(list, offline, played.Track))
                 places.Add((new(ContinueListening.Kind.History, ListOf(list), played.PlayedAt),
                     Show(list, played.Track, 0, 0, 0, () => _ = GoOnAsync(list, played.Track))));
+
+        foreach (var mix in withPinned ? S.Mixes.Sorted.Where(m => m.Pinned is not null) : [])
+        {
+            var songs = mix.Tracks.Where(t => t.IsPlayable && Reachable(t)).ToList();
+            if (songs.Count == 0) continue;
+            places.Add((new(ContinueListening.Kind.Pinned, ListOf(mix.Context), DateTimeOffset.UtcNow),
+                new ContinuePlace(mix.Title, $"{Strings.T("Pinned")} · {ViewModels.Format.SongCount(mix.Tracks.Count)}", songs[0],
+                    () => player.Play(offline ? songs : mix.Tracks, context: mix.Context), mix)));
+        }
 
         return [.. ContinueListening.Pick([.. places.Select(p => p.Place)], DateTimeOffset.UtcNow, limit).Select(i => places[i].Shown!)];
     }

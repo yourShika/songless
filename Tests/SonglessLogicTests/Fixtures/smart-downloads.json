@@ -5,6 +5,7 @@
    "read": [
     "next",
     "played",
+    "dailyMix",
     "liked",
     "playlists"
    ]
@@ -19,6 +20,16 @@
    "read": [
     "next",
     "liked"
+   ]
+  },
+  {
+   "saved": [
+    "dailyMix",
+    "played"
+   ],
+   "read": [
+    "played",
+    "dailyMix"
    ]
   },
   {

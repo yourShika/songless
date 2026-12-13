@@ -438,6 +438,8 @@ public sealed class SmartDownloader
             ? [.. new[] { player.Current }.OfType<Track>().Concat(player.UpNext.Take(SmartDownloads.NextSongs).Select(e => e.Track)).Select(SmartDownloads.Chosen)] : [];
         var imports = _services.PlayImports;
         IReadOnlyList<PlayLog.Play> plays = imports.IsEmpty ? [.. _services.PlayLog.Plays] : (await imports.JoinedAsync()).Plays;
+        // The last one while today's isn't made yet; none while the listener has it off.
+        IReadOnlyList<Track> mix = sources.Contains(SmartDownloads.DailyMix) && _services.Settings.Values.DailyMix ? _services.Suggestions.Mix?.Tracks ?? [] : [];
         var lists = Lists;
         List<List<Track>> liked = [.. lists.Where(l => l.Key.StartsWith("liked:", StringComparison.Ordinal)).OrderBy(l => l.Key, StringComparer.Ordinal).Select(l => l.Value.Tracks.ToList())];
         List<List<Track>> playlists = sources.Contains(SmartDownloads.Playlists) ? [.. Playlists.Select(SongsOf).OfType<IReadOnlyList<Track>>().Select(l => l.ToList())] : [];
@@ -471,6 +473,7 @@ public sealed class SmartDownloader
             var keptSongs = SmartDownloads.Turns([.. kept.Select(l => (IReadOnlyList<string>)Ids(l))]);
             var order = SmartDownloads.Turns([[.. first, .. keptSongs, .. SmartDownloads.Turns([
                 sources.Contains(SmartDownloads.Played) ? heard : [],
+                Ids(mix.Select(SmartDownloads.Chosen)),
                 sources.Contains(SmartDownloads.Liked) ? [.. SmartDownloads.Turns(loved).Take(200)] : [],
                 chosen])]]);
             return (order.Select(id => new SmartDownloads.Song(id, SmartDownloads.Estimate(songs[id].Duration))).ToList(), songs);

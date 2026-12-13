@@ -39,6 +39,7 @@ public sealed partial class HomeSuggestions : StackPanel
             S.Player.PropertyChanged += Player_PropertyChanged;
             DownloadCenter.Shared.OnlineChanged += PlacesChanged;
             S.Private.Changed += PlacesChanged;
+            S.Mixes.Changed += PlacesChanged;
             S.Suggestions.DailyChanged += ForYouChanged;
             S.Suggestions.FindsChanged += ForYouChanged;
             S.Suggestions.RadarChanged += RadarChanged;
@@ -49,6 +50,7 @@ public sealed partial class HomeSuggestions : StackPanel
             S.Player.PropertyChanged -= Player_PropertyChanged;
             DownloadCenter.Shared.OnlineChanged -= PlacesChanged;
             S.Private.Changed -= PlacesChanged;
+            S.Mixes.Changed -= PlacesChanged;
             S.Suggestions.DailyChanged -= ForYouChanged;
             S.Suggestions.FindsChanged -= ForYouChanged;
             S.Suggestions.RadarChanged -= RadarChanged;
@@ -109,10 +111,10 @@ public sealed partial class HomeSuggestions : StackPanel
 
     private void DrawPlaces()
     {
-        var places = S.Settings.Values.ContinueListening ? S.Suggestions.Places() : [];
+        var places = S.Settings.Values.ContinueListening ? S.Suggestions.Places(withPinned: true) : [];
         var saved = S.Settings.Values.ContinueListening && !DownloadCenter.Shared.IsOnline ? DownloadCenter.Shared.Store.Count : 0;
         // The same ones: the keyboard focus and the covers stay.
-        var now = string.Join('\n', places.Select(p => $"{p.Title}|{p.Detail}|{p.Song.Id}")) + $"\n{saved > 0}";
+        var now = string.Join('\n', places.Select(p => $"{p.Title}|{p.Detail}|{p.Song.Id}|{(p.Pinned is { } m ? $"{m.Id} {string.Join(' ', m.Covers(160))}" : "")}")) + $"\n{saved > 0}";
         if (now == _drawnPlaces && _places.Children.Count > 0 == (places.Count + saved > 0))
         {
             // What a tile starts can be another queue of the same name.
@@ -126,7 +128,8 @@ public sealed partial class HomeSuggestions : StackPanel
         _places.Children.Add(Header(T("Continue Listening"), first: true));
         var grid = new WrapGrid { ItemWidth = 300, Spacing = 8, Stretch = true };
         foreach (var place in places)
-            grid.Children.Add(Tile(new ArtworkView { Source = place.Song.Artwork?.Url(160), Pixels = 64, Width = 64, Height = 64 }, place.Title, place.Detail, place.Run, "ContinuePlace"));
+            grid.Children.Add(Tile(place.Pinned is { } mix ? PageParts.MixCover(mix, 64) : new ArtworkView { Source = place.Song.Artwork?.Url(160), Pixels = 64, Width = 64, Height = 64 },
+                place.Title, place.Detail, place.Run, "ContinuePlace"));
         if (saved > 0)
             grid.Children.Add(Tile(Glyph("", 64), T("Shuffle Downloads"), Format.SongCount(saved), () =>
                 S.Player.Play([.. DownloadCenter.Shared.Store.All.Select(s => s.Track)], shuffled: true, context: new PlaybackContext(PlaybackContextKind.Playlist, T("Downloads"), "downloads")), "ShuffleDownloads"));

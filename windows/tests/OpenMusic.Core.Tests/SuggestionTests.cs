@@ -137,6 +137,21 @@ public sealed class SuggestionTests
     }
 
     [Fact]
+    public void PinnedPlaylistsFollowWhereThereIsRoom()
+    {
+        Place[] pins = [new(Kind.Pinned, "playlist x", Ago(0)), new(Kind.Pinned, "playlist b", Ago(0)), new(Kind.Pinned, "playlist y", Ago(0))];
+        Place[] places = [new(Kind.Now, "playlist b", Ago(0)), new(Kind.History, "album c", Ago(1)), new(Kind.Over, "playlist y", Ago(2))];
+        // In their own order, not the one that is there already; one that is over can be started again.
+        Assert.Equal([0, 1, 3, 5], ContinueListening.Pick([.. places, .. pins], Now, limit: 6));
+        Assert.Equal([0, 1, 2], ContinueListening.Pick(pins, Now, limit: 6));
+        // A playlist that the limit left out is there as a pinned one.
+        Assert.Equal([0, 2, 3, 4], ContinueListening.Pick([places[1], new(Kind.History, "playlist x", Ago(3)), .. pins], Now, limit: 1));
+        // Six places and two pinned ones.
+        var many = Enumerable.Range(1, 9).Select(n => new Place(Kind.History, $"album {n}", Ago(n)));
+        Assert.Equal([0, 1, 2, 3, 4, 5, 9, 10], ContinueListening.Pick([.. many, .. pins], Now, limit: 6));
+    }
+
+    [Fact]
     public void AListThatIsOverIsNoPlace()
     {
         Assert.Equal(ContinueListening.End.None, ContinueListening.EndOf(false, false, 195, 200));
