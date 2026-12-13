@@ -182,7 +182,7 @@ struct ShareLinksHost: ViewModifier {
         let active = model.isNowPlayingPresented == inNowPlaying
         content.sheet(item: Binding(get: { active ? model.linksItem : nil }, set: { model.linksItem = $0 })) { item in
             ShareLinksSheet(item: item)
-                .sheetToasts()
+                .sheetToasts(givesWay: true)
                 .environment(\.locale, model.locale)
         }
     }
