@@ -206,7 +206,7 @@ final class PlaylistLinks {
         for mix in model.mixes.mixes {
             let key = mix.id.uuidString, now = Self.now
             guard let link = link(of: mix.id), link.isDue(now: now, opened: false, tried: tried[key]) else { continue }
-            guard !model.privateSession.isOn, model.downloads.isOnline, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+            guard model.ownLoads.mayLoad else { return }
             if service(of: link) == nil || (link.source.provider == ProviderID.youtubeMusic.rawValue && YouTubeBotCheck.isPaused) { continue }
             tried[key] = now
             tried = tried.filter { records.contains($0.key) }

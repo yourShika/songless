@@ -860,6 +860,10 @@
     <value>Eine Playlist gibt es nur bei ihrem eigenen Dienst. „Playlist übertragen“ legt bei einem anderen eine Kopie an.</value>
     <comment>A playlist is only on its own service. Convert Playlist makes a copy on another one.</comment>
   </data>
+  <data name="T_15563735" xml:space="preserve">
+    <value>Der heutige Mix wartet auf eine Verbindung ohne Datenlimit. Öffne „Dein Mix“, um ihn jetzt zu machen.</value>
+    <comment>Today's mix waits for a connection without a data limit. Open Your Mix to make it now.</comment>
+  </data>
   <data name="T_155EE43C" xml:space="preserve">
     <value>Jahr</value>
     <comment>Year</comment>
@@ -5724,6 +5728,10 @@
     <value>Japanisch</value>
     <comment>Japanese</comment>
   </data>
+  <data name="T_94239657" xml:space="preserve">
+    <value>Der heutige Mix wartet, solange der Stromsparmodus an ist. Öffne „Dein Mix“, um ihn jetzt zu machen.</value>
+    <comment>Today's mix waits while Low Power Mode is on. Open Your Mix to make it now.</comment>
+  </data>
   <data name="T_94758D2C" xml:space="preserve">
     <value>Woanders verbunden</value>
     <comment>Connected somewhere else</comment>
@@ -8568,6 +8576,10 @@
     <value>Zwei Stunden geladene Songs, jeden Tag neu gemischt</value>
     <comment>Two hours of downloaded songs, mixed up anew each day</comment>
   </data>
+  <data name="T_DC6909F2" xml:space="preserve">
+    <value>Von einem anderen Tag.</value>
+    <comment>From another day.</comment>
+  </data>
   <data name="T_DC7A7AF3" xml:space="preserve">
     <value>Update laden</value>
     <comment>Download the Update</comment>
@@ -9787,6 +9799,10 @@
   <data name="T_FF48A97B" xml:space="preserve">
     <value>Schließt du das Fenster, spielt {0} im Infobereich weiter. Beenden kannst du es über das Menü des Symbols dort.</value>
     <comment>Closing the window keeps {0} playing in the notification area. Quit from the tray icon's menu.</comment>
+  </data>
+  <data name="T_FF6EBEB1" xml:space="preserve">
+    <value>Ihre Songs werden als intelligente Downloads gespeichert: alle paar Minuten einer, bis zu deren Limit.</value>
+    <comment>Its songs are saved as smart downloads: one every few minutes, up to their limit.</comment>
   </data>
   <data name="T_FFAD077B" xml:space="preserve">
     <value>Mit {0} verbunden.</value>

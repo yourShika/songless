@@ -1,5 +1,6 @@
 import Foundation
 import OpenMusicCore
+import SonglessHubKit
 import SoundCloudKit
 import SwiftUI
 import YouTubeMusicKit
@@ -39,10 +40,12 @@ extension AppModel {
     func startDownloads() {
         // Songs added to a kept Songless playlist (here or on another device) download too.
         mixes.onSaved = { [weak self] in
-            if let self { self.systemSearch.refreshSoon(self) }
-            guard let self, self.downloads.kept.contains(where: { $0.mix != nil }) else { return }
-            self.downloads.syncKept(force: true)
+            guard let self else { return }
+            self.systemSearch.refreshSoon(self)
+            self.downloads.syncKeptMixes()
         }
+        // A kept one became a smart playlist, or a normal one again: its songs are saved the other way then.
+        sharedRecords[.rule].onChange { [weak self] _ in self?.downloads.syncKeptMixes() }
         downloads.onReconnect = { [weak self] in self?.cameOnline() }
         downloads.start(hooks: DownloadCenter.Hooks(
             plan: { [weak self] track in
@@ -59,6 +62,13 @@ extension AppModel {
             },
             likedSongs: { [weak self] in await self?.allLikedSongs() ?? [] },
             keptTracks: { [weak self] collection in await self?.keptTracks(collection) },
+            mayLoadKept: { [weak self] in
+                guard let self else { return false }
+                var loads = self.ownLoads
+                // Download over Cellular: the listener wants them there too.
+                if self.downloads.overCellular { loads.isMetered = false }
+                return loads.mayLoad
+            },
             report: { [weak self] text in
                 self?.show(Toast(text: text, symbol: "exclamationmark.triangle.fill"), seconds: 4)
             }
@@ -120,7 +130,8 @@ extension AppModel {
 
     /// Every song of a kept collection as it is now (playlists loaded fresh, past the page cache).
     private func keptTracks(_ collection: KeptCollection) async -> [Track]? {
-        if let id = collection.mix { return mixes.mix(id)?.tracks }
+        // A smart playlist has other songs every day: Smart Downloads save them, up to their limit (`SmartDownloader.keptSmart`).
+        if let id = collection.mix { return lists.takesSongs(id) ? mixes.mix(id)?.tracks : nil }
         guard let item = collection.item, let provider = provider(item.provider) else { return nil }
         do {
             switch item {
@@ -145,6 +156,16 @@ extension AppModel {
             diag("downloads", "kept \(collection.id): \(error.localizedDescription)")
             return nil
         }
+    }
+
+    // MARK: Keep Downloaded for a Songless playlist
+
+    /// A smart playlist has other songs every day: Smart Downloads save them bit by bit, and older ones make room.
+    func keepDownloaded(_ mix: Mix) {
+        guard !lists.takesSongs(mix.id) else { return downloads.keep(.mix(mix.id), tracks: mix.tracks) }
+        downloads.keep(.mix(mix.id), tracks: [])
+        show(Toast(text: String(localized: "Its songs are saved as smart downloads: one every few minutes, up to their limit.", bundle: .app),
+                   symbol: "sparkles"), seconds: 5)
     }
 
     /// Downloads the tracks behind an album, playlist or artist (its top songs).

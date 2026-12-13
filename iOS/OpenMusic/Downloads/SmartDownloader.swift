@@ -1,5 +1,4 @@
 import Foundation
-import Network
 import Observation
 import OpenMusicCore
 import UIKit
@@ -37,7 +36,7 @@ final class SmartDownloader {
         didSet {
             guard isOn != oldValue else { return }
             UserDefaults.standard.set(isOn, forKey: Key.on)
-            if !isOn { center?.dropSmart() }
+            if !runs { center?.dropSmart() }
             watch()
         }
     }
@@ -68,9 +67,6 @@ final class SmartDownloader {
     @ObservationIgnored private var lists: [String: SongList]?
     /// Lists that couldn't be loaded, and when they're asked for again.
     @ObservationIgnored private var listRetry: [String: Double] = [:]
-    @ObservationIgnored private let monitor = NWPathMonitor()
-    /// Low Data Mode is on for this network.
-    @ObservationIgnored private var isConstrained = false
     @ObservationIgnored private let file = DownloadStore.shared.fileURL("smart-downloads.json")
     @ObservationIgnored private let listsFile = DownloadStore.shared.fileURL("smart-downloads-lists.json")
     /// The record couldn't be opened (the iPhone still locked after a restart): it is left as it is until the next launch.
@@ -98,6 +94,25 @@ final class SmartDownloader {
         self.playlists = playlists.filter { seen.insert($0.key).inserted }
         UserDefaults.standard.set(try? JSONEncoder().encode(self.playlists), forKey: Key.playlists)
         settingsChanged()
+    }
+
+    /// The smart playlists that are kept downloaded: their songs come and go, so they are saved this way, also while the
+    /// listener has Smart Downloads off. Not a deleted one, which keeps its rules while it can come back.
+    private var keptSmart: [UUID] {
+        guard let center, let model else { return [] }
+        return center.kept.compactMap(\.mix).filter { model.mixes.mix($0) != nil && !model.lists.takesSongs($0) && model.lists.canStayDownloaded($0) }
+    }
+
+    /// There is something to save: it's on, or a smart playlist is kept downloaded.
+    var runs: Bool { isOn || !keptSmart.isEmpty }
+
+    /// A collection is kept downloaded or no more, or a kept playlist has other songs.
+    func keptChanged() {
+        guard center != nil else { return }
+        if !keptSmart.isEmpty { quiet.until = 0 }
+        guard runs != (loop != nil) else { return }
+        if !runs { center?.dropSmart() }
+        watch()
     }
 
     /// The settings as a restored backup wrote them; its playlists join the ones here.
@@ -140,7 +155,7 @@ final class SmartDownloader {
 
     /// The listener removed a download or stopped this one: not again by itself.
     func decline(_ id: String) {
-        guard isOn || record.songs.contains(id) else { return }
+        guard runs || record.songs.contains(id) else { return }
         record.decline(id)
         quiet.until = 0
         save()
@@ -148,14 +163,15 @@ final class SmartDownloader {
 
     /// Cancel All, Remove All: nothing starts by itself for an hour.
     func rest(removed: Bool = false) {
-        guard isOn || !record.songs.isEmpty else { return }
+        guard runs || !record.songs.isEmpty else { return }
         if removed { record.songs = [] }
         record.rest(SmartDownloads.stopRest, now: Self.now)
         save()
     }
 
-    /// Removes every song saved this way and turns it off.
+    /// Removes every song saved this way and turns it off; smart playlists aren't kept downloaded any more.
     func removeAll() {
+        for id in keptSmart { center?.stopKeeping(.mix(id)) }
         isOn = false
         center?.evict(record.songs)
         record.songs = []
@@ -204,13 +220,6 @@ final class SmartDownloader {
             record.songs = here
             save()
         }
-        Self.follow(monitor) { [weak self] constrained in
-            Task { @MainActor in
-                guard let self else { return }
-                self.isConstrained = constrained
-                if constrained { self.center?.dropSmart() }
-            }
-        }
         watch()
     }
 
@@ -218,8 +227,8 @@ final class SmartDownloader {
         guard center != nil else { return }
         loop?.cancel()
         loop = nil
-        UIDevice.current.isBatteryMonitoringEnabled = isOn
-        guard isOn else {
+        UIDevice.current.isBatteryMonitoringEnabled = runs
+        guard runs else {
             state = .off
             return
         }
@@ -240,7 +249,7 @@ final class SmartDownloader {
     /// Why nothing may be loaded now, if so.
     private func hold(_ center: DownloadCenter) -> State? {
         if !center.isOnline { return .offline }
-        if center.isExpensive || isConstrained { return .cellular }
+        if center.isMetered { return .cellular }
         let device = UIDevice.current
         if !SmartDownloads.batteryAllows(level: device.batteryLevel < 0 ? nil : Double(device.batteryLevel),
                                          charging: device.batteryState == .charging || device.batteryState == .full,
@@ -250,11 +259,11 @@ final class SmartDownloader {
     }
 
     private func step() async {
-        guard isOn, !stepping, let center, let model else { return }
+        guard runs, !stepping, let center, let model else { return }
         stepping = true
         defer { stepping = false }
         await trim(center, model)
-        guard isOn else { return }
+        guard runs else { return }
         if let held = hold(center) {
             // The song that is loading stops, too: its requests may not use this network, and would keep a place in the line.
             if held == .battery || held == .cellular { center.dropSmart() }
@@ -273,7 +282,7 @@ final class SmartDownloader {
         if let due = duePlaylist() {
             if state == .off { say(.waiting(nil)) }
             await load(due, center)
-            guard isOn, hold(center) == nil, center.waiting.isEmpty else { return }
+            guard runs, hold(center) == nil, center.waiting.isEmpty else { return }
         }
         let now = Self.now, next = record.next(isFull: false)
         if next > now {
@@ -282,7 +291,7 @@ final class SmartDownloader {
         }
         guard quiet.until <= now else { return say(quiet.state) }
         let wanted = await wanted(model), free = await Self.freeBytes()
-        guard isOn, hold(center) == nil, center.waiting.isEmpty else { return }
+        guard runs, hold(center) == nil, center.waiting.isEmpty else { return }
         guard !wanted.order.isEmpty else { return say(.nothing) }
         let plan = SmartDownloads.plan(order: wanted.order, smart: sizes, manual: center.downloadedIDs.subtracting(record.songs),
                                        held: held(model), limit: limitBytes, free: free)
@@ -309,7 +318,7 @@ final class SmartDownloader {
         let free = await Self.freeBytes()
         guard SmartDownloads.isOver(smart: sizes, held: held(model), limit: limitBytes, free: free) else { return }
         let wanted = await wanted(model)
-        guard isOn else { return }
+        guard runs else { return }
         trimmedAt = now
         remove(SmartDownloads.surplus(order: wanted.order, smart: sizes, held: held(model), limit: limitBytes, free: free), center, for: "the limit")
     }
@@ -343,18 +352,23 @@ final class SmartDownloader {
         var songs: [String: Track] = [:]
     }
 
+    /// The sources that count now: none while only smart playlists are saved.
+    private var inUse: [SmartDownloads.Source] { isOn ? sources : [] }
+
     private func wanted(_ model: AppModel) async -> Wanted {
+        let sources = inUse
         // A private session leaves no trace, also not in the downloads.
         let next = sources.contains(.next) && !model.player.isPrivate
             ? [model.player.current].compactMap(\.self) + model.player.upNext.prefix(SmartDownloads.nextSongs).map(\.track) : []
         let plays = await model.playImports.counted(with: model.playLog).plays
         let liked = model.libraryProviders.map { model.likedSongs.tracks($0.id) }
         let chosen = sources.contains(.playlists) ? playlists.compactMap { songs(of: $0, model) } : []
-        return await Self.order(next: next, plays: plays, liked: liked, playlists: chosen, sources: sources, record: record,
+        let kept = keptSmart.compactMap { model.mixes.mix($0)?.tracks }
+        return await Self.order(next: next, plays: plays, liked: liked, kept: kept, playlists: chosen, sources: sources, record: record,
                                 services: Set(model.providers.map(\.id)), now: Self.now)
     }
 
-    @concurrent private nonisolated static func order(next: [Track], plays: [PlayRecord], liked: [[Track]], playlists: [[Track]],
+    @concurrent private nonisolated static func order(next: [Track], plays: [PlayRecord], liked: [[Track]], kept: [[Track]], playlists: [[Track]],
                                                       sources: [SmartDownloads.Source], record: SmartDownloads.Record,
                                                       services: Set<ProviderID>, now: Double) async -> Wanted {
         var wanted = Wanted()
@@ -378,14 +392,18 @@ final class SmartDownloader {
         let rest = SmartDownloads.turns([sources.contains(.played) ? heard : [],
                                          sources.contains(.liked) ? Array(SmartDownloads.turns(loved).prefix(200)) : [],
                                          chosen])
-        wanted.order = SmartDownloads.turns([first + rest]).map {
+        // What is kept downloaded goes first, after what plays next.
+        wanted.order = SmartDownloads.turns([first + SmartDownloads.turns(kept.map { ids($0) }) + rest]).map {
             SmartDownloads.Song(id: $0, bytes: SmartDownloads.estimate(seconds: wanted.songs[$0]?.duration))
         }
         return wanted
     }
 
     private func songs(of playlist: KeptReference, _ model: AppModel) -> [Track]? {
-        if playlist.kind == .mix { return UUID(uuidString: playlist.providerID).flatMap { model.mixes.mix($0)?.tracks } }
+        if playlist.kind == .mix {
+            guard let id = UUID(uuidString: playlist.providerID), model.lists.canStayDownloaded(id) else { return nil }
+            return model.mixes.mix(id)?.tracks
+        }
         return loadedLists()[playlist.key]?.tracks
     }
 
@@ -401,7 +419,7 @@ final class SmartDownloader {
 
     /// The next playlist that is missing or too old.
     private func duePlaylist() -> KeptReference? {
-        guard sources.contains(.playlists) else { return nil }
+        guard inUse.contains(.playlists) else { return nil }
         let wanted = playlists.filter { $0.kind != .mix }, now = Self.now
         guard !wanted.isEmpty else { return nil }
         let known = loadedLists()
@@ -422,12 +440,6 @@ final class SmartDownloader {
         Task.detached(priority: .utility) {
             if let data = try? JSONEncoder().encode(saved) { try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
         }
-    }
-
-    /// The network monitor's handler, made outside the main actor (it runs on the monitor's queue).
-    nonisolated private static func follow(_ monitor: NWPathMonitor, _ changed: @escaping @Sendable (Bool) -> Void) {
-        monitor.pathUpdateHandler = { changed($0.isConstrained) }
-        monitor.start(queue: DispatchQueue(label: "songless.downloads.smart"))
     }
 }
 

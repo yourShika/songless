@@ -1532,7 +1532,7 @@
 "This Month" = "W tym miesiącu";
 "New from your artists" = "Nowości Twoich wykonawców";
 "%@ and more" = "%@ i więcej";
-"On Home" = "Na stronie głównej";
+"On Home" = "W zakładce Główna";
 "The last albums, playlists and queues, with the song and the place in it. Nothing is loaded for it." = "Ostatnie albumy, playlisty i kolejki, z utworem i miejscem w nim. Nic się przy tym nie pobiera.";
 "New every day: songs you know, and about a third that are new to you, from every service. Made once a day with a few lookups." = "Codziennie inny: znane Ci utwory i około jednej trzeciej nowych, ze wszystkich serwisów. Powstaje raz dziennie z kilku zapytań.";
 "Keeps songs that were suggested to you and that you heard to the end." = "Zapamiętuje utwory z propozycji wysłuchane do końca.";
@@ -1880,3 +1880,7 @@
 "Check Songs Again" = "Sprawdź utwory ponownie";
 "Leave It and Make a New Playlist" = "Zostaw ją i utwórz nową playlistę";
 "For this, “Share Playlists, Plays and More” has to be on in Settings › Devices & Hub." = "Wymaga włączonej opcji „Udostępniaj playlisty, odtworzenia i więcej” (Ustawienia › Urządzenia i hub).";
+"From another day." = "Z innego dnia.";
+"Today's mix waits for a connection without a data limit. Open Your Mix to make it now." = "Dzisiejszy miks czeka na połączenie bez limitu danych. Otwórz „Twój miks”, aby powstał teraz.";
+"Today's mix waits while Low Power Mode is on. Open Your Mix to make it now." = "Dzisiejszy miks czeka, dopóki włączony jest tryb niskiego zużycia energii. Otwórz „Twój miks”, aby powstał teraz.";
+"Its songs are saved as smart downloads: one every few minutes, up to their limit." = "Jej utwory zapisuje inteligentne pobieranie: jeden co kilka minut, do ustawionego limitu.";

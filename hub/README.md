@@ -193,9 +193,12 @@ walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
 | --- | --- |
 | `hub.secret` | 32 random bytes made on first run. Keys the token hashes, the admin key and the certificate file's password. |
 | `hub.json` | Hub id and name; per device: id, name, kind, model, app version, paired and last-seen times, `HMAC-SHA256(secret, token)` |
-| `library.json` | What devices that share it have in common: Songless playlists, plays and Flow transitions (names of songs, never a sign-in) |
+| `library.json` | What devices that share it have in common (never a sign-in): Songless playlists with their rules (smart ones) and service address (linked ones), folders and pins with the names of the services' playlists and albums in them, plays, Flow transitions, songs and artists not to suggest, Finds, Your Mix of the last days, songs' start, end, tempo, Canvas, lyrics choice and translation, the equalizer, measured beats and silences |
 | `tls.pfx` | The self-signed certificate and its key (self-signed mode only) |
 | `runtime.json` | Port and TLS of the running hub, for the admin commands; deleted on shutdown |
+
+Downloaded songs that go from one device to another (on by default, only encrypted and in the local network; each app's
+Get Downloads From Your Devices turns it off) are passed on and never stored.
 
 Playback states live in memory only; devices publish theirs again when they reconnect. On Unix every file is readable by
 its owner only.

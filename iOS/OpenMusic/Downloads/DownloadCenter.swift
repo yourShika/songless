@@ -33,6 +33,8 @@ final class DownloadCenter {
         var likedSongs: @MainActor () async -> [Track]
         /// Every song of a kept album or playlist, freshly loaded (Keep Downloaded).
         var keptTracks: @MainActor (KeptCollection) async -> [Track]?
+        /// Kept albums and playlists may be loaded from their services now, without the listener asking for it.
+        var mayLoadKept: @MainActor () -> Bool
         var report: @MainActor (String) -> Void
     }
 
@@ -78,6 +80,10 @@ final class DownloadCenter {
     private(set) var isOnline = true
     /// Cellular (or a hotspot): liked songs wait for Wi-Fi unless Download over Cellular is on.
     private(set) var isExpensive = false
+    /// Low Data Mode is on for this network.
+    private(set) var isConstrained = false
+    /// Nothing that can wait is loaded here by itself.
+    var isMetered: Bool { isExpensive || isConstrained }
 
     var downloadLiked = UserDefaults.standard.bool(forKey: "downloads.liked") {
         didSet {
@@ -89,7 +95,9 @@ final class DownloadCenter {
     /// Albums, playlists and Songless playlists whose new songs download by themselves (Keep Downloaded).
     private(set) var kept: [KeptCollection] = KeptCollection.load()
     @ObservationIgnored private var keptSync: Task<Void, Never>?
-    @ObservationIgnored private var keptSyncedAt: Date?
+    @ObservationIgnored private var keptMixSync: Task<Void, Never>?
+    /// When each service's kept collections were loaded last.
+    @ObservationIgnored private var keptSyncedAt: [ProviderID: Date] = [:]
 
     func isKept(_ collection: KeptCollection) -> Bool { kept.contains { $0.id == collection.id } }
 
@@ -97,6 +105,7 @@ final class DownloadCenter {
     func keep(_ collection: KeptCollection, tracks: [Track]) {
         if !isKept(collection) { kept.append(collection) }
         KeptCollection.save(kept)
+        smart.keptChanged()
         download(tracks.filter(\.isPlayable), kept: collection.id)
     }
 
@@ -104,6 +113,7 @@ final class DownloadCenter {
     func stopKeeping(_ collection: KeptCollection) {
         kept.removeAll { $0.id == collection.id }
         KeptCollection.save(kept)
+        smart.keptChanged()
     }
 
     /// A restored backup's list joins the one here; what is new downloads, as after turning Keep Downloaded on.
@@ -115,26 +125,58 @@ final class DownloadCenter {
         syncKept(force: true)
     }
 
-    /// Loads every kept collection again and queues its new songs. `force`: also within ten minutes of the last time.
+    /// Looks for new songs in every kept collection and queues them: the Songless playlists as they are here, the services'
+    /// albums and playlists loaded again, each service's at most every ten minutes and only when Songless may load by itself.
+    /// `force`: the listener asked for it.
     func syncKept(force: Bool = false) {
         guard restored, let hooks, !kept.isEmpty, isOnline else { return }
-        if !force, let last = keptSyncedAt, Date().timeIntervalSince(last) < 600 { return }
-        keptSyncedAt = Date()
+        syncKeptMixes(after: .zero)
+        guard force || (keptSync == nil && hooks.mayLoadKept()) else { return }
+        let due = kept.filter { collection in
+            guard let service = collection.item?.provider, !(service == .youtubeMusic && YouTubeBotCheck.isPaused) else { return false }
+            return force || keptSyncedAt[service].map { Date().timeIntervalSince($0) >= 600 } ?? true
+        }
+        guard !due.isEmpty else { return }
+        for service in Set(due.compactMap(\.item?.provider)) { keptSyncedAt[service] = Date() }
         keptSync?.cancel()
-        let collections = kept
         keptSync = Task { [weak self] in
-            for collection in collections {
-                guard !Task.isCancelled, let tracks = await hooks.keptTracks(collection) else { continue }
-                guard let self, self.isKept(collection) else { continue }
-                self.smart.claim(tracks)
-                let missing = tracks.filter { $0.isPlayable && !self.isDownloaded($0) && self.phase($0) == nil }
-                if !missing.isEmpty {
-                    diag("downloads", "kept \(collection.id): \(missing.count) new songs")
-                    // Like Download Liked Songs: automatic, so on cellular it waits for Wi-Fi.
-                    self.download(missing, liked: true, kept: collection.id)
+            for collection in due {
+                guard !Task.isCancelled, let service = collection.item?.provider else { return }
+                // YouTube asked for a check meanwhile, or Wi-Fi went: the rest another time.
+                if service == .youtubeMusic && YouTubeBotCheck.isPaused || !force && !hooks.mayLoadKept() {
+                    self?.keptSyncedAt[service] = nil
+                    continue
                 }
+                guard let tracks = await hooks.keptTracks(collection), !Task.isCancelled else { continue }
+                self?.keepNew(of: collection, tracks)
+            }
+            if !Task.isCancelled { self?.keptSync = nil }
+        }
+    }
+
+    /// A Songless playlist changed: only the kept ones are looked at, and nothing is asked anywhere. Several changes within
+    /// a few seconds count as one.
+    func syncKeptMixes(after delay: Duration = .seconds(3)) {
+        guard restored, let hooks, kept.contains(where: { $0.mix != nil }) else { return }
+        keptMixSync?.cancel()
+        smart.keptChanged()
+        keptMixSync = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            for collection in self?.kept ?? [] where collection.mix != nil {
+                guard !Task.isCancelled, let tracks = await hooks.keptTracks(collection), !Task.isCancelled else { continue }
+                self?.keepNew(of: collection, tracks)
             }
         }
+    }
+
+    private func keepNew(of collection: KeptCollection, _ tracks: [Track]) {
+        guard isOnline, isKept(collection) else { return }
+        smart.claim(tracks)
+        let missing = tracks.filter { $0.isPlayable && !isDownloaded($0) && phase($0) == nil }
+        guard !missing.isEmpty else { return }
+        diag("downloads", "kept \(collection.id): \(missing.count) new songs")
+        // Like Download Liked Songs: automatic, so on cellular it waits for Wi-Fi.
+        download(missing, liked: true, kept: collection.id)
     }
 
     /// Smart Downloads: what they saved and what they're doing.
@@ -202,8 +244,8 @@ final class DownloadCenter {
         config.sessionSendsLaunchEvents = true
         config.httpMaximumConnectionsPerHost = 4
         session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
-        Self.watch(monitor) { [weak self] online, expensive in
-            Task { @MainActor in self?.pathChanged(online: online, expensive: expensive) }
+        Self.watch(monitor) { [weak self] online, expensive, constrained in
+            Task { @MainActor in self?.pathChanged(online: online, expensive: expensive, constrained: constrained) }
         }
     }
 
@@ -213,7 +255,7 @@ final class DownloadCenter {
         restored = true
         pump()
         syncLiked()
-        syncKept(force: true)
+        syncKept()
     }
 
     // MARK: Questions
@@ -683,8 +725,14 @@ final class DownloadCenter {
         }
         await ArtworkPipeline.shared.pin(job.track.artwork)
         await SilenceAnalyzer.shared.measureDownloaded(destination, audioID: (job.source ?? job.track).id)
+        // Another device may not know how loud YouTube says the song is: measured then, or Sound Check would leave it louder
+        // than its neighbours for good.
+        var loudness = plan.loudnessDB
+        if loudness == nil, job.fromDevice != nil, (job.source ?? job.track).provider == .youtubeMusic {
+            loudness = await LoudnessAnalyzer.relativeDB(of: destination)
+        }
         var song = DownloadedSong(track: job.track, source: job.source, file: file, bytes: bytes,
-                                  loudnessDB: plan.loudnessDB, duration: plan.duration ?? length,
+                                  loudnessDB: loudness, duration: plan.duration ?? length,
                                   lyrics: lyrics, lyricsSaved: lyricsSaved, canvasFile: canvasFile)
         if job.smart == true, !jobs.contains(where: { $0.id == job.id }) {
             // Stopped while it was finished (Smart Downloads turned off, the battery low, cancelled): nobody asked for it, and
@@ -782,16 +830,17 @@ final class DownloadCenter {
         pump()
     }
 
-    private func pathChanged(online: Bool, expensive: Bool) {
+    private func pathChanged(online: Bool, expensive: Bool, constrained: Bool) {
         if online != isOnline || expensive != isExpensive {
             diag("downloads", "network: \(online ? (expensive ? "cellular" : "wi-fi") : "offline")")
         }
         let cameOnline = online && !isOnline
         isOnline = online
         isExpensive = expensive
+        if constrained != isConstrained { isConstrained = constrained }
         onPathChange?(online)
         // Its requests don't use this network and would only keep a place in the line.
-        if expensive { dropSmart() }
+        if isMetered { dropSmart() }
         pump()
         if cameOnline {
             syncKept()
@@ -867,8 +916,8 @@ final class DownloadCenter {
     }
 
     /// The network monitor's handler, made outside the main actor (it runs on the monitor's queue).
-    nonisolated private static func watch(_ monitor: NWPathMonitor, _ changed: @escaping @Sendable (Bool, Bool) -> Void) {
-        monitor.pathUpdateHandler = { path in changed(path.status == .satisfied, path.isExpensive) }
+    nonisolated private static func watch(_ monitor: NWPathMonitor, _ changed: @escaping @Sendable (Bool, Bool, Bool) -> Void) {
+        monitor.pathUpdateHandler = { path in changed(path.status == .satisfied, path.isExpensive, path.isConstrained) }
         monitor.start(queue: DispatchQueue(label: "songless.downloads.network"))
     }
 }

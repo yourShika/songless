@@ -77,6 +77,8 @@ final class SuggestionCenter {
     /// The day nothing new could be had, and how often that was.
     @ObservationIgnored var withoutNew = (day: "", times: 0)
     @ObservationIgnored var dayTask: Task<Void, Never>?
+    /// Today's mix, made while a Private Session began: it is kept once that is over, without asking for it again.
+    @ObservationIgnored var unkeptMix: (day: String, record: DailyMixRecord)?
 
     var radar = ReleaseRadar()
     @ObservationIgnored var radarURL: URL?
@@ -85,7 +87,6 @@ final class SuggestionCenter {
     @ObservationIgnored var isLooking = false
     /// The first look since the start: what an earlier one left untold is told then.
     @ObservationIgnored var isFirstLook = true
-    @ObservationIgnored var followed: (day: String, artists: [ReleaseRadar.Artist])?
     @ObservationIgnored let notices = ReleaseNotices()
 
     init(_ records: SharedRecordStore) {
@@ -109,17 +110,22 @@ final class SuggestionCenter {
         readRadar(model.options.mock || model.options.demo ? nil : Self.radarFile)
     }
 
-    /// The connection, the Private Session and the playlists change what there is to go on with, and whether the day's work
-    /// can be done.
+    /// The connection, Low Power Mode, the Private Session and the playlists change what there is to go on with, and whether
+    /// the day's work can be done.
     private func watch() {
         guard let model else { return }
         let before = withObservationTracking {
             _ = model.mixes.mixes
-            return (online: model.downloads.isOnline, isPrivate: model.privateSession.isOn)
+            return model.ownLoads
         } onChange: { [weak self] in
             Task { @MainActor in self?.watchedChanged() }
         }
-        if watched?.online != before.online || watched?.isPrivate != before.isPrivate, watched != nil { newDay() }
+        if let watched, watched != before {
+            newDay()
+            // What is kept downloaded and the linked playlists waited for the same.
+            model.downloads.syncKept()
+            model.lists.lookAtLinks()
+        }
         watched = before
     }
 
@@ -128,7 +134,7 @@ final class SuggestionCenter {
         refreshPlaces()
     }
 
-    @ObservationIgnored private var watched: (online: Bool, isPrivate: Bool)?
+    @ObservationIgnored private var watched: OwnLoads?
 
     var player: PlayerController? { model?.player }
 

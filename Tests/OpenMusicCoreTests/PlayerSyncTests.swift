@@ -48,7 +48,7 @@ import Testing
         func resumes() { log.append("resumes") }
         func paused() { log.append("paused") }
         func seeks(to position: TimeInterval) { log.append("seeks \(Int(position))") }
-        func queueEnded() { log.append("ended") }
+        func queueEnded(sleeps: Bool) { log.append(sleeps ? "ended, sleeps" : "ended") }
         func stopped() { log.append("stopped") }
     }
 
@@ -191,6 +191,51 @@ import Testing
         #expect(gate.log.last == "ended" && player.state == .ended)
     }
 
+    /// The sleep timer stops the group at the end of the song, whoever comes to it first.
+    @Test func theSleepTimerStopsTheGroupAlsoWhenTheOthersWentOn() async {
+        let (player, engine, gate, tracks) = await playing()
+        player.setSleepTimerEndOfTrack()
+        engine.tick(199)
+        // Another device was a little faster.
+        player.syncLoad(tracks, at: 1, position: 0, plays: true, repeatMode: .off)
+        await settle()
+        #expect(player.currentIndex == 1 && player.state == .paused && player.sleepTimer == .off)
+        #expect(gate.log == ["paused", "loaded"] && engine.lastLoad?.autoplay == false)
+        // This one first: the next song, paused for everybody.
+        player.syncCue(at: 0, plays: true)
+        await settle()
+        player.syncStart(at: 0, in: 0.4)
+        player.setSleepTimerEndOfTrack()
+        gate.log = []
+        engine.finish()
+        await settle()
+        #expect(player.currentIndex == 2 && gate.log == ["starts 2 0 paused at end", "loaded"] && player.sleepTimer == .off)
+        // At the end of the queue.
+        player.syncCue(at: 0, plays: true)
+        await settle()
+        player.syncStart(at: 0, in: 0.4)
+        player.setSleepTimerEndOfTrack()
+        engine.finish()
+        #expect(gate.log.last == "ended, sleeps")
+    }
+
+    /// Somebody picks another song in the middle of this one: the timer waits for the end of that one.
+    @Test func theSleepTimerWaitsWhenTheOthersPickASong() async {
+        let (player, engine, gate, tracks) = await playing()
+        player.setSleepTimerEndOfTrack()
+        engine.tick(100)
+        player.syncLoad(tracks, at: 2, position: 0, plays: true, repeatMode: .off)
+        await settle()
+        #expect(player.sleepTimer == .endOfTrack && gate.log == ["loaded"] && player.isPlaying)
+        // The song again from its start (Repeat Song), as it ended for another device.
+        player.syncStart(at: 0, in: 0.4)
+        engine.tick(199)
+        engine.preciseTime = 199
+        player.syncCue(at: 0, plays: true)
+        await settle()
+        #expect(player.sleepTimer == .off && gate.log == ["loaded", "paused", "loaded"] && player.state == .paused)
+    }
+
     @Test func afterwardsThePlayerIsItsOwnAgain() async {
         let (player, engine, gate, _) = await playing()
         player.next()
@@ -212,5 +257,18 @@ import Testing
         #expect(player.currentTrim == .none && !player.canSetTempo)
         player.endSync(pause: false)
         #expect(player.currentTrim != .none)
+    }
+
+    /// The end set meanwhile doesn't take the start with it, nor the other way round.
+    @Test func aStartAndAnEndStayWhenTheOtherIsSetInSync() async {
+        let (player, engine, _, tracks) = await playing()
+        player.setTrim(SongTrim(start: 10, end: 150), for: tracks[0])
+        engine.tick(100)
+        #expect(player.endHere() == 100)
+        #expect(player.trim(of: tracks[0]) == SongTrim(start: 10, end: 100))
+        engine.tick(30)
+        #expect(player.startHere() == 30)
+        #expect(player.trim(of: tracks[0]) == SongTrim(start: 30, end: 100))
+        #expect(player.currentTrim == .none && player.storedTrim == SongTrim(start: 30, end: 100))
     }
 }

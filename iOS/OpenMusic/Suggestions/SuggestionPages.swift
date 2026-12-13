@@ -23,6 +23,7 @@ struct YourMixPage: View {
         }
         .navigationTitle("Your Mix")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await suggestions.openedMix() }
     }
 
     private func list(_ mix: DayMix) -> some View {

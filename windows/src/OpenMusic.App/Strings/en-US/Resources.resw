@@ -648,6 +648,10 @@
     <value>A playlist is only on its own service. Convert Playlist makes a copy on another one.</value>
     <comment>A playlist is only on its own service. Convert Playlist makes a copy on another one.</comment>
   </data>
+  <data name="T_15563735" xml:space="preserve">
+    <value>Today's mix waits for a connection without a data limit. Open Your Mix to make it now.</value>
+    <comment>Today's mix waits for a connection without a data limit. Open Your Mix to make it now.</comment>
+  </data>
   <data name="T_155EE43C" xml:space="preserve">
     <value>Year</value>
     <comment>Year</comment>
@@ -4120,6 +4124,10 @@
     <value>Keep Going</value>
     <comment>Keep Going</comment>
   </data>
+  <data name="T_94239657" xml:space="preserve">
+    <value>Today's mix waits while Low Power Mode is on. Open Your Mix to make it now.</value>
+    <comment>Today's mix waits while Low Power Mode is on. Open Your Mix to make it now.</comment>
+  </data>
   <data name="T_94758D2C" xml:space="preserve">
     <value>Connected somewhere else</value>
     <comment>Connected somewhere else</comment>
@@ -6088,6 +6096,10 @@
     <value>Two hours of downloaded songs, mixed up anew each day</value>
     <comment>Two hours of downloaded songs, mixed up anew each day</comment>
   </data>
+  <data name="T_DC6909F2" xml:space="preserve">
+    <value>From another day.</value>
+    <comment>From another day.</comment>
+  </data>
   <data name="T_DC7A7AF3" xml:space="preserve">
     <value>Download the Update</value>
     <comment>Download the Update</comment>
@@ -6983,6 +6995,10 @@
   <data name="T_FF45270A" xml:space="preserve">
     <value>Add Songs…</value>
     <comment>Add Songs…</comment>
+  </data>
+  <data name="T_FF6EBEB1" xml:space="preserve">
+    <value>Its songs are saved as smart downloads: one every few minutes, up to their limit.</value>
+    <comment>Its songs are saved as smart downloads: one every few minutes, up to their limit.</comment>
   </data>
   <data name="T_FFB0FF72" xml:space="preserve">
     <value>Format</value>

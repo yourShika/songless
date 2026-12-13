@@ -40,8 +40,8 @@ public protocol SyncGate: AnyObject {
     func resumes()
     func paused()
     func seeks(to position: TimeInterval)
-    /// The last song is over and nothing follows.
-    func queueEnded()
+    /// The last song is over and nothing follows. `sleeps`: the sleep timer stops here, whatever the others add.
+    func queueEnded(sleeps: Bool)
     /// The player was stopped or emptied: it doesn't play along any more.
     func stopped()
 }

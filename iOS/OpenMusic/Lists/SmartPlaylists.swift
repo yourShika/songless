@@ -154,13 +154,16 @@ final class SmartPlaylists {
 
     private func fill(_ id: UUID, _ look: SmartLibrary.Look) async {
         guard let asked = rules(of: id), asked.isUnderstood else { return }
-        // Nothing happens by itself in a Private Session.
-        if look == .background, model.privateSession.isOn { return }
         guard filling.insert(id).inserted else {
             if look == .edited { again.insert(id) }
             return
         }
-        let found = await Self.find(asked, in: pool(), seed: id.uuidString)
+        write(await Self.find(asked, in: pool(), seed: id.uuidString), for: asked, into: id, look)
+        filling.remove(id)
+        if again.remove(id) != nil { await fill(id, .edited) }
+    }
+
+    private func write(_ found: [Track], for asked: SmartRules, into id: UUID, _ look: SmartLibrary.Look) {
         // Changed meanwhile, here (it is filled again below) or on another device: not with these songs.
         if let mix = model.mixes.mix(id), let now = rules(of: id), now.asksTheSame(as: asked),
            SmartLibrary.writes(now, found: found.map(\.id), here: mix.tracks.map(\.id), liked: liked, mine: mine[id.uuidString], look: look, now: Self.now) {
@@ -168,13 +171,34 @@ final class SmartPlaylists {
             model.mixes.setTracks(found, of: id)
             diag("library", "smart playlist filled (\(look)): \(found.count) songs")
         }
-        filling.remove(id)
-        if again.remove(id) != nil { await fill(id, .edited) }
     }
 
-    /// Looks at the playlists this iPhone filled last. Nothing is asked anywhere for it.
+    /// Looks at the playlists this iPhone filled last, and writes what changed at once. Nothing is asked anywhere for it.
     func fillAll() async {
-        for mix in model.mixes.mixes where isSmart(mix.id) { await fill(mix.id, .background) }
+        var all: [(id: UUID, asked: SmartRules, found: [Track])] = []
+        for mix in model.mixes.mixes {
+            guard !model.isPrivateNow else { return }
+            guard !filling.contains(mix.id), let asked = rules(of: mix.id), asked.isUnderstood,
+                  SmartLibrary.isKeeper(asked, mine: mine[mix.id.uuidString]) else { continue }
+            all.append((mix.id, asked, await Self.find(asked, in: pool(), seed: mix.id.uuidString)))
+        }
+        // Nothing happens by itself in a Private Session.
+        guard !all.isEmpty, !model.isPrivateNow else { return }
+        model.mixes.together {
+            for one in all where !filling.contains(one.id) { write(one.found, for: one.asked, into: one.id, .background) }
+        }
+    }
+
+    /// A backup was restored here: from now on this iPhone keeps its smart playlists up to date, as the device that made the
+    /// backup did (which may be gone). `ids`: the records with rules in the backup. Looked at once in the background.
+    func takeOver(_ ids: some Sequence<String>) {
+        var rules: [String: SmartRules] = [:]
+        for id in ids { if let known = records[id] { rules[id] = known } }
+        guard !rules.isEmpty else { return }
+        let undated = SmartLibrary.takeOver(rules, mine: &mine, now: Self.now)
+        if !undated.isEmpty { records.set(undated, byHand: true) }
+        mineFile.write(mine)
+        Task { await fillAll() }
     }
 
     // MARK: Changing

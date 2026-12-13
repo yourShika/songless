@@ -92,8 +92,23 @@ public enum SmartLibrary {
         [SmartRules.Order.newest, .tempo].map(\.rawValue).contains(rules.order) || asks(rules, for: [.downloaded, .added, .tempo])
     }
 
+    /// Whether what is downloaded decides about the songs: such a playlist can't be kept downloaded, it would change with
+    /// every song saved for it.
+    public static func asksForDownloads(_ rules: SmartRules) -> Bool { asks(rules, for: [.downloaded]) }
+
     /// This device filled the playlist last.
     public static func isKeeper(_ rules: SmartRules, mine: Int64?) -> Bool { mine != nil && rules.filled == mine }
+
+    /// This device fills the playlists whose rules came out of a backup: the times they were filled last become its own.
+    /// Returns the rules that had none, with one: they have to be written.
+    public static func takeOver(_ restored: [String: SmartRules], mine: inout [String: Int64], now: Int64) -> [String: SmartRules] {
+        for (id, rules) in restored { mine[id] = rules.filled ?? now }
+        return restored.filter { $0.value.filled == nil }.mapValues { rules in
+            var rules = rules
+            rules.filled = now
+            return rules
+        }
+    }
 
     /// Another device fills this playlist, and opening it here leaves its songs as they are: the rules ask for what only
     /// that one knows.

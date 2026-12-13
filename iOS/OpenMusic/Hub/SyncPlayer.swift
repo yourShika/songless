@@ -39,6 +39,8 @@ final class SyncPlayer {
         if let own { remember(own) }
         // Still this iPhone's own: it isn't in the group yet.
         follower.setPrivate(player.isPrivate)
+        // A song's own start and end rest meanwhile.
+        AdjustState.shared.editTrim(of: nil)
         player.startSync(self)
         if changes == nil {
             changes = player.addChangeHandler { [weak self] change in
@@ -200,6 +202,6 @@ extension SyncPlayer: SyncGate {
         follower.localSeeked(position * 1000)
     }
 
-    func queueEnded() { follower.localEnded() }
+    func queueEnded(sleeps: Bool) { follower.localEnded(sleeps: sleeps) }
     func stopped() { follower.leave() }
 }

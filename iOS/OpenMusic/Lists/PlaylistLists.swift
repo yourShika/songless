@@ -57,6 +57,12 @@ final class PlaylistLists {
     /// Whether the listener puts songs into a Songless playlist and orders them. A smart one does that itself.
     func takesSongs(_ id: UUID) -> Bool { !smart.isSmart(id) }
 
+    /// A playlist whose rules ask for what is downloaded would change with every song saved for it.
+    func canStayDownloaded(_ id: UUID) -> Bool { smart.rules(of: id).map(SmartLibrary.asksForDownloads) != true }
+
+    /// The Songless playlists the listener fills, without the smart ones: a song in one of those isn't a choice of theirs.
+    var own: [Mix] { model.mixes.mixes.filter { takesSongs($0.id) } }
+
     func isOpen(_ folder: String) -> Bool { open.contains(folder) }
 
     func setOpen(_ folder: String, _ on: Bool) {
@@ -67,6 +73,14 @@ final class PlaylistLists {
     }
 
     @ObservationIgnored private var background: Task<Void, Never>?
+    /// The first minutes after the launch are over.
+    @ObservationIgnored private var looksAtLinks = false
+
+    /// Wi-Fi is back, or a Private Session over: the linked playlists that are due don't wait for the next hour.
+    func lookAtLinks() {
+        guard looksAtLinks else { return }
+        Task { await links.checkDue() }
+    }
 
     /// From a few minutes after the launch on: linked playlists with the daily look when they are due, and every six hours
     /// the smart playlists this iPhone filled last.
@@ -77,6 +91,7 @@ final class PlaylistLists {
             var filled = Date.distantPast
             while !Task.isCancelled {
                 guard let self else { return }
+                self.looksAtLinks = true
                 await self.links.checkDue()
                 if Date().timeIntervalSince(filled) > 6 * 3600, !ProcessInfo.processInfo.isLowPowerModeEnabled {
                     filled = Date()
