@@ -3876,6 +3876,10 @@
     <value>bleibt</value>
     <comment>stays</comment>
   </data>
+  <data name="T_6240ED74" xml:space="preserve">
+    <value>{0, plural, one {Tag am Stück} other {Tage am Stück}}</value>
+    <comment>[label] {0} Days in a Row</comment>
+  </data>
   <data name="T_62933876" xml:space="preserve">
     <value>Statistik gelöscht</value>
     <comment>Cleared Statistics</comment>
@@ -4305,7 +4309,7 @@
     <comment>Random, New Each Day</comment>
   </data>
   <data name="T_6CE7EDFB" xml:space="preserve">
-    <value>Auf der Fortschrittsleiste festlegen</value>
+    <value>Auf dem Fortschrittsbalken festlegen</value>
     <comment>Set on the Progress Bar</comment>
   </data>
   <data name="T_6CEA1855" xml:space="preserve">
@@ -4784,6 +4788,10 @@
     <value>Übergänge</value>
     <comment>Transitions</comment>
   </data>
+  <data name="T_79FCB133" xml:space="preserve">
+    <value>{0, plural, one {Song} other {Songs}}</value>
+    <comment>[label] {0} Songs</comment>
+  </data>
   <data name="T_7A1D581F" xml:space="preserve">
     <value>Was gerade läuft, hat keine.</value>
     <comment>The song playing now has none.</comment>
@@ -5201,7 +5209,7 @@
     <comment>OK</comment>
   </data>
   <data name="T_85F71D8E" xml:space="preserve">
-    <value>Die Fortschrittsleiste zeigt, wo der nächste Song einsetzt und wie lange beide zusammen spielen.</value>
+    <value>Der Fortschrittsbalken zeigt, wo der nächste Song einsetzt und wie lange beide zusammen spielen.</value>
     <comment>The progress bar marks where the next song comes in and how long both play together.</comment>
   </data>
   <data name="T_8628AF0D" xml:space="preserve">
@@ -5569,7 +5577,7 @@
     <comment>Certificate {0}. It matches the pairing link.</comment>
   </data>
   <data name="T_907B227C" xml:space="preserve">
-    <value>Übergänge auf der Fortschrittsleiste zeigen</value>
+    <value>Übergänge auf dem Fortschrittsbalken zeigen</value>
     <comment>Show Transitions on the Progress Bar</comment>
   </data>
   <data name="T_9094B1E4" xml:space="preserve">
@@ -6860,6 +6868,10 @@
     <value>Intelligente Downloads</value>
     <comment>Smart Downloads</comment>
   </data>
+  <data name="T_B08A4525" xml:space="preserve">
+    <value>{0, plural, one {Künstler} other {Künstler}}</value>
+    <comment>[label] {0} Artists</comment>
+  </data>
   <data name="T_B0AC511E" xml:space="preserve">
     <value>Songs, die du einmal gehört hast, aber nicht in der letzten Woche</value>
     <comment>Songs you played once, and not in the last week</comment>
@@ -7197,7 +7209,7 @@
     <comment>{0} removed this iPhone. Pair again to use it.</comment>
   </data>
   <data name="T_B92DD7DC" xml:space="preserve">
-    <value>Zieh die beiden Griffe auf der Fortschrittsleiste dahin, wo der Song anfangen und aufhören soll.</value>
+    <value>Zieh die beiden Griffe auf dem Fortschrittsbalken dahin, wo der Song anfangen und aufhören soll.</value>
     <comment>Drag the two handles on the progress bar to where the song should start and end.</comment>
   </data>
   <data name="T_B94E7B5B" xml:space="preserve">
@@ -8567,6 +8579,10 @@
   <data name="T_DC079FF9" xml:space="preserve">
     <value>Basswechsel am Übergangsstart</value>
     <comment>Bass Swap at the Start</comment>
+  </data>
+  <data name="T_DC24C430" xml:space="preserve">
+    <value>{0, plural, one {Minute} other {Minuten}}</value>
+    <comment>[label] {0} Minutes</comment>
   </data>
   <data name="T_DC308435" xml:space="preserve">
     <value>{0} wünscht sich „{1}“</value>

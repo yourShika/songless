@@ -2756,6 +2756,10 @@
     <value>stays</value>
     <comment>stays</comment>
   </data>
+  <data name="T_6240ED74" xml:space="preserve">
+    <value>{0, plural, one {Day in a Row} other {Days in a Row}}</value>
+    <comment>[label] {0} Days in a Row</comment>
+  </data>
   <data name="T_62A0AB3B" xml:space="preserve">
     <value>Spotify songs play only in the Spotify app, so their previews play the same song from YouTube Music.</value>
     <comment>Spotify songs play only in the Spotify app, so their previews play the same song from YouTube Music.</comment>
@@ -3427,6 +3431,10 @@
   <data name="T_79F877E3" xml:space="preserve">
     <value>Transitions</value>
     <comment>Transitions</comment>
+  </data>
+  <data name="T_79FCB133" xml:space="preserve">
+    <value>{0, plural, one {Song} other {Songs}}</value>
+    <comment>[label] {0} Songs</comment>
   </data>
   <data name="T_7A1D581F" xml:space="preserve">
     <value>The song playing now has none.</value>
@@ -4880,6 +4888,10 @@
     <value>Smart Downloads</value>
     <comment>Smart Downloads</comment>
   </data>
+  <data name="T_B08A4525" xml:space="preserve">
+    <value>{0, plural, one {Artist} other {Artists}}</value>
+    <comment>[label] {0} Artists</comment>
+  </data>
   <data name="T_B0AC511E" xml:space="preserve">
     <value>Songs you played once, and not in the last week</value>
     <comment>Songs you played once, and not in the last week</comment>
@@ -6079,6 +6091,10 @@
   <data name="T_DC079FF9" xml:space="preserve">
     <value>Bass Swap at the Start</value>
     <comment>Bass Swap at the Start</comment>
+  </data>
+  <data name="T_DC24C430" xml:space="preserve">
+    <value>{0, plural, one {Minute} other {Minutes}}</value>
+    <comment>[label] {0} Minutes</comment>
   </data>
   <data name="T_DC308435" xml:space="preserve">
     <value>{0} wishes for “{1}”</value>

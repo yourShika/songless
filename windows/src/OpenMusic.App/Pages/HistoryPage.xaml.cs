@@ -135,8 +135,7 @@ public sealed partial class HistoryPage : Page
         if (day == today) return Strings.T("Today");
         if (day == today.AddDays(-1)) return Strings.T("Yesterday");
         var culture = CultureInfo.CurrentCulture;
-        var name = day > today.AddDays(-7) ? day.ToString("dddd", culture) : day.ToString(day.Year == today.Year ? "M" : "D", culture);
-        return culture.TextInfo.ToTitleCase(name);
+        return Controls.RecapText.Capital(day > today.AddDays(-7) ? day.ToString("dddd", culture) : day.ToString(day.Year == today.Year ? "M" : "D", culture));
     }
 
     private void Remove(IReadOnlyList<TrackRow> rows)

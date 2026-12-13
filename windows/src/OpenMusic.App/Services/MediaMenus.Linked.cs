@@ -157,7 +157,7 @@ public static partial class MediaMenus
     private sealed partial class LinkOptions : StackPanel
     {
         private readonly RadioButtons _removal = new() { Header = T("When a song is removed there") };
-        private readonly ToggleSwitch _daily = new() { Header = T("Also Check Once a Day") };
+        private readonly ToggleSwitch _daily = new() { Header = T("Also Check Once a Day"), OnContent = T("On"), OffContent = T("Off") };
 
         public LinkOptions(LinkRemoval removal, bool daily)
         {

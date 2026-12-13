@@ -73,7 +73,7 @@ Tried and not used:
 
 ## Known gaps
 
-- Sound Check is a setting `MediaPlaybackEngine` gets (`IPlaybackEngine`) but doesn't apply yet.
+- Sound Check (`Loudness.PlayerVolume`, applied by `MediaPlaybackEngine` to each player's volume) knows a song's loudness from YouTube, or from `LoudnessMeter` for saved YouTube songs without one (`DownloadCenter.Loudness.cs`). SoundCloud gives none, so its songs play as they are; Spotify plays in its own app. A quiet song is raised only as far as the listener's volume leaves room.
 - Memory, live Home in the VM (Debug, `--self-test` `memory` after `scroll all`): about 290 MB working set (140 MB private) at launch, 310 MB (155 MB private) after scrolling every shelf, 380 MB (220 MB private) after New as well. The floor is the shell: Settings alone is 213 MB working set (77 MB private), of which about 110 MB are DLL pages shared with other processes and much of the rest is WARP (the VM has no GPU, so every surface is in system memory). Art is decoded at the size shown and its caches are bounded (12 MB decoded, 8 MB of files); a 172 px card still costs several times its pixels in WARP. `OPENMUSIC_NO_ART=1` (Debug) leaves art out, for comparisons.
 - Mica Alt is set; in the VM (no GPU) Windows draws its fallback color.
 - Flyout and menu items can't be found by the VM's UI Automation script (and popups aren't in the self-test's window pictures); the Debug self-test's `click <AutomationId>` presses them through their automation peer.
@@ -82,6 +82,7 @@ Tried and not used:
 
 - No Electron, no web views for UI (WebView2 only for signing in). Packages: CommunityToolkit.Mvvm and CommunityToolkit.WinUI controls are fine; ask before adding anything else. The core takes no packages.
 - Zero idle CPU: no timers while paused (the engine's 250 ms ticker runs only while playing), no polling.
+- Dates, times and numbers on screen: `CultureInfo.CurrentCulture`, which `Strings.Apply` sets from `RegionFormats` (months and weekdays in the app's language, the rest as Windows' region has it). Upper case of the app's own words: `CurrentUICulture`. Files, the hub and parsing: `InvariantCulture`.
 - Never log tokens, cookies or account data (`Services/Log.cs` writes a plain file).
 - Look at it, don't just build: run a Debug build with `--demo --data-dir <its own folder> --self-test <file>`, drive it through the file (first command `volume 0`), take pictures in light and dark and read the log. Never start it without `--demo` and `--data-dir` on a PC whose Songless someone uses, and leave nothing running. The fork's VM does the same from Linux (`scripts/windows-vm.sh`).
 - A brush looked up in code (`Application.Current.Resources[...]`) stays with the app's theme, not the page's: use a style or XAML with `ThemeResource`, so a light page on a dark app stays readable.

@@ -5,16 +5,17 @@ namespace OpenMusic.App.Services;
 
 /// <summary>
 /// Whether Songless may load something now that nobody asked for: Your Mix, Release Radar, the daily look at linked
-/// playlists, the new songs of playlists on a service that are kept downloaded. Only online, on a connection that isn't
-/// metered, without Energy Saver, outside a Private Session (also one of a device this PC plays in sync with) and not while
-/// a full-screen game runs (<see cref="GameMode"/>). What the listener opens or asks for doesn't ask here. UI thread.
+/// playlists. Only online, on a connection that isn't metered, without Energy Saver, outside a Private Session (also one of
+/// a device this PC plays in sync with) and not while a full-screen game runs (<see cref="GameMode"/>). The playlists and
+/// albums on a service that are kept downloaded wait only for the connection and a game's end (<see cref="MayLoadKept"/>).
+/// What the listener opens or asks for doesn't ask here. UI thread.
 /// </summary>
 internal static class OwnAccord
 {
     public enum Hold { Offline, Metered, EnergySaver, Private, Game }
 
     private static AppServices? _services;
-    private static Hold? _hold;
+    private static Hold? _hold, _line;
 
     /// <summary><see cref="Held"/> is something else now (not told for a game).</summary>
     public static event Action? Changed;
@@ -22,11 +23,14 @@ internal static class OwnAccord
     /// <summary>What held it back is over (a game's end: <see cref="MayLoad"/> calls then).</summary>
     public static event Action? Resumed;
 
+    /// <summary>Online again on a connection that isn't metered, whatever else holds back.</summary>
+    public static event Action? Connected;
+
     /// <summary>Called once at launch, after <see cref="DownloadCenter.Start"/>.</summary>
     public static void Start(AppServices services)
     {
         _services = services;
-        _hold = Find();
+        (_hold, _line) = (Find(), Line());
         DownloadCenter.Shared.OnlineChanged += Look;
         services.Private.Changed += Look;
         var isPrivate = services.IsPrivateNow;
@@ -55,17 +59,25 @@ internal static class OwnAccord
     /// there is <see cref="Resumed"/>.</summary>
     public static bool MayLoad(Action goOn) => Find() is null && !GameMode.HoldsBack(goOn);
 
+    /// <summary>For the new songs of what is kept downloaded, which the listener asked for with Keep Downloaded: a Private
+    /// Session and Energy Saver don't hold them back. Afterwards there is <see cref="Connected"/>.</summary>
+    public static bool MayLoadKept(Action goOn) => Line() is null && !GameMode.HoldsBack(goOn);
+
     private static Hold? Find()
     {
         if (_services is not { } services) return Hold.Offline; // not started
         if (services.IsPrivateNow) return Hold.Private;
-        if (!DownloadCenter.Shared.IsOnline) return Hold.Offline;
-        if (IsMetered()) return Hold.Metered;
-        return SavesEnergy() ? Hold.EnergySaver : null;
+        return Line() ?? (SavesEnergy() ? Hold.EnergySaver : null);
     }
+
+    /// <summary>What the connection says.</summary>
+    private static Hold? Line() => _services is null || !DownloadCenter.Shared.IsOnline ? Hold.Offline : IsMetered() ? Hold.Metered : null;
 
     private static void Look()
     {
+        var wasConnected = _line is null;
+        _line = Line();
+        if (_line is null && !wasConnected) Connected?.Invoke();
         var before = _hold;
         _hold = Find();
         if (_hold == before) return;

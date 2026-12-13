@@ -91,11 +91,8 @@ public sealed partial class DownloadCenter
         // nothing holds it back any more, and when Songless comes to the front.
         services.Mixes.Changed += () => services.Dispatcher.TryEnqueue(center.MixesChanged);
         services.Smart.Changed += () => services.Dispatcher.TryEnqueue(center.MixesChanged);
-        OwnAccord.Resumed += () =>
-        {
-            center.SyncKept();
-            center.MeasureLoudness();
-        };
+        OwnAccord.Connected += () => center.SyncKept();
+        OwnAccord.Resumed += center.MeasureLoudness;
         // Held in a field: nothing else keeps a timer from being collected before it ticks.
         var later = _atStart = services.Dispatcher.CreateTimer();
         later.IsRepeating = false;

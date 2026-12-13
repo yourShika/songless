@@ -53,7 +53,7 @@ public sealed partial class DownloadCenter
         _queue.NetworkIsBack();
         Pump();
         SyncLiked();
-        // The playlists on the services follow once nothing else holds them back (OwnAccord.Resumed).
+        // The playlists on the services follow once the connection is known not to be metered (OwnAccord.Connected).
         SyncKeptMixes();
     }
 
@@ -233,7 +233,7 @@ public sealed partial class DownloadCenter
     }
 
     /// <summary>Loads every collection kept from a service again and queues its new songs. <paramref name="force"/>: also
-    /// within ten minutes of the last time. What <see cref="OwnAccord"/> holds back or a bot check leaves out is asked for
+    /// within ten minutes of the last time. What the connection or a game (<see cref="OwnAccord.MayLoadKept"/>) holds back or a bot check leaves out is asked for
     /// later.</summary>
     public async void SyncKept(bool force = false)
     {
@@ -242,7 +242,7 @@ public sealed partial class DownloadCenter
         if (collections.Count == 0) return;
         if (force) _keptSyncedAt = null;
         if (_keptSyncedAt is { } last && DateTime.UtcNow - last < TimeSpan.FromMinutes(10)) return;
-        if (!OwnAccord.MayLoad(_resumeKept ??= () => SyncKept())) return;
+        if (!OwnAccord.MayLoadKept(_resumeKept ??= () => SyncKept())) return;
         _keptSyncedAt = DateTime.UtcNow;
         _keptSync?.Cancel();
         _botCheckOver?.Stop();
@@ -255,7 +255,7 @@ public sealed partial class DownloadCenter
                 leftOut = true;
                 continue;
             }
-            if (!OwnAccord.MayLoad(_resumeKept))
+            if (!OwnAccord.MayLoadKept(_resumeKept))
             {
                 _keptSyncedAt = null;
                 return;

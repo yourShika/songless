@@ -994,8 +994,8 @@
 "Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it." = "Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste. Tipp in den Kasten, um einen Punkt hinzuzufügen, und auf einen Punkt, um ihn zu entfernen.";
 
 /* Flow */
-"Show Transitions on the Progress Bar" = "Übergänge auf der Fortschrittsleiste zeigen";
-"The progress bar marks where the next song comes in and how long both play together." = "Die Fortschrittsleiste zeigt, wo der nächste Song einsetzt und wie lange beide zusammen spielen.";
+"Show Transitions on the Progress Bar" = "Übergänge auf dem Fortschrittsbalken zeigen";
+"The progress bar marks where the next song comes in and how long both play together." = "Der Fortschrittsbalken zeigt, wo der nächste Song einsetzt und wie lange beide zusammen spielen.";
 /* First run: Your Music, Your other devices */
 "Search and play without an account. Sign in for your likes, playlists and the artists you follow." = "Suchen und abspielen ohne Konto. Melde dich an für deine Likes, Playlists und die Künstler, denen du folgst.";
 "Sign in to SoundCloud" = "Bei SoundCloud anmelden";
@@ -1161,9 +1161,9 @@
 "Start of Song" = "Anfang des Songs";
 "Start Here" = "Hier anfangen";
 "End Here" = "Hier aufhören";
-"Set on the Progress Bar" = "Auf der Fortschrittsleiste festlegen";
+"Set on the Progress Bar" = "Auf dem Fortschrittsbalken festlegen";
 "Remove Start and End" = "Anfang und Ende entfernen";
-"Drag the two handles on the progress bar to where the song should start and end." = "Zieh die beiden Griffe auf der Fortschrittsleiste dahin, wo der Song anfangen und aufhören soll.";
+"Drag the two handles on the progress bar to where the song should start and end." = "Zieh die beiden Griffe auf dem Fortschrittsbalken dahin, wo der Song anfangen und aufhören soll.";
 "From now on this song starts at %@." = "Dieser Song fängt ab jetzt bei %@ an.";
 "From now on this song ends at %@." = "Dieser Song hört ab jetzt bei %@ auf.";
 "The song plays from start to end again." = "Der Song läuft wieder von Anfang bis Ende.";

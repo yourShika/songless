@@ -196,19 +196,22 @@ public sealed partial class HomeSuggestions : StackPanel
         var artists = mix.Tracks.Where(t => !mix.IsNew(t) && t.Artists.Count > 0).Select(t => t.Artists[0].Name).Distinct().Take(3).ToList();
         if (artists.Count == 3) text += " " + F("With {0}, {1} and {2}.", artists[0], artists[1], artists[2]);
         if (mix.IsToday) return text;
-        return (OwnAccord.Held is null or OwnAccord.Hold.Offline || !S.Settings.Values.DailyMix ? T("From another day. Today's comes when you're online.")
-            : T("From another day.") + " " + WaitText()) + " " + text;
+        var made = S.Settings.Values.DailyMix;
+        if (made && !S.Suggestions.IsMakingMix && OwnAccord.Held is OwnAccord.Hold.Offline) return T("From another day. Today's comes when you're online.") + " " + text;
+        // Switched off, there is no new one to wait for.
+        return T("From another day.") + " " + (made ? WaitText() + " " : "") + text;
     }
 
     internal static string NoMixText() =>
         !S.Settings.Values.DailyMix ? T("Your Mix is switched off in Settings › Suggestions.")
-        : S.Suggestions.IsMakingMix ? T("Today's mix is being put together…")
-        : S.Suggestions.KnowsTooLittle ? T("Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.")
+        : S.Suggestions.KnowsTooLittle && !S.Suggestions.IsMakingMix ? T("Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.")
         : WaitText();
 
     /// <summary>What today's mix waits for.</summary>
     private static string WaitText() =>
-        OwnAccord.Held switch
+        // Also on a metered connection, when the listener opened its page.
+        S.Suggestions.IsMakingMix ? T("Today's mix is being put together…")
+        : OwnAccord.Held switch
         {
             OwnAccord.Hold.Private => T("No mix is made while Private Session is on."),
             OwnAccord.Hold.Offline => T("Today's mix comes when you're online."),

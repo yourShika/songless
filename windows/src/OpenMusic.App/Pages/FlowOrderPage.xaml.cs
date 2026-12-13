@@ -31,7 +31,7 @@ public sealed partial class FlowOrderPage : Page
     private CancellationTokenSource? _measuring;
 
     private readonly TextBlock _title = Title("");
-    private readonly ToggleSwitch _keep = new() { Header = T("Keep the First Song"), IsOn = true };
+    private readonly ToggleSwitch _keep = new() { Header = T("Keep the First Song"), OnContent = T("On"), OffContent = T("Off"), IsOn = true };
     private readonly TextBlock _summary = new() { Style = Style("BodyStrongTextBlockStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 16, 0, 0) };
     private readonly TextBlock _note = Secondary("");
     private readonly Button _measure;

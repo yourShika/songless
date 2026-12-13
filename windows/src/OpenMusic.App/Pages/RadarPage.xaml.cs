@@ -74,7 +74,7 @@ public sealed partial class RadarPage : Page
     internal static string Line(ReleaseRadar.Release release)
     {
         var kind = release.Item is Core.MediaItem.AlbumItem { Album.Kind: not Core.AlbumKind.Album and var k } ? ViewModels.Format.AlbumKind(k) : null;
-        var day = DateTime.TryParse(release.Day, CultureInfo.InvariantCulture, out var date) ? date.ToString(CultureInfo.CurrentCulture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM"), CultureInfo.CurrentCulture) : null;
+        var day = DateTime.TryParse(release.Day, CultureInfo.InvariantCulture, out var date) ? Core.Support.RegionFormats.ShortDay(date) : null;
         return string.Join(" · ", new[] { release.Artist, kind, day }.Where(s => s is not null));
     }
 }

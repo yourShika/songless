@@ -173,10 +173,10 @@ public sealed partial class StatsPage : Page
         }
         var accent = Accent();
         var tiles = new WrapGrid { ItemWidth = 250, Spacing = 12, Stretch = true, Margin = new Thickness(0, 12, 0, 0) };
-        tiles.Children.Add(Tile(stats.Minutes, Strings.T("Minutes"), "", accent, 0));
-        tiles.Children.Add(Tile(stats.Songs, Strings.T("Songs"), "", Color.FromArgb(255, 0xFF, 0x2D, 0x55), 0.06));
-        tiles.Children.Add(Tile(stats.Artists, Strings.T("Artists"), "", Color.FromArgb(255, 0xFF, 0x95, 0x00), 0.12));
-        tiles.Children.Add(Tile(stats.Streak, Strings.T("Days in a Row"), "", Color.FromArgb(255, 0xFF, 0x3B, 0x30), 0.18));
+        tiles.Children.Add(Tile(stats.Minutes, Strings.F("[label] {0} Minutes", stats.Minutes), "", accent, 0));
+        tiles.Children.Add(Tile(stats.Songs, Strings.F("[label] {0} Songs", stats.Songs), "", Color.FromArgb(255, 0xFF, 0x2D, 0x55), 0.06));
+        tiles.Children.Add(Tile(stats.Artists, Strings.F("[label] {0} Artists", stats.Artists), "", Color.FromArgb(255, 0xFF, 0x95, 0x00), 0.12));
+        tiles.Children.Add(Tile(stats.Streak, Strings.F("[label] {0} Days in a Row", stats.Streak), "", Color.FromArgb(255, 0xFF, 0x3B, 0x30), 0.18));
         _body.Children.Add(tiles);
 
         var services = Box(Strings.T("Services"), StatsParts.ServiceBars(stats.Services, delay: 0.2));
