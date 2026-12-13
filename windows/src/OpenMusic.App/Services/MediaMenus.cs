@@ -94,6 +94,7 @@ public static partial class MediaMenus
             if (StreamInfoItem(track) is { } info) menu.Items.Add(info);
             menu.Items.Add(CopyLinkItem(MediaItem.Of(track)));
             menu.Items.Add(ShareAsPictureItem(track));
+            menu.Items.Add(BlockItem(track));
         };
         return WithShellItems(menu, () => TrackShellItems([track]));
     }
@@ -191,6 +192,7 @@ public static partial class MediaMenus
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartArtistRadioAsync(artist)));
             AddLibraryItem(menu, MediaItem.Of(artist), inLibrary);
             menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(BlockItem(artist));
             menu.Items.Add(CopyLinkItem(MediaItem.Of(artist)));
         };
         return menu;
@@ -393,6 +395,7 @@ public static partial class MediaMenus
             var list = await tracks();
             if (list.Count == 0) return;
             await P(playlist.Provider).AddAsync(list, playlist.ProviderID, account);
+            S.Suggestions.Added(list);
             S.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
             Shell.ShowNotice(Strings.F("Added to {0}", playlist.Title), InfoBarSeverity.Success);
         }

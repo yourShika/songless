@@ -16,6 +16,10 @@
     <value>Artwork for {0}</value>
     <comment>Artwork for {0}</comment>
   </data>
+  <data name="T_00ACB26D" xml:space="preserve">
+    <value>{0} and more</value>
+    <comment>{0} and more</comment>
+  </data>
   <data name="T_00B0A402" xml:space="preserve">
     <value>Lyrics and Canvas Display</value>
     <comment>Lyrics and Canvas Display</comment>
@@ -51,6 +55,10 @@
   <data name="T_0214D6E8" xml:space="preserve">
     <value>No active Spotify device. Open Spotify on a device, or pick one in Settings.</value>
     <comment>No active Spotify device. Open Spotify on a device, or pick one in Settings.</comment>
+  </data>
+  <data name="T_02541DF7" xml:space="preserve">
+    <value>Allow notifications for Songless in the iPhone's Settings first.</value>
+    <comment>Allow notifications for Songless in the iPhone's Settings first.</comment>
   </data>
   <data name="T_02A5FA06" xml:space="preserve">
     <value>Play on {0}</value>
@@ -231,6 +239,10 @@
   <data name="T_0915AA44" xml:space="preserve">
     <value>No Canvas for This Song</value>
     <comment>No Canvas for This Song</comment>
+  </data>
+  <data name="T_093DE843" xml:space="preserve">
+    <value>Notify About New Releases</value>
+    <comment>Notify About New Releases</comment>
   </data>
   <data name="T_0960025E" xml:space="preserve">
     <value>Server address</value>
@@ -620,6 +632,10 @@
     <value>No Limit</value>
     <comment>No Limit</comment>
   </data>
+  <data name="T_16515CF2" xml:space="preserve">
+    <value>Nothing to continue yet</value>
+    <comment>Nothing to continue yet</comment>
+  </data>
   <data name="T_16956CF1" xml:space="preserve">
     <value>YouTube changed something. Songless needs an update.</value>
     <comment>YouTube changed something. Songless needs an update.</comment>
@@ -651,6 +667,14 @@
   <data name="T_173881D9" xml:space="preserve">
     <value>Nothing is loaded on this iPhone.</value>
     <comment>Nothing is loaded on this iPhone.</comment>
+  </data>
+  <data name="T_1739784E" xml:space="preserve">
+    <value>From another day. Today's comes when you're online.</value>
+    <comment>From another day. Today's comes when you're online.</comment>
+  </data>
+  <data name="T_176FCF6C" xml:space="preserve">
+    <value>New albums and singles of the artists you hear and follow. Songless looks once a day, a few artists at a time.</value>
+    <comment>New albums and singles of the artists you hear and follow. Songless looks once a day, a few artists at a time.</comment>
   </data>
   <data name="T_179491F6" xml:space="preserve">
     <value>{0} plays added to Stats</value>
@@ -748,6 +772,10 @@
     <value>Signed out here</value>
     <comment>Signed out here</comment>
   </data>
+  <data name="T_1AC6489B" xml:space="preserve">
+    <value>For You</value>
+    <comment>For You</comment>
+  </data>
   <data name="T_1AC966C1" xml:space="preserve">
     <value>Previous Song</value>
     <comment>Previous Song</comment>
@@ -771,6 +799,10 @@
   <data name="T_1B2D0086" xml:space="preserve">
     <value>You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off.</value>
     <comment>You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off.</comment>
+  </data>
+  <data name="T_1B2FEEA9" xml:space="preserve">
+    <value>Nothing here. Choose Don't Suggest Again in the menu of a song or an artist, and radio, Shuffle &amp; Discover, Your Mix and Release Radar leave it out.</value>
+    <comment>Nothing here. Choose Don't Suggest Again in the menu of a song or an artist, and radio, Shuffle &amp; Discover, Your Mix and Release Radar leave it out.</comment>
   </data>
   <data name="T_1B3BE313" xml:space="preserve">
     <value>Private Session on (0: off, &amp;hours=2: for two hours)</value>
@@ -908,9 +940,17 @@
     <value>Canvas is off in Settings</value>
     <comment>Canvas is off in Settings</comment>
   </data>
+  <data name="T_1FEE56AE" xml:space="preserve">
+    <value>Kept as “{0}”</value>
+    <comment>Kept as “{0}”</comment>
+  </data>
   <data name="T_1FFE5460" xml:space="preserve">
     <value>Plays From</value>
     <comment>Plays From</comment>
+  </data>
+  <data name="T_2026FB0B" xml:space="preserve">
+    <value>Today's mix comes in a moment.</value>
+    <comment>Today's mix comes in a moment.</comment>
   </data>
   <data name="T_2078F121" xml:space="preserve">
     <value>Spotify plays in the Spotify app, where Songless can't change the sound.</value>
@@ -992,6 +1032,10 @@
     <value>EP</value>
     <comment>EP</comment>
   </data>
+  <data name="T_22F2982B" xml:space="preserve">
+    <value>{0}, {1} of them new to you.</value>
+    <comment>{0}, {1} of them new to you.</comment>
+  </data>
   <data name="T_22FB95AE" xml:space="preserve">
     <value>Voting</value>
     <comment>Voting</comment>
@@ -1056,6 +1100,10 @@
     <value>Edit Details</value>
     <comment>Edit Details</comment>
   </data>
+  <data name="T_2549D379" xml:space="preserve">
+    <value>Not for Me</value>
+    <comment>Not for Me</comment>
+  </data>
   <data name="T_2566659C" xml:space="preserve">
     <value>Canvas from the music video</value>
     <comment>Canvas from the music video</comment>
@@ -1099,6 +1147,10 @@
   <data name="T_2789A680" xml:space="preserve">
     <value>New in Your Stats</value>
     <comment>New in Your Stats</comment>
+  </data>
+  <data name="T_27A795A8" xml:space="preserve">
+    <value>Finds are switched off in Settings › Suggestions.</value>
+    <comment>Finds are switched off in Settings › Suggestions.</comment>
   </data>
   <data name="T_27ACF320" xml:space="preserve">
     <value>Devices</value>
@@ -1292,6 +1344,10 @@
     <value>Search YouTube</value>
     <comment>Search YouTube</comment>
   </data>
+  <data name="T_2EA16ADC" xml:space="preserve">
+    <value>There is no mix for today yet</value>
+    <comment>There is no mix for today yet</comment>
+  </data>
   <data name="T_2EBDB9E1" xml:space="preserve">
     <value>Until {0}</value>
     <comment>Until {0}</comment>
@@ -1399,6 +1455,10 @@
   <data name="T_31C46EA6" xml:space="preserve">
     <value>Convert Playlist</value>
     <comment>Convert Playlist</comment>
+  </data>
+  <data name="T_31E0B08C" xml:space="preserve">
+    <value>“{0}” is off the list</value>
+    <comment>“{0}” is off the list</comment>
   </data>
   <data name="T_3208E0EB" xml:space="preserve">
     <value>Turn Off</value>
@@ -1672,6 +1732,10 @@
     <value>Repeat All</value>
     <comment>Repeat All</comment>
   </data>
+  <data name="T_3C8AD23B" xml:space="preserve">
+    <value>Don't Suggest Again</value>
+    <comment>Don't Suggest Again</comment>
+  </data>
   <data name="T_3CA564D7" xml:space="preserve">
     <value>SoundCloud can't play this song.</value>
     <comment>SoundCloud can't play this song.</comment>
@@ -1732,6 +1796,10 @@
     <value>12 s</value>
     <comment>12 s</comment>
   </data>
+  <data name="T_3EB2AD93" xml:space="preserve">
+    <value>This Week</value>
+    <comment>This Week</comment>
+  </data>
   <data name="T_3EB2F46B" xml:space="preserve">
     <value>This iPhone's Name</value>
     <comment>This iPhone's Name</comment>
@@ -1768,6 +1836,10 @@
     <value>Sound Check is off</value>
     <comment>Sound Check is off</comment>
   </data>
+  <data name="T_3FA26F7F" xml:space="preserve">
+    <value>Couldn't find “{0}” there any more, so it plays from the start</value>
+    <comment>Couldn't find “{0}” there any more, so it plays from the start</comment>
+  </data>
   <data name="T_3FC610D1" xml:space="preserve">
     <value>Redirect</value>
     <comment>Redirect</comment>
@@ -1783,6 +1855,10 @@
   <data name="T_40A0BBAC" xml:space="preserve">
     <value>Back Up Every Week</value>
     <comment>Back Up Every Week</comment>
+  </data>
+  <data name="T_40A87907" xml:space="preserve">
+    <value>{0} songs you heard to the end. Keep them?</value>
+    <comment>{0} songs you heard to the end. Keep them?</comment>
   </data>
   <data name="T_40CD1632" xml:space="preserve">
     <value>Do This Later</value>
@@ -1831,6 +1907,10 @@
   <data name="T_431477CE" xml:space="preserve">
     <value>Shows this album from {0}</value>
     <comment>Shows this album from {0}</comment>
+  </data>
+  <data name="T_4346210B" xml:space="preserve">
+    <value>Shuffle Downloads</value>
+    <comment>Shuffle Downloads</comment>
   </data>
   <data name="T_435CC1C2" xml:space="preserve">
     <value>The command expired before it reached {0}.</value>
@@ -1963,6 +2043,10 @@
   <data name="T_4A185C1A" xml:space="preserve">
     <value>Not Readable</value>
     <comment>Not Readable</comment>
+  </data>
+  <data name="T_4A219CBD" xml:space="preserve">
+    <value>Every song and artist on the list can be suggested again, also on the devices that share a hub with this one.</value>
+    <comment>Every song and artist on the list can be suggested again, also on the devices that share a hub with this one.</comment>
   </data>
   <data name="T_4A3AEFCD" xml:space="preserve">
     <value>Sign Out on All Devices</value>
@@ -2112,9 +2196,17 @@
     <value>The party didn't start</value>
     <comment>The party didn't start</comment>
   </data>
+  <data name="T_4FF2310A" xml:space="preserve">
+    <value>Show Playlist</value>
+    <comment>Show Playlist</comment>
+  </data>
   <data name="T_500FC795" xml:space="preserve">
     <value>Stand-In</value>
     <comment>Stand-In</comment>
+  </data>
+  <data name="T_5055BA0E" xml:space="preserve">
+    <value>Keeps songs that were suggested to you and that you heard to the end.</value>
+    <comment>Keeps songs that were suggested to you and that you heard to the end.</comment>
   </data>
   <data name="T_509452A0" xml:space="preserve">
     <value>Private Session</value>
@@ -2123,6 +2215,10 @@
   <data name="T_50B26149" xml:space="preserve">
     <value>Accept</value>
     <comment>Accept</comment>
+  </data>
+  <data name="T_50B77932" xml:space="preserve">
+    <value>“{0}” can be suggested again</value>
+    <comment>“{0}” can be suggested again</comment>
   </data>
   <data name="T_50E33DFD" xml:space="preserve">
     <value>Karaoke</value>
@@ -2223,6 +2319,10 @@
   <data name="T_546D19D2" xml:space="preserve">
     <value>Allow</value>
     <comment>Allow</comment>
+  </data>
+  <data name="T_555CBE68" xml:space="preserve">
+    <value>Keep</value>
+    <comment>Keep</comment>
   </data>
   <data name="T_556358AF" xml:space="preserve">
     <value>Signed out on all your devices.</value>
@@ -2780,9 +2880,17 @@
     <value>Connected (slow network)</value>
     <comment>Connected (slow network)</comment>
   </data>
+  <data name="T_6B29B8E5" xml:space="preserve">
+    <value>“{0}” won't be suggested again</value>
+    <comment>“{0}” won't be suggested again</comment>
+  </data>
   <data name="T_6B43B9D5" xml:space="preserve">
     <value>This Spotify account isn't on your app's user list. Add it under User Management in the Spotify developer dashboard.</value>
     <comment>This Spotify account isn't on your app's user list. Add it under User Management in the Spotify developer dashboard.</comment>
+  </data>
+  <data name="T_6B72F368" xml:space="preserve">
+    <value>Your Mix</value>
+    <comment>Your Mix</comment>
   </data>
   <data name="T_6B78BB2F" xml:space="preserve">
     <value>Another Service</value>
@@ -2819,6 +2927,10 @@
   <data name="T_6CE7EDFB" xml:space="preserve">
     <value>Set on the Progress Bar</value>
     <comment>Set on the Progress Bar</comment>
+  </data>
+  <data name="T_6CEA1855" xml:space="preserve">
+    <value>Not Suggested</value>
+    <comment>Not Suggested</comment>
   </data>
   <data name="T_6D0BA1AF" xml:space="preserve">
     <value>Pinned</value>
@@ -2872,6 +2984,10 @@
     <value>Effect</value>
     <comment>Effect</comment>
   </data>
+  <data name="T_6EFA1A57" xml:space="preserve">
+    <value>This Month</value>
+    <comment>This Month</comment>
+  </data>
   <data name="T_6F451219" xml:space="preserve">
     <value>Spotify's app plays this one</value>
     <comment>Spotify's app plays this one</comment>
@@ -2883,6 +2999,10 @@
   <data name="T_6F735A5E" xml:space="preserve">
     <value>{0} · {1} beats</value>
     <comment>{0} · {1} beats</comment>
+  </data>
+  <data name="T_6F858DC9" xml:space="preserve">
+    <value>Today's mix comes when you're online.</value>
+    <comment>Today's mix comes when you're online.</comment>
   </data>
   <data name="T_6FBB0201" xml:space="preserve">
     <value>No delay</value>
@@ -2940,6 +3060,10 @@
     <value>Compare the codes</value>
     <comment>Compare the codes</comment>
   </data>
+  <data name="T_71E191D6" xml:space="preserve">
+    <value>New every day: songs you know, and about a third that are new to you, from every service. Made once a day with a few lookups.</value>
+    <comment>New every day: songs you know, and about a third that are new to you, from every service. Made once a day with a few lookups.</comment>
+  </data>
   <data name="T_71FD4ACF" xml:space="preserve">
     <value>Undo</value>
     <comment>Undo</comment>
@@ -2967,6 +3091,10 @@
   <data name="T_728C049B" xml:space="preserve">
     <value>{0} can't run commands right now.</value>
     <comment>{0} can't run commands right now.</comment>
+  </data>
+  <data name="T_72B0558C" xml:space="preserve">
+    <value>The list of what isn't suggested is full. Take something off it in Settings › Suggestions.</value>
+    <comment>The list of what isn't suggested is full. Take something off it in Settings › Suggestions.</comment>
   </data>
   <data name="T_72B73271" xml:space="preserve">
     <value>Low-Pass In and Out</value>
@@ -3528,6 +3656,10 @@
     <value>Start Playing in Sync</value>
     <comment>Start Playing in Sync</comment>
   </data>
+  <data name="T_8A14A4E6" xml:space="preserve">
+    <value>Keep as Playlist</value>
+    <comment>Keep as Playlist</comment>
+  </data>
   <data name="T_8A407046" xml:space="preserve">
     <value>The page closes for everyone. Songs already in the queue stay.</value>
     <comment>The page closes for everyone. Songs already in the queue stay.</comment>
@@ -3535,6 +3667,10 @@
   <data name="T_8A47AFA9" xml:space="preserve">
     <value>Drag sideways to move the picture</value>
     <comment>Drag sideways to move the picture</comment>
+  </data>
+  <data name="T_8A9A02A7" xml:space="preserve">
+    <value>On Home</value>
+    <comment>On Home</comment>
   </data>
   <data name="T_8AAD7D90" xml:space="preserve">
     <value>Follow</value>
@@ -3615,6 +3751,10 @@
   <data name="T_8D063A47" xml:space="preserve">
     <value>Downloading</value>
     <comment>Downloading</comment>
+  </data>
+  <data name="T_8D81BC88" xml:space="preserve">
+    <value>1 song you heard to the end. Keep it?</value>
+    <comment>1 song you heard to the end. Keep it?</comment>
   </data>
   <data name="T_8D8FEB37" xml:space="preserve">
     <value>Loading the whole list…</value>
@@ -3751,6 +3891,10 @@
   <data name="T_92E62468" xml:space="preserve">
     <value>{0} couldn't save a new key for your sign-ins. It tries again later.</value>
     <comment>{0} couldn't save a new key for your sign-ins. It tries again later.</comment>
+  </data>
+  <data name="T_93111ADE" xml:space="preserve">
+    <value>New from your artists</value>
+    <comment>New from your artists</comment>
   </data>
   <data name="T_933DEDC2" xml:space="preserve">
     <value>The files hold names and links, no music.</value>
@@ -3900,6 +4044,10 @@
     <value>Faster</value>
     <comment>Faster</comment>
   </data>
+  <data name="T_9A01E260" xml:space="preserve">
+    <value>Let a radio, Shuffle &amp; Discover or Your Mix play. New songs you hear to the end show up here.</value>
+    <comment>Let a radio, Shuffle &amp; Discover or Your Mix play. New songs you hear to the end show up here.</comment>
+  </data>
   <data name="T_9A06EF5E" xml:space="preserve">
     <value>Canvas On</value>
     <comment>Canvas On</comment>
@@ -4032,6 +4180,10 @@
     <value>Enter the address here</value>
     <comment>Enter the address here</comment>
   </data>
+  <data name="T_9F69C07B" xml:space="preserve">
+    <value>Release Radar is switched off in Settings › Suggestions.</value>
+    <comment>Release Radar is switched off in Settings › Suggestions.</comment>
+  </data>
   <data name="T_9F8602E1" xml:space="preserve">
     <value>{0} isn't set up.</value>
     <comment>{0} isn't set up.</comment>
@@ -4044,6 +4196,10 @@
     <value>Too far apart to match</value>
     <comment>Too far apart to match</comment>
   </data>
+  <data name="T_9FA25CEF" xml:space="preserve">
+    <value>Radio, Shuffle &amp; Discover, Your Mix, Finds and Release Radar leave these out. Your own playlists play them as ever.</value>
+    <comment>Radio, Shuffle &amp; Discover, Your Mix, Finds and Release Radar leave these out. Your own playlists play them as ever.</comment>
+  </data>
   <data name="T_9FA2C938" xml:space="preserve">
     <value>Following</value>
     <comment>Following</comment>
@@ -4051,6 +4207,10 @@
   <data name="T_A015AE6E" xml:space="preserve">
     <value>Ask Again</value>
     <comment>Ask Again</comment>
+  </data>
+  <data name="T_A0346A42" xml:space="preserve">
+    <value>Release Radar</value>
+    <comment>Release Radar</comment>
   </data>
   <data name="T_A055F47C" xml:space="preserve">
     <value>Same tempo</value>
@@ -4071,6 +4231,10 @@
   <data name="T_A17577C3" xml:space="preserve">
     <value>While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. You sign in through the Discord app; Songless may only set your status there. Songless sends Discord nothing while it's paused.</value>
     <comment>While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. You sign in through the Discord app; Songless may only set your status there. Songless sends Discord nothing while it's paused.</comment>
+  </data>
+  <data name="T_A1AA9CA2" xml:space="preserve">
+    <value>Nothing New Yet</value>
+    <comment>Nothing New Yet</comment>
   </data>
   <data name="T_A20319C6" xml:space="preserve">
     <value>Signing you in…</value>
@@ -4116,9 +4280,17 @@
     <value>{0} requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions.</value>
     <comment>{0} requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions.</comment>
   </data>
+  <data name="T_A35586B0" xml:space="preserve">
+    <value>No Finds Yet</value>
+    <comment>No Finds Yet</comment>
+  </data>
   <data name="T_A37F187C" xml:space="preserve">
     <value>Red</value>
     <comment>Red</comment>
+  </data>
+  <data name="T_A38EC6C5" xml:space="preserve">
+    <value>Your Mix is switched off in Settings › Suggestions.</value>
+    <comment>Your Mix is switched off in Settings › Suggestions.</comment>
   </data>
   <data name="T_A39D7184" xml:space="preserve">
     <value>The playlist changed in the meantime. Open it again and retry.</value>
@@ -4356,6 +4528,10 @@
     <value>Automatic · {0} s</value>
     <comment>Automatic · {0} s</comment>
   </data>
+  <data name="T_ACA1C9F2" xml:space="preserve">
+    <value>Songs from radio, Shuffle &amp; Discover and Your Mix that you heard to the end. Keep the ones you like.</value>
+    <comment>Songs from radio, Shuffle &amp; Discover and Your Mix that you heard to the end. Keep the ones you like.</comment>
+  </data>
   <data name="T_ACAB934F" xml:space="preserve">
     <value>Like the song that's playing</value>
     <comment>Like the song that's playing</comment>
@@ -4544,6 +4720,10 @@
     <value>Remove All Downloads</value>
     <comment>Remove All Downloads</comment>
   </data>
+  <data name="T_B4B8DC1B" xml:space="preserve">
+    <value>With {0}, {1} and {2}.</value>
+    <comment>With {0}, {1} and {2}.</comment>
+  </data>
   <data name="T_B4DC7E45" xml:space="preserve">
     <value>{0} wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices.</value>
     <comment>{0} wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices.</comment>
@@ -4644,6 +4824,10 @@
     <value>Flow on (0: off)</value>
     <comment>Flow on (0: off)</comment>
   </data>
+  <data name="T_B7ED210D" xml:space="preserve">
+    <value>From now on, what your artists bring out shows up here. The first look at every artist takes a few days.</value>
+    <comment>From now on, what your artists bring out shows up here. The first look at every artist takes a few days.</comment>
+  </data>
   <data name="T_B7F9064A" xml:space="preserve">
     <value>days in a row with music, your longest streak</value>
     <comment>days in a row with music, your longest streak</comment>
@@ -4699,6 +4883,10 @@
   <data name="T_BAE58271" xml:space="preserve">
     <value>{0} monthly listeners</value>
     <comment>{0} monthly listeners</comment>
+  </data>
+  <data name="T_BAE7141D" xml:space="preserve">
+    <value>The last albums, playlists and queues, with the song and the place in it. Nothing is loaded for it.</value>
+    <comment>The last albums, playlists and queues, with the song and the place in it. Nothing is loaded for it.</comment>
   </data>
   <data name="T_BAF2011C" xml:space="preserve">
     <value>Outside your local network the hub needs https.</value>
@@ -4872,6 +5060,10 @@
     <value>Free at clerk.com. Turn on email code sign-in and the Native API, allow openmusic://oauth-callback, and add a JWT template named “convex”.</value>
     <comment>Free at clerk.com. Turn on email code sign-in and the Native API, allow openmusic://oauth-callback, and add a JWT template named “convex”.</comment>
   </data>
+  <data name="T_C01D189D" xml:space="preserve">
+    <value>Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.</value>
+    <comment>Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.</comment>
+  </data>
   <data name="T_C0BCD827" xml:space="preserve">
     <value>A request for your sign-ins was changed on its way to this device, so {0} refused it. If this happens again, your sync server may not be trustworthy.</value>
     <comment>A request for your sign-ins was changed on its way to this device, so {0} refused it. If this happens again, your sync server may not be trustworthy.</comment>
@@ -4956,6 +5148,10 @@
     <value>Turn Off Canvas for All Songs</value>
     <comment>Turn Off Canvas for All Songs</comment>
   </data>
+  <data name="T_C50CD8BB" xml:space="preserve">
+    <value>Earlier</value>
+    <comment>Earlier</comment>
+  </data>
   <data name="T_C52726AA" xml:space="preserve">
     <value>Skipped {0}: {1}</value>
     <comment>Skipped {0}: {1}</comment>
@@ -5016,6 +5212,10 @@
     <value>Next Song Early, This One Late</value>
     <comment>Next Song Early, This One Late</comment>
   </data>
+  <data name="T_C70AC80C" xml:space="preserve">
+    <value>Go on with the last song, album or playlist</value>
+    <comment>Go on with the last song, album or playlist</comment>
+  </data>
   <data name="T_C7A6EE92" xml:space="preserve">
     <value>Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.</value>
     <comment>Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.</comment>
@@ -5035,6 +5235,10 @@
   <data name="T_C8BE78F8" xml:space="preserve">
     <value>Remove “{0}”</value>
     <comment>Remove “{0}”</comment>
+  </data>
+  <data name="T_C8E4A3C4" xml:space="preserve">
+    <value>Suggest all of them again?</value>
+    <comment>Suggest all of them again?</comment>
   </data>
   <data name="T_C91EB13E" xml:space="preserve">
     <value>Preset</value>
@@ -5083,6 +5287,10 @@
   <data name="T_CA37A2EB" xml:space="preserve">
     <value>Choose Screenshots…</value>
     <comment>Choose Screenshots…</comment>
+  </data>
+  <data name="T_CA498D44" xml:space="preserve">
+    <value>Play Your Mix</value>
+    <comment>Play Your Mix</comment>
   </data>
   <data name="T_CA7F2F19" xml:space="preserve">
     <value>The title comes first</value>
@@ -5188,6 +5396,10 @@
     <value>{0} songs matched</value>
     <comment>{0} songs matched</comment>
   </data>
+  <data name="T_D05D112B" xml:space="preserve">
+    <value>Finds</value>
+    <comment>Finds</comment>
+  </data>
   <data name="T_D0C6A0A2" xml:space="preserve">
     <value>Repeat (off, all or one)</value>
     <comment>Repeat (off, all or one)</comment>
@@ -5260,9 +5472,17 @@
     <value>Reset Positions</value>
     <comment>Reset Positions</comment>
   </data>
+  <data name="T_D2AEE5FA" xml:space="preserve">
+    <value>Suggestions</value>
+    <comment>Suggestions</comment>
+  </data>
   <data name="T_D2B6C6C1" xml:space="preserve">
     <value>{0}: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.</value>
     <comment>{0}: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.</comment>
+  </data>
+  <data name="T_D2CC06BE" xml:space="preserve">
+    <value>{0} min left</value>
+    <comment>{0} min left</comment>
   </data>
   <data name="T_D300EA5C" xml:space="preserve">
     <value>Flow Off</value>
@@ -5399,6 +5619,10 @@
   <data name="T_D71A2783" xml:space="preserve">
     <value>Paste your Client ID in Settings, or turn off Use My Own Client ID.</value>
     <comment>Paste your Client ID in Settings, or turn off Use My Own Client ID.</comment>
+  </data>
+  <data name="T_D7660B06" xml:space="preserve">
+    <value>The iPhone shows a notification when Release Radar found something, once a day at most.</value>
+    <comment>The iPhone shows a notification when Release Radar found something, once a day at most.</comment>
   </data>
   <data name="T_D78C14FD" xml:space="preserve">
     <value>Go on where you stopped</value>
@@ -5547,6 +5771,10 @@
   <data name="T_DC7A7AF3" xml:space="preserve">
     <value>Download the Update</value>
     <comment>Download the Update</comment>
+  </data>
+  <data name="T_DCB2EA92" xml:space="preserve">
+    <value>Today's mix is being put together…</value>
+    <comment>Today's mix is being put together…</comment>
   </data>
   <data name="T_DCDACB02" xml:space="preserve">
     <value>Play Downloads</value>
@@ -5728,6 +5956,10 @@
     <value>Leave It as It Is</value>
     <comment>Leave It as It Is</comment>
   </data>
+  <data name="T_E5443C18" xml:space="preserve">
+    <value>No mix is made while Private Session is on.</value>
+    <comment>No mix is made while Private Session is on.</comment>
+  </data>
   <data name="T_E559E037" xml:space="preserve">
     <value>Song-Colored Progress Bar</value>
     <comment>Song-Colored Progress Bar</comment>
@@ -5823,6 +6055,10 @@
   <data name="T_E8E58C55" xml:space="preserve">
     <value>1 song</value>
     <comment>1 song</comment>
+  </data>
+  <data name="T_E8F6B2FD" xml:space="preserve">
+    <value>Suggest Again</value>
+    <comment>Suggest Again</comment>
   </data>
   <data name="T_E917A0BD" xml:space="preserve">
     <value>Autoplay couldn't load more songs.</value>
@@ -5956,6 +6192,10 @@
     <value>Play Along</value>
     <comment>Play Along</comment>
   </data>
+  <data name="T_ED5FA6F4" xml:space="preserve">
+    <value>{0}, one of them new to you.</value>
+    <comment>{0}, one of them new to you.</comment>
+  </data>
   <data name="T_EDD93471" xml:space="preserve">
     <value>Your Library</value>
     <comment>Your Library</comment>
@@ -5999,6 +6239,10 @@
   <data name="T_F03762D8" xml:space="preserve">
     <value>What would you like to hear?</value>
     <comment>What would you like to hear?</comment>
+  </data>
+  <data name="T_F081C886" xml:space="preserve">
+    <value>Suggest All Again</value>
+    <comment>Suggest All Again</comment>
   </data>
   <data name="T_F08E5321" xml:space="preserve">
     <value>Continue Playing Then</value>
@@ -6087,6 +6331,10 @@
   <data name="T_F4D16D30" xml:space="preserve">
     <value>From Text or Screenshots</value>
     <comment>From Text or Screenshots</comment>
+  </data>
+  <data name="T_F4FEED41" xml:space="preserve">
+    <value>Continue Listening</value>
+    <comment>Continue Listening</comment>
   </data>
   <data name="T_F59D05FC" xml:space="preserve">
     <value>Unexpected sync response: {0}</value>

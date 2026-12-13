@@ -549,7 +549,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (!IsLatestStart(ticket)) return;
             LearnCatalogDurations(tracks);
             var seen = new HashSet<string> { seed.Id };
-            Play([seed, .. tracks.Where(t => seen.Add(t.Id))], startAt: 0, shuffled: false, context: context);
+            Play([seed, .. tracks.Where(t => seen.Add(t.Id) && !Blocks(t))], startAt: 0, shuffled: false, context: context);
         }
         catch (Exception)
         {
@@ -570,7 +570,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             var tracks = await provider.RadioAsync(seedId);
             if (!IsLatestStart(ticket)) return;
-            Play(Dedupe(tracks), startAt: 0, shuffled: false, context: PlaybackContext.Radio(title, seedId, providerId));
+            var station = Dedupe(tracks);
+            var wanted = station.Where(t => !Blocks(t)).ToList();
+            Play(wanted.Count == 0 ? station : wanted, startAt: 0, shuffled: false, context: PlaybackContext.Radio(title, seedId, providerId));
         }
         catch (Exception e)
         {
@@ -1183,6 +1185,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         LastError = null;
         _listenedSeconds = 0;
         _playRecorded = false;
+        _heardMost = false;
         _needsLoad = false;
         _discoveryTries = 0;
         if (!stillWaiting) ClearWaits();
@@ -1507,6 +1510,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                     }
                 }
                 RecordPlayIfNeeded();
+                NoteHeardMost();
                 if (ReachedOwnEnd(current)) TrackFinished();
                 break;
             case PlaybackEvent.Finished:
@@ -1549,6 +1553,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             _listenedSeconds = 0;
             _playRecorded = false;
+            _heardMost = false;
             var from = CurrentTrim.Start ?? _activeEngine?.StartPosition ?? 0;
             _pastOwnEnd = false;
             _sentTo = (from, _scheduler.Now);
@@ -1905,7 +1910,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _discoveryTask = null;
         _discoveryCts = null;
         LearnCatalogDurations(tracks);
-        _discovery.Add(tracks);
+        _discovery.Add(tracks.Where(t => !Blocks(t)).ToList());
         AddDiscoveries();
     }
 
@@ -1995,7 +2000,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         // without one (artist top songs) gets it.
         LearnCatalogDurations(tracks);
         var seen = _queue.Select(e => e.Track.Id).ToHashSet();
-        var fresh = tracks.Where(t => t.IsPlayable && seen.Add(t.Id)).Take(MaxRadioBatch).ToList();
+        var fresh = tracks.Where(t => t.IsPlayable && seen.Add(t.Id) && !Blocks(t)).Take(MaxRadioBatch).ToList();
         if (fresh.Count == 0)
         {
             _exhaustedRadioSeed = seed.Id;

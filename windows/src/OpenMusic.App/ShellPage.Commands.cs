@@ -30,6 +30,12 @@ public sealed partial class ShellPage
                 if (saved.Count == 0) Warn(Strings.T("No Downloads"));
                 else player.Play(saved, shuffled: shuffle, context: new PlaybackContext(PlaybackContextKind.Playlist, Strings.T("Downloads"), "downloads"));
                 break;
+            case SonglessCommand.YourMix { Shuffle: var shuffle }:
+                if (!App.Services.Suggestions.PlayMix(shuffle)) Warn(Strings.T("There is no mix for today yet"));
+                break;
+            case SonglessCommand.Continue:
+                if (!App.Services.Suggestions.ContinueNewest()) Warn(Strings.T("Nothing to continue yet"));
+                break;
             case SonglessCommand.Radio:
                 if (player.Current is { } seed) _ = MediaMenus.StartTrackRadioAsync(seed);
                 else Warn(Strings.T("Nothing is playing"));

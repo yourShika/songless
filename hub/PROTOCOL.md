@@ -434,6 +434,9 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 | --- | --- | --- | --- |
 | `folder` | UUID, uppercase | `{ name, created: unix ms, order? }`: a folder of playlists. Folders are listed by `order`, or by `created` while they have none (same scale; `order` may have a fraction), then by id | 500, refuses |
 | `place` | `mix:<UUID>` or `<provider>:<playlistId>` | `{ folder?, pinned?: unix ms, title?, cover? }`: where a playlist stands. `folder` is the folder's id; `pinned` only for a service's playlist (a Songless playlist's is in its `mix`); `title` and `cover` (a URL) as they were when it was put there, for devices that can't ask the service | 5000, refuses |
+| `block` | `song:<provider>:<trackId>` or `artist:<name>` (lowercase, without accents, brackets and punctuation) | `{ track?, name?, at: unix ms }`: a song or artist that isn't suggested any more. `track` (section 6) is a song's, `name` an artist's as written | 2000, refuses |
+| `find` | `<provider>:<trackId>` | `{ track, at: unix ms, state: "new" \| "kept" \| "gone" }`: a song Songless suggested and the listener heard to the end, and what they made of it. An unknown `state` counts as `kept`. Written automatically | 500, drops the oldest |
+| `daily` | the day, `YYYY-MM-DD` (it starts at four in the morning) | `{ tracks: [Track], fresh: ["<provider>:<trackId>"], at: unix ms }`: Your Mix of that day; `fresh` are the songs new to the listener. Whichever device makes it first, the others show the same. Written automatically, not in the backup | 4, drops the oldest |
 
 - **Data** is always an object, with fields that don't apply left out. An app that writes a record keeps the fields it
   doesn't know. A record it can't read is kept and passed on, but not shown. A name never gets another meaning.

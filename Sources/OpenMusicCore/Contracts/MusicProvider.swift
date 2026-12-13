@@ -75,6 +75,9 @@ public protocol MusicProvider: AnyObject, Observable {
 
     func album(id: String) async throws -> AlbumDetail
     func artist(id: String) async throws -> ArtistDetail
+    /// What an artist has out lately, newest first, asked as cheaply as the service allows ("New Releases"). The default
+    /// reads the artist's page.
+    func newReleases(artistID: String) async throws -> [ArtistRelease]
     func playlist(id: String) async throws -> PlaylistDetail
     func playlistTracks(continuation: String) async throws -> Page<Track>
     /// The playlist as the service has it now: never read from a cache and never written to one, for the reads a
@@ -143,6 +146,11 @@ public extension MusicProvider {
     }
 
     func resumeSavedSession() async {}
+
+    func newReleases(artistID: String) async throws -> [ArtistRelease] {
+        let page = try await artist(id: artistID)
+        return (page.singles + page.albums).map(ArtistRelease.init)
+    }
 
     func linkedTrack(_ track: Track) async throws -> Track { track }
 

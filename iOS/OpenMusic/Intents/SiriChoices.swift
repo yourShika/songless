@@ -10,7 +10,7 @@ nonisolated struct SiriChoice: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Playlist, Artist or Song"
     static let defaultQuery = SiriChoiceQuery()
 
-    /// "playlist:<uuid>", "artist:<name>", "song:<id>" or "search:<words>".
+    /// "playlist:<uuid>", "artist:<name>", "song:<id>", "songless:mix", "songless:continue" or "search:<words>".
     let id: String
     let name: String
     let detail: String
@@ -101,8 +101,25 @@ enum SiriSources {
         let playlists = playlists.map { SiriChoice(id: "playlist:" + $0.id, name: $0.name, detail: String(localized: "Playlist", bundle: .app)) }
         let artists = most.artists.map { SiriChoice(id: "artist:" + $0.name, name: $0.name, detail: String(localized: "Artist", bundle: .app)) }
         let songs = most.songs.map { SiriChoice(id: "song:" + $0.id, name: $0.displayTitle, detail: $0.artistLine) }
-        let all = Array(playlists.prefix(40)) + Array(artists.prefix(30)) + Array(songs.prefix(30))
+        let all = own + Array(playlists.prefix(40)) + Array(artists.prefix(30)) + Array(songs.prefix(30))
         return SpokenNames.pick(all.map(\.name), limit: 100).map { all[$0] }
+    }
+
+    /// Songless's own lists: Your Mix and Continue Listening, once there are any.
+    private static var own: [SiriChoice] {
+        let suggestions = model.suggestions
+        var own: [SiriChoice] = []
+        if suggestions.mix != nil { own.append(yourMix) }
+        if !suggestions.places.isEmpty { own.append(goOn) }
+        return own
+    }
+
+    private static var yourMix: SiriChoice {
+        SiriChoice(id: "songless:mix", name: String(localized: "Your Mix", bundle: .app), detail: String(localized: "Playlist", bundle: .app))
+    }
+
+    private static var goOn: SiriChoice {
+        SiriChoice(id: "songless:continue", name: String(localized: "Continue Listening", bundle: .app), detail: String(localized: "Go on with the last song, album or playlist", bundle: .app))
     }
 
     static func choices(ids: [String]) -> [SiriChoice] { ids.compactMap(choice) }
@@ -115,6 +132,7 @@ enum SiriSources {
             return playlists.first { $0.id == parts[1] }.map { SiriChoice(id: id, name: $0.name, detail: String(localized: "Playlist", bundle: .app)) }
         case "artist": return SiriChoice(id: id, name: parts[1], detail: String(localized: "Artist", bundle: .app))
         case "song": return song(parts[1]).map { SiriChoice(id: id, name: $0.displayTitle, detail: $0.artistLine) }
+        case "songless": return parts[1] == "mix" ? yourMix : goOn
         case "search": return SiriChoice(id: id, name: parts[1], detail: String(localized: "Search", bundle: .app))
         default: return nil
         }
@@ -134,6 +152,7 @@ enum SiriSources {
         let parts = choice.id.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }
         switch parts[0] {
+        case "songless": return parts[1] == "mix" ? model.playYourMix(shuffled: false) : await model.suggestions.continueNewest()
         case "playlist": return await play(playlist: parts[1], shuffled: model.player.shuffleMode != .off)
         case "song":
             guard let track = song(parts[1]) else { break }

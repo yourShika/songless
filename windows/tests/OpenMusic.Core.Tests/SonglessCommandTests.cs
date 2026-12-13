@@ -29,6 +29,8 @@ public class SonglessCommandTests
             SonglessCommand.Sleep => "sleep last",
             SonglessCommand.Liked l => "liked" + Shuffled(l.Shuffle),
             SonglessCommand.Downloads d => "downloads" + Shuffled(d.Shuffle),
+            SonglessCommand.YourMix m => "yourmix" + Shuffled(m.Shuffle),
+            SonglessCommand.Continue => "continue",
             SonglessCommand.Radio => "radio",
             SonglessCommand.SetShuffle s => "shuffle " + Low(s.To),
             SonglessCommand.SetRepeat r => "repeat " + Low(r.To),
@@ -65,7 +67,7 @@ public class SonglessCommandTests
     [Fact]
     public void SwitchesLeaveTheWindowWhereItIs()
     {
-        foreach (var link in new[] { "sleep?minutes=30", "shuffle?on=1", "repeat", "flow", "private", "liked", "downloads", "radio", "resume" })
+        foreach (var link in new[] { "sleep?minutes=30", "shuffle?on=1", "repeat", "flow", "private", "liked", "downloads", "yourmix", "continue", "radio", "resume" })
             Assert.True(SonglessCommand.Parse(new Uri("songless://" + link))!.StaysInBackground, link);
         foreach (var link in new[] { "search?q=x", "play?q=x", "mix?name=x" })
             Assert.False(SonglessCommand.Parse(new Uri("songless://" + link))!.StaysInBackground, link);

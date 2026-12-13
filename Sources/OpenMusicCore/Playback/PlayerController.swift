@@ -123,6 +123,11 @@ public final class PlayerController {
     }
     @ObservationIgnored private var ownPrivateSession = false
 
+    /// What the listener doesn't want suggested (`SuggestionBlocks`): left out of radio, Autoplay and Shuffle & Discover.
+    @ObservationIgnored public var isBlocked: (@MainActor (Track) -> Bool)?
+    /// The listener heard most of a song (`Finds.heardMost`), once each time it plays. Not in a Private Session.
+    @ObservationIgnored public var onHeardMost: (@MainActor (QueueEntry) -> Void)?
+
     /// The queues something new replaced, newest first (EarlierQueues.swift). One song alone, Autoplay's songs alone and
     /// what was started in a Private Session aren't kept, and no list twice.
     public internal(set) var earlierQueues: [EarlierQueue] = []
@@ -235,6 +240,7 @@ public final class PlayerController {
     /// on by about as much (see `listenedDelta`).
     @ObservationIgnored private var lastTickWall: Date?
     @ObservationIgnored private var playRecorded = false
+    @ObservationIgnored private var heardMost = false
 
     /// Each song's own tempo, start and end, and the soft Next (SongAdjustments.swift).
     var songSettings = SongSettings()
@@ -415,7 +421,7 @@ public final class PlayerController {
             let tracks = try await provider.radio(seed: seed)
             learnCatalogDurations(tracks)
             var seen: Set<String> = [seed.id]
-            play([seed] + tracks.filter { seen.insert($0.id).inserted }, startAt: 0, shuffled: false, from: context)
+            play([seed] + tracks.filter { seen.insert($0.id).inserted && !blocks($0) }, startAt: 0, shuffled: false, from: context)
         } catch {
             play([seed], from: context)
         }
@@ -426,7 +432,8 @@ public final class PlayerController {
         guard let provider = providers[id] else { return fail(String(localized: "\(id.displayName) isn't available.", bundle: .app)) }
         do {
             let tracks = try await provider.radio(seedID: seedID)
-            play(Self.dedupe(tracks), startAt: 0, shuffled: false, from: .radio(title: title, seedID: seedID, provider: id))
+            let station = Self.dedupe(tracks), wanted = station.filter { !blocks($0) }
+            play(wanted.isEmpty ? station : wanted, startAt: 0, shuffled: false, from: .radio(title: title, seedID: seedID, provider: id))
         } catch {
             fail(error.localizedDescription)
         }
@@ -621,6 +628,16 @@ public final class PlayerController {
         // gets back exactly the queue from before.
         queueDidChange()
         return ClearedUpNext(entries: removed, order: after.map(\.uid), ranks: ranks, generation: queueGeneration)
+    }
+
+    private func blocks(_ track: Track) -> Bool { isBlocked?(track) == true }
+
+    /// Takes the waiting songs Songless had picked itself (radio, Autoplay, Shuffle & Discover) and that aren't to be
+    /// suggested any more out of Up Next. What the listener chose stays, and so does the current song.
+    @discardableResult
+    public func removeBlockedSuggestions() -> ClearedUpNext? {
+        discovery.forget { blocks($0) }
+        return clearUpNext { !$0.isUserQueued && ($0.isAutoplay || $0.isDiscovery || $0.context?.kind == .radio) && blocks($0.track) }
     }
 
     /// Undo `clearUpNext`: the removed entries go back after the current song, each in its old place relative to
@@ -1060,6 +1077,7 @@ public final class PlayerController {
         if reason != .again {
             listenedSeconds = 0
             playRecorded = false
+            heardMost = false
         }
     }
 
@@ -1284,6 +1302,7 @@ public final class PlayerController {
             }
             if retime { notify(.timing) }
             recordPlayIfNeeded()
+            noteHeardMost()
             if reachedOwnEnd(current) { trackFinished() }
         case .finished:
             trackFinished()
@@ -1352,6 +1371,7 @@ public final class PlayerController {
         if repeatMode == .one {
             listenedSeconds = 0
             playRecorded = false
+            heardMost = false
             lastTickWall = nil
             if let engine = activeEngine as? any RestartingEngine {
                 currentTime = engine.restart()
@@ -1642,7 +1662,7 @@ public final class PlayerController {
             guard let self, !Task.isCancelled, generation == self.queueGeneration else { return }
             self.discoveryTask = nil
             self.learnCatalogDurations(tracks)
-            let usable = self.discovery.add(tracks)
+            let usable = self.discovery.add(tracks.filter { !self.blocks($0) })
             diag("player", "discover: \(usable) songs that fit \(seed.title)")
             self.addDiscoveries()
         }
@@ -1763,7 +1783,7 @@ public final class PlayerController {
         // that arrived without one (artist top songs) gets it.
         learnCatalogDurations(tracks)
         var seen = Set(queue.map(\.track.id))
-        let fresh = tracks.filter { $0.isPlayable && seen.insert($0.id).inserted }.prefix(Self.maxRadioBatch)
+        let fresh = tracks.filter { $0.isPlayable && seen.insert($0.id).inserted && !blocks($0) }.prefix(Self.maxRadioBatch)
         if fresh.isEmpty {
             exhaustedRadioSeed = seed.id
         } else {
@@ -1922,6 +1942,13 @@ public final class PlayerController {
         if recentlyPlayed.count > Self.maxRecentlyPlayed { recentlyPlayed.removeLast(recentlyPlayed.count - Self.maxRecentlyPlayed) }
         onTrackPlayed?(played)
         notify(.queue)
+    }
+
+    private func noteHeardMost() {
+        guard !heardMost, let onHeardMost, let entry = currentEntry,
+              Finds.heardMost(listenedSeconds, of: heardLength(duration ?? entry.track.duration)) else { return }
+        heardMost = true
+        if !isPrivate { onHeardMost(entry) }
     }
 
     // MARK: Test support

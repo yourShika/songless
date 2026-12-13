@@ -262,6 +262,7 @@ public sealed partial class AppServices
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         (SharedRecords, Folders) = OpenSharedRecords(options.IsDemo);
         StartPlayerExtras();
+        Suggestions = new SuggestionCenter(this);
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
         if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
         // Screenshots come from the demo: a made-up name there, never this PC's own.

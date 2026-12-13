@@ -8,7 +8,7 @@ without opening the app, and use the same code as the `songless://` links (`AppM
 | | |
 |---|---|
 | "Spiele Musik in Songless", "Play music in Songless" | Siri asks "Was möchtest du hören?" and plays the best match |
-| "Spiele Road Trip in Songless" | Songless playlists, and the artists and songs played most (Siri learns up to 100 names) |
+| "Spiele Road Trip in Songless" | Songless playlists, "Dein Mix", "Weiterhören", and the artists and songs played most (Siri learns up to 100 names) |
 | "Spiele meine Lieblingssongs in Songless" | also downloads, go on playing, like, sleep timer, what's playing, turn a switch on or off |
 | "Spiele Bohemian Rhapsody von Queen in Songless", in one sentence | only when Siri has learned that name |
 

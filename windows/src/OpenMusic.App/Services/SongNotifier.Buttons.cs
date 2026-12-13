@@ -39,6 +39,15 @@ internal sealed partial class SongNotifier
             App.Services.Dispatcher.TryEnqueue(() => Interlocked.Exchange(ref _answer, null)?.Invoke());
             return;
         }
+        if (args.Arguments.TryGetValue("open", out var page))
+        {
+            App.Services.Dispatcher.TryEnqueue(() =>
+            {
+                App.MainWindow?.BringToFront();
+                ShellPage.Current.Navigate(page);
+            });
+            return;
+        }
         var (action, song) = NotificationActions.Read(args.Arguments);
         App.Services.Dispatcher.TryEnqueue(() => Run(action, song));
     }

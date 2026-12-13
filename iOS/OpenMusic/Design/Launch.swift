@@ -14,7 +14,7 @@ struct SonglessSymbol: View {
 
 /// Covers the app from launch until Home has its shelves, then opens into it: the ribbon grows and fades while
 /// the page underneath comes forward. Lifts after about 1.5 seconds at the latest: Home then shows the shape of its
-/// shelves (`HomeSkeleton`) until they are there. With Reduce Motion it stays still and only fades.
+/// shelves (`ShelfSkeleton`) until they are there. With Reduce Motion it stays still and only fades.
 struct LaunchCurtain: View {
     let ready: Bool
     /// Seconds it stays at most, and at least (to be seen as a moment, not a flash).
@@ -68,35 +68,31 @@ struct LaunchCurtain: View {
     }
 }
 
-/// Home while it loads: the shape of its shelves, softly shimmering, instead of an empty page.
-struct HomeSkeleton: View {
+/// Home while it loads (`HomeWaiting`): the shape of its shelves, softly shimmering, instead of an empty page.
+struct ShelfSkeleton: View {
     @State private var phase = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                ForEach(0..<4, id: \.self) { row in
-                    VStack(alignment: .leading, spacing: 12) {
-                        RoundedRectangle(cornerRadius: 5).frame(width: row.isMultiple(of: 2) ? 150 : 110, height: 18)
-                        HStack(spacing: 12) {
-                            ForEach(0..<3, id: \.self) { _ in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    RoundedRectangle(cornerRadius: 8).frame(width: 150, height: 150)
-                                    RoundedRectangle(cornerRadius: 4).frame(width: 110, height: 11)
-                                    RoundedRectangle(cornerRadius: 4).frame(width: 70, height: 10)
-                                }
+        VStack(alignment: .leading, spacing: 28) {
+            ForEach(0..<4, id: \.self) { row in
+                VStack(alignment: .leading, spacing: 12) {
+                    RoundedRectangle(cornerRadius: 5).frame(width: row.isMultiple(of: 2) ? 150 : 110, height: 18)
+                    HStack(spacing: 12) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            VStack(alignment: .leading, spacing: 6) {
+                                RoundedRectangle(cornerRadius: 8).frame(width: 150, height: 150)
+                                RoundedRectangle(cornerRadius: 4).frame(width: 110, height: 11)
+                                RoundedRectangle(cornerRadius: 4).frame(width: 70, height: 10)
                             }
                         }
                     }
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .foregroundStyle(Color.songlessGlow.opacity(phase ? 0.30 : 0.14))
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollDisabled(true)
+        .padding(.horizontal, 20)
+        .foregroundStyle(Color.songlessGlow.opacity(phase ? 0.30 : 0.14))
+        .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { if !reduceMotion { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { phase = true } } }
         .accessibilityLabel("Loading")
     }

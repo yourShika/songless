@@ -11,6 +11,9 @@ public sealed partial class AppServices
     /// <summary>Folders in Library and pinned service playlists.</summary>
     public PlaylistFolders Folders { get; }
 
+    /// <summary>What Songless suggests and what it shouldn't: Your Mix, Finds, Release Radar, Don't Suggest Again.</summary>
+    public SuggestionCenter Suggestions { get; }
+
     private (SharedRecordStore, PlaylistFolders) OpenSharedRecords(bool demo)
     {
         var store = new SharedRecordStore(demo ? null : Path.Combine(DataDirectory, "shared")) { IsPrivate = () => IsPrivateNow };

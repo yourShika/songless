@@ -120,7 +120,8 @@ internal static class PageParts
         });
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         if (badge is not null) line.Children.Add(badge);
-        line.Children.Add(new TextBlock { Text = subtitle, Style = Style("CardSubtitleTextStyle") });
+        // Beside a badge the line would run past the card: it ends with … instead.
+        line.Children.Add(new TextBlock { Text = subtitle, Style = Style("CardSubtitleTextStyle"), MaxWidth = badge is null ? double.PositiveInfinity : width - 20 });
         stack.Children.Add(line);
         var button = new Button
         {

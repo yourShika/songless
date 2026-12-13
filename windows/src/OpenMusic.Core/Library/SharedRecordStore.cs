@@ -28,6 +28,9 @@ public sealed class SharedRecordStore
         // shared-collections:begin
         PlaylistFolders.Folders,
         PlaylistFolders.Places,
+        Suggestions.SuggestionSpecs.Block,
+        Suggestions.SuggestionSpecs.Find,
+        Suggestions.SuggestionSpecs.Daily,
         // shared-collections:end
     ];
 

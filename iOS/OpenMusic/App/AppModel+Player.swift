@@ -22,7 +22,10 @@ extension AppModel {
         if options.mock { tempoStore.save(SongRecords()); trimStore.save(SongRecords()) }
         let read = await queues.load()
         if player.setEarlierQueues(read.queues) { queues.save(player.earlierQueues) }
-        player.onEarlierQueuesChanged = { queues.save($0) }
+        player.onEarlierQueuesChanged = { [weak self] in
+            queues.save($0)
+            self?.suggestions.refreshPlaces()
+        }
         let tempos = await tempoStore.load(), trims = await trimStore.load()
         let newer = player.addSavedSongRecords(tempos: tempos.records, trims: trims.records)
         if newer.tempos { tempoStore.save(player.tempos) }

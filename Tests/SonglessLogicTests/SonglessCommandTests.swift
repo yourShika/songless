@@ -36,6 +36,8 @@ import Testing
         case .sleep(.lastLength): "sleep last"
         case .liked(let shuffle): "liked" + (shuffle ? " shuffle" : "")
         case .downloads(let shuffle): "downloads" + (shuffle ? " shuffle" : "")
+        case .yourMix(let shuffle): "yourmix" + (shuffle ? " shuffle" : "")
+        case .continueListening: "continue"
         case .radio: "radio"
         case .shuffle(let mode): "shuffle \(mode.rawValue)"
         case .repeating(let mode): "repeat \(mode.rawValue)"

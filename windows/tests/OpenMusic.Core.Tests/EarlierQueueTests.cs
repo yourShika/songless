@@ -48,6 +48,33 @@ public class EarlierQueueTests
     });
 
     [Fact]
+    public void ALongMixAloneIsKeptInTheMiddle() => T.OnMain(async () =>
+    {
+        var (player, provider, _) = Make();
+        var told = 0;
+        player.OnQueueReplaced = _ => told++;
+        Track Set(string id) => T.MakeTracks(1, id)[0] with { Duration = 3600 };
+        player.Play(Set("set"));
+        await player.SettleAsync();
+        provider.Engine.Tick(1800);
+        player.Play(T.MakeTracks(3, "a"));
+        await player.SettleAsync();
+        var kept = Assert.Single(player.EarlierQueues);
+        Assert.Equal(1800, kept.Position);
+        Assert.Equal(0, told);
+        Assert.True(player.RestoreEarlierQueue(kept.Id));
+        await player.SettleAsync();
+        Assert.Equal(1800, provider.Engine.LastLoad!.StartAt);
+        // Just begun, or over: nothing to come back to.
+        provider.Engine.Tick(3590);
+        player.Play(Set("other"));
+        await player.SettleAsync();
+        provider.Engine.Tick(20);
+        player.Play(T.MakeTracks(2, "b"));
+        Assert.DoesNotContain(player.EarlierQueues, q => q.Queue.Count == 1);
+    });
+
+    [Fact]
     public void PuttingOneBackKeepsTheQueueItReplacesWithoutANotice() => T.OnMain(async () =>
     {
         var (player, _, _) = Make();

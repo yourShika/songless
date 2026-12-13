@@ -42,6 +42,9 @@
                             </StackPanel>
                         </Button>
                         <ContentPresenter x:Name="FollowHost" />
+                        <Button x:Name="MoreButton" Visibility="Collapsed" Click="More_Click" AutomationProperties.AutomationId="ArtistMore">
+                            <FontIcon Glyph="&#xE712;" FontSize="14" />
+                        </Button>
                     </StackPanel>
                 </StackPanel>
             </Grid>

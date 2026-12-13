@@ -69,6 +69,9 @@ public static class PaletteItems
         Page("Artists", "\uE77B", "artists"),
         Page("Recently Added", "\uE823", "recent"),
         Page("Radio", "\uEC05", "radio"),
+        Page("Your Mix", "\uE8D6", "yourmix"),
+        Page("Finds", "\uE734", "finds"),
+        Page("Release Radar", "\uE789", "radar"),
         Page("Recently Deleted", "\uE74D", "deleted"),
         Page("Devices", "\uE772", "devices", "devices"),
         Page("Party", PartyService.Glyph, "party"),
@@ -98,6 +101,7 @@ public static class PaletteItems
                 yield return Act("Tempo & Pitch", MediaMenus.TempoGlyph, () => Shell.ShowTempo(), "speed") with { Detail = song.DisplayTitle };
             yield return Act("Share as Picture…", "\uE91B", () => _ = Controls.NowPlayingCardDialog.ShowAsync(song)) with { Detail = song.DisplayTitle };
         }
+        if (S.Suggestions.CanContinue) yield return Act("Continue Listening", "\uE768", () => S.Suggestions.ContinueNewest());
         yield return Act("Import Playlist File…", "\uE8B5", () => _ = PlaylistTransfer.ImportAsync());
         yield return Act("Playlist from Text or Picture…", "\uE8C8", () => _ = SongListImport.ShowAsync());
         yield return Act("Import Listening History…", "\uE8B5", () => _ = HistoryImport.ShowAsync());

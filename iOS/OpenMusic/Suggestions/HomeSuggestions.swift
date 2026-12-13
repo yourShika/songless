@@ -1,0 +1,270 @@
+import OpenMusicCore
+import SwiftUI
+
+/// The top of Home, from this iPhone alone: Continue Listening, then For You (Your Mix and Finds) and Release Radar. It is
+/// there before the services answered, and when they don't. Each part has its switch in Settings › Suggestions. The parts
+/// are rows of the stack it is in. Windows: HomeSuggestions.cs.
+struct HomeSuggestions: View {
+    var body: some View {
+        ContinueSection()
+        ForYouSection()
+        RadarSection()
+    }
+}
+
+/// Home while it loads, with what is known here above the sketched shelves.
+struct HomeWaiting: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 30) {
+                HomeSuggestions()
+                ShelfSkeleton().accessibilityLabel("Loading")
+            }
+            .padding(.top, 8)
+        }
+    }
+}
+
+/// Home that couldn't load, or has nothing: what is known here above the reason, else the reason alone.
+struct HomeWithout<Reason: View>: View {
+    @ViewBuilder let reason: Reason
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.suggestions.hasSomethingForHome {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 30) {
+                    HomeSuggestions()
+                    reason
+                }
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+            }
+        } else {
+            reason
+        }
+    }
+}
+
+extension SuggestionCenter {
+    fileprivate var hasSomethingForHome: Bool {
+        makesMix || !places.isEmpty || (showsContinue && model?.downloads.isOffline == true && model?.downloads.songs.isEmpty == false)
+            || (keepsFinds && !finds.isEmpty) || (watchesReleases && !releases.isEmpty)
+    }
+}
+
+// MARK: Continue Listening
+
+private struct ContinueSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let places = model.suggestions.places
+        // Without a connection: everything downloaded, shuffled.
+        let saved = model.suggestions.showsContinue && model.downloads.isOffline ? model.downloads.songs.count : 0
+        let tiles = places.map(Tile.place) + (saved > 0 ? [.downloads(saved)] : [])
+        if !tiles.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: String(localized: "Continue Listening", bundle: .app))
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(stride(from: 0, to: tiles.count, by: 2).map { Array(tiles[$0..<min($0 + 2, tiles.count)]) }, id: \.first!.id) { column in
+                            VStack(spacing: 10) {
+                                ForEach(column) { ContinueTile(tile: $0) }
+                            }
+                            .containerRelativeFrame(.horizontal) { width, _ in min(340, width - Metrics.gutter * 2 - (tiles.count > 2 ? 24 : 0)) }
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollIndicators(.hidden)
+                .scrollTargetBehavior(.viewAligned)
+                .contentMargins(.horizontal, Metrics.gutter, for: .scrollContent)
+            }
+            // How far the song in the player is may have changed.
+            .onAppear { model.suggestions.refreshPlaces() }
+        }
+    }
+
+    enum Tile: Identifiable {
+        case place(ContinuePlace)
+        case downloads(Int)
+
+        var id: String {
+            switch self {
+            case .place(let place): place.id
+            case .downloads: "downloads"
+            }
+        }
+    }
+}
+
+/// A cover with two lines beside it; the whole tile is the button.
+private struct ContinueTile: View {
+    let tile: ContinueSection.Tile
+    @Environment(AppModel.self) private var model
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 60
+
+    var body: some View {
+        switch tile {
+        case .place(let place):
+            button(place.title, place.detail) {
+                ArtworkView(artwork: place.song.artwork, points: side)
+            } action: { model.suggestions.start(place) }
+                .contextMenu { TrackMenu(track: place.song) }
+        case .downloads(let count):
+            button(String(localized: "Shuffle Downloads", bundle: .app), count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(count) songs", bundle: .app)) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(.white)
+                    .frame(width: side, height: side)
+                    .background(Color.songless.gradient)
+            } action: { _ = model.playDownloads(shuffled: true) }
+        }
+    }
+
+    private func button(_ title: String, _ detail: String, @ViewBuilder cover: () -> some View, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                cover()
+                    .frame(width: side, height: side)
+                    .clipped()
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                    Text(detail).font(.footnote).foregroundStyle(.secondaryText).lineLimit(2)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+            }
+            .background(.fill.quaternary)
+            .clipShape(.rect(cornerRadius: Metrics.artworkRadius))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: For You
+
+private struct ForYouSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let suggestions = model.suggestions
+        let finds = suggestions.keepsFinds ? suggestions.finds : []
+        if suggestions.makesMix || !finds.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: String(localized: "For You", bundle: .app))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 12, alignment: .top)], spacing: 10) {
+                    if suggestions.makesMix {
+                        let mix = suggestions.mix
+                        SuggestionCard(title: String(localized: "Your Mix", bundle: .app), about: suggestions.mixText, songs: mix?.tracks ?? [], route: .yourMix,
+                                       play: mix == nil ? nil : { suggestions.playMix() })
+                    }
+                    if !finds.isEmpty {
+                        SuggestionCard(title: String(localized: "Finds", bundle: .app),
+                                       about: finds.count == 1 ? String(localized: "1 song you heard to the end. Keep it?", bundle: .app)
+                                           : String(localized: "\(finds.count) songs you heard to the end. Keep them?", bundle: .app),
+                                       songs: finds, route: .finds, play: { suggestions.playFinds() })
+                    }
+                }
+                .padding(.horizontal, Metrics.gutter)
+            }
+        }
+    }
+}
+
+/// A wide card: the covers, its name, a few lines about it and Play; the card itself opens the page.
+private struct SuggestionCard: View {
+    let title: String
+    let about: String
+    let songs: [Track]
+    let route: Route
+    let play: (() -> Void)?
+
+    var body: some View {
+        NavigationLink(value: route) {
+            HStack(spacing: 14) {
+                MixArtwork(mix: Mix(title: title, tracks: Array(songs.prefix(12))), side: 92)
+                    .clipShape(.rect(cornerRadius: Metrics.artworkRadius))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.headline).foregroundStyle(.primary)
+                    Text(about).font(.footnote).foregroundStyle(.secondaryText).lineLimit(4)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: play == nil ? 0 : 48)
+            }
+            .padding(10)
+            .background(.fill.quaternary, in: .rect(cornerRadius: 14))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            if let play {
+                Button(action: play) {
+                    Image(systemName: "play.fill")
+                        .font(.headline)
+                        .foregroundStyle(.tint)
+                        .frame(width: 44, height: 44)
+                        .background(.fill.tertiary, in: .circle)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 10)
+                .accessibilityLabel("Play \(title)")
+            }
+        }
+    }
+}
+
+extension SuggestionCenter {
+    /// "40 songs, 13 of them new to you. With Queen, ABBA and Sanah.", or why there is no mix.
+    var mixText: String {
+        guard let mix else { return noMixText }
+        let songs = mix.tracks.count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(mix.tracks.count) songs", bundle: .app)
+        let fresh = mix.tracks.count(where: mix.isNew)
+        var text = switch fresh {
+        case 0: songs + "."
+        case 1: String(localized: "\(songs), one of them new to you.", bundle: .app)
+        default: String(localized: "\(songs), \(fresh) of them new to you.", bundle: .app)
+        }
+        var artists: [String] = []
+        for track in mix.tracks where artists.count < 3 && !mix.isNew(track) {
+            if let name = track.artists.first?.name, !artists.contains(name) { artists.append(name) }
+        }
+        if artists.count == 3 { text += " " + String(localized: "With \(artists[0]), \(artists[1]) and \(artists[2]).", bundle: .app) }
+        return mix.isToday ? text : String(localized: "From another day. Today's comes when you're online.", bundle: .app) + " " + text
+    }
+
+    private var noMixText: String {
+        if !makesMix { return String(localized: "Your Mix is switched off in Settings › Suggestions.", bundle: .app) }
+        if isMakingMix { return String(localized: "Today's mix is being put together…", bundle: .app) }
+        if knowsTooLittle {
+            return String(localized: "Play or like a few songs first. Then there is a mix of them here every day, with new ones in it.", bundle: .app)
+        }
+        if model?.privateSession.isOn == true { return String(localized: "No mix is made while Private Session is on.", bundle: .app) }
+        return model?.downloads.isOffline == true ? String(localized: "Today's mix comes when you're online.", bundle: .app)
+            : String(localized: "Today's mix comes in a moment.", bundle: .app)
+    }
+}
+
+// MARK: Release Radar
+
+private struct RadarSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let releases = model.suggestions.watchesReleases ? model.suggestions.releases : []
+        if !releases.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                LinkedSectionHeader(title: String(localized: "Release Radar", bundle: .app), route: .releaseRadar)
+                Carousel {
+                    ForEach(releases.prefix(20), id: \.item.id) { release in
+                        MediaCard(item: release.item, line: SuggestionCenter.line(release))
+                    }
+                }
+            }
+        }
+    }
+}
