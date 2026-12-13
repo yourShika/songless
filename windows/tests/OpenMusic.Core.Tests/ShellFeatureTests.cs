@@ -253,6 +253,26 @@ public class DownloadTests : IDisposable
         Assert.Equal(store.All.Select(s => (s.Id, s.File, s.Bytes)), again.All.Select(s => (s.Id, s.File, s.Bytes)));
     }
 
+    /// <summary>What was measured goes to the file that was measured, quietly, and never over what the service said.</summary>
+    [Fact]
+    public void TheMeasuredLoudnessIsKept()
+    {
+        var store = new DownloadStore(_folder);
+        var (a, b, gone) = (Save(store, Song("a")), Save(store, Song("b"), minutesAgo: 5), Save(store, Song("c")));
+        store.Remove(gone.Id);
+        store.Save(b with { LoudnessDb = 1.5 });
+        var changes = 0;
+        store.Changed += () => changes++;
+        store.SetLoudness([(a, -3.25), (b, 9), (gone, 2)]);
+        Assert.Equal((0, 2), (changes, store.Count));
+        var again = new DownloadStore(_folder);
+        Assert.Equal((-3.25, 1.5), (again.Get(a.Id)!.LoudnessDb, again.Get(b.Id)!.LoudnessDb));
+        // Downloaded again meanwhile: another file.
+        store.Save(a with { Date = a.Date.AddMinutes(1) });
+        store.SetLoudness([(a, 4)]);
+        Assert.Null(store.Get(a.Id)!.LoudnessDb);
+    }
+
     [Fact]
     public void RemoveDeletesTheFile()
     {

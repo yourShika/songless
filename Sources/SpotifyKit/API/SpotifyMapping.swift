@@ -140,25 +140,25 @@ enum SpotifyMapping {
         )
     }
 
-    /// "12 songs, 48 minutes · 2021" (plus the ℗ line when Spotify sends one).
-    static func albumFootnote(trackCount: Int, totalSeconds: TimeInterval, releaseDate: String?, copyright: String?) -> String {
+    /// "12 songs, 48 minutes · 2021" (plus the ℗ line when Spotify sends one), in the app's language.
+    static func albumFootnote(trackCount: Int, totalSeconds: TimeInterval, releaseDate: String?, copyright: String?, locale: Locale = AppLanguage.locale) -> String {
         var parts: [String] = []
         let minutes = Int((totalSeconds / 60).rounded())
-        let songs = trackCount == 1 ? "1 song" : "\(trackCount) songs"
+        let songs = trackCount == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(trackCount) songs", bundle: .app)
         if minutes >= 60 {
             let h = minutes / 60, m = minutes % 60
-            parts.append("\(songs), \(h) hr \(m) min")
+            parts.append(songs + ", " + String(localized: "\(h) hr \(m) min", bundle: .app))
         } else {
-            parts.append("\(songs), \(minutes) minute\(minutes == 1 ? "" : "s")")
+            parts.append(songs + ", " + String(localized: "\(minutes) minutes", bundle: .app))
         }
-        if let releaseDate, let date = formattedDate(releaseDate) { parts.append(date) }
+        if let releaseDate, let date = formattedDate(releaseDate, locale: locale) { parts.append(date) }
         var line = parts.joined(separator: " · ")
         if let copyright, !copyright.isEmpty { line += "\n\(copyright)" }
         return line
     }
 
-    /// "2021-03-05" → "March 5, 2021"; "2021" → "2021".
-    static func formattedDate(_ value: String) -> String? {
+    /// "2021-03-05" → "March 5, 2021", "5. März 2021"; "2021" → "2021".
+    static func formattedDate(_ value: String, locale: Locale = AppLanguage.locale) -> String? {
         let parts = value.split(separator: "-").compactMap { Int($0) }
         guard let year = parts.first else { return nil }
         guard parts.count == 3 else { return String(year) }
@@ -169,12 +169,7 @@ enum SpotifyMapping {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         guard let date = calendar.date(from: components) else { return String(year) }
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "MMMM d, yyyy"
-        return formatter.string(from: date)
+        return date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
     }
 
     /// Spotify URI for anything OpenMusic shows.

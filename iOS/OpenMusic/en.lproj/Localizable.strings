@@ -1,7 +1,6 @@
 /* Songless — English (base). Keys are the English text; check with scripts/check-strings.py. */
 
 /* SettingsView.swift */
-"Continue what's playing on your other devices, and keep sign-ins and settings the same." = "Continue what's playing on your other devices, and keep sign-ins and settings the same.";
 "Services" = "Services";
 "YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs." = "YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.";
 "Playback" = "Playback";
@@ -9,11 +8,9 @@
 "Now Playing" = "Now Playing";
 "Language" = "Language";
 "Backup" = "Backup";
-"Sync Server" = "Sync Server";
 "On" = "On";
 "Off" = "Off";
 "%lld s" = "%lld s";
-"Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or run your own sync server to use Songless on more devices." = "Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or run your own sync server to use Songless on more devices.";
 "Diagnostics Log" = "Diagnostics Log";
 "The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play." = "The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play.";
 "Settings" = "Settings";
@@ -31,7 +28,6 @@
 "Sound Check" = "Sound Check";
 "Plays songs at a similar volume." = "Plays songs at a similar volume.";
 "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.";
-"%lld Minutes" = "%lld Minutes";
 "Turn Off" = "Turn Off";
 "Sleep Timer" = "Sleep Timer";
 "Stops the music after a while, or at the end of the song." = "Stops the music after a while, or at the end of the song.";
@@ -39,7 +35,6 @@
 "Until %@" = "Until %@";
 "Length" = "Length";
 "12 s" = "12 s";
-"%lld seconds" = "%lld seconds";
 "How long the end of one song overlaps the start of the next." = "How long the end of one song overlaps the start of the next.";
 "Style" = "Style";
 "Fade on Play & Pause" = "Fade on Play & Pause";
@@ -116,7 +111,6 @@
 "Already in %@" = "Already in %@";
 "Already all in %@" = "Already all in %@";
 "Added to %@" = "Added to %@";
-"Added %lld songs to %@" = "Added %lld songs to %@";
 "Created %@" = "Created %@";
 "Added to Library" = "Added to Library";
 "Removed from Library" = "Removed from Library";
@@ -179,8 +173,6 @@
 "Shows playlists for this mood or genre" = "Shows playlists for this mood or genre";
 
 /* DetailPages.swift */
-"%lld songs, %@" = "%lld songs, %@";
-"%lld songs" = "%lld songs";
 "%lld hr %lld min" = "%lld hr %lld min";
 "%lld min" = "%lld min";
 "More by %@" = "More by %@";
@@ -261,9 +253,6 @@
 /* Launch.swift */
 "Loading" = "Loading";
 
-/* FirstRunFlow.swift */
-"This iPhone is approved" = "This iPhone is approved";
-
 /* FirstRunView.swift */
 "Get Started" = "Get Started";
 "YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them." = "YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them.";
@@ -280,187 +269,40 @@
 "Optional. Playback needs Spotify Premium." = "Optional. Playback needs Spotify Premium.";
 "Connect" = "Connect";
 "Connect Spotify" = "Connect Spotify";
-"Check your email" = "Check your email";
-"Pick up where you left off." = "Pick up where you left off.";
-"Sign in to see what's playing on your other devices and move it here with one tap." = "Sign in to see what's playing on your other devices and move it here with one tap.";
 "Not Now" = "Not Now";
-"Continue Without Syncing" = "Continue Without Syncing";
 "Continue with %@" = "Continue with %@";
 "or" = "or";
-"Email address" = "Email address";
-"Send Code" = "Send Code";
-"Enter the 6-digit code sent to" = "Enter the 6-digit code sent to";
-"Code" = "Code";
-"6-digit code" = "6-digit code";
-"Checking the code" = "Checking the code";
-"Setting up sync" = "Setting up sync";
-"Change Email" = "Change Email";
-"Resend Code in %lld s" = "Resend Code in %lld s";
-"Resend Code" = "Resend Code";
-"Setting up sync on this iPhone…" = "Setting up sync on this iPhone…";
-"Signed in, but this iPhone can't sync yet: %@ It keeps trying; Settings › Account shows how it's going." = "Signed in, but this iPhone can't sync yet: %@ It keeps trying; Settings › Account shows how it's going.";
-"Server: %@" = "Server: %@";
-"Use your own server" = "Use your own server";
-"%@'s server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices." = "%@'s server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices.";
-"Enter the address of your %@ server. %@ checks it before switching, and sign-in then goes through that server." = "Enter the address of your %@ server. %@ checks it before switching, and sign-in then goes through that server.";
-"Server address" = "Server address";
-"Already have a server? Enter its address above." = "Already have a server? Enter its address above.";
-"Set up an %@ server" = "Set up an %@ server";
-"Use This Server" = "Use This Server";
-"Check Server" = "Check Server";
-"Use %@'s Server" = "Use %@'s Server";
-"Checking %@…" = "Checking %@…";
-"Reachable and set up" = "Reachable and set up";
-"%@ runs the %@ server with sign-in on. Use This Server signs this iPhone in there." = "%@ runs the %@ server with sign-in on. Use This Server signs this iPhone in there.";
-"Approve this iPhone" = "Approve this iPhone";
-"this iPhone" = "this iPhone";
-"Your sign-ins and settings now sync to this iPhone." = "Your sign-ins and settings now sync to this iPhone.";
-"Your YouTube Music and Spotify sign-ins are encrypted with a key only your devices hold. Approving shares it with this iPhone." = "Your YouTube Music and Spotify sign-ins are encrypted with a key only your devices hold. Approving shares it with this iPhone.";
-"Do This Later" = "Do This Later";
-"Open %@ on %@." = "Open %@ on %@.";
-"your other device" = "your other device";
-"Taking your sign-ins…" = "Taking your sign-ins…";
-"Waiting for %@…" = "Waiting for %@…";
-"%@ didn't allow this iPhone. Ask again, or sign in to YouTube Music and Spotify here." = "%@ didn't allow this iPhone. Ask again, or sign in to YouTube Music and Spotify here.";
-"Your sign-ins changed while this iPhone was away. Ask again, then compare the code." = "Your sign-ins changed while this iPhone was away. Ask again, then compare the code.";
-"Open %@ on %@. It asks to approve this iPhone and shows the same code." = "Open %@ on %@. It asks to approve this iPhone and shows the same code.";
-"Now tap Allow on %@." = "Now tap Allow on %@.";
-"%@ allowed this iPhone. Tap Codes Match if it showed this same code." = "%@ allowed this iPhone. Tap Codes Match if it showed this same code.";
-"%@ shows a code too. If it's the same, tap Allow there and Codes Match here." = "%@ shows a code too. If it's the same, tap Allow there and Codes Match here.";
-"Codes Match" = "Codes Match";
-"Codes Don't Match" = "Codes Don't Match";
-"Ask Again" = "Ask Again";
-"Code %@" = "Code %@";
-"No code yet" = "No code yet";
-"Open %@ on %@" = "Open %@ on %@";
-"Approve" = "Approve";
 "Dismiss" = "Dismiss";
-"Your own server keeps sync on a machine you control." = "Your own server keeps sync on a machine you control.";
-"Step %lld, %@. %@" = "Step %lld, %@. %@";
 
 /* AccountViews.swift */
-"Enter the code sent to %@." = "Enter the code sent to %@.";
 "Sign In" = "Sign In";
-"Send a New Code" = "Send a New Code";
-"Use a Different Email" = "Use a Different Email";
-"We'll email you a 6-digit code. New to %@? The same steps create your account." = "We'll email you a 6-digit code. New to %@? The same steps create your account.";
 "Sign In to %@" = "Sign In to %@";
-"Your own sync server: the open-source sync backend in Docker on a computer of yours (see the guide in the source code). Without one, Songless keeps everything on this iPhone and talks to no server of its own." = "Your own sync server: the open-source sync backend in Docker on a computer of yours (see the guide in the source code). Without one, Songless keeps everything on this iPhone and talks to no server of its own.";
-"Use Server" = "Use Server";
-"Stop Syncing" = "Stop Syncing";
-"Your Own Server" = "Your Own Server";
-"Allow" = "Allow";
-"Don't Allow" = "Don't Allow";
 
 /* DevicesViews.swift */
 "Continue from %@" = "Continue from %@";
 "Playing on %@" = "Playing on %@";
 "Paused on %@" = "Paused on %@";
 "Play Here" = "Play Here";
-"Continue %@ from %@" = "Continue %@ from %@";
 "Devices" = "Devices";
 "This iPhone" = "This iPhone";
-"No other devices yet. Sign in on your Mac with the same account." = "No other devices yet. Sign in on your Mac with the same account.";
 "Your Devices" = "Your Devices";
-"Tap a device to move what's playing here to it." = "Tap a device to move what's playing here to it.";
-"Playing here" = "Playing here";
 "Not playing" = "Not playing";
-"Playing · %@" = "Playing · %@";
-"Paused · %@" = "Paused · %@";
 "Online" = "Online";
 "Offline" = "Offline";
-"Moves what's playing here to %@" = "Moves what's playing here to %@";
 "%@ is offline" = "%@ is offline";
-"Offline · seen %@" = "Offline · seen %@";
-"Playing on %@ · %@" = "Playing on %@ · %@";
-"Paused on %@ · %@" = "Paused on %@ · %@";
-"This iPhone sees what plays once it has your sign-in key." = "This iPhone sees what plays once it has your sign-in key.";
-"Position on %@" = "Position on %@";
 "Volume on %@" = "Volume on %@";
-"Play on This iPhone" = "Play on This iPhone";
-"Previous on %@" = "Previous on %@";
-"Pause on %@" = "Pause on %@";
 "Play on %@" = "Play on %@";
-"Next on %@" = "Next on %@";
-
-/* SyncHub.swift */
-"Signed In" = "Signed In";
-"This iPhone was removed from your devices" = "This iPhone was removed from your devices";
-"You were signed out of %@" = "You were signed out of %@";
-"%@ can now use your sign-ins" = "%@ can now use your sign-ins";
-"Signed out of %@ on all devices" = "Signed out of %@ on all devices";
-"Signed in to %@ from %@" = "Signed in to %@ from %@";
-"Signed in to %@" = "Signed in to %@";
 
 /* SyncSettings.swift */
-"%@ Account" = "%@ Account";
-"Sign in to sync your devices" = "Sign in to sync your devices";
-"Sign-ins aren't shared with this iPhone yet" = "Sign-ins aren't shared with this iPhone yet";
-"No other devices yet" = "No other devices yet";
-"Syncing with 1 other device" = "Syncing with 1 other device";
-"Syncing with %lld other devices" = "Syncing with %lld other devices";
-"Account" = "Account";
-"Listen Across Your Devices" = "Listen Across Your Devices";
-"Sign in on your iPhone and Mac to pick up on one what the other is playing, control one from the other, and keep sign-ins and settings the same on both." = "Sign in on your iPhone and Mac to pick up on one what the other is playing, control one from the other, and keep sign-ins and settings the same on both.";
-"Server" = "Server";
 "Advanced" = "Advanced";
 "Name" = "Name";
-"This iPhone's name" = "This iPhone's name";
-"Your other devices see this name." = "Your other devices see this name.";
-"Sign in on your Mac with the same account and it shows up here." = "Sign in on your Mac with the same account and it shows up here.";
-"Sign-ins" = "Sign-ins";
-"Sign in to a service once and every device is signed in. Sign-ins are end-to-end encrypted with a key only your devices hold; the server can't read them." = "Sign in to a service once and every device is signed in. Sign-ins are end-to-end encrypted with a key only your devices hold; the server can't read them.";
 "Sign Out" = "Sign Out";
-"This iPhone stops syncing and is removed from your devices. It stays signed in to YouTube Music and Spotify." = "This iPhone stops syncing and is removed from your devices. It stays signed in to YouTube Music and Spotify.";
-"Sign out of %@ on this iPhone?" = "Sign out of %@ on this iPhone?";
-"Remove %@?" = "Remove %@?";
-"Remove this device?" = "Remove this device?";
-"%@ is signed out of %@ and stops syncing. It can sign in again." = "%@ is signed out of %@ and stops syncing. It can sign in again.";
-"Waiting for your other device" = "Waiting for your other device";
-"Your sign-ins weren't shared with this iPhone" = "Your sign-ins weren't shared with this iPhone";
-"Sign in to YouTube Music and Spotify here, or ask again." = "Sign in to YouTube Music and Spotify here, or ask again.";
-"This iPhone's sign-in key isn't your account's" = "This iPhone's sign-in key isn't your account's";
-"Sign out of %@ and sign in again to fix it." = "Sign out of %@ and sign in again to fix it.";
-"Your sign-ins changed while this iPhone was away" = "Your sign-ins changed while this iPhone was away";
-"Compare the codes" = "Compare the codes";
-"Waiting for %@" = "Waiting for %@";
-"%@ allowed this iPhone" = "%@ allowed this iPhone";
-"%@ shows a code too. If it's the same as this one, tap Allow on %@ and Codes Match here. If it isn't, tap Codes Don't Match." = "%@ shows a code too. If it's the same as this one, tap Allow on %@ and Codes Match here. If it isn't, tap Codes Don't Match.";
-"Tap Allow on %@ to share your YouTube Music and Spotify sign-ins with this iPhone." = "Tap Allow on %@ to share your YouTube Music and Spotify sign-ins with this iPhone.";
-"Tap Codes Match if %@ showed this same code. If it didn't, tap Codes Don't Match: this iPhone then doesn't take anything." = "Tap Codes Match if %@ showed this same code. If it didn't, tap Codes Don't Match: this iPhone then doesn't take anything.";
-"Your YouTube Music and Spotify sign-ins arrive in a moment." = "Your YouTube Music and Spotify sign-ins arrive in a moment.";
-"Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with your other device." = "Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with your other device.";
-"Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with %@." = "Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with %@.";
-"Playback and settings already sync. To use your YouTube Music and Spotify sign-ins here, sign in to them on this iPhone." = "Playback and settings already sync. To use your YouTube Music and Spotify sign-ins here, sign in to them on this iPhone.";
-"Playback and settings already sync. Open %@ on %@ and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here." = "Playback and settings already sync. Open %@ on %@ and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here.";
-"Playback and settings already sync. Open %@ on %@ or another of your devices and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here." = "Playback and settings already sync. Open %@ on %@ or another of your devices and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here.";
-"Connected (slow network)" = "Connected (slow network)";
 "Connected" = "Connected";
-"Reconnecting (syncing slowly)" = "Reconnecting (syncing slowly)";
-"Offline, reconnecting…" = "Offline, reconnecting…";
-"Stopped" = "Stopped";
-"Sync" = "Sync";
-"Allow %@ to use your sign-ins" = "Allow %@ to use your sign-ins";
-"Asking to use your sign-ins" = "Asking to use your sign-ins";
 "Playing %@" = "Playing %@";
-"Not shared with this iPhone" = "Not shared with this iPhone";
-"Needs key" = "Needs key";
-"Checking…" = "Checking…";
 "Synced" = "Synced";
-"Signed out here" = "Signed out here";
-"Signed out" = "Signed out";
-"Couldn't sync" = "Couldn't sync";
-"This sign-in syncs to your other devices." = "This sign-in syncs to your other devices.";
-"Signed out on this iPhone only. Your other devices are still signed in; sign in here to sync again." = "Signed out on this iPhone only. Your other devices are still signed in; sign in here to sync again.";
-"Signed out on all your devices." = "Signed out on all your devices.";
-"To sync this sign-in, allow this iPhone on a device that has your sign-ins (Settings › Account)." = "To sync this sign-in, allow this iPhone on a device that has your sign-ins (Settings › Account).";
 "Sign out of %@?" = "Sign out of %@?";
-"Sign Out on This iPhone" = "Sign Out on This iPhone";
-"Sign Out on All Devices" = "Sign Out on All Devices";
-"Signing out on this iPhone keeps your other devices signed in." = "Signing out on this iPhone keeps your other devices signed in.";
 
 /* OpenMusicCore: Models.swift, MusicProvider.swift, PlayerController.swift, Keychain.swift */
-"%lld of the copies have no entry id to remove them by." = "%lld of the copies have no entry id to remove them by.";
 "The sign-in changed before the request went out." = "The sign-in changed before the request went out.";
 "Sign in to use this." = "Sign in to use this.";
 "%@ isn't supported." = "%@ isn't supported.";
@@ -476,7 +318,7 @@
 
 /* OpenMusicCore: NowPlayingCenter.swift (lock screen) */
 "Love" = "Love";
-"Suggest Less" = "Suggest Less";
+
 
 /* YouTubeMusicKit: YTMSettingsView.swift */
 "Replace with a browser cookie" = "Replace with a browser cookie";
@@ -570,122 +412,22 @@
 "SoundCloud has no stream this iPhone can play." = "SoundCloud has no stream this iPhone can play.";
 "SoundCloud only has a 30-second preview of this song (Go+)." = "SoundCloud only has a 30-second preview of this song (Go+).";
 
-/* OpenMusicSync: AccountService.swift */
-"Enter the server's https:// address, for example https://happy-otter-123.convex.cloud." = "Enter the server's https:// address, for example https://happy-otter-123.convex.cloud.";
-"Enter only the server's address, without a path, for example https://sync.example.com:3443." = "Enter only the server's address, without a path, for example https://sync.example.com:3443.";
-"%@ uses http:// only for this computer and your local network. Use https://%@." = "%@ uses http:// only for this computer and your local network. Use https://%@.";
-"Plain http:// doesn't work over Tailscale. Use the server's https:// address from Tailscale Serve, for example https://my-server.your-tailnet.ts.net." = "Plain http:// doesn't work over Tailscale. Use the server's https:// address from Tailscale Serve, for example https://my-server.your-tailnet.ts.net.";
-"This device allows plain http:// only on your local network. Use the server's https:// address." = "This device allows plain http:// only on your local network. Use the server's https:// address.";
-"That address doesn't run the %@ sync server." = "That address doesn't run the %@ sync server.";
-"Can't find a server at %@. Check the address and try again." = "Can't find a server at %@. Check the address and try again.";
-"This device is offline. Connect to the internet, then try again." = "This device is offline. Connect to the internet, then try again.";
-"%@ didn't answer. Check the address, or try again once the server is running." = "%@ didn't answer. Check the address, or try again once the server is running.";
-"%@ refused the connection. Check that the server is running and the address includes the right port." = "%@ refused the connection. Check that the server is running and the address includes the right port.";
-"Can't reach that server: %@" = "Can't reach that server: %@";
-
 /* OpenMusicSync: ClerkClient.swift */
-"This server's sign-in also asks for %@, which %@ doesn't support. Its Clerk app should ask only for an email address." = "This server's sign-in also asks for %@, which %@ doesn't support. Its Clerk app should ask only for an email address.";
-"This server isn't set up for sign-in yet." = "This server isn't set up for sign-in yet.";
-"You were signed out. Sign in again." = "You were signed out. Sign in again.";
-"Can't reach the sign-in service: %@" = "Can't reach the sign-in service: %@";
-"Sign-in failed: %@" = "Sign-in failed: %@";
-"You signed out while that was in progress." = "You signed out while that was in progress.";
-"This server now signs in through a different service (%@), so %@ signed you out instead of sending your sign-in there. Sign in again only if you trust this server." = "This server now signs in through a different service (%@), so %@ signed you out instead of sending your sign-in there. Sign in again only if you trust this server.";
-"Your sign-in on this device ended. %@ signed you out instead of switching to another sign-in it found (%@). Sign in again to choose the account." = "Your sign-in on this device ended. %@ signed you out instead of switching to another sign-in it found (%@). Sign in again to choose the account.";
 "Signed in" = "Signed in";
-"Sign-in failed (%lld)." = "Sign-in failed (%lld).";
-
-/* OpenMusicSync: ConvexClient.swift */
-"Can't reach the sync server: %@" = "Can't reach the sync server: %@";
-"Sync server error %lld." = "Sync server error %lld.";
-"Unexpected sync response: %@" = "Unexpected sync response: %@";
-"Sync is stopped." = "Sync is stopped.";
-"The account changed before this was sent." = "The account changed before this was sent.";
-"The sync server refused the sign-in." = "The sync server refused the sign-in.";
-
-/* OpenMusicSync: SyncError.swift */
-"Sign in to sync this device with your others." = "Sign in to sync this device with your others.";
-"Your sign-in expired. Sign in again to sync." = "Your sign-in expired. Sign in again to sync.";
-"This device was removed from your devices. Sign in again to sync." = "This device was removed from your devices. Sign in again to sync.";
-"Your sign-ins couldn't be synced: %@." = "Your sign-ins couldn't be synced: %@.";
-"This device's sign-in key isn't your account's." = "This device's sign-in key isn't your account's.";
-"Your sign-ins couldn't be shared with this device: %@." = "Your sign-ins couldn't be shared with this device: %@.";
-"That device isn't in your devices any more." = "That device isn't in your devices any more.";
-"%@ isn't online." = "%@ isn't online.";
-"Nothing is playing on %@." = "Nothing is playing on %@.";
-"%@ isn't signed in on %@." = "%@ isn't signed in on %@.";
-"%@ isn't signed in on this device." = "%@ isn't signed in on this device.";
-"Couldn't start playback: %@" = "Couldn't start playback: %@";
-"%@ didn't respond in time." = "%@ didn't respond in time.";
-"%@ doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first." = "%@ doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first.";
-"This device doesn't have your sign-in key yet, so it can't see or continue what plays elsewhere. Allow it on a device that has your sign-ins first." = "This device doesn't have your sign-in key yet, so it can't see or continue what plays elsewhere. Allow it on a device that has your sign-ins first.";
 
 /* OpenMusicSync: SyncModels.swift (CommandFailure) */
-"The command expired before it reached %@." = "The command expired before it reached %@.";
-"%@ can't run commands right now." = "%@ can't run commands right now.";
-"Nothing is loaded on %@." = "Nothing is loaded on %@.";
-"%@ doesn't have your sign-in key yet. Allow it on a device that has your sign-ins, then try again." = "%@ doesn't have your sign-in key yet. Allow it on a device that has your sign-ins, then try again.";
-"%@ couldn't open what this device sent. Try again in a moment." = "%@ couldn't open what this device sent. Try again in a moment.";
-"That service isn't signed in on %@." = "That service isn't signed in on %@.";
 "%@ couldn't play it." = "%@ couldn't play it.";
-"That didn't work on %@." = "That didn't work on %@.";
-
-/* OpenMusicSync: SignInSync.swift, SyncCoordinator.swift */
-"A sign-in in the library couldn't be opened, so this device signed out of it. Sign in again here to replace it." = "A sign-in in the library couldn't be opened, so this device signed out of it. Sign in again here to replace it.";
-"This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one." = "This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one.";
-"This sign-in was sealed with another library key." = "This sign-in was sealed with another library key.";
-"This device was signed out from the library, but its saved sign-in couldn't be deleted (%@). %@ keeps trying and shares nothing from this device until it's gone." = "This device was signed out from the library, but its saved sign-in couldn't be deleted (%@). %@ keeps trying and shares nothing from this device until it's gone.";
-"This device stopped syncing." = "This device stopped syncing.";
 
 /* OpenMusicSync: SyncService.swift (key comparison card, timeouts) */
-"%@ allowed %@" = "%@ allowed %@";
-"%@ shows a code too. If it's the same as this one, tap Allow there and Codes Match here. If it isn't, tap Codes Don't Match." = "%@ shows a code too. If it's the same as this one, tap Allow there and Codes Match here. If it isn't, tap Codes Don't Match.";
-"Tap Allow on %@ to share your YouTube Music and Spotify sign-ins with %@." = "Tap Allow on %@ to share your YouTube Music and Spotify sign-ins with %@.";
-"Tap Codes Match if %@ showed this same code. If it didn't, tap Codes Don't Match: %@ then doesn't take anything." = "Tap Codes Match if %@ showed this same code. If it didn't, tap Codes Don't Match: %@ then doesn't take anything.";
-"That device's queue is sealed with a key this device doesn't have yet. Try again in a moment." = "That device's queue is sealed with a key this device doesn't have yet. Try again in a moment.";
-"The sync server" = "The sync server";
 "The other device" = "The other device";
 
-/* OpenMusicSync: SyncService+Keys.swift */
-"%@ couldn't save the key for your sign-ins. It tries again in a moment." = "%@ couldn't save the key for your sign-ins. It tries again in a moment.";
-"%@ couldn't save the new key for your sign-ins. It tries again in a moment." = "%@ couldn't save the new key for your sign-ins. It tries again in a moment.";
-"%@ couldn't save a new key for your sign-ins. It tries again later." = "%@ couldn't save a new key for your sign-ins. It tries again later.";
-"The codes didn't match, so this device didn't take your sign-ins. Ask again, and allow it only when both devices show the same code." = "The codes didn't match, so this device didn't take your sign-ins. Ask again, and allow it only when both devices show the same code.";
-"What your other device sent didn't open here, so this device didn't take it. Ask again." = "What your other device sent didn't open here, so this device didn't take it. Ask again.";
-"%@ stopped asking for your sign-ins after several tries. Open %@ on your other device, then ask again." = "%@ stopped asking for your sign-ins after several tries. Open %@ on your other device, then ask again.";
-"A request for your sign-ins was changed on its way to this device, so %@ refused it. If this happens again, your sync server may not be trustworthy." = "A request for your sign-ins was changed on its way to this device, so %@ refused it. If this happens again, your sync server may not be trustworthy.";
-"%lld requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions." = "%lld requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions.";
-"%@ paused answering requests for your sign-ins after several tries. It answers again later." = "%@ paused answering requests for your sign-ins after several tries. It answers again later.";
-"Your sign-ins haven't loaded yet. Try again in a moment." = "Your sign-ins haven't loaded yet. Try again in a moment.";
-
 /* OpenMusicSync: FirstRun.swift (deviceNoun keys are said after "on": dative in German, locative in Polish) */
-"FirstRun.deviceNoun.mac" = "your Mac";
-"FirstRun.deviceNoun.iPhone" = "your iPhone";
-"FirstRun.deviceNoun.pc" = "your PC";
-"FirstRun.deviceNoun.other" = "your other device";
-"Open %@ on %@ to approve %@" = "Open %@ on %@ to approve %@";
-"That code isn't right. Check the newest email from %@ and try again, or send a new code." = "That code isn't right. Check the newest email from %@ and try again, or send a new code.";
-"That code has expired. Send a new code." = "That code has expired. Send a new code.";
-"Too many tries. Wait a minute, then send a new code." = "Too many tries. Wait a minute, then send a new code.";
-"Make a Clerk app" = "Make a Clerk app";
-"Free at clerk.com. Turn on email code sign-in and the Native API, allow openmusic://oauth-callback, and add a JWT template named “convex”." = "Free at clerk.com. Turn on email code sign-in and the Native API, allow openmusic://oauth-callback, and add a JWT template named “convex”.";
-"Start the server" = "Start the server";
-"In the %@ source, open sync/self-host, put your Clerk keys in .env and run ./deploy.sh. It needs Docker or Podman." = "In the %@ source, open sync/self-host, put your Clerk keys in .env and run ./deploy.sh. It needs Docker or Podman.";
-"Give it an HTTPS address" = "Give it an HTTPS address";
-"Tailscale Serve is the easiest: only your own devices can reach it. A domain with a reverse proxy works too." = "Tailscale Serve is the easiest: only your own devices can reach it. A domain with a reverse proxy works too.";
-"Enter the address here" = "Enter the address here";
-"deploy.sh ends with the address to paste. Check it here, then sign in with the same email on each device." = "deploy.sh ends with the address to paste. Check it here, then sign in with the same email on each device.";
-"Details, troubleshooting and upgrades are in the self-hosting guide that comes with the server. Your server stores no names or email addresses, and never the key to what you play." = "Details, troubleshooting and upgrades are in the self-hosting guide that comes with the server. Your server stores no names or email addresses, and never the key to what you play.";
-"Allow %@?" = "Allow %@?";
-"%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices." = "%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices.";
 "Song-Colored Progress Bar" = "Song-Colored Progress Bar";
 "The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white." = "The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white.";
 "Clean Up Song Titles" = "Clean Up Song Titles";
 "Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same." = "Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same.";
 "Canvas On" = "Canvas On";
 "Canvas Off" = "Canvas Off";
-"Turns Canvas off." = "Turns Canvas off.";
-"Turns Canvas on." = "Turns Canvas on.";
 "Close" = "Close";
 "Autoplay: similar music" = "Autoplay: similar music";
 "Copy Link" = "Copy Link";
@@ -705,7 +447,6 @@
 "You're offline, and this song isn't downloaded." = "You're offline, and this song isn't downloaded.";
 "No YouTube Music copy of this song was found." = "No YouTube Music copy of this song was found.";
 "Downloading 1 song" = "Downloading 1 song";
-"Downloading %lld songs" = "Downloading %lld songs";
 "The saved file doesn't play." = "The saved file doesn't play.";
 "Couldn't download %@: %@" = "Couldn't download %@: %@";
 "No Downloads" = "No Downloads";
@@ -721,7 +462,6 @@
 "You're Offline" = "You're Offline";
 "Downloaded songs play without a connection." = "Downloaded songs play without a connection.";
 "Show Downloads" = "Show Downloads";
-"%lld downloading" = "%lld downloading";
 "Waiting" = "Waiting";
 "Waiting for Wi-Fi" = "Waiting for Wi-Fi";
 
@@ -889,9 +629,6 @@
 "Shows this album from %@" = "Shows this album from %@";
 
 /* LibraryPages.swift */
-"%lld albums" = "%lld albums";
-"%lld artists" = "%lld artists";
-"%lld playlists" = "%lld playlists";
 "Protected on SoundCloud." = "Protected on SoundCloud.";
 "Not available on SoundCloud in your country." = "Not available on SoundCloud in your country.";
 "SoundCloud can't play this song." = "SoundCloud can't play this song.";
@@ -951,8 +688,6 @@
 "Clear History" = "Clear History";
 "Restore this backup?" = "Restore this backup?";
 "Restore" = "Restore";
-"From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's." = "From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.";
-"Restored %lld playlists, your history and your settings." = "Restored %lld playlists, your history and your settings.";
 
 /* Downloads: failures and pause */
 "Couldn't Download" = "Couldn't Download";
@@ -1030,11 +765,9 @@
 "The last beat echoes away while the next song starts on the bar." = "The last beat echoes away while the next song starts on the bar.";
 "Straight into the next song, on the beat." = "Straight into the next song, on the beat.";
 "A plain crossfade, without matching beats." = "A plain crossfade, without matching beats.";
-"%@ · %lld beats" = "%@ · %lld beats";
 "Like All Songs" = "Like All Songs";
 "No Transition" = "No Transition";
 "Into the Next Song" = "Into the Next Song";
-"%lld beats" = "%lld beats";
 "Automatic" = "Automatic";
 "%@ · Automatic Length" = "%@ · Automatic Length";
 "Flow picks how many beats each transition takes, to fit the two songs." = "Flow picks how many beats each transition takes, to fit the two songs.";
@@ -1052,21 +785,15 @@
 "in music" = "in music";
 "Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together." = "Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.";
 "This year you listened for" = "This year you listened for";
-"minutes" = "minutes";
-"%lld plays · %lld different songs" = "%lld plays · %lld different songs";
 "One app, every service" = "One app, every service";
 "Most of your music came from %@." = "Most of your music came from %@.";
 "Your top artist" = "Your top artist";
-"%lld plays · %lld minutes" = "%lld plays · %lld minutes";
 "Your top artists" = "Your top artists";
-"%lld plays" = "%lld plays";
 "Your song of the year" = "Your song of the year";
-"You played it %lld times." = "You played it %lld times.";
 "Your top songs" = "Your top songs";
 "Play Your Top Songs" = "Play Your Top Songs";
 "Most played at %@" = "Most played at %@";
 "New to you" = "New to you";
-"your biggest day: %lld minutes" = "your biggest day: %lld minutes";
 "Your year, month by month" = "Your year, month by month";
 "%@ was your biggest month." = "%@ was your biggest month.";
 "Recap %@" = "Recap %@";
@@ -1074,7 +801,6 @@
 "Period" = "Period";
 "Songs you play from now on are counted here, from every service." = "Songs you play from now on are counted here, from every service.";
 "Top Artists" = "Top Artists";
-"%lld plays · %lld min" = "%lld plays · %lld min";
 "When You Listen" = "When You Listen";
 "YOUR RECAP" = "YOUR RECAP";
 "Your year in music, from every service" = "Your year in music, from every service";
@@ -1083,7 +809,6 @@
 "Year" = "Year";
 "All Time" = "All Time";
 "Minutes" = "Minutes";
-"Days in a Row" = "Days in a Row";
 "Early Bird" = "Early Bird";
 "Daytime Listener" = "Daytime Listener";
 "Evening Listener" = "Evening Listener";
@@ -1092,13 +817,7 @@
 "Daytime Listener: your music keeps you company through the day." = "Daytime Listener: your music keeps you company through the day.";
 "Evening Listener: your music comes on after the day is done." = "Evening Listener: your music comes on after the day is done.";
 "Night Owl: most of your music plays late at night." = "Night Owl: most of your music plays late at night.";
-"songs you heard for the first time" = "songs you heard for the first time";
-"days in a row with music, your longest streak" = "days in a row with music, your longest streak";
 "That's %@ days of music." = "That's %@ days of music.";
-"That's %lld hours of music." = "That's %lld hours of music.";
-
-/* Hub library */
-"Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub." = "Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.";
 
 /* Hub */
 "Other devices see this iPhone while Songless is open or playing." = "Other devices see this iPhone while Songless is open or playing.";
@@ -1125,7 +844,7 @@
 "Like the song that's playing" = "Like the song that's playing";
 "Play a Songless playlist by name (add &shuffle=1 to shuffle)" = "Play a Songless playlist by name (add &shuffle=1 to shuffle)";
 "Open a Spotify, YouTube or SoundCloud link (put the link after url=)" = "Open a Spotify, YouTube or SoundCloud link (put the link after url=)";
-"In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions." = "In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.";
+"In the Shortcuts app, make a shortcut with the action “Open URLs” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions." = "In the Shortcuts app, make a shortcut with the action “Open URLs” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.";
 
 /* Private Session */
 "Private Session" = "Private Session";
@@ -1219,9 +938,6 @@
 "Couldn't load the songs for the preview." = "Couldn't load the songs for the preview.";
 "Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in." = "Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.";
 
-/* Flow playlists and the transition editor (2) */
-"Tempo of the next song bent by %@ while they play together" = "Tempo of the next song bent by %@ while they play together";
-
 /* Update notice */
 "Songless %@ is available. See Settings." = "Songless %@ is available. See Settings.";
 "Songless %@ is available" = "Songless %@ is available";
@@ -1232,8 +948,6 @@
 "Drag a song sideways to move it, the right edge of the box to change how long they play together." = "Drag a song sideways to move it, the right edge of the box to change how long they play together.";
 "Reset Positions" = "Reset Positions";
 "Presets" = "Presets";
-"%lld beats · %@ s" = "%lld beats · %@ s";
-"Automatic · %lld beats · %@ s" = "Automatic · %lld beats · %@ s";
 "Automatic · %@ s" = "Automatic · %@ s";
 "%@ s" = "%@ s";
 "Volume" = "Volume";
@@ -1276,6 +990,7 @@
 
 /* Transition editor (customize) */
 "Customize" = "Customize";
+"Your own mix of volume, EQ, filter and effect." = "Your own mix of volume, EQ, filter and effect.";
 "Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it." = "Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.";
 
 /* Flow */
@@ -1291,11 +1006,8 @@
 "Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub." = "Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub.";
 "Set Up the Hub" = "Set Up the Hub";
 /* Hub pairing confirmation */
-"Share Playlists and Plays" = "Share Playlists and Plays";
-"Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone." = "Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.";
 "Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it." = "Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it.";
 "This replaces the pairing with %@." = "This replaces the pairing with %@.";
-"Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub.";
 "A QR code from the hub or from a paired device fills in everything, without typing." = "A QR code from the hub or from a paired device fills in everything, without typing.";
 
 
@@ -1373,7 +1085,6 @@
 "The song can't play on this iPhone right now." = "The song can't play on this iPhone right now.";
 "Added back at the end of %@" = "Added back at the end of %@";
 "Only %lld of %lld songs could be loaded." = "Only %1$lld of %2$lld songs could be loaded.";
-"Only the first %lld songs could be loaded." = "Only the first %lld songs could be loaded.";
 "The Whole Playlist Couldn't Be Loaded" = "The Whole Playlist Couldn't Be Loaded";
 "Continue with these anyway?" = "Continue with these anyway?";
 "The rest couldn't be loaded." = "The rest couldn't be loaded.";
@@ -1408,12 +1119,11 @@
 "Cancel Downloads Only" = "Cancel Downloads Only";
 "Keep Downloading" = "Keep Downloading";
 "This is on, so the songs would download again later: %@" = "This is on, so the songs would download again later: %@";
-"Discard this transfer?" = "Discard this transfer?";
+"Discard this conversion?" = "Discard this conversion?";
 "Discard" = "Discard";
 "Keep Checking" = "Keep Checking";
 "Nothing is created yet. Your choices are kept for the next time." = "Nothing is created yet. Your choices are kept for the next time.";
 "Continue on %@" = "Continue on %@";
-"“%@”: %lld of %lld songs are in" = "“%@”: %lld of %lld songs are in";
 "Not Finished" = "Not Finished";
 "This conversion broke off. The missing songs go into the same playlist." = "This conversion broke off. The missing songs go into the same playlist.";
 "Adding songs on %@…" = "Adding songs on %@…";
@@ -1421,7 +1131,6 @@
 "Leave It as It Is" = "Leave It as It Is";
 "Delete “%@” from %@?" = "Delete “%@” from %@?";
 "This can't be undone." = "This can't be undone.";
-"%lld of %lld songs are in “%@” on %@." = "%lld of %lld songs are in “%@” on %@.";
 "Clear Queue" = "Clear Queue";
 "1 s" = "1 s";
 "Crossfade · %lld s" = "Crossfade · %lld s";
@@ -1470,7 +1179,6 @@
 "Nothing comes after this song." = "Nothing comes after this song.";
 "Queue on %@" = "Queue on %@";
 "Remove %@ from the Queue" = "Remove %@ from the Queue";
-"and %lld more" = "and %lld more";
 "Lyrics and Canvas Display" = "Lyrics and Canvas Display";
 "Close Display" = "Close Display";
 "Stream Info" = "Stream Info";
@@ -1582,8 +1290,6 @@
 "Add to Stats" = "Add to Stats";
 "Nothing New to Add" = "Nothing New to Add";
 "Check First" = "Check First";
-"%lld plays added to Stats" = "%lld plays added to Stats";
-"%lld plays · %@" = "%lld plays · %@";
 "Searches for the song" = "Searches for the song";
 "Imported Listening History" = "Imported Listening History";
 "Play a playlist from your library by name (service: spotify, youtube or soundcloud)" = "Play a playlist from your library by name (service: spotify, youtube or soundcloud)";
@@ -1729,7 +1435,7 @@
 "Ends by Itself" = "Ends by Itself";
 "The page closes after this time, also when you forget it." = "The page closes after this time, also when you forget it.";
 "%lld hours" = "%lld hours";
-"Listening Together" = "Listening Together";
+"Listening Together" = "Listening With Others and on Several Devices";
 "Running" = "Running";
 "Guests: %lld" = "Guests: %lld";
 "Waiting for your OK: %lld" = "Waiting for your OK: %lld";
@@ -1822,8 +1528,8 @@
 "Nothing New Yet" = "Nothing New Yet";
 "From now on, what your artists bring out shows up here. The first look at every artist takes a few days." = "From now on, what your artists bring out shows up here. The first look at every artist takes a few days.";
 "Release Radar is switched off in Settings › Suggestions." = "Release Radar is switched off in Settings › Suggestions.";
-"This Week" = "This Week";
-"This Month" = "This Month";
+"This Week" = "Last 7 Days";
+"This Month" = "Last 30 Days";
 "New from your artists" = "New from your artists";
 "%@ and more" = "%@ and more";
 "On Home" = "On Home";
@@ -1880,8 +1586,6 @@
 "Not Heard the Longest" = "Not Heard the Longest";
 "Random, New Each Day" = "Random, New Each Day";
 "Tempo, Slow to Fast" = "Tempo, Slow to Fast";
-"up to %@ minutes" = "up to %@ minutes";
-"up to %@ songs" = "up to %@ songs";
 "already played" = "already played";
 "played in the last %@" = "played in the last %@";
 "played at least %@ times" = "played at least %@ times";
@@ -1997,8 +1701,6 @@
 "Sort for Flow" = "Sort for Flow";
 "Sort for Flow…" = "Sort for Flow…";
 "Songless hasn't measured enough of these songs yet." = "Songless hasn't measured enough of these songs yet.";
-"%@ of %@ transitions are on the beat. There is no better order." = "%@ of %@ transitions are on the beat. There is no better order.";
-"%@ of %@ transitions are on the beat, instead of %@." = "%@ of %@ transitions are on the beat, instead of %@.";
 "That happens when they play with Flow or are downloaded." = "That happens when they play with Flow or are downloaded.";
 "not measured" = "not measured";
 "no steady beat" = "no steady beat";
@@ -2024,13 +1726,6 @@
 "is replaced" = "is replaced";
 "stays" = "stays";
 "Nothing is checked." = "Nothing is checked.";
-"%lld new songs came in" = "%lld new songs came in";
-"%lld songs were removed" = "%lld songs were removed";
-"%lld songs are no longer there." = "%lld songs are no longer there.";
-"%lld songs go" = "%lld songs go";
-"%lld songs are replaced" = "%lld songs are replaced";
-"%lld songs aren't measured yet and stand at the end." = "%lld songs aren't measured yet and stand at the end.";
-"%lld of them are downloaded and can be measured now, without the internet." = "%lld of them are downloaded and can be measured now, without the internet.";
 "New songs in “%@” on %@ come into a Songless playlist. Your own additions stay, and nothing is changed there." = "New songs in “%@” on %@ come into a Songless playlist. Your own additions stay, and nothing is changed there.";
 "Arrange Pins and Folders…" = "Arrange Pins and Folders…";
 "Arrange" = "Arrange";
@@ -2038,12 +1733,10 @@
 "Folders" = "Folders";
 "New Smart Playlist…" = "New Smart Playlist…";
 "New Playlists and Folders" = "New Playlists and Folders";
-"Drag to change the order." = "Drag to change the order.";
 "Create Playlist" = "Create Playlist";
 "Remove Rule" = "Remove Rule";
 "Songs Found" = "Songs Found";
 "Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while the app is open." = "Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while the app is open.";
-"Into" = "Into";
 "No Folders or Pins" = "No Folders or Pins";
 "Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device." = "Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device.";
 "Fill on This Device" = "Fill on This Device";
@@ -2057,12 +1750,10 @@
 "Your song of the week" = "Your song of the week";
 "Your week, day by day" = "Your week, day by day";
 "Your month, day by day" = "Your month, day by day";
-"%@ was your biggest day: %lld minutes." = "%@ was your biggest day: %lld minutes.";
 "Earlier Months and Weeks" = "Earlier Months and Weeks";
 "Recap on Home" = "Recap on Home";
 "Stats and Recap on Home" = "Stats and Recap on Home";
 "Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there." = "Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there.";
-"%lld minutes this week" = "%lld minutes this week";
 "Nothing played this week yet" = "Nothing played this week yet";
 "Hide from Home" = "Hide from Home";
 "Links for All Services" = "Links for All Services";
@@ -2119,7 +1810,7 @@
 "%@ of %@ used" = "%@ of %@ used";
 "Remove Smart Downloads" = "Remove Smart Downloads";
 "Remove Smart Downloads?" = "Remove Smart Downloads?";
-"The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay.";
+"The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "The songs saved this way are deleted, Smart Downloads is turned off, and smart playlists are no longer kept downloaded. Songs you downloaded yourself stay.";
 "Smart Download" = "Smart Download";
 "Keep Download" = "Keep Download";
 "“%@” stays downloaded" = "“%@” stays downloaded";
@@ -2189,3 +1880,15 @@
 "Check Songs Again" = "Check Songs Again";
 "Leave It and Make a New Playlist" = "Leave It and Make a New Playlist";
 "For this, “Share Playlists, Plays and More” has to be on in Settings › Devices & Hub." = "For this, “Share Playlists, Plays and More” has to be on in Settings › Devices & Hub.";
+"From another day." = "From another day.";
+"Today's mix waits for a connection without a data limit. Open Your Mix to make it now." = "Today's mix waits for a connection without a data limit. Open Your Mix to make it now.";
+"Today's mix waits while Low Power Mode is on. Open Your Mix to make it now." = "Today's mix waits while Low Power Mode is on. Open Your Mix to make it now.";
+"Its songs are saved as smart downloads: one every few minutes, up to their limit." = "Its songs are saved as smart downloads: one every few minutes, up to their limit.";
+"Played a Year Ago" = "Played a Year Ago";
+"A Year Ago Today" = "A Year Ago Today";
+"What you played around this day last year" = "What you played around this day last year";
+"Days Before and After" = "Days Before and After";
+"played a year ago, give or take %@" = "played a year ago, give or take %@";
+"not played a year ago, give or take %@" = "not played a year ago, give or take %@";
+"With Flow, the song you leave goes out through a filter while the next one opens up." = "With Flow, the song you leave goes out through a filter while the next one opens up.";
+"Keep Offline" = "Keep Offline";

@@ -481,6 +481,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     public bool IsLatestStart(int ticket) => ticket == _startTicket;
 
+    /// <summary>The ticket of what was started last: for a caller whose start took it itself (<see cref="PlayRadioAsync(Track)"/>).</summary>
+    public int LatestStart => _startTicket;
+
     /// <summary>Replace the queue with <paramref name="tracks"/> and start playing.</summary>
     /// <param name="startAt">The track to start with. Null starts at the first track, or a random one when shuffling.</param>
     /// <param name="shuffled">True or false turns shuffle on or off; null keeps the current setting.</param>
@@ -1076,11 +1079,28 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             SyncSeeks(sync, target);
             return;
         }
+        // Back into the song after Next at the end of the queue: it plays on, and the radio still being fetched only
+        // fills Up Next.
+        var playsOn = _pendingRadioAdvance == true;
+        if (_pendingRadioAdvance is not null) ClearWaits();
         // Before the engine: it may answer at once.
         NoteOwnEnd(target);
         _sentTo = (target, _scheduler.Now);
         if (_isLoading) _seekWhileLoading = target;
-        if (!_needsLoad && !IsFindingStandIn) _activeEngine?.Seek(target);
+        if (!_needsLoad && !IsFindingStandIn)
+        {
+            _activeEngine?.Seek(target);
+            if (playsOn && !_isLoading)
+            {
+                _activeEngine?.Play();
+                // It waited for the connection while the song went on: an engine that plays already reports nothing new.
+                if (_state == PlaybackState.Loading)
+                {
+                    State = PlaybackState.Playing;
+                    Notify(PlayerChange.State);
+                }
+            }
+        }
         CurrentTime = target;
         _lastTickTime = target;
         Notify(PlayerChange.Timing);
@@ -1556,8 +1576,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (_sleepTimer.Kind == SleepTimerKind.EndOfTrack)
         {
             SleepTimer = SleepTimer.Off;
+            // In sync this is an order, not just the song's end, which the first device to get there decides: with one that
+            // was a moment earlier and plays on, the timer's stop would come to nothing.
+            _syncAtEnd = false;
             if (NextIndex(_repeatMode == RepeatMode.All) is { } next) StartEntry(next, autoplay: false);
-            else EndQueue();
+            else EndQueue(stops: true);
             return;
         }
         if (_repeatMode == RepeatMode.One && _sync is not null && _currentIndex is { } again)
@@ -1636,7 +1659,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         return null;
     }
 
-    private void EndQueue()
+    /// <param name="stops">As <see cref="ISyncGate.QueueEnded"/> has it.</param>
+    private void EndQueue(bool stops = false)
     {
         _activeEngine?.PrepareNext(null);
         _activeEngine?.Stop();
@@ -1646,7 +1670,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         CurrentTime = 0;
         Notify(PlayerChange.State);
         _syncWaits = false;
-        _sync?.QueueEnded();
+        _sync?.QueueEnded(stops);
     }
 
     /// <summary>Tell the engine what plays after the current entry so it can resolve and buffer it early.</summary>

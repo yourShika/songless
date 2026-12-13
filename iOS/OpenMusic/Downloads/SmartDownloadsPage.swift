@@ -16,15 +16,19 @@ struct SmartDownloadsPage: View {
             } footer: {
                 Text("Saves songs you'll probably want to hear, one every few minutes: only on Wi-Fi, and only while the iPhone is charging or has at least 30% battery. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay.")
             }
-            if smart.isOn {
+            // Also while only a kept smart playlist is saved.
+            if smart.runs {
                 Section {
                     SmartDownloadsMeter()
                     Picker("Limit", selection: $smart.limit) {
                         ForEach(SmartDownloads.limits, id: \.self) { Text(verbatim: "\($0) GB").tag($0) }
                     }
                 }
+            }
+            if smart.isOn {
                 Section {
-                    ForEach(SmartDownloads.Source.allCases, id: \.self) { source in
+                    // Your Mix only while it is made (Settings › Suggestions).
+                    ForEach(SmartDownloads.Source.allCases.filter { $0 != .dailyMix || model.suggestions.makesMix }, id: \.self) { source in
                         Toggle(isOn: Binding(get: { smart.sources.contains(source) }, set: { smart.set(source, $0) })) { Text(verbatim: name(of: source)) }
                     }
                 } header: {
@@ -62,7 +66,7 @@ struct SmartDownloadsPage: View {
                             Text("The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay.")
                         }
                 } footer: {
-                    if !smart.isOn { Text(verbatim: DownloadsFormat.summary(songs.count, songs.reduce(0) { $0 + $1.bytes })) }
+                    if !smart.runs { Text(verbatim: DownloadsFormat.summary(songs.count, songs.reduce(0) { $0 + $1.bytes })) }
                 }
             }
         }
@@ -74,6 +78,7 @@ struct SmartDownloadsPage: View {
         switch source {
         case .next: String(localized: "What Plays Next", bundle: .app)
         case .played: String(localized: "Most Played Songs", bundle: .app)
+        case .dailyMix: String(localized: "Your Mix", bundle: .app)
         case .liked: String(localized: "Newest Liked Songs", bundle: .app)
         case .playlists: String(localized: "Chosen Playlists", bundle: .app)
         }
@@ -131,7 +136,7 @@ private struct SmartPlaylistsPicker: View {
 
     var body: some View {
         let smart = model.downloads.smart
-        let mixes = model.mixes.sorted.map { KeptReference(kind: .mix, providerID: $0.id.uuidString, title: $0.title) }
+        let mixes = model.mixes.sorted.filter { model.lists.canStayDownloaded($0.id) }.map { KeptReference(kind: .mix, providerID: $0.id.uuidString, title: $0.title) }
         let listed = Set((mixes + found.flatMap(\.playlists)).map(\.key))
         // Chosen ones that aren't listed (a service couldn't be asked) can still be taken out.
         let others = loading ? [] : smart.playlists.filter { !listed.contains($0.key) }
@@ -191,7 +196,7 @@ struct SmartDownloadsRow: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Label("Smart Downloads", systemImage: "sparkles").fontWeight(.medium)
-                if smart.isOn || !smart.record.songs.isEmpty {
+                if smart.runs || !smart.record.songs.isEmpty {
                     SmartDownloadsMeter()
                 } else {
                     Text("Keep what you'll probably hear next offline, up to a limit").font(.subheadline).foregroundStyle(.secondaryText)

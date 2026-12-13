@@ -28,7 +28,7 @@ public sealed partial class ConvertPage : Page
     private readonly ListView _list;
     private readonly TextBlock _title = Title("");
     private readonly TextBox _name = new() { Header = T("Playlist Name"), Width = 400, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly ToggleSwitch _mix = new() { Header = T("Make a Songless Playlist") };
+    private readonly ToggleSwitch _mix = new() { Header = T("Make a Songless Playlist"), OnContent = T("On"), OffContent = T("Off") };
     private readonly TextBlock _mixNote = Secondary("");
     private readonly StackPanel _mixPanel = new() { Spacing = 4, Margin = new Thickness(0, 12, 0, 0) };
     private readonly Button _create = new() { Style = Style("AccentButtonStyle"), MinWidth = 180 };
@@ -196,7 +196,7 @@ public sealed partial class ConvertPage : Page
         _progress.IsIndeterminate = job is null;
         _progress.Maximum = Math.Max(1, job?.Total ?? 1);
         _progress.Value = job?.Done ?? 0;
-        _count.Text = job is not null ? F("{0} of {1} songs are in “{2}” on {3}.", job.Done, job.Total, job.Title, service) : Songs(count);
+        _count.Text = job is not null ? F("{0} of {1} songs added to “{2}” on {3}.", job.Done, job.Total, job.Title, service) : Songs(count);
     }
 
     // MARK: Rows

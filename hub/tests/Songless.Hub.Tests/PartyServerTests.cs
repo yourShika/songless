@@ -78,6 +78,18 @@ public sealed class PartyServerTests
         Assert.Equal(PartyWishStatus.Withdrawn, party.State.Wishes[0].Status);
     }
 
+    /// <summary>In Polish the guest is written to as in the apps: Twój, Ci.</summary>
+    [Fact]
+    public async Task ThePolishPageWritesToTheGuestWithACapital()
+    {
+        await using var party = await StartAsync();
+        using var guest = new GuestPage(party.State);
+        using var response = await guest.Http.SendAsync(guest.Request(HttpMethod.Get, "/party.js"));
+        var script = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Twoje", script);
+        Assert.DoesNotMatch(@"\b(twój|twoj\w*|twoi\w*|twoim|ci|cię|tobie|ciebie)\b", script);
+    }
+
     [Fact]
     public async Task ThePageIsEmptyAndLocked()
     {

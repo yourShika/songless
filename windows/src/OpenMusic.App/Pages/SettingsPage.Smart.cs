@@ -19,7 +19,7 @@ public sealed partial class SettingsPage
     /// <param name="alongside">Drawn again with it, when a download came or went.</param>
     private static FrameworkElement SmartDownloadsSection(Action alongside)
     {
-        var panel = new StackPanel { Spacing = 4, Margin = new Thickness(0, 12, 0, 12) };
+        var panel = new StackPanel { Spacing = 4 };
         var options = new StackPanel { Spacing = 4 };
         var toggle = Toggle(Smart.IsOn, on => Smart.IsOn = on, "SmartDownloadsSwitch");
         AutomationProperties.SetName(toggle, T("Smart Downloads"));
@@ -34,17 +34,21 @@ public sealed partial class SettingsPage
             Smart.Limit.ToString(System.Globalization.CultureInfo.InvariantCulture), tag => Smart.Limit = int.Parse(tag, System.Globalization.CultureInfo.InvariantCulture), "SmartDownloadsLimit");
         limit.MinWidth = 110;
         AutomationProperties.SetName(limit, T("Limit"));
-        options.Children.Add(Card("\uEDA2", T("Limit"), used, limit));
+        // Also while only a kept smart playlist is saved.
+        var limitCard = Card("\uEDA2", T("Limit"), used, limit);
+        panel.Children.Insert(1, limitCard);
 
         var chosen = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
         var choose = Plain(T("Choose…"), "SmartDownloadsPlaylists", ChooseSmartPlaylistsAsync);
         var sources = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
         foreach (var (source, text) in new[]
         {
-            (SmartDownloads.Next, T("What Plays Next")), (SmartDownloads.Played, T("Most Played Songs")),
+            (SmartDownloads.Next, T("What Plays Next")), (SmartDownloads.Played, T("Most Played Songs")), (SmartDownloads.DailyMix, T("Your Mix")),
             (SmartDownloads.Liked, T("Newest Liked Songs")), (SmartDownloads.Playlists, T("Chosen Playlists")),
         })
         {
+            // Your Mix only while it is made (Settings › Suggestions).
+            if (source == SmartDownloads.DailyMix && !S.Settings.Values.DailyMix) continue;
             var box = new CheckBox { Content = text, IsChecked = Smart.Sources.Contains(source) };
             AutomationProperties.SetAutomationId(box, "SmartSource-" + source);
             box.Click += (_, _) => Smart.SetSource(source, box.IsChecked == true);
@@ -70,6 +74,7 @@ public sealed partial class SettingsPage
         {
             if (toggle.IsOn != Smart.IsOn) toggle.IsOn = Smart.IsOn;
             options.Visibility = Smart.IsOn ? Visibility.Visible : Visibility.Collapsed;
+            limitCard.Visibility = Smart.Runs ? Visibility.Visible : Visibility.Collapsed;
             remove.Visibility = Smart.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             playlists.Visibility = Smart.Sources.Contains(SmartDownloads.Playlists) ? Visibility.Visible : Visibility.Collapsed;
             chosen.Text = T("Their most played, liked and newest songs.") + "\n"
@@ -113,7 +118,7 @@ public sealed partial class SettingsPage
             PrimaryButtonText = T("Done"), CloseButtonText = T("Cancel"), DefaultButton = ContentDialogButton.Primary,
         };
         AutomationProperties.SetAutomationId(dialog, "SmartPlaylistsDialog");
-        var mixes = S.Mixes.Sorted.Select(KeptCollection.Of).ToList();
+        var mixes = S.Mixes.Sorted.Select(KeptCollection.Of).Where(DownloadCenter.Shared.CanStayDownloaded).ToList();
         Add(T("Songless Playlists"), mixes);
         var wait = new ProgressRing { IsActive = true, Width = 20, Height = 20, Margin = new Thickness(0, 12, 0, 12) };
         AutomationProperties.SetName(wait, T("Loading…"));

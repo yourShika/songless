@@ -6,6 +6,25 @@ namespace OpenMusic.Core.Tests;
 public class TransitionMixTests
 {
     [Fact]
+    public void TheSoftNextGoesThroughAFilter()
+    {
+        var (start, middle, end) = (TransitionMix.SoftNext(0), TransitionMix.SoftNext(0.5), TransitionMix.SoftNext(1));
+        // The song that is left: at full volume and open, then closing, then gone.
+        Assert.Equal((1f, 18000f), (start.A.Gain, start.A.LowPass));
+        Assert.Equal(1f, middle.A.Gain);
+        Assert.InRange(middle.A.LowPass, 2000, 2300);
+        Assert.InRange(end.A.Gain, -0.001, 0.001);
+        Assert.InRange(end.A.LowPass, 249.9, 250.1);
+        // The next one: silent and thin, then opening, then as it is.
+        Assert.Equal((0f, 1800f), (start.B.Gain, start.B.HighPass));
+        Assert.InRange(middle.B.Gain, 0.9, 1);
+        Assert.InRange(middle.B.HighPass, 180, 200);
+        Assert.InRange(end.B.Gain, 0.999, 1.001);
+        Assert.Equal((0f, 0f), (end.B.HighPass, end.B.LowPass));
+        Assert.Equal((end, start), (TransitionMix.SoftNext(2), TransitionMix.SoftNext(-1)));
+    }
+
+    [Fact]
     public void BlendStillSwapsTheBassInTheMiddle()
     {
         var plan = new FlowPlan(TransitionStyle.Blend, 100, 108, 0, 1, 0.5, 16);

@@ -58,7 +58,7 @@ public sealed partial class RecentlyDeletedPage : Page
         _deleteAll.Visibility = entries.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         foreach (var entry in entries) _rows.Children.Add(Row(entry));
         if (entries.Count == 0)
-            _rows.Children.Add(new TextBlock { Text = Strings.T("Nothing Deleted"), Style = Style("SubtitleTextBlockStyle") });
+            _rows.Children.Add(EmptyState(Strings.T("Nothing Deleted"), null, above: 24 - _rows.Margin.Top));
     }
 
     private static Border Row(KeptMix entry)
@@ -100,8 +100,7 @@ public sealed partial class RecentlyDeletedPage : Page
             Child = grid,
             Padding = new Thickness(12),
             CornerRadius = new CornerRadius(8),
-            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-        };
+        }.AsCard();
     }
 
     private static async Task DeleteForGoodAsync(IReadOnlyList<KeptMix> entries, string question, string detail, string action)

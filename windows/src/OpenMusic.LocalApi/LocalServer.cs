@@ -269,7 +269,7 @@ public sealed class LocalServer : IAsyncDisposable
     private async Task CoverAsync(HttpResponse response, LocalAccess access)
     {
         var status = _status;
-        var cover = status.Track is null || (status.Private && access != LocalAccess.Control) ? null : await _host.CoverAsync().ConfigureAwait(false);
+        var cover = status.Track is null || status.HidesSongFrom(access) ? null : await _host.CoverAsync().ConfigureAwait(false);
         if (cover is null)
         {
             await FailAsync(response, 404, "no cover").ConfigureAwait(false);

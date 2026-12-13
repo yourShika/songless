@@ -133,7 +133,7 @@ public static class HistoryImport
         cancel.Cancel();
         if (answer != ContentDialogResult.Primary || ready is null) return;
         await S.PlayImports.AddAsync(ready with { Added = DateTimeOffset.UtcNow.ToUnixTimeSeconds() });
-        ShellPage.Current.ShowNotice(F("{0} plays added to Stats", fresh.ToString("N0", CultureInfo.CurrentCulture)), InfoBarSeverity.Success);
+        ShellPage.Current.ShowNotice(F("{0} plays added to Stats", Strings.Count(fresh)), InfoBarSeverity.Success);
     }
 
     /// <summary>"Mar 4, 2015 – Dec 1, 2025"</summary>
@@ -191,8 +191,8 @@ public static class HistoryImport
 
     private static void Line(StackPanel panel) => panel.Children.Add(new Border
     {
-        Height = 1, Margin = new Thickness(0, 6, 0, 6), Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DividerStrokeColorDefaultBrush"],
-    });
+        Height = 1, Margin = new Thickness(0, 6, 0, 6),
+    }.Painted((line, brush) => line.Background = brush("DividerStrokeColorDefaultBrush")));
 
     private static void Row(StackPanel panel, string name, long value, bool strong = false)
     {

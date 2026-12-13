@@ -17,6 +17,10 @@ internal static class GameMode
     private static readonly DispatcherTimer Timer = new() { Interval = TimeSpan.FromSeconds(3) };
     private static readonly HashSet<Action> After = [];
     private static bool? _forced;
+    private static bool _elsewhere;
+
+    /// <summary>The Canvas rests too, unless it was asked to go on beside a game on another screen.</summary>
+    public static bool StopsCanvas => Active && !(_elsewhere && App.Services.Settings.Values.GameModeCanvas);
 
     public static bool Active { get; private set; }
     public static string Program => Watch.Program;
@@ -30,7 +34,14 @@ internal static class GameMode
         {
             if (change is PlayerChange.State) Update();
         });
-        settings.Changed += () => queue.TryEnqueue(Update);
+        var goesOn = settings.Values.GameModeCanvas;
+        settings.Changed += () => queue.TryEnqueue(() =>
+        {
+            Update();
+            if (goesOn == settings.Values.GameModeCanvas) return;
+            goesOn = settings.Values.GameModeCanvas;
+            if (Active) Changed?.Invoke();
+        });
         DownloadCenter.Shared.Changed += () => queue.TryEnqueue(Update);
         Update();
     }
@@ -74,8 +85,17 @@ internal static class GameMode
     private static void Look()
     {
         Watch.Step(Desktop.NotificationState(), Desktop.Front(), hwnd => Desktop.IsShown(hwnd) && Desktop.Describe(hwnd).FillsScreen);
+        var elsewhere = _forcedElsewhere ?? (Watch.Active && WindowSight.Handle is var own && own != IntPtr.Zero
+            && GameWatch.IsElsewhere(Desktop.MonitorOf(Watch.Window).Name, Desktop.MonitorOf(own).Name));
+        var moved = elsewhere != _elsewhere;
+        _elsewhere = elsewhere;
+        var before = Active;
         Set(Watch.Active);
+        // Songless was moved to the game's screen, or away from it.
+        if (moved && before && Active) Changed?.Invoke();
     }
+
+    private static bool? _forcedElsewhere;
 
     private static void Set(bool active)
     {
@@ -93,10 +113,10 @@ internal static class GameMode
 
 #if DEBUG
     /// <summary>Debug self-test: as if a game ran (or didn't); null: as it is.</summary>
-    internal static void Force(bool? active)
+    internal static void Force(bool? active, bool? elsewhere = null)
     {
-        _forced = active;
-        Set(Watch.Active);
+        (_forced, _forcedElsewhere) = (active, elsewhere);
+        Look();
     }
 
     /// <summary>Debug self-test: a game starts, and nobody has looked yet.</summary>

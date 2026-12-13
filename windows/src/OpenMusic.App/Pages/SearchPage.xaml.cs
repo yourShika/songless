@@ -162,7 +162,7 @@ public sealed partial class SearchPage : Page, IRefreshable
     private void ShowBusy(bool busy)
     {
         Busy.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        TopRow.Opacity = ShelfHost.Opacity = Empty.Opacity = busy ? 0.4 : 1;
+        TopRow.Opacity = ShelfHost.Opacity = Empty.Opacity = EmptyNote.Opacity = busy ? 0.4 : 1;
     }
 
     /// <summary>Wide: the top result beside the songs. Narrow (or no top result): one column.</summary>

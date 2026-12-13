@@ -39,7 +39,7 @@ public sealed partial class DownloadsPage
     private void DrawSmart()
     {
         var smart = Center.Smart;
-        var used = smart.IsOn || smart.Count > 0;
+        var used = smart.Runs || smart.Count > 0;
         _smartAbout.Visibility = used ? Visibility.Collapsed : Visibility.Visible;
         _smartMeter.Visibility = used ? Visibility.Visible : Visibility.Collapsed;
         _smartButtonText.Text = smart.IsOn ? Strings.T("Settings") : Strings.T("Set Up");

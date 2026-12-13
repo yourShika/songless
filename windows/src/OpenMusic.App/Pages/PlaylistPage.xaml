@@ -25,7 +25,7 @@
                         <TextBlock Text="{x:Bind ViewModel.Owner, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="Normal" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock Text="{x:Bind ViewModel.Summary, Mode=OneWay}" Style="{StaticResource SecondaryBodyTextStyle}" TextWrapping="Wrap" MaxLines="2" />
                         <TextBlock Text="{x:Bind ViewModel.Meta, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                        <controls:FlowPanel x:Name="Buttons" Spacing="8" LineSpacing="8" Margin="0,12,0,0">
                             <Button Style="{StaticResource AccentButtonStyle}" Click="Play_Click" MinWidth="112" AutomationProperties.AutomationId="PlaylistPlay"
                                     AutomationProperties.Name="{x:Bind ViewModel.PlayState.Label, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -48,7 +48,7 @@
                             <Button Click="More_Click" AutomationProperties.Name="More" AutomationProperties.AutomationId="PlaylistMore" ToolTipService.ToolTip="More">
                                 <FontIcon Glyph="&#xE712;" FontSize="14" />
                             </Button>
-                        </StackPanel>
+                        </controls:FlowPanel>
                     </StackPanel>
                 </Grid>
             </controls:TrackList.Header>

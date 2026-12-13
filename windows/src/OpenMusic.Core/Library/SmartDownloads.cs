@@ -12,9 +12,10 @@ namespace OpenMusic.Core.Library;
 public static class SmartDownloads
 {
     /// <summary>Where the songs come from, as saved in the settings (<c>downloads.smartSources</c>): the queue, the songs
-    /// played most lately, the newest liked songs, and the most played, liked and newest songs of chosen playlists.</summary>
-    public const string Next = "next", Played = "played", Liked = "liked", Playlists = "playlists";
-    public static readonly string[] AllSources = [Next, Played, Liked, Playlists];
+    /// played most lately, Your Mix of the day, the newest liked songs, and the most played, liked and newest songs of chosen
+    /// playlists.</summary>
+    public const string Next = "next", Played = "played", DailyMix = "dailyMix", Liked = "liked", Playlists = "playlists";
+    public static readonly string[] AllSources = [Next, Played, DailyMix, Liked, Playlists];
 
     /// <summary>Known ones of a saved list, each once, in their fixed order; all of them when nothing was saved.</summary>
     public static IReadOnlyList<string> ReadSources(IEnumerable<string>? saved) => saved is null ? AllSources : [.. AllSources.Where(saved.Contains)];

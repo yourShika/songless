@@ -27,7 +27,7 @@ struct SmartEditor: View {
     @State private var isSaving = false
     @State private var isReady = false
 
-    static let kinds: [SmartRules.Kind] = [.played, .unheard, .liked, .added, .artist, .title, .service, .length, .tempo, .downloaded]
+    static let kinds: [SmartRules.Kind] = [.played, .unheard, .yearAgo, .liked, .added, .artist, .title, .service, .length, .tempo, .downloaded]
 
     private var rules: SmartRules {
         var rules = base
@@ -255,6 +255,7 @@ private struct RuleFields: View {
     static func fresh(_ kind: SmartRules.Kind) -> SmartRules.Rule {
         switch kind {
         case .played, .unheard, .added: .init(kind, days: 30)
+        case .yearAgo: .init(kind, days: 3)
         case .service: .init(kind, text: ProviderID.youtubeMusic.rawValue)
         case .tempo: .init(kind, from: 100, to: 130)
         case .length: .init(kind, from: 120, to: 300)
@@ -275,6 +276,9 @@ private struct RuleFields: View {
             days("In the Last Days", empty: "Ever")
         case .unheard:
             days("Days")
+        case .yearAgo:
+            choice("Condition", yes: "Yes", no: "No")
+            days("Days Before and After")
         case .added:
             choice("When", yes: "In the Last", no: "Longer Ago Than")
             days("Days")

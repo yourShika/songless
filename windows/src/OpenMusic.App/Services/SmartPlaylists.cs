@@ -65,6 +65,15 @@ public sealed class SmartPlaylists
     private long? Mine(Guid id) => _filled.TryGetValue(SharedRecords.MixId(id), out var mine) ? mine : null;
     private static long NowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
+    /// <summary>The liked songs of the signed-in services, the last ones first and the services taking turns (Add Songs).</summary>
+    /// <param name="read">Asks the services for what was never read, or not for a day.</param>
+    internal async Task<IReadOnlyList<Track>> LikedSongsAsync(bool read)
+    {
+        if (read) await _liked.ReadAsync();
+        else await _liked.LoadedAsync();
+        return [.. _liked.Songs.SelectMany(l => l.Songs.Select((song, i) => (song, i))).OrderBy(x => x.i).Select(x => x.song)];
+    }
+
     // MARK: Choosing
 
     private Task<SmartPool>? _pool;
@@ -161,7 +170,7 @@ public sealed class SmartPlaylists
     {
         if (Get(id) is not { IsUnderstood: true } rules) return;
         // Nothing happens by itself in a Private Session.
-        if (look == SmartLibrary.Look.Background && _services.Private.IsOn) return;
+        if (look == SmartLibrary.Look.Background && _services.IsPrivateNow) return;
         if (AsksForLiked(rules) && look != SmartLibrary.Look.Background) await _liked.ReadAsync();
         var found = await FindAsync(rules, await PoolAsync(), SharedRecords.MixId(id));
         if (_services.Mixes.Get(id) is not { } mix || Get(id) is not { } now) return;
@@ -222,6 +231,19 @@ public sealed class SmartPlaylists
     /// <summary>"Fill on This Device": from now on this PC keeps the playlist up to date, with what it knows.</summary>
     public Task FillHereAsync(Guid id) => Get(id) is { } rules ? SetAsync(id, rules) : Task.CompletedTask;
 
+    /// <summary>A backup was restored here: from now on this PC keeps its smart playlists up to date, as the device that made
+    /// the backup did (which may be gone). Looked at once in the background.</summary>
+    /// <param name="records">The records with rules in the backup.</param>
+    public void TakeOver(IEnumerable<string> records)
+    {
+        var rules = records.Select(id => (Id: id, Rules: _rules.Get(id))).Where(r => r.Rules is not null).Select(r => (r.Id, r.Rules!)).ToList();
+        if (rules.Count == 0) return;
+        foreach (var (id, undated) in SmartLibrary.TakeOver(rules, _filled, NowMs)) _rules.Set(id, undated, byHand: true);
+        SaveFilled();
+        Changed?.Invoke();
+        _ = FillAllAsync();
+    }
+
     /// <summary>Keeps the rules as filled by this PC just now.</summary>
     private void Keep(Guid id, SmartRules rules, bool byHand = true)
     {
@@ -229,6 +251,11 @@ public sealed class SmartPlaylists
         var filled = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         if (!_rules.Set(key, rules with { Filled = filled }, byHand).IsDone()) return;
         _filled[key] = filled;
+        SaveFilled();
+    }
+
+    private void SaveFilled()
+    {
         if (_file is not { } file) return;
         var json = JsonSerializer.Serialize(_filled);
         _writing = _writing.ContinueWith(_ => SmallFile.Write(file, json), TaskScheduler.Default);

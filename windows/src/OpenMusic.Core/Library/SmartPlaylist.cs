@@ -18,6 +18,8 @@ public enum SmartKind
     Played,
     /// <summary>Not played in the last days (or never).</summary>
     Unheard,
+    /// <summary>Played around this day a year (365 days) ago: at most <see cref="SmartRule.Days"/> days before or after it.</summary>
+    YearAgo,
     Liked,
     Artist,
     Service,
@@ -62,7 +64,7 @@ public sealed record SmartRule
     [JsonIgnore]
     public bool IsComplete => Known switch
     {
-        SmartKind.Unheard or SmartKind.Added => Days > 0,
+        SmartKind.Unheard or SmartKind.Added or SmartKind.YearAgo => Days > 0,
         SmartKind.Artist or SmartKind.Service or SmartKind.Title => !string.IsNullOrWhiteSpace(Text),
         SmartKind.Length or SmartKind.Tempo => From is not null || To is not null,
         SmartKind.Played or SmartKind.Liked or SmartKind.Downloaded => true,
@@ -95,6 +97,9 @@ public sealed record SmartRules : IJsonOnDeserialized
     [JsonIgnore] public static SharedSpec<SmartRules> Shared { get; } = new("rule", PlaylistRecordsJson.Default.SmartRules, Cap: 500, WhenFull.Refuse);
 
     [JsonIgnore] public bool IsInMinutes => Unit == "minutes";
+
+    /// <summary>What is on this device decides what is in it: keeping it downloaded would change it, again and again.</summary>
+    [JsonIgnore] public bool AsksForDownloads => Rules.Any(r => r.Known is SmartKind.Downloaded);
     [JsonIgnore] public SmartOrder? KnownOrder => SmartNames.Order(Order);
 
     /// <summary>False: a later version of Songless wrote rules this one doesn't know. The songs stay as that one found
@@ -294,8 +299,9 @@ public static class SmartPlaylist
         if (!rules.IsUnderstood || asked.Count == 0) return [];
         var without = (rules.Without ?? []).ToHashSet(StringComparer.Ordinal);
         // Most Played counts the plays the rules are about: "in the last 30 days" lists that month's favorites.
-        var days = rules.Rules.Where(r => r.Known == SmartKind.Played && r.Not != true && r.Days > 0).Min(r => r.Days);
-        var since = days is { } d ? now - d * 86_400L : (long?)null;
+        int? Days(SmartKind kind) => rules.Rules.Where(r => r.Known == kind && r.Not != true && r.Days > 0).Min(r => r.Days);
+        var since = Days(SmartKind.Played) is { } d ? now - d * 86_400L : (long?)null;
+        var then = since is null && Days(SmartKind.YearAgo) is { } around ? YearAgo(around, now) : ((long, long)?)null;
 
         var found = new List<Found>();
         foreach (var entry in pool.Entries)
@@ -308,7 +314,7 @@ public static class SmartPlaylist
                 if (best is not null && copy.Worth <= best.Worth) continue;
                 if (rules.All ? asked.TrueForAll(a => a.Fits(copy, entry.Facts)) : asked.Exists(a => a.Fits(copy, entry.Facts))) best = copy;
             }
-            if (best is not null) found.Add(new Found(best, entry.Facts, Plays(entry.Facts.Plays, since)));
+            if (best is not null) found.Add(new Found(best, entry.Facts, then is { } time ? Plays(entry.Facts.Plays, time) : Plays(entry.Facts.Plays, since)));
         }
         return Cut(Sorted(found, rules.KnownOrder!.Value, $"{day}|{seed}|").Select(f => f.Copy.Track), rules);
     }
@@ -357,6 +363,12 @@ public static class SmartPlaylist
         return plays.Count - low;
     }
 
+    /// <summary>How many plays in that time; <paramref name="plays"/> oldest first.</summary>
+    private static int Plays(IReadOnlyList<long> plays, (long From, long To) time) => Plays(plays, time.From) - Plays(plays, time.To + 1);
+
+    /// <summary>The time around this moment a year ago, so many days before and after it.</summary>
+    private static (long From, long To) YearAgo(int days, long now) => (now - (365L + days) * 86_400, now - (365L - days) * 86_400);
+
     /// <summary>The listener's day, "2026-12-12".</summary>
     public static string Day(DateTimeOffset local) => local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -387,6 +399,7 @@ public static class SmartPlaylist
             {
                 case SmartKind.Played: yes = Plays(facts.Plays, _since) >= Math.Max(1, rule.Count ?? 1); break;
                 case SmartKind.Unheard: return Plays(facts.Plays, _since) == 0;
+                case SmartKind.YearAgo: yes = Plays(facts.Plays, YearAgo(rule.Days ?? 0, now)) > 0; break;
                 case SmartKind.Liked: yes = facts.IsLiked; break;
                 case SmartKind.Downloaded: yes = facts.IsDownloaded; break;
                 case SmartKind.Service: yes = copy.Track.Provider.RawValue() == _text; break;

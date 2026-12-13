@@ -416,7 +416,7 @@ struct TransitionEditor: View {
                 }
                 .padding(.horizontal, 18)
             }
-            Text(choice.style.detail).font(.footnote).foregroundStyle(.secondaryText)
+            (choice.mix == nil ? Text(choice.style.detail) : Text("Your own mix of volume, EQ, filter and effect.")).font(.footnote).foregroundStyle(.secondaryText)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18)
         }
     }

@@ -29,7 +29,8 @@ public static partial class MediaMenus
             menu.Items.Add(tempo);
         }
         var trim = S.Player.TrimOf(track);
-        if (!now)
+        // In sync the song plays in full on every device: no start and end to set here, as with the tempo.
+        if (!now || !S.Player.CanSetTrim)
         {
             if (!trim.IsEmpty) menu.Items.Add(RemoveTrimItem(track));
             return;
@@ -74,7 +75,7 @@ public static partial class MediaMenus
     internal static void TrimHere(Track track, double at, bool start)
     {
         // The song may have changed while the menu was open.
-        if (!IsPlayingNow(track)) return;
+        if (!IsPlayingNow(track) || !S.Player.CanSetTrim) return;
         ChangeTrim(track, () => start
             ? S.Player.StartHere(at) is { } from ? F("From now on this song starts at {0}.", Time(from)) : null
             : S.Player.EndHere(at) is { } to ? F("From now on this song ends at {0}.", Time(to)) : null);

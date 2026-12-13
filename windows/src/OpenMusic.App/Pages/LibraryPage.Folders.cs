@@ -55,7 +55,8 @@ public sealed partial class LibraryPage
         foreach (var old in _places.Children) if (old is WrapGrid grid) grid.Children.Clear();
         _places.Children.Clear();
         var shelf = PlaylistPlaces.Arrange(_listed);
-        if (shelf.Folders.Count == 0) Grid([.. shelf.Pinned, .. shelf.Rest], "");
+        var several = shelf.Folders.Count > 0;
+        if (!several) Grid([.. shelf.Pinned, .. shelf.Rest], "");
         else
         {
             if (shelf.Pinned.Count > 0) Grid(shelf.Pinned, "");
@@ -69,7 +70,7 @@ public sealed partial class LibraryPage
             if (shelf.Rest.Count > 0)
             {
                 var rest = Grid(shelf.Rest, "");
-                rest.Margin = new Thickness(0, 12, 0, 0);
+                rest.Margin = new Thickness(-8, 12, -8, 0);
             }
         }
         _places.MinHeight = 0;
@@ -77,7 +78,8 @@ public sealed partial class LibraryPage
 
         WrapGrid Grid(IReadOnlyList<ListedPlaylist> playlists, string where)
         {
-            var grid = new WrapGrid { ItemWidth = 188, Spacing = 4, Justify = true };
+            var grid = CardGrid(4, justify: true);
+            grid.JustifyFew = several;
             foreach (var playlist in playlists)
             {
                 var key = where + playlist.Tag;
@@ -119,7 +121,9 @@ public sealed partial class LibraryPage
         var owner = item is MediaItem.PlaylistItem p ? p.Playlist.Owner : null;
         FrameworkElement mark = BrandMarks.For(item.Provider, 11);
         if (PlaylistPlaces.IsPinned(listed.Ref)) mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { PinMark(11), mark } };
-        card = Card(art, item.Title, owner ?? item.Provider.DisplayName(), () => ShellPage.Current.Open(item), mark);
+        // A pinned album says that it is one, and whose when that is known.
+        var about = item is MediaItem.AlbumItem { Album: var album } ? string.Join(" · ", new[] { Strings.T("Album"), album.ArtistLine }.Where(s => s.Length > 0)) : owner;
+        card = Card(art, item.Title, about ?? item.Provider.DisplayName(), () => ShellPage.Current.Open(item), mark);
         card.ContextFlyout = MediaMenus.For(item, listed.InLibrary);
         return card;
     }

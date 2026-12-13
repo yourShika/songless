@@ -9,6 +9,8 @@ namespace OpenMusic.App.Services;
 public sealed record PaletteItem(string Title, string Detail, string Kind, string Glyph, Action Run)
 {
     public string Also { get; init; } = "";
+    /// <summary>What is on a page of Settings, in English: the one that fits what is typed stands under the page's name.</summary>
+    public IReadOnlyList<string> Parts { get; init; } = [];
     /// <summary>The shortcut that does the same, as people read it ("Strg+L").</summary>
     public string Keys { get; init; } = "";
     public Uri? Artwork { get; init; }
@@ -46,9 +48,17 @@ public static class PaletteItems
         var found = all.Select((item, order) => (item, order, score: FuzzyMatch.Score(typed, item.Title, $"{item.Detail} {item.Also}")))
             .Where(x => x.score is not null)
             .OrderByDescending(x => x.score + x.item.Bonus).ThenBy(x => x.order)
-            .Take(Limit).Select(x => x.item).ToList();
+            .Take(Limit).Select(x => Named(x.item, typed)).ToList();
         found.Add(new PaletteItem(Strings.F("Search for “{0}”", typed), "", T("Search"), "\uE721", () => Shell.SearchFor(typed)));
         return found;
+    }
+
+    /// <summary>A page of Settings says which of its settings was found, unless its own name was.</summary>
+    private static PaletteItem Named(PaletteItem item, string typed)
+    {
+        if (item.Parts.Count == 0 || FuzzyMatch.Score(typed, item.Title, "") is not null) return item;
+        var best = item.Parts.Select(p => (Name: T(p), Score: Math.Max(FuzzyMatch.Score(typed, T(p), "") ?? -1, FuzzyMatch.Score(typed, p, "") ?? -1))).MaxBy(p => p.Score);
+        return best.Score < 0 ? item : item with { Detail = best.Name };
     }
 
     private static PaletteItem Page(string english, string glyph, string tag, string? shortcut = null) =>
@@ -96,7 +106,7 @@ public static class PaletteItems
             yield return Act("Go to Artist", MediaMenus.ArtistGlyph, () => _ = MediaMenus.GoToArtistAsync(song)) with { Detail = song.ArtistLine };
             if (song.Album is { } album)
                 yield return Act("Go to Album", MediaMenus.AlbumGlyph, () => _ = MediaMenus.GoToAlbumAsync(song)) with { Detail = album.Title };
-            yield return Act("Choose Lyrics…", "\uE721", () => _ = Controls.LyricsVersionsDialog.ShowAsync(Shell.XamlRoot, song)) with { Detail = song.DisplayTitle };
+            yield return Act("Choose Lyrics…", "\uE90A", () => _ = Controls.LyricsVersionsDialog.ShowAsync(Shell.XamlRoot, song)) with { Detail = song.DisplayTitle };
             yield return Act("Translate Lyrics", "\uF2B7", () => S.Lyrics.SetTranslates(!S.Settings.Values.LyricsTranslate)) with { Detail = T(S.Settings.Values.LyricsTranslate ? "On" : "Off") };
             yield return Act("Start Radio", "\uEC05", () => _ = MediaMenus.StartTrackRadioAsync(song)) with { Detail = song.DisplayTitle };
             // The panel opens on the bar, so only while that shows this PC's song.
@@ -148,7 +158,7 @@ public static class PaletteItems
     };
 
     private static IEnumerable<PaletteItem> Settings() =>
-        OpenMusic.App.Pages.SettingsPage.Sections().Select(s => new PaletteItem(s.Title, s.Caption, T("Settings"), s.Glyph, () => Shell.Navigate("settings", s.Key)) { Also = $"{s.Key} {s.Also}", Bonus = 4 });
+        OpenMusic.App.Pages.SettingsPage.Sections().Select(s => new PaletteItem(s.Title, s.Caption, T("Settings"), s.Glyph, () => Shell.Navigate("settings", s.Key)) { Also = string.Join(' ', s.Also.SelectMany(p => new[] { T(p), p }).Prepend(s.Key).Distinct()), Parts = s.Also, Bonus = 4 });
 
     private static IEnumerable<PaletteItem> Playlists()
     {

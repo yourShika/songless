@@ -122,6 +122,10 @@ public sealed record TransitionMix
         _ => new() { Volume = MixVolume.Even },
     };
 
+    /// <summary>The soft Next where Flow is on, <paramref name="p"/> (0…1) into it: Filter, as over four beats. No beat is known
+    /// in the middle of a song, so it is on none (iOS <c>TransitionMix.softNext</c>).</summary>
+    public static (FlowFX A, FlowFX B) SoftNext(double p) => Of(TransitionStyle.Filter).Layers(4 * Math.Clamp(p, 0, 1), 4, 0.5).Fx;
+
     /// <summary>Only what can be played without effects (volume).</summary>
     [JsonIgnore] public TransitionMix VolumeOnly => new() { Volume = Volume, CustomVolume = CustomVolume };
 

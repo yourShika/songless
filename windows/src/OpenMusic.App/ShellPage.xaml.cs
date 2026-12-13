@@ -443,8 +443,8 @@ public sealed partial class ShellPage : Page
             ShowToast(Shown(text), severity, action, run);
             return;
         }
-        // Full screen covers the InfoBars: say it there too (the bar is still there afterwards).
-        if (IsFullscreenLyricsOpen) ShowToast(Shown(text), severity, action, run);
+        // Full screen and the Recap cover the InfoBars: say it there too (the bar is still there afterwards).
+        if (IsFullscreenLyricsOpen || IsRecapOpen) ShowToast(Shown(text), severity, action, run);
         NoticeBar.Title = "";
         NoticeBar.Message = Shown(text);
         NoticeBar.Severity = severity;
@@ -464,13 +464,14 @@ public sealed partial class ShellPage : Page
             _ => ("\uE946", "AccentTextFillColorPrimaryBrush"),
         };
         ToastIcon.Glyph = glyph;
-        ToastIcon.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[brush];
+        ToastIcon.Foreground = Appearance.ThemeBrush(brush);
         _toastAction = run;
         ToastAction.Content = action;
         ToastAction.Visibility = run is null ? Visibility.Collapsed : Visibility.Visible;
         ToolTipService.SetToolTip(ToastAction, action == Strings.T("Undo") ? Shortcuts.Tip(action, "undo") : null);
         ToolTipService.SetToolTip(ToastClose, Strings.T("Close"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ToastClose, Strings.T("Close"));
+        Toast.Margin = Toast.Margin with { Bottom = 20 + LyricsView.TimingBarRoom() };
         Toast.Visibility = Visibility.Visible;
         _noticeTimer?.Cancel();
         // With an action, long enough to reach it; a problem, long enough to read it.
@@ -484,6 +485,12 @@ public sealed partial class ShellPage : Page
         _toastAction = null;
     }
 
+    /// <summary>Takes back a notice whose button no longer does anything.</summary>
+    internal void CloseNotice(Action run)
+    {
+        if (_toastAction == run) HideToast();
+    }
+
     private void ToastAction_Click(object sender, RoutedEventArgs e)
     {
         var run = _toastAction;
@@ -493,7 +500,7 @@ public sealed partial class ShellPage : Page
 
     private void ToastClose_Click(object sender, RoutedEventArgs e) => HideToast();
 
-    /// <summary>Ctrl+Z and the toasts' Undo: takes back the last undoable change (Clear Playing Next, a removal).</summary>
+    /// <summary>Ctrl+Z and the toasts' Undo: takes back the last undoable change (Clear Queue, a removal).</summary>
     public void Undo()
     {
         var undo = App.Services.Undo;
@@ -605,7 +612,8 @@ public sealed partial class ShellPage : Page
             && owner.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing))
             add = tracks => _ = AddToServicePlaylistAsync(owner, playlist, tracks);
         // Which service it's on, as the Library card's mark says.
-        return UpdateRow(key, item.Title, Strings.F("On {0}", item.Provider.DisplayName()), item is MediaItem.AlbumItem ? MediaMenus.AlbumGlyph : MediaMenus.PlaylistGlyph,
+        var on = Strings.F("On {0}", item.Provider.DisplayName());
+        return UpdateRow(key, item.Title, item is MediaItem.AlbumItem ? $"{Strings.T("Album")} · {on}" : on, item is MediaItem.AlbumItem ? MediaMenus.AlbumGlyph : MediaMenus.PlaylistGlyph,
             () => MediaMenus.For(item, listed.IsKept ? null : false), add, null, item.Artwork?.Url(120));
     }
 
@@ -661,7 +669,9 @@ public sealed partial class ShellPage : Page
         row.Icon = icon;
         foreach (var nav in new[] { row.Item, row.Child })
         {
-            nav.Content = title;
+            // A long name ends in … (a plain text is cut in the middle of a letter).
+            nav.Content = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(nav, title);
             nav.Tag = key;
             nav.ContextFlyout = menu();
             ToolTipService.SetToolTip(nav, $"{title}\n{where}");
@@ -782,7 +792,7 @@ public sealed partial class ShellPage : Page
         {
             if (TrackList.Dragged is null || row.Add is null) return;
             e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = Strings.F("Add to {0}", nav.Content as string ?? "");
+            e.DragUIOverride.Caption = Strings.F("Add to {0}", row.Playlist?.Title ?? "");
         };
         nav.Drop += (_, _) =>
         {
@@ -1144,6 +1154,8 @@ public sealed partial class ShellPage : Page
         // The search box (and its suggestions, which take its width) is as wide as the title bar allows.
         SearchBox.Width = width >= 1200 ? 440 : width >= 960 ? 360 : 280;
         FitSearchPlaceholder();
+        // A narrow title bar has no room for the words beside the search box; the tip says them.
+        PrivateBadgeText.Visibility = width >= 960 ? Visibility.Visible : Visibility.Collapsed;
         Bar.LayoutForWidth(width);
     }
 

@@ -297,8 +297,8 @@ public final class SoundCloudProvider: MusicProvider {
         let set = try await client.playlist(id: id)
         let tracks = try await allTracks(of: set)
         let minutes = Int((tracks.compactMap(\.duration).reduce(0, +) / 60).rounded())
-        var footnote = tracks.count == 1 ? "1 song" : "\(tracks.count) songs"
-        if minutes > 0 { footnote += ", \(minutes) minute\(minutes == 1 ? "" : "s")" }
+        var footnote = tracks.count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(tracks.count) songs", bundle: .app)
+        if minutes > 0 { footnote += ", " + String(localized: "\(minutes) minutes", bundle: .app) }
         if let year = SCMap.year(set.releaseDate ?? set.displayDate) { footnote += " · \(year)" }
         return AlbumDetail(album: SCMap.album(set), tracks: tracks,
                            summary: set.description.flatMap { $0.isEmpty ? nil : $0 }, footnote: footnote)

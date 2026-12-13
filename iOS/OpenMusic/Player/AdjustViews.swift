@@ -65,16 +65,19 @@ struct AdjustMenu: View {
                 if player.rate != 1 { Text(verbatim: tempoLabel(player.rate)) }
             }
         }
-        Menu("Start and End", systemImage: "arrow.left.and.right") {
-            Button("Start Here", systemImage: "arrow.right.to.line") { model.trimHere(track, start: true) }
-            Button("End Here", systemImage: "arrow.left.to.line") { model.trimHere(track, start: false) }
-            Divider()
-            Button("Set on the Progress Bar", systemImage: "slider.horizontal.below.rectangle") {
-                AdjustState.shared.editTrim(of: track)
-                model.show(AppModel.Toast(text: String(localized: "Drag the two handles on the progress bar to where the song should start and end.", bundle: .app),
-                                          symbol: "arrow.left.and.right"))
+        // In sync every device plays the song whole.
+        if !player.isInSync {
+            Menu("Start and End", systemImage: "arrow.left.and.right") {
+                Button("Start Here", systemImage: "arrow.right.to.line") { model.trimHere(track, start: true) }
+                Button("End Here", systemImage: "arrow.left.to.line") { model.trimHere(track, start: false) }
+                Divider()
+                Button("Set on the Progress Bar", systemImage: "slider.horizontal.below.rectangle") {
+                    AdjustState.shared.editTrim(of: track)
+                    model.show(AppModel.Toast(text: String(localized: "Drag the two handles on the progress bar to where the song should start and end.", bundle: .app),
+                                              symbol: "arrow.left.and.right"))
+                }
+                RemoveTrimButton(track: track)
             }
-            RemoveTrimButton(track: track)
         }
     }
 }
@@ -247,16 +250,16 @@ private struct TrimMarks: View {
         let player = model.player
         let length = player.duration ?? player.current?.duration ?? 0
         let trim = player.currentTrim
-        let editing = AdjustState.shared.editsTrim(of: player.current)
+        let editing = AdjustState.shared.editsTrim(of: player.current) && !player.isInSync
         if length > SongTrim.minLength, editing || !trim.isEmpty, let track = player.current {
             GeometryReader { geo in
                 ZStack(alignment: .topLeading) {
                     if editing {
                         TrimHandle(isStart: true, seconds: trim.start ?? 0, length: length, width: geo.size.width) {
-                            player.setTrim(player.currentTrim.settingStart($0, length: length), for: track)
+                            player.setTrim(player.storedTrim.settingStart($0, length: length), for: track)
                         }
                         TrimHandle(isStart: false, seconds: trim.end ?? length, length: length, width: geo.size.width) {
-                            player.setTrim(player.currentTrim.settingEnd($0, length: length), for: track)
+                            player.setTrim(player.storedTrim.settingEnd($0, length: length), for: track)
                         }
                     } else {
                         ForEach([trim.start, trim.end].compactMap { $0 }, id: \.self) { seconds in

@@ -473,6 +473,86 @@ public class SyncPlayerTests
         Assert.Equal(PlaybackState.Playing, other.Player.State);
     });
 
+    /// <summary>"Stop at the end of this song" on one device: the group stops there, also when another device was at the end
+    /// first and went on to the next song.</summary>
+    [Theory]
+    [InlineData("together", 4)]
+    [InlineData("the other first", 4)]
+    [InlineData("the other far ahead", 4)]
+    [InlineData("the other first", 1)]
+    [InlineData("the other far ahead", 1)]
+    public void TheSleepTimerStopsTheGroup(string who, int songs) => OnMain(async () =>
+    {
+        var (world, pc, other) = await Together(songs);
+        if (songs == 1) pc.Player.RepeatMode = RepeatMode.One;
+        pc.Player.Seek(pc.Player.Duration!.Value - 3);
+        await world.Run(2);
+        AssertTogether(pc, other);
+        pc.Player.SetSleepTimerEndOfTrack();
+        other.Engine.Finish();
+        // Its "next, playing" is at the hub before this device's song is over, or has even come back from there.
+        if (who == "the other first") await world.Run(0.012);
+        if (who == "the other far ahead") await world.Run(0.3);
+        else pc.Engine.Finish();
+        await world.Run(3);
+        Assert.Equal((PlaybackState.Paused, PlaybackState.Paused), (pc.Player.State, other.Player.State));
+        var at = songs == 1 ? 0 : 1;
+        Assert.Equal((at, at), (pc.Player.CurrentIndex, other.Player.CurrentIndex));
+        Assert.Equal(H.SyncPhases.Paused, pc.Sync.Follower.Room!.Phase);
+        Assert.Equal(SleepTimer.Off, pc.Player.SleepTimer);
+        Assert.Null(pc.Engine.PreciseTime);
+        // And goes on when somebody wants it to.
+        other.Player.Resume();
+        await world.Run(2);
+        AssertTogether(pc, other);
+        Assert.Equal(at, pc.Player.CurrentIndex);
+    });
+
+    /// <summary>A song skipped on another device isn't the end of this one: the timer waits for the next song's.</summary>
+    [Fact]
+    public void ASkipElsewhereLeavesTheSleepTimerOn() => OnMain(async () =>
+    {
+        var (world, pc, other) = await Together();
+        pc.Player.SetSleepTimerEndOfTrack();
+        other.Player.Next();
+        await world.Run(2);
+        AssertTogether(pc, other);
+        Assert.Equal(SleepTimer.EndOfTrack, pc.Player.SleepTimer);
+    });
+
+    /// <summary>Nor is one the group paused shortly before its end.</summary>
+    [Fact]
+    public void ASongPausedAtItsEndLeavesTheSleepTimerOn() => OnMain(async () =>
+    {
+        var (world, pc, other) = await Together();
+        pc.Player.Seek(pc.Player.Duration!.Value - 3);
+        await world.Run(2);
+        pc.Player.SetSleepTimerEndOfTrack();
+        other.Player.Pause();
+        await world.Run(1);
+        other.Player.Jump(other.Player.Queue[1].Uid);
+        await world.Run(2);
+        AssertTogether(pc, other);
+        Assert.Equal((1, SleepTimer.EndOfTrack), (pc.Player.CurrentIndex, pc.Player.SleepTimer));
+    });
+
+    /// <summary>A start and end rest in sync, and aren't lost when one of them is set anyway.</summary>
+    [Fact]
+    public void AStartStaysWhenAnEndIsSetInSync() => OnMain(async () =>
+    {
+        var (world, pc, _) = await Together();
+        var song = pc.Player.Current!;
+        pc.Player.SetTrim(song, SongTrim.Of(12, 150));
+        Assert.False(pc.Player.CanSetTrim);
+        pc.Player.EndHere(100);
+        Assert.Equal(SongTrim.Of(12, 100), pc.Player.TrimOf(song));
+        pc.Player.StartHere(20);
+        Assert.Equal(SongTrim.Of(20, 100), pc.Player.TrimOf(song));
+        pc.Sync.Follower.Leave();
+        await world.Run(0.5);
+        Assert.True(pc.Player.CanSetTrim);
+    });
+
     [Fact]
     public void OnlyOneDeviceAddsAutoplaysSongs() => OnMain(async () =>
     {

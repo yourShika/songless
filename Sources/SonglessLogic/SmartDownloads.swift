@@ -10,6 +10,8 @@ public enum SmartDownloads {
         case next
         /// The songs played most lately.
         case played
+        /// Your Mix of the day.
+        case dailyMix
         /// The newest liked songs.
         case liked
         /// The most played, liked and newest songs of chosen playlists.

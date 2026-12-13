@@ -12,14 +12,14 @@ the look is each platform's own. The macOS app's older flow, with the hosted syn
 2. **Your music.** YouTube Music: **Sign in with Google** (the existing YouTube sign-in) or **Use without an account**
    (signed-out YouTube Music browses and plays). Spotify: **Connect** (iPhone, the existing flow) or **Set Up in Settings**
    (Windows, which needs the listener's own Spotify app first), Premium noted in small text, optional. SoundCloud: "Search and play without an account. Sign in
-   for your likes, playlists and the artists you follow." and **Sign in to SoundCloud**, optional. Each service is
+   for your likes, playlists and the artists you follow." and **Sign In**, optional. Each service is
    marked done with its account name once it succeeded. **Continue** works once at least one service is ready:
    a YouTube Music, Spotify or SoundCloud sign-in, or signed-out YouTube Music once chosen (iPhone: until then the hint
    says so; Windows: the footer reads **Use without an account** and chooses it).
 3. **Your other devices** (Windows: "Connect to your iPhone"), optional. What a Songless Hub does (each device sees
    what the other plays, controls it, moves playback), that it is a small relay the listener runs at home with nothing
-   going through a cloud, and **Set Up the Hub**, which finishes the flow and opens Settings › Devices & Hub (iPhone)
-   or Settings › Devices (Windows). A `songless://pair` link opened during the flow goes to this step on the iPhone and
+   going through a cloud, and **Set Up the Hub**, which finishes the flow and opens Settings › Devices & Hub.
+   A `songless://pair` link opened during the flow goes to this step on the iPhone and
    shows its pairing sheet there; it pairs only by tapping Pair. Already paired, the card says so and the step's button is **Done**; otherwise
    **Not Now** goes to Home.
 4. **Done.** Home, already loading underneath.

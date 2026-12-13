@@ -14,7 +14,7 @@ public sealed partial class SettingsPage
 {
     private void BuildAutostart(AppSettings.Data values)
     {
-        Body.Children.Add(Header(T("Start with Windows")));
+        Body.Children.Add(Header(T("Startup")));
         var place = new StackPanel { Spacing = 4 };
         Body.Children.Add(place);
         Autostart.Status? drawn = null;

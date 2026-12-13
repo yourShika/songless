@@ -64,12 +64,11 @@ public sealed partial class DownloadCenter
             var name = DownloadStore.FileName(job.Id, file.Format);
             var bytes = new FileInfo(ready).Length;
             ReceivedSong.Keep(ready, Path.Combine(Store.Folder, name));
-            Store.Save(new DownloadedSong
+            Saved(job, new DownloadedSong
             {
                 Track = job.Track, Source = source, File = name, Bytes = bytes, Date = DateTimeOffset.UtcNow,
                 Duration = file.DurationMs is { } ms ? ms / 1000.0 : source?.Duration ?? job.Track.Duration, LoudnessDb = file.LoudnessDb, FromDevice = device,
             });
-            _damaged.TryRemove(job.Id, out _);
             Log.Info($"downloads: saved a {job.Track.Provider.RawValue()} song, {bytes / 1024} KB from another device ({device})");
             if (job.Single) _ = SaveCanvasAsync(job.Track, job.Id, CancellationToken.None);
         }
@@ -92,9 +91,7 @@ public sealed partial class DownloadCenter
             _active.Remove(job.Id);
             _queue.Complete(job.Id);
         }
-        SaveQueue();
-        Pump();
-        Raise();
+        Ended(job);
         return true;
     }
 

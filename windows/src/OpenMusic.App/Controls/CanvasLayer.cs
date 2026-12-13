@@ -127,7 +127,7 @@ internal sealed class CanvasLayer
     /// <summary>Open, so the song's clip is looked up and opened. Also behind other windows: it waits there on its first
     /// picture, the right one the moment the window is seen again. Not while minimized or in the tray (it's looked up on
     /// the way back), nor while Game Mode rests it.</summary>
-    private bool Wanted => _visible && !_covered && !WindowSight.Away && !GameMode.Active;
+    private bool Wanted => _visible && !_covered && !WindowSight.Away && !GameMode.StopsCanvas;
 
     /// <summary>Open and to be seen, so the clip runs.</summary>
     private bool OnScreen => Wanted && !WindowSight.OutOfSight;

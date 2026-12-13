@@ -73,9 +73,31 @@ public struct ReleaseRadar: Codable, Sendable, Equatable {
     var untold: [String]?
     /// The day of the last notification.
     var toldOn: String?
+    /// The artists followed on each service (`ProviderID.rawValue`), as it last said.
+    var followed: [String: Followed]?
     public private(set) var releases: [Release] = []
 
+    struct Followed: Codable, Sendable, Equatable {
+        var day: String
+        var artists: [Artist]
+    }
+
     public init() {}
+
+    /// What a service said today whom the listener follows there: it isn't asked again that day, also after a restart.
+    public mutating func follow(_ artists: [Artist], on service: ProviderID, day: String) {
+        followed = (followed ?? [:]).merging([service.rawValue: Followed(day: day, artists: artists)]) { $1 }
+    }
+
+    public func knowsFollowed(on service: ProviderID, day: String) -> Bool { followed?[service.rawValue]?.day == day }
+
+    /// Whether a service has to be asked for that today. YouTube isn't after its check, until tomorrow.
+    public func asksFollowed(on service: ProviderID, day: String) -> Bool {
+        !knowsFollowed(on: service, day: day) && !(service == .youtubeMusic && youTubeStopped == day)
+    }
+
+    /// The artists followed on these services, as last known.
+    public func followed(on services: [ProviderID]) -> [Artist] { services.flatMap { followed?[$0.rawValue]?.artists ?? [] } }
 
     /// The artists worth asking about, most heard first, then those only followed. One that the listener blocked isn't.
     public static func artists(plays: [PlayRecord], followed: [Artist], now: Date, blocks: SuggestionBlocks = SuggestionBlocks()) -> [Artist] {

@@ -51,7 +51,7 @@ public sealed partial class SettingsPage
             Text = artists.Count + songs.Count == 0
                 ? T("Nothing here. Choose Don't Suggest Again in the menu of a song or an artist, and radio, Shuffle & Discover, Your Mix and Release Radar leave it out.")
                 : T("Radio, Shuffle & Discover, Your Mix, Finds and Release Radar leave these out. Your own playlists play them as ever."),
-            Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 8),
+            Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
         });
         foreach (var (_, name) in artists)
             list.Children.Add(NotSuggestedRow(MediaMenus.ArtistGlyph, name, T("Artist"), () => S.Suggestions.UnblockArtist(name)));
@@ -83,7 +83,7 @@ public sealed partial class SettingsPage
             Title = T("Suggest all of them again?"),
             Content = new TextBlock { Text = T("Every song and artist on the list can be suggested again, also on the devices that share a hub with this one."), TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = T("Suggest All Again"),
-            CloseButtonText = Get("Cancel", "Cancel"),
+            CloseButtonText = T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
         });
         if (answer == ContentDialogResult.Primary) S.Suggestions.UnblockAll();

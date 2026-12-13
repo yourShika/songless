@@ -456,7 +456,7 @@ struct QueuePane: View {
                         Button("Save Queue as Playlist", systemImage: "text.badge.plus") {
                             let tracks = (showsPlayed ? played.map(\.track) : []) + [current] + upNext.map(\.track)
                             let title = player.currentContext.flatMap { $0.kind == .autoplay || $0.title.isEmpty ? nil : String(localized: "\($0.kind == .radio ? TitleNoise.display($0.title) : $0.title) Queue", bundle: .app) }
-                                ?? String(localized: "Queue of \(Date().formatted(date: .abbreviated, time: .omitted))", bundle: .app)
+                                ?? String(localized: "Queue of \(Date().formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: AppLanguage.locale)))", bundle: .app)
                             let mix = model.mixes.create(title: title, tracks: tracks)
                             model.show(AppModel.Toast(text: String(localized: "Saved as \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
                         }

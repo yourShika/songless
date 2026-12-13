@@ -28,11 +28,11 @@ internal sealed class TrimHandles
     private static event Action? EditingChanged;
 
     /// <summary>Both handles show for the song playing now, until another one plays.</summary>
-    public static bool Editing => _editing is { } id && App.Services.Player.Current is { } track && SongKey.Of(track) == id;
+    public static bool Editing => _editing is { } id && App.Services.Player is { CanSetTrim: true, Current: { } track } && SongKey.Of(track) == id;
 
     public static void Edit(bool on)
     {
-        _editing = on && App.Services.Player.Current is { } track ? SongKey.Of(track) : null;
+        _editing = on && App.Services.Player is { CanSetTrim: true, Current: { } track } ? SongKey.Of(track) : null;
         EditingChanged?.Invoke();
     }
 
@@ -53,12 +53,10 @@ internal sealed class TrimHandles
             Padding = new Thickness(8, 4, 8, 5),
             CornerRadius = new CornerRadius(4),
             BorderThickness = new Thickness(1),
-            Background = (Brush)Application.Current.Resources["SolidBackgroundFillColorQuarternaryBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["SurfaceStrokeColorFlyoutBrush"],
             Child = _time,
             IsHitTestVisible = false,
             Visibility = Visibility.Collapsed,
-        };
+        }.Painted((b, color) => (b.Background, b.BorderBrush) = (color("SolidBackgroundFillColorQuarternaryBrush"), color("SurfaceStrokeColorFlyoutBrush")));
         _canvas.Children.Add(_start);
         _canvas.Children.Add(_end);
         _canvas.Children.Add(_bubble);
@@ -67,7 +65,10 @@ internal sealed class TrimHandles
         slider.RegisterPropertyChangedCallback(RangeBase.MaximumProperty, (_, _) => Update());
         void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName is nameof(PlayerController.CurrentTrim)) Update();
+            if (e.PropertyName is not nameof(PlayerController.CurrentTrim)) return;
+            // Playing in sync began: the song plays in full there, and the handles don't come back by themselves after it.
+            if (!Player.CanSetTrim) _editing = null;
+            Update();
         }
         slider.Loaded += (_, _) =>
         {
@@ -105,7 +106,7 @@ internal sealed class TrimHandles
 
     private void Show(SongTrim trim)
     {
-        var room = _slider.ActualWidth >= ThumbWidth * 2 && Length > SongTrim.MinLength && Player.Current is not null;
+        var room = _slider.ActualWidth >= ThumbWidth * 2 && Length > SongTrim.MinLength && Player.CanSetTrim;
         Place(_start, trim.Start ?? (Editing ? 0 : null), room);
         Place(_end, trim.End ?? (Editing ? Length : null), room);
     }
@@ -120,9 +121,9 @@ internal sealed class TrimHandles
         Canvas.SetTop(handle, _slider.ActualHeight / 2 - handle.Height + 2);
     }
 
-    private SongTrim Moved(Handle handle, double seconds) => handle.IsStart
-        ? Player.CurrentTrim.WithStart(seconds, Length)
-        : Player.CurrentTrim.WithEnd(seconds, Length);
+    private static SongTrim Saved => Player.Current is { } track ? Player.TrimOf(track).FittedTo(Player.Duration) : SongTrim.None;
+
+    private SongTrim Moved(Handle handle, double seconds) => handle.IsStart ? Saved.WithStart(seconds, Length) : Saved.WithEnd(seconds, Length);
 
     private void Preview(Handle handle, double x)
     {
@@ -142,14 +143,14 @@ internal sealed class TrimHandles
 
     private void Set(Handle handle, double seconds)
     {
-        if (Player.Current is { } track) Player.SetTrim(track, Moved(handle, seconds));
+        if (Player is { CanSetTrim: true, Current: { } track }) Player.SetTrim(track, Moved(handle, seconds));
         Update();
     }
 
     private void Remove(Handle handle)
     {
-        if (Player.Current is not { } track) return;
-        var trim = Player.CurrentTrim;
+        if (Player is not { CanSetTrim: true, Current: { } track }) return;
+        var trim = Saved;
         Player.SetTrim(track, handle.IsStart ? new SongTrim(null, trim.EndMs) : new SongTrim(trim.StartMs));
         Update();
     }

@@ -211,6 +211,11 @@ public sealed class PlaylistLinks
     public void Start(DispatcherQueue queue)
     {
         if (_timer is not null || _services.IsDemo) return;
+        OwnAccord.Resumed += () =>
+        {
+            // Not at once after the start: the timer's first look hasn't been yet.
+            if (_timer?.Interval > TimeSpan.FromMinutes(3)) CheckAgain();
+        };
         _timer = queue.CreateTimer();
         _timer.Interval = TimeSpan.FromMinutes(3);
         _timer.Tick += (_, _) =>
@@ -230,7 +235,7 @@ public sealed class PlaylistLinks
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var key = SharedRecords.MixId(mix.Id);
             if (Get(mix.Id) is not { } link || !link.IsDue(now, opened: false, _tried.TryGetValue(key, out var tried) ? tried : null)) continue;
-            if (_services.Private.IsOn || !DownloadCenter.Shared.IsOnline || GameMode.HoldsBack(CheckAgain)) return;
+            if (!OwnAccord.MayLoad(CheckAgain)) return;
             // One service that is signed out doesn't keep the others' playlists waiting.
             if (ServiceOf(link) is null || link.Source.Provider == ProviderId.YouTubeMusic.RawValue() && YouTubeBotCheck.IsPaused) continue;
             _tried[key] = now;

@@ -35,7 +35,7 @@ public sealed partial class SidePane : UserControl
         AutomationProperties.SetName(CloseButton, close);
         NowPlayingHeader.Text = Strings.T("Now Playing");
         ClearButton.Content = Strings.T("Clear");
-        ToolTipService.SetToolTip(ClearButton, Strings.T("Clear Playing Next"));
+        ToolTipService.SetToolTip(ClearButton, Strings.T("Clear Queue"));
         AutomationProperties.SetName(UpNextList, Strings.T("Playing Next"));
         EmptyText.Text = Strings.T("Nothing queued. Autoplay adds similar songs when the queue runs out.");
         AutoplayTitle.Text = Strings.T("Autoplay");
@@ -158,7 +158,7 @@ public sealed partial class SidePane : UserControl
         }
         var title = OpenMusic.Core.Library.MixSharing.QueueTitle(player.CurrentContext, DateTimeOffset.Now,
             name => Strings.F("{0} Queue", name),
-            date => Strings.F("Queue of {0}", date.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)));
+            date => Strings.F("Queue of {0}", OpenMusic.Core.Support.RegionFormats.ShortDay(date.DateTime)));
         var mix = App.Services.Mixes.Create(title, tracks);
         ShellPage.Current.ShowNotice(Strings.F("Saved as {0}", mix.Title), InfoBarSeverity.Success, Strings.T("Show"),
             () => ShellPage.Current.Navigate("mix", mix.Id.ToString()));
@@ -168,7 +168,7 @@ public sealed partial class SidePane : UserControl
     {
         // The list is one group, as on the iPhone: Autoplay's songs go too.
         Player.Player.ClearUpNext(App.Services.Undo, includingAutoplay: true);
-        App.MainWindow?.Shell.ShowNotice(Strings.T("Cleared Playing Next"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
+        App.MainWindow?.Shell.ShowNotice(Strings.T("Queue cleared"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 
     public SidePaneTab Tab

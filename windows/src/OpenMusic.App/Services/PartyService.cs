@@ -133,13 +133,27 @@ public sealed class PartyService
             items.Add(new PartyWishItem(wish.Id, wish.Guest, track, wish.Votes, wish.Status == H.PartyWishStatus.Queued,
                 wish.Status is H.PartyWishStatus.Removed or H.PartyWishStatus.Withdrawn or H.PartyWishStatus.Declined));
             if (wish.Status == H.PartyWishStatus.Waiting && _announced.Add(wish.Id))
+            {
+                _asked = (wish.Id, () => Act(H.PartyActions.Accept, wish.Id));
                 ShellPage.Current?.ShowNotice(Strings.F("{0} wishes for “{1}”", wish.Guest, track.DisplayTitle), InfoBarSeverity.Informational,
-                    Strings.T("Accept"), () => Act(H.PartyActions.Accept, wish.Id));
+                    Strings.T("Accept"), _asked.Value.Accept);
+            }
         }
+        // Answered on the Party page, or taken back: nothing left to accept.
+        if (_asked is { } asked && !State.Wishes.Any(w => w.Id == asked.Wish && w.Status == H.PartyWishStatus.Waiting)) StopAsking();
         _wishes.Apply(items);
         App.Services.PlayerViewModel.RefreshWishes();
         _tell.Start();
         Changed?.Invoke();
+    }
+
+    /// <summary>The newest wish a notice asks about, and its Accept.</summary>
+    private (string Wish, Action Accept)? _asked;
+
+    private void StopAsking()
+    {
+        if (_asked is { } asked) ShellPage.Current?.CloseNotice(asked.Accept);
+        _asked = null;
     }
 
     private void TellGuests()
@@ -160,6 +174,7 @@ public sealed class PartyService
         _host = null;
         State = null;
         _announced.Clear();
+        StopAsking();
         _wishes.Clear();
         App.Services.PlayerViewModel.RefreshWishes();
         Log.Info($"party: over ({reason})");

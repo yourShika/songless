@@ -115,7 +115,7 @@ public static class PlaylistTransfer
             return;
         }
         var mix = S.Mixes.Create(name, found);
-        await SummaryAsync(T("Playlist Imported"), F("{0} of {1} songs are in “{2}”.", found.Count, entries.Count, name), results,
+        await SummaryAsync(T("Playlist Imported"), F("{0} of {1} songs added to “{2}”.", found.Count, entries.Count, name), results,
             () => Shell.Navigate("mix", mix.Id.ToString()));
     }
 
@@ -252,7 +252,7 @@ public static class PlaylistTransfer
             Shell.RefreshPlaylists();
             Shell.CloseConvert(session);
             var missing = session.LeftOut.Select(t => new MatchResult(PlaylistFileEntry.Of(t), null)).ToList();
-            await SummaryAsync(T("Playlist Converted"), F("{0} of {1} songs are in “{2}” on {3}.", done.Total, session.Rows.Count, done.Title, name), missing,
+            await SummaryAsync(T("Playlist Converted"), F("{0} of {1} songs added to “{2}” on {3}.", done.Total, session.Rows.Count, done.Title, name), missing,
                 () => OpenPlaylist(service, done.PlaylistId), session.Rows.Any(r => r.Skipped) ? "Left out ({0})" : "Not found ({0})");
         }
         catch (Exception e)
@@ -307,7 +307,7 @@ public static class PlaylistTransfer
         var body = new StackPanel { Spacing = 12 };
         body.Children.Add(new TextBlock
         {
-            Text = F("{0} of {1} songs are in “{2}” on {3}.", job.Done, job.Total, job.Title, service) + " " + T("Continue adds the rest.") + (string.IsNullOrEmpty(why) ? "" : "\n\n" + why),
+            Text = F("{0} of {1} songs added to “{2}” on {3}.", job.Done, job.Total, job.Title, service) + " " + T("Continue adds the rest.") + (string.IsNullOrEmpty(why) ? "" : "\n\n" + why),
             TextWrapping = TextWrapping.Wrap,
         });
         var another = new HyperlinkButton { Content = T("Leave it as it is and make a new playlist"), Padding = new Thickness(0, 4, 0, 4) };
@@ -359,7 +359,7 @@ public static class PlaylistTransfer
                     (progress, ct) => Jobs.FillAsync(job, service, AccountOf(service), resumes: true, j => progress(j.Done), ct));
                 Shell.RefreshPlaylists();
                 if (!finished) return false;
-                await SummaryAsync(T("Playlist Converted"), F("{0} of {1} songs are in “{2}” on {3}.", job.Total, job.Total, job.Title, name), [], () => OpenPlaylist(service, job.PlaylistId));
+                await SummaryAsync(T("Playlist Converted"), F("{0} of {1} songs added to “{2}” on {3}.", job.Total, job.Total, job.Title, name), [], () => OpenPlaylist(service, job.PlaylistId));
                 return false;
             }
             catch (Exception e)

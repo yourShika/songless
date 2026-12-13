@@ -31,7 +31,7 @@ Open the project as above, pick an iPhone simulator and press Run. Launch argume
 
 - `-OpenMusicMock YES`: made-up sample data, no network. `-OpenMusicSignedOut YES` with it shows the signed-out state.
 - `-OpenMusicScreen <name>`: opens one screen (see `App/SnapshotDriver.swift` for the names).
-- `-OpenMusicSelfTest live`.
+- `-OpenMusicSelfTest live`: the live check against YouTube Music (it asks the real service). `-OpenMusicSelfTest perf` with `-OpenMusicMock YES`: frame timing (`App/PerfSelfTest.swift`).
 - Debug builds only, read from the command line and never from saved defaults: `-OpenMusicOpenURL <link>` (opens an `openmusic://` link at once, during launch). Release builds compile none of this.
 
 `scripts/ios.sh` drives the same builds on a Mac over SSH ([docs/upstream/maintainers.md](../docs/upstream/maintainers.md#build-mac)).
@@ -41,19 +41,23 @@ Open the project as above, pick an iPhone simulator and press Run. Launch argume
 | Path | What |
 | --- | --- |
 | `OpenMusic/App/AppModel.swift` | The app model: providers, the one `PlayerController`, `PlaybackSystem`, navigation per tab, library and search state, `AppExtensions`. |
-| `OpenMusic/App/RootView.swift` | `@main`, the `TabView` (Home, New, Library, Search), mini player accessory, Now Playing cover, sheets, toasts. |
+| `OpenMusic/App/RootView.swift` | `@main`, the `TabView` (Home, Library, History, Search), mini player accessory, Now Playing cover, sheets, toasts. |
 | `OpenMusic/App/SnapshotDriver.swift` | Screenshot mode and the live self-test. |
 | `OpenMusic/Design/` | Artwork pipeline, shared rows, cards, menus and the `Loader` (loading, error, retry, pull to refresh). |
-| `OpenMusic/Pages/` | Home, New, See All, album, artist, playlist, search, library. |
-| `OpenMusic/Player/` | Mini player, Now Playing (scrubber, transport, volume, AirPlay), lyrics, queue. |
-| `OpenMusic/Mixes/` | Songless playlists: the store, their pages, cover and details. |
+| `OpenMusic/Pages/` | Home, See All, album, artist, playlist, search (also by a line of the lyrics), library, history. |
+| `OpenMusic/Player/` | Mini player, Now Playing (scrubber, transport, volume, AirPlay), lyrics and their tools and translation, queue, Canvas and Sound Picture, the Flow editor, Auto Mode, tempo and own start and end, tracklists, Stream Info. |
+| `OpenMusic/Mixes/` | Songless playlists: the store, their pages, cover and details, Recently Deleted. |
+| `OpenMusic/Lists/` | Folders and pins, smart playlists, Keep Linked, Sort for Flow, Clean Up. |
+| `OpenMusic/Transfer/` | Playlists as `.songless`, M3U8 and CSV files, and from text or screenshots. |
+| `OpenMusic/Links/` | Links for All Services, Other Versions. |
 | `OpenMusic/Convert/` | Convert Playlist: matching, the review page, remembered choices. |
-| `OpenMusic/Downloads/` | Downloads and the offline banner. |
-| `OpenMusic/Stats/` | The play log, Stats and the Recap. |
+| `OpenMusic/Downloads/` | Downloads, Smart Downloads and the offline banner. |
+| `OpenMusic/Stats/` | The play log, Stats, the Recaps, importing a listening history. |
+| `OpenMusic/Intents/` | What Siri and the Shortcuts app can do ([docs/siri.md](../docs/siri.md)). |
 | `OpenMusic/Suggestions/` | Continue Listening, Your Mix, Finds, Release Radar, Don't Suggest Again. |
 | `OpenMusic/Discord/` | Discord status (only in builds with Discord's SDK). |
-| `OpenMusic/Settings/` | Settings, equalizer, backup, diagnostics log. |
-| `OpenMusic/Hub/` | The Songless Hub: `HubSession` (pairing, presence, remote control, moving playback), Settings › Devices & Hub, the devices views. |
+| `OpenMusic/Settings/` | Settings, equalizer, backup and the weekly one, Auto Mode's page, diagnostics log. |
+| `OpenMusic/Hub/` | The Songless Hub: `HubSession` (pairing, presence, remote control, moving playback), what the devices share, party, Play in Sync, the iPhone as a display for another device, Settings › Devices & Hub, the devices views. |
 | `OpenMusic/Onboarding/` | The first-run flow ([docs/onboarding.md](../docs/onboarding.md)). |
 
 ## Devices: the Songless Hub
@@ -65,11 +69,12 @@ or a pairing link), shows the other devices, controls them and moves playback be
 The hooks it plugs into, without editing the core screens:
 
 - `model.player` is the one `PlayerController`.
-- `model.extensions.urlHandlers` get `songless://` and `openmusic://` links first (for example a hub pairing link). Return true to claim one.
+- `model.extensions.urlHandlers` get `songless://` and `openmusic://` links first (for example a hub pairing link). Return true to claim one. The links that control playback are `Sources/SonglessLogic/SonglessCommand.swift`, listed in Settings › Shortcuts & Action Button.
 
 ## System integration
 
 - `AVAudioSession` uses the `.playback` category with `longFormAudio` routing. It is activated when playback starts, so launching Songless doesn't stop other apps' audio. Calls and Siri pause playback, and it resumes when iOS allows. Unplugging headphones or losing AirPods pauses (`OpenMusicCore/System/AudioSession.swift`, `AudioOutputMonitor`).
 - Now Playing info and remote commands come from `OpenMusicCore.NowPlayingCenter`: lock screen, Control Center, AirPods and the Love command.
 - The queue is saved on every change and when the app goes to the background, then restored paused at launch.
+- Siri finds the app's actions through an index that only Xcode makes; the Linux build takes the checked-in copy from `iOS/AppIntents` ([docs/siri.md](../docs/siri.md#the-index-metadataappintents)).
 - Volume is the system volume (`MPVolumeView`). The player itself stays at full volume.

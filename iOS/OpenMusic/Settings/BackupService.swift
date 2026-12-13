@@ -282,6 +282,7 @@ enum BackupService {
         model.player.mergePlays(backup.history)
         let plays = model.playLog.restore(backup.plays ?? [])
         let shared = model.sharedRecords.restore(backup.shared)
+        if case .object(let all)? = backup.shared, case .object(let rules)? = all[SharedSpec<SmartRules>.rule.name] { model.lists.smart.takeOver(rules.keys) }
         model.sharedRecords.flush()
         Task { await model.playImports.restore(backup.playImports, cleared: model.playLog.removals.cleared) }
         let applied = apply(backup.settings, to: defaults)

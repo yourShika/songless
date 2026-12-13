@@ -175,11 +175,11 @@ struct RecapView: View {
                     .minimumScaleFactor(0.4)
                     .lineLimit(1)
             }
-            Rise(0.4) { Text("minutes").font(.largeTitle.weight(.heavy)) }
+            Rise(0.4) { Text("[label] \(stats.minutes) minutes").font(.largeTitle.weight(.heavy)) }
             if span.kind == .year {
                 Rise(1.6) {
                     let days = Double(stats.minutes) / 1440
-                    (days >= 1 ? Text("That's \(days.formatted(.number.precision(.fractionLength(1)))) days of music.")
+                    (days >= 1 ? Text("That's \(days.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.locale))) days of music.")
                                : Text("That's \(stats.minutes / 60) hours of music."))
                         .font(.title3.weight(.semibold))
                         .opacity(0.85)
@@ -366,13 +366,13 @@ struct RecapView: View {
         VStack(alignment: .leading, spacing: 26) {
             Spacer()
             Rise(0) { Text("New to you").font(.largeTitle.weight(.heavy)) }
-            bigFact(delay: 0.2, value: stats.discoveries, label: "songs you heard for the first time")
-            if span.kind == .year || stats.streak >= 2 { bigFact(delay: 0.5, value: stats.streak, label: "days in a row with music, your longest streak") }
+            bigFact(delay: 0.2, value: stats.discoveries, label: "[label] \(stats.discoveries) songs you heard for the first time")
+            if span.kind == .year || stats.streak >= 2 { bigFact(delay: 0.5, value: stats.streak, label: "[label] \(stats.streak) days in a row with music, your longest streak") }
             // A week and a month have their own page for the days.
             if span.kind == .year, let day = stats.busiestDay {
                 Rise(0.8) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(day.date, format: .dateTime.day().month(.wide)).font(.system(size: 36, weight: .black, design: .rounded))
+                        Text(day.date, format: .dateTime.day().month(.wide).locale(AppLanguage.locale)).font(.system(size: 36, weight: .black, design: .rounded))
                         Text("your biggest day: \(day.minutes) minutes").font(.headline).opacity(0.8)
                     }
                 }
@@ -395,14 +395,13 @@ struct RecapView: View {
     private var months: some View {
         let best = stats.months.indices.max { stats.months[$0] < stats.months[$1] } ?? 0
         let most = max(1, stats.months.max() ?? 1)
-        let symbols = Calendar.current.veryShortMonthSymbols
         return VStack(alignment: .leading, spacing: 20) {
             Spacer()
             Rise(0) { Text("Your year, month by month").font(.largeTitle.weight(.heavy)) }
             Rise(0.2) {
-                Text("\(Calendar.current.monthSymbols[best]) was your biggest month.").font(.title3.weight(.semibold)).opacity(0.85)
+                Text("\(RecapSpan.monthName(best)) was your biggest month.").font(.title3.weight(.semibold)).opacity(0.85)
             }
-            MonthBars(values: stats.months, most: most, best: best, symbols: symbols)
+            MonthBars(values: stats.months, most: most, best: best, symbols: RecapSpan.monthLetters)
                 .frame(height: 200)
             Spacer()
         }
@@ -469,7 +468,7 @@ struct RecapView: View {
             Spacer(minLength: 0)
         }
         .task {
-            let renderer = ImageRenderer(content: RecapCard(span: span, stats: stats).frame(width: 360))
+            let renderer = ImageRenderer(content: RecapCard(span: span, stats: stats).frame(width: 360).environment(\.locale, AppLanguage.locale))
             renderer.scale = 3
             if let image = renderer.uiImage { shareImage = Image(uiImage: image) }
         }
@@ -486,7 +485,7 @@ struct RecapView: View {
 
     private func hourText(_ hour: Int) -> String {
         let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: Date()) ?? Date()
-        return date.formatted(.dateTime.hour())
+        return date.formatted(.dateTime.hour().locale(AppLanguage.locale))
     }
 }
 
@@ -510,9 +509,9 @@ struct RecapCard: View {
                 column("Top Songs", stats.topSongs.prefix(5).map(\.track.displayTitle))
             }
             HStack(spacing: 22) {
-                fact(stats.minutes, "Minutes")
-                fact(stats.songs, "Songs")
-                fact(stats.artists, "Artists")
+                fact(stats.minutes, "[label] \(stats.minutes) Minutes")
+                fact(stats.songs, "[label] \(stats.songs) Songs")
+                fact(stats.artists, "[label] \(stats.artists) Artists")
             }
             if !stats.services.isEmpty {
                 HStack(spacing: 8) {

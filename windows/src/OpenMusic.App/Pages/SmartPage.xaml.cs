@@ -48,7 +48,7 @@ public sealed partial class SmartPage : Page
 
     private static readonly SmartKind[] Kinds =
     [
-        SmartKind.Played, SmartKind.Unheard, SmartKind.Liked, SmartKind.Added, SmartKind.Artist, SmartKind.Title,
+        SmartKind.Played, SmartKind.Unheard, SmartKind.YearAgo, SmartKind.Liked, SmartKind.Added, SmartKind.Artist, SmartKind.Title,
         SmartKind.Service, SmartKind.Length, SmartKind.Tempo, SmartKind.Downloaded,
     ];
     private static readonly SmartOrder[] Orders = Enum.GetValues<SmartOrder>();
@@ -174,7 +174,7 @@ public sealed partial class SmartPage : Page
     /// <summary>A rule as it starts: it already says something, where that is possible.</summary>
     private static SmartRule Fresh(SmartKind kind) => SmartRule.Of(kind) with
     {
-        Days = kind is SmartKind.Played or SmartKind.Unheard or SmartKind.Added ? 30 : null,
+        Days = kind switch { SmartKind.Played or SmartKind.Unheard or SmartKind.Added => 30, SmartKind.YearAgo => 3, _ => null },
         Text = kind == SmartKind.Service ? App.Services.Provider.Id.RawValue() : null,
         From = kind switch { SmartKind.Tempo => 100, SmartKind.Length => 120, _ => null },
         To = kind switch { SmartKind.Tempo => 130, SmartKind.Length => 300, _ => null },
@@ -237,6 +237,10 @@ public sealed partial class SmartPage : Page
                 break;
             case SmartKind.Unheard:
                 parts.Children.Add(Field(T("Days"), rule.Days, 1, 3650, v => Change(at, r => r with { Days = v })));
+                break;
+            case SmartKind.YearAgo:
+                parts.Children.Add(Choice(T("Condition"), T("Yes"), T("No")));
+                parts.Children.Add(Field(T("Days Before and After"), rule.Days, 1, 3650, v => Change(at, r => r with { Days = v })));
                 break;
             case SmartKind.Added:
                 parts.Children.Add(Choice(T("When"), T("In the Last"), T("Longer Ago Than")));

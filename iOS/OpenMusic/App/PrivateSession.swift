@@ -129,6 +129,6 @@ struct PrivateSessionMenu: View {
 
     private func until(_ date: Date?) -> Text {
         guard let date, date < .distantFuture else { return Text("On") }
-        return Text("Until \(date.formatted(date: .omitted, time: .shortened))")
+        return Text("Until \(date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale)))")
     }
 }

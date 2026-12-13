@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Windows.ApplicationModel.Resources;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.Services;
 
@@ -12,6 +13,8 @@ namespace OpenMusic.App.Services;
 public static class Strings
 {
     public static readonly string[] Languages = ["en", "de", "pl"];
+    /// <summary>The region as Windows has it, before <see cref="Apply"/>.</summary>
+    private static readonly CultureInfo Region = CultureInfo.CurrentCulture;
     private static ResourceManager? _manager;
     private static ResourceContext? _context;
     private static ResourceMap? _map;
@@ -32,6 +35,10 @@ public static class Strings
             Log.Error($"language override: {e.GetType().Name}");
         }
         CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo(Current switch { "de" => "de-DE", "pl" => "pl-PL", _ => "en-US" });
+        CultureInfo.DefaultThreadCurrentCulture = RegionFormats.For(Current, Region);
+        AlbumFootnote.Songs = ViewModels.Format.SongCount;
+        AlbumFootnote.Minutes = n => F("{0} minutes", n);
+        AlbumFootnote.Hours = (h, m) => F("{0} hr {1} min", h, m);
         try
         {
             _manager = new ResourceManager();
@@ -61,9 +68,17 @@ public static class Strings
     /// scripts/windows-strings.py names them.</summary>
     public static string T(string english) => Lookup(Name(english), english);
 
-    /// <summary><see cref="T"/> with {0}-style arguments.</summary>
-    public static string F(string english, params object?[] args) =>
-        string.Format(CultureInfo.CurrentCulture, T(english), args);
+    /// <summary><see cref="T"/> with {0}-style arguments. A text with a count ("{0} songs", from the iPhone's
+    /// Localizable.stringsdict) comes in the form the number asks for, so the number itself has to be passed, or
+    /// <see cref="Count"/>.</summary>
+    public static string F(string english, params object?[] args)
+    {
+        var text = T(english);
+        return Plurals.Has(text) ? Plurals.Fill(text, Current, CultureInfo.CurrentCulture, args) : string.Format(CultureInfo.CurrentCulture, text, args);
+    }
+
+    /// <summary>A count for <see cref="F"/> with its thousands apart ("1,234").</summary>
+    public static Counted Count(int n) => new(n, n.ToString("N0", CultureInfo.CurrentCulture));
 
     public static string Name(string english)
     {

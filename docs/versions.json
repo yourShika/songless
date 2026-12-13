@@ -4038,5 +4038,293 @@
   "kind": "fix",
   "commit": "",
   "text": "A chosen Canvas is no longer lost when another program is holding the file with your choices"
+ },
+ {
+  "app": "ios",
+  "version": "1.156.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Changing one of your Songless playlists no longer loads every playlist and album you keep downloaded again"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.04",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Changing one of your Songless playlists no longer loads every playlist and album you keep downloaded again"
+ },
+ {
+  "app": "ios",
+  "version": "1.156.02",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Numbers and words agree everywhere: 1 Song, 2 Songs, and in Polish 2 utwory, 5 utworów, 22 utwory"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.05",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Numbers and words agree everywhere: 1 Song, 2 Songs, and in Polish 2 utwory, 5 utworów, 22 utwory"
+ },
+ {
+  "app": "ios",
+  "version": "1.156.03",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "One word for one thing in both apps, in German (Song, Songtext, Warteschlange, Konto, Mediathek) and Polish (utwór, serwis, polubione utwory)"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.06",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "One word for one thing in both apps, in German (Song, Songtext, Warteschlange, Konto, Mediathek) and Polish (utwór, serwis, polubione utwory)"
+ },
+ {
+  "app": "ios",
+  "version": "1.156.04",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Polish texts no longer address the listener as a man"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.07",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Polish texts no longer address the listener as a man"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.08",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "The settings pages are called Transitions and Devices & Hub, as on the iPhone"
+ },
+ {
+  "app": "windows",
+  "version": "1.143.09",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Texts that stayed English in German and Polish are translated, such as the mini player's title"
+ },
+ {
+  "app": "ios",
+  "version": "1.157.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart playlists can collect what you played around this day a year ago, with the ready-made example A Year Ago Today"
+ },
+ {
+  "app": "windows",
+  "version": "1.144.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart playlists can collect what you played around this day a year ago, with the ready-made example A Year Ago Today"
+ },
+ {
+  "app": "ios",
+  "version": "1.158.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart Downloads can also keep Your Mix offline"
+ },
+ {
+  "app": "windows",
+  "version": "1.145.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart Downloads can also keep Your Mix offline"
+ },
+ {
+  "app": "ios",
+  "version": "1.159.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Pinned playlists also appear under Continue Listening on Home"
+ },
+ {
+  "app": "windows",
+  "version": "1.146.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Pinned playlists also appear under Continue Listening on Home"
+ },
+ {
+  "app": "ios",
+  "version": "1.160.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "With Flow on, the soft Next goes through a filter: the song you leave closes while the next one opens up"
+ },
+ {
+  "app": "windows",
+  "version": "1.147.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "With Flow on, the soft Next goes through a filter: the song you leave closes while the next one opens up"
+ },
+ {
+  "app": "ios",
+  "version": "1.161.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Don't Suggest Again on the lock screen and in Control Center, beside Love; pressing it again takes it back"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "A song found for an entry of a set's tracklist can be liked right there"
+ },
+ {
+  "app": "windows",
+  "version": "1.148.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Add Songs on a Songless playlist: recently played, liked and your music to pick from, and a search in your services"
+ },
+ {
+  "app": "windows",
+  "version": "1.149.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "The playlist you used last is one click away in song and album menus"
+ },
+ {
+  "app": "windows",
+  "version": "1.150.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Settings > Transitions is one choice, None, Crossfade or Flow, with only the matching options below it"
+ },
+ {
+  "app": "windows",
+  "version": "1.151.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Game Mode can let the Canvas go on while Songless is on another screen than the game (off by default)"
+ },
+ {
+  "app": "windows",
+  "version": "1.152.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "The last page of the Recap saves your top songs as a playlist"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Months, weekdays and dates are in the app's language, also when the device is set to another one"
+ },
+ {
+  "app": "windows",
+  "version": "1.152.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Months, weekdays and dates are in the app's language, also when the device is set to another one"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.02",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "The line under a Spotify or SoundCloud album (songs, length, release date) is in the app's language instead of English"
+ },
+ {
+  "app": "windows",
+  "version": "1.152.02",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "The line under a Spotify or SoundCloud album (songs, length, release date) is in the app's language instead of English"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.03",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "On an album, the switch that keeps it downloaded is called Keep Offline, because a finished album gets no new songs"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.04",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "A transition you put together yourself has its own description instead of the one of the style it came from"
+ },
+ {
+  "app": "windows",
+  "version": "1.152.03",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Radios and opened links say that the songs are loading, and a link that fails no longer reports it after you chose something else"
+ },
+ {
+  "app": "windows",
+  "version": "1.152.04",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "The transition editor, Now Playing, lyrics and dialogs fit narrow and low windows; nothing is cut off or covered"
+ },
+ {
+  "app": "windows",
+  "version": "1.152.05",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "With Songless and Windows in different themes, colors of cards, icons and messages match the theme of Songless"
+ },
+ {
+  "app": "windows",
+  "version": "1.152.06",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Going back into the last song after Next no longer gets cut off when Autoplay's songs arrive"
+ },
+ {
+  "app": "windows",
+  "version": "1.152.07",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "The shelf More by an artist on an album page is translated"
  }
 ]

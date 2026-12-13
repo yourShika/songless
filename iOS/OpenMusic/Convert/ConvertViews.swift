@@ -43,7 +43,7 @@ struct ConvertSheet: View {
                             dismiss()
                         }
                     }
-                    .confirmationDialog("Discard this transfer?", isPresented: $asksToLeave, titleVisibility: .visible) {
+                    .confirmationDialog("Discard this conversion?", isPresented: $asksToLeave, titleVisibility: .visible) {
                         Button("Discard", role: .destructive) { dismiss() }
                         Button("Keep Checking", role: .cancel) {}
                     } message: {
@@ -140,7 +140,7 @@ private struct ConvertTargetList: View {
                                 ServiceMark(id: job.target, size: 34)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Continue on \(job.target.displayName)").foregroundStyle(.primary)
-                                    Text("“\(job.playlist.title)”: \(job.done) of \(job.tracks.count) songs are in")
+                                    Text("“\(job.playlist.title)”: \(job.done) of \(job.tracks.count) songs added")
                                         .font(.footnote).foregroundStyle(.secondaryText)
                                 }
                             }
@@ -294,7 +294,7 @@ private struct ConvertStopped: View {
     }
 
     private func message(_ job: PendingConversion) -> Text {
-        let state = String(localized: "\(job.done) of \(job.tracks.count) songs are in “\(job.playlist.title)” on \(job.target.displayName).", bundle: .app)
+        let state = String(localized: "\(job.done) of \(job.tracks.count) songs added to “\(job.playlist.title)” on \(job.target.displayName).", bundle: .app)
         return Text(verbatim: reason.isEmpty ? state : state + "\n\n" + reason)
     }
 }

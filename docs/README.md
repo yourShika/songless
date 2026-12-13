@@ -4,9 +4,10 @@ Start with the [README](../README.md) for what Songless is and how to get it.
 
 ## Using Songless
 
-- [Troubleshooting](troubleshooting.md): playback, sign-in, Spotify, devices and the hub, installing, logs, updating and uninstalling.
+- [Troubleshooting](troubleshooting.md): playback, loudness, sign-in, Spotify, devices and the hub, parties, Siri, Stream Deck and OBS, installing, logs, updating and uninstalling.
 - [Spotify](spotify.md): making your own Client ID, signing in on each app, and how Spotify songs play.
-- [Songless Hub](../hub/README.md): running the relay that connects your devices, and which TLS setup to use.
+- [Songless Hub](../hub/README.md): running the relay that connects your devices (also in Docker), which TLS setup to use, and what it stores.
+- [Siri and Shortcuts](siri.md): what Siri can do in a sideloaded app.
 - [Privacy](privacy.md): what stays on your devices and whom the apps talk to.
 - [Stream Deck, OBS and other programs](local-api.md): the local interface of the Windows app, its commands and the overlay.
 - [YouTube playback and your account](youtube-playback.md): why songs play without your Google account, and what the bot check is.
@@ -21,7 +22,7 @@ Start with the [README](../README.md) for what Songless is and how to get it.
 - [Hub protocol](../hub/PROTOCOL.md): the wire format between the hub and the apps.
 - [Backup file](backup.md): the format both apps write and read, and the settings it carries.
 - [Playlist files](songless-file.md): what is in a `.songless` file.
-- [Siri and Shortcuts](siri.md): what Siri can do in a sideloaded app, and the index the Linux build needs for it.
+- [Siri's index](siri.md#the-index-metadataappintents): what the Linux build needs so that iOS finds the actions.
 - [First run](onboarding.md): the steps a new install shows.
 - [SECURITY.md](../SECURITY.md) and the [Code of Conduct](../CODE_OF_CONDUCT.md).
 

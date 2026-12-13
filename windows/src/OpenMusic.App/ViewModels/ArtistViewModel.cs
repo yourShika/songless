@@ -162,7 +162,7 @@ public sealed partial class ArtistViewModel : PageViewModel
     /// <summary>"12.3M monthly listeners", "1.2K followers" in the app's language.</summary>
     public static string StatText(ArtistStats.Stat stat)
     {
-        var n = Compact(stat.Count);
+        var n = new Counted(stat.Count, Compact(stat.Count));
         return stat.Kind switch
         {
             ArtistStats.StatKind.MonthlyListeners => Strings.F("{0} monthly listeners", n),
@@ -173,7 +173,7 @@ public sealed partial class ArtistViewModel : PageViewModel
 
     private static string Compact(int n)
     {
-        var culture = CultureInfo.CurrentUICulture;
+        var culture = CultureInfo.CurrentCulture;
         return n switch
         {
             >= 1_000_000_000 => (n / 1e9).ToString("0.#", culture) + "B",

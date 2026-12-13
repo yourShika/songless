@@ -219,6 +219,6 @@ public sealed class SyncPlayer : ISyncPlayer, ISyncGate
         Follower.LocalSeeked(position * 1000);
     }
 
-    void ISyncGate.QueueEnded() => Follower.LocalEnded();
+    void ISyncGate.QueueEnded(bool stops) => Follower.LocalEnded(stops);
     void ISyncGate.Stopped() => Follower.Leave();
 }

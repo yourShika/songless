@@ -127,7 +127,7 @@ this for links that open the app, scanned QR codes and pasted links alike.
 Typed by hand instead (address + code), a client facing a self-signed hub first reads the certificate's pin (connect,
 accept any certificate, compute the pin, send nothing), shows `Fingerprints.Short` of it ("4EA3 D723 457A F949") and asks
 the user to check it against the hub's console or the device that made the code, and only then sends the code with that
-pin enforced. mDNS results (section 12) may carry the pin as a hint; they are not authenticated.
+pin enforced. mDNS results (section 14) may carry the pin as a hint; they are not authenticated.
 
 ### `POST /v1/pair`
 
@@ -288,7 +288,7 @@ doesn't know them. Accept names you don't know. `songFile` in it says that the d
 
 | Type | `data` | Reply `ok` data | Errors |
 | --- | --- | --- | --- |
-| `hello` | `{ token, protocol: 1, device?: { kind?, model?, appVersion? } }` | `welcome` instead of `ok` | `unauthorized` (close 4401), `unsupportedProtocol` (close 4426) |
+| `hello` | `{ token, protocol: 1, device?: { kind?, model?, appVersion?, commands? } }` | `welcome` instead of `ok` | `unauthorized` (close 4401), `unsupportedProtocol` (close 4426) |
 | `ping` | none | `{ serverTime }` | |
 | `state.publish` | `{ state: PlaybackState }` | none | `badRequest` |
 | `state.clear` | none | none | |
@@ -298,6 +298,9 @@ doesn't know them. Accept names you don't know. `songFile` in it says that the d
 | `device.rename` | `{ deviceId, name }` | none | `notFound`, `badRequest` |
 | `device.remove` | `{ deviceId }` | none | `notFound` |
 | `pairing.create` | none | `{ code, expiresAt, uri?, fingerprint?, hubUrl? }` | |
+| `library.sync`, `library.put` | see 7a | | |
+| `party.open`, `party.update`, `party.act`, `party.result`, `party.close` | see 7b | | |
+| `sync.start`, `sync.join`, `sync.leave`, `sync.set`, `sync.queue`, `sync.report` | see 7c | | |
 | `song.ask`, `song.part` | see 7d | | |
 
 Send `command.send` and `transfer` **with** an `id`: their outcome arrives only as the reply, so without one a failure
@@ -316,6 +319,9 @@ rename or remove any device, and make pairing codes: all devices are equal.
 | `state.changed` | `{ deviceId, state: PlaybackState \| null }` | Another device published or cleared its state, or went offline while playing (then `isPlaying` is `false`). Not sent back to the publisher. |
 | `active.changed` | `{ deviceId: string \| null }` | The active device changed (section 9). Sent to everyone. |
 | `command` | `{ commandId, from, command: HubCommand, expiresAt }` | Another device wants this one to do something |
+| `library.changed` | see 7a | Another device put records that are newer |
+| `party.changed`, `party.search`, `party.ended` | see 7b | To the device that opened the party |
+| `sync.changed` | see 7c | The devices that play in sync, or what they play, changed. Sent to everyone |
 | `song.asked` | see 7d | Another device wants a part of a song that is downloaded here |
 | `revoked` | `{ reason }` | This device was removed; the connection closes with 4403 right after |
 
@@ -507,10 +513,11 @@ A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it st
 #### Smart playlists
 
 A `rule` record makes the Songless playlist with its id fill itself. The songs found are written into the playlist itself
-(section 7's `mix`), so an app that doesn't know the collection has a normal playlist with the songs last found.
+(section 7a's `mix`), so an app that doesn't know the collection has a normal playlist with the songs last found.
 
-- `kind` is one of `played`, `unheard`, `liked`, `artist`, `service`, `length` (seconds), `tempo` (BPM), `added`,
-  `downloaded`, `title`; `order` one of `mostPlayed`, `newest`, `longestUnheard`, `random`, `tempo`. What each finds is in
+- `kind` is one of `played`, `unheard`, `yearAgo` (played 365 days ago, at most `days` days before or after), `liked`,
+  `artist`, `service`, `length` (seconds), `tempo` (BPM), `added`, `downloaded`, `title`; `order` one of `mostPlayed`,
+  `newest`, `longestUnheard`, `random`, `tempo`. What each finds is in
   `Tests/SonglessLogicTests/Fixtures/smart-playlists.json`. `random` is the same on every device for a day: it is mixed by
   the day, the playlist's id and the song's id.
 - **Who writes**: the device whose listener opens the playlist or changes its rules, and nobody when the songs found are
@@ -522,8 +529,8 @@ A `rule` record makes the Songless playlist with its id fill itself. The songs f
   - a device that found nothing, in a playlist another device filled;
   - any device while the liked songs aren't known in full: a list that wasn't read to its end yet, or a service that was
     signed out and whose list was read in the last 30 days. Rules about other things choose from the liked songs too; only
-    when every song has to have been played or downloaded don't they matter. With no service signed in, nobody writes a
-    playlist with a `liked` rule;
+    when every song has to have been played (`played`, `yearAgo`) or downloaded don't they matter. With no service signed
+    in, nobody writes a playlist with a `liked` rule;
   - another device than the one that filled it last, when the rules ask for what only each device knows: its downloads
     (`downloaded`), the day it first saw a song (`added`, `newest`) and the tempos it measured (`tempo`), or when it has no
     liked songs to choose from. It may once `filled` is more than 14 days old.
@@ -657,7 +664,9 @@ A cue for the place where the song was cued before is a cue all the same (back t
 song isn't there any more.
 
 At the end of a song, every device sends `sync.set` with the next `index` and `baseRev`; the first one counts, the others
-get `syncStale` and follow the next `sync.changed`. When nobody reports anything the hub itself goes on 8 s after the
+get `syncStale` and follow the next `sync.changed`. A device whose sleep timer stops there sends it with `isPlaying: false`
+and without `baseRev`, so it counts also after another device went on; a device whose song was nearly over when the next one
+came pauses everybody the same way. When nobody reports anything the hub itself goes on 8 s after the
 song's length. A song nobody can play is skipped.
 
 **The clocks.** `ping`s give the offset: `serverTime − (sent + received) / 2` on a clock of the device's own that never
@@ -833,12 +842,12 @@ the truth.
 | `notAuthenticated` | before hello | |
 | `unauthorized` | hello, admin | Unknown token / not allowed |
 | `unknownType` | any | The hub doesn't know this message type (the connection stays open) |
-| `notFound` | commands, transfer, devices | No such device |
-| `targetOffline` | commands, transfer | |
-| `targetIsSelf` | commands, transfer | |
+| `notFound` | commands, transfer, devices, `song.ask` | No such device |
+| `targetOffline` | commands, transfer, `song.ask` | |
+| `targetIsSelf` | commands, transfer, `song.ask` | |
 | `nothingPlaying` | transfer | The source has no track |
-| `commandFailed` | commands, transfer | The target said no; `reason` is its reason |
-| `timeout` | commands, transfer | The target didn't answer in 20 s |
+| `commandFailed` | commands, transfer, `song.ask` | The target said no; `reason` is its reason |
+| `timeout` | commands, transfer, `song.ask` | The target didn't answer in 20 s |
 | `rateLimited` | pairing, flood | `retryAfterMs` says when to try again |
 | `invalidCode` | pairing | Wrong, used or expired code |
 | `tooManyDevices` | pairing | |

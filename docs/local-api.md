@@ -8,7 +8,9 @@ OBS, a hotkey tool, your own scripts. It is off until you switch it on in **Sett
   only look; the overlay uses it. Both are in Settings, and **New Keys…** makes the old ones worthless at once.
 - Web pages can't use it, even with a key: a request with another site's `Origin`, or for another host name than
   `127.0.0.1:<port>` or `localhost:<port>`, is refused, and no answer may be read by another site.
-- During a Private Session the view key and the text files get no song. The control key still does, with `"private": true`.
+- During a Private Session the view key and the text files get no song, also when only a device this PC plays in sync with
+  is in one. The control key still gets it; its `"private"` is this PC's own Private Session, the one the `private` command
+  switches.
 - It is about the music on this PC. Playback on another device of your hub isn't shown or controlled here.
 
 A link with the control key lets anyone on this PC control Songless, so keep it out of your stream and your screenshots.

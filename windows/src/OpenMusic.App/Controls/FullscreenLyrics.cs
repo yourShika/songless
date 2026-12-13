@@ -71,6 +71,7 @@ internal sealed partial class FullscreenLyrics : Grid
         var scrim = new Border { Opacity = 0, IsHitTestVisible = false, Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0, 0, 0)) };
         var markText = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)) };
         var markContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        markContent.Children.Add(new FontIcon { Glyph = "\uE714", FontSize = 12, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)) });
         markContent.Children.Add(markText);
         markContent.Children.Add(new FontIcon { Glyph = "\uE70D", FontSize = 9, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF)) });
         var mark = new Button { Padding = new Thickness(10, 4, 10, 4), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0, 0, 0)), Visibility = Visibility.Collapsed, Content = markContent };

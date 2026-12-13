@@ -57,6 +57,8 @@ public final class SyncFollower {
     private var loadedKey: String?
     /// Where the song stands, silent. nil: somewhere else by now, it has to be cued anew.
     private var cuedAt: Double?
+    /// The player waits there for the group's moment, and shows that.
+    private var cuedToPlay = false
     private var ready = false
     private var failure: String?
     private var started = false
@@ -175,9 +177,10 @@ public final class SyncFollower {
             let key = Self.key(queue[latest.index])
             if loadedKey == key, failure == nil {
                 if latest.queueRev != appliedQueue { player.setQueue(queue, index: latest.index, repeat: latest.repeat) }
-                if cuedAt != position { cue(position, plays: plays) } else if ready { report() }
+                // Also when the group paused while it got ready: the player doesn't wait for anything any more.
+                if cuedAt != position || (cuedToPlay && !plays) { cue(position, plays: plays) } else if ready { report() }
             } else {
-                take(key, position)
+                take(key, position, plays: plays)
                 player.load(queue, index: latest.index, positionMs: position, plays: plays, repeat: latest.repeat)
             }
         } else {
@@ -192,16 +195,18 @@ public final class SyncFollower {
     }
 
     /// Another song is on its way into the player.
-    private func take(_ key: String, _ position: Double) {
+    private func take(_ key: String, _ position: Double, plays: Bool) {
         loadedKey = key
         ready = false
         failure = nil
         cuedAt = position
+        cuedToPlay = plays
     }
 
     private func cue(_ position: Double, plays: Bool) {
         ready = false
         cuedAt = position
+        cuedToPlay = plays
         player.cue(positionMs: position, plays: plays)
     }
 
@@ -235,6 +240,7 @@ public final class SyncFollower {
         let left = due(liveAt ?? Double(at)) - hubNow
         if left >= -Self.lateMs, let cuedAt {
             started = true
+            cuedToPlay = true
             player.start(positionMs: cuedAt, inMs: max(0, left))
             // It moves on from there: the same place again is another cue.
             self.cuedAt = nil
@@ -302,16 +308,17 @@ public final class SyncFollower {
 
     /// The player went to another song (or to the start of this one) by itself or by the listener's hand, and loads it
     /// silently: the others follow. Afterwards as with `SyncPlaying.load`. `atEnd`: because the last one ended; every
-    /// device comes to that, the first one counts.
+    /// device comes to that, the first one counts. Except when the sleep timer stops there (`plays` false): that counts
+    /// also after another device went on to this very song.
     public func localStarted(_ songs: [HubTrack], index: Int, positionMs: Double, plays: Bool, repeat: String, atEnd: Bool) {
         guard isActive, songs.indices.contains(index) else { return }
         stopBending()
         let changed = !Self.sameSongs(songs, queue)
         let position = positionMs.rounded()
-        take(Self.key(songs[index]), position)
+        take(Self.key(songs[index]), position, plays: plays)
         started = false
         liveAt = nil
-        ask(HubSyncSet(baseRev: atEnd ? rev : nil, queue: changed ? songs : nil, index: index, positionMs: Int64(position), isPlaying: plays, repeat: `repeat`))
+        ask(HubSyncSet(baseRev: atEnd && plays ? rev : nil, queue: changed ? songs : nil, index: index, positionMs: Int64(position), isPlaying: plays, repeat: `repeat`))
         if changed { queue = songs }
     }
 
@@ -320,12 +327,13 @@ public final class SyncFollower {
         link.set(data)
     }
 
-    /// The queue is over, and nothing follows: everybody stops, at its start again.
-    public func localEnded() {
+    /// The queue is over, and nothing follows: everybody stops, at its start again. `sleeps`: the sleep timer stops there,
+    /// also when another device went on meanwhile.
+    public func localEnded(sleeps: Bool = false) {
         guard isActive, !queue.isEmpty else { return }
         started = false
         cuedAt = nil
-        ask(HubSyncSet(baseRev: rev, index: 0, positionMs: 0, isPlaying: false))
+        ask(HubSyncSet(baseRev: sleeps ? nil : rev, index: 0, positionMs: 0, isPlaying: false))
     }
 
     /// Paused on this device: everybody pauses where the group is.
@@ -344,7 +352,7 @@ public final class SyncFollower {
         if room.phase == HubSyncPhase.paused { return ask(HubSyncSet(isPlaying: true)) }
         if failure != nil || loadedKey == nil {
             guard queue.indices.contains(room.index) else { return }
-            take(Self.key(queue[room.index]), Double(room.positionMs))
+            take(Self.key(queue[room.index]), Double(room.positionMs), plays: true)
             player.load(queue, index: room.index, positionMs: Double(room.positionMs), plays: true, repeat: room.repeat)
             return
         }

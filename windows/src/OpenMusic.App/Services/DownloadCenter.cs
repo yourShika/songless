@@ -87,21 +87,25 @@ public sealed partial class DownloadCenter
         services.Player.PlaysOffline = track => center.LocalStream(track) is not null;
         center.OnlineChanged += services.Player.ConnectionChanged;
         // Download Liked Songs and Keep Downloaded once the services restored their sign-ins; songs added to a kept
-        // Songless playlist (here or on another device) download too.
-        services.Mixes.Changed += () =>
-        {
-            if (center.Kept.Any(k => k.Kind == "mix")) services.Dispatcher.TryEnqueue(() => center.SyncKept(force: true));
-        };
+        // Songless playlist (here or on another device) download too. What the services have is looked at again when
+        // nothing holds it back any more, and when Songless comes to the front.
+        services.Mixes.Changed += () => services.Dispatcher.TryEnqueue(center.MixesChanged);
+        services.Smart.Changed += () => services.Dispatcher.TryEnqueue(center.MixesChanged);
+        OwnAccord.Connected += () => center.SyncKept();
+        OwnAccord.Resumed += center.MeasureLoudness;
         // Held in a field: nothing else keeps a timer from being collected before it ticks.
         var later = _atStart = services.Dispatcher.CreateTimer();
         later.IsRepeating = false;
         later.Interval = TimeSpan.FromSeconds(8);
         later.Tick += (_, _) =>
         {
+            center._started = true;
             center.Pump(); // the songs still waiting when the app was closed
             center.SyncLiked();
+            center.SyncKeptMixes();
             center.SyncKept(force: true);
             center.Smart.Start();
+            center.MeasureLoudness();
         };
         later.Start();
         // A song whose own service can't play it now (Spotify offline or without Connect) plays its saved copy. Not a song
@@ -312,8 +316,7 @@ public sealed partial class DownloadCenter
                 File.Delete(Path.Combine(Store.Folder, file));
                 return;
             }
-            if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
-            Store.Save(new DownloadedSong
+            Saved(job, new DownloadedSong
             {
                 Track = track,
                 Source = source,
@@ -323,7 +326,6 @@ public sealed partial class DownloadCenter
                 Duration = stream.Duration ?? source?.Duration ?? track.Duration,
                 LoudnessDb = stream.LoudnessDb,
             });
-            _damaged.TryRemove(job.Id, out _);
             Log.Info($"downloads: saved a {track.Provider.RawValue()} song, {bytes / 1024} KB{(source is null ? "" : $" from its {source.Provider.DisplayName()} copy")}");
             _queue.Complete(job.Id);
             // The Canvas clip goes with it (in the background: the next song needn't wait), when the song was downloaded
@@ -337,9 +339,9 @@ public sealed partial class DownloadCenter
         }
         catch (Exception e)
         {
-            var message = e is ProviderException pe ? pe.Detail is { Length: > 0 } d ? $"{pe.Message} {d}" : pe.Message : e.Message;
+            var message = e.Message;
             var smart = _queue.IsSmart(job.Id);
-            switch (_queue.Fail(job.Id, message, DownloadQueue.IsNetworkFailure(e) || LostConnection(e), DownloadQueue.IsAboutSong(e)))
+            switch (_queue.Fail(job.Id, Why(e, track), DownloadQueue.IsNetworkFailure(e) || LostConnection(e), DownloadQueue.IsAboutSong(e)))
             {
                 case DownloadQueue.Outcome.Paused:
                     Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for 30 min");
@@ -363,6 +365,34 @@ public sealed partial class DownloadCenter
         {
             _active.Remove(job.Id);
         }
+        Ended(job);
+    }
+
+    /// <summary>What the list of downloads says about a song that couldn't be saved, in the app's language.</summary>
+    private static string Why(Exception e, Track track) => e switch
+    {
+        // Its reason alone: "can't play this song" isn't what went wrong here.
+        ProviderException { Kind: ProviderErrorKind.Unplayable, Detail: { Length: > 0 } reason } => reason,
+        ProviderException { Kind: ProviderErrorKind.NotFound } => Strings.T("Not found."),
+        ProviderException { Kind: ProviderErrorKind.NotSignedIn } => Strings.T("Sign in to use this."),
+        ProviderException { Kind: ProviderErrorKind.Server } server => Strings.F("Server error {0}: {1}", server.StatusCode, server.Detail),
+        ProviderException { Kind: ProviderErrorKind.Decoding } unread => Strings.F("Unexpected response: {0}", unread.Detail),
+        _ => OpenMusic.App.ViewModels.PageViewModel.Friendly(e, track.Provider),
+    };
+
+    /// <summary>The song's file is there, from its service or another device. One of Smart Downloads is known as theirs first:
+    /// it counts for their limit and goes when others need the space.</summary>
+    private void Saved(DownloadQueue.Job job, DownloadedSong song)
+    {
+        if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
+        Store.Save(song);
+        _damaged.TryRemove(job.Id, out _);
+        if (LacksLoudness(song)) MeasureLoudness();
+    }
+
+    /// <summary>A download is through, whatever became of it: on with the next one.</summary>
+    private void Ended(DownloadQueue.Job job)
+    {
         SaveQueue();
         Pump();
         Raise();

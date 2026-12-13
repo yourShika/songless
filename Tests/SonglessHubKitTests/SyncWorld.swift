@@ -295,6 +295,8 @@ final class SyncDevice: SyncPlaying, SyncLinking {
     /// Its speaker's delay: what it plays is heard that much later.
     let speaker: Double
     var cannotPlay: Set<String> = []
+    /// Its sleep timer stops at the end of the song (PlayerController: `trackFinished`, `sleepsBefore`).
+    var sleeps = false
     private(set) var log: [String] = []
     private(set) var queue: [HubTrack] = []
     private(set) var index = 0
@@ -395,7 +397,15 @@ final class SyncDevice: SyncPlaying, SyncLinking {
     func load(_ queue: [HubTrack], index: Int, positionMs: Double, plays: Bool, repeat: String) {
         log.append("load \(queue[index].id)")
         mode = `repeat`
+        let stops = sleepsBefore(positionMs)
         take(queue, index, positionMs)
+        if stops, plays { follower.localPaused() }
+    }
+
+    private func sleepsBefore(_ place: Double) -> Bool {
+        guard sleeps, runs, place < 3_500, position >= length - 3_500 else { return false }
+        sleeps = false
+        return true
     }
 
     private func take(_ songs: [HubTrack], _ at: Int, _ position: Double) {
@@ -418,6 +428,8 @@ final class SyncDevice: SyncPlaying, SyncLinking {
     }
 
     func cue(positionMs: Double, plays: Bool) {
+        let stops = sleepsBefore(positionMs)
+        defer { if stops, plays { follower.localPaused() } }
         runs = false
         place = positionMs
         token += 1
@@ -457,7 +469,10 @@ final class SyncDevice: SyncPlaying, SyncLinking {
 
     private func finished() {
         runs = false
-        if mode == "one" {
+        if sleeps {
+            sleeps = false
+            if index + 1 < queue.count { pick(index + 1, atEnd: true, plays: false) } else { follower.localEnded(sleeps: true) }
+        } else if mode == "one" {
             pick(index, atEnd: true)
         } else if index + 1 < queue.count {
             pick(index + 1, atEnd: true)
@@ -470,9 +485,9 @@ final class SyncDevice: SyncPlaying, SyncLinking {
 
     // The listener
 
-    func pick(_ index: Int, atEnd: Bool = false) {
+    func pick(_ index: Int, atEnd: Bool = false, plays: Bool = true) {
         take(queue, index, 0)
-        follower.localStarted(queue, index: index, positionMs: 0, plays: true, repeat: mode, atEnd: atEnd)
+        follower.localStarted(queue, index: index, positionMs: 0, plays: plays, repeat: mode, atEnd: atEnd)
     }
 
     /// To another place of the song: silent until everybody is there.

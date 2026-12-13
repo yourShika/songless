@@ -80,7 +80,8 @@ public sealed partial class SyncPage : Page
 
         _live.Children.Add(PageParts.Section(T("Devices")));
         var devices = Hub.Devices.OrderByDescending(d => d.Id == Hub.DeviceId).ThenByDescending(d => Sync.Member(d.Id) is not null).ThenByDescending(d => d.Online).ToList();
-        foreach (var device in devices) _live.Children.Add(Row(device));
+        var removable = devices.Any(d => d.Id != Hub.DeviceId && Sync.Member(d.Id) is not null && Hub.Runs(d, H.CommandKinds.SyncLeave));
+        foreach (var device in devices) _live.Children.Add(Row(device, removable));
         if (devices.Count < 2) _live.Children.Add(PageParts.Secondary(T("No other device is paired with your hub yet.")));
         if (!string.IsNullOrEmpty(focus))
             foreach (var button in Buttons(_live))
@@ -90,7 +91,8 @@ public sealed partial class SyncPage : Page
     private static IEnumerable<Button> Buttons(Panel panel) =>
         panel.Children.OfType<Button>().Concat(panel.Children.OfType<Panel>().SelectMany(Buttons));
 
-    private static Grid Row(H.DeviceView device)
+    /// <param name="removable">One of the rows has Remove: the others leave its room, so the marks stand under each other.</param>
+    private static Grid Row(H.DeviceView device, bool removable)
     {
         var own = device.Id == Hub.DeviceId;
         var member = Sync.Member(device.Id);
@@ -104,9 +106,15 @@ public sealed partial class SyncPage : Page
         if (glyph is not null)
         {
             // Who plays along is seen at a glance, not only read.
-            var mark = new FontIcon { Glyph = glyph, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Foreground = PageBrush(member!.Status) };
+            var mark = new FontIcon { Glyph = glyph, FontSize = 16, VerticalAlignment = VerticalAlignment.Center }.Colored(MarkBrush(member!.Status));
             AutomationProperties.SetAccessibilityView(mark, AccessibilityView.Raw);
             right.Children.Add(mark);
+            if (action is null && removable)
+            {
+                var room = new Button { Content = T("Remove"), Opacity = 0, IsEnabled = false, IsTabStop = false, IsHitTestVisible = false };
+                AutomationProperties.SetAccessibilityView(room, AccessibilityView.Raw);
+                right.Children.Add(room);
+            }
         }
         if (action is not null) right.Children.Add(action);
         var grid = SettingsPage.Card(DevicesView.Glyph(device.Kind), name, status, right);
@@ -114,8 +122,8 @@ public sealed partial class SyncPage : Page
         return grid;
     }
 
-    private static Microsoft.UI.Xaml.Media.Brush PageBrush(string status) => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
-        status == H.SyncMemberStatus.Ready ? "SystemFillColorSuccessBrush" : status == H.SyncMemberStatus.Cannot ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush"];
+    private static string MarkBrush(string status) =>
+        status == H.SyncMemberStatus.Ready ? "SystemFillColorSuccessBrush" : status == H.SyncMemberStatus.Cannot ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush";
 
     /// <summary>What a device does in the group, in words.</summary>
     private static (string? Glyph, string Text) Status(H.DeviceView device, H.SyncMember? member) => member switch
@@ -160,14 +168,17 @@ public sealed partial class SyncPage : Page
         };
         AutomationProperties.SetName(slider, T("Delay of This PC"));
         AutomationProperties.SetAutomationId(slider, "SyncDelay");
+        var reset = Button(T("Reset"), "SyncDelayReset", () => slider.Value = 0, Sync.DelayMs != 0);
         slider.ValueChanged += (_, e) =>
         {
             Sync.DelayMs = (int)Math.Round(e.NewValue);
             shown.Text = Text(Sync.DelayMs);
             AutomationProperties.SetHelpText(slider, shown.Text);
+            // The focus would be lost with the button.
+            if (Sync.DelayMs == 0 && reset.FocusState != FocusState.Unfocused) slider.Focus(FocusState.Programmatic);
+            reset.IsEnabled = Sync.DelayMs != 0;
         };
-        var reset = Button(T("Reset"), "SyncDelayReset", () => slider.Value = 0);
-        var line = new Grid { ColumnSpacing = 12 };
+        var line = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 8, 0, 0) };
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

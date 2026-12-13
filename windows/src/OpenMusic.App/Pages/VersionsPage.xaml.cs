@@ -103,7 +103,7 @@ public sealed partial class VersionsPage : Page, IRefreshable
         var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(Title(Strings.T("Other Versions")));
         titles.Children.Add(Secondary(song.ArtistLine.Length == 0 ? song.DisplayTitle : $"{song.DisplayTitle} – {song.ArtistLine}"));
-        if (mixId is { } id && App.Services.Mixes.Get(id) is { } mix)
+        if (MediaMenus.ReplacesIn(mixId) is { } mix)
             titles.Children.Add(Secondary(Strings.F("A version's menu can put it in this song's place in “{0}”.", mix.Title)));
         Grid.SetColumn(titles, 1);
         _header.Children.Add(titles);
@@ -146,7 +146,7 @@ public sealed partial class VersionsPage : Page, IRefreshable
             {
                 Embedded = true,
                 Context = _context,
-                ReplaceRow = _request.Mix is { } id && App.Services.Mixes.Get(id) is { } mix ? (Strings.F("Replace in “{0}”", mix.Title), row => MediaMenus.ReplaceInMix(song, row.Track, id)) : null,
+                ReplaceRow = MediaMenus.ReplacesIn(_request.Mix) is { } mix ? (Strings.F("Replace in “{0}”", mix.Title), row => MediaMenus.ReplaceInMix(song, row.Track, mix.Id)) : null,
             };
             AutomationProperties.SetAutomationId(list, "Versions" + section.Group);
             list.Rows = new ObservableCollection<TrackRow>(section.Tracks.Select((t, i) => new TrackRow(t, i) { ShowArtist = true, Service = t.Provider }));

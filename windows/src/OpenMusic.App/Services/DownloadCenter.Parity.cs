@@ -53,7 +53,8 @@ public sealed partial class DownloadCenter
         _queue.NetworkIsBack();
         Pump();
         SyncLiked();
-        SyncKept(force: true);
+        // The playlists on the services follow once the connection is known not to be metered (OwnAccord.Connected).
+        SyncKeptMixes();
     }
 
     private static bool Connected()
@@ -148,14 +149,36 @@ public sealed partial class DownloadCenter
             Values.KeptCollections.Add(collection);
             _services.Settings.Save();
         }
+        // A smart playlist has other songs every day: Smart Downloads save them bit by bit, and older ones make room.
+        if (IsSmartPlaylist(collection))
+        {
+            Smart.KeptChanged();
+            ShellPage.Current?.ShowNotice(Strings.T("Its songs are saved as smart downloads: one every few minutes, up to their limit."), InfoBarSeverity.Informational);
+            Raise();
+            return;
+        }
         Download(tracks, collection.Title);
     }
+
+    /// <summary>Whether Keep Downloaded is on offer: not for a smart playlist that asks what is downloaded, which would feed
+    /// itself.</summary>
+    public bool CanStayDownloaded(KeptCollection collection) => RulesOf(collection) is not { AsksForDownloads: true };
+
+    /// <summary>Kept downloaded by <see cref="SmartDownloader"/>, not all at once and for good.</summary>
+    public bool IsSmartPlaylist(KeptCollection collection) => RulesOf(collection) is not null;
+
+    private SmartRules? RulesOf(KeptCollection collection) =>
+        collection.Kind == "mix" && Guid.TryParse(collection.ProviderID, out var id) ? _services.Smart.Get(id) : null;
+
+    /// <summary>The smart playlists that are kept downloaded.</summary>
+    internal IEnumerable<KeptCollection> KeptSmart => Values.KeptCollections.Where(k => RulesOf(k) is { AsksForDownloads: false });
 
     /// <summary>Keep Downloaded off: new songs aren't fetched any more; what is saved stays.</summary>
     public void StopKeeping(KeptCollection collection)
     {
         if (Values.KeptCollections.RemoveAll(k => k.Id == collection.Id) == 0) return;
         _services.Settings.Save();
+        Smart.KeptChanged();
         Raise();
     }
 
@@ -168,27 +191,101 @@ public sealed partial class DownloadCenter
         Values.KeptCollections.AddRange(added);
         _services.Settings.Save();
         Raise();
+        SyncKeptMixes();
         SyncKept(force: true);
     }
 
-    /// <summary>Loads every kept collection again and queues its new songs. <paramref name="force"/>: also within ten
-    /// minutes of the last time.</summary>
+    /// <summary>A Songless playlist changed: the kept ones are looked at a moment later, once for all changes until then. No
+    /// service is asked.</summary>
+    private void MixesChanged()
+    {
+        if (!Values.KeptCollections.Any(k => k.Kind == "mix")) return;
+        if (_mixesSoon is null)
+        {
+            _mixesSoon = _services.Dispatcher.CreateTimer();
+            _mixesSoon.IsRepeating = false;
+            _mixesSoon.Interval = TimeSpan.FromSeconds(3);
+            _mixesSoon.Tick += (_, _) => SyncKeptMixes();
+        }
+        if (!_mixesSoon.IsRunning) _mixesSoon.Start();
+    }
+
+    /// <summary>Queues the new songs of the kept Songless playlists. Smart ones are <see cref="Smart"/>'s.</summary>
+    private void SyncKeptMixes()
+    {
+        Smart.KeptChanged();
+        if (!IsOnline) return;
+        foreach (var collection in Values.KeptCollections.Where(k => k.Kind == "mix" && !IsSmartPlaylist(k)).ToList())
+            if (Guid.TryParse(collection.ProviderID, out var id) && _services.Mixes.Get(id) is { } mix) Queue(collection, mix.Tracks);
+    }
+
+    private void Queue(KeptCollection collection, IReadOnlyList<Track> tracks)
+    {
+        var added = Download(tracks, auto: true);
+        if (added > 0) Log.Info($"downloads: kept {collection.Kind}: {added} new songs");
+    }
+
+    /// <summary>Songless came to the front: what the services have is looked at again, an hour after the last time at the
+    /// earliest (a PC's windows come and go all day, and a long playlist is many requests).</summary>
+    public void CameToFront()
+    {
+        if (_keptSyncedAt is not { } last || DateTime.UtcNow - last >= TimeSpan.FromHours(1)) SyncKept();
+    }
+
+    /// <summary>Loads every collection kept from a service again and queues its new songs. <paramref name="force"/>: also
+    /// within ten minutes of the last time. What the connection or a game (<see cref="OwnAccord.MayLoadKept"/>) holds back
+    /// or a bot check leaves out is asked for later.</summary>
     public async void SyncKept(bool force = false)
     {
-        if (Values.KeptCollections.Count == 0 || !IsOnline) return;
-        if (!force && _keptSyncedAt is { } last && DateTime.UtcNow - last < TimeSpan.FromMinutes(10)) return;
+        if (!_started) return; // the services' sign-ins aren't back yet: Start's timer does it
+        var collections = Values.KeptCollections.Where(k => k.Kind != "mix").ToList();
+        if (collections.Count == 0) return;
+        if (force) _keptSyncedAt = null;
+        if (_keptSyncedAt is { } last && DateTime.UtcNow - last < TimeSpan.FromMinutes(10)) return;
+        if (!OwnAccord.MayLoadKept(_resumeKept ??= () => SyncKept())) return;
         _keptSyncedAt = DateTime.UtcNow;
         _keptSync?.Cancel();
+        _botCheckOver?.Stop();
         var cts = _keptSync = new CancellationTokenSource();
-        foreach (var collection in Values.KeptCollections.ToList())
+        var leftOut = false;
+        foreach (var collection in collections)
         {
-            if (cts.IsCancellationRequested) return;
+            if (collection.Service == ProviderId.YouTubeMusic && YouTubeBotCheck.IsPaused)
+            {
+                leftOut = true;
+                continue;
+            }
+            if (!OwnAccord.MayLoadKept(_resumeKept))
+            {
+                _keptSyncedAt = null;
+                return;
+            }
             var tracks = await KeptTracksAsync(collection, cts.Token);
-            if (tracks is null || cts.IsCancellationRequested || !IsKept(collection)) continue;
-            var added = Download(tracks, auto: true);
-            if (added > 0) Log.Info($"downloads: kept {collection.Kind}: {added} new songs");
+            if (cts.IsCancellationRequested) return;
+            if (tracks is not null && IsKept(collection)) Queue(collection, tracks);
         }
+        if (leftOut) AfterBotCheck();
     }
+
+    /// <summary>The playlists of YouTube Music that were left out are asked for when its pause is over, and nobody else's
+    /// again and again until then.</summary>
+    private void AfterBotCheck()
+    {
+        if (_botCheckOver is null)
+        {
+            _botCheckOver = _services.Dispatcher.CreateTimer();
+            _botCheckOver.IsRepeating = false;
+            _botCheckOver.Tick += (_, _) => SyncKept(force: true);
+        }
+        _botCheckOver.Stop();
+        _botCheckOver.Interval = (YouTubeBotCheck.PausedUntil is { } until && until > DateTimeOffset.UtcNow ? until - DateTimeOffset.UtcNow : TimeSpan.Zero) + TimeSpan.FromMinutes(1);
+        _botCheckOver.Start();
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _mixesSoon, _botCheckOver;
+    private Action? _resumeKept;
+    /// <summary>The first look after the start was (<see cref="Start"/>).</summary>
+    private bool _started;
 
     /// <summary>Every song of a kept collection as it is now (playlists loaded fresh, past the page cache).</summary>
     internal async Task<IReadOnlyList<Track>?> KeptTracksAsync(KeptCollection collection, CancellationToken ct)
@@ -204,8 +301,7 @@ public sealed partial class DownloadCenter
             var pager = new PlaylistPager(detail);
             if (!await pager.LoadRestAsync((token, c) => provider.UncachedPlaylistTracksAsync(token, c), maxPages: 40, ct: ct) && pager.Error is { } error)
             {
-                // The songs loaded so far download; the rest is asked for at the next sync, without its ten minutes' wait.
-                _keptSyncedAt = null;
+                // The songs loaded so far download; the rest is asked for at the next sync.
                 Log.Info($"downloads: kept playlist: {pager.Tracks.Count} of {pager.EntryTotal} songs loaded: {Log.Redact(error)}");
             }
             return pager.Tracks;

@@ -230,6 +230,7 @@ struct HomeTab: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
         NavigationStack(path: model.path(.home)) {
             Loader(key: "home", placeholder: { AnyView(HomeWaiting()) }, failed: { message, retry in
                 AnyView(HomeWithout { LoadFailedView(message: message, retry: retry) })
@@ -257,6 +258,8 @@ struct HomeTab: View {
             }
             .openMusicDestinations()
         }
+        // Not on the tile: that one is another while Home loads.
+        .fullScreenCover(item: $model.homeRecap) { RecapScreen(span: $0).sheetToasts() }
     }
 }
 

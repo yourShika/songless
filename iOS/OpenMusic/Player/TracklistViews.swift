@@ -43,7 +43,7 @@ struct TracklistRow: View {
             .buttonStyle(PressScale())
             .background(.white.opacity(0.1), in: .rect(cornerRadius: 14, style: .continuous))
             .animation(.easeInOut(duration: 0.3), value: index)
-            .sheet(isPresented: $open) { TracklistSheet().sheetToasts() }
+            .sheet(isPresented: $open) { TracklistSheet().asksForPlaylistName().sheetToasts() }
         }
     }
 
@@ -152,7 +152,7 @@ struct TracklistSheet: View {
     }
 }
 
-/// One song of the set on the services: to add to a playlist, or to play after the set. Searched only when opened.
+/// One song of the set on the services: to add to a playlist, to like, or to play after the set. Searched only when opened.
 private struct TracklistSongPage: View {
     let entry: TracklistEntry
     @Environment(AppModel.self) private var model
@@ -207,6 +207,10 @@ private struct TracklistSongPage: View {
             Menu {
                 AddToMixMenu(item: .track(track))
                 Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(.track(track)) }
+                if model.canLike(track) {
+                    let liked = model.isLiked(track)
+                    Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") { model.toggleLike(track) }
+                }
             } label: {
                 Image(systemName: "plus.circle").font(.title3).frame(width: 44, height: 44).contentShape(.rect)
             }

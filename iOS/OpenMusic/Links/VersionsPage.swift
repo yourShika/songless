@@ -23,7 +23,8 @@ struct VersionsPage: View {
     private var sections: [SongVersions.Section] { SongVersions.sections(services.map { hits[$0.id] ?? [] }, for: song) }
 
     private var replace: ReplaceSong? {
-        guard let mixID, let mix = model.mixes.mix(mixID) else { return nil }
+        // A smart playlist finds its songs itself.
+        guard let mixID, model.lists.takesSongs(mixID), let mix = model.mixes.mix(mixID) else { return nil }
         return ReplaceSong(playlist: mix.title) { model.replace(song, with: $0, inMix: mixID) }
     }
 
@@ -163,7 +164,7 @@ struct VersionsMenuItems: View {
             Button("Replace in “\(replaceSong.playlist)”", systemImage: "arrow.2.squarepath") { replaceSong.run(track) }
         }
         Button("Other Versions", systemImage: "rectangle.stack") {
-            let mix: UUID? = if case .mix(let id) = openPlaylist { id } else { nil }
+            let mix: UUID? = if case .mix(let id) = openPlaylist, model.lists.takesSongs(id) { id } else { nil }
             model.open(.versions(track, mix: mix))
         }
     }
@@ -172,7 +173,7 @@ struct VersionsMenuItems: View {
 extension AppModel {
     /// Puts `version` where `song` is in a Songless playlist, with Undo.
     func replace(_ song: Track, with version: Track, inMix id: UUID) {
-        guard let mix = mixes.mix(id) else { return }
+        guard lists.takesSongs(id), let mix = mixes.mix(id) else { return }
         guard let index = mix.tracks.firstIndex(where: { $0.id == song.id }) else {
             return show(Toast(text: String(localized: "“\(song.displayTitle)” is no longer in \(mix.title)", bundle: .app), symbol: "music.note.list"))
         }

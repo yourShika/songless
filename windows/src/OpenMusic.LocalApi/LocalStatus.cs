@@ -51,8 +51,11 @@ public sealed record LocalStatus
     /// <summary>"playing", "loading", "paused" or "stopped" (nothing loaded).</summary>
     public string State { get; init; } = "stopped";
     public bool Playing => State == "playing";
-    /// <summary>A Private Session: who may only look gets no song.</summary>
+    /// <summary>A Private Session on this PC (the <c>private</c> command switches it): who may only look gets no song.</summary>
     public bool Private { get; init; }
+    /// <summary>A device this PC plays in sync with is in a Private Session: who may only look gets no song either, and sees
+    /// <see cref="Private"/>.</summary>
+    [JsonIgnore] public bool PrivateElsewhere { get; init; }
     public LocalTrack? Track { get; init; }
     public double Position { get; init; }
     public double? Duration { get; init; }
@@ -76,12 +79,15 @@ public sealed record LocalStatus
     /// <summary>The next songs, five at most.</summary>
     public IReadOnlyList<LocalTrack> Next { get; init; } = [];
 
+    /// <summary>Whether someone with <paramref name="access"/> may not see what plays.</summary>
+    public bool HidesSongFrom(LocalAccess access) => (Private || PrivateElsewhere) && access != LocalAccess.Control;
+
     /// <summary>The status at <paramref name="now"/> for someone with <paramref name="access"/>.</summary>
     public LocalStatus For(LocalAccess access, DateTimeOffset now)
     {
         var ms = now.ToUnixTimeMilliseconds();
-        if (Private && access != LocalAccess.Control)
-            return this with { State = "stopped", Track = null, Next = [], Position = 0, Duration = null, Liked = null, Color = null, At = ms };
+        if (HidesSongFrom(access))
+            return this with { Private = true, State = "stopped", Track = null, Next = [], Position = 0, Duration = null, Liked = null, Color = null, At = ms };
         if (!Playing) return this with { At = ms };
         var position = Position + Math.Max(0, ms - At) / 1000.0 * Rate;
         if (Duration is { } length) position = Math.Min(position, length);

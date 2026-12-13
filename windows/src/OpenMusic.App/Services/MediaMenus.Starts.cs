@@ -11,10 +11,7 @@ public static partial class MediaMenus
     private static async Task StartAsync(bool shuffled, Func<Action<IReadOnlyList<Track>, PlaybackContext>, Task> load)
     {
         var start = S.Player.BeginStart();
-        var hint = DispatcherTimerLite.After(TimeSpan.FromSeconds(0.5), () =>
-        {
-            if (S.Player.IsLatestStart(start)) Shell.ShowNotice(T("Loading the songs…"), InfoBarSeverity.Informational);
-        });
+        var hint = LoadingHint(start);
         try
         {
             await load((tracks, context) =>
@@ -26,6 +23,20 @@ public static partial class MediaMenus
         {
             hint.Cancel();
         }
+    }
+
+    /// <summary>"Loading the songs…" after half a second, while <paramref name="start"/> is still the newest choice.</summary>
+    internal static DispatcherTimerLite LoadingHint(int start) => DispatcherTimerLite.After(TimeSpan.FromSeconds(0.5), () =>
+    {
+        if (S.Player.IsLatestStart(start)) Shell.ShowNotice(T("Loading the songs…"), InfoBarSeverity.Informational);
+    });
+
+    /// <summary>A radio that was just asked for: the same notice while its songs load.</summary>
+    private static async Task HintedAsync(Task radio)
+    {
+        var hint = LoadingHint(S.Player.LatestStart);
+        try { await radio; }
+        finally { hint.Cancel(); }
     }
 
     /// <summary>Puts songs right behind the current one and says so, with Undo.</summary>

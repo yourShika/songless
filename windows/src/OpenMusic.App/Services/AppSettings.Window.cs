@@ -21,6 +21,8 @@ public sealed partial class AppSettings
         [JsonPropertyName("songOverlayScreen")] public string SongOverlayScreen { get; set; } = "";
         /// <summary>Downloads and animations rest while a full-screen game runs. Off until turned on.</summary>
         [JsonPropertyName("gameMode")] public bool GameMode { get; set; }
+        /// <summary>With Game Mode: the Canvas goes on while the window is on another screen than the game. Off until turned on.</summary>
+        [JsonPropertyName("gameModeCanvas")] public bool GameModeCanvas { get; set; }
         [JsonPropertyName("songOverlaySeconds")] public int SongOverlaySeconds { get; set; } = OpenMusic.Core.Support.SongOverlay.DefaultSeconds;
     }
 }

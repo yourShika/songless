@@ -10,7 +10,9 @@ playback across devices, like Spotify Connect's "play on this device":
 - which device is the active one;
 - a party: guests in the same Wi-Fi scan a QR code, wish for songs and vote on a small page the hub serves for the phone
   that plays (the Windows app serves it itself);
-- if a device shares them: the same Songless playlists, plays and Flow transitions on every device.
+- for devices that play in sync: one queue and one clock;
+- if a device shares them: the same Songless playlists, folders, plays, Flow transitions, songs' settings and more on every
+  device ([the whole list](#what-the-hub-stores)).
 
 No accounts, no cloud, no telemetry, no third-party services. It replaces the hosted Convex + Clerk sync of OpenMusic
 for presence and remote control. Devices pair with a one-time code; everything else is in [PROTOCOL.md](PROTOCOL.md).
@@ -130,13 +132,26 @@ docker compose exec hub dotnet Songless.Hub.Server.dll pair
 ```
 
 The image (`Dockerfile`) is multi-stage, runs as the non-root `app` user and keeps its data in the `/data` volume.
-Edit `compose.yaml`: in the default bridge network the container can't see the LAN, so set `SONGLESS_HUB_PUBLIC_URL` to
-the host's address, and mDNS is off; with `network_mode: host` (Linux) the hub finds the address itself and mDNS works.
-Parties (opened on an iPhone) need `SONGLESS_HUB_PARTY: "1"` and port 7847, both in `compose.yaml`; a file of your own from
-before needs the two lines added, and until then the phone doesn't offer parties. The QR code takes the address from
-`SONGLESS_HUB_PUBLIC_URL`, which has to name the machine's private IP address for it. Docker may show the hub its own gateway instead of the guests' addresses, so use the host's
-network if strangers could reach the machine.
-For Tailscale Serve or a reverse proxy set `SONGLESS_HUB_TLS: none` and publish the port on `127.0.0.1` only.
+
+**Before the first start, edit `compose.yaml`:** put your machine's address into `SONGLESS_HUB_PUBLIC_URL` (the file has
+the example `https://192.168.1.10:7843`). In Docker's default bridge network the container can't see the LAN, so pairing
+links and the party's QR code take the address from there, and mDNS is off. With `network_mode: host` (Linux) the hub finds
+the address itself and mDNS works; then leave that variable and `ports:` out and set `SONGLESS_HUB_MDNS: "1"`.
+
+**Parties** (opened on an iPhone) need three things, all in `compose.yaml`. A file of your own from before needs them
+added; until then the iPhone doesn't offer parties.
+
+| In `compose.yaml` | Why |
+| --- | --- |
+| `SONGLESS_HUB_PARTY: "1"` | In a container parties are off until you set this. |
+| `SONGLESS_HUB_PUBLIC_URL: https://192.168.1.10:7843` | Has to name the machine's private IP address, not a host name. With the host's network it can be left out. |
+| `ports:` with `"7847:7847"` | The guests' page. The firewall of the machine has to allow it too. |
+
+Docker may show the hub its own gateway instead of the guests' addresses, so use the host's network if strangers could
+reach the machine. Why a hub offers no parties is in its log (`docker compose logs hub`).
+
+For Tailscale Serve or a reverse proxy set `SONGLESS_HUB_TLS: none` and publish the port on `127.0.0.1` only. To update,
+get the newer source and run `docker compose up -d --build`; the `/data` volume stays, and with it the pairings.
 
 ## Embedding (the Windows app)
 
@@ -193,11 +208,15 @@ walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
 | --- | --- |
 | `hub.secret` | 32 random bytes made on first run. Keys the token hashes, the admin key and the certificate file's password. |
 | `hub.json` | Hub id and name; per device: id, name, kind, model, app version, paired and last-seen times, `HMAC-SHA256(secret, token)` |
-| `library.json` | What devices that share it have in common: Songless playlists, plays and Flow transitions (names of songs, never a sign-in) |
+| `library.json` | What devices that share it have in common (never a sign-in): Songless playlists with their rules (smart ones) and service address (linked ones), folders and pins with the names of the services' playlists and albums in them, plays, Flow transitions, songs and artists not to suggest, Finds, Your Mix of the last days, songs' start, end, tempo, Canvas, lyrics choice and translation, the equalizer, measured beats and silences |
 | `tls.pfx` | The self-signed certificate and its key (self-signed mode only) |
 | `runtime.json` | Port and TLS of the running hub, for the admin commands; deleted on shutdown |
 
-Playback states live in memory only; devices publish theirs again when they reconnect. On Unix every file is readable by
+Downloaded songs that go from one device to another (on by default, only encrypted and in the local network; each app's
+Get Downloads From Your Devices turns it off) are passed on and never stored.
+
+Playback states, the queue of devices that play in sync, and a party's guests, wishes and votes live in memory only;
+devices publish their states again when they reconnect. On Unix every file is readable by
 its owner only.
 
 ## License

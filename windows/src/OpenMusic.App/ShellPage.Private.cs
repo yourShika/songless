@@ -29,7 +29,7 @@ public sealed partial class ShellPage
         var until = PrivateUntilText(session);
         PrivateBadgeText.Text = until is null ? Strings.T("Private Session") : $"{Strings.T("Private Session")} · {until}";
         var tip = Strings.T("While it's on, songs you play don't go to History, Stats or your Discord status.");
-        ToolTipService.SetToolTip(PrivateBadge, tip);
+        ToolTipService.SetToolTip(PrivateBadge, $"{PrivateBadgeText.Text}\n{tip}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PrivateBadge, $"{PrivateBadgeText.Text}. {tip}");
     }
 

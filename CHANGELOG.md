@@ -7,6 +7,20 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.162.04** · 2026-12-13 · Fix: A transition you put together yourself has its own description instead of the one of the style it came from
+- **1.162.03** · 2026-12-13 · Fix: On an album, the switch that keeps it downloaded is called Keep Offline, because a finished album gets no new songs
+- **1.162.02** · 2026-12-13 · Fix: The line under a Spotify or SoundCloud album (songs, length, release date) is in the app's language instead of English
+- **1.162.01** · 2026-12-13 · Fix: Months, weekdays and dates are in the app's language, also when the device is set to another one
+- **1.162.00** · 2026-12-13 · New: A song found for an entry of a set's tracklist can be liked right there
+- **1.161.00** · 2026-12-13 · New: Don't Suggest Again on the lock screen and in Control Center, beside Love; pressing it again takes it back
+- **1.160.00** · 2026-12-13 · New: With Flow on, the soft Next goes through a filter: the song you leave closes while the next one opens up
+- **1.159.00** · 2026-12-13 · New: Pinned playlists also appear under Continue Listening on Home
+- **1.158.00** · 2026-12-13 · New: Smart Downloads can also keep Your Mix offline
+- **1.157.00** · 2026-12-13 · New: Smart playlists can collect what you played around this day a year ago, with the ready-made example A Year Ago Today
+- **1.156.04** · 2026-12-13 · Fix: Polish texts no longer address the listener as a man
+- **1.156.03** · 2026-12-13 · Fix: One word for one thing in both apps, in German (Song, Songtext, Warteschlange, Konto, Mediathek) and Polish (utwór, serwis, polubione utwory)
+- **1.156.02** · 2026-12-13 · Fix: Numbers and words agree everywhere: 1 Song, 2 Songs, and in Polish 2 utwory, 5 utworów, 22 utwory
+- **1.156.01** · 2026-12-13 · Fix: Changing one of your Songless playlists no longer loads every playlist and album you keep downloaded again
 - **1.156.00** · 2026-12-13 · New: After an interrupted conversion you can check the remaining songs again, or leave that playlist and make a new one
 - **1.155.02** · 2026-12-13 · Fix: A playlist conversion that was interrupted continues without adding songs twice or leaving any out, and only on the account it was started with
 - **1.155.01** · 2026-12-13 · Fix: If the hub's library is lost or reset, your devices fill it again with playlists, plays and transitions
@@ -280,6 +294,28 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.152.07** · 2026-12-13 · Fix: The shelf More by an artist on an album page is translated
+- **1.152.06** · 2026-12-13 · Fix: Going back into the last song after Next no longer gets cut off when Autoplay's songs arrive
+- **1.152.05** · 2026-12-13 · Fix: With Songless and Windows in different themes, colors of cards, icons and messages match the theme of Songless
+- **1.152.04** · 2026-12-13 · Fix: The transition editor, Now Playing, lyrics and dialogs fit narrow and low windows; nothing is cut off or covered
+- **1.152.03** · 2026-12-13 · Fix: Radios and opened links say that the songs are loading, and a link that fails no longer reports it after you chose something else
+- **1.152.02** · 2026-12-13 · Fix: The line under a Spotify or SoundCloud album (songs, length, release date) is in the app's language instead of English
+- **1.152.01** · 2026-12-13 · Fix: Months, weekdays and dates are in the app's language, also when the device is set to another one
+- **1.152.00** · 2026-12-13 · New: The last page of the Recap saves your top songs as a playlist
+- **1.151.00** · 2026-12-13 · New: Game Mode can let the Canvas go on while Songless is on another screen than the game (off by default)
+- **1.150.00** · 2026-12-13 · New: Settings > Transitions is one choice, None, Crossfade or Flow, with only the matching options below it
+- **1.149.00** · 2026-12-13 · New: The playlist you used last is one click away in song and album menus
+- **1.148.00** · 2026-12-13 · New: Add Songs on a Songless playlist: recently played, liked and your music to pick from, and a search in your services
+- **1.147.00** · 2026-12-13 · New: With Flow on, the soft Next goes through a filter: the song you leave closes while the next one opens up
+- **1.146.00** · 2026-12-13 · New: Pinned playlists also appear under Continue Listening on Home
+- **1.145.00** · 2026-12-13 · New: Smart Downloads can also keep Your Mix offline
+- **1.144.00** · 2026-12-13 · New: Smart playlists can collect what you played around this day a year ago, with the ready-made example A Year Ago Today
+- **1.143.09** · 2026-12-13 · Fix: Texts that stayed English in German and Polish are translated, such as the mini player's title
+- **1.143.08** · 2026-12-13 · Fix: The settings pages are called Transitions and Devices & Hub, as on the iPhone
+- **1.143.07** · 2026-12-13 · Fix: Polish texts no longer address the listener as a man
+- **1.143.06** · 2026-12-13 · Fix: One word for one thing in both apps, in German (Song, Songtext, Warteschlange, Konto, Mediathek) and Polish (utwór, serwis, polubione utwory)
+- **1.143.05** · 2026-12-13 · Fix: Numbers and words agree everywhere: 1 Song, 2 Songs, and in Polish 2 utwory, 5 utworów, 22 utwory
+- **1.143.04** · 2026-12-13 · Fix: Changing one of your Songless playlists no longer loads every playlist and album you keep downloaded again
 - **1.143.03** · 2026-12-13 · Fix: A chosen Canvas is no longer lost when another program is holding the file with your choices
 - **1.143.02** · 2026-12-13 · Fix: Artists in the statistics open their page even if the first counted play didn't name it
 - **1.143.01** · 2026-12-13 · Fix: If the hub's library is lost or reset, your devices fill it again with playlists, plays and transitions

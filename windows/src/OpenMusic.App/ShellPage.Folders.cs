@@ -133,7 +133,7 @@ public sealed partial class ShellPage
     }
 
     /// <summary>More Playlists: the rows from <paramref name="shown"/> on. A folder among them holds its playlists itself, open
-    /// or not; what is left of one that has its own row stands alone.</summary>
+    /// or not, and so does one that the pane shows only the first ones of.</summary>
     private void FillGroup(int shown)
     {
         foreach (var row in _paneRows) row.Child.MenuItems.Clear();
@@ -141,12 +141,13 @@ public sealed partial class ShellPage
         foreach (var row in _paneRows.Skip(shown))
         {
             if (row.In is { } folder && held.Contains(folder)) continue;
-            if (row.Folder is { } own)
+            var entry = row.In is { } cut ? _paneRows.First(r => r.Folder?.Id == cut) : row;
+            if (entry.Folder is { } own)
             {
                 held.Add(own.Id);
-                foreach (var child in _folderRows.GetValueOrDefault(own.Id, [])) row.Child.MenuItems.Add(child.Child);
+                foreach (var child in _folderRows.GetValueOrDefault(own.Id, [])) entry.Child.MenuItems.Add(child.Child);
             }
-            PlaylistsGroup.MenuItems.Add(row.Child);
+            PlaylistsGroup.MenuItems.Add(entry.Child);
         }
     }
 
