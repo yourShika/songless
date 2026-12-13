@@ -95,4 +95,5 @@ shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 Take("lyrics", 2.2, () => { shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); model.Player.Seek(40); });
 Take("queue", 1.2, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Queue));
+HubShots.Run(model, shell, songs.Tracks, Take, Wait);
 Environment.Exit(0);

@@ -1,0 +1,56 @@
+using Songless.Hub.Client;
+using H = Songless.Hub.Protocol;
+
+namespace Songless.Mobile.Devices;
+
+/// <summary>A made-up hub for the demo's screenshots: devices and what they play, without any network.</summary>
+public sealed partial class HubService
+{
+    private sealed record Made(string Me, List<H.DeviceView> Devices, Dictionary<string, H.PlaybackState> States)
+    {
+        public string? Active { get; set; }
+    }
+
+    private Made? _pretended;
+    private bool IsPretending => _pretended is not null;
+    private string? PretendedId => _pretended?.Me;
+
+    /// <summary>Only in the demo.</summary>
+    public void Pretend(string me, IEnumerable<H.DeviceView> devices, IEnumerable<KeyValuePair<string, H.PlaybackState>> states, string? active, H.PartyState? party = null, H.SyncState? group = null)
+    {
+        if (!_model.IsDemo) return;
+        _pretended = new Made(me, [.. devices], new Dictionary<string, H.PlaybackState>(states)) { Active = active };
+        Sync.Pretended = group;
+        if (party is not null) Party.Refresh(party);
+        RaiseChanged();
+    }
+
+    /// <summary>A command to a made-up device changes only its made-up state.</summary>
+    private bool PretendRun(string device, H.HubCommand command)
+    {
+        if (_pretended is not { } made || !made.States.TryGetValue(device, out var state)) return false;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        state = state with { PositionMs = state.LivePositionMs(now), PositionAt = now };
+        made.States[device] = command.Kind switch
+        {
+            H.CommandKinds.Play => state with { IsPlaying = true },
+            H.CommandKinds.Pause => state with { IsPlaying = false },
+            H.CommandKinds.Seek => state with { PositionMs = command.PositionMs ?? 0 },
+            H.CommandKinds.SetVolume => state with { Volume = command.Volume },
+            H.CommandKinds.SetShuffle => state with { Shuffle = command.Shuffle },
+            H.CommandKinds.SetRepeat => state with { Repeat = command.Repeat },
+            H.CommandKinds.Like => state with { Liked = command.Liked },
+            _ => state,
+        };
+        RaiseChanged();
+        return true;
+    }
+
+    private bool PretendTransfer(string from, string to)
+    {
+        if (_pretended is not { } made) return false;
+        made.Active = to;
+        SelectedRemote = to == made.Me ? null : to;
+        return true;
+    }
+}

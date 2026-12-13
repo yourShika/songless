@@ -21,6 +21,7 @@ public sealed partial class AndroidPlatform : Platform
     public AndroidPlatform(Context context)
     {
         _context = context;
+        WatchNetwork();
         Haptics.Play = kind => MainActivity.Current?.Window?.DecorView.PerformHapticFeedback(kind switch
         {
             0 => FeedbackConstants.ClockTick,

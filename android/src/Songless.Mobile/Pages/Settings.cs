@@ -63,7 +63,7 @@ public sealed partial class SettingsSheet : Panel, IPages
     {
         var (title, fill) = _pages[^1];
         _bar.Children.Clear();
-        _bar.Children.Add(Ui.Text(_pages.Count == 1 ? L.T("Settings") : title, Style.Headline).Center());
+        _bar.Children.Add(Ui.Text(_pages.Count == 1 ? L.T(_root) : title, Style.Headline).Center());
         if (_pages.Count > 1) _bar.Children.Add(Glassy.Circle("chevron.left", Back, L.T("Back")).At(HorizontalAlignment.Left));
         else
             _bar.Children.Add(new Press
@@ -71,6 +71,7 @@ public sealed partial class SettingsSheet : Panel, IPages
                 Shrink = 0.92, HorizontalAlignment = HorizontalAlignment.Right, OnTap = () => Sheet.CloseFrom(this),
                 Child = Ui.Rounded(Ui.Icon("checkmark", 20, Look.OnAccent).Center(), Look.Accent, 22).Frame(44, 44),
             }.Named(L.T("Done")));
+        DressBar();
         var column = new Stack { Margin = new Thickness(16, 80, 16, 40 + (Shell.Current?.Safe.Bottom ?? 0)) };
         fill(column);
         _scroll.Content = column;
@@ -138,6 +139,7 @@ public sealed partial class SettingsSheet : Panel, IPages
             Tile(L.T("Appearance"), "circle.lefthalf.filled", Look.Tint("indigo"), L.T(s.Theme switch { "light" => "Light", "dark" => "Dark", _ => "Automatic" }), () => Open(L.T("Appearance"), Appearance)),
             Tile(L.T("Accent Color"), "paintpalette.fill", Look.Tint("songless"), null, () => Open(L.T("Accent Color"), AccentColor)),
             Tile(L.T("Language"), "globe", Look.Tint("blue"), LanguageName(s.Language), () => Open(L.T("Language"), Language)));
+        Section(into, null, null, HubRow());
         Section(into, null, null, Tile(L.F("About %@", "Songless"), "info.circle.fill", Look.Tint("gray"), null, () => Open(L.F("About %@", "Songless"), About)));
     }
 
