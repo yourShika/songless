@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.162.07",
+          "buildVersion": "168",
+          "date": "2026-12-13",
+          "localizedDescription": "Keep Screen On: the screen could go dark after a few seconds although the setting was on. Songless now keeps it awake in a second way as well, and also while the song plays on another of your devices.\n\nIf it still goes dark, see whether Low Power Mode or Adaptive Power is on in the iPhone's Settings › Battery.",
+          "songlessNotes": {
+            "de": "Bildschirm anlassen: Der Bildschirm konnte nach ein paar Sekunden dunkel werden, obwohl die Einstellung an war. Songless hält ihn jetzt zusätzlich auf einem zweiten Weg wach, auch wenn der Song auf einem anderen deiner Geräte spielt.\n\nWird er trotzdem dunkel, schau in den iPhone-Einstellungen unter Batterie, ob ein Stromsparmodus an ist.",
+            "pl": "Niewygaszanie ekranu: ekran mógł zgasnąć po kilku sekundach mimo włączonego ustawienia. Songless utrzymuje go teraz dodatkowo w drugi sposób, także gdy utwór gra na innym Twoim urządzeniu.\n\nJeśli nadal gaśnie, sprawdź w Ustawieniach iPhone'a w sekcji Bateria, czy nie jest włączony tryb oszczędzania energii."
+          },
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.162.07/Songless-1.162.07.ipa",
+          "size": 11652015,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.162.06",
           "buildVersion": "167",
           "date": "2026-12-13",
