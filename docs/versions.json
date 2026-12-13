@@ -4670,5 +4670,29 @@
   "kind": "fix",
   "commit": "",
   "text": "Keep Screen On holds in spite of power saving, and while another device plays"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.08",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again"
+ },
+ {
+  "app": "windows",
+  "version": "1.154.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again"
+ },
+ {
+  "app": "android",
+  "version": "1.25.03",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again"
  }
 ]

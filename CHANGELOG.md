@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.162.08** · 2026-12-13 · Fix: Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again
 - **1.162.07** · 2026-12-13 · Fix: Keep Screen On holds in spite of power saving, and while another device plays
 - **1.162.06** · 2026-12-13 · Fix: A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify
 - **1.162.05** · 2026-12-13 · Fix: SoundCloud songs that were uploaded several times over in one file (a two-minute song that claims to be ten minutes) play once and show their real length
@@ -297,6 +298,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.154.01** · 2026-12-13 · Fix: Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again
 - **1.154.00** · 2026-12-13 · New: Songs on Discord without Overtone: Settings > Discord Status, through the Discord app on the same PC
 - **1.153.06** · 2026-12-13 · Fix: No moment of silence any more after a transition that matched the beat
 - **1.153.05** · 2026-12-13 · Fix: A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify
@@ -565,6 +567,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.25.03** · 2026-12-13 · Fix: Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again
 - **1.25.02** · 2026-12-13 · Fix: The clock and the battery stay readable when the theme changes while Now Playing is open, and longer notes are shown whole.
 - **1.25.01** · 2026-12-13 · Fix: Dragging the progress bar near the screen's edge no longer counts as Back and closes Now Playing.
 - **1.25.00** · 2026-12-13 · New: Earlier Queues in the menu of Playing Next brings back what something new replaced
