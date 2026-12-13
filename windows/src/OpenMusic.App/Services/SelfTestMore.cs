@@ -1,6 +1,7 @@
 #if DEBUG
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.Services;
 
@@ -34,6 +35,17 @@ internal static class SelfTestMore
                     };
                     _ = Controls.ShareLinksDialog.ShowAsync(about);
                     await Task.Delay(1500);
+                }
+                return true;
+            case "play-link":
+                // "play-link [late]": a shared link to the demo's second album; "late" starts a song while it loads, which stays.
+                if (services.Mock is { } linked)
+                {
+                    var album = linked.Catalog.Albums[1];
+                    shell.OpenLink(new ServiceLink.Item(ServiceLink.Kind.Album, linked.Id, album.ProviderID), play: true, words: album.Title);
+                    if (arg == "late") services.Player.Play(linked.Catalog.AlbumTracks[linked.Catalog.Albums[0].ProviderID][3]);
+                    await Task.Delay(2500);
+                    Log.Info($"selftest: play-link {arg}: {album.Title} → {services.Player.Current?.Title} from {services.Player.Current?.Album?.Title}");
                 }
                 return true;
             case "versions":

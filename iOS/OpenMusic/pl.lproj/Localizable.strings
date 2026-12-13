@@ -1765,7 +1765,7 @@
 "Remove Smart Downloads?" = "Usunąć inteligentnie pobrane?";
 "The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "Utwory zapisane w ten sposób zostaną usunięte, a inteligentne pobieranie wyłączone. Utwory pobrane samodzielnie zostaną.";
 "Smart Download" = "Pobrano inteligentnie";
-"Keep Download" = "Zachowaj pobrany utwór";
+"Keep Download" = "Zachowaj pobrane";
 "“%@” stays downloaded" = "„%@” pozostanie pobrany";
 "Set Up" = "Skonfiguruj";
 "Keep what you'll probably hear next offline, up to a limit" = "Trzymaj offline to, czego prawdopodobnie posłuchasz, do wybranego limitu";
