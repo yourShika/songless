@@ -1079,11 +1079,28 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             SyncSeeks(sync, target);
             return;
         }
+        // Back into the song after Next at the end of the queue: it plays on, and the radio still being fetched only
+        // fills Up Next.
+        var playsOn = _pendingRadioAdvance == true;
+        if (_pendingRadioAdvance is not null) ClearWaits();
         // Before the engine: it may answer at once.
         NoteOwnEnd(target);
         _sentTo = (target, _scheduler.Now);
         if (_isLoading) _seekWhileLoading = target;
-        if (!_needsLoad && !IsFindingStandIn) _activeEngine?.Seek(target);
+        if (!_needsLoad && !IsFindingStandIn)
+        {
+            _activeEngine?.Seek(target);
+            if (playsOn && !_isLoading)
+            {
+                _activeEngine?.Play();
+                // It waited for the connection while the song went on: an engine that plays already reports nothing new.
+                if (_state == PlaybackState.Loading)
+                {
+                    State = PlaybackState.Playing;
+                    Notify(PlayerChange.State);
+                }
+            }
+        }
         CurrentTime = target;
         _lastTickTime = target;
         Notify(PlayerChange.Timing);

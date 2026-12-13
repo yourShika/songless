@@ -3572,6 +3572,10 @@
     <value>For somebody else's Songless: with cover, description and transitions.</value>
     <comment>For somebody else's Songless: with cover, description and transitions.</comment>
   </data>
+  <data name="T_7DBB5A99" xml:space="preserve">
+    <value>Your own mix of volume, EQ, filter and effect.</value>
+    <comment>Your own mix of volume, EQ, filter and effect.</comment>
+  </data>
   <data name="T_7DC917F8" xml:space="preserve">
     <value>Rules for Guests</value>
     <comment>Rules for Guests</comment>

@@ -1154,6 +1154,8 @@ public sealed partial class ShellPage : Page
         // The search box (and its suggestions, which take its width) is as wide as the title bar allows.
         SearchBox.Width = width >= 1200 ? 440 : width >= 960 ? 360 : 280;
         FitSearchPlaceholder();
+        // A narrow title bar has no room for the words beside the search box; the tip says them.
+        PrivateBadgeText.Visibility = width >= 960 ? Visibility.Visible : Visibility.Collapsed;
         Bar.LayoutForWidth(width);
     }
 

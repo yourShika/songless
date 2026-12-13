@@ -917,6 +917,23 @@ public class PlayerControllerTests
         Assert.Contains("youtubeMusic:r0", player.UpNext.Select(e => e.Track.Id));
     });
 
+    /// <summary>Next at the end of the queue, then back into the song: the radio that lands must not cut it off.</summary>
+    [Fact]
+    public void GoingBackIntoTheSongEndsTheWaitForTheRadio() => OnMain(async () =>
+    {
+        var (player, provider) = await PlayLastTrackWithRadioHeld();
+        player.Next();
+        player.Seek(5);
+        var loads = provider.Engine.Loads.Count;
+        provider.ReleaseRadio();
+        await WaitUntil(() => player.UpNext.Count == 3);
+        await player.SettleAsync();
+        Assert.Equal(1, player.CurrentIndex);
+        Assert.Equal(5, player.CurrentTime);
+        Assert.Equal(loads, provider.Engine.Loads.Count);
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
     [Fact]
     public void NextWhilePausedOnTheLastTrackCuesRadioPaused() => OnMain(async () =>
     {

@@ -159,12 +159,12 @@ extension SuggestionCenter {
         ReleaseRadar.artists(plays: plays, followed: followed, now: Date(), blocks: blocks)
     }
 
-    /// "Queen · Single · 14 Mar".
+    /// "14 Mar · Single · Queen": the day first, which a long name would push out of the card. Windows: RadarPage.Line.
     static func line(_ release: ReleaseRadar.Release) -> String {
         var kind: String?
         if case .album(let album) = release.item, album.kind != .album { kind = releaseKind(album.kind) }
         let day = date(release.day).map { $0.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.locale)) }
-        return [release.artist, kind, day].compactMap(\.self).joined(separator: " · ")
+        return [day, kind, release.artist].compactMap(\.self).joined(separator: " · ")
     }
 
     /// Turns the notification on once iOS allows it; says where to allow it otherwise.

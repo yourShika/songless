@@ -106,7 +106,7 @@ public sealed partial class AlbumViewModel : PageViewModel
         Footnote = detail.Footnote ?? "";
         Tracks = detail.Tracks.Select((t, i) => new TrackRow(t, i, showNumber: true) { ShowArtist = t.ArtistLine != a.ArtistLine }).ToList();
         MoreByArtist = detail.MoreByArtist.Count == 0 ? null
-            : ShelfModel.Of($"more-{a.Id}", $"More by {a.Artists.FirstOrDefault()?.Name ?? a.ArtistLine}", ShelfStyle.Carousel, detail.MoreByArtist.Select(MediaItem.Of));
+            : ShelfModel.Of($"more-{a.Id}", Strings.F("More by {0}", a.Artists.FirstOrDefault()?.Name ?? a.ArtistLine), ShelfStyle.Carousel, detail.MoreByArtist.Select(MediaItem.Of));
         OnPropertyChanged(nameof(Context));
         PlayState.Update();
         ShownChanged?.Invoke();

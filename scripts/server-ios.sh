@@ -7,6 +7,9 @@ config="${1:-release}"
 python3 scripts/server-ios.py
 (cd iOS && xcodegen generate --spec project-server.yml --quiet)
 cd iOS
+# A release starts from nothing: an incremental build has mixed old and new code after a case was added inside an enum.
+# SONGLESS_INCREMENTAL=1 keeps the last build's files, for a quick check that it compiles.
+if [ "$config" = release ] && [ -z "${SONGLESS_INCREMENTAL:-}" ]; then rm -rf xtool; fi
 # --ipa would need `zip`; the .app is packed here instead.
 nice -n 15 xtool dev build -c "$config" --scheme OpenMusic
 app=xtool/.xtool-tmp/Install/arm64-apple-ios/OpenMusic.app

@@ -709,7 +709,6 @@
     "Startup": "Systemstart",
     "Elapsed and Remaining Time": "Zeiten",
     "Click a box, then press the keys. Backspace clears them.": "Klick in ein Feld und drück dann die Tasten. Rücktaste löscht sie.",
-    "Your own mix of volume, EQ, filter and effect.": "Deine eigene Mischung aus Lautstärke, EQ, Filter und Effekt.",
     "Canvas on Another Screen": "Canvas auf einem anderen Bildschirm",
     "When {0} is on another screen than the game, its Canvas goes on there. That takes some of the graphics card.": "Liegt {0} auf einem anderen Bildschirm als das Spiel, läuft das Canvas dort weiter. Das braucht etwas Leistung der Grafikkarte."
   },
@@ -1424,7 +1423,6 @@
     "Startup": "Uruchamianie",
     "Elapsed and Remaining Time": "Czasy",
     "Click a box, then press the keys. Backspace clears them.": "Kliknij pole i naciśnij klawisze. Backspace je usuwa.",
-    "Your own mix of volume, EQ, filter and effect.": "Własna mieszanka głośności, EQ, filtra i efektu.",
     "Canvas on Another Screen": "Canvas na innym ekranie",
     "When {0} is on another screen than the game, its Canvas goes on there. That takes some of the graphics card.": "Gdy {0} jest na innym ekranie niż gra, Canvas działa tam dalej. Zajmuje to część mocy karty graficznej."
   }
