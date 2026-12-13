@@ -215,8 +215,16 @@ final class SyncRoomModel {
     }
 
     func sweep() {
-        if settle() { tell() }
+        var changed = settle()
+        // The song is over, but no device said so.
+        if phase == HubSyncPhase.playing, let length = queue[index].durationMs, live > length + 8_000, let next = nextIndex {
+            cue(next, 0, true)
+            changed = true
+        }
+        if changed { tell() }
     }
+
+    private var nextIndex: Int? { mode == "one" ? index : index + 1 < queue.count ? index + 1 : mode == "all" ? 0 : nil }
 
     private var live: Int64 { phase == HubSyncPhase.playing ? position + world.hubTime - (at ?? 0) : position }
 
