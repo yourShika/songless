@@ -147,6 +147,22 @@ public abstract class SharedCollection
         return count;
     }
 
+    private const long Month = 30 * 86_400_000L;
+
+    /// <summary>Full, and a new record is wanted (<see cref="WhenFull.Refuse"/>): records of things that don't exist anymore
+    /// make room. A record whose thing just isn't here goes only after a month without a change: it may still come from
+    /// another device.</summary>
+    /// <param name="here">The ids of what there is, with what can still be brought back.</param>
+    /// <param name="gone">The ids of what was deleted.</param>
+    /// <returns>Whether there is room for another.</returns>
+    public bool MakeRoom(IReadOnlySet<string> here, IReadOnlySet<string> gone)
+    {
+        if (Count < Cap) return true;
+        var old = Store.Now() - Month;
+        Remove([.. Ledger.Records.Where(r => !here.Contains(r.Key) && (gone.Contains(r.Key) || r.Value.At < old)).Select(r => r.Key)]);
+        return Count < Cap;
+    }
+
     /// <summary>The collection as a backup keeps it: the data (JSON) by id.</summary>
     internal Dictionary<string, string> Backup() => Ledger.Records.ToDictionary(p => p.Key, p => p.Value.Json, StringComparer.Ordinal);
 

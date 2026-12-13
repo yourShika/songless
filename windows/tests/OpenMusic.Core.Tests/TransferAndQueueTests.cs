@@ -174,6 +174,34 @@ public class DownloadQueueTests
         Assert.True(queue.Failed.ContainsKey("youtubeMusic:zzz"));
     }
 
+    /// <summary>Clean Up lists a song as one that can't be played only when its download failed because of the song.</summary>
+    [Fact]
+    public void AFailureSaysWhetherItWasTheSong()
+    {
+        Assert.True(DownloadQueue.IsAboutSong(ProviderException.NotFound()));
+        Assert.True(DownloadQueue.IsAboutSong(ProviderException.Unplayable("WEB: Video unavailable")));
+        Assert.False(DownloadQueue.IsAboutSong(ProviderException.Unplayable("Sign in to confirm you're not a bot")));
+        Assert.False(DownloadQueue.IsAboutSong(ProviderException.Network("timed out")));
+        Assert.False(DownloadQueue.IsAboutSong(ProviderException.Server(503, "busy")));
+        Assert.False(DownloadQueue.IsAboutSong(new IOException("There is not enough space on the disk.")));
+        Assert.False(DownloadQueue.IsAboutSong(new HttpRequestException("no answer")));
+
+        var queue = new DownloadQueue();
+        var songs = new[] { "a", "b", "c" }.Select(id => new Track { ProviderID = id, Provider = ProviderId.Spotify, Title = id }).ToList();
+        queue.Enqueue(songs);
+        queue.Fail(queue.TakeNext()!.Id, "gone", aboutSong: true);
+        queue.Fail(queue.TakeNext()!.Id, "disk full");
+        var last = queue.TakeNext()!.Id;
+        queue.Fail(last, "no answer", network: false, aboutSong: false);
+        Assert.Equal(3, queue.Failed.Count);
+        Assert.Equal("gone", Assert.Single(queue.Unplayable).Value);
+        // Asked for again, it starts over.
+        queue.Enqueue(songs);
+        Assert.Empty(queue.Unplayable);
+        queue.Fail(queue.TakeNext()!.Id, "disk full");
+        Assert.Empty(queue.Unplayable);
+    }
+
     [Fact]
     public void ASecondBotCheckDoesNotPushThePauseFurther()
     {

@@ -210,5 +210,117 @@
 			<string>Automatisch · %1$lld Beats · %2$@ s</string>
 		</dict>
 	</dict>
+	<key>%lld new songs came in</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld neuer Song kam dazu</string>
+			<key>other</key>
+			<string>%lld neue Songs kamen dazu</string>
+		</dict>
+	</dict>
+	<key>%lld songs were removed</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Song wurde entfernt</string>
+			<key>other</key>
+			<string>%lld Songs wurden entfernt</string>
+		</dict>
+	</dict>
+	<key>%lld songs are no longer there.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Song gibt es dort nicht mehr.</string>
+			<key>other</key>
+			<string>%lld Songs gibt es dort nicht mehr.</string>
+		</dict>
+	</dict>
+	<key>%lld songs go</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Song wird entfernt</string>
+			<key>other</key>
+			<string>%lld Songs werden entfernt</string>
+		</dict>
+	</dict>
+	<key>%lld songs are replaced</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Song wird ersetzt</string>
+			<key>other</key>
+			<string>%lld Songs werden ersetzt</string>
+		</dict>
+	</dict>
+	<key>%lld songs aren't measured yet and stand at the end.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Song ist noch nicht gemessen und steht am Ende.</string>
+			<key>other</key>
+			<string>%lld Songs sind noch nicht gemessen und stehen am Ende.</string>
+		</dict>
+	</dict>
+	<key>%lld of them are downloaded and can be measured now, without the internet.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld davon ist geladen und lässt sich jetzt ohne Internet messen.</string>
+			<key>other</key>
+			<string>%lld davon sind geladen und lassen sich jetzt ohne Internet messen.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

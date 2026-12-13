@@ -209,7 +209,7 @@ public sealed partial class TrackList : UserControl
     /// <summary>A Songless playlist's rows reorder by dragging, while all of them show.</summary>
     private void UpdateReorder()
     {
-        var reorder = (_mix is not null || MediaMenus.CanReorder(_playlist)) && !IsNarrowed && _rows is ObservableCollection<TrackRow>;
+        var reorder = (_mix is { } own && MediaMenus.TakesSongs(own) || MediaMenus.CanReorder(_playlist)) && !IsNarrowed && _rows is ObservableCollection<TrackRow>;
         List.CanReorderItems = reorder;
         List.AllowDrop = reorder;
     }

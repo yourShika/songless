@@ -320,6 +320,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     private readonly List<Job> _waiting = [];
     private readonly Dictionary<string, Job> _running = [];
     private readonly Dictionary<string, string> _failed = [];
+    private readonly HashSet<string> _unplayable = [];
     private readonly Dictionary<string, int> _networkFailures = [];
 
     /// <summary>After a network failure nothing starts before this (a few seconds, longer each time).</summary>
@@ -332,6 +333,8 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     public IReadOnlyCollection<Job> Running => _running.Values;
     /// <summary>Songs that failed, with why (cleared when they're asked for again).</summary>
     public IReadOnlyDictionary<string, string> Failed => _failed;
+    /// <summary>The ones of <see cref="Failed"/> whose song itself was the reason (<see cref="IsAboutSong"/>).</summary>
+    public IEnumerable<KeyValuePair<string, string>> Unplayable => _failed.Where(f => _unplayable.Contains(f.Key));
 
     public bool IsQueued(string songId) => _running.ContainsKey(songId) || _waiting.Any(j => j.Id == songId);
 
@@ -412,8 +415,9 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     public void DismissFailure(string songId) => _failed.Remove(songId);
 
     /// <summary>A running song failed with <paramref name="message"/>. <paramref name="network"/>: because of the
-    /// connection (<see cref="IsNetworkFailure"/>).</summary>
-    public Outcome Fail(string songId, string message, bool network = false)
+    /// connection (<see cref="IsNetworkFailure"/>). <paramref name="aboutSong"/>: because of the song
+    /// (<see cref="IsAboutSong"/>).</summary>
+    public Outcome Fail(string songId, string message, bool network = false, bool aboutSong = false)
     {
         if (!_running.Remove(songId, out var job)) job = null;
         if (IsBotCheck(message))
@@ -435,8 +439,15 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         }
         _networkFailures.Remove(songId);
         _failed[songId] = message;
+        if (aboutSong && !network) _unplayable.Add(songId);
+        else _unplayable.Remove(songId);
         return Outcome.Failed;
     }
+
+    /// <summary>Whether <paramref name="error"/> says the song can't be played: it is gone, or the service refuses it. A lost
+    /// connection, a full disk and a server in trouble say nothing about the song.</summary>
+    public static bool IsAboutSong(Exception error) =>
+        error is ProviderException { Kind: ProviderErrorKind.NotFound or ProviderErrorKind.Unplayable } e && !IsBotCheck(e.Message);
 
     public static bool IsBotCheck(string message) => message.Contains("not a bot", StringComparison.OrdinalIgnoreCase);
 

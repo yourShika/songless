@@ -203,4 +203,65 @@ public class PlaylistFoldersTests
         for (var i = 0; i < 600; i++) folders.Create($"{i}");
         Assert.True(folders.All.Count == 500 && !folders.CanCreate && folders.Create("one more") is null);
     }
+
+    [Fact]
+    public void AnAlbumCanBePinnedButIsNoPlaylist()
+    {
+        var device = new Device();
+        var album = PlaylistRef.Album(ProviderId.Spotify, "4x:y");
+        Assert.Equal("spotify:album:4x:y", album.Id);
+        Assert.True(album.ServicePlaylist is null && album.MixId is null && album.ServiceAlbum is ("spotify", "4x:y"));
+        Assert.True(new PlaylistRef("spotify:album:").ServiceAlbum is null && Spotify.ServiceAlbum is null && Mix.ServiceAlbum is null);
+        Assert.True(device.Folders.SetPinned(Spotify, true) && device.Folders.SetPinned(album, true, "Album", "https://example.com/a.jpg"));
+        Assert.Equal([Spotify, album], device.Folders.Pinned);
+        Assert.Equal("Album", device.Folders.PlaceOf(album)?.Title);
+        // Behind a Songless playlist that was pinned by a clock that is ahead.
+        Assert.True(device.Folders.SetPinned(YouTube, true, after: device.Now + 90_000));
+        Assert.Equal(device.Now + 90_001, device.Folders.PinnedAt(YouTube));
+    }
+
+    [Fact]
+    public void PinsAreMovedByHand()
+    {
+        var now = 100_000_000L;
+        PlaylistRef A = new("a:1"), B = new("b:1"), C = new("c:1");
+        List<(PlaylistRef, long)> pins = [(A, 50_000), (B, 60_500), (C, 61_000)];
+        static string Text(IReadOnlyDictionary<PlaylistRef, long> times) => string.Join(" ", times.OrderBy(t => t.Key.Id, StringComparer.Ordinal).Select(t => $"{t.Key.Id}={t.Value}"));
+        Assert.Equal("", Text(PlaylistFolders.PinOrder(pins, 1, 1, now)));
+        Assert.Equal("", Text(PlaylistFolders.PinOrder(pins, 7, 1, now)));
+        Assert.Equal("c:1=51000", Text(PlaylistFolders.PinOrder(pins, 2, 1, now)));
+        Assert.Equal("c:1=49000", Text(PlaylistFolders.PinOrder(pins, 2, 0, now)));
+        Assert.Equal("a:1=62000", Text(PlaylistFolders.PinOrder(pins, 0, 9, now)));
+        // No whole second between the two: all anew, before now.
+        Assert.Equal("a:1=99998000 b:1=99997000 c:1=99999000", Text(PlaylistFolders.PinOrder(pins, 0, 1, now)));
+
+        var device = new Device();
+        device.Folders.SetPinned(Spotify, true);
+        device.Folders.SetPinned(YouTube, true);
+        device.Folders.SetPinTimes(new Dictionary<PlaylistRef, long> { [YouTube] = 5000, [Mix] = 6000, [new PlaylistRef("spotify:new")] = 7000 });
+        Assert.Equal([YouTube, Spotify], device.Folders.Pinned);
+        Assert.Equal(2, device.Store.Get(PlaylistFolders.Places).Count);
+    }
+
+    [Fact]
+    public void PlaylistsAreShownWhereTheyBelong()
+    {
+        var device = new Device();
+        var folders = device.Folders;
+        var a = folders.Create("A")!;
+        var empty = folders.Create("B")!;
+        var rest = PlaylistRef.Service(ProviderId.SoundCloud, "9");
+        folders.Put([Mix, YouTube, Spotify], a.Id);
+        folders.SetPinned(Spotify, true);
+        (PlaylistRef Id, string Title)[] all = [(rest, "Z"), (Mix, "b 10"), (YouTube, "a"), (Spotify, "C")];
+        var shelf = folders.Arrange(all, p => p.Id, p => p.Title, _ => 5);
+        Assert.Equal([Mix, Spotify], shelf.Pinned.Select(p => p.Id));
+        Assert.Equal([a.Id, empty.Id], shelf.Folders.Select(f => f.Folder.Id));
+        Assert.Equal([YouTube, Mix, Spotify], shelf.Folders[0].Playlists.Select(p => p.Id));
+        Assert.Equal([rest], shelf.Rest.Select(p => p.Id));
+        Assert.Equal([Spotify, YouTube], folders.Placed);
+        folders.Delete(a.Id);
+        Assert.Equal([rest, YouTube], folders.Arrange(all, p => p.Id, p => p.Title, _ => 5).Rest.Select(p => p.Id));
+        Assert.Equal([Spotify], folders.Placed);
+    }
 }

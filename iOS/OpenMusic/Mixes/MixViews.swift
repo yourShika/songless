@@ -84,9 +84,9 @@ struct MixSection: View {
                 .padding(.vertical, 4)
             }
             .foregroundStyle(.primary)
-            ForEach(model.mixes.sorted) { mix in
-                NavigationLink(value: Route.mix(mix.id)) { MixRow(mix: mix) }
-                    .contextMenu { MixMenu(mix: mix) }
+            PlaylistShelf { playlist in
+                NavigationLink(value: playlist.route) { ListedPlaylistRow(playlist: playlist) }
+                    .contextMenu { ListedPlaylistMenu(playlist: playlist) }
             }
             if !model.mixes.recentlyDeleted.isEmpty {
                 NavigationLink(value: Route.deletedMixes) {
@@ -97,6 +97,7 @@ struct MixSection: View {
             HStack {
                 Text("Songless Playlists")
                 Spacer(minLength: 8)
+                NewListsMenu()
                 ImportPlaylistButton()
             }
         }
@@ -111,7 +112,10 @@ struct MixRow: View {
             MixArtwork(mix: mix, side: 52).clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 2) {
                 Text(mix.title).lineLimit(1)
-                Text(mix.summary).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
+                HStack(spacing: 5) {
+                    Text(mix.summary).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
+                    MixKindMark(id: mix.id)
+                }
             }
         }
         .accessibilityElement(children: .combine)
@@ -129,7 +133,7 @@ struct MixMenu: View {
         Button("Play", systemImage: "play") { model.play(mix) }
         Button("Shuffle", systemImage: "shuffle") { model.play(mix, shuffled: true) }
         Divider()
-        Button("Add Songs…", systemImage: "plus") { model.addSongsTo = mix.id }
+        if model.lists.takesSongs(mix.id) { Button("Add Songs…", systemImage: "plus") { model.addSongsTo = mix.id } }
         if !mix.tracks.isEmpty {
             Button("Select Songs…", systemImage: "checkmark.circle") { model.songSelection = SongSelection(title: mix.title, source: .mix(mix.id)) }
         }
@@ -139,6 +143,7 @@ struct MixMenu: View {
         } else {
             Button("Unpin", systemImage: "pin.slash") { model.mixes.setPinned(mix.id, false) }
         }
+        MixToolItems(mix: mix)
         if !mix.tracks.isEmpty {
             ConvertMenuButton(source: .mix(mix.id))
             ExportMenuButton(source: .mix(mix.id))
@@ -198,10 +203,10 @@ struct AddToMixMenu: View {
         }
         Menu("Add to Playlist", systemImage: "text.badge.plus") {
             Button("New Playlist…", systemImage: "plus") { model.newMix(with: item) }
-            if !model.mixes.mixes.isEmpty {
+            if !model.mixesToAddTo.isEmpty {
                 // Songless's own playlists, which can mix services.
                 Section("Songless Playlists") {
-                    ForEach(model.mixes.sorted) { mix in
+                    ForEach(model.mixesToAddTo) { mix in
                         Button(mix.title) { model.add(item, toMix: mix.id) }
                     }
                 }
@@ -230,7 +235,7 @@ struct AddToMixMenu: View {
         if case .playlist(let playlist) = item, model.lastPlaylist == .service(playlist.id) { return nil }
         switch model.lastPlaylist {
         case .mix(let id)?:
-            guard let mix = model.mixes.mix(id) else { return nil }
+            guard let mix = model.mixes.mix(id), model.lists.takesSongs(id) else { return nil }
             return (mix.title, { model.add(item, toMix: id) })
         case .service(let id)?:
             if case .artist = item { return nil }
@@ -290,6 +295,7 @@ struct MixSheets: ViewModifier {
             .sheet(item: Binding(get: { active ? model.songSelection : nil }, set: { model.songSelection = $0 })) { selection in
                 SelectSongsSheet(selection: selection).sheetToasts()
             }
+            .modifier(ListSheets(active: active))
             // Convert Playlist and Select Songs ask in their own sheets.
             .modifier(PartialListAlert(active: active && model.convertRequest == nil && model.songSelection == nil))
     }
@@ -405,13 +411,19 @@ struct MixPage: View {
                         Text(about).font(.subheadline).foregroundStyle(.secondaryText)
                             .multilineTextAlignment(.center).padding(.horizontal, 24)
                     }
+                    SmartStatus(mix: mix)
+                    LinkStatus(mix: mix)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
                 .padding(.bottom, 6)
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
-                if mix.tracks.isEmpty {
+                if mix.tracks.isEmpty, model.lists.smart.isSmart(mix.id) {
+                    Text("No song fits right now.").foregroundStyle(.secondaryText).frame(maxWidth: .infinity)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                } else if mix.tracks.isEmpty {
                     TileUnavailableView(title: "No Songs Yet", symbol: "text.badge.plus", color: .indigo,
                                         message: Text("Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu.")) {
                         Button("Add Songs", systemImage: "plus") { model.addSongsTo = mix.id }
@@ -431,14 +443,16 @@ struct MixPage: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                     HStack(spacing: 22) {
-                        Button { model.addSongsTo = mix.id } label: {
-                            Label("Add Songs", systemImage: "plus").font(.subheadline.weight(.semibold))
-                                .frame(minHeight: 44)
-                                .contentShape(.rect)
+                        if model.lists.takesSongs(mix.id) {
+                            Button { model.addSongsTo = mix.id } label: {
+                                Label("Add Songs", systemImage: "plus").font(.subheadline.weight(.semibold))
+                                    .frame(minHeight: 44)
+                                    .contentShape(.rect)
+                            }
+                            // Only the button itself reacts, not the whole row.
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(tint.accent)
                         }
-                        // Only the button itself reacts, not the whole row.
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(tint.accent)
                         FlowPlaylistToggle(context: mix.context)
                     }
                         .frame(maxWidth: .infinity)
@@ -463,7 +477,8 @@ struct MixPage: View {
                         Button("Remove", systemImage: "trash", role: .destructive) { model.remove([track], fromMix: mix.id) }
                     }
                 }
-                .onMove { model.mixes.move(from: $0, to: $1, in: mix.id) }
+                // A smart playlist has the order its rules say.
+                .onMove(perform: model.lists.takesSongs(mix.id) ? { model.mixes.move(from: $0, to: $1, in: mix.id) } : nil)
                 .onDelete { offsets in
                     model.remove(offsets.filter { mix.tracks.indices.contains($0) }.map { mix.tracks[$0] }, fromMix: mix.id)
                 }
@@ -473,6 +488,7 @@ struct MixPage: View {
         .scrollContentBackground(.hidden)
         .background { PaletteBackground(palette: palette) }
         .environment(\.openPlaylist, .mix(mix.id))
+        .task(id: mix.id) { await model.opened(mix.id) }
         .tint(tint.accent)
         .task(id: cover?.url(minPixels: 64)) {
             if palette == nil { palette = ArtworkPalette.cached(cover) }
@@ -489,19 +505,22 @@ struct SignedOutMixes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: String(localized: "Songless Playlists", bundle: .app))
+            HStack(spacing: 0) {
+                SectionHeader(title: String(localized: "Songless Playlists", bundle: .app))
+                NewListsMenu().padding(.trailing, Metrics.gutter - 12)
+            }
             VStack(spacing: 0) {
-                ForEach(model.mixes.sorted) { mix in
-                    NavigationLink(value: Route.mix(mix.id)) {
+                PlaylistShelf { playlist in
+                    NavigationLink(value: playlist.route) {
                         HStack {
-                            MixRow(mix: mix)
+                            ListedPlaylistRow(playlist: playlist)
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         }
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .contextMenu { MixMenu(mix: mix) }
+                    .contextMenu { ListedPlaylistMenu(playlist: playlist) }
                     .padding(.vertical, 6)
                     Divider().padding(.leading, 64)
                 }

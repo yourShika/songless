@@ -185,6 +185,22 @@ public class AnySharedCollection {
         return changed.count
     }
 
+    private static let month: Int64 = 30 * 86_400_000
+
+    /// Full, and a new record is wanted (`SharedSpec.WhenFull.refuse`): records of things that don't exist anymore make
+    /// room. A record whose thing just isn't here goes only after a month without a change: it may still come from another
+    /// device.
+    /// - Parameters:
+    ///   - here: the ids of what there is, with what can still be brought back.
+    ///   - gone: the ids of what was deleted.
+    /// - Returns: whether there is room for another.
+    public func makeRoom(here: Set<String>, gone: Set<String>) -> Bool {
+        if count < cap { return true }
+        let old = store.now() - Self.month
+        remove(ledger.records.filter { !here.contains($0.key) && (gone.contains($0.key) || $0.value.at < old) }.map(\.key))
+        return count < cap
+    }
+
     /// The collection as a backup keeps it: the data by id.
     func backup() -> [String: HubJSON] {
         load()

@@ -14,6 +14,12 @@ public sealed partial class AppServices
     /// <summary>What Songless suggests and what it shouldn't: Your Mix, Finds, Release Radar, Don't Suggest Again.</summary>
     public SuggestionCenter Suggestions { get; }
 
+    /// <summary>Playlists that fill themselves.</summary>
+    public SmartPlaylists Smart { get; }
+
+    /// <summary>Playlists that follow one on a service.</summary>
+    public PlaylistLinks Links { get; }
+
     private (SharedRecordStore, PlaylistFolders) OpenSharedRecords(bool demo)
     {
         var store = new SharedRecordStore(demo ? null : Path.Combine(DataDirectory, "shared")) { IsPrivate = () => IsPrivateNow };

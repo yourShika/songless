@@ -79,6 +79,12 @@ public sealed class FlowAnalyzer
         lock (_lock) return _results.GetValueOrDefault(Key(track));
     }
 
+    /// <summary>The same by <see cref="Key"/>.</summary>
+    public FlowInfo? Cached(string key)
+    {
+        lock (_lock) return _results.GetValueOrDefault(key);
+    }
+
     public bool IsMeasuring(Track track)
     {
         lock (_lock) return _running.ContainsKey(Key(track));

@@ -85,7 +85,9 @@ final class MixStore {
     func mix(_ id: UUID) -> Mix? { mixes.first { $0.id == id } }
 
     /// Pinned first (in the order pinned), then newest first, in Library.
-    var sorted: [Mix] { Mix.libraryOrder(mixes) }
+    var sorted: [Mix] { Mix.libraryOrder(mixes, fillsItself: fillsItself) }
+    /// Smart and linked playlists, which change without the listener.
+    @ObservationIgnored var fillsItself: (UUID) -> Bool = { _ in false }
 
     @discardableResult
     func create(title: String, tracks: [Track] = []) -> Mix {
@@ -135,6 +137,20 @@ final class MixStore {
         touch(i)
     }
 
+    /// All of its songs at once, in this order: what a smart playlist found, an order made for Flow, Clean Up. Nothing
+    /// happens when they are the same songs in the same order. `keep`: what is replaced stays as an earlier version.
+    @discardableResult
+    func setTracks(_ tracks: [Track], of id: UUID, keep: Bool = false) -> Bool {
+        guard let i = index(id) else { return false }
+        var mix = mixes[i]
+        mix.tracks = Mix.songs(tracks)
+        guard mix.tracks.map(\.id) != mixes[i].tracks.map(\.id) else { return false }
+        if keep { self.keep(KeptMix.replacing(mixes[i], with: mix, in: kept, fromHub: false)) }
+        mixes[i] = mix
+        touch(i)
+        return true
+    }
+
     func rename(_ id: UUID, to title: String) {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let i = index(id), !name.isEmpty else { return }
@@ -158,6 +174,19 @@ final class MixStore {
         // After every other pin, so a playlist pinned in the same second still goes last.
         mixes[i].pinned = pinned ? mixes.compactMap(\.pinned).max().map { Mix.later(than: $0) } ?? Date() : nil
         touch(i)
+    }
+
+    /// The order of the pinned playlists, moved by hand: each one's pin gets this time (whole seconds). Ones that aren't
+    /// pinned are left alone.
+    func setPinTimes(_ times: [UUID: Date]) {
+        for i in mixes.indices {
+            guard let pinned = mixes[i].pinned, let date = times[mixes[i].id] else { continue }
+            let at = Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
+            if at != pinned {
+                mixes[i].pinned = at
+                touch(i)
+            }
+        }
     }
 
     /// Removes the playlist; returns it and where it was, for Undo.

@@ -31,6 +31,8 @@ public sealed class SharedRecordStore
         Suggestions.SuggestionSpecs.Block,
         Suggestions.SuggestionSpecs.Find,
         Suggestions.SuggestionSpecs.Daily,
+        SmartRules.Shared,
+        PlaylistLink.Shared,
         // shared-collections:end
     ];
 

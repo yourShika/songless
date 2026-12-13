@@ -106,8 +106,12 @@ public sealed class MixStore
     public IReadOnlyList<Mix> Sorted =>
     [
         .. _mixes.Where(m => m.Pinned is not null).OrderBy(m => m.Pinned),
-        .. _mixes.Where(m => m.Pinned is null).OrderByDescending(m => m.Updated),
+        .. _mixes.Where(m => m.Pinned is null).OrderByDescending(m => FillsItself(m.Id) ? m.Created : m.Updated),
     ];
+
+    /// <summary>Smart and linked playlists, which change without the listener: Library lists them by when they were made. They
+    /// would come to the top with every look.</summary>
+    public Func<Guid, bool> FillsItself { get; set; } = _ => false;
 
     public Mix? Get(Guid id) => _mixes.FirstOrDefault(m => m.Id == id);
 
@@ -153,6 +157,21 @@ public sealed class MixStore
         Touch(i, _mixes[i] with { Tracks = list });
     }
 
+    /// <summary>All of its songs at once, in this order: what a smart playlist found, an order made for Flow, Clean Up.
+    /// Nothing happens when they are the same songs in the same order.</summary>
+    /// <param name="keep">What is replaced stays as an earlier version.</param>
+    public bool SetTracks(Guid id, IEnumerable<Track> tracks, bool keep = false)
+    {
+        var i = Index(id);
+        if (i < 0) return false;
+        var list = Unique(Songs(tracks));
+        if (list.Select(t => t.Id).SequenceEqual(_mixes[i].Tracks.Select(t => t.Id))) return false;
+        var mix = _mixes[i] with { Tracks = list };
+        if (keep) Keep(KeptMix.Replacing(_mixes[i], mix, _kept, _clock(), fromHub: false));
+        Touch(i, mix);
+        return true;
+    }
+
     public void Rename(Guid id, string title)
     {
         var name = title.Trim();
@@ -191,6 +210,15 @@ public sealed class MixStore
         Touch(i, _mixes[i] with { Pinned = pinned ? at : null });
     }
 
+    /// <summary>The order of the pinned playlists, moved by hand: each one's pin gets this time (whole seconds). Ones that
+    /// aren't pinned are left alone.</summary>
+    public void SetPinTimes(IReadOnlyDictionary<Guid, DateTimeOffset> times)
+    {
+        for (var i = 0; i < _mixes.Count; i++)
+            if (_mixes[i].Pinned is { } pinned && times.TryGetValue(_mixes[i].Id, out var at) && WholeSeconds(at) != pinned)
+                Touch(i, _mixes[i] with { Pinned = WholeSeconds(at) });
+    }
+
     /// <summary>Removes the playlist; returns it and where it was, for Undo (<see cref="Reinsert"/>).</summary>
     public (Mix Mix, int Index)? Delete(Guid id)
     {
@@ -224,6 +252,12 @@ public sealed class MixStore
     /// <summary>Deleted playlists that can still come back, the last deleted first.</summary>
     public IReadOnlyList<KeptMix> RecentlyDeleted =>
         [.. KeptMix.DeletedIn(KeptMix.Current(_kept, _clock())).Where(k => Index(k.Mix.Id) < 0)];
+
+    /// <summary>Room for another record about a playlist (its rules, its link): when <paramref name="records"/> are full, the
+    /// ones of playlists that are gone for good make it.</summary>
+    public bool MakeRoom(SharedCollection records) => records.Count < records.Cap || records.MakeRoom(
+        _mixes.Select(m => m.Id).Concat(RecentlyDeleted.Select(k => k.Mix.Id)).Select(SharedRecords.MixId).ToHashSet(StringComparer.Ordinal),
+        _removed.Keys.Select(SharedRecords.MixId).ToHashSet(StringComparer.Ordinal));
 
     /// <summary>Earlier versions of a playlist (replaced by another device's change or a backup), the newest first.</summary>
     public IReadOnlyList<KeptMix> Versions(Guid id) => KeptMix.VersionsOf(id, KeptMix.Current(_kept, _clock()));

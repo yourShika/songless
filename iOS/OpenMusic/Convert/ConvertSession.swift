@@ -173,6 +173,9 @@ final class ConvertSession {
         }
     }
 
+    /// Waits until the songs are matched (Clean Up, which has no page for it).
+    func finished() async { await work?.value }
+
     func cancel() {
         // A deletion the listener confirmed goes through, also when the sheet closes.
         if phase != .deleting { work?.cancel() }

@@ -169,7 +169,7 @@ public static partial class MediaMenus
 
     private static List<Target> Targets(IMusicProvider? service) =>
     [
-        .. S.Mixes.Sorted.Select(m => new Target("mix:" + m.Id, m.Title, m, null)),
+        .. S.Mixes.Sorted.Where(m => TakesSongs(m.Id)).Select(m => new Target("mix:" + m.Id, m.Title, m, null)),
         .. service is null ? [] : LibraryPlaylists.Known(service.Id).Where(p => p.IsEditable)
             .Select(p => new Target(AppServices.PageId(p.Provider, p.ProviderID), p.Title, null, p)),
     ];
