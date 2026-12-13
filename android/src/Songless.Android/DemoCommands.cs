@@ -62,6 +62,7 @@ internal static class DemoCommands
                         await Task.Delay(500);
                     }
                     break;
+                case "shuffle": model.NextShuffle(); break;
                 case "auto": if (on) model.Auto.Open(); else Shell.Current.CloseOverlays(); break;
                 case "sheet":
                     if (Word(1) == "editor" && player.Current is { } first && player.UpNext.FirstOrDefault()?.Track is { } second) model.ShowSheet(new Songless.Mobile.PlayerViews.TransitionEditor(first, second));

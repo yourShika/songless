@@ -22,7 +22,16 @@ The signed APK is in `bin/Release/net10.0-android/<rid>/`. `-p:Demo=true` makes 
 
 ## What it can't do yet
 
-The hub (other devices, transfer, remote control), smart playlists and playlist conversion, the equalizer, transitions per song, and playing through the Spotify app: Spotify songs play from YouTube Music.
+What the iPhone app has and this one lacks:
+
+- **Canvas**, the short video behind Now Playing. Sound Picture, the moving picture in the cover's colors, is there.
+- **Discord status.** It needs Discord's SDK, which isn't in this repository.
+- **Playing through the Spotify app.** Spotify songs play from YouTube Music here.
+
+And what Android does differently:
+
+- **Auto Mode** can't open from the background, because Android doesn't let an app do that. It comes when you open Songless while the car is connected, or through `songless://auto` from an automation app.
+- **Beats** measured on this phone stay on it: older iPhone and Windows versions would read them with the wrong offset. It does use what the other devices measured, and shares where songs are silent.
 
 ## Licenses
 

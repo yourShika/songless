@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using OpenMusic.Core;
+using Songless.Mobile.App;
 using Songless.Mobile.Audio;
 using Track = OpenMusic.Core.Track;
 
@@ -58,7 +59,8 @@ public sealed partial class ExoEngine
             _heard = true;
             _step = Timer(33, Step);
             _step.Start();
-            await MeasureAsync(to, plan.InStart, Left, plan.Rate, token);
+            if (await MeasureAsync(to, plan.InStart, Left, plan.Rate, token) is { } late)
+                Log.Info(FormattableString.Invariant($"flow: preview, the next song's start was {late * 1000:+0;-0} ms late before it was set right"));
         }
 
         private void Step()

@@ -13,11 +13,12 @@ public sealed partial class AndroidPlatform
 
     private Connection? _connection;
 
-    /// <summary>Android says when the connection comes, goes or changes; nothing is asked in between.</summary>
+    /// <summary>Android says when the connection comes, goes or changes; nothing is asked in between. Heard on the main thread: this starts before Avalonia does, and whoever posts to its dispatcher first from
+    /// another thread makes that one the owner, which ends the app at once.</summary>
     private void WatchNetwork()
     {
         _connection = new Connection(TellNetwork, TellNetworkCame);
-        try { ((ConnectivityManager)_context.GetSystemService(Context.ConnectivityService)!).RegisterDefaultNetworkCallback(_connection); }
+        try { ((ConnectivityManager)_context.GetSystemService(Context.ConnectivityService)!).RegisterDefaultNetworkCallback(_connection, new Handler(Looper.MainLooper!)); }
         catch (Exception e) when (e is Java.Lang.RuntimeException) { Log.Error("network", e); }
     }
 

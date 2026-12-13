@@ -4430,5 +4430,205 @@
   "kind": "fix",
   "commit": "",
   "text": "A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify"
+ },
+ {
+  "app": "android",
+  "version": "1.01.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Home suggests music as on the iPhone: Continue Listening, Your Mix, Finds and the Release Radar"
+ },
+ {
+  "app": "android",
+  "version": "1.02.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Playlists on your phone can fill themselves by rules, stay linked to a service's playlist, lie in folders and be cleaned up"
+ },
+ {
+  "app": "android",
+  "version": "1.03.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Downloads: songs, albums and playlists play without internet, and Smart Downloads save what you'll probably hear"
+ },
+ {
+  "app": "android",
+  "version": "1.04.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Stats with a Recap as a story, and importing your listening history from the services"
+ },
+ {
+  "app": "android",
+  "version": "1.05.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Transitions: gapless albums, crossfade and Flow, which blends songs on the beat"
+ },
+ {
+  "app": "android",
+  "version": "1.06.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "An equalizer with presets, Skip Silence and Sound Check"
+ },
+ {
+  "app": "android",
+  "version": "1.07.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songless Hub: pair with your devices, see and control what plays there, move music over, listen together and throw a party"
+ },
+ {
+  "app": "android",
+  "version": "1.08.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Copy a playlist to another service"
+ },
+ {
+  "app": "android",
+  "version": "1.09.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Backup and restore, also every week by itself into a folder of your choice"
+ },
+ {
+  "app": "android",
+  "version": "1.10.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Lyrics in five styles, karaoke, your own timing, other versions, a translation and a picture to share"
+ },
+ {
+  "app": "android",
+  "version": "1.11.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Other Versions of a song, the tracklist of long sets, Stream Info and songless:// links"
+ },
+ {
+  "app": "android",
+  "version": "1.12.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Links for All Services, playlists as files, and playlists from a list of songs"
+ },
+ {
+  "app": "android",
+  "version": "1.13.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "An introduction for new installs that brings in your music from the start"
+ },
+ {
+  "app": "android",
+  "version": "1.14.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Find and sort in long library lists, search Your Music, and change the order of a service's playlist"
+ },
+ {
+  "app": "android",
+  "version": "1.15.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shortcuts on the app's icon, a diagnostics log and Private Session"
+ },
+ {
+  "app": "android",
+  "version": "1.16.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Same Equalizer on All Devices, and shared tempos, starts, ends and measurements over the hub"
+ },
+ {
+  "app": "android",
+  "version": "1.17.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Change a song's tempo and where it starts and ends, right on the progress bar"
+ },
+ {
+  "app": "android",
+  "version": "1.18.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Choose the transition after each song, or put it together yourself in the editor, with a preview"
+ },
+ {
+  "app": "android",
+  "version": "1.19.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Flow for a whole playlist, with each song's beats per minute and transition in the list"
+ },
+ {
+  "app": "android",
+  "version": "1.20.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Reduce Vocals in karaoke"
+ },
+ {
+  "app": "android",
+  "version": "1.21.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sort for Flow puts a playlist in an order with good transitions"
+ },
+ {
+  "app": "android",
+  "version": "1.22.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Auto Mode: a large cover and very large buttons for the car, which can open when your car or speaker connects"
+ },
+ {
+  "app": "android",
+  "version": "1.23.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Artist and album pages show every service at once, with Follow, or the one you choose"
+ },
+ {
+  "app": "android",
+  "version": "1.24.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle & Discover: a new song that fits after every one or two"
+ },
+ {
+  "app": "android",
+  "version": "1.25.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Earlier Queues in the menu of Playing Next brings back what something new replaced"
  }
 ]

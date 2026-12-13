@@ -241,13 +241,13 @@ internal sealed class TransitionDeck : Panel
             {
                 var fine = Math.Min(Math.Min(2, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1), 4000 / size.Width);
                 _picture?.Dispose();
-                _picture = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(size.Width * fine), (int)Math.Ceiling(size.Height * fine)), new Vector(96 * fine, 96 * fine));
+                _picture = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(size.Width * fine), (int)Math.Ceiling(size.Height * fine)));
                 using (var into = _picture.CreateDrawingContext())
-                using (into.PushTransform(Matrix.CreateTranslation(pad, Rim)))
+                using (into.PushTransform(Matrix.CreateTranslation(pad, Rim) * Matrix.CreateScale(fine, fine)))
                     Draw(into, plan, work, waves, wide, pad);
                 _drawn = (plan, waves, wide);
             }
-            context.DrawImage(_picture, new Rect(_picture.Size), new Rect(new Point(-pad, (_first ? TopA : TopB) - Rim), _picture.Size));
+            context.DrawImage(_picture, new Rect(_picture.Size), new Rect(new Point(-pad, (_first ? TopA : TopB) - Rim), size));
         }
 
         /// <summary>Into the lane's own space: 0 is its upper edge.</summary>

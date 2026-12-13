@@ -562,6 +562,31 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.25.00** · 2026-12-13 · New: Earlier Queues in the menu of Playing Next brings back what something new replaced
+- **1.24.00** · 2026-12-13 · New: Shuffle & Discover: a new song that fits after every one or two
+- **1.23.00** · 2026-12-13 · New: Artist and album pages show every service at once, with Follow, or the one you choose
+- **1.22.00** · 2026-12-13 · New: Auto Mode: a large cover and very large buttons for the car, which can open when your car or speaker connects
+- **1.21.00** · 2026-12-13 · New: Sort for Flow puts a playlist in an order with good transitions
+- **1.20.00** · 2026-12-13 · New: Reduce Vocals in karaoke
+- **1.19.00** · 2026-12-13 · New: Flow for a whole playlist, with each song's beats per minute and transition in the list
+- **1.18.00** · 2026-12-13 · New: Choose the transition after each song, or put it together yourself in the editor, with a preview
+- **1.17.00** · 2026-12-13 · New: Change a song's tempo and where it starts and ends, right on the progress bar
+- **1.16.00** · 2026-12-13 · New: Same Equalizer on All Devices, and shared tempos, starts, ends and measurements over the hub
+- **1.15.00** · 2026-12-13 · New: Shortcuts on the app's icon, a diagnostics log and Private Session
+- **1.14.00** · 2026-12-13 · New: Find and sort in long library lists, search Your Music, and change the order of a service's playlist
+- **1.13.00** · 2026-12-13 · New: An introduction for new installs that brings in your music from the start
+- **1.12.00** · 2026-12-13 · New: Links for All Services, playlists as files, and playlists from a list of songs
+- **1.11.00** · 2026-12-13 · New: Other Versions of a song, the tracklist of long sets, Stream Info and songless:// links
+- **1.10.00** · 2026-12-13 · New: Lyrics in five styles, karaoke, your own timing, other versions, a translation and a picture to share
+- **1.09.00** · 2026-12-13 · New: Backup and restore, also every week by itself into a folder of your choice
+- **1.08.00** · 2026-12-13 · New: Copy a playlist to another service
+- **1.07.00** · 2026-12-13 · New: Songless Hub: pair with your devices, see and control what plays there, move music over, listen together and throw a party
+- **1.06.00** · 2026-12-13 · New: An equalizer with presets, Skip Silence and Sound Check
+- **1.05.00** · 2026-12-13 · New: Transitions: gapless albums, crossfade and Flow, which blends songs on the beat
+- **1.04.00** · 2026-12-13 · New: Stats with a Recap as a story, and importing your listening history from the services
+- **1.03.00** · 2026-12-13 · New: Downloads: songs, albums and playlists play without internet, and Smart Downloads save what you'll probably hear
+- **1.02.00** · 2026-12-13 · New: Playlists on your phone can fill themselves by rules, stay linked to a service's playlist, lie in folders and be cleaned up
+- **1.01.00** · 2026-12-13 · New: Home suggests music as on the iPhone: Continue Listening, Your Mix, Finds and the Release Radar
 - **1.00.03** · 2026-12-13 · Fix: A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify
 - **1.00.02** · 2026-12-13 · Fix: SoundCloud songs that were uploaded several times over in one file (a two-minute song that claims to be ten minutes) play once and show their real length
 - **1.00.01** · 2026-12-13 · Fix: Much smoother: glass, blur and shadows cost a phone's graphics a fraction of what they did, pages open without a stutter, and Reduce Transparency is new under Appearance

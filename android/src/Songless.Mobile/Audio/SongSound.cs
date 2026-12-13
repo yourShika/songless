@@ -58,6 +58,9 @@ public sealed class SongSound
         Interlocked.Exchange(ref _armed, (long)(seconds * 1_000_000));
     }
 
+    /// <summary>The last jump went to where silence is armed for. Audio thread.</summary>
+    private bool _arrived;
+
     /// <summary>Changes how long the silence is in all, while it lasts. False: the song has begun already.</summary>
     public bool SetSilence(double seconds)
     {
@@ -70,11 +73,21 @@ public sealed class SongSound
     /// <summary>The silence in all, as it was given (s).</summary>
     public double Silence => _rate == 0 ? 0 : Interlocked.Read(ref _silence) / (double)_rate;
 
+    /// <summary>Something is put out from where the silence was armed for: from here on it's used up. Not before: the player
+    /// says the start of the song for being emptied too, and may still be on its way past another place.</summary>
+    private void Begun()
+    {
+        if (!_arrived) return;
+        _arrived = false;
+        Interlocked.Exchange(ref _armed, 0);
+    }
+
     /// <summary>How many frames of silence to put out next, at most <paramref name="most"/>; they count as given.</summary>
     public int TakeSilence(int most)
     {
         var left = Interlocked.Read(ref _silence) - Interlocked.Read(ref _silent);
         if (left <= 0) return 0;
+        Begun();
         var frames = (int)Math.Min(left, most);
         Interlocked.Add(ref _silent, frames);
         return frames;
@@ -109,13 +122,15 @@ public sealed class SongSound
         Volatile.Write(ref _position, position);
         _gain = Mix is { } mix ? mix(position).Gain : 1;
         Interlocked.Exchange(ref _silent, 0);
-        Interlocked.Exchange(ref _silence, armed ? (long)((Interlocked.Exchange(ref _armed, 0) / 1e6 + late) * rate) : 0);
+        Interlocked.Exchange(ref _silence, armed ? (long)((Interlocked.Read(ref _armed) / 1e6 + late) * rate) : 0);
+        _arrived = armed;
     }
 
     /// <summary>16-bit samples, interleaved.</summary>
     public void Process(ReadOnlySpan<short> input, Span<short> output)
     {
         Interlocked.Increment(ref _blocks);
+        Begun();
         var mix = Mix;
         var eq = SharedSound.Equalizer;
         var vocals = SharedSound.ReduceVocals;
