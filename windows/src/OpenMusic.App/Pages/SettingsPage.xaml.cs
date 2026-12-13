@@ -77,7 +77,7 @@ public sealed partial class SettingsPage : Page
         yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = Names("Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Global Hotkeys") };
         yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = Names("YouTube Music", "Spotify", "SoundCloud") };
         yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = Names("Flow", "Spotify Songs", "SoundCloud Previews", "Play On", "When Someone Speaks") };
-        yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
+        yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = Names("Crossfade") };
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()); // win-eq
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = Names("Clean Up Song Titles") };
         yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary());

@@ -315,7 +315,7 @@ public sealed partial class RecapView : Grid
         var stack = Column(12);
         stack.Children.Add(Motion.Rise(Text(Strings.T(_span.Kind == RecapKind.Year ? "This year you listened for" : "You listened for"), 30, FontWeights.Bold), 0));
         stack.Children.Add(Motion.Rise(Motion.CountUp(Text("", 110, FontWeights.Black), _stats.Minutes, 2.2, 0.3), 0.2));
-        stack.Children.Add(Motion.Rise(Text(Strings.T("minutes"), 44, FontWeights.ExtraBold), 0.4));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("[label] {0} minutes", _stats.Minutes), 44, FontWeights.ExtraBold), 0.4));
         var days = _stats.Minutes / 1440.0;
         var equal = days >= 1
             ? Strings.F("That's {0} days of music.", days.ToString("0.0", CultureInfo.CurrentCulture))
@@ -508,8 +508,8 @@ public sealed partial class RecapView : Grid
     {
         var stack = Column(26);
         stack.Children.Add(Motion.Rise(Text(Strings.T("New to you"), 44, FontWeights.ExtraBold), 0));
-        stack.Children.Add(BigFact(0.2, _stats.Discoveries, Strings.T("songs you heard for the first time")));
-        if (_span.Kind == RecapKind.Year || _stats.Streak >= 2) stack.Children.Add(BigFact(0.5, _stats.Streak, Strings.T("days in a row with music, your longest streak")));
+        stack.Children.Add(BigFact(0.2, _stats.Discoveries, Strings.F("[label] {0} songs you heard for the first time", _stats.Discoveries)));
+        if (_span.Kind == RecapKind.Year || _stats.Streak >= 2) stack.Children.Add(BigFact(0.5, _stats.Streak, Strings.F("[label] {0} days in a row with music, your longest streak", _stats.Streak)));
         // A week and a month have their own page for the days.
         if (_span.Kind == RecapKind.Year && _stats.BusiestDay is { } day)
         {
@@ -569,7 +569,7 @@ public sealed partial class RecapView : Grid
         var week = _span.Kind == RecapKind.Week;
         var stack = Column(20);
         stack.Children.Add(Motion.Rise(Text(Strings.T(week ? "Your week, day by day" : "Your month, day by day"), 44, FontWeights.ExtraBold), 0));
-        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} was your biggest day: {1} minutes.", RecapText.BestDay(_span, best), days[best].ToString("N0", CultureInfo.CurrentCulture)), 22, FontWeights.SemiBold, 0.85), 0.2));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} was your biggest day: {1} minutes.", RecapText.BestDay(_span, best), Strings.Count(days[best])), 22, FontWeights.SemiBold, 0.85), 0.2));
         var chart = new Grid { ColumnSpacing = week ? 14 : 4, Height = 220 };
         for (var d = 0; d < days.Count; d++)
         {

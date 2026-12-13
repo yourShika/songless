@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Windows.ApplicationModel.Resources;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.Services;
 
@@ -61,9 +62,17 @@ public static class Strings
     /// scripts/windows-strings.py names them.</summary>
     public static string T(string english) => Lookup(Name(english), english);
 
-    /// <summary><see cref="T"/> with {0}-style arguments.</summary>
-    public static string F(string english, params object?[] args) =>
-        string.Format(CultureInfo.CurrentCulture, T(english), args);
+    /// <summary><see cref="T"/> with {0}-style arguments. A text with a count ("{0} songs", from the iPhone's
+    /// Localizable.stringsdict) comes in the form the number asks for, so the number itself has to be passed, or
+    /// <see cref="Count"/>.</summary>
+    public static string F(string english, params object?[] args)
+    {
+        var text = T(english);
+        return Plurals.Has(text) ? Plurals.Fill(text, Current, CultureInfo.CurrentCulture, args) : string.Format(CultureInfo.CurrentCulture, text, args);
+    }
+
+    /// <summary>A count for <see cref="F"/> with its thousands apart ("1,234").</summary>
+    public static Counted Count(int n) => new(n, n.ToString("N0", CultureInfo.CurrentCulture));
 
     public static string Name(string english)
     {

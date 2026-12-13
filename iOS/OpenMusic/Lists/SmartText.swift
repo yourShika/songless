@@ -60,8 +60,7 @@ enum SmartText {
         var parts = [said.joined(separator: rules.all ? " · " : " " + String(localized: "or", bundle: .app) + " ")]
         if let order = SmartRules.Order(rawValue: rules.order) { parts.append(name(order)) }
         if let limit = rules.limit, limit > 0 {
-            let most = String(limit)
-            parts.append(rules.isInMinutes ? String(localized: "up to \(most) minutes", bundle: .app) : String(localized: "up to \(most) songs", bundle: .app))
+            parts.append(rules.isInMinutes ? String(localized: "up to \(limit) minutes", bundle: .app) : String(localized: "up to \(limit) songs", bundle: .app))
         }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }

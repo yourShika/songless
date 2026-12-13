@@ -37,7 +37,7 @@ public sealed class ProviderException : Exception
         ProviderErrorKind.NotSupported => $"{detail} isn't supported.",
         ProviderErrorKind.NotFound => "Not found.",
         ProviderErrorKind.RateLimited => "Too many requests. Try again in a moment.",
-        ProviderErrorKind.Unplayable => $"Can't play this track: {detail}",
+        ProviderErrorKind.Unplayable => $"Can't play this song: {detail}",
         ProviderErrorKind.Network => $"Network error: {detail}",
         ProviderErrorKind.Decoding => $"Unexpected response: {detail}",
         _ => $"Server error {status}: {detail}",

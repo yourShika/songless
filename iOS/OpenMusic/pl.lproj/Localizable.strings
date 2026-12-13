@@ -1,7 +1,6 @@
 /* Songless — Polski. Forma „Ty”, jak w polskim interfejsie Apple. */
 
 /* SettingsView.swift */
-"Continue what's playing on your other devices, and keep sign-ins and settings the same." = "Kontynuuj słuchanie na innych urządzeniach, z tymi samymi danymi logowania i ustawieniami.";
 "Services" = "Serwisy";
 "YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs." = "YouTube Music i SoundCloud działają bez konta. Zaloguj się, aby zobaczyć swoją bibliotekę i polubić utwory.";
 "Playback" = "Odtwarzanie";
@@ -9,11 +8,9 @@
 "Now Playing" = "Teraz odtwarzane";
 "Language" = "Język";
 "Backup" = "Kopia zapasowa";
-"Sync Server" = "Serwer synchronizacji";
 "On" = "Wł.";
 "Off" = "Wył.";
 "%lld s" = "%lld s";
-"Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or run your own sync server to use Songless on more devices." = "Wszystko zostaje na tym iPhonie. Zapisz kopię zapasową playlist i ustawień w pliku albo uruchom własny serwer synchronizacji, aby używać Songless na wielu urządzeniach.";
 "Diagnostics Log" = "Dziennik diagnostyczny";
 "The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play." = "Dziennik diagnostyczny pokazuje, o co Songless pytał Spotify, YouTube i SoundCloud i co dostał w odpowiedzi – pomaga ustalić, dlaczego utwór się nie odtworzył.";
 "Settings" = "Ustawienia";
@@ -31,7 +28,6 @@
 "Sound Check" = "Wyrównywanie głośności";
 "Plays songs at a similar volume." = "Odtwarza utwory z podobną głośnością.";
 "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "Gdy Spotify nie może odtworzyć utworu albo SoundCloud nie może odtworzyć go w całości (podgląd Go+, utwór chroniony lub zablokowany w Twoim kraju), ten sam utwór zostanie odtworzony z YouTube Music.";
-"%lld Minutes" = "%lld minut";
 "Turn Off" = "Wyłącz";
 "Sleep Timer" = "Wyłącznik czasowy";
 "Stops the music after a while, or at the end of the song." = "Zatrzymuje muzykę po pewnym czasie albo na końcu utworu.";
@@ -39,7 +35,6 @@
 "Until %@" = "Do %@";
 "Length" = "Długość";
 "12 s" = "12 s";
-"%lld seconds" = "%lld sekund";
 "How long the end of one song overlaps the start of the next." = "Jak długo koniec jednego utworu nakłada się na początek następnego.";
 "Style" = "Styl";
 "Fade on Play & Pause" = "Płynny start i pauza";
@@ -51,7 +46,7 @@
 "Follows your iPhone's language." = "Zgodnie z językiem iPhone’a.";
 "Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless." = "Część tekstów zmieni się dopiero po ponownym uruchomieniu Songless. Język możesz też wybrać w aplikacji Ustawienia, w sekcji Aplikacje › Songless.";
 "Version %@" = "Wersja %@";
-"YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself." = "YouTube Music, Spotify i SoundCloud w jednym odtwarzaczu, z własnymi playlistami łączącymi wszystkie serwisy. Bez naszego konta i bez naszego serwera: wszystko zostaje na Twoim telefonie albo na serwerze, który prowadzisz sam.";
+"YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself." = "YouTube Music, Spotify i SoundCloud w jednym odtwarzaczu, z własnymi playlistami łączącymi wszystkie serwisy. Bez naszego konta i bez naszego serwera: wszystko zostaje na Twoim telefonie albo na Twoim własnym serwerze.";
 "Source Code" = "Kod źródłowy";
 "Open source under the MIT License. Songless began as a fork of OpenMusic (© 2026 The OpenMusic Authors, MIT). Lyrics come from the services or LRCLIB." = "Otwarte oprogramowanie na licencji MIT. Songless powstał jako fork OpenMusic (© 2026 The OpenMusic Authors, MIT). Teksty pochodzą z serwisów lub z LRCLIB.";
 "About" = "Informacje";
@@ -116,7 +111,6 @@
 "Already in %@" = "Już jest na playliście „%@”";
 "Already all in %@" = "Wszystkie już są na playliście „%@”";
 "Added to %@" = "Dodano do „%@”";
-"Added %lld songs to %@" = "Dodano %1$lld utworów do „%2$@”";
 "Created %@" = "Utworzono „%@”";
 "Added to Library" = "Dodano do biblioteki";
 "Removed from Library" = "Usunięto z biblioteki";
@@ -174,13 +168,11 @@
 
 /* BrowsePages.swift */
 "Nothing Here Yet" = "Jeszcze nic tu nie ma";
-"Play some music and Home fills up with picks for you." = "Posłuchaj czegoś, a na stronie głównej pojawią się propozycje dla ciebie.";
+"Play some music and Home fills up with picks for you." = "Posłuchaj czegoś, a na stronie głównej pojawią się propozycje dla Ciebie.";
 "New & Charts" = "Nowości i listy";
 "Shows playlists for this mood or genre" = "Pokazuje playlisty dla tego nastroju lub gatunku";
 
 /* DetailPages.swift */
-"%lld songs, %@" = "%lld utworów, %@";
-"%lld songs" = "%lld utworów";
 "%lld hr %lld min" = "%lld godz. %lld min";
 "%lld min" = "%lld min";
 "More by %@" = "Więcej od: %@";
@@ -261,9 +253,6 @@
 /* Launch.swift */
 "Loading" = "Wczytywanie";
 
-/* FirstRunFlow.swift */
-"This iPhone is approved" = "Ten iPhone jest zatwierdzony";
-
 /* FirstRunView.swift */
 "Get Started" = "Zaczynamy";
 "YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them." = "YouTube Music, Spotify i SoundCloud w jednym szybkim odtwarzaczu, z własnymi playlistami ze wszystkich serwisów.";
@@ -280,187 +269,40 @@
 "Optional. Playback needs Spotify Premium." = "Opcjonalnie. Odtwarzanie wymaga Spotify Premium.";
 "Connect" = "Połącz";
 "Connect Spotify" = "Połącz Spotify";
-"Check your email" = "Sprawdź pocztę";
-"Pick up where you left off." = "Kontynuuj tam, gdzie skończyłeś.";
-"Sign in to see what's playing on your other devices and move it here with one tap." = "Zaloguj się, aby widzieć, co gra na Twoich innych urządzeniach, i przenieść to tutaj jednym stuknięciem.";
 "Not Now" = "Nie teraz";
-"Continue Without Syncing" = "Kontynuuj bez synchronizacji";
 "Continue with %@" = "Kontynuuj przez %@";
 "or" = "lub";
-"Email address" = "Adres e-mail";
-"Send Code" = "Wyślij kod";
-"Enter the 6-digit code sent to" = "Wpisz 6-cyfrowy kod wysłany na adres";
-"Code" = "Kod";
-"6-digit code" = "6-cyfrowy kod";
-"Checking the code" = "Sprawdzanie kodu";
-"Setting up sync" = "Konfigurowanie synchronizacji";
-"Change Email" = "Zmień e-mail";
-"Resend Code in %lld s" = "Wyślij kod ponownie za %lld s";
-"Resend Code" = "Wyślij kod ponownie";
-"Setting up sync on this iPhone…" = "Konfigurowanie synchronizacji na tym iPhonie…";
-"Signed in, but this iPhone can't sync yet: %@ It keeps trying; Settings › Account shows how it's going." = "Zalogowano, ale ten iPhone nie może jeszcze synchronizować: %@ Będzie próbować dalej; postęp zobaczysz w Ustawienia › Konto.";
-"Server: %@" = "Serwer: %@";
-"Use your own server" = "Użyj własnego serwera";
-"%@'s server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices." = "Serwer %@ widzi, kiedy odtwarzasz i wstrzymujesz, ale nigdy, czego słuchasz. Utwory, kolejki i wyszukiwania są szyfrowane na Twoich urządzeniach.";
-"Enter the address of your %@ server. %@ checks it before switching, and sign-in then goes through that server." = "Wpisz adres swojego serwera %1$@. %2$@ sprawdzi go przed przełączeniem, a logowanie będzie potem przechodzić przez ten serwer.";
-"Server address" = "Adres serwera";
-"Already have a server? Enter its address above." = "Masz już serwer? Wpisz jego adres powyżej.";
-"Set up an %@ server" = "Skonfiguruj serwer %@";
-"Use This Server" = "Użyj tego serwera";
-"Check Server" = "Sprawdź serwer";
-"Use %@'s Server" = "Użyj serwera %@";
-"Checking %@…" = "Sprawdzanie %@…";
-"Reachable and set up" = "Dostępny i skonfigurowany";
-"%@ runs the %@ server with sign-in on. Use This Server signs this iPhone in there." = "%1$@ działa jako serwer %2$@ z włączonym logowaniem. „Użyj tego serwera” zaloguje tam ten iPhone.";
-"Approve this iPhone" = "Zatwierdź ten iPhone";
-"this iPhone" = "ten iPhone";
-"Your sign-ins and settings now sync to this iPhone." = "Twoje logowania i ustawienia synchronizują się teraz z tym iPhone’em.";
-"Your YouTube Music and Spotify sign-ins are encrypted with a key only your devices hold. Approving shares it with this iPhone." = "Twoje logowania do YouTube Music i Spotify są zaszyfrowane kluczem, który mają tylko Twoje urządzenia. Zatwierdzenie udostępni go temu iPhone’owi.";
-"Do This Later" = "Zrób to później";
-"Open %@ on %@." = "Otwórz %1$@ na urządzeniu: %2$@.";
-"your other device" = "Twoje drugie urządzenie";
-"Taking your sign-ins…" = "Przejmowanie danych logowania…";
-"Waiting for %@…" = "Oczekiwanie na: %@…";
-"%@ didn't allow this iPhone. Ask again, or sign in to YouTube Music and Spotify here." = "Urządzenie %@ nie zezwoliło na ten iPhone. Poproś ponownie albo zaloguj się tutaj do YouTube Music i Spotify.";
-"Your sign-ins changed while this iPhone was away. Ask again, then compare the code." = "Twoje logowania zmieniły się, gdy ten iPhone był offline. Poproś ponownie, a potem porównaj kod.";
-"Open %@ on %@. It asks to approve this iPhone and shows the same code." = "Otwórz %1$@ na urządzeniu: %2$@. Pojawi się prośba o zatwierdzenie tego iPhone’a i ten sam kod.";
-"Now tap Allow on %@." = "Teraz stuknij „Zezwól” na urządzeniu: %@.";
-"%@ allowed this iPhone. Tap Codes Match if it showed this same code." = "Urządzenie %@ zezwoliło na ten iPhone. Stuknij „Kody są zgodne”, jeśli wyświetlił się tam ten sam kod.";
-"%@ shows a code too. If it's the same, tap Allow there and Codes Match here." = "%@ też pokazuje kod. Jeśli jest taki sam, stuknij tam „Zezwól”, a tutaj „Kody są zgodne”.";
-"Codes Match" = "Kody są zgodne";
-"Codes Don't Match" = "Kody nie są zgodne";
-"Ask Again" = "Poproś ponownie";
-"Code %@" = "Kod %@";
-"No code yet" = "Jeszcze brak kodu";
-"Open %@ on %@" = "Otwórz %1$@ na urządzeniu: %2$@";
-"Approve" = "Zatwierdź";
 "Dismiss" = "Zamknij";
-"Your own server keeps sync on a machine you control." = "Własny serwer utrzymuje synchronizację na komputerze, nad którym masz kontrolę.";
-"Step %lld, %@. %@" = "Krok %lld, %@. %@";
 
 /* AccountViews.swift */
-"Enter the code sent to %@." = "Wpisz kod wysłany na adres %@.";
 "Sign In" = "Zaloguj się";
-"Send a New Code" = "Wyślij nowy kod";
-"Use a Different Email" = "Użyj innego adresu e-mail";
-"We'll email you a 6-digit code. New to %@? The same steps create your account." = "Wyślemy ci e-mailem 6-cyfrowy kod. Nie masz jeszcze konta w %@? Te same kroki je utworzą.";
 "Sign In to %@" = "Zaloguj się do %@";
-"Your own sync server: the open-source sync backend in Docker on a computer of yours (see the guide in the source code). Without one, Songless keeps everything on this iPhone and talks to no server of its own." = "Twój własny serwer synchronizacji: otwartoźródłowy backend synchronizacji w Dockerze na Twoim komputerze (instrukcja w kodzie źródłowym). Bez niego Songless trzyma wszystko na tym iPhonie i nie łączy się z żadnym własnym serwerem.";
-"Use Server" = "Użyj serwera";
-"Stop Syncing" = "Zatrzymaj synchronizację";
-"Your Own Server" = "Własny serwer";
-"Allow" = "Zezwól";
-"Don't Allow" = "Nie zezwalaj";
 
 /* DevicesViews.swift */
 "Continue from %@" = "Kontynuuj z %@";
 "Playing on %@" = "Odtwarzanie na %@";
 "Paused on %@" = "Wstrzymano na %@";
 "Play Here" = "Odtwarzaj tutaj";
-"Continue %@ from %@" = "Kontynuuj „%1$@” z %2$@";
 "Devices" = "Urządzenia";
 "This iPhone" = "Ten iPhone";
-"No other devices yet. Sign in on your Mac with the same account." = "Brak innych urządzeń. Zaloguj się na Macu na to samo konto.";
 "Your Devices" = "Twoje urządzenia";
-"Tap a device to move what's playing here to it." = "Stuknij urządzenie, aby przenieść na nie to, co tu gra.";
-"Playing here" = "Odtwarzane tutaj";
 "Not playing" = "Nic nie gra";
-"Playing · %@" = "Odtwarzanie · %@";
-"Paused · %@" = "Wstrzymano · %@";
 "Online" = "Online";
 "Offline" = "Offline";
-"Moves what's playing here to %@" = "Przenosi to, co tu gra, na %@";
 "%@ is offline" = "%@ jest offline";
-"Offline · seen %@" = "Offline · ostatnio aktywne %@";
-"Playing on %@ · %@" = "Odtwarzanie na %1$@ · %2$@";
-"Paused on %@ · %@" = "Wstrzymano na %1$@ · %2$@";
-"This iPhone sees what plays once it has your sign-in key." = "Ten iPhone zobaczy, co gra, gdy dostanie Twój klucz logowania.";
-"Position on %@" = "Pozycja na %@";
 "Volume on %@" = "Głośność na %@";
-"Play on This iPhone" = "Odtwarzaj na tym iPhonie";
-"Previous on %@" = "Poprzedni na %@";
-"Pause on %@" = "Wstrzymaj na %@";
 "Play on %@" = "Odtwarzaj na %@";
-"Next on %@" = "Następny na %@";
-
-/* SyncHub.swift */
-"Signed In" = "Zalogowano";
-"This iPhone was removed from your devices" = "Ten iPhone został usunięty z Twoich urządzeń";
-"You were signed out of %@" = "Wylogowano Cię z %@";
-"%@ can now use your sign-ins" = "%@ może teraz używać Twoich danych logowania";
-"Signed out of %@ on all devices" = "Wylogowano z %@ na wszystkich urządzeniach";
-"Signed in to %@ from %@" = "Zalogowano do %1$@ (z %2$@)";
-"Signed in to %@" = "Zalogowano do %@";
 
 /* SyncSettings.swift */
-"%@ Account" = "Konto %@";
-"Sign in to sync your devices" = "Zaloguj się, aby synchronizować urządzenia";
-"Sign-ins aren't shared with this iPhone yet" = "Logowania nie są jeszcze udostępnione temu iPhone'owi";
-"No other devices yet" = "Brak innych urządzeń";
-"Syncing with 1 other device" = "Synchronizacja z 1 innym urządzeniem";
-"Syncing with %lld other devices" = "Synchronizacja z %lld innymi urządzeniami";
-"Account" = "Konto";
-"Listen Across Your Devices" = "Słuchaj na wszystkich urządzeniach";
-"Sign in on your iPhone and Mac to pick up on one what the other is playing, control one from the other, and keep sign-ins and settings the same on both." = "Zaloguj się na iPhonie i Macu, aby na jednym kontynuować to, co gra na drugim, sterować jednym z drugiego i mieć te same logowania i ustawienia na obu.";
-"Server" = "Serwer";
 "Advanced" = "Zaawansowane";
 "Name" = "Nazwa";
-"This iPhone's name" = "Nazwa tego iPhone'a";
-"Your other devices see this name." = "Twoje inne urządzenia widzą tę nazwę.";
-"Sign in on your Mac with the same account and it shows up here." = "Zaloguj się na Macu na to samo konto, a pojawi się tutaj.";
-"Sign-ins" = "Logowania";
-"Sign in to a service once and every device is signed in. Sign-ins are end-to-end encrypted with a key only your devices hold; the server can't read them." = "Zaloguj się do serwisu raz, a każde urządzenie będzie zalogowane. Logowania są szyfrowane end-to-end kluczem, który mają tylko Twoje urządzenia – serwer nie może ich odczytać.";
 "Sign Out" = "Wyloguj się";
-"This iPhone stops syncing and is removed from your devices. It stays signed in to YouTube Music and Spotify." = "Ten iPhone przestanie synchronizować i zostanie usunięty z Twoich urządzeń. Pozostanie zalogowany do YouTube Music i Spotify.";
-"Sign out of %@ on this iPhone?" = "Wylogować się z %@ na tym iPhonie?";
-"Remove %@?" = "Usunąć %@?";
-"Remove this device?" = "Usunąć to urządzenie?";
-"%@ is signed out of %@ and stops syncing. It can sign in again." = "%1$@ zostanie wylogowane z %2$@ i przestanie synchronizować. Może zalogować się ponownie.";
-"Waiting for your other device" = "Czekam na Twoje drugie urządzenie";
-"Your sign-ins weren't shared with this iPhone" = "Twoje logowania nie zostały udostępnione temu iPhone'owi";
-"Sign in to YouTube Music and Spotify here, or ask again." = "Zaloguj się tutaj do YouTube Music i Spotify albo poproś ponownie.";
-"This iPhone's sign-in key isn't your account's" = "Klucz logowania tego iPhone'a nie należy do Twojego konta";
-"Sign out of %@ and sign in again to fix it." = "Wyloguj się z %@ i zaloguj ponownie, aby to naprawić.";
-"Your sign-ins changed while this iPhone was away" = "Twoje logowania zmieniły się, gdy ten iPhone był offline";
-"Compare the codes" = "Porównaj kody";
-"Waiting for %@" = "Czekam na %@";
-"%@ allowed this iPhone" = "%@ zezwolił temu iPhone'owi";
-"%@ shows a code too. If it's the same as this one, tap Allow on %@ and Codes Match here. If it isn't, tap Codes Don't Match." = "%1$@ też pokazuje kod. Jeśli jest taki sam jak ten, stuknij „Zezwól” na %2$@ i „Kody są zgodne” tutaj. Jeśli nie, stuknij „Kody nie są zgodne”.";
-"Tap Allow on %@ to share your YouTube Music and Spotify sign-ins with this iPhone." = "Stuknij „Zezwól” na %@, aby udostępnić temu iPhone'owi logowania do YouTube Music i Spotify.";
-"Tap Codes Match if %@ showed this same code. If it didn't, tap Codes Don't Match: this iPhone then doesn't take anything." = "Stuknij „Kody są zgodne”, jeśli %@ pokazał ten sam kod. Jeśli nie, stuknij „Kody nie są zgodne” – ten iPhone niczego wtedy nie pobierze.";
-"Your YouTube Music and Spotify sign-ins arrive in a moment." = "Twoje dane logowania do YouTube Music i Spotify zaraz dotrą.";
-"Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with your other device." = "Twoje konto wymieniło klucz do danych logowania YouTube Music i Spotify, a ten iPhone to przegapił. Poproś ponownie, a potem porównaj kod z drugim urządzeniem.";
-"Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with %@." = "Twoje konto wymieniło klucz do danych logowania YouTube Music i Spotify, a ten iPhone to przegapił. Poproś ponownie, a potem porównaj kod z urządzeniem %@.";
-"Playback and settings already sync. To use your YouTube Music and Spotify sign-ins here, sign in to them on this iPhone." = "Odtwarzanie i ustawienia już się synchronizują. Aby używać tu danych logowania do YouTube Music i Spotify, zaloguj się do nich na tym iPhonie.";
-"Playback and settings already sync. Open %@ on %@ and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here." = "Odtwarzanie i ustawienia już się synchronizują. Otwórz %1$@ na %2$@ i zezwól temu iPhone'owi używać danych logowania do YouTube Music i Spotify albo zaloguj się do nich tutaj.";
-"Playback and settings already sync. Open %@ on %@ or another of your devices and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here." = "Odtwarzanie i ustawienia już się synchronizują. Otwórz %1$@ na %2$@ lub innym swoim urządzeniu i zezwól temu iPhone'owi używać danych logowania do YouTube Music i Spotify albo zaloguj się do nich tutaj.";
-"Connected (slow network)" = "Połączono (wolna sieć)";
 "Connected" = "Połączono";
-"Reconnecting (syncing slowly)" = "Ponowne łączenie (wolna synchronizacja)";
-"Offline, reconnecting…" = "Offline, ponowne łączenie…";
-"Stopped" = "Zatrzymano";
-"Sync" = "Synchronizacja";
-"Allow %@ to use your sign-ins" = "Zezwól urządzeniu %@ na używanie Twoich danych logowania";
-"Asking to use your sign-ins" = "Prosi o dostęp do Twoich danych logowania";
 "Playing %@" = "Odtwarza %@";
-"Not shared with this iPhone" = "Nieudostępnione temu iPhone'owi";
-"Needs key" = "Wymaga klucza";
-"Checking…" = "Sprawdzanie…";
 "Synced" = "Zsynchronizowano";
-"Signed out here" = "Wylogowano tutaj";
-"Signed out" = "Wylogowano";
-"Couldn't sync" = "Nie udało się zsynchronizować";
-"This sign-in syncs to your other devices." = "To logowanie synchronizuje się z Twoimi innymi urządzeniami.";
-"Signed out on this iPhone only. Your other devices are still signed in; sign in here to sync again." = "Wylogowano tylko na tym iPhonie. Twoje inne urządzenia są nadal zalogowane – zaloguj się tutaj, aby znów synchronizować.";
-"Signed out on all your devices." = "Wylogowano na wszystkich Twoich urządzeniach.";
-"To sync this sign-in, allow this iPhone on a device that has your sign-ins (Settings › Account)." = "Aby synchronizować to logowanie, zezwól temu iPhone'owi na urządzeniu, które ma Twoje logowania (Ustawienia › Konto).";
 "Sign out of %@?" = "Wylogować się z %@?";
-"Sign Out on This iPhone" = "Wyloguj na tym iPhonie";
-"Sign Out on All Devices" = "Wyloguj na wszystkich urządzeniach";
-"Signing out on this iPhone keeps your other devices signed in." = "Wylogowanie na tym iPhonie nie wylogowuje innych urządzeń.";
 
 /* OpenMusicCore: Models.swift, MusicProvider.swift, PlayerController.swift, Keychain.swift */
-"%lld of the copies have no entry id to remove them by." = "%lld z kopii nie ma identyfikatora wpisu, by je usunąć.";
 "The sign-in changed before the request went out." = "Logowanie zmieniło się, zanim wysłano żądanie.";
 "Sign in to use this." = "Zaloguj się, aby z tego korzystać.";
 "%@ isn't supported." = "%@ nie jest obsługiwane.";
@@ -471,7 +313,7 @@
 "Unexpected response: %@" = "Nieoczekiwana odpowiedź: %@";
 "Server error %lld: %@" = "Błąd serwera %lld: %@";
 "Adding songs at a position in a playlist" = "Dodawanie utworów w wybranym miejscu playlisty";
-"%@ isn't available." = "Usługa %@ jest niedostępna.";
+"%@ isn't available." = "Serwis %@ jest niedostępny.";
 "The Keychain didn't save the change (error %lld)." = "Pęk kluczy nie zapisał zmiany (błąd %lld).";
 
 /* OpenMusicCore: NowPlayingCenter.swift (lock screen) */
@@ -506,7 +348,7 @@
 "%@ plays Spotify through Spotify Connect: it needs Premium and Spotify open on a device, such as this iPhone or a speaker." = "%@ odtwarza Spotify przez Spotify Connect: potrzebujesz Premium i Spotify otwartego na jakimś urządzeniu, np. tym iPhonie lub głośniku.";
 "Sign in with your Spotify account." = "Zaloguj się na swoje konto Spotify.";
 "Waiting for Spotify…" = "Czekam na Spotify…";
-"You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off." = "Wybrano własny Client ID. Wklej go w Ustawienia › Spotify › Zaawansowane lub wyłącz tę opcję.";
+"You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off." = "Wybrano własny Client ID. Wklej go w Ustawieniach › Spotify › Zaawansowane lub wyłącz tę opcję.";
 "Lyrics come from LRCLIB (lrclib.net)." = "Teksty utworów pochodzą z LRCLIB (lrclib.net).";
 "Use my own Client ID" = "Użyj własnego Client ID";
 "%@ signs in through your Spotify developer app. Takes effect the next time you sign in." = "%@ loguje się przez Twoją aplikację deweloperską Spotify. Zadziała przy następnym logowaniu.";
@@ -570,122 +412,22 @@
 "SoundCloud has no stream this iPhone can play." = "SoundCloud nie ma strumienia, który ten iPhone może odtworzyć.";
 "SoundCloud only has a 30-second preview of this song (Go+)." = "SoundCloud ma tylko 30-sekundowy podgląd tego utworu (Go+).";
 
-/* OpenMusicSync: AccountService.swift */
-"Enter the server's https:// address, for example https://happy-otter-123.convex.cloud." = "Wpisz adres https:// serwera, np. https://happy-otter-123.convex.cloud.";
-"Enter only the server's address, without a path, for example https://sync.example.com:3443." = "Wpisz tylko adres serwera, bez ścieżki, np. https://sync.example.com:3443.";
-"%@ uses http:// only for this computer and your local network. Use https://%@." = "%1$@ używa http:// tylko dla tego komputera i Twojej sieci lokalnej. Użyj https://%2$@.";
-"Plain http:// doesn't work over Tailscale. Use the server's https:// address from Tailscale Serve, for example https://my-server.your-tailnet.ts.net." = "Zwykłe http:// nie działa przez Tailscale. Użyj adresu https:// serwera z Tailscale Serve, np. https://my-server.your-tailnet.ts.net.";
-"This device allows plain http:// only on your local network. Use the server's https:// address." = "To urządzenie zezwala na zwykłe http:// tylko w sieci lokalnej. Użyj adresu https:// serwera.";
-"That address doesn't run the %@ sync server." = "Pod tym adresem nie działa serwer synchronizacji %@.";
-"Can't find a server at %@. Check the address and try again." = "Nie znaleziono serwera pod adresem %@. Sprawdź adres i spróbuj ponownie.";
-"This device is offline. Connect to the internet, then try again." = "To urządzenie jest offline. Połącz się z internetem i spróbuj ponownie.";
-"%@ didn't answer. Check the address, or try again once the server is running." = "%@ nie odpowiada. Sprawdź adres lub spróbuj ponownie, gdy serwer będzie działać.";
-"%@ refused the connection. Check that the server is running and the address includes the right port." = "%@ odrzuca połączenie. Sprawdź, czy serwer działa i czy adres zawiera właściwy port.";
-"Can't reach that server: %@" = "Nie można połączyć się z tym serwerem: %@";
-
 /* OpenMusicSync: ClerkClient.swift */
-"This server's sign-in also asks for %@, which %@ doesn't support. Its Clerk app should ask only for an email address." = "Logowanie na tym serwerze wymaga też: %1$@, czego %2$@ nie obsługuje. Jego aplikacja Clerk powinna prosić tylko o adres e-mail.";
-"This server isn't set up for sign-in yet." = "Ten serwer nie jest jeszcze skonfigurowany do logowania.";
-"You were signed out. Sign in again." = "Wylogowano cię. Zaloguj się ponownie.";
-"Can't reach the sign-in service: %@" = "Nie można połączyć się z usługą logowania: %@";
-"Sign-in failed: %@" = "Logowanie nie powiodło się: %@";
-"You signed out while that was in progress." = "Wylogowano się w trakcie tej operacji.";
-"This server now signs in through a different service (%@), so %@ signed you out instead of sending your sign-in there. Sign in again only if you trust this server." = "Ten serwer loguje teraz przez inną usługę (%1$@), więc %2$@ wylogował cię, zamiast wysyłać tam Twoje logowanie. Zaloguj się ponownie tylko, jeśli ufasz temu serwerowi.";
-"Your sign-in on this device ended. %@ signed you out instead of switching to another sign-in it found (%@). Sign in again to choose the account." = "Twoje logowanie na tym urządzeniu wygasło. %1$@ wylogował cię, zamiast przełączyć na inne znalezione logowanie (%2$@). Zaloguj się ponownie, aby wybrać konto.";
 "Signed in" = "Zalogowano";
-"Sign-in failed (%lld)." = "Logowanie nie powiodło się (%lld).";
-
-/* OpenMusicSync: ConvexClient.swift */
-"Can't reach the sync server: %@" = "Nie można połączyć się z serwerem synchronizacji: %@";
-"Sync server error %lld." = "Błąd serwera synchronizacji %lld.";
-"Unexpected sync response: %@" = "Nieoczekiwana odpowiedź synchronizacji: %@";
-"Sync is stopped." = "Synchronizacja jest zatrzymana.";
-"The account changed before this was sent." = "Konto zmieniło się przed wysłaniem.";
-"The sync server refused the sign-in." = "Serwer synchronizacji odrzucił logowanie.";
-
-/* OpenMusicSync: SyncError.swift */
-"Sign in to sync this device with your others." = "Zaloguj się, aby synchronizować to urządzenie z pozostałymi.";
-"Your sign-in expired. Sign in again to sync." = "Twoje logowanie wygasło. Zaloguj się ponownie, aby synchronizować.";
-"This device was removed from your devices. Sign in again to sync." = "To urządzenie zostało usunięte z Twoich urządzeń. Zaloguj się ponownie, aby synchronizować.";
-"Your sign-ins couldn't be synced: %@." = "Nie można zsynchronizować Twoich danych logowania: %@.";
-"This device's sign-in key isn't your account's." = "Klucz danych logowania na tym urządzeniu nie należy do Twojego konta.";
-"Your sign-ins couldn't be shared with this device: %@." = "Nie można udostępnić Twoich danych logowania temu urządzeniu: %@.";
-"That device isn't in your devices any more." = "Tego urządzenia nie ma już wśród Twoich urządzeń.";
-"%@ isn't online." = "%@ jest offline.";
-"Nothing is playing on %@." = "Na urządzeniu %@ nic nie gra.";
-"%@ isn't signed in on %@." = "Usługa %1$@ nie jest zalogowana na urządzeniu %2$@.";
-"%@ isn't signed in on this device." = "Usługa %@ nie jest zalogowana na tym urządzeniu.";
-"Couldn't start playback: %@" = "Nie można rozpocząć odtwarzania: %@";
-"%@ didn't respond in time." = "%@ nie odpowiada.";
-"%@ doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first." = "%@ nie ma jeszcze klucza Twoich danych logowania, więc nie może przejąć odtwarzania. Najpierw zatwierdź je na urządzeniu, które ma Twoje dane logowania.";
-"This device doesn't have your sign-in key yet, so it can't see or continue what plays elsewhere. Allow it on a device that has your sign-ins first." = "To urządzenie nie ma jeszcze klucza Twoich danych logowania, więc nie widzi ani nie może kontynuować tego, co gra gdzie indziej. Najpierw zatwierdź je na urządzeniu, które ma Twoje dane logowania.";
 
 /* OpenMusicSync: SyncModels.swift (CommandFailure) */
-"The command expired before it reached %@." = "Polecenie wygasło, zanim dotarło do urządzenia %@.";
-"%@ can't run commands right now." = "%@ nie może teraz wykonywać poleceń.";
-"Nothing is loaded on %@." = "Na urządzeniu %@ nic nie jest załadowane.";
-"%@ doesn't have your sign-in key yet. Allow it on a device that has your sign-ins, then try again." = "%@ nie ma jeszcze klucza Twoich danych logowania. Zatwierdź je na urządzeniu, które ma Twoje dane logowania, i spróbuj ponownie.";
-"%@ couldn't open what this device sent. Try again in a moment." = "%@ nie może otworzyć tego, co wysłało to urządzenie. Spróbuj ponownie za chwilę.";
-"That service isn't signed in on %@." = "Ta usługa nie jest zalogowana na urządzeniu %@.";
 "%@ couldn't play it." = "%@ nie może tego odtworzyć.";
-"That didn't work on %@." = "To nie zadziałało na urządzeniu %@.";
-
-/* OpenMusicSync: SignInSync.swift, SyncCoordinator.swift */
-"A sign-in in the library couldn't be opened, so this device signed out of it. Sign in again here to replace it." = "Nie można otworzyć logowania zapisanego na koncie, więc to urządzenie się z niego wylogowało. Zaloguj się tu ponownie, aby je zastąpić.";
-"This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one." = "To logowanie pochodzi z konta, które to urządzenie opuściło, więc nie jest tu udostępniane. Zaloguj się ponownie, aby je udostępnić.";
-"This sign-in was sealed with another library key." = "To logowanie zaszyfrowano innym kluczem.";
-"This device was signed out from the library, but its saved sign-in couldn't be deleted (%@). %@ keeps trying and shares nothing from this device until it's gone." = "To urządzenie zostało wylogowane z konta, ale nie można usunąć zapisanego logowania (%1$@). %2$@ próbuje dalej i nie udostępnia niczego z tego urządzenia, dopóki go nie usunie.";
-"This device stopped syncing." = "To urządzenie przestało synchronizować.";
 
 /* OpenMusicSync: SyncService.swift (key comparison card, timeouts) */
-"%@ allowed %@" = "%1$@ zatwierdza %2$@";
-"%@ shows a code too. If it's the same as this one, tap Allow there and Codes Match here. If it isn't, tap Codes Don't Match." = "%@ też pokazuje kod. Jeśli jest taki sam jak ten, stuknij tam „Zezwól”, a tutaj „Kody są zgodne”. Jeśli nie, stuknij „Kody są różne”.";
-"Tap Allow on %@ to share your YouTube Music and Spotify sign-ins with %@." = "%1$@: stuknij „Zezwól”, aby %2$@ otrzymał Twoje dane logowania do YouTube Music i Spotify.";
-"Tap Codes Match if %@ showed this same code. If it didn't, tap Codes Don't Match: %@ then doesn't take anything." = "Stuknij „Kody są zgodne”, jeśli %1$@ wyświetla ten sam kod. Jeśli nie, stuknij „Kody są różne”: %2$@ wtedy niczego nie przejmie.";
-"That device's queue is sealed with a key this device doesn't have yet. Try again in a moment." = "Kolejka tamtego urządzenia jest zaszyfrowana kluczem, którego to urządzenie jeszcze nie ma. Spróbuj ponownie za chwilę.";
-"The sync server" = "Serwer synchronizacji";
 "The other device" = "Drugie urządzenie";
 
-/* OpenMusicSync: SyncService+Keys.swift */
-"%@ couldn't save the key for your sign-ins. It tries again in a moment." = "%@ nie może zapisać klucza Twoich danych logowania. Spróbuje ponownie za chwilę.";
-"%@ couldn't save the new key for your sign-ins. It tries again in a moment." = "%@ nie może zapisać nowego klucza Twoich danych logowania. Spróbuje ponownie za chwilę.";
-"%@ couldn't save a new key for your sign-ins. It tries again later." = "%@ nie może zapisać nowego klucza Twoich danych logowania. Spróbuje ponownie później.";
-"The codes didn't match, so this device didn't take your sign-ins. Ask again, and allow it only when both devices show the same code." = "Kody nie były zgodne, więc to urządzenie nie przejęło Twoich danych logowania. Poproś ponownie i zezwól tylko, gdy oba urządzenia pokażą ten sam kod.";
-"What your other device sent didn't open here, so this device didn't take it. Ask again." = "Nie można tu otworzyć tego, co wysłało Twoje drugie urządzenie, więc nie zostało przejęte. Poproś ponownie.";
-"%@ stopped asking for your sign-ins after several tries. Open %@ on your other device, then ask again." = "%1$@ przestał prosić o Twoje dane logowania po kilku próbach. Otwórz %2$@ na drugim urządzeniu i poproś ponownie.";
-"A request for your sign-ins was changed on its way to this device, so %@ refused it. If this happens again, your sync server may not be trustworthy." = "Prośba o Twoje dane logowania została zmieniona w drodze do tego urządzenia, więc %@ ją odrzucił. Jeśli to się powtórzy, twój serwer synchronizacji może nie być godny zaufania.";
-"%lld requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions." = "Nieudane lub odrzucone dziś prośby o Twoje dane logowania: %lld. Jeśli to nie ty, usuń nieznane urządzenia i wyloguj pozostałe sesje konta.";
-"%@ paused answering requests for your sign-ins after several tries. It answers again later." = "%@ po kilku próbach wstrzymał odpowiadanie na prośby o Twoje dane logowania. Później znów będzie odpowiadać.";
-"Your sign-ins haven't loaded yet. Try again in a moment." = "Twoje dane logowania jeszcze się nie wczytały. Spróbuj ponownie za chwilę.";
-
 /* OpenMusicSync: FirstRun.swift (deviceNoun keys are said after "on": dative in German, locative in Polish) */
-"FirstRun.deviceNoun.mac" = "swoim Macu";
-"FirstRun.deviceNoun.iPhone" = "swoim iPhonie";
-"FirstRun.deviceNoun.pc" = "swoim PC";
-"FirstRun.deviceNoun.other" = "swoim drugim urządzeniu";
-"Open %@ on %@ to approve %@" = "Otwórz %1$@ na %2$@, aby zatwierdzić %3$@";
-"That code isn't right. Check the newest email from %@ and try again, or send a new code." = "Ten kod jest nieprawidłowy. Sprawdź najnowszy e-mail od %@ i spróbuj ponownie lub wyślij nowy kod.";
-"That code has expired. Send a new code." = "Ten kod wygasł. Wyślij nowy kod.";
-"Too many tries. Wait a minute, then send a new code." = "Zbyt wiele prób. Odczekaj minutę i wyślij nowy kod.";
-"Make a Clerk app" = "Utwórz aplikację Clerk";
-"Free at clerk.com. Turn on email code sign-in and the Native API, allow openmusic://oauth-callback, and add a JWT template named “convex”." = "Za darmo na clerk.com. Włącz logowanie kodem z e-maila i Native API, zezwól na openmusic://oauth-callback i dodaj szablon JWT o nazwie „convex”.";
-"Start the server" = "Uruchom serwer";
-"In the %@ source, open sync/self-host, put your Clerk keys in .env and run ./deploy.sh. It needs Docker or Podman." = "W kodzie źródłowym %@ otwórz sync/self-host, wpisz klucze Clerk do .env i uruchom ./deploy.sh. Wymaga to Dockera lub Podmana.";
-"Give it an HTTPS address" = "Nadaj mu adres HTTPS";
-"Tailscale Serve is the easiest: only your own devices can reach it. A domain with a reverse proxy works too." = "Najprościej przez Tailscale Serve: dostęp mają wtedy tylko Twoje urządzenia. Domena z reverse proxy też działa.";
-"Enter the address here" = "Wpisz tutaj adres";
-"deploy.sh ends with the address to paste. Check it here, then sign in with the same email on each device." = "deploy.sh na końcu podaje adres do wklejenia. Sprawdź go tutaj, a potem zaloguj się tym samym e-mailem na każdym urządzeniu.";
-"Details, troubleshooting and upgrades are in the self-hosting guide that comes with the server. Your server stores no names or email addresses, and never the key to what you play." = "Szczegóły, rozwiązywanie problemów i aktualizacje znajdziesz w przewodniku po samodzielnym hostingu dołączonym do serwera. Twój serwer nie przechowuje imion ani adresów e-mail, a już nigdy klucza do tego, czego słuchasz.";
-"Allow %@?" = "Zezwolić urządzeniu %@?";
-"%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices." = "%@ chce używać Twoich danych logowania do YouTube Music i Spotify. Zezwól tylko wtedy, gdy wyświetla ten sam kod. Twoje dane logowania pozostają zaszyfrowane end-to-end między Twoimi urządzeniami.";
 "Song-Colored Progress Bar" = "Pasek postępu w kolorze utworu";
 "The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white." = "Pasek postępu przyjmuje kolor z okładki utworu, na tyle jasny, by był dobrze widoczny. Gdy opcja jest wyłączona, jest biały.";
 "Clean Up Song Titles" = "Porządkuj tytuły utworów";
 "Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same." = "Ukrywa dopiski takie jak (Official Video) czy [Lyrics] w tytułach utworów. Same utwory pozostają bez zmian.";
 "Canvas On" = "Canvas włączony";
 "Canvas Off" = "Canvas wyłączony";
-"Turns Canvas off." = "Wyłącza Canvas.";
-"Turns Canvas on." = "Włącza Canvas.";
 "Close" = "Zamknij";
 "Autoplay: similar music" = "Autoodtwarzanie: podobna muzyka";
 "Copy Link" = "Kopiuj link";
@@ -705,7 +447,6 @@
 "You're offline, and this song isn't downloaded." = "Jesteś offline, a ten utwór nie jest pobrany.";
 "No YouTube Music copy of this song was found." = "Nie znaleziono tego utworu w YouTube Music.";
 "Downloading 1 song" = "Pobieranie 1 utworu";
-"Downloading %lld songs" = "Pobieranie utworów: %lld";
 "The saved file doesn't play." = "Zapisanego pliku nie da się odtworzyć.";
 "Couldn't download %@: %@" = "Nie udało się pobrać „%@”: %@";
 "No Downloads" = "Brak pobranych";
@@ -721,7 +462,6 @@
 "You're Offline" = "Jesteś offline";
 "Downloaded songs play without a connection." = "Pobrane utwory grają bez połączenia.";
 "Show Downloads" = "Pokaż pobrane";
-"%lld downloading" = "Pobieranie: %lld";
 "Waiting" = "W kolejce";
 "Waiting for Wi-Fi" = "Czeka na Wi-Fi";
 
@@ -804,7 +544,7 @@
 
 /* Songless Hub: Hub/*.swift, Settings › Devices & Hub */
 "No Hub" = "Brak huba";
-"Pair this iPhone with your Songless Hub to see your other devices and play on them." = "Sparuj tego iPhone’a z Twoim Songless Hub, aby widzieć Twoje inne urządzenia i odtwarzać na nich muzykę.";
+"Pair this iPhone with your Songless Hub to see your other devices and play on them." = "Sparuj tego iPhone’a ze swoim Songless Hub, aby widzieć swoje inne urządzenia i odtwarzać na nich muzykę.";
 "Set Up Devices & Hub" = "Skonfiguruj urządzenia i hub";
 "Paused: %@" = "Wstrzymano: %@";
 "PLAYING ON" = "ODTWARZANIE NA";
@@ -816,7 +556,7 @@
 "%@ has nothing to play." = "%@ nie ma nic do odtworzenia.";
 "%@ can't do that." = "%@ tego nie potrafi.";
 "Not connected to your hub." = "Brak połączenia z Twoim hubem.";
-"This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again." = "To nie jest hub, z którym sparowano ten iPhone. Jeśli skonfigurowałeś hub od nowa, sparuj ponownie.";
+"This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again." = "To nie jest hub, z którym sparowano ten iPhone. Jeśli hub został skonfigurowany od nowa, sparuj ponownie.";
 "Outside your local network the hub needs https." = "Poza Twoją siecią lokalną hub wymaga https.";
 "That code is wrong or has expired." = "Ten kod jest błędny lub wygasł.";
 "Too many tries. Wait a moment and try again." = "Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie.";
@@ -836,7 +576,7 @@
 "No other devices yet. Pair one with a code from this iPhone or from the hub." = "Nie ma jeszcze innych urządzeń. Sparuj jedno kodem z tego iPhone’a lub z huba.";
 "Disconnect from Hub" = "Odłącz od huba";
 "Songless Hub" = "Songless Hub";
-"Run Songless Hub on a computer at home to see your devices and what they play, control them from here and move playback between them." = "Uruchom Songless Hub na komputerze w domu, aby widzieć Twoje urządzenia i to, co odtwarzają, sterować nimi stąd i przenosić odtwarzanie między nimi.";
+"Run Songless Hub on a computer at home to see your devices and what they play, control them from here and move playback between them." = "Uruchom Songless Hub na komputerze w domu, aby widzieć swoje urządzenia i to, co odtwarzają, sterować nimi stąd i przenosić odtwarzanie między nimi.";
 "Pair with a Hub" = "Sparuj z hubem";
 "Nothing leaves this iPhone for a hub until you pair one." = "Nic nie trafia z tego iPhone’a do huba, dopóki go nie sparujesz.";
 "Devices & Hub" = "Urządzenia i hub";
@@ -864,11 +604,11 @@
 "New Code" = "Nowy kod";
 "Point the camera at the QR code." = "Skieruj aparat na kod QR.";
 "No Camera" = "Brak aparatu";
-"Songless can't use the camera. Allow it in Settings › Apps › Songless, or type the address and code instead." = "Songless nie może używać aparatu. Zezwól na to w Ustawienia › Aplikacje › Songless albo wpisz adres i kod.";
+"Songless can't use the camera. Allow it in Settings › Apps › Songless, or type the address and code instead." = "Songless nie może używać aparatu. Zezwól na to w Ustawieniach › Aplikacje › Songless albo wpisz adres i kod.";
 "That QR code isn't a Songless pairing code." = "Ten kod QR nie jest kodem parowania Songless.";
 "The hub's fingerprint isn't the one it announced. Compare it carefully." = "Odcisk huba nie zgadza się z tym, który ogłosił. Porównaj go uważnie.";
 "Paired with %@" = "Sparowano z %@";
-"Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices." = "Wszystko zostaje na tym iPhonie. Zapisz kopię zapasową playlist i ustawień w pliku albo sparuj własny Songless Hub, aby widzieć Twoje inne urządzenia i nimi sterować.";
+"Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices." = "Wszystko zostaje na tym iPhonie. Zapisz kopię zapasową playlist i ustawień w pliku albo sparuj własny Songless Hub, aby widzieć swoje inne urządzenia i nimi sterować.";
 "Pair" = "Sparuj";
 "Fingerprint Matches, Pair" = "Odcisk się zgadza, sparuj";
 /* ArtistPage.swift, ArtistHub.swift, PageColor.swift */
@@ -889,9 +629,6 @@
 "Shows this album from %@" = "Pokazuje ten album z %@";
 
 /* LibraryPages.swift */
-"%lld albums" = "Albumy: %lld";
-"%lld artists" = "Wykonawcy: %lld";
-"%lld playlists" = "Playlisty: %lld";
 "Protected on SoundCloud." = "Chroniony na SoundCloud.";
 "Not available on SoundCloud in your country." = "Niedostępny na SoundCloud w Twoim kraju.";
 "SoundCloud can't play this song." = "SoundCloud nie może odtworzyć tego utworu.";
@@ -905,7 +642,7 @@
 "Always" = "Zawsze";
 "While music plays with Songless open, the screen stays on and never dims." = "Gdy gra muzyka, a Songless jest otwarty, ekran pozostaje włączony i nie przygasa.";
 "Downloaded songs still play." = "Pobrane utwory nadal grają.";
-"Shows your downloads" = "Pokazuje twoje pobrane";
+"Shows your downloads" = "Pokazuje Twoje pobrane";
 "You're offline. Downloaded songs still play." = "Jesteś offline. Pobrane utwory nadal grają.";
 "Back online" = "Znowu online";
 "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data." = "YouTube na chwilę blokuje tę sieć (za dużo zapytań). Spróbuj później albo przełącz się między Wi-Fi a danymi komórkowymi.";
@@ -951,8 +688,6 @@
 "Clear History" = "Wyczyść historię";
 "Restore this backup?" = "Przywrócić tę kopię zapasową?";
 "Restore" = "Przywróć";
-"From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's." = "Z %@: %lld playlist, %lld utworów historii i Twoje ustawienia. Playlisty, które są w kopii i na tym iPhonie, zostaną zastąpione wersją z kopii.";
-"Restored %lld playlists, your history and your settings." = "Przywrócono %lld playlist, historię i ustawienia.";
 
 /* Downloads: failures and pause */
 "Couldn't Download" = "Nie pobrano";
@@ -1030,11 +765,9 @@
 "The last beat echoes away while the next song starts on the bar." = "Ostatni bit wybrzmiewa echem, a następny utwór zaczyna się na takcie.";
 "Straight into the next song, on the beat." = "Prosto w następny utwór, na bicie.";
 "A plain crossfade, without matching beats." = "Zwykłe przenikanie, bez dopasowania bitów.";
-"%@ · %lld beats" = "%1$@ · %2$lld bitów";
 "Like All Songs" = "Jak wszystkie utwory";
 "No Transition" = "Bez przejścia";
 "Into the Next Song" = "W następny utwór";
-"%lld beats" = "%lld bitów";
 "Automatic" = "Automatycznie";
 "%@ · Automatic Length" = "%@ · długość automatyczna";
 "Flow picks how many beats each transition takes, to fit the two songs." = "Flow wybiera, ile bitów trwa każde przejście, tak by pasowało do obu utworów.";
@@ -1050,31 +783,24 @@
 "Previous Page" = "Poprzednia strona";
 "Your" = "Twój";
 "in music" = "w muzyce";
-"Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together." = "Wszystko, czego słuchałeś w Songless – YouTube Music, Spotify i SoundCloud razem.";
-"This year you listened for" = "W tym roku słuchałeś przez";
-"minutes" = "minut";
-"%lld plays · %lld different songs" = "%1$lld odtworzeń · %2$lld różnych utworów";
+"Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together." = "Wszystko, co grało w Songless – YouTube Music, Spotify i SoundCloud razem.";
+"This year you listened for" = "W tym roku muzyka grała przez";
 "One app, every service" = "Jedna aplikacja, wszystkie serwisy";
 "Most of your music came from %@." = "Najwięcej muzyki pochodziło z %@.";
 "Your top artist" = "Twój top wykonawca";
-"%lld plays · %lld minutes" = "%1$lld odtworzeń · %2$lld minut";
 "Your top artists" = "Twoi top wykonawcy";
-"%lld plays" = "%lld odtworzeń";
 "Your song of the year" = "Twój utwór roku";
-"You played it %lld times." = "Odtworzyłeś go %lld razy.";
 "Your top songs" = "Twoje top utwory";
 "Play Your Top Songs" = "Odtwórz swoje top utwory";
 "Most played at %@" = "Najczęściej słuchane o %@";
-"New to you" = "Nowe dla ciebie";
-"your biggest day: %lld minutes" = "twój największy dzień: %lld minut";
+"New to you" = "Nowe dla Ciebie";
 "Your year, month by month" = "Twój rok, miesiąc po miesiącu";
-"%@ was your biggest month." = "%@ był twoim największym miesiącem.";
+"%@ was your biggest month." = "%@ był Twoim największym miesiącem.";
 "Recap %@" = "Podsumowanie %@";
 "Recap" = "Podsumowanie";
 "Period" = "Okres";
 "Songs you play from now on are counted here, from every service." = "Utwory, których słuchasz od teraz, są tu liczone – ze wszystkich serwisów.";
 "Top Artists" = "Top wykonawcy";
-"%lld plays · %lld min" = "%1$lld odtworzeń · %2$lld min";
 "When You Listen" = "Kiedy słuchasz";
 "YOUR RECAP" = "TWOJE PODSUMOWANIE";
 "Your year in music, from every service" = "Twój rok w muzyce, ze wszystkich serwisów";
@@ -1089,16 +815,10 @@
 "Evening Listener" = "Słuchacz wieczorny";
 "Night Owl" = "Nocny marek";
 "Early Bird: most of your music plays in the morning." = "Ranny ptaszek: najwięcej muzyki słuchasz rano.";
-"Daytime Listener: your music keeps you company through the day." = "Słuchacz dzienny: muzyka towarzyszy ci przez cały dzień.";
+"Daytime Listener: your music keeps you company through the day." = "Słuchacz dzienny: muzyka towarzyszy Ci przez cały dzień.";
 "Evening Listener: your music comes on after the day is done." = "Słuchacz wieczorny: muzyka gra, gdy dzień się kończy.";
 "Night Owl: most of your music plays late at night." = "Nocny marek: najwięcej muzyki słuchasz późno w nocy.";
-"songs you heard for the first time" = "utworów usłyszanych po raz pierwszy";
-"days in a row with music, your longest streak" = "dni z rzędu z muzyką, twoja najdłuższa seria";
-"That's %@ days of music." = "To %@ dni muzyki.";
-"That's %lld hours of music." = "To %lld godzin muzyki.";
-
-/* Hub library */
-"Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless i historia słuchania do statystyk są takie same na wszystkich urządzeniach połączonych z tym hubem.";
+"That's %@ days of music." = "To %@ dnia muzyki.";
 
 /* Hub */
 "Other devices see this iPhone while Songless is open or playing." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra.";
@@ -1125,7 +845,7 @@
 "Like the song that's playing" = "Polub odtwarzany utwór";
 "Play a Songless playlist by name (add &shuffle=1 to shuffle)" = "Odtwórz playlistę Songless po nazwie (dodaj &shuffle=1, by losować)";
 "Open a Spotify, YouTube or SoundCloud link (put the link after url=)" = "Otwórz link Spotify, YouTube lub SoundCloud (wstaw link po url=)";
-"In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions." = "W aplikacji Skróty utwórz skrót z czynnością „Otwórz URL” i jednym z tych linków, a potem przypisz go do przycisku czynności, ekranu początkowego albo poproś o niego Siri po nazwie. Odtwarzane playlisty Songless pojawiają się też w sugestiach Siri.";
+"In the Shortcuts app, make a shortcut with the action “Open URLs” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions." = "W aplikacji Skróty utwórz skrót z czynnością „Otwórz URL-e” i jednym z tych linków, a potem przypisz go do przycisku czynności, dodaj do ekranu początkowego albo poproś o niego Siri po nazwie. Odtwarzane playlisty Songless pojawiają się też w sugestiach Siri.";
 
 /* Private Session */
 "Private Session" = "Sesja prywatna";
@@ -1142,7 +862,7 @@
 
 /* Search */
 "Nothing of Yours Matches “%@”" = "Nic z Twojej muzyki nie pasuje do „%@”";
-"Your Music looks through your playlists, downloads, liked songs and everything you played." = "„Twoja muzyka” przeszukuje Twoje playlisty, pobrane, polubione utwory i wszystko, czego słuchałeś.";
+"Your Music looks through your playlists, downloads, liked songs and everything you played." = "„Twoja muzyka” przeszukuje Twoje playlisty, pobrane, polubione utwory i całą historię odtwarzania.";
 "Playlists, Albums and Artists" = "Playlisty, albumy i wykonawcy";
 
 /* Equalizer */
@@ -1219,9 +939,6 @@
 "Couldn't load the songs for the preview." = "Nie udało się wczytać utworów do odsłuchu.";
 "Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in." = "Przeciągnij górny utwór, aby przesunąć początek przejścia, a dolny, aby przesunąć wejście następnego utworu.";
 
-/* Flow playlists and the transition editor (2) */
-"Tempo of the next song bent by %@ while they play together" = "Tempo następnego utworu zmienione o %@, gdy grają razem";
-
 /* Update notice */
 "Songless %@ is available. See Settings." = "Songless %@ jest dostępny. Szczegóły w ustawieniach.";
 "Songless %@ is available" = "Songless %@ jest dostępny";
@@ -1232,8 +949,6 @@
 "Drag a song sideways to move it, the right edge of the box to change how long they play together." = "Przeciągnij utwór w bok, aby go przesunąć, a prawą krawędź pola, aby zmienić, jak długo grają razem.";
 "Reset Positions" = "Resetuj pozycje";
 "Presets" = "Ustawienia wstępne";
-"%lld beats · %@ s" = "%lld bitów · %@ s";
-"Automatic · %lld beats · %@ s" = "Automatycznie · %1$lld bitów · %2$@ s";
 "Automatic · %@ s" = "Automatycznie · %@ s";
 "%@ s" = "%@ s";
 "Volume" = "Głośność";
@@ -1287,15 +1002,12 @@
 "Paired" = "Sparowano";
 "Your Other Devices" = "Twoje inne urządzenia";
 "With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them." = "Dzięki Songless Hub ten iPhone i Twój komputer widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.";
-"A small relay you run yourself, on a computer at home. Nothing goes through a cloud." = "Mały przekaźnik, który uruchamiasz sam, na komputerze w domu. Nic nie przechodzi przez chmurę.";
-"Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub." = "Opcjonalnie. Songless działa w pełni bez niego; możesz go skonfigurować w dowolnym momencie w Ustawienia › Urządzenia i hub.";
+"A small relay you run yourself, on a computer at home. Nothing goes through a cloud." = "Mały przekaźnik na Twoim własnym komputerze w domu. Nic nie przechodzi przez chmurę.";
+"Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub." = "Opcjonalnie. Songless działa w pełni bez niego; możesz go skonfigurować w dowolnym momencie w Ustawieniach › Urządzenia i hub.";
 "Set Up the Hub" = "Skonfiguruj hub";
 /* Hub pairing confirmation */
-"Share Playlists and Plays" = "Udostępniaj playlisty i odtworzenia";
-"Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless i historia słuchania do statystyk zostają na tym iPhonie.";
-"Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it." = "Paruj tylko z hubem, który sam uruchamiasz. Sparowany hub widzi, co gra ten iPhone, i może nim sterować.";
+"Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it." = "Paruj tylko z własnym hubem. Sparowany hub widzi, co gra ten iPhone, i może nim sterować.";
 "This replaces the pairing with %@." = "To zastąpi parowanie z %@.";
-"Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Twoje playlisty Songless i historia słuchania do statystyk trafią do tego huba i będą takie same na jego innych urządzeniach. Możesz to później zmienić w „Urządzenia i hub”.";
 "A QR code from the hub or from a paired device fills in everything, without typing." = "Kod QR z huba lub ze sparowanego urządzenia wypełnia wszystko bez wpisywania.";
 
 
@@ -1328,7 +1040,7 @@
 "Shuffle & Discover" = "Losowo i odkrywaj";
 "Shuffle & Discover: a new song that fits after every one or two." = "Losowo i odkrywaj: co jeden lub dwa utwory nowy, który pasuje.";
 "Shuffle +" = "Losowo +";
-"Discovered for you" = "Odkryte dla ciebie";
+"Discovered for you" = "Odkryte dla Ciebie";
 
 /* Hub sync: Recently Deleted, earlier versions, clearing History */
 "Recently Deleted" = "Ostatnio usunięte";
@@ -1373,7 +1085,6 @@
 "The song can't play on this iPhone right now." = "Nie można teraz odtworzyć tego utworu na tym iPhonie.";
 "Added back at the end of %@" = "Dodano ponownie na końcu „%@”";
 "Only %lld of %lld songs could be loaded." = "Udało się wczytać tylko %1$lld z %2$lld utworów.";
-"Only the first %lld songs could be loaded." = "Udało się wczytać tylko początek listy. Liczba utworów: %lld.";
 "The Whole Playlist Couldn't Be Loaded" = "Nie wczytano całej playlisty";
 "Continue with these anyway?" = "Kontynuować mimo to z tymi utworami?";
 "The rest couldn't be loaded." = "Nie udało się wczytać reszty.";
@@ -1408,12 +1119,11 @@
 "Cancel Downloads Only" = "Anuluj tylko pobierania";
 "Keep Downloading" = "Pobieraj dalej";
 "This is on, so the songs would download again later: %@" = "To jest włączone, więc utwory zostaną później pobrane ponownie: %@";
-"Discard this transfer?" = "Odrzucić to przenoszenie?";
+"Discard this conversion?" = "Odrzucić to przenoszenie?";
 "Discard" = "Odrzuć";
 "Keep Checking" = "Sprawdzaj dalej";
 "Nothing is created yet. Your choices are kept for the next time." = "Nic jeszcze nie zostało utworzone. Twoje wybory zostaną zapamiętane na następny raz.";
 "Continue on %@" = "Kontynuuj w %@";
-"“%@”: %lld of %lld songs are in" = "„%@”: dodano %lld z %lld utworów";
 "Not Finished" = "Nieukończone";
 "This conversion broke off. The missing songs go into the same playlist." = "To przenoszenie zostało przerwane. Brakujące utwory trafią do tej samej playlisty.";
 "Adding songs on %@…" = "Dodawanie utworów w %@…";
@@ -1421,7 +1131,6 @@
 "Leave It as It Is" = "Zostaw tak, jak jest";
 "Delete “%@” from %@?" = "Usunąć „%@” z %@?";
 "This can't be undone." = "Tego nie można cofnąć.";
-"%lld of %lld songs are in “%@” on %@." = "%lld z %lld utworów jest na playliście „%@” w %@.";
 "Clear Queue" = "Wyczyść kolejkę";
 "1 s" = "1 s";
 "Crossfade · %lld s" = "Płynne przejście · %lld s";
@@ -1470,7 +1179,6 @@
 "Nothing comes after this song." = "Po tym utworze nie ma już nic.";
 "Queue on %@" = "Kolejka na %@";
 "Remove %@ from the Queue" = "Usuń %@ z kolejki";
-"and %lld more" = "i jeszcze %lld";
 "Lyrics and Canvas Display" = "Ekran z tekstem i Canvas";
 "Close Display" = "Zamknij ekran";
 "Stream Info" = "Informacje o strumieniu";
@@ -1503,7 +1211,7 @@
 "Last Backup" = "Ostatnia kopia";
 "None yet" = "Jeszcze żadnej";
 "Back Up Now" = "Zrób kopię teraz";
-"Once a week, when you open or leave Songless. The folder keeps the last %lld backups of this iPhone, older ones are deleted." = "Raz w tygodniu, przy otwieraniu lub zamykaniu Songless. W folderze zostaje %lld ostatnich kopii z tego iPhone'a, starsze są usuwane.";
+"Once a week, when you open or leave Songless. The folder keeps the last %lld backups of this iPhone, older ones are deleted." = "Raz w tygodniu, przy otwieraniu lub zamykaniu Songless. W folderze zostaje %lld ostatnich kopii z tego iPhone’a, starsze są usuwane.";
 "Automatic backup didn't work" = "Automatyczna kopia się nie udała";
 "The backup folder is gone. Choose a folder again." = "Nie ma już folderu na kopie. Wybierz folder ponownie.";
 "The last backup couldn't be saved. %@" = "Nie udało się zapisać ostatniej kopii. %@";
@@ -1528,7 +1236,7 @@
 "For Excel, Numbers and other services." = "Dla Excela, Numbers i innych serwisów.";
 "You already have this playlist, as “%@”. Replace it, or keep both?" = "Masz już tę playlistę jako „%@”. Zastąpić ją czy zachować obie?";
 "Take over Flow and its transitions" = "Przejmij Flow i jego przejścia";
-"1 song in the file can't be used and is left out." = "1 utworu z pliku nie można użyć i został pominięty.";
+"1 song in the file can't be used and is left out." = "Pominięto 1 utwór z pliku, którego nie można użyć.";
 "%lld songs in the file can't be used and are left out." = "Utwory z pliku, których nie można użyć (pominięte): %lld.";
 "1 transition of its own" = "1 własne przejście";
 "%lld transitions of its own" = "Własne przejścia: %lld";
@@ -1582,8 +1290,6 @@
 "Add to Stats" = "Dodaj do statystyk";
 "Nothing New to Add" = "Nic nowego do dodania";
 "Check First" = "Najpierw sprawdź";
-"%lld plays added to Stats" = "Dodano do statystyk odtworzenia: %lld";
-"%lld plays · %@" = "Odtworzenia: %lld · %@";
 "Searches for the song" = "Wyszukuje utwór";
 "Imported Listening History" = "Zaimportowana historia słuchania";
 "Play a playlist from your library by name (service: spotify, youtube or soundcloud)" = "Odtwórz playlistę z biblioteki po nazwie (service: spotify, youtube lub soundcloud)";
@@ -1605,11 +1311,11 @@
 "Wake up with music" = "Pobudka z muzyką";
 "In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the action “Open URLs” with this link." = "W aplikacji Skróty otwórz Automatyzację, stuknij + i wybierz Alarm, „Zostanie zatrzymany” oraz „Uruchom natychmiast”. Dodaj czynność „Otwórz URL-e” z tym linkiem.";
 "Music when the car connects" = "Muzyka po połączeniu z autem";
-"Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add “Open URLs” with this link: the music goes on where you stopped." = "Automatyzacja, +, Bluetooth, twoje auto, „Połączono” i „Uruchom natychmiast”. Dodaj „Otwórz URL-e” z tym linkiem: muzyka gra dalej od miejsca zatrzymania.";
+"Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add “Open URLs” with this link: the music goes on where you stopped." = "Automatyzacja, +, Bluetooth, Twoje auto, „Połączono” i „Uruchom natychmiast”. Dodaj „Otwórz URL-e” z tym linkiem: muzyka gra dalej od miejsca zatrzymania.";
 "Fall asleep to music" = "Zasypianie przy muzyce";
 "Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add “Open URLs” with this link: the music stops after half an hour." = "Automatyzacja, +, tryb skupienia Sen, „Po włączeniu” i „Uruchom natychmiast”. Dodaj „Otwórz URL-e” z tym linkiem: muzyka zatrzyma się po pół godziny.";
 "Downloads on the Action Button" = "Pobrane utwory na przycisku czynności";
-"Make a shortcut with the action “Open URLs” and this link. Then choose it in the iPhone's Settings under Action Button." = "Utwórz skrót z czynnością „Otwórz URL-e” i tym linkiem. Potem wybierz go w Ustawieniach iPhone'a w sekcji Przycisk czynności.";
+"Make a shortcut with the action “Open URLs” and this link. Then choose it in the iPhone's Settings under Action Button." = "Utwórz skrót z czynnością „Otwórz URL-e” i tym linkiem. Potem wybierz go w Ustawieniach iPhone’a w sekcji Przycisk czynności.";
 "“Open URLs” opens Songless, so the iPhone has to be unlocked for it. Replace the link to play something else." = "„Otwórz URL-e” otwiera Songless, więc iPhone musi być odblokowany. Zmień link, aby odtwarzać coś innego.";
 "Radio from “%@”" = "Radio na podstawie „%@”";
 "Shuffle Off" = "Losowanie wyłączone";
@@ -1626,14 +1332,14 @@
 "Play ${wanted}" = "Odtwórz ${wanted}";
 "What to Play" = "Co odtworzyć";
 "Play Playlist, Artist or Song" = "Odtwórz playlistę, wykonawcę lub utwór";
-"Plays one of your Songless playlists, or an artist or song you play often." = "Odtwarza jedną z twoich playlist Songless albo wykonawcę lub utwór, których często słuchasz.";
+"Plays one of your Songless playlists, or an artist or song you play often." = "Odtwarza jedną z Twoich playlist Songless albo wykonawcę lub utwór, których często słuchasz.";
 "Play ${choice}" = "Odtwórz ${choice}";
 "Playlist, Artist or Song" = "Playlista, wykonawca lub utwór";
 "Play Songless Playlist" = "Odtwórz playlistę Songless";
-"Plays one of your Songless playlists." = "Odtwarza jedną z twoich playlist Songless.";
+"Plays one of your Songless playlists." = "Odtwarza jedną z Twoich playlist Songless.";
 "Play ${playlist}" = "Odtwórz ${playlist}";
 "Play Liked Songs" = "Odtwórz polubione utwory";
-"Plays the liked songs of all your services." = "Odtwarza polubione utwory ze wszystkich twoich serwisów.";
+"Plays the liked songs of all your services." = "Odtwarza polubione utwory ze wszystkich Twoich serwisów.";
 "Play liked songs" = "Odtwórz polubione utwory";
 "Play Downloads" = "Odtwórz pobrane";
 "Plays everything you downloaded. Works without a connection." = "Odtwarza wszystko, co masz pobrane. Działa także bez połączenia.";
@@ -1670,9 +1376,9 @@
 "Open When a Car or Speaker Connects" = "Otwieraj po połączeniu z samochodem lub głośnikiem";
 "Close Again When It's Gone" = "Zamknij po rozłączeniu";
 "Continue Playing Then" = "Wznów wtedy odtwarzanie";
-"iOS doesn't let an app open itself. With Songless closed or in the background, Auto Mode is there the next time you open Songless, as long as the car is connected. To have Songless open on its own, use the car recipe under Shortcuts & Action Button." = "iOS nie pozwala aplikacji otworzyć się samej. Gdy Songless jest zamknięte lub działa w tle, tryb samochodowy pojawi się po otwarciu Songless, o ile samochód jest połączony. Aby Songless otwierało się samo, użyj przepisu na samochód w sekcji „Skróty i przycisk czynności”.";
+"iOS doesn't let an app open itself. With Songless closed or in the background, Auto Mode is there the next time you open Songless, as long as the car is connected. To have Songless open on its own, use the car recipe under Shortcuts & Action Button." = "iOS nie pozwala aplikacji otworzyć się samej. Gdy Songless jest zamknięty lub działa w tle, tryb samochodowy pojawi się po otwarciu Songless, o ile samochód jest połączony. Aby Songless otwierał się sam, użyj przepisu na samochód w sekcji „Skróty i przycisk czynności”.";
 "For These" = "Dla tych urządzeń";
-"Connect your car or speaker over Bluetooth once while Songless is open, and it appears here." = "Połącz samochód lub głośnik przez Bluetooth, gdy Songless jest otwarte, a pojawi się tutaj.";
+"Connect your car or speaker over Bluetooth once while Songless is open, and it appears here." = "Połącz samochód lub głośnik przez Bluetooth, gdy Songless jest otwarty, a pojawi się tutaj.";
 "On Screen" = "Na ekranie";
 "Like Button" = "Przycisk polubienia";
 "No Button" = "Brak";
@@ -1683,7 +1389,7 @@
 "The same automation with this link: Songless opens with the large cover and buttons." = "Ta sama automatyzacja z tym linkiem: Songless otwiera się z dużą okładką i dużymi przyciskami.";
 "Siri" = "Siri";
 "Say it after “Hey Siri”, always with “Songless” in it. Asked to play music, Siri asks back what you want to hear: a song, an artist, an album or a playlist. Your Songless playlists and what you play most also work in one sentence. The language is the one Siri is set to." = "Powiedz to po „Hey Siri”, zawsze ze słowem „Songless”. Na prośbę o muzykę Siri zapyta, czego chcesz posłuchać: utworu, wykonawcy, albumu czy playlisty. Twoje playlisty Songless i to, czego słuchasz najczęściej, działają też w jednym zdaniu. Obowiązuje język ustawiony dla Siri.";
-"Show in iPhone Search" = "Pokazuj w wyszukiwaniu iPhone'a";
+"Show in iPhone Search" = "Pokazuj w wyszukiwaniu iPhone’a";
 "Swipe down on the Home Screen and type: your Songless playlists, downloaded albums and the artists you play most open right there. It stays on this iPhone, and is empty during a Private Session." = "Przesuń w dół na ekranie początkowym i wpisz nazwę: playlisty Songless, pobrane albumy i najczęściej słuchani wykonawcy otworzą się prosto stamtąd. Wszystko zostaje na tym iPhonie, a podczas sesji prywatnej lista jest pusta.";
 "Share as Picture" = "Udostępnij jako obraz";
 "Share as Picture…" = "Udostępnij jako obraz…";
@@ -1693,7 +1399,7 @@
 "Square" = "Kwadrat";
 "Song Colors" = "Kolory utworu";
 "Party" = "Impreza";
-"Guests in your Wi-Fi scan a code with their phone, wish for songs and vote. They need no app and no account." = "Goście w twojej sieci Wi-Fi skanują kod telefonem, zamawiają utwory i głosują. Nie potrzebują aplikacji ani konta.";
+"Guests in your Wi-Fi scan a code with their phone, wish for songs and vote. They need no app and no account." = "Goście w Twojej sieci Wi-Fi skanują kod telefonem, zamawiają utwory i głosują. Nie potrzebują aplikacji ani konta.";
 "The party didn't start" = "Impreza się nie zaczęła";
 "Start a Party" = "Zacznij imprezę";
 "Scan to join" = "Zeskanuj i dołącz";
@@ -1703,7 +1409,7 @@
 "End the Party" = "Zakończ imprezę";
 "End the party?" = "Zakończyć imprezę?";
 "The page closes for everyone. Songs already in the queue stay." = "Strona zamknie się dla wszystkich. Utwory, które są już w kolejce, zostaną.";
-"Waiting for Your OK" = "Czekają na twoją zgodę";
+"Waiting for Your OK" = "Czekają na Twoją zgodę";
 "Accept" = "Przyjmij";
 "Decline" = "Odrzuć";
 "Wishes" = "Życzenia";
@@ -1733,18 +1439,18 @@
 "Running" = "Trwa";
 "Guests: %lld" = "Goście: %lld";
 "Waiting for your OK: %lld" = "Czekają na zgodę: %lld";
-"Guests in your Wi-Fi scan a code, wish for songs and vote." = "Goście w twojej sieci Wi-Fi skanują kod, zamawiają utwory i głosują.";
+"Guests in your Wi-Fi scan a code, wish for songs and vote." = "Goście w Twojej sieci Wi-Fi skanują kod, zamawiają utwory i głosują.";
 "The party is over: its time was up." = "Impreza się skończyła: minął jej czas.";
 "Another device already has a party on this hub." = "Inne urządzenie ma już imprezę na tym hubie.";
 "The hub can't show the page right now: it isn't in a home network, or other programs use its ports." = "Hub nie może teraz pokazać strony: nie jest w sieci domowej albo jego portów używają inne programy.";
-"Guests point their phone's camera at the code. They have to be in the same Wi-Fi as your hub." = "Goście kierują aparat telefonu na kod. Muszą być w tej samej sieci Wi-Fi co twój hub.";
+"Guests point their phone's camera at the code. They have to be in the same Wi-Fi as your hub." = "Goście kierują aparat telefonu na kod. Muszą być w tej samej sieci Wi-Fi co Twój hub.";
 "Share the Link" = "Udostępnij link";
 "Accept “%@”" = "Przyjmij „%@”";
 "Decline “%@”" = "Odrzuć „%@”";
 "Remove “%@”" = "Usuń „%@”";
 "Block %@" = "Zablokuj: %@";
 "Unblock %@" = "Odblokuj: %@";
-"Guests see what plays and the next songs, nothing else of yours. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone. While this iPhone is asleep with the music paused, guests can't search." = "Goście widzą, co gra i co będzie następne, nic więcej od ciebie. Imiona, życzenia i głosy istnieją tylko podczas imprezy. Gdy ją zakończysz, strona zamknie się dla wszystkich. Gdy ten iPhone śpi, a muzyka jest wstrzymana, goście nie mogą wyszukiwać.";
+"Guests see what plays and the next songs, nothing else of yours. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone. While this iPhone is asleep with the music paused, guests can't search." = "Goście widzą, co gra i co będzie następne, nic więcej od Ciebie. Imiona, życzenia i głosy istnieją tylko podczas imprezy. Gdy ją zakończysz, strona zamknie się dla wszystkich. Gdy ten iPhone śpi, a muzyka jest wstrzymana, goście nie mogą wyszukiwać.";
 "Play in Sync" = "Wspólne odtwarzanie";
 "Your devices play the same song at the same time." = "Twoje urządzenia odtwarzają ten sam utwór w tym samym czasie.";
 "Your devices play the same song at the same time, in one room or several. Each one loads it itself, with its own account. Pause, skip and the queue count for all of them." = "Twoje urządzenia odtwarzają ten sam utwór w tym samym czasie, w jednym pokoju lub w kilku. Każde wczytuje go samo, na własnym koncie. Pauza, przewijanie i kolejka działają na wszystkich.";
@@ -1782,7 +1488,7 @@
 "%@: %@" = "%1$@: %2$@";
 "One of the devices is in a Private Session. Meanwhile none of them remembers the songs." = "Na jednym z urządzeń trwa sesja prywatna. W tym czasie żadne z nich nie zapamiętuje utworów.";
 "Continue Listening" = "Słuchaj dalej";
-"For You" = "Dla ciebie";
+"For You" = "Dla Ciebie";
 "Your Mix" = "Twój miks";
 "Finds" = "Znaleziska";
 "Release Radar" = "Radar premier";
@@ -1790,8 +1496,8 @@
 "Shuffle Downloads" = "Pobrane losowo";
 "%lld min left" = "Zostało %lld min";
 "Nothing to continue yet" = "Nie ma jeszcze czego słuchać dalej";
-"%@, one of them new to you." = "%@, w tym jeden nowy dla ciebie.";
-"%@, %lld of them new to you." = "%1$@, w tym nowe dla ciebie: %2$lld.";
+"%@, one of them new to you." = "%@, w tym jeden nowy dla Ciebie.";
+"%@, %lld of them new to you." = "%1$@, w tym nowe dla Ciebie: %2$lld.";
 "With %@, %@ and %@." = "Grają: %1$@, %2$@ i %3$@.";
 "From another day. Today's comes when you're online." = "Z innego dnia. Dzisiejszy pojawi się po połączeniu z internetem.";
 "Your Mix is switched off in Settings › Suggestions." = "„Twój miks” jest wyłączony w Ustawieniach › Propozycje.";
@@ -1806,7 +1512,7 @@
 "Kept as “%@”" = "Zachowano jako „%@”";
 "1 song you heard to the end. Keep it?" = "1 utwór wysłuchany do końca. Zachować?";
 "%lld songs you heard to the end. Keep them?" = "Utwory wysłuchane do końca: %lld. Zachować?";
-"Songs from radio, Shuffle & Discover and Your Mix that you heard to the end. Keep the ones you like." = "Utwory z radia, „Losowo i odkrywaj” i „Twojego miksu” wysłuchane do końca. Zachowaj te, które ci się podobają.";
+"Songs from radio, Shuffle & Discover and Your Mix that you heard to the end. Keep the ones you like." = "Utwory z radia, „Losowo i odkrywaj” i „Twojego miksu” wysłuchane do końca. Zachowaj te, które Ci się podobają.";
 "No Finds Yet" = "Nie ma jeszcze znalezisk";
 "Let a radio, Shuffle & Discover or Your Mix play. New songs you hear to the end show up here." = "Włącz radio, „Losowo i odkrywaj” albo „Twój miks”. Nowe utwory wysłuchane do końca pojawią się tutaj.";
 "Finds are switched off in Settings › Suggestions." = "Znaleziska są wyłączone w Ustawieniach › Propozycje.";
@@ -1820,15 +1526,15 @@
 "The list of what isn't suggested is full. Take something off it in Settings › Suggestions." = "Lista „Bez proponowania” jest pełna. Usuń z niej coś w Ustawieniach › Propozycje.";
 "New albums and singles of the artists you hear and follow. Songless looks once a day, a few artists at a time." = "Nowe albumy i single wykonawców, których słuchasz i obserwujesz. Songless sprawdza raz dziennie, po kilku wykonawców.";
 "Nothing New Yet" = "Nie ma jeszcze nic nowego";
-"From now on, what your artists bring out shows up here. The first look at every artist takes a few days." = "Od teraz pojawią się tu premiery twoich wykonawców. Pierwsze sprawdzenie wszystkich potrwa kilka dni.";
+"From now on, what your artists bring out shows up here. The first look at every artist takes a few days." = "Od teraz pojawią się tu premiery Twoich wykonawców. Pierwsze sprawdzenie wszystkich potrwa kilka dni.";
 "Release Radar is switched off in Settings › Suggestions." = "Radar premier jest wyłączony w Ustawieniach › Propozycje.";
 "This Week" = "W tym tygodniu";
 "This Month" = "W tym miesiącu";
-"New from your artists" = "Nowości twoich wykonawców";
+"New from your artists" = "Nowości Twoich wykonawców";
 "%@ and more" = "%@ i więcej";
 "On Home" = "Na stronie głównej";
 "The last albums, playlists and queues, with the song and the place in it. Nothing is loaded for it." = "Ostatnie albumy, playlisty i kolejki, z utworem i miejscem w nim. Nic się przy tym nie pobiera.";
-"New every day: songs you know, and about a third that are new to you, from every service. Made once a day with a few lookups." = "Codziennie inny: znane ci utwory i około jednej trzeciej nowych, ze wszystkich serwisów. Powstaje raz dziennie z kilku zapytań.";
+"New every day: songs you know, and about a third that are new to you, from every service. Made once a day with a few lookups." = "Codziennie inny: znane Ci utwory i około jednej trzeciej nowych, ze wszystkich serwisów. Powstaje raz dziennie z kilku zapytań.";
 "Keeps songs that were suggested to you and that you heard to the end." = "Zapamiętuje utwory z propozycji wysłuchane do końca.";
 "Notify About New Releases" = "Powiadamiaj o premierach";
 "Not Suggested" = "Bez proponowania";
@@ -1840,13 +1546,13 @@
 "Play Your Mix" = "Odtwórz „Twój miks”";
 "Go on with the last song, album or playlist" = "Słuchaj dalej ostatniego utworu, albumu lub playlisty";
 "Earlier" = "Wcześniej";
-"Allow notifications for Songless in the iPhone's Settings first." = "Najpierw zezwól Songless na powiadomienia w Ustawieniach iPhone'a.";
+"Allow notifications for Songless in the iPhone's Settings first." = "Najpierw zezwól Songless na powiadomienia w Ustawieniach iPhone’a.";
 "The iPhone shows a notification when Release Radar found something, once a day at most." = "iPhone pokazuje powiadomienie, gdy Radar premier coś znajdzie, najwyżej raz dziennie.";
 "Couldn't find “%@” there any more, so it plays from the start" = "Nie ma tam już „%@”, więc odtwarzanie zaczyna się od początku";
 "Share Playlists, Plays and More" = "Udostępniaj playlisty, odtworzenia i więcej";
-"Other devices see this iPhone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless z folderami i przypięciami, historia słuchania do statystyk, przejścia i inne ustawienia twojej muzyki są takie same na wszystkich urządzeniach połączonych z tym hubem.";
-"Other devices see this iPhone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this iPhone." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless z folderami i przypięciami, historia słuchania do statystyk, przejścia i inne ustawienia twojej muzyki zostają na tym iPhonie.";
-"Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Twoje playlisty Songless z folderami i przypięciami, historia słuchania do statystyk, przejścia i inne ustawienia twojej muzyki trafią do tego huba i będą takie same na jego innych urządzeniach. Możesz to później zmienić w „Urządzenia i hub”.";
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay the same on every device paired with this hub." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless z folderami i przypięciami, historia słuchania do statystyk, przejścia i inne ustawienia Twojej muzyki są takie same na wszystkich urządzeniach połączonych z tym hubem.";
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this iPhone." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless z folderami i przypięciami, historia słuchania do statystyk, przejścia i inne ustawienia Twojej muzyki zostają na tym iPhonie.";
+"Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Twoje playlisty Songless z folderami i przypięciami, historia słuchania do statystyk, przejścia i inne ustawienia Twojej muzyki trafią do tego huba i będą takie same na jego innych urządzeniach. Możesz to później zmienić w „Urządzenia i hub”.";
 "Move to Folder" = "Przenieś do folderu";
 "New Folder…" = "Nowy folder…";
 "New Folder" = "Nowy folder";
@@ -1863,7 +1569,7 @@
 "Most Played This Month" = "Najczęściej odtwarzane w tym miesiącu";
 "What you played most in the last 30 days" = "To, co było najczęściej odtwarzane w ciągu ostatnich 30 dni";
 "Forgotten Favorites" = "Zapomniane ulubione";
-"Songs you like and haven't heard for three months" = "Ulubione utwory, których nie było słychać od trzech miesięcy";
+"Songs you like and haven't heard for three months" = "Polubione utwory, których nie było słychać od trzech miesięcy";
 "Newly Added" = "Nowo dodane";
 "Songs you added in the last 30 days" = "Utwory dodane w ciągu ostatnich 30 dni";
 "Heard Only Once" = "Odtworzone tylko raz";
@@ -1880,8 +1586,6 @@
 "Not Heard the Longest" = "Najdłużej nieodtwarzane";
 "Random, New Each Day" = "Losowo, codziennie inaczej";
 "Tempo, Slow to Fast" = "Tempo, od wolnych do szybkich";
-"up to %@ minutes" = "do %@ min";
-"up to %@ songs" = "do %@ utworów";
 "already played" = "już odtworzone";
 "played in the last %@" = "odtworzone w ciągu ostatnich %@";
 "played at least %@ times" = "odtworzone co najmniej %@ razy";
@@ -1901,7 +1605,7 @@
 "title with “%@”" = "tytuł z „%@”";
 "title without “%@”" = "tytuł bez „%@”";
 "added in the last %@" = "dodane w ciągu ostatnich %@";
-"added more than %@ ago" = "dodane ponad %@ temu";
+"added more than %@ ago" = "dodane wcześniej niż w ciągu ostatnich %@";
 "%@ BPM" = "%@ BPM";
 "%@ to %@" = "od %1$@ do %2$@";
 "from %@" = "od %@";
@@ -1957,7 +1661,7 @@
 "Smart Playlist" = "Inteligentna playlista";
 "A newer version of Songless fills this playlist. Here it keeps the songs last found." = "Tę playlistę wypełnia nowsza wersja Songless. Tutaj zostają ostatnio znalezione utwory.";
 "No song fits the rules right now. The playlist fills itself as soon as one does." = "Teraz żaden utwór nie spełnia reguł. Playlista wypełni się, gdy tylko któryś zacznie pasować.";
-"Sign in to %@ to look at it." = "Zaloguj się w %@, aby sprawdzić.";
+"Sign in to %@ to look at it." = "Zaloguj się do %@, aby sprawdzić.";
 "This playlist is too long to stay linked." = "Ta playlista jest zbyt długa, aby pozostać połączona.";
 "Keep Linked…" = "Utrzymuj połączenie…";
 "Keep Linked" = "Utrzymuj połączenie";
@@ -1997,8 +1701,6 @@
 "Sort for Flow" = "Ułóż pod Flow";
 "Sort for Flow…" = "Ułóż pod Flow…";
 "Songless hasn't measured enough of these songs yet." = "Songless nie zmierzył jeszcze wystarczająco wielu z tych utworów.";
-"%@ of %@ transitions are on the beat. There is no better order." = "Przejścia w rytmie: %1$@ z %2$@. Lepszej kolejności nie ma.";
-"%@ of %@ transitions are on the beat, instead of %@." = "Przejścia w rytmie: %1$@ z %2$@ zamiast %3$@.";
 "That happens when they play with Flow or are downloaded." = "Dzieje się to, gdy grają z Flow albo zostaną pobrane.";
 "not measured" = "niezmierzony";
 "no steady beat" = "brak stałego rytmu";
@@ -2024,13 +1726,6 @@
 "is replaced" = "do zastąpienia";
 "stays" = "zostaje";
 "Nothing is checked." = "Nic nie jest zaznaczone.";
-"%lld new songs came in" = "Nowe utwory: %lld";
-"%lld songs were removed" = "Usunięte utwory: %lld";
-"%lld songs are no longer there." = "%lld utworów już tam nie ma.";
-"%lld songs go" = "%lld utworów do usunięcia";
-"%lld songs are replaced" = "%lld utworów do zastąpienia";
-"%lld songs aren't measured yet and stand at the end." = "%lld utworów nie jest jeszcze zmierzonych i stoi na końcu.";
-"%lld of them are downloaded and can be measured now, without the internet." = "%lld z nich jest pobranych i można je zmierzyć teraz, bez internetu.";
 "New songs in “%@” on %@ come into a Songless playlist. Your own additions stay, and nothing is changed there." = "Nowe utwory z playlisty „%1$@” w %2$@ trafiają do playlisty Songless. Własne dodatki zostają, a tam nic się nie zmienia.";
 "Arrange Pins and Folders…" = "Ułóż przypięte i foldery…";
 "Arrange" = "Ułóż";
@@ -2038,12 +1733,10 @@
 "Folders" = "Foldery";
 "New Smart Playlist…" = "Nowa inteligentna playlista…";
 "New Playlists and Folders" = "Nowe playlisty i foldery";
-"Drag to change the order." = "Przeciągnij, aby zmienić kolejność.";
 "Create Playlist" = "Utwórz playlistę";
 "Remove Rule" = "Usuń regułę";
 "Songs Found" = "Znalezione utwory";
-"Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while the app is open." = "Songless sprawdza przy otwarciu playlisty. Gdy to jest włączone, sprawdza też samo, najwyżej raz dziennie, gdy aplikacja jest otwarta.";
-"Into" = "Dokąd";
+"Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while the app is open." = "Songless sprawdza przy otwarciu playlisty. Gdy to jest włączone, sprawdza też sam, najwyżej raz dziennie, gdy aplikacja jest otwarta.";
 "No Folders or Pins" = "Brak folderów i przypiętych";
 "Another device fills this playlist: downloads, measured tempos and new songs aren't the same on every device." = "Tę playlistę wypełnia inne urządzenie: pobrane utwory, zmierzone tempa i nowe utwory różnią się między urządzeniami.";
 "Fill on This Device" = "Wypełnij na tym urządzeniu";
@@ -2057,12 +1750,10 @@
 "Your song of the week" = "Twój utwór tygodnia";
 "Your week, day by day" = "Twój tydzień, dzień po dniu";
 "Your month, day by day" = "Twój miesiąc, dzień po dniu";
-"%@ was your biggest day: %lld minutes." = "%1$@ – najwięcej muzyki: %2$lld min.";
 "Earlier Months and Weeks" = "Wcześniejsze miesiące i tygodnie";
 "Recap on Home" = "Podsumowanie w zakładce Główna";
 "Stats and Recap on Home" = "Statystyki i podsumowanie w zakładce Główna";
 "Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there." = "Główna pokazuje minuty z tego tygodnia, a na początku tygodnia lub miesiąca podsumowanie poprzedniego. Można je tam zamknąć.";
-"%lld minutes this week" = "%lld min w tym tygodniu";
 "Nothing played this week yet" = "W tym tygodniu jeszcze nic nie grało";
 "Hide from Home" = "Ukryj w zakładce Główna";
 "Links for All Services" = "Linki do wszystkich serwisów";
@@ -2071,7 +1762,7 @@
 "not certain" = "niepewne";
 "May be another recording" = "Może to inne nagranie";
 "Looking for the link…" = "Szukanie linku…";
-"Sign in to %@ in Settings to find its link." = "Zaloguj się w %@ w ustawieniach, aby znaleźć link.";
+"Sign in to %@ in Settings to find its link." = "Zaloguj się do %@ w Ustawieniach, aby znaleźć link.";
 "Plays it at once, on any device with Songless" = "Odtwarza od razu na każdym urządzeniu z Songless";
 "It has no page of its own." = "Nie ma własnej strony.";
 "Couldn't ask this service." = "Nie udało się zapytać tego serwisu.";
@@ -2089,7 +1780,7 @@
 "Covers" = "Covery";
 "Demos, Extended Mixes and Radio Edits" = "Dema, wersje rozszerzone i radiowe";
 "Look for More" = "Szukaj więcej";
-"Looking on your services…" = "Przeszukiwanie twoich serwisów…";
+"Looking on your services…" = "Przeszukiwanie Twoich serwisów…";
 "%@ couldn't be asked." = "Nie udało się zapytać serwisu %@.";
 "No other versions found. Look for More searches for one kind at a time." = "Nie znaleziono innych wersji. „Szukaj więcej” szuka wybranego rodzaju.";
 "Replace in “%@”" = "Zastąp w „%@”";
@@ -2102,7 +1793,7 @@
 "Songs to Keep" = "Jakie utwory";
 "What Plays Next" = "Następne w kolejce";
 "Most Played Songs" = "Najczęściej słuchane utwory";
-"Newest Liked Songs" = "Najnowsze ulubione utwory";
+"Newest Liked Songs" = "Najnowsze polubione utwory";
 "Chosen Playlists" = "Wybrane playlisty";
 "Choose Playlists" = "Wybierz playlisty";
 "Their most played, liked and newest songs." = "Ich najczęściej słuchane, polubione i najnowsze utwory.";
@@ -2122,7 +1813,7 @@
 "The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "Utwory zapisane w ten sposób zostaną usunięte, a inteligentne pobieranie wyłączone. Utwory pobrane samodzielnie zostaną.";
 "Smart Download" = "Pobrano inteligentnie";
 "Keep Download" = "Zachowaj pobrane";
-"“%@” stays downloaded" = "„%@” pozostanie pobrany";
+"“%@” stays downloaded" = "Zostaje w pobranych: „%@”";
 "Set Up" = "Skonfiguruj";
 "Keep what you'll probably hear next offline, up to a limit" = "Trzymaj offline to, czego prawdopodobnie posłuchasz, do wybranego limitu";
 "No playlists chosen" = "Nie wybrano playlist";
@@ -2156,7 +1847,7 @@
 "Your iPhone can't translate from %@ into %@." = "iPhone nie umie tłumaczyć %@ → %@.";
 "These lyrics can't be translated: their language isn't clear." = "Tego tekstu nie da się przetłumaczyć: nie wiadomo, w jakim jest języku.";
 "The translation didn't work." = "Tłumaczenie się nie udało.";
-"What Songless finds by itself" = "To, co Songless znajdzie samo";
+"What Songless finds by itself" = "To, co Songless znajdzie sam";
 "No Lyrics for This Song" = "Bez tekstu dla tego utworu";
 "No lyrics found. Try other words." = "Nie znaleziono tekstu. Spróbuj innych słów.";
 "Found on LRCLIB" = "Znalezione w LRCLIB";
@@ -2164,7 +1855,7 @@
 "Title and artist" = "Tytuł i wykonawca";
 "Text Only" = "Tylko tekst";
 "Sound Picture" = "Obraz dźwięku";
-"Songs without a Canvas get a moving picture of their own, in the cover's colors. It follows the beat once Flow has measured the song, otherwise the colors just wander." = "Utwory bez Canvasa dostają własny ruchomy obraz w kolorach okładki. Porusza się w rytm, gdy Flow zmierzy utwór, w innym razie kolory tylko wędrują.";
+"Songs without a Canvas get a moving picture of their own, in the cover's colors. It follows the beat once Flow has measured the song, otherwise the colors just wander." = "Utwory bez Canvas dostają własny ruchomy obraz w kolorach okładki. Porusza się w rytm, gdy Flow zmierzy utwór, w innym razie kolory tylko wędrują.";
 "%lld of %lld in the Set" = "%lld z %lld w secie";
 "Opens the tracklist" = "Otwiera tracklistę";
 "No Tracklist" = "Brak tracklisty";

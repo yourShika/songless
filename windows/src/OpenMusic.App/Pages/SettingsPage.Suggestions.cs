@@ -83,7 +83,7 @@ public sealed partial class SettingsPage
             Title = T("Suggest all of them again?"),
             Content = new TextBlock { Text = T("Every song and artist on the list can be suggested again, also on the devices that share a hub with this one."), TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = T("Suggest All Again"),
-            CloseButtonText = Get("Cancel", "Cancel"),
+            CloseButtonText = T("Cancel"),
             DefaultButton = ContentDialogButton.Close,
         });
         if (answer == ContentDialogResult.Primary) S.Suggestions.UnblockAll();
