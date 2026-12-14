@@ -42,7 +42,7 @@ public sealed partial class SettingsPage
         Body.Children.Add(_devicesStatus);
         void Refresh()
         {
-            var shape = $"{hub.IsPaired}|{hub.SharesLibrary}|{hub.State}|{hub.StatusText}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Name))}|{hub.Address}|{string.Join("\n", hub.TooLargeToShare)}";
+            var shape = $"{hub.IsPaired}|{hub.SharesLibrary}|{hub.FollowsSession}|{hub.State}|{hub.StatusText}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Name))}|{hub.Address}|{string.Join("\n", hub.TooLargeToShare)}";
             if (shape == _devicesShape) return;
             _devicesShape = shape;
             BuildDevicesStatus();
@@ -94,6 +94,9 @@ public sealed partial class SettingsPage
             : T("Your Songless playlists with their folders and pins, your listening for Stats, your transitions and what else you set for your music stay on this PC.");
         if (hub.TooLargeToShare is { Count: > 0 } tooLarge) shareText += "\n" + F("Too large for the hub, only on this PC: {0}", string.Join(", ", tooLarge));
         panel.Children.Add(Card("\uE8F1", T("Share Playlists, Plays and More"), shareText, share, "HubShareCard"));
+        panel.Children.Add(Card("\uE72C", T("Continue on Every Device"),
+            T("What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there."),
+            Toggle(hub.FollowsSession, on => hub.FollowsSession = on, "HubFollowSwitch"), "HubFollowCard"));
         panel.Children.Add(Card("\uE896", T("Get Downloads From Your Devices"),
             T("At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads."),
             Toggle(S.Settings.Values.SongsFromDevices, on =>

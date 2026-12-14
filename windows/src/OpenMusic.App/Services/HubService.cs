@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using OpenMusic.Core;
+using Songless.Devices;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using Songless.Hub;
@@ -88,6 +89,11 @@ public sealed partial class HubService
         _libraryTimer.Interval = TimeSpan.FromSeconds(1.5);
         _libraryTimer.IsRepeating = false;
         _libraryTimer.Tick += (_, _) => _ = PushLibraryAsync(afterCatchUp: false);
+        _session = new SessionKeeper(player, Path.Combine(AppServices.DataDirectory, demo ? "session-demo.txt" : "session.txt"), HubTracks.Key,
+            song => HubTracks.FromHub(song) is { } track && canPlay(track.Provider) ? track : null);
+        _holdTimer = ui.CreateTimer();
+        _holdTimer.IsRepeating = false;
+        _holdTimer.Tick += (_, _) => RaiseChanged();
     }
 
     /// <summary>Off in demo runs unless <c>--hub</c>.</summary>
@@ -174,13 +180,17 @@ public sealed partial class HubService
 #endif
         _client is { } c && c.States.TryGetValue(deviceId, out var s) ? s : null;
 
-    /// <summary>Another device is the active one and has a song: the bottom bar controls it.</summary>
+    /// <summary>Another device plays, or was paused from here a moment ago: the bottom bar controls it. In sync this PC plays
+    /// the same: the bar is its own.</summary>
     public H.DeviceView? ActiveRemote =>
 #if DEBUG
         _testRemote is { } test ? test.Device :
 #endif
-        // In sync this PC plays the same: the bar is its own.
-        App.Services?.Sync?.IsActive != true && ActiveDeviceId is { } id && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } d && StateOf(id)?.Track is not null ? d : null;
+        App.Services?.Sync?.IsActive == true ? null : Shown(ActiveDeviceId) ?? Shown(_held);
+
+    private H.DeviceView? Shown(string? id) =>
+        id is not null && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } device && StateOf(id) is { Track: not null } state
+        && (state.IsPlaying || (FollowsSession ? id == _held && H.SessionFollow.Holds(state, _heldSince, HubNow) : id == ActiveDeviceId)) ? device : null;
 
     public double LivePosition(H.PlaybackState state) => (_client?.LivePositionMs(state) ?? state.LivePositionMs(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())) / 1000.0;
 
@@ -220,7 +230,10 @@ public sealed partial class HubService
                 or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue)
                 or nameof(PlayerController.Rate)) SchedulePublish();
             else if (e.PropertyName == nameof(PlayerController.CurrentTime) && Jumped()) SchedulePublish();
+            // Played here: this PC is the one its own buttons mean again.
+            if (_player.IsPlaying) _held = null;
         };
+        Changed += FollowSession;
         // A playlist, a play or a transition changed here: sent a moment later (changes in a row go together).
         _mixes.LocalChanged += ScheduleLibraryPush;
         _playLog.LocalChanged += ScheduleLibraryPush;
@@ -370,7 +383,7 @@ public sealed partial class HubService
         client.Welcomed += _ =>
         {
             _lastPublished = "";
-            _ui.TryEnqueue(SchedulePublish);
+            _ui.TryEnqueue(async () => await PublishAsync());
             _ui.TryEnqueue(async () => await CatchUpAsync(client, library));
             _ui.TryEnqueue(() => DownloadCenter.Shared.DevicesChanged());
             RaiseChanged();
@@ -582,7 +595,9 @@ public sealed partial class HubService
     /// <summary>Sends what this PC plays now (also before a transfer from here, so the hub has the live position).</summary>
     public async Task PublishAsync()
     {
-        if (_client is not { State: HubConnectionState.Connected } client) return;
+        if (_client is not { } client) return;
+        if (_queueIsBack) _session.Seen(client.ServerNow);
+        if (client.State != HubConnectionState.Connected) return;
         var state = LocalState();
         var key = state is null ? "" : $"{state.Track?.Provider}:{state.Track?.Id}|{state.IsPlaying}|{state.PositionMs / 1000}|{state.Volume:0.00}|{state.Repeat}|{state.Shuffle}|{state.Queue?.Total}|{state.Queue?.Index}{DetailsKey(state)}";
         if (key == _lastPublished && state is not null && !state.IsPlaying) return;
@@ -594,6 +609,8 @@ public sealed partial class HubService
         }
         catch (Exception e)
         {
+            // The others still have the old one: what comes next goes out even if it is the same.
+            if (_lastPublished == key) _lastPublished = "";
             Log.Info($"hub: publish failed: {e.Message}");
         }
     }
@@ -603,7 +620,8 @@ public sealed partial class HubService
         if (_player.Current is not { } current) return null;
         var queue = _player.Queue;
         var index = _player.CurrentIndex ?? 0;
-        var (start, count) = H.QueuePlaces.Window(queue.Count, index, before: 5, after: 100);
+        // Paused, more of it: the queue may go on elsewhere.
+        var (start, count) = _player.IsPlaying ? H.QueuePlaces.Window(queue.Count, index, before: 5, after: 100) : H.QueuePlaces.Window(queue.Count, index, before: 20, after: 250);
         var window = queue.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track)).ToList();
         return new H.PlaybackState
         {
@@ -617,6 +635,7 @@ public sealed partial class HubService
             Queue = new H.QueueSnapshot { Tracks = window, Index = index - start, Total = queue.Count, Start = start },
             Liked = LikedNow?.Invoke(),
             Offered = OffersPlayback && !_player.IsPlaying ? true : null,
+            PlayedAt = _queueIsBack ? _session.PlayedAt : null,
         };
     }
 
@@ -917,6 +936,7 @@ public sealed partial class HubService
             return Task.FromResult(true);
         }
 #endif
+        Hold(deviceId);
         return Try(() => _client!.SendCommandAsync(deviceId, command), command.Kind, Devices.FirstOrDefault(d => d.Id == deviceId)?.Name);
     }
 
@@ -929,6 +949,7 @@ public sealed partial class HubService
             _lastPublished = "";
             await PublishAsync();
         }
+        if (to != DeviceId) Hold(to);
         return await Try(() => _client!.TransferAsync(from, to), "transfer");
     }
 

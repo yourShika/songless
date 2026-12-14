@@ -31,8 +31,9 @@ final class HubSession {
     private(set) var client: HubClient?
     /// Why the hub let this iPhone go, for Settings (it was removed, or the hub didn't know its token any more).
     private(set) var endedReason: String?
-    /// The device whose playback the listener moved to or picked in Devices: shown as the remote even while paused.
-    var selectedRemote: String?
+    /// The device whose playback the listener moved to, picked in Devices or controlled last: shown as the remote even
+    /// while paused, for a while (HubSession+Follow.swift).
+    var selectedRemote: String? { didSet { remoteSince = hubNow } }
     /// The device a transfer to is under way, for a spinner in Devices.
     private(set) var busyDevice: String?
     /// The device whose player is open on this iPhone, and whether it has been away too long to keep showing it
@@ -83,6 +84,12 @@ final class HubSession {
     private static let unconnectedReach: TimeInterval = 60
     /// Commands from other devices under way: playback they start doesn't pause the others.
     @ObservationIgnored private var runningCommands = 0
+    /// The session goes with the listener (HubSession+Follow.swift).
+    @ObservationIgnored var clock = HubSessionClock(playedAt: UserDefaults.standard.object(forKey: SessionFollows.playedAtKey) as? Int64)
+    @ObservationIgnored var remoteSince: Int64 = 0
+    @ObservationIgnored var holdTask: Task<Void, Never>?
+    @ObservationIgnored private var leaving: UIBackgroundTaskIdentifier = .invalid
+    @ObservationIgnored private var networks: [NWInterface.InterfaceType] = []
     /// Songless playlists, plays and transitions shared with the other devices.
     @ObservationIgnored private var library: HubLibrarySync?
     /// When each of Flow's transitions changed here, watched from launch on (paired or not), for `library`.
@@ -108,7 +115,8 @@ final class HubSession {
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             let ok = path.status == .satisfied
-            Task { @MainActor in self?.pathChanged(ok) }
+            let networks = path.availableInterfaces.map(\.type)
+            Task { @MainActor in self?.pathChanged(ok, networks) }
         }
         monitor.start(queue: .main)
         pathMonitor = monitor
@@ -140,12 +148,16 @@ final class HubSession {
             attach(credentials)
         }
         updateConnection()
-        if active { client?.reconnectNow() }
+        if active {
+            // iOS may have put the app to sleep with the connection up: it looks fine, and the hub gave it up long ago.
+            client?.checkNow()
+            followSession()
+        }
     }
 
-    private func pathChanged(_ satisfied: Bool) {
-        defer { pathSatisfied = satisfied }
-        if satisfied, !pathSatisfied { client?.reconnectNow() }
+    private func pathChanged(_ satisfied: Bool, _ networks: [NWInterface.InterfaceType]) {
+        defer { (pathSatisfied, self.networks) = (satisfied, networks) }
+        if satisfied, !pathSatisfied || networks != self.networks { client?.checkNow() }
     }
 
     /// Up while in the foreground or playing; otherwise let go after a moment.
@@ -154,11 +166,14 @@ final class HubSession {
         if isForeground || model.player.isPlaying {
             suspendTask?.cancel()
             suspendTask = nil
+            stayAwake(false)
             client.start()
             return
         }
         if isInBackground { model.downloads.devicesOutOfReach() }
         if suspendTask == nil {
+            // Until the connection is closed: the other devices then know at once.
+            stayAwake(true)
             suspendTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(8))
                 guard !Task.isCancelled, let self else { return }
@@ -166,7 +181,20 @@ final class HubSession {
                 guard !self.isForeground, !(self.model?.player.isPlaying ?? false) else { return }
                 self.model?.downloads.devicesOutOfReach()
                 self.client?.suspend()
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled, self.suspendTask == nil { self.stayAwake(false) }
             }
+        }
+    }
+
+    private func stayAwake(_ on: Bool) {
+        if on, leaving == .invalid {
+            leaving = UIApplication.shared.beginBackgroundTask(withName: "Songless hub") { [weak self] in
+                MainActor.assumeIsolated { self?.stayAwake(false) }
+            }
+        } else if !on, leaving != .invalid {
+            UIApplication.shared.endBackgroundTask(leaving)
+            leaving = .invalid
         }
     }
 
@@ -195,7 +223,10 @@ final class HubSession {
             self?.party.connected()
             self?.sync.connected()
             self?.model?.downloads.devicesChanged()
+            self?.followSession()
         }
+        client.onStateChanged = { [weak self] _, _ in self?.followSession() }
+        client.onDevicesChanged = { [weak self] in self?.followSession() }
         client.onLibraryChanged = { [weak client] change in
             if let client { library?.changed(change, client) }
         }
@@ -309,7 +340,7 @@ final class HubSession {
         return remoteCandidate
     }
 
-    private var remoteCandidate: Remote? {
+    var remoteCandidate: Remote? {
         guard let client else { return nil }
         let connected = client.connectionState == .connected
         for id in [client.activeDeviceId, selectedRemote, watched].compactMap({ $0 }) where id != client.deviceId {
@@ -330,6 +361,8 @@ final class HubSession {
     /// A transport control for the remote (play, pause, skip, seek, volume).
     func sendToRemote(_ command: HubCommand) {
         guard let target = remote?.device.id else { return }
+        // Paused from here, it stays the one Play means.
+        selectedRemote = target
         Task { await ask(target, command) }
     }
 
@@ -447,6 +480,7 @@ final class HubSession {
             if !playing { startedUnconnected = nil }
             wasPlaying = playing
             updateConnection()
+            if !playing { followSession() }
         }
         party.playerChanged(change)
         schedulePublish()
@@ -485,22 +519,25 @@ final class HubSession {
         publishTask?.cancel()
         publishTask = nil
         guard let client, let model else { return }
+        noteUse()
         let player = model.player
         guard let index = player.currentIndex, let entry = player.currentEntry else { return client.clearState() }
-        let lower = max(0, index - HubProtocol.queueWindowBefore)
-        let upper = min(player.queue.count, index + HubProtocol.queueWindowAfter + 1)
-        let window = player.queue[lower..<upper].map { HubTrack($0.track) }
         let playing = player.state == .playing || player.state == .buffering
+        let lower = max(0, index - HubProtocol.queueWindowBefore)
+        // Paused, more of it: the queue may go on elsewhere.
+        let upper = min(player.queue.count, index + (playing ? HubProtocol.queueWindowAfter : HubProtocol.queueWindowAfterPaused) + 1)
+        let window = player.queue[lower..<upper].map { HubTrack($0.track) }
         let state = HubPlaybackState(
             track: HubTrack(entry.track), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
             isPlaying: playing, rate: player.rate == 1 ? nil : player.rate,
             volume: Double(AVAudioSession.sharedInstance().outputVolume), shuffle: player.shuffle,
             repeat: Self.repeatName(player.repeatMode),
             queue: HubQueueSnapshot(tracks: window, index: index - lower, total: player.queue.count, start: lower),
-            liked: model.canLike(entry.track) ? model.isLiked(entry.track) : nil)
+            liked: model.canLike(entry.track) ? model.isLiked(entry.track) : nil,
+            playedAt: player.isQueuePrivate ? nil : clock.playedAt)
         if !force, let last = client.publishedState, last.track == state.track, last.isPlaying == state.isPlaying,
            last.rate == state.rate, last.shuffle == state.shuffle, last.repeat == state.repeat, last.queue == state.queue,
-           last.liked == state.liked,
+           last.liked == state.liked, (last.playedAt == nil) == (state.playedAt == nil),
            abs(client.livePositionMs(last) - state.positionMs) < 1500 {
             return
         }

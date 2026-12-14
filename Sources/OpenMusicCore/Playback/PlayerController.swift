@@ -395,6 +395,32 @@ public final class PlayerController {
         startEntry(at: index, startAt: max(0, position), autoplay: autoplay)
     }
 
+    /// What was heard last on another device goes on here: `entries` take the queue's place (which is kept as an earlier
+    /// one), paused at `position`. Nothing is loaded until Play, as after `restore`. With `entries` nil only the place in
+    /// this queue changes. Not while something plays here.
+    @discardableResult
+    public func cue(_ entries: [QueueEntry]?, at index: Int, position: TimeInterval, repeatMode: RepeatMode) -> Bool {
+        guard !isPlaying, syncGate == nil, (entries ?? queue).indices.contains(index) else { return false }
+        if let entries {
+            learnCatalogDurations(entries.map(\.track))
+            keepEarlierQueue(replacedBy: entries, offers: false)
+        }
+        var next = snapshot()
+        if let entries {
+            next.queue = entries.map { entry in
+                var e = entry
+                e.track = withKnownDuration(entry.track)
+                return e
+            }
+            (next.shuffle, next.discover, next.originalOrder, next.isPrivate) = (false, nil, nil, nil)
+        }
+        next.currentIndex = index
+        next.position = max(0, position)
+        next.repeatMode = repeatMode
+        restore(next)
+        return true
+    }
+
     /// Puts an earlier queue back and plays on where it was left: the songs, the place, the position and shuffle. Repeat
     /// stays as it is. The queue it replaces is kept in its place. In a Private Session it stays in the list as it was,
     /// since nothing of the session is kept. False when it isn't there any more.

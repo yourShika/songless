@@ -3648,6 +3648,10 @@
     <value>Beim Sperren dieses PCs pausiert: {0}</value>
     <comment>Paused when this PC was locked: {0}</comment>
   </data>
+  <data name="T_5B777618" xml:space="preserve">
+    <value>Auf jedem Gerät weiterhören</value>
+    <comment>Continue on Every Device</comment>
+  </data>
   <data name="T_5B8BD4E6" xml:space="preserve">
     <value>Zur Warteschlange hinzufügen</value>
     <comment>Add to Queue</comment>
@@ -9235,6 +9239,10 @@
   <data name="T_EB1B14A0" xml:space="preserve">
     <value>{0} ist offline</value>
     <comment>{0} is offline</comment>
+  </data>
+  <data name="T_EB355BB3" xml:space="preserve">
+    <value>Was du zuletzt auf einem anderen Gerät gehört hast, liegt hier bereit, solange nichts läuft: derselbe Song, dieselbe Stelle, dieselbe Warteschlange. Mit Wiedergabe geht es dort weiter.</value>
+    <comment>What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there.</comment>
   </data>
   <data name="T_EB57BC45" xml:space="preserve">
     <value>AirPlay</value>

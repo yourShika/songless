@@ -2616,6 +2616,10 @@
     <value>Sign in with your Spotify account.</value>
     <comment>Sign in with your Spotify account.</comment>
   </data>
+  <data name="T_5B777618" xml:space="preserve">
+    <value>Continue on Every Device</value>
+    <comment>Continue on Every Device</comment>
+  </data>
   <data name="T_5B8BD4E6" xml:space="preserve">
     <value>Add to Queue</value>
     <comment>Add to Queue</comment>
@@ -6591,6 +6595,10 @@
   <data name="T_EB1B14A0" xml:space="preserve">
     <value>{0} is offline</value>
     <comment>{0} is offline</comment>
+  </data>
+  <data name="T_EB355BB3" xml:space="preserve">
+    <value>What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there.</value>
+    <comment>What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there.</comment>
   </data>
   <data name="T_EB57BC45" xml:space="preserve">
     <value>AirPlay</value>

@@ -558,6 +558,34 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         StartEntry(index, Math.Max(0, position), autoplay);
     }
 
+    /// <summary>What was heard last on another device goes on here: <paramref name="entries"/> take the queue's place (which is
+    /// kept as an earlier one), paused at <paramref name="position"/>. Nothing is loaded until Play, as after
+    /// <see cref="Restore"/>. With <paramref name="entries"/> null only the place in this queue changes. Not while
+    /// something plays here.</summary>
+    public bool Cue(IReadOnlyList<QueueEntry>? entries, int index, double position, RepeatMode repeatMode)
+    {
+        var queue = entries ?? _queue;
+        if (IsPlaying || _sync is not null || index < 0 || index >= queue.Count) return false;
+        if (entries is not null)
+        {
+            LearnCatalogDurations(entries.Select(e => e.Track).ToList());
+            KeepEarlierQueue(entries, offers: false);
+        }
+        var now = Snapshot();
+        Restore(now with
+        {
+            Queue = entries is null ? now.Queue : [.. entries.Select(e => e with { Track = WithKnownDuration(e.Track) })],
+            CurrentIndex = index,
+            Position = Math.Max(0, position),
+            RepeatMode = repeatMode,
+            Shuffle = entries is null && now.Shuffle,
+            Discover = entries is null ? now.Discover : null,
+            OriginalOrder = entries is null ? now.OriginalOrder : null,
+            IsPrivate = entries is null ? now.IsPrivate : null,
+        });
+        return true;
+    }
+
     /// <summary>Start a radio station seeded by <paramref name="seed"/>. The seed plays first. Something else started while
     /// the radio loads stays.</summary>
     public async Task PlayRadioAsync(Track seed)

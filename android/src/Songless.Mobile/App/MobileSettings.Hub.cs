@@ -11,6 +11,9 @@ public sealed partial class MobileSettings
     /// <summary>Downloaded songs come from, and go to, the listener's other devices at home.</summary>
     public bool SongsFromDevices { get; set; } = true;
 
+    /// <summary>What was heard last on another device is ready here, paused, when nothing plays.</summary>
+    public bool SessionFollows { get; set; } = true;
+
     /// <summary>What a party's guests may.</summary>
     public bool PartyApprove { get; set; }
     public int PartyLimit { get; set; } = 3;

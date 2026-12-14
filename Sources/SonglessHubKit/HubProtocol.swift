@@ -20,6 +20,7 @@ public enum HubProtocol {
     /// Queue window around the current track that goes with a published state (section 6, `QueueSnapshot`).
     public static let queueWindowBefore = 20
     public static let queueWindowAfter = 100
+    public static let queueWindowAfterPaused = 250
     /// Most songs of a queue in one message.
     public static let maxQueueTracks = 500
 }

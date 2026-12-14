@@ -101,12 +101,15 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
     public var liked: Bool?
     /// The device paused and offers its playback to the others (its screen was locked).
     public var offered: Bool?
+    /// Hub time at which the listener last used this device for playback; a device that doesn't play takes over what was
+    /// used last (`HubSessionFollow`). Nil: not to be taken over (a Private Session, an older app).
+    public var playedAt: Int64?
     /// Set by the hub.
     public var updatedAt: Int64?
 
     public init(track: HubTrack?, positionMs: Int64, positionAt: Int64? = nil, isPlaying: Bool, rate: Double? = nil, volume: Double? = nil,
                 shuffle: Bool? = nil, repeat: String? = nil, queue: HubQueueSnapshot? = nil, liked: Bool? = nil,
-                offered: Bool? = nil, updatedAt: Int64? = nil) {
+                offered: Bool? = nil, playedAt: Int64? = nil, updatedAt: Int64? = nil) {
         self.track = track
         self.positionMs = positionMs
         self.positionAt = positionAt
@@ -118,6 +121,7 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
         self.queue = queue
         self.liked = liked
         self.offered = offered
+        self.playedAt = playedAt
         self.updatedAt = updatedAt
     }
 
@@ -134,6 +138,7 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
         queue = try c.decodeIfPresent(HubQueueSnapshot.self, forKey: .queue)
         liked = try c.decodeIfPresent(Bool.self, forKey: .liked)
         offered = try c.decodeIfPresent(Bool.self, forKey: .offered)
+        playedAt = try c.decodeIfPresent(Int64.self, forKey: .playedAt)
         updatedAt = try c.decodeIfPresent(Int64.self, forKey: .updatedAt)
     }
 

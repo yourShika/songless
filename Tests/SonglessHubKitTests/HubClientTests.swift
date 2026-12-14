@@ -114,6 +114,23 @@ func welcomeText(serverTime: Int64 = 1_765_396_800_000, active: String? = "pc", 
         client.stop()
     }
 
+    @Test func aDeadConnectionIsNoticedAtOnce() async throws {
+        let transport = FakeHubTransport()
+        let (client, first) = try await connected(transport)
+        // Answered: the connection stays.
+        client.checkNow(answer: 1)
+        #expect(await eventually { !first.sent(HubMessageType.ping).isEmpty })
+        let id = first.sent(HubMessageType.ping)[0].id ?? ""
+        first.hubSends(#"{"type":"ok","re":"\#(id)","data":{"serverTime":1765396800000}}"#)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(first.closedWith == nil)
+        // No answer: a new one.
+        client.checkNow(answer: 0.05)
+        #expect(await eventually { transport.sockets.count == 2 })
+        #expect(first.closedWith == HubCloseCode.goingAway)
+        client.stop()
+    }
+
     @Test func stateGoesOutAgainAfterEveryWelcome() async throws {
         let transport = FakeHubTransport()
         let client = client(transport)

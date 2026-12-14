@@ -1884,6 +1884,8 @@
 "Same Equalizer on All Devices" = "Ten sam korektor na wszystkich urządzeniach";
 "What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers." = "Zmiany tutaj działają też na innych urządzeniach, na których ta opcja jest włączona, i odwrotnie. Przy różnych słuchawkach lub głośnikach lepiej zostawić ją wyłączoną.";
 "Get Downloads From Your Devices" = "Pobieraj z innych urządzeń";
+"Continue on Every Device" = "Kontynuuj na każdym urządzeniu";
+"What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there." = "To, czego ostatnio słuchasz na innym urządzeniu, czeka tutaj, gdy nic nie gra: ten sam utwór, miejsce i kolejka. Odtwarzanie rusza od tego miejsca.";
 "At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open." = "W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym iPhonie, gdy Songless jest otwarty.";
 "From your PC" = "Z komputera";
 "From your iPhone" = "Z iPhone’a";

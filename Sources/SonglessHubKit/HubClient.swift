@@ -68,6 +68,8 @@ public final class HubClient {
     @ObservationIgnored public var onWelcome: (@MainActor (HubWelcome) -> Void)?
     /// Another device's playback changed (nil: it has nothing loaded any more).
     @ObservationIgnored public var onStateChanged: (@MainActor (String, HubPlaybackState?) -> Void)?
+    /// Another device came or went, or another one plays now.
+    @ObservationIgnored public var onDevicesChanged: (@MainActor () -> Void)?
     /// Transport failures and hub errors without a request, for logs.
     @ObservationIgnored public var onDiagnostic: (@MainActor (String) -> Void)?
     /// Looks for the hub with these credentials' id on the local network and returns its address, checked against the
@@ -121,6 +123,7 @@ public final class HubClient {
     @ObservationIgnored private var locating = false
     /// `reconnectNow()` came while the hub was looked for: no pause after it.
     @ObservationIgnored private var skipPause = false
+    @ObservationIgnored private var checking = false
 
     public init(credentials: HubCredentials, device: HubDeviceInfo, transport: any HubTransport = URLSessionHubTransport(),
                 options: Options = Options()) {
@@ -191,6 +194,26 @@ public final class HubClient {
             // Perhaps on another network now.
             lookedAt = nil
             wake()
+        }
+    }
+
+    /// The app is back on screen, or on another network: a connection that looks up may be long dead, and the heartbeat
+    /// only tells after most of a minute. Asks the hub, and connects anew when it doesn't answer within `answer` seconds.
+    public func checkNow(answer: TimeInterval = 3) {
+        reconnectNow()
+        guard connectionState == .connected, !checking, let socket else { return }
+        checking = true
+        let current = connection
+        Task { [weak self] in
+            defer { self?.checking = false }
+            do {
+                _ = try await self?.ping(timeout: answer)
+            } catch {
+                guard let self, self.connection == current, !self.suspended, self.connectionState == .connected else { return }
+                self.diagnostic("no answer from the hub; reconnecting")
+                self.skipPause = true
+                socket.close(code: HubCloseCode.goingAway)
+            }
         }
     }
 
@@ -431,17 +454,20 @@ public final class HubClient {
                 devices.append(device)
                 devices.sort { ($0.pairedAt, $0.id) < ($1.pairedAt, $1.id) }
             }
+            onDevicesChanged?()
         case HubMessageType.deviceRemoved:
             guard let id = envelope.data(as: DeviceIDData.self)?.deviceId else { return }
             devices.removeAll { $0.id == id }
             states[id] = nil
             if activeDeviceId == id { activeDeviceId = nil }
+            onDevicesChanged?()
         case HubMessageType.stateChanged:
             guard let changed = envelope.data(as: StateChangedData.self), changed.deviceId != deviceId else { return }
             states[changed.deviceId] = changed.state
             onStateChanged?(changed.deviceId, changed.state)
         case HubMessageType.activeChanged:
             activeDeviceId = envelope.data(as: DeviceIDData.self)?.deviceId
+            onDevicesChanged?()
         case HubMessageType.command:
             guard let command = envelope.data(as: HubIncomingCommand.self) else { return }
             Task { [weak self] in await self?.run(command, connection: current) }

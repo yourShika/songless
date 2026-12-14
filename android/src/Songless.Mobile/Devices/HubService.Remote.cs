@@ -22,7 +22,11 @@ public sealed record RemotePlayback(H.DeviceView Device, H.PlaybackState State, 
 public sealed partial class HubService
 {
     /// <summary>The device the listener moved to or picked in Devices: shown as the remote even while paused.</summary>
-    public string? SelectedRemote { get; private set; }
+    public string? SelectedRemote
+    {
+        get;
+        private set => (field, _heldSince) = (value, HubNow);
+    }
     /// <summary>The device a transfer to is under way, for a spinner.</summary>
     public string? BusyDevice { get; private set; }
 
@@ -56,7 +60,7 @@ public sealed partial class HubService
                 if (!IsConnected && !held) continue;
                 if (Devices.FirstOrDefault(d => d.Id == id) is not { } device || !device.Online && !held) continue;
                 if (StateOf(id) is not { Track: { } track } state) continue;
-                if (state.IsPlaying || id == SelectedRemote || held) return new RemotePlayback(device, state, track);
+                if (state.IsPlaying || held || id == SelectedRemote && (!FollowsSession || H.SessionFollow.Holds(state, _heldSince, HubNow))) return new RemotePlayback(device, state, track);
             }
             return null;
         }
@@ -102,7 +106,10 @@ public sealed partial class HubService
     /// <summary>A control of the remote (play, pause, skip, seek, volume…).</summary>
     public void Send(H.HubCommand command)
     {
-        if (Remote is { } remote) _ = AskAsync(remote.Device.Id, command);
+        if (Remote is not { } remote) return;
+        // Paused from here, it stays the one Play means.
+        SelectedRemote = remote.Device.Id;
+        _ = AskAsync(remote.Device.Id, command);
     }
 
     public void Send(string kind) => Send(new H.HubCommand { Kind = kind });
@@ -238,7 +245,7 @@ public sealed partial class HubService
             if (_player.IsPlaying || !IsConnected || Remote is not null) return null;
             foreach (var device in OtherDevices)
                 if (device.Online && StateOf(device.Id) is { Offered: true, IsPlaying: false, Track: { } track } state
-                    && new RemotePlayback(device, state, track) is var offer && _answeredOffer != KeyOf(offer)) return offer;
+                    && !_session.Has(state) && new RemotePlayback(device, state, track) is var offer && _answeredOffer != KeyOf(offer)) return offer;
             return null;
         }
     }
@@ -324,6 +331,7 @@ public sealed partial class HubService
     {
         _publishTimer.Stop();
         if (_client is not { } client) return;
+        _session.Seen(client.ServerNow);
         try
         {
             if (LocalState(client) is not { } state)
@@ -358,7 +366,8 @@ public sealed partial class HubService
     {
         if (_player.Current is not { } current || _player.CurrentIndex is not { } index) return null;
         var queue = _player.Queue;
-        var (start, count) = H.QueuePlaces.Window(queue.Count, index, before: 5, after: 100);
+        // Paused, more of it: the queue may go on elsewhere.
+        var (start, count) = _player.IsPlaying ? H.QueuePlaces.Window(queue.Count, index, before: 5, after: 100) : H.QueuePlaces.Window(queue.Count, index, before: 20, after: 250);
         return new H.PlaybackState
         {
             Track = HubTracks.ToHub(current),
@@ -371,6 +380,7 @@ public sealed partial class HubService
             Repeat = _player.RepeatMode switch { RepeatMode.All => "all", RepeatMode.One => "one", _ => "off" },
             Queue = new H.QueueSnapshot { Tracks = [.. queue.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track))], Index = index - start, Total = queue.Count, Start = start },
             Liked = _model.CanLike(current) ? _model.IsLiked(current) : null,
+            PlayedAt = _session.PlayedAt,
         };
     }
 

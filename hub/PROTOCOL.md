@@ -256,6 +256,7 @@ From the Swift `Track`: `id` = `providerID`, `durationMs` = `duration × 1000`, 
 | `queue` | `QueueSnapshot`? | Optional; needed for a transfer to carry the queue |
 | `liked` | bool? | Whether the track is liked on the device. Missing when it can't like it (not signed in to the service), or from an older app |
 | `offered` | bool? | `true`: the device paused because its screen was locked and offers its playback to the others, who may show "Continue from …" until it plays again or takes the offer back |
+| `playedAt` | int? | When the listener last used the device for playback (section 9a). The hub makes it `now` while `isPlaying` and never takes a later time than `now`. Missing: an older app, or a Private Session |
 | `updatedAt` | int | Set by the hub |
 
 **Live position** while playing: `min(durationMs, positionMs + max(0, hubNow − positionAt) × rate)`; while paused,
@@ -269,7 +270,8 @@ publish while nothing changes.
 current track (`index` 0 when `tracks` is empty), at most 500 tracks; `total` is the length of the whole queue on the
 device when the window is cut; `start` is the place of `tracks[0]` in the whole queue, so `start + i` names an entry for
 `playIndex` and `queueRemove` (missing: from an older app, which has neither). Suggested window: up to 20 before and 100
-after the current track. Publish again when songs of the window change, also while paused.
+after the current track, and up to 250 after it while paused, as the queue may go on elsewhere (section 9a). Publish again
+when songs of the window change, also while paused.
 
 ### `DeviceView`
 
@@ -791,6 +793,28 @@ The **active device** (`activeDeviceId`) is where playback "is": the device that
 a state with a track and `isPlaying: true`) or received a transfer. It stays active while paused. It becomes `null` when
 it clears its state, goes offline or is removed. The hub doesn't pause other devices when one starts playing; a client
 that wants exclusive playback sends `pause` itself.
+
+## 9a. The session goes with the listener
+
+The listener pauses on the PC, picks up the iPhone and presses Play there: it goes on where the PC stopped. For that a
+device that doesn't play takes over, **paused**, what was heard last on another one. The hub only passes `playedAt` on; the
+rules are the clients' (`SessionFollow` and `SessionClock`, `HubSessionFollow` and `HubSessionClock`, the same tests).
+
+- **`playedAt`** is hub time of the last thing the listener did with what is loaded: play (always `now` while it plays),
+  pause, seek, pick a song, change the queue, empty it. What the app does by itself doesn't count: putting the queue back at
+  launch, songs the radio adds, taking a session over (then it is the other device's `playedAt`). It is kept between two
+  runs of the app. When a device disappears while playing, the hub sets it to the moment it was last heard from.
+- **When:** after every `welcome`, when a state, a device or the active device changes, when the app comes to the front and
+  when playback pauses here. Only while this device doesn't play, isn't in a Private Session, a sync group or hosting a
+  party, and while the listener hasn't turned it off in Settings (Continue on Every Device).
+- **From whom:** the device with the latest `playedAt`, when that is later than this device's own; on a tie the smallest
+  id. Nobody while any device plays (that one is shown as the remote instead). Offline devices count: their state stays with
+  the hub.
+- **What:** the queue window, its current song, the position and repeat. When this device's queue holds the window as it
+  is, only the place changes; otherwise the window takes the queue's place (songs of a service this device can't play are
+  left out, and nothing is taken when the current one is such a song). Nothing is loaded from a service before Play.
+- **The device controlled last holds:** one that was paused from here stays the one this device's buttons mean until five
+  minutes after the pause (or the last command), so Play goes on there. Only then is its session taken over.
 
 ## 10. Presence and heartbeats
 

@@ -98,6 +98,9 @@ public sealed record PlaybackState
     public bool? Liked { get; init; }
     /// <summary>The device paused and offers its playback to the others (its screen was locked).</summary>
     public bool? Offered { get; init; }
+    /// <summary>Hub time (Unix ms) at which the listener last used this device for playback; a device that doesn't play takes
+    /// over what was used last (<see cref="SessionFollow"/>). Missing: not to be taken over (a Private Session, an older app).</summary>
+    public long? PlayedAt { get; init; }
     /// <summary>Hub time (Unix ms) of the publish. Set by the hub.</summary>
     public long? UpdatedAt { get; init; }
 

@@ -18,6 +18,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="$(AvaloniaVersion)" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\..\windows\src\Shared\*.cs" LinkBase="Shared" />
     <ProjectReference Include="..\..\..\windows\src\OpenMusic.Core\OpenMusic.Core.csproj" />
     <ProjectReference Include="..\..\..\windows\src\OpenMusic.Providers.YouTube\OpenMusic.Providers.YouTube.csproj" />
     <ProjectReference Include="..\..\..\windows\src\OpenMusic.Providers.Spotify\OpenMusic.Providers.Spotify.csproj" />

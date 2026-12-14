@@ -662,6 +662,7 @@ public sealed partial class AppServices
             Player.Resume();
         }
         Persistence?.Start();
+        Hub.QueueIsBack();
     }
 }
 

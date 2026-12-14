@@ -733,7 +733,7 @@ internal sealed partial class HubEngine
         if (_states.TryGetValue(id, out var state) && state.IsPlaying)
         {
             // A device that disappears while playing counts as paused where it was last heard from.
-            var frozen = state with { PositionMs = state.LivePositionMs(lastSeen), PositionAt = now, IsPlaying = false, UpdatedAt = now };
+            var frozen = state with { PositionMs = state.LivePositionMs(lastSeen), PositionAt = now, IsPlaying = false, PlayedAt = state.PlayedAt is null ? null : lastSeen, UpdatedAt = now };
             _states[id] = frozen;
             BroadcastLocked(Envelope.Create(MessageTypes.StateChanged, new StateChangedData { DeviceId = id, State = frozen }), except: id);
         }

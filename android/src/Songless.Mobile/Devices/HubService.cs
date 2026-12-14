@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Avalonia.Threading;
 using OpenMusic.Core;
+using Songless.Devices;
 using Songless.Hub.Client;
 using H = Songless.Hub.Protocol;
 
@@ -42,6 +43,9 @@ public sealed partial class HubService
         _restTimer = Once(Rest, () => { if (!Needed) LetGo(); });
         _libraryTimer = Once(TimeSpan.FromSeconds(1.5), () => _ = PushLibraryAsync(afterCatchUp: false));
         _bulkTimer = Once(OpenMusic.Core.Library.SharedRecordStore.BulkPause, () => _ = SendBulkAsync());
+        _session = new SessionKeeper(_player, Path.Combine(data, "session.txt"), t => HubTracks.Key(t), song => HubTracks.FromHub(song) is { } track && Unavailable(track) is null ? track : null);
+        _holdTimer = Once(TimeSpan.FromMinutes(1), RaiseChanged);
+        Changed += FollowSession;
         Party = new PartyService(model, this);
         Sync = new SyncService(model, this);
     }

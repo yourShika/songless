@@ -138,7 +138,9 @@ internal static class Validation
         }
         // positionAt is hub time the client may estimate; keep it within the last 10 s, default now (as Convex did).
         var positionAt = state.PositionAt is { } at ? Math.Clamp(at, now - 10_000, now) : now;
-        return state with { Track = track, Queue = queue, PositionAt = positionAt, UpdatedAt = now };
+        // When it was last used: never in the future, and now while it plays.
+        long? playedAt = state.PlayedAt is { } used ? state.IsPlaying ? now : Math.Clamp(used, 0, now) : null;
+        return state with { Track = track, Queue = queue, PositionAt = positionAt, PlayedAt = playedAt, UpdatedAt = now };
     }
 
     public static HubCommand Command(HubCommand? command)

@@ -42,6 +42,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
     <ProjectReference Include="..\OpenMusic.Core\OpenMusic.Core.csproj" />
     <ProjectReference Include="..\OpenMusic.LocalApi\OpenMusic.LocalApi.csproj" />
     <ProjectReference Include="..\OpenMusic.Providers.YouTube\OpenMusic.Providers.YouTube.csproj" />

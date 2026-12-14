@@ -173,6 +173,9 @@ public sealed partial class SettingsSheet
         if (hub.TooLargeToShare is { Count: > 0 } large) shared += "\n\n" + L.F("Too large for the hub, only on this phone: %@", string.Join(", ", large));
         Section(into, L.T("This phone"), shared, name, Switch(L.T("Share Playlists, Plays and More"), hub.SharesLibrary, on => hub.SharesLibrary = on));
 
+        Section(into, null, L.T("What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there."),
+            Switch(L.T("Continue on Every Device"), hub.FollowsSession, on => hub.FollowsSession = on));
+
         if (HubService.DownloadedSong is not null)
             Section(into, null, L.T("At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this phone's downloads while Songless is open."),
                 Switch(L.T("Get Downloads From Your Devices"), Model.Settings.SongsFromDevices, on => { Model.Settings.SongsFromDevices = on; Keep(); }));

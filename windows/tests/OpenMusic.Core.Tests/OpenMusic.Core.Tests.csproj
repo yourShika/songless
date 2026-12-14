@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\..\src\Shared\*.cs" LinkBase="Shared" />
     <ProjectReference Include="..\..\src\OpenMusic.Core\OpenMusic.Core.csproj" />
     <ProjectReference Include="..\..\src\OpenMusic.LocalApi\OpenMusic.LocalApi.csproj" />
     <ProjectReference Include="..\..\src\OpenMusic.Providers.SoundCloud\OpenMusic.Providers.SoundCloud.csproj" />

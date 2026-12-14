@@ -125,7 +125,7 @@ extension HubSession {
     var offer: Remote? {
         guard let model, !model.player.isPlaying, let client, client.connectionState == .connected, remote == nil else { return nil }
         for device in client.otherDevices where device.online {
-            guard let state = client.states[device.id], state.offered == true, !state.isPlaying, let track = state.track else { continue }
+            guard let state = client.states[device.id], state.offered == true, !state.isPlaying, let track = state.track, !isHere(state) else { continue }
             let offer = Remote(device: device, state: state, track: track)
             if answeredOffer != Self.key(offer) { return offer }
         }

@@ -139,7 +139,7 @@ public sealed partial class PlayerController
     }
 
     /// <summary>Before something new (<paramref name="replacement"/>) takes the queue's place: keeps the queue as it is.</summary>
-    private void KeepEarlierQueue(IReadOnlyList<QueueEntry> replacement, bool tell = true)
+    private void KeepEarlierQueue(IReadOnlyList<QueueEntry> replacement, bool tell = true, bool offers = true)
     {
         if (_queueIsPrivate || _currentIndex is not { } at) return;
         // One song alone is no queue to come back to, unless it is a long mix that isn't over.
@@ -165,6 +165,7 @@ public sealed partial class PlayerController
         if (_earlierQueues.Count > MaxEarlierQueues) _earlierQueues.RemoveRange(MaxEarlierQueues, _earlierQueues.Count - MaxEarlierQueues);
         if (!tell) return;
         EarlierQueuesDidChange();
+        if (!offers) return;
         if (kept.QueuedWaiting > 0 || (kept.OwnWaiting > 0 && replacement.Count(e => !e.IsAutoplay) < 2)) OnQueueReplaced?.Invoke(kept);
     }
 

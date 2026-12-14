@@ -72,7 +72,7 @@ extension PlayerController {
 
     /// Before something new (`replacement`) takes the queue's place: keeps the queue as it is, unless it was one song,
     /// the same list, or started in a Private Session.
-    func keepEarlierQueue(replacedBy replacement: [QueueEntry], tell: Bool = true) {
+    func keepEarlierQueue(replacedBy replacement: [QueueEntry], tell: Bool = true, offers: Bool = true) {
         guard !queueIsPrivate, let at = currentIndex else { return }
         let state = snapshot()
         var outline = EarlierQueue.outline(state.queue, at: at)
@@ -84,7 +84,7 @@ extension PlayerController {
         earlierQueues = kept
         guard tell else { return }
         onEarlierQueuesChanged?(kept)
-        if outline.isMissed(replacedBy: next) { onQueueReplaced?(new) }
+        if offers, outline.isMissed(replacedBy: next) { onQueueReplaced?(new) }
     }
 }
 
