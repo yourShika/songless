@@ -4742,5 +4742,69 @@
   "kind": "feature",
   "commit": "",
   "text": "Discord status: the song you play on your Discord profile, through the Discord app on the phone and without a sign-in"
+ },
+ {
+  "app": "ios",
+  "version": "1.163.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Flow listens to bass, notes and bars of both songs and picks one of eleven ways into the next one, on the beat"
+ },
+ {
+  "app": "windows",
+  "version": "1.155.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Flow listens to bass, notes and bars of both songs and picks one of eleven ways into the next one, on the beat"
+ },
+ {
+  "app": "android",
+  "version": "1.29.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Flow listens to bass, notes and bars of both songs and picks one of eleven ways into the next one, on the beat"
+ },
+ {
+  "app": "ios",
+  "version": "1.164.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Keep Played Songs: a YouTube Music song played again comes from the device, so YouTube is asked less"
+ },
+ {
+  "app": "windows",
+  "version": "1.156.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Keep Played Songs: a YouTube Music song played again comes from the device, so YouTube is asked less"
+ },
+ {
+  "app": "android",
+  "version": "1.30.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Keep Played Songs: a YouTube Music song played again comes from the device, so YouTube is asked less"
+ },
+ {
+  "app": "windows",
+  "version": "1.156.01",
+  "date": "2026-12-14",
+  "kind": "fix",
+  "commit": "",
+  "text": "SoundCloud stand-ins leave out copies only SoundCloud's own apps can play"
+ },
+ {
+  "app": "android",
+  "version": "1.30.01",
+  "date": "2026-12-14",
+  "kind": "fix",
+  "commit": "",
+  "text": "SoundCloud stand-ins leave out copies only SoundCloud's own apps can play"
  }
 ]

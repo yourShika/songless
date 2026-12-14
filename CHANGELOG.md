@@ -7,6 +7,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.164.00** · 2026-12-14 · New: Keep Played Songs: a YouTube Music song played again comes from the device, so YouTube is asked less
+- **1.163.00** · 2026-12-14 · New: Flow listens to bass, notes and bars of both songs and picks one of eleven ways into the next one, on the beat
 - **1.162.10** · 2026-12-14 · Fix: No blurred band stays across a list after the keyboard was open
 - **1.162.09** · 2026-12-14 · Fix: The song after a transition plays cleanly from the start, instead of choppy for a few seconds while its tempo returns to normal
 - **1.162.08** · 2026-12-13 · Fix: Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again
@@ -300,6 +302,9 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.156.01** · 2026-12-14 · Fix: SoundCloud stand-ins leave out copies only SoundCloud's own apps can play
+- **1.156.00** · 2026-12-14 · New: Keep Played Songs: a YouTube Music song played again comes from the device, so YouTube is asked less
+- **1.155.00** · 2026-12-14 · New: Flow listens to bass, notes and bars of both songs and picks one of eleven ways into the next one, on the beat
 - **1.154.01** · 2026-12-13 · Fix: Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again
 - **1.154.00** · 2026-12-13 · New: Songs on Discord without Overtone: Settings > Discord Status, through the Discord app on the same PC
 - **1.153.06** · 2026-12-13 · Fix: No moment of silence any more after a transition that matched the beat
@@ -569,6 +574,9 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.30.01** · 2026-12-14 · Fix: SoundCloud stand-ins leave out copies only SoundCloud's own apps can play
+- **1.30.00** · 2026-12-14 · New: Keep Played Songs: a YouTube Music song played again comes from the device, so YouTube is asked less
+- **1.29.00** · 2026-12-14 · New: Flow listens to bass, notes and bars of both songs and picks one of eleven ways into the next one, on the beat
 - **1.28.00** · 2026-12-14 · New: Discord status: the song you play on your Discord profile, through the Discord app on the phone and without a sign-in
 - **1.27.00** · 2026-12-14 · New: Spotify songs can play through the Spotify app, with Spotify Premium
 - **1.26.00** · 2026-12-14 · New: Canvas, the short video behind Now Playing: found by itself, or your own choice of video and part
