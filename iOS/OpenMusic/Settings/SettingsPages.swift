@@ -57,6 +57,7 @@ struct PlaybackSettingsPage: View {
             } footer: {
                 Text("When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.")
             }
+            PlayedSongsSection()
             Section {
                 Menu {
                     ForEach(PlaybackSettings.sleepTimerPresets, id: \.self) { minutes in

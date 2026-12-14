@@ -71,6 +71,8 @@ actor InnerTubeClient {
     private var bootstrapTask: Task<Void, Never>?
     private var cache: [String: (expires: Date, data: Data)] = [:]
     private var cacheOrder: [String] = []
+    /// Where each song's lyrics are, as the answer about its like says. The inner nil: the song has none.
+    var lyricsIDs: [String: Task<String??, Never>] = [:]
     private let cacheTTL: TimeInterval = 300
     private let cacheLimit = 48
     /// For the next page of a playlist, by its continuation token: how many songs came before it and how many the

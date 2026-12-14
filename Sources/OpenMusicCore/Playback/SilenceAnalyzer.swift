@@ -89,9 +89,9 @@ public final class SilenceAnalyzer: @unchecked Sendable {
     }
 
     /// The key a stream's measurement is kept under: the file for a downloaded song (its audio may come from another
-    /// service than the song's), the track otherwise.
+    /// service than the song's), the track otherwise. A kept song (`PlayedSongs`) is the same audio as its stream.
     public static func key(for track: Track, stream: PlayableStream) -> String {
-        stream.url.isFileURL ? "file:" + stream.url.lastPathComponent : track.id
+        stream.url.isFileURL && !PlayedSongs.shared.holds(stream.url) ? "file:" + stream.url.lastPathComponent : track.id
     }
 
     public func cached(_ key: String) -> SilenceInfo? {

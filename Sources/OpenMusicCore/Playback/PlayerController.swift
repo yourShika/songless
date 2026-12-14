@@ -124,6 +124,8 @@ public final class PlayerController {
 
     /// Called once each time a track counts as played (see `recentlyPlayed`). Providers can report history here.
     @ObservationIgnored public var onTrackPlayed: (@MainActor (PlayedTrack) -> Void)?
+    /// What plays was heard for half a minute (or half of it), outside a Private Session.
+    @ObservationIgnored public var onListened: (@MainActor (Track) -> Void)?
     /// Private Session: plays aren't added to History (nor passed to `onTrackPlayed`). While it plays in sync, another
     /// device's counts too.
     public var isPrivate: Bool {
@@ -1954,6 +1956,7 @@ public final class PlayerController {
         recentlyPlayed.insert(played, at: 0)
         if recentlyPlayed.count > Self.maxRecentlyPlayed { recentlyPlayed.removeLast(recentlyPlayed.count - Self.maxRecentlyPlayed) }
         onTrackPlayed?(played)
+        onListened?(entry.track)
         notify(.queue)
     }
 

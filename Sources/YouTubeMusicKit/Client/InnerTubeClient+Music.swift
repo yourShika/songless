@@ -238,8 +238,12 @@ extension InnerTubeClient {
 
     func isLiked(videoId: String) async throws -> Bool {
         guard isSignedIn else { throw ProviderError.notSignedIn }
-        let root = try await post("next", body: ["videoId": videoId, "isAudioOnly": true])
-        return PageParser.watchNext(root).likeStatus == "LIKE"
+        // The lyrics ask the same of YouTube when the song starts: they take it from this answer.
+        let answer = Task { PageParser.watchNext(try await post("next", body: ["videoId": videoId, "isAudioOnly": true])) }
+        if lyricsIDs.count > 100 { lyricsIDs.removeAll() }
+        // Nil: it failed. Whoever asked hears about it; the lyrics ask for themselves.
+        lyricsIDs[videoId] = Task { (try? await answer.value).map { .some($0.lyricsBrowseId) } ?? nil }
+        return try await answer.value.likeStatus == "LIKE"
     }
 
     func createPlaylist(title: String, description: String?, videoIds: [String] = [], binding: YTMWriteBinding? = nil) async throws -> String {
@@ -305,8 +309,14 @@ extension InnerTubeClient {
     }
 
     func lyrics(videoId: String) async throws -> Lyrics? {
-        let next = try await post("next", body: ["videoId": videoId, "isAudioOnly": true], authenticated: false, cacheable: true)
-        guard let browseId = PageParser.watchNext(next).lyricsBrowseId else { return nil }
+        let id: String?
+        if let liked = lyricsIDs[videoId], let known = await liked.value {
+            id = known
+        } else {
+            let next = try await post("next", body: ["videoId": videoId, "isAudioOnly": true], authenticated: false, cacheable: true)
+            id = PageParser.watchNext(next).lyricsBrowseId
+        }
+        guard let browseId = id else { return nil }
         // The Android app gets timed lyrics for the same browse id; the web client only gets plain text.
         if let timed = try? await post("browse", body: ["browseId": browseId], profile: .androidMusic, authenticated: false, cacheable: true),
            let lyrics = PageParser.lyrics(timed), lyrics.isSynced {

@@ -408,6 +408,7 @@ final class AppModel {
             log.record(played)
             self?.shareMeasurements(of: played.track)
         }
+        player.onListened = { [weak self] track in self?.keepPlayed(track) }
         log.merge(player.recentlyPlayed)
         await resumeSessions()
         playerIsReady()

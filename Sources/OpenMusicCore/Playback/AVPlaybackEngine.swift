@@ -606,7 +606,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// URL even where Reduce Vocals, Flow or the equalizer would want it (it failed even fresh; also for `hlsOnly`).
     private func resolve(_ track: Track, forceRefresh: Bool = false, allowLocal: Bool? = nil, hls: Bool = false) async throws -> PlayableStream {
         // A downloaded song plays from the phone, online or not.
-        if allowLocal ?? !forceRefresh, let local = DownloadStore.shared.playableStream(for: track) {
+        if allowLocal ?? !forceRefresh, let local = Self.localStream(for: track) {
             if let seconds = local.duration { onDurationResolved?(track.id, seconds) }
             return local
         }
@@ -624,10 +624,15 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         return stream
     }
 
+    /// The song's audio on this device: its download, else what was kept when it last played (`PlayedSongs`).
+    private static func localStream(for track: Track) -> PlayableStream? {
+        DownloadStore.shared.playableStream(for: track) ?? PlayedSongs.shared.stream(of: track)
+    }
+
     /// The song as Flow measures and previews it: the downloaded file, else a stream its effects reach, else the plain
     /// one.
     public func flowStream(for track: Track) async throws -> PlayableStream {
-        if let local = DownloadStore.shared.playableStream(for: track) { return local }
+        if let local = Self.localStream(for: track) { return local }
         if let direct = try? await resolver.processableStream(for: track) { return direct }
         return try await resolver.resolveStream(for: track, forceRefresh: false)
     }
@@ -1875,6 +1880,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     /// `connection`: the connection failed, not the song (`failedForConnection`).
     private func itemFailed(_ slot: Slot, message: String, connection: Bool = false) {
+        // A kept file that doesn't play goes: the song streams again.
+        if let track = slot.track, let url = slot.stream?.url, PlayedSongs.shared.drop(track, url) {
+            diag("player", "\(track.title): its kept file didn't play and is gone (\(message))")
+        }
         if slot === standby {
             // The prepared item went bad (expired or revoked while waiting): resolved again, without the cached URL
             // (which would fail the same way and, handed over at the end, skip the song). Once: a fresh file URL that

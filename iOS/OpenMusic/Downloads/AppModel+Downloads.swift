@@ -69,6 +69,22 @@ extension AppModel {
         downloads.smart.start(center: downloads, model: self)
     }
 
+    /// Keep Played Songs: a YouTube Music song that was heard stays on the iPhone, so playing it again doesn't ask YouTube
+    /// (`PlayedSongs`). Over mobile data only when downloads may use it: it's the song's second transfer. In the
+    /// background: it never takes the one try YouTube gets during a bot-check pause, and the links are the ones the song
+    /// played from.
+    func keepPlayed(_ track: Track) {
+        let cellular = downloads.overCellular
+        guard PlayedSongs.shared.wants(track), !downloads.isDownloaded(track), !downloads.isOffline, cellular || !downloads.isMetered,
+              let youtube = providers.first(where: { $0.id == .youtubeMusic }) as? YouTubeMusicProvider else { return }
+        let resolver = youtube.streamResolver
+        Task {
+            await YouTubeBotCheck.$background.withValue(true) {
+                _ = await PlayedSongs.shared.keep(track, cellular: cellular) { try await resolver.downloadPlan(for: track) }
+            }
+        }
+    }
+
     /// The audio to save for a song: its own (YouTube Music, SoundCloud), or its YouTube Music copy (Spotify, whose
     /// audio is protected, and SoundCloud songs it only previews, only has protected, or can't play here), or its
     /// SoundCloud copy (YouTube Music songs YouTube refuses for good: age-restricted, removed).
