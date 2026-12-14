@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
+using OpenMusic.Core.Discord;
 using OpenMusic.Core.Library;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;

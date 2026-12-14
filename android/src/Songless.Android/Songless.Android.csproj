@@ -41,6 +41,20 @@
     <DefineConstants>$(DefineConstants);DEMO</DefineConstants>
     <ApplicationId>io.github.yourshika.songless.demo</ApplicationId>
   </PropertyGroup>
+  <!-- Settings > Discord: Discord's Social SDK. Its license lets it ship inside the app but not in this repository, so it
+       lives outside: -p:DiscordSdk=<folder> with discord_partner_sdk.aar unpacked in it, and the download's
+       License-Notices.txt (see docs/maintainers.md). Only its code is taken, not its manifest: that asks for the microphone,
+       which only its voice chat needs. Without it the app builds without the Discord status. -->
+  <PropertyGroup Condition="'$(DiscordSdk)' != ''">
+    <DefineConstants>$(DefineConstants);DISCORD</DefineConstants>
+    <DiscordAbi>arm64-v8a</DiscordAbi>
+    <DiscordAbi Condition="'$(RuntimeIdentifier)' == 'android-x64'">x86_64</DiscordAbi>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DiscordSdk)' != ''">
+    <AndroidLibrary Include="$(DiscordSdk)/libs/*.jar" Bind="false" />
+    <AndroidNativeLibrary Include="$(DiscordSdk)/jni/$(DiscordAbi)/libdiscord_partner_sdk.so" Abi="$(DiscordAbi)" />
+    <AndroidAsset Include="$(DiscordSdk)/License-Notices.txt" Link="Assets/discord-notices.txt" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Android" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.11.1" />

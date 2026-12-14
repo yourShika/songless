@@ -32,7 +32,7 @@
  "android": {
   "h": "New on Android.",
   "p": "Synced lyrics, the queue, search and your library: the player you know from the iPhone, for phones with Android 9 or newer. With downloads, the hub, the equalizer and transitions on the beat.",
-  "yet": "Canvas, the Discord status and playing through the Spotify app aren't in it yet.",
+  "also": "Canvas, the Discord status and playing through the Spotify app are in it now, too.",
   "home": "The Home page on Android", "queue": "The queue on Android"
  },
  "more": {

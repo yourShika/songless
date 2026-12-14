@@ -137,13 +137,13 @@ public sealed partial class SettingsSheet : Panel, IPages
             AutoModeRow(),
             Tile(L.T("Downloads"), "arrow.down.circle.fill", Look.Tint("green"), Center.Store.Count > 0 ? DownloadCenter.Size(Center.Store.TotalBytes) : null, () => Open(L.T("Downloads"), DownloadSettings)),
             Tile(L.T("Suggestions"), "wand.and.sparkles", Look.Tint("teal"), null, () => Open(L.T("Suggestions"), Suggested)));
-        Section(into, null, L.T("While it's on, songs you play don't go to History or Stats."),
+        Section(into, null, L.T(DiscordPresence.IsAvailable ? "While it's on, songs you play don't go to History, Stats or your Discord status." : "While it's on, songs you play don't go to History or Stats."),
             PrivateRow());
         Section(into, null, null,
             Tile(L.T("Appearance"), "circle.lefthalf.filled", Look.Tint("indigo"), L.T(s.Theme switch { "light" => "Light", "dark" => "Dark", _ => "Automatic" }), () => Open(L.T("Appearance"), Appearance)),
             Tile(L.T("Accent Color"), "paintpalette.fill", Look.Tint("songless"), null, () => Open(L.T("Accent Color"), AccentColor)),
             Tile(L.T("Language"), "globe", Look.Tint("blue"), LanguageName(s.Language), () => Open(L.T("Language"), Language)));
-        Section(into, null, null, HubRow(), BackupRow(), LinksRow());
+        Section(into, null, null, HubRow(), DiscordRow(), BackupRow(), LinksRow());
         Section(into, null, null, Tile(L.F("About %@", "Songless"), "info.circle.fill", Look.Tint("gray"), null, () => Open(L.F("About %@", "Songless"), About)));
     }
 
@@ -299,6 +299,7 @@ public sealed partial class SettingsSheet : Panel, IPages
         List<(string Name, string Text)> parts = [("Songless", Shipped("LICENSE"))];
         foreach (var part in ("\n" + Shipped("THIRD-PARTY-NOTICES.txt")).Split("\n@@ ", StringSplitOptions.RemoveEmptyEntries))
             if (part.IndexOf('\n') is > 0 and var end) parts.Add((part[..end].Trim(), part[end..].Trim()));
+        if (Platform.Current.DiscordNotices is { Length: > 0 } notices) parts.Add(("Discord Social SDK", notices));
         Section(into, null, null, [.. parts.Select(p => Link(p.Name, () => Open(p.Name, page => Pieces(page, p.Text)), Look.Label))]);
     }
 

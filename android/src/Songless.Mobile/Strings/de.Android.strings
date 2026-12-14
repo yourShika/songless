@@ -158,3 +158,9 @@
 "Spotify can't play this song" = "Spotify kann diesen Song nicht abspielen";
 "Refresh" = "Aktualisieren";
 "The Canvas couldn't be saved. Try again." = "Canvas konnte nicht gespeichert werden. Versuch es noch einmal.";
+"Can't reach Discord. Open the Discord app on this phone once; Songless keeps trying." = "Discord ist nicht erreichbar. Öffne die Discord-App auf diesem Handy einmal; Songless versucht es weiter.";
+"While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. It needs the Discord app on this phone, signed in there. Songless sends Discord nothing while it's paused." = "Während Songless spielt, zeigt dein Discord-Profil den Song, Künstler, Cover und die Restzeit. Dafür musst du in der Discord-App auf diesem Handy angemeldet sein. Ist Songless pausiert, bekommt Discord nichts.";
+"Show Songs on Discord" = "Songs auf Discord zeigen";
+"Connected to Discord. Your profile shows what Songless plays." = "Mit Discord verbunden. Dein Profil zeigt, was Songless spielt.";
+"On. Your profile shows the next song you play." = "An. Dein Profil zeigt den nächsten Song, den du spielst.";
+"Discord Status" = "Discord-Status";

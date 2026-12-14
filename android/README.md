@@ -20,15 +20,11 @@ dotnet build -c Release -p:Abi=android-x64 -p:Demo=true    # for the emulator, w
 
 The signed APK is in `bin/Release/net10.0-android/<rid>/`. `-p:Demo=true` makes its own app, `io.github.yourshika.songless.demo`: it needs no internet and no account, and can be installed beside the real one. How a release is signed is in [docs/maintainers.md](../docs/maintainers.md#releasing).
 
-## What it can't do yet
+## Discord status
 
-What the iPhone app has and this one lacks:
+It goes through Discord's Social SDK and the Discord app on the same phone, without a sign-in. The SDK isn't in this repository, so a plain build has no Discord row in Settings. To build it in, unpack the SDK's `discord_partner_sdk.aar` into a folder, put `License-Notices.txt` from the download beside it, and add `-p:DiscordSdk=<folder>`. Demo builds only write to the log what they would send.
 
-- **Canvas**, the short video behind Now Playing. Sound Picture, the moving picture in the cover's colors, is there.
-- **Discord status.** It needs Discord's SDK, which isn't in this repository.
-- **Playing through the Spotify app.** Spotify songs play from YouTube Music here.
-
-And what Android does differently:
+## What Android does differently
 
 - **Auto Mode** can't open from the background, because Android doesn't let an app do that. It comes when you open Songless while the car is connected, or through `songless://auto` from an automation app.
 - **Beats** measured on this phone stay on it: older iPhone and Windows versions would read them with the wrong offset. It does use what the other devices measured, and shares where songs are silent.

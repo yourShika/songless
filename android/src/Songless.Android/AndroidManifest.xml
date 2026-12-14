@@ -15,6 +15,8 @@
     <provider android:authorities="androidx.car.app.connection" />
     <!-- To start songs in the Spotify app, where the listener chose that. -->
     <package android:name="com.spotify.music" />
+    <!-- To show the song on the listener's Discord profile, where they turned that on. -->
+    <package android:name="com.discord" />
   </queries>
   <application android:label="Songless" android:icon="@mipmap/appicon" android:allowBackup="false" android:supportsRtl="false" android:theme="@style/Songless">
     <!-- Lends Android's installer the update that was loaded, and nothing else. -->

@@ -27,6 +27,7 @@ internal static class DemoCommands
                 case "pause": player.Pause(); break;
                 // A folder with videos in place of YouTube's: adb push … /sdcard/Android/data/<app>/files/canvas
                 case "canvas": model.Canvases.Mock = Word(1) == "none" ? null : Android.App.Application.Context.GetExternalFilesDir("canvas")!.AbsolutePath; if (Word(1) is "on" or "off") model.Canvases.Turn(on); Shell.Current.NowPlaying.Reload(); break;
+                case "discord": model.Discord.Turn(on); break;
                 case "choose": if (player.Current is { } chosen) model.ShowSheet(new Songless.Mobile.PlayerViews.CanvasChooser(chosen)); break;
                 case "next": player.Next(); break;
                 case "seek": player.Seek(Number(1)); break;

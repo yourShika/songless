@@ -105,8 +105,8 @@ Both apps can do what is listed here, unless it says otherwise.
 - **Stream Deck and OBS:** buttons, an overlay and text files for your stream ([how](docs/local-api.md)).
 - Start with Windows, and pause or hand over the music when you lock the PC.
 
-**On Android** Songless does what it does on the iPhone, except for Canvas, the Discord status and playing through the
-Spotify app ([what is missing](android/README.md#what-it-cant-do-yet)).
+**On Android** Songless does what it does on the iPhone, with a few differences
+([which ones](android/README.md#what-android-does-differently)).
 
 **Also:** a weekly backup into a folder you choose, and the song you play as your Discord status. Both are off until you
 turn them on. In English, German and Polish.

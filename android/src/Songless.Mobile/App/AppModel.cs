@@ -126,6 +126,7 @@ public sealed partial class AppModel
         JoinParts();
         OpenHub(data);
         StartSharing();
+        Discord = new DiscordPresence(this);
 
         foreach (var provider in Providers)
         {

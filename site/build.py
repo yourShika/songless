@@ -179,7 +179,7 @@ def index(t, up, here):
 </div></div></section>
 <section class="droid"><div class="wrap pair">
 <div class="phones rise"><div class="phone back">{picture(up, "android-home", droid["home"], "(max-width: 900px) 44vw, 270px")}</div><div class="phone front">{picture(up, "android-queue", droid["queue"], "(max-width: 900px) 44vw, 270px")}</div></div>
-<div class="rise"><h2>{e(droid["h"])}</h2><p class="lead">{e(droid["p"])}</p><p class="lead">{e(droid["yet"])}</p><div class="go">{get("android", hero["android"])}</div></div>
+<div class="rise"><h2>{e(droid["h"])}</h2><p class="lead">{e(droid["p"])}</p><p class="lead">{e(droid["also"])}</p><div class="go">{get("android", hero["android"])}</div></div>
 </div></section>
 <section class="next"><div class="wrap"><h2 class="rise">{e(t["more"]["h"])}</h2></div>
 <div class="row" tabindex="0" role="region" aria-label="{e(t["more"]["h"])}">{cards}</div>

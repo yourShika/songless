@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OpenMusic.App.Services;
+namespace OpenMusic.Core.Discord;
 
 /// <summary>What Discord shows of a song. Times are Unix seconds.</summary>
 public sealed record DiscordSong(string Title, string Artist, string? Album, string? Cover, string? Link, double Start, double? End);
@@ -17,11 +17,10 @@ public interface IDiscordStatus : IDisposable
 
 /// <summary>
 /// The few calls of Discord's Social SDK (its C interface, cdiscord.h 1.11) that set a status. No sign-in: with only the
-/// application ID set, the SDK talks to the Discord app running on this PC, which shows the status on the account signed
-/// in there. Everything here runs on one thread, which calls <see cref="Pump"/> a few times a second; the answers arrive
+/// application ID set, the SDK talks to the Discord app on this PC or Android phone, which shows the status on the account
+/// signed in there. Everything here runs on one thread, which calls <see cref="Pump"/> a few times a second; the answers arrive
 /// inside it. Plain .NET, without the app around it, so that it can be run against a stand-in for Discord.
-/// <para>The library (discord_partner_sdk.dll) is not in the repository: its license lets it ship inside the app only. A
-/// build without it has no <see cref="IsAvailable"/>.</para>
+/// <para>The library (discord_partner_sdk) is not in the repository: its license lets it ship inside the app only.</para>
 /// </summary>
 public sealed unsafe class DiscordSdk : IDiscordStatus
 {
@@ -29,8 +28,8 @@ public sealed unsafe class DiscordSdk : IDiscordStatus
     public const ulong ApplicationId = 1580950426822647970;
     private const string Library = "discord_partner_sdk";
 
-    public static bool IsAvailable { get; } =
-        File.Exists(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? Library + ".dll" : $"lib{Library}.so"));
+    /// <summary>Whether this build of the Windows app has the library. (Android's says so itself.)</summary>
+    public static bool IsAvailable { get; } = OperatingSystem.IsWindows() && File.Exists(Path.Combine(AppContext.BaseDirectory, Library + ".dll"));
 
     private Handle* _client;
 
