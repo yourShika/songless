@@ -236,6 +236,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private bool _isPrivate;
 
+    /// <summary>Called once a song was heard for half a minute, with the one that comes after it (null: none): time to keep
+    /// what will be heard again (<see cref="Library.PlayedSongs"/>). Not in a Private Session.</summary>
+    public Action<Track, Track?>? OnListened { get; set; }
+
     /// <summary>Called with the entries <see cref="RemoveFromHistory"/> and <see cref="ClearHistory"/> took out (the play
     /// log forgets the same plays) and with the ones <see cref="MergeHistory"/> brought in (undo, a backup).</summary>
     public Action<IReadOnlyList<PlayedTrack>>? OnHistoryRemoved { get; set; }
@@ -2186,6 +2190,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (_recentlyPlayed.Count > MaxRecentlyPlayed) _recentlyPlayed.RemoveRange(MaxRecentlyPlayed, _recentlyPlayed.Count - MaxRecentlyPlayed);
         RecentlyPlayedMutated();
         OnTrackPlayed?.Invoke(played);
+        OnListened?.Invoke(entry.Track, _repeatMode != RepeatMode.One && NextIndex(_repeatMode == RepeatMode.All) is { } n && n != _currentIndex ? _queue[n].Track : null);
         Notify(PlayerChange.Queue);
     }
 

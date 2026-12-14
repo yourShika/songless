@@ -336,6 +336,36 @@ public class AccountOperationTests
         Assert.Equal("datasync:B", account.Id);
     }
 
+    /// <summary>When a song starts, its like and its lyrics are asked for: one request tells both. Signed out, the lyrics
+    /// ask for themselves.</summary>
+    [Theory]
+    [InlineData(true, "MPLYt_1")]
+    [InlineData(true, null)]
+    [InlineData(false, "MPLYt_1")]
+    public async Task TheLikeAndTheLyricsShareOneRequest(bool signedIn, string? lyrics)
+    {
+        var endpoint = lyrics is null ? "{}" : $$$"""{"browseEndpoint":{"browseId":"{{{lyrics}}}"}}""";
+        var next = """
+            {"contents":{"singleColumnMusicWatchNextResultsRenderer":{"tabbedRenderer":{"watchNextTabbedResultsRenderer":{"tabs":[
+             {"tabRenderer":{"endpoint":ENDPOINT}}]}}}},
+             "playerOverlays":{"likeButtonRenderer":{"likeStatus":"LIKE"}}}
+            """.Replace("ENDPOINT", endpoint);
+        var handler = new FakeHandler(r => r.Url.AbsolutePath == "/sw.js_data" ? FakeHandler.ServiceWorker()
+            : FakeHandler.Json(r.Url.AbsolutePath.EndsWith("/next", StringComparison.Ordinal) ? next : "{}"));
+        using var provider = new YouTubeMusicProvider(new YouTubeMusicProviderOptions
+        {
+            Handler = handler, ValidateAccount = (c, _) => Task.FromResult(new AccountInfo(c.Cookies["SID"])),
+        });
+        if (signedIn) await provider.SignInAsync(C("A"), persist: false);
+        var liked = signedIn ? provider.IsLikedAsync(Song) : Task.FromResult(true);
+        var found = provider.Client.LyricsAsync(Song.ProviderID);
+        Assert.True(await liked.WaitAsync(Limit));
+        Assert.Null(await found.WaitAsync(Limit)); // the fake page has no lines
+        int Asked(string end) => handler.Seen.Count(r => r.Url.AbsolutePath.EndsWith(end, StringComparison.Ordinal));
+        Assert.Equal(1, Asked("/next"));
+        Assert.Equal(lyrics is not null, Asked("/browse") > 0);
+    }
+
     /// <summary>A like started as A is never sent as B.</summary>
     [Fact]
     public async Task ALikeStartedAsOneAccountIsNeverSentAsAnother()

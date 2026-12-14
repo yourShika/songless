@@ -38,7 +38,7 @@ public sealed partial class AppModel
         if (!Settings.SoundCloudStandIn || Provider(ProviderId.SoundCloud) is not { } soundCloud) return null;
         var message = error is ProviderException { Detail: { Length: > 0 } detail } ? $"{error.Message} {detail}" : error.Message;
         if (YouTubeRefusals.From(message) is not { } refusal) return null;
-        _standIns ??= new SoundCloudStandIn.Memory(IsDemo ? null : Path.Combine(Platform.Current.DataDirectory, "soundcloud-standins.json"));
+        _standIns ??= new SoundCloudStandIn.Memory(IsDemo ? null : Path.Combine(Platform.Current.DataDirectory, "soundcloud-standins-2.json"));
         if (await SoundCloudStandIn.FindAsync(soundCloud, track, _standIns, Log.Info) is not { } copy) return null;
         Dispatcher.UIThread.Post(() => Show(L.T(refusal switch
         {

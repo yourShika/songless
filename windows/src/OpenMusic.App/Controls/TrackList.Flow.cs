@@ -134,7 +134,7 @@ public sealed partial class TrackList
             _waiting.RemoveAt(0);
             // A tempo in a list is no reason to ask YouTube for a whole page of songs: a few at a time, the others when the
             // list is looked at again (YouTubeRequests). Songs kept on this PC are measured from their file.
-            if (row.Track.Provider == ProviderId.YouTubeMusic && !DownloadCenter.Shared.IsDownloaded(row.Track) && !YouTubeRequests.TryExtra(YouTubeExtra.ListBeats)) continue;
+            if (row.Track.Provider == ProviderId.YouTubeMusic && !DownloadCenter.Shared.IsDownloaded(row.Track) && !App.Services.Played.Has(row.Track) && !YouTubeRequests.TryExtra(YouTubeExtra.ListBeats)) continue;
             _ = MeasureAsync(row);
         }
     }

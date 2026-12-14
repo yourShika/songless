@@ -25,8 +25,12 @@ public sealed class ServiceStreamResolver : IStreamResolver
     /// <summary>A song saved for offline listening (<see cref="DownloadCenter"/>): played from disk before any service is asked.</summary>
     public Func<Track, PlayableStream?>? Local { get; set; }
 
+    /// <summary>The audio of a song that was played before (<see cref="Core.Library.PlayedSongs"/>): after a download,
+    /// before the service.</summary>
+    public Func<Track, PlayableStream?>? Played { get; set; }
+
     public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) =>
-        Local?.Invoke(track) is { } local ? Task.FromResult(local) :
+        (Local?.Invoke(track) ?? Played?.Invoke(track)) is { } local ? Task.FromResult(local) :
         (_resolvers.GetValueOrDefault(track.Provider) ?? Fallback
          ?? throw ProviderException.Unplayable($"{track.Provider.DisplayName()} can't play on this PC."))
         .ResolveStreamAsync(track, forceRefresh, ct);

@@ -1903,3 +1903,7 @@
 "not played a year ago, give or take %@" = "nieodtwarzane rok temu, z różnicą do %@";
 "With Flow, the song you leave goes out through a filter while the next one opens up." = "Z Flow opuszczany utwór znika w filtrze, a następny się otwiera.";
 "Keep Offline" = "Zachowaj offline";
+
+/* Settings › Playback: the audio of songs that were played */
+"Keep Played Songs" = "Zachowuj odtworzone utwory";
+"A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline." = "Utwór z YouTube Music, który odtwarzasz ponownie, pochodzi z tego urządzenia zamiast z YouTube. YouTube rzadziej blokuje wtedy tę sieć, a te utwory grają też podczas blokady lub bez internetu.";

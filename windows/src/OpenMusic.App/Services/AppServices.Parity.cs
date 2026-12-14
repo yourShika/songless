@@ -9,8 +9,8 @@ public sealed partial class AppServices
 {
     private SoundCloudStandIn.Memory? _standIns;
 
-    /// <summary>Found copies and "none" are kept a week (<c>soundcloud-standins.json</c>; in memory for demo runs).</summary>
-    private SoundCloudStandIn.Memory StandIns => _standIns ??= new SoundCloudStandIn.Memory(IsDemo ? null : Path.Combine(DataDirectory, "soundcloud-standins.json"));
+    /// <summary>Found copies and "none" are kept a week (<c>soundcloud-standins-2.json</c>: the first file also had copies only SoundCloud's own apps play; in memory for demo runs).</summary>
+    private SoundCloudStandIn.Memory StandIns => _standIns ??= new SoundCloudStandIn.Memory(IsDemo ? null : Path.Combine(DataDirectory, "soundcloud-standins-2.json"));
 
     /// <summary>The SoundCloud copy of a YouTube Music song YouTube refused (age-restricted, removed or blocked here, or
     /// the bot check on this network), with a notice saying why. Null when Play from SoundCloud Instead is off, the

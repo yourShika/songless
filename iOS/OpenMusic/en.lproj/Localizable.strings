@@ -1903,3 +1903,7 @@
 "not played a year ago, give or take %@" = "not played a year ago, give or take %@";
 "With Flow, the song you leave goes out through a filter while the next one opens up." = "With Flow, the song you leave goes out through a filter while the next one opens up.";
 "Keep Offline" = "Keep Offline";
+
+/* Settings › Playback: the audio of songs that were played */
+"Keep Played Songs" = "Keep Played Songs";
+"A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline." = "A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline.";

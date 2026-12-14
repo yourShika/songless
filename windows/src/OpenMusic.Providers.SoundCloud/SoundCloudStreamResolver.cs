@@ -63,6 +63,10 @@ public sealed class SoundCloudStreamResolver : IStreamResolver
         .Where(t => t.Protocol is "progressive" or "hls" && (t.MimeType.StartsWith("audio/mpeg", StringComparison.Ordinal) || t.MimeType.StartsWith("audio/mp4", StringComparison.Ordinal)))
         .MaxBy(Score);
 
+    /// <summary>Only DRM-encrypted streams (Swift: <c>isProtected</c>). Never decrypted here.</summary>
+    internal static bool IsProtected(IReadOnlyList<SCTranscoding>? transcodings) =>
+        transcodings is { Count: > 0 } && Pick(transcodings) is null && transcodings.Any(t => t.Protocol.Contains("encrypted", StringComparison.Ordinal));
+
     private static int Score(SCTranscoding t) => (t.Snipped == true ? 0 : 10_000) + Kbps(t) * 2 + (t.Protocol == "progressive" ? 1 : 0);
 
     /// <summary>"aac_160k" → 160, "aac_96k" → 96; MP3 presets ("mp3_1_0") are 128 kbit/s.</summary>

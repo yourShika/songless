@@ -4212,6 +4212,10 @@
     <value>Auf YouTube altersbeschränkt; solche Songs kann Songless nicht abspielen.</value>
     <comment>Age-restricted on YouTube; Songless can't play those.</comment>
   </data>
+  <data name="T_6A094AC1" xml:space="preserve">
+    <value>Gehörte Songs behalten</value>
+    <comment>Keep Played Songs</comment>
+  </data>
   <data name="T_6A2D2FAA" xml:space="preserve">
     <value>„Als Nächstes“ und Songtext zeigen</value>
     <comment>Show Playing Next and Lyrics</comment>
@@ -6919,6 +6923,10 @@
   <data name="T_AFFCF2A5" xml:space="preserve">
     <value>{0, plural, one {und {0} weiterer} other {und {0} weitere}}</value>
     <comment>and {0} more</comment>
+  </data>
+  <data name="T_B0108DCE" xml:space="preserve">
+    <value>Ein Song von YouTube Music, den du noch einmal hörst, kommt von diesem Gerät statt von YouTube. YouTube sperrt dieses Netzwerk dann seltener, und diese Songs spielen auch während einer Sperre oder ohne Internet.</value>
+    <comment>A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline.</comment>
   </data>
   <data name="T_B01927CC" xml:space="preserve">
     <value>Der Rest konnte nicht geladen werden.</value>

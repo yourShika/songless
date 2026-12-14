@@ -445,7 +445,7 @@ public sealed partial class DownloadCenter
         using var background = YouTubeBotCheck.Background();
         PlayableStream stream;
         if (target.Provider == ProviderId.YouTubeMusic) await Task.Delay(YouTubeRequests.TakeDownloadTurn(), ct);
-        try { stream = await _model.Streams.ResolveOnlineAsync(target, ct); }
+        try { stream = _model.Played.StreamOf(target) ?? await _model.Streams.ResolveOnlineAsync(target, ct); }
         catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && target.Provider == ProviderId.SoundCloud && _model.Settings.YouTubeStandIn)
         {
             // A Go+ preview, protected, or blocked here: the YouTube Music copy, as when it plays.

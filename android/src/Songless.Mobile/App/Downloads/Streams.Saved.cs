@@ -14,7 +14,12 @@ public sealed partial class Streams
         return this;
     }
 
-    private Task<PlayableStream>? SavedOr(Track track, bool forceRefresh) => Local?.Invoke(track, forceRefresh) is { } saved ? Task.FromResult(saved) : null;
+    /// <summary>The audio of a song that was played before (<see cref="OpenMusic.Core.Library.PlayedSongs"/>): after a
+    /// download, before the service. Any thread.</summary>
+    public Func<Track, bool, PlayableStream?>? Played { get; set; }
+
+    private Task<PlayableStream>? SavedOr(Track track, bool forceRefresh) =>
+        (Local?.Invoke(track, forceRefresh) ?? Played?.Invoke(track, forceRefresh)) is { } saved ? Task.FromResult(saved) : null;
 
     /// <summary>The service's own audio, also when the song is saved: what a download fetches.</summary>
     public Task<PlayableStream> ResolveOnlineAsync(Track track, CancellationToken ct) =>

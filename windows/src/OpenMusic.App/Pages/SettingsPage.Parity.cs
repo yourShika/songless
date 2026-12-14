@@ -171,6 +171,43 @@ public sealed partial class SettingsPage
             Toggle(values.SoundCloudStandIn, on => { values.SoundCloudStandIn = on; S.Settings.Save(); }, "SoundCloudStandInSwitch"));
     }
 
+    /// <summary>Keep Played Songs (iOS the same): how much of what was played stays on this PC, and emptying it.</summary>
+    private static FrameworkElement PlayedSongsCard()
+    {
+        var songs = S.Played;
+        var used = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
+        var pick = new ComboBox { MinWidth = 120 };
+        AutomationProperties.SetAutomationId(pick, "PlayedSongsLimit");
+        AutomationProperties.SetName(pick, T("Keep Played Songs"));
+        var limits = PlayedSongs.Limits.Union([S.Settings.Values.PlayedSongsLimit]).Order().ToList();
+        foreach (var limit in limits) pick.Items.Add(PlayedSongs.Label(limit, T("Off")));
+        pick.SelectedIndex = limits.IndexOf(S.Settings.Values.PlayedSongsLimit);
+        Button? clear = null;
+        void Count()
+        {
+            used.Text = T("A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline.")
+                + "\n" + F("{0} songs", songs.Count) + " · " + DownloadCenter.FormatBytes(songs.TotalBytes);
+            if (clear is not null) clear.IsEnabled = songs.Count > 0;
+        }
+        pick.SelectionChanged += (_, _) =>
+        {
+            if (pick.SelectedIndex < 0) return;
+            S.Settings.Values.PlayedSongsLimit = limits[pick.SelectedIndex];
+            S.Settings.Save();
+            songs.Limit = limits[pick.SelectedIndex] * PlayedSongs.Megabyte;
+            Count();
+        };
+        clear = Plain(T("Clear"), "PlayedSongsClear", () =>
+        {
+            songs.Clear();
+            Count();
+            return Task.CompletedTask;
+        });
+        Count();
+        return Card("\uE81C", T("Keep Played Songs"), used,
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { pick, clear } });
+    }
+
     /// <summary>Keep Screen On (iOS ScreenKeeper): the display stays awake while Now Playing or full-screen lyrics is open
     /// and music plays.</summary>
     private static FrameworkElement KeepScreenOnCard()

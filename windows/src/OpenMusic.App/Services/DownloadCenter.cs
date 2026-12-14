@@ -82,9 +82,9 @@ public sealed partial class DownloadCenter
     {
         var center = Shared;
         services.Streams.Local = center.LocalStream;
-        services.Engine.DownloadBroken = center.MarkDamaged;
+        services.Engine.DownloadBroken = (track, file) => center.MarkDamaged(track, file) || services.Played.Drop(track, file);
         services.Player.IsOnline = () => center.IsOnline;
-        services.Player.PlaysOffline = track => center.LocalStream(track) is not null;
+        services.Player.PlaysOffline = track => center.LocalStream(track) is not null || services.Played.Has(track);
         center.OnlineChanged += services.Player.ConnectionChanged;
         // Download Liked Songs and Keep Downloaded once the services restored their sign-ins; songs added to a kept
         // Songless playlist (here or on another device) download too. What the services have is looked at again when
@@ -422,7 +422,7 @@ public sealed partial class DownloadCenter
 
     /// <summary>Saves a resolved stream as one file: a local file is copied, YouTube's fragmented MP4 is written flat
     /// (as the player reads it), anything else is fetched as it is. HLS can't be saved this way.</summary>
-    private static async Task<(string File, long Bytes)> FetchAsync(PlayableStream stream, string folder, string songId, IProgress<double> progress, CancellationToken ct)
+    internal static async Task<(string File, long Bytes)> FetchAsync(PlayableStream stream, string folder, string songId, IProgress<double> progress, CancellationToken ct)
     {
         Directory.CreateDirectory(folder);
         var url = stream.Url;

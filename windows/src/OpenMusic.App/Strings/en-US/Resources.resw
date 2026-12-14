@@ -3020,6 +3020,10 @@
     <value>Age-restricted on YouTube; Songless can't play those.</value>
     <comment>Age-restricted on YouTube; Songless can't play those.</comment>
   </data>
+  <data name="T_6A094AC1" xml:space="preserve">
+    <value>Keep Played Songs</value>
+    <comment>Keep Played Songs</comment>
+  </data>
   <data name="T_6A5F1584" xml:space="preserve">
     <value>No Canvas for this song</value>
     <comment>No Canvas for this song</comment>
@@ -4915,6 +4919,10 @@
   <data name="T_AFFCF2A5" xml:space="preserve">
     <value>{0, plural, one {and {0} more} other {and {0} more}}</value>
     <comment>and {0} more</comment>
+  </data>
+  <data name="T_B0108DCE" xml:space="preserve">
+    <value>A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline.</value>
+    <comment>A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline.</comment>
   </data>
   <data name="T_B01927CC" xml:space="preserve">
     <value>The rest couldn't be loaded.</value>

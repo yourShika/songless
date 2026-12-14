@@ -15,6 +15,9 @@ public sealed partial class MobileSettings
     /// <summary>Keep Downloaded: new songs of these download by themselves.</summary>
     public List<KeptCollection> KeptCollections { get; set; } = [];
 
+    /// <summary>Keep Played Songs: megabytes of audio of songs that were played, 0 for none (<see cref="PlayedSongs"/>).</summary>
+    public int PlayedSongsLimit { get; set; } = PlayedSongs.DefaultLimit;
+
     public bool SmartDownloads { get; set; }
     /// <summary>In GB; null is the usual limit.</summary>
     public int? SmartLimit { get; set; }

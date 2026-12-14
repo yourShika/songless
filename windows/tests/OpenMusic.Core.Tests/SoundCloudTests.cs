@@ -64,6 +64,20 @@ public class SoundCloudTests
         Assert.Null(SCMap.Track(SCTrack.From(JsonDocument.Parse("""{"id":5,"kind":"track"}""").RootElement)!));
     }
 
+    /// <summary>Label uploads that only SoundCloud's own apps play are no stand-in for a song YouTube refuses.</summary>
+    [Theory]
+    [InlineData("cbc-encrypted-hls", true)]
+    [InlineData("hls", false)]
+    public void OnlyEncryptedStreamsAreMarked(string protocol, bool isProtected)
+    {
+        using var doc = JsonDocument.Parse($$$"""
+            {"id":7,"title":"Song","duration":180000,"policy":"MONETIZE","streamable":true,"user":{"id":1,"username":"Artist"},
+             "media":{"transcodings":[{"url":"https://u","preset":"aac_160k","snipped":false,"format":{"protocol":"{{{protocol}}}","mime_type":"audio/mp4; codecs=\"mp4a.40.2\""}}]}}
+            """);
+        var track = SCMap.Track(SCTrack.From(doc.RootElement)!)!;
+        Assert.Equal(isProtected ? "protected" : null, OpenMusic.Core.Support.SoundCloudStandIn.Unplayable(track));
+    }
+
     [Fact]
     public void SetsBecomeAlbumsOrPlaylists()
     {

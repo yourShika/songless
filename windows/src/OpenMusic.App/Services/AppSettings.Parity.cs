@@ -14,6 +14,10 @@ public sealed partial class AppSettings
         /// copy (iOS <c>playback.soundCloudStandIn</c>, on by default).</summary>
         [JsonPropertyName("soundCloudStandIn")] public bool SoundCloudStandIn { get; set; } = true;
 
+        /// <summary>Keep Played Songs (iOS <c>playback.playedSongsLimit</c>): megabytes of audio of songs that were played,
+        /// 0 for none (<see cref="PlayedSongs"/>).</summary>
+        [JsonPropertyName("playedSongsLimit")] public int PlayedSongsLimit { get; set; } = PlayedSongs.DefaultLimit;
+
         /// <summary>The iPhone's <c>playback.keepScreenOn</c> minutes: 0 off, -1 always; any other value counts as on here
         /// (the display stays awake while Now Playing or full-screen lyrics is open and music plays).</summary>
         [JsonPropertyName("keepScreenOn")] public int KeepScreenOnMinutes { get; set; }

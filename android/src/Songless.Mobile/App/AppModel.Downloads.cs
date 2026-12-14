@@ -18,9 +18,10 @@ public sealed partial class AppModel
     {
         Downloads = new DownloadCenter(this, Path.Combine(data, "Downloads"));
         Streams.Local = Downloads.Local;
+        SetUpPlayed();
         ArtworkLoader.Shared.Saved = Downloads.CoverFor;
         Player.IsOnline = () => Downloads.IsOnline;
-        Player.PlaysOffline = Downloads.PlaysOffline;
+        Player.PlaysOffline = track => Downloads.PlaysOffline(track) || Played.Has(track);
         Player.OnAutoplayFailed = () => Show(L.T("Autoplay couldn't load more songs."), "wifi.exclamationmark");
         Downloads.OnlineChanged += () =>
         {

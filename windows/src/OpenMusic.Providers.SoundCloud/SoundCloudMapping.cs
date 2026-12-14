@@ -30,6 +30,8 @@ internal static class SCMap
         if (uploader is not null) artists.Add(uploader);
         var extra = new Dictionary<string, string>();
         if (t.Policy is { } policy) extra[PolicyKey] = policy;
+        // Label uploads SoundCloud only plays in its own apps: known from the search already, so no stand-in is one.
+        if (SoundCloudStreamResolver.IsProtected(t.Transcodings)) extra["protected"] = "1";
         if (t.PermalinkUrl is { } page) extra[PageKey] = page;
         // A preview plays 30 s; the listing shows the song's own length (a stand-in plays all of it).
         Listed?.Invoke(t);

@@ -58,11 +58,34 @@ public sealed partial class SettingsSheet
         var s = Model.Settings;
         Section(into, null, L.T("When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one."),
             Switch(L.T("Play from SoundCloud Instead"), s.SoundCloudStandIn, on => { s.SoundCloudStandIn = on; Keep(); }));
+        PlayedSongsRows(into);
         var sleep = Value(L.T("Sleep Timer"), () => Model.Player.SleepTimer switch
         {
             { Kind: SleepTimerKind.EndOfTrack } => L.T("End of Song"), { Deadline: { } at } => L.F("Until %@", Clock(at)), _ => L.T("Off"),
         }, Menus.SleepLines);
         Section(into, null, L.T("Stops the music after a while, or at the end of the song."), sleep.OnPlayer(sleep.Read, nameof(PlayerController.SleepTimer)));
+    }
+
+    /// <summary>Keep Played Songs: how much of what was played stays on the phone, and emptying it.</summary>
+    private static void PlayedSongsRows(Stack into)
+    {
+        var songs = Model.Played;
+        var off = L.T("Off");
+        var size = Value(L.T("Keep Played Songs"), () => PlayedSongs.Label(Model.Settings.PlayedSongsLimit, off),
+            () => [.. PlayedSongs.Limits.Union([Model.Settings.PlayedSongsLimit]).Order().Select(limit => new MenuLine(PlayedSongs.Label(limit, off), null, () =>
+            {
+                Model.Settings.PlayedSongsLimit = limit;
+                songs.Limit = limit * PlayedSongs.Megabyte;
+                Keep();
+            }) { Checked = limit == Model.Settings.PlayedSongsLimit })]);
+        var used = Ui.Text("", Style.Body, Look.Secondary);
+        var clear = Link(L.T("Clear"), songs.Clear);
+        void Count() => (used.Text, clear.IsEnabled, clear.Opacity) = (DownloadCenter.Songs(songs.Count) + " · " + DownloadCenter.Size(songs.TotalBytes), songs.Count > 0, songs.Count > 0 ? 1 : 0.4);
+        void Later() => Avalonia.Threading.Dispatcher.UIThread.Post(Count);
+        used.AttachedToVisualTree += (_, _) => { songs.Changed += Later; Count(); };
+        used.DetachedFromVisualTree += (_, _) => songs.Changed -= Later;
+        Section(into, null, L.T("A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline."),
+            size, Fact(L.T("Storage Used"), used), clear);
     }
 
     private static string ScreenTime(int minutes) => minutes switch { 0 => L.T("Off"), ScreenKeeper.Always => L.T("Always"), 60 => L.T("1 Hour"), _ => L.F("%lld min", minutes) };

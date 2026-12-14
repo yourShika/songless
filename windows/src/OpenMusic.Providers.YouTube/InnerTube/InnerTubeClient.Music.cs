@@ -305,8 +305,22 @@ public sealed partial class InnerTubeClient
     public async Task<bool> IsLikedAsync(string videoId, CancellationToken ct = default)
     {
         if (!IsSignedIn) throw ProviderException.NotSignedIn();
-        var root = await PostAsync("next", new JsonObject { ["videoId"] = videoId, ["isAudioOnly"] = true }, cancellationToken: ct).ConfigureAwait(false);
-        return PageParser.ParseWatchNext(root).LikeStatus == "LIKE";
+        // The lyrics ask the same of YouTube when the song starts: they take it from this answer.
+        var answer = WatchAsync(PostAsync("next", new JsonObject { ["videoId"] = videoId, ["isAudioOnly"] = true }, cancellationToken: ct));
+        if (_lyricsIds.Count > 100) _lyricsIds.Clear();
+        _lyricsIds[videoId] = LyricsIdAsync(answer);
+        return (await answer.ConfigureAwait(false)).LikeStatus == "LIKE";
+    }
+
+    /// <summary>Where each song's lyrics are, as the answer about its like says. The inner null: the song has none.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<(bool Known, string? Id)>> _lyricsIds = new(StringComparer.Ordinal);
+
+    private static async Task<PageParser.WatchNext> WatchAsync(Task<JsonObject> asked) => PageParser.ParseWatchNext(await asked.ConfigureAwait(false));
+
+    private static async Task<(bool Known, string? Id)> LyricsIdAsync(Task<PageParser.WatchNext> answer)
+    {
+        try { return (true, (await answer.ConfigureAwait(false)).LyricsBrowseId); }
+        catch (Exception) { return default; } // Whoever asked hears about it; the lyrics ask for themselves.
     }
 
     public async Task<string> CreatePlaylistAsync(string title, string? description, IReadOnlyList<string>? videoIds = null, WriteBinding? binding = null, CancellationToken ct = default)
@@ -381,8 +395,13 @@ public sealed partial class InnerTubeClient
     /// <summary>YouTube's own lyrics: timed from the Android client when it has them, else the web client's plain text.</summary>
     public async Task<Lyrics?> LyricsAsync(string videoId, CancellationToken ct = default)
     {
-        var next = await PostAsync("next", new JsonObject { ["videoId"] = videoId, ["isAudioOnly"] = true }, authenticated: false, cacheable: true, cancellationToken: ct).ConfigureAwait(false);
-        if (PageParser.ParseWatchNext(next).LyricsBrowseId is not { } browseId) return null;
+        var (known, id) = _lyricsIds.TryGetValue(videoId, out var liked) ? await liked.WaitAsync(ct).ConfigureAwait(false) : default;
+        if (!known)
+        {
+            var next = await PostAsync("next", new JsonObject { ["videoId"] = videoId, ["isAudioOnly"] = true }, authenticated: false, cacheable: true, cancellationToken: ct).ConfigureAwait(false);
+            id = PageParser.ParseWatchNext(next).LyricsBrowseId;
+        }
+        if (id is not { } browseId) return null;
         // The Android app gets timed lyrics for the same browse id; the web client only gets plain text.
         try
         {
