@@ -402,6 +402,8 @@ final class AppModel {
         }
         // Stats count every play from now on, starting with what History already holds.
         let log = playLog
+        // Flow keeps two voices apart, when a song's lyrics are here already.
+        AVPlaybackEngine.sung = { [weak self] track in SungLine.of(self?.cachedLyrics(track) ?? nil) }
         player.onTrackPlayed = { [weak self] played in
             log.record(played)
             self?.shareMeasurements(of: played.track)

@@ -1816,6 +1816,10 @@
     <value>Usuń z historii</value>
     <comment>Remove from History</comment>
   </data>
+  <data name="T_2C81D2F4" xml:space="preserve">
+    <value>Album odtwarzany po kolei przechodzi prosto z utworu w utwór, tak jak nagrano płytę. Przenikanie działa dla utworów z YouTube Music; Spotify ma własne ustawienie w aplikacji Spotify.</value>
+    <comment>An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</comment>
+  </data>
   <data name="T_2C96CCF4" xml:space="preserve">
     <value>Fala</value>
     <comment>Wave</comment>
@@ -2275,10 +2279,6 @@
   <data name="T_37D3EFEA" xml:space="preserve">
     <value>W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym komputerze.</value>
     <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.</comment>
-  </data>
-  <data name="T_37E5DA4F" xml:space="preserve">
-    <value>Utwory z jednego albumu przechodzą prosto jeden w drugi, tak jak nagrano płytę. Przenikanie działa dla utworów z YouTube Music; Spotify ma własne ustawienie w aplikacji Spotify.</value>
-    <comment>Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</comment>
   </data>
   <data name="T_37F5EC94" xml:space="preserve">
     <value>Dobry wieczór</value>

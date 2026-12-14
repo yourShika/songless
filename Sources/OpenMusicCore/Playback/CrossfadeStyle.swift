@@ -63,4 +63,12 @@ public struct CrossfadeStyle: Sendable, Equatable {
         self.fadeOnPause = fadeOnPause
         self.skipSilence = skipSilence
     }
+
+    /// The two run on into each other as the record was made (live albums, DJ mixes): an album that plays in its order
+    /// (`inOrder`), or two songs that follow each other on it. Two songs of one album that met in a mix or a shuffled
+    /// queue are two songs like any others.
+    public func keepsTogether(_ current: Track, _ next: Track, inOrder: Bool) -> Bool {
+        guard gaplessAlbums, let album = current.album?.id, album == next.album?.id, current.provider == next.provider else { return false }
+        return inOrder || current.trackNumber.map { next.trackNumber == $0 + 1 } ?? false
+    }
 }

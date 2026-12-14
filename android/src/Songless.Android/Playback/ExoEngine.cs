@@ -292,7 +292,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         }
         if (_flowRun is null) FlowMarker.Clear();
         OpenStandbyIfDue(next, left, OpenLead(Math.Max(30, CrossfadeDuration + 10)));
-        if (left <= CrossfadeDuration && _fade is null && StandbyIs(next) && Style.Blends(current, next, CrossfadeDuration, (end - (OwnStart(current, length) ?? 0)) / rate))
+        if (left <= CrossfadeDuration && _fade is null && StandbyIs(next) && Style.Blends(current, next, CrossfadeDuration, (end - (OwnStart(current, length) ?? 0)) / rate, AlbumInOrder?.Invoke() == true))
             TakeOver(Math.Max(0.5, left));
     }
 

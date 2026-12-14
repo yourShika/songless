@@ -77,7 +77,7 @@ public sealed partial class SettingsSheet
             })]);
         }
         if (mode != TransitionMode.None)
-            Section(into, null, L.T("Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app."),
+            Section(into, null, L.T("An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app."),
                 Switch(L.T("Don't Crossfade Within Albums"), s.GaplessAlbums, on => { s.GaplessAlbums = on; Sound(); }));
         Section(into, null, L.T("Softens starting and stopping."), Switch(L.T("Fade on Play & Pause"), s.FadeOnPause, on => { s.FadeOnPause = on; Sound(); }));
         Section(into, null, L.T("Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts. Works for YouTube Music, SoundCloud and downloaded songs; songs playing in Spotify aren't affected."),

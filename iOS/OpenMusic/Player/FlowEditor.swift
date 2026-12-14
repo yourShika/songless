@@ -87,19 +87,22 @@ final class FlowLab {
         case notLoaded
     }
 
-    private func tryMeasuring(_ track: Track, model: AppModel) async -> Measurement {
-        if let known = info(track) { return .measured(known) }
-        guard let found = await model.flowPlayable(track), let stream = await Self.backgroundStream(found) else { return .notLoaded }
+    private func tryMeasuring(_ track: Track, model: AppModel, detailed: Bool = false) async -> Measurement {
+        let known = info(track)
+        if let known, !detailed || known.isDetailed { return .measured(known) }
+        guard let found = await model.flowPlayable(track), let stream = await Self.backgroundStream(found) else { return known.map { .measured($0) } ?? .notLoaded }
         if FlowAnalyzer.canMeasure(stream) {
-            if let info = await FlowAnalyzer.shared.info(for: found.track, stream: stream) { return .measured(info) }
-            if FlowAnalyzer.shared.wasUnreached(found.track) { return .notLoaded }
+            if let info = await FlowAnalyzer.shared.info(for: found.track, stream: stream, detailed: detailed) { return .measured(info) }
+            if known == nil, FlowAnalyzer.shared.wasUnreached(found.track) { return .notLoaded }
         }
+        if let known { return .measured(known) }
         // During the pause YouTube hands out no file to measure, which says nothing about the song.
         return YouTubeBotCheck.isPaused ? .notLoaded : .unmeasurable
     }
 
+    /// For the editor: as a transition needs it (`FlowAnalyzer.info`).
     func measure(_ track: Track, model: AppModel) async -> FlowInfo? {
-        if case .measured(let info) = await tryMeasuring(track, model: model) { return info }
+        if case .measured(let info) = await tryMeasuring(track, model: model, detailed: true) { return info }
         return nil
     }
 
@@ -426,7 +429,7 @@ struct TransitionEditor: View {
 
     /// The preset's text; Automatic also says what it does with these two songs.
     private var presetDetail: Text {
-        guard choice.style == .auto, let recipe = plan?.recipe else { return Text(choice.style.detail) }
+        guard choice.style == .auto, let recipe = currentPlan?.recipe else { return Text(choice.style.detail) }
         return Text(choice.style.detail) + Text(verbatim: "\n") + Text("Here: \(Text(recipe.detail))")
     }
 
@@ -608,6 +611,9 @@ struct TransitionEditor: View {
         infoA = measuredA?.ending(at: model.player.trim(of: a).fitted(to: measuredA?.length ?? a.duration).end
             ?? LoopedUploads.shared.pass(of: a.id))
         infoB = measuredB?.starting(at: model.player.trim(of: b).fitted(to: measuredB?.length ?? b.duration).start)
+        // Two voices are kept apart, when the lyrics are here.
+        infoA?.sung = SungLine.of(model.cachedLyrics(a) ?? nil)
+        infoB?.sung = SungLine.of(model.cachedLyrics(b) ?? nil)
         loading = false
         async let wa = lab.waveforms(a, model: model)
         async let wb = lab.waveforms(b, model: model)

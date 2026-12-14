@@ -68,11 +68,13 @@ public static class FlowLab
         Pump();
     }
 
-    public static async Task<FlowInfo?> MeasureAsync(Track track)
+    /// <param name="detailed">For a transition (<see cref="FlowAnalyzer.InfoAsync"/>); a tempo in a list needs less.</param>
+    public static async Task<FlowInfo?> MeasureAsync(Track track, bool detailed = false)
     {
-        if (Infos.TryGetValue(track.Id, out var known)) return known;
-        if (Model.Beats is not { } beats || await PlayableAsync(track) is not { } playable || await beats.InfoAsync(playable) is not { } info) return null;
-        return Infos[track.Id] = info;
+        if (Infos.TryGetValue(track.Id, out var known) && (!detailed || known.IsDetailed)) return known;
+        if (Model.Beats is not { } beats) return known;
+        var info = await PlayableAsync(track) is { } playable ? await beats.InfoAsync(playable, detailed) : beats.Cached(track);
+        return info is null ? known : Infos[track.Id] = info;
     }
 
     private static readonly Dictionary<string, FlowWaveforms> Samples = [];

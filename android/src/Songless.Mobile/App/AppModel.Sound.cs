@@ -55,6 +55,7 @@ public sealed partial class AppModel
             engine.HasOwnTransition = Flow.HasOwnTransition;
             engine.Sung = track => SungLine.Of(Lyrics.Cached(track), Lyrics.Offset(track));
             engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);
+            engine.AlbumInOrder = () => Player.PlaysAlbumInOrder;
         }
         if (!IsDemo)
         {

@@ -39,6 +39,9 @@ public sealed partial class MediaPlaybackEngine
     /// two songs of one album together.</summary>
     public Func<bool>? FlowOnForContext { get; set; }
 
+    /// <summary>An album plays, from its first song to its last (not shuffled): its songs may belong together.</summary>
+    public Func<bool>? AlbumInOrder { get; set; }
+
     /// <summary>The id transitions are kept under: the song as listed (a stand-in plays under its original's id), as the
     /// iPhone's flowID.</summary>
     public static string FlowId(Track track) => track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
@@ -157,7 +160,7 @@ public sealed partial class MediaPlaybackEngine
     {
         var (a, b) = (FlowId(current), FlowId(next));
         if (FlowWanted?.Invoke() != true || Transition?.Invoke(a, b) is not { } choice) return null;
-        if (Style.GaplessAlbums && current.Album?.Id is { } album && album == next.Album?.Id && current.Provider == next.Provider
+        if (Style.KeepsTogether(current, next, AlbumInOrder?.Invoke() == true)
             && HasOwnTransition?.Invoke(a, b) != true && FlowOnForContext?.Invoke() != true)
             return null;
         return choice;

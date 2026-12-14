@@ -111,6 +111,23 @@ public struct SungLine: Sendable, Hashable {
     public var start: TimeInterval
     public var end: TimeInterval
     public init(start: TimeInterval, end: TimeInterval) { self.start = start; self.end = end }
+
+    /// The lines of synced lyrics. How long a line is sung isn't always known: until the next one, at most as long as
+    /// its text takes. Nil without times.
+    public static func of(_ lyrics: Lyrics?) -> [SungLine]? {
+        guard let lyrics, lyrics.isSynced else { return nil }
+        let timed = lyrics.lines.filter { $0.time != nil }.sorted { $0.time! < $1.time! }
+        var lines: [SungLine] = []
+        for (i, line) in timed.enumerated() {
+            // An empty line or a note sign: nobody sings.
+            let letters = line.text.filter(\.isLetter).count
+            guard letters > 0, let start = line.time else { continue }
+            var end = start + min(8, max(1, 0.6 + Double(letters) * 0.09))
+            if i + 1 < timed.count { end = min(end, timed[i + 1].time!) }
+            if end > start { lines.append(SungLine(start: start, end: end)) }
+        }
+        return lines
+    }
 }
 
 /// Effect settings for one song at one moment of a transition.
@@ -186,6 +203,31 @@ public struct FlowPlan: Sendable, Equatable {
         var a = mix.layers(beatsIn: t / max(0.01, beat), of: Double(max(1, beats)), beat: beat, lead: Double(leadBeats)).fx.a
         a.gain = 1
         return a
+    }
+
+    /// What the transition does to A at `seconds` of A, from start to end: untouched before it, silent after it.
+    public func atA(_ seconds: TimeInterval) -> FlowFX {
+        let t = seconds - outStart
+        if t < 0 { return before(t) }
+        guard t < length else { var fx = FlowFX.neutral; fx.gain = 0; return fx }
+        return fx(at: t).a
+    }
+
+    /// What it does to B at `seconds` of B: silent until it comes in, untouched once the transition is over. `rateA`:
+    /// A's own tempo.
+    public func atB(_ seconds: TimeInterval, rateA: Double = 1) -> FlowFX {
+        let t = (seconds - inStart) / rate * rateA
+        if t < 0 { var fx = FlowFX.neutral; fx.gain = 0; return fx }
+        return t >= length ? .neutral : fx(at: t).b
+    }
+
+    /// The plan as it can still be played from `now` (A's time): a filter that should have begun already begins now,
+    /// with the beats that are left, instead of halfway closed.
+    public func leading(from now: TimeInterval) -> FlowPlan {
+        guard leadBeats > 0, now > leadStart else { return self }
+        var plan = self
+        plan.leadBeats = max(0, Int(((outStart - now) / max(0.01, beat)).rounded(.down)))
+        return plan
     }
 
     /// Each part of the transition `t` seconds after `outStart`.

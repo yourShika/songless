@@ -59,13 +59,19 @@ public static class CrossfadeCurves
 /// <param name="SkipSilence">Songs start where their sound does and end where a long quiet ending starts.</param>
 public sealed record CrossfadeStyle(CrossfadeCurve Curve = CrossfadeCurve.Smooth, bool GaplessAlbums = true, bool FadeOnPause = false, bool SkipSilence = false)
 {
-    /// <summary>The next song gets a crossfade from <paramref name="current"/>: not between two songs of one album when
-    /// <see cref="GaplessAlbums"/> is on (live albums, DJ mixes), and only for songs long enough to hold two fades.</summary>
-    public bool Blends(Track current, Track next, double seconds, double? duration)
+    /// <summary>The two run on into each other as the record was made (live albums, DJ mixes): an album that plays in its
+    /// order (<paramref name="inOrder"/>), or two songs that follow each other on it. Two songs of one album that met in
+    /// a mix or a shuffled queue are two songs like any others.</summary>
+    public bool KeepsTogether(Track current, Track next, bool inOrder) =>
+        GaplessAlbums && current.Album?.Id is { } album && album == next.Album?.Id && current.Provider == next.Provider
+        && (inOrder || (current.TrackNumber is { } number && next.TrackNumber == number + 1));
+
+    /// <summary>The next song gets a crossfade from <paramref name="current"/>: not where the album runs on
+    /// (<see cref="KeepsTogether"/>), and only for songs long enough to hold two fades.</summary>
+    public bool Blends(Track current, Track next, double seconds, double? duration, bool inOrder)
     {
         if (seconds <= 0) return false;
         if (duration is not { } d || d <= seconds * 2) return false;
-        if (GaplessAlbums && current.Album?.Id is { } a && a == next.Album?.Id && current.Provider == next.Provider) return false;
-        return true;
+        return !KeepsTogether(current, next, inOrder);
     }
 }

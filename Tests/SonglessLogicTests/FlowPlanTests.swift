@@ -303,3 +303,37 @@ import Testing
         #expect(Set(object.keys) == ["style", "beats"])
     }
 }
+
+@Suite struct FlowByPlaceTests {
+    @Test func theMixIsMadeByThePlaceInTheSong() {
+        // B comes in at 10 s of its own, played 5 % slower, over 4 beats of 0.5 s.
+        let plan = FlowPlan(style: .fade, outStart: 100, outEnd: 102, inStart: 10, rate: 0.95, beat: 0.5, beats: 4)
+        #expect(plan.atA(99) == .neutral)
+        #expect(plan.atA(101) == plan.fx(at: 1).a)
+        #expect(plan.atA(102).gain == 0)
+        #expect(plan.atB(9.9).gain == 0)
+        #expect(abs(plan.atB(10.95).gain - plan.fx(at: 1).b.gain) < 1e-5)
+        #expect(plan.atB(11.91) == .neutral)
+        // A at a tempo of its own (×1.25): the transition takes less time on the clock.
+        #expect(abs(plan.atB(10 + 0.95 / 1.25, rateA: 1.25).gain - plan.fx(at: 1).b.gain) < 1e-5)
+    }
+
+    @Test func aLateStartLeadsForTheBeatsThatAreLeft() {
+        var plan = FlowPlan(style: .fade, outStart: 100, outEnd: 102, inStart: 10, rate: 1, beat: 0.5, beats: 4)
+        plan.leadBeats = 8
+        #expect(plan.leading(from: 95).leadBeats == 8)
+        #expect(plan.leading(from: 98.2).leadBeats == 3)
+        #expect(plan.leading(from: 100).leadBeats == 0)
+    }
+
+    @Test func sungLinesComeFromTheLyrics() throws {
+        let lyrics = Lyrics(lines: [LyricLine(time: 10, text: "Some words here"), LyricLine(time: 12, text: "♪"), LyricLine(time: 20, text: "More"),
+                                    LyricLine(time: 20.5, text: "words"), LyricLine(text: "untimed"), LyricLine(time: 60, text: "The last one")])
+        let lines = try #require(SungLine.of(lyrics.moved(ms: 500)))
+        #expect(lines.map(\.start) == [10.5, 20.5, 21, 60.5])
+        #expect(abs(lines[0].end - 12.27) < 1e-9)
+        #expect(lines[1].end == 21)
+        #expect(SungLine.of(Lyrics(lines: [LyricLine(text: "words")])) == nil)
+        #expect(SungLine.of(nil) == nil)
+    }
+}

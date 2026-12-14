@@ -721,7 +721,7 @@
 /* Settings: Transitions, Discord, About */
 "Transitions" = "Przejścia";
 "Don't Crossfade Within Albums" = "Nie przenikaj w obrębie albumu";
-"Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "Utwory z jednego albumu przechodzą prosto jeden w drugi, tak jak nagrano płytę. Przenikanie działa dla utworów z YouTube Music; Spotify ma własne ustawienie w aplikacji Spotify.";
+"An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "Album odtwarzany po kolei przechodzi prosto z utworu w utwór, tak jak nagrano płytę. Przenikanie działa dla utworów z YouTube Music; Spotify ma własne ustawienie w aplikacji Spotify.";
 "Softens starting and stopping." = "Łagodzi start i zatrzymanie.";
 "Shows the song you play on your Discord profile." = "Pokazuje odtwarzany utwór na Twoim profilu Discord.";
 "Made by yourShika" = "Stworzone przez yourShika";

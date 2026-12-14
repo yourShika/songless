@@ -20,6 +20,8 @@ public interface IMixingEngine : IConfigurableAudioEngine, ISongAdjustingEngine,
     Func<string, string?, bool>? HasOwnTransition { get; set; }
     /// <summary>Flow is on for the playlist that plays.</summary>
     Func<bool>? FlowOnForContext { get; set; }
+    /// <summary>An album plays, from its first song to its last (not shuffled): its songs may belong together.</summary>
+    Func<bool>? AlbumInOrder { get; set; }
     /// <summary>A transition or Flow itself was changed.</summary>
     void FlowChanged();
     /// <summary>Plays two songs around the transition between them, beside the player (the editor's preview).</summary>

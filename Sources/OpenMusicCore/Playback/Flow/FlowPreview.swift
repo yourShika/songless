@@ -39,6 +39,8 @@ public final class FlowPreview {
             let pa = AVPlayer(playerItem: itemA), pb = AVPlayer(playerItem: itemB)
             for p in [pa, pb] { p.automaticallyWaitsToMinimizeStalling = false }
             self.a = pa; self.b = pb; self.fxA = controlA; self.fxB = controlB
+            controlA?.mix = { plan.atA($0) }
+            controlB?.mix = { plan.atB($0) }
             pa.volume = volume
             pb.volume = 0
             let ready = await Self.ready(itemA)

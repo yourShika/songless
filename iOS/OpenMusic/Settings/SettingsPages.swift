@@ -163,7 +163,7 @@ struct CrossfadeSettingsPage: View {
                 Section {
                     Toggle("Don't Crossfade Within Albums", isOn: $settings.gaplessAlbums)
                 } footer: {
-                    Text("Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.")
+                    Text("An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.")
                 }
             }
             Section {

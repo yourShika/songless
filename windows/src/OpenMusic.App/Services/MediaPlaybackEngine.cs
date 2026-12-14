@@ -619,7 +619,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         // without a crossfade: it then starts the moment this one ends (HandOver).
         OpenStandbyIfDue(next, remaining, OpenLead(Math.Max(30, CrossfadeDuration + 10)));
         if (CrossfadeDuration <= 0) return;
-        if (!Style.Blends(current, next, CrossfadeDuration, (duration - (OwnStart(current, length) ?? 0)) / rate)) return;
+        if (!Style.Blends(current, next, CrossfadeDuration, (duration - (OwnStart(current, length) ?? 0)) / rate, AlbumInOrder?.Invoke() == true)) return;
         if (remaining <= CrossfadeDuration && _standby is { Ready: true } standby && standby.TrackId == next.Id && _fade is null)
             StartCrossfade(standby, Math.Max(0.5, remaining));
     }

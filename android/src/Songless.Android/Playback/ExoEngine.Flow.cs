@@ -19,6 +19,7 @@ public sealed partial class ExoEngine
     public Func<bool>? FlowWanted { get; set; }
     public Func<string, string?, bool>? HasOwnTransition { get; set; }
     public Func<bool>? FlowOnForContext { get; set; }
+    public Func<bool>? AlbumInOrder { get; set; }
     public Func<Track, IReadOnlyList<SungLine>?>? Sung { get; set; }
 
     /// <summary>How long before the beat the next song is started, silently (s by the clock).</summary>
@@ -63,7 +64,7 @@ public sealed partial class ExoEngine
     {
         var (a, b) = (FlowId(current), FlowId(next));
         if (FlowWanted?.Invoke() != true || Transition?.Invoke(a, b) is not { } choice) return null;
-        if (Style.GaplessAlbums && current.Album?.Id is { } album && album == next.Album?.Id && current.Provider == next.Provider
+        if (Style.KeepsTogether(current, next, AlbumInOrder?.Invoke() == true)
             && HasOwnTransition?.Invoke(a, b) != true && FlowOnForContext?.Invoke() != true)
             return null;
         return choice;

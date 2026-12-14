@@ -311,6 +311,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Where the current entry came from.</summary>
     public PlaybackContext? CurrentContext => CurrentEntry?.Context;
 
+    /// <summary>An album plays, from its first song to its last (<see cref="CrossfadeStyle.KeepsTogether"/>).</summary>
+    public bool PlaysAlbumInOrder => CurrentContext?.Kind == PlaybackContextKind.Album && !_shuffleEnabled;
+
     /// <summary>"Playing from &lt;album/playlist&gt;", or null when the current entry has no context.</summary>
     public string? SourceLabel => CurrentContext?.Label;
 

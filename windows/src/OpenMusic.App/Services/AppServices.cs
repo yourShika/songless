@@ -241,6 +241,7 @@ public sealed partial class AppServices
         Engine.HasOwnTransition = Flow.HasOwnTransition;
         // Flow on for the playlist (or album) itself: its songs blend even with Gapless Albums on.
         Engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);
+        Engine.AlbumInOrder = () => Player.PlaysAlbumInOrder;
         ApplyPlaybackSettings();
         Settings.Changed += ApplyPlaybackSettings;
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));

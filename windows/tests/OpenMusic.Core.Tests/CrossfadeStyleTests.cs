@@ -31,10 +31,14 @@ public class CrossfadeStyleTests
         var tracks = MakeTracks(2);
         var album = new AlbumRef { Id = "al", Title = "Album" };
         var (one, two) = (tracks[0] with { Album = album }, tracks[1] with { Album = album });
-        Assert.False(new CrossfadeStyle().Blends(one, two, 6, 200));
-        Assert.True(new CrossfadeStyle(GaplessAlbums: false).Blends(one, two, 6, 200));
-        Assert.False(new CrossfadeStyle(GaplessAlbums: false).Blends(one, two, 6, 10)); // too short for two fades
-        Assert.False(new CrossfadeStyle(GaplessAlbums: false).Blends(one, two, 0, 200));
+        Assert.False(new CrossfadeStyle().Blends(one, two, 6, 200, inOrder: true));
+        // Met in a mix, or the album is shuffled: two songs like any others, unless they follow each other on it.
+        Assert.True(new CrossfadeStyle().Blends(one, two, 6, 200, inOrder: false));
+        Assert.False(new CrossfadeStyle().Blends(one with { TrackNumber = 3 }, two with { TrackNumber = 4 }, 6, 200, inOrder: false));
+        Assert.True(new CrossfadeStyle().Blends(one with { TrackNumber = 4 }, two with { TrackNumber = 3 }, 6, 200, inOrder: false));
+        Assert.True(new CrossfadeStyle(GaplessAlbums: false).Blends(one, two, 6, 200, true));
+        Assert.False(new CrossfadeStyle(GaplessAlbums: false).Blends(one, two, 6, 10, true)); // too short for two fades
+        Assert.False(new CrossfadeStyle(GaplessAlbums: false).Blends(one, two, 0, 200, true));
     }
 
     private sealed class Close : IEqualityComparer<(double, double)>

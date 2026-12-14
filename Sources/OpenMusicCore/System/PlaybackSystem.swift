@@ -78,6 +78,7 @@ public final class PlaybackSystem {
             return settings.hasPairTransition(from: AVPlaybackEngine.flowID(current))
         }
         AVPlaybackEngine.flowOnForContext = { settings.isFlowOn(player.currentContext) }
+        AVPlaybackEngine.albumInOrder = { player.currentContext?.kind == .album && !player.shuffle }
         AVPlaybackEngine.hasOwnTransition = { a, b in
             settings.transition(after: a) != nil || b.map { settings.transition(from: a, to: $0) != nil } ?? false
         }

@@ -42,7 +42,7 @@ internal sealed class TransitionWork(Track a, Track b)
     {
         _saved = Flow.TransitionBetween(_ids.A, _ids.B);
         Choice = _saved ?? (Flow.TransitionAfter(_ids.A) ?? Flow.FlowDefault) with { OutShift = 0, InShift = 0 };
-        var (first, second) = (FlowLab.MeasureAsync(a), FlowLab.MeasureAsync(b));
+        var (first, second) = (FlowLab.MeasureAsync(a, detailed: true), FlowLab.MeasureAsync(b, detailed: true));
         await Task.WhenAll(first, second);
         // As in playback: up to the first song's own end, from the next one's own start.
         var player = AppModel.Current.Player;

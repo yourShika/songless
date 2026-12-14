@@ -1336,6 +1336,10 @@
     <value>More by {0}</value>
     <comment>More by {0}</comment>
   </data>
+  <data name="T_2C81D2F4" xml:space="preserve">
+    <value>An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</value>
+    <comment>An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</comment>
+  </data>
   <data name="T_2C96CCF4" xml:space="preserve">
     <value>Wave</value>
     <comment>Wave</comment>
@@ -1675,10 +1679,6 @@
   <data name="T_37D01874" xml:space="preserve">
     <value>“{0}” is sorted for Flow now</value>
     <comment>“{0}” is sorted for Flow now</comment>
-  </data>
-  <data name="T_37E5DA4F" xml:space="preserve">
-    <value>Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</value>
-    <comment>Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</comment>
   </data>
   <data name="T_381C30D9" xml:space="preserve">
     <value>The next song starts when this one is over.</value>

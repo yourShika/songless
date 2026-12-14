@@ -721,7 +721,7 @@
 /* Settings: Transitions, Discord, About */
 "Transitions" = "Transitions";
 "Don't Crossfade Within Albums" = "Don't Crossfade Within Albums";
-"Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.";
+"An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.";
 "Softens starting and stopping." = "Softens starting and stopping.";
 "Shows the song you play on your Discord profile." = "Shows the song you play on your Discord profile.";
 "Made by yourShika" = "Made by yourShika";
