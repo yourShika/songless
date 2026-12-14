@@ -107,10 +107,8 @@ public final class FlowPreview {
             if a.rate > 0 { a.pause() }
             b.volume = volume
             fxB?.set(.neutral)
-            // Back to B's own tempo over four beats.
-            let k = min(1, (t - plan.length) / max(0.1, plan.beat * 4))
-            let rate = Float(plan.rate + (1 - plan.rate) * k)
-            if b.rate > 0, abs(b.rate - rate) > 0.001 { b.rate = rate }
+            // B keeps the transition's tempo for the few seconds left: a new rate on a playing player can drop its sound
+            // for a moment (the app itself goes over to a second player, `AVPlaybackEngine.returnToOwnTempo`).
         }
         if t > plan.length + after { stop() }
     }

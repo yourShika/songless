@@ -510,21 +510,36 @@ extension View {
     /// Standard destinations for every tab's stack.
     func openMusicDestinations() -> some View {
         navigationDestination(for: Route.self) { route in
-            switch route {
-            case .album(let a): AlbumPage(album: a)
-            case .artist(let a): ArtistPage(artist: a)
-            case .playlist(let p): PlaylistPage(playlist: p)
-            case .shelf(let s, let provider): ShelfPage(shelf: s, provider: provider)
-            case .library(let kind): LibraryListPage(kind: kind)
-            case .mix(let id): MixPage(id: id)
-            case .deletedMixes: RecentlyDeletedPage()
-            case .downloads: DownloadsPage()
-            case .stats: StatsPage()
-            case .yourMix: YourMixPage()
-            case .finds: FindsPage()
-            case .releaseRadar: ReleaseRadarPage()
-            case .versions(let song, let mix): VersionsPage(song: song, mixID: mix)
-            }
+            RoutePage(route: route)
+                // Only the library's lists have a field to type in. The other pages make no room for a keyboard that
+                // belongs to a sheet over them, or to the page before.
+                .ignoresSafeArea(route.hasSearchField ? [] : .keyboard, edges: .bottom)
+        }
+    }
+}
+
+private extension Route {
+    var hasSearchField: Bool { if case .library = self { true } else { false } }
+}
+
+private struct RoutePage: View {
+    let route: Route
+
+    var body: some View {
+        switch route {
+        case .album(let a): AlbumPage(album: a)
+        case .artist(let a): ArtistPage(artist: a)
+        case .playlist(let p): PlaylistPage(playlist: p)
+        case .shelf(let s, let provider): ShelfPage(shelf: s, provider: provider)
+        case .library(let kind): LibraryListPage(kind: kind)
+        case .mix(let id): MixPage(id: id)
+        case .deletedMixes: RecentlyDeletedPage()
+        case .downloads: DownloadsPage()
+        case .stats: StatsPage()
+        case .yourMix: YourMixPage()
+        case .finds: FindsPage()
+        case .releaseRadar: ReleaseRadarPage()
+        case .versions(let song, let mix): VersionsPage(song: song, mixID: mix)
         }
     }
 }

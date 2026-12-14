@@ -120,7 +120,7 @@ public struct FlowFX: Sendable, Equatable {
 }
 
 /// When and how the current song (A) hands over to the next (B): B starts at `inStart` in its own time at the moment
-/// A reaches `outStart`, plays at `rate` until A is gone at `outEnd`, then eases back to its own tempo.
+/// A reaches `outStart`, plays at `rate` until A is gone at `outEnd`, then goes back to its own tempo.
 public struct FlowPlan: Sendable, Equatable {
     public var style: TransitionStyle
     public var outStart: TimeInterval

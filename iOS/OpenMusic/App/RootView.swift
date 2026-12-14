@@ -205,12 +205,19 @@ struct ToastView: View {
 
 private struct MiniPlayerBanner: ViewModifier {
     @Environment(AppModel.self) private var model
+    @State private var keyboardShows = false
 
     func body(content: Content) -> some View {
         content
             // A firmer edge under the tab bar and mini player, so artwork and text scrolling beneath them don't read
             // through their labels.
             .scrollEdgeEffectStyle(.hard, for: .bottom)
+            // Not while a keyboard is up (also one in a sheet over the page, as in Add Songs): the edge then reaches up
+            // to the keyboard, and has been seen to stay that tall once it is gone, a blurred band across the list.
+            // Shown again after the keyboard, it is made anew for the tab bar.
+            .scrollEdgeEffectHidden(keyboardShows, for: .bottom)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShows = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in keyboardShows = false }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if model.hub?.remote != nil {
                     // Another device on the hub plays: where, and Play Here.

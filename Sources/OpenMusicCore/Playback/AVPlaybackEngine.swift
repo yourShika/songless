@@ -139,7 +139,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// Bumped by every start and every call-off: a start task only cleans up after itself while it is still current.
     private var flowStartGeneration = 0
     private var flowRunning: FlowPlan?
-    private var flowRamp: Task<Void, Never>?
+    /// After a transition that bent the new song's tempo: the song opened once more, at its own tempo, on the player the
+    /// last song left (no standby meanwhile), and the task that moves the sound over to it (`returnToOwnTempo`).
+    private var tempoSlot: Slot?
+    private var tempoReturn: Task<Void, Never>?
     /// The last song's time during a transition and since when it hasn't moved (`flowStep`).
     private var flowLastA: TimeInterval = -1
     private var flowAStill = Date()
@@ -213,7 +216,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private var standby: Slot?
     /// The outgoing player during a crossfade.
     private var fading: Slot?
-    private var slots: [Slot] { [active, standby, fading].compactMap { $0 } }
+    private var slots: [Slot] { [active, standby, fading, tempoSlot].compactMap { $0 } }
 
     /// Playing in sync (the extension at the end of this file): songs start when they are told to.
     public var inTime = false { didSet { if inTime != oldValue { inTimeChanged() } } }
@@ -527,7 +530,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             if preparedStream?.trackID == track.id || standby?.track?.id == track.id || prepareTask != nil { return }
         }
         if track?.id != nextTrack?.id {
-            cancelFlowStart()
+            cancelFlowStart(keepingTempoReturn: true)
             if flowRunning == nil { dropFlowPlan() }
         }
         nextTrack = track
@@ -636,13 +639,14 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         return reported
     }
 
-    private func install(_ stream: PlayableStream, for track: Track, into slot: Slot) {
+    /// `opened`: the stream's asset, when another player has it open already.
+    private func install(_ stream: PlayableStream, for track: Track, into slot: Slot, opened: AVAsset? = nil) {
         slot.detachItemObservers()
         var options: [String: Any] = [:]
         if !stream.httpHeaders.isEmpty {
             options["AVURLAssetHTTPHeaderFieldsKey"] = stream.httpHeaders
         }
-        let asset = AVURLAsset(url: stream.url, options: options)
+        let asset = opened ?? AVURLAsset(url: stream.url, options: options)
         let item = AVPlayerItem(asset: asset)
         item.preferredForwardBufferDuration = 30
         slot.track = track
@@ -975,7 +979,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     // MARK: End of track
 
     private func itemEnded(_ slot: Slot) {
-        if slot === fading { finishFade(); return }
+        if slot === fading { flowRunning != nil ? finishFlow() : finishFade(); return }
         guard slot === active else { return }
         endWatchTask?.cancel()
         endWatchTask = nil
@@ -1098,7 +1102,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     private func finishFade() {
         cancelFlowStart()
-        if flowRunning != nil { return finishFlow() }
+        if flowRunning != nil { return finishFlow(cutShort: true) }
         fadeTimer?.invalidate()
         fadeTimer = nil
         guard let old = fading else { return }
@@ -1506,8 +1510,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// The transition is over (or cut short by a pause, a seek or a skip): the last song stops, the new one plays
-    /// untouched and eases back to its own tempo over 16 beats.
-    private func finishFlow() {
+    /// untouched and goes back to its own tempo: at once when it was `cutShort` (what did that hides the step).
+    private func finishFlow(cutShort: Bool = false) {
         fadeTimer?.invalidate()
         fadeTimer = nil
         guard let plan = flowRunning else { return }
@@ -1522,20 +1526,167 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         active.fx?.set(.neutral)
         applyVolumes()
         diag("flow", String(format: "transition done: volume %.2f, rate %.3f", active.player.volume, active.player.rate))
-        maybePreloadStandby()
         watchSoundAfterFlow()
-        let b = active
-        let own = b.tempo
-        guard abs(plan.rate - own) > 0.0005 else { return }
-        let steps = 16
-        let step = plan.beat * 16 / Double(steps)
-        flowRamp = Task { [weak self] in
-            for k in 1...steps {
-                try? await Task.sleep(for: .seconds(step))
-                guard !Task.isCancelled, let self, self.active === b, b.player.rate > 0 else { return }
-                b.player.rate = Float(plan.rate + (own - plan.rate) * Double(k) / Double(steps))
-            }
+        if abs(plan.rate - active.tempo) <= 0.0005 {
+            maybePreloadStandby()
+        } else if cutShort {
+            stepToOwnTempo("the transition was cut short")
+        } else {
+            returnToOwnTempo(from: plan.rate)
         }
+    }
+
+    /// The new song goes from the tempo it came in at (`bent`) to its own. A new rate on the player that sounds can drop
+    /// its sound for a moment: eased back in 16 steps, one a beat, the song was choppy for that long. So it is opened
+    /// once more on the free player, at its own tempo and silent, set to be at the same place at an exact moment of the
+    /// device clock, and the sound moves over there within a few hundredths of a second. What can't be done in time (the
+    /// end too near, a stream that isn't ready) falls back to one single step.
+    private func returnToOwnTempo(from bent: Double) {
+        let slot = active
+        let own = slot.tempo
+        guard wantsToPlay, !inTime, !isLoading, !isRecovering, let spare = standby, let item = slot.item, let track = slot.track,
+              let stream = slot.stream, !Self.isExpired(stream), let end = effectiveEnd(of: slot), end - currentTime > 20 else {
+            return stepToOwnTempo("no time or no stream for a second player")
+        }
+        standby = nil
+        tempoSlot = spare
+        install(stream, for: track, into: spare, opened: item.asset)
+        spare.fade = 0
+        spare.player.automaticallyWaitsToMinimizeStalling = false
+        applyVolumes()
+        tempoReturn = Task { [weak self] in
+            /// Still this song on this player, playing on.
+            @MainActor func current() -> Bool {
+                guard !Task.isCancelled, let self else { return false }
+                return self.active === slot && self.tempoSlot === spare && slot.item === item && slot.player.rate > 0
+                    && self.wantsToPlay && !self.isLoading && !self.isRecovering
+            }
+            @MainActor func waitUntil(_ seconds: TimeInterval, _ ready: @MainActor () -> Bool) async -> Bool {
+                let limit = Date().addingTimeInterval(seconds)
+                while !ready() {
+                    guard current(), Date() < limit else { return false }
+                    try? await Task.sleep(for: .milliseconds(30))
+                }
+                return current()
+            }
+            var why = "the second player wasn't ready"
+            if await waitUntil(8, { spare.item?.status == .readyToPlay && spare.player.status == .readyToPlay }) {
+                // With the taps the playing one has (the equalizer, Sound Check), so nothing changes in the sound.
+                await spare.vocalTask?.value
+                _ = await waitUntil(1.5) { (slot.fx == nil || spare.fx != nil) && (slot.tapGain == nil || spare.tapGain != nil) }
+                spare.fx?.set(.neutral)
+                // Where it starts has to be loaded first: each try leaves it more time.
+                for (attempt, lead) in [1.5, 3, 6].enumerated() {
+                    guard current() else { break }
+                    if let apart = await self?.meet(slot, spare, bent: bent, own: own, lead: lead, current: current) {
+                        why = "the song changed"
+                        guard current(), let self else { break }
+                        await self.moveSound(from: slot, to: spare, current: current)
+                        guard current() else { break }
+                        self.takeOver(spare, from: slot)
+                        diag("flow", String(format: "back to the song's own tempo (×%.3f to ×%.3f) without a gap, %+.1f ms apart, try %d",
+                                            bent, own, apart * 1000, attempt + 1))
+                        return
+                    }
+                    spare.player.pause()
+                    why = "the second player never met the first"
+                }
+            }
+            // Paused, moved, skipped: whoever called it off looked after the tempo.
+            guard !Task.isCancelled, let self, self.tempoSlot === spare else { return }
+            self.cancelTempoReturn(apply: false)
+            self.stepToOwnTempo(why)
+        }
+    }
+
+    /// Starts `spare` (at the song's own tempo) so that it is where `slot` is `lead` seconds from now. How far apart they
+    /// are once both play (s), or nil: not ready in time, or not together.
+    private func meet(_ slot: Slot, _ spare: Slot, bent: Double, own: Double, lead: TimeInterval,
+                      current: @MainActor () -> Bool) async -> TimeInterval? {
+        let place = slot.player.currentTime().seconds + lead * bent
+        guard place.isFinite else { return nil }
+        await spare.player.seek(to: CMTime(seconds: place, preferredTimescale: 48_000), toleranceBefore: .zero, toleranceAfter: .zero)
+        guard current() else { return nil }
+        _ = await spare.player.preroll(atRate: Float(own))
+        guard current() else { return nil }
+        func left() -> TimeInterval { (place - slot.player.currentTime().seconds) / bent }
+        // Enough of it loaded to play on.
+        while spare.item?.isPlaybackLikelyToKeepUp != true, spare.item?.isPlaybackBufferFull != true {
+            guard left() > 0.15 else { return nil }
+            try? await Task.sleep(for: .milliseconds(30))
+            guard current() else { return nil }
+        }
+        let hostNow = CMClockGetTime(CMClockGetHostTimeClock())
+        let wait = left()
+        // (Longer than asked for: the song went back meanwhile.)
+        guard wait > 0.05, wait < lead + 0.5 else { return nil }
+        let start = CMTimeAdd(hostNow, CMTime(seconds: wait, preferredTimescale: 1_000_000_000))
+        // Prerolled where it starts (an item time would seek again).
+        spare.player.setRate(Float(own), time: .invalid, atHostTime: start)
+        try? await Task.sleep(for: .seconds(wait + 0.03), tolerance: .zero)
+        guard current() else { return nil }
+        let since = CMTimeGetSeconds(CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), start))
+        let apart = spare.player.currentTime().seconds - slot.player.currentTime().seconds
+        // It gains (or loses) the difference of the tempos since they met.
+        guard spare.player.rate > 0, apart.isFinite, abs(apart - (own - bent) * since) < 0.015, abs(apart) < 0.03 else { return nil }
+        return apart
+    }
+
+    private func moveSound(from slot: Slot, to spare: Slot, current: @MainActor () -> Bool) async {
+        let length = 0.08
+        let began = Date()
+        while current() {
+            let p = min(1, Date().timeIntervalSince(began) / length)
+            // The same sound on both: between a straight line (exactly alike) and equal power (not alike at all).
+            spare.fade = Float(pow(p, 0.8))
+            slot.fade = Float(pow(1 - p, 0.8))
+            applyVolumes()
+            if p >= 1 { return }
+            try? await Task.sleep(for: .milliseconds(8), tolerance: .zero)
+        }
+    }
+
+    /// The player at the song's own tempo is the one that plays from here on; the other waits for the next song.
+    private func takeOver(_ spare: Slot, from old: Slot) {
+        tempoReturn = nil
+        tempoSlot = nil
+        active = spare
+        spare.fade = 1
+        spare.recoveries = old.recoveries
+        spare.lastGoodTime = old.lastGoodTime
+        spare.pastOwnEnd = old.pastOwnEnd
+        applyOwnEnd(to: spare)
+        spare.player.automaticallyWaitsToMinimizeStalling = true
+        old.clear()
+        standby = old
+        applyVolumes()
+        updateTimeObserver()
+        emitCurrentState()
+        watchSoundAfterFlow()
+        maybePreloadStandby()
+    }
+
+    private func stepToOwnTempo(_ why: String) {
+        diag("flow", "back to the song's own tempo in one step: \(why)")
+        let own = Float(active.tempo)
+        if active.player.rate > 0, active.player.rate != own { active.player.rate = own }
+        maybePreloadStandby()
+    }
+
+    /// The second player is given up and is the free one again. `apply`: the song takes its own tempo at once (a pause or
+    /// a seek hides the step).
+    private func cancelTempoReturn(apply: Bool) {
+        guard let spare = tempoSlot else { return }
+        tempoReturn?.cancel()
+        tempoReturn = nil
+        tempoSlot = nil
+        spare.clear()
+        if standby == nil, fading == nil { standby = spare }
+        active.fade = 1
+        applyVolumes()
+        guard apply else { return }
+        let own = Float(active.tempo)
+        if active.player.rate > 0, active.player.rate != own { active.player.rate = own }
     }
 
     /// After a transition the new song has been seen to keep its clock running with no sound at all. For 20 s: a
@@ -1553,7 +1704,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled, let self, self.active === slot, self.fading == nil, !self.isLoading, !self.isRecovering else { return }
                 let playing = slot.player.timeControlStatus == .playing && slot.player.rate > 0
-                if playing, slot.fade < 1 {
+                // (While the sound moves to the second player, its volume is down on purpose.)
+                if playing, slot.fade < 1, self.tempoSlot == nil {
                     diag("flow", "the new song was left at volume \(slot.fade) after the transition, back to full")
                     slot.fade = 1
                     self.applyVolumes()
@@ -1578,21 +1730,16 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
     }
 
-    /// A planned start that hasn't begun is called off (the next song waits again, untouched); a tempo still easing back
-    /// goes straight to normal (the song's own).
-    private func cancelFlowStart() {
+    /// A planned start that hasn't begun is called off (the next song waits again, untouched); a tempo on its way back
+    /// goes straight to the song's own.
+    private func cancelFlowStart(keepingTempoReturn: Bool = false) {
         if let flowStarting {
             flowStarting.cancel()
             self.flowStarting = nil
             flowStartGeneration += 1
             if let standby { resetStandby(standby) }
         }
-        if let flowRamp {
-            flowRamp.cancel()
-            self.flowRamp = nil
-            let own = Float(active.tempo)
-            if active.player.rate > 0, active.player.rate != own { active.player.rate = own }
-        }
+        if !keepingTempoReturn { cancelTempoReturn(apply: true) }
     }
 
     // MARK: A song's own tempo, start and end (`SongAdjustingEngine`)
@@ -1608,7 +1755,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// The slot's song at its own tempo, its pitch kept or following: what `play()` starts it at, and at once while it
-    /// plays (unless a transition has it bent: it eases back to this).
+    /// plays (unless a transition has it bent: it goes back to this).
     private func applyTempo(to slot: Slot) {
         let tempo = slot.adjustment.tempo
         let rate = Float(tempo.rate)
@@ -1646,7 +1793,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             guard let track = slot.track else { continue }
             let new = adjustment?(track) ?? .none
             guard new != slot.adjustment else { continue }
-            // A transition that waits for its beat is planned anew, a tempo still easing back gives way.
+            // A transition that waits for its beat is planned anew, a tempo on its way back gives way.
             cancelFlowStart()
             slot.adjustment = new
             applyTempo(to: slot)
@@ -1724,7 +1871,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             }
             return
         }
-        if slot === fading { finishFade(); return }
+        // (The last song is over, nobody stopped the new one: it goes back to its own tempo unheard.)
+        if slot === fading { flowRunning != nil ? finishFlow() : finishFade(); return }
         guard slot === active else { return }
         if isLoading { failureDuringLoad = (message, connection); return }
         recover(reason: message, connection: connection)
@@ -1842,13 +1990,13 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         cancelStallWatch()
         fadeTimer?.invalidate()
         fadeTimer = nil
-        // Nor anything of Flow: a start getting ready, a transition running, its tempo easing back.
+        // Nor anything of Flow: a start getting ready, a transition running, its tempo on the way back.
         flowStarting?.cancel()
         flowStarting = nil
         flowStartGeneration += 1
         flowRunning = nil
-        flowRamp?.cancel()
-        flowRamp = nil
+        tempoReturn?.cancel()
+        tempoReturn = nil
         soundWatch?.cancel()
         // (The old players aren't touched: the standby is rebuilt from its start anyway.)
         dropFlowPlan(uncue: false)
@@ -1864,6 +2012,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let freshStandby = Slot()
         standby = freshStandby
         fading = nil
+        tempoSlot = nil
         handedOffTrackID = nil
         observeTimeControl(of: active)
         observeTimeControl(of: freshStandby)
