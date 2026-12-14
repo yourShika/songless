@@ -77,7 +77,7 @@ public sealed partial class NowPlayingView : Panel
         else
         {
             TrimEditing.Set(null);
-            _rise.Spring(0, 0.4, 1, done: () => { if (!IsShown) IsVisible = false; });
+            _rise.Spring(0, 0.4, 1, done: () => { if (!IsShown) { IsVisible = false; _canvas?.Rest(); } });
             _model.Lyrics.Changed -= LyricsChanged;
             Platform.Current.SetBars(Look.IsDark);
             Watch();
@@ -118,6 +118,7 @@ public sealed partial class NowPlayingView : Panel
     {
         var tall = Math.Max(1, Bounds.Height);
         _sheet.RenderTransform = new TranslateTransform(0, (1 - v) * tall);
+        _canvas?.Lift((1 - v) * tall);
         var round = v >= 0.999 ? 0 : 38 * Math.Min(1, (1 - v) * 12);
         _sheet.CornerRadius = new CornerRadius(round, round, 0, 0);
         if (v >= 0.999 == IsCovering) return;
@@ -184,10 +185,8 @@ public sealed partial class NowPlayingView : Panel
         if (BuildRemote(shade)) return;
         if (_sideways)
         {
-            (_mesh.Parent as Panel)?.Children.Remove(_mesh);
-            (_veil.Parent as Panel)?.Children.Remove(_veil);
             var across = Sideways();
-            _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, Lights(), shade, _veil, across } };
+            _sheet.Child = Backdrop(shade, Lights(), across);
             _room = () => across.Margin = new Thickness(Math.Max(Shell.Current.Safe.Left, 20), Math.Max(Shell.Current.Safe.Top, 8), Math.Max(Shell.Current.Safe.Right, 20), Math.Max(Shell.Current.Safe.Bottom, 8));
             _room();
             _dim.Ease(0.22, 0.3);
@@ -200,9 +199,7 @@ public sealed partial class NowPlayingView : Panel
         Grid.SetRow(_middle, 1);
         Grid.SetRow(column.Children[2], 2);
         void Room() => column.Margin = new Thickness(0, Shell.Current.Safe.Top + 6, 0, Math.Max(Shell.Current.Safe.Bottom, 14) + 2);
-        (_mesh.Parent as Panel)?.Children.Remove(_mesh);
-        (_veil.Parent as Panel)?.Children.Remove(_veil);
-        _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, Lights(), shade, _veil, column } };
+        _sheet.Child = Backdrop(shade, Lights(), column);
         _room = Room;
         Room();
         Pull(top);
@@ -268,7 +265,9 @@ public sealed partial class NowPlayingView : Panel
         var kind = Ui.Text("", Style.Caption2, Look.White(0.6), FontWeight.Bold).Centered();
         kind.LetterSpacing = 1.4;
         var source = Ui.Text("", Style.Footnote, Brushes.White, FontWeight.Bold).Centered();
-        source.MaxWidth = 230;
+        var hasCanvas = _model.Canvases.IsAvailable;
+        // In the middle between the buttons, two of them on the right.
+        source.MaxWidth = hasCanvas ? Math.Clamp(Shell.Current.Bounds.Width - 216, 110, 230) : 230;
         Control words = Ui.Column(1, kind, source).Center();
         words.OnPlayer(() =>
         {
@@ -285,7 +284,7 @@ public sealed partial class NowPlayingView : Panel
             {
                 Ui.IconButton("chevron.down", 24, () => Show(false), Brushes.White, 48, L.T("Close")).At(HorizontalAlignment.Left),
                 words,
-                Button("ellipsis", 24, from => { if (_player.Current is { } t) SongMenu(from, t); }, L.T("More")).At(HorizontalAlignment.Right),
+                Ui.Row(0, hasCanvas ? CanvasMark() : null, Button("ellipsis", 24, from => { if (_player.Current is { } t) SongMenu(from, t); }, L.T("More"))).At(HorizontalAlignment.Right),
             },
         };
     }
@@ -322,6 +321,7 @@ public sealed partial class NowPlayingView : Panel
         _queueOn.IsVisible = mode == PlayerMode.Queue;
         _dim.Ease(mode == PlayerMode.Artwork ? 0 : 0.22, 0.3);
         Watch();
+        ModeChanged?.Invoke();
         if (!changed) return;
         _swap.Set(0.1);
         _swap.Ease(1, 0.28);
@@ -329,7 +329,9 @@ public sealed partial class NowPlayingView : Panel
 
     private Control ArtworkMode()
     {
-        var art = new BigArtwork(_player);
+        var art = new BigArtwork(_player) { Moving = Canvas.Shift, SwipedAway = Canvas.SwipedAway };
+        void Cover() => art.Cover = Canvas.Cover;
+        art.While(() => { Canvas.CoverChanged += Cover; Cover(); }, () => Canvas.CoverChanged -= Cover);
         Pull(art);
         var row = TitleRow(Style.Title2, Style.Body);
         row.Margin = new Thickness(Side, 0, Side - 10, 0);
@@ -495,6 +497,13 @@ public sealed class BigArtwork : Panel
         PointerCaptureLost += (_, _) => Let();
     }
 
+    /// <summary>How far a swipe moved the cover, and that one took it off the screen: what shows in its place goes along.</summary>
+    public Action<double>? Moving { get; init; }
+    public Action? SwipedAway { get; init; }
+
+    /// <summary>0 while a Canvas is in its place. It still takes the swipes then.</summary>
+    public double Cover { set => _frame.Opacity = _beside.Opacity = value; }
+
     private Track? Neighbour(int by)
     {
         if (_player.CurrentIndex is not { } i) return null;
@@ -532,6 +541,7 @@ public sealed class BigArtwork : Panel
         _slide.Spring(next ? -(_side + 40) : _side + 40, 0.3, 1, done: () =>
         {
             _now.Artwork = _beside.Artwork;
+            SwipedAway?.Invoke();
             _slide.Set(0);
             _beside.IsVisible = false;
             // Back by swipe is always the song before, also late in a song.
@@ -543,6 +553,7 @@ public sealed class BigArtwork : Panel
     private void Place()
     {
         var x = _slide.Value;
+        Moving?.Invoke(x / Math.Max(1, _side + 40) * Math.Max(1, Bounds.Width));
         _frame.RenderTransform = new TransformGroup { Children = { new ScaleTransform(_size.Value, _size.Value), new TranslateTransform(x, 0) } };
         _beside.RenderTransform = new TransformGroup { Children = { new ScaleTransform(_size.Value, _size.Value), new TranslateTransform(x + (x < 0 ? 1 : -1) * (_side + 40), 0) } };
     }

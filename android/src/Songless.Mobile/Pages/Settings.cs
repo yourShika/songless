@@ -197,6 +197,7 @@ public sealed partial class SettingsSheet : Panel, IPages
     private void NowPlaying(Stack into)
     {
         var s = Model.Settings;
+        CanvasRow(into);
         PictureRow(into);
         LyricsRows(into);
         Section(into, null, L.T("The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white."), Switch(L.T("Song-Colored Progress Bar"), s.SongColoredProgress, on => { s.SongColoredProgress = on; Keep(); }));

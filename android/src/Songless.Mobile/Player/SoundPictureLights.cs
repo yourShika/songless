@@ -38,11 +38,14 @@ public sealed class SoundPictureLights : Control
         this.While(Run, _tick.Stop);
     }
 
+    /// <summary>A Canvas is in its place.</summary>
+    public bool IsCovered { get; set { field = value; Run(); } }
+
     /// <summary>The setting, the player or the music changed.</summary>
     public void Run()
     {
         IsVisible = _model.Settings.SoundPicture;
-        var runs = IsVisible && Shell.Current.NowPlaying.IsShown && _model.Player.IsPlaying && Platform.Current.IsInForeground && !Still;
+        var runs = IsVisible && !IsCovered && Shell.Current.NowPlaying.IsShown && _model.Player.IsPlaying && Platform.Current.IsInForeground && !Still;
         if (runs) _tick.Start(); else _tick.Stop();
         InvalidateVisual();
     }

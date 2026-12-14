@@ -13,5 +13,6 @@ public sealed partial class NowPlayingView
     {
         _model.Screen.Update();
         _lights?.Run();
+        _canvas?.Follow();
     }
 }

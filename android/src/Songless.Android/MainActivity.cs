@@ -49,6 +49,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
     {
         Current = this;
         base.OnCreate(savedInstanceState);
+        CanvasScreen.Prepare(FindViewById<Android.Views.ViewGroup>(Android.Resource.Id.Content)!);
         Take(Intent);
     }
 
@@ -86,6 +87,7 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         AppModel.Current?.Hub.SetVisible(false);
         AppModel.Current?.Auto.SetInFront(false);
         IsOnScreen = false;
+        Shell.Current?.NowPlaying.Watch();
         AppModel.Current?.Flush();
         AppModel.Current?.Backups.RunIfDue();
     }

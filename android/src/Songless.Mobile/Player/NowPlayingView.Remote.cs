@@ -68,9 +68,7 @@ public sealed partial class NowPlayingView
         Grid.SetRow(_middle, 1);
         Grid.SetRow(column.Children[2], 2);
         void Room() => column.Margin = new Thickness(0, Shell.Current.Safe.Top + 6, 0, Math.Max(Shell.Current.Safe.Bottom, 14) + 2);
-        (_mesh.Parent as Panel)?.Children.Remove(_mesh);
-        (_veil.Parent as Panel)?.Children.Remove(_veil);
-        _sheet.Child = new Panel { Background = Brushes.Black, Children = { _mesh, shade, _veil, column } };
+        _sheet.Child = Backdrop(shade, null, column);
         _room = Room;
         Room();
         Pull(top);

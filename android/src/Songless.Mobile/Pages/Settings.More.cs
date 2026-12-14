@@ -83,7 +83,16 @@ public sealed partial class SettingsSheet
             Switch(L.T("Also While Lyrics Are Shown"), s.KeepScreenOnWithLyrics, on => { s.KeepScreenOnWithLyrics = on; Keep(); Shell.Current.NowPlaying.Watch(); }));
     }
 
-    private static void PictureRow(Stack into) => Section(into, null, L.T("Songs get a moving picture of their own behind Now Playing, in the cover's colors. The colors wander slowly while the music plays."),
+    private static void CanvasRow(Stack into)
+    {
+        if (!Model.Canvases.IsAvailable) return;
+        Section(into, null, L.T("Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time."),
+            Switch("Canvas", Model.Settings.Canvas, Model.Canvases.Turn));
+    }
+
+    private static void PictureRow(Stack into) => Section(into, null, L.T(Model.Canvases.IsAvailable
+        ? "Songs without a Canvas get a moving picture of their own, in the cover's colors. It follows the beat once Flow has measured the song, otherwise the colors just wander."
+        : "Songs get a moving picture of their own behind Now Playing, in the cover's colors. The colors wander slowly while the music plays."),
         Switch(L.T("Sound Picture"), Model.Settings.SoundPicture, on => { Model.Settings.SoundPicture = on; Keep(); Shell.Current.NowPlaying.Watch(); }));
 
     // MARK: Accounts

@@ -20,6 +20,7 @@ public sealed partial class AppModel
 {
     private SongRecordSharing<SongTempo, SpeedRecord>? _sharedTempos;
     private SongRecordSharing<SongTrim, TrimRecord>? _sharedTrims;
+    private CanvasSharing? _sharedCanvases;
 
     public EqualizerSharing? EqualizerSharing { get; private set; }
 
@@ -65,6 +66,9 @@ public sealed partial class AppModel
         }, TrimRecord.Of, r => r.Trim);
         Player.OnTemposChanged += _sharedTempos.Push;
         Player.OnTrimsChanged += _sharedTrims.Push;
+
+        _sharedCanvases = new(SharedRecords.Get(SongSettings.Canvas), Canvases.Saved, Canvases.Take, CanvasCenter.IsReadable);
+        (Canvases.ShareChoice, Canvases.ShareRestored) = (_sharedCanvases.Changed, _sharedCanvases.Restored);
 
         EqualizerSharing = new(SharedRecords.Get(SongSettings.Setting), () => Settings.SameEqualizer, () => EqualizerRecord.Of(Settings.Equalizer), record =>
         {

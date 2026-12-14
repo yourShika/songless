@@ -21,6 +21,11 @@ public sealed class Frost
 
     private static readonly List<WeakReference<Frost>> Known = [];
 
+    /// <summary>Its pane left the screen. As long as it's there the picture is kept, however long nothing moves: drawn anew
+    /// in part, what's behind the rest of the pane is no longer to be seen, only the pane itself.</summary>
+    public bool IsGone { get => _gone; set => _gone = value; }
+    private volatile bool _gone;
+
     private SKSurface? _raw;
     private GRContext? _context;
     private SKRectI _area;
@@ -163,7 +168,7 @@ public sealed class Frost
             {
                 if (Known[i].TryGetTarget(out var one))
                 {
-                    if (now - one._used < 5000) continue;
+                    if (!one._gone || now - one._used < 5000) continue;
                     one.Clear();
                 }
                 Known.RemoveAt(i);

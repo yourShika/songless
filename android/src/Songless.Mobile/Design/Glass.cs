@@ -36,12 +36,14 @@ public sealed class Glass : Decorator
     {
         base.OnAttachedToVisualTree(e);
         Look.Changed += InvalidateVisual;
+        if (_own is not null) _own.IsGone = false;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         Look.Changed -= InvalidateVisual;
+        if (_own is not null) _own.IsGone = true;
     }
 
     public override void Render(DrawingContext context)
@@ -142,12 +144,14 @@ public sealed class EdgeBlur : Control
     {
         base.OnAttachedToVisualTree(e);
         Look.Changed += InvalidateVisual;
+        Frost.IsGone = false;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         Look.Changed -= InvalidateVisual;
+        Frost.IsGone = true;
     }
 
     public override void Render(DrawingContext context)

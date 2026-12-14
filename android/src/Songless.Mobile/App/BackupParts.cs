@@ -59,6 +59,9 @@ public static class BackupParts
         ("eq.preset", (_, _) => { }, (_, _) => { }),
         ("eq.gains", (_, _) => { }, (m, _) => m.ApplySound()),
         ("eq.allDevices", (m, s) => s.SameEqualizer = m.Settings.SameEqualizer, (m, s) => m.Settings.SameEqualizer = s.SameEqualizer),
+        ("playback.canvas", (m, s) => s.Canvas = m.Settings.Canvas, (m, s) => m.Canvases.Turn(s.Canvas)),
+        // They join what an earlier backup left.
+        ("canvas.choices.v1", (m, s) => { foreach (var (song, choice) in m.Canvases.Saved()) s.CanvasChoices[song] = choice; }, (m, s) => m.Canvases.Restore(s.CanvasChoices)),
         ("nowPlaying.soundPicture", (m, s) => s.SoundPicture = m.Settings.SoundPicture, (m, s) => m.Settings.SoundPicture = s.SoundPicture),
         ("lyrics.translate", (m, s) => s.LyricsTranslate = m.Settings.LyricsTranslate, (m, s) => m.Settings.LyricsTranslate = s.LyricsTranslate),
         ("lyrics.translateTo", (m, s) => s.LyricsTranslateTo = m.Settings.LyricsTranslateTo, (m, s) => m.Settings.LyricsTranslateTo = s.LyricsTranslateTo),
