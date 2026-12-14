@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.162.10",
+          "buildVersion": "171",
+          "date": "2026-12-14",
+          "localizedDescription": "Two fixes.\n\n• After a transition, the next song should play cleanly from the start. It could be choppy for a few seconds while its tempo returned to normal\n• Lists should no longer keep a blurred band across them after the keyboard was open",
+          "songlessNotes": {
+            "de": "Zwei Fehlerbehebungen.\n\n• Nach einem Übergang sollte der nächste Song von Anfang an sauber laufen. Er konnte ein paar Sekunden lang abgehackt klingen, während sein Tempo wieder normal wurde\n• In Listen sollte kein verschwommener Streifen mehr stehen bleiben, nachdem die Tastatur offen war",
+            "pl": "Dwie poprawki.\n\n• Po przejściu następny utwór powinien od początku grać czysto. Przez kilka sekund mógł się zacinać, gdy jego tempo wracało do normy\n• Na listach nie powinien już zostawać rozmyty pas po zamknięciu klawiatury"
+          },
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.162.10/Songless-1.162.10.ipa",
+          "size": 11712295,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.162.08",
           "buildVersion": "169",
           "date": "2026-12-13",
