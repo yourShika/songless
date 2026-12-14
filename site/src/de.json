@@ -18,7 +18,7 @@
  "look": {
   "h": "Zum Hören gemacht. Und zum Hinsehen.",
   "full": ["Vollbild", "Der Songtext läuft mit, daneben das Cover, dahinter eine Schleife aus dem Musikvideo. Auf Wunsch mit Karaoke.", "Vollbild mit Songtext"],
-  "flow": ["Flow", "Songs gehen ineinander über wie bei einem DJ-Set: auf den Takt, mit Filter oder Echo. Oder du zeichnest den Übergang selbst."],
+  "flow": ["Flow", "Songs gehen ineinander über wie bei einem DJ-Set. Flow hört sich beide an und wählt, was passt: ein langer Mix, ein kurzer Wechsel auf den Beat, ein Echo. Oder du zeichnest den Übergang selbst."],
   "discover": ["Zufällig & Entdecken", "Mischt neue Songs in deine Playlist, die dazwischen passen. Was dir nicht gefällt, kommt nicht wieder."],
   "eq": ["Equalizer, Tempo und Tonhöhe", "Zehn Bänder mit Voreinstellungen. Mach einen Song langsamer oder schneller, oder schneide sein Intro für immer weg.", ["Neutral", "Bass-Booster", "Gesang-Booster", "Elektronisch"]],
   "stats": ["Statistik und Rückblick", "Deine Woche, dein Monat und dein Jahr in Musik, über alle Dienste gezählt.", "Die Statistik mit dem Jahresrückblick"]
@@ -109,7 +109,7 @@
   "news": [
    ["Android zieht nach", "Fast alles vom iPhone gibt es jetzt auch auf Android: Downloads, Hub, Equalizer, Flow, schlaue Playlists, Rückblick, Sicherungen und Auto-Modus. Und alles läuft viel flüssiger."],
    ["Songs und Playlists", "Schlaue Playlists mit Regeln, Ordner, verbundene Playlists, frühere Warteschlangen, Fundstücke, Dein Mix und Release-Radar. Teile eine Playlist samt Übergängen als Datei, oder mach eine aus einem Screenshot."],
-   ["Klang", "Tempo und Tonhöhe, eigener Anfang und Schluss pro Song, ein weiches Weiter, gleich laute Songs unter Windows und Starts ohne Lücke."],
+   ["Klang", "Flow wählt den Übergang für jedes Songpaar, genau auf den Beat. Tempo und Tonhöhe, eigener Anfang und Schluss pro Song, ein weiches Weiter, gleich laute Songs unter Windows und Starts ohne Lücke."],
    ["Zusammen", "Die Fernbedienung zeigt Warteschlange und Songtext des anderen Geräts. Dazu Party-Warteschlange, gemeinsam hören auf mehreren Geräten und Songs vom PC per WLAN aufs iPhone."],
    ["iPhone", "Siri und Kurzbefehle, Auto-Modus, Songless in der iPhone-Suche, intelligente Downloads mit Speicherlimit und automatische Sicherungen."],
    ["Windows", "Strg+K für alles, eine Einblendung im Spiel, Start mit Windows, Spielmodus, Stream Deck und OBS, und Musik, die leiser wird, wenn jemand spricht."]
@@ -135,7 +135,7 @@
     [["https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", "Datenschutz bei GitHub (Englisch)"]]
    ]],
    ["Was auf deinen Geräten bleibt", [
-    "Playlists, Verlauf, Statistik, Einstellungen, Downloads und Songtexte liegen nur auf deinen Geräten. Deine Anmeldungen liegen dort verschlüsselt. Wir können nichts davon sehen. Deshalb können wir es auch nicht wiederherstellen: Mach dir eine Sicherung."
+    "Playlists, Verlauf, Statistik, Einstellungen, Downloads und Songtexte liegen nur auf deinen Geräten. Dort bleiben auch bis zu 1 GB gehörte Songs von YouTube Music, damit Songless YouTube seltener fragt; das kannst du ausschalten. Deine Anmeldungen liegen dort verschlüsselt. Wir können nichts davon sehen. Deshalb können wir es auch nicht wiederherstellen: Mach dir eine Sicherung."
    ]],
    ["An wen die Apps etwas senden", [
     "YouTube Music, Spotify und SoundCloud bekommen deine Suchen, die Songs, die du öffnest, und deine Anmeldung, falls du dich angemeldet hast. Songless fragt sie auch von selbst, zum Beispiel einmal am Tag für Dein Mix und den Release-Radar. Beides lässt sich ausschalten.",

@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.164.00",
+          "buildVersion": "173",
+          "date": "2026-12-14",
+          "localizedDescription": "Better transitions, and fewer requests to YouTube.\n\n• Flow picks the transition for each pair of songs: it listens to the bass, the notes and the bars of both and chooses one of eleven ways into the next song. The editor says what happens\n• Keep Played Songs: a YouTube Music song you play again comes from the iPhone. YouTube then blocks your network less often, and these songs also play while it does or while you're offline. Up to 1 GB, under Settings › Playback\n• Songs of one album next to each other in a mix get a transition, too",
+          "songlessNotes": {
+            "de": "Bessere Übergänge und weniger Anfragen an YouTube.\n\n• Flow wählt den Übergang für jedes Songpaar: Es hört sich Bass, Töne und Takte beider Songs an und nimmt einen von elf Wegen in den nächsten Song. Der Editor sagt, was passiert\n• Gehörte Songs behalten: Ein Song von YouTube Music, den du noch einmal hörst, kommt vom iPhone. YouTube sperrt dein Netzwerk dann seltener, und diese Songs spielen auch während einer Sperre oder ohne Internet. Bis zu 1 GB, unter Einstellungen › Wiedergabe\n• Auch Songs desselben Albums, die in einem Mix nebeneinander stehen, bekommen einen Übergang",
+            "pl": "Lepsze przejścia i mniej zapytań do YouTube.\n\n• Flow dobiera przejście do każdej pary utworów: słucha basu, dźwięków i taktów obu i wybiera jeden z jedenastu sposobów wejścia w następny utwór. Edytor mówi, co się dzieje\n• Zachowuj odtworzone utwory: utwór z YouTube Music odtwarzany ponownie pochodzi z iPhone'a. YouTube rzadziej blokuje wtedy twoją sieć, a te utwory grają też podczas blokady lub bez internetu. Do 1 GB, w Ustawienia › Odtwarzanie\n• Utwory z jednego albumu obok siebie w miksie też dostają przejście"
+          },
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.164.00/Songless-1.164.00.ipa",
+          "size": 11803735,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.162.10",
           "buildVersion": "171",
           "date": "2026-12-14",
