@@ -209,14 +209,14 @@ extension AppModel {
         // No music video found a little while ago (or the lookup failed): don't search again for every open of Now
         // Playing. A song without one rests three days in `canvasClip` itself.
         if let missed = canvasMisses[key], Date().timeIntervalSince(missed) < 1800 { return nil }
-        // Offline, or YouTube's bot check is on (every request makes it worse): saved clips only.
-        guard !downloads.isOffline, !YouTubeBotCheck.isPaused else { return nil }
+        // Offline: saved clips only. (While YouTube's bot check is on, `canvasClip` asks the listener's devices, not YouTube.)
+        guard !downloads.isOffline || YouTubeMusicProvider.savedCanvas(key) != nil else { return nil }
         // On cellular the clip is cut from 720p, about half the bytes of 1080p.
         YouTubeMusicProvider.canvasOnExpensiveNetwork = downloads.isExpensive
         let clip = await youtube.canvasClip(for: track)
         // Left before the lookup began: nothing was looked for.
         if clip == nil, Task.isCancelled { return nil }
-        if clip == nil { canvasMisses[key] = Date() }
+        if clip == nil, !YouTubeBotCheck.isPaused { canvasMisses[key] = Date() }
         // A downloaded song without a Canvas (none found then, or back to automatic) keeps this one for offline.
         if case .file(let url)? = clip, let song = downloads.song(track), song.canvasFile == nil { downloads.setCanvas(url, for: track) }
         // Only a clip saved on the phone is remembered: a streamed one (its link expires) or none at all (no network,
@@ -263,6 +263,19 @@ final class CanvasPlayerView: UIView {
     private let playerLayer = AVPlayerLayer()
     private let player = AVQueuePlayer()
     private var looper: AVPlayerLooper?
+    /// A saved clip's other turn: before the one on screen ends, this one starts from the beginning and comes up over it,
+    /// so the loop has no cut and no hitch. (A streamed clip would be loaded twice for that: it goes on with `looper`.)
+    private let otherLayer = AVPlayerLayer()
+    private let other = AVPlayer()
+    /// The turn on screen is `other`'s.
+    private var otherIsFront = false
+    private var front: AVPlayer { otherIsFront ? other : player }
+    /// Where a turn of the saved clip ends; nil for a streamed one.
+    private var turnEnd: TimeInterval?
+    private var turnObservers: [(player: AVPlayer, token: Any)] = []
+    private var endObservers: [NSObjectProtocol] = []
+    private var fadeTask: Task<Void, Never>?
+    private static let turnFade: TimeInterval = 0.6
     private var readyObservation: NSKeyValueObservation?
     private var statusObservation: NSKeyValueObservation?
     nonisolated(unsafe) private var foreground: NSObjectProtocol?
@@ -288,13 +301,16 @@ final class CanvasPlayerView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        player.isMuted = true
-        player.allowsExternalPlayback = false
-        player.preventsDisplaySleepDuringVideoPlayback = false
-        player.audiovisualBackgroundPlaybackPolicy = .pauses
-        playerLayer.player = player
-        playerLayer.videoGravity = .resizeAspectFill
-        layer.addSublayer(playerLayer)
+        for (player, shown) in [(player, playerLayer), (other, otherLayer)] {
+            player.isMuted = true
+            player.allowsExternalPlayback = false
+            player.preventsDisplaySleepDuringVideoPlayback = false
+            player.audiovisualBackgroundPlaybackPolicy = .pauses
+            shown.player = player
+            shown.videoGravity = .resizeAspectFill
+            layer.addSublayer(shown)
+        }
+        otherLayer.opacity = 0
         clipsToBounds = true
         isUserInteractionEnabled = false
         backgroundColor = .clear
@@ -312,13 +328,15 @@ final class CanvasPlayerView: UIView {
         guard let clip, wantsPlaying else { return }
         if watchTask == nil { watch() }
         // Only a loop that really stopped: right after `load` the looper hasn't queued its items yet.
-        if looper == nil || looper?.status == .failed || player.currentItem?.status == .failed {
+        if (looper == nil && turnEnd == nil) || looper?.status == .failed || front.currentItem?.status == .failed {
             guard reloads < 3 else { return }
             reloads += 1
             diag("canvas", "loop stopped, rebuilding it")
             load(clip)
-        } else if player.rate == 0 {
-            player.play()
+        } else if front.rate == 0 {
+            // It stopped on its last picture: the next turn.
+            if let turnEnd, front.currentTime().seconds >= turnEnd - 0.05 { front.seek(to: .zero) }
+            front.play()
         }
     }
 
@@ -336,16 +354,19 @@ final class CanvasPlayerView: UIView {
         let t = letterbox.map { CanvasLetterbox.transform(box: $0, video: videoSize, view: size) } ?? .identity
         let target = CGRect(origin: .zero, size: size)
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        guard playerLayer.bounds != target || playerLayer.position != center || playerLayer.affineTransform() != t else { return }
+        let layers = [playerLayer, otherLayer]
+        guard layers.contains(where: { $0.bounds != target || $0.position != center || $0.affineTransform() != t }) else { return }
         CATransaction.begin()
         if animated {
             CATransaction.setAnimationDuration(0.3)
         } else {
             CATransaction.setDisableActions(true)
         }
-        playerLayer.bounds = target
-        playerLayer.position = center
-        playerLayer.setAffineTransform(t)
+        for layer in layers {
+            layer.bounds = target
+            layer.position = center
+            layer.setAffineTransform(t)
+        }
         CATransaction.commit()
     }
 
@@ -395,42 +416,148 @@ final class CanvasPlayerView: UIView {
     func load(_ clip: CanvasClip, fileLength: TimeInterval? = nil) {
         self.clip = clip
         looper?.disableLooping()
+        looper = nil
+        endTurns()
         player.removeAllItems()
         let item: AVPlayerItem
-        var range: CMTimeRange?
         switch clip {
         case .file(let url):
             item = AVPlayerItem(url: url)
             // A saved clip holds at least the Canvas length; its header may claim the whole video's length. A chosen
             // stretch is cut exactly (5 to 15 s) and its header says how long: looped whole once that is read.
-            range = CMTimeRange(start: .zero, duration: CMTime(seconds: (fileLength ?? YouTubeMusicProvider.canvasLength) - 0.1, preferredTimescale: 600))
+            let end = (fileLength ?? YouTubeMusicProvider.canvasLength) - 0.1
+            turnEnd = end
+            item.forwardPlaybackEndTime = CMTime(seconds: end, preferredTimescale: 600)
+            player.insert(item, after: nil)
+            followTurns(of: player, item, end)
             if fileLength == nil { readLength(item.asset, of: clip) }
             findLetterbox(item.asset, key: url.lastPathComponent, times: [0.5, 3.5, 6.5])
         case .stream(let url, let start, let length, let agent):
             let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: agent])
             item = AVPlayerItem(asset: asset)
-            range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), duration: CMTime(seconds: length, preferredTimescale: 600))
+            looper = AVPlayerLooper(player: player, templateItem: item, timeRange: CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600),
+                                                                                             duration: CMTime(seconds: length, preferredTimescale: 600)))
             findLetterbox(asset, key: url.path, times: [start + 0.5, start + length / 2])
         }
-        looper = range.map { AVPlayerLooper(player: player, templateItem: item, timeRange: $0) } ?? AVPlayerLooper(player: player, templateItem: item)
         // KVO may call from any thread.
         readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { @Sendable [weak self] layer, _ in
             guard layer.isReadyForDisplay else { return }
             Task { @MainActor in
-                self?.displayed = true
-                self?.onReady()
+                guard let self else { return }
+                self.displayed = true
+                self.prepareOther()
+                self.onReady()
             }
         }
         if wantsPlaying { watch() }
-        statusObservation = looper?.observe(\.status, options: [.new]) { @Sendable [weak self] looper, _ in
-            guard looper.status == .failed else { return }
-            let reason = looper.error?.localizedDescription ?? "unknown"
+        let failed: @Sendable (String?) -> Void = { [weak self] reason in
             Task { @MainActor in
-                diag("canvas", "loop failed: \(reason)")
+                diag("canvas", "loop failed: \(reason ?? "unknown")")
                 self?.resume()
             }
         }
+        if let looper {
+            statusObservation = looper.observe(\.status, options: [.new]) { @Sendable looper, _ in
+                if looper.status == .failed { failed(looper.error?.localizedDescription) }
+            }
+        } else {
+            statusObservation = item.observe(\.status, options: [.new]) { @Sendable item, _ in
+                if item.status == .failed { failed(item.error?.localizedDescription) }
+            }
+        }
         if wantsPlaying { player.play() }
+    }
+
+    // MARK: Turns of a saved clip
+
+    /// The next turn starts a moment before this one ends (or, if that moment was missed, at its end).
+    private func followTurns(of player: AVPlayer, _ item: AVPlayerItem, _ end: TimeInterval) {
+        player.actionAtItemEnd = .pause
+        let at = NSValue(time: CMTime(seconds: end - min(Self.turnFade, end / 4), preferredTimescale: 600))
+        let token = player.addBoundaryTimeObserver(forTimes: [at], queue: .main) { [weak self, weak player] in
+            MainActor.assumeIsolated {
+                if let self, let player { self.nextTurn(after: player) }
+            }
+        }
+        turnObservers.append((player, token))
+        endObservers.append(NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self, weak player] _ in
+            MainActor.assumeIsolated {
+                if let self, let player { self.nextTurn(after: player) }
+            }
+        })
+    }
+
+    /// The other player gets the clip once the first picture is on screen: songs skipped through need only one.
+    private func prepareOther() {
+        guard let turnEnd, case .file(let url)? = clip, other.currentItem == nil else { return }
+        let item = AVPlayerItem(url: url)
+        item.forwardPlaybackEndTime = CMTime(seconds: turnEnd, preferredTimescale: 600)
+        other.replaceCurrentItem(with: item)
+        followTurns(of: other, item, turnEnd)
+    }
+
+    private func nextTurn(after player: AVPlayer) {
+        // Its end comes too, after the other one has taken over.
+        guard player === front, wantsPlaying, let turnEnd else { return }
+        prepareOther()
+        let next = otherIsFront ? self.player : other
+        guard next.currentItem?.status == .readyToPlay else {
+            // Not there (or the phone has no second decoder free): this one starts again itself.
+            if player.currentTime().seconds >= turnEnd - 0.05 {
+                player.seek(to: .zero)
+                player.play()
+            }
+            return
+        }
+        let (rising, under) = otherIsFront ? (playerLayer, otherLayer) : (otherLayer, playerLayer)
+        otherIsFront.toggle()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        under.zPosition = 0
+        rising.zPosition = 1
+        rising.opacity = 1
+        CATransaction.commit()
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.duration = min(Self.turnFade, turnEnd / 4)
+        rising.add(fade, forKey: "turn")
+        next.play()
+        fadeTask?.cancel()
+        fadeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(fade.duration + 0.1))
+            guard let self, !Task.isCancelled else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            under.opacity = 0
+            CATransaction.commit()
+            // Back at its start, its first picture decoded for the next turn.
+            player.pause()
+            _ = await player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+    }
+
+    private func endTurns() {
+        fadeTask?.cancel()
+        fadeTask = nil
+        for (player, token) in turnObservers { player.removeTimeObserver(token) }
+        turnObservers = []
+        for observer in endObservers { NotificationCenter.default.removeObserver(observer) }
+        endObservers = []
+        turnEnd = nil
+        otherIsFront = false
+        player.pause()
+        // As the looper of a streamed clip needs it.
+        player.actionAtItemEnd = .advance
+        other.pause()
+        other.replaceCurrentItem(with: nil)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        playerLayer.removeAnimation(forKey: "turn")
+        otherLayer.removeAnimation(forKey: "turn")
+        (playerLayer.opacity, otherLayer.opacity) = (1, 0)
+        (playerLayer.zPosition, otherLayer.zPosition) = (0, 1)
+        CATransaction.commit()
     }
 
     /// Called on every SwiftUI update of the screen: acts only when the wish changes or the loop really stopped.
@@ -438,11 +565,12 @@ final class CanvasPlayerView: UIView {
         let changed = playing != wantsPlaying
         wantsPlaying = playing
         if playing {
-            if changed || player.rate == 0 { resume() }
+            if changed || front.rate == 0 { resume() }
         } else {
             watchTask?.cancel()
             watchTask = nil
-            if player.rate != 0 { player.pause() }
+            player.pause()
+            other.pause()
         }
     }
 
@@ -467,7 +595,7 @@ final class CanvasPlayerView: UIView {
                     last = -1
                     continue
                 }
-                let now = self.player.currentTime().seconds
+                let now = self.front.currentTime().seconds
                 if now.isFinite, abs(now - last) > 0.05 {
                     last = now
                     still = 0
@@ -513,6 +641,7 @@ final class CanvasPlayerView: UIView {
         statusObservation = nil
         looper?.disableLooping()
         looper = nil
+        endTurns()
         player.removeAllItems()
     }
 }

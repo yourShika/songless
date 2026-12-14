@@ -35,6 +35,11 @@ internal sealed class CanvasLayer
     private readonly PlayerViewModel _player = App.Services.PlayerViewModel;
     private MediaPlayer? _media;
     private MediaPlayerElement? _element;
+    /// <summary>A saved clip's next turn: it waits at its start, and before the one on screen ends it comes up over it, so
+    /// the loop has no cut and no hitch. (A streamed clip would be loaded twice for that: it repeats by itself.)</summary>
+    private (MediaPlayer Media, MediaPlayerElement Element)? _next;
+    private readonly DispatcherTimer _turn = new();
+    private static readonly TimeSpan TurnFade = TimeSpan.FromMilliseconds(600);
     private CancellationTokenSource? _lookup;
     private string? _trackId;
     private bool _visible;
@@ -84,6 +89,7 @@ internal sealed class CanvasLayer
         ElementCompositionPreview.GetElementVisual(host).Clip = ElementCompositionPreview.GetElementVisual(host).Compositor.CreateInsetClip();
         host.SizeChanged += (_, _) => Place();
         _watch.Tick += Watch_Tick;
+        _turn.Tick += (_, _) => Turn();
         _hold.Tick += (_, _) =>
         {
             _hold.Stop();
@@ -289,15 +295,9 @@ internal sealed class CanvasLayer
             CanvasClip.Stream s => new MediaPlaybackItem(MediaSource.CreateFromUri(s.Url), TimeSpan.FromSeconds(s.Start), TimeSpan.FromSeconds(s.Length)),
             _ => throw new InvalidOperationException(),
         };
-        var media = new MediaPlayer
-        {
-            IsMuted = true,
-            IsLoopingEnabled = true,
-            AutoPlay = false,
-            AudioCategory = MediaPlayerAudioCategory.Other,
-            Source = item,
-        };
-        media.CommandManager.IsEnabled = false; // Not the song: keep it out of the media keys and Windows' media flyout.
+        var media = Player(item);
+        media.IsLoopingEnabled = clip is not CanvasClip.File;
+        if (clip is CanvasClip.File) media.MediaEnded += TurnMissed;
         media.PlaybackSession.NaturalVideoSizeChanged += (session, _) =>
         {
             var size = ((double)session.NaturalVideoWidth, (double)session.NaturalVideoHeight);
@@ -334,16 +334,7 @@ internal sealed class CanvasLayer
         });
         _measuring = clip is CanvasClip.File;
         _media = media;
-        _element = new MediaPlayerElement
-        {
-            AreTransportControlsEnabled = false,
-            Stretch = Stretch.UniformToFill,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            IsHitTestVisible = false,
-        };
-        _element.SetMediaPlayer(media);
-        _host.Children.Add(_element);
+        _element = Screen(media);
         UpdatePlayback();
         // Burnt-in black bars: looked for in a few frames of the saved clip, then zoomed past. The picture waits for that
         // (not long), so the bars don't show first and jump away.
@@ -367,6 +358,96 @@ internal sealed class CanvasLayer
         }
     }
 
+    private static MediaPlayer Player(MediaPlaybackItem item)
+    {
+        var media = new MediaPlayer { IsMuted = true, AutoPlay = false, AudioCategory = MediaPlayerAudioCategory.Other, Source = item };
+        media.CommandManager.IsEnabled = false; // Not the song: keep it out of the media keys and Windows' media flyout.
+        return media;
+    }
+
+    private MediaPlayerElement Screen(MediaPlayer media)
+    {
+        var element = new MediaPlayerElement
+        {
+            AreTransportControlsEnabled = false,
+            Stretch = Stretch.UniformToFill,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsHitTestVisible = false,
+        };
+        element.SetMediaPlayer(media);
+        _host.Children.Add(element);
+        return element;
+    }
+
+    // MARK: Turns of a saved clip
+
+    /// <summary>The second player gets the clip once the first picture is on screen: songs skipped through need only one.</summary>
+    private void PrepareNext()
+    {
+        if (_next is not null || _clip is not CanvasClip.File file) return;
+        var media = Player(new MediaPlaybackItem(MediaSource.CreateFromUri(new Uri(file.Path))));
+        media.MediaEnded += TurnMissed;
+        var element = Screen(media);
+        element.Opacity = 0;
+        _next = (media, element);
+        Place();
+    }
+
+    /// <summary>Waits for the moment the clip on screen is about to end.</summary>
+    private void FollowTurn()
+    {
+        _turn.Stop();
+        if (_media is not { IsLoopingEnabled: false } media || !OnScreen || !_player.IsPlaying) return;
+        var length = media.PlaybackSession.NaturalDuration;
+        var left = length - Fade(length) - media.PlaybackSession.Position;
+        // Its length isn't known yet: looked at again in a moment.
+        _turn.Interval = length <= TimeSpan.Zero ? TimeSpan.FromSeconds(0.5) : left < TimeSpan.FromMilliseconds(10) ? TimeSpan.FromMilliseconds(10) : left;
+        _turn.Start();
+    }
+
+    private static TimeSpan Fade(TimeSpan length) => length / 4 < TurnFade ? length / 4 : TurnFade;
+
+    private void Turn()
+    {
+        _turn.Stop();
+        if (_media is not { } media || _element is not { } element) return;
+        var length = media.PlaybackSession.NaturalDuration;
+        if (!_shown || length <= TimeSpan.Zero || media.PlaybackSession.Position < length - Fade(length) - TimeSpan.FromMilliseconds(60))
+        {
+            FollowTurn();
+            return;
+        }
+        // Not there yet: the one on screen starts again itself when it ends.
+        if (_next is not { } next || next.Media.PlaybackSession.NaturalDuration <= TimeSpan.Zero) return;
+        (_media, _element, _next) = (next.Media, next.Element, (media, element));
+        Canvas.SetZIndex(element, 0);
+        Canvas.SetZIndex(next.Element, 1);
+        next.Media.Play();
+        var fade = new Storyboard();
+        Animate(fade, next.Element, 1, (int)Fade(length).TotalMilliseconds);
+        fade.Completed += (_, _) =>
+        {
+            // Stays up once the fade lets go of it.
+            next.Element.Opacity = 1;
+            fade.Stop();
+            if (_next is not { } old || !ReferenceEquals(old.Media, media)) return;
+            element.Opacity = 0;
+            media.Pause();
+            media.PlaybackSession.Position = TimeSpan.Zero;
+        };
+        fade.Begin();
+        FollowTurn();
+    }
+
+    /// <summary>It ended with nothing to take over: from its start again.</summary>
+    private void TurnMissed(MediaPlayer media, object args) => _host.DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!ReferenceEquals(media, _media)) return;
+        media.PlaybackSession.Position = TimeSpan.Zero;
+        UpdatePlayback();
+    });
+
     /// <summary>The clip is still looked through for black bars; its picture came meanwhile and waits.</summary>
     private bool _measuring, _waiting;
 
@@ -377,6 +458,7 @@ internal sealed class CanvasLayer
         if (_waiting) return;
         FadeIn();
         SetPhase(Phase.Showing);
+        PrepareNext();
     }
 
     /// <summary>Zooms the picture past its black bars and moves a chosen slice into view (on top of filling the view).</summary>
@@ -385,9 +467,15 @@ internal sealed class CanvasLayer
         if (_element is not { } element) return;
         double w = _host.ActualWidth, h = _host.ActualHeight;
         var placement = CanvasLetterbox.Place(_bars, _video.W, _video.H, w, h, _pan);
-        element.CenterPoint = new Vector3((float)w / 2, (float)h / 2, 0);
-        element.Scale = new Vector3((float)placement.Scale, (float)placement.Scale, 1);
-        element.Translation = new Vector3((float)placement.X, (float)placement.Y, 0);
+        Put(element);
+        if (_next is { } next) Put(next.Element);
+
+        void Put(MediaPlayerElement e)
+        {
+            e.CenterPoint = new Vector3((float)w / 2, (float)h / 2, 0);
+            e.Scale = new Vector3((float)placement.Scale, (float)placement.Scale, 1);
+            e.Translation = new Vector3((float)placement.X, (float)placement.Y, 0);
+        }
     }
 
     /// <summary>The clip runs while Now Playing shows and the song plays.</summary>
@@ -400,11 +488,13 @@ internal sealed class CanvasLayer
         if (_media is not { } media)
         {
             _watch.Stop();
+            _turn.Stop();
             return;
         }
         if (OnScreen && _player.IsPlaying)
         {
             media.Play();
+            FollowTurn();
             _still = 0;
             _lastPosition = null;
             _watch.Start();
@@ -412,7 +502,9 @@ internal sealed class CanvasLayer
         else
         {
             media.Pause();
+            _next?.Media.Pause();
             _watch.Stop();
+            _turn.Stop();
         }
     }
 
@@ -499,6 +591,13 @@ internal sealed class CanvasLayer
         _video = default;
         _measuring = _waiting = false;
         _watch.Stop();
+        _turn.Stop();
+        if (_next is { } next)
+        {
+            _next = null;
+            next.Media.Pause();
+            _ = LetGoAsync(next.Media, next.Element);
+        }
         var (media, element) = (_media, _element);
         (_media, _element) = (null, null);
         WindowSight.Moves(this, false);
