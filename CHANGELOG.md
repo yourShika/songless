@@ -7,6 +7,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.162.10** · 2026-12-14 · Fix: No blurred band stays across a list after the keyboard was open
+- **1.162.09** · 2026-12-14 · Fix: The song after a transition plays cleanly from the start, instead of choppy for a few seconds while its tempo returns to normal
 - **1.162.08** · 2026-12-13 · Fix: Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again
 - **1.162.07** · 2026-12-13 · Fix: Keep Screen On holds in spite of power saving, and while another device plays
 - **1.162.06** · 2026-12-13 · Fix: A Spotify song no longer starts over instead of making way for the next one when Repeat is on in Spotify
@@ -567,6 +569,10 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.28.00** · 2026-12-14 · New: Discord status: the song you play on your Discord profile, through the Discord app on the phone and without a sign-in
+- **1.27.00** · 2026-12-14 · New: Spotify songs can play through the Spotify app, with Spotify Premium
+- **1.26.00** · 2026-12-14 · New: Canvas, the short video behind Now Playing: found by itself, or your own choice of video and part
+- **1.25.04** · 2026-12-14 · Fix: No light square behind the play button of the mini player
 - **1.25.03** · 2026-12-13 · Fix: Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again
 - **1.25.02** · 2026-12-13 · Fix: The clock and the battery stay readable when the theme changes while Now Playing is open, and longer notes are shown whole.
 - **1.25.01** · 2026-12-13 · Fix: Dragging the progress bar near the screen's edge no longer counts as Back and closes Now Playing.

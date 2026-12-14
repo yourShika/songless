@@ -4694,5 +4694,53 @@
   "kind": "fix",
   "commit": "",
   "text": "Far fewer requests to YouTube, so it blocks the network less often: Canvas waits until a song stays on, lists and downloads ask slowly, and a restart asks nothing twice. After a block Songless waits longer before it asks again"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.09",
+  "date": "2026-12-14",
+  "kind": "fix",
+  "commit": "",
+  "text": "The song after a transition plays cleanly from the start, instead of choppy for a few seconds while its tempo returns to normal"
+ },
+ {
+  "app": "ios",
+  "version": "1.162.10",
+  "date": "2026-12-14",
+  "kind": "fix",
+  "commit": "",
+  "text": "No blurred band stays across a list after the keyboard was open"
+ },
+ {
+  "app": "android",
+  "version": "1.25.04",
+  "date": "2026-12-14",
+  "kind": "fix",
+  "commit": "",
+  "text": "No light square behind the play button of the mini player"
+ },
+ {
+  "app": "android",
+  "version": "1.26.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Canvas, the short video behind Now Playing: found by itself, or your own choice of video and part"
+ },
+ {
+  "app": "android",
+  "version": "1.27.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Spotify songs can play through the Spotify app, with Spotify Premium"
+ },
+ {
+  "app": "android",
+  "version": "1.28.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Discord status: the song you play on your Discord profile, through the Discord app on the phone and without a sign-in"
  }
 ]
