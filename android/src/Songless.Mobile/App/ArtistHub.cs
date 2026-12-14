@@ -17,11 +17,11 @@ public sealed partial class AppModel
         return await (Provider(artist.Provider) ?? throw ProviderException.NotFound()).ArtistAsync(artist.ProviderID);
     });
 
-    public Task<AlbumDetail> AlbumAsync(Album album) => CachedAsync("album:" + album.Id, async () =>
+    public Task<AlbumDetail> AlbumAsync(Album album, bool fresh = false) => CachedAsync("album:" + album.Id, async () =>
     {
         await ReadyAsync();
-        return await (Provider(album.Provider) ?? throw ProviderException.NotFound()).KeptAlbumAsync(album.ProviderID);
-    });
+        return await (Provider(album.Provider) ?? throw ProviderException.NotFound()).KeptAlbumAsync(album.ProviderID, fresh);
+    }, force: fresh);
 
     /// <summary>The same album on another service: the same name, an artist of the same name and the same number of songs
     /// (AlbumLinks.swift). A failed search isn't remembered.</summary>

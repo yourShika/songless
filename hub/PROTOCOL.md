@@ -758,7 +758,7 @@ apps' own model types (`Lyrics`, `Playlist`, `Album`, `Track`), the same on ever
   account's own), an album at most 7 days. The age goes along, so nothing gets younger by travelling.
 - A playlist is given only whole, and only for the account signed in on both devices' side of the key. Liked songs, mixes a
   service makes anew, and playlists with songs that can't be listed aren't kept at all.
-- Pulling a page down to refresh asks the service.
+- Refreshing a page asks the service (iPhone: pull down; Windows: Refresh; Android: More › Refresh).
 - A device that doesn't begin to answer within 1.5 s isn't waited for, and isn't asked again for two minutes.
 - Nothing is asked for or given in a Private Session.
 

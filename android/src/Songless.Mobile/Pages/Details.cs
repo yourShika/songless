@@ -83,7 +83,15 @@ public abstract class CoverPage : Page
         return new Press { Child = words, Shrink = 1, OnTap = () => words.MaxLines = words.MaxLines == 3 ? 0 : 3 }.Pad(Ui.Gutter, 0, Ui.Gutter, 16);
     }
 
-    protected Control More(Func<MediaItem> item) => Glassy.Item("ellipsis", from => Menus.Show(from, item()), L.T("More"));
+    protected Control More(Func<MediaItem> item) =>
+        Glassy.Item("ellipsis", from => Menus.Show(from, item(), more: new(L.T("Refresh"), "arrow.clockwise", () => { IsRefreshing = true; Reload(); })), L.T("More"));
+
+    /// <summary>The listener wants the page as the service has it now, not as it was kept.</summary>
+    protected bool IsRefreshing { get; private set; }
+
+    /// <summary>The page's content: kept a moment ago, or asked for. Refreshing is over once it is there.</summary>
+    protected Control Loading<T>(string key, Func<bool, Task<T>> load, Func<T, Control> show) where T : class =>
+        Parts.Loading(() => load(IsRefreshing), show, IsRefreshing ? null : Model.Cached<T>(key), _ => IsRefreshing = false);
 }
 
 public sealed class AlbumPage(Album album) : CoverPage
@@ -101,13 +109,14 @@ public sealed class AlbumPage(Album album) : CoverPage
 
     protected override void Build()
     {
-        Body.Children.Add(Parts.Loading(() => Model.AlbumAsync(album), Content, Model.Cached<AlbumDetail>("album:" + album.Id)));
+        Body.Children.Add(Loading<AlbumDetail>("album:" + album.Id, fresh => Model.AlbumAsync(album, fresh), Content));
     }
 
     private Control Content(AlbumDetail detail)
     {
         _album = detail.Album;
         TitleChanged();
+        _opened.Clear();
         _opened[album.Provider] = _detail = detail;
         var host = new Panel();
         _put = () => { host.Children.Clear(); host.Children.Add(Write(_detail)); };
@@ -197,11 +206,11 @@ public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
 
     private string Key => "playlist:" + playlist.Id;
 
-    protected override void Build() => Body.Children.Add(Parts.Loading(() => Model.CachedAsync(Key, async () =>
+    protected override void Build() => Body.Children.Add(Loading<PlaylistDetail>(Key, fresh => Model.CachedAsync(Key, async () =>
     {
         await Model.ReadyAsync();
-        return await (Model.Provider(playlist.Provider) ?? throw ProviderException.NotFound()).KeptPlaylistAsync(playlist.ProviderID);
-    }), Content, Model.Cached<PlaylistDetail>(Key)));
+        return await (Model.Provider(playlist.Provider) ?? throw ProviderException.NotFound()).KeptPlaylistAsync(playlist.ProviderID, fresh);
+    }, force: fresh), Content));
 
     private Control Content(PlaylistDetail detail)
     {
