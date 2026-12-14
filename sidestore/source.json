@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.166.01",
+          "buildVersion": "176",
+          "date": "2026-12-14",
+          "localizedDescription": "Your devices help each other out, and Canvas starts over smoothly.\n\n• At home, with a hub, songs you played or downloaded, lyrics, Canvas, playlists and albums now come from another of your devices when it has them. The services are only asked when none does. Only encrypted, and nothing from a Private Session\n• What you heard last on another device is ready here, paused at the same place, also when nothing plays\n• A saved Canvas starts over with a soft blend instead of a cut\n\nUpdate all your devices: only those with this update share with each other (Windows 1.158.01, Android 1.32.01).",
+          "songlessNotes": {
+            "de": "Deine Geräte helfen sich aus, und der Canvas beginnt weich von vorn.\n\n• Zu Hause, mit einem Hub, kommen gehörte und heruntergeladene Songs, Songtexte, Canvas, Playlists und Alben von einem anderen deiner Geräte, wenn es sie hat. Die Dienste werden nur gefragt, wenn keines sie hat. Nur verschlüsselt, und nichts aus einer privaten Sitzung\n• Was du zuletzt auf einem anderen Gerät gehört hast, liegt hier bereit, pausiert an derselben Stelle, auch wenn gerade nichts läuft\n• Ein gespeicherter Canvas beginnt mit einer weichen Überblendung von vorn statt mit einem Schnitt\n\nAktualisiere alle deine Geräte: Nur die mit diesem Update tauschen sich aus (Windows 1.158.01, Android 1.32.01).",
+            "pl": "Twoje urządzenia pomagają sobie nawzajem, a Canvas płynnie zaczyna się od nowa.\n\n• W domu, z hubem, odtworzone i pobrane utwory, teksty, Canvas, playlisty i albumy pochodzą z innego twojego urządzenia, jeśli je ma. Serwisy są pytane tylko wtedy, gdy nie ma ich żadne. Tylko w postaci zaszyfrowanej i nic z sesji prywatnej\n• Ostatnio odtwarzana muzyka z innego urządzenia czeka tutaj, wstrzymana w tym samym miejscu, także gdy nic nie gra\n• Zapisany Canvas zaczyna się od nowa z łagodnym przenikaniem zamiast cięcia\n\nZaktualizuj wszystkie urządzenia: wymieniają się tylko te z tą aktualizacją (Windows 1.158.01, Android 1.32.01)."
+          },
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.166.01/Songless-1.166.01.ipa",
+          "size": 11939243,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.164.00",
           "buildVersion": "173",
           "date": "2026-12-14",
