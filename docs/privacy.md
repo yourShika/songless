@@ -10,6 +10,7 @@ There is no Songless account, no Songless server, no telemetry and no ads. This 
 | Sign-ins (YouTube Music, Spotify, SoundCloud, the hub's device token) | Keychain | `%LOCALAPPDATA%\Songless\secrets`, sealed with DPAPI for your Windows user | the app's own storage, sealed with a key from the Android Keystore |
 | The lyrics of the last 1000 songs heard (Keep Lyrics on This iPhone, This PC or This Phone turns it off), the tracklists of long sets | the app's own storage | `%LOCALAPPDATA%\Songless\lyrics`, `tracklists.json` | the app's own storage |
 | The guest number YouTube gave the app, and the addresses of songs it looked up in the last hours, so that it asks YouTube less | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
+| The audio of YouTube Music songs you played, up to 1 GB, so that it asks YouTube less (Settings › Playback › Keep Played Songs turns it off; none from a Private Session) | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
 | The diagnostics log | the app's cache | `%LOCALAPPDATA%\Songless\logs` | the app's cache |
 
 Settings › Backup writes playlists, history, plays and settings into one JSON file where you choose to save it. Sign-ins are never in it ([backup.md](backup.md)). A Private Session keeps what you play out of History, Stats and Discord.
