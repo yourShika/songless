@@ -4806,5 +4806,77 @@
   "kind": "fix",
   "commit": "",
   "text": "SoundCloud stand-ins leave out copies only SoundCloud's own apps can play"
+ },
+ {
+  "app": "ios",
+  "version": "1.165.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Continue on Every Device: what was heard last on another device is ready here, paused, also while nothing plays"
+ },
+ {
+  "app": "ios",
+  "version": "1.166.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Devices give each other what they have saved (played songs, lyrics, Canvas, playlists, albums), so the services are asked less"
+ },
+ {
+  "app": "ios",
+  "version": "1.166.01",
+  "date": "2026-12-14",
+  "kind": "fix",
+  "commit": "",
+  "text": "Canvas starts over with a soft blend, without a cut or a hitch"
+ },
+ {
+  "app": "windows",
+  "version": "1.157.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Continue on Every Device: what was heard last on another device is ready here, paused, also while nothing plays"
+ },
+ {
+  "app": "windows",
+  "version": "1.158.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Devices give each other what they have saved (played songs, lyrics, Canvas, playlists, albums), so the services are asked less"
+ },
+ {
+  "app": "windows",
+  "version": "1.158.01",
+  "date": "2026-12-14",
+  "kind": "fix",
+  "commit": "",
+  "text": "Canvas starts over with a soft blend, without a cut or a hitch"
+ },
+ {
+  "app": "android",
+  "version": "1.31.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Continue on Every Device: what was heard last on another device is ready here, paused, also while nothing plays"
+ },
+ {
+  "app": "android",
+  "version": "1.32.00",
+  "date": "2026-12-14",
+  "kind": "feature",
+  "commit": "",
+  "text": "Devices give each other what they have saved (played songs, lyrics, Canvas, playlists, albums), so the services are asked less"
+ },
+ {
+  "app": "android",
+  "version": "1.32.01",
+  "date": "2026-12-14",
+  "kind": "fix",
+  "commit": "",
+  "text": "Canvas starts over with a soft blend, without a cut or a hitch"
  }
 ]

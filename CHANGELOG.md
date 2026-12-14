@@ -7,6 +7,9 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.166.01** · 2026-12-14 · Fix: Canvas starts over with a soft blend, without a cut or a hitch
+- **1.166.00** · 2026-12-14 · New: Devices give each other what they have saved (played songs, lyrics, Canvas, playlists, albums), so the services are asked less
+- **1.165.00** · 2026-12-14 · New: Continue on Every Device: what was heard last on another device is ready here, paused, also while nothing plays
 - **1.164.00** · 2026-12-14 · New: Keep Played Songs: a YouTube Music song played again comes from the device, so YouTube is asked less
 - **1.163.00** · 2026-12-14 · New: Flow listens to bass, notes and bars of both songs and picks one of eleven ways into the next one, on the beat
 - **1.162.10** · 2026-12-14 · Fix: No blurred band stays across a list after the keyboard was open
@@ -302,6 +305,9 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.158.01** · 2026-12-14 · Fix: Canvas starts over with a soft blend, without a cut or a hitch
+- **1.158.00** · 2026-12-14 · New: Devices give each other what they have saved (played songs, lyrics, Canvas, playlists, albums), so the services are asked less
+- **1.157.00** · 2026-12-14 · New: Continue on Every Device: what was heard last on another device is ready here, paused, also while nothing plays
 - **1.156.01** · 2026-12-14 · Fix: SoundCloud stand-ins leave out copies only SoundCloud's own apps can play
 - **1.156.00** · 2026-12-14 · New: Keep Played Songs: a YouTube Music song played again comes from the device, so YouTube is asked less
 - **1.155.00** · 2026-12-14 · New: Flow listens to bass, notes and bars of both songs and picks one of eleven ways into the next one, on the beat
@@ -574,6 +580,9 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.32.01** · 2026-12-14 · Fix: Canvas starts over with a soft blend, without a cut or a hitch
+- **1.32.00** · 2026-12-14 · New: Devices give each other what they have saved (played songs, lyrics, Canvas, playlists, albums), so the services are asked less
+- **1.31.00** · 2026-12-14 · New: Continue on Every Device: what was heard last on another device is ready here, paused, also while nothing plays
 - **1.30.01** · 2026-12-14 · Fix: SoundCloud stand-ins leave out copies only SoundCloud's own apps can play
 - **1.30.00** · 2026-12-14 · New: Keep Played Songs: a YouTube Music song played again comes from the device, so YouTube is asked less
 - **1.29.00** · 2026-12-14 · New: Flow listens to bass, notes and bars of both songs and picks one of eleven ways into the next one, on the beat
