@@ -9,6 +9,8 @@ public interface IMixingEngine : IConfigurableAudioEngine, ISongAdjustingEngine,
     CrossfadeStyle Style { get; set; }
     /// <summary>Measures songs for Flow and for Skip Silence.</summary>
     FlowAnalyzer? Beats { get; set; }
+    /// <summary>The song's sung lines when its lyrics were loaded already.</summary>
+    Func<Track, IReadOnlyList<SungLine>?>? Sung { get; set; }
     SilenceMeter? Silence { get; set; }
     /// <summary>The transition from one song into the next (null: none, the crossfade setting as ever).</summary>
     Func<string, string?, TransitionChoice?>? Transition { get; set; }

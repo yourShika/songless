@@ -1324,6 +1324,10 @@
     <value>Eine Playlist aus deiner Mediathek nach Namen abspielen (service: spotify, youtube oder soundcloud)</value>
     <comment>Play a playlist from your library by name (service: spotify, youtube or soundcloud)</comment>
   </data>
+  <data name="T_20E9A58D" xml:space="preserve">
+    <value>Ein kurzer Mix auf gleichem Beat, dann hat der nächste Song den Bass.</value>
+    <comment>A short mix on one beat, then the next song has the bass.</comment>
+  </data>
   <data name="T_21048C7A" xml:space="preserve">
     <value>{0} ausgewählt</value>
     <comment>{0} selected</comment>
@@ -1351,6 +1355,10 @@
   <data name="T_21B0ED70" xml:space="preserve">
     <value>Gerade nicht erreichbar. Öffne {0} dort, um wieder darauf abzuspielen.</value>
     <comment>Not reachable right now. Open {0} on it to play there again.</comment>
+  </data>
+  <data name="T_21CB5703" xml:space="preserve">
+    <value>Dieser Song spielt zu Ende, und der nächste kommt unter seinem leisen Schluss hoch.</value>
+    <comment>This song plays out, and the next one comes up under its quiet ending.</comment>
   </data>
   <data name="T_22074FD7" xml:space="preserve">
     <value>Eine andere Kopie von {0} auf diesem PC startet mit Windows. Schalte das hier ein, damit stattdessen diese startet.</value>
@@ -1659,6 +1667,10 @@
   <data name="T_2931DA38" xml:space="preserve">
     <value>Lädt jeden Song, den du likest, und die, die du schon gelikt hast, aus allen angemeldeten Diensten, ein paar auf einmal. Spotify-Songs werden von YouTube Music geladen, da sich Spotifys eigener Ton nicht speichern lässt.</value>
     <comment>Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.</comment>
+  </data>
+  <data name="T_29348D1E" xml:space="preserve">
+    <value>Der nächste Song baut sich darunter auf, und sein Drop übernimmt.</value>
+    <comment>The next song builds up underneath, and its drop takes over.</comment>
   </data>
   <data name="T_29411D11" xml:space="preserve">
     <value>Wenn der Song wechselt, während {0} minimiert oder im Infobereich ist, zeig ihn in einer Benachrichtigung.</value>
@@ -2444,6 +2456,10 @@
     <value>Du folgst {0}</value>
     <comment>Following {0}</comment>
   </data>
+  <data name="T_3C099A2B" xml:space="preserve">
+    <value>Dieser Song wird immer dünner, dann setzt der nächste mit voller Kraft auf seinem ersten Beat ein.</value>
+    <comment>This song thins out, then the next one comes in at full strength on its first beat.</comment>
+  </data>
   <data name="T_3C123D26" xml:space="preserve">
     <value>Frühere Fassung von „{0}“ wiederhergestellt</value>
     <comment>Restored an earlier version of “{0}”</comment>
@@ -2711,10 +2727,6 @@
   <data name="T_429D57D2" xml:space="preserve">
     <value>Stimmen: {0}</value>
     <comment>Votes: {0}</comment>
-  </data>
-  <data name="T_42C7278F" xml:space="preserve">
-    <value>Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst eine Filterfahrt, und wie viele Beats der Übergang dauert.</value>
-    <comment>Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes.</comment>
   </data>
   <data name="T_42D52B26" xml:space="preserve">
     <value>{0} (aktiv)</value>
@@ -3903,6 +3915,10 @@
   <data name="T_6240ED74" xml:space="preserve">
     <value>{0, plural, one {Tag am Stück} other {Tage am Stück}}</value>
     <comment>[label] {0} Days in a Row</comment>
+  </data>
+  <data name="T_626437D0" xml:space="preserve">
+    <value>Dieser Song wird immer dumpfer, dann setzt der nächste mit voller Kraft auf seinem ersten Beat ein.</value>
+    <comment>This song grows muffled, then the next one comes in at full strength on its first beat.</comment>
   </data>
   <data name="T_62933876" xml:space="preserve">
     <value>Statistik gelöscht</value>
@@ -5796,6 +5812,10 @@
     <value>SoundCloud hat keinen Stream, den dieses iPhone abspielen kann.</value>
     <comment>SoundCloud has no stream this iPhone can play.</comment>
   </data>
+  <data name="T_94EE0309" xml:space="preserve">
+    <value>Dieser Song versinkt unter dem nächsten, auf gleichem Beat.</value>
+    <comment>This song sinks away under the next one, on one beat.</comment>
+  </data>
   <data name="T_95206E05" xml:space="preserve">
     <value>Neu für dich</value>
     <comment>New to you</comment>
@@ -6588,6 +6608,10 @@
     <value>Backup gesichert.</value>
     <comment>Backup saved.</comment>
   </data>
+  <data name="T_A928A2D1" xml:space="preserve">
+    <value>Dieser Song versinkt, während der leise Anfang des nächsten hochkommt.</value>
+    <comment>This song sinks away while the quiet start of the next one comes up.</comment>
+  </data>
   <data name="T_A928A363" xml:space="preserve">
     <value>Deine anderen Geräte bleiben gekoppelt. Um den Hub hier wieder zu nutzen, kopple mit einem neuen Code.</value>
     <comment>Your other devices stay paired. To use the hub here again, pair with a new code.</comment>
@@ -7004,6 +7028,10 @@
     <value>Alle erneut versuchen</value>
     <comment>Try All Again</comment>
   </data>
+  <data name="T_B28C8497" xml:space="preserve">
+    <value>Höhen, Mitten und Bass gehen nacheinander an den nächsten Song.</value>
+    <comment>Highs, middle and bass pass to the next song one after another.</comment>
+  </data>
   <data name="T_B297E9D1" xml:space="preserve">
     <value>Niederländisch</value>
     <comment>Dutch</comment>
@@ -7307,6 +7335,10 @@
   <data name="T_BA781BE1" xml:space="preserve">
     <value>Autoplay konnte keine ähnlichen Songs laden.</value>
     <comment>Autoplay couldn't load similar songs.</comment>
+  </data>
+  <data name="T_BA9F4E4C" xml:space="preserve">
+    <value>Hört sich beide Songs an und wählt, was zu ihnen passt: wie sie sich treffen, auf welchem Takt und für wie viele Beats.</value>
+    <comment>Listens to both songs and picks what suits them: how they meet, on which bar, and for how many beats.</comment>
   </data>
   <data name="T_BAA5A82B" xml:space="preserve">
     <value>Konnte {0} nicht laden</value>
@@ -9060,6 +9092,10 @@
     <value>Voreinstellungen</value>
     <comment>Presets</comment>
   </data>
+  <data name="T_E8519C3E" xml:space="preserve">
+    <value>Ausklingen</value>
+    <comment>Trail Off</comment>
+  </data>
   <data name="T_E86BAD09" xml:space="preserve">
     <value>Dort entfernte Songs …</value>
     <comment>Songs No Longer There…</comment>
@@ -9200,6 +9236,10 @@
     <value>Legt fest, dass diese Zeile gerade gesungen wird</value>
     <comment>Sets this line as the one sung right now</comment>
   </data>
+  <data name="T_EB8DCBC4" xml:space="preserve">
+    <value>Dieser Song stoppt auf dem ersten Beat des nächsten, und sein letzter Klang hallt nach.</value>
+    <comment>This song stops on the next one's first beat, and its last sound trails off.</comment>
+  </data>
   <data name="T_EBA73F68" xml:space="preserve">
     <value>Streamformat</value>
     <comment>Stream Format</comment>
@@ -9235,6 +9275,10 @@
   <data name="T_EC66E998" xml:space="preserve">
     <value>Spotifys Datenschutz-Seite öffnen</value>
     <comment>Open Spotify's Privacy Page</comment>
+  </data>
+  <data name="T_EC6C5AAD" xml:space="preserve">
+    <value>Hier: {0}</value>
+    <comment>Here: {0}</comment>
   </data>
   <data name="T_EC8DD652" xml:space="preserve">
     <value>Zuletzt gesehen {0}</value>

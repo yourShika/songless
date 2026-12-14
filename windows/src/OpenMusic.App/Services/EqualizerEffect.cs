@@ -230,6 +230,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
 
     private EqualizerProcessor? _eq;
     private FlowProcessor? _flow;
+    private FlowDelay? _delay;
     /// <summary>Karaoke's Reduce Vocals, before the equalizer (as on the iPhone): the engine's players only, stereo only.</summary>
     private VocalReductionProcessor? _vocals;
     /// <summary>"Pitch follows the tempo" (<see cref="PitchHost"/>), before everything else.</summary>
@@ -283,6 +284,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         };
         _eq = _format == SampleFormat.None ? null : new EqualizerProcessor(properties.SampleRate, (int)properties.ChannelCount);
         _flow = _format == SampleFormat.None ? null : new FlowProcessor(properties.SampleRate, (int)properties.ChannelCount);
+        _delay = _format == SampleFormat.None ? null : new FlowDelay(properties.SampleRate, (int)properties.ChannelCount);
         _vocals = _format == SampleFormat.None || properties.ChannelCount != 2 ? null : new VocalReductionProcessor(properties.SampleRate, 2);
         _pitch = null;
         _sampleRate = properties.SampleRate;
@@ -302,12 +304,25 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         FlowFX? fx = control is { IsActive: true } ? control.Current : null;
         if (fx is null && _flowBusy) fx = FlowFX.Neutral;
         _flowBusy = control is { IsActive: true };
+        // A transition mixes by the place in the song: this block is heard more than a second from now.
+        var at = context.InputFrame.RelativeTime?.TotalSeconds;
+        if (at is { } from) control?.Reached(from + (context.InputFrame.Duration?.TotalSeconds ?? 0));
+        var mix = at is null ? null : control?.Mix;
+        if (_mixed && mix is null)
+        {
+            _flow?.FullVolume();
+            fx ??= FlowFX.Neutral;
+        }
+        _mixed = mix is not null;
         var amount = VocalReduction.Amount;
         var vocals = _slot is 0 or 1 && _vocals is { } v && v.WouldProcess(amount) ? v : null;
         var factor = PitchHost.Factor(_slot);
         if (factor != 1) _pitch ??= new PitchProcessor(_sampleRate, eq.Channels);
         var pitch = _pitch is { } p && p.WouldProcess(factor) ? p : null;
-        if (meter is null && !eq.WouldProcess(bits) && fx is null && vocals is null && pitch is null) return;
+        var delayed = control is { Delay: > 0 };
+        if (_delayed && !delayed) _delay?.Reset();
+        _delayed = delayed;
+        if (meter is null && !eq.WouldProcess(bits) && fx is null && vocals is null && pitch is null && !delayed && mix is null) return;
         using var buffer = context.InputFrame.LockBuffer(AudioBufferAccessMode.ReadWrite);
         using var reference = buffer.CreateReference();
         var data = EqualizerHost.Bytes(reference, out var capacity);
@@ -318,15 +333,17 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
             {
                 var samples = new Span<float>(data, bytes / 4);
                 meter?.Add(samples, input: true);
+                if (delayed) _delay?.Process(samples, control!);
                 pitch?.Process(samples, factor);
                 vocals?.Process(samples, amount);
                 eq.Process(samples, bits);
-                if (fx is { } flowFx) _flow?.Process(samples, flowFx);
+                if (mix is not null) _flow?.Process(samples, at!.Value - control!.Delay, mix);
+                else if (fx is { } flowFx) _flow?.Process(samples, flowFx);
                 meter?.Add(samples, input: false);
                 break;
             }
             default:
-                RunInteger(eq, bits, fx, vocals, amount, meter, data, bytes, pitch, factor);
+                RunInteger(eq, bits, fx, vocals, amount, meter, data, bytes, pitch, factor, delayed, mix, at ?? 0);
                 break;
         }
         meter?.Report(bits, fx);
@@ -334,10 +351,11 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
 
     /// <summary>Flow's effects ran on the last block (so a neutral block after them still resets the filters).</summary>
     private bool _flowBusy;
+    private bool _delayed, _mixed;
 
     /// <summary>Integer PCM: through float and back, clipped to the format's range.</summary>
     private unsafe void RunInteger(EqualizerProcessor eq, ulong bits, FlowFX? fx, VocalReductionProcessor? vocals, float amount, Meter? meter, byte* data, int bytes,
-        PitchProcessor? pitch, double factor)
+        PitchProcessor? pitch, double factor, bool delayed, Func<double, FlowFX>? mix, double at)
     {
         var format = _format;
         var count = bytes / (format == SampleFormat.Int16 ? 2 : format == SampleFormat.Int24 ? 3 : 4);
@@ -351,10 +369,16 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
                 _ => (float)(((int*)data)[i] / 2147483648.0),
             };
         meter?.Add(samples, input: true);
-        var changed = pitch?.Process(samples, factor) ?? false;
+        var changed = delayed && _delay is { } delay && delay.Process(samples, _flowControl!);
+        changed |= pitch?.Process(samples, factor) ?? false;
         changed |= vocals?.Process(samples, amount) ?? false;
         changed |= eq.Process(samples, bits);
-        if (fx is { } flowFx && _flow is { } flow) changed |= flow.Process(samples, flowFx);
+        if (mix is not null && _flow is { } mixer)
+        {
+            mixer.Process(samples, at - _flowControl!.Delay, mix);
+            changed = true;
+        }
+        else if (fx is { } flowFx && _flow is { } flow) changed |= flow.Process(samples, flowFx);
         meter?.Add(samples, input: false);
         if (!changed) return;
         for (var i = 0; i < count; i++)
@@ -382,6 +406,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
     {
         _eq = null;
         _flow = null;
+        _delay = null;
         _vocals = null;
         _pitch = null;
         _meter = null;
@@ -392,6 +417,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
     {
         _eq?.Reset();
         _flow?.Reset();
+        _delay?.Reset();
         _vocals?.Reset();
         _pitch?.Reset();
     }

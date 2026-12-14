@@ -126,7 +126,28 @@ public sealed record FlowInfo
 }
 
 /// <summary>From when to when (s, in the song) a line is sung.</summary>
-public readonly record struct SungLine(double Start, double End);
+public readonly record struct SungLine(double Start, double End)
+{
+    /// <summary>The lines of synced lyrics, moved by the listener's offset. How long a line is sung isn't known: until the
+    /// next one, at most as long as its text takes. Null without times.</summary>
+    public static IReadOnlyList<SungLine>? Of(Lyrics? lyrics, int offsetMs = 0)
+    {
+        if (lyrics is not { IsSynced: true }) return null;
+        var timed = lyrics.Lines.Where(l => l.Time is not null).OrderBy(l => l.Time).ToList();
+        var lines = new List<SungLine>(timed.Count);
+        for (var i = 0; i < timed.Count; i++)
+        {
+            var letters = timed[i].Text.Count(char.IsLetter);
+            // An empty line or a note sign: nobody sings.
+            if (letters == 0) continue;
+            var start = timed[i].Time!.Value + offsetMs / 1000.0;
+            var end = start + Math.Clamp(0.6 + letters * 0.09, 1, 8);
+            if (i + 1 < timed.Count) end = Math.Min(end, timed[i + 1].Time!.Value + offsetMs / 1000.0);
+            if (end > start) lines.Add(new SungLine(start, end));
+        }
+        return lines;
+    }
+}
 
 /// <summary>Effect settings for one song at one moment of a transition (all neutral = the sound untouched).</summary>
 public record struct FlowFX
@@ -190,6 +211,27 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
         if (LeadBeats == 0 || t >= 0 || t <= -LeadBeats * Beat) return FlowFX.Neutral;
         return Parts.Layers(t / Math.Max(0.01, Beat), Math.Max(1, Beats), Beat, LeadBeats).Fx.A with { Gain = 1 };
     }
+
+    /// <summary>What the transition does to A at <paramref name="seconds"/> of A, from start to end: untouched before it,
+    /// silent after it.</summary>
+    public FlowFX AtA(double seconds)
+    {
+        var t = seconds - OutStart;
+        return t < 0 ? Before(t) : t >= Length ? new FlowFX { Gain = 0 } : Fx(t).A;
+    }
+
+    /// <summary>What it does to B at <paramref name="seconds"/> of B: silent until it comes in, untouched once the
+    /// transition is over. <paramref name="rateA"/>: A's own tempo.</summary>
+    public FlowFX AtB(double seconds, double rateA = 1)
+    {
+        var t = (seconds - InStart) / Rate * rateA;
+        return t < 0 ? new FlowFX { Gain = 0 } : t >= Length ? FlowFX.Neutral : Fx(t).B;
+    }
+
+    /// <summary>The plan as it can still be played from <paramref name="now"/> (A's time): a filter that should have begun
+    /// already begins now, with the beats that are left, instead of halfway closed.</summary>
+    public FlowPlan LeadingFrom(double now) =>
+        LeadBeats == 0 || now <= LeadStart ? this : this with { LeadBeats = Math.Max(0, (int)Math.Floor((OutStart - now) / Math.Max(0.01, Beat))) };
 
     /// <summary>Each part of the transition <paramref name="t"/> seconds after <see cref="OutStart"/>.</summary>
     public FlowLayers Layers(double t)

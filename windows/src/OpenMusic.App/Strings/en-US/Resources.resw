@@ -1004,6 +1004,10 @@
     <value>Play a playlist from your library by name (service: spotify, youtube or soundcloud)</value>
     <comment>Play a playlist from your library by name (service: spotify, youtube or soundcloud)</comment>
   </data>
+  <data name="T_20E9A58D" xml:space="preserve">
+    <value>A short mix on one beat, then the next song has the bass.</value>
+    <comment>A short mix on one beat, then the next song has the bass.</comment>
+  </data>
   <data name="T_21048C7A" xml:space="preserve">
     <value>{0} selected</value>
     <comment>{0} selected</comment>
@@ -1027,6 +1031,10 @@
   <data name="T_21AE77D7" xml:space="preserve">
     <value>{0} of {1} in the Set</value>
     <comment>{0} of {1} in the Set</comment>
+  </data>
+  <data name="T_21CB5703" xml:space="preserve">
+    <value>This song plays out, and the next one comes up under its quiet ending.</value>
+    <comment>This song plays out, and the next one comes up under its quiet ending.</comment>
   </data>
   <data name="T_221792AA" xml:space="preserve">
     <value>From {0}: {1, plural, one {{1} playlist} other {{1} playlists}}, {2, plural, one {{2} song} other {{2} songs}} of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.</value>
@@ -1235,6 +1243,10 @@
   <data name="T_292A2074" xml:space="preserve">
     <value>Live Versions</value>
     <comment>Live Versions</comment>
+  </data>
+  <data name="T_29348D1E" xml:space="preserve">
+    <value>The next song builds up underneath, and its drop takes over.</value>
+    <comment>The next song builds up underneath, and its drop takes over.</comment>
   </data>
   <data name="T_295C8630" xml:space="preserve">
     <value>Saving a category</value>
@@ -1772,6 +1784,10 @@
     <value>Following {0}</value>
     <comment>Following {0}</comment>
   </data>
+  <data name="T_3C099A2B" xml:space="preserve">
+    <value>This song thins out, then the next one comes in at full strength on its first beat.</value>
+    <comment>This song thins out, then the next one comes in at full strength on its first beat.</comment>
+  </data>
   <data name="T_3C123D26" xml:space="preserve">
     <value>Restored an earlier version of “{0}”</value>
     <comment>Restored an earlier version of “{0}”</comment>
@@ -1975,10 +1991,6 @@
   <data name="T_429D57D2" xml:space="preserve">
     <value>Votes: {0}</value>
     <comment>Votes: {0}</comment>
-  </data>
-  <data name="T_42C7278F" xml:space="preserve">
-    <value>Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes.</value>
-    <comment>Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes.</comment>
   </data>
   <data name="T_42D52B26" xml:space="preserve">
     <value>{0} (active)</value>
@@ -2779,6 +2791,10 @@
   <data name="T_6240ED74" xml:space="preserve">
     <value>{0, plural, one {Day in a Row} other {Days in a Row}}</value>
     <comment>[label] {0} Days in a Row</comment>
+  </data>
+  <data name="T_626437D0" xml:space="preserve">
+    <value>This song grows muffled, then the next one comes in at full strength on its first beat.</value>
+    <comment>This song grows muffled, then the next one comes in at full strength on its first beat.</comment>
   </data>
   <data name="T_62A0AB3B" xml:space="preserve">
     <value>Spotify songs play only in the Spotify app, so their previews play the same song from YouTube Music.</value>
@@ -4168,6 +4184,10 @@
     <value>SoundCloud has no stream this iPhone can play.</value>
     <comment>SoundCloud has no stream this iPhone can play.</comment>
   </data>
+  <data name="T_94EE0309" xml:space="preserve">
+    <value>This song sinks away under the next one, on one beat.</value>
+    <comment>This song sinks away under the next one, on one beat.</comment>
+  </data>
   <data name="T_95206E05" xml:space="preserve">
     <value>New to you</value>
     <comment>New to you</comment>
@@ -4700,6 +4720,10 @@
     <value>Backup saved.</value>
     <comment>Backup saved.</comment>
   </data>
+  <data name="T_A928A2D1" xml:space="preserve">
+    <value>This song sinks away while the quiet start of the next one comes up.</value>
+    <comment>This song sinks away while the quiet start of the next one comes up.</comment>
+  </data>
   <data name="T_A928A363" xml:space="preserve">
     <value>Your other devices stay paired. To use the hub here again, pair with a new code.</value>
     <comment>Your other devices stay paired. To use the hub here again, pair with a new code.</comment>
@@ -4964,6 +4988,10 @@
     <value>Try All Again</value>
     <comment>Try All Again</comment>
   </data>
+  <data name="T_B28C8497" xml:space="preserve">
+    <value>Highs, middle and bass pass to the next song one after another.</value>
+    <comment>Highs, middle and bass pass to the next song one after another.</comment>
+  </data>
   <data name="T_B29F9676" xml:space="preserve">
     <value>Links for All Services</value>
     <comment>Links for All Services</comment>
@@ -5179,6 +5207,10 @@
   <data name="T_BA4EFFB1" xml:space="preserve">
     <value>Skip Silence</value>
     <comment>Skip Silence</comment>
+  </data>
+  <data name="T_BA9F4E4C" xml:space="preserve">
+    <value>Listens to both songs and picks what suits them: how they meet, on which bar, and for how many beats.</value>
+    <comment>Listens to both songs and picks what suits them: how they meet, on which bar, and for how many beats.</comment>
   </data>
   <data name="T_BAE58271" xml:space="preserve">
     <value>{0, plural, one {{0} monthly listener} other {{0} monthly listeners}}</value>
@@ -6440,6 +6472,10 @@
     <value>Presets</value>
     <comment>Presets</comment>
   </data>
+  <data name="T_E8519C3E" xml:space="preserve">
+    <value>Trail Off</value>
+    <comment>Trail Off</comment>
+  </data>
   <data name="T_E86BAD09" xml:space="preserve">
     <value>Songs No Longer There…</value>
     <comment>Songs No Longer There…</comment>
@@ -6556,6 +6592,10 @@
     <value>Sets this line as the one sung right now</value>
     <comment>Sets this line as the one sung right now</comment>
   </data>
+  <data name="T_EB8DCBC4" xml:space="preserve">
+    <value>This song stops on the next one's first beat, and its last sound trails off.</value>
+    <comment>This song stops on the next one's first beat, and its last sound trails off.</comment>
+  </data>
   <data name="T_EBFEA55F" xml:space="preserve">
     <value>Stop Keeping Downloaded</value>
     <comment>Stop Keeping Downloaded</comment>
@@ -6575,6 +6615,10 @@
   <data name="T_EC66E998" xml:space="preserve">
     <value>Open Spotify's Privacy Page</value>
     <comment>Open Spotify's Privacy Page</comment>
+  </data>
+  <data name="T_EC6C5AAD" xml:space="preserve">
+    <value>Here: {0}</value>
+    <comment>Here: {0}</comment>
   </data>
   <data name="T_ECC08160" xml:space="preserve">
     <value>Import…</value>

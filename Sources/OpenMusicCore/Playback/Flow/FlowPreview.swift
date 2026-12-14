@@ -95,7 +95,7 @@ public final class FlowPreview {
         if t < 0 {
             a.volume = volume
             b.volume = 0
-            fxA?.set(.neutral)
+            fxA?.set(plan.before(t))
             fxB?.set(.neutral)
         } else if t <= plan.length {
             let fx = plan.fx(at: t)

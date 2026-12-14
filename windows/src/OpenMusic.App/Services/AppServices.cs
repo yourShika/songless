@@ -268,6 +268,8 @@ public sealed partial class AppServices
         Links = new PlaylistLinks(this, options.IsDemo ? null : DataDirectory);
         Mixes.FillsItself = id => Smart.IsSmart(id) || Links.IsLinked(id);
         Lyrics = new LyricsService(Player, SharedRecords, Settings, Private, Path.Combine(DataDirectory, options.IsDemo ? "lyrics-demo" : "lyrics"), options.IsDemo);
+        // Only lyrics that were loaded anyway: Flow then keeps two voices apart.
+        Engine.Sung = track => SungLine.Of(Lyrics.Cached(track), Lyrics.Offset(track));
         StartPlayerExtras();
         Suggestions = new SuggestionCenter(this);
         StartSharing();

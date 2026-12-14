@@ -265,15 +265,15 @@ public sealed class TransitionEditor
     private async Task MeasureAsync()
     {
         var analyzer = S.FlowAnalyzer;
-        var a = analyzer.InfoAsync(_a);
-        var b = analyzer.InfoAsync(_b);
+        var a = analyzer.InfoAsync(_a, detailed: true);
+        var b = analyzer.InfoAsync(_b, detailed: true);
         _infoA = await a;
         _infoB = await b;
         // As in playback: up to the first song's own end, from the next one's own start.
         var ownEnd = S.Player.TrimOf(_a).FittedTo(_infoA?.Length ?? _a.Duration).End ?? LoopedUploads.Shared.Pass(_a.Id);
         _aEnd = ownEnd ?? _infoA?.Length ?? _a.Duration ?? 0;
-        _infoA = _infoA?.EndingAt(ownEnd);
-        _infoB = _infoB?.StartingAt(S.Player.TrimOf(_b).FittedTo(_infoB?.Length ?? _b.Duration).Start);
+        _infoA = _infoA is null ? null : (_infoA with { Sung = S.Engine.Sung?.Invoke(_a) }).EndingAt(ownEnd);
+        _infoB = _infoB is null ? null : (_infoB with { Sung = S.Engine.Sung?.Invoke(_b) }).StartingAt(S.Player.TrimOf(_b).FittedTo(_infoB?.Length ?? _b.Duration).Start);
         _measured = true;
         Replan();
         Refresh();
@@ -426,7 +426,9 @@ public sealed class TransitionEditor
             chip.Click += (_, _) => PickPreset(s);
             _presets.Children.Add(chip);
         }
-        _detail.Text = _choice.Mix is null ? FlowText.Detail(_choice.Style) : T("Your own mix of volume, EQ, filter and effect.");
+        _detail.Text = _choice.Mix is not null ? T("Your own mix of volume, EQ, filter and effect.")
+            : _choice.Style == TransitionStyle.Auto && _plan?.Recipe is { } recipe ? $"{FlowText.Detail(_choice.Style)}\n{F("Here: {0}", FlowText.Detail(recipe))}"
+            : FlowText.Detail(_choice.Style);
     }
 
     /// <summary>A preset: its style as it comes; the automatic one picks the length too (other styles keep it).</summary>
@@ -700,7 +702,7 @@ public sealed class TransitionEditor
         _ => T("Close the Highs at the End"),
     };
 
-    internal static string MixTitle(MixEffect v) => v == MixEffect.Echo ? T("Echo Out") : T("None");
+    internal static string MixTitle(MixEffect v) => v switch { MixEffect.Echo => T("Echo Out"), MixEffect.Trail => T("Trail Off"), _ => T("None") };
 
     // MARK: The deck's geometry
 
@@ -1167,6 +1169,11 @@ public sealed class TransitionEditor
         public MediaSource? SourceB { get; set; }
         public CancellationTokenSource Cancel { get; } = new();
         public bool BStarted { get; set; }
+        /// <summary>How much sooner than needed B is started, its sound held back by as much (as the engine does it), and
+        /// what its position was ahead of its place in the mix since.</summary>
+        public double Early { get; set; }
+        public List<double> Ahead { get; } = [];
+        public bool SetRight { get; set; }
         public DispatcherQueueTimer? Timer { get; set; }
         public bool Resume { get; init; }
     }
@@ -1243,8 +1250,19 @@ public sealed class TransitionEditor
             run.A.PlaybackSession.Position = TimeSpan.FromSeconds(aFrom);
             run.B.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, plan.InStart - runUp * plan.Rate));
             run.B.PlaybackSession.PlaybackRate = plan.Rate;
-            FlowHost.Control(SlotA).Set(FlowFX.Neutral);
-            FlowHost.Control(SlotB).Set(plan.Fx(0).B with { Gain = 0 });
+            var (controlA, controlB) = (FlowHost.Control(SlotA), FlowHost.Control(SlotB));
+            controlA.Clear();
+            controlB.Clear();
+            if (FlowHost.EffectsAvailable)
+            {
+                // What the effect does is heard over a second later: the mix is made by the place in each song.
+                run.Early = Math.Max(0.12, 2.6 - runUp);
+                controlA.Mix = plan.AtA;
+                controlB.Mix = at => plan.AtB(at);
+                controlB.HoldBack(run.Early * plan.Rate);
+                run.A.PlaybackSession.Position = TimeSpan.FromSeconds(aFrom);
+                run.B.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, plan.InStart - runUp * plan.Rate));
+            }
             run.A.Volume = volume;
             run.B.Volume = 0;
             await Task.Delay(250, ct);
@@ -1300,16 +1318,33 @@ public sealed class TransitionEditor
         var plan = run.Plan;
         var t = run.A.PlaybackSession.Position.TotalSeconds - plan.OutStart;
         if (t > plan.Length && run.A.PlaybackSession.PlaybackState != MediaPlaybackState.Playing && run.BStarted)
-            t = plan.Length + Math.Max(0, (run.B.PlaybackSession.Position.TotalSeconds - plan.InStart) / plan.Rate - plan.Length);
-        if (!run.BStarted && t >= -runUp - MediaPlaybackEngine.StartLatency - 0.008)
+            t = plan.Length + Math.Max(0, (run.B.PlaybackSession.Position.TotalSeconds - FlowHost.Control(SlotB).Delay - plan.InStart) / plan.Rate - plan.Length);
+        if (!run.BStarted && t >= -runUp - run.Early - MediaPlaybackEngine.StartLatency - 0.008)
         {
             run.BStarted = true;
             run.B.Play();
         }
+        if (run.Early > 0)
+        {
+            if (run.BStarted && !run.SetRight && t < 0 && run.B.PlaybackSession is { PlaybackState: MediaPlaybackState.Playing } b && t > -runUp - run.Early + 0.2)
+            {
+                run.Ahead.Add(b.Position.TotalSeconds - plan.InStart - t * plan.Rate);
+                if (run.Ahead.Count >= 16)
+                {
+                    run.Ahead.Sort();
+                    run.SetRight = true;
+                    FlowHost.Control(SlotB).HoldBack(run.Ahead[8]);
+                }
+            }
+            run.A.Volume = volume;
+            run.B.Volume = t < -0.15 ? 0 : volume;
+            Moved();
+            return;
+        }
         var (fa, fb) = plan.Fx(Math.Max(0, t));
         if (t < 0)
         {
-            fa = FlowFX.Neutral;
+            fa = plan.Before(t);
             fb.Gain = 0;
         }
         else if (t > plan.Length)
@@ -1320,10 +1355,16 @@ public sealed class TransitionEditor
         run.B.Volume = volume * fb.Gain;
         FlowHost.Control(SlotA).Set(fa);
         FlowHost.Control(SlotB).Set(fb);
-        if (t > plan.Length && run.A.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) run.A.Pause();
-        if (_plan is not null) Canvas.SetLeft(_playhead, Math.Clamp(X(plan.OutStart + t), 0, _deckWidth) - 1.5);
-        if (t >= plan.Length + run.Shown || (t > plan.Length + 1 && run.BStarted && run.B.PlaybackSession.PlaybackState != MediaPlaybackState.Playing))
-            StopPreview();
+        Moved();
+        return;
+
+        void Moved()
+        {
+            if (t > plan.Length && run.A.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) run.A.Pause();
+            if (_plan is not null) Canvas.SetLeft(_playhead, Math.Clamp(X(plan.OutStart + t), 0, _deckWidth) - 1.5);
+            if (t >= plan.Length + run.Shown || (t > plan.Length + 1 && run.BStarted && run.B.PlaybackSession.PlaybackState != MediaPlaybackState.Playing))
+                StopPreview();
+        }
     }
 
     private void StopPreview(bool resume = true)
@@ -1340,8 +1381,8 @@ public sealed class TransitionEditor
         }
         run.SourceA?.Dispose();
         run.SourceB?.Dispose();
-        FlowHost.Control(SlotA).Set(FlowFX.Neutral);
-        FlowHost.Control(SlotB).Set(FlowFX.Neutral);
+        FlowHost.Control(SlotA).Clear();
+        FlowHost.Control(SlotB).Clear();
         _playhead.Visibility = Visibility.Collapsed;
         SetPreviewButton(false);
         if (!resume) return;

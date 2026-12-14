@@ -53,6 +53,7 @@ public sealed partial class AppModel
             // Pairs are kept under the songs as listed: a stand-in asks with its original's id.
             engine.FlowWanted = () => Flow.FlowWanted(Player.Current is { } playing ? FlowId(playing) : null, Player.CurrentContext);
             engine.HasOwnTransition = Flow.HasOwnTransition;
+            engine.Sung = track => SungLine.Of(Lyrics.Cached(track), Lyrics.Offset(track));
             engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);
         }
         if (!IsDemo)

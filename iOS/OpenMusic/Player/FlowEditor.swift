@@ -419,9 +419,15 @@ struct TransitionEditor: View {
                 }
                 .padding(.horizontal, 18)
             }
-            (choice.mix == nil ? Text(choice.style.detail) : Text("Your own mix of volume, EQ, filter and effect.")).font(.footnote).foregroundStyle(.secondaryText)
+            (choice.mix == nil ? presetDetail : Text("Your own mix of volume, EQ, filter and effect.")).font(.footnote).foregroundStyle(.secondaryText)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18)
         }
+    }
+
+    /// The preset's text; Automatic also says what it does with these two songs.
+    private var presetDetail: Text {
+        guard choice.style == .auto, let recipe = plan?.recipe else { return Text(choice.style.detail) }
+        return Text(choice.style.detail) + Text(verbatim: "\n") + Text("Here: \(Text(recipe.detail))")
     }
 
     /// The parts of the transition as pages to swipe through, each a list of ways to do it.

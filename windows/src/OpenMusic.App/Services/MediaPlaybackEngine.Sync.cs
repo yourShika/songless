@@ -103,7 +103,7 @@ public sealed partial class MediaPlaybackEngine : ITimedPlaybackEngine
         if (Math.Abs(late) < 0.25) _timedLatency = Math.Clamp(_timedLatency + 0.7 * late, 0, 0.3);
     }
 
-    public double? PreciseTime => _opened && Active.PlaybackSession is { PlaybackState: MediaPlaybackState.Playing } session ? session.Position.TotalSeconds : null;
+    public double? PreciseTime => _opened && Active.PlaybackSession is { PlaybackState: MediaPlaybackState.Playing } ? Heard(_active) : null;
 
     /// <summary>How long MediaPlayer is silent when it jumps while it plays (measured).</summary>
     private const double SeekCost = 0.04;
@@ -113,6 +113,7 @@ public sealed partial class MediaPlaybackEngine : ITimedPlaybackEngine
         if (PreciseTime is not { } now) return;
         if (seconds > 0)
         {
+            FlowHost.Control(_active).Clear();
             Active.PlaybackSession.Position = TimeSpan.FromSeconds(now + seconds + SeekCost);
             return;
         }

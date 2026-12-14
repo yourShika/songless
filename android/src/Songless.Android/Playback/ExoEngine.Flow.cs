@@ -19,6 +19,7 @@ public sealed partial class ExoEngine
     public Func<bool>? FlowWanted { get; set; }
     public Func<string, string?, bool>? HasOwnTransition { get; set; }
     public Func<bool>? FlowOnForContext { get; set; }
+    public Func<Track, IReadOnlyList<SungLine>?>? Sung { get; set; }
 
     /// <summary>How long before the beat the next song is started, silently (s by the clock).</summary>
     private const double RunUp = 2.5;
@@ -70,8 +71,8 @@ public sealed partial class ExoEngine
 
     private void MeasureForFlow(Track track)
     {
-        if (Beats is not { } beats || FlowWanted?.Invoke() != true || beats.Cached(track) is not null || beats.IsMeasuring(track)) return;
-        _ = beats.InfoAsync(track);
+        if (Beats is not { } beats || FlowWanted?.Invoke() != true || beats.Cached(track) is { IsDetailed: true } || beats.IsMeasuring(track) || beats.HasFailed(track)) return;
+        _ = beats.InfoAsync(track, detailed: true);
     }
 
     /// <summary>Every tick while a transition applies: both songs measured, the plan made again, the next song opened in
@@ -101,15 +102,38 @@ public sealed partial class ExoEngine
         if (made is not { } chosen)
         {
             (_flowPlan, _flowPlanReady) = (null, false);
+            StopLead();
             FlowMarker.Clear();
             return;
         }
         var (plan, ready) = chosen;
         if (_flowPlan?.SameTiming(plan) != true || ready != _flowPlanReady)
-            Log.Info(FormattableString.Invariant($"flow: {plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}"));
+            Log.Info(FormattableString.Invariant($"flow: {plan.Recipe?.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}"));
         (_flowPlan, _flowPlanReady) = (plan, ready);
         FlowMarker.Set(current.Id, next.Id, plan.OutStart, plan.OutEnd);
-        if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan, current, next, rate);
+        if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan.LeadingFrom(_flowLeads == plan.OutStart ? plan.LeadStart : now), current, next, rate);
+        else Lead(plan, now);
+    }
+
+    /// <summary>The start (<see cref="FlowPlan.OutStart"/>) this song's filter is closing towards already.</summary>
+    private double? _flowLeads;
+
+    /// <summary>A filter that closes over some bars before the next song comes in begins before the run-up does.</summary>
+    private void Lead(FlowPlan plan, double now)
+    {
+        if (plan.LeadBeats > 0 && now >= plan.LeadStart - 1 && now <= plan.LeadStart + 0.5 * plan.Beat)
+        {
+            _flowLeads = plan.OutStart;
+            Active.Sound.Mix = at => plan.Before(at - plan.OutStart);
+        }
+        else if (_flowLeads is { } before && before != plan.OutStart) StopLead();
+    }
+
+    private void StopLead()
+    {
+        if (_flowLeads is null) return;
+        _flowLeads = null;
+        Active.Sound.Mix = null;
     }
 
     /// <summary>The transition as far as it can be known now, and whether it may start.</summary>
@@ -121,14 +145,14 @@ public sealed partial class ExoEngine
         // Still being measured: nothing to show yet; near its end, planned without its beat.
         else if (!beats.HasFailed(current) && end - now > 8) return null;
         else a = FlowPlanner.Unmeasured;
-        a = a.EndingAt(OwnEnd(Duration));
+        a = (a with { Sung = Sung?.Invoke(current) }).EndingAt(OwnEnd(Duration));
         var (rateA, rateB) = (RateOf(current), RateOf(next));
         var ownIn = OwnStart(next, StandbyIs(next) ? Other.Length : next.Duration);
         var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(next)?.IntroSkip ?? 0 : 0);
         var fallback = FlowTempo.FallbackFade(end, Math.Max(_flowEarliest ?? 0, now + 0.5), plainIn, rateA, rateB);
         // Its beat couldn't be met twice: a fade.
         if (_flowRetries >= 2) return fallback is { } fade ? (fade, true) : null;
-        var b = beats.Cached(next)?.StartingAt(ownIn);
+        var b = beats.Cached(next) is { } known ? (known with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : null;
         var plan = FlowTempo.Plan(a, b ?? new FlowInfo { Lead = plainIn }, end, choice, true, _flowEarliest, rateA, rateB) ?? fallback;
         if (plan is null) return null;
         return (plan, b is not null || beats.HasFailed(next) || (plan.OutStart - now) / rateA <= RunUp + 1);
@@ -143,7 +167,8 @@ public sealed partial class ExoEngine
         double Left() => (plan.OutStart - a.Seconds) / rateA;
         try
         {
-            a.Sound.Mix = at => at < plan.OutStart ? FlowFX.Neutral : plan.Fx(at - plan.OutStart).A;
+            a.Sound.Mix = at => at < plan.OutStart ? plan.Before(at - plan.OutStart) : plan.Fx(at - plan.OutStart).A;
+            _flowLeads = null;
             b.Sound.Mix = at => plan.Fx(Math.Max(0, at - plan.InStart) / plan.Rate * rateA).B;
             b.Player.Volume = LevelOf(b);
             b.SetTempo(plan.Rate);
@@ -239,6 +264,7 @@ public sealed partial class ExoEngine
     /// <summary>A start that hasn't been heard yet is called off: the next song waits at its start again.</summary>
     private void CancelFlowStart(string why = "called off")
     {
+        StopLead();
         if (_flowRun is not { Begun: false } run) return;
         run.Cancel.Cancel();
         _flowRun = null;

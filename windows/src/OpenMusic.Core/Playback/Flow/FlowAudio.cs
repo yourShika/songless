@@ -82,7 +82,12 @@ public sealed class FlowAnalyzer
     /// <summary>A song was measured here (on the thread pool).</summary>
     public Action<Track, FlowInfo>? OnMeasured { get; set; }
 
-    public FlowInfo? Cached(Track track) => Own(Key(track)) ?? Others?.Invoke(track);
+    /// <summary>What is known of the song: the one with bass, notes and bars when there is one (its own first).</summary>
+    public FlowInfo? Cached(Track track)
+    {
+        if (Own(Key(track)) is not { } own) return Others?.Invoke(track);
+        return own.IsDetailed || Others?.Invoke(track) is not { IsDetailed: true } other ? own : other;
+    }
 
     /// <summary>What is known of the song's tempo, for a list.</summary>
     public FlowInfo? Shown(Track track) => Cached(track) ?? OthersToShow?.Invoke(track);
@@ -108,20 +113,22 @@ public sealed class FlowAnalyzer
         lock (_lock) return _failed.TryGetValue(Key(track), out var failed) && (failed.Pause ? YouTubeBotCheck.IsPaused : DateTimeOffset.UtcNow - failed.At < FailedFor);
     }
 
-    /// <summary>The song's beats: cached, or measured now (one measurement per song at a time).</summary>
-    public Task<FlowInfo?> InfoAsync(Track track)
+    /// <summary>The song's beats: cached, or measured now (one measurement per song at a time).
+    /// <paramref name="detailed"/>: for a transition, a measurement from before bass, notes and bars were measured is made
+    /// again (lists are content with it: their songs would all be fetched again). What is known is kept if that fails.</summary>
+    public Task<FlowInfo?> InfoAsync(Track track, bool detailed = false)
     {
         var key = Key(track);
         // Not under the lock: the shared measurements have their own, and ask this one's.
-        if (Own(key) is null && Others?.Invoke(track) is { } other) return Task.FromResult<FlowInfo?>(other);
+        var known = Cached(track);
+        if (known is not null && (!detailed || known.IsDetailed)) return Task.FromResult<FlowInfo?>(known);
         lock (_lock)
         {
-            if (_results.TryGetValue(key, out var hit)) return Task.FromResult<FlowInfo?>(hit);
             if (_running.TryGetValue(key, out var existing)) return existing;
-            if (_decoder is null) return Task.FromResult<FlowInfo?>(null);
+            if (_decoder is null) return Task.FromResult(known);
             // A song that couldn't be measured isn't fetched again for a while (playlist pages ask every time they open).
             if (_failed.TryGetValue(key, out var failed) && (failed.Pause ? YouTubeBotCheck.IsPaused : DateTimeOffset.UtcNow - failed.At < FailedFor))
-                return Task.FromResult<FlowInfo?>(null);
+                return Task.FromResult(known);
             var task = Task.Run(() => MeasureAsync(track));
             _running[key] = task;
             return task;
@@ -279,10 +286,58 @@ public sealed class FlowAnalyzer
 /// <summary>
 /// The effect settings a transition writes from the UI thread and one player's audio thread reads (the iPhone's
 /// FlowFXControl), plus a count of the blocks the effect has seen: it stops counting when MediaPlayer stops sending the
-/// song's sound.
+/// song's sound. It also holds how far the sound lies behind the player's position (<see cref="FlowDelay"/>): that puts the
+/// next song exactly on the beat, which starting a player can't.
 /// </summary>
 public sealed class FlowFXControl
 {
+    private long _delay, _reached;
+    private int _delayFalls;
+    private Func<double, FlowFX>? _mix;
+
+    /// <summary>What to do to the sound by its place in the song (seconds), volume and all. The effect works well over a
+    /// second ahead of what is heard (<see cref="Ahead"/>): set by the clock (<see cref="Set"/>), a filter comes that much
+    /// too late. Null: <see cref="Set"/>'s settings.</summary>
+    public Func<double, FlowFX>? Mix
+    {
+        get => Volatile.Read(ref _mix);
+        set => Volatile.Write(ref _mix, value);
+    }
+
+    /// <summary>Back to nothing: no mix, no effects, no delay (another song, or the song was moved).</summary>
+    public void Clear()
+    {
+        Mix = null;
+        Set(FlowFX.Neutral);
+        HoldBack(0);
+    }
+
+    /// <summary>The effect has worked up to here (seconds of the song).</summary>
+    public void Reached(double seconds) => Interlocked.Exchange(ref _reached, BitConverter.DoubleToInt64Bits(seconds));
+
+    /// <summary>How far ahead of <paramref name="position"/> the effect is (s): what is changed now is heard then.</summary>
+    public double Ahead(double position) => Math.Clamp(BitConverter.Int64BitsToDouble(Interlocked.Read(ref _reached)) - position, 0.3, 3);
+
+    /// <summary>Seconds of the song its sound lies behind the player's position.</summary>
+    public double Delay => BitConverter.Int64BitsToDouble(Interlocked.Read(ref _delay));
+
+    /// <summary>The sound goes back to the position by itself, too slowly to be heard.</summary>
+    public bool DelayFalls => Volatile.Read(ref _delayFalls) != 0;
+
+    /// <summary>The sound lies behind by so much from the next block on (a jump: only while the song is silent).</summary>
+    public void HoldBack(double seconds)
+    {
+        Volatile.Write(ref _delayFalls, 0);
+        Interlocked.Exchange(ref _delay, BitConverter.DoubleToInt64Bits(Math.Clamp(seconds, 0, FlowDelay.Longest)));
+    }
+
+    /// <summary>The song plays on alone: its sound catches up.</summary>
+    public void LetDelayFall() => Volatile.Write(ref _delayFalls, 1);
+
+    /// <summary>The effect, after a block in which the delay fell. Not if it was set anew meanwhile.</summary>
+    internal void DelayFell(double from, double to) =>
+        Interlocked.CompareExchange(ref _delay, BitConverter.DoubleToInt64Bits(to), BitConverter.DoubleToInt64Bits(from));
+
     private int _highPass, _lowPass, _echoSend, _echoFeedback, _echoDelay;
     private int _dry = BitConverter.SingleToInt32Bits(1);
     private long _blocks;
@@ -316,6 +371,75 @@ public sealed class FlowFXControl
         EchoDelay = BitConverter.Int32BitsToSingle(Volatile.Read(ref _echoDelay)),
         Dry = BitConverter.Int32BitsToSingle(Volatile.Read(ref _dry)),
     };
+}
+
+/// <summary>
+/// Lets a song's sound come later than its player's position, by <see cref="FlowFXControl.Delay"/>. MediaPlayer starts
+/// within some hundredths of a second, not on the beat: the next song is started early, its lead is measured while it is
+/// still silent, and this holds it back by exactly that. Afterwards the sound catches up at <see cref="Fall"/> (7 cents
+/// sharper, which nobody hears), so that nothing is left of it when the song is moved or ends. (On the audio thread.)
+/// </summary>
+public sealed class FlowDelay(double sampleRate, int channels)
+{
+    public const double Longest = 5;
+    /// <summary>Seconds caught up per second; more while there is much to catch up.</summary>
+    public const double Fall = 0.004, FastFall = 0.01;
+
+    private readonly double _rate = sampleRate > 0 ? sampleRate : 44100;
+    private readonly int _channels = Math.Max(1, channels);
+    private float[] _line = [];
+    private int _write;
+    private bool _used;
+
+    /// <summary>Returns false when the sound was left alone.</summary>
+    public bool Process(Span<float> samples, FlowFXControl control)
+    {
+        var delay = control.Delay;
+        if (delay <= 0)
+        {
+            if (_used) Reset();
+            return false;
+        }
+        var length = (int)(_rate * (Longest + 0.1));
+        if (_line.Length == 0) _line = new float[length * _channels];
+        _used = true;
+        var falls = control.DelayFalls;
+        var fall = delay > 0.5 ? FastFall : Fall;
+        var d = delay * _rate;
+        // Held, it is whole samples: the sound itself stays as it was.
+        if (!falls) d = Math.Round(d);
+        var frames = samples.Length / _channels;
+        for (var f = 0; f < frames; f++)
+        {
+            for (var c = 0; c < _channels; c++) _line[_write * _channels + c] = samples[f * _channels + c];
+            var back = (int)d;
+            var part = (float)(d - back);
+            for (var c = 0; c < _channels; c++)
+            {
+                if (part == 0) samples[f * _channels + c] = At(back, c);
+                else if (back < 1) samples[f * _channels + c] = At(0, c) + (At(1, c) - At(0, c)) * part;
+                else
+                {
+                    // Between two samples: a curve through four (Catmull-Rom), which keeps the treble.
+                    float p0 = At(back - 1, c), p1 = At(back, c), p2 = At(back + 1, c), p3 = At(back + 2, c);
+                    samples[f * _channels + c] = p1 + 0.5f * part * (p2 - p0 + part * (2 * p0 - 5 * p1 + 4 * p2 - p3 + part * (3 * (p1 - p2) + p3 - p0)));
+                }
+            }
+            _write = (_write + 1) % length;
+            if (falls) d = Math.Max(0, d - fall);
+        }
+        if (falls) control.DelayFell(delay, d / _rate);
+        return true;
+
+        float At(int back, int c) => _line[(_write - back + 2 * length) % length * _channels + c];
+    }
+
+    /// <summary>A seek: what was held back is forgotten.</summary>
+    public void Reset()
+    {
+        Array.Clear(_line);
+        _used = false;
+    }
 }
 
 /// <summary>
@@ -411,6 +535,35 @@ public sealed class FlowProcessor
         }
         return true;
     }
+
+    private float _gain = 1;
+
+    /// <summary>The effects and the volume by the place in the song, set anew every 5 ms: a block that begins at
+    /// <paramref name="at"/> (seconds) is <paramref name="mix"/>ed from there.</summary>
+    public void Process(Span<float> samples, double at, Func<double, FlowFX> mix)
+    {
+        var part = Math.Max(1, (int)(_rate * 0.005));
+        var frames = samples.Length / _channels;
+        for (var from = 0; from < frames; from += part)
+        {
+            var count = Math.Min(part, frames - from);
+            var fx = mix(at + (from + count / 2) / _rate);
+            var piece = samples.Slice(from * _channels, count * _channels);
+            Process(piece, fx);
+            if (_gain == 1 && fx.Gain == 1) continue;
+            // From one volume to the next within the 5 ms: no step, no click.
+            var step = (fx.Gain - _gain) / count;
+            for (var f = 0; f < count; f++)
+            {
+                var gain = _gain + step * (f + 1);
+                for (var c = 0; c < _channels; c++) piece[f * _channels + c] *= gain;
+            }
+            _gain = fx.Gain;
+        }
+    }
+
+    /// <summary>The volume goes back to full (no mix any more).</summary>
+    public void FullVolume() => _gain = 1;
 
     /// <summary>A seek: the filters' memory and the echo are forgotten.</summary>
     public void Reset()

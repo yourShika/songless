@@ -15,7 +15,7 @@ extension TransitionStyle {
 
     var detail: LocalizedStringKey {
         switch self {
-        case .auto: "Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes."
+        case .auto: "Listens to both songs and picks what suits them: how they meet, on which bar, and for how many beats."
         case .blend: "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar."
         case .filter: "The song closes through a falling filter while the next one opens from thin to full."
         case .echo: "The last beat echoes away while the next song starts on the bar."
@@ -32,6 +32,25 @@ extension TransitionStyle {
         case .echo: "dot.radiowaves.right"
         case .cut: "scissors"
         case .fade: "circle.lefthalf.filled"
+        }
+    }
+}
+
+extension FlowRecipe {
+    /// What Automatic does with the two songs at hand.
+    var detail: LocalizedStringKey {
+        switch self {
+        case .blend: TransitionStyle.blend.detail
+        case .drop: "The next song builds up underneath, and its drop takes over."
+        case .quick: "A short mix on one beat, then the next song has the bass."
+        case .handover: "Highs, middle and bass pass to the next song one after another."
+        case .wash: "This song sinks away under the next one, on one beat."
+        case .lift: "This song thins out, then the next one comes in at full strength on its first beat."
+        case .dive: "This song grows muffled, then the next one comes in at full strength on its first beat."
+        case .trail: "This song stops on the next one's first beat, and its last sound trails off."
+        case .sink: "This song sinks away while the quiet start of the next one comes up."
+        case .playOut: "This song plays out, and the next one comes up under its quiet ending."
+        case .cut: TransitionStyle.cut.detail
         }
     }
 }
@@ -206,6 +225,7 @@ extension TransitionMix.Effect {
         switch self {
         case .none: "None"
         case .echo: "Echo Out"
+        case .trail: "Trail Off"
         }
     }
 }

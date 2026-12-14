@@ -18,13 +18,29 @@ public static class FlowText
 
     public static string Detail(TransitionStyle style) => L.T(style switch
     {
-        TransitionStyle.Auto => "Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes.",
+        TransitionStyle.Auto => "Listens to both songs and picks what suits them: how they meet, on which bar, and for how many beats.",
         TransitionStyle.Blend => "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar.",
         TransitionStyle.Filter => "The song closes through a falling filter while the next one opens from thin to full.",
         TransitionStyle.Echo => "The last beat echoes away while the next song starts on the bar.",
         TransitionStyle.Cut => "Straight into the next song, on the beat.",
         _ => "A plain crossfade, without matching beats.",
     });
+
+    /// <summary>What Automatic does with the two songs at hand.</summary>
+    public static string Detail(FlowRecipe recipe) => recipe switch
+    {
+        FlowRecipe.Drop => L.T("The next song builds up underneath, and its drop takes over."),
+        FlowRecipe.Quick => L.T("A short mix on one beat, then the next song has the bass."),
+        FlowRecipe.Handover => L.T("Highs, middle and bass pass to the next song one after another."),
+        FlowRecipe.Wash => L.T("This song sinks away under the next one, on one beat."),
+        FlowRecipe.Lift => L.T("This song thins out, then the next one comes in at full strength on its first beat."),
+        FlowRecipe.Dive => L.T("This song grows muffled, then the next one comes in at full strength on its first beat."),
+        FlowRecipe.Trail => L.T("This song stops on the next one's first beat, and its last sound trails off."),
+        FlowRecipe.Sink => L.T("This song sinks away while the quiet start of the next one comes up."),
+        FlowRecipe.PlayOut => L.T("This song plays out, and the next one comes up under its quiet ending."),
+        FlowRecipe.Cut => Detail(TransitionStyle.Cut),
+        _ => Detail(TransitionStyle.Blend),
+    };
 
     public static string Symbol(TransitionStyle style) => style switch
     {
@@ -81,7 +97,7 @@ public static class FlowText
         _ => "Close the Highs at the End",
     });
 
-    public static string Title(MixEffect effect) => L.T(effect == MixEffect.None ? "None" : "Echo Out");
+    public static string Title(MixEffect effect) => L.T(effect switch { MixEffect.None => "None", MixEffect.Trail => "Trail Off", _ => "Echo Out" });
 
     /// <summary>"1.25×", in the app's language ("1,25×").</summary>
     public static string Tempo(double rate) => rate.ToString("0.##", L.Culture) + "×";

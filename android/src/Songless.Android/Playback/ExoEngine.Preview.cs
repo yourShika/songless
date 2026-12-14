@@ -45,7 +45,7 @@ public sealed partial class ExoEngine
             await Task.WhenAll(Open(from, a, Math.Max(0, plan.OutStart - around)), Open(to, b, plan.InStart));
             token.ThrowIfCancellationRequested();
 
-            from.Sound.Mix = at => at < plan.OutStart ? FlowFX.Neutral : plan.Fx(at - plan.OutStart).A;
+            from.Sound.Mix = at => at < plan.OutStart ? plan.Before(at - plan.OutStart) : plan.Fx(at - plan.OutStart).A;
             to.Sound.Mix = at => Math.Max(0, at - plan.InStart) / plan.Rate is var t && t >= plan.Length ? FlowFX.Neutral : plan.Fx(t).B;
             from.Player.Volume = engine.LevelOf(from);
             to.Player.Volume = engine.LevelOf(to);

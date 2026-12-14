@@ -150,6 +150,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     /// someone speaks (<see cref="DuckGain"/>).</summary>
     private double Level(int slot, double fade = 1) => Loudness.PlayerVolume(_volume, _loudness[slot], _normalizationEnabled, fade) * _duck;
 
+    /// <summary>Where in its song a player's sound is: a Flow transition may have held it back behind the position
+    /// (<see cref="FlowDelay"/>).</summary>
+    private double Heard(int slot) => Math.Max(0, _players[slot].PlaybackSession.Position.TotalSeconds - FlowHost.Control(slot).Delay);
+
     /// <summary>For the self-test: both players' volumes, the playing one first.</summary>
     internal string Levels => FormattableString.Invariant($"{Active.Volume:F3} {Other.Volume:F3} at {Active.PlaybackSession.Position.TotalSeconds:F2}s");
 
@@ -341,7 +345,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         _pendingSeek = null;
         var session = Active.PlaybackSession;
         ApplyTempo(_active, _track);
-        FlowHost.Control(_active).Set(FlowFX.Neutral);
+        FlowHost.Control(_active).Clear();
         if (_track is { } playing)
         {
             MeasureForFlow(playing);
@@ -535,6 +539,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         _heardPlaying = false;
         if (_fade?.Outgoing is not null) EndFade();
         StopFlowForTransport();
+        FlowHost.Control(_active).Clear();
         if (Active.Source is not null) Active.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, seconds));
     }
 
@@ -655,6 +660,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             _standby = standby;
             _loudness[SlotOf(player)] = stream.LoudnessDb;
             _streams[SlotOf(player)] = (track.Id, stream);
+            FlowHost.Control(SlotOf(player)).Clear();
             player.Volume = 0;
             await OpenAsync(player, item, CancellationToken.None);
             if (!ReferenceEquals(_standby, standby)) return;
@@ -793,6 +799,12 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             {
                 var (left, next) = TransitionMix.SoftNext(p);
                 (incoming, outgoingGain) = (next.Gain, left.Gain);
+                // What the effect does now is heard more than a second from now.
+                if (p > 0 && FlowHost.EffectsAvailable)
+                {
+                    var ahead = FlowHost.Control(_active).Ahead(Active.PlaybackSession.Position.TotalSeconds);
+                    (left, next) = TransitionMix.SoftNext(Math.Min(1, p + ahead / fade.Seconds));
+                }
                 FlowHost.Control(1 - _active).Set(left);
                 FlowHost.Control(_active).Set(next);
             }
@@ -840,7 +852,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     {
         if (Active.Source is null) return;
         var session = Active.PlaybackSession;
-        CurrentTime = session.Position.TotalSeconds;
+        CurrentTime = Heard(_active);
         var natural = session.NaturalDuration.TotalSeconds;
         if (natural > 0) Duration = Once(_track, natural);
         OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, Duration));

@@ -10,7 +10,8 @@ namespace OpenMusic.App.Services;
 /// sounds, the new rate makes MediaPlayer build its audio graph anew: about 0.2 s of silence. So the song is opened once
 /// more on the player the last song left, at its own tempo and silent, a little behind (or ahead, when it has to slow
 /// down); the two drift together by the difference of their tempos, and where they meet the sound moves over within a
-/// few hundredths of a second. What can't be done in time (a stream that doesn't open, the end too near) falls back to
+/// few hundredths of a second. A song that came in at its own tempo but far behind its player's position
+/// (<see cref="FlowDelay"/>) goes over in the same way, to a player that is a tenth of a second behind. What can't be done in time (a stream that doesn't open, the end too near) falls back to
 /// the single step.
 /// </summary>
 public sealed partial class MediaPlaybackEngine
@@ -68,12 +69,15 @@ public sealed partial class MediaPlaybackEngine
             fresh.Volume = 0;
             await OpenAsync(fresh, run.Item, token).WaitAsync(TimeSpan.FromSeconds(8), token);
             if (!Current()) return;
-            FlowHost.Control(slot).Set(FlowFX.Neutral);
+            FlowHost.Control(slot).Clear();
             ApplyTempo(slot, track);
+            var same = Math.Abs(old.PlaybackSession.PlaybackRate - RateOf(track)) < 0.0005;
             var latency = _startLatency;
             for (var attempt = 1; attempt <= 4; attempt++)
             {
-                var off = await MeetAsync(old, fresh, RateOf(track), latency, attempt == 4, Current, token);
+                var off = same
+                    ? await JoinAsync(old, () => Heard(1 - slot), fresh, slot, latency, Current, token)
+                    : await MeetAsync(old, () => Heard(1 - slot), fresh, RateOf(track), latency, attempt == 4, Current, token);
                 if (!Current()) return;
                 if (off.Met is { } met)
                 {
@@ -81,7 +85,8 @@ public sealed partial class MediaPlaybackEngine
                     if (!ReferenceEquals(_tempoReturn, run)) return;
                     _tempoReturn = null;
                     TempoReturnResult = FormattableString.Invariant($"without a gap, {met * 1000:+0.0;-0.0} ms apart, try {attempt}");
-                    Log.Info($"flow: back to the song's own tempo {TempoReturnResult}");
+                    Log.Info($"flow: {(same ? "over to a player on time" : "back to the song's own tempo")} {TempoReturnResult}");
+                    if (same) FlowHost.Control(_active).LetDelayFall();
                     WatchSoundAfterFlow(_active);
                     return;
                 }
@@ -112,14 +117,15 @@ public sealed partial class MediaPlaybackEngine
         TempoReturnResult = $"in one step ({why})";
         Log.Info($"flow: back to the song's own tempo {TempoReturnResult}");
         ApplyTempo(_active, track);
+        FlowHost.Control(_active).LetDelayFall();
         WatchSoundAfterFlow(_active);
     }
 
     /// <summary>Starts <paramref name="fresh"/> so that it meets <paramref name="old"/> soon, and waits for that.
     /// <c>Met</c>: how far apart they are now (s). Null: they won't meet, and the start was <c>Late</c> by so much.</summary>
-    private static async Task<(double? Met, double Late)> MeetAsync(MediaPlayer old, MediaPlayer fresh, double own, double latency, bool last, Func<bool> current, CancellationToken ct)
+    private static async Task<(double? Met, double Late)> MeetAsync(MediaPlayer old, Func<double> oldAt, MediaPlayer fresh, double own, double latency, bool last, Func<bool> current, CancellationToken ct)
     {
-        double Old() => old.PlaybackSession.Position.TotalSeconds;
+        double Old() => oldAt();
         var bent = old.PlaybackSession.PlaybackRate;
         // How much the second player gains on the first each second.
         var drift = own - bent;
@@ -165,6 +171,41 @@ public sealed partial class MediaPlaybackEngine
         return (apart, late);
     }
 
+    /// <summary>The same at the same tempo, where the two never meet by themselves: <paramref name="fresh"/> starts a little
+    /// ahead, and its sound is held back by exactly that. <c>Met</c> as for <see cref="MeetAsync"/>.</summary>
+    private static async Task<(double? Met, double Late)> JoinAsync(MediaPlayer old, Func<double> oldAt, MediaPlayer fresh, int slot, double latency, Func<bool> current, CancellationToken ct)
+    {
+        var rate = old.PlaybackSession.PlaybackRate;
+        var control = FlowHost.Control(slot);
+        var from = oldAt() + 1.2 * rate;
+        control.HoldBack(StartEarly * rate);
+        await SeekAsync(fresh, from, ct);
+        if (!current()) return (null, 0);
+        var wait = (from - StartEarly * rate - oldAt()) / rate - latency;
+        if (wait < 0) return (null, 0);
+        await Task.Delay(TimeSpan.FromSeconds(wait), ct);
+        if (!current()) return (null, 0);
+        fresh.Play();
+        var clock = Stopwatch.StartNew();
+        var ahead = new List<double>();
+        while (clock.Elapsed.TotalSeconds < 0.6 || ahead.Count < 12)
+        {
+            if (!current() || clock.Elapsed.TotalSeconds > 3) return (null, 0);
+            await Task.Delay(10, ct);
+            if (clock.Elapsed.TotalSeconds > 0.25 && fresh.PlaybackSession.PlaybackState == MediaPlaybackState.Playing)
+                ahead.Add(fresh.PlaybackSession.Position.TotalSeconds - oldAt());
+        }
+        ahead.Sort();
+        var lead = ahead[ahead.Count / 2];
+        // Behind instead of ahead: again, started sooner.
+        if (lead < 0) return (null, StartEarly - lead / rate);
+        control.HoldBack(lead);
+        // Until what was worked on before that has been heard.
+        await Task.Delay(TimeSpan.FromSeconds(control.Ahead(fresh.PlaybackSession.Position.TotalSeconds) / rate + 0.2), ct);
+        var apart = fresh.PlaybackSession.Position.TotalSeconds - control.Delay - oldAt();
+        return Math.Abs(apart) < 0.012 ? (apart, 0) : (null, 0);
+    }
+
     /// <summary>The sound moves from the player at the bent tempo to the one at the song's own, which is the current one
     /// from then on.</summary>
     private async Task SwapAsync(TempoReturn run, int slot, Track track, Func<bool> current, CancellationToken ct)
@@ -191,6 +232,7 @@ public sealed partial class MediaPlaybackEngine
         old.Volume = 0;
         old.Pause();
         old.Source = null;
+        FlowHost.Control(oldSlot).Clear();
         ApplyTempo(oldSlot, null);
         if (oldSource is not null) Dispose(oldSource);
         if (Style.SkipSilence && _silence is null && Silence is { } analyzer) _ = LateSilence(analyzer, track, _item);
@@ -213,5 +255,6 @@ public sealed partial class MediaPlaybackEngine
         if (!_opened) return;
         Active.Volume = Level(_active);
         if (apply) ApplyTempo(_active, _track);
+        FlowHost.Control(_active).LetDelayFall();
     }
 }

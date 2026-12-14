@@ -224,7 +224,8 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         static Control Rule() => new Border { Height = 1, Background = Look.White(0.12), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }.Grow();
         _presets.Children.Clear();
         _presets.Children.Add(Ui.Column(12, Ui.Row(12, Rule(), Ui.Text(L.T("Presets"), Style.Subheadline, Dim), Rule()).PadX(18), _chips,
-            Ui.Text(choice.Mix is null ? FlowText.Detail(choice.Style) : L.T("Your own mix of volume, EQ, filter and effect."), Style.Footnote, Dim, lines: 4).PadX(18)));
+            Ui.Text(choice.Mix is not null ? L.T("Your own mix of volume, EQ, filter and effect.")
+                : choice.Style == TransitionStyle.Auto && _work.Plan?.Recipe is { } recipe ? $"{FlowText.Detail(choice.Style)}\n{L.F("Here: %@", FlowText.Detail(recipe))}" : FlowText.Detail(choice.Style), Style.Footnote, Dim, lines: 6).PadX(18)));
     }
 
     // MARK: Preview

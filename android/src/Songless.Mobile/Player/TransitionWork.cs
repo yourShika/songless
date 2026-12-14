@@ -49,8 +49,9 @@ internal sealed class TransitionWork(Track a, Track b)
         var length = first.Result?.Length ?? a.Duration;
         var ownEnd = player.TrimOf(a).FittedTo(length).End ?? LoopedUploads.Shared.Pass(a.Id);
         _end = ownEnd ?? length ?? 0;
-        InfoA = first.Result?.EndingAt(ownEnd);
-        InfoB = second.Result?.StartingAt(player.TrimOf(b).FittedTo(second.Result.Length ?? b.Duration).Start);
+        var lyrics = AppModel.Current.Lyrics;
+        InfoA = first.Result is { } infoA ? (infoA with { Sung = SungLine.Of(lyrics.Cached(a), lyrics.Offset(a)) }).EndingAt(ownEnd) : null;
+        InfoB = second.Result is { } infoB ? (infoB with { Sung = SungLine.Of(lyrics.Cached(b), lyrics.Offset(b)) }).StartingAt(player.TrimOf(b).FittedTo(infoB.Length ?? b.Duration).Start) : null;
         IsLoading = false;
         Replan();
         Changed?.Invoke(false);
