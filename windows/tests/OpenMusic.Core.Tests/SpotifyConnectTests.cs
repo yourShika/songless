@@ -84,7 +84,7 @@ public class SpotifyConnectTests
     }
 
     private static List<string> Commands(FakeHttp http) =>
-        [.. http.Requests.Where(r => r.Method == HttpMethod.Put).Select(r => r.Path["/v1/me/player/".Length..] + (r.Body is { Length: > 0 } body ? " " + body : ""))];
+        [.. http.Requests.Where(r => r.Method == HttpMethod.Put && r.Path.StartsWith("/v1/me/player/")).Select(r => r.Path["/v1/me/player/".Length..] + (r.Body is { Length: > 0 } body ? " " + body : ""))];
 
     [Fact]
     public async Task RepeatInSpotifyIsSwitchedOffOnce()
@@ -239,5 +239,75 @@ public class SpotifyConnectTests
         http.Respond = r => r.Path == "/v1/me/player/pause" ? FakeHttp.Status(HttpStatusCode.Forbidden) : device.Answer(r);
         device.Set("spotify:track:next", 0.2, 120);
         Assert.True(await Until(() => events.Contains(PlaybackEvent.Finished.Instance)));
+    }
+
+    // MARK: On a phone
+
+    private static readonly SpotifyConnectEngine.Place Phone = new("Pixel", IsPhone: true);
+
+    [Fact]
+    public void OnAPhoneWhatIsActivePlaysElseThePhone()
+    {
+        var pc = new SpotifyConnectEngine.Device("1", "PC", "Computer", false);
+        var other = new SpotifyConnectEngine.Device("2", "Old phone", "Smartphone", false);
+        var own = new SpotifyConnectEngine.Device("3", "pixel", "Smartphone", false);
+        var speaker = new SpotifyConnectEngine.Device("4", "Kitchen", "Speaker", true);
+        Assert.Equal("4", SpotifyConnectEngine.Pick([pc, other, own, speaker], Phone)!.Id);
+        Assert.Equal("1", SpotifyConnectEngine.Pick([pc, other, own, speaker], Phone, "1")!.Id);
+        Assert.Equal("4", SpotifyConnectEngine.Pick([pc, speaker], Phone, "gone")!.Id);
+        Assert.Equal("3", SpotifyConnectEngine.Pick([pc, other, own], Phone)!.Id);
+        Assert.Equal("2", SpotifyConnectEngine.Pick([pc, other], Phone)!.Id);
+        Assert.True(SpotifyConnectEngine.NeedsWake([pc], Phone, null));
+        Assert.False(SpotifyConnectEngine.NeedsWake([pc], Phone, "1"));
+        Assert.False(SpotifyConnectEngine.NeedsWake([pc, other], Phone, null));
+        Assert.False(SpotifyConnectEngine.NeedsWake([speaker], Phone, null));
+    }
+
+    /// <param name="listed">Spotify lists the phone although it sleeps, and can't reach it; else it lists nothing.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASleepingPhoneIsWokenOnceAndItsVolumeStaysAlone(bool listed)
+    {
+        var http = new FakeHttp();
+        var device = new Device();
+        var (awake, woken, back) = (false, 0, 0);
+        const string phone = """{"devices":[{"id":"p1","name":"Pixel","type":"Smartphone","is_active":false}]}""";
+        http.Respond = r => (r.Method.Method, r.Path) switch
+        {
+            ("GET", "/v1/me/player/devices") => FakeHttp.Json(awake || listed ? phone : """{"devices":[]}"""),
+            ("PUT", "/v1/me/player/play") when !awake => FakeHttp.Status(HttpStatusCode.BadGateway),
+            _ => device.Answer(r),
+        };
+        var provider = new SpotifyProvider(new SpotifyProviderOptions
+        {
+            Store = new Store(), Handler = http, Here = Phone, Woken = () => back++,
+            WakeApp = uri => { Assert.Equal("spotify:track:own", uri); woken++; awake = true; return Task.FromResult(true); },
+        });
+        await provider.RestoreSessionAsync();
+        provider.Engine.WakeLook = TimeSpan.FromMilliseconds(5);
+        device.Set("spotify:track:own", 0, 200);
+        await provider.Engine.LoadAsync(Own, 0, autoplay: true, CancellationToken.None);
+        Assert.Equal((1, 1), (woken, back));
+        Assert.Equal("p1", http.Requests.Last(r => r.Method == HttpMethod.Put && r.Path == "/v1/me/player/play").Query("device_id"));
+        provider.Engine.Volume = 0.4f;
+        await Task.Delay(50);
+        Assert.DoesNotContain("volume", Commands(http));
+        provider.Engine.Stop();
+    }
+
+    [Fact]
+    public async Task WithoutTheSpotifyAppTheSongIsLeftToItsStandIn()
+    {
+        var http = new FakeHttp();
+        var device = new Device();
+        var back = 0;
+        http.Respond = r => r.Path == "/v1/me/player/devices" ? FakeHttp.Json("""{"devices":[]}""") : device.Answer(r);
+        var provider = new SpotifyProvider(new SpotifyProviderOptions { Store = new Store(), Handler = http, Here = Phone, Woken = () => back++, WakeApp = _ => Task.FromResult(false) });
+        await provider.RestoreSessionAsync();
+        var e = await Assert.ThrowsAsync<ProviderException>(() => provider.Engine.LoadAsync(Own, 0, autoplay: true, CancellationToken.None));
+        Assert.Equal(ProviderErrorKind.Unplayable, e.Kind);
+        Assert.Equal(0, back);
+        Assert.Empty(Commands(http));
     }
 }

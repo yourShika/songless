@@ -25,6 +25,9 @@ public sealed partial class MobileSettings
     public bool YouTubeStandIn { get; set; } = true;
     /// <summary>"youtube" plays Spotify songs from YouTube Music; "connect" asks the Spotify app.</summary>
     public string SpotifyPlayback { get; set; } = "youtube";
+    /// <summary>The Connect device Spotify songs play on, and its name; null: whichever is active, else this phone.</summary>
+    public string? SpotifyDevice { get; set; }
+    public string? SpotifyDeviceName { get; set; }
     public string? SpotifyClientId { get; set; }
     public bool HighQuality { get; set; } = true;
     public string SearchService { get; set; } = "youtubeMusic";

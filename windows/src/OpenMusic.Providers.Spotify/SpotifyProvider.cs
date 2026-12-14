@@ -18,6 +18,12 @@ public sealed class SpotifyProviderOptions
     /// <summary>Opens the Spotify app on this PC on a <c>spotify:track:…</c> link, so it joins Connect when no device is
     /// active (iOS <c>SpotifyWaker</c>). True when it opened.</summary>
     public Func<string, Task<bool>>? WakeApp { get; init; }
+    /// <summary>The app that was opened is in Connect, or wasn't in time: Songless may come back to the front.</summary>
+    public Action? Woken { get; init; }
+    /// <summary>This device, as Connect lists its Spotify app.</summary>
+    public SpotifyConnectEngine.Place Here { get; init; } = new(Environment.MachineName);
+    /// <summary>The id of the Connect device the listener chose; null: whichever is active, else this one.</summary>
+    public Func<string?>? ChosenDevice { get; init; }
 }
 
 /// <summary>
@@ -49,7 +55,7 @@ public sealed class SpotifyProvider : IMusicProvider
         _store = options.Store;
         _log = options.Log;
         _lrcLib = options.LrcLib ?? new LrcLibClient();
-        WakeApp = options.WakeApp;
+        (WakeApp, Woken, Here, ChosenDevice) = (options.WakeApp, options.Woken, options.Here, options.ChosenDevice);
         _context = SynchronizationContext.Current;
         Api = new SpotifyApi(_store, _log, options.Handler);
         Api.Revoked = () => SetStatus(AuthStatus.SignedOut);
@@ -59,6 +65,9 @@ public sealed class SpotifyProvider : IMusicProvider
     public ProviderId Id => ProviderId.Spotify;
     public SpotifyApi Api { get; }
     internal Func<string, Task<bool>>? WakeApp { get; }
+    internal Action? Woken { get; }
+    internal SpotifyConnectEngine.Place Here { get; }
+    internal Func<string?>? ChosenDevice { get; }
     public SpotifyConnectEngine Engine { get; }
     public IPlaybackEngine PlaybackEngine => Engine;
     public event PropertyChangedEventHandler? PropertyChanged;

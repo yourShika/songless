@@ -153,15 +153,42 @@ public sealed partial class AppModel
     }
 
     /// <summary>The song whose audio plays for a Spotify song.</summary>
-    public Task<Track?> StandInForAsync(Track track) => StandInAsync(track, ProviderException.Unplayable("plays from YouTube Music"));
+    public Task<Track?> StandInForAsync(Track track) => StandInAsync(track, ProviderException.Unplayable(FromYouTube));
+
+    private const string FromYouTube = "plays from YouTube Music";
+
+    /// <summary>Spotify songs are asked of the Spotify app (Settings › Spotify), not played from YouTube Music at once.</summary>
+    public bool SpotifyPlaysItself => Settings.SpotifyPlayback != "youtube";
+
+    private DateTime _toldWhy;
+
+    /// <summary>Why a Spotify song comes from YouTube Music although Spotify should play it; now and then, not with every song.</summary>
+    private void TellWhy(Exception error)
+    {
+        if (!SpotifyPlaysItself || error is not ProviderException { Kind: ProviderErrorKind.Unplayable } e || e.Detail == FromYouTube
+            || DateTime.UtcNow - _toldWhy < TimeSpan.FromMinutes(10)) return;
+        _toldWhy = DateTime.UtcNow;
+        Show(L.F("From YouTube Music. %@.", SpotifyTrouble(e.Detail ?? e.Message)), "arrow.triangle.swap");
+    }
+
+    internal static string SpotifyTrouble(string why) => L.T(why switch
+    {
+        _ when why.Contains("Premium", StringComparison.Ordinal) => "Spotify Connect needs Spotify Premium",
+        _ when why.Contains("signed in", StringComparison.Ordinal) => "Not signed in to Spotify",
+        _ when why.Contains("didn't answer", StringComparison.Ordinal) => "The Spotify app didn't answer",
+        _ when why.Contains("open", StringComparison.OrdinalIgnoreCase) || why.Contains("No active", StringComparison.Ordinal) => "Spotify isn't open on any device",
+        _ => "Spotify can't play this song",
+    });
 
     /// <summary>A Spotify song, or a SoundCloud preview, from YouTube Music instead: matched by title, artist and length.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
         if (Downloads.StandInFor(track) is { } saved) return saved;
         if (track.Provider == ProviderId.YouTubeMusic) return await SoundCloudCopyAsync(track, error);
-        if (!Settings.YouTubeStandIn) return null;
+        // Where Spotify songs always come from YouTube Music there is nothing to fall back from.
+        if (!Settings.YouTubeStandIn && (track.Provider != ProviderId.Spotify || SpotifyPlaysItself)) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
+        if (track.Provider == ProviderId.Spotify) TellWhy(error);
         if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true);
         var results = await Provider(ProviderId.YouTubeMusic)!.SearchAsync($"{track.Artists.FirstOrDefault()?.Name} {track.Title}", SearchScope.Songs);
         return SongMatcher.Best(results.Tracks, track, 10, minimum: 4) is not { } hit ? null : hit with

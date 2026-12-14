@@ -24,6 +24,12 @@ public partial class Platform
     /// <summary>Decodes songs for measuring. Null: nothing is measured.</summary>
     public virtual Audio.SongDecoder? MakeDecoder(IStreamResolver streams) => null;
     public virtual void OpenLink(Uri url) { }
+    /// <summary>Opens the Spotify app on a <c>spotify:track:…</c> link, so it joins Spotify Connect. False when it isn't
+    /// installed, or Songless isn't in front (Android lets an app open another only then).</summary>
+    public virtual Task<bool> WakeSpotifyAsync(string link) => Task.FromResult(false);
+    /// <summary>In front again, after another app was opened for a moment.</summary>
+    public virtual void ComeBack() { }
+    public virtual bool HasSpotify => false;
     /// <summary>Back on Home: the app steps aside; the music and where you were stay.</summary>
     public virtual void Leave() { }
     public virtual void Share(string text, string title) { }

@@ -34,6 +34,7 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
     private readonly DispatcherTimer _rest;
     private Bitmap? _cover;
     private string? _coverFor;
+    private readonly PowerManager.WakeLock _awake;
     private bool _focused, _resume, _listening;
     private double _told;
     private DateTime _toldAt;
@@ -53,7 +54,9 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
         _focus = new AudioFocusRequestClass.Builder(AudioFocus.Gain)!
             .SetAudioAttributes(new AudioAttributes.Builder().SetUsage(AudioUsageKind.Media)!.SetContentType(AudioContentType.Music)!.Build()!)!
             .SetOnAudioFocusChangeListener(this)!.Build()!;
-        _noisy = new Noisy(() => { if (_player.IsPlaying) _player.Pause(); });
+        _awake = ((PowerManager)context.GetSystemService(Context.PowerService)!).NewWakeLock(WakeLockFlags.Partial, "songless:spotify")!;
+        _awake.SetReferenceCounted(false);
+        _noisy = new Noisy(() => { if (_player.IsPlaying && !IsElsewhere) _player.Pause(); });
         // Paused for long: the service may go.
         _rest = new DispatcherTimer(TimeSpan.FromMinutes(10), DispatcherPriority.Background, (_, _) => Rest());
         _rest.Stop();
@@ -200,10 +203,23 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
 
     // MARK: Focus
 
+    /// <summary>The Spotify app plays this song, here or on another device. The sound is its own: asked for by Songless too,
+    /// each would silence the other.</summary>
+    private bool IsElsewhere => _model.SpotifyPlaysItself && _player.Current?.Provider == ProviderId.Spotify;
+
     /// <summary>Asks for the sound while a song plays, and hears of unplugged headphones.</summary>
     private void Listen(bool plays)
     {
-        if (plays && !_focused) _focused = _audio.RequestAudioFocus(_focus) == AudioFocusRequest.Granted;
+        var elsewhere = IsElsewhere;
+        // Nothing sounds here, and the song's end must still be seen with the screen off.
+        if (plays && elsewhere) _awake.Acquire(15 * 60_000);
+        else if (_awake.IsHeld) _awake.Release();
+        if (elsewhere && _focused)
+        {
+            _audio.AbandonAudioFocusRequest(_focus);
+            _focused = false;
+        }
+        if (plays && !_focused && !elsewhere) _focused = _audio.RequestAudioFocus(_focus) == AudioFocusRequest.Granted;
         if (plays) _resume = false;
         if (plays == _listening) return;
         _listening = plays;
@@ -213,6 +229,7 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
 
     public void OnAudioFocusChange(AudioFocus change)
     {
+        if (IsElsewhere) return;
         switch (change)
         {
             // A call, a voice message: on again afterwards. (Short sounds: Android turns the music down itself.)

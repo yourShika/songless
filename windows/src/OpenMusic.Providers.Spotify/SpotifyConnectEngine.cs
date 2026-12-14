@@ -104,6 +104,28 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     /// <summary>A Connect device as <c>/me/player/devices</c> lists it.</summary>
     public sealed record Device(string Id, string Name, string Type, bool Active);
 
+    /// <summary>Where Songless runs, as Connect lists its Spotify app.</summary>
+    /// <param name="IsPhone">A phone or a tablet, told by its kind: the name Spotify gives it isn't always the phone's own.
+    /// Songless leaves its volume alone (that would be the phone's own), and its buttons set it.</param>
+    public sealed record Place(string Name, bool IsPhone = false)
+    {
+        public bool Holds(Device device) => IsPhone ? device.Type is "Smartphone" or "Tablet"
+            : device.Type == "Computer" && string.Equals(device.Name, Name, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The device the listener chose, when it's there. On a phone else what is active (a speaker, a computer), as on
+    /// the iPhone, then the phone itself; on a PC as <see cref="Pick(IReadOnlyList{Device}, string)"/> says.</summary>
+    public static Device? Pick(IReadOnlyList<Device> devices, Place here, string? chosen = null) =>
+        (chosen is null ? null : devices.FirstOrDefault(d => d.Id == chosen)) ?? (here.IsPhone
+            ? devices.FirstOrDefault(d => d.Active)
+                ?? devices.FirstOrDefault(d => here.Holds(d) && string.Equals(d.Name, here.Name, StringComparison.OrdinalIgnoreCase))
+                ?? devices.FirstOrDefault(here.Holds)
+                ?? devices.FirstOrDefault()
+            : Pick(devices, here.Name));
+
+    public static bool NeedsWake(IReadOnlyList<Device> devices, Place here, string? chosen) =>
+        !devices.Any(d => d.Active || d.Id == chosen || here.Holds(d));
+
     /// <summary>The Spotify app on this PC when it's in Connect, else the active device, else another computer, else any.</summary>
     public static Device? Pick(IReadOnlyList<Device> devices, string here) =>
         devices.FirstOrDefault(d => d.Type == "Computer" && string.Equals(d.Name, here, StringComparison.OrdinalIgnoreCase))
@@ -116,7 +138,8 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     public static bool NeedsWake(IReadOnlyList<Device> devices, string here) =>
         !devices.Any(d => d.Active) && !devices.Any(d => d.Type == "Computer" && string.Equals(d.Name, here, StringComparison.OrdinalIgnoreCase));
 
-    private async Task<List<Device>> DevicesAsync(CancellationToken ct)
+    /// <summary>What Spotify is open on now.</summary>
+    public async Task<List<Device>> DevicesAsync(CancellationToken ct = default)
     {
         var r = await Api.GetAsync("me/player/devices", ct: ct).ConfigureAwait(false);
         return r.Prop("devices").Lossy(d => d.Str("id") is { } id && d.Bool("is_restricted") != true
@@ -132,27 +155,51 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     private async Task<string?> PickDeviceAsync(string uri, CancellationToken ct)
     {
         var devices = await DevicesAsync(ct).ConfigureAwait(false);
-        var here = Environment.MachineName;
-        if (NeedsWake(devices, here) && _provider.WakeApp is { } wake && DateTime.UtcNow - _lastWake > TimeSpan.FromMinutes(1))
-        {
-            _lastWake = DateTime.UtcNow;
-            Log("no active Connect device: opening the Spotify app on this PC");
-            if (await wake(uri).ConfigureAwait(false))
-            {
-                for (var i = 0; i < 15 && NeedsWake(devices, here); i++)
-                {
-                    await Task.Delay(1000, ct).ConfigureAwait(false);
-                    devices = await DevicesAsync(ct).ConfigureAwait(false);
-                }
-                Log(NeedsWake(devices, here) ? "the Spotify app didn't join Connect in time" : "the Spotify app is awake");
-            }
-            else Log("couldn't open the Spotify app (installed?)");
-        }
-        if (Pick(devices, here) is not { } pick)
-            throw ProviderException.Unplayable("Spotify isn't open on any device. Open Spotify on this PC to play Spotify songs here.");
+        var here = _provider.Here;
+        var chosen = _provider.ChosenDevice?.Invoke();
+        if (NeedsWake(devices, here, chosen)) devices = await WakeAsync(uri, chosen, ct).ConfigureAwait(false) ?? devices;
+        if (Pick(devices, here, chosen) is not { } pick)
+            throw ProviderException.Unplayable(here.IsPhone ? "Spotify isn't open on any device"
+                : "Spotify isn't open on any device. Open Spotify on this PC to play Spotify songs here.");
         Log($"playing on a {pick.Type} device{(pick.Active ? " (active)" : "")}");
+        _picked = pick;
         return pick.Id;
     }
+
+    private Device? _picked;
+
+    /// <summary>Opens the Spotify app here and waits up to 15 s for it to join Connect. Null when it wasn't opened (just
+    /// tried, not installed, not allowed now).</summary>
+    private async Task<List<Device>?> WakeAsync(string uri, string? chosen, CancellationToken ct)
+    {
+        if (_provider.WakeApp is not { } wake || DateTime.UtcNow - _lastWake <= TimeSpan.FromMinutes(1)) return null;
+        _lastWake = DateTime.UtcNow;
+        Log("no Connect device answers: opening the Spotify app here");
+        if (!await wake(uri).ConfigureAwait(false))
+        {
+            Log("couldn't open the Spotify app (installed?)");
+            return null;
+        }
+        try
+        {
+            List<Device> devices = [];
+            for (var i = 0; i < 15 && NeedsWake(devices, _provider.Here, chosen); i++)
+            {
+                await Task.Delay(_wakeLook, ct).ConfigureAwait(false);
+                devices = await DevicesAsync(ct).ConfigureAwait(false);
+            }
+            Log(NeedsWake(devices, _provider.Here, chosen) ? "the Spotify app didn't join Connect in time" : "the Spotify app is awake");
+            return devices;
+        }
+        finally
+        {
+            _provider.Woken?.Invoke();
+        }
+    }
+
+    /// <summary>Between two looks for the app that was opened (tests don't wait).</summary>
+    internal TimeSpan WakeLook { set => _wakeLook = value; }
+    private TimeSpan _wakeLook = TimeSpan.FromSeconds(1);
 
     /// <param name="wanted">Asked before a second try: whether the song should still start.</param>
     private async Task StartAsync(string uri, double startAt, string? device, CancellationToken ct, Func<bool>? wanted = null)
@@ -179,6 +226,18 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
             }
             catch (ProviderException again) when (again.StatusCode is 500 or 502 or 503 or 504)
             {
+                // Still listed, but the phone put it to sleep: opened, it answers.
+                if (_provider.Here.IsPhone && _picked is { } asleep && _provider.Here.Holds(asleep)
+                    && await WakeAsync(uri, null, ct).ConfigureAwait(false) is { } awake && wanted?.Invoke() != false
+                    && awake.FirstOrDefault(_provider.Here.Holds) is { } up)
+                {
+                    try
+                    {
+                        await Api.SendAsync(HttpMethod.Put, "me/player/play", new Dictionary<string, string> { ["device_id"] = up.Id }, json, ct).ConfigureAwait(false);
+                        return;
+                    }
+                    catch (ProviderException e2) when (e2.StatusCode is 500 or 502 or 503 or 504) { }
+                }
                 throw ProviderException.Unplayable("The Spotify device didn't answer. Play any song on it, then try again.");
             }
         }
@@ -299,6 +358,8 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
 
     private async Task SetVolumeAsync(CancellationToken ct)
     {
+        // A phone's is the phone's own: it would jump to full.
+        if (_provider.Here.IsPhone) return;
         try
         {
             await Api.SendAsync(HttpMethod.Put, "me/player/volume",

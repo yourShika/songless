@@ -164,7 +164,7 @@ public sealed partial class SettingsSheet : Panel, IPages
         var account = provider.AuthStatus.Account;
         var head = Ui.Row(14, Mark(id, 48), Ui.Column(2, Ui.Text(provider.IsSignedIn ? account?.Name : id.DisplayName(), Style.Headline),
             Ui.Text(provider.IsSignedIn ? account?.Detail ?? id.DisplayName() : L.T("Not signed in"), Style.Subheadline, Look.Secondary)).Grow()).Pad(16, 14, 16, 14);
-        Section(into, null, id == ProviderId.Spotify && !provider.IsSignedIn ? L.T("Songless on Android signs in to Spotify with your own free Client ID. Spotify songs play from YouTube Music.") : null, head,
+        Section(into, null, id == ProviderId.Spotify && !provider.IsSignedIn ? L.T("Songless on Android signs in to Spotify with your own free Client ID. Spotify songs play from YouTube Music, or with Premium in the Spotify app.") : null, head,
             provider.AuthStatus.State == AuthState.Failed ? Words(provider.AuthStatus.Message ?? "") : null,
             provider.IsSignedIn ? null : Link(L.T(id switch { ProviderId.YouTubeMusic => "Sign In with Google", ProviderId.Spotify => "Sign In to Spotify", _ => "Sign In to SoundCloud" }), () => Platform.Current.ShowSignIn(id, Model)));
         if (id == ProviderId.Spotify)

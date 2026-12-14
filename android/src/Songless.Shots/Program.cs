@@ -79,6 +79,17 @@ void BackupShots()
     shell.CloseOverlays(); Wait(0.4);
     model.Settings.AutoBackup = false;
 }
+// Settings > Spotify: its songs from YouTube Music, and in the Spotify app.
+void SpotifyShots()
+{
+    if (only.Count > 0 && !only.Any(n => n.StartsWith("spotify"))) return;
+    Take("spotify-youtube", 1.2, () => model.ShowSheet(new SettingsSheet().To(ProviderId.Spotify)));
+    shell.CloseOverlays(); Wait(0.4);
+    model.Settings.SpotifyPlayback = "connect";
+    Take("spotify-app", 1.2, () => model.ShowSheet(new SettingsSheet().To(ProviderId.Spotify)));
+    shell.CloseOverlays(); Wait(0.4);
+    model.Settings.SpotifyPlayback = "youtube";
+}
 // Downloads, smart downloads, and the app without a connection.
 void DownloadShots(SearchResults songs)
 {
@@ -184,6 +195,7 @@ Take("artist-more", 1.2, () => Down(1080));
 Take("artist-end", 1.2, () => Down(4000));
 if (songs.Playlists.Count > 0) Take("playlist", 2, () => model.Open(MediaItem.Of(songs.Playlists[0])));
 DownloadShots(songs);
+SpotifyShots();
 BackupShots();
 Take("settings", 1.2, () => model.ShowSheet(new SettingsSheet()));
 shell.CloseOverlays(); Wait(0.5);

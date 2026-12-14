@@ -87,14 +87,20 @@ public sealed partial class AppModel
             {
                 Store = secrets is null ? null : new SpotifySecrets(secrets),
                 UseConnect = () => Settings.SpotifyPlayback != "youtube",
+                Here = new(platform.DeviceName, IsPhone: true),
+                ChosenDevice = () => Settings.SpotifyDevice,
+                WakeApp = platform.WakeSpotifyAsync,
+                Woken = platform.ComeBack,
                 Log = Log.Info,
             });
             Providers = [YouTube, Spotify, SoundCloud];
         }
         foreach (var provider in Providers) Player.Register(provider);
         Player.Substitute = StandInAsync;
-        Player.StandInAhead = (next, _) => next.Provider == ProviderId.Spotify && Settings.SpotifyPlayback == "youtube"
-            ? StandInAsync(next, ProviderException.Unplayable("plays from YouTube Music")) : Task.FromResult<Track?>(null);
+        // Also while the Spotify song before already plays from there: Spotify can't play here now, and the next one is ready in time.
+        Player.StandInAhead = (next, current) => next.Provider == ProviderId.Spotify
+            && (!SpotifyPlaysItself || (Settings.YouTubeStandIn && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue()))
+            ? StandInForAsync(next) : Task.FromResult<Track?>(null);
         Player.OnLoadFailure = failure =>
         {
             Log.Info($"couldn't play a song from {failure.Track.Provider.RawValue()}: {failure.Message}");

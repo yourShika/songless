@@ -107,6 +107,7 @@ public sealed partial class SettingsSheet
             into.Children.Add(Ui.Text(L.T("SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped."),
                 Style.Footnote, Look.Secondary, lines: 14).Pad(16, 0, 16, 28));
         }
+        else if (Model.Provider(id)?.IsSignedIn == true) SpotifySongs(into);
     }
 
     /// <summary>For those whose sign-in page doesn't work: the cookie of a browser that is signed in.</summary>

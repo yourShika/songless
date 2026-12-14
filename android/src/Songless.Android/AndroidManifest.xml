@@ -13,6 +13,8 @@
   <!-- Whether Android Auto shows on a car's screen, for Auto Mode. -->
   <queries>
     <provider android:authorities="androidx.car.app.connection" />
+    <!-- To start songs in the Spotify app, where the listener chose that. -->
+    <package android:name="com.spotify.music" />
   </queries>
   <application android:label="Songless" android:icon="@mipmap/appicon" android:allowBackup="false" android:supportsRtl="false" android:theme="@style/Songless">
     <!-- Lends Android's installer the update that was loaded, and nothing else. -->
