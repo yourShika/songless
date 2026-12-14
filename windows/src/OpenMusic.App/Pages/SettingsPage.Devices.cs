@@ -97,8 +97,8 @@ public sealed partial class SettingsPage
         panel.Children.Add(Card("\uE72C", T("Continue on Every Device"),
             T("What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there."),
             Toggle(hub.FollowsSession, on => hub.FollowsSession = on, "HubFollowSwitch"), "HubFollowCard"));
-        panel.Children.Add(Card("\uE896", T("Get Downloads From Your Devices"),
-            T("At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads."),
+        panel.Children.Add(Card("\uE896", T("Get What’s Saved From Your Devices"),
+            T("At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this PC has. Nothing from a Private Session."),
             Toggle(S.Settings.Values.SongsFromDevices, on =>
             {
                 S.Settings.Values.SongsFromDevices = on;

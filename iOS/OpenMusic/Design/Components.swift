@@ -49,6 +49,8 @@ enum LoadPhase<Value> {
 struct Loader<Value: Sendable, Content: View>: View {
     let key: String
     let load: () async throws -> Value
+    /// What pulling down loads, when that isn't `load` (a page that may come from this iPhone otherwise).
+    private let reload: (() async throws -> Value)?
     @ViewBuilder let content: (Value) -> Content
     @Environment(AppModel.self) private var model
     @State private var phase: LoadPhase<Value> = .loading
@@ -62,11 +64,13 @@ struct Loader<Value: Sendable, Content: View>: View {
     /// Shown when it couldn't load, with the reason and what tries again, instead of `LoadFailedView` alone.
     private let failed: ((String, @escaping () -> Void) -> AnyView)?
 
-    init(key: String, placeholder: (() -> AnyView)? = nil, failed: ((String, @escaping () -> Void) -> AnyView)? = nil, load: @escaping () async throws -> Value,
+    init(key: String, placeholder: (() -> AnyView)? = nil, failed: ((String, @escaping () -> Void) -> AnyView)? = nil,
+         reload: (() async throws -> Value)? = nil, load: @escaping () async throws -> Value,
          @ViewBuilder content: @escaping (Value) -> Content) {
         self.key = key
         self.placeholder = placeholder
         self.failed = failed
+        self.reload = reload
         self.load = load
         self.content = content
     }
@@ -112,7 +116,7 @@ struct Loader<Value: Sendable, Content: View>: View {
             return
         }
         do {
-            let value = try await model.cached(requestKey, force: force, load)
+            let value = try await model.cached(requestKey, force: force, force ? reload ?? load : load)
             // A newer load started (the key changed or the user refreshed): this answer is stale.
             guard mine == generation, !Task.isCancelled else { return }
             publish(.loaded(value), key: requestKey)

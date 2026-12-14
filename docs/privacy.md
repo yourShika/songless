@@ -10,6 +10,7 @@ There is no Songless account, no Songless server, no telemetry and no ads. This 
 | Sign-ins (YouTube Music, Spotify, SoundCloud, the hub's device token) | Keychain | `%LOCALAPPDATA%\Songless\secrets`, sealed with DPAPI for your Windows user | the app's own storage, sealed with a key from the Android Keystore |
 | The lyrics of the last 1000 songs heard (Keep Lyrics on This iPhone, This PC or This Phone turns it off), the tracklists of long sets | the app's own storage | `%LOCALAPPDATA%\Songless\lyrics`, `tracklists.json` | the app's own storage |
 | The guest number YouTube gave the app, and the addresses of songs it looked up in the last hours, so that it asks YouTube less | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
+| The playlists and albums opened last, for up to a week, so that opening them again asks nobody (none from a Private Session) | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
 | The audio of YouTube Music songs you played, up to 1 GB, so that it asks YouTube less (Settings › Playback › Keep Played Songs turns it off; none from a Private Session) | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
 | The diagnostics log | the app's cache | `%LOCALAPPDATA%\Songless\logs` | the app's cache |
 
@@ -53,7 +54,7 @@ Devices with Share Playlists, Plays and More on (Settings › Devices & Hub) hav
 - the equalizer, where Same Equalizer on All Devices is on
 - the beats and silences your devices measured
 
-Downloaded songs can go from one of your devices to another through the hub, only in your own network and only encrypted. The hub passes them on and keeps none. This is on from the start; Get Downloads From Your Devices in Settings › Devices & Hub turns it off, for taking and for giving.
+What one of your devices has saved can go to another through the hub instead of being asked for again: downloaded and played songs, lyrics, Canvas clips, playlists and albums. That happens only in your own network and only encrypted, and nothing goes or comes in a Private Session. The hub passes it on and keeps none of it. This is on from the start; Get What’s Saved From Your Devices in Settings › Devices & Hub turns it off, for taking and for giving.
 
 [What the hub stores](../hub/README.md#what-the-hub-stores).
 

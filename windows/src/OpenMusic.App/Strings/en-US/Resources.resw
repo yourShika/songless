@@ -376,10 +376,6 @@
     <value>{0} doesn't let Songless make playlists.</value>
     <comment>{0} doesn't let Songless make playlists.</comment>
   </data>
-  <data name="T_0C27967B" xml:space="preserve">
-    <value>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.</value>
-    <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.</comment>
-  </data>
   <data name="T_0C5320D8" xml:space="preserve">
     <value>{0, plural, one {day in a row with music, your longest streak} other {days in a row with music, your longest streak}}</value>
     <comment>[label] {0} days in a row with music, your longest streak</comment>
@@ -5192,6 +5188,10 @@
     <value>Drag the two handles on the progress bar to where the song should start and end.</value>
     <comment>Drag the two handles on the progress bar to where the song should start and end.</comment>
   </data>
+  <data name="T_B94D6CB6" xml:space="preserve">
+    <value>Get What’s Saved From Your Devices</value>
+    <comment>Get What’s Saved From Your Devices</comment>
+  </data>
   <data name="T_B96A2718" xml:space="preserve">
     <value>Tempo</value>
     <comment>Tempo</comment>
@@ -5595,10 +5595,6 @@
   <data name="T_C70AC80C" xml:space="preserve">
     <value>Go on with the last song, album or playlist</value>
     <comment>Go on with the last song, album or playlist</comment>
-  </data>
-  <data name="T_C70CE6C2" xml:space="preserve">
-    <value>Get Downloads From Your Devices</value>
-    <comment>Get Downloads From Your Devices</comment>
   </data>
   <data name="T_C72F6534" xml:space="preserve">
     <value>The playlist fills itself with songs Songless knows: the ones you played, liked, downloaded or have in a Songless playlist.</value>
@@ -6375,6 +6371,10 @@
   <data name="T_E4308559" xml:space="preserve">
     <value>Discord signed Songless out. Connect again.</value>
     <comment>Discord signed Songless out. Connect again.</comment>
+  </data>
+  <data name="T_E43B91C5" xml:space="preserve">
+    <value>At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this iPhone has while Songless is open. Nothing from a Private Session.</value>
+    <comment>At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this iPhone has while Songless is open. Nothing from a Private Session.</comment>
   </data>
   <data name="T_E47CAD7B" xml:space="preserve">
     <value>Play Next on {0}</value>

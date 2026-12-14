@@ -79,6 +79,7 @@ extension AppModel {
               let youtube = providers.first(where: { $0.id == .youtubeMusic }) as? YouTubeMusicProvider else { return }
         let resolver = youtube.streamResolver
         Task {
+            if await playedElsewhere?.fetch(track) == true { return }
             await YouTubeBotCheck.$background.withValue(true) {
                 _ = await PlayedSongs.shared.keep(track, cellular: cellular) { try await resolver.downloadPlan(for: track) }
             }

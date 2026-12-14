@@ -1,6 +1,7 @@
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
+using Songless.Devices;
 
 namespace Songless.Mobile.App;
 
@@ -64,8 +65,8 @@ public sealed partial class AppModel
     public async Task<IReadOnlyList<Track>> AllTracksAsync(Playlist playlist)
     {
         var provider = Provider(playlist.Provider) ?? throw ProviderException.NotFound();
-        var pager = new PlaylistPager(await CachedAsync("playlist:" + playlist.Id, () => provider.PlaylistAsync(playlist.ProviderID)));
-        if (!await pager.LoadRestAsync((token, c) => provider.PlaylistTracksAsync(token, c), maxPages: 60) && pager.Error is { } error)
+        var pager = new PlaylistPager(await CachedAsync("playlist:" + playlist.Id, () => provider.KeptPlaylistAsync(playlist.ProviderID)));
+        if (!await pager.LoadRestAsync((token, c) => provider.KeptTracksAsync(token, c), maxPages: 60) && pager.Error is { } error)
             Log.Info($"downloads: {pager.Tracks.Count} of {pager.EntryTotal} songs loaded: {error}");
         return pager.Tracks;
     }

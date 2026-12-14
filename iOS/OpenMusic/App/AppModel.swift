@@ -64,6 +64,10 @@ final class AppModel {
     let playImports: PlayImports
     /// Private Session: no History, Stats or Discord status for a while.
     let privateSession = PrivateSession()
+    /// What the listener's devices give each other, and the pages kept on disk (AppModel+Packs.swift).
+    @ObservationIgnored var packs: PackExchange?
+    @ObservationIgnored var keptPages: KeptPages?
+    @ObservationIgnored var playedElsewhere: PlayedElsewhere?
     /// Low Power Mode is on.
     var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// Everything small that is the same on every device (`AppModel+SharedRecords.swift`).
@@ -502,6 +506,7 @@ final class AppModel {
     /// Songless Hub: connects only once this iPhone is paired with one.
     private func startHub() {
         guard !options.mock, hub == nil else { return }
+        startPacks()
         let session = HubSession(model: self)
         hub = session
         session.start()
@@ -793,7 +798,7 @@ final class AppModel {
             if case .playlist(let p) = item, let provider = provider(p.provider) {
                 do {
                     let detail: PlaylistDetail = try await withLoadingHint(ticket) {
-                        try await cached("playlist:\(p.id)") { try await provider.playlist(id: p.providerID) }
+                        try await cached("playlist:\(p.id)") { try await keptPlaylist(p.providerID, from: provider) }
                     }
                     guard isCurrent(ticket) else { return }
                     // Opened from a link, the item has no name of its own.
@@ -839,7 +844,7 @@ final class AppModel {
         var token: String? = continuation
         var pages = 0
         while let t = token, pages < Self.maxPlaylistPages {
-            let page = try? await Retry.run { try await provider.playlistTracks(continuation: t) }
+            let page = try? await Retry.run { try await keptTracks(t, from: provider) }
             guard generation == playGeneration, queue == player.queueGeneration, player.currentIndex != nil else { return }
             guard let page else {
                 return show(Toast(text: TrackList.note(loaded: seen.count, total: playlist.trackCount), symbol: "exclamationmark.triangle.fill"), seconds: 4)
@@ -899,7 +904,7 @@ final class AppModel {
     /// The pages after the loaded ones, each song once, and whether they are all there. A page that fails is tried again.
     private func remainingPlaylistTracks(after loaded: [Track], continuation: String?, provider: any MusicProvider) async -> PagedLoad<Track> {
         var rest = await PagedLoad<Track>.rest(after: continuation, maxPages: Self.maxPlaylistPages) { token in
-            let page = try await provider.playlistTracks(continuation: token)
+            let page = try await keptTracks(token, from: provider)
             return (page.items, page.continuation)
         }
         var seen = Set(loaded.map(\.id))
@@ -1005,7 +1010,7 @@ final class AppModel {
             try await provider.add(tracks, toPlaylist: playlist.providerID)
             lastPlaylist = .service(playlist.id)
             suggestions.added(tracks)
-            cache.invalidate(prefix: "playlist:\(playlist.id)")
+            forgetPage(playlist)
             show(Toast(text: tracks.count == 1 ? String(localized: "Added to \(playlist.title)", bundle: .app)
                                                : String(localized: "Added \(tracks.count) songs to \(playlist.title)", bundle: .app),
                        symbol: "text.badge.plus"))
@@ -1021,7 +1026,7 @@ final class AppModel {
         guard let provider = provider(playlist.provider) else { return false }
         do {
             try await provider.move(track, inPlaylist: playlist.providerID, from: from, to: to)
-            cache.invalidate(prefix: "playlist:\(playlist.id)")
+            forgetPage(playlist)
             return true
         } catch {
             report(error)
@@ -1041,7 +1046,7 @@ final class AppModel {
         guard let provider = provider(playlist.provider) else { return false }
         do {
             try await provider.remove([track], fromPlaylist: playlist.providerID)
-            cache.invalidate(prefix: "playlist:\(playlist.id)")
+            forgetPage(playlist)
             show(Toast(text: String(localized: "Removed from \(playlist.title)", bundle: .app), symbol: "minus.circle", undo: { [weak self] in
                 Task { if await self?.putBack(track, inServicePlaylist: playlist, at: place) == true { restored() } }
             }))
@@ -1056,7 +1061,7 @@ final class AppModel {
     /// and moves it. Returns whether it is in the playlist again.
     private func putBack(_ track: Track, inServicePlaylist playlist: Playlist, at place: Int?) async -> Bool {
         guard let provider = provider(playlist.provider) else { return false }
-        defer { cache.invalidate(prefix: "playlist:\(playlist.id)") }
+        defer { forgetPage(playlist) }
         do {
             if let place, provider.capabilities.contains(.playlistInsert) {
                 try await provider.insert([track], intoPlaylist: playlist.providerID, at: place)
@@ -1255,10 +1260,10 @@ final class AppModel {
             case .track(let t):
                 return TrackList(tracks: [t])
             case .album(let a):
-                let detail: AlbumDetail = try await cached("album:\(a.id)") { try await provider.album(id: a.providerID) }
+                let detail: AlbumDetail = try await cached("album:\(a.id)") { try await keptAlbum(a.providerID, from: provider) }
                 return TrackList(tracks: detail.tracks, context: .album(a.title.isEmpty ? detail.album : a))
             case .playlist(let p):
-                let detail: PlaylistDetail = try await cached("playlist:\(p.id)") { try await provider.playlist(id: p.providerID) }
+                let detail: PlaylistDetail = try await cached("playlist:\(p.id)") { try await keptPlaylist(p.providerID, from: provider) }
                 let rest = await remainingPlaylistTracks(after: detail.tracks, continuation: detail.continuation, provider: provider)
                 guard !Task.isCancelled else { return nil }
                 return TrackList(tracks: detail.tracks + rest.items, context: .playlist(p.title.isEmpty ? detail.playlist : p),
@@ -1388,6 +1393,7 @@ final class AppModel {
             do {
                 try await provider.setSaved(item, saved: saved)
                 savedOverrides[item.id] = saved
+                forgetKept(item)
                 noteLibraryEdit(item, added: saved)
                 show(Toast(text: saved ? String(localized: "Added to Library", bundle: .app) : String(localized: "Removed from Library", bundle: .app), symbol: saved ? "plus.circle.fill" : "minus.circle.fill"))
             } catch { report(error) }
@@ -1648,6 +1654,10 @@ final class AppModel {
         }
         // Heard here before: kept on this iPhone. Else the service, and kept ones again when it can't be reached.
         let answer = try await LyricsLookup.found(track.id, in: lyricsTools.library, renews: renews, standsIn: heard) {
+            if let there = await SongPacks.askLyrics(packs, track.id, choice: nil) {
+                if heard { keepLyrics(there.lyrics, of: track, at: there.at) }
+                return there.lyrics
+            }
             let lyrics = try await askForLyrics(track, provider)
             if heard { keepLyrics(lyrics, of: track) }
             return lyrics

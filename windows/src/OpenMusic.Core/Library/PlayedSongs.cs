@@ -104,6 +104,13 @@ public sealed class PlayedSongs
         return new PlayableStream(new Uri(path)) { Duration = entry.Duration, LoudnessDb = entry.LoudnessDb, MimeType = MimeOf(entry.File) };
     }
 
+    /// <summary>A kept song's file for another device, by the song's id. It doesn't count as heard.</summary>
+    public (string Path, Entry Entry)? Giving(string id)
+    {
+        lock (_lock)
+            return _songs.TryGetValue(id, out var entry) && Path.Combine(Folder, entry.File) is var path && File.Exists(path) ? (path, entry) : null;
+    }
+
     /// <summary>Whether the song is worth fetching now: YouTube's, not too long, not here, and not just failed.</summary>
     public bool Wants(Track track)
     {
@@ -117,13 +124,14 @@ public sealed class PlayedSongs
 
     /// <summary>Fetches the song (<paramref name="fetch"/> saves a file into <see cref="Folder"/>), one at a time. False
     /// when it wasn't wanted or couldn't be had.</summary>
-    public async Task<bool> KeepAsync(Track track, Func<CancellationToken, Task<Fetched>> fetch, CancellationToken ct = default)
+    /// <param name="waits">False: beside the one that is being fetched (it comes from somewhere else).</param>
+    public async Task<bool> KeepAsync(Track track, Func<CancellationToken, Task<Fetched>> fetch, bool waits = true, CancellationToken ct = default)
     {
         if (!Wants(track)) return false;
         lock (_lock) if (!_running.Add(track.Id)) return false;
         try
         {
-            await _turn.WaitAsync(ct).ConfigureAwait(false);
+            if (waits) await _turn.WaitAsync(ct).ConfigureAwait(false);
             try
             {
                 if (_free(Folder) is { } free && free < Reserve) return false;
@@ -133,8 +141,8 @@ public sealed class PlayedSongs
                 {
                     if (got.Bytes <= 0 || got.Bytes > _limit)
                     {
-                        // Too big, or turned off meanwhile.
-                        TryDelete(Path.Combine(Folder, got.File));
+                        // Too big, or turned off meanwhile. (Without a file: nobody had it, and it may be tried another way.)
+                        if (got.File is { Length: > 0 } file) TryDelete(Path.Combine(Folder, file));
                         return false;
                     }
                     Trim(got.Bytes, null);
@@ -145,7 +153,7 @@ public sealed class PlayedSongs
             }
             finally
             {
-                _turn.Release();
+                if (waits) _turn.Release();
             }
         }
         catch (Exception e)

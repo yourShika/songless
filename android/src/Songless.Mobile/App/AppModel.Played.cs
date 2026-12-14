@@ -31,7 +31,7 @@ public sealed partial class AppModel
     private void KeepPlayed(Track track)
     {
         if (Downloads.IsDownloaded(track) || !Played.Wants(track)) return;
-        _ = Task.Run(() => Played.KeepAsync(track, async ct =>
+        _ = Task.Run(async () => await (_playedElsewhere?.FetchAsync(track) ?? Task.FromResult(false)) || await Played.KeepAsync(track, async ct =>
         {
             // In the background: it never takes the one try YouTube gets during a bot-check pause. The link is the one the
             // player looked up, so YouTube isn't asked twice.

@@ -1,4 +1,5 @@
 using OpenMusic.Core;
+using Songless.Devices;
 
 namespace Songless.Mobile.Pages;
 
@@ -16,7 +17,7 @@ public sealed partial class PlaylistPage
         {
             while (_next is { } next)
             {
-                var page = await provider.PlaylistTracksAsync(next);
+                var page = await provider.KeptTracksAsync(next);
                 _next = page.Continuation == next ? null : page.Continuation;
                 _tracks.AddRange(page.Items);
                 if (_list is not null) _list.Count = _tracks.Count;

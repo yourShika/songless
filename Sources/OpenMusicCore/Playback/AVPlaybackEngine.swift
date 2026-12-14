@@ -610,6 +610,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             if let seconds = local.duration { onDurationResolved?(track.id, seconds) }
             return local
         }
+        if allowLocal ?? !forceRefresh, let there = await PlayedSongs.shared.streamFromElsewhere(track) {
+            if let seconds = there.duration { onDurationResolved?(track.id, seconds) }
+            return there
+        }
         resolveCount += 1
         // Reduce Vocals is on: a stream its tap can reach (YouTube Music's file instead of HLS), when there is one.
         // A recovery asks for a fresh one: the cached file URL may be the one that just failed.
@@ -633,6 +637,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// one.
     public func flowStream(for track: Track) async throws -> PlayableStream {
         if let local = Self.localStream(for: track) { return local }
+        if let there = await PlayedSongs.shared.streamFromElsewhere(track) { return there }
         if let direct = try? await resolver.processableStream(for: track) { return direct }
         return try await resolver.resolveStream(for: track, forceRefresh: false)
     }

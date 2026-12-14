@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
+using Songless.Devices;
 
 namespace Songless.Mobile.App;
 
@@ -113,12 +114,14 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
         Task<LyricsLookup.Answer> Found() => LyricsLookup.FoundAsync(track.Id, Library, async () =>
         {
             if (model.Provider(track.Provider) is not { } provider || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
+            if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
             var lyrics = await provider.LyricsAsync(track);
             if (lyrics is not null) Keep(track, lyrics, null);
             return lyrics;
         }, renews);
         var answer = Choice(track) is not { LrcLib: { } id } choice ? await Found() : await LyricsLookup.ChosenAsync(track.Id, choice.Text, Library, async () =>
         {
+            if (await SongPacks.AskLyricsAsync(Packs, track.Id, choice.Text) is { } there) return Keep(track, there.Lyrics, choice.Text, there.At);
             if (await Client().GetAsync(id) is not { } record || LrcLibClient.LyricsFrom(record) is not { } lyrics) return null;
             Keep(track, lyrics, choice.Text);
             return lyrics;
@@ -130,10 +133,15 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
     }
 
     /// <summary>They stay on the phone, unless the listener doesn't want that or listens privately.</summary>
-    private void Keep(Track track, Lyrics lyrics, string? choice)
+    /// <param name="at">When they were found, when another device did.</param>
+    private Lyrics Keep(Track track, Lyrics lyrics, string? choice, DateTimeOffset? at = null)
     {
-        if (model.Settings.KeepLyrics && !model.Private.IsOn && !model.IsDemo && lyrics.Lines.Count > 0) _ = Library.KeepAsync(track, lyrics, choice);
+        if (model.Settings.KeepLyrics && !model.Private.IsOn && !model.IsDemo && lyrics.Lines.Count > 0) _ = Library.KeepAsync(track, lyrics, choice, at);
+        return lyrics;
     }
+
+    /// <summary>The listener's other devices are asked before a service is.</summary>
+    internal PackExchange? Packs { get; set; }
 
     /// <summary>LRCLIB; the demo asks nobody.</summary>
     public LrcLibClient Client() => model.IsDemo ? new LrcLibClient(fetch: SampleLyrics.Fetch) : new LrcLibClient();

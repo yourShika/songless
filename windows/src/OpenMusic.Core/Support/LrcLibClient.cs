@@ -240,6 +240,14 @@ public sealed class LrcLibClient
             .ToList();
     }
 
+    /// <summary>A line of enhanced LRC, which times its words: <c>&lt;00:12.30&gt;</c> before each.</summary>
+    public static bool HasWordTimes(string line)
+    {
+        for (var at = line.IndexOf('<'); at >= 0; at = line.IndexOf('<', at + 1))
+            if (line.IndexOf('>', at) is var end && end > at && ParseTimestamp(line.AsSpan(at + 1, end - at - 1)) is not null) return true;
+        return false;
+    }
+
     internal static double? ParseTimestamp(ReadOnlySpan<char> tag)
     {
         var parts = tag.ToString().Split(':');

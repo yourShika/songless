@@ -472,10 +472,6 @@
     <value>{0} nie pozwala Songless tworzyć playlist.</value>
     <comment>{0} doesn't let Songless make playlists.</comment>
   </data>
-  <data name="T_0C27967B" xml:space="preserve">
-    <value>W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym iPhonie, gdy Songless jest otwarty.</value>
-    <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.</comment>
-  </data>
   <data name="T_0C5320D8" xml:space="preserve">
     <value>{0, plural, one {dzień z rzędu z muzyką, Twoja najdłuższa seria} few {dni z rzędu z muzyką, Twoja najdłuższa seria} many {dni z rzędu z muzyką, Twoja najdłuższa seria} other {dni z rzędu z muzyką, Twoja najdłuższa seria}}</value>
     <comment>[label] {0} days in a row with music, your longest streak</comment>
@@ -2276,10 +2272,6 @@
     <value>Playlista „{0}” jest teraz ułożona pod Flow</value>
     <comment>“{0}” is sorted for Flow now</comment>
   </data>
-  <data name="T_37D3EFEA" xml:space="preserve">
-    <value>W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym komputerze.</value>
-    <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.</comment>
-  </data>
   <data name="T_37F5EC94" xml:space="preserve">
     <value>Dobry wieczór</value>
     <comment>Good Evening</comment>
@@ -3055,6 +3047,10 @@
   <data name="T_4B82FD21" xml:space="preserve">
     <value>Tej playlisty już nie ma.</value>
     <comment>This playlist isn't there anymore.</comment>
+  </data>
+  <data name="T_4B9408C6" xml:space="preserve">
+    <value>W domu to, co jest już zapisane na innym urządzeniu, trafia stamtąd, a nie z internetu: pobrane i odtworzone utwory, teksty, klipy Canvas, playlisty i albumy. Inne urządzenia dostają to, co ma ten komputer. Nic z sesji prywatnej.</value>
+    <comment>At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this PC has. Nothing from a Private Session.</comment>
   </data>
   <data name="T_4B9FBEA4" xml:space="preserve">
     <value>Do środka</value>
@@ -7296,6 +7292,10 @@
     <value>Przeciągnij oba uchwyty na pasku postępu tam, gdzie utwór ma się zaczynać i kończyć.</value>
     <comment>Drag the two handles on the progress bar to where the song should start and end.</comment>
   </data>
+  <data name="T_B94D6CB6" xml:space="preserve">
+    <value>Pobieraj zapisane rzeczy z innych urządzeń</value>
+    <comment>Get What’s Saved From Your Devices</comment>
+  </data>
   <data name="T_B94E7B5B" xml:space="preserve">
     <value>turecki</value>
     <comment>Turkish</comment>
@@ -7883,10 +7883,6 @@
   <data name="T_C70AC80C" xml:space="preserve">
     <value>Słuchaj dalej ostatniego utworu, albumu lub playlisty</value>
     <comment>Go on with the last song, album or playlist</comment>
-  </data>
-  <data name="T_C70CE6C2" xml:space="preserve">
-    <value>Pobieraj z innych urządzeń</value>
-    <comment>Get Downloads From Your Devices</comment>
   </data>
   <data name="T_C72F6534" xml:space="preserve">
     <value>Playlista sama wypełnia się utworami, które Songless zna: odtwarzanymi, polubionymi, pobranymi i z playlist Songless.</value>
@@ -8951,6 +8947,10 @@
   <data name="T_E4308559" xml:space="preserve">
     <value>Discord wylogował Songless. Połącz ponownie.</value>
     <comment>Discord signed Songless out. Connect again.</comment>
+  </data>
+  <data name="T_E43B91C5" xml:space="preserve">
+    <value>W domu to, co jest już zapisane na innym urządzeniu, trafia stamtąd, a nie z internetu: pobrane i odtworzone utwory, teksty, klipy Canvas, playlisty i albumy. Inne urządzenia dostają to, co ma ten iPhone, gdy Songless jest otwarty. Nic z sesji prywatnej.</value>
+    <comment>At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this iPhone has while Songless is open. Nothing from a Private Session.</comment>
   </data>
   <data name="T_E44E61D5" xml:space="preserve">
     <value>Nowe klucze…</value>

@@ -1,5 +1,6 @@
 using Songless.Hub.Client;
 using H = Songless.Hub.Protocol;
+using Songless.Devices;
 
 namespace Songless.Mobile.Devices;
 
@@ -13,6 +14,15 @@ public sealed partial class HubService
 
     private SongFileGiver? _giver;
 
+    /// <summary>Lyrics, clips, pages and played songs of the listener's devices.</summary>
+    internal PackExchange Packs => field ??= new PackExchange(Path.Combine(App.Platform.Current.CacheDirectory, "packs"), PackClient, key => FindPack?.Invoke(key)) { Log = Log.Info };
+    internal Func<string, H.SongPack?>? FindPack { get; set; }
+    /// <summary>The audio of a song that was played here, by its id.</summary>
+    internal Func<string, GivenSong?>? PlayedSong { get; set; }
+
+    /// <summary>Not in a Private Session: nothing is asked for then, nor given.</summary>
+    private HubClient? PackClient() => _model.Settings.SongsFromDevices && !_model.Private.IsOn && _client is { } client && IsAtHome(client) ? client : null;
+
     /// <summary>Over the local network and with TLS.</summary>
     private static bool IsAtHome(HubClient client) =>
         client.Address.IsLoopback || client.Address.Scheme == Uri.UriSchemeHttps && LocalNetwork.IsLocal(client.Address);
@@ -20,8 +30,8 @@ public sealed partial class HubService
     /// <summary>Another device asks for a part of a song. On the thread pool.</summary>
     private Task<H.SongPartData> GiveSongAsync(H.SongAskedData ask, CancellationToken ct)
     {
-        _giver ??= new SongFileGiver(id => DownloadedSong?.Invoke(id), () => _model.Settings.SongsFromDevices && _client is { } client && IsAtHome(client));
-        if (ask.Offset == 0) Log.Info("hub: another device asks for a downloaded song");
+        _giver ??= new SongFileGiver(id => PackExchange.IsPack(id) ? Packs.Give(id) : DownloadedSong?.Invoke(id) ?? (_model.Private.IsOn ? null : PlayedSong?.Invoke(id)), () => _model.Settings.SongsFromDevices && _client is { } client && IsAtHome(client));
+        if (ask.Offset == 0 && !PackExchange.IsPack(ask.Song)) Log.Info("hub: another device asks for a song");
         return _giver.AnswerAsync(ask, ct);
     }
 

@@ -2,6 +2,7 @@ using OpenMusic.Core;
 using OpenMusic.Core.Suggestions;
 using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml.Controls;
+using Songless.Devices;
 
 namespace OpenMusic.App.Services;
 
@@ -74,7 +75,7 @@ public static partial class MediaMenus
     internal static Task GoOnAsync(PlaybackContext list, ProviderId service, string id, Track song) => list.Kind == PlaybackContextKind.Album
         ? GoOnAsync(list.Title, async () =>
         {
-            var detail = await S.Cache.GetAsync($"album:{AppServices.PageId(service, id)}", () => P(service).AlbumAsync(id));
+            var detail = await S.Cache.GetAsync($"album:{AppServices.PageId(service, id)}", () => P(service).KeptAlbumAsync(id));
             return ([.. detail.Tracks], PlaybackContext.ForAlbum(detail.Album));
         }, song)
         : Going(list.Title, async isLatest =>
@@ -82,7 +83,7 @@ public static partial class MediaMenus
             var (info, pager) = await PagerAsync(service, id);
             // Further down than the first page: the rest is loaded first.
             if (pager.Tracks.All(t => SongKey.Of(t) != SongKey.Of(song)) && pager.Continuation is not null
-                && await WholeAsync(info, pager, (token, ct) => P(service).PlaylistTracksAsync(token, ct), PlaylistPager.PlayPageBudget) is null) return;
+                && await WholeAsync(info, pager, (token, ct) => P(service).KeptTracksAsync(token, ct), PlaylistPager.PlayPageBudget) is null) return;
             if (!isLatest()) return;
             var shown = pager.Tracks.ToList();
             await PlayPagesAsync(info, pager, shown, PlaceOf(song, shown));

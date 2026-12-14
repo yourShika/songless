@@ -2,6 +2,7 @@ using OpenMusic.App.Services;
 using OpenMusic.Core;
 using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml.Controls;
+using Songless.Devices;
 
 namespace OpenMusic.App;
 
@@ -119,7 +120,7 @@ public sealed partial class ShellPage
                     break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Album, Service: var s, Id: var id } when play:
                     // Kept where Play looks for it, under the id the link has.
-                    var album = (await services.Cache.GetAsync($"album:{AppServices.PageId(s, id)}", () => provider.AlbumAsync(id))).Album;
+                    var album = (await services.Cache.GetAsync($"album:{AppServices.PageId(s, id)}", () => provider.KeptAlbumAsync(id))).Album;
                     if (Plays()) MediaMenus.Play(MediaItem.Of(album with { ProviderID = id }));
                     break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Playlist, Service: var s, Id: var id } when play:

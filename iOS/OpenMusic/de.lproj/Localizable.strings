@@ -1883,10 +1883,10 @@
 "Add “%@”" = "„%@“ hinzufügen";
 "Same Equalizer on All Devices" = "Gleicher Equalizer auf allen Geräten";
 "What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers." = "Was du hier änderst, ändert sich auch auf deinen anderen Geräten, auf denen das eingeschaltet ist, und umgekehrt. Lass es aus, wenn du mit verschiedenen Kopfhörern oder Lautsprechern hörst.";
-"Get Downloads From Your Devices" = "Downloads von deinen Geräten holen";
+"Get What’s Saved From Your Devices" = "Gespeichertes von deinen Geräten holen";
 "Continue on Every Device" = "Auf jedem Gerät weiterhören";
 "What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there." = "Was du zuletzt auf einem anderen Gerät gehört hast, liegt hier bereit, solange nichts läuft: derselbe Song, dieselbe Stelle, dieselbe Warteschlange. Mit Wiedergabe geht es dort weiter.";
-"At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open." = "Zu Hause kommt ein Song, der auf einem anderen Gerät schon heruntergeladen ist, von dort statt aus dem Internet, und deine anderen Geräte können die Downloads dieses iPhones bekommen, solange Songless offen ist.";
+"At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this iPhone has while Songless is open. Nothing from a Private Session." = "Zu Hause kommt, was auf einem anderen Gerät schon gespeichert ist, von dort statt aus dem Internet: Downloads und gehörte Songs, Songtexte, Canvas-Clips, Playlists und Alben. Deine anderen Geräte bekommen, was dieses iPhone hat, solange Songless offen ist. Nichts aus einer privaten Sitzung.";
 "From your PC" = "Von deinem PC";
 "From your iPhone" = "Von deinem iPhone";
 "From your other device" = "Von deinem anderen Gerät";

@@ -2,6 +2,7 @@ using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using Songless.Hub.Client;
 using H = Songless.Hub.Protocol;
+using Songless.Devices;
 
 namespace OpenMusic.App.Services;
 
@@ -10,9 +11,19 @@ namespace OpenMusic.App.Services;
 public sealed partial class HubService
 {
     /// <summary>What the player plays from a file.</summary>
-    private static readonly string[] SongFormats = ["m4a", "mp3", "wav"];
+    internal static readonly string[] SongFormats = ["m4a", "mp3", "wav"];
 
     private SongFileGiver? _giver;
+
+    /// <summary>Lyrics, clips, pages and played songs of the listener's devices.</summary>
+    internal PackExchange Packs => field ??= new PackExchange(Path.Combine(AppServices.DataDirectory, "cache", "packs"), PackClient, key => FindPack?.Invoke(key)) { Log = text => Log.Info(text) };
+    internal Func<string, H.SongPack?>? FindPack { get; set; }
+    /// <summary>False in a Private Session: nothing is asked for then, nor given.</summary>
+    internal Func<bool> PacksAllowed { get; set; } = () => true;
+    /// <summary>The audio of a song that was played here, by its id.</summary>
+    internal Func<string, GivenSong?>? PlayedSong { get; set; }
+
+    private HubClient? PackClient() => _settings.Values.SongsFromDevices && PacksAllowed() && _client is { } client && IsAtHome(client) ? client : null;
 
     /// <summary>Over the local network and with TLS (a hub on this PC is both).</summary>
     private static bool IsAtHome(HubClient client) =>
@@ -21,8 +32,8 @@ public sealed partial class HubService
     /// <summary>Another device asks for a part of a song. On the thread pool.</summary>
     private Task<H.SongPartData> GiveSongAsync(H.SongAskedData ask, CancellationToken ct)
     {
-        _giver ??= new SongFileGiver(FindSong, () => _settings.Values.SongsFromDevices && _client is { } client && IsAtHome(client));
-        if (ask.Offset == 0) Log.Info("hub: another device asks for a downloaded song");
+        _giver ??= new SongFileGiver(id => PackExchange.IsPack(id) ? Packs.Give(id) : FindSong(id) ?? (PacksAllowed() ? PlayedSong?.Invoke(id) : null), () => _settings.Values.SongsFromDevices && _client is { } client && IsAtHome(client));
+        if (ask.Offset == 0 && !PackExchange.IsPack(ask.Song)) Log.Info("hub: another device asks for a song");
         return _giver.AnswerAsync(ask, ct);
     }
 

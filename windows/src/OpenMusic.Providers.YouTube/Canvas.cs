@@ -151,6 +151,7 @@ public sealed partial class YouTubeMusicProvider
             case CanvasChoice.Video video:
                 var chosen = ChosenFile(folder, video);
                 if (System.IO.File.Exists(chosen)) return new CanvasClip.File(chosen);
+                if (await CanvasFromElsewhereAsync(track, key, video, folder, ct).ConfigureAwait(false) is { } cutThere) return cutThere;
                 if (!await MayAskForCanvasAsync(track, true, ct).ConfigureAwait(false)) return null;
                 try
                 {
@@ -183,6 +184,7 @@ public sealed partial class YouTubeMusicProvider
         if (misses.VideoId(key) is { } missed && DateTimeOffset.TryParse(missed, System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.RoundtripKind, out var at) && DateTimeOffset.UtcNow - at < TimeSpan.FromDays(3))
             return null;
+        if (await CanvasFromElsewhereAsync(track, key, null, folder, ct).ConfigureAwait(false) is { } found) return found;
         var tried = 0;
         var asked = false;
         // The song's own video first, when it is one: no search needed.

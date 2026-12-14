@@ -177,8 +177,8 @@ public sealed partial class SettingsSheet
             Switch(L.T("Continue on Every Device"), hub.FollowsSession, on => hub.FollowsSession = on));
 
         if (HubService.DownloadedSong is not null)
-            Section(into, null, L.T("At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this phone's downloads while Songless is open."),
-                Switch(L.T("Get Downloads From Your Devices"), Model.Settings.SongsFromDevices, on => { Model.Settings.SongsFromDevices = on; Keep(); }));
+            Section(into, null, L.T("At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this phone has. Nothing from a Private Session."),
+                Switch(L.T("Get What’s Saved From Your Devices"), Model.Settings.SongsFromDevices, on => { Model.Settings.SongsFromDevices = on; Keep(); }));
 
         var others = hub.OtherDevices;
         Section(into, L.T("Devices"), others.Count == 0 ? L.T("No other devices yet. Pair one with a code from this phone or from the hub.") : null,

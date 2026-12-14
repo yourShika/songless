@@ -75,6 +75,7 @@ public static partial class MediaMenus
             return false;
         }
         SavedOverrides[item.Id] = saved;
+        Songless.Devices.KeptPages.Shared?.Forget(item);
         // Every library list asks again (this service's and the merged ones).
         S.Cache.RemoveWhere(k => k.StartsWith("library:", StringComparison.Ordinal));
         SavedChanged?.Invoke(item, saved);

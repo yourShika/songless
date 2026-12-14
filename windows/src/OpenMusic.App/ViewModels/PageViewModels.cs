@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
 using OpenMusic.Core.Support;
+using Songless.Devices;
 
 namespace OpenMusic.App.ViewModels;
 
@@ -317,7 +318,7 @@ public sealed partial class PlaylistViewModel : PageViewModel
         var (info, pager) = await Services.Cache.GetAsync($"playlist:{id}", async () =>
         {
             var (service, raw) = Services.Resolve(id);
-            var detail = await service.PlaylistAsync(raw);
+            var detail = await service.KeptPlaylistAsync(raw);
             return (detail.Playlist, new PlaylistPager(detail));
         });
         if (generation != _generation) return;
@@ -354,13 +355,14 @@ public sealed partial class PlaylistViewModel : PageViewModel
         Services.Cache.Touch(key);
         try
         {
-            var detail = await service.UncachedPlaylistAsync(raw);
+            var detail = await service.KeptPlaylistAsync(raw, fresh: true);
             var fresh = new PlaylistPager(detail);
             if (quiet && Playlist is { } p && p.Title == detail.Playlist.Title && p.Summary == detail.Playlist.Summary && old.KnownTotal == fresh.KnownTotal
-                && old.Tracks.Take(old.FirstPageCount).Select(t => t.Id).SequenceEqual(fresh.Tracks.Select(t => t.Id))) return;
+                && old.Tracks.Take(fresh.Tracks.Count).Select(t => t.Id).SequenceEqual(fresh.Tracks.Select(t => t.Id))) return;
             // The player may be loading the rest of it (more rows than when this began): as much as there is now.
-            while (generation == _generation && fresh.HasMore && fresh.PagesLoaded < old.PagesLoaded)
-                await fresh.LoadNextAsync((token, ct) => service.PlaylistTracksAsync(token, ct));
+            // (One that was kept came as a single page, whatever its length.)
+            while (generation == _generation && fresh.HasMore && (fresh.PagesLoaded < old.PagesLoaded || fresh.Tracks.Count < old.FirstPageCount))
+                await fresh.LoadNextAsync((token, ct) => service.KeptTracksAsync(token, ct));
             if (generation != _generation || service.Session != session) return;
             if (fresh.Error is { } error) throw new IOException(error);
             Services.Cache.Set(key, (detail.Playlist, fresh));
@@ -423,7 +425,7 @@ public sealed partial class PlaylistViewModel : PageViewModel
         var generation = _generation;
         IsLoadingMore = true;
         var service = _id is { } pageId ? Services.Resolve(pageId).Provider : Provider;
-        await pager.LoadNextSharedAsync((token, ct) => service.PlaylistTracksAsync(token, ct), eager, empty);
+        await pager.LoadNextSharedAsync((token, ct) => service.KeptTracksAsync(token, ct), eager, empty);
         IsLoadingMore = false;
         if (generation == _generation && pager.Error is { } error) ShowLoadError(pager, error, LoadMoreAsync);
     }
@@ -442,7 +444,7 @@ public sealed partial class PlaylistViewModel : PageViewModel
         var generation = _generation;
         var service = Services.ProviderFor(Service);
         IsLoadingMore = true;
-        await pager.LoadRestAsync((token, ct) => service.PlaylistTracksAsync(token, ct), goOn: () => generation == _generation);
+        await pager.LoadRestAsync((token, ct) => service.KeptTracksAsync(token, ct), goOn: () => generation == _generation);
         IsLoadingMore = false;
         if (generation == _generation && pager.Error is { } error) ShowLoadError(pager, error, LoadAllAsync);
     }

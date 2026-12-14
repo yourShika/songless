@@ -243,6 +243,7 @@ extension YouTubeMusicProvider {
         case .video(let id, let start, let length, let pan)?:
             let file = Self.chosenFile(id: id, start: start, length: length, pan: pan)
             if FileManager.default.fileExists(atPath: file.path) { return .file(file) }
+            if let clip = await Self.canvasFromElsewhere(key, chosen: CanvasChoices.choice(for: key)) { return clip }
             guard await Self.mayAskForCanvas(track, first: true) else { return nil }
             do {
                 return .file(try await cutChosenCanvas(id: id, start: start, length: length, pan: pan))
@@ -297,6 +298,7 @@ extension YouTubeMusicProvider {
                 diag("canvas", "\(track.title): saved clip of \(known)")
                 return .file(file)
             }
+            if let clip = await Self.canvasFromElsewhere(key, chosen: nil) { return clip }
             // The clip was cleared from the cache: cut it again, no search (this lookup's one player request).
             guard await Self.mayAskForCanvas(track, first: true) else { return nil }
             switch await cutCanvas(known, for: track, checkStill: false) {
@@ -323,6 +325,7 @@ extension YouTubeMusicProvider {
             diag("canvas", "\(track.title): no video found lately, not looking again yet")
             return nil
         }
+        if let clip = await Self.canvasFromElsewhere(key, chosen: nil) { return clip }
         guard await Self.mayAskForCanvas(track, first: true), let (candidates, complete) = await canvasCandidates(for: track) else { return nil }
         try? FileManager.default.removeItem(at: Self.cachesFolder.appendingPathComponent("Canvas", isDirectory: true)) // the old 480p clips
         // The best ones not turned down before, two per lookup (two player requests).
@@ -392,8 +395,8 @@ extension YouTubeMusicProvider {
         return false
     }
 
-    static var cachesFolder: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0] }
-    static var canvasFolder: URL { cachesFolder.appendingPathComponent("CanvasHD", isDirectory: true) }
+    nonisolated static var cachesFolder: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0] }
+    nonisolated static var canvasFolder: URL { cachesFolder.appendingPathComponent("CanvasHD", isDirectory: true) }
 
     enum CanvasCut {
         case clip(CanvasClip)

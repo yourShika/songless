@@ -212,8 +212,8 @@ walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
 | `tls.pfx` | The self-signed certificate and its key (self-signed mode only) |
 | `runtime.json` | Port and TLS of the running hub, for the admin commands; deleted on shutdown |
 
-Downloaded songs that go from one device to another (on by default, only encrypted and in the local network; each app's
-Get Downloads From Your Devices turns it off) are passed on and never stored.
+What goes from one device to another (downloaded and played songs, lyrics, Canvas clips, playlists, albums; on by default, only encrypted and in the local network; each app's
+Get What’s Saved From Your Devices turns it off) are passed on and never stored.
 
 Playback states, the queue of devices that play in sync, and a party's guests, wishes and votes live in memory only;
 devices publish their states again when they reconnect. On Unix every file is readable by

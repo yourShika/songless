@@ -2,6 +2,7 @@ using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using Songless.Mobile.Lists;
+using Songless.Devices;
 
 namespace Songless.Mobile.App;
 
@@ -62,9 +63,9 @@ public sealed partial class AppModel
                 return new TrackList(tracks, context);
             }
             var provider = Provider(playlist.Provider) ?? throw ProviderException.NotFound();
-            var detail = await CachedAsync("playlist:" + playlist.Id, () => provider.PlaylistAsync(playlist.ProviderID));
+            var detail = await CachedAsync("playlist:" + playlist.Id, () => provider.KeptPlaylistAsync(playlist.ProviderID));
             var pager = new PlaylistPager(detail);
-            await pager.LoadRestAsync((token, ct) => provider.PlaylistTracksAsync(token, ct));
+            await pager.LoadRestAsync((token, ct) => provider.KeptTracksAsync(token, ct));
             return new TrackList([.. pager.Tracks], PlaybackContext.ForPlaylist(detail.Playlist), pager.IsPartial, detail.Playlist.TrackCount ?? playlist.TrackCount);
         }
         catch (Exception e)

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using Songless.Devices;
 
 namespace OpenMusic.App.ViewModels;
 
@@ -56,7 +57,7 @@ public sealed partial class AlbumViewModel : PageViewModel
     {
         var generation = ++_generation;
         var (service, raw) = Services.Resolve(id);
-        var origin = await Services.Cache.GetAsync($"album:{id}", () => service.AlbumAsync(raw));
+        var origin = await Services.Cache.GetAsync($"album:{id}", () => service.KeptAlbumAsync(raw));
         if (generation != _generation) return;
         if (_originId != id)
         {
@@ -81,7 +82,7 @@ public sealed partial class AlbumViewModel : PageViewModel
         var (service, raw) = Services.Resolve(id);
         return Run(async () =>
         {
-            var detail = await Services.Cache.LoadAsync($"album:{id}", () => service.AlbumAsync(raw));
+            var detail = await Services.Cache.LoadAsync($"album:{id}", () => service.KeptAlbumAsync(raw, fresh: true));
             // Another album, or meanwhile another copy of it.
             if (_origin != origin) return;
             if (own) _origin = detail;
@@ -134,7 +135,7 @@ public sealed partial class AlbumViewModel : PageViewModel
         try
         {
             var provider = App.Services.ProviderFor(service);
-            var detail = await Services.Cache.GetAsync($"album:{AppServices.PageId(service, copy.ProviderID)}", () => provider.AlbumAsync(copy.ProviderID));
+            var detail = await Services.Cache.GetAsync($"album:{AppServices.PageId(service, copy.ProviderID)}", () => provider.KeptAlbumAsync(copy.ProviderID));
             _loaded[service] = detail;
             if (_origin == origin) Show(detail);
         }
@@ -195,7 +196,7 @@ public sealed partial class AlbumViewModel : PageViewModel
             }
             try
             {
-                var detail = await App.Services.Cache.GetAsync($"album:{AppServices.PageId(provider.Id, candidate.ProviderID)}", () => provider.AlbumAsync(candidate.ProviderID));
+                var detail = await App.Services.Cache.GetAsync($"album:{AppServices.PageId(provider.Id, candidate.ProviderID)}", () => provider.KeptAlbumAsync(candidate.ProviderID));
                 if (detail.Tracks.Count == trackCount) { match = candidate; break; }
             }
             catch (Exception)

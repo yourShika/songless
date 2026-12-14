@@ -69,7 +69,7 @@
 "Too large for the hub, only on this phone: %@" = "Za duże dla huba, tylko na tym telefonie: %@";
 "This phone" = "Ten telefon";
 "This phone's Name" = "Nazwa tego telefonu";
-"At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this phone's downloads while Songless is open." = "W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym telefonie, gdy Songless jest otwarty.";
+"At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this phone has. Nothing from a Private Session." = "W domu to, co jest już zapisane na innym urządzeniu, trafia stamtąd, a nie z internetu: pobrane i odtworzone utwory, teksty, klipy Canvas, playlisty i albumy. Inne urządzenia dostają to, co ma ten telefon. Nic z sesji prywatnej.";
 "No other devices yet. Pair one with a code from this phone or from the hub." = "Nie ma jeszcze innych urządzeń. Sparuj jedno kodem z tego telefonu lub z huba.";
 "Remove This Phone from the Hub" = "Usuń ten telefon z huba";
 "Pair this phone with your Songless Hub to see your other devices and play on them." = "Sparuj ten telefon ze swoim Songless Hub, aby widzieć swoje inne urządzenia i odtwarzać na nich muzykę.";

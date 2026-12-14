@@ -8,6 +8,7 @@ using OpenMusic.Providers.Spotify;
 using OpenMusic.Providers.YouTube.Auth;
 using OpenMusic.Providers.YouTube.Playback;
 using Microsoft.UI.Dispatching;
+using Songless.Devices;
 
 namespace OpenMusic.App.Services;
 
@@ -282,6 +283,7 @@ public sealed partial class AppServices
         Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
             Transitions, SharedRecords);
         Hub.Follow(PlayerViewModel);
+        StartPacks();
         Party = new PartyService(Settings, Player, dispatcher, options.IsDemo);
         Sync = new SyncService(Settings, Player, Hub, dispatcher);
         Sync.Changed += PlayerViewModel.RefreshWishes;
@@ -434,6 +436,7 @@ public sealed partial class AppServices
             source.CanvasStoryboardCheck ??= CanvasPicture.StoryboardAsync;
             source.CanvasChoices ??= Services.CanvasVideos.Choices;
             source.CanvasTrim ??= Services.CanvasVideos.TrimAsync;
+            source.CanvasElsewhere ??= (song, choice, ct) => SongPacks.AskCanvasAsync(Hub?.Packs, song, choice, ct);
             return _canvasVideos is { } known && known.Source == source ? known.Videos : (_canvasVideos = (source, new YouTubeCanvasVideos(source))).Value.Videos;
         }
     }
@@ -708,7 +711,13 @@ public sealed class BrowseCache
 
     public void Set(string key, object value) => _items.Set(key, value);
 
-    public void Remove(string key) => _items.Remove(key);
+    public void Remove(string key)
+    {
+        _items.Remove(key);
+        // Changed here: the copy on disk goes as well.
+        if (key.StartsWith("playlist:", StringComparison.Ordinal) && App.Services.Resolve(key["playlist:".Length..]) is var (service, id))
+            Songless.Devices.KeptPages.Shared?.Forget(Songless.Devices.KeptPages.PlaylistKey(service.Id, id));
+    }
 
     public void RemoveWhere(Func<string, bool> match) => _items.RemoveWhere(match);
 

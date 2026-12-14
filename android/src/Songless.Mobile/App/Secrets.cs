@@ -108,7 +108,11 @@ public sealed partial class Streams : IStreamResolver
         return this;
     }
 
-    public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) => SavedOr(track, forceRefresh) ??
-        (_byService.GetValueOrDefault(track.Provider) ?? Fallback ?? throw ProviderException.Unplayable(L.F("%@ can't play here.", track.Provider.DisplayName())))
-        .ResolveStreamAsync(track, forceRefresh, ct);
+    public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
+    {
+        if (SavedOr(track, forceRefresh) is { } saved) return saved;
+        if (!forceRefresh && Elsewhere is { } ask && await ask(track, ct) is { } there) return there;
+        return await (_byService.GetValueOrDefault(track.Provider) ?? Fallback ?? throw ProviderException.Unplayable(L.F("%@ can't play here.", track.Provider.DisplayName())))
+            .ResolveStreamAsync(track, forceRefresh, ct);
+    }
 }

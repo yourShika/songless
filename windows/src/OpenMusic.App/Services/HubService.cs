@@ -215,7 +215,7 @@ public sealed partial class HubService
         Kind = H.DeviceKinds.Pc,
         Model = "Windows",
         AppVersion = ProductInfo.Version,
-        Commands = [.. H.CommandKinds.Announced, H.SongFiles.Gives],
+        Commands = [.. H.CommandKinds.Announced, H.SongFiles.Gives, H.SongPack.Gives],
     };
 
     // ---------------------------------------------------------------------------------------------------------

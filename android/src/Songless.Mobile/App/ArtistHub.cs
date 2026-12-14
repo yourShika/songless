@@ -1,6 +1,7 @@
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
+using Songless.Devices;
 
 namespace Songless.Mobile.App;
 
@@ -19,7 +20,7 @@ public sealed partial class AppModel
     public Task<AlbumDetail> AlbumAsync(Album album) => CachedAsync("album:" + album.Id, async () =>
     {
         await ReadyAsync();
-        return await (Provider(album.Provider) ?? throw ProviderException.NotFound()).AlbumAsync(album.ProviderID);
+        return await (Provider(album.Provider) ?? throw ProviderException.NotFound()).KeptAlbumAsync(album.ProviderID);
     });
 
     /// <summary>The same album on another service: the same name, an artist of the same name and the same number of songs

@@ -2,6 +2,7 @@ using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml.Controls;
+using Songless.Devices;
 
 namespace OpenMusic.App.Services;
 
@@ -85,7 +86,7 @@ public static partial class MediaMenus
     {
         try
         {
-            var detail = await S.Cache.GetAsync($"album:{AppServices.PageId(album.Provider, album.ProviderID)}", () => P(album.Provider).AlbumAsync(album.ProviderID));
+            var detail = await S.Cache.GetAsync($"album:{AppServices.PageId(album.Provider, album.ProviderID)}", () => P(album.Provider).KeptAlbumAsync(album.ProviderID));
             return detail.Tracks;
         }
         catch (Exception e)

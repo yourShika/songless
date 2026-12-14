@@ -2,7 +2,7 @@ import Foundation
 import OpenMusicCore
 import SonglessHubKit
 
-/// "Get Downloads From Your Devices": on until it's turned off, and nothing happens before this iPhone is paired with a hub.
+/// "Get What’s Saved From Your Devices": on until it's turned off, and nothing happens before this iPhone is paired with a hub.
 nonisolated enum SongsFromDevices {
     static let key = "downloads.fromDevices"
     static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
@@ -29,9 +29,12 @@ extension HubSession {
 
     /// The devices that can give songs now, the PC first. Not in the background without music: iOS suspends Songless there, and
     /// the file with it (`DownloadCenter.devicesOutOfReach`).
-    private var songGivers: [HubDeviceView] {
+    private var songGivers: [HubDeviceView] { givers(SongFiles.gives) }
+
+    /// The devices that announce `gives` (`SongFiles.gives`, `SongPack.gives`).
+    func givers(_ gives: String) -> [HubDeviceView] {
         guard SongsFromDevices.isOn, keepsRunning, let client, client.connectionState == .connected, client.hasSongFiles, isAtHome(client) else { return [] }
-        let givers = client.otherDevices.filter { $0.online && $0.commands?.contains(SongFiles.gives) == true }
+        let givers = client.otherDevices.filter { $0.online && $0.commands?.contains(gives) == true }
         return givers.filter { $0.kind == HubDeviceKind.pc } + givers.filter { $0.kind != HubDeviceKind.pc }
     }
 
@@ -65,10 +68,14 @@ extension HubSession {
         return nil
     }
 
-    /// Gives this iPhone's downloads to the other devices.
+    /// Gives this iPhone's downloads, played songs and packs (AppModel+Packs.swift) to the other devices.
     func giveSongs(_ client: HubClient) {
-        let giver = SongFileGiver(find: { id in
-            guard let song = DownloadStore.shared.giving(id) else { return nil }
+        let packs = model?.packs
+        let giver = SongFileGiver(find: { [weak self] id in
+            if PackExchange.isPack(id) { return await packs?.give(id) }
+            guard let song = DownloadStore.shared.giving(id) else {
+                return await self?.model?.isPrivateNow == false ? SongPacks.played(.shared, id) : nil
+            }
             let audio = song.source ?? song.track
             return GivenSong(file: DownloadStore.shared.fileURL(song.file), format: (song.file as NSString).pathExtension,
                              source: audio.id == id ? nil : await HubTrack(audio), durationMs: song.duration.map { Int64($0 * 1000) },
@@ -80,7 +87,7 @@ extension HubSession {
             }
         })
         client.songHandler = { asked in
-            if asked.offset == 0 { diag("hub", "another device asks for a downloaded song") }
+            if asked.offset == 0, !PackExchange.isPack(asked.song) { diag("hub", "another device asks for a song") }
             return await giver.answer(asked)
         }
     }

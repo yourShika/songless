@@ -364,7 +364,7 @@ extension AppModel {
                 return playing(artists.isEmpty ? track.displayTitle : "\(track.displayTitle) – \(artists)")
             case .playlist(let p):
                 let detail: PlaylistDetail = try await withLoadingHint(ticket) {
-                    try await cached("playlist:\(p.id)") { try await provider.playlist(id: p.providerID) }
+                    try await cached("playlist:\(p.id)") { try await keptPlaylist(p.providerID, from: provider) }
                 }
                 guard isCurrent(ticket) else { return nil }
                 guard detail.tracks.contains(where: \.isPlayable) else { return nothing }
@@ -385,7 +385,7 @@ extension AppModel {
                 return playing(playlist.title)
             case .album(let a):
                 let detail: AlbumDetail = try await withLoadingHint(ticket) {
-                    try await cached("album:\(a.id)") { try await provider.album(id: a.providerID) }
+                    try await cached("album:\(a.id)") { try await keptAlbum(a.providerID, from: provider) }
                 }
                 guard isCurrent(ticket) else { return nil }
                 guard detail.tracks.contains(where: \.isPlayable) else { return nothing }

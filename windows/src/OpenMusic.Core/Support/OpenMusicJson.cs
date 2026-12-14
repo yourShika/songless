@@ -107,6 +107,7 @@ public static class OpenMusicJson
 [JsonSerializable(typeof(Track))]
 [JsonSerializable(typeof(List<Track>))]
 [JsonSerializable(typeof(Album))]
+[JsonSerializable(typeof(List<Album>))]
 [JsonSerializable(typeof(Artist))]
 [JsonSerializable(typeof(Playlist))]
 [JsonSerializable(typeof(MediaItem))]

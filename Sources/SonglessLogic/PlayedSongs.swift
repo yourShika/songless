@@ -62,6 +62,7 @@ public final class PlayedSongs: @unchecked Sendable {
     private var songs: [String: Entry] = [:]
     private var failed: [String: Date] = [:]
     private var running: Set<String> = []
+    private var asks: (@Sendable (Track) async -> Bool)?
     private var bound: Int64
     private let now: @Sendable () -> Date
     private let free: @Sendable (URL) -> Int64?
@@ -123,6 +124,22 @@ public final class PlayedSongs: @unchecked Sendable {
         }
     }
 
+    /// The kept audio of a song for another device; it doesn't count as heard here.
+    public func giving(_ id: String) -> (url: URL, entry: Entry)? {
+        lock.withLock {
+            guard let entry = songs[id] else { return nil }
+            let url = folder.appendingPathComponent(entry.file)
+            return FileManager.default.fileExists(atPath: url.path) ? (url, entry) : nil
+        }
+    }
+
+    /// Asks the listener's other devices for a song before YouTube is asked, and says whether it is kept here now. Set by
+    /// the app.
+    public var elsewhere: (@Sendable (Track) async -> Bool)? {
+        get { lock.withLock { asks } }
+        set { lock.withLock { asks = newValue } }
+    }
+
     /// Whether the song is worth fetching now: YouTube's, not too long, not here, and not just failed.
     public func wants(_ track: Track) -> Bool {
         guard track.provider == .youtubeMusic, (track.duration ?? 0) <= Self.longestSong else { return false }
@@ -143,6 +160,8 @@ public final class PlayedSongs: @unchecked Sendable {
         do {
             let got = try await fetch(folder)
             return lock.withLock {
+                // Nobody had it there: it may be fetched from elsewhere.
+                guard !got.file.isEmpty else { return false }
                 guard got.bytes > 0, got.bytes <= bound else {
                     // Too big, or turned off meanwhile.
                     try? FileManager.default.removeItem(at: folder.appendingPathComponent(got.file))

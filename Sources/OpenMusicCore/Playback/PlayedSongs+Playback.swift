@@ -3,7 +3,22 @@ import Foundation
 extension PlayedSongs {
     /// The kept audio of a song as a stream.
     public func stream(of track: Track) -> PlayableStream? {
-        song(track).map { PlayableStream(url: $0.url, loudnessDB: $0.entry.loudnessDB, mimeType: "audio/mp4", duration: $0.entry.duration) }
+        song(track).map { PlayableStream(url: $0.url, loudnessDB: $0.entry.loudnessDB, mimeType: Self.mimeType($0.url), duration: $0.entry.duration) }
+    }
+
+    private static func mimeType(_ file: URL) -> String {
+        switch file.pathExtension.lowercased() {
+        case "mp3": "audio/mpeg"
+        case "wav": "audio/wav"
+        default: "audio/mp4"
+        }
+    }
+
+    /// The song's audio from another of the listener's devices, before its service is asked; nil when none has it. Any
+    /// time it comes it is kept.
+    public func streamFromElsewhere(_ track: Track) async -> PlayableStream? {
+        guard let elsewhere, wants(track), await elsewhere(track) else { return nil }
+        return stream(of: track)
     }
 
     /// Keeps a song that was just heard. `plan`: where its audio is, from the answer it was played from.

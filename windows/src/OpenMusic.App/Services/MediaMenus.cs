@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
+using Songless.Devices;
 
 namespace OpenMusic.App.Services;
 
@@ -515,7 +516,7 @@ public static partial class MediaMenus
     {
         try
         {
-            var detail = await S.Cache.GetAsync($"album:{AppServices.PageId(album.Provider, album.ProviderID)}", () => P(album.Provider).AlbumAsync(album.ProviderID));
+            var detail = await S.Cache.GetAsync($"album:{AppServices.PageId(album.Provider, album.ProviderID)}", () => P(album.Provider).KeptAlbumAsync(album.ProviderID));
             run(detail.Tracks, PlaybackContext.ForAlbum(detail.Album));
         }
         catch (Exception e)
@@ -530,7 +531,7 @@ public static partial class MediaMenus
         {
             var service = P(playlist.Provider);
             var (info, pager) = await PagerAsync(playlist.Provider, playlist.ProviderID);
-            if (await WholeAsync(info, pager, (token, ct) => service.PlaylistTracksAsync(token, ct), PlaylistPager.PlayPageBudget) is { } tracks)
+            if (await WholeAsync(info, pager, (token, ct) => service.KeptTracksAsync(token, ct), PlaylistPager.PlayPageBudget) is { } tracks)
                 run([.. tracks], PlaybackContext.ForPlaylist(info));
         }
         catch (Exception e)

@@ -6,6 +6,7 @@ using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube;
 using OpenMusic.Providers.YouTube.InnerTube;
 using SkiaSharp;
+using Songless.Devices;
 
 namespace Songless.Mobile.App;
 
@@ -75,12 +76,16 @@ public sealed class CanvasCenter
             youtube.CanvasLog = text => Log.Info(text);
             youtube.CanvasAfter = TimeSpan.FromSeconds(8);
             youtube.CanvasChoices = Choices;
+            youtube.CanvasElsewhere = (song, choice, ct) => SongPacks.AskCanvasAsync(Packs, song, choice, ct);
             youtube.CanvasCheck = async (path, official, ct) => official ? null : await StillAsync(path, ct);
             youtube.CanvasStoryboardCheck = StoryboardAsync;
             youtube.CanvasTrim = (source, start, length, target, ct) => Task.Run(() => CanvasStretch.Write(source, start, length, target), ct);
             return youtube;
         }
     }
+
+    /// <summary>The listener's other devices are asked before YouTube is.</summary>
+    internal PackExchange? Packs { get; set; }
 
     /// <summary>The song's Canvas, or null: none, or off.</summary>
     public async Task<CanvasClip?> FindAsync(Track track, CancellationToken ct)

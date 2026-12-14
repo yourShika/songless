@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using Songless.Devices;
 
 namespace Songless.Mobile.Pages;
 
@@ -199,7 +200,7 @@ public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
     protected override void Build() => Body.Children.Add(Parts.Loading(() => Model.CachedAsync(Key, async () =>
     {
         await Model.ReadyAsync();
-        return await (Model.Provider(playlist.Provider) ?? throw ProviderException.NotFound()).PlaylistAsync(playlist.ProviderID);
+        return await (Model.Provider(playlist.Provider) ?? throw ProviderException.NotFound()).KeptPlaylistAsync(playlist.ProviderID);
     }), Content, Model.Cached<PlaylistDetail>(Key)));
 
     private Control Content(PlaylistDetail detail)
@@ -246,7 +247,7 @@ public sealed partial class PlaylistPage(Playlist playlist) : CoverPage
         _loading = true;
         try
         {
-            var page = await provider.PlaylistTracksAsync(next);
+            var page = await provider.KeptTracksAsync(next);
             _next = page.Continuation == next ? null : page.Continuation;
             _tracks.AddRange(page.Items); Place(page.Items, page.Positions);
             // With Flow the last row gets a transition into the first new one.

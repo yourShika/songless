@@ -121,7 +121,7 @@ struct AlbumPage: View {
     @State private var loadedTitle = ""
 
     var body: some View {
-        Loader(key: "album:\(album.id)") { try await load() } content: { detail in
+        Loader(key: "album:\(album.id)", reload: { try await load(fresh: true) }) { try await load(fresh: false) } content: { detail in
             AlbumContent(origin: detail)
                 .onAppear { loadedTitle = detail.album.title }
         }
@@ -129,9 +129,10 @@ struct AlbumPage: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func load() async throws -> AlbumDetail {
+    /// `fresh`: pulled down to load again.
+    private func load(fresh: Bool) async throws -> AlbumDetail {
         guard let provider = model.provider(album.provider) else { throw ProviderError.notFound }
-        return try await provider.album(id: album.providerID)
+        return try await model.keptAlbum(album.providerID, from: provider, fresh: fresh)
     }
 }
 
@@ -268,7 +269,7 @@ private struct AlbumContent: View {
         Task {
             defer { switching = nil }
             do {
-                let detail: AlbumDetail = try await model.cached("album:\(copy.id)") { try await provider.album(id: copy.providerID) }
+                let detail: AlbumDetail = try await model.cached("album:\(copy.id)") { try await model.keptAlbum(copy.providerID, from: provider) }
                 loadedCopies[service] = detail
                 shown = service
             } catch { model.report(error) }
@@ -306,7 +307,7 @@ struct PlaylistPage: View {
 
     var body: some View {
         let shown = playlist.title.isEmpty ? loaded ?? playlist : playlist
-        Loader(key: "playlist:\(playlist.id)") { try await load() } content: { detail in
+        Loader(key: "playlist:\(playlist.id)", reload: { try await load(fresh: true) }) { try await load(fresh: false) } content: { detail in
             PlaylistContent(detail: detail)
                 .onAppear { loaded = detail.playlist }
         }
@@ -321,9 +322,10 @@ struct PlaylistPage: View {
         }
     }
 
-    private func load() async throws -> PlaylistDetail {
+    /// `fresh`: pulled down to load again.
+    private func load(fresh: Bool) async throws -> PlaylistDetail {
         guard let provider = model.provider(playlist.provider) else { throw ProviderError.notFound }
-        return try await provider.playlist(id: playlist.providerID)
+        return try await model.keptPlaylist(playlist.providerID, from: provider, fresh: fresh)
     }
 }
 
@@ -498,7 +500,7 @@ private struct PlaylistContent: View {
     private func loadPage() async -> Bool {
         guard let token = continuation, let provider = model.provider(detail.playlist.provider) else { return false }
         do {
-            let page = try await Retry.run { try await provider.playlistTracks(continuation: token) }
+            let page = try await Retry.run { try await model.keptTracks(token, from: provider) }
             guard continuation == token else { return true }
             let seen = Set((detail.tracks + more).map(\.id))
             let base = max(entries, detail.entryCount ?? detail.tracks.count)

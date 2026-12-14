@@ -725,6 +725,43 @@ The hub answers `song.ask` with the part as its `ok` data, or with `commandFaile
   (section 15).
 - Limits: a device has at most 4 asks open; a device gives at most 13 parts a second (5 MB/s) after a first burst of 26.
 
+Besides downloads, a device gives the songs of YouTube Music it has kept after playing them (never ones from a Private
+Session, and none while one is on). The asking device keeps such a song with its own played ones.
+
+## 7e. Packs (what one device already has, so the other needn't ask a service)
+
+Lyrics, a Canvas clip, a playlist or an album go from device to device as a *pack*, the way song files do: `song.ask` with
+`song` = `pack:<key>` and `formats` = `["slp1"]`. A device that gives packs has the word `pack` in `DeviceView.commands`. The
+hub knows nothing about them and needs no change; the limits, the reasons and "only at home and only encrypted" of 7d hold.
+
+A pack is one file:
+
+| Bytes | What |
+| --- | --- |
+| 4 | `SLP1` |
+| 4 | the length of the list, an unsigned 32-bit number, little-endian (at most 1 MiB) |
+| that many | the list, UTF-8 JSON: `{ key, items: [{ kind, size, at?, info? }] }` |
+| the rest | the items' bytes, one after the other |
+
+`at` is when the item was found (Unix ms), `info` an object of strings. Unknown kinds and info are skipped. JSON items are the
+apps' own model types (`Lyrics`, `Playlist`, `Album`, `Track`), the same on every device.
+
+| Key | Items |
+| --- | --- |
+| `lyrics:<provider>:<trackId>` | `lyrics` (JSON, `at`). `info.choice`: the version picked by hand (`lrclib:<id>`). `info.words` = `1`: with a time for each word; a device that doesn't read those leaves the pack |
+| `canvas:<provider>:<trackId>` | `canvas` (MP4). `info.video`: the video it is from. `info.choice`: the name of the picked stretch, `<video>-<start×10>-<length×10>-<pan×100>`. `info.start`, `info.length` (s): where the stretch lies when the file holds more. `info.cropped` = `1`: already cut to the picked slice |
+| `playlist:<provider>:<id>` | `playlist` (JSON, `at`; `info.own` = `1` when the account can change it, `info.entries`: how many entries the service counts), `tracks` (JSON list) |
+| `album:<provider>:<id>` | `album` (JSON, `at`; `info.summary`, `info.footnote`), `tracks`, `more` (further albums of the artist) |
+
+- The asking device takes a pack only if it would have kept the same thing itself: lyrics that are synced and at most 30 days
+  old, or the very version picked; a Canvas of the same choice; a playlist at most 30 minutes old (10 when it is the
+  account's own), an album at most 7 days. The age goes along, so nothing gets younger by travelling.
+- A playlist is given only whole, and only for the account signed in on both devices' side of the key. Liked songs, mixes a
+  service makes anew, and playlists with songs that can't be listed aren't kept at all.
+- Pulling a page down to refresh asks the service.
+- A device that doesn't begin to answer within 1.5 s isn't waited for, and isn't asked again for two minutes.
+- Nothing is asked for or given in a Private Session.
+
 ## 8. Commands
 
 | `kind` | Fields | The target should |

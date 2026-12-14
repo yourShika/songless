@@ -5,6 +5,7 @@ using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Songless.Devices;
 
 namespace OpenMusic.App.Services;
 
@@ -34,7 +35,7 @@ public static partial class MediaMenus
 
         async Task<(Playlist, PlaylistPager)> Load(bool fresh)
         {
-            var detail = fresh ? await P(id).UncachedPlaylistAsync(providerId) : await P(id).PlaylistAsync(providerId);
+            var detail = await P(id).KeptPlaylistAsync(providerId, fresh);
             return (detail.Playlist, new PlaylistPager(detail));
         }
     }
@@ -72,7 +73,7 @@ public static partial class MediaMenus
         Func<(IReadOnlyList<Track> Tracks, int? StartAt)>? sorted = null)
     {
         var service = P(playlist.Provider);
-        Task<Page<Track>> Fetch(string token, CancellationToken ct) => service.PlaylistTracksAsync(token, ct);
+        Task<Page<Track>> Fetch(string token, CancellationToken ct) => service.KeptTracksAsync(token, ct);
         if (pager.Continuation is not null && (sorted is not null || (shuffled == true && startAt is null)))
             Shell.ShowNotice(Strings.F(sorted is not null ? "Loading all of “{0}” to sort it…" : "Loading all of “{0}” to shuffle it…", playlist.Title), InfoBarSeverity.Informational);
         var result = await PlaylistPlayback.PlayAsync(S.Player, pager, Fetch, PlaybackContext.ForPlaylist(playlist), shown, startAt, shuffled, sorted);

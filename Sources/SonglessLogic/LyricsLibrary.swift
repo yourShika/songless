@@ -1,7 +1,8 @@
 import Foundation
 
 /// The lyrics of the songs heard last, kept on this device: for Your Music's search, and so that a song heard again needs
-/// no lookup. One small file a song; beyond `maxSongs` those go that weren't used for longest. Nothing here leaves the device. Port:
+/// no lookup. One small file a song; beyond `maxSongs` those go that weren't used for longest. Only the
+/// listener's own devices are given them (`SongPacks`). Port:
 /// windows/src/OpenMusic.Core/Library/LyricsLibrary.cs.
 ///
 /// An actor: files are read and written off the main thread, one after the other.
@@ -58,12 +59,13 @@ public actor LyricsLibrary {
     // MARK: Keeping
 
     /// Keeps a song's lyrics; the ones it had go. Lyrics without any text aren't worth it.
-    public func keep(_ track: Track, lyrics: Lyrics, choice: String? = nil) {
+    /// `at`: when they were found, if another device did.
+    public func keep(_ track: Track, lyrics: Lyrics, choice: String? = nil, at: Date? = nil) {
         guard lyrics.lines.contains(where: { LyricsTranslation.key($0.text) != nil }) else { return remove(track.id) }
         var song = track
         // What plays it (a download, a stand-in) is found out again.
         song.extra = [:]
-        guard let data = try? JSONEncoder().encode(Kept(track: song, lyrics: lyrics, choice: choice, at: now())) else { return }
+        guard let data = try? JSONEncoder().encode(Kept(track: song, lyrics: lyrics, choice: choice, at: at ?? now())) else { return }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         guard (try? data.write(to: file(track.id), options: .atomic)) != nil else { return }
         stamp(track.id)

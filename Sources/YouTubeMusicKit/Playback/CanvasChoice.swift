@@ -169,7 +169,7 @@ extension YouTubeMusicProvider {
     }
 
     /// Where a chosen stretch is kept: one file per video, stretch and slice.
-    static func chosenFile(id: String, start: TimeInterval, length: TimeInterval, pan: Double) -> URL {
+    nonisolated static func chosenFile(id: String, start: TimeInterval, length: TimeInterval, pan: Double) -> URL {
         canvasFolder.appendingPathComponent("\(id)-\(Int((start * 10).rounded()))-\(Int((length * 10).rounded()))-\(Int((pan * 100).rounded())).mp4")
     }
 
@@ -228,7 +228,7 @@ extension CanvasCutter {
         let (natural, turn, rate) = try await source.load(.naturalSize, .preferredTransform, .nominalFrameRate)
         track.preferredTransform = turn
         try? FileManager.default.removeItem(at: file)
-        let slice = abs(pan) > 0.02
+        let slice = crops(pan)
         guard let export = AVAssetExportSession(asset: composition, presetName: slice ? AVAssetExportPresetHighestQuality : AVAssetExportPresetPassthrough) else {
             throw CocoaError(.featureUnsupported)
         }

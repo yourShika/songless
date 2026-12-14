@@ -125,11 +125,11 @@ extension AppModel {
             case .track(_, let id): return .track(try await provider.track(id: id))
             case .album(_, let id):
                 let album = Album(providerID: id, provider: provider.id, title: "")
-                let _: AlbumDetail = try await cached("album:\(album.id)") { try await provider.album(id: id) }
+                let _: AlbumDetail = try await cached("album:\(album.id)") { try await keptAlbum(id, from: provider) }
                 return .album(album)
             case .playlist(_, let id):
                 let playlist = Playlist(providerID: id, provider: provider.id, title: "")
-                let _: PlaylistDetail = try await cached("playlist:\(playlist.id)") { try await provider.playlist(id: id) }
+                let _: PlaylistDetail = try await cached("playlist:\(playlist.id)") { try await keptPlaylist(id, from: provider) }
                 return .playlist(playlist)
             case .soundcloud(let url): return try await (provider as? SoundCloudProvider)?.resolve(link: url)
             case .artist, .short: return nil

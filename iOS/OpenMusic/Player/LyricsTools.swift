@@ -152,6 +152,10 @@ extension AppModel {
         let choice = LyricsChoice.lrclib(id).text, key = track.id + "|" + choice
         if let hit = settledLyrics(key) { return .init(hit) }
         let answer = try await LyricsLookup.chosen(track.id, choice: choice, in: lyricsTools.library, renews: !player.isPrivate) {
+            if let there = await SongPacks.askLyrics(packs, track.id, choice: choice) {
+                keepLyrics(there.lyrics, of: track, choice: choice, at: there.at)
+                return there.lyrics
+            }
             guard let record = try await LyricsVersions.client(sample: options.mock || options.demo).get(id: id),
                   let lyrics = LRCLibClient.lyrics(from: record) else { return nil }
             keepLyrics(lyrics, of: track, choice: choice)
@@ -164,10 +168,11 @@ extension AppModel {
     }
 
     /// Lyrics that were just loaded stay on this iPhone, unless the listener doesn't want that or listens privately.
-    func keepLyrics(_ lyrics: Lyrics?, of track: Track, choice: String? = nil) {
+    /// `at`: when they were found, if another device did.
+    func keepLyrics(_ lyrics: Lyrics?, of track: Track, choice: String? = nil, at: Date? = nil) {
         guard let lyrics, lyricsTools.keeps, !player.isPrivate else { return }
         let library = lyricsTools.library
-        Task { await library.keep(track, lyrics: lyrics, choice: choice) }
+        Task { await library.keep(track, lyrics: lyrics, choice: choice, at: at) }
     }
 
     /// Takes a version: `record` nil is what Songless finds. Another version has its own times, so the old move goes.

@@ -2,6 +2,7 @@ using System.Globalization;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
+using Songless.Devices;
 
 namespace OpenMusic.App.Services;
 
@@ -59,6 +60,9 @@ public sealed class LyricsService
 
     /// <summary>Nothing is kept of what plays now: a Private Session here, or on a device that plays in sync.</summary>
     public Func<bool> IsPrivate { get; set; }
+
+    /// <summary>The listener's other devices are asked before a service is.</summary>
+    internal PackExchange? Packs { get; set; }
 
     /// <summary>A song's lyrics are shown differently from now on (its id), or everyone's (null: a setting).</summary>
     public event Action<string?>? Changed;
@@ -126,6 +130,7 @@ public sealed class LyricsService
         Task<LyricsLookup.Answer> Find() => LyricsLookup.FoundAsync(track.Id, Library, async () =>
         {
             if (_player.Provider(track.Provider) is not { } provider || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
+            if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
             var lyrics = await provider.LyricsAsync(track);
             if (lyrics is not null) Keep(track, lyrics, null);
             return lyrics;
@@ -135,6 +140,7 @@ public sealed class LyricsService
         {
             answer = choice?.LrcLib is not { } id ? await Find() : await LyricsLookup.ChosenAsync(track.Id, choice.Text, Library, async () =>
             {
+                if (await SongPacks.AskLyricsAsync(Packs, track.Id, choice.Text) is { } there) return Keep(track, there.Lyrics, choice.Text, there.At);
                 if (await Client().GetAsync(id) is not { } record || LrcLibClient.LyricsFrom(record) is not { } lyrics) return null;
                 Keep(track, lyrics, choice.Text);
                 return lyrics;
@@ -152,10 +158,11 @@ public sealed class LyricsService
     }
 
     /// <summary>They stay on this PC, unless the listener doesn't want that or listens privately.</summary>
-    private void Keep(Track track, Lyrics lyrics, string? choice)
+    /// <param name="at">When they were found, when another device did.</param>
+    private Lyrics Keep(Track track, Lyrics lyrics, string? choice, DateTimeOffset? at = null)
     {
-        if (!_settings.Values.LyricsKeep || IsPrivate() || lyrics.Lines.Count == 0) return;
-        _ = Library.KeepAsync(track, lyrics, choice);
+        if (_settings.Values.LyricsKeep && !IsPrivate() && lyrics.Lines.Count > 0) _ = Library.KeepAsync(track, lyrics, choice, at);
+        return lyrics;
     }
 
     /// <summary>The client for LRCLIB; the demo asks nobody.</summary>

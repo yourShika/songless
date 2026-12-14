@@ -9,7 +9,11 @@ public sealed partial class AppModel
     public HubService Hub { get; private set; } = null!;
 
     /// <summary>Once the rest of the model is there.</summary>
-    private void OpenHub(string data) => Hub = new HubService(this, data);
+    private void OpenHub(string data)
+    {
+        Hub = new HubService(this, data);
+        StartPacks(data);
+    }
 
     /// <summary>A pairing link was opened: the sheet shows where it leads and asks.</summary>
     public void AskToPair(Songless.Hub.Protocol.PairingUri link) => ShowSheet(Pages.SettingsSheet.Pairing(link));

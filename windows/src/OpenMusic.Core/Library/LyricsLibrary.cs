@@ -8,7 +8,7 @@ namespace OpenMusic.Core.Library;
 
 /// <summary>
 /// The lyrics of the songs heard last, kept on this PC: for Your Music's search, and so that a song heard again needs no
-/// lookup. One small file a song; beyond <see cref="DefaultMaxSongs"/> those go that weren't used for longest. Nothing here leaves the PC. Port of
+/// lookup. One small file a song; beyond <see cref="DefaultMaxSongs"/> those go that weren't used for longest. Only the listener's own devices are given them (<c>SongPacks</c>). Port of
 /// Sources/SonglessLogic/LyricsLibrary.swift. Files are read and written off the caller's thread, one job after the other.
 /// </summary>
 public sealed class LyricsLibrary(string directory, int maxSongs = LyricsLibrary.DefaultMaxSongs, Func<DateTimeOffset>? now = null)
@@ -59,7 +59,8 @@ public sealed class LyricsLibrary(string directory, int maxSongs = LyricsLibrary
     // MARK: Keeping
 
     /// <summary>Keeps a song's lyrics; the ones it had go. Lyrics without any text aren't worth it.</summary>
-    public Task KeepAsync(Track track, Lyrics lyrics, string? choice = null) => Run(() =>
+    /// <param name="at">When they were found, when another device did it.</param>
+    public Task KeepAsync(Track track, Lyrics lyrics, string? choice = null, DateTimeOffset? at = null) => Run(() =>
     {
         if (!lyrics.Lines.Any(l => LyricsTranslation.Key(l.Text) is not null))
         {
@@ -67,7 +68,7 @@ public sealed class LyricsLibrary(string directory, int maxSongs = LyricsLibrary
             return false;
         }
         // What plays it (a download, a stand-in) is found out again.
-        var kept = new Kept(track with { Extra = new Dictionary<string, string>() }, lyrics, choice, _now());
+        var kept = new Kept(track with { Extra = new Dictionary<string, string>() }, lyrics, choice, at ?? _now());
         try
         {
             Directory.CreateDirectory(directory);

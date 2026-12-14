@@ -179,7 +179,7 @@ public sealed partial class HubService
         Kind = H.DeviceKinds.Android,
         Model = Platform.Current.DeviceName,
         AppVersion = Platform.Current.Version,
-        Commands = [.. H.CommandKinds.Announced, .. DownloadedSong is null ? Array.Empty<string>() : [H.SongFiles.Gives]],
+        Commands = [.. H.CommandKinds.Announced, .. DownloadedSong is null ? Array.Empty<string>() : [H.SongFiles.Gives, H.SongPack.Gives]],
     };
 
     /// <summary>What a pairing offers as this phone's name.</summary>

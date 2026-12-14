@@ -11,6 +11,7 @@ namespace OpenMusic.App.Services;
 internal static class SelfTestHub
 {
     private static HubClient? _phone;
+    private static readonly List<string> _phoneAsked = [];
 
     public static async Task<bool> RunAsync(string command, string arg)
     {
@@ -37,14 +38,27 @@ internal static class SelfTestHub
                 var given = words.Length > 1 ? words[1] : null;
                 var audio = new MockAudioResolver();
                 var songs = services.Mock!.Catalog.AllTracks.DistinctBy(t => t.Id).ToDictionary(t => t.Id);
+                _phoneAsked.Clear();
                 var giver = new SongFileGiver(id =>
                 {
+                    if (id.StartsWith(H.SongPack.AskPrefix, StringComparison.Ordinal))
+                    {
+                        // Lyrics for every song, so they tell where they are from.
+                        var key = id[H.SongPack.AskPrefix.Length..];
+                        lock (_phoneAsked) _phoneAsked.Add(key);
+                        if (!key.StartsWith("lyrics:", StringComparison.Ordinal)) return null;
+                        var lines = new Lyrics([.. Enumerable.Range(0, 40).Select(n => new LyricLine(n * 5, $"Line {n + 1} from the iPhone"))], "iPhone");
+                        var pack = new H.SongPack(key, [new(H.PackKinds.Lyrics, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(lines, OpenMusic.Core.Support.OpenMusicJsonContext.Default.Lyrics), null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())]);
+                        var file = Path.Combine(AppServices.DataDirectory, $"selftest-pack-{Guid.NewGuid():N}.slp1");
+                        File.WriteAllBytes(file, pack.ToBytes());
+                        return new GivenSong(file, H.SongPack.Format, null, null, null);
+                    }
                     if (!songs.TryGetValue(id, out var track)) return null;
                     if (given is not null) return new GivenSong(given, Path.GetExtension(given).TrimStart('.'), null, null, -9);
                     var stream = audio.ResolveStreamAsync(track, false, CancellationToken.None).GetAwaiter().GetResult();
                     return new GivenSong(stream.Url.LocalPath, "wav", null, (long)((stream.Duration ?? 0) * 1000), -9);
                 }, () => true);
-                var device = new H.DeviceInfo { Name = "iPhone", Kind = H.DeviceKinds.IPhone, Model = "iPhone17,1", AppVersion = "0", Commands = [H.SongFiles.Gives] };
+                var device = new H.DeviceInfo { Name = "iPhone", Kind = H.DeviceKinds.IPhone, Model = "iPhone17,1", AppVersion = "0", Commands = [H.SongFiles.Gives, H.SongPack.Gives] };
                 var credentials = await HubPairing.PairAsync(host.LocalUrl, host.CreatePairingCode().Code, device, host.Fingerprint);
                 _phone = new HubClient(credentials, new HubClientOptions
                 {
@@ -59,6 +73,44 @@ internal static class SelfTestHub
                 await _phone.WaitUntilConnectedAsync();
                 await Task.Delay(500);
                 Log.Info($"selftest: the iPhone joined, songs from it: {services.Hub.HasGivers}");
+                return true;
+            }
+            case "hub-phone-state":
+            {
+                // "hub-phone-state playing|paused <n>": the iPhone has the sample songs from the nth on, at 1:00.
+                var says = arg.Split(' ');
+                var list = services.Mock!.Catalog.AllTracks.DistinctBy(t => t.Id).Skip(int.Parse(says[1], System.Globalization.CultureInfo.InvariantCulture)).Take(5).Select(HubTracks.ToHub).ToList();
+                await _phone!.PublishStateAsync(new H.PlaybackState
+                {
+                    Track = list[0], PositionMs = 60_000, IsPlaying = says[0] == "playing", PlayedAt = _phone.ServerNow, Queue = new H.QueueSnapshot { Tracks = list, Index = 0 },
+                });
+                return true;
+            }
+            case "hub-here":
+                Log.Info($"selftest: here {services.Player.Current?.Title} at {services.Player.CurrentTime:0}, {services.Player.State}, {services.Player.Queue.Count} songs; the iPhone sees " +
+                         string.Join(", ", _phone!.States.Values.Select(s => $"{s.Track?.Title} at {s.PositionMs / 1000}, playing {s.IsPlaying}, playedAt {s.PlayedAt is not null}")));
+                return true;
+            case "hub-packs":
+            {
+                // What the iPhone was asked for, and what it gets from this PC for the song playing.
+                lock (_phoneAsked) Log.Info("selftest: the iPhone was asked for " + string.Join(", ", _phoneAsked));
+                var pc = _phone!.Devices.First(d => d.Kind == H.DeviceKinds.Pc);
+                Log.Info($"selftest: this PC announces {string.Join(", ", pc.Commands ?? [])}");
+                var playing = services.Player.Current!.Id;
+                foreach (var key in new[] { "lyrics:" + playing, "canvas:" + playing, "playlist:youtubeMusic:nothing" })
+                {
+                    var path = Path.Combine(AppServices.DataDirectory, "selftest-got.slp1");
+                    try
+                    {
+                        await SongFileFetcher.FetchAsync(_phone.AskSongAsync, pc.Id, H.SongPack.AskPrefix + key, [H.SongPack.Format], path);
+                        var pack = H.SongPack.Read(await File.ReadAllBytesAsync(path))!;
+                        Log.Info($"selftest: the iPhone got {pack.Key}: {string.Join(", ", pack.Items.Select(i => $"{i.Kind} {i.Bytes.Length} bytes"))}");
+                    }
+                    catch (SongFileException e)
+                    {
+                        Log.Info($"selftest: the iPhone didn't get {key}: {e.Reason}");
+                    }
+                }
                 return true;
             }
             case "hub-phone-fetch":

@@ -3,6 +3,7 @@ using OpenMusic.Core.Library;
 using OpenMusic.Core.Mock;
 using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube;
+using Songless.Devices;
 
 namespace Songless.Mobile.App;
 
@@ -26,6 +27,8 @@ public sealed partial class AppModel
     public void Forget(string prefix)
     {
         foreach (var key in _cache.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) _cache.Remove(key);
+        // Changed here: the copy on disk goes as well.
+        if (prefix.StartsWith("playlist:", StringComparison.Ordinal)) KeptPages.Shared?.Forget(prefix);
     }
 
     /// <summary>The services' shelves one after another; one service failing leaves the others'.</summary>
@@ -76,7 +79,7 @@ public sealed partial class AppModel
         {
             try
             {
-                var more = await provider.PlaylistTracksAsync(next);
+                var more = await provider.KeptTracksAsync(next);
                 if (!Player.Append(more.Items, generation, PlaybackContext.ForPlaylist(detail.Playlist))) return;
                 next = more.Continuation == next ? null : more.Continuation;
             }
@@ -112,10 +115,10 @@ public sealed partial class AppModel
         {
             case MediaItem.TrackItem t: return ([t.Track], null);
             case MediaItem.AlbumItem a:
-                var album = await CachedAsync("album:" + a.Album.Id, () => provider.AlbumAsync(a.Album.ProviderID));
+                var album = await CachedAsync("album:" + a.Album.Id, () => provider.KeptAlbumAsync(a.Album.ProviderID));
                 return (album.Tracks, PlaybackContext.ForAlbum(album.Album));
             case MediaItem.PlaylistItem p:
-                var playlist = await CachedAsync("playlist:" + p.Playlist.Id, () => provider.PlaylistAsync(p.Playlist.ProviderID));
+                var playlist = await CachedAsync("playlist:" + p.Playlist.Id, () => provider.KeptPlaylistAsync(p.Playlist.ProviderID));
                 return (playlist.Tracks, PlaybackContext.ForPlaylist(playlist.Playlist));
             case MediaItem.ArtistItem a:
                 var artist = await CachedAsync("artist:" + a.Artist.Id, () => provider.ArtistAsync(a.Artist.ProviderID));
@@ -274,6 +277,7 @@ public sealed partial class AppModel
         try
         {
             await (Provider(item.Provider) ?? throw ProviderException.NotFound()).SetSavedAsync(item, saved);
+            KeptPages.Shared?.Forget(item);
             _saved[item.Id] = saved;
             Forget("library:");
             NoteEdit(item, saved);

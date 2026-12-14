@@ -1883,10 +1883,10 @@
 "Add “%@”" = "Dodaj „%@”";
 "Same Equalizer on All Devices" = "Ten sam korektor na wszystkich urządzeniach";
 "What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers." = "Zmiany tutaj działają też na innych urządzeniach, na których ta opcja jest włączona, i odwrotnie. Przy różnych słuchawkach lub głośnikach lepiej zostawić ją wyłączoną.";
-"Get Downloads From Your Devices" = "Pobieraj z innych urządzeń";
+"Get What’s Saved From Your Devices" = "Pobieraj zapisane rzeczy z innych urządzeń";
 "Continue on Every Device" = "Kontynuuj na każdym urządzeniu";
 "What you heard last on another device is ready here when nothing plays: the same song, place and queue. Play goes on from there." = "To, czego ostatnio słuchasz na innym urządzeniu, czeka tutaj, gdy nic nie gra: ten sam utwór, miejsce i kolejka. Odtwarzanie rusza od tego miejsca.";
-"At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open." = "W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym iPhonie, gdy Songless jest otwarty.";
+"At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this iPhone has while Songless is open. Nothing from a Private Session." = "W domu to, co jest już zapisane na innym urządzeniu, trafia stamtąd, a nie z internetu: pobrane i odtworzone utwory, teksty, klipy Canvas, playlisty i albumy. Inne urządzenia dostają to, co ma ten iPhone, gdy Songless jest otwarty. Nic z sesji prywatnej.";
 "From your PC" = "Z komputera";
 "From your iPhone" = "Z iPhone’a";
 "From your other device" = "Z innego urządzenia";

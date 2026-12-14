@@ -66,9 +66,9 @@ struct HubSettingsPage: View {
                         .foregroundStyle(.secondaryText)
                 }
                 Section {
-                    Toggle("Get Downloads From Your Devices", isOn: $songsFromDevices)
+                    Toggle("Get What’s Saved From Your Devices", isOn: $songsFromDevices)
                 } footer: {
-                    Text("At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.")
+                    Text("At home, what is already saved on another device comes from there instead of from the internet: downloads and played songs, lyrics, Canvas clips, playlists and albums. Your other devices get what this iPhone has while Songless is open. Nothing from a Private Session.")
                         .foregroundStyle(.secondaryText)
                 }
                 Section {

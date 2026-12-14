@@ -39,7 +39,7 @@ enum AlbumLinks {
                 if count == trackCount { match = candidate; break }
                 continue
             }
-            let detail: AlbumDetail? = try? await model.cached("album:\(candidate.id)") { try await provider.album(id: candidate.providerID) }
+            let detail: AlbumDetail? = try? await model.cached("album:\(candidate.id)") { try await model.keptAlbum(candidate.providerID, from: provider) }
             if let detail, detail.tracks.count == trackCount { match = candidate; break }
         }
         store.save(match.map { ($0, 100) }, for: album.id, on: provider.id, back: match.map { (album, $0.id, album.provider) })

@@ -10,7 +10,7 @@ namespace Songless.Mobile.App;
 public sealed partial class DownloadCenter
 {
     /// <summary>What the player plays from a file.</summary>
-    private static readonly string[] SongFormats = ["m4a", "mp3", "wav", "webm", "ogg", "flac", "aac"];
+    internal static readonly string[] SongFormats = ["m4a", "mp3", "wav", "webm", "ogg", "flac", "aac"];
     /// <summary>How much of a received song's end is decoded, and how much of that must be there, s.</summary>
     private const double Tail = 10, Heard = 3;
 

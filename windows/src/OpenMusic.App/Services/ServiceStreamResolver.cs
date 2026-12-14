@@ -29,8 +29,18 @@ public sealed class ServiceStreamResolver : IStreamResolver
     /// before the service.</summary>
     public Func<Track, PlayableStream?>? Played { get; set; }
 
-    public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) =>
-        (Local?.Invoke(track) ?? Played?.Invoke(track)) is { } local ? Task.FromResult(local) :
+    /// <summary>The audio of a YouTube Music song another of the listener's devices has: before YouTube is asked.</summary>
+    public Func<Track, CancellationToken, Task<PlayableStream?>>? Elsewhere { get; set; }
+
+    public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
+    {
+        if ((Local?.Invoke(track) ?? Played?.Invoke(track)) is { } local) return local;
+        if (!forceRefresh && Elsewhere is { } ask && await ask(track, ct) is { } there) return there;
+        return await ServiceStreamAsync(track, forceRefresh, ct);
+    }
+
+    /// <summary>The service's own audio.</summary>
+    public Task<PlayableStream> ServiceStreamAsync(Track track, bool forceRefresh, CancellationToken ct) =>
         (_resolvers.GetValueOrDefault(track.Provider) ?? Fallback
          ?? throw ProviderException.Unplayable($"{track.Provider.DisplayName()} can't play on this PC."))
         .ResolveStreamAsync(track, forceRefresh, ct);
