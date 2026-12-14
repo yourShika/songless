@@ -2,8 +2,8 @@ import Foundation
 
 /// How one song goes into the next.
 public enum TransitionStyle: String, Codable, CaseIterable, Sendable, Hashable {
-    /// Flow picks: Blend when the beats can be matched, Filter Sweep when they can't, a plain fade without a beat. (Echo
-    /// Out only when picked: unasked, the last beat coming back sounds as if the song got stuck.)
+    /// Flow picks the way that suits the two songs (`FlowRecipe`); a plain fade without a beat. (Echo Out only when picked:
+    /// unasked, the last beat coming back sounds as if the song got stuck.)
     case auto
     /// Beats matched, the next song's bass held back, then swapped in on a bar: a DJ's mix.
     case blend
@@ -90,6 +90,13 @@ public struct FlowInfo: Codable, Sendable, Hashable {
     /// Seconds of silence before the first sound.
     public var lead: TimeInterval
     public var length: TimeInterval?
+    /// When someone sings, as far as the song's lyrics say so (the player adds it). Nil: not known. Not saved.
+    public var sung: [SungLine]?
+
+    private enum CodingKeys: String, CodingKey { case intro, tail, lead, length }
+
+    /// Measured with bass, notes and bars (since 2026-12-14): an older one still works, with less to go by.
+    public var isDetailed: Bool { (intro == nil || intro?.bands != nil) && (tail == nil || tail?.bands != nil) }
 
     public init(intro: BeatGrid?, tail: BeatGrid?, lead: TimeInterval, length: TimeInterval?) {
         self.intro = intro
@@ -97,6 +104,13 @@ public struct FlowInfo: Codable, Sendable, Hashable {
         self.lead = lead
         self.length = length
     }
+}
+
+/// From when to when (s, in the song) a line is sung.
+public struct SungLine: Sendable, Hashable {
+    public var start: TimeInterval
+    public var end: TimeInterval
+    public init(start: TimeInterval, end: TimeInterval) { self.start = start; self.end = end }
 }
 
 /// Effect settings for one song at one moment of a transition.
@@ -133,8 +147,14 @@ public struct FlowPlan: Sendable, Equatable {
     public var beats: Int
     /// What happens to the two songs over the transition (the style's, or one picked part by part).
     public var mix: TransitionMix
+    /// What Automatic chose; nil for a style someone picked.
+    public var recipe: FlowRecipe?
+    /// Beats before `outStart` on which A's filter already begins (`before`).
+    public var leadBeats = 0
 
     public var length: TimeInterval { outEnd - outStart }
+    /// When A begins to change (its time): the filter's start, else `outStart`.
+    public var leadStart: TimeInterval { outStart - Double(leadBeats) * beat }
 
     public init(style: TransitionStyle, outStart: TimeInterval, outEnd: TimeInterval, inStart: TimeInterval, rate: Double,
                 beat: TimeInterval, beats: Int, mix: TransitionMix? = nil) {
@@ -159,11 +179,20 @@ public struct FlowPlan: Sendable, Equatable {
         return layers(at: t).fx
     }
 
+    /// A's effects `t` seconds after `outStart` while that is still to come (negative): untouched, or its filter closing
+    /// already.
+    public func before(_ t: TimeInterval) -> FlowFX {
+        guard leadBeats > 0, t < 0, t > -Double(leadBeats) * beat else { return .neutral }
+        var a = mix.layers(beatsIn: t / max(0.01, beat), of: Double(max(1, beats)), beat: beat, lead: Double(leadBeats)).fx.a
+        a.gain = 1
+        return a
+    }
+
     /// Each part of the transition `t` seconds after `outStart`.
     public func layers(at t: TimeInterval) -> FlowLayers {
         let n = Double(max(1, beats))
         let sp = max(0, min(n, t / max(0.01, beat)))  // beats into the transition
-        return mix.layers(beatsIn: sp, of: n, beat: beat)
+        return mix.layers(beatsIn: sp, of: n, beat: beat, lead: Double(leadBeats))
     }
 }
 
@@ -185,17 +214,28 @@ public enum FlowPlanner {
         let gridB = b.intro.flatMap { $0.isTrusted ? $0 : nil }
         // B's tempo against A's, B counted in halves or doubles when that is closer.
         var rate: Double?
+        var beatsOfB = 1.0
         if let gridA, let gridB {
-            let ratios = [0.5, 1, 2].map { gridA.bpm / (gridB.bpm * $0) }
-            if let r = ratios.min(by: { abs(log($0)) < abs(log($1)) }), abs(r - 1) <= maxBend { rate = r }
+            let ratios = [0.5, 1, 2].map { (rate: gridA.bpm / (gridB.bpm * $0), times: $0) }
+            if let r = ratios.min(by: { abs(log($0.rate)) < abs(log($1.rate)) }) {
+                beatsOfB = 1 / r.times
+                if abs(r.rate - 1) <= maxBend { rate = r.rate }
+            }
         }
         var style = choice.style
+        if style == .auto, choice.mix == nil, let gridA,
+           let chosen = chosen(a: a, b: b, gridA: gridA, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB, choice: choice, effects: effects, earliest: earliest) {
+            return chosen
+        }
         if style == .auto { style = rate != nil ? .blend : (gridA != nil ? .filter : .fade) }
         if style == .blend, rate == nil { style = gridA != nil ? .filter : .fade }
         // Without effects the filter and the echo become a plain mix (beat-matched when it can be).
         if !effects, style == .filter || style == .echo { style = rate != nil ? .blend : .fade }
         guard let gridA else {
-            // No beat to cut on: a fade over about as long as the beats asked for would last at 120 BPM.
+            // No beat to cut on: a fade over about as long as the beats asked for would last at 120 BPM. Automatic doesn't wait
+            // until the song has faded away by itself.
+            var aEnd = aEnd
+            if choice.style == .auto, choice.outShift == 0, let measured = a.tail, earliest == nil { aEnd = min(aEnd, loudUntil(measured, aEnd: aEnd) + 4) }
             guard style == .fade || style == .filter else { return nil }
             let shift = min(0, Double(choice.outShift) * 0.5)
             let beats = choice.isAutomaticLength ? fadeBeats(a: a, aEnd: aEnd, shift: shift) : choice.beats
@@ -248,6 +288,39 @@ public enum FlowPlanner {
         let outEnd = style == .cut ? outStart + 0.03 : gridA.time(ofBeat: startA + n)
         return FlowPlan(style: style, outStart: outStart, outEnd: min(outEnd, aEnd), inStart: max(0, inStart),
                         rate: matched, beat: gridA.period, beats: max(1, n), mix: mix(choice, style, effects))
+    }
+
+    /// Until when the song is at least half as loud as usual, two seconds at a time (30 s before its end at most).
+    static func loudUntil(_ tail: BeatGrid, aEnd: TimeInterval) -> TimeInterval {
+        let e = tail.energy
+        guard e.count >= 16 else { return aEnd }
+        let half = median(e) * 0.5
+        var i = min(e.count, tail.beat(atOrAfter: aEnd)) - 4
+        while i >= 0, tail.time(ofBeat: i) > aEnd - 30 {
+            if (e[i] + e[i + 1] + e[i + 2] + e[i + 3]) / 4 >= half { return tail.time(ofBeat: i + 4) }
+            i -= 1
+        }
+        return aEnd
+    }
+
+    /// What Automatic does with these two songs (`FlowChooser`); nil: nothing fits.
+    private static func chosen(a: FlowInfo, b: FlowInfo, gridA: BeatGrid, gridB: BeatGrid?, aEnd: TimeInterval, rate: Double?, beatsOfB: Double,
+                               choice: TransitionChoice, effects: Bool, earliest: TimeInterval?) -> FlowPlan? {
+        guard let c = FlowChooser.choose(a: a, b: b, gridA: gridA, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB,
+                                         beats: choice.isAutomaticLength ? 0 : max(4, choice.beats), effects: effects,
+                                         earliest: earliest.map { gridA.beat(atOrAfter: $0) }) else { return nil }
+        // Moved in the editor: as far as the song (and what was measured of it) allows.
+        let last = gridA.beat(atOrBefore: aEnd - 0.05)
+        let start = choice.outShift == 0 ? c.start : max(0, min(last - max(c.beats, 1), c.start + choice.outShift))
+        let inStart = gridB.map { $0.time(ofBeat: max(0, c.entryB + choice.inShift)) } ?? b.lead + Double(choice.inShift) * gridA.period
+        let outStart = gridA.time(ofBeat: start)
+        let outEnd = c.beats == 0 ? outStart + 0.03 : gridA.time(ofBeat: start + c.beats)
+        let mix = c.recipe.mix
+        var plan = FlowPlan(style: c.recipe.style, outStart: outStart, outEnd: min(outEnd, aEnd), inStart: max(0, inStart),
+                            rate: c.recipe.isMatched ? rate ?? 1 : 1, beat: gridA.period, beats: max(1, c.beats), mix: effects ? mix : mix.volumeOnly)
+        plan.recipe = c.recipe
+        plan.leadBeats = effects ? c.lead : 0
+        return plan
     }
 
     /// Nothing to time it by (or no time left for the planned one): a plain fade over A's last seconds (6 at most), not

@@ -11,7 +11,7 @@ public class MeasurementsTests
     private static readonly JsonNode Cases = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "swift", "measurements.json")))!;
 
     private static T Read<T>(JsonNode json, SharedSpec<T> spec) where T : class => json.Deserialize(spec.Type)!;
-    private static GridRecord Grid(JsonNode json) => Read(new JsonObject { ["v"] = 1, ["by"] = "ios", ["intro"] = json.DeepClone() }, MeasurementSharing.Beats).Intro!;
+    private static GridRecord Grid(JsonNode json) => Read(new JsonObject { ["v"] = Measured.BeatsVersion, ["by"] = "ios", ["intro"] = json.DeepClone() }, MeasurementSharing.Beats).Intro!;
 
     [Fact]
     public void ARecordIsReadAsOnTheIPhone()
@@ -23,7 +23,7 @@ public class MeasurementsTests
             if (one["energy"] is { } energy)
                 foreach (var (expected, actual) in energy.AsArray().Zip(record.Info!.Intro!.Energy)) Assert.Equal((double)expected!, actual, 3);
             if (record.Info is { } info)
-                Assert.Equal(SharedLedger.Canonical(one["json"]), SharedLedger.Canonical(JsonSerializer.SerializeToNode(BeatsRecord.Of(info, record.By), MeasurementSharing.Beats.Type)));
+                Assert.Equal(SharedLedger.Canonical(one["json"]), SharedLedger.Canonical(JsonSerializer.SerializeToNode(BeatsRecord.Of(info, record.By) with { V = record.V }, MeasurementSharing.Beats.Type)));
         }
     }
 
@@ -32,7 +32,7 @@ public class MeasurementsTests
     {
         static BeatsRecord Song(JsonNode pair, int at, string by) => BeatsRecord.Of(new FlowInfo
         {
-            Intro = new BeatGrid { FirstBeat = (double)pair[at]!, Bpm = (double)pair[at + 2]!, Confidence = (double)pair[4]! },
+            Intro = new BeatGrid { FirstBeat = (double)pair[at]!, Bpm = (double)pair[at + 2]!, Confidence = (double)pair[4]!, Bands = [] },
         }, by);
         foreach (var one in Cases["offsets"]!.AsArray())
         {
@@ -52,6 +52,7 @@ public class MeasurementsTests
             Assert.Equal((double)one["firstBeat"]!, grid.FirstBeat, 3);
             Assert.Equal((int)one["barPhase"]!, grid.BarPhase);
             Assert.Equal((int)one["beats"]!, grid.Energy.Length);
+            if (one["bands"] is { } bands) Assert.Equal((string)bands!, Convert.ToBase64String(grid.Bands!));
         }
     }
 
@@ -73,7 +74,7 @@ public class MeasurementsTests
 
     private static FlowInfo Beat(double first, double bpm = 120) => new()
     {
-        Intro = new BeatGrid { Bpm = bpm, FirstBeat = first, Confidence = 0.8, Energy = [0.1f, 0.2f] }, Lead = 0.3, Length = 200,
+        Intro = new BeatGrid { Bpm = bpm, FirstBeat = first, Confidence = 0.8, Energy = [0.1f, 0.2f], Bands = [1, 2, 3, 4, 5, 6] }, Lead = 0.3, Length = 200,
     };
 
     private static Track Song(string id, ProviderId provider = ProviderId.YouTubeMusic) => new() { Provider = provider, ProviderID = id, Title = $"Song {id}" };

@@ -9,7 +9,7 @@ struct MeasurementsTests {
     private struct Cases: Decodable {
         struct Beats: Decodable { var name: String; var json: HubJSON; var usable: Bool; var energy: [Double]? }
         struct Offsets: Decodable { var name: String; var pairs: [[Double]]; var offset: Double? }
-        struct Earlier: Decodable { var name: String; var grid: GridRecord; var by: Double; var firstBeat: Double; var barPhase: Int; var beats: Int }
+        struct Earlier: Decodable { var name: String; var grid: GridRecord; var by: Double; var firstBeat: Double; var barPhase: Int; var beats: Int; var bands: String? }
         struct Silence: Decodable { var name: String; var json: HubJSON; var device: String; var used: [Double?]? }
         var beats: [Beats]
         var offsets: [Offsets]
@@ -32,7 +32,8 @@ struct MeasurementsTests {
             }
             guard record.isUsable else { continue }
             func again(_ grid: GridRecord?) -> GridRecord? {
-                grid?.values.map { GridRecord(bpm: $0.bpm, firstBeat: $0.firstBeat, barPhase: $0.barPhase, confidence: $0.confidence, energy: $0.energy) }
+                grid?.values.map { GridRecord(bpm: $0.bpm, firstBeat: $0.firstBeat, barPhase: $0.barPhase, confidence: $0.confidence, energy: $0.energy, bands: $0.bands,
+                                               chroma: $0.chroma, barSure: $0.barSure) }
             }
             let written = BeatsRecord(by: record.by, intro: again(record.intro), tail: again(record.tail), lead: record.lead ?? 0, length: record.length)
             #expect(try HubJSON.from(written) == one.json, "\(one.name)")
@@ -56,6 +57,7 @@ struct MeasurementsTests {
             #expect(abs(grid.firstBeat - one.firstBeat) < 0.0005)
             #expect(grid.barPhase == one.barPhase)
             #expect(grid.energy.count == one.beats)
+            if let bands = one.bands { #expect(grid.bands?.base64EncodedString() == bands) }
         }
     }
 

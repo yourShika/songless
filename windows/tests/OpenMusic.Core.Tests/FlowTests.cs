@@ -117,7 +117,7 @@ public class FlowTests
     public void PlansABlendOnTheBar()
     {
         var (a, b) = Pair();
-        var plan = FlowPlanner.Plan(a, b, 180, new TransitionChoice { Beats = 16 });
+        var plan = FlowPlanner.Plan(a, b, 180, new TransitionChoice { Style = TransitionStyle.Blend, Beats = 16 });
         Assert.NotNull(plan);
         Assert.Equal(TransitionStyle.Blend, plan.Style);
         // Last beat 119 (179.5 s); 16 beats before that, on a bar: beat 100 = 170 s.
@@ -151,11 +151,13 @@ public class FlowTests
     {
         var (a, b) = Pair();
         Assert.Equal(TransitionStyle.Blend, FlowPlanner.Plan(a, b, 180, new TransitionChoice())!.Style);
-        // Tempos too far apart (120 into 150): a filter sweep, no bend (never an echo unasked).
+        // Tempos too far apart (120 into 150): one of the ways without two beats side by side, no bend (never the full
+        // echo unasked).
         var far = b with { Intro = Grid(150, 0.1, 110) };
         var sweep = FlowPlanner.Plan(a, far, 180, new TransitionChoice())!;
-        Assert.Equal(TransitionStyle.Filter, sweep.Style);
-        Assert.Equal(8, sweep.Beats);
+        Assert.False(sweep.Recipe!.Value.IsMatched());
+        Assert.InRange(sweep.Beats, 1, 4);
+        Assert.NotEqual(MixEffect.Echo, sweep.Parts.Effect);
         Assert.Equal(1, sweep.Rate);
         // Half or double tempo counts: 120 into 61 BPM is 120 into 122.
         var half = FlowPlanner.Plan(a, b with { Intro = Grid(61, 0.1, 50) }, 180, new TransitionChoice())!;
@@ -164,7 +166,8 @@ public class FlowTests
         // Blend asked, beats that don't fit: a filter sweep.
         Assert.Equal(TransitionStyle.Filter, FlowPlanner.Plan(a, far, 180, new TransitionChoice { Style = TransitionStyle.Blend })!.Style);
         // Without effects the filter and the echo become a mix or a fade.
-        Assert.Equal(TransitionStyle.Fade, FlowPlanner.Plan(a, far, 180, new TransitionChoice(), effects: false)!.Style);
+        var plain = FlowPlanner.Plan(a, far, 180, new TransitionChoice(), effects: false)!;
+        Assert.Equal(plain.Parts.VolumeOnly, plain.Parts);
         Assert.Equal(TransitionStyle.Blend, FlowPlanner.Plan(a, b, 180, new TransitionChoice { Style = TransitionStyle.Echo }, effects: false)!.Style);
         // No trusted beat at A's end: a fade over beats × 0.5 s, beat-bound styles can't be planned.
         var loose = a with { Tail = Grid(120, 120, 120, confidence: 0.1) };
@@ -250,7 +253,7 @@ public class FlowTests
         // Whatever B turns out to be, the transition leaves A where the window said.
         foreach (var choice in new[]
                  {
-                     new TransitionChoice(), new TransitionChoice { Style = TransitionStyle.Filter, Beats = 8 },
+                     new TransitionChoice { Style = TransitionStyle.Blend, Beats = 16 }, new TransitionChoice { Style = TransitionStyle.Filter, Beats = 8 },
                      new TransitionChoice { Style = TransitionStyle.Cut }, new TransitionChoice { Style = TransitionStyle.Echo, OutShift = -8 },
                  })
         {
@@ -264,8 +267,8 @@ public class FlowTests
         var loose = a with { Tail = null };
         Assert.Equal<(double, double)?>((172.0, 180.0), Window(loose, new TransitionChoice()));
         Assert.Null(Window(loose, new TransitionChoice { Style = TransitionStyle.Echo }));
-        // B unmeasured still gets a plan on A's beat (a filter sweep for Auto).
-        Assert.Equal(TransitionStyle.Filter, FlowPlanner.Plan(a, FlowPlanner.Unmeasured, 180, new TransitionChoice())!.Style);
+        // B unmeasured still gets a plan on A's beat.
+        Assert.False(FlowPlanner.Plan(a, FlowPlanner.Unmeasured, 180, new TransitionChoice())!.Recipe!.Value.IsMatched());
     }
 
     [Fact]
@@ -278,9 +281,11 @@ public class FlowTests
         for (var i = 88; i < 120; i++) energy[i] = 0.05f;
         var withOutro = a with { Tail = a.Tail! with { Energy = energy } };
         Assert.Equal(92, FlowPlanner.OutroStart(withOutro.Tail!, 119));
-        var plan = FlowPlanner.Plan(withOutro, b, 180, new TransitionChoice())!;
+        var plan = FlowPlanner.Plan(withOutro, b, 180, new TransitionChoice { Style = TransitionStyle.Blend })!;
         Assert.Equal(166, plan.OutStart, 6);
         Assert.Equal(174, plan.OutEnd, 6);
+        // Automatic doesn't leave a hole: the next song is there before the quiet begins.
+        Assert.InRange(FlowPlanner.Plan(withOutro, b, 180, new TransitionChoice())!.OutStart, 130, 164);
         // A short quiet ending (8 beats) isn't an outro.
         var shortEnd = Enumerable.Repeat(0.5f, 120).ToArray();
         for (var i = 112; i < 120; i++) shortEnd[i] = 0.05f;

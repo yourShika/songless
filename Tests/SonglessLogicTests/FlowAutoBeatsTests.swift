@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import OpenMusicCore
+@testable import SonglessLogic
 
 /// Flow picks a transition's length (beats 0, "Automatic"): the cases shared with the Windows port in
 /// windows/tests/OpenMusic.Core.Tests/Fixtures/flow-auto-beats.json (written by scripts/windows-fixtures/flow-auto-beats.py,

@@ -1,5 +1,5 @@
 {
- "about": "Flow's automatic transition length (TransitionChoice.beats 0). Both planners must give these plans: Sources/OpenMusicCore/Playback/Flow/FlowPlan.swift (Tests/OpenMusicCoreTests/FlowAutoBeatsTests.swift) and windows/src/OpenMusic.Core/Playback/Flow/FlowPlan.cs (FlowAutoBeatsTests.cs). 'expect' null: no plan. 'choices': stored choices, the beats read and the JSON written again (null: not compared). Written by scripts/windows-fixtures/flow-auto-beats.py; times in seconds.",
+ "about": "Flow's automatic length (TransitionChoice.beats 0) of a style someone picked. Both planners must give these plans: Sources/OpenMusicCore/Playback/Flow/FlowPlan.swift (Tests/OpenMusicCoreTests/FlowAutoBeatsTests.swift) and windows/src/OpenMusic.Core/Playback/Flow/FlowPlan.cs (FlowAutoBeatsTests.cs). 'expect' null: no plan. 'choices': stored choices, the beats read and the JSON written again (null: not compared). Written by scripts/windows-fixtures/flow-auto-beats.py; times in seconds.",
  "cases": [
   {
    "name": "full into full (drop into drop): 8 beats",
@@ -27,7 +27,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -66,7 +66,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -105,7 +105,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -144,7 +144,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -183,7 +183,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -222,7 +222,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -261,7 +261,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -300,7 +300,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -339,7 +339,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "filter",
     "beats": 0
    },
    "effects": true,
@@ -456,7 +456,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -495,7 +495,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -651,7 +651,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,
@@ -729,7 +729,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "fade",
     "beats": 0
    },
    "effects": true,
@@ -768,7 +768,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "fade",
     "beats": 0
    },
    "effects": true,
@@ -800,7 +800,7 @@
    },
    "aEnd": 80,
    "choice": {
-    "style": "auto",
+    "style": "fade",
     "beats": 0
    },
    "effects": true,
@@ -839,7 +839,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 32
    },
    "effects": true,
@@ -847,45 +847,6 @@
     "style": "blend",
     "beats": 32,
     "outStart": 162,
-    "outEnd": 178,
-    "inStart": 0.1,
-    "rate": 0.967741935483871
-   }
-  },
-  {
-   "name": "the old default read from JSON is automatic (8 here)",
-   "a": {
-    "tail": {
-     "bpm": 120,
-     "firstBeat": 120,
-     "barPhase": 0,
-     "confidence": 0.9,
-     "energy": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
-    },
-    "lead": 0,
-    "length": 180
-   },
-   "b": {
-    "intro": {
-     "bpm": 124,
-     "firstBeat": 0.1,
-     "barPhase": 0,
-     "confidence": 0.9,
-     "energy": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
-    },
-    "lead": 0.1,
-    "length": 200
-   },
-   "aEnd": 180,
-   "choice": {
-    "style": "auto",
-    "beats": 16
-   },
-   "effects": true,
-   "expect": {
-    "style": "blend",
-    "beats": 8,
-    "outStart": 174,
     "outEnd": 178,
     "inStart": 0.1,
     "rate": 0.967741935483871
@@ -917,9 +878,8 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
-    "beats": 16,
-    "fixedLength": true
+    "style": "blend",
+    "beats": 16
    },
    "effects": true,
    "expect": {
@@ -996,7 +956,7 @@
    },
    "aEnd": 180,
    "choice": {
-    "style": "auto",
+    "style": "blend",
     "beats": 0
    },
    "effects": true,

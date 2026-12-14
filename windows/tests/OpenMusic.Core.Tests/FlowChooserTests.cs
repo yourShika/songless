@@ -1,0 +1,236 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace OpenMusic.Core.Tests;
+
+/// <summary>What Automatic does with two songs (<see cref="FlowChooser"/>): the shared cases in Fixtures/flow-chooser.json,
+/// which the iPhone's planner is tested against too (Tests/SonglessLogicTests/FlowChooserTests.swift), and what it must
+/// never do, over many made-up pairs.</summary>
+public class FlowChooserTests
+{
+    /// <summary>A song made of parts: how long each is (beats) and how loud its bass, middle and top are.</summary>
+    private static BeatGrid Song(double bpm, double first, params (int Beats, double Bass, double Middle, double Top)[] parts)
+    {
+        var energy = new List<float>();
+        var bands = new List<byte>();
+        foreach (var (beats, bass, middle, top) in parts)
+            for (var i = 0; i < beats; i++)
+            {
+                energy.Add((float)Math.Round(Math.Sqrt(bass * bass + middle * middle + top * top), 3));
+                bands.AddRange([BeatAnalyzer.Level(bass), BeatAnalyzer.Level(middle), BeatAnalyzer.Level(top)]);
+            }
+        return new BeatGrid { Bpm = bpm, FirstBeat = first, BarPhase = 0, Confidence = 0.95, BarSure = 0.9, Energy = [.. energy], Bands = [.. bands] };
+    }
+
+    private static (int, double, double, double) Full(int beats) => (beats, 0.3, 0.25, 0.1);
+    private static (int, double, double, double) Quiet(int beats) => (beats, 0.01, 0.05, 0.02);
+
+    // C major and what a scale there looks like, and F sharp major.
+    private static readonly byte[] C = [255, 20, 160, 20, 220, 150, 20, 240, 20, 160, 20, 120];
+    private static byte[] Moved(int semitones) => [.. Enumerable.Range(0, 12).Select(i => C[(i - semitones + 12) % 12])];
+
+    private static FlowInfo Ending(BeatGrid tail, byte[]? chroma = null) => new() { Tail = tail with { Chroma = chroma ?? C }, Length = 180 };
+    private static FlowInfo Starting(BeatGrid intro, byte[]? chroma = null) => new() { Intro = intro with { Chroma = chroma ?? C }, Lead = intro.FirstBeat, Length = 200 };
+
+    private static FlowPlan Auto(FlowInfo a, FlowInfo b) => FlowPlanner.Plan(a, b, 180, new TransitionChoice())!;
+
+    [Fact]
+    public void ABuildUpEndsInTheDrop()
+    {
+        var b = Song(124, 0.1, Quiet(32), Full(60));
+        var plan = Auto(Ending(Song(122, 120, Full(120))), Starting(b));
+        Assert.Equal(FlowRecipe.Drop, plan.Recipe);
+        // The drop (beat 32) falls on the end.
+        Assert.Equal(b.TimeOfBeat(32), plan.InStart + plan.Length * plan.Rate, 2);
+        Assert.Equal(MixEQ.SwapEnd, plan.Parts.EQ);
+    }
+
+    [Fact]
+    public void TemposFarApartNeverRunSideBySide()
+    {
+        foreach (var bpm in new[] { 91, 95, 100, 141, 150 })
+        {
+            var plan = Auto(Ending(Song(120, 120, Full(120))), Starting(Song(bpm, 0.1, Full(90))));
+            Assert.False(plan.Recipe!.Value.IsMatched());
+            Assert.Equal(1, plan.Rate);
+            Assert.True(plan.Beats <= 4, $"{plan.Recipe} {plan.Beats} at {bpm}");
+        }
+    }
+
+    [Fact]
+    public void ClashingNotesAreNotHeldTogether()
+    {
+        var a = Ending(Song(120, 120, Full(120)));
+        Assert.Equal(1, FlowChooser.Harmony(C, Moved(7)));
+        Assert.Equal(1, FlowChooser.Harmony(C, C));
+        Assert.Equal(-1, FlowChooser.Harmony(C, Moved(6)));
+        Assert.Equal(0, FlowChooser.Harmony(C, null));
+        var clash = Auto(a, Starting(Song(121, 0.1, Quiet(8), Full(80)), Moved(6)));
+        Assert.DoesNotContain(clash.Recipe, new FlowRecipe?[] { FlowRecipe.Blend, FlowRecipe.Handover });
+    }
+
+    [Fact]
+    public void NoHoleBeforeAnEndingThatFadesAway()
+    {
+        // The last 24 s fade to nothing; the next song starts at once.
+        var a = Ending(Song(120, 120, Full(72), Quiet(48)));
+        var plan = Auto(a, Starting(Song(150, 0.1, Full(90))));
+        Assert.InRange(plan.OutStart, 140, 156.5);
+    }
+
+    [Fact]
+    public void ALineIsNotCutOffAndTwoVoicesDontMeet()
+    {
+        var a = Ending(Song(120, 120, Full(120)));
+        var b = Starting(Song(121, 0.1, Full(90)));
+        // A sings until 176 s, B from its start on.
+        var sung = a with { Sung = [new(120, 176)] };
+        var both = b with { Sung = [new(0.5, 60)] };
+        var plan = Auto(sung, both);
+        var together = Math.Min(176, plan.OutEnd) - plan.OutStart;
+        Assert.True(together <= 2.1, $"{plan.Recipe} {plan.Beats} at {plan.OutStart}: {together} s of two voices");
+        // B's first line comes after a quiet start: it isn't skipped.
+        var late = Starting(Song(150, 0.1, Quiet(48), Full(40))) with { Sung = [new(4, 8)] };
+        Assert.True(Auto(a, late).InStart < 4);
+        // Nobody sings there: the quiet start may be skipped, or lie under the last song.
+        Assert.NotNull(Auto(a, late with { Sung = [new(25, 30)] }));
+    }
+
+    [Fact]
+    public void TheFilterBeginsBeforeTheNextSong()
+    {
+        var plan = new FlowPlan(TransitionStyle.Filter, 100, 102, 0, 1, 0.5, 4, FlowRecipe.Lift.Mix()) { Recipe = FlowRecipe.Lift, LeadBeats = 8 };
+        Assert.Equal(96, plan.LeadStart);
+        Assert.Equal(FlowFX.Neutral, plan.Before(-4.5));
+        Assert.Equal(1, plan.Before(-2).Gain);
+        Assert.InRange(plan.Before(-2).HighPass, 60, 120);
+        Assert.True(plan.Before(-0.01).HighPass > plan.Before(-2).HighPass);
+        // Without a step where the next song comes in.
+        Assert.Equal(plan.Before(-0.001).HighPass, plan.Fx(0).A.HighPass, 1f);
+        Assert.Equal(0, plan.Fx(0).B.Gain);
+        Assert.Equal(FlowFX.Neutral, plan.Before(0.1));
+        // The trail: the last beat goes into the echo, then this song is gone and only the echo is left.
+        var trail = new FlowPlan(TransitionStyle.Echo, 100, 102, 0, 1, 0.5, 4, FlowRecipe.Trail.Mix()) { Recipe = FlowRecipe.Trail, LeadBeats = 1 };
+        Assert.True(trail.Before(-0.2).EchoSend > 0);
+        Assert.Equal(1, trail.Before(-0.2).Dry);
+        Assert.Equal(0, trail.Fx(0.2).A.Dry);
+        Assert.Equal(0, trail.Fx(0.2).A.EchoSend);
+        Assert.True(trail.Fx(0.2).A.EchoFeedback > 0.3);
+    }
+
+    [Fact]
+    public void DifferentPairsGoDifferentWays()
+    {
+        var recipes = new Dictionary<FlowRecipe, int>();
+        foreach (var (a, b) in Pairs(600))
+        {
+            var plan = FlowPlanner.Plan(a, b, 180, new TransitionChoice())!;
+            recipes[plan.Recipe!.Value] = recipes.GetValueOrDefault(plan.Recipe.Value) + 1;
+            Assert.InRange(plan.OutStart - plan.LeadBeats * plan.Beat, 120, 180);
+            Assert.InRange(plan.OutEnd, plan.OutStart, 180);
+            Assert.True(plan.InStart >= 0);
+            Assert.InRange(plan.Rate, 1 - FlowPlanner.MaxBend, 1 + FlowPlanner.MaxBend);
+            // The same again.
+            Assert.Equal(plan, FlowPlanner.Plan(a, b, 180, new TransitionChoice()));
+        }
+        Assert.True(recipes.Count >= 9, string.Join(", ", recipes));
+        Assert.True(recipes.Values.Max() < 600 * 0.4, string.Join(", ", recipes));
+    }
+
+    /// <summary>Made-up pairs of songs: tempos, keys, starts and endings of every kind.</summary>
+    internal static IEnumerable<(FlowInfo A, FlowInfo B)> Pairs(int count)
+    {
+        var rng = new Random(20261214);
+        double[] tempos = [84, 92, 100, 108, 118, 120, 124, 126, 128, 140, 150, 174];
+        (int, double, double, double) Part(int beats) => rng.Next(4) switch
+        {
+            0 => Quiet(beats),
+            1 => (beats, 0.02, 0.2, 0.08),
+            2 => (beats, 0.25, 0.1, 0.05),
+            _ => Full(beats),
+        };
+        for (var i = 0; i < count; i++)
+        {
+            double bpmA = tempos[rng.Next(tempos.Length)] + rng.Next(40) / 10.0, bpmB = tempos[rng.Next(tempos.Length)] + rng.Next(40) / 10.0;
+            int beatsA = (int)(60 * bpmA / 60), beatsB = (int)(45 * bpmB / 60);
+            var end = 8 * rng.Next(0, 6);
+            var start = 16 * rng.Next(0, 4);
+            var a = Ending(Song(bpmA, 120 + rng.Next(40) / 100.0, Full(beatsA - end - 16), Part(16), Part(end)) with { BarPhase = rng.Next(4), BarSure = rng.Next(30, 100) / 100.0 }, Moved(rng.Next(12)));
+            var b = Starting(Song(bpmB, rng.Next(60) / 100.0, Part(start), Part(16), Full(Math.Max(8, beatsB - start - 16))) with { BarPhase = rng.Next(4), BarSure = rng.Next(30, 100) / 100.0 }, Moved(rng.Next(12)));
+            if (rng.Next(2) == 0) a = a with { Sung = [new(130, 140), new(150, 160 + rng.Next(18))] };
+            if (rng.Next(2) == 0) b = b with { Sung = [new(rng.Next(25), 40)] };
+            yield return (a, b);
+        }
+    }
+
+    // MARK: The cases both apps run
+
+    private static JsonArray Lines(IReadOnlyList<SungLine>? sung) => [.. (sung ?? []).Select(l => (JsonNode)new JsonArray(l.Start, l.End))];
+    private static IReadOnlyList<SungLine>? Sung(JsonNode? json) => json is JsonArray { Count: > 0 } lines ? [.. lines.Select(l => new SungLine((double)l![0]!, (double)l[1]!))] : null;
+
+    private static JsonArray Sounds(FlowPlan plan)
+    {
+        var all = new JsonArray();
+        foreach (var beat in new[] { -6, -0.5, 0, 0.4, 1.5, 3, 7.5 })
+        {
+            var t = beat * plan.Beat;
+            var (a, b) = t < 0 ? (plan.Before(t), new FlowFX()) : plan.Fx(t);
+            all.Add(new JsonArray([beat, .. new[] { a.Gain, a.Dry, a.HighPass, a.LowPass, a.EchoSend, a.EchoFeedback, a.EchoDelay, b.Gain, b.HighPass, b.LowPass }.Select(v => (JsonNode)Math.Round(v, 3))]));
+        }
+        return all;
+    }
+
+    private static JsonNode? Expected(FlowPlan? plan) => plan is null ? null : new JsonObject
+    {
+        ["recipe"] = plan.Recipe?.RawValue(), ["style"] = plan.Style.RawValue(), ["beats"] = plan.Beats, ["lead"] = plan.LeadBeats,
+        ["outStart"] = Math.Round(plan.OutStart, 6), ["outEnd"] = Math.Round(plan.OutEnd, 6), ["inStart"] = Math.Round(plan.InStart, 6), ["rate"] = Math.Round(plan.Rate, 9),
+        ["sounds"] = Sounds(plan),
+    };
+
+    private static FlowPlan? Plan(JsonNode c) => FlowTempo.Plan(
+        c["a"]!.Deserialize(FlowJsonContext.Default.FlowInfo)! with { Sung = Sung(c["sungA"]) }, c["b"]!.Deserialize(FlowJsonContext.Default.FlowInfo)! with { Sung = Sung(c["sungB"]) },
+        180, c["choice"]!.Deserialize(FlowJsonContext.Default.TransitionChoice)!, (bool)c["effects"]!, (double?)c["earliest"], (double)c["rateA"]!, 1);
+
+    [Fact]
+    public void TheSharedCases()
+    {
+        // SONGLESS_WRITE_FIXTURES=<folder>: written again (the cases, and what this planner makes of them).
+        if (Environment.GetEnvironmentVariable("SONGLESS_WRITE_FIXTURES") is { Length: > 0 } folder) Write(Path.Combine(folder, "flow-chooser.json"));
+        var cases = JsonNode.Parse(T.Fixture("flow-chooser"))!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 40);
+        foreach (var c in cases)
+            Assert.Equal(c!["expect"]?.ToJsonString() ?? "none", Expected(Plan(c))?.ToJsonString() ?? "none");
+        Assert.True(cases.Select(c => (string?)c!["expect"]?["recipe"]).Distinct().Count() >= 11);
+    }
+
+    private static void Write(string path)
+    {
+        var cases = new JsonArray();
+        var seen = new Dictionary<string, int>();
+        var i = 0;
+        foreach (var (a, b) in Pairs(900))
+        {
+            i++;
+            var choice = i % 9 == 0 ? new TransitionChoice { Beats = 8 } : i % 11 == 0 ? new TransitionChoice { OutShift = -4, InShift = 4 } : new TransitionChoice();
+            var c = new JsonObject
+            {
+                ["a"] = JsonSerializer.SerializeToNode(a, FlowJsonContext.Default.FlowInfo), ["b"] = JsonSerializer.SerializeToNode(i % 37 == 0 ? FlowPlanner.Unmeasured : b, FlowJsonContext.Default.FlowInfo),
+                ["sungA"] = Lines(a.Sung), ["sungB"] = Lines(b.Sung), ["choice"] = JsonSerializer.SerializeToNode(choice, FlowJsonContext.Default.TransitionChoice),
+                ["effects"] = i % 13 != 0, ["earliest"] = i % 17 == 0 ? 168.0 : null, ["rateA"] = i % 19 == 0 ? 1.1 : 1.0,
+            };
+            // The numbers as they are read, so both apps begin with the same.
+            c = JsonNode.Parse(c.ToJsonString())!.AsObject();
+            var expect = Expected(Plan(c));
+            var kind = (string?)expect?["recipe"] ?? "none";
+            if (seen.GetValueOrDefault(kind) >= 4) continue;
+            seen[kind] = seen.GetValueOrDefault(kind) + 1;
+            c["expect"] = expect;
+            cases.Add((JsonNode)c);
+        }
+        File.WriteAllText(path, new JsonObject
+        {
+            ["about"] = "What Flow's Automatic does with two songs (FlowChooser.cs, FlowChooser.swift). Made-up measurements; written by FlowChooserTests.cs (SONGLESS_WRITE_FIXTURES).",
+            ["cases"] = cases,
+        }.ToJsonString() + "\n");
+    }
+}

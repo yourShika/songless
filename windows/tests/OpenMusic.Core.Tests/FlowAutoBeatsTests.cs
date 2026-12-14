@@ -250,21 +250,14 @@ public class FlowAutoBeatsTests
         var a = new FlowInfo { Tail = Grid(120, 120) with { FirstBeat = 120 }, Lead = 0, Length = 180 };
         var b = new FlowInfo { Intro = Grid(124, 92) with { FirstBeat = 0.1 }, Lead = 0.1, Length = 200 };
         var auto = FlowPlanner.Plan(a, b, 180, new TransitionChoice())!;
-        Assert.Equal(8, auto.Beats);
-        Assert.Equal(174, auto.OutStart, 6);
-        // Moved 8 beats earlier and 4 later into B: still 8 beats.
+        // Moved 8 beats earlier and 4 later into B: the same way, as long.
         var moved = FlowPlanner.Plan(a, b, 180, new TransitionChoice { OutShift = -8, InShift = 4 })!;
-        Assert.Equal(8, moved.Beats);
-        Assert.Equal(170, moved.OutStart, 6);
-        Assert.Equal(174, moved.OutEnd, 6);
-        Assert.Equal(0.1 + 4 * 60.0 / 124, moved.InStart, 6);
+        Assert.Equal((auto.Recipe, auto.Beats), (moved.Recipe, moved.Beats));
+        Assert.Equal(auto.OutStart - 4, moved.OutStart, 6);
+        Assert.Equal(auto.OutEnd - 4, moved.OutEnd, 6);
+        Assert.Equal(auto.InStart + 4 * 60.0 / 124, moved.InStart, 6);
         // A length picked on top of that wins.
         Assert.Equal(32, FlowPlanner.Plan(a, b, 180, new TransitionChoice { Beats = 32 })!.Beats);
-        // Without effects the Filter Sweep it would have picked becomes a fade: Flow still picks the fade's length.
-        var far = b with { Intro = Grid(150, 110) with { FirstBeat = 0.1 } };
-        var fade = FlowPlanner.Plan(a, far, 180, new TransitionChoice(), effects: false)!;
-        Assert.Equal(TransitionStyle.Fade, fade.Style);
-        Assert.Equal(16, fade.Beats);
     }
 }
 

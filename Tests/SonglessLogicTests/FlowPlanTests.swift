@@ -36,7 +36,7 @@ import Testing
 
     @Test func plansABlendOnTheBar() throws {
         let (a, b) = pair()
-        let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(beats: 16)))
+        let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(style: .blend, beats: 16)))
         #expect(plan.style == .blend)
         // Last beat 119 (179.5 s); 16 beats before that, on a bar: beat 100 = 170 s.
         #expect(abs(plan.outStart - 170) < 1e-6)
@@ -67,12 +67,14 @@ import Testing
     @Test func autoPicksByWhatWasMeasured() throws {
         let (a, b) = pair()
         #expect(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice())?.style == .blend)
-        // Tempos too far apart (120 into 150): a filter sweep, no bend (never an echo unasked).
+        // Tempos too far apart (120 into 150): one of the ways without two beats side by side, no bend (never the full echo
+        // unasked).
         var far = b
         far.intro = grid(150, 0.1, 110)
         let sweep = try #require(FlowPlanner.plan(a: a, b: far, aEnd: 180, choice: TransitionChoice()))
-        #expect(sweep.style == .filter)
-        #expect(sweep.beats == 8)
+        #expect(sweep.recipe?.isMatched == false)
+        #expect((1...4).contains(sweep.beats))
+        #expect(sweep.mix.effect != .echo)
         #expect(sweep.rate == 1)
         // Half or double tempo counts: 120 into 61 BPM is 120 into 122.
         var slow = b
@@ -83,7 +85,8 @@ import Testing
         // Blend asked, beats that don't fit: a filter sweep.
         #expect(FlowPlanner.plan(a: a, b: far, aEnd: 180, choice: TransitionChoice(style: .blend))?.style == .filter)
         // Without effects the filter and the echo become a mix or a fade.
-        #expect(FlowPlanner.plan(a: a, b: far, aEnd: 180, choice: TransitionChoice(), effects: false)?.style == .fade)
+        let plain = try #require(FlowPlanner.plan(a: a, b: far, aEnd: 180, choice: TransitionChoice(), effects: false))
+        #expect(plain.mix == plain.mix.volumeOnly)
         #expect(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(style: .echo), effects: false)?.style == .blend)
         // No trusted beat at A's end: a fade over beats × 0.5 s; the beat-bound styles can't be planned.
         var loose = a
@@ -139,9 +142,12 @@ import Testing
         withOutro.tail?.energy = energy
         let tail = try #require(withOutro.tail)
         #expect(FlowPlanner.outroStart(tail, last: 119) == 92)
-        let plan = try #require(FlowPlanner.plan(a: withOutro, b: b, aEnd: 180, choice: TransitionChoice()))
+        let plan = try #require(FlowPlanner.plan(a: withOutro, b: b, aEnd: 180, choice: TransitionChoice(style: .blend)))
         #expect(abs(plan.outStart - 166) < 1e-6)
         #expect(abs(plan.outEnd - 174) < 1e-6)
+        // Automatic doesn't leave a hole: the next song is there before the quiet begins.
+        let auto = try #require(FlowPlanner.plan(a: withOutro, b: b, aEnd: 180, choice: TransitionChoice()))
+        #expect((130...164).contains(auto.outStart))
         // A short quiet ending (8 beats) isn't an outro.
         var shortEnd = [Float](repeating: 0.5, count: 120)
         for i in 112..<120 { shortEnd[i] = 0.05 }
@@ -213,7 +219,7 @@ import Testing
 
     @Test func withoutEffectsOnlyTheVolumeMoves() throws {
         let (a, b) = pair()
-        let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(), effects: false))
+        let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(style: .blend), effects: false))
         #expect(plan.mix == TransitionMix.of(.blend).volumeOnly)
         let mid = plan.fx(at: 4.5)
         #expect(mid.a.highPass == 0 && mid.b.highPass == 0 && mid.a.lowPass == 0)

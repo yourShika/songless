@@ -9,7 +9,8 @@ import Foundation
 public enum Measured {
     /// Raise these when the analyzers (`BeatAnalyzer`, `SilenceAnalyzer`) find something else in the same song, on both apps
     /// together: a measurement of another version isn't used, and an older one is replaced.
-    public static let beatsVersion = 1
+    /// Beats 2 (2026-12-14): the analyzer with bass, notes and surer bars.
+    public static let beatsVersion = 2
     public static let silenceVersion = 1
     public static let iPhone = "ios"
     public static let windows = "windows"
@@ -28,13 +29,21 @@ public struct GridRecord: Codable, Sendable, Hashable {
     public var confidence: Double?
     /// One byte a beat, base64: the square root of its loudness (so quiet beats keep their detail), 255 for 1.
     public var energy: String?
+    /// Bass, middle and top, three bytes a beat, base64, and how much of each note is heard (12 bytes), as in `BeatGrid`.
+    public var bands: String?
+    public var chroma: String?
+    public var barSure: Double?
 
-    public init(bpm: Double, firstBeat: Double, barPhase: Int, confidence: Double, energy: [Float]) {
+    public init(bpm: Double, firstBeat: Double, barPhase: Int, confidence: Double, energy: [Float], bands: Data? = nil, chroma: Data? = nil,
+                barSure: Double? = nil) {
         self.bpm = Measured.short(bpm, 4)
         self.firstBeat = Measured.short(firstBeat, 4)
         self.barPhase = barPhase
         self.confidence = Measured.short(confidence, 3)
         self.energy = Data(energy.map { UInt8((min(1, max(0, $0.isFinite ? $0 : 0)).squareRoot() * 255).rounded()) }).base64EncodedString()
+        self.bands = bands?.base64EncodedString()
+        self.chroma = chroma?.base64EncodedString()
+        self.barSure = barSure.map { Measured.short($0, 3) }
     }
 
     public init(from decoder: any Decoder) throws {
@@ -44,6 +53,9 @@ public struct GridRecord: Codable, Sendable, Hashable {
         barPhase = container.sharedNumber(forKey: .barPhase).map { $0 >= 0 && $0 < 4 ? Int($0) : -1 }
         confidence = container.sharedNumber(forKey: .confidence)
         energy = try container.decodeIfPresent(String.self, forKey: .energy)
+        bands = try container.decodeIfPresent(String.self, forKey: .bands)
+        chroma = try container.decodeIfPresent(String.self, forKey: .chroma)
+        barSure = container.sharedNumber(forKey: .barSure)
     }
 
     public struct Values: Sendable, Hashable {
@@ -52,6 +64,9 @@ public struct GridRecord: Codable, Sendable, Hashable {
         public var barPhase: Int
         public var confidence: Double
         public var energy: [Float]
+        public var bands: Data?
+        public var chroma: Data?
+        public var barSure: Double?
 
         var period: Double { 60 / bpm }
     }
@@ -60,8 +75,12 @@ public struct GridRecord: Codable, Sendable, Hashable {
     public var values: Values? {
         guard let bpm, (30...400).contains(bpm), let firstBeat, (0...86_400).contains(firstBeat), let barPhase, (0..<4).contains(barPhase),
               let confidence, (0...1).contains(confidence), let energy, energy.utf8.count <= 4000, let bytes = Data(base64Encoded: energy) else { return nil }
+        // These can do without: the rest is still a beat.
+        let bands = self.bands.flatMap { $0.utf8.count <= 12_000 ? Data(base64Encoded: $0) : nil }.flatMap { $0.count == bytes.count * 3 ? $0 : nil }
+        let chroma = self.chroma.flatMap { $0.utf8.count <= 100 ? Data(base64Encoded: $0) : nil }.flatMap { $0.count == 12 ? $0 : nil }
         return Values(bpm: bpm, firstBeat: firstBeat, barPhase: barPhase, confidence: confidence,
-                      energy: bytes.map { Float($0) / 255 * (Float($0) / 255) })
+                      energy: bytes.map { Float($0) / 255 * (Float($0) / 255) }, bands: bands, chroma: chroma,
+                      barSure: barSure.flatMap { (0...1).contains($0) ? $0 : nil })
     }
 
     /// As `BeatGrid.minConfidence`: Flow mixes on it.
@@ -76,8 +95,10 @@ public struct GridRecord: Codable, Sendable, Hashable {
             values.firstBeat += values.period
             values.barPhase = (values.barPhase + 3) % 4
             if !values.energy.isEmpty { values.energy.removeFirst() }
+            values.bands = values.bands.map { Data($0.dropFirst(3)) }
         }
-        return GridRecord(bpm: values.bpm, firstBeat: max(0, values.firstBeat), barPhase: values.barPhase, confidence: values.confidence, energy: values.energy)
+        return GridRecord(bpm: values.bpm, firstBeat: max(0, values.firstBeat), barPhase: values.barPhase, confidence: values.confidence, energy: values.energy,
+                          bands: values.bands, chroma: values.chroma, barSure: values.barSure)
     }
 }
 
@@ -288,7 +309,8 @@ public final class MeasurementSharing: @unchecked Sendable {
     /// now is what the listener plays now). Only what no device has yet is shared.
     @MainActor
     public func share(_ id: String, beats measured: BeatsRecord?, silence: SilenceRecord?) {
-        if let measured {
+        // One of the version before isn't worth sharing: the others measure better themselves.
+        if let measured, measured.v == Measured.beatsVersion {
             if let record = beats[id], record.v >= Measured.beatsVersion {
                 lock.withLock { if compare(id, record, measured) { ready = [:] } }
             } else {

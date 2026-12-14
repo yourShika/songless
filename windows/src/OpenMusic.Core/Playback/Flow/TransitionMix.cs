@@ -60,6 +60,8 @@ public enum MixEffect
     [JsonStringEnumMemberName("none")] None,
     /// <summary>This song's last beat repeats and fades as an echo.</summary>
     [JsonStringEnumMemberName("echo")] Echo,
+    /// <summary>This song stops, and its last beat trails off softly behind the next one.</summary>
+    [JsonStringEnumMemberName("trail")] Trail,
 }
 
 /// <summary>A level drawn by hand over a transition: points from its start (x 0) to its end (x 1), levels 0…1, joined by
@@ -130,10 +132,14 @@ public sealed record TransitionMix
     [JsonIgnore] public TransitionMix VolumeOnly => new() { Volume = Volume, CustomVolume = CustomVolume };
 
     /// <summary>The parts <paramref name="sp"/> beats into a transition of <paramref name="n"/> beats of
-    /// <paramref name="beat"/> seconds.</summary>
-    public FlowLayers Layers(double sp, double n, double beat)
+    /// <paramref name="beat"/> seconds. <paramref name="lead"/>: this song's filter began so many beats before
+    /// (<paramref name="sp"/> may be negative then).</summary>
+    public FlowLayers Layers(double sp, double n, double beat, double lead = 0)
     {
         var l = new FlowLayers();
+        var swept = Math.Max(0, (sp + lead) / (n + lead)); // how far this song's filter is
+        var early = sp;
+        sp = Math.Max(0, sp);
         var p = sp / n;
         static float Ease(double x) => (float)(x * x * (3 - 2 * x));
         static double Clamp(double x) => Math.Max(0, Math.Min(1, x));
@@ -195,9 +201,9 @@ public sealed record TransitionMix
                 break;
         }
 
-        var lowOut = (float)(18000 * Math.Pow(250.0 / 18000, p));
+        var lowOut = (float)(18000 * Math.Pow(250.0 / 18000, swept));
         var lowIn = p < 1 ? (float)(250 * Math.Pow(18000.0 / 250, p)) : 0;
-        var highOut = p > 0 ? (float)(20 * Math.Pow(1800.0 / 20, p)) : 0;
+        var highOut = swept > 0 ? (float)(20 * Math.Pow(1800.0 / 20, swept)) : 0;
         var highIn = p < 1 ? (float)(1800 * Math.Pow(20.0 / 1800, p)) : 0;
         switch (Filter)
         {
@@ -240,6 +246,18 @@ public sealed record TransitionMix
                 EchoFeedback = (float)(0.55 * (1 - Clamp((sp - 1) / Math.Max(1, n - 1)) * 0.5)),
                 Dry = sp < 1 ? (float)(1 - sp) : 0,
                 HighPass = (float)(180 * Clamp(sp / 2)),
+            };
+        }
+        if (Effect == MixEffect.Trail)
+        {
+            // The beat before goes into the echo, thinner as it goes (its bass would lie under the next song's).
+            l.EffectA = new FlowFX
+            {
+                EchoDelay = (float)(beat * 0.75),
+                EchoSend = early < 0 || lead <= 0 && sp < 1 ? 0.6f : 0,
+                EchoFeedback = (float)(0.5 * (1 - p * 0.6)),
+                Dry = (float)(1 - Clamp((lead > 0 ? sp : sp - 1) / 0.25)),
+                HighPass = (float)(400 * Clamp(lead > 0 ? early + 1 : sp)),
             };
         }
         return l;

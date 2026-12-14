@@ -33,16 +33,20 @@ extension AppModel {
 extension BeatsRecord {
     nonisolated init(_ info: FlowInfo, by device: String) {
         func record(_ grid: BeatGrid?) -> GridRecord? {
-            grid.map { GridRecord(bpm: $0.bpm, firstBeat: $0.firstBeat, barPhase: $0.barPhase, confidence: $0.confidence, energy: $0.energy) }
+            grid.map { GridRecord(bpm: $0.bpm, firstBeat: $0.firstBeat, barPhase: $0.barPhase, confidence: $0.confidence, energy: $0.energy, bands: $0.bands,
+                                   chroma: $0.chroma, barSure: $0.barSure) }
         }
         self.init(by: device, intro: record(info.intro), tail: record(info.tail), lead: info.lead, length: info.length)
+        // Measured by the analyzer before: only for this device.
+        if !info.isDetailed { v = Measured.beatsVersion - 1 }
     }
 }
 
 extension FlowInfo {
     nonisolated init(_ record: BeatsRecord) {
         func grid(_ record: GridRecord?) -> BeatGrid? {
-            record?.values.map { BeatGrid(bpm: $0.bpm, firstBeat: $0.firstBeat, barPhase: $0.barPhase, confidence: $0.confidence, energy: $0.energy) }
+            record?.values.map { BeatGrid(bpm: $0.bpm, firstBeat: $0.firstBeat, barPhase: $0.barPhase, confidence: $0.confidence, energy: $0.energy, bands: $0.bands,
+                                           chroma: $0.chroma, barSure: $0.barSure) }
         }
         self.init(intro: grid(record.intro), tail: grid(record.tail), lead: max(0, record.lead ?? 0), length: record.length.flatMap { $0 > 0 ? $0 : nil })
     }

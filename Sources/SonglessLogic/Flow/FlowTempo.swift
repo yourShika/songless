@@ -15,7 +15,9 @@ extension BeatGrid {
 extension FlowInfo {
     /// The song as heard at `rate`: everything in seconds of listening.
     func heard(at rate: Double) -> FlowInfo {
-        FlowInfo(intro: intro?.heard(at: rate), tail: tail?.heard(at: rate), lead: lead / rate, length: length.map { $0 / rate })
+        var info = FlowInfo(intro: intro?.heard(at: rate), tail: tail?.heard(at: rate), lead: lead / rate, length: length.map { $0 / rate })
+        info.sung = sung?.map { SungLine(start: $0.start / rate, end: $0.end / rate) }
+        return info
     }
 
     /// The song that begins at its own `start`: its sound counts from there. The beat measured at its beginning only holds
@@ -29,7 +31,9 @@ extension FlowInfo {
                 info.intro = nil
             } else {
                 // Only the first beats are passed on: the planner would skip ahead to where the music gets going otherwise.
-                info.intro?.energy = Array(intro.energy.prefix(max(0, intro.beat(atOrAfter: start)) + 20))
+                let count = min(intro.energy.count, max(0, intro.beat(atOrAfter: start)) + 20)
+                info.intro?.energy = Array(intro.energy.prefix(count))
+                info.intro?.bands = intro.bands.flatMap { $0.count >= count * 3 ? Data($0.prefix(count * 3)) : nil }
             }
         }
         return info

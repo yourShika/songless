@@ -2,7 +2,7 @@ import Foundation
 
 // Flow: transitions that blend one song into the next like a mix — beats matched, bass swapped, filters swept.
 // The grid is plain Swift (Foundation only) so the planning can be tested anywhere, Linux included; the analysis that
-// finds it from PCM (`BeatAnalyzer`) is in OpenMusicCore.
+// finds it from PCM is `BeatAnalyzer`.
 
 /// Where a piece of music's beats fall: a steady tempo and the time of one beat, plus how loud each beat is.
 public struct BeatGrid: Codable, Sendable, Hashable {
@@ -16,13 +16,24 @@ public struct BeatGrid: Codable, Sendable, Hashable {
     public var confidence: Double
     /// Loudness of each beat from `firstBeat` on (RMS, 0...1), for finding intros and outros.
     public var energy: [Float]
+    /// Loudness of each beat's bass (below 150 Hz), middle and top (above 2 kHz), three bytes a beat: 255 times the square
+    /// root of it. Nil: measured before 2026-12-14.
+    public var bands: Data?
+    /// How much each note sounds in the piece, C to B, 12 bytes: 255 for the one that sounds most.
+    public var chroma: Data?
+    /// How sure `barPhase` is, 0.25...1.
+    public var barSure: Double?
 
-    public init(bpm: Double, firstBeat: TimeInterval, barPhase: Int, confidence: Double, energy: [Float]) {
+    public init(bpm: Double, firstBeat: TimeInterval, barPhase: Int, confidence: Double, energy: [Float], bands: Data? = nil, chroma: Data? = nil,
+                barSure: Double? = nil) {
         self.bpm = bpm
         self.firstBeat = firstBeat
         self.barPhase = barPhase
         self.confidence = confidence
         self.energy = energy
+        self.bands = bands
+        self.chroma = chroma
+        self.barSure = barSure
     }
 
     public var period: TimeInterval { 60 / bpm }

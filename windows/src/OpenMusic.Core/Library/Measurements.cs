@@ -11,7 +11,7 @@ public static class Measured
 {
     /// <summary>Raise these when the analyzers (BeatAnalyzer, Silence) find something else in the same song, on both apps
     /// together: a measurement of another version isn't used, and an older one is replaced.</summary>
-    public const int BeatsVersion = 1, SilenceVersion = 1;
+    public const int BeatsVersion = 2, SilenceVersion = 1; // Beats 2 (2026-12-14): the analyzer with bass, notes and surer bars.
     public const string IPhone = "ios", Windows = "windows", Android = "android";
 }
 
@@ -24,12 +24,27 @@ public sealed record GridRecord
     [JsonConverter(typeof(SharedNumber))] public double? Confidence { get; init; }
     /// <summary>One byte a beat, base64: the square root of its loudness (so quiet beats keep their detail), 255 for 1.</summary>
     public string? Energy { get; init; }
+    /// <summary>Bass, middle and top, three bytes a beat, base64, and how much of each note is heard (12 bytes), as in
+    /// <see cref="BeatGrid"/>.</summary>
+    public string? Bands { get; init; }
+    public string? Chroma { get; init; }
+    [JsonConverter(typeof(SharedNumber))] public double? BarSure { get; init; }
 
     public static GridRecord? Of(BeatGrid? grid) => grid is null ? null : new()
     {
         Bpm = Math.Round(grid.Bpm, 4), FirstBeat = Math.Round(grid.FirstBeat, 4), BarPhase = grid.BarPhase, Confidence = Math.Round(grid.Confidence, 3),
         Energy = Convert.ToBase64String([.. grid.Energy.Select(e => (byte)Math.Round(Math.Sqrt(Math.Clamp(float.IsFinite(e) ? e : 0, 0, 1)) * 255, MidpointRounding.AwayFromZero))]),
+        Bands = grid.Bands is { } bands ? Convert.ToBase64String(bands) : null, Chroma = grid.Chroma is { } chroma ? Convert.ToBase64String(chroma) : null,
+        BarSure = grid.BarSure is { } sure ? Math.Round(sure, 3) : null,
     };
+
+    /// <summary>These can do without: the rest is still a beat.</summary>
+    private static byte[]? Bytes(string? text, int count)
+    {
+        if (text is null || text.Length > 12_000) return null;
+        var bytes = new byte[text.Length];
+        return Convert.TryFromBase64String(text, bytes, out var length) && length == count ? bytes[..count] : null;
+    }
 
     /// <summary>Null when it isn't a beat anyone could have measured.</summary>
     [JsonIgnore]
@@ -45,6 +60,7 @@ public sealed record GridRecord
             {
                 Bpm = Bpm.Value, FirstBeat = FirstBeat.Value, BarPhase = (int)BarPhase.Value, Confidence = Confidence.Value,
                 Energy = [.. bytes.Take(count).Select(b => b / 255f * (b / 255f))],
+                Bands = Bytes(Bands, count * 3), Chroma = Bytes(Chroma, 12), BarSure = BarSure is >= 0 and <= 1 ? BarSure : null,
             };
         }
     }
@@ -55,13 +71,14 @@ public sealed record GridRecord
     internal GridRecord Earlier(double offset)
     {
         if (Grid is not { } grid) return this;
-        var (first, phase, energy) = (grid.FirstBeat - offset, grid.BarPhase, grid.Energy);
+        var (first, phase, energy, bands) = (grid.FirstBeat - offset, grid.BarPhase, grid.Energy, grid.Bands);
         if (first < 0)
         {
             (first, phase) = (first + grid.Period, (phase + 3) % 4);
             energy = energy.Length > 0 ? energy[1..] : energy;
+            bands = bands is { Length: >= 3 } ? bands[3..] : bands;
         }
-        return Of(grid with { FirstBeat = Math.Max(0, first), BarPhase = phase, Energy = energy })!;
+        return Of(grid with { FirstBeat = Math.Max(0, first), BarPhase = phase, Energy = energy, Bands = bands })!;
     }
 }
 
@@ -79,7 +96,8 @@ public sealed record BeatsRecord
 
     public static BeatsRecord Of(FlowInfo info, string by) => new()
     {
-        V = Measured.BeatsVersion, By = by, Intro = GridRecord.Of(info.Intro), Tail = GridRecord.Of(info.Tail), Lead = Math.Round(info.Lead, 4),
+        // Measured by the analyzer before: only for this device.
+        V = info.IsDetailed ? Measured.BeatsVersion : Measured.BeatsVersion - 1, By = by, Intro = GridRecord.Of(info.Intro), Tail = GridRecord.Of(info.Tail), Lead = Math.Round(info.Lead, 4),
         Length = info.Length is { } length ? Math.Round(length, 3) : null,
     };
 
@@ -276,7 +294,7 @@ public sealed class MeasurementSharing
                     lock (_lock)
                         if (Compare(id, record, beats)) _ready.Clear();
                 }
-                else if (_givesBeats) _beats.Set(id, BeatsRecord.Of(beats, _device));
+                else if (_givesBeats && beats.IsDetailed) _beats.Set(id, BeatsRecord.Of(beats, _device));
             }
             if (silence is not null)
             {

@@ -4,7 +4,7 @@
   {
    "name": "both ends",
    "json": {
-    "v": 1,
+    "v": 2,
     "by": "ios",
     "lead": 0.12,
     "length": 201.5,
@@ -13,7 +13,10 @@
      "firstBeat": 0.5,
      "barPhase": 1,
      "confidence": 0.8,
-     "energy": "M4D/AA=="
+     "energy": "M4D/AA==",
+     "bands": "ChQeKDI8RlBaZG54",
+     "chroma": "AAECAwQFBgcICQoL",
+     "barSure": 0.9
     },
     "tail": {
      "bpm": 120.0,
@@ -34,7 +37,7 @@
   {
    "name": "no clear beat anywhere",
    "json": {
-    "v": 1,
+    "v": 2,
     "by": "windows",
     "lead": 0
    },
@@ -43,7 +46,7 @@
   {
    "name": "another version of the analyzer",
    "json": {
-    "v": 2,
+    "v": 1,
     "by": "ios",
     "lead": 0,
     "intro": {
@@ -59,7 +62,7 @@
   {
    "name": "a tempo nobody measured",
    "json": {
-    "v": 1,
+    "v": 2,
     "by": "ios",
     "lead": 0,
     "intro": {
@@ -75,7 +78,7 @@
   {
    "name": "a bar of five",
    "json": {
-    "v": 1,
+    "v": 2,
     "by": "ios",
     "lead": 0,
     "intro": {
@@ -91,7 +94,7 @@
   {
    "name": "energy that isn't base64",
    "json": {
-    "v": 1,
+    "v": 2,
     "by": "ios",
     "lead": 0,
     "intro": {
@@ -346,12 +349,14 @@
     "firstBeat": 0.02,
     "barPhase": 1,
     "confidence": 0.8,
-    "energy": "M4D/AA=="
+    "energy": "M4D/AA==",
+    "bands": "ChQeKDI8RlBaZG54"
    },
    "by": 0.05,
    "firstBeat": 0.47,
    "barPhase": 0,
-   "beats": 3
+   "beats": 3,
+   "bands": "KDI8RlBaZG54"
   },
   {
    "name": "the bar's first beat goes",

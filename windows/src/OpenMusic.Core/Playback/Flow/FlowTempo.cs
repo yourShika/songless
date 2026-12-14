@@ -8,7 +8,11 @@ public static class FlowTempo
 
     /// <summary>The song as heard at <paramref name="rate"/>: everything in seconds of listening.</summary>
     private static FlowInfo Heard(this FlowInfo info, double rate) =>
-        info with { Intro = info.Intro?.Heard(rate), Tail = info.Tail?.Heard(rate), Lead = info.Lead / rate, Length = info.Length / rate };
+        info with
+        {
+            Intro = info.Intro?.Heard(rate), Tail = info.Tail?.Heard(rate), Lead = info.Lead / rate, Length = info.Length / rate,
+            Sung = info.Sung?.Select(line => new SungLine(line.Start / rate, line.End / rate)).ToList(),
+        };
 
     /// <summary>The song that begins at its own <paramref name="start"/>: its sound counts from there. The beat measured at
     /// its beginning only holds as far as it was measured. Null: as it is.</summary>
@@ -20,7 +24,7 @@ public static class FlowTempo
         {
             // Only the first beats are passed on: the planner would skip ahead to where the music gets going otherwise.
             var count = Math.Min(intro.Energy.Length, Math.Max(0, intro.BeatAtOrAfter(from)) + 20);
-            intro = from > intro.TimeOfBeat(intro.Energy.Length - 8) ? null : intro with { Energy = intro.Energy[..count] };
+            intro = from > intro.TimeOfBeat(intro.Energy.Length - 8) ? null : intro with { Energy = intro.Energy[..count], Bands = intro.Bands is { } bands && bands.Length >= count * 3 ? bands[..(count * 3)] : null };
         }
         return info with { Lead = from, Intro = intro };
     }

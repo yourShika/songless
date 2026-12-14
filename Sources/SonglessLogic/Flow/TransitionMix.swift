@@ -57,6 +57,8 @@ public struct TransitionMix: Codable, Sendable, Hashable {
         case none
         /// This song's last beat repeats and fades as an echo.
         case echo
+        /// This song stops, and its last beat trails off softly behind the next one.
+        case trail
     }
 
     public var volume: Volume
@@ -209,9 +211,12 @@ public struct FlowLayers: Sendable {
 }
 
 extension TransitionMix {
-    /// The parts `sp` beats into a transition of `n` beats of `beat` seconds.
-    func layers(beatsIn sp: Double, of n: Double, beat: TimeInterval) -> FlowLayers {
+    /// The parts `early` beats into a transition of `n` beats of `beat` seconds. `lead`: this song's filter began so many
+    /// beats before (`early` may be negative then).
+    func layers(beatsIn early: Double, of n: Double, beat: TimeInterval, lead: Double = 0) -> FlowLayers {
         var l = FlowLayers()
+        let swept = max(0, (early + lead) / (n + lead))  // how far this song's filter is
+        let sp = max(0, early)
         let p = sp / n
         func ease(_ x: Double) -> Float { Float(x * x * (3 - 2 * x)) }
         func clamp(_ x: Double) -> Double { max(0, min(1, x)) }
@@ -263,9 +268,9 @@ extension TransitionMix {
             l.eqA.highPass = Float(220 * clamp(sp / 0.5))
         }
 
-        let lowOut = Float(18000 * pow(250 / 18000, p))
+        let lowOut = Float(18000 * pow(250 / 18000, swept))
         let lowIn = p < 1 ? Float(250 * pow(18000 / 250, p)) : 0
-        let highOut = p > 0 ? Float(20 * pow(1800 / 20, p)) : 0
+        let highOut = swept > 0 ? Float(20 * pow(1800 / 20, swept)) : 0
         let highIn = p < 1 ? Float(1800 * pow(20 / 1800, p)) : 0
         switch filter {
         case .none: break
@@ -303,6 +308,14 @@ extension TransitionMix {
             l.effectA.echoFeedback = Float(0.55 * (1 - clamp((sp - 1) / max(1, n - 1)) * 0.5))
             l.effectA.dry = sp < 1 ? Float(1 - sp) : 0
             l.effectA.highPass = Float(180 * clamp(sp / 2))
+        }
+        if effect == .trail {
+            // The beat before goes into the echo, thinner as it goes (its bass would lie under the next song's).
+            l.effectA.echoDelay = Float(beat * 0.75)
+            l.effectA.echoSend = early < 0 || (lead <= 0 && sp < 1) ? 0.6 : 0
+            l.effectA.echoFeedback = Float(0.5 * (1 - p * 0.6))
+            l.effectA.dry = Float(1 - clamp((lead > 0 ? sp : sp - 1) / 0.25))
+            l.effectA.highPass = Float(400 * clamp(lead > 0 ? early + 1 : sp))
         }
         return l
     }

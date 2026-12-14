@@ -30,54 +30,53 @@ def plan(style, beats, out_start, out_end, in_start, rate):
     return {"style": style, "beats": beats, "outStart": out_start, "outEnd": out_end, "inStart": in_start, "rate": rate}
 
 cases = [
- ("full into full (drop into drop): 8 beats", A, B, 180, {"style": "auto", "beats": 0},
+ ("full into full (drop into drop): 8 beats", A, B, 180, {"style": "blend", "beats": 0},
   plan("blend", 8, 174, 178, 0.1, 120/124)),
- ("both steady, tempo within 2 %: 32 beats", A_steady, b_steady(121), 180, {"style": "auto", "beats": 0},
+ ("both steady, tempo within 2 %: 32 beats", A_steady, b_steady(121), 180, {"style": "blend", "beats": 0},
   plan("blend", 32, 162, 178, 0.1, 120/121)),
- ("both steady, tempo bent 4 %: 16 beats", A_steady, b_steady(125), 180, {"style": "auto", "beats": 0},
+ ("both steady, tempo bent 4 %: 16 beats", A_steady, b_steady(125), 180, {"style": "blend", "beats": 0},
   plan("blend", 16, 170, 178, 0.1, 120/125)),
- ("both steady, tempo bent 7 %: 8 beats", A_steady, b_steady(129), 180, {"style": "auto", "beats": 0},
+ ("both steady, tempo bent 7 %: 8 beats", A_steady, b_steady(129), 180, {"style": "blend", "beats": 0},
   plan("blend", 8, 174, 178, 0.1, 120/129)),
  ("quiet outro of 27 beats: 16 beats from its start", a_tail(grid(120, 120, 120, 0.5, [(88, 120, 0.05)])), B, 180,
-  {"style": "auto", "beats": 0}, plan("blend", 16, 166, 174, 0.1, 120/124)),
+  {"style": "blend", "beats": 0}, plan("blend", 16, 166, 174, 0.1, 120/124)),
  ("quiet outro of 39 beats: 32 beats from its start", a_tail(grid(120, 120, 120, 0.5, [(76, 120, 0.05)])), B, 180,
-  {"style": "auto", "beats": 0}, plan("blend", 32, 160, 176, 0.1, 120/124)),
+  {"style": "blend", "beats": 0}, plan("blend", 32, 160, 176, 0.1, 120/124)),
  ("build-up of 16 beats before B's drop: 16 beats, the drop as A leaves", A, b_intro(grid(124, 0.1, 92, 0.6, [(0, 16, 0.1)])), 180,
-  {"style": "auto", "beats": 0}, plan("blend", 16, 170, 178, 0.1, 120/124)),
+  {"style": "blend", "beats": 0}, plan("blend", 16, 170, 178, 0.1, 120/124)),
  ("build-up of 32 beats before B's drop: 32 beats", A, b_intro(grid(124, 0.1, 92, 0.6, [(0, 32, 0.1)])), 180,
-  {"style": "auto", "beats": 0}, plan("blend", 32, 162, 178, 0.1, 120/124)),
- ("tempos too far apart: a filter sweep of 8 beats", A, b_intro(grid(150, 0.1, 110)), 180, {"style": "auto", "beats": 0},
+  {"style": "blend", "beats": 0}, plan("blend", 32, 162, 178, 0.1, 120/124)),
+ ("tempos too far apart: a filter sweep of 8 beats", A, b_intro(grid(150, 0.1, 110)), 180, {"style": "filter", "beats": 0},
   plan("filter", 8, 174, 178, 0.1, 1)),
  ("echo picked: 8 beats", A, b_intro(grid(150, 0.1, 110)), 180, {"style": "echo", "beats": 0},
   plan("echo", 8, 174, 178, 0.1, 1)),
  ("echo picked at 75 BPM: 4 beats (8 would be 6.4 s)", a_tail(grid(75, 120, 75)), b_intro(grid(110, 0.1, 80)), 180,
   {"style": "echo", "beats": 0}, plan("echo", 4, 174.4, 177.6, 0.1, 1)),
  ("steady at 72 BPM: 16 beats (32 would be 27 s)", a_tail(grid(72, 120, 72, 0.6, [(40, 72, 0.35)])),
-  b_intro(grid(72.5, 0.1, 60, 0.6, [(0, 40, 0.45)])), 180, {"style": "auto", "beats": 0},
+  b_intro(grid(72.5, 0.1, 60, 0.6, [(0, 40, 0.45)])), 180, {"style": "blend", "beats": 0},
   plan("blend", 16, 120 + 52 * 60 / 72, 120 + 68 * 60 / 72, 0.1, 72 / 72.5)),
  ("full into full at 174 BPM: 16 beats (8 would be under 3 s)", a_tail(grid(174, 120, 174)), b_intro(grid(172, 0.1, 128)), 180,
-  {"style": "auto", "beats": 0}, plan("blend", 16, 120 + 156 * 60 / 174, 120 + 172 * 60 / 174, 0.1, 174 / 172)),
+  {"style": "blend", "beats": 0}, plan("blend", 16, 120 + 156 * 60 / 174, 120 + 172 * 60 / 174, 0.1, 174 / 172)),
  ("filter (blend asked, tempos apart) into a steady start: 8 beats", A, b_steady(150), 180, {"style": "blend", "beats": 0},
   plan("filter", 8, 174, 178, 0.1, 1)),
  ("filter full into full: 8 beats", A, b_intro(grid(150, 0.1, 110)), 180, {"style": "filter", "beats": 0},
   plan("filter", 8, 174, 178, 0.1, 1)),
  ("an explicit fade on the beat: 16 beats", A, B, 180, {"style": "fade", "beats": 0},
   plan("fade", 16, 170, 178, 0.1, 1)),
- ("15 s of A measured: 32 doesn't fit, 16", a_tail(grid(120, 165, 30)), b_steady(121), 180, {"style": "auto", "beats": 0},
+ ("15 s of A measured: 32 doesn't fit, 16", a_tail(grid(120, 165, 30)), b_steady(121), 180, {"style": "blend", "beats": 0},
   plan("blend", 16, 171, 179, 0.1, 120/121)),
  ("6 s of A measured, filter: none of its lengths fit, the longest that does (4)", a_tail(grid(120, 174, 12)), b_intro(grid(150, 0.1, 110)), 180,
   {"style": "blend", "beats": 0}, plan("filter", 4, 176, 178, 0.1, 1)),
- ("no trusted beat at A's end: a fade of 8 s", a_tail(grid(120, 120, 120, conf=0.1)), B, 180, {"style": "auto", "beats": 0},
+ ("no trusted beat at A's end: a fade of 8 s", a_tail(grid(120, 120, 120, conf=0.1)), B, 180, {"style": "fade", "beats": 0},
   plan("fade", 16, 172, 180, 0.1, 1)),
  ("no trusted beat, a quiet ending of 13.5 s: a fade of 16 s", a_tail(grid(120, 120, 120, 0.5, [(88, 120, 0.05)], conf=0.1)), B, 180,
-  {"style": "auto", "beats": 0}, plan("fade", 32, 164, 180, 0.1, 1)),
- ("no beat measured, an 80 s song: a fade of 4 s", info(None, None, 0, 80), B, 80, {"style": "auto", "beats": 0},
+  {"style": "fade", "beats": 0}, plan("fade", 32, 164, 180, 0.1, 1)),
+ ("no beat measured, an 80 s song: a fade of 4 s", info(None, None, 0, 80), B, 80, {"style": "fade", "beats": 0},
   plan("fade", 8, 76, 80, 0.1, 1)),
- ("a length picked stays (32)", A, B, 180, {"style": "auto", "beats": 32}, plan("blend", 32, 162, 178, 0.1, 120/124)),
- ("the old default read from JSON is automatic (8 here)", A, B, 180, {"style": "auto", "beats": 16}, plan("blend", 8, 174, 178, 0.1, 120/124)),
- ("16 picked on purpose stays 16", A, B, 180, {"style": "auto", "beats": 16, "fixedLength": True}, plan("blend", 16, 170, 178, 0.1, 120/124)),
+ ("a length picked stays (32)", A, B, 180, {"style": "blend", "beats": 32}, plan("blend", 32, 162, 178, 0.1, 120/124)),
+ ("16 picked on purpose stays 16", A, B, 180, {"style": "blend", "beats": 16}, plan("blend", 16, 170, 178, 0.1, 120/124)),
  ("cut: no length", A, B, 180, {"style": "cut", "beats": 0}, plan("cut", 1, 176, 176.03, 0.1, 120/124)),
- ("too little of A measured for any length", a_tail(grid(120, 176, 8)), B, 180, {"style": "auto", "beats": 0}, None),
+ ("too little of A measured for any length", a_tail(grid(120, 176, 8)), B, 180, {"style": "blend", "beats": 0}, None),
 ]
 
 choices = [
@@ -93,7 +92,7 @@ choices = [
 ]
 
 doc = {
- "about": "Flow's automatic transition length (TransitionChoice.beats 0). Both planners must give these plans: "
+ "about": "Flow's automatic length (TransitionChoice.beats 0) of a style someone picked. Both planners must give these plans: "
           "Sources/OpenMusicCore/Playback/Flow/FlowPlan.swift (Tests/OpenMusicCoreTests/FlowAutoBeatsTests.swift) and "
           "windows/src/OpenMusic.Core/Playback/Flow/FlowPlan.cs (FlowAutoBeatsTests.cs). 'expect' null: no plan. "
           "'choices': stored choices, the beats read and the JSON written again (null: not compared). "
