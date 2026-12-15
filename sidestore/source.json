@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.166.02",
+          "buildVersion": "177",
+          "date": "2026-12-15",
+          "localizedDescription": "SoundCloud sign-in on the iPhone, fixed.\n\n• The SoundCloud sign-in page fits the iPhone; its box sat half off the screen\n• Signing in to SoundCloud works the first time\n• When SoundCloud refuses the saved sign-in, Songless first takes the newer one from SoundCloud's own session instead of signing you out",
+          "songlessNotes": {
+            "de": "SoundCloud-Anmeldung auf dem iPhone repariert.\n\n• Die Anmeldeseite von SoundCloud passt aufs iPhone; das Feld lag halb außerhalb des Bildschirms\n• Die Anmeldung bei SoundCloud klappt beim ersten Mal\n• Lehnt SoundCloud die gespeicherte Anmeldung ab, holt Songless zuerst die neuere aus SoundClouds eigener Sitzung, statt dich abzumelden",
+            "pl": "Naprawione logowanie do SoundCloud na iPhonie.\n\n• Strona logowania SoundCloud mieści się na iPhonie; pole wychodziło do połowy poza ekran\n• Logowanie do SoundCloud działa za pierwszym razem\n• Gdy SoundCloud odrzuci zapisane logowanie, Songless najpierw bierze nowsze z sesji SoundCloud, zamiast cię wylogować"
+          },
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.166.02/Songless-1.166.02.ipa",
+          "size": 11943620,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.166.01",
           "buildVersion": "176",
           "date": "2026-12-14",
