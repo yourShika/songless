@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.166.02** · 2026-12-15 · Fix: SoundCloud: the sign-in page fits the iPhone, signing in works the first time, and a sign-in SoundCloud let run out is renewed instead of signing out
 - **1.166.01** · 2026-12-14 · Fix: Canvas starts over with a soft blend, without a cut or a hitch
 - **1.166.00** · 2026-12-14 · New: Devices give each other what they have saved (played songs, lyrics, Canvas, playlists, albums), so the services are asked less
 - **1.165.00** · 2026-12-14 · New: Continue on Every Device: what was heard last on another device is ready here, paused, also while nothing plays

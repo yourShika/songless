@@ -4878,5 +4878,13 @@
   "kind": "fix",
   "commit": "",
   "text": "Canvas starts over with a soft blend, without a cut or a hitch"
+ },
+ {
+  "app": "ios",
+  "version": "1.166.02",
+  "date": "2026-12-15",
+  "kind": "fix",
+  "commit": "",
+  "text": "SoundCloud: the sign-in page fits the iPhone, signing in works the first time, and a sign-in SoundCloud let run out is renewed instead of signing out"
  }
 ]
