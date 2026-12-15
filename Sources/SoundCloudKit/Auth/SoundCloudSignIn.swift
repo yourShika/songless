@@ -32,9 +32,28 @@ enum SoundCloudWebSession {
 
     static var dataStore: WKWebsiteDataStore { WKWebsiteDataStore(forIdentifier: dataStoreID) }
 
+    /// soundcloud.com's desktop page is wider than a phone, so its sign-in box sat half off the screen to the right: this
+    /// lays the box over the whole width. The page writes its head anew while it starts, hence putting it back.
+    static let fitScript = #"""
+    (function () {
+      var css = '.webAuthContainerWrapper{position:fixed!important;left:0!important;right:0!important;top:0!important;bottom:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;background:#121212;z-index:9000}' +
+        '.webAuthContainerWrapper iframe{display:block;width:100%!important;max-width:450px;margin:0 auto}';
+      function add() {
+        if (document.getElementById('songless-fit')) return;
+        var style = document.createElement('style');
+        style.id = 'songless-fit';
+        style.textContent = css;
+        (document.head || document.documentElement).appendChild(style);
+      }
+      add();
+      setInterval(add, 400);
+    })();
+    """#
+
     static func makeWebView() -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = dataStore
+        config.userContentController.addUserScript(WKUserScript(source: fitScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 640), configuration: config)
         // soundcloud.com's desktop site: the flow that ends with the session cookie on soundcloud.com.
         view.customUserAgent = SoundCloudClient.userAgent
@@ -47,6 +66,20 @@ enum SoundCloudWebSession {
         return cookies.first { $0.name == "oauth_token" && $0.domain.hasSuffix("soundcloud.com") && !$0.value.isEmpty }?.value
     }
 
+    /// The session's token as soundcloud.com has it now, when it isn't `refused`: from the store, or else after opening
+    /// soundcloud.com unseen for up to 15 s, so the page can renew its sign-in. Nil when the session is signed out too.
+    static func renewedToken(refusing refused: String?) async -> String? {
+        if let token = await token(in: dataStore), token != refused { return token }
+        let view = makeWebView()
+        view.load(URLRequest(url: URL(string: "https://soundcloud.com/")!))
+        defer { view.stopLoading() }
+        for _ in 0..<30 {
+            try? await Task.sleep(for: .milliseconds(500))
+            if let token = await token(in: dataStore), token != refused { return token }
+        }
+        return nil
+    }
+
     /// Signs the web view out too, so the next sign-in can use another account. Emptying the store rather than
     /// removing it: removing a store no web view has used yet crashes inside WebKit on iOS 27 (see YouTube's).
     static func clear() async {
@@ -55,13 +88,15 @@ enum SoundCloudWebSession {
 }
 
 /// Watches the web view's cookies and hands over the token once. Every page load and every cookie change is a cue to
-/// look: soundcloud.com finishes signing in with script, not always with a page load.
+/// look, and so is every second: soundcloud.com finishes signing in with script, not always with a page load, and the
+/// cookie store doesn't always say it changed (the listener landed on soundcloud.com still signed out here).
 @MainActor
 final class SoundCloudSignInWatcher: NSObject, WKNavigationDelegate, WKUIDelegate, WKHTTPCookieStoreObserver {
     let onToken: @MainActor (String) -> Void
     private weak var webView: WKWebView?
     private var delivered = false
     private var isInvalidated = false
+    private var poll: Task<Void, Never>?
 
     init(onToken: @escaping @MainActor (String) -> Void) {
         self.onToken = onToken
@@ -74,11 +109,19 @@ final class SoundCloudSignInWatcher: NSObject, WKNavigationDelegate, WKUIDelegat
         view.configuration.websiteDataStore.httpCookieStore.add(self)
         webView = view
         view.load(URLRequest(url: SoundCloudWebSession.signInURL))
+        poll = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !self.delivered, !self.isInvalidated else { return }
+                self.check()
+            }
+        }
         return view
     }
 
     func invalidate() {
         isInvalidated = true
+        poll?.cancel()
         guard let webView else { return }
         webView.stopLoading()
         webView.configuration.websiteDataStore.httpCookieStore.remove(self)

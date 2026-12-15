@@ -79,8 +79,8 @@ public final class SoundCloudProvider: MusicProvider {
         } catch ProviderError.notSignedIn {
             guard generation == signInGeneration else { return }
             // The session ended on SoundCloud (signed out on the web, password changed).
-            diag("soundcloud", "the saved sign-in was refused at launch; signed out")
-            await forgetSignIn()
+            diag("soundcloud", "the saved sign-in was refused at launch")
+            await renewOrForget(refused: token)
         } catch {
             // Offline at launch: keep the saved account so the library stays.
             if cached == nil { authStatus = .signedIn(AccountInfo(name: "SoundCloud")) }
@@ -158,9 +158,39 @@ public final class SoundCloudProvider: MusicProvider {
         do {
             _ = try await client.me()
         } catch ProviderError.notSignedIn {
-            diag("soundcloud", "SoundCloud no longer accepts the saved sign-in; signed out")
-            await forgetSignIn()
+            diag("soundcloud", "SoundCloud no longer accepts the saved sign-in")
+            await renewOrForget(refused: await client.token)
         } catch {}
+    }
+
+    /// SoundCloud refused the saved token. The sign-in page's own web session may still be signed in, with a newer
+    /// token (one SoundCloud let run out): that one is taken when SoundCloud takes it. Otherwise this signs out.
+    private func renewOrForget(refused: String?) async {
+        let generation = signInGeneration
+        if !Self.keepsWebSessionAlone, let fresh = await SoundCloudWebSession.renewedToken(refusing: refused),
+           let me = try? await SoundCloudClient(token: fresh).me(), generation == signInGeneration,
+           (try? SoundCloudCredentials.storeToken(fresh)) != nil {
+            await client.setToken(fresh)
+            let info = Self.account(me)
+            if info.id != userID { likedIDs = nil }
+            userID = info.id
+            Keychain.setCodable(info, for: SoundCloudCredentials.accountKey)
+            authStatus = .signedIn(info)
+            diag("soundcloud", "took the newer sign-in from the sign-in page's session")
+            return
+        }
+        guard generation == signInGeneration else { return }
+        diag("soundcloud", "no newer sign-in; signed out")
+        await forgetSignIn()
+    }
+
+    /// Test runs with an isolated Keychain leave the shared web session alone.
+    private static var keepsWebSessionAlone: Bool {
+        #if DEBUG
+        Keychain.isIsolated
+        #else
+        false
+        #endif
     }
 
     static func account(_ me: SCUser) -> AccountInfo {
