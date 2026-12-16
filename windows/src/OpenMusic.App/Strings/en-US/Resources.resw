@@ -408,6 +408,10 @@
     <value>Ends by Itself</value>
     <comment>Ends by Itself</comment>
   </data>
+  <data name="T_0D6B2BEB" xml:space="preserve">
+    <value>Popular in {0}</value>
+    <comment>Popular in {0}</comment>
+  </data>
   <data name="T_0D84E7FE" xml:space="preserve">
     <value>{0, plural, one {You played it once.} other {You played it {0} times.}}</value>
     <comment>You played it {0} times.</comment>
@@ -591,6 +595,10 @@
   <data name="T_128D2AE3" xml:space="preserve">
     <value>Fade Out, Then In</value>
     <comment>Fade Out, Then In</comment>
+  </data>
+  <data name="T_12BBA0DD" xml:space="preserve">
+    <value>Covers and remixes</value>
+    <comment>Covers and remixes</comment>
   </data>
   <data name="T_1305E941" xml:space="preserve">
     <value>Adding songs at a position in a playlist</value>
@@ -915,6 +923,10 @@
   <data name="T_1DFE7CBB" xml:space="preserve">
     <value>Play by Name</value>
     <comment>Play by Name</comment>
+  </data>
+  <data name="T_1E4AAFA3" xml:space="preserve">
+    <value>Being made…</value>
+    <comment>Being made…</comment>
   </data>
   <data name="T_1E706C21" xml:space="preserve">
     <value>Discard</value>
@@ -1292,6 +1304,10 @@
     <value>Use as Canvas</value>
     <comment>Use as Canvas</comment>
   </data>
+  <data name="T_2A506538" xml:space="preserve">
+    <value>Featured playlists for you</value>
+    <comment>Featured playlists for you</comment>
+  </data>
   <data name="T_2A5A8405" xml:space="preserve">
     <value>1 s</value>
     <comment>1 s</comment>
@@ -1328,6 +1344,10 @@
     <value>not certain</value>
     <comment>not certain</comment>
   </data>
+  <data name="T_2C4B0940" xml:space="preserve">
+    <value>Music videos for you</value>
+    <comment>Music videos for you</comment>
+  </data>
   <data name="T_2C657433" xml:space="preserve">
     <value>More by {0}</value>
     <comment>More by {0}</comment>
@@ -1352,6 +1372,14 @@
     <value>Select Songs…</value>
     <comment>Select Songs…</comment>
   </data>
+  <data name="T_2CDC2ACA" xml:space="preserve">
+    <value>Your Albums</value>
+    <comment>Your Albums</comment>
+  </data>
+  <data name="T_2D0F4ACA" xml:space="preserve">
+    <value>More from {0}</value>
+    <comment>More from {0}</comment>
+  </data>
   <data name="T_2D2CFF96" xml:space="preserve">
     <value>Songless Playlists</value>
     <comment>Songless Playlists</comment>
@@ -1371,6 +1399,10 @@
   <data name="T_2D6293D0" xml:space="preserve">
     <value>downloaded</value>
     <comment>downloaded</comment>
+  </data>
+  <data name="T_2D7C70F5" xml:space="preserve">
+    <value>Your Top Artists</value>
+    <comment>Your Top Artists</comment>
   </data>
   <data name="T_2D8A81DE" xml:space="preserve">
     <value>No Songs Yet</value>
@@ -1599,6 +1631,10 @@
   <data name="T_33C09C80" xml:space="preserve">
     <value>Nothing found for “{0}”</value>
     <comment>Nothing found for “{0}”</comment>
+  </data>
+  <data name="T_346C73EC" xml:space="preserve">
+    <value>Mixed for you</value>
+    <comment>Mixed for you</comment>
   </data>
   <data name="T_349F9818" xml:space="preserve">
     <value>With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style.</value>
@@ -2100,6 +2136,10 @@
     <value>{0} songs you picked are from other services. A {1} playlist can't hold them, so they're left out; a Songless Playlist can mix services.</value>
     <comment>{0} songs you picked are from other services. A {1} playlist can't hold them, so they're left out; a Songless Playlist can mix services.</comment>
   </data>
+  <data name="T_47004D95" xml:space="preserve">
+    <value>Recommended music videos</value>
+    <comment>Recommended music videos</comment>
+  </data>
   <data name="T_478B4312" xml:space="preserve">
     <value>Bitrate</value>
     <comment>Bitrate</comment>
@@ -2327,6 +2367,14 @@
   <data name="T_500FC795" xml:space="preserve">
     <value>Stand-In</value>
     <comment>Stand-In</comment>
+  </data>
+  <data name="T_502BECE0" xml:space="preserve">
+    <value>Recommended albums</value>
+    <comment>Recommended albums</comment>
+  </data>
+  <data name="T_5038CAF2" xml:space="preserve">
+    <value>Your Likes</value>
+    <comment>Your Likes</comment>
   </data>
   <data name="T_5055BA0E" xml:space="preserve">
     <value>Keeps songs that were suggested to you and that you heard to the end.</value>
@@ -2688,6 +2736,10 @@
     <value>In Google Takeout, pick only YouTube and YouTube Music, in it only the history, and JSON as its format. Google doesn't say how long a song played: Songless counts up to 3 minutes, and leaves out what you skipped within 30 seconds.</value>
     <comment>In Google Takeout, pick only YouTube and YouTube Music, in it only the history, and JSON as its format. Google doesn't say how long a song played: Songless counts up to 3 minutes, and leaves out what you skipped within 30 seconds.</comment>
   </data>
+  <data name="T_5DE52399" xml:space="preserve">
+    <value>New releases</value>
+    <comment>New releases</comment>
+  </data>
   <data name="T_5E0A6295" xml:space="preserve">
     <value>How the full lyrics move from line to line.</value>
     <comment>How the full lyrics move from line to line.</comment>
@@ -2699,6 +2751,10 @@
   <data name="T_5E26C89B" xml:space="preserve">
     <value>Continue on {0}</value>
     <comment>Continue on {0}</comment>
+  </data>
+  <data name="T_5E44FCF2" xml:space="preserve">
+    <value>Listen again</value>
+    <comment>Listen again</comment>
   </data>
   <data name="T_5E5180A5" xml:space="preserve">
     <value>Play a Songless playlist by name (add &amp;shuffle=1 to shuffle)</value>
@@ -3236,6 +3292,10 @@
     <value>Stop Preview</value>
     <comment>Stop Preview</comment>
   </data>
+  <data name="T_713FC8BD" xml:space="preserve">
+    <value>Switched off</value>
+    <comment>Switched off</comment>
+  </data>
   <data name="T_7169EC61" xml:space="preserve">
     <value>Under 30 Seconds</value>
     <comment>Under 30 Seconds</comment>
@@ -3311,6 +3371,10 @@
   <data name="T_73F6351A" xml:space="preserve">
     <value>All Songs</value>
     <comment>All Songs</comment>
+  </data>
+  <data name="T_743BDE4B" xml:space="preserve">
+    <value>From the community</value>
+    <comment>From the community</comment>
   </data>
   <data name="T_7441F509" xml:space="preserve">
     <value>not by {0}</value>
@@ -3928,6 +3992,10 @@
     <value>New</value>
     <comment>New</comment>
   </data>
+  <data name="T_8B2DE2B1" xml:space="preserve">
+    <value>Your Playlists</value>
+    <comment>Your Playlists</comment>
+  </data>
   <data name="T_8B314BC1" xml:space="preserve">
     <value>More for {0}</value>
     <comment>More for {0}</comment>
@@ -4116,6 +4184,10 @@
     <value>Go to Album</value>
     <comment>Go to Album</comment>
   </data>
+  <data name="T_91EE7FB9" xml:space="preserve">
+    <value>Coming soon</value>
+    <comment>Coming soon</comment>
+  </data>
   <data name="T_91FFAAD4" xml:space="preserve">
     <value>No page found for {0}</value>
     <comment>No page found for {0}</comment>
@@ -4235,6 +4307,10 @@
   <data name="T_96A90EB4" xml:space="preserve">
     <value>Signed in</value>
     <comment>Signed in</comment>
+  </data>
+  <data name="T_96D0BE83" xml:space="preserve">
+    <value>Your favorites</value>
+    <comment>Your favorites</comment>
   </data>
   <data name="T_96D81984" xml:space="preserve">
     <value>Tracklist</value>
@@ -4400,6 +4476,10 @@
     <value>How Often</value>
     <comment>How Often</comment>
   </data>
+  <data name="T_9DEF6A3A" xml:space="preserve">
+    <value>Quick picks</value>
+    <comment>Quick picks</comment>
+  </data>
   <data name="T_9E1F0405" xml:space="preserve">
     <value>Lyrics</value>
     <comment>Lyrics</comment>
@@ -4540,6 +4620,10 @@
     <value>Guests: {0}</value>
     <comment>Guests: {0}</comment>
   </data>
+  <data name="T_A3222328" xml:space="preserve">
+    <value>Moods &amp; moments</value>
+    <comment>Moods &amp; moments</comment>
+  </data>
   <data name="T_A3248C7D" xml:space="preserve">
     <value>City lights are calling</value>
     <comment>City lights are calling</comment>
@@ -4611,6 +4695,10 @@
   <data name="T_A4775317" xml:space="preserve">
     <value>Choose Playlists</value>
     <comment>Choose Playlists</comment>
+  </data>
+  <data name="T_A498A0E9" xml:space="preserve">
+    <value>Albums for you</value>
+    <comment>Albums for you</comment>
   </data>
   <data name="T_A4CE8607" xml:space="preserve">
     <value>All links copied</value>
@@ -4968,6 +5056,10 @@
     <value>{0, plural, one {{0} play} other {{0} plays}} · {1, plural, one {{1} minute} other {{1} minutes}}</value>
     <comment>{0} plays · {1} minutes</comment>
   </data>
+  <data name="T_B17AEB2C" xml:space="preserve">
+    <value>Forgotten favorites</value>
+    <comment>Forgotten favorites</comment>
+  </data>
   <data name="T_B19772BD" xml:space="preserve">
     <value>Back to the original times</value>
     <comment>Back to the original times</comment>
@@ -5072,6 +5164,10 @@
     <value>With {0}, {1} and {2}.</value>
     <comment>With {0}, {1} and {2}.</comment>
   </data>
+  <data name="T_B4DC3346" xml:space="preserve">
+    <value>Long listening</value>
+    <comment>Long listening</comment>
+  </data>
   <data name="T_B4FFA96D" xml:space="preserve">
     <value>Keep Screen On</value>
     <comment>Keep Screen On</comment>
@@ -5148,6 +5244,10 @@
     <value>Waiting for Spotify…</value>
     <comment>Waiting for Spotify…</comment>
   </data>
+  <data name="T_B748E414" xml:space="preserve">
+    <value>Last 4 weeks</value>
+    <comment>Last 4 weeks</comment>
+  </data>
   <data name="T_B7558A20" xml:space="preserve">
     <value>Can't Export</value>
     <comment>Can't Export</comment>
@@ -5176,9 +5276,17 @@
     <value>Shuffle on (0: off, discover: Shuffle &amp; Discover)</value>
     <comment>Shuffle on (0: off, discover: Shuffle &amp; Discover)</comment>
   </data>
+  <data name="T_B86AB1F7" xml:space="preserve">
+    <value>Trending on SoundCloud</value>
+    <comment>Trending on SoundCloud</comment>
+  </data>
   <data name="T_B86ED10E" xml:space="preserve">
     <value>App Language</value>
     <comment>App Language</comment>
+  </data>
+  <data name="T_B887C8C2" xml:space="preserve">
+    <value>Speed dial</value>
+    <comment>Speed dial</comment>
   </data>
   <data name="T_B8F4E4E5" xml:space="preserve">
     <value>{0} removed this iPhone. Pair again to use it.</value>
@@ -5416,6 +5524,10 @@
     <value>{0, plural, one {up to {0} minute} other {up to {0} minutes}}</value>
     <comment>up to {0} minutes</comment>
   </data>
+  <data name="T_C0A26F39" xml:space="preserve">
+    <value>Similar to {0}</value>
+    <comment>Similar to {0}</comment>
+  </data>
   <data name="T_C0BB6E6C" xml:space="preserve">
     <value>played a year ago, give or take {0}</value>
     <comment>played a year ago, give or take {0}</comment>
@@ -5471,6 +5583,10 @@
   <data name="T_C3612F60" xml:space="preserve">
     <value>Not Finished</value>
     <comment>Not Finished</comment>
+  </data>
+  <data name="T_C372DD3F" xml:space="preserve">
+    <value>From your library</value>
+    <comment>From your library</comment>
   </data>
   <data name="T_C37BA538" xml:space="preserve">
     <value>{0} minutes more than the week before</value>
@@ -5607,6 +5723,10 @@
   <data name="T_C7A6EE92" xml:space="preserve">
     <value>Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.</value>
     <comment>Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.</comment>
+  </data>
+  <data name="T_C7B6B3B8" xml:space="preserve">
+    <value>Trending</value>
+    <comment>Trending</comment>
   </data>
   <data name="T_C80FD9D4" xml:space="preserve">
     <value>This file is too large.</value>
@@ -6036,6 +6156,10 @@
     <value>Search {0}</value>
     <comment>Search {0}</comment>
   </data>
+  <data name="T_D7CDB61F" xml:space="preserve">
+    <value>Jump Back In</value>
+    <comment>Jump Back In</comment>
+  </data>
   <data name="T_D804B7D7" xml:space="preserve">
     <value>No song fits right now.</value>
     <comment>No song fits right now.</comment>
@@ -6100,6 +6224,10 @@
     <value>Yellow</value>
     <comment>Yellow</comment>
   </data>
+  <data name="T_D9D445A3" xml:space="preserve">
+    <value>Your Top Songs</value>
+    <comment>Your Top Songs</comment>
+  </data>
   <data name="T_D9D5EB5E" xml:space="preserve">
     <value>On Spotify's privacy page, ask for your extended streaming history: every play since your first day, usually within a few weeks. The account data comes in a few days and holds the last year.</value>
     <comment>On Spotify's privacy page, ask for your extended streaming history: every play since your first day, usually within a few weeks. The account data comes in a few days and holds the last year.</comment>
@@ -6123,6 +6251,10 @@
   <data name="T_DA999FD8" xml:space="preserve">
     <value>Gentle</value>
     <comment>Gentle</comment>
+  </data>
+  <data name="T_DABE0349" xml:space="preserve">
+    <value>Today's biggest hits</value>
+    <comment>Today's biggest hits</comment>
   </data>
   <data name="T_DB13C31E" xml:space="preserve">
     <value>Songs you play show up here, from every service.</value>
@@ -6264,6 +6396,10 @@
     <value>Take Out of Folder</value>
     <comment>Take Out of Folder</comment>
   </data>
+  <data name="T_DF8BDEAA" xml:space="preserve">
+    <value>Live performances</value>
+    <comment>Live performances</comment>
+  </data>
   <data name="T_DFE93EF4" xml:space="preserve">
     <value>Newly Added</value>
     <comment>Newly Added</comment>
@@ -6403,6 +6539,10 @@
   <data name="T_E5443C18" xml:space="preserve">
     <value>No mix is made while Private Session is on.</value>
     <comment>No mix is made while Private Session is on.</comment>
+  </data>
+  <data name="T_E54A2AC1" xml:space="preserve">
+    <value>Artists You Follow</value>
+    <comment>Artists You Follow</comment>
   </data>
   <data name="T_E559E037" xml:space="preserve">
     <value>Song-Colored Progress Bar</value>
@@ -6892,6 +7032,10 @@
     <value>{0, plural, one {Only the first song loaded} other {Only the first {0} songs loaded}}</value>
     <comment>Only the first {0} songs loaded</comment>
   </data>
+  <data name="T_F7661748" xml:space="preserve">
+    <value>Charts</value>
+    <comment>Charts</comment>
+  </data>
   <data name="T_F77AF95F" xml:space="preserve">
     <value>Search…</value>
     <comment>Search…</comment>
@@ -7091,6 +7235,10 @@
   <data name="T_FEB55DD4" xml:space="preserve">
     <value>Restore “{0}”</value>
     <comment>Restore “{0}”</comment>
+  </data>
+  <data name="T_FEFE3EB9" xml:space="preserve">
+    <value>New Releases</value>
+    <comment>New Releases</comment>
   </data>
   <data name="T_FF43A4F4" xml:space="preserve">
     <value>Not available on SoundCloud in your country, no copy found elsewhere.</value>

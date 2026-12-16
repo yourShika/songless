@@ -82,7 +82,11 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
-        TabView(selection: $model.tab) {
+        // A tab tapped while it is open: Search goes back to its start (`searchTabTapped`).
+        TabView(selection: Binding(get: { model.tab }, set: { tab in
+            if tab == model.tab, tab == .search { model.searchTabTapped += 1 }
+            model.tab = tab
+        })) {
             Tab("Home", systemImage: "house.fill", value: AppTab.home) {
                 HomeTab().offlineBanner().miniPlayerBanner()
             }

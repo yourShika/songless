@@ -361,7 +361,13 @@ public sealed class NavStack : Panel
     /// <summary>The tab was tapped again: to its first page, or that page's top.</summary>
     public void Home()
     {
-        if (_pages.Count == 1) { Top.ToTop(); return; }
+        if (_pages.Count == 1)
+        {
+            // Search at its root: the search made goes, back to the start.
+            if (Top is SearchPage search) search.Reset();
+            Top.ToTop();
+            return;
+        }
         while (_pages.Count > 2)
         {
             Children.Remove(_pages[^2]);

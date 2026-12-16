@@ -179,8 +179,9 @@ public sealed partial class YouTubeMusicProvider
         }
         // A song found to have no Canvas isn't searched again for 3 days (as on the iPhone), and nothing is asked
         // while YouTube's bot-check pause runs.
-        // (A new file since more than official videos count: what was missed before is looked for again.)
-        var misses = new CanvasIndex(Path.Combine(folder, "misses-2.json"));
+        // (A new file whenever the rules got wider, last with the first official video: what was missed before is looked
+        // for again. The old file stays where it is; it is small.)
+        var misses = new CanvasIndex(Path.Combine(folder, "misses-3.json"));
         if (misses.VideoId(key) is { } missed && DateTimeOffset.TryParse(missed, System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.RoundtripKind, out var at) && DateTimeOffset.UtcNow - at < TimeSpan.FromDays(3))
             return null;

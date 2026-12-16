@@ -9,9 +9,10 @@ struct ShelfView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if shelf.moreToken != nil || shelf.items.count > 12 {
-                LinkedSectionHeader(title: shelf.title, subtitle: shelf.subtitle, route: .shelf(shelf, shelf.items.first?.provider ?? .youtubeMusic))
+                LinkedSectionHeader(title: ShelfTitles.localized(shelf.title), subtitle: shelf.subtitle.map(ShelfTitles.localized),
+                                    route: .shelf(shelf, shelf.items.first?.provider ?? .youtubeMusic))
             } else {
-                SectionHeader(title: shelf.title, subtitle: shelf.subtitle)
+                SectionHeader(title: ShelfTitles.localized(shelf.title), subtitle: shelf.subtitle.map(ShelfTitles.localized))
             }
             if shelf.isCategoryShelf {
                 CategoryTiles(categories: shelf.categories)
@@ -274,7 +275,7 @@ struct ShelfPage: View {
         Loader(key: "shelf:\(shelf.id)") { try await expanded() } content: { full in
             ShelfContent(shelf: full, provider: provider, categoryHex: CategoryColor.remembered[shelf.id])
         }
-        .navigationTitle(shelf.title)
+        .navigationTitle(ShelfTitles.localized(shelf.title))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -347,7 +348,7 @@ private struct ShelfContent: View {
             if let categoryColor { ColorWash(color: categoryColor) } else { PaletteBackground(palette: palette) }
         }
         .tint(accent(tint))
-        .collapsingTitle(shelf.title, after: 70)
+        .collapsingTitle(ShelfTitles.localized(shelf.title), after: 70)
         .task(id: cover?.url(minPixels: 64)) {
             guard categoryHex == nil else { return }
             if palette == nil { palette = ArtworkPalette.cached(cover) }
@@ -377,7 +378,7 @@ private struct ShelfContent: View {
                 ColorTile(symbol: "music.note", color: categoryColor, size: 64)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(shelf.title)
+                Text(ShelfTitles.localized(shelf.title))
                     .font(.largeTitle.bold())
                     .lineLimit(3)
                     .minimumScaleFactor(0.7)

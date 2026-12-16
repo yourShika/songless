@@ -1,5 +1,6 @@
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -37,11 +38,15 @@ public sealed partial class ShelfView : UserControl
     /// <summary>What See All opens when the shelf isn't a service's (Release Radar on Home). Set before <see cref="Shelf"/>.</summary>
     internal Action? OpenAll { get; set; }
 
+    /// <summary>A service's row name in the app's language, where it is a known one (ShelfTitles).</summary>
+    internal static string Localized(string title) =>
+        ShelfTitles.Localize(title, Services.Strings.T, (text, name) => Services.Strings.F(text.Replace("%@", "{0}", StringComparison.Ordinal), name));
+
     private void Apply()
     {
         if (_shelf is not { } s) return;
-        TitleText.Text = s.Title;
-        SubtitleText.Text = s.Subtitle ?? "";
+        TitleText.Text = Localized(s.Title);
+        SubtitleText.Text = s.Subtitle is { } subtitle ? Localized(subtitle) : "";
         SubtitleText.Visibility = string.IsNullOrEmpty(s.Subtitle) ? Visibility.Collapsed : Visibility.Visible;
         SeeAll.Visibility = s.Shelf.MoreToken is null && OpenAll is null ? Visibility.Collapsed : Visibility.Visible;
         var songs = s.Style == ShelfStyle.TrackList;

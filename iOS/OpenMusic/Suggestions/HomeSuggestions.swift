@@ -163,64 +163,68 @@ private struct ForYouSection: View {
         let suggestions = model.suggestions
         let finds = suggestions.keepsFinds ? suggestions.finds : []
         if suggestions.makesMix || !finds.isEmpty {
+            // A row of covers like Home's other playlists; what the mix holds is on its page.
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: String(localized: "For You", bundle: .app))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 12, alignment: .top)], spacing: 10) {
-                    if suggestions.makesMix {
-                        let mix = suggestions.mix
-                        SuggestionCard(title: String(localized: "Your Mix", bundle: .app), about: suggestions.mixText, songs: mix?.tracks ?? [], route: .yourMix,
-                                       play: mix == nil ? nil : { suggestions.playMix() })
-                    }
-                    if !finds.isEmpty {
-                        SuggestionCard(title: String(localized: "Finds", bundle: .app),
-                                       about: finds.count == 1 ? String(localized: "1 song you heard to the end. Keep it?", bundle: .app)
-                                           : String(localized: "\(finds.count) songs you heard to the end. Keep them?", bundle: .app),
-                                       songs: finds, route: .finds, play: { suggestions.playFinds() })
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 12) {
+                        if suggestions.makesMix {
+                            let mix = suggestions.mix
+                            SuggestionTile(title: String(localized: "Your Mix", bundle: .app), line: suggestions.mixLine, songs: mix?.tracks ?? [],
+                                           route: .yourMix, play: mix == nil ? nil : { suggestions.playMix() })
+                        }
+                        if !finds.isEmpty {
+                            SuggestionTile(title: String(localized: "Finds", bundle: .app),
+                                           line: finds.count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(finds.count) songs", bundle: .app),
+                                           songs: finds, route: .finds, play: { suggestions.playFinds() })
+                        }
                     }
                 }
-                .padding(.horizontal, Metrics.gutter)
+                .scrollIndicators(.hidden)
+                .contentMargins(.horizontal, Metrics.gutter, for: .scrollContent)
             }
         }
     }
 }
 
-/// A wide card: the covers, its name, a few lines about it and Play; the card itself opens the page.
-private struct SuggestionCard: View {
+/// A card as Home's playlists have them: the covers, the name and one line under it, Play on the covers; the card opens
+/// the page.
+private struct SuggestionTile: View {
     let title: String
-    let about: String
+    let line: String
     let songs: [Track]
     let route: Route
     let play: (() -> Void)?
 
     var body: some View {
         NavigationLink(value: route) {
-            HStack(spacing: 14) {
-                MixArtwork(mix: Mix(title: title, tracks: Array(songs.prefix(12))), side: 92)
+            VStack(alignment: .leading, spacing: 6) {
+                MixArtwork(mix: Mix(title: title, tracks: Array(songs.prefix(12))), side: Metrics.card)
+                    .frame(width: Metrics.card, height: Metrics.card)
                     .clipShape(.rect(cornerRadius: Metrics.artworkRadius))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline).foregroundStyle(.primary)
-                    Text(about).font(.footnote).foregroundStyle(.secondaryText).lineLimit(4)
+                    .overlay { RoundedRectangle(cornerRadius: Metrics.artworkRadius).strokeBorder(.separator.opacity(0.4), lineWidth: 0.5) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
+                    Text(line).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                 }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: play == nil ? 0 : 48)
+                .frame(width: Metrics.card, alignment: .leading)
             }
-            .padding(10)
-            .background(.fill.quaternary, in: .rect(cornerRadius: 14))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .trailing) {
+        .overlay(alignment: .topTrailing) {
             if let play {
                 Button(action: play) {
                     Image(systemName: "play.fill")
-                        .font(.headline)
-                        .foregroundStyle(.tint)
-                        .frame(width: 44, height: 44)
-                        .background(.fill.tertiary, in: .circle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(.black.opacity(0.45), in: .circle)
                         .contentShape(.circle)
                 }
                 .buttonStyle(.plain)
-                .padding(.trailing, 10)
+                .padding(.top, Metrics.card - 42)
+                .padding(.trailing, 8)
                 .accessibilityLabel("Play \(title)")
             }
         }
@@ -228,6 +232,16 @@ private struct SuggestionCard: View {
 }
 
 extension SuggestionCenter {
+    /// Under Your Mix on Home: "40 songs · Today", or in a word why there is none.
+    var mixLine: String {
+        guard let mix else {
+            if !makesMix { return String(localized: "Switched off", bundle: .app) }
+            return isMakingMix ? String(localized: "Being made…", bundle: .app) : String(localized: "Coming soon", bundle: .app)
+        }
+        let songs = mix.tracks.count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(mix.tracks.count) songs", bundle: .app)
+        return mix.isToday ? songs + " · " + String(localized: "Today", bundle: .app) : songs
+    }
+
     /// "40 songs, 13 of them new to you. With Queen, ABBA and Sanah.", or why there is no mix.
     var mixText: String {
         guard let mix else { return noMixText }

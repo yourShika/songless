@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 
 namespace Songless.Mobile.Pages;
 
@@ -19,13 +20,16 @@ public static class Shelves
         return column;
     }
 
+    /// <summary>A service's row name in the app's language, where it is a known one (ShelfTitles).</summary>
+    public static string Localized(string title) => ShelfTitles.Localize(title, L.T, (text, name) => L.F(text, name));
+
     public static bool AreCategories(Shelf shelf) => shelf.Items.Count > 0 && shelf.Items.All(i => i is MediaItem.PlaylistItem { Playlist: var p } && (p.Extra.ContainsKey("moreToken") || p.Extra.ContainsKey("color")));
 
     public static Control View(ProviderId service, Shelf shelf)
     {
         var categories = AreCategories(shelf);
         var opens = !categories && (shelf.MoreToken is not null || shelf.Items.Count > 12) ? () => Model.Open(new ShelfPage(shelf, service)) : (Action?)null;
-        var header = Parts.SectionHeader(shelf.Title, shelf.Subtitle, opens);
+        var header = Parts.SectionHeader(Localized(shelf.Title), shelf.Subtitle is { } subtitle ? Localized(subtitle) : null, opens);
         Control content;
         if (categories) content = Categories(service, [.. shelf.Items.OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist)]);
         else if (shelf.Items.All(i => i is MediaItem.TrackItem)) content = Songs([.. shelf.Items.OfType<MediaItem.TrackItem>().Select(t => t.Track)], shelf.Title);
@@ -212,13 +216,13 @@ public sealed class NewPage : Page
 /// <summary>"See All": a shelf's whole page.</summary>
 public sealed class ShelfPage(Shelf shelf, ProviderId service, Color? color = null) : Page
 {
-    protected override string Title => shelf.Title;
+    protected override string Title => Shelves.Localized(shelf.Title);
     protected override double TitleAfter => 70;
     protected override Control MakeBackdrop() => color is { } c ? new ColorWash(c) : new SongGlow(() => Model.Player.Current?.Artwork, brand: true, fade: 0.6);
 
     protected override void Build()
     {
-        Body.Children.Add(Ui.Column(8, Ui.Text(shelf.Title, Style.LargeTitle, weight: FontWeight.Bold, lines: 3),
+        Body.Children.Add(Ui.Column(8, Ui.Text(Shelves.Localized(shelf.Title), Style.LargeTitle, weight: FontWeight.Bold, lines: 3),
             Ui.Row(6, Parts.ServiceMark(service), Ui.Text(service.DisplayName(), Style.Subheadline, Look.Secondary, FontWeight.SemiBold))).Pad(Ui.Gutter, 4, Ui.Gutter, 20));
         if (shelf.MoreToken is { } token && Model.Provider(service) is { } provider)
             Body.Children.Add(Parts.Loading(() => Model.CachedAsync($"shelf:{service}:{token}", () => provider.ShelfAsync(token)), Content));

@@ -334,7 +334,38 @@ public static partial class CanvasMatching
             else rejected.Add(new Rejection(video, why));
         }
         if (picks.Count == 0 && IsOtherSpeed(song)) picks.AddRange(all.Select(v => Score(v, song, otherSpeed: true).Pick).OfType<Pick>());
+        if (picks.Count == 0 && OfficialFallback(all, song) is { } fallback) picks.Add(fallback);
         return ([.. picks.OrderByDescending(p => p.Score)], rejected);
+    }
+
+    /// <summary>When none fits well enough: the first official video by the song's artist that YouTube gives, which is
+    /// mostly the right one (the chooser shows it on top, marked Official). Its length may differ more (a story before the
+    /// music, a radio edit) and its name may lack the song's own extras ("Remastered", a translation); it still has to name
+    /// the song with some of its words, and a live or remixed video for a studio song is still another version.</summary>
+    public static Pick? OfficialFallback(IEnumerable<Track> videos, Track song)
+    {
+        if (IsUpload(song) || song.Artists.Count == 0) return null;
+        var main = Words(Fold(song.Artists[0].Name));
+        if (main.Count == 0) return null;
+        var titleWords = Names(WithoutCredits(song.Title)).Base.Where(w => !Junk.Contains(w)).ToList();
+        if (titleWords.Count == 0) return null;
+        var wanted = Versions(song.Title);
+        foreach (var video in videos)
+        {
+            if (video.ProviderID == song.ProviderID || Kind(video) != Official) continue;
+            if (Unusable(video.Title, video.Duration) is not null || video.Artists.Any(a => IsVisualizerChannel(a.Name, song))) continue;
+            if (Versions(video.Title).Except(wanted).Any()) continue;
+            if (video.Duration is > 0 and var a && song.Duration is > 0 and var b && (a - b < -45 || a - b > 300)) continue;
+            var title = CoreWords(video.Title);
+            var channel = Words(Fold(string.Join(' ', video.Artists.Select(x => x.Name))));
+            var named = main.All(w => Found(w, title.Concat(channel)))
+                || (Glued(main).Length >= 3 && Glued(channel).StartsWith(Glued(main), StringComparison.Ordinal));
+            if (!named) continue;
+            var hits = titleWords.Count(w => Found(w, title));
+            if (hits == 0 || hits * 2 < titleWords.Count) continue;
+            return new Pick(video, 59, $"first official video ({hits} of {titleWords.Count} words)");
+        }
+        return null;
     }
 
     /// <summary>The chooser's list: the videos that fit the song first, best first, then the rest as YouTube gave them.</summary>

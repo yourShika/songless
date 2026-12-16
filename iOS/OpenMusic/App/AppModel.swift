@@ -124,6 +124,8 @@ final class AppModel {
     // MARK: Navigation
 
     var tab: AppTab = .home
+    /// Counts taps on Search in the tab bar while Search is open: each goes a step back towards its start.
+    var searchTabTapped = 0
     var paths: [AppTab: [Route]] = [:]
     var isNowPlayingPresented = false
     var nowPlayingMode: NowPlayingMode = .artwork

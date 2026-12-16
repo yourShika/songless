@@ -1275,6 +1275,9 @@ public sealed partial class ShellPage : Page
 
     private void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
+        // The choice is made: the page has the keyboard (Tab, arrows, Space), the suggestions close.
+        sender.IsSuggestionListOpen = false;
+        DispatcherQueue.TryEnqueue(() => ContentFrame.Focus(FocusState.Programmatic));
         if (args.ChosenSuggestion is SearchSuggestion { Item: { } item })
         {
             Open(item);

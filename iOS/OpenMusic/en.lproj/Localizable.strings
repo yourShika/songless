@@ -1909,3 +1909,42 @@
 /* Settings › Playback: the audio of songs that were played */
 "Keep Played Songs" = "Keep Played Songs";
 "A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline." = "A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline.";
+
+/* Home: the services' rows and the For You cards (ShelfTitles.swift); the services write their row names in English */
+"Quick picks" = "Quick picks";
+"Listen again" = "Listen again";
+"Mixed for you" = "Mixed for you";
+"Featured playlists for you" = "Featured playlists for you";
+"Recommended music videos" = "Recommended music videos";
+"Music videos for you" = "Music videos for you";
+"Long listening" = "Long listening";
+"Forgotten favorites" = "Forgotten favorites";
+"From your library" = "From your library";
+"Recommended albums" = "Recommended albums";
+"Albums for you" = "Albums for you";
+"New releases" = "New releases";
+"New Releases" = "New Releases";
+"Charts" = "Charts";
+"Trending" = "Trending";
+"Moods & moments" = "Moods & moments";
+"Covers and remixes" = "Covers and remixes";
+"Live performances" = "Live performances";
+"Your favorites" = "Your favorites";
+"Speed dial" = "Speed dial";
+"Today's biggest hits" = "Today's biggest hits";
+"From the community" = "From the community";
+"Jump Back In" = "Jump Back In";
+"Your Top Songs" = "Your Top Songs";
+"Last 4 weeks" = "Last 4 weeks";
+"Your Playlists" = "Your Playlists";
+"Your Top Artists" = "Your Top Artists";
+"Your Albums" = "Your Albums";
+"Artists You Follow" = "Artists You Follow";
+"Your Likes" = "Your Likes";
+"Trending on SoundCloud" = "Trending on SoundCloud";
+"Similar to %@" = "Similar to %@";
+"More from %@" = "More from %@";
+"Popular in %@" = "Popular in %@";
+"Switched off" = "Switched off";
+"Being made…" = "Being made…";
+"Coming soon" = "Coming soon";

@@ -104,25 +104,33 @@ public sealed partial class HomeTop : Decorator
         if (shown == _forYouShown) return;
         _forYouShown = shown;
         if (!Model.Settings.DailyMix && finds.Count == 0) { Put(_forYou, null); return; }
-        Put(_forYou, Ui.Column(12, Parts.SectionHeader(L.T("For You")), Ui.Column(10,
-            Model.Settings.DailyMix ? Card(L.T("Your Mix"), about, mix?.Tracks ?? [], () => Model.Open(new YourMixPage()), mix is null ? null : () => Center.PlayMix()) : null,
-            finds.Count == 0 ? null : Card(L.T("Finds"), finds.Count == 1 ? L.T("1 song you heard to the end. Keep it?") : L.F("%lld songs you heard to the end. Keep them?", finds.Count),
-                finds, () => Model.Open(new FindsPage()), () => Center.PlayFinds())).PadX(Ui.Gutter)));
+        // A row of covers like Home's other playlists; what the mix holds is on its page.
+        var tiles = new List<Control>();
+        if (Model.Settings.DailyMix) tiles.Add(Tile(L.T("Your Mix"), MixLine(mix), mix?.Tracks ?? [], () => Model.Open(new YourMixPage()), mix is null ? null : () => Center.PlayMix()));
+        if (finds.Count > 0) tiles.Add(Tile(L.T("Finds"), finds.Count == 1 ? L.T("1 song") : L.F("%lld songs", finds.Count), finds, () => Model.Open(new FindsPage()), () => Center.PlayFinds()));
+        Put(_forYou, Ui.Column(12, Parts.SectionHeader(L.T("For You")), Parts.Carousel(tiles.Count, 160, 160 + Parts.CardText, i => tiles[i])));
     }
 
-    /// <summary>A wide card: the covers, its name, a few lines about it and Play; the card itself opens the page.</summary>
-    private static Control Card(string title, string about, IReadOnlyList<Track> songs, Action open, Action? play)
+    /// <summary>Under Your Mix: "40 songs · Today", or in a word why there is none.</summary>
+    private string MixLine(SuggestionCenter.DayMix? mix)
     {
-        var cover = MixPage.Cover(new Mix { Id = Guid.Empty, Title = title, Tracks = [.. songs.Take(12)] }, 8).Frame(92, 92);
-        return new Press
+        if (mix is null) return Center.IsMakingMix ? L.T("Being made…") : L.T("Coming soon");
+        var songs = mix.Tracks.Count == 1 ? L.T("1 song") : L.F("%lld songs", mix.Tracks.Count);
+        return mix.IsToday ? songs + " · " + L.T("Today") : songs;
+    }
+
+    /// <summary>A card as Home's playlists have them: the covers, the name and one line under it, Play on the covers; the
+    /// card opens the page.</summary>
+    private static Control Tile(string title, string line, IReadOnlyList<Track> songs, Action open, Action? play)
+    {
+        var cover = MixPage.Cover(new Mix { Id = Guid.Empty, Title = title, Tracks = [.. songs.Take(12)] }, 8);
+        var top = play is null ? cover : Ui.Layers(cover, new Press
         {
-            OnTap = open,
-            Child = Ui.Rounded(Ui.Row(14, cover.Top(), Ui.Column(3, Ui.Text(title, Style.Headline), Ui.Text(about, Style.Footnote, Look.Secondary, lines: 5)).Grow(),
-                play is null ? null : new Press
-                {
-                    OnTap = play, Shrink = 0.92, Child = Ui.Rounded(Ui.Icon("play.fill", 19, Look.Accent).Center(), Look.Fill, 22).Frame(44, 44), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-                }.Named(L.F("Play %@", title))), Look.Fill, 14, new Thickness(10)),
-        }.Named(title);
+            OnTap = play, Shrink = 0.92,
+            Child = Ui.Rounded(Ui.Icon("play.fill", 16, Look.White(1)).Center(), new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromArgb(115, 0, 0, 0)), 17).Frame(34, 34),
+        }.Named(L.F("Play %@", title)).At(Avalonia.Layout.HorizontalAlignment.Right, Avalonia.Layout.VerticalAlignment.Bottom).Pad(0, 0, 8, 8));
+        var card = new SquareTop(top, Ui.Column(1, Ui.Text(title, Style.Subheadline), Ui.Text(line, Style.Subheadline, Look.Secondary)).Pad(0, 6, 0, 0));
+        return new Press { Child = card, OnTap = open }.Named(title);
     }
 
     // MARK: Release Radar

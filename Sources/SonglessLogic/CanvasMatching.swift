@@ -370,7 +370,34 @@ public enum CanvasMatching {
                 if case .success(let pick) = score(video, for: song, otherSpeed: true) { picks.append(pick) }
             }
         }
+        if picks.isEmpty, let pick = officialFallback(videos, for: song) { picks.append(pick) }
         return (picks.sorted { $0.score > $1.score }, rejected)
+    }
+
+    /// When none fits well enough: the first official video by the song's artist that YouTube gives, which is mostly the
+    /// right one (the chooser shows it on top, marked Official). Its length may differ more (a story before the music, a
+    /// radio edit) and its name may lack the song's own extras ("Remastered", a translation); it still has to name the song
+    /// with some of its words, and a live or remixed video for a studio song is still another version.
+    public static func officialFallback(_ videos: [Track], for song: Track) -> Pick? {
+        guard !isUpload(song), let main = song.artists.first.map({ words(fold($0.name)) }), !main.isEmpty else { return nil }
+        let (base, _) = names(withoutCredits(song.title))
+        let titleWords = base.filter { !junk.contains($0) }
+        guard !titleWords.isEmpty else { return nil }
+        let wanted = versions(song.title)
+        for video in videos where video.providerID != song.providerID && video.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" {
+            guard unusable(title: video.title, duration: video.duration) == nil, !isVisualizerChannel(video, for: song) else { continue }
+            if !versions(video.title).subtracting(wanted).isEmpty { continue }
+            if let a = video.duration, let b = song.duration, a > 0, b > 0, a - b < -45 || a - b > 300 { continue }
+            let title = coreWords(video.title)
+            let channel = words(fold(video.artists.map(\.name).joined(separator: " ")))
+            let named = main.allSatisfy { found($0, in: title + channel) }
+                || (glued(main).count >= 3 && glued(channel).hasPrefix(glued(main)))
+            guard named else { continue }
+            let hits = titleWords.count(where: { found($0, in: title) })
+            guard hits * 2 >= titleWords.count, hits > 0 else { continue }
+            return Pick(video: video, score: 59, why: "first official video (\(hits) of \(titleWords.count) words)")
+        }
+        return nil
     }
 
     /// The chooser's list: the videos that fit the song first, best first, then the rest as YouTube gave them.

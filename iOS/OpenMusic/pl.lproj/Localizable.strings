@@ -1909,3 +1909,42 @@
 /* Settings › Playback: the audio of songs that were played */
 "Keep Played Songs" = "Zachowuj odtworzone utwory";
 "A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline." = "Utwór z YouTube Music, który odtwarzasz ponownie, pochodzi z tego urządzenia zamiast z YouTube. YouTube rzadziej blokuje wtedy tę sieć, a te utwory grają też podczas blokady lub bez internetu.";
+
+/* Home: the services' rows and the For You cards (ShelfTitles.swift); the services write their row names in English */
+"Quick picks" = "Szybki wybór";
+"Listen again" = "Posłuchaj ponownie";
+"Mixed for you" = "Zmiksowane dla Ciebie";
+"Featured playlists for you" = "Polecane playlisty dla Ciebie";
+"Recommended music videos" = "Polecane teledyski";
+"Music videos for you" = "Teledyski dla Ciebie";
+"Long listening" = "Do dłuższego słuchania";
+"Forgotten favorites" = "Zapomniane hity";
+"From your library" = "Z Twojej biblioteki";
+"Recommended albums" = "Polecane albumy";
+"Albums for you" = "Albumy dla Ciebie";
+"New releases" = "Nowości";
+"New Releases" = "Nowości";
+"Charts" = "Listy przebojów";
+"Trending" = "Na czasie";
+"Moods & moments" = "Nastroje i chwile";
+"Covers and remixes" = "Covery i remiksy";
+"Live performances" = "Występy na żywo";
+"Your favorites" = "Twoje hity";
+"Speed dial" = "Szybkie wybieranie";
+"Today's biggest hits" = "Największe hity dnia";
+"From the community" = "Od społeczności";
+"Jump Back In" = "Wróć do słuchania";
+"Your Top Songs" = "Twoje najczęściej słuchane utwory";
+"Last 4 weeks" = "Ostatnie 4 tygodnie";
+"Your Playlists" = "Twoje playlisty";
+"Your Top Artists" = "Twoi najczęściej słuchani wykonawcy";
+"Your Albums" = "Twoje albumy";
+"Artists You Follow" = "Obserwowani wykonawcy";
+"Your Likes" = "Twoje polubienia";
+"Trending on SoundCloud" = "Popularne na SoundCloud";
+"Similar to %@" = "Podobne do: %@";
+"More from %@" = "Więcej od: %@";
+"Popular in %@" = "Popularne w %@";
+"Switched off" = "Wyłączone";
+"Being made…" = "Powstaje…";
+"Coming soon" = "Wkrótce";

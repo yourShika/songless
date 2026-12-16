@@ -27,7 +27,7 @@ struct SearchTab: View {
                     // A button, not `.searchCompletion`: that only fills the field, which looks the same as typing a
                     // word that happens to be a suggestion.
                     Button {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        closeKeyboard()
                         model.submitSearch(query)
                     } label: {
                         // Color.primary, not the hierarchical .primary: inside a suggestion that resolves to the tint.
@@ -44,14 +44,38 @@ struct SearchTab: View {
             }
         }
         .onSubmit(of: .search) { model.submitSearch() }
+        .onAppear { _ = KeyboardWatch.shared }
         .onChange(of: model.searchText) { _, text in
             // A pasted Spotify, YouTube or SoundCloud link opens what it points at.
             if text.contains("/") || text.hasPrefix("spotify:"), let link = ServiceLink.find(in: text) {
                 model.searchText = ""
+                closeKeyboard()
                 model.open(link: link)
                 return
             }
-            if text.isEmpty { model.submittedQuery = "" }
+            guard text.isEmpty else { return }
+            // The field's x on a search that was made: back to the start, and any page opened from the results gone.
+            // With the keyboard down (the results were being looked at) it stays down, also when the x would bring it
+            // up; deleting the words while typing keeps it for the next search.
+            if !model.submittedQuery.isEmpty {
+                let typing = KeyboardWatch.shared.isUp
+                model.submittedQuery = ""
+                model.paths[.search] = []
+                if !typing {
+                    closeKeyboard()
+                    Task { try? await Task.sleep(for: .milliseconds(150)); closeKeyboard() }
+                }
+            }
+        }
+        // Search tapped again in the tab bar.
+        .onChange(of: model.searchTabTapped) { _, _ in
+            closeKeyboard()
+            if !(model.paths[.search] ?? []).isEmpty {
+                model.paths[.search] = []
+            } else {
+                model.searchText = ""
+                model.submittedQuery = ""
+            }
         }
         .task(id: model.searchText) {
             let query = model.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -62,6 +86,30 @@ struct SearchTab: View {
             guard !Task.isCancelled else { return }
             suggestions = found
         }
+    }
+}
+
+/// Closes the keyboard of the search field (or any field).
+@MainActor func closeKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
+/// Whether the keyboard is on screen (it was shown and not hidden since).
+@MainActor final class KeyboardWatch {
+    static let shared = KeyboardWatch()
+    private(set) var isUp = false
+    private var observers: [NSObjectProtocol] = []
+
+    private init() {
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { KeyboardWatch.shared.isUp = true }
+            },
+            center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { KeyboardWatch.shared.isUp = false }
+            },
+        ]
     }
 }
 
@@ -109,6 +157,8 @@ private struct SuggestedItemRow: View {
 
     var body: some View {
         Button {
+            // The page opens with the keyboard closed; Back comes to this search's results.
+            closeKeyboard()
             model.submitSearch(item.title)
             model.open(item: item)
         } label: {

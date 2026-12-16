@@ -34,7 +34,16 @@ public sealed partial class SearchPage : Page
     {
         _field = new Field(L.T("Artists, Songs, Albums and More")) { Padding = new Thickness(42, 11, 40, 11), Height = 46 };
         Avalonia.Input.TextInput.TextInputOptions.SetReturnKeyType(_field, Avalonia.Input.TextInput.TextInputReturnKeyType.Search);
-        _clear = Ui.IconButton("xmark.circle.fill", 19, () => { Set(""); Showing(); _field.Focus(); }, Look.Secondary, 44, L.T("Clear"));
+        // While typing the keyboard stays for the next words; on a search that was made the x goes back to the start.
+        _clear = Ui.IconButton("xmark.circle.fill", 19, () =>
+        {
+            var typing = _submitted.Length == 0;
+            Set("");
+            _submitted = "";
+            Showing();
+            if (typing) _field.Focus();
+            else CloseKeyboard();
+        }, Look.Secondary, 44, L.T("Clear"));
         _clear.At(HorizontalAlignment.Right);
         _clear.IsVisible = false;
         _scopeRow = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _scopes, IsVisible = false, Margin = new Thickness(0, 12, 0, 0) };
@@ -90,9 +99,21 @@ public sealed partial class SearchPage : Page
         Set(query);
         (_submitted, _scope) = (query, scope);
         Model.RememberSearch(query);
-        TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
+        CloseKeyboard();
         Showing();
     }
+
+    /// <summary>Back to the start: no words, no results, no keyboard.</summary>
+    public void Reset()
+    {
+        _typing.Stop();
+        Set("");
+        _submitted = "";
+        CloseKeyboard();
+        Showing();
+    }
+
+    private void CloseKeyboard() => TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
 
     private void Showing()
     {
@@ -166,7 +187,7 @@ public sealed partial class SearchPage : Page
         foreach (var item in found.Items.Take(4))
             column.Children.Add(new RowPress
             {
-                Height = 58, OnTap = () => { Model.RememberSearch(item.Title); Model.Open(item); }, OnHold = from => Menus.Show(from, item),
+                Height = 58, OnTap = () => { CloseKeyboard(); Model.RememberSearch(item.Title); Model.Open(item); }, OnHold = from => Menus.Show(from, item),
                 Child = Ui.Row(12, new ArtworkView(item.Artwork) { CornerRadius = 6, IsCircle = item is MediaItem.ArtistItem, Width = 44, Height = 44, Placeholder = Parts.Placeholder(item) },
                     Ui.Column(1, Ui.Text(item.DisplayTitle), string.IsNullOrEmpty(item.Subtitle) ? null : Ui.Text(item.Subtitle, Style.Subheadline, Look.Secondary)).Grow()).PadX(Ui.Gutter),
             }.Named(item.Title));

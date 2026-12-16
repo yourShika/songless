@@ -535,7 +535,7 @@ public sealed partial class SearchViewModel : PageViewModel
             var (owner, token) = Services.Resolve(query["shelf:".Length..]);
             var shelf = await Get(query, again, () => owner.ShelfAsync(token));
             if (request != _request) return;
-            Query = shelf.Title;
+            Query = Controls.ShelfView.Localized(shelf.Title);
             Top = null;
             if (shelf.Style == ShelfStyle.TrackList)
             {

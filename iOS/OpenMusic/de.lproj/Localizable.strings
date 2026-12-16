@@ -98,7 +98,7 @@
 "Account and Settings" = "Konto und Einstellungen";
 
 /* RootView.swift */
-"Home" = "Home";
+"Home" = "Start";
 "Library" = "Mediathek";
 "History" = "Verlauf";
 
@@ -168,7 +168,7 @@
 
 /* BrowsePages.swift */
 "Nothing Here Yet" = "Noch nichts da";
-"Play some music and Home fills up with picks for you." = "Spiel etwas Musik, dann füllt sich Home mit Empfehlungen für dich.";
+"Play some music and Home fills up with picks for you." = "Spiel etwas Musik, dann füllt sich Start mit Empfehlungen für dich.";
 "New & Charts" = "Neu & Charts";
 "Shows playlists for this mood or genre" = "Zeigt Playlists für diese Stimmung oder dieses Genre";
 
@@ -1543,7 +1543,7 @@
 "This Month" = "Letzte 30 Tage";
 "New from your artists" = "Neu von deinen Künstlern";
 "%@ and more" = "%@ und mehr";
-"On Home" = "Auf Home";
+"On Home" = "Auf Start";
 "The last albums, playlists and queues, with the song and the place in it. Nothing is loaded for it." = "Die letzten Alben, Playlists und Warteschlangen, mit Song und Stelle darin. Dafür wird nichts geladen.";
 "New every day: songs you know, and about a third that are new to you, from every service. Made once a day with a few lookups." = "Jeden Tag neu: Songs, die du kennst, und etwa ein Drittel neue für dich, aus allen Diensten. Entsteht einmal am Tag mit wenigen Abfragen.";
 "Keeps songs that were suggested to you and that you heard to the end." = "Merkt sich Songs, die dir vorgeschlagen wurden und die du zu Ende gehört hast.";
@@ -1762,11 +1762,11 @@
 "Your week, day by day" = "Deine Woche, Tag für Tag";
 "Your month, day by day" = "Dein Monat, Tag für Tag";
 "Earlier Months and Weeks" = "Frühere Monate und Wochen";
-"Recap on Home" = "Rückblick auf Home";
-"Stats and Recap on Home" = "Statistik und Rückblick auf Home";
-"Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there." = "Home zeigt deine Minuten dieser Woche und zu Beginn einer Woche oder eines Monats den Rückblick auf die Woche oder den Monat davor. Dort kannst du ihn schließen.";
+"Recap on Home" = "Rückblick auf Start";
+"Stats and Recap on Home" = "Statistik und Rückblick auf Start";
+"Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there." = "Start zeigt deine Minuten dieser Woche und zu Beginn einer Woche oder eines Monats den Rückblick auf die Woche oder den Monat davor. Dort kannst du ihn schließen.";
 "Nothing played this week yet" = "Diese Woche noch nichts gehört";
-"Hide from Home" = "Auf Home ausblenden";
+"Hide from Home" = "Auf Start ausblenden";
 "Links for All Services" = "Links für alle Dienste";
 "Links for All Services…" = "Links für alle Dienste …";
 "Copy All Links" = "Alle Links kopieren";
@@ -1909,3 +1909,42 @@
 /* Settings › Playback: the audio of songs that were played */
 "Keep Played Songs" = "Gehörte Songs behalten";
 "A YouTube Music song you play again comes from this device instead of YouTube. YouTube then blocks this network less often, and these songs also play while it does or while you're offline." = "Ein Song von YouTube Music, den du noch einmal hörst, kommt von diesem Gerät statt von YouTube. YouTube sperrt dieses Netzwerk dann seltener, und diese Songs spielen auch während einer Sperre oder ohne Internet.";
+
+/* Home: the services' rows and the For You cards (ShelfTitles.swift); the services write their row names in English */
+"Quick picks" = "Schnellauswahl";
+"Listen again" = "Nochmal hören";
+"Mixed for you" = "Für dich gemixt";
+"Featured playlists for you" = "Empfohlene Playlists für dich";
+"Recommended music videos" = "Empfohlene Musikvideos";
+"Music videos for you" = "Musikvideos für dich";
+"Long listening" = "Für lange Hörsessions";
+"Forgotten favorites" = "Vergessene Lieblinge";
+"From your library" = "Aus deiner Mediathek";
+"Recommended albums" = "Empfohlene Alben";
+"Albums for you" = "Alben für dich";
+"New releases" = "Neuerscheinungen";
+"New Releases" = "Neuerscheinungen";
+"Charts" = "Charts";
+"Trending" = "Angesagt";
+"Moods & moments" = "Stimmungen & Momente";
+"Covers and remixes" = "Cover und Remixe";
+"Live performances" = "Live-Auftritte";
+"Your favorites" = "Deine Favoriten";
+"Speed dial" = "Schnellwahl";
+"Today's biggest hits" = "Die größten Hits von heute";
+"From the community" = "Aus der Community";
+"Jump Back In" = "Nochmal reinhören";
+"Your Top Songs" = "Deine Top-Songs";
+"Last 4 weeks" = "Letzte 4 Wochen";
+"Your Playlists" = "Deine Playlists";
+"Your Top Artists" = "Deine Top-Künstler";
+"Your Albums" = "Deine Alben";
+"Artists You Follow" = "Künstler, denen du folgst";
+"Your Likes" = "Deine Likes";
+"Trending on SoundCloud" = "Angesagt auf SoundCloud";
+"Similar to %@" = "Ähnlich wie %@";
+"More from %@" = "Mehr von %@";
+"Popular in %@" = "Beliebt %@";
+"Switched off" = "Ausgeschaltet";
+"Being made…" = "Wird erstellt …";
+"Coming soon" = "Kommt bald";

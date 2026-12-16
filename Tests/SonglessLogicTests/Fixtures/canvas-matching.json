@@ -313,5 +313,129 @@
   "picks": [
    "x"
   ]
+ },
+ {
+  "name": "none fits well: the artist's first official video, also with a long story before the music",
+  "song": {
+   "id": "s7",
+   "title": "Midnight Train",
+   "artists": [
+    "Nova Hale"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Midnight Train Nova Hale",
+   "Nova Hale Midnight Train"
+  ],
+  "videos": [
+   {
+    "id": "fan",
+    "title": "midnight train edit",
+    "artists": [
+     "edits4u"
+    ],
+    "duration": 60,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "story",
+    "title": "Nova Hale - Midnight Train (Official Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 420,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "later",
+    "title": "Nova Hale - Midnight Train (Official Lyric Video)",
+    "artists": [
+     "Nova Hale"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "story"
+  ]
+ },
+ {
+  "name": "a remastered song takes the artist's official video",
+  "song": {
+   "id": "s8",
+   "title": "Glass Heart - Remastered 2011",
+   "artists": [
+    "The Lanterns"
+   ],
+   "duration": 240,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Glass Heart The Lanterns",
+   "The Lanterns Glass Heart - Remastered 2011"
+  ],
+  "videos": [
+   {
+    "id": "vid",
+    "title": "The Lanterns - Glass Heart (Official Music Video)",
+    "artists": [
+     "The Lanterns"
+    ],
+    "duration": 250,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "vid"
+  ]
+ },
+ {
+  "name": "the fallback takes no live video for a studio song, and nobody else's",
+  "song": {
+   "id": "s9",
+   "title": "Glass Heart",
+   "artists": [
+    "The Lanterns"
+   ],
+   "duration": 240,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Glass Heart The Lanterns",
+   "The Lanterns Glass Heart"
+  ],
+  "videos": [
+   {
+    "id": "live",
+    "title": "The Lanterns - Glass Heart (Live at Wembley)",
+    "artists": [
+     "The Lanterns"
+    ],
+    "duration": 300,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "other",
+    "title": "Glass Heart (Official Video)",
+    "artists": [
+     "Mira Stone"
+    ],
+    "duration": 230,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": []
  }
 ]

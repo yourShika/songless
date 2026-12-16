@@ -176,17 +176,31 @@ public sealed partial class HomeSuggestions : StackPanel
         var finds = values.Finds ? S.Suggestions.Found : [];
         if (!values.DailyMix && finds.Count == 0) return;
         _forYou.Children.Add(Header(T("For You"), first: _places.Children.Count == 0));
-        var row = new WrapGrid { ItemWidth = 420, Spacing = 8, Stretch = true };
+        // A row of covers like Home's other playlists; what the mix holds is on its page.
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
         if (values.DailyMix)
         {
             var mix = S.Suggestions.Mix;
-            row.Children.Add(Big(Mosaic(mix?.Tracks ?? []), T("Your Mix"), mix is null ? NoMixText() : MixText(mix),
+            row.Children.Add(Card(mix?.Tracks ?? [], T("Your Mix"), MixLine(mix), mix is null ? NoMixText() : MixText(mix),
                 mix is null ? null : () => S.Suggestions.PlayMix(), () => ShellPage.Current.Navigate("yourmix"), "HomeYourMix"));
         }
         if (finds.Count > 0)
-            row.Children.Add(Big(Mosaic(finds), T("Finds"), finds.Count == 1 ? T("1 song you heard to the end. Keep it?") : F("{0} songs you heard to the end. Keep them?", finds.Count),
+            row.Children.Add(Card(finds, T("Finds"), Format.SongCount(finds.Count),
+                finds.Count == 1 ? T("1 song you heard to the end. Keep it?") : F("{0} songs you heard to the end. Keep them?", finds.Count),
                 () => S.Player.Play(finds, context: new PlaybackContext(PlaybackContextKind.Other, T("Finds"), "finds")), () => ShellPage.Current.Navigate("finds"), "HomeFinds"));
-        _forYou.Children.Add(row);
+        _forYou.Children.Add(new ScrollViewer
+        {
+            Content = row, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        });
+    }
+
+    /// <summary>Under Your Mix: "40 songs · Today", or in a word why there is none.</summary>
+    private static string MixLine(SuggestionCenter.DayMix? mix)
+    {
+        if (mix is null) return !S.Settings.Values.DailyMix ? T("Switched off") : S.Suggestions.IsMakingMix ? T("Being made…") : T("Coming soon");
+        var songs = Format.SongCount(mix.Tracks.Count);
+        return mix.IsToday ? songs + " · " + T("Today") : songs;
     }
 
     /// <summary>"40 songs, 13 of them new to you. With Queen, ABBA and Sanah."</summary>
@@ -223,45 +237,49 @@ public sealed partial class HomeSuggestions : StackPanel
             _ => T("Today's mix comes in a moment."),
         };
 
-    private static FrameworkElement Mosaic(IReadOnlyList<Track> songs) =>
-        PageParts.MixCover(new OpenMusic.Core.Library.Mix { Id = Guid.Empty, Title = "", Tracks = [.. songs] }, 104);
-
-    /// <summary>A wide card: the cover, its name, two lines about it and Play; the card itself opens the page.</summary>
-    private static Grid Big(FrameworkElement cover, string title, string about, Action? play, Action open, string id)
+    /// <summary>A card as Home's playlists have them: the covers, the name and one line under it, Play on the covers while
+    /// the pointer is there; the card opens the page. The longer text is its tooltip.</summary>
+    private static Button Card(IReadOnlyList<Track> songs, string title, string line, string about, Action? play, Action open, string id)
     {
-        var inner = new Grid { ColumnSpacing = 16, Padding = new Thickness(12), MinHeight = 128 };
-        inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        inner.ColumnDefinitions.Add(new ColumnDefinition());
-        cover.VerticalAlignment = VerticalAlignment.Center;
-        inner.Children.Add(cover);
-        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, play is null ? 0 : 60, 0) };
-        text.Children.Add(new TextBlock { Text = title, Style = PageParts.Style("SubtitleTextBlockStyle") });
-        text.Children.Add(new TextBlock { Text = about, Style = PageParts.Style("CardSubtitleTextStyle"), TextWrapping = TextWrapping.Wrap, MaxLines = 4 });
-        Grid.SetColumn(text, 1);
-        inner.Children.Add(text);
+        var side = (double)Application.Current.Resources["CardArtworkSize"];
+        var cover = new Grid { Width = side, Height = side, CornerRadius = new CornerRadius(8) };
+        cover.Children.Add(PageParts.MixCover(new OpenMusic.Core.Library.Mix { Id = Guid.Empty, Title = "", Tracks = [.. songs.Take(12)] }, side));
+        Button? playButton = null;
+        if (play is not null)
+        {
+            playButton = new Button
+            {
+                Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Padding = new Thickness(0), Margin = new Thickness(0, 0, 10, 10),
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Style = PageParts.Style("AccentButtonStyle"),
+                Content = new FontIcon { Glyph = MediaMenus.PlayGlyph, FontSize = 16 }, Opacity = 0, IsTabStop = false,
+            };
+            AutomationProperties.SetName(playButton, F("Play {0}", title));
+            AutomationProperties.SetAutomationId(playButton, id + "Play");
+            ToolTipService.SetToolTip(playButton, F("Play {0}", title));
+            playButton.Click += (_, _) => play();
+            cover.Children.Add(playButton);
+        }
+        var column = new StackPanel { Width = (double)Application.Current.Resources["CardWidth"], Padding = new Thickness(0, 0, 0, 6) };
+        column.Children.Add(cover);
+        column.Children.Add(new TextBlock { Text = title, Style = PageParts.Style("CardTwoLineTitleTextStyle"), Margin = new Thickness(0, 8, 0, 0) });
+        column.Children.Add(new TextBlock { Text = line, Style = PageParts.Style("CardSubtitleTextStyle") });
         var card = new Button
         {
-            Content = inner, Padding = new Thickness(0), CornerRadius = new CornerRadius(8),
-            HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        }.AsCard();
+            Content = column, Padding = new Thickness(0), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Left,
+        };
         AutomationProperties.SetName(card, $"{title}. {about}");
         AutomationProperties.SetAutomationId(card, id);
+        ToolTipService.SetToolTip(card, about);
         card.Click += (_, _) => open();
-        var grid = new Grid { Children = { card } };
-        if (play is null) return grid;
-        var button = new Button
+        if (playButton is not null)
         {
-            Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Padding = new Thickness(0), Margin = new Thickness(0, 0, 14, 0),
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Style = PageParts.Style("AccentButtonStyle"),
-            Content = new FontIcon { Glyph = MediaMenus.PlayGlyph, FontSize = 16 },
-        };
-        AutomationProperties.SetName(button, F("Play {0}", title));
-        AutomationProperties.SetAutomationId(button, id + "Play");
-        ToolTipService.SetToolTip(button, F("Play {0}", title));
-        button.Click += (_, _) => play();
-        grid.Children.Add(button);
-        return grid;
+            card.PointerEntered += (_, _) => playButton.Opacity = 1;
+            card.PointerExited += (_, _) => playButton.Opacity = 0;
+            card.GotFocus += (_, _) => playButton.Opacity = 1;
+            card.LostFocus += (_, _) => playButton.Opacity = 0;
+        }
+        return card;
     }
 
     // MARK: Release Radar
