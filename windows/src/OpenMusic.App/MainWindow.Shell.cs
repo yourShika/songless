@@ -48,6 +48,8 @@ public sealed partial class MainWindow
         {
             if (change is PlayerChange.Track) UpdateTray();
         });
+        // Lyrics in Media Controls: the sung line under the song in the icon's tooltip.
+        services.LiveLyrics.Changed += UpdateTray;
         UpdateTray();
 
         AppWindow.Closing += (_, e) =>
@@ -94,9 +96,9 @@ public sealed partial class MainWindow
     private string TrayTip()
     {
         var player = App.Services.Player;
-        return player.Current is { } t
-            ? TrayIcon.Tip(t.ArtistLine.Length > 0 ? $"{t.DisplayTitle} – {t.ArtistLine}" : t.DisplayTitle)
-            : ProductInfo.Name;
+        if (player.Current is not { } t) return ProductInfo.Name;
+        var song = t.ArtistLine.Length > 0 ? $"{t.DisplayTitle} – {t.ArtistLine}" : t.DisplayTitle;
+        return TrayIcon.Tip(App.Services.LiveLyrics.Line is { } line ? $"{song}\n♪ {line}" : song);
     }
 
     /// <summary>The icon is there while either tray setting is on, or while the window is hidden in it.</summary>
@@ -104,7 +106,7 @@ public sealed partial class MainWindow
     {
         if (_tray is null) return;
         var values = App.Services.Settings.Values;
-        if (values.CloseToTray || values.MinimizeToTray || _hiddenToTray) _tray.Show(TrayTip());
+        if (values.CloseToTray || values.MinimizeToTray || values.TrayAlways || _hiddenToTray) _tray.Show(TrayTip());
         else _tray.Hide();
     }
 
@@ -118,11 +120,54 @@ public sealed partial class MainWindow
             new(playing ? Strings.T("Pause") : Strings.T("Play"), Transport.TogglePlayPause, hasTrack),
             new(Strings.T("Next"), Transport.Next, hasTrack),
             new(Strings.T("Previous"), Transport.Previous, hasTrack),
+            TrayIcon.MenuEntry.Line,
+            .. TrayPlayEntries(),
             SleepTimerMenu.TrayEntry(),
             TrayIcon.MenuEntry.Line,
             new(Strings.F("Show {0}", ProductInfo.Name), BringToFront),
             new(Strings.F("Quit {0}", ProductInfo.Name), Quit),
         ];
+    }
+
+    /// <summary>What the icon's menu starts without the window, like a widget (iOS and Android Home widgets): Your Mix,
+    /// Liked Songs, and the songs heard last.</summary>
+    private static IEnumerable<TrayIcon.MenuEntry> TrayPlayEntries()
+    {
+        var services = App.Services;
+        void Run(SonglessCommand command) => ShellPage.Current?.RunCommand(command);
+        if (services.Suggestions.Mix is not null) yield return new(Strings.T("Your Mix"), () => Run(new SonglessCommand.YourMix(false)));
+        yield return new(Strings.T("Liked Songs"), () => Run(new SonglessCommand.Liked(false)));
+        var recent = services.Player.RecentlyPlayed.Take(8).Select(p => p.Track).ToList();
+        if (recent.Count == 0) yield break;
+        var context = new PlaybackContext(PlaybackContextKind.Library, Strings.T("Recently Played"));
+        yield return new(Strings.T("Recently Played"), () => { }, Children:
+            [.. recent.Select((track, i) => new TrayIcon.MenuEntry(TrayIcon.MenuText(track.ArtistLine.Length > 0 ? $"{track.DisplayTitle} – {track.ArtistLine}" : track.DisplayTitle),
+                () => services.Player.Play(recent, startAt: i, context: context)))]);
+    }
+
+    /// <summary>For the self-test: whether the icon is there, its tooltip and its menu, submenus in brackets.</summary>
+    internal string DescribeTray()
+    {
+        static string Menu(IEnumerable<TrayIcon.MenuEntry> entries) => string.Join(" | ", entries.Select(e =>
+            e.Separator ? "—" : e.Children is { } c ? $"{e.Text} [{Menu(c)}]" : e.Enabled ? e.Text : $"({e.Text})"));
+        return _tray is null ? "none" : $"{(_tray.IsShown ? "shown" : "hidden")}, tip \"{TrayTip().Replace("\n", " / ")}\", menu {Menu(TrayMenu())}";
+    }
+
+    /// <summary>For the self-test: runs the first menu entry (submenus too) whose text has <paramref name="words"/>.</summary>
+    internal bool PickTrayEntry(string words)
+    {
+        static TrayIcon.MenuEntry? Find(IEnumerable<TrayIcon.MenuEntry> entries, string words)
+        {
+            foreach (var e in entries)
+            {
+                if (e.Children is { } c) { if (Find(c, words) is { } inner) return inner; }
+                else if (!e.Separator && e.Text.Contains(words, StringComparison.OrdinalIgnoreCase)) return e;
+            }
+            return null;
+        }
+        if (Find(TrayMenu(), words) is not { } entry) return false;
+        entry.Run();
+        return true;
     }
 
     /// <summary>Hides the window to the tray; the music keeps playing.</summary>

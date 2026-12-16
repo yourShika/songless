@@ -11,6 +11,8 @@ public sealed partial class AppSettings
         [JsonPropertyName("closeToTray")] public bool CloseToTray { get; set; }
         /// <summary>Minimizing hides the window to the notification area.</summary>
         [JsonPropertyName("minimizeToTray")] public bool MinimizeToTray { get; set; }
+        /// <summary>The notification area's icon stays there, with its menu of songs to start (a widget of sorts).</summary>
+        [JsonPropertyName("trayAlways")] public bool TrayAlways { get; set; }
         /// <summary>A notification with the new song while the window is minimized or in the tray.</summary>
         [JsonPropertyName("songNotifications")] public bool SongNotifications { get; set; } = true;
         /// <summary>System-wide hotkeys (RegisterHotKey), off until turned on.</summary>

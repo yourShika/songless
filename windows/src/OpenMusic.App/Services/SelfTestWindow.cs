@@ -12,7 +12,7 @@ namespace OpenMusic.App.Services;
 /// <c>palette-key up|down|enter|ctrl-enter|alt-enter|esc</c> is a key in it; <c>list-key next|queue|playlist</c> is
 /// Ctrl+Enter, Alt+Enter or Ctrl+Shift+P in the list on screen. <c>hotkey &lt;action&gt;</c> is a global hotkey;
 /// <c>overlay &lt;file.png&gt;</c> shows the song overlay off every screen and saves what it looks like; <c>stream-info</c>
-/// opens Stream Info and logs it. <c>game-mode on|off|auto|setting</c> is Game Mode, <c>sight covered|free|auto</c> whether
+/// opens Stream Info and logs it. <c>game-mode on|off|auto|setting</c> is Game Mode, <c>tray on|off|words</c> logs (and picks from) the tray menu, <c>sight covered|free|auto</c> whether
 /// other windows hide this one; both log what moves.
 /// </summary>
 internal static class SelfTestWindow
@@ -22,6 +22,13 @@ internal static class SelfTestWindow
         var shell = ShellPage.Current;
         switch (command)
         {
+            case "tray":
+                // "tray on|off" sets Always in the Notification Area; "tray <words>" picks the first menu entry
+                // with them; either way it logs the icon, its tooltip and its menu.
+                if (arg is "on" or "off") { App.Services.Settings.Values.TrayAlways = arg == "on"; App.Services.Settings.Save(); }
+                else if (arg.Length > 0 && !App.MainWindow!.PickTrayEntry(arg)) Log.Info($"selftest: tray has no entry with {arg}");
+                Log.Info($"selftest: tray {App.MainWindow!.DescribeTray()}");
+                break;
             case "pane-width":
                 if (arg == "reset") shell.ResetPaneWidth();
                 else if (arg.Length > 0) {

@@ -713,7 +713,9 @@
     "The other way, if you use the Overtone app for your Discord status. Only one of the two is on at a time.": "Der andere Weg, falls du für deinen Discord-Status die Overtone-App nutzt. Es ist immer nur einer der beiden an.",
     "Connected to Discord. Your profile shows what Songless plays.": "Mit Discord verbunden. Dein Profil zeigt, was Songless spielt.",
     "Can't reach Discord. Start the Discord app on this PC; Songless keeps trying.": "Discord ist nicht erreichbar. Starte die Discord-App auf diesem PC, Songless versucht es weiter.",
-    "On. Your profile shows the next song you play.": "An. Dein Profil zeigt den nächsten Song, den du spielst."
+    "On. Your profile shows the next song you play.": "An. Dein Profil zeigt den nächsten Song, den du spielst.",
+    "Always in the Notification Area": "Immer im Infobereich",
+    "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Das Symbol bleibt neben der Uhr. Sein Menü spielt deinen Mix, deine Lieblingssongs oder einen Song, den du zuletzt gehört hast, ohne das Fenster zu öffnen."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1430,6 +1432,8 @@
     "The other way, if you use the Overtone app for your Discord status. Only one of the two is on at a time.": "Druga droga, jeśli do statusu na Discordzie używasz aplikacji Overtone. Naraz działa tylko jedna z nich.",
     "Connected to Discord. Your profile shows what Songless plays.": "Połączono z Discordem. Twój profil pokazuje, co gra Songless.",
     "Can't reach Discord. Start the Discord app on this PC; Songless keeps trying.": "Nie można połączyć się z Discordem. Uruchom aplikację Discord na tym komputerze; Songless będzie próbować dalej.",
-    "On. Your profile shows the next song you play.": "Włączone. Twój profil pokaże następny odtwarzany utwór."
+    "On. Your profile shows the next song you play.": "Włączone. Twój profil pokaże następny odtwarzany utwór.",
+    "Always in the Notification Area": "Zawsze w obszarze powiadomień",
+    "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Ikona zostaje przy zegarze. Jej menu odtwarza Twój Mix, polubione utwory albo jeden z ostatnio słuchanych utworów, bez otwierania okna."
   }
 }

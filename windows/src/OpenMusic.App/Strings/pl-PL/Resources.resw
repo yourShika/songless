@@ -1236,6 +1236,10 @@
     <value>YouTube prosi o potwierdzenie, że to nie bot. Pobieranie ruszy o {0}.</value>
     <comment>YouTube asks to confirm this isn't a bot. Downloads go on at {0}.</comment>
   </data>
+  <data name="T_1DCBEB94" xml:space="preserve">
+    <value>Zawsze w obszarze powiadomień</value>
+    <comment>Always in the Notification Area</comment>
+  </data>
   <data name="T_1DF4441B" xml:space="preserve">
     <value>Odcisk certyfikatu</value>
     <comment>Fingerprint</comment>
@@ -2967,6 +2971,10 @@
   <data name="T_478B4312" xml:space="preserve">
     <value>Przepływność</value>
     <comment>Bitrate</comment>
+  </data>
+  <data name="T_47A121B2" xml:space="preserve">
+    <value>Ikona zostaje przy zegarze. Jej menu odtwarza Twój Mix, polubione utwory albo jeden z ostatnio słuchanych utworów, bez otwierania okna.</value>
+    <comment>The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.</comment>
   </data>
   <data name="T_47B8717E" xml:space="preserve">
     <value>Kopiuj obraz</value>

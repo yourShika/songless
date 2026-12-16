@@ -91,6 +91,9 @@ internal sealed partial class TrayIcon : IDisposable
     /// <summary>The tooltip's text: Windows shows at most 127 characters.</summary>
     public static string Tip(string text) => text.Length <= 127 ? text : text[..126] + "…";
 
+    /// <summary>A song's name as a menu entry: a menu takes '&amp;' for a shortcut letter, and a long name is cut.</summary>
+    public static string MenuText(string text) => (text.Length <= 60 ? text : text[..59] + "…").Replace("&", "&&");
+
     private NOTIFYICONDATAW Data(uint flags) => new()
     {
         cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW>(),
