@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.179.02",
+          "buildVersion": "197",
+          "date": "2026-12-16",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.179.02/Songless-1.179.02.ipa",
+          "size": 12102991,
+          "minOSVersion": "26.0",
+          "localizedDescription": "The widget opens Songless instead of pausing.\n\n• A tap on the small widget or the Lock Screen widget opens the song playing instead of pausing it; with nothing loaded it plays Your Mix\n• The small widget shows a waveform while a song plays; pausing stays on the medium widget's button",
+          "songlessNotes": {
+            "de": "Das Widget öffnet Songless, statt zu pausieren.\n\n• Ein Tippen auf das kleine Widget oder das Widget auf dem Sperrbildschirm öffnet den Song, der gerade läuft, statt ihn zu pausieren; läuft nichts, spielt es Your Mix\n• Das kleine Widget zeigt beim Abspielen eine Klangwelle; Pause gibt es über die Taste im mittleren Widget",
+            "pl": "Widżet otwiera Songless zamiast wstrzymywać odtwarzanie.\n\n• Dotknięcie małego widżetu lub widżetu na ekranie blokady otwiera grający utwór zamiast go wstrzymywać; gdy nic nie gra, włącza Your Mix\n• Mały widżet podczas odtwarzania pokazuje falę dźwięku; pauza jest pod przyciskiem w średnim widżecie"
+          }
+        },
+        {
           "version": "1.179.01",
           "buildVersion": "196",
           "date": "2026-12-16",
