@@ -4886,5 +4886,13 @@
   "kind": "fix",
   "commit": "",
   "text": "SoundCloud: the sign-in page fits the iPhone, signing in works the first time, and a sign-in SoundCloud let run out is renewed instead of signing out"
+ },
+ {
+  "app": "windows",
+  "version": "1.158.02",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "The app no longer freezes when a song jumps straight to its end while Repeat is on (as after continuing a song from the iPhone): such a song is loaded again, or the next one plays"
  }
 ]
