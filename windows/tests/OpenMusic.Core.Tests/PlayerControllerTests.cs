@@ -596,6 +596,24 @@ public class PlayerControllerTests
     });
 
     [Fact]
+    public void RepeatOneGivesUpOnASongThatEndsAtOnce() => OnMain(async () =>
+    {
+        // 1.158.01 froze: the player jumped to the end of a song from another device, Repeat One started it over, it
+        // ended again at once, and so on without a pause.
+        var (player, provider) = Make();
+        var tracks = MakeTracks(3);
+        player.Play(tracks);
+        await player.SettleAsync();
+        player.RepeatMode = RepeatMode.One;
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        Assert.Equal(tracks[0].Id, player.Current?.Id);
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        Assert.Equal(tracks[1].Id, player.Current?.Id);
+    });
+
+    [Fact]
     public void SeekClampsToDuration() => OnMain(async () =>
     {
         var (player, provider) = Make();

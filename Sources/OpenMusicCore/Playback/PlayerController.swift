@@ -1405,7 +1405,12 @@ public final class PlayerController {
             return
         }
         if repeatMode == .one, syncGate != nil, let again = currentIndex { return startEntry(at: again) }
-        if repeatMode == .one {
+        // A song that ended again right after Repeat One started it over can't be played (Windows 1.158.01 froze in that
+        // loop with a song the player jumped to the end of): the next one plays instead.
+        let endedAtOnce = repeatedAt.map { scheduler.now.timeIntervalSince($0) < Self.repeatGap } ?? false
+        repeatedAt = nil
+        if repeatMode == .one, !endedAtOnce {
+            repeatedAt = scheduler.now
             listenedSeconds = 0
             playRecorded = false
             heardMost = false
@@ -1426,6 +1431,10 @@ public final class PlayerController {
         currentFinished = true
         advance(autoplay: true)
     }
+
+    /// When Repeat One last started the song over, and how soon after that its end means it can't be played.
+    private var repeatedAt: Date?
+    static let repeatGap: TimeInterval = 2
 
     /// Skips keep the current play/pause intent: paused (or restored) stays paused, everything else plays.
     /// After the player gave up on failures, a skip tries the next track.

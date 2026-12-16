@@ -1623,8 +1623,13 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             StartEntry(again);
             return;
         }
-        if (_repeatMode == RepeatMode.One)
+        // A song that ended again right after Repeat One started it over can't be played (1.158.01 froze in that loop with a
+        // song the player jumped to the end of): the next one plays instead.
+        var endedAtOnce = _repeatedAt is { } at && _scheduler.Now - at < RepeatGap;
+        _repeatedAt = null;
+        if (_repeatMode == RepeatMode.One && !endedAtOnce)
         {
+            _repeatedAt = _scheduler.Now;
             _listenedSeconds = 0;
             _playRecorded = false;
             _heardMost = false;
@@ -1640,6 +1645,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
         Advance(true);
     }
+
+    /// <summary>When Repeat One last started the song over, and how soon after that its end means it can't be played.</summary>
+    private DateTimeOffset? _repeatedAt;
+    private static readonly TimeSpan RepeatGap = TimeSpan.FromSeconds(2);
 
     /// <summary>Skips keep the current play/pause intent: paused (or restored) stays paused, everything else plays. After
     /// the player gave up on failures, a skip tries the next track.</summary>

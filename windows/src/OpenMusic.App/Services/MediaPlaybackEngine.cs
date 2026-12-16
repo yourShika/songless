@@ -254,6 +254,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     private async Task LoadCoreAsync(Track track, double startAt, bool autoplay, CancellationToken ct, bool fresh = false)
     {
         var gen = ++_generation;
+        Ran(startAt);
         _timedStart?.Cancel();
         _handedOffTrackId = null;
         EndFade();
@@ -456,6 +457,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         // While loading, only the intent changes: the load starts playback when the item opens.
         if (!_opened) return;
         _ended = false;
+        Ran(Active.PlaybackSession.Position.TotalSeconds);
         if (resuming) _heardPlaying = false;
         if (_fade is { Outgoing: null } ramp)
         {
@@ -523,8 +525,15 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Idle));
     }
 
+    /// <summary>Where and when the song last started playing (a load, Play, a seek), to tell a real end from a jump to it.</summary>
+    private double _ranFrom;
+    private long _ranAt = Environment.TickCount64;
+
+    private void Ran(double from) => (_ranFrom, _ranAt) = (from, Environment.TickCount64);
+
     public void Seek(double seconds)
     {
+        Ran(seconds);
         // A transition start missed before the seek may be on time again (seeking back); one seeked past is planned anew.
         _flowEarliest = null;
         CurrentTime = seconds;
@@ -872,6 +881,15 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         if (!IsCurrent(from) || _ended) return;
         var session = Active.PlaybackSession;
         Log.Info($"engine: ended at {session.Position.TotalSeconds:F1}s of {session.NaturalDuration.TotalSeconds:F1}s");
+        // The player jumped to the end without playing there: a file it can't read on (a song from another device in 1.158.01)
+        // or a stream that broke. A failure, not the song's end: Repeat One started such a song over and over, without a pause.
+        var ran = (Environment.TickCount64 - _ranAt) / 1000.0;
+        if (session.Position.TotalSeconds - _ranFrom > ran * 4 + 10)
+        {
+            Log.Info(FormattableString.Invariant($"engine: jumped from {_ranFrom:F1}s to the end in {ran:F1}s, a failure"));
+            Failed(from, "The song ended where it couldn't have got to.", damaged: true);
+            return;
+        }
         if (HandOver()) return;
         _ended = true;
         _ticker.Stop();
