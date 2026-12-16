@@ -485,6 +485,13 @@ public sealed record Lyrics
 
     [JsonIgnore] public bool IsSynced => Lines.Any(l => l.Time is not null);
 
+    /// <summary>The line sung at <paramref name="seconds"/> (a quarter second early, as the lyrics show it), for the media
+    /// controls and the mini player (Swift <c>Lyrics.liveLine</c>): "♪" for a line without words; null for unsynced lyrics
+    /// and before the first line.</summary>
+    public string? LiveLine(double seconds) => LineIndex(seconds + 0.25) is { } index
+        ? Lines[index].Text.Trim() is { Length: > 0 } text ? text : "♪"
+        : null;
+
     /// <summary>Index of the line playing at <paramref name="seconds"/>: the last synced line that started at or before
     /// it, null before the first line or for unsynced lyrics.</summary>
     public int? LineIndex(double seconds)

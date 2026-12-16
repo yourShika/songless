@@ -22,12 +22,22 @@ public sealed class SystemMediaControls
     private double _timelineSentAt = double.NaN;
     private long _timelineSentTicks;
 
-    public SystemMediaControls(MediaPlayer mediaPlayer, PlayerController player, DispatcherQueue dispatcher)
+    private readonly LiveLyrics _live;
+
+    public SystemMediaControls(MediaPlayer mediaPlayer, PlayerController player, DispatcherQueue dispatcher, LiveLyrics live)
     {
         _player = player;
+        _live = live;
         _dispatcher = dispatcher;
         _smtc = mediaPlayer.SystemMediaTransportControls;
         _smtc.IsEnabled = true;
+        // Lyrics in Media Controls: the sung line where the artist stands, the artist where the album does.
+        live.Changed += () =>
+        {
+            if (_player.Current is not { } track || track.Id != _shownTrackId) return;
+            Describe(track);
+            _smtc.DisplayUpdater.Update();
+        };
         _smtc.IsPlayEnabled = true;
         _smtc.IsPauseEnabled = true;
         _smtc.IsStopEnabled = false;
@@ -131,6 +141,13 @@ public sealed class SystemMediaControls
         UpdateTimeline();
     }
 
+    private void Describe(Track track)
+    {
+        var properties = _smtc.DisplayUpdater.MusicProperties;
+        properties.Artist = _live.Line ?? track.ArtistLine;
+        properties.AlbumTitle = _live.Line is null ? track.Album?.Title ?? "" : track.ArtistLine;
+    }
+
     private async Task ShowTrack(Track? track)
     {
         _shownTrackId = track?.Id;
@@ -145,9 +162,8 @@ public sealed class SystemMediaControls
         updater.Type = MediaPlaybackType.Music;
         updater.AppMediaId = ProductInfo.Name;
         updater.MusicProperties.Title = track.DisplayTitle;
-        updater.MusicProperties.Artist = track.ArtistLine;
+        Describe(track);
         updater.MusicProperties.AlbumArtist = track.Artists.FirstOrDefault()?.Name ?? "";
-        updater.MusicProperties.AlbumTitle = track.Album?.Title ?? "";
         updater.MusicProperties.TrackNumber = (uint)(track.TrackNumber ?? 0);
         updater.Update();
         try

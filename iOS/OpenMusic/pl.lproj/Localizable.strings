@@ -1761,10 +1761,9 @@
 "Your song of the week" = "Twój utwór tygodnia";
 "Your week, day by day" = "Twój tydzień, dzień po dniu";
 "Your month, day by day" = "Twój miesiąc, dzień po dniu";
-"Earlier Months and Weeks" = "Wcześniejsze miesiące i tygodnie";
 "Recap on Home" = "Podsumowanie w zakładce Główna";
 "Stats and Recap on Home" = "Statystyki i podsumowanie w zakładce Główna";
-"Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there." = "Główna pokazuje minuty z tego tygodnia, a na początku tygodnia lub miesiąca podsumowanie poprzedniego. Można je tam zamknąć.";
+"Home shows this week's minutes, and in December and January the year's Recap. You can close it there." = "Główna pokazuje minuty z tego tygodnia, a w grudniu i styczniu podsumowanie roku. Można je tam zamknąć.";
 "Nothing played this week yet" = "W tym tygodniu jeszcze nic nie grało";
 "Hide from Home" = "Ukryj w zakładce Główna";
 "Links for All Services" = "Linki do wszystkich serwisów";
@@ -1995,3 +1994,9 @@
 "played on %@" = "odtworzono %@";
 "Snippets On" = "Fragmenty wł.";
 "Snippets Off" = "Fragmenty wył.";
+
+/* Lyrics on the lock screen and in media controls */
+"Lyrics on the Lock Screen" = "Tekst na ekranie blokady";
+"The line being sung shows where the artist does: on the lock screen, in the Dynamic Island and on a car's display." = "Śpiewany właśnie wers pojawia się w miejscu wykonawcy: na ekranie blokady, w Dynamic Island i na wyświetlaczu samochodu.";
+"Lyrics in Media Controls" = "Tekst w sterowaniu multimediami";
+"The line being sung shows where the artist does: in Windows' media controls and in the mini player." = "Śpiewany właśnie wers pojawia się w miejscu wykonawcy: w sterowaniu multimediami Windows i w miniodtwarzaczu.";

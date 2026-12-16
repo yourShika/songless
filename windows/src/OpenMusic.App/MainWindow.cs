@@ -47,7 +47,7 @@ public sealed partial class MainWindow : Window
 
         _ = new TaskbarButtons(Hwnd, _hook, services.Player);
         // An isolated test run stays out of the Windows media flyout and the media keys.
-        if (!AppPaths.Isolated) _ = new SystemMediaControls(services.Engine.Player, services.Player, services.Dispatcher);
+        if (!AppPaths.Isolated) _ = new SystemMediaControls(services.Engine.Player, services.Player, services.Dispatcher, services.LiveLyrics);
 
         var theme = services.Options.Theme ?? services.Settings.Values.Theme;
         if (theme is "dark" or "light") SetTheme(theme == "dark" ? ElementTheme.Dark : ElementTheme.Light);

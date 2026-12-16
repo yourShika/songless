@@ -75,6 +75,7 @@ public sealed partial class AppServices
     public OpenMusic.Core.Library.TransitionLedger Transitions { get; }
     public QueuePersistence? Persistence { get; }
     public LyricsService Lyrics { get; }
+    public LiveLyrics LiveLyrics { get; }
     public BrowseCache Cache { get; } = new();
     public BrowseDiskCache DiskCache { get; } = new(Path.Combine(DataDirectory, "cache", "browse"));
     public PlayerViewModel PlayerViewModel { get; }
@@ -281,6 +282,7 @@ public sealed partial class AppServices
         Suggestions = new SuggestionCenter(this);
         StartSharing();
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
+        LiveLyrics = new LiveLyrics(Player, Lyrics, Settings);
         if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
         // Screenshots come from the demo: a made-up name there, never this PC's own.
         else if (options.IsDemo) HubService.NameOverride = DemoDeviceName;

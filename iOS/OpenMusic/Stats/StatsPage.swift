@@ -91,7 +91,7 @@ struct StatsPage: View {
             Section {
                 Toggle("Stats and Recap on Home", isOn: $isOnHome)
             } footer: {
-                Text("Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there.")
+                Text("Home shows this week's minutes, and in December and January the year's Recap. You can close it there.")
             }
         }
         .navigationTitle("Stats")

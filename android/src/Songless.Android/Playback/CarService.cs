@@ -1,0 +1,144 @@
+using Android.App;
+using Android.Content;
+using Android.Media.Browse;
+using Android.OS;
+using Android.Runtime;
+using Android.Service.Media;
+using Avalonia.Threading;
+using OpenMusic.Core;
+using OpenMusic.Core.Support;
+using Songless.Mobile.App;
+using Songless.Mobile.Design;
+using CarItem = Android.Media.Browse.MediaBrowser.MediaItem;
+using Track = OpenMusic.Core.Track;
+
+namespace Songless.Droid.Playback;
+
+/// <summary>Android Auto: what a car's screen offers to play (Recently Played, Liked Songs, Your Mix, the playlists), and
+/// the session its buttons and the voice assistant control (<see cref="MediaCenter"/>). Android Auto lists an app that
+/// wasn't installed from Google Play only with "Unknown sources" on in its developer settings.</summary>
+[Service(Exported = true, Label = "Songless")]
+[IntentFilter(["android.media.browse.MediaBrowserService"])]
+public sealed class CarService : MediaBrowserService
+{
+    private const string Root = "root", Recent = "recent", Liked = "liked", Mix = "mix", Lists = "playlists";
+
+    /// <summary>Who may see the library: Songless itself, Android Auto, its voice assistant and the system's media
+    /// controls. Any other app gets nothing.</summary>
+    private static readonly HashSet<string> Callers =
+    [
+        "com.google.android.projection.gearhead", "com.google.android.carassistant", "com.google.android.googlequicksearchbox",
+        "com.google.android.autosimulator", "com.android.systemui",
+    ];
+
+    /// <summary>The playlists last shown, by their media ID, to play the one picked.</summary>
+    private static readonly Dictionary<string, Playlist> Shown = [];
+
+    public override void OnCreate()
+    {
+        base.OnCreate();
+        // A car can start the app without its screen: the model and the media session come first.
+        SonglessApp.EnsureModel();
+        if (MediaCenter.Current is { } center) SessionToken = center.Token;
+    }
+
+    public override BrowserRoot? OnGetRoot(string clientPackageName, int clientUid, Bundle? rootHints)
+    {
+        if (clientPackageName != PackageName && !Callers.Contains(clientPackageName)) return null;
+        // The system's "resume the last app" offer: not here.
+        if (rootHints?.GetBoolean(BrowserRoot.ExtraRecent) == true) return null;
+        var extras = new Bundle();
+        extras.PutBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED", true);
+        extras.PutInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 1);
+        extras.PutInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1);
+        return new BrowserRoot(Root, extras);
+    }
+
+    public override void OnLoadChildren(string parentId, Result result)
+    {
+        result.Detach();
+        Dispatcher.UIThread.Post(async () =>
+        {
+            List<CarItem> items;
+            try
+            {
+                items = AppModel.Current is { } model ? await ChildrenAsync(model, parentId) : [];
+            }
+            catch (Exception e)
+            {
+                Log.Error("android auto", e);
+                items = [];
+            }
+            result.SendResult(new JavaList<CarItem>(items));
+        });
+    }
+
+    private static async Task<List<CarItem>> ChildrenAsync(AppModel model, string parentId)
+    {
+        switch (parentId)
+        {
+            case Root:
+                List<CarItem> top = [Item(Recent, L.T("Recently Played"), null, browsable: true), Item(Liked, L.T("Liked Songs"), null)];
+                if (model.Suggestions.Mix is not null) top.Add(Item(Mix, L.T("Your Mix"), null));
+                top.Add(Item(Lists, L.T("Playlists"), null, browsable: true));
+                return top;
+            case Recent:
+                return [.. model.Player.RecentlyPlayed.Take(50).Select((played, i) => Item($"{Recent}:{i}", played.Track.DisplayTitle, played.Track.ArtistLine, played.Track.Artwork?.Url(300)))];
+            case Lists:
+                var lists = model.Mixes.Sorted.Select(mix => Item("own:" + mix.Id, mix.Title, "Songless", mix.Covers(300).FirstOrDefault())).ToList();
+                foreach (var service in model.LibraryProviders.ToList())
+                {
+                    var known = model.KnownPlaylists(service.Id);
+                    if (known.Count == 0)
+                    {
+                        try { known = [.. (await service.LibraryAsync(LibraryKind.Playlists, null)).Items.OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist)]; }
+                        catch (Exception e) { Log.Error("android auto playlists", e); }
+                    }
+                    foreach (var playlist in known)
+                    {
+                        var id = $"list:{service.Id.RawValue()}:{playlist.ProviderID}";
+                        Shown[id] = playlist;
+                        lists.Add(Item(id, playlist.Title, service.Id.DisplayName(), playlist.Artwork?.Url(300)));
+                    }
+                }
+                return lists;
+            default:
+                return [];
+        }
+    }
+
+    private static CarItem Item(string id, string title, string? subtitle, Uri? art = null, bool browsable = false)
+    {
+        var about = new Android.Media.MediaDescription.Builder().SetMediaId(id)!.SetTitle(title)!.SetSubtitle(subtitle)!;
+        if (art is not null) about.SetIconUri(Android.Net.Uri.Parse(art.AbsoluteUri));
+        return new CarItem(about.Build()!, browsable ? MediaItemFlags.Browsable : MediaItemFlags.Playable);
+    }
+
+    /// <summary>Plays what was picked on the car's screen.</summary>
+    public static void Play(AppModel model, string? mediaId)
+    {
+        switch (mediaId)
+        {
+            case Liked: model.Run(new SonglessCommand.Liked(false)); return;
+            case Mix: model.Run(new SonglessCommand.YourMix(false)); return;
+            case { } id when id.StartsWith(Recent + ":", StringComparison.Ordinal) && int.TryParse(id[(Recent.Length + 1)..], out var at):
+                List<Track> recent = [.. model.Player.RecentlyPlayed.Take(50).Select(p => p.Track)];
+                if (at < recent.Count) model.Play(recent, new PlaybackContext(PlaybackContextKind.Library, L.T("Recently Played")), at);
+                return;
+            case { } id when id.StartsWith("own:", StringComparison.Ordinal):
+                if (model.Mixes.All.FirstOrDefault(m => "own:" + m.Id == id) is { } mix) model.Play(mix);
+                return;
+            case { } id when Shown.TryGetValue(id, out var playlist):
+                model.Play(MediaItem.Of(playlist));
+                return;
+        }
+    }
+
+    /// <summary>"Play … on Songless": the words as Search would take them; no words, the music goes on.</summary>
+    public static void PlaySearch(AppModel model, string? query)
+    {
+        if (query is { Length: > 0 } words && words.Trim().Length > 0) model.Run(new SonglessCommand.PlaySearch(words.Trim()));
+        else if (model.Player.Current is not null) model.Player.Resume();
+        else model.Run(new SonglessCommand.YourMix(false));
+    }
+}

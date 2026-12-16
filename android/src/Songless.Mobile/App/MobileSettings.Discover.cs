@@ -12,6 +12,8 @@ public sealed partial class MobileSettings
     public bool HomeStats { get; set; } = true;
     /// <summary>Snippets of the songs play behind the Recap's pages.</summary>
     public bool RecapSound { get; set; } = true;
+    /// <summary>Lyrics on the Lock Screen (<see cref="LiveLyrics"/>).</summary>
+    public bool LiveLyrics { get; set; }
     /// <summary>The Recaps closed on Home, the last few.</summary>
     public List<string> ClosedRecaps { get; set; } = [];
 }

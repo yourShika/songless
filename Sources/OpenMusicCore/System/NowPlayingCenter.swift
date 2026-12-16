@@ -37,6 +37,9 @@ public final class NowPlayingCenter {
     public var isCurrentTrackLiked = false { didSet { commandCenter.likeCommand.isActive = isCurrentTrackLiked } }
     /// Whether the current track isn't to be suggested again; drives the dislike command's active state.
     public var isCurrentTrackBlocked = false { didSet { commandCenter.dislikeCommand.isActive = isCurrentTrackBlocked } }
+    /// The lyrics line sung now, shown in the artist's place (the artist moves to the album's): the lock screen, the
+    /// Dynamic Island and a car's display then follow the song. Nil shows the artist.
+    public var lyricLine: (@MainActor (Track, TimeInterval) -> String?)?
 
     public init(player: PlayerController, infoCenter: MPNowPlayingInfoCenter = .default(), commandCenter: MPRemoteCommandCenter = .shared()) {
         self.player = player
@@ -88,6 +91,10 @@ public final class NowPlayingCenter {
             queueIndex: player.currentIndex,
             queueCount: player.queue.count
         )
+        if let line = lyricLine?(track, player.currentTime) {
+            info[MPMediaItemPropertyAlbumTitle] = track.artistLine
+            info[MPMediaItemPropertyArtist] = line
+        }
         if player.isWaitingForConnection { info[MPMediaItemPropertyArtist] = String(localized: "Waiting for connection", bundle: .app) }
         if let url = track.artwork?.url(minPixels: 600) {
             if let cached = artworkCache[url] {

@@ -46,10 +46,22 @@ public sealed partial class MiniPlayerView : UserControl
         InitAdjust();
         Player.PropertyChanged += Player_PropertyChanged;
         Unloaded += (_, _) => Player.PropertyChanged -= Player_PropertyChanged;
+        App.Services.LiveLyrics.Changed += ShowLiveLine;
+        Unloaded += (_, _) => App.Services.LiveLyrics.Changed -= ShowLiveLine;
+        ShowLiveLine();
         SetScrubber();
         UpdateVolumeGlyph();
         // Start with focus on Play, without a keyboard focus rectangle on the first button.
         Loaded += (_, _) => PlayButton.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>Lyrics in Media Controls: the sung line stands where the artist does.</summary>
+    private void ShowLiveLine()
+    {
+        var line = App.Services.LiveLyrics.Line;
+        LiveLineText.Text = line ?? "";
+        LiveLineText.Visibility = line is null ? Visibility.Collapsed : Visibility.Visible;
+        ArtistText.Visibility = line is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>The song's own start and end on the scrubber, and its tempo between the times while it isn't 1x.</summary>

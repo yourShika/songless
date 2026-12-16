@@ -295,6 +295,11 @@ struct NowPlayingSettingsPage: View {
             }
             LyricsSettingsSections()
             Section {
+                Toggle("Lyrics on the Lock Screen", isOn: $model.lockScreenLyrics)
+            } footer: {
+                Text("The line being sung shows where the artist does: on the lock screen, in the Dynamic Island and on a car's display.")
+            }
+            Section {
                 Toggle("Song-Colored Progress Bar", isOn: $model.songColoredProgress)
             } footer: {
                 Text("The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white.")

@@ -41,6 +41,9 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
 
     public static MediaCenter? Current { get; private set; }
 
+    /// <summary>The media session, for Android Auto (<see cref="CarService"/>).</summary>
+    public MediaSession.Token Token => _session.SessionToken;
+
     public MediaCenter(Context context, AppModel model)
     {
         Current = this;
@@ -69,6 +72,13 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
                 && Math.Abs(_player.ExactTime - _told - (DateTime.UtcNow - _toldAt).TotalSeconds) > 1.5) StateChanged();
         };
         _model.LikeChanged += id => { if (id == _player.Current?.Id) StateChanged(); };
+        // Lyrics on the Lock Screen: the sung line where the artist stands, the artist where the album does.
+        _model.LiveLyrics.Changed += () =>
+        {
+            if (_player.Current is not { } track) return;
+            Describe(track);
+            Notify();
+        };
         if (_player.Current is not null) SongChanged();
     }
 
@@ -118,8 +128,8 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
     {
         var about = new MediaMetadata.Builder()
             .PutString(MediaMetadata.MetadataKeyTitle, track.DisplayTitle)!
-            .PutString(MediaMetadata.MetadataKeyArtist, track.ArtistLine)!
-            .PutString(MediaMetadata.MetadataKeyAlbum, track.Album?.Title)!
+            .PutString(MediaMetadata.MetadataKeyArtist, _model.LiveLyrics.Line ?? track.ArtistLine)!
+            .PutString(MediaMetadata.MetadataKeyAlbum, _model.LiveLyrics.Line is null ? track.Album?.Title : track.ArtistLine)!
             .PutLong(MediaMetadata.MetadataKeyDuration, (long)((_player.Duration ?? track.Duration ?? 0) * 1000))!;
         if (_coverFor == track.Id && _cover is not null) about.PutBitmap(MediaMetadata.MetadataKeyAlbumArt, _cover);
         _session.SetMetadata(about.Build());
@@ -140,7 +150,8 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
         (_told, _toldAt) = (_player.ExactTime, DateTime.UtcNow);
         var builder = new AndroidPlayback.Builder()
             .SetActions(AndroidPlayback.ActionPlay | AndroidPlayback.ActionPause | AndroidPlayback.ActionPlayPause | AndroidPlayback.ActionSkipToNext
-                | AndroidPlayback.ActionSkipToPrevious | AndroidPlayback.ActionSeekTo | AndroidPlayback.ActionStop)!
+                | AndroidPlayback.ActionSkipToPrevious | AndroidPlayback.ActionSeekTo | AndroidPlayback.ActionStop
+                | AndroidPlayback.ActionPlayFromMediaId | AndroidPlayback.ActionPlayFromSearch)!
             .SetState(state, (long)(_told * 1000), plays ? 1 : 0)!;
         if (_model.CanLike(track))
             builder.AddCustomAction(new AndroidPlayback.CustomAction.Builder(LikeAction, L.T("Like"), _model.IsLiked(track) ? Resource.Drawable.ic_heart_fill : Resource.Drawable.ic_heart).Build());
@@ -173,7 +184,8 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
         return new Notification.Builder(_context, Channel)
             .SetSmallIcon(Resource.Drawable.ic_notice)!
             .SetContentTitle(track?.DisplayTitle ?? "Songless")!
-            .SetContentText(track?.ArtistLine)!
+            .SetContentText(_model.LiveLyrics.Line ?? track?.ArtistLine)!
+            .SetSubText(_model.LiveLyrics.Line is null ? null : track?.ArtistLine)!
             .SetLargeIcon(_coverFor == track?.Id ? _cover : null)!
             .SetContentIntent(OpenApp())!
             .SetOngoing(plays)!
@@ -264,6 +276,8 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
         public override void OnSkipToNext() => center._player.Next();
         public override void OnSkipToPrevious() => center._player.Previous();
         public override void OnSeekTo(long pos) => center._player.Seek(pos / 1000.0);
+        public override void OnPlayFromMediaId(string? mediaId, Bundle? extras) => CarService.Play(center._model, mediaId);
+        public override void OnPlayFromSearch(string? query, Bundle? extras) => CarService.PlaySearch(center._model, query);
         public override void OnCustomAction(string action, Bundle? extras)
         {
             if (action == LikeAction && center._player.Current is { } track) center._model.ToggleLike(track);

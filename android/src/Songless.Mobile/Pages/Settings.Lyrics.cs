@@ -27,6 +27,8 @@ public sealed partial class SettingsSheet
                 Height = 54, OnTap = () => Open(L.T("Translate into"), TranslateInto),
                 Child = Ui.Row(12, Ui.Text(L.T("Translate into")).Grow(), Ui.Text(language, Style.Body, Look.Secondary), Ui.Icon("chevron.right", 14, Look.Tertiary)).PadX(16),
             }.Named(L.T("Translate into")));
+        Section(into, null, L.T("The line being sung shows where the artist does: in the notification, on the lock screen and in Android Auto."),
+            Switch(L.T("Lyrics on the Lock Screen"), Model.LiveLyrics.IsOn, Model.LiveLyrics.SetOn));
         var kept = _keptLyrics is { Songs: > 0 } size ? "\n" + L.F("%lld songs, %@", size.Songs, Size(size.Bytes)) : "";
         Section(into, null, L.T("The lyrics of the last 1000 songs you listened to stay here, so Search finds a song by a line and they show without internet.") + kept,
             Switch(L.T("Keep Lyrics on This Phone"), s.KeepLyrics, on => { s.KeepLyrics = on; Keep(); }),

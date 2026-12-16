@@ -3,6 +3,7 @@ using System.Globalization;
 using OpenMusic.Core;
 using Songless.Mobile.App;
 using Songless.Mobile.Audio;
+using Songless.Droid.Playback;
 
 namespace Songless.Droid;
 
@@ -30,6 +31,11 @@ internal static class DemoCommands
                 case "discord": model.Discord.Turn(on); break;
                 case "choose": if (player.Current is { } chosen) model.ShowSheet(new Songless.Mobile.PlayerViews.CanvasChooser(chosen)); break;
                 case "next": player.Next(); break;
+                // Android Auto without a car: browse the own CarService as a car would, and play through the session.
+                case "car": Car.Browse(Word(1) is { Length: > 0 } parent ? parent : null); break;
+                case "livelyrics": model.LiveLyrics.SetOn(on); break;
+                case "carplay": Car.Controls()?.PlayFromMediaId(Word(1), null); break;
+                case "carsearch": Car.Controls()?.PlayFromSearch(string.Join(' ', words.Skip(1)), null); break;
                 case "seek": player.Seek(Number(1)); break;
                 case "left": player.Seek((player.Duration ?? 200) - Number(1)); break;
                 case "wait": await Task.Delay((int)(Number(1) * 1000)); break;

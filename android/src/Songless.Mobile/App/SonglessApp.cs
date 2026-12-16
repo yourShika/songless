@@ -27,6 +27,9 @@ public sealed class SonglessApp : Application
         return shell;
     }
 
+    /// <summary>The model, made now when no screen made it yet: Android Auto can start the app without one.</summary>
+    public static AppModel EnsureModel() => Model();
+
     private static AppModel Model()
     {
         if (AppModel.Current is { } there) return there;

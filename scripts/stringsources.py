@@ -213,6 +213,7 @@ TEXT_AT = {"T": 0, "F": 0, "Get": 1, "Format": 1}
 # lookup of a variable that isn't here is reported, so a new table of texts can't be forgotten. "" stands for texts that
 # are collected anyway (a lookup's own code, XAML).
 ELSEWHERE = {
+    "Controls/RecapView.cs": {"keys[Variant % keys.Length]": r'\bPick\(([^)]*)\)'},
     "Pages/LibraryPage.Folders.cs": {"name": ("Pages/LibraryPage.xaml.cs", r'\bIconButton\([\w.]+, ("[^"]*")')},
     "Pages/LibraryPage.xaml.cs": {"english": r'\bTile\("[^"]*", "[^"]*", ("[^"]*")'},
     "Pages/PartyPage.xaml.cs": {"english": ""},

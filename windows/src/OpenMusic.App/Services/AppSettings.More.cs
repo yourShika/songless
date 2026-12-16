@@ -16,6 +16,9 @@ public sealed partial class AppSettings
         /// <summary>Snippets of the songs play behind the Recap's pages.</summary>
         [JsonPropertyName("recapSound")] public bool RecapSound { get; set; } = true;
 
+        /// <summary>Lyrics in Media Controls (iOS <c>nowPlaying.lockScreenLyrics</c>; <see cref="LiveLyrics"/>).</summary>
+        [JsonPropertyName("liveLyrics")] public bool LiveLyrics { get; set; }
+
         /// <summary>Smart Downloads (iOS <c>downloads.smart</c>; <see cref="SmartDownloader"/>).</summary>
         [JsonPropertyName("smartDownloads")] public bool SmartDownloads { get; set; }
         /// <summary>What they may take, in GB.</summary>

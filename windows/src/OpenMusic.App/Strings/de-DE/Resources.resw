@@ -8,6 +8,10 @@
     <value>„Lieblingssongs laden“ speichert jeden Song, den du likest, und die, die du schon gelikt hast, aus allen angemeldeten Diensten, ein paar auf einmal. Ohne „Über Mobilfunk laden“ warten sie auf WLAN; Songs, die du selbst lädst, starten immer. Spotify-Songs werden von YouTube Music gespeichert, da sich Spotifys eigener Ton nicht speichern lässt.</value>
     <comment>Download Liked Songs saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Without Download over Cellular they wait for Wi-Fi; songs you download yourself always start. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.</comment>
   </data>
+  <data name="T_0055E594" xml:space="preserve">
+    <value>Die gerade gesungene Zeile steht dort, wo sonst der Künstler steht: in der Mediensteuerung von Windows und im Mini-Player.</value>
+    <comment>The line being sung shows where the artist does: in Windows' media controls and in the mini player.</comment>
+  </data>
   <data name="T_005EF20F" xml:space="preserve">
     <value>Status</value>
     <comment>Status</comment>
@@ -2484,10 +2488,6 @@
     <value>Dateien auswählen …</value>
     <comment>Choose Files…</comment>
   </data>
-  <data name="T_3AE8AEF6" xml:space="preserve">
-    <value>Frühere Monate und Wochen</value>
-    <comment>Earlier Months and Weeks</comment>
-  </data>
   <data name="T_3AE8C240" xml:space="preserve">
     <value>Titel ohne „{0}“</value>
     <comment>title without “{0}”</comment>
@@ -3388,6 +3388,10 @@
     <value>Takt wird gemessen …</value>
     <comment>Measuring the beat…</comment>
   </data>
+  <data name="T_52E5F994" xml:space="preserve">
+    <value>Die gerade gesungene Zeile steht dort, wo sonst der Künstler steht: auf dem Sperrbildschirm, in der Dynamic Island und im Display des Autos.</value>
+    <comment>The line being sung shows where the artist does: on the lock screen, in the Dynamic Island and on a car's display.</comment>
+  </data>
   <data name="T_52F50EAE" xml:space="preserve">
     <value>Start</value>
     <comment>Home</comment>
@@ -4127,6 +4131,10 @@
   <data name="T_6479C4F9" xml:space="preserve">
     <value>Frühere Fassung wiederherstellen</value>
     <comment>Restore Earlier Version</comment>
+  </data>
+  <data name="T_6482DE0C" xml:space="preserve">
+    <value>Songtext auf dem Sperrbildschirm</value>
+    <comment>Lyrics on the Lock Screen</comment>
   </data>
   <data name="T_64D48AED" xml:space="preserve">
     <value>C,Des,D,Es,E,F,Fis,G,As,A,B,H</value>
@@ -6616,6 +6624,10 @@
     <value>Alben für dich</value>
     <comment>Albums for you</comment>
   </data>
+  <data name="T_A49BEAA2" xml:space="preserve">
+    <value>Songtext in der Mediensteuerung</value>
+    <comment>Lyrics in Media Controls</comment>
+  </data>
   <data name="T_A49E4E11" xml:space="preserve">
     <value>Befehlspalette</value>
     <comment>Command Palette</comment>
@@ -8039,10 +8051,6 @@
   <data name="T_C5A4B025" xml:space="preserve">
     <value>Jede Woche automatisch sichern?</value>
     <comment>Back up every week by itself?</comment>
-  </data>
-  <data name="T_C5C60F52" xml:space="preserve">
-    <value>Start zeigt deine Minuten dieser Woche und zu Beginn einer Woche oder eines Monats den Rückblick auf die Woche oder den Monat davor. Dort kannst du ihn schließen.</value>
-    <comment>Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there.</comment>
   </data>
   <data name="T_C5D3C379" xml:space="preserve">
     <value>1 Song wird ersetzt</value>
@@ -10039,6 +10047,10 @@
   <data name="T_FA492A98" xml:space="preserve">
     <value>iOS lässt keine App sich selbst öffnen. Ist Songless zu oder im Hintergrund, erscheint der Auto-Modus, sobald du Songless öffnest, solange das Auto verbunden ist. Soll Songless von allein aufgehen, nimm das Auto-Rezept unter „Kurzbefehle &amp; Aktionstaste“.</value>
     <comment>iOS doesn't let an app open itself. With Songless closed or in the background, Auto Mode is there the next time you open Songless, as long as the car is connected. To have Songless open on its own, use the car recipe under Shortcuts &amp; Action Button.</comment>
+  </data>
+  <data name="T_FA4D944E" xml:space="preserve">
+    <value>Start zeigt deine Minuten dieser Woche und im Dezember und Januar den Rückblick auf das Jahr. Dort kannst du ihn schließen.</value>
+    <comment>Home shows this week's minutes, and in December and January the year's Recap. You can close it there.</comment>
   </data>
   <data name="T_FA5CF7BA" xml:space="preserve">
     <value>Suche nach Updates fehlgeschlagen</value>

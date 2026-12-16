@@ -30,6 +30,7 @@ public sealed partial class AppModel
     public PlayLog PlayLog { get; }
     public PrivateSession Private { get; }
     public LyricsCenter Lyrics { get; }
+    public LiveLyrics LiveLyrics { get; private set; } = null!;
     public QueuePersistence? Persistence { get; }
     public YouTubeMusicProvider? YouTube { get; }
     public SoundCloudProvider? SoundCloud { get; }
@@ -121,6 +122,7 @@ public sealed partial class AppModel
         Private.Changed += () => Player.IsPrivate = Private.IsOn;
         OpenLists(demo ? null : data);
         Lyrics = new LyricsCenter(this, demo ? Path.Combine(data, "lyrics-demo") : Path.Combine(data, "lyrics"));
+        LiveLyrics = new LiveLyrics(this);
         SetUpDownloads(data);
         StartDiscover();
         if (demo) SeedDemo();

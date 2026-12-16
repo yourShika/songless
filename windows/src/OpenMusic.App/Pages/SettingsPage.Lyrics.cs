@@ -20,6 +20,8 @@ public sealed partial class SettingsPage
     private static void AddLyricsCards(StackPanel body)
     {
         var values = S.Settings.Values;
+        body.Children.Add(Card("\uE8D6", T("Lyrics in Media Controls"), T("The line being sung shows where the artist does: in Windows' media controls and in the mini player."),
+            Toggle(S.LiveLyrics.IsOn, on => S.LiveLyrics.SetOn(on), "LiveLyricsSwitch")));
         List<(string, string)> languages = [("", T("App Language")), .. LyricsService.Languages];
         var box = Combo(languages, values.LyricsTranslateTo, code => S.Lyrics.SetTarget(code), "LyricsLanguageBox");
         AutomationProperties.SetName(box, T("Translate into"));

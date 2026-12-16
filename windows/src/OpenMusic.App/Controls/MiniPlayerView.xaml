@@ -45,7 +45,9 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <controls:DiscoveryBadge Margin="0,0,6,0" OnCover="True" Visibility="{x:Bind Player.IsDiscovery, Mode=OneWay}" />
-                <TextBlock Grid.Column="1" Text="{x:Bind Player.Artist, Mode=OneWay}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock x:Name="ArtistText" Grid.Column="1" Text="{x:Bind Player.Artist, Mode=OneWay}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <!-- Lyrics in Media Controls: the sung line in the artist's place (LiveLyrics). -->
+                <TextBlock x:Name="LiveLineText" Grid.Column="1" Visibility="Collapsed" Foreground="{ThemeResource NowPlayingTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.AutomationId="MiniLiveLine" />
             </Grid>
             <Slider
                 x:Name="Scrubber"

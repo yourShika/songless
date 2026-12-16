@@ -178,6 +178,14 @@ final class AppModel {
             playback.nowPlaying.republish()
         }
     }
+    /// Settings › Now Playing › Lyrics on the Lock Screen: the sung line stands where the artist does, on the lock screen,
+    /// in the Dynamic Island and on a car's display (`LiveLyrics`).
+    var lockScreenLyrics = UserDefaults.standard.bool(forKey: "nowPlaying.lockScreenLyrics") {
+        didSet {
+            UserDefaults.standard.set(lockScreenLyrics, forKey: "nowPlaying.lockScreenLyrics")
+            playback.nowPlaying.republish()
+        }
+    }
     /// Settings › Now Playing › Lyrics Style.
     var lyricsStyle = LyricsStyle(rawValue: UserDefaults.standard.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic {
         didSet { UserDefaults.standard.set(lyricsStyle.rawValue, forKey: "nowPlaying.lyricsStyle") }
@@ -417,6 +425,11 @@ final class AppModel {
         let log = playLog
         // Flow keeps two voices apart, when a song's lyrics are here already.
         AVPlaybackEngine.sung = { [weak self] track in SungLine.of(self?.cachedLyrics(track) ?? nil) }
+        playback.nowPlaying.lyricLine = { [weak self] track, time in
+            guard let self, self.lockScreenLyrics, let lyrics = self.cachedLyrics(track) ?? nil else { return nil }
+            return lyrics.liveLine(at: time)
+        }
+        Task { [weak self] in await self?.followLiveLyrics() }
         player.onTrackPlayed = { [weak self] played in
             log.record(played)
             self?.shareMeasurements(of: played.track)
