@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.179.02** · 2026-12-16 · Fix: A tap on the widget opens the song playing instead of pausing it; pausing stays on the medium widget's button
 - **1.179.01** · 2026-12-16 · Fix: With Lyrics on the Lock Screen on, missing lyrics are asked for once per song instead of again and again, which could make the app quit after a while
 - **1.179.00** · 2026-12-16 · New: The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest
 - **1.178.00** · 2026-12-16 · New: Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home

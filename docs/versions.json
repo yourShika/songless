@@ -5334,5 +5334,13 @@
   "kind": "feature",
   "commit": "",
   "text": "The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest"
+ },
+ {
+  "app": "ios",
+  "version": "1.179.02",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "A tap on the widget opens the song playing instead of pausing it; pausing stays on the medium widget's button"
  }
 ]
