@@ -7,6 +7,23 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.178.00** · 2026-12-16 · New: Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home
+- **1.177.00** · 2026-12-16 · New: A widget for the Home Screen and Lock Screen with the song that plays
+- **1.176.00** · 2026-12-16 · New: Lyrics on the Lock Screen: the line being sung shows on the lock screen, in the Dynamic Island and in the car
+- **1.175.00** · 2026-12-16 · New: Recap is the year's, different every time, with snippets of its songs; Home offers it in December and January
+- **1.174.00** · 2026-12-16 · New: A song liked on several services shows once, played from the service that plays it here
+- **1.173.00** · 2026-12-16 · New: Smart playlists by key and energy, from Flow's measurements
+- **1.172.00** · 2026-12-16 · New: A Year Ago Today on Home: the songs you heard on this day last year
+- **1.171.00** · 2026-12-16 · New: Shuffle keeps artists apart, puts what you heard lately further back and lets tempos follow each other
+- **1.170.00** · 2026-12-16 · New: Sound Check also evens out songs whose service gives no loudness, such as SoundCloud
+- **1.169.00** · 2026-12-16 · New: Spotify and SoundCloud can be set to only show songs: they play from YouTube Music, without asking and without the switch notice
+- **1.168.00** · 2026-12-16 · New: With Autoplay off the queue is one list: the songs before, the one playing and what comes next
+- **1.167.00** · 2026-12-16 · New: Canvas takes the artist's official video when nothing fits better, as the chooser shows it on top
+- **1.166.07** · 2026-12-16 · Fix: A song that jumps to its end right away no longer starts over and over with Repeat One
+- **1.166.06** · 2026-12-16 · Fix: For You looks like Home's other playlists, and Home's rows are in the app's language
+- **1.166.05** · 2026-12-16 · Fix: The Canvas of a song you skip makes way for the next song at once instead of staying for a few seconds
+- **1.166.04** · 2026-12-16 · Fix: Next, Previous and the card swipe play the song they go to, also after a pause, and choosing another song turns Repeat One off
+- **1.166.03** · 2026-12-16 · Fix: Search closes the keyboard after a suggestion or a search; its x and the Search tab go back to where searching starts
 - **1.166.02** · 2026-12-15 · Fix: SoundCloud: the sign-in page fits the iPhone, signing in works the first time, and a sign-in SoundCloud let run out is renewed instead of signing out
 - **1.166.01** · 2026-12-14 · Fix: Canvas starts over with a soft blend, without a cut or a hitch
 - **1.166.00** · 2026-12-14 · New: Devices give each other what they have saved (played songs, lyrics, Canvas, playlists, albums), so the services are asked less
@@ -306,6 +323,22 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.170.00** · 2026-12-16 · New: Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home
+- **1.169.00** · 2026-12-16 · New: Always in the Notification Area: the icon stays by the clock, and its menu plays Your Mix, Liked Songs or a song heard lately
+- **1.168.00** · 2026-12-16 · New: Lyrics in Media Controls: the line being sung shows in Windows' media controls and the mini player
+- **1.167.00** · 2026-12-16 · New: Recap is the year's, different every time, with snippets of its songs; Home offers it in December and January
+- **1.166.00** · 2026-12-16 · New: A song liked on several services shows once, played from the service that plays it here
+- **1.165.00** · 2026-12-16 · New: Smart playlists by key and energy, from Flow's measurements
+- **1.164.00** · 2026-12-16 · New: A Year Ago Today on Home: the songs you heard on this day last year
+- **1.163.00** · 2026-12-16 · New: Shuffle keeps artists apart, puts what you heard lately further back and lets tempos follow each other
+- **1.162.00** · 2026-12-16 · New: Sound Check also evens out songs whose service gives no loudness, such as SoundCloud
+- **1.161.00** · 2026-12-16 · New: Spotify and SoundCloud can be set to only show songs: they play from YouTube Music, without asking and without the switch notice
+- **1.160.00** · 2026-12-16 · New: With Autoplay off the queue is one list: the songs before, the one playing and what comes next
+- **1.159.00** · 2026-12-16 · New: Canvas takes the artist's official video when nothing fits better, as the chooser shows it on top
+- **1.158.06** · 2026-12-16 · Fix: For You looks like Home's other playlists, and Home's rows are in the app's language
+- **1.158.05** · 2026-12-16 · Fix: The Canvas of a song you skip makes way for the next song at once instead of staying for a few seconds
+- **1.158.04** · 2026-12-16 · Fix: Next, Previous and the card swipe play the song they go to, also after a pause, and choosing another song turns Repeat One off
+- **1.158.03** · 2026-12-16 · Fix: Search closes the keyboard after a suggestion or a search; its x and the Search tab go back to where searching starts
 - **1.158.02** · 2026-12-16 · Fix: The app no longer freezes when a song jumps straight to its end while Repeat is on (as after continuing a song from the iPhone): such a song is loaded again, or the next one plays
 - **1.158.01** · 2026-12-14 · Fix: Canvas starts over with a soft blend, without a cut or a hitch
 - **1.158.00** · 2026-12-14 · New: Devices give each other what they have saved (played songs, lyrics, Canvas, playlists, albums), so the services are asked less
@@ -582,6 +615,24 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.45.00** · 2026-12-16 · New: Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home
+- **1.44.00** · 2026-12-16 · New: A Home screen widget with the song that plays, Previous, Play and Pause and Next; with nothing playing it starts Your Mix
+- **1.43.00** · 2026-12-16 · New: Android Auto: Recently Played, Liked Songs, Your Mix and your playlists in the car, and songs asked for by voice
+- **1.42.00** · 2026-12-16 · New: The line being sung shows in the notification, on the lock screen and in Android Auto
+- **1.41.00** · 2026-12-16 · New: Recap is the year's, different every time, with snippets of its songs; Home offers it in December and January
+- **1.40.00** · 2026-12-16 · New: A song liked on several services shows once, played from the service that plays it here
+- **1.39.00** · 2026-12-16 · New: Smart playlists by key and energy, from Flow's measurements
+- **1.38.00** · 2026-12-16 · New: A Year Ago Today on Home: the songs you heard on this day last year
+- **1.37.00** · 2026-12-16 · New: Shuffle keeps artists apart, puts what you heard lately further back and lets tempos follow each other
+- **1.36.00** · 2026-12-16 · New: Sound Check also evens out songs whose service gives no loudness, such as SoundCloud
+- **1.35.00** · 2026-12-16 · New: Spotify and SoundCloud can be set to only show songs: they play from YouTube Music, without asking and without the switch notice
+- **1.34.00** · 2026-12-16 · New: With Autoplay off the queue is one list: the songs before, the one playing and what comes next
+- **1.33.00** · 2026-12-16 · New: Canvas takes the artist's official video when nothing fits better, as the chooser shows it on top
+- **1.32.06** · 2026-12-16 · Fix: A song that jumps to its end right away no longer starts over and over with Repeat One
+- **1.32.05** · 2026-12-16 · Fix: For You looks like Home's other playlists, and Home's rows are in the app's language
+- **1.32.04** · 2026-12-16 · Fix: The Canvas of a song you skip makes way for the next song at once instead of staying for a few seconds
+- **1.32.03** · 2026-12-16 · Fix: Next, Previous and the card swipe play the song they go to, also after a pause, and choosing another song turns Repeat One off
+- **1.32.02** · 2026-12-16 · Fix: Search closes the keyboard after a suggestion or a search; its x and the Search tab go back to where searching starts
 - **1.32.01** · 2026-12-14 · Fix: Canvas starts over with a soft blend, without a cut or a hitch
 - **1.32.00** · 2026-12-14 · New: Devices give each other what they have saved (played songs, lyrics, Canvas, playlists, albums), so the services are asked less
 - **1.31.00** · 2026-12-14 · New: Continue on Every Device: what was heard last on another device is ready here, paused, also while nothing plays

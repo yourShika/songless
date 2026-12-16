@@ -4894,5 +4894,413 @@
   "kind": "fix",
   "commit": "",
   "text": "The app no longer freezes when a song jumps straight to its end while Repeat is on (as after continuing a song from the iPhone): such a song is loaded again, or the next one plays"
+ },
+ {
+  "app": "ios",
+  "version": "1.166.03",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "Search closes the keyboard after a suggestion or a search; its x and the Search tab go back to where searching starts"
+ },
+ {
+  "app": "ios",
+  "version": "1.166.04",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "Next, Previous and the card swipe play the song they go to, also after a pause, and choosing another song turns Repeat One off"
+ },
+ {
+  "app": "ios",
+  "version": "1.166.05",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "The Canvas of a song you skip makes way for the next song at once instead of staying for a few seconds"
+ },
+ {
+  "app": "ios",
+  "version": "1.166.06",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "For You looks like Home's other playlists, and Home's rows are in the app's language"
+ },
+ {
+  "app": "ios",
+  "version": "1.166.07",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "A song that jumps to its end right away no longer starts over and over with Repeat One"
+ },
+ {
+  "app": "ios",
+  "version": "1.167.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Canvas takes the artist's official video when nothing fits better, as the chooser shows it on top"
+ },
+ {
+  "app": "ios",
+  "version": "1.168.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "With Autoplay off the queue is one list: the songs before, the one playing and what comes next"
+ },
+ {
+  "app": "ios",
+  "version": "1.169.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Spotify and SoundCloud can be set to only show songs: they play from YouTube Music, without asking and without the switch notice"
+ },
+ {
+  "app": "ios",
+  "version": "1.170.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sound Check also evens out songs whose service gives no loudness, such as SoundCloud"
+ },
+ {
+  "app": "ios",
+  "version": "1.171.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle keeps artists apart, puts what you heard lately further back and lets tempos follow each other"
+ },
+ {
+  "app": "ios",
+  "version": "1.172.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "A Year Ago Today on Home: the songs you heard on this day last year"
+ },
+ {
+  "app": "ios",
+  "version": "1.173.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart playlists by key and energy, from Flow's measurements"
+ },
+ {
+  "app": "ios",
+  "version": "1.174.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "A song liked on several services shows once, played from the service that plays it here"
+ },
+ {
+  "app": "ios",
+  "version": "1.175.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Recap is the year's, different every time, with snippets of its songs; Home offers it in December and January"
+ },
+ {
+  "app": "ios",
+  "version": "1.176.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Lyrics on the Lock Screen: the line being sung shows on the lock screen, in the Dynamic Island and in the car"
+ },
+ {
+  "app": "ios",
+  "version": "1.177.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "A widget for the Home Screen and Lock Screen with the song that plays"
+ },
+ {
+  "app": "ios",
+  "version": "1.178.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home"
+ },
+ {
+  "app": "windows",
+  "version": "1.158.03",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "Search closes the keyboard after a suggestion or a search; its x and the Search tab go back to where searching starts"
+ },
+ {
+  "app": "windows",
+  "version": "1.158.04",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "Next, Previous and the card swipe play the song they go to, also after a pause, and choosing another song turns Repeat One off"
+ },
+ {
+  "app": "windows",
+  "version": "1.158.05",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "The Canvas of a song you skip makes way for the next song at once instead of staying for a few seconds"
+ },
+ {
+  "app": "windows",
+  "version": "1.158.06",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "For You looks like Home's other playlists, and Home's rows are in the app's language"
+ },
+ {
+  "app": "windows",
+  "version": "1.159.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Canvas takes the artist's official video when nothing fits better, as the chooser shows it on top"
+ },
+ {
+  "app": "windows",
+  "version": "1.160.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "With Autoplay off the queue is one list: the songs before, the one playing and what comes next"
+ },
+ {
+  "app": "windows",
+  "version": "1.161.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Spotify and SoundCloud can be set to only show songs: they play from YouTube Music, without asking and without the switch notice"
+ },
+ {
+  "app": "windows",
+  "version": "1.162.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sound Check also evens out songs whose service gives no loudness, such as SoundCloud"
+ },
+ {
+  "app": "windows",
+  "version": "1.163.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle keeps artists apart, puts what you heard lately further back and lets tempos follow each other"
+ },
+ {
+  "app": "windows",
+  "version": "1.164.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "A Year Ago Today on Home: the songs you heard on this day last year"
+ },
+ {
+  "app": "windows",
+  "version": "1.165.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart playlists by key and energy, from Flow's measurements"
+ },
+ {
+  "app": "windows",
+  "version": "1.166.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "A song liked on several services shows once, played from the service that plays it here"
+ },
+ {
+  "app": "windows",
+  "version": "1.167.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Recap is the year's, different every time, with snippets of its songs; Home offers it in December and January"
+ },
+ {
+  "app": "windows",
+  "version": "1.168.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Lyrics in Media Controls: the line being sung shows in Windows' media controls and the mini player"
+ },
+ {
+  "app": "windows",
+  "version": "1.169.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Always in the Notification Area: the icon stays by the clock, and its menu plays Your Mix, Liked Songs or a song heard lately"
+ },
+ {
+  "app": "windows",
+  "version": "1.170.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home"
+ },
+ {
+  "app": "android",
+  "version": "1.32.02",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "Search closes the keyboard after a suggestion or a search; its x and the Search tab go back to where searching starts"
+ },
+ {
+  "app": "android",
+  "version": "1.32.03",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "Next, Previous and the card swipe play the song they go to, also after a pause, and choosing another song turns Repeat One off"
+ },
+ {
+  "app": "android",
+  "version": "1.32.04",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "The Canvas of a song you skip makes way for the next song at once instead of staying for a few seconds"
+ },
+ {
+  "app": "android",
+  "version": "1.32.05",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "For You looks like Home's other playlists, and Home's rows are in the app's language"
+ },
+ {
+  "app": "android",
+  "version": "1.32.06",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "A song that jumps to its end right away no longer starts over and over with Repeat One"
+ },
+ {
+  "app": "android",
+  "version": "1.33.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Canvas takes the artist's official video when nothing fits better, as the chooser shows it on top"
+ },
+ {
+  "app": "android",
+  "version": "1.34.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "With Autoplay off the queue is one list: the songs before, the one playing and what comes next"
+ },
+ {
+  "app": "android",
+  "version": "1.35.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Spotify and SoundCloud can be set to only show songs: they play from YouTube Music, without asking and without the switch notice"
+ },
+ {
+  "app": "android",
+  "version": "1.36.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sound Check also evens out songs whose service gives no loudness, such as SoundCloud"
+ },
+ {
+  "app": "android",
+  "version": "1.37.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle keeps artists apart, puts what you heard lately further back and lets tempos follow each other"
+ },
+ {
+  "app": "android",
+  "version": "1.38.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "A Year Ago Today on Home: the songs you heard on this day last year"
+ },
+ {
+  "app": "android",
+  "version": "1.39.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Smart playlists by key and energy, from Flow's measurements"
+ },
+ {
+  "app": "android",
+  "version": "1.40.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "A song liked on several services shows once, played from the service that plays it here"
+ },
+ {
+  "app": "android",
+  "version": "1.41.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Recap is the year's, different every time, with snippets of its songs; Home offers it in December and January"
+ },
+ {
+  "app": "android",
+  "version": "1.42.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "The line being sung shows in the notification, on the lock screen and in Android Auto"
+ },
+ {
+  "app": "android",
+  "version": "1.43.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Android Auto: Recently Played, Liked Songs, Your Mix and your playlists in the car, and songs asked for by voice"
+ },
+ {
+  "app": "android",
+  "version": "1.44.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "A Home screen widget with the song that plays, Previous, Play and Pause and Next; with nothing playing it starts Your Mix"
+ },
+ {
+  "app": "android",
+  "version": "1.45.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home"
  }
 ]
