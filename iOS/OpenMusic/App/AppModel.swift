@@ -430,6 +430,7 @@ final class AppModel {
             return lyrics.liveLine(at: time)
         }
         Task { [weak self] in await self?.followLiveLyrics() }
+        Task { [weak self] in await self?.followWidget() }
         player.onTrackPlayed = { [weak self] played in
             log.record(played)
             self?.shareMeasurements(of: played.track)

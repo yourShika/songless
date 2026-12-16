@@ -37,6 +37,7 @@ targets:
         product: SoundCloudKit
       - package: OpenMusic
         product: SonglessHubKit
+      - target: SonglessWidget
     info:
       path: OpenMusic/Info.plist
       properties:
@@ -99,6 +100,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.openmusic.OpenMusicMobile
         PRODUCT_NAME: OpenMusic
+        # The App Group shared with the Home Screen widget (OpenMusic/WidgetShared/WidgetShelf.swift).
+        CODE_SIGN_ENTITLEMENTS: OpenMusic/Songless.entitlements
         # The .lproj/*.strings are UTF-8 without a BOM. Linux builds (xtool) neither guess it nor know "UTF-8", only "utf-8".
         STRINGS_FILE_INPUT_ENCODING: utf-8
         TARGETED_DEVICE_FAMILY: "1"
@@ -109,6 +112,34 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         DEVELOPMENT_TEAM: ""
         ENABLE_PREVIEWS: YES
+  # The Home Screen and Lock Screen widget (Widget/): the song now, Previous, Play/Pause, Next; Your Mix and Continue
+  # Listening with nothing loaded. Its own App ID (…OpenMusicMobile.Widget) and the App Group it shares with the app.
+  SonglessWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: OpenMusic/WidgetShared/WidgetShelf.swift
+    info:
+      path: Widget/Info.plist
+      properties:
+        # Quoted: scripts/server-ios.py looks for the app's own unquoted line.
+        CFBundleDisplayName: "Songless"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.openmusic.OpenMusicMobile.Widget
+        SKIP_INSTALL: YES
+        CODE_SIGN_ENTITLEMENTS: Widget/SonglessWidget.entitlements
+        # Quoted, like the name above: scripts/server-ios.py finds the app's line by its exact text.
+        STRINGS_FILE_INPUT_ENCODING: "utf-8"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
   # Touch-driven screenshots for the design council (scripts/ios-council-shots.sh): a long press, typing, a drag.
   # Debug only and never shipped; it drives the app through the same -OpenMusicScreen states as the snapshots.
   ScreenshotUITests:
