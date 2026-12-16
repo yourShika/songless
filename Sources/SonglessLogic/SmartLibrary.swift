@@ -89,7 +89,7 @@ public enum SmartLibrary {
     /// Whether the rules ask for what only this device knows: its downloads, the day it first saw a song, and the tempos it
     /// measured.
     public static func asksForOwnFacts(_ rules: SmartRules) -> Bool {
-        [SmartRules.Order.newest, .tempo].map(\.rawValue).contains(rules.order) || asks(rules, for: [.downloaded, .added, .tempo])
+        [SmartRules.Order.newest, .tempo].map(\.rawValue).contains(rules.order) || asks(rules, for: [.downloaded, .added, .tempo, .key, .energy])
     }
 
     /// Whether what is downloaded decides about the songs: such a playlist can't be kept downloaded, it would change with
@@ -152,7 +152,8 @@ public enum SmartLibrary {
     ///   - lists: the songs of the listener's own playlists (not of smart ones: they would feed themselves).
     ///   - downloads: with when they were saved, unix seconds.
     public static func songs(plays: some Sequence<PlayRecord>, liked: some Sequence<Track>, lists: some Sequence<Track>,
-                             downloads: some Sequence<(track: Track, date: Int64)>, dates: SongDates, bpm: (String) -> Double?) -> [SmartSong] {
+                             downloads: some Sequence<(track: Track, date: Int64)>, dates: SongDates, bpm: (String) -> Double?,
+                             traits: (String) -> (key: Int?, energy: Double?) = { _ in (nil, nil) }) -> [SmartSong] {
         var songs: [SmartSong] = []
         var places: [String: Int] = [:]
         // The song as a list has it, before the one from a play (a play keeps less).
@@ -160,7 +161,8 @@ public enum SmartLibrary {
             let id = track.id
             if let place = places[id] { return place }
             places[id] = songs.count
-            songs.append(SmartSong(track, added: dates.date(id), bpm: bpm(id)))
+            let measured = traits(id)
+            songs.append(SmartSong(track, added: dates.date(id), bpm: bpm(id), key: measured.key, energy: measured.energy))
             return songs.count - 1
         }
         for track in liked { songs[place(track)].isLiked = true }

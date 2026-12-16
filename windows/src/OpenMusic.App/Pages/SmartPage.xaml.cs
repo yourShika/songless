@@ -49,7 +49,7 @@ public sealed partial class SmartPage : Page
     private static readonly SmartKind[] Kinds =
     [
         SmartKind.Played, SmartKind.Unheard, SmartKind.YearAgo, SmartKind.Liked, SmartKind.Added, SmartKind.Artist, SmartKind.Title,
-        SmartKind.Service, SmartKind.Length, SmartKind.Tempo, SmartKind.Downloaded,
+        SmartKind.Service, SmartKind.Length, SmartKind.Tempo, SmartKind.Key, SmartKind.Energy, SmartKind.Downloaded,
     ];
     private static readonly SmartOrder[] Orders = Enum.GetValues<SmartOrder>();
 
@@ -175,9 +175,9 @@ public sealed partial class SmartPage : Page
     private static SmartRule Fresh(SmartKind kind) => SmartRule.Of(kind) with
     {
         Days = kind switch { SmartKind.Played or SmartKind.Unheard or SmartKind.Added => 30, SmartKind.YearAgo => 3, _ => null },
-        Text = kind == SmartKind.Service ? App.Services.Provider.Id.RawValue() : null,
-        From = kind switch { SmartKind.Tempo => 100, SmartKind.Length => 120, _ => null },
-        To = kind switch { SmartKind.Tempo => 130, SmartKind.Length => 300, _ => null },
+        Text = kind switch { SmartKind.Service => App.Services.Provider.Id.RawValue(), SmartKind.Key => "8A", _ => null },
+        From = kind switch { SmartKind.Tempo => 100, SmartKind.Length => 120, SmartKind.Energy => 60, _ => null },
+        To = kind switch { SmartKind.Tempo => 130, SmartKind.Length => 300, SmartKind.Energy => 100, _ => null },
     };
 
     private void Draw()
@@ -203,8 +203,10 @@ public sealed partial class SmartPage : Page
     private void DrawNote()
     {
         var notes = new List<string>();
-        if (_rules.Rules.Any(r => r.Known == SmartKind.Tempo) || _rules.KnownOrder == SmartOrder.Tempo)
+        if (_rules.Rules.Any(r => r.Known is SmartKind.Tempo or SmartKind.Key or SmartKind.Energy) || _rules.KnownOrder == SmartOrder.Tempo)
             notes.Add(T("Songless knows a song's tempo once Flow measured it, when it played or was downloaded. Nothing is loaded to measure it."));
+        if (_rules.Rules.Any(r => r.Known == SmartKind.Energy))
+            notes.Add(T("Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving."));
         if (_rules.Rules.Any(r => r.Known == SmartKind.Added) || _rules.KnownOrder == SmartOrder.Newest)
             notes.Add(T("The services don't say when you added a song. It counts from the day Songless first saw it."));
         _note.Text = string.Join(" ", notes);
@@ -266,6 +268,20 @@ public sealed partial class SmartPage : Page
             case SmartKind.Tempo:
                 parts.Children.Add(Between(T("From (BPM)"), rule.From, 5, (r, v) => r with { From = v }));
                 parts.Children.Add(Between(T("To (BPM)"), rule.To, 5, (r, v) => r with { To = v }));
+                break;
+            case SmartKind.Key:
+                parts.Children.Add(Choice(T("Condition"), T("Is"), T("Is Not")));
+                parts.Children.Add(KeyBox(at, rule));
+                if (rule.Not != true)
+                {
+                    var near = new CheckBox { Content = T("Also Keys That Go With It"), IsChecked = rule.Count == 1, VerticalAlignment = VerticalAlignment.Bottom };
+                    near.Click += (_, _) => Change(at, r => r with { Count = near.IsChecked == true ? 1 : null });
+                    parts.Children.Add(near);
+                }
+                break;
+            case SmartKind.Energy:
+                parts.Children.Add(Between(T("From (0–100)"), rule.From, 5, (r, v) => r with { From = v }));
+                parts.Children.Add(Between(T("To (0–100)"), rule.To, 5, (r, v) => r with { To = v }));
                 break;
         }
         var remove = new Button
@@ -348,6 +364,18 @@ public sealed partial class SmartPage : Page
             var typed = box.Text.Trim();
             box.ItemsSource = typed.Length == 0 ? null
                 : _artists.Where(a => CultureInfo.CurrentUICulture.CompareInfo.IndexOf(a, typed, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0).Take(8).ToList();
+        };
+        return box;
+    }
+
+    private ComboBox KeyBox(int at, SmartRule rule)
+    {
+        var box = new ComboBox { Header = T("Key"), MinWidth = 160 };
+        for (var key = 0; key < 24; key++) box.Items.Add(SmartText.KeyName(key));
+        box.SelectedIndex = SongTraits.KeyOfCamelot(rule.Text) ?? 7;
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedIndex >= 0) Change(at, r => r with { Text = SongTraits.Camelot(box.SelectedIndex) });
         };
         return box;
     }

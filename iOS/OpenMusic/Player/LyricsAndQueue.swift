@@ -425,14 +425,17 @@ struct QueuePane: View {
         let player = model.player
         let upNext = Array(player.upNext)
         let played = Array(player.queue.prefix(player.currentIndex ?? 0).suffix(50))
+        // Without Autoplay the queue is the list being played: one list with the current song in it, a few played ones
+        // above it and the rest below, instead of Played Before and Playing Next apart.
+        let oneList = !model.playback.settings.autoplay && player.currentEntry != nil
         VStack(spacing: 10) {
             QueueToggles()
-            if !played.isEmpty {
+            if !played.isEmpty, !oneList {
                 PlayedBefore(entries: played, expanded: $showsPlayed)
             }
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Playing Next").font(.headline).foregroundStyle(.white)
+                    (oneList ? Text("Queue") : Text("Playing Next")).font(.headline).foregroundStyle(.white)
                     if let context = player.currentContext {
                         (player.currentEntry?.isDiscovery == true ? Text("Discovered for you")
                             : context.kind == .autoplay ? Text("Autoplay: similar music") : Text("From \(context.sourceName)"))
@@ -483,7 +486,9 @@ struct QueuePane: View {
             }
             // The menus' symbols end at the edge, their touch area a little past it.
             .padding(.trailing, -12)
-            if upNext.isEmpty {
+            if oneList, let current = player.currentEntry {
+                ReorderableQueue(entries: upNext, before: played, current: current)
+            } else if upNext.isEmpty {
                 Text(model.playback.settings.autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next.")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.6))
@@ -562,7 +567,12 @@ private struct PlayedBefore: View {
 
 private struct ReorderableQueue: View {
     let entries: [QueueEntry]
+    /// One list (`QueuePane`): the songs played before the current one, of which the last few show, and the current one.
+    var before: [QueueEntry] = []
+    var current: QueueEntry?
     @Environment(AppModel.self) private var model
+    /// How many played songs show above the current one; "Show Earlier" adds more, another song resets it.
+    @State private var earlier = ReorderableQueue.earlierShown
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The row being dragged, where it is in `entries` now and how far the finger moved. Kept by identity: when the
     /// queue changes mid-drag (playback advances, autoplay adds songs) `from` follows the song, and the drag ends
@@ -574,10 +584,39 @@ private struct ReorderableQueue: View {
     /// uses the same height.
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 58
 
+    static let earlierShown = 3
+
     var body: some View {
         let player = model.player
+        ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 0) {
+                if let current {
+                    let shown = before.suffix(earlier)
+                    if shown.count < before.count {
+                        Button {
+                            withAnimation(.snappy) { earlier += 10 }
+                        } label: {
+                            Label("Show Earlier", systemImage: "chevron.up")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white.opacity(0.7))
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    ForEach(Array(shown), id: \.uid) { entry in
+                        PlayedRow(entry: entry)
+                            .frame(height: rowHeight)
+                            .contentShape(.rect)
+                            .onTapGesture { player.jump(to: entry.uid) }
+                            .contextMenu { Button("Play Now", systemImage: "play") { player.jump(to: entry.uid) } }
+                            .accessibilityAction(named: "Play Now") { player.jump(to: entry.uid) }
+                    }
+                    PlayedRow(entry: current, isCurrent: true)
+                        .frame(height: rowHeight)
+                        .id(current.uid)
+                }
                 ForEach(Array(entries.enumerated()), id: \.element.uid) { offset, entry in
                     let lifted = drag?.uid == entry.uid
                     let uid = entry.uid
@@ -622,6 +661,13 @@ private struct ReorderableQueue: View {
         .scrollIndicators(.hidden)
         .scrollDisabled(drag != nil)
         .contentMargins(.top, 4, for: .scrollContent)
+        // The current song near the top, the last played ones above it in view.
+        .onAppear { if let current { proxy.scrollTo(current.uid, anchor: UnitPoint(x: 0.5, y: 0.3)) } }
+        .onChange(of: current?.uid) { _, uid in
+            earlier = Self.earlierShown
+            guard let uid else { return }
+            withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(uid, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+        }
         // Rows fade out at both edges instead of stopping hard at the header or the scrubber.
         .mask {
             VStack(spacing: 0) {
@@ -638,6 +684,7 @@ private struct ReorderableQueue: View {
             } else {
                 drag = nil
             }
+        }
         }
     }
 
@@ -742,6 +789,39 @@ private struct QueueToggles: View {
         .accessibilityLabel(title)
         .accessibilityValue(isOn ? "On" : "Off")
         .sensoryFeedback(.selection, trigger: isOn)
+    }
+}
+
+/// A song of the one-list queue that played already (dimmed; tap to go back to it), or the current one (marked).
+private struct PlayedRow: View {
+    let entry: QueueEntry
+    var isCurrent = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ArtworkView(artwork: entry.track.artwork, points: 44)
+                .frame(width: 44, height: 44)
+                .clipShape(.rect(cornerRadius: 6))
+                .opacity(isCurrent ? 1 : 0.6)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.track.displayTitle).foregroundStyle(.white.opacity(isCurrent ? 1 : 0.6)).fontWeight(isCurrent ? .semibold : .regular).lineLimit(1)
+                Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(isCurrent ? 0.7 : 0.4)).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if isCurrent {
+                Image(systemName: "speaker.wave.2.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Now Playing")
+            }
+        }
+        .padding(.horizontal, 10)
+        .background {
+            if isCurrent { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.1)) }
+        }
+        .padding(.horizontal, -10)
+        .accessibilityElement(children: .combine)
     }
 }
 

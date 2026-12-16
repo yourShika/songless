@@ -31,6 +31,11 @@ public enum SmartKind
     Added,
     Downloaded,
     Title,
+    /// <summary>The key on the Camelot wheel, <see cref="SmartRule.Text"/> as "8A" (<see cref="SmartRule.Count"/> 1: and the
+    /// keys that go with it). Only songs that were measured (<see cref="SongTraits"/>).</summary>
+    Key,
+    /// <summary>Energy 0…100 (<see cref="SongTraits.Energy"/>), from … to. Only songs that were measured.</summary>
+    Energy,
 }
 
 public enum SmartOrder
@@ -66,7 +71,8 @@ public sealed record SmartRule
     {
         SmartKind.Unheard or SmartKind.Added or SmartKind.YearAgo => Days > 0,
         SmartKind.Artist or SmartKind.Service or SmartKind.Title => !string.IsNullOrWhiteSpace(Text),
-        SmartKind.Length or SmartKind.Tempo => From is not null || To is not null,
+        SmartKind.Length or SmartKind.Tempo or SmartKind.Energy => From is not null || To is not null,
+        SmartKind.Key => SongTraits.KeyOfCamelot(Text) is not null,
         SmartKind.Played or SmartKind.Liked or SmartKind.Downloaded => true,
         _ => false,
     };
@@ -242,7 +248,9 @@ internal sealed class YesNo : JsonConverter<bool?>
 /// <param name="Plays">When it played, Unix seconds, oldest first.</param>
 /// <param name="Added">When it was new to Songless (Unix seconds), when that is known.</param>
 /// <param name="Bpm">Its tempo, once measured.</param>
-public sealed record SmartSong(Track Track, IReadOnlyList<long> Plays, bool IsLiked = false, bool IsDownloaded = false, long? Added = null, double? Bpm = null);
+/// <param name="Key">Its key and energy, once measured (<see cref="SongTraits"/>).</param>
+public sealed record SmartSong(Track Track, IReadOnlyList<long> Plays, bool IsLiked = false, bool IsDownloaded = false, long? Added = null, double? Bpm = null,
+    int? Key = null, double? Energy = null);
 
 /// <summary>Every song the rules choose from. Built once (it compares all songs), then asked as often as the rules
 /// change. Immutable: any thread.</summary>
@@ -277,6 +285,8 @@ public sealed class SmartPool
             IsDownloaded = same.Any(s => s.IsDownloaded),
             Added = same.Min(s => s.Added),
             Bpm = same.Select(s => s.Bpm).FirstOrDefault(b => b is not null),
+            Key = same.Select(s => s.Key).FirstOrDefault(k => k is not null),
+            Energy = same.Select(s => s.Energy).FirstOrDefault(e => e is not null),
         };
         return new Entry(facts, [.. same.DistinctBy(s => s.Track.Id).Select(s => new Copy(s.Track, s.Track.Id,
             (s.IsDownloaded ? 2_000_000 : 0) + (s.IsLiked ? 1_000_000 : 0) + Math.Min(999_999, s.Plays.Count),
@@ -407,6 +417,11 @@ public static class SmartPlaylist
                 case SmartKind.Title: yes = copy.Title.Contains(_text, StringComparison.Ordinal); break;
                 case SmartKind.Length: return copy.Track.Duration is > 0 and var length && IsInside(length);
                 case SmartKind.Tempo: return facts.Bpm is { } bpm && IsInside(bpm);
+                case SmartKind.Energy: return facts.Energy is { } energy && IsInside(energy);
+                case SmartKind.Key:
+                    if (facts.Key is not { } key || SongTraits.KeyOfCamelot(rule.Text) is not { } wanted) return false;
+                    yes = rule.Count == 1 ? SongTraits.Fits(wanted, key) : wanted == key;
+                    break;
                 default:
                     if (facts.Added is not { } added || _since is not { } since) return false;
                     yes = added >= since;

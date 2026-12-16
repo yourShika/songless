@@ -174,7 +174,8 @@ public sealed partial class HomeSuggestions : StackPanel
         _forYou.Children.Clear();
         var values = S.Settings.Values;
         var finds = values.Finds ? S.Suggestions.Found : [];
-        if (!values.DailyMix && finds.Count == 0) return;
+        var yearAgo = Pages.YearAgoPage.Day();
+        if (!values.DailyMix && finds.Count == 0 && yearAgo is null) return;
         _forYou.Children.Add(Header(T("For You"), first: _places.Children.Count == 0));
         // A row of covers like Home's other playlists; what the mix holds is on its page.
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
@@ -188,6 +189,9 @@ public sealed partial class HomeSuggestions : StackPanel
             row.Children.Add(Card(finds, T("Finds"), Format.SongCount(finds.Count),
                 finds.Count == 1 ? T("1 song you heard to the end. Keep it?") : F("{0} songs you heard to the end. Keep them?", finds.Count),
                 () => S.Player.Play(finds, context: new PlaybackContext(PlaybackContextKind.Other, T("Finds"), "finds")), () => ShellPage.Current.Navigate("finds"), "HomeFinds"));
+        if (yearAgo is not null)
+            row.Children.Add(Card(yearAgo.Songs, T("A Year Ago Today"), Pages.YearAgoPage.Line(yearAgo), Format.SongCount(yearAgo.Songs.Count),
+                () => Pages.YearAgoPage.Play(yearAgo, 0), () => ShellPage.Current.Navigate("yearago"), "HomeYearAgo"));
         _forYou.Children.Add(new ScrollViewer
         {
             Content = row, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,

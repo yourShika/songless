@@ -27,7 +27,7 @@ struct SmartEditor: View {
     @State private var isSaving = false
     @State private var isReady = false
 
-    static let kinds: [SmartRules.Kind] = [.played, .unheard, .yearAgo, .liked, .added, .artist, .title, .service, .length, .tempo, .downloaded]
+    static let kinds: [SmartRules.Kind] = [.played, .unheard, .yearAgo, .liked, .added, .artist, .title, .service, .length, .tempo, .key, .energy, .downloaded]
 
     private var rules: SmartRules {
         var rules = base
@@ -132,8 +132,12 @@ struct SmartEditor: View {
 
     private var notes: [String] {
         var notes: [String] = []
-        if rows.contains(where: { $0.rule.kind == SmartRules.Kind.tempo.rawValue }) || base.order == SmartRules.Order.tempo.rawValue {
+        let measured: Set<String> = [SmartRules.Kind.tempo.rawValue, SmartRules.Kind.key.rawValue, SmartRules.Kind.energy.rawValue]
+        if rows.contains(where: { measured.contains($0.rule.kind) }) || base.order == SmartRules.Order.tempo.rawValue {
             notes.append(String(localized: "Songless knows a song's tempo once Flow measured it, when it played or was downloaded. Nothing is loaded to measure it.", bundle: .app))
+        }
+        if rows.contains(where: { $0.rule.kind == SmartRules.Kind.energy.rawValue }) {
+            notes.append(String(localized: "Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.", bundle: .app))
         }
         if rows.contains(where: { $0.rule.kind == SmartRules.Kind.added.rawValue }) || base.order == SmartRules.Order.newest.rawValue {
             notes.append(String(localized: "The services don't say when you added a song. It counts from the day Songless first saw it.", bundle: .app))
@@ -258,6 +262,8 @@ private struct RuleFields: View {
         case .yearAgo: .init(kind, days: 3)
         case .service: .init(kind, text: ProviderID.youtubeMusic.rawValue)
         case .tempo: .init(kind, from: 100, to: 130)
+        case .key: .init(kind, text: "8A")
+        case .energy: .init(kind, from: 60, to: 100)
         case .length: .init(kind, from: 120, to: 300)
         case .liked, .downloaded, .artist, .title: .init(kind)
         }
@@ -308,6 +314,17 @@ private struct RuleFields: View {
         case .tempo:
             NumberField(label: "From (BPM)", empty: "Any", value: $rule.from)
             NumberField(label: "To (BPM)", empty: "Any", value: $rule.to)
+        case .key:
+            choice("Condition", yes: "Is", no: "Is Not")
+            Picker("Key", selection: Binding(get: { SongTraits.key(camelot: rule.text ?? "") ?? 7 }, set: { rule.text = SongTraits.camelot($0) })) {
+                ForEach(0..<24, id: \.self) { Text(verbatim: SmartText.keyName($0)).tag($0) }
+            }
+            if rule.not != true {
+                Toggle("Also Keys That Go With It", isOn: Binding(get: { rule.count == 1 }, set: { rule.count = $0 ? 1 : nil }))
+            }
+        case .energy:
+            NumberField(label: "From (0–100)", empty: "Any", value: $rule.from)
+            NumberField(label: "To (0–100)", empty: "Any", value: $rule.to)
         }
     }
 

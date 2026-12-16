@@ -92,7 +92,7 @@ public static class SmartLibrary
     /// <summary>Whether the rules ask for what only this device knows: its downloads, the day it first saw a song, and the
     /// tempos it measured.</summary>
     public static bool AsksForOwnFacts(SmartRules rules) => rules.KnownOrder is SmartOrder.Newest or SmartOrder.Tempo
-        || rules.Rules.Any(r => r.Known is SmartKind.Downloaded or SmartKind.Added or SmartKind.Tempo);
+        || rules.Rules.Any(r => r.Known is SmartKind.Downloaded or SmartKind.Added or SmartKind.Tempo or SmartKind.Key or SmartKind.Energy);
 
     /// <summary>This device filled the playlist last.</summary>
     public static bool IsKeeper(SmartRules rules, long? mine) => mine is not null && rules.Filled == mine;
@@ -159,7 +159,7 @@ public static class SmartLibrary
     /// <param name="lists">The songs of the listener's own playlists (not of smart ones: they would feed themselves).</param>
     /// <param name="downloads">With when they were saved, Unix seconds.</param>
     public static List<SmartSong> Songs(IEnumerable<PlayLog.Play> plays, IEnumerable<Track> liked, IEnumerable<Track> lists, IEnumerable<(Track Track, long Date)> downloads,
-        SongDates dates, Func<string, double?> bpm)
+        SongDates dates, Func<string, double?> bpm, Func<string, (int? Key, double? Energy)>? traits = null)
     {
         var songs = new List<Facts>();
         var places = new Dictionary<string, Facts>(StringComparer.Ordinal);
@@ -184,7 +184,8 @@ public static class SmartLibrary
                         s.Plays.Sort();
                         break;
                     }
-                return new SmartSong(s.Track, s.Plays, s.Liked, s.Downloaded, s.Added, bpm(s.Track.Id));
+                var (key, energy) = traits?.Invoke(s.Track.Id) ?? (null, null);
+                return new SmartSong(s.Track, s.Plays, s.Liked, s.Downloaded, s.Added, bpm(s.Track.Id), key, energy);
             }),
         ];
 

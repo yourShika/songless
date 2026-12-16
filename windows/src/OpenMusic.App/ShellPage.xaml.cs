@@ -856,6 +856,7 @@ public sealed partial class ShellPage : Page
             "sync" => (typeof(SyncPage), null),
             "yourmix" => (typeof(YourMixPage), null),
             "finds" => (typeof(FindsPage), null),
+            "yearago" => (typeof(YearAgoPage), null),
             "radar" => (typeof(RadarPage), null),
             "settings" => (typeof(SettingsPage), parameter),
             "downloads" => (typeof(DownloadsPage), null),

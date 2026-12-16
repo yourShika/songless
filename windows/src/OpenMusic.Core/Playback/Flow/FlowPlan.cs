@@ -104,6 +104,9 @@ public sealed record FlowInfo
     /// <summary>Seconds of silence before the first sound.</summary>
     [JsonPropertyName("lead")] public double Lead { get; init; }
     [JsonPropertyName("length")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Length { get; init; }
+    /// <summary>How loud the measured pieces are, dB above −14 LUFS as the services say it (<see cref="LoudnessMeter"/>):
+    /// Sound Check for songs whose service doesn't say (SoundCloud). Null: measured before it was (2026-12-16).</summary>
+    [JsonPropertyName("loudness")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Loudness { get; init; }
     /// <summary>When someone sings, as far as the song's lyrics say so (the player adds it). Null: not known.</summary>
     [JsonIgnore] public IReadOnlyList<SungLine>? Sung { get; init; }
 

@@ -21,6 +21,11 @@ public struct SmartRules: Codable, Hashable, Sendable {
         /// New to Songless in the last `days` days (`not`: longer ago).
         case added
         case downloaded, title
+        /// The key on the Camelot wheel, `text` as "8A" (`count` 1: and the keys that go with it). Only songs that were
+        /// measured (`SongTraits`).
+        case key
+        /// Energy 0...100 (`SongTraits.energy`), `from` to `to`. Only songs that were measured.
+        case energy
     }
 
     public enum Order: String, CaseIterable, Sendable {
@@ -69,7 +74,8 @@ public struct SmartRules: Codable, Hashable, Sendable {
             switch Kind(rawValue: kind) {
             case .unheard?, .added?, .yearAgo?: (days ?? 0) > 0
             case .artist?, .service?, .title?: !(text ?? "").trimmingCharacters(in: .whitespaces).isEmpty
-            case .length?, .tempo?: from != nil || to != nil
+            case .length?, .tempo?, .energy?: from != nil || to != nil
+            case .key?: SongTraits.key(camelot: text ?? "") != nil
             case .played?, .liked?, .downloaded?: true
             case nil: false
             }
@@ -158,8 +164,14 @@ public struct SmartSong: Sendable {
     public var added: Int64?
     /// Its tempo, once measured.
     public var bpm: Double?
+    /// Its key and energy, once measured (`SongTraits`).
+    public var key: Int?
+    public var energy: Double?
 
-    public init(_ track: Track, plays: [Int64] = [], isLiked: Bool = false, isDownloaded: Bool = false, added: Int64? = nil, bpm: Double? = nil) {
+    public init(_ track: Track, plays: [Int64] = [], isLiked: Bool = false, isDownloaded: Bool = false, added: Int64? = nil, bpm: Double? = nil,
+                key: Int? = nil, energy: Double? = nil) {
+        self.key = key
+        self.energy = energy
         self.track = track
         self.plays = plays
         self.isLiked = isLiked
@@ -206,6 +218,8 @@ public struct SmartPool: Sendable {
                 facts.isDownloaded = facts.isDownloaded || song.isDownloaded
                 facts.added = [facts.added, song.added].compactMap { $0 }.min()
                 facts.bpm = facts.bpm ?? song.bpm
+                facts.key = facts.key ?? song.key
+                facts.energy = facts.energy ?? song.energy
             }
             if same.count > 1 { facts.plays.sort() }
             var seen = Set<String>()
@@ -374,6 +388,12 @@ public enum SmartPlaylist {
             case .tempo:
                 guard let bpm = facts.bpm else { return false }
                 return isInside(bpm)
+            case .energy:
+                guard let energy = facts.energy else { return false }
+                return isInside(energy)
+            case .key:
+                guard let key = facts.key, let wanted = SongTraits.key(camelot: text) else { return false }
+                yes = rule.count == 1 ? SongTraits.fits(wanted, key) : wanted == key
             case .added:
                 guard let added = facts.added, let since else { return false }
                 yes = added >= since

@@ -35,6 +35,23 @@ public sealed partial class PlayerViewModel : ObservableObject
     public ObservableCollection<LyricRow> LyricLines { get; } = [];
     public ObservableCollection<QueueRow> UpNext { get; } = [];
     public ObservableCollection<QueueRow> History { get; } = [];
+    /// <summary>One list (Autoplay off): the last songs of this queue before the current one, shown above it.</summary>
+    public ObservableCollection<QueueRow> Before { get; } = [];
+    /// <summary>Without Autoplay the queue is the list being played: one list with the current song in it, a few played
+    /// ones above it and the rest below.</summary>
+    [ObservableProperty] public partial bool OneList { get; set; }
+    /// <summary>Earlier songs of this queue that "Show Earlier" would add.</summary>
+    [ObservableProperty] public partial bool HasEarlier { get; set; }
+    private const int EarlierShown = 3;
+    private int _earlier = EarlierShown;
+    private Guid? _earlierFor;
+
+    /// <summary>Ten more of the songs played before the current one.</summary>
+    public void ShowEarlier()
+    {
+        _earlier += 10;
+        SyncQueue();
+    }
 
     /// <summary>Raised when the highlighted lyric line changes (views scroll it into place).</summary>
     public event Action<int>? LyricIndexChanged;
@@ -267,6 +284,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             case nameof(PlayerController.Queue):
             case nameof(PlayerController.CurrentIndex):
             case nameof(PlayerController.ListeningHistory):
+            case nameof(PlayerController.Autoplay):
                 ScheduleQueueSync();
                 break;
             case nameof(PlayerController.ShuffleMode):
@@ -374,12 +392,18 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         Sync(UpNext, [.. _player.UpNext], (a, b) => a == b);
         Sync(History, [.. _player.ListeningHistory.Take(30).Select(p => new QueueEntry(p.Track, context: p.Context))], (a, b) => a.Track == b.Track && a.Context == b.Context);
+        OneList = !_player.Autoplay && _player.CurrentEntry is not null;
+        if (_earlierFor != _player.CurrentEntry?.Uid) (_earlierFor, _earlier) = (_player.CurrentEntry?.Uid, EarlierShown);
+        var before = OneList ? _player.PreviousEntries : [];
+        Sync(Before, [.. before.Skip(Math.Max(0, before.Count - _earlier))], (a, b) => a == b);
+        HasEarlier = before.Count > _earlier;
         SourceLabel = Source();
         IsDiscovery = _player.CurrentEntry is { IsDiscovery: true };
         var next = _player.UpNext.FirstOrDefault(e => !e.IsDiscovery);
+        var heading = Strings.T(OneList ? "Queue" : "Playing Next");
         UpNextHeader = next?.IsAutoplay == true ? Strings.T("Autoplay")
-            : _player.CurrentContext is { Kind: not PlaybackContextKind.Autoplay } context ? $"{Strings.T("Playing Next")} · {ContextTitle(context)}"
-            : Strings.T("Playing Next");
+            : _player.CurrentContext is { Kind: not PlaybackContextKind.Autoplay } context ? $"{heading} · {ContextTitle(context)}"
+            : heading;
     }
 
     /// <summary>A party's wishes came, went or got another name: the rows that show one, and where the song comes from.</summary>

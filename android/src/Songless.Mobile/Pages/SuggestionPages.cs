@@ -85,6 +85,51 @@ public sealed class YourMixPage : CoverPage
     }
 }
 
+/// <summary>A Year Ago Today: what was played on this day a year ago (or the days around it), most played first (iOS
+/// YearAgoPage).</summary>
+public sealed class YearAgoPage : Page
+{
+    protected override string Title => L.T("A Year Ago Today");
+    protected override double TitleAfter => 30;
+
+    internal static YearAgo.Result? Day() => YearAgo.Songs(Model.PlayLog.Plays, DateTimeOffset.Now);
+
+    /// <summary>"16 December 2025" or "Around 16 December 2025".</summary>
+    internal static string Line(YearAgo.Result day)
+    {
+        var date = day.Day.ToString("D", System.Globalization.CultureInfo.CurrentCulture);
+        return day.Around ? L.F("Around %@", date) : date;
+    }
+
+    internal static void Play(YearAgo.Result? day, int index)
+    {
+        if (day is { Songs.Count: > 0 } && index < day.Songs.Count)
+            Model.Player.Play(day.Songs, startAt: index, context: new PlaybackContext(PlaybackContextKind.Other, L.T("A Year Ago Today"), "yearAgo"));
+    }
+
+    protected override IEnumerable<Control> Actions()
+    {
+        if (Day() is { } day) yield return Glassy.Item("play.fill", _ => Play(day, 0), L.T("Play"));
+    }
+
+    protected override void Build()
+    {
+        SetBackdrop(new SongGlow(() => Model.Player.Current?.Artwork, brand: true, fade: 0.75));
+        if (Day() is not { } day) return;
+        Body.Children.Add(Ui.Column(8, Ui.Text(Title, Style.LargeTitle, weight: FontWeight.Bold), Ui.Text(Line(day), Style.Subheadline, Look.Secondary)).Pad(Ui.Gutter, 0, Ui.Gutter, 12));
+        Body.Children.Add(new Lazy(day.Songs.Count, i => Row(day, i)) { Extent = 62 });
+    }
+
+    private static Control Row(YearAgo.Result day, int index)
+    {
+        var song = day.Songs[index];
+        var row = Ui.Row(12, new ArtworkView(song.Artwork) { CornerRadius = 6, Width = 46, Height = 46 },
+            Ui.Column(3, Ui.Text(song.DisplayTitle), Ui.Row(5, Parts.ServiceTag(song.Provider), Ui.Text(song.ArtistLine, Style.Subheadline, Look.Secondary))).At(HorizontalAlignment.Stretch).Grow());
+        row.Margin = new Thickness(Ui.Gutter, 0, 8, 0);
+        return new RowPress { Child = row, OnTap = () => Play(day, index), OnHold = from => Menus.Show(from, MediaItem.Of(song)), Height = 62 }.Named(song.DisplayTitle);
+    }
+}
+
 /// <summary>Finds: the songs Songless suggested and the listener heard to the end. Keep puts one among the liked songs or in a
 /// playlist, the cross takes it off the list, with Undo.</summary>
 public sealed class FindsPage : Page

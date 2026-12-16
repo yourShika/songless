@@ -105,7 +105,8 @@ public sealed class SmartPlaylists
             if (changed) dates.Forget(likedSongs.Concat(mixes.SelectMany(m => m.Tracks)).Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
             var copies = SongBeats.Copies(plays, downloads);
             double? Bpm(string id) => SmartLibrary.Tempo(SongBeats.Of(id, analyzer, copies));
-            var all = SmartLibrary.Songs(plays, likedSongs, mixes.SelectMany(m => m.Tracks), downloads.Select(d => (d.Track, d.Date.ToUnixTimeSeconds())), dates, Bpm);
+            (int?, double?) Traits(string id) => SongBeats.Of(id, analyzer, copies) is { } info ? (SongTraits.Key(info), SongTraits.Energy(info)) : (null, null);
+            var all = SmartLibrary.Songs(plays, likedSongs, mixes.SelectMany(m => m.Tracks), downloads.Select(d => (d.Track, d.Date.ToUnixTimeSeconds())), dates, Bpm, Traits);
             return (new SmartPool(all), dates.ToJson(), changed);
         });
         var pool = _pool = Take(task);

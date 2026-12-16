@@ -68,7 +68,8 @@ public class PlaylistToolsTests
             var track = Song(id[0], id[1], s.GetProperty("title").GetString()!, s.GetProperty("artist").GetString()!, Number(s.GetProperty("seconds")))
                 with { IsPlayable = !s.TryGetProperty("playable", out _) };
             return new SmartSong(track, [.. s.GetProperty("plays").EnumerateArray().Select(d => now - d.GetInt64() * 86_400)], s.TryGetProperty("liked", out _),
-                s.TryGetProperty("downloaded", out _), now - s.GetProperty("added").GetInt64() * 86_400, s.TryGetProperty("bpm", out var bpm) ? bpm.GetDouble() : null);
+                s.TryGetProperty("downloaded", out _), now - s.GetProperty("added").GetInt64() * 86_400, s.TryGetProperty("bpm", out var bpm) ? bpm.GetDouble() : null,
+                s.TryGetProperty("key", out var key) ? SongTraits.KeyOfCamelot(key.GetString()) : null, s.TryGetProperty("energy", out var energy) ? energy.GetDouble() : null);
         });
         return (new SmartPool(songs), now, root.GetProperty("day").GetString()!, root.GetProperty("seed").GetString()!);
     }

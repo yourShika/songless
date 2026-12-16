@@ -233,6 +233,7 @@ public sealed partial class SettingsPage : Page
             spotify));
         Body.Children.Add(Card("", T("SoundCloud Previews"), T("When SoundCloud only plays a preview (Go+), play the full song from YouTube Music."),
             Toggle(values.SoundCloudPreviewFallback ?? values.SpotifyFallback, on => { values.SoundCloudPreviewFallback = on; S.Settings.Save(); }, "SoundCloudFallbackSwitch")));
+        Body.Children.Add(SoundCloudAlwaysYouTubeCard());
         Body.Children.Add(SoundCloudStandInCard());
         Body.Children.Add(PlayedSongsCard());
         BuildDucking(values);

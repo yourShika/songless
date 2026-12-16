@@ -518,7 +518,9 @@ A `rule` record makes the Songless playlist with its id fill itself. The songs f
 (section 7a's `mix`), so an app that doesn't know the collection has a normal playlist with the songs last found.
 
 - `kind` is one of `played`, `unheard`, `yearAgo` (played 365 days ago, at most `days` days before or after), `liked`,
-  `artist`, `service`, `length` (seconds), `tempo` (BPM), `added`, `downloaded`, `title`; `order` one of `mostPlayed`,
+  `artist`, `service`, `length` (seconds), `tempo` (BPM), `added`, `downloaded`, `title`, `key` (`text` a Camelot key such
+  as `8A`; `count` 1: also the keys that go with it, one step around the wheel or its relative major/minor), `energy`
+  (0…100, `SongTraits`); `order` one of `mostPlayed`,
   `newest`, `longestUnheard`, `random`, `tempo`. What each finds is in
   `Tests/SonglessLogicTests/Fixtures/smart-playlists.json`. `random` is the same on every device for a day: it is mixed by
   the day, the playlist's id and the song's id.

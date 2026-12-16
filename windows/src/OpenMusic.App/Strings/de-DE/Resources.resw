@@ -164,6 +164,10 @@
     <value>Schlaftimer stellen</value>
     <comment>Set Sleep Timer</comment>
   </data>
+  <data name="T_05210179" xml:space="preserve">
+    <value>Bis (0–100)</value>
+    <comment>To (0–100)</comment>
+  </data>
   <data name="T_054E125B" xml:space="preserve">
     <value>Zu groß für den Hub, nur auf diesem iPhone: {0}</value>
     <comment>Too large for the hub, only on this iPhone: {0}</comment>
@@ -504,6 +508,10 @@
     <value>Dein Konto wird für Mediathek, Likes und Playlists genutzt. Songs spielen auch ohne Konto, deshalb umgeht die Anmeldung weder Altersgrenzen noch YouTubes Bitte, zu bestätigen, dass du kein Bot bist.</value>
     <comment>Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot.</comment>
   </data>
+  <data name="T_0D4D654E" xml:space="preserve">
+    <value>Rund um den {0}</value>
+    <comment>Around {0}</comment>
+  </data>
   <data name="T_0D6A7AEF" xml:space="preserve">
     <value>Endet von selbst</value>
     <comment>Ends by Itself</comment>
@@ -651,6 +659,10 @@
   <data name="T_1014A350" xml:space="preserve">
     <value>Hier aufhören</value>
     <comment>End Here</comment>
+  </data>
+  <data name="T_1021C00C" xml:space="preserve">
+    <value>in {0}</value>
+    <comment>in {0}</comment>
   </data>
   <data name="T_102A15A4" xml:space="preserve">
     <value>{0} gespeichert ({1})</value>
@@ -960,6 +972,10 @@
     <value>Neuen Song über Spielen einblenden</value>
     <comment>Show the New Song over Games</comment>
   </data>
+  <data name="T_17278DB5" xml:space="preserve">
+    <value>Energie</value>
+    <comment>Energy</comment>
+  </data>
   <data name="T_172BE57A" xml:space="preserve">
     <value>Noch nichts da</value>
     <comment>Nothing Here Yet</comment>
@@ -1183,6 +1199,10 @@
   <data name="T_1D01F10E" xml:space="preserve">
     <value>Ordner löschen</value>
     <comment>Delete Folder</comment>
+  </data>
+  <data name="T_1D1D7938" xml:space="preserve">
+    <value>Von (0–100)</value>
+    <comment>From (0–100)</comment>
   </data>
   <data name="T_1D2873BA" xml:space="preserve">
     <value>die Ergebnisse</value>
@@ -1720,6 +1740,10 @@
     <value>Wiedergeben</value>
     <comment>Play</comment>
   </data>
+  <data name="T_29B3BD6F" xml:space="preserve">
+    <value>Eine Stunde gemessener Songs mit wenig Energie</value>
+    <comment>An hour of measured songs with little energy</comment>
+  </data>
   <data name="T_29C19654" xml:space="preserve">
     <value>{0}: Die Datei war beschädigt. Songless hat sie als {1} aufbewahrt und neu angefangen.</value>
     <comment>{0}: the file was damaged. Songless kept it as {1} and started over.</comment>
@@ -2251,6 +2275,10 @@
   <data name="T_35E73AA0" xml:space="preserve">
     <value>{0} kann das nicht.</value>
     <comment>{0} can't do that.</comment>
+  </data>
+  <data name="T_36118B1B" xml:space="preserve">
+    <value>Energie {0}</value>
+    <comment>energy {0}</comment>
   </data>
   <data name="T_3621610D" xml:space="preserve">
     <value>Prüfe deine Internetverbindung.</value>
@@ -2980,6 +3008,10 @@
     <value>Dort läuft gerade nichts.</value>
     <comment>Nothing is playing there.</comment>
   </data>
+  <data name="T_4979DB31" xml:space="preserve">
+    <value>{0} zeigt hier nur Songs.</value>
+    <comment>{0} only shows songs here.</comment>
+  </data>
   <data name="T_49850444" xml:space="preserve">
     <value>Spiele Lieblingssongs</value>
     <comment>Play liked songs</comment>
@@ -3440,6 +3472,10 @@
     <value>Befehle, Seiten, Playlists, Songs …</value>
     <comment>Commands, pages, playlists, songs…</comment>
   </data>
+  <data name="T_551FAFFA" xml:space="preserve">
+    <value>Die Energie ist grob geschätzt aus Tempo, Lautstärke und Helligkeit, von 0 ruhig bis 100 treibend.</value>
+    <comment>Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.</comment>
+  </data>
   <data name="T_55235E63" xml:space="preserve">
     <value>Dieser Songtext ist nicht synchronisiert</value>
     <comment>These lyrics aren't synced</comment>
@@ -3527,6 +3563,10 @@
   <data name="T_56D3EC92" xml:space="preserve">
     <value>Die anderen Geräte sind nicht erreichbar. Dieses Gerät spielt allein weiter.</value>
     <comment>The other devices can't be reached. This device plays on alone.</comment>
+  </data>
+  <data name="T_56E14902" xml:space="preserve">
+    <value>Auch passende Tonarten</value>
+    <comment>Also Keys That Go With It</comment>
   </data>
   <data name="T_56E3FA15" xml:space="preserve">
     <value>Playlist übertragen</value>
@@ -4071,6 +4111,10 @@
   <data name="T_6479C4F9" xml:space="preserve">
     <value>Frühere Fassung wiederherstellen</value>
     <comment>Restore Earlier Version</comment>
+  </data>
+  <data name="T_64D48AED" xml:space="preserve">
+    <value>C,Des,D,Es,E,F,Fis,G,As,A,B,H</value>
+    <comment>C,D♭,D,E♭,E,F,F♯,G,A♭,A,B♭,B</comment>
   </data>
   <data name="T_64EDBB31" xml:space="preserve">
     <value>Canvas einschalten</value>
@@ -5652,6 +5696,10 @@
     <value>Beliebig</value>
     <comment>Any</comment>
   </data>
+  <data name="T_8ECFB538" xml:space="preserve">
+    <value>Frühere zeigen</value>
+    <comment>Show Earlier</comment>
+  </data>
   <data name="T_8EE2E13D" xml:space="preserve">
     <value>Zieh den oberen Song, um zu verschieben, wo der Übergang darin beginnt, den unteren, um zu verschieben, wo der nächste Song einsetzt.</value>
     <comment>Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.</comment>
@@ -6100,6 +6148,10 @@
     <value>Hierher verschieben</value>
     <comment>Move Here</comment>
   </data>
+  <data name="T_9A9B2A58" xml:space="preserve">
+    <value>Warteschlange</value>
+    <comment>Queue</comment>
+  </data>
   <data name="T_9A9DE44F" xml:space="preserve">
     <value>„URLs öffnen“ öffnet Songless, dafür muss das iPhone entsperrt sein. Nimm einen anderen Link, um etwas anderes abzuspielen.</value>
     <comment>“Open URLs” opens Songless, so the iPhone has to be unlocked for it. Replace the link to play something else.</comment>
@@ -6163,6 +6215,10 @@
   <data name="T_9C8EC45E" xml:space="preserve">
     <value>Als Nächstes: „{0}“</value>
     <comment>“{0}” plays next</comment>
+  </data>
+  <data name="T_9C929380" xml:space="preserve">
+    <value>{0}-Dur</value>
+    <comment>{0} major</comment>
   </data>
   <data name="T_9C9A279E" xml:space="preserve">
     <value>Playlist, Künstler oder Song</value>
@@ -6552,6 +6608,10 @@
     <value>Alle Links kopiert</value>
     <comment>All links copied</comment>
   </data>
+  <data name="T_A4EE2EBC" xml:space="preserve">
+    <value>{0}-Moll</value>
+    <comment>{0} minor</comment>
+  </data>
   <data name="T_A50D06E9" xml:space="preserve">
     <value>Füg in OBS eine Browserquelle hinzu, füg den Link ein und gib als Breite {0} und als Höhe {1} ein. Der Hintergrund ist durchsichtig.</value>
     <comment>In OBS, add a browser source, paste the link and enter a width of {0} and a height of {1}. The background is see-through.</comment>
@@ -6583,6 +6643,10 @@
   <data name="T_A589705D" xml:space="preserve">
     <value>Wieder online</value>
     <comment>Back online</comment>
+  </data>
+  <data name="T_A5D8B6B8" xml:space="preserve">
+    <value>Ruhige Songs</value>
+    <comment>Calm Songs</comment>
   </data>
   <data name="T_A61C1A71" xml:space="preserve">
     <value>Hörverlauf löschen?</value>
@@ -8192,6 +8256,14 @@
     <value>{0} hat keine brauchbare Antwort gegeben.</value>
     <comment>{0} gave no usable answer.</comment>
   </data>
+  <data name="T_CCF2AF0A" xml:space="preserve">
+    <value>SoundCloud: immer von YouTube Music spielen</value>
+    <comment>SoundCloud: Always Play from YouTube Music</comment>
+  </data>
+  <data name="T_CD1AC90C" xml:space="preserve">
+    <value>Tonart</value>
+    <comment>Key</comment>
+  </data>
   <data name="T_CD221289" xml:space="preserve">
     <value>Chinesisch (vereinfacht)</value>
     <comment>Chinese (Simplified)</comment>
@@ -8547,6 +8619,10 @@
   <data name="T_D5FE78D5" xml:space="preserve">
     <value>Cover im Vollbild-Songtext</value>
     <comment>Cover in Full-Screen Lyrics</comment>
+  </data>
+  <data name="T_D60B9095" xml:space="preserve">
+    <value>in {0} oder einer passenden Tonart</value>
+    <comment>in {0} or a key that goes with it</comment>
   </data>
   <data name="T_D61C5AF7" xml:space="preserve">
     <value>Wartet auf den nächsten Song</value>
@@ -9120,6 +9196,10 @@
     <value>Vorwärts</value>
     <comment>Forward</comment>
   </data>
+  <data name="T_E50A5ABF" xml:space="preserve">
+    <value>nicht in {0}</value>
+    <comment>not in {0}</comment>
+  </data>
   <data name="T_E512C5EC" xml:space="preserve">
     <value>So lassen</value>
     <comment>Leave It as It Is</comment>
@@ -9612,6 +9692,10 @@
     <value>Rückblick auf Start</value>
     <comment>Recap on Home</comment>
   </data>
+  <data name="T_F1E2B5E4" xml:space="preserve">
+    <value>Immer von YouTube Music spielen</value>
+    <comment>Always Play from YouTube Music</comment>
+  </data>
   <data name="T_F1ECFEEF" xml:space="preserve">
     <value>Letzte Suchen löschen</value>
     <comment>Clear Recent Searches</comment>
@@ -10083,6 +10167,10 @@
   <data name="T_FF6EBEB1" xml:space="preserve">
     <value>Ihre Songs werden als intelligente Downloads gespeichert: alle paar Minuten einer, bis zu deren Limit.</value>
     <comment>Its songs are saved as smart downloads: one every few minutes, up to their limit.</comment>
+  </data>
+  <data name="T_FF9531C4" xml:space="preserve">
+    <value>Songs dieser Dienste spielen immer von YouTube Music, sofort und ohne Hinweis. Ihre Playlists, Alben und die Suche bleiben.</value>
+    <comment>Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay.</comment>
   </data>
   <data name="T_FFAD077B" xml:space="preserve">
     <value>Mit {0} verbunden.</value>

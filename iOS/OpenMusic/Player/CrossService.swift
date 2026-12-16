@@ -31,6 +31,16 @@ extension AppModel {
             spotify.engine.wakeSpotify = { uri in await waker.wake(playing: uri) }
         }
         YouTubeBotCheck.standInsPlay = soundCloudStandIn
+        // A service that only shows songs (Settings › Playback): its songs play from YouTube Music at once.
+        // Shuffle lets tempos follow each other where they are known (never measured for it).
+        player.shuffleTempo = { track in
+            let info = FlowAnalyzer.shared.cached(track)
+            return (info?.intro.flatMap { $0.isTrusted ? $0 : nil } ?? info?.tail.flatMap { $0.isTrusted ? $0 : nil })?.bpm
+        }
+        player.playsElsewhere = { [weak self] track in
+            guard let self, self.shownOnly.contains(track.provider), track.provider != .youtubeMusic else { return false }
+            return self.youtube != nil
+        }
         player.substitute = { [weak self] track, error in
             // A downloaded YouTube Music copy plays at once, without a search (and offline).
             if let song = self?.downloads.song(track), let source = song.source, track.extra["substituteFor"] == nil {
@@ -39,6 +49,8 @@ extension AppModel {
             }
             // A YouTube Music song YouTube refused: its SoundCloud copy (SoundCloudFallback.swift).
             if track.provider == .youtubeMusic { return await self?.soundCloudCopy(of: track, error: error) }
+            // Asked for: no note, the copy simply plays.
+            if let self, self.shownOnly.contains(track.provider), let youtube = self.youtube { return await youtube.matchSong(track) }
             guard let self, self.youtubeStandIn, track.provider == .spotify || Self.soundCloudNeedsStandIn(track, error),
                   let youtube = self.youtube, let stand = await youtube.matchSong(track) else { return nil }
             // Why the service couldn't, in its first sentence: the listener can tell "Spotify is closed" from a sign-in problem.
@@ -50,8 +62,10 @@ extension AppModel {
         // ahead of time: the engine then prepares and measures it, so Flow and crossfade reach it, and it starts without
         // trying Spotify first.
         player.standInAhead = { [weak self] next, current in
-            guard let self, self.youtubeStandIn, next.provider == .spotify,
-                  current.extra["substituteFrom"] == ProviderID.spotify.rawValue else { return nil }
+            guard let self else { return nil }
+            let shown = self.shownOnly.contains(next.provider) && next.provider != .youtubeMusic
+            guard shown || (self.youtubeStandIn && next.provider == .spotify && current.extra["substituteFrom"] == ProviderID.spotify.rawValue)
+            else { return nil }
             if let song = self.downloads.song(next), song.source != nil { return song.playableTrack }
             guard !self.downloads.isOffline, let youtube = self.youtube else { return nil }
             return await youtube.matchSong(next)

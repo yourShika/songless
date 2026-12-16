@@ -26,6 +26,8 @@ public static class SmartText
                 SmartRule.Of(SmartKind.Unheard) with { Days = 7 })),
         new("running", T("For Running"), T("An hour between 150 and 180 beats per minute"), "",
             SmartRules.Of(SmartOrder.Random, 60, SmartRule.Of(SmartKind.Tempo) with { From = 150, To = 180 }) with { Unit = "minutes" }),
+        new("calm", T("Calm Songs"), T("An hour of measured songs with little energy"), "\uE708",
+            SmartRules.Of(SmartOrder.Random, 60, SmartRule.Of(SmartKind.Energy) with { To = 35 }) with { Unit = "minutes" }),
         new("offline", T("Offline Mix"), T("Two hours of downloaded songs, mixed up anew each day"), "",
             SmartRules.Of(SmartOrder.Random, 120, SmartRule.Of(SmartKind.Downloaded)) with { Unit = "minutes" }),
     ];
@@ -40,6 +42,8 @@ public static class SmartText
         SmartKind.Service => T("Service"),
         SmartKind.Length => T("Length"),
         SmartKind.Tempo => T("Tempo"),
+        SmartKind.Key => T("Key"),
+        SmartKind.Energy => T("Energy"),
         SmartKind.Added => T("Date Added"),
         SmartKind.Downloaded => T("Downloaded"),
         _ => T("Title"),
@@ -85,8 +89,21 @@ public static class SmartText
             case SmartKind.Added: return F(not ? "added more than {0} ago" : "added in the last {0}", span ?? "");
             case SmartKind.Length: return Range(rule, v => F("{0} min", (v / 60).ToString("0.##", CultureInfo.CurrentCulture)));
             case SmartKind.Tempo: return Range(rule, v => F("{0} BPM", v.ToString("0.##", CultureInfo.CurrentCulture)));
+            case SmartKind.Energy: return Range(rule, v => F("energy {0}", v.ToString("0.##", CultureInfo.CurrentCulture)));
+            case SmartKind.Key:
+                if (SongTraits.KeyOfCamelot(rule.Text) is not { } key) return "";
+                return F(not ? "not in {0}" : rule.Count == 1 ? "in {0} or a key that goes with it" : "in {0}", KeyName(key));
             default: return "";
         }
+    }
+
+    /// <summary>"8A · A minor".</summary>
+    public static string KeyName(int key)
+    {
+        var notes = T("C,D♭,D,E♭,E,F,F♯,G,A♭,A,B♭,B").Split(',');
+        var (note, minor) = SongTraits.Tonic(key);
+        var tonic = notes.Length == 12 ? notes[note] : "";
+        return SongTraits.Camelot(key) + " · " + F(minor ? "{0} minor" : "{0} major", tonic);
     }
 
     private static string Range(SmartRule rule, Func<double, string> text) => (rule.From, rule.To) switch

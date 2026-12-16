@@ -139,6 +139,47 @@ struct FindsPage: View {
     }
 }
 
+/// A Year Ago Today: what was played on this day a year ago (or the days around it), most played first.
+struct YearAgoPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let day = YearAgo.songs(model.playLog.plays)
+        List {
+            if let day {
+                Section {
+                    ForEach(Array(day.songs.enumerated()), id: \.element.id) { offset, song in
+                        TrackRow(track: song, service: song.provider) { Self.play(day, from: offset, model: model) }
+                    }
+                } header: {
+                    Text(Self.line(day)).font(.subheadline).foregroundStyle(.secondaryText).textCase(nil).padding(.bottom, 6)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .songlessBackdrop(model.player.current?.artwork)
+        .navigationTitle("A Year Ago Today")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let day {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Play", systemImage: "play.fill") { Self.play(day, model: model) }
+                }
+            }
+        }
+    }
+
+    /// "16 December 2025" or "Around 16 December 2025".
+    static func line(_ day: YearAgo.Day) -> String {
+        let date = day.day.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: AppLanguage.locale))
+        return day.around ? String(localized: "Around \(date)", bundle: .app) : date
+    }
+
+    static func play(_ day: YearAgo.Day, from index: Int? = nil, model: AppModel) {
+        model.play(day.songs, startAt: index, from: PlaybackContext(kind: .other, id: "yearAgo", title: String(localized: "A Year Ago Today", bundle: .app)))
+    }
+}
+
 private struct FindRow: View {
     let song: Track
     @Environment(AppModel.self) private var model

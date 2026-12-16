@@ -162,7 +162,8 @@ private struct ForYouSection: View {
     var body: some View {
         let suggestions = model.suggestions
         let finds = suggestions.keepsFinds ? suggestions.finds : []
-        if suggestions.makesMix || !finds.isEmpty {
+        let yearAgo = YearAgo.songs(model.playLog.plays)
+        if suggestions.makesMix || !finds.isEmpty || yearAgo != nil {
             // A row of covers like Home's other playlists; what the mix holds is on its page.
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: String(localized: "For You", bundle: .app))
@@ -177,6 +178,10 @@ private struct ForYouSection: View {
                             SuggestionTile(title: String(localized: "Finds", bundle: .app),
                                            line: finds.count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(finds.count) songs", bundle: .app),
                                            songs: finds, route: .finds, play: { suggestions.playFinds() })
+                        }
+                        if let yearAgo {
+                            SuggestionTile(title: String(localized: "A Year Ago Today", bundle: .app), line: YearAgoPage.line(yearAgo),
+                                           songs: yearAgo.songs, route: .yearAgo, play: { YearAgoPage.play(yearAgo, model: model) })
                         }
                     }
                 }

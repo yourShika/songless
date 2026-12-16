@@ -98,9 +98,11 @@ public sealed partial class AppModel
         foreach (var provider in Providers) Player.Register(provider);
         Player.Substitute = StandInAsync;
         // Also while the Spotify song before already plays from there: Spotify can't play here now, and the next one is ready in time.
-        Player.StandInAhead = (next, current) => next.Provider == ProviderId.Spotify
-            && (!SpotifyPlaysItself || (Settings.YouTubeStandIn && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue()))
+        Player.StandInAhead = (next, current) => ShownOnly(next) || (next.Provider == ProviderId.Spotify
+            && Settings.YouTubeStandIn && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue())
             ? StandInForAsync(next) : Task.FromResult<Track?>(null);
+        // A service that only shows songs (Settings › Playback): its songs play their YouTube Music match at once.
+        Player.PlaysElsewhere = ShownOnly;
         Player.OnLoadFailure = failure =>
         {
             Log.Info($"couldn't play a song from {failure.Track.Provider.RawValue()}: {failure.Message}");

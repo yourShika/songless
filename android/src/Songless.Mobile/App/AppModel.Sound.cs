@@ -45,6 +45,9 @@ public sealed partial class AppModel
         {
             Beats = new FlowAnalyzer(File("flow-beats.json"), decoder, Log.Info);
             Beats.Measured += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => FlowChanged?.Invoke());
+            // Shuffle lets tempos follow each other where they are known (never measured for it).
+            var beats = Beats;
+            Player.ShuffleTempo = track => beats.Shown(track)?.Tempo?.Start;
             if (Mixer is { } mixer) (mixer.Beats, mixer.Silence) = (Beats, new SilenceMeter(File("silence.json"), decoder));
         }
         if (Mixer is { } engine)

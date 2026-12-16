@@ -144,6 +144,10 @@
     <value>Set Sleep Timer</value>
     <comment>Set Sleep Timer</comment>
   </data>
+  <data name="T_05210179" xml:space="preserve">
+    <value>To (0–100)</value>
+    <comment>To (0–100)</comment>
+  </data>
   <data name="T_054E125B" xml:space="preserve">
     <value>Too large for the hub, only on this iPhone: {0}</value>
     <comment>Too large for the hub, only on this iPhone: {0}</comment>
@@ -404,6 +408,10 @@
     <value>Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot.</value>
     <comment>Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot.</comment>
   </data>
+  <data name="T_0D4D654E" xml:space="preserve">
+    <value>Around {0}</value>
+    <comment>Around {0}</comment>
+  </data>
   <data name="T_0D6A7AEF" xml:space="preserve">
     <value>Ends by Itself</value>
     <comment>Ends by Itself</comment>
@@ -527,6 +535,10 @@
   <data name="T_1014A350" xml:space="preserve">
     <value>End Here</value>
     <comment>End Here</comment>
+  </data>
+  <data name="T_1021C00C" xml:space="preserve">
+    <value>in {0}</value>
+    <comment>in {0}</comment>
   </data>
   <data name="T_10389B0A" xml:space="preserve">
     <value>Add Songs</value>
@@ -732,6 +744,10 @@
     <value>Filter Sweep</value>
     <comment>Filter Sweep</comment>
   </data>
+  <data name="T_17278DB5" xml:space="preserve">
+    <value>Energy</value>
+    <comment>Energy</comment>
+  </data>
   <data name="T_172BE57A" xml:space="preserve">
     <value>Nothing Here Yet</value>
     <comment>Nothing Here Yet</comment>
@@ -907,6 +923,10 @@
   <data name="T_1D01F10E" xml:space="preserve">
     <value>Delete Folder</value>
     <comment>Delete Folder</comment>
+  </data>
+  <data name="T_1D1D7938" xml:space="preserve">
+    <value>From (0–100)</value>
+    <comment>From (0–100)</comment>
   </data>
   <data name="T_1D81E545" xml:space="preserve">
     <value>Remove Start and End</value>
@@ -1283,6 +1303,10 @@
   <data name="T_29AB6F83" xml:space="preserve">
     <value>Play</value>
     <comment>Play</comment>
+  </data>
+  <data name="T_29B3BD6F" xml:space="preserve">
+    <value>An hour of measured songs with little energy</value>
+    <comment>An hour of measured songs with little energy</comment>
   </data>
   <data name="T_29C19654" xml:space="preserve">
     <value>{0}: the file was damaged. Songless kept it as {1} and started over.</value>
@@ -1667,6 +1691,10 @@
   <data name="T_35E73AA0" xml:space="preserve">
     <value>{0} can't do that.</value>
     <comment>{0} can't do that.</comment>
+  </data>
+  <data name="T_36118B1B" xml:space="preserve">
+    <value>energy {0}</value>
+    <comment>energy {0}</comment>
   </data>
   <data name="T_363D0F42" xml:space="preserve">
     <value>This playlist is empty</value>
@@ -2172,6 +2200,10 @@
     <value>Nothing is playing there.</value>
     <comment>Nothing is playing there.</comment>
   </data>
+  <data name="T_4979DB31" xml:space="preserve">
+    <value>{0} only shows songs here.</value>
+    <comment>{0} only shows songs here.</comment>
+  </data>
   <data name="T_49850444" xml:space="preserve">
     <value>Play liked songs</value>
     <comment>Play liked songs</comment>
@@ -2496,6 +2528,10 @@
     <value>Style</value>
     <comment>Style</comment>
   </data>
+  <data name="T_551FAFFA" xml:space="preserve">
+    <value>Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.</value>
+    <comment>Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.</comment>
+  </data>
   <data name="T_552D78A0" xml:space="preserve">
     <value>To translate from {0} into {1}, your iPhone needs to download these languages once.</value>
     <comment>To translate from {0} into {1}, your iPhone needs to download these languages once.</comment>
@@ -2551,6 +2587,10 @@
   <data name="T_56D3EC92" xml:space="preserve">
     <value>The other devices can't be reached. This device plays on alone.</value>
     <comment>The other devices can't be reached. This device plays on alone.</comment>
+  </data>
+  <data name="T_56E14902" xml:space="preserve">
+    <value>Also Keys That Go With It</value>
+    <comment>Also Keys That Go With It</comment>
   </data>
   <data name="T_56EC03DF" xml:space="preserve">
     <value>{0, plural, one {{0} song goes} other {{0} songs go}}</value>
@@ -2915,6 +2955,10 @@
   <data name="T_6479C4F9" xml:space="preserve">
     <value>Restore Earlier Version</value>
     <comment>Restore Earlier Version</comment>
+  </data>
+  <data name="T_64D48AED" xml:space="preserve">
+    <value>C,D♭,D,E♭,E,F,F♯,G,A♭,A,B♭,B</value>
+    <comment>C,D♭,D,E♭,E,F,F♯,G,A♭,A,B♭,B</comment>
   </data>
   <data name="T_64EDBB31" xml:space="preserve">
     <value>Turn On Canvas</value>
@@ -4116,6 +4160,10 @@
     <value>Any</value>
     <comment>Any</comment>
   </data>
+  <data name="T_8ECFB538" xml:space="preserve">
+    <value>Show Earlier</value>
+    <comment>Show Earlier</comment>
+  </data>
   <data name="T_8EE2E13D" xml:space="preserve">
     <value>Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.</value>
     <comment>Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.</comment>
@@ -4400,6 +4448,10 @@
     <value>Language</value>
     <comment>Language</comment>
   </data>
+  <data name="T_9A9B2A58" xml:space="preserve">
+    <value>Queue</value>
+    <comment>Queue</comment>
+  </data>
   <data name="T_9A9DE44F" xml:space="preserve">
     <value>“Open URLs” opens Songless, so the iPhone has to be unlocked for it. Replace the link to play something else.</value>
     <comment>“Open URLs” opens Songless, so the iPhone has to be unlocked for it. Replace the link to play something else.</comment>
@@ -4431,6 +4483,10 @@
   <data name="T_9C79B5A6" xml:space="preserve">
     <value>Says the song that's playing, and hands its title and artist to the next action.</value>
     <comment>Says the song that's playing, and hands its title and artist to the next action.</comment>
+  </data>
+  <data name="T_9C929380" xml:space="preserve">
+    <value>{0} major</value>
+    <comment>{0} major</comment>
   </data>
   <data name="T_9C9A279E" xml:space="preserve">
     <value>Playlist, Artist or Song</value>
@@ -4704,6 +4760,10 @@
     <value>All links copied</value>
     <comment>All links copied</comment>
   </data>
+  <data name="T_A4EE2EBC" xml:space="preserve">
+    <value>{0} minor</value>
+    <comment>{0} minor</comment>
+  </data>
   <data name="T_A52A7736" xml:space="preserve">
     <value>Don't Crossfade Within Albums</value>
     <comment>Don't Crossfade Within Albums</comment>
@@ -4723,6 +4783,10 @@
   <data name="T_A589705D" xml:space="preserve">
     <value>Back online</value>
     <comment>Back online</comment>
+  </data>
+  <data name="T_A5D8B6B8" xml:space="preserve">
+    <value>Calm Songs</value>
+    <comment>Calm Songs</comment>
   </data>
   <data name="T_A61C1A71" xml:space="preserve">
     <value>Clear your listening history?</value>
@@ -5852,6 +5916,14 @@
     <value>Condition</value>
     <comment>Condition</comment>
   </data>
+  <data name="T_CCF2AF0A" xml:space="preserve">
+    <value>SoundCloud: Always Play from YouTube Music</value>
+    <comment>SoundCloud: Always Play from YouTube Music</comment>
+  </data>
+  <data name="T_CD1AC90C" xml:space="preserve">
+    <value>Key</value>
+    <comment>Key</comment>
+  </data>
   <data name="T_CD2AD85F" xml:space="preserve">
     <value>Nothing played this week yet</value>
     <comment>Nothing played this week yet</comment>
@@ -6095,6 +6167,10 @@
   <data name="T_D5FBA266" xml:space="preserve">
     <value>Convert Playlist…</value>
     <comment>Convert Playlist…</comment>
+  </data>
+  <data name="T_D60B9095" xml:space="preserve">
+    <value>in {0} or a key that goes with it</value>
+    <comment>in {0} or a key that goes with it</comment>
   </data>
   <data name="T_D61C5AF7" xml:space="preserve">
     <value>Waits for the next song</value>
@@ -6532,6 +6608,10 @@
     <value>Plays everything you downloaded. Works without a connection.</value>
     <comment>Plays everything you downloaded. Works without a connection.</comment>
   </data>
+  <data name="T_E50A5ABF" xml:space="preserve">
+    <value>not in {0}</value>
+    <comment>not in {0}</comment>
+  </data>
   <data name="T_E512C5EC" xml:space="preserve">
     <value>Leave It as It Is</value>
     <comment>Leave It as It Is</comment>
@@ -6887,6 +6967,10 @@
   <data name="T_F19DC170" xml:space="preserve">
     <value>Recap on Home</value>
     <comment>Recap on Home</comment>
+  </data>
+  <data name="T_F1E2B5E4" xml:space="preserve">
+    <value>Always Play from YouTube Music</value>
+    <comment>Always Play from YouTube Music</comment>
   </data>
   <data name="T_F244CB40" xml:space="preserve">
     <value>Lyrics Style</value>
@@ -7251,6 +7335,10 @@
   <data name="T_FF6EBEB1" xml:space="preserve">
     <value>Its songs are saved as smart downloads: one every few minutes, up to their limit.</value>
     <comment>Its songs are saved as smart downloads: one every few minutes, up to their limit.</comment>
+  </data>
+  <data name="T_FF9531C4" xml:space="preserve">
+    <value>Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay.</value>
+    <comment>Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay.</comment>
   </data>
   <data name="T_FFB0FF72" xml:space="preserve">
     <value>Format</value>

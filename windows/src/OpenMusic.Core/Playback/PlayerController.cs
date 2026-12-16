@@ -251,6 +251,15 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// (Swift: <c>substitute</c>). The stand-in carries <c>Extra["substituteFor"]</c>, so it is never asked about again.</summary>
     public Func<Track, Exception, Task<Track?>>? Substitute { get; set; }
 
+    /// <summary>Asked before a song loads: true when its service only shows songs here (Settings › Playback), so the
+    /// song plays from <see cref="Substitute"/>'s copy at once, without asking its own service (Swift: playsElsewhere).
+    /// Without a copy it is skipped as any song that can't play.</summary>
+    public Func<Track, bool>? PlaysElsewhere { get; set; }
+
+    /// <summary>A song's tempo as far as it is known (Flow's measurement), so Shuffle can let tempos follow each other
+    /// (<see cref="SmartShuffle"/>; Swift: shuffleTempo).</summary>
+    public Func<Track, double?>? ShuffleTempo { get; set; }
+
     /// <summary>Asked for the next song when it belongs to another engine than the one playing: the copy it will play
     /// from (a Spotify song played from YouTube Music, as the current one is), or null. Given the next song and the
     /// current one. The copy goes into its queue entry ahead of time, so the playing engine can prepare it and blend
@@ -1279,6 +1288,21 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         CancelLoad();
         SyncStarts(index, startAt, autoplay);
 
+        if (Substitute is not null && !track.Extra.ContainsKey("substituteFor") && PlaysElsewhere?.Invoke(track) == true)
+        {
+            // Its own service only shows songs: the song before goes quiet, and the copy is looked for at once.
+            if (_activeEngine is { } playing)
+            {
+                playing.PrepareNext(null);
+                playing.Stop();
+                _activeEngine = null;
+            }
+            State = PlaybackState.Loading;
+            if (!stillWaiting) Notify(PlayerChange.Track);
+            var why = $"{track.Provider.DisplayName()} only shows songs here.";
+            SubstituteOrSkip(why, ProviderException.Unplayable(why), token, network: false);
+            return;
+        }
         if (!_providers.TryGetValue(track.Provider, out var provider))
         {
             Notify(PlayerChange.Track);
@@ -1857,13 +1881,18 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         return tracks.Where(t => seen.Add(t.Id)).ToList();
     }
 
-    private static void ShuffleInPlace<T>(List<T> list)
+    /// <summary>Shuffled as <see cref="SmartShuffle"/> does: artists apart, what was heard in the last days further back,
+    /// tempos following each other.</summary>
+    private void ShuffleInPlace(List<QueueEntry> list)
     {
-        for (var i = list.Count - 1; i > 0; i--)
-        {
-            var j = Random.Shared.Next(i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
+        var heard = new Dictionary<string, DateTimeOffset>();
+        foreach (var played in _recentlyPlayed)
+            if (!heard.TryGetValue(played.Track.Id, out var at) || played.PlayedAt > at) heard[played.Track.Id] = played.PlayedAt;
+        var tempo = ShuffleTempo;
+        var order = SmartShuffle.Order(list, e => e.Track.Artists.FirstOrDefault()?.Name,
+            e => heard.TryGetValue(e.Track.Id, out var at) ? at : null, e => tempo?.Invoke(e.Track), DateTimeOffset.UtcNow, Random.Shared);
+        list.Clear();
+        list.AddRange(order);
     }
 
     private void SetShuffle(bool on)

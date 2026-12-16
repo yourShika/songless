@@ -65,6 +65,7 @@ import Testing
             var liked: Bool?, downloaded: Bool?, playable: Bool?
             var added: Int64
             var bpm: Double?
+            var key: String?, energy: Double?
         }
         struct Case: Decodable {
             var name: String
@@ -79,7 +80,8 @@ import Testing
         var pool: SmartPool {
             SmartPool(songs.map { s in
                 SmartSong(PlaylistToolsTests.song(s.id, s.title, s.artist, s.seconds, playable: s.playable ?? true), plays: s.plays.map { now - $0 * 86_400 },
-                          isLiked: s.liked ?? false, isDownloaded: s.downloaded ?? false, added: now - s.added * 86_400, bpm: s.bpm)
+                          isLiked: s.liked ?? false, isDownloaded: s.downloaded ?? false, added: now - s.added * 86_400, bpm: s.bpm,
+                          key: s.key.flatMap { SongTraits.key(camelot: $0) }, energy: s.energy)
             })
         }
     }

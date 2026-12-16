@@ -57,6 +57,18 @@ struct PlaybackSettingsPage: View {
             } footer: {
                 Text("When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.")
             }
+            // A service kept for its playlists and search alone (Spotify without Premium, say).
+            Section {
+                ForEach([ProviderID.spotify, .soundcloud], id: \.self) { provider in
+                    Toggle(provider.displayName, isOn: Binding(
+                        get: { model.shownOnly.contains(provider) },
+                        set: { on in if on { model.shownOnly.insert(provider) } else { model.shownOnly.remove(provider) } }))
+                }
+            } header: {
+                Text("Always Play from YouTube Music")
+            } footer: {
+                Text("Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay.")
+            }
             PlayedSongsSection()
             Section {
                 Menu {

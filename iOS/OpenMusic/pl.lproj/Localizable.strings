@@ -1948,3 +1948,35 @@
 "Switched off" = "Wyłączone";
 "Being made…" = "Powstaje…";
 "Coming soon" = "Wkrótce";
+
+/* Now Playing › Queue without Autoplay: one list with the current song in it */
+"Queue" = "Kolejka";
+"Show Earlier" = "Pokaż wcześniejsze";
+
+/* Settings › Playback: a service that only shows songs (CrossService.swift, PlayerController) */
+"%@ only shows songs here." = "%@ tylko pokazuje tu utwory.";
+"Always Play from YouTube Music" = "Zawsze odtwarzaj z YouTube Music";
+"Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay." = "Utwory z tych serwisów zawsze grają z YouTube Music, od razu i bez komunikatu. Ich playlisty, albumy i wyszukiwanie zostają.";
+
+/* Windows/Android Settings › Playback: SoundCloud only shows songs */
+"SoundCloud: Always Play from YouTube Music" = "SoundCloud: zawsze odtwarzaj z YouTube Music";
+
+/* A Year Ago Today: the days around that date */
+"Around %@" = "Około %@";
+
+/* Smart playlists: rules by key and energy (Flow's measurements) */
+"Key" = "Tonacja";
+"Energy" = "Energia";
+"energy %@" = "energia %@";
+"not in %@" = "nie w %@";
+"in %@" = "w %@";
+"in %@ or a key that goes with it" = "w %@ lub pasującej tonacji";
+"C,D♭,D,E♭,E,F,F♯,G,A♭,A,B♭,B" = "C,Des,D,Es,E,F,Fis,G,As,A,B,H";
+"%@ minor" = "%@-moll";
+"%@ major" = "%@-dur";
+"Calm Songs" = "Spokojne utwory";
+"An hour of measured songs with little energy" = "Godzina zmierzonych utworów o niskiej energii";
+"Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving." = "Energia to przybliżona ocena na podstawie tempa, głośności i jasności brzmienia, od 0 (spokojnie) do 100 (z werwą).";
+"Also Keys That Go With It" = "Również pasujące tonacje";
+"From (0–100)" = "Od (0–100)";
+"To (0–100)" = "Do (0–100)";

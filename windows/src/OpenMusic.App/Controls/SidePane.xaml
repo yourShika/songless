@@ -74,10 +74,23 @@
         <local:LyricsView x:Name="Lyrics" Grid.Row="1" Margin="8,12,0,0" IdPrefix="Pane" />
 
         <ScrollViewer x:Name="UpNextPanel" Grid.Row="1" Visibility="Collapsed" Padding="8,0,8,16">
-            <StackPanel Spacing="2">
+            <StackPanel x:Name="QueueStack" Spacing="2">
+                <!-- One list (Autoplay off, SidePane.xaml.cs moves the heading up here): the last songs played in this queue,
+                     then the current one, then what follows. -->
+                <HyperlinkButton x:Name="EarlierButton" Content="Show Earlier" HorizontalAlignment="Center" Click="Earlier_Click" AutomationProperties.AutomationId="UpNextEarlier"
+                                 Visibility="{x:Bind Player.HasEarlier, Mode=OneWay}" />
+                <ListView
+                    x:Name="BeforeList"
+                    ItemsSource="{x:Bind Player.Before}"
+                    ItemTemplate="{StaticResource QueueRowTemplate}"
+                    SelectionMode="None"
+                    IsItemClickEnabled="True"
+                    ItemClick="UpNextList_ItemClick"
+                    Opacity="0.6"
+                    AutomationProperties.AutomationId="UpNextBefore"
+                    AutomationProperties.Name="Played Before" />
                 <!-- Now Playing: the song the queue continues from, with its state. -->
-                <TextBlock x:Name="NowPlayingHeader" Text="Now Playing" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="12,12,12,4"
-                           Visibility="{x:Bind Player.HasTrack, Mode=OneWay}" />
+                <TextBlock x:Name="NowPlayingHeader" Text="Now Playing" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="12,12,12,4" />
                 <Grid Height="52" ColumnSpacing="12" Padding="16,0,12,0" Visibility="{x:Bind Player.HasTrack, Mode=OneWay}" AutomationProperties.AutomationId="UpNextNowPlaying">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="40" />
@@ -99,7 +112,7 @@
                     <FontIcon Grid.Column="2" Glyph="{x:Bind local:SidePane.Indicator(Player.IsPlaying), Mode=OneWay}" FontSize="14"
                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                 </Grid>
-                <Grid Margin="12,16,4,4">
+                <Grid x:Name="QueueHeading" Margin="12,16,4,4">
                     <TextBlock x:Name="UpNextTitle" Text="{x:Bind Player.UpNextHeader, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,104,0" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
                         <!-- Earlier Queues: only while there are any (SidePane.Queues.cs). -->

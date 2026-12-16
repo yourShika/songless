@@ -24,6 +24,8 @@ public static class SmartText
                 SmartRule.Of(SmartKind.Unheard) with { Days = 7 })),
         new("running", L.T("For Running"), L.T("An hour between 150 and 180 beats per minute"), "figure.run",
             SmartRules.Of(SmartOrder.Random, 60, SmartRule.Of(SmartKind.Tempo) with { From = 150, To = 180 }) with { Unit = "minutes" }),
+        new("calm", L.T("Calm Songs"), L.T("An hour of measured songs with little energy"), "moon.fill",
+            SmartRules.Of(SmartOrder.Random, 60, SmartRule.Of(SmartKind.Energy) with { To = 35 }) with { Unit = "minutes" }),
         new("offline", L.T("Offline Mix"), L.T("Two hours of downloaded songs, mixed up anew each day"), "arrow.down.circle.fill",
             SmartRules.Of(SmartOrder.Random, 120, SmartRule.Of(SmartKind.Downloaded)) with { Unit = "minutes" }),
     ];
@@ -31,7 +33,7 @@ public static class SmartText
     public static string Name(SmartKind kind) => L.T(kind switch
     {
         SmartKind.Played => "Played", SmartKind.Unheard => "Not Heard For", SmartKind.YearAgo => "Played a Year Ago", SmartKind.Liked => "Liked",
-        SmartKind.Artist => "Artist", SmartKind.Service => "Service", SmartKind.Length => "Length", SmartKind.Tempo => "Tempo", SmartKind.Added => "Date Added",
+        SmartKind.Artist => "Artist", SmartKind.Service => "Service", SmartKind.Length => "Length", SmartKind.Tempo => "Tempo", SmartKind.Key => "Key", SmartKind.Energy => "Energy", SmartKind.Added => "Date Added",
         SmartKind.Downloaded => "Downloaded", _ => "Title",
     });
 
@@ -67,8 +69,19 @@ public static class SmartText
             SmartKind.Added => L.F(not ? "added more than %@ ago" : "added in the last %@", span),
             SmartKind.Length => Range(rule, v => L.F("%@ min", Number(v / 60))),
             SmartKind.Tempo => Range(rule, v => L.F("%@ BPM", Number(v))),
+            SmartKind.Energy => Range(rule, v => L.F("energy %@", Number(v))),
+            SmartKind.Key => SongTraits.KeyOfCamelot(words) is { } key
+                ? L.F(not ? "not in %@" : rule.Count == 1 ? "in %@ or a key that goes with it" : "in %@", KeyName(key)) : "",
             _ => "",
         };
+    }
+
+    /// <summary>"8A · A minor".</summary>
+    public static string KeyName(int key)
+    {
+        var notes = L.T("C,D♭,D,E♭,E,F,F♯,G,A♭,A,B♭,B").Split(',');
+        var (note, minor) = SongTraits.Tonic(key);
+        return SongTraits.Camelot(key) + " · " + L.F(minor ? "%@ minor" : "%@ major", notes.Length == 12 ? notes[note] : "");
     }
 
     private static string Played(int count, bool not, string? span)

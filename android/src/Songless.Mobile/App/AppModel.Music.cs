@@ -163,6 +163,14 @@ public sealed partial class AppModel
     /// <summary>Spotify songs are asked of the Spotify app (Settings › Spotify), not played from YouTube Music at once.</summary>
     public bool SpotifyPlaysItself => Settings.SpotifyPlayback != "youtube";
 
+    /// <summary>Its service only shows songs here: Spotify set to Always YouTube Music, or SoundCloud the same.</summary>
+    public bool ShownOnly(Track track) => track.Provider switch
+    {
+        ProviderId.Spotify => !SpotifyPlaysItself,
+        ProviderId.SoundCloud => Settings.SoundCloudAlwaysYouTube,
+        _ => false,
+    };
+
     private DateTime _toldWhy;
 
     /// <summary>Why a Spotify song comes from YouTube Music although Spotify should play it; now and then, not with every song.</summary>
@@ -189,7 +197,7 @@ public sealed partial class AppModel
         if (Downloads.StandInFor(track) is { } saved) return saved;
         if (track.Provider == ProviderId.YouTubeMusic) return await SoundCloudCopyAsync(track, error);
         // Where Spotify songs always come from YouTube Music there is nothing to fall back from.
-        if (!Settings.YouTubeStandIn && (track.Provider != ProviderId.Spotify || SpotifyPlaysItself)) return null;
+        if (!Settings.YouTubeStandIn && !ShownOnly(track)) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
         if (track.Provider == ProviderId.Spotify) TellWhy(error);
         if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true);

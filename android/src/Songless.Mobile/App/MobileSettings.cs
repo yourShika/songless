@@ -23,6 +23,8 @@ public sealed partial class MobileSettings
     public bool KeepLyrics { get; set; } = true;
     public bool KeepScreenOnWithLyrics { get; set; } = true;
     public bool YouTubeStandIn { get; set; } = true;
+    /// <summary>SoundCloud only shows songs here: each plays its YouTube Music match at once (as SpotifyPlayback "youtube").</summary>
+    public bool SoundCloudAlwaysYouTube { get; set; }
     /// <summary>"youtube" plays Spotify songs from YouTube Music; "connect" asks the Spotify app.</summary>
     public string SpotifyPlayback { get; set; } = "youtube";
     /// <summary>The Connect device Spotify songs play on, and its name; null: whichever is active, else this phone.</summary>

@@ -1948,3 +1948,35 @@
 "Switched off" = "Switched off";
 "Being made…" = "Being made…";
 "Coming soon" = "Coming soon";
+
+/* Now Playing › Queue without Autoplay: one list with the current song in it */
+"Queue" = "Queue";
+"Show Earlier" = "Show Earlier";
+
+/* Settings › Playback: a service that only shows songs (CrossService.swift, PlayerController) */
+"%@ only shows songs here." = "%@ only shows songs here.";
+"Always Play from YouTube Music" = "Always Play from YouTube Music";
+"Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay." = "Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay.";
+
+/* Windows/Android Settings › Playback: SoundCloud only shows songs */
+"SoundCloud: Always Play from YouTube Music" = "SoundCloud: Always Play from YouTube Music";
+
+/* A Year Ago Today: the days around that date */
+"Around %@" = "Around %@";
+
+/* Smart playlists: rules by key and energy (Flow's measurements) */
+"Key" = "Key";
+"Energy" = "Energy";
+"energy %@" = "energy %@";
+"not in %@" = "not in %@";
+"in %@" = "in %@";
+"in %@ or a key that goes with it" = "in %@ or a key that goes with it";
+"C,D♭,D,E♭,E,F,F♯,G,A♭,A,B♭,B" = "C,D♭,D,E♭,E,F,F♯,G,A♭,A,B♭,B";
+"%@ minor" = "%@ minor";
+"%@ major" = "%@ major";
+"Calm Songs" = "Calm Songs";
+"An hour of measured songs with little energy" = "An hour of measured songs with little energy";
+"Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving." = "Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.";
+"Also Keys That Go With It" = "Also Keys That Go With It";
+"From (0–100)" = "From (0–100)";
+"To (0–100)" = "To (0–100)";

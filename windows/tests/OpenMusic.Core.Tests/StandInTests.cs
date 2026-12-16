@@ -82,6 +82,35 @@ public class StandInTests
     });
 
     [Fact]
+    public void AServiceThatOnlyShowsSongsIsNeverAsked() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var tracks = MakeTracks(3, provider: ProviderId.Spotify);
+        var substituted = new List<string>();
+        var failed = new List<string>();
+        player.Substitute = (track, _) =>
+        {
+            substituted.Add(track.Id);
+            return Task.FromResult<Track?>(track.Id == tracks[2].Id ? null : StandIn(track));
+        };
+        player.PlaysElsewhere = track => track.Provider == ProviderId.Spotify;
+        player.OnLoadFailure = f => failed.Add(f.Track.Id);
+        player.Play(tracks);
+        Assert.True(await WaitUntil(() => player.Current?.Id == "youtubeMusic:yt-t0" && player.State == PlaybackState.Playing));
+        Assert.Empty(spotify.Engine.Loads);
+        // Skipping on: the next one the same way, the song before goes quiet first.
+        player.Next();
+        Assert.True(await WaitUntil(() => player.Current?.Id == "youtubeMusic:yt-t1" && player.State == PlaybackState.Playing));
+        Assert.Empty(spotify.Engine.Loads);
+        Assert.Equal([tracks[0].Id, tracks[1].Id], substituted);
+        // One without a copy is skipped as one that can't play.
+        player.Next();
+        Assert.True(await WaitUntil(() => failed.Count == 1));
+        Assert.Equal([tracks[2].Id], failed);
+        Assert.Empty(spotify.Engine.Loads);
+    });
+
+    [Fact]
     public void NoStandInAheadLeavesTheEntryAlone() => OnMain(async () =>
     {
         var (player, youtube, _) = Make();

@@ -26,6 +26,8 @@ enum SmartText {
                     symbol: "1.circle.fill", rules: SmartRules(rules: [.init(.played), .init(.played, count: 2, not: true), .init(.unheard, days: 7)], order: .random, limit: 50)),
             Example(id: "running", title: String(localized: "For Running", bundle: .app), detail: String(localized: "An hour between 150 and 180 beats per minute", bundle: .app),
                     symbol: "figure.run", rules: SmartRules(rules: [.init(.tempo, from: 150, to: 180)], order: .random, limit: 60, inMinutes: true)),
+            Example(id: "calm", title: String(localized: "Calm Songs", bundle: .app), detail: String(localized: "An hour of measured songs with little energy", bundle: .app),
+                    symbol: "moon.fill", rules: SmartRules(rules: [.init(.energy, to: 35)], order: .random, limit: 60, inMinutes: true)),
             Example(id: "offline", title: String(localized: "Offline Mix", bundle: .app), detail: String(localized: "Two hours of downloaded songs, mixed up anew each day", bundle: .app),
                     symbol: "arrow.down.circle.fill", rules: SmartRules(rules: [.init(.downloaded)], order: .random, limit: 120, inMinutes: true)),
         ]
@@ -41,6 +43,8 @@ enum SmartText {
         case .service: String(localized: "Service", bundle: .app)
         case .length: String(localized: "Length", bundle: .app)
         case .tempo: String(localized: "Tempo", bundle: .app)
+        case .key: String(localized: "Key", bundle: .app)
+        case .energy: String(localized: "Energy", bundle: .app)
         case .added: String(localized: "Date Added", bundle: .app)
         case .downloaded: String(localized: "Downloaded", bundle: .app)
         case .title: String(localized: "Title", bundle: .app)
@@ -89,6 +93,12 @@ enum SmartText {
         case .added: return not ? String(localized: "added more than \(time ?? "") ago", bundle: .app) : String(localized: "added in the last \(time ?? "")", bundle: .app)
         case .length: return range(rule) { String(localized: "\(number($0 / 60)) min", bundle: .app) }
         case .tempo: return range(rule) { String(localized: "\(number($0)) BPM", bundle: .app) }
+        case .energy: return range(rule) { String(localized: "energy \(number($0))", bundle: .app) }
+        case .key:
+            guard let key = SongTraits.key(camelot: words) else { return "" }
+            let name = keyName(key)
+            if not { return String(localized: "not in \(name)", bundle: .app) }
+            return rule.count == 1 ? String(localized: "in \(name) or a key that goes with it", bundle: .app) : String(localized: "in \(name)", bundle: .app)
         }
     }
 
@@ -113,6 +123,15 @@ enum SmartText {
         case (nil, let to?): String(localized: "up to \(text(to))", bundle: .app)
         case (nil, nil): ""
         }
+    }
+
+    /// "8A · A minor".
+    static func keyName(_ key: Int) -> String {
+        let notes = String(localized: "C,D♭,D,E♭,E,F,F♯,G,A♭,A,B♭,B", bundle: .app).split(separator: ",").map(String.init)
+        let (note, minor) = SongTraits.tonic(key)
+        let tonic = notes.count == 12 ? notes[note] : ""
+        let name = minor ? String(localized: "\(tonic) minor", bundle: .app) : String(localized: "\(tonic) major", bundle: .app)
+        return SongTraits.camelot(key) + " · " + name
     }
 
     static func number(_ value: Double) -> String {

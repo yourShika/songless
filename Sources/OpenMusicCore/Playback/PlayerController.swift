@@ -64,6 +64,13 @@ public final class PlayerController {
     /// Asked when a track fails to load: another service's copy to play in its place, or nil to skip as usual.
     /// The stand-in carries `extra["substituteFor"]`, so it is never asked about again.
     @ObservationIgnored public var substitute: (@MainActor (Track, any Error) async -> Track?)?
+    /// Asked before a song loads: true when its service only shows songs here (Settings › Playback), so the song plays
+    /// from `substitute`'s copy at once, without asking its own service. Without a copy it is skipped as any song that
+    /// can't play.
+    @ObservationIgnored public var playsElsewhere: (@MainActor (Track) -> Bool)?
+    /// A song's tempo as far as it is known (Flow's measurement), so Shuffle can let tempos follow each other
+    /// (`SmartShuffle`).
+    @ObservationIgnored public var shuffleTempo: (@MainActor (Track) -> Double?)?
     /// Told about every track that failed for good, just before it's skipped (the app shows why).
     @ObservationIgnored public var onLoadFailure: (@MainActor (Track, String) -> Void)?
     /// Told when the queue ran out and Autoplay's songs couldn't be fetched, a few seconds later neither: playback
@@ -361,7 +368,7 @@ public final class PlayerController {
         if useShuffle {
             originalRank = Self.rankMap(entries)
             let first = entries.remove(at: start)
-            entries = [first] + entries.shuffled()
+            entries = [first] + smartShuffled(entries)
             start = 0
         }
         queue = entries
@@ -1064,6 +1071,19 @@ public final class PlayerController {
         let token = loadToken
         syncStarts(at: index, position: startAt, plays: autoplay)
 
+        if substitute != nil, track.extra["substituteFor"] == nil, playsElsewhere?(track) == true {
+            // Its own service only shows songs: the song before goes quiet, and the copy is looked for at once.
+            if let playing = activeEngine {
+                playing.prepareNext(nil)
+                playing.stop()
+                activeEngine = nil
+            }
+            state = .loading
+            notify(.track)
+            let why = String(localized: "\(track.provider.displayName) only shows songs here.", bundle: .app)
+            return substituteOrSkip(why, error: ProviderError.unplayable(why), token: token)
+        }
+
         guard let provider = providers[track.provider] else {
             notify(.track)
             handleLoadFailure(String(localized: "\(track.provider.displayName) isn't available.", bundle: .app), token: token)
@@ -1607,6 +1627,18 @@ public final class PlayerController {
         return tracks.filter { seen.insert($0.id).inserted }
     }
 
+    /// Shuffled as `SmartShuffle` does: artists apart, what was heard in the last days further back, tempos following
+    /// each other.
+    private func smartShuffled(_ entries: [QueueEntry]) -> [QueueEntry] {
+        var heard: [String: Date] = [:]
+        for played in recentlyPlayed where (heard[played.track.id] ?? .distantPast) < played.playedAt { heard[played.track.id] = played.playedAt }
+        // Asked here, on the main actor, before the order is made.
+        var tempos: [UUID: Double] = [:]
+        if let shuffleTempo { for entry in entries { tempos[entry.uid] = shuffleTempo(entry.track) } }
+        return SmartShuffle.order(entries, artist: { $0.track.artists.first?.name }, lastPlayed: { heard[$0.track.id] },
+                                  tempo: { tempos[$0.uid] })
+    }
+
     private func setShuffle(_ on: Bool) {
         guard on != shuffleEnabled else { return }
         if !on { setDiscovers(false) }
@@ -1623,7 +1655,7 @@ public final class PlayerController {
 
         if on {
             originalRank = Self.rankMap(queue)
-            queue = head + pinned + body.shuffled() + (onlyAutoplay ? autoEntries.shuffled() : autoEntries)
+            queue = head + pinned + smartShuffled(body) + (onlyAutoplay ? smartShuffled(autoEntries) : autoEntries)
         } else {
             // The whole list goes back to its order from before and continues after the current song.
             if let index = currentIndex, queue.indices.contains(index) {

@@ -218,6 +218,8 @@ public sealed partial class AppServices
         foreach (var service in _providers) Player.Register(service);
         Player.Substitute = StandInAsync;
         Player.StandInAhead = StandInAheadAsync;
+        // A service that only shows songs (Settings › Playback): its songs play their YouTube Music match at once.
+        Player.PlaysElsewhere = ShownOnly;
         ReportPlaybackProblems();
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
@@ -235,6 +237,8 @@ public sealed partial class AppServices
         };
         FlowAnalyzer = new FlowAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "flow-beats-demo.json" : "flow-beats.json"), new FlowDecoder(Streams), Log.Info);
         Engine.FlowAnalyzer = FlowAnalyzer;
+        // Shuffle lets tempos follow each other where they are known (never measured for it).
+        Player.ShuffleTempo = track => FlowAnalyzer.Shown(track)?.Tempo?.Start;
         Engine.Silence = new SilenceAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "silence-demo.json" : "silence.json"), Streams);
         Engine.Transition = (a, b) => Flow.ResolvedTransition(a, b, Player.CurrentContext);
         // Pairs are kept under the songs as listed: a stand-in asks with its original's id.
@@ -466,12 +470,20 @@ public sealed partial class AppServices
     /// <summary>The next song's stand-in ahead of time (<see cref="PlayerController.StandInAhead"/>): a Spotify song plays
     /// from YouTube Music when "Always YouTube Music" is set, or while the current Spotify song already does (Spotify
     /// couldn't play it). The engine then prepares and measures it, so Flow and the crossfade reach it.</summary>
+    /// <summary>Its service only shows songs here: Spotify set to Always YouTube Music, or SoundCloud the same.</summary>
+    private bool ShownOnly(Track track) => track.Provider switch
+    {
+        ProviderId.Spotify => Settings.Values.SpotifyPlayback == "youtube",
+        ProviderId.SoundCloud => Settings.Values.SoundCloudAlwaysYouTube,
+        _ => false,
+    };
+
     private async Task<Track?> StandInAheadAsync(Track next, Track current)
     {
-        if (next.Provider != ProviderId.Spotify) return null;
+        if (next.Provider != ProviderId.Spotify && !ShownOnly(next)) return null;
         var values = Settings.Values;
         var standingIn = values.SpotifyFallback && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue();
-        if (values.SpotifyPlayback != "youtube" && !standingIn) return null;
+        if (!ShownOnly(next) && !standingIn) return null;
         // Player.Substitute as set last (a downloaded copy first, see DownloadCenter).
         if (Player.Substitute is not { } substitute) return null;
         var stand = await substitute(next, ProviderException.Unplayable("Spotify plays from YouTube Music here"));
@@ -492,7 +504,7 @@ public sealed partial class AppServices
             ProviderId.YouTubeMusic => false,
             // "Always YouTube Music" has no Connect to fall back from: every Spotify song plays its match.
             ProviderId.Spotify => values.SpotifyPlayback == "youtube" || values.SpotifyFallback,
-            ProviderId.SoundCloud => values.SoundCloudPreviewFallback ?? values.SpotifyFallback,
+            ProviderId.SoundCloud => values.SoundCloudAlwaysYouTube || (values.SoundCloudPreviewFallback ?? values.SpotifyFallback),
             _ => values.SpotifyFallback,
         };
         if (!allowed) return null;

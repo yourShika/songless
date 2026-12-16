@@ -89,6 +89,9 @@ public sealed class FlowAnalyzer
         return own.IsDetailed || Others?.Invoke(track) is not { IsDetailed: true } other ? own : other;
     }
 
+    /// <summary>How loud the song is as measured on this device (<see cref="FlowInfo.Loudness"/>): null when it wasn't.</summary>
+    public double? Loudness(Track track) => Own(Key(track))?.Loudness;
+
     /// <summary>What is known of the song's tempo, for a list.</summary>
     public FlowInfo? Shown(Track track) => Cached(track) ?? OthersToShow?.Invoke(track);
 
@@ -116,12 +119,14 @@ public sealed class FlowAnalyzer
     /// <summary>The song's beats: cached, or measured now (one measurement per song at a time).
     /// <paramref name="detailed"/>: for a transition, a measurement from before bass, notes and bars were measured is made
     /// again (lists are content with it: their songs would all be fetched again). What is known is kept if that fails.</summary>
-    public Task<FlowInfo?> InfoAsync(Track track, bool detailed = false)
+    /// <paramref name="loudness"/>: one measured here before its loudness was is made again (Sound Check for a song whose
+    /// service doesn't say how loud it is).
+    public Task<FlowInfo?> InfoAsync(Track track, bool detailed = false, bool loudness = false)
     {
         var key = Key(track);
         // Not under the lock: the shared measurements have their own, and ask this one's.
         var known = Cached(track);
-        if (known is not null && (!detailed || known.IsDetailed)) return Task.FromResult<FlowInfo?>(known);
+        if (known is not null && (!detailed || known.IsDetailed) && (!loudness || Loudness(track) is not null)) return Task.FromResult<FlowInfo?>(known);
         lock (_lock)
         {
             if (_running.TryGetValue(key, out var existing)) return existing;
@@ -260,7 +265,16 @@ public sealed class FlowAnalyzer
         var intro = BeatAnalyzer.Analyze(samples.AsSpan(0, introCount), Rate);
         var tailStart = length - tailCount / Rate;
         var tail = BeatAnalyzer.Analyze(samples.AsSpan(samples.Length - tailCount), Rate, tailStart);
-        return new FlowInfo { Intro = intro, Tail = tail, Lead = Lead(samples), Length = length };
+        return new FlowInfo { Intro = intro, Tail = tail, Lead = Lead(samples), Length = length, Loudness = LoudnessOf(samples) };
+    }
+
+    /// <summary>The pieces' loudness together (<see cref="LoudnessMeter"/> at <see cref="Rate"/>, mono). What lies above
+    /// half the rate isn't in them, so it reads a little low; near enough to even out services.</summary>
+    public static double? LoudnessOf(params float[]?[] pieces)
+    {
+        var meter = new LoudnessMeter((int)Rate, 1);
+        foreach (var piece in pieces) if (piece is not null) meter.Add(piece);
+        return meter.Result();
     }
 
     /// <summary>A stream's two pieces. Without a tail piece a short song's intro is all of it.</summary>
@@ -270,7 +284,7 @@ public sealed class FlowAnalyzer
         BeatGrid? tailGrid = null;
         if (tail is not null && tailStart is { } start) tailGrid = BeatAnalyzer.Analyze(tail, Rate, start);
         else if ((length ?? 0) <= IntroPiece + 1) tailGrid = introGrid;
-        return new FlowInfo { Intro = introGrid, Tail = tailGrid, Lead = Lead(intro), Length = length };
+        return new FlowInfo { Intro = introGrid, Tail = tailGrid, Lead = Lead(intro), Length = length, Loudness = LoudnessOf(intro, tail) };
     }
 
     /// <summary>Seconds before the first sample above −45 dBFS.</summary>

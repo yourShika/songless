@@ -116,7 +116,11 @@ final class SmartPlaylists {
         let copies = SongBeats.copies(plays: plays, downloads: downloads)
         let saved: [(track: Track, date: Int64)] = downloads.map { (track: $0.track, date: Int64($0.date.timeIntervalSince1970)) }
         let songs: [SmartSong] = SmartLibrary.songs(plays: plays, liked: allLiked, lists: listed, downloads: saved, dates: dates,
-                                                    bpm: { SmartLibrary.tempo(of: SongBeats.info($0, copies: copies)) })
+                                                    bpm: { SmartLibrary.tempo(of: SongBeats.info($0, copies: copies)) },
+                                                    traits: { id in
+                                                        let info = SongBeats.info(id, copies: copies)
+                                                        return (SongTraits.key(of: info), SongTraits.energy(of: info))
+                                                    })
         return Made(pool: SmartPool(songs), dates: dates, isNew: isNew)
     }
 

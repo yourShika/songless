@@ -58,6 +58,8 @@ public sealed partial class SettingsSheet
         var s = Model.Settings;
         Section(into, null, L.T("When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one."),
             Switch(L.T("Play from SoundCloud Instead"), s.SoundCloudStandIn, on => { s.SoundCloudStandIn = on; Keep(); }));
+        Section(into, null, L.T("Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay."),
+            Switch(L.T("SoundCloud: Always Play from YouTube Music"), s.SoundCloudAlwaysYouTube, on => { s.SoundCloudAlwaysYouTube = on; Keep(); }));
         PlayedSongsRows(into);
         var sleep = Value(L.T("Sleep Timer"), () => Model.Player.SleepTimer switch
         {

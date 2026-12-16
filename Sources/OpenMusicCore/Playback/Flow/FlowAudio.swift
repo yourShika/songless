@@ -75,6 +75,9 @@ public final class FlowAnalyzer: @unchecked Sendable {
     /// What was measured on this device itself, by `key(for:)`.
     public func own(_ key: String) -> FlowInfo? { lock.withLock { results[key] } }
 
+    /// How loud the song is as measured on this device (`FlowInfo.loudness`): nil when it wasn't.
+    public func loudness(_ track: Track) -> Double? { own(Self.key(for: track))?.loudness }
+
     /// The song couldn't be measured a little while ago (it isn't tried again for half an hour): Flow plans without its
     /// beat instead of waiting for one.
     public func hasFailed(_ track: Track) -> Bool {
@@ -91,15 +94,17 @@ public final class FlowAnalyzer: @unchecked Sendable {
 
     /// `detailed`: for a transition, a measurement from before bass, notes and bars were measured is made again (lists
     /// are content with it: their songs would all be fetched again). What is known is kept if that fails.
-    public func info(for track: Track, stream: PlayableStream, detailed: Bool = false) async -> FlowInfo? {
+    /// `loudness`: one measured here before its loudness was is made again (Sound Check for a song whose service doesn't
+    /// say how loud it is).
+    public func info(for track: Track, stream: PlayableStream, detailed: Bool = false, loudness: Bool = false) async -> FlowInfo? {
         let key = Self.key(for: track)
         let known = cached(track)
-        if let known, !detailed || known.isDetailed { return known }
+        if let known, !detailed || known.isDetailed, !loudness || self.loudness(track) != nil { return known }
         let length = stream.duration ?? track.duration
         let title = track.title
         // `withLock`: plain lock()/unlock() aren't allowed in async code.
         let found: (hit: FlowInfo?, task: Task<(info: FlowInfo?, reached: Bool), Never>?) = lock.withLock {
-            if let hit = results[key], !detailed || hit.isDetailed { return (hit, nil) }
+            if let hit = results[key], !detailed || hit.isDetailed, !loudness || hit.loudness != nil { return (hit, nil) }
             if let existing = running[key] { return (nil, existing) }
             if let at = failed[key], !unreached.contains(key), Date().timeIntervalSince(at) < Self.failedFor { return (nil, nil) }
             let task = Task.detached(priority: .utility) { () -> (info: FlowInfo?, reached: Bool) in
@@ -166,7 +171,15 @@ public final class FlowAnalyzer: @unchecked Sendable {
         let intro = BeatAnalyzer.analyze(Array(samples[0..<introCount]), sampleRate: rate)
         let tailStart = length - Double(tailCount) / rate
         let tail = BeatAnalyzer.analyze(Array(samples[(samples.count - tailCount)...]), sampleRate: rate, startTime: tailStart)
-        return FlowInfo(intro: intro, tail: tail, lead: lead(samples), length: length)
+        return FlowInfo(intro: intro, tail: tail, lead: lead(samples), length: length, loudness: loudnessOf([samples]))
+    }
+
+    /// The pieces' loudness together (`LoudnessMeter` at `rate`, mono). What lies above half the rate isn't in them, so
+    /// it reads a little low; near enough to even out services.
+    static func loudnessOf(_ pieces: [[Float]]) -> Double? {
+        var meter = LoudnessMeter(rate: rate, channels: 1)
+        for piece in pieces { piece.withUnsafeBufferPointer { meter.add($0) } }
+        return meter.relativeDB
     }
 
     static func measure(_ source: SilenceSource, length: TimeInterval?) async throws -> FlowInfo? {
@@ -179,15 +192,17 @@ public final class FlowAnalyzer: @unchecked Sendable {
         let introSamples = try await decode(introFile)
         let intro = BeatAnalyzer.analyze(introSamples, sampleRate: rate)
         var tail: BeatGrid?
+        var tailSamples: [Float] = []
         if let data = pieces.tail, let start = pieces.tailStart {
             let tailFile = folder.appendingPathComponent("tail.mp4")
             try data.write(to: tailFile)
-            tail = BeatAnalyzer.analyze(try await decode(tailFile), sampleRate: rate, startTime: start)
+            tailSamples = try await decode(tailFile)
+            tail = BeatAnalyzer.analyze(tailSamples, sampleRate: rate, startTime: start)
         } else if length ?? 0 <= introPiece + 1 {
             // A short song: the intro piece is all of it.
             tail = intro
         }
-        return FlowInfo(intro: intro, tail: tail, lead: lead(introSamples), length: length)
+        return FlowInfo(intro: intro, tail: tail, lead: lead(introSamples), length: length, loudness: loudnessOf([introSamples, tailSamples]))
     }
 
     /// Seconds before the first sample above −45 dBFS.

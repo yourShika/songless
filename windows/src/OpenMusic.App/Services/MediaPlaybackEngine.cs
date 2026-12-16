@@ -148,6 +148,16 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
 
     /// <summary>A player's volume: the listener's, its song's loudness (Sound Check), the fade it is in, and lower while
     /// someone speaks (<see cref="DuckGain"/>).</summary>
+    /// <summary>How loud the song is: as its service says, else as measured here with Flow's pieces (a SoundCloud song).
+    /// Not known yet with Sound Check on: measured now, for its next play.</summary>
+    private double? LoudnessOf(Track track, PlayableStream stream)
+    {
+        if (stream.LoudnessDb is { } said) return said;
+        if (FlowAnalyzer?.Loudness(track) is { } measured) return measured;
+        if (_normalizationEnabled && !stream.Url.IsFile) _ = FlowAnalyzer?.InfoAsync(track, loudness: true);
+        return null;
+    }
+
     private double Level(int slot, double fade = 1) => Loudness.PlayerVolume(_volume, _loudness[slot], _normalizationEnabled, fade) * _duck;
 
     /// <summary>Where in its song a player's sound is: a Flow transition may have held it back behind the position
@@ -298,7 +308,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
                     throw new OperationCanceledException();
                 }
                 ReplaceSource(source);
-                _loudness[_active] = stream.LoudnessDb;
+                _loudness[_active] = LoudnessOf(track, stream);
                 _streams[_active] = (track.Id, stream);
                 var item = new MediaPlaybackItem(source);
                 _item = item;
@@ -558,6 +568,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         _next = track;
         // Skip Silence: the next song measured ahead, so it starts at its first sound.
         if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
+        // Sound Check: a SoundCloud song says nothing of its loudness, so it is measured ahead (with Flow's pieces).
+        if (track is { Provider: ProviderId.SoundCloud } && _normalizationEnabled && FlowAnalyzer?.Loudness(track) is null)
+            _ = FlowAnalyzer?.InfoAsync(track, loudness: true);
         if (track is null || OnDurationResolved is null) return;
         _ = Prepare(track);
     }
@@ -658,7 +671,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             var item = new MediaPlaybackItem(source);
             var standby = new Standby(track.Id, item, source, stream.Duration, track);
             _standby = standby;
-            _loudness[SlotOf(player)] = stream.LoudnessDb;
+            _loudness[SlotOf(player)] = LoudnessOf(track, stream);
             _streams[SlotOf(player)] = (track.Id, stream);
             FlowHost.Control(SlotOf(player)).Clear();
             player.Volume = 0;

@@ -90,19 +90,23 @@ public struct FlowInfo: Codable, Sendable, Hashable {
     /// Seconds of silence before the first sound.
     public var lead: TimeInterval
     public var length: TimeInterval?
+    /// How loud the measured pieces are, dB above -14 LUFS as the services say it (`LoudnessMeter`): Sound Check for
+    /// songs whose service doesn't say (SoundCloud). Nil: measured before it was (2026-12-16).
+    public var loudness: Double?
     /// When someone sings, as far as the song's lyrics say so (the player adds it). Nil: not known. Not saved.
     public var sung: [SungLine]?
 
-    private enum CodingKeys: String, CodingKey { case intro, tail, lead, length }
+    private enum CodingKeys: String, CodingKey { case intro, tail, lead, length, loudness }
 
     /// Measured with bass, notes and bars (since 2026-12-14): an older one still works, with less to go by.
     public var isDetailed: Bool { (intro == nil || intro?.bands != nil) && (tail == nil || tail?.bands != nil) }
 
-    public init(intro: BeatGrid?, tail: BeatGrid?, lead: TimeInterval, length: TimeInterval?) {
+    public init(intro: BeatGrid?, tail: BeatGrid?, lead: TimeInterval, length: TimeInterval?, loudness: Double? = nil) {
         self.intro = intro
         self.tail = tail
         self.lead = lead
         self.length = length
+        self.loudness = loudness
     }
 }
 

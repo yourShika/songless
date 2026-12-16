@@ -655,6 +655,19 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         return reported
     }
 
+    /// A song whose service doesn't say how loud it is (SoundCloud): measured with Flow's pieces, for Sound Check. Its gain
+    /// follows when the measurement comes before the song plays (it was prepared ahead), else at its next play.
+    private func measureLoudness(_ track: Track, stream: PlayableStream, slot: Slot) {
+        guard normalizationEnabled, stream.loudnessDB == nil, !stream.url.isFileURL, FlowAnalyzer.canMeasure(stream),
+              FlowAnalyzer.shared.loudness(track) == nil else { return }
+        Task { [weak self, weak slot] in
+            guard let db = await FlowAnalyzer.shared.info(for: track, stream: stream, loudness: true)?.loudness,
+                  let self, let slot, slot.track?.id == track.id, slot.player.currentTime().seconds < 1 else { return }
+            slot.gain = Self.gain(forLoudnessDB: db)
+            self.applyVolumes()
+        }
+    }
+
     /// `opened`: the stream's asset, when another player has it open already.
     private func install(_ stream: PlayableStream, for track: Track, into slot: Slot, opened: AVAsset? = nil) {
         slot.detachItemObservers()
@@ -667,7 +680,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         item.preferredForwardBufferDuration = 30
         slot.track = track
         slot.stream = stream
-        slot.gain = Self.gain(forLoudnessDB: stream.loudnessDB)
+        slot.gain = Self.gain(forLoudnessDB: stream.loudnessDB ?? FlowAnalyzer.shared.loudness(track))
+        measureLoudness(track, stream: stream, slot: slot)
         slot.fade = 1
         observe(item, in: slot)
         #if os(macOS)

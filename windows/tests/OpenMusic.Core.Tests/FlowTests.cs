@@ -536,6 +536,10 @@ public class FlowTests
         Array.Copy(second, 0, song, (int)(45 * Rate), second.Length);
         Array.Clear(song, 0, (int)(0.45 * Rate));
         var info = FlowAnalyzer.MeasureWhole(song);
+        // Its loudness too, for Sound Check (a song twice as loud reads 6 dB louder).
+        Assert.NotNull(info.Loudness);
+        var louder = FlowAnalyzer.MeasureWhole([.. song.Select(s => s * 2)]);
+        Assert.InRange(louder.Loudness!.Value - info.Loudness!.Value, 5.5, 6.5);
         Assert.Equal(90, info.Length!.Value, 3);
         Assert.InRange(info.Lead, 0.44, 0.51);
         Assert.InRange(info.Intro!.Bpm, 119.75, 120.25);

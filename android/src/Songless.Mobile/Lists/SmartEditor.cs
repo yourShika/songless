@@ -16,7 +16,7 @@ public sealed class SmartEditor : FormSheet
     private static readonly SmartKind[] Kinds =
     [
         SmartKind.Played, SmartKind.Unheard, SmartKind.YearAgo, SmartKind.Liked, SmartKind.Added, SmartKind.Artist, SmartKind.Title, SmartKind.Service, SmartKind.Length, SmartKind.Tempo,
-        SmartKind.Downloaded,
+        SmartKind.Key, SmartKind.Energy, SmartKind.Downloaded,
     ];
 
     private readonly Guid? _id;
@@ -133,8 +133,10 @@ public sealed class SmartEditor : FormSheet
     private string Notes()
     {
         var notes = new List<string>();
-        if (_rules.Any(r => r.Known == SmartKind.Tempo) || _base.KnownOrder == SmartOrder.Tempo)
+        if (_rules.Any(r => r.Known is SmartKind.Tempo or SmartKind.Key or SmartKind.Energy) || _base.KnownOrder == SmartOrder.Tempo)
             notes.Add(L.T("Songless knows a song's tempo once Flow measured it, when it played or was downloaded. Nothing is loaded to measure it."));
+        if (_rules.Any(r => r.Known == SmartKind.Energy))
+            notes.Add(L.T("Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving."));
         if (_rules.Any(r => r.Known == SmartKind.Added) || _base.KnownOrder == SmartOrder.Newest)
             notes.Add(L.T("The services don't say when you added a song. It counts from the day Songless first saw it."));
         return string.Join("\n", notes);
@@ -203,6 +205,8 @@ public sealed class SmartEditor : FormSheet
         SmartKind.YearAgo => SmartRule.Of(kind) with { Days = 3 },
         SmartKind.Service => SmartRule.Of(kind) with { Text = ProviderId.YouTubeMusic.RawValue() },
         SmartKind.Tempo => SmartRule.Of(kind) with { From = 100, To = 130 },
+        SmartKind.Key => SmartRule.Of(kind) with { Text = "8A" },
+        SmartKind.Energy => SmartRule.Of(kind) with { From = 60, To = 100 },
         SmartKind.Length => SmartRule.Of(kind) with { From = 120, To = 300 },
         _ => SmartRule.Of(kind),
     };
@@ -255,6 +259,17 @@ public sealed class SmartEditor : FormSheet
             case SmartKind.Tempo:
                 yield return Forms.Number(L.T("From (BPM)"), L.T("Any"), rule.From, v => Set(r => r with { From = v }));
                 yield return Forms.Number(L.T("To (BPM)"), L.T("Any"), rule.To, v => Set(r => r with { To = v }));
+                break;
+            case SmartKind.Key:
+                yield return Choice("Condition", "Is", "Is Not");
+                yield return Forms.Picker(L.T("Key"), [.. Enumerable.Range(0, 24).Select(k => (k, SmartText.KeyName(k)))], SongTraits.KeyOfCamelot(rule.Text) ?? 7,
+                    key => Set(r => r with { Text = SongTraits.Camelot(key) }));
+                if (rule.Not != true)
+                    yield return Forms.Switch(L.T("Also Keys That Go With It"), rule.Count == 1, on => Set(r => r with { Count = on ? 1 : null }));
+                break;
+            case SmartKind.Energy:
+                yield return Forms.Number(L.T("From (0–100)"), L.T("Any"), rule.From, v => Set(r => r with { From = v }));
+                yield return Forms.Number(L.T("To (0–100)"), L.T("Any"), rule.To, v => Set(r => r with { To = v }));
                 break;
         }
 

@@ -542,6 +542,7 @@ private struct RoutePage: View {
         case .stats: StatsPage()
         case .yourMix: YourMixPage()
         case .finds: FindsPage()
+        case .yearAgo: YearAgoPage()
         case .releaseRadar: ReleaseRadarPage()
         case .versions(let song, let mix): VersionsPage(song: song, mixID: mix)
         }

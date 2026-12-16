@@ -29,6 +29,8 @@ enum Route: Hashable {
     case stats
     /// Your Mix, Finds and Release Radar (Home).
     case yourMix, finds, releaseRadar
+    /// A Year Ago Today (Home › For You).
+    case yearAgo
     /// A song's other versions, opened from a Songless playlist or not.
     case versions(Track, mix: UUID?)
 }
@@ -141,6 +143,11 @@ final class AppModel {
     /// A Spotify song that Spotify can't play right now (no Connect device) plays from YouTube Music instead.
     var youtubeStandIn = UserDefaults.standard.object(forKey: "playback.youtubeStandIn") as? Bool ?? true {
         didSet { UserDefaults.standard.set(youtubeStandIn, forKey: "playback.youtubeStandIn") }
+    }
+    /// Services that only show songs here: their songs always play from YouTube Music, at once and without a note
+    /// (CrossService.swift). Their playlists, albums and search stay.
+    var shownOnly: Set<ProviderID> = Set((UserDefaults.standard.stringArray(forKey: "playback.shownOnly") ?? []).compactMap(ProviderID.init(rawValue:))) {
+        didSet { UserDefaults.standard.set(shownOnly.map(\.rawValue).sorted(), forKey: "playback.shownOnly") }
     }
     /// A YouTube Music song YouTube refuses (age-restricted, removed, the bot check) plays from SoundCloud instead.
     var soundCloudStandIn = UserDefaults.standard.object(forKey: "playback.soundCloudStandIn") as? Bool ?? true {

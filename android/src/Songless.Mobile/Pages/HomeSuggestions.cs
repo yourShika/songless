@@ -100,14 +100,16 @@ public sealed partial class HomeTop : Decorator
         var mix = Model.Settings.DailyMix ? Center.Mix : null;
         var about = Model.Settings.DailyMix ? Center.MixText : "";
         var finds = Model.Settings.Finds ? Center.Found : [];
-        var shown = $"{Model.Settings.DailyMix}|{mix?.Day}|{about}|{string.Join('|', finds.Select(t => t.Id))}";
+        var yearAgo = YearAgoPage.Day();
+        var shown = $"{Model.Settings.DailyMix}|{mix?.Day}|{about}|{string.Join('|', finds.Select(t => t.Id))}|{yearAgo?.Day}|{yearAgo?.Songs.Count}";
         if (shown == _forYouShown) return;
         _forYouShown = shown;
-        if (!Model.Settings.DailyMix && finds.Count == 0) { Put(_forYou, null); return; }
+        if (!Model.Settings.DailyMix && finds.Count == 0 && yearAgo is null) { Put(_forYou, null); return; }
         // A row of covers like Home's other playlists; what the mix holds is on its page.
         var tiles = new List<Control>();
         if (Model.Settings.DailyMix) tiles.Add(Tile(L.T("Your Mix"), MixLine(mix), mix?.Tracks ?? [], () => Model.Open(new YourMixPage()), mix is null ? null : () => Center.PlayMix()));
         if (finds.Count > 0) tiles.Add(Tile(L.T("Finds"), finds.Count == 1 ? L.T("1 song") : L.F("%lld songs", finds.Count), finds, () => Model.Open(new FindsPage()), () => Center.PlayFinds()));
+        if (yearAgo is not null) tiles.Add(Tile(L.T("A Year Ago Today"), YearAgoPage.Line(yearAgo), yearAgo.Songs, () => Model.Open(new YearAgoPage()), () => YearAgoPage.Play(yearAgo, 0)));
         Put(_forYou, Ui.Column(12, Parts.SectionHeader(L.T("For You")), Parts.Carousel(tiles.Count, 160, 160 + Parts.CardText, i => tiles[i])));
     }
 

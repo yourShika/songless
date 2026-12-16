@@ -251,6 +251,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         _standbyRetry = default;
         // Measured ahead, so it starts at its first sound.
         if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
+        // Sound Check: a SoundCloud song says nothing of its loudness, so it is measured ahead (with Flow's pieces).
+        if (track is { Provider: ProviderId.SoundCloud } && _normalize && Beats?.Loudness(track) is null) _ = Beats?.InfoAsync(track, loudness: true);
     }
 
     /// <summary>The song ends at the end set for it, or where its long quiet ending starts.</summary>
@@ -492,15 +494,26 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 #endif
 
     /// <summary>One player and the song on it.</summary>
+    /// <summary>How loud the song is: as its service says, else as measured here with Flow's pieces (a SoundCloud song).
+    /// Not known yet with Sound Check on: measured now, for its next play.</summary>
+    private double? LoudnessOf(Track track, PlayableStream stream)
+    {
+        if (stream.LoudnessDb is { } said) return said;
+        if (Beats?.Loudness(track) is { } measured) return measured;
+        if (_normalize && !stream.Url.IsFile) _ = Beats?.InfoAsync(track, loudness: true);
+        return null;
+    }
+
     private sealed class Deck
     {
         private readonly Context _context;
+        private readonly ExoEngine _engine;
         private TaskCompletionSource? _opening;
         private HttpRangeStream? _stream;
 
         public Deck(ExoEngine engine, Context context)
         {
-            _context = context;
+            (_context, _engine) = (context, engine);
             using var attributes = new AudioAttributes.Builder().SetUsage(1)!.SetContentType(2)!.Build(); // media, music
             // Focus is the app's, not each player's: two of them play during a crossfade.
             Player = new ExoPlayerBuilder(context).SetRenderersFactory(new SoundRenderers(context, Sound))!.SetAudioAttributes(attributes, false)!.SetWakeMode(2)!
@@ -619,7 +632,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
                 source = new ProgressiveMediaSource.Factory(new StreamSource.Factory(_stream, uri)).CreateMediaSource(MediaItem.FromUri(uri)!)!;
             }
             var opening = _opening = new TaskCompletionSource();
-            (LoudnessDb, Stream) = (stream.LoudnessDb, stream);
+            (LoudnessDb, Stream) = (_engine.LoudnessOf(track, stream), stream);
             Player.Volume = 0;
             Player.PlayWhenReady = false;
             if (startAt > 0) Player.SetMediaSource(source, (long)(startAt * 1000));

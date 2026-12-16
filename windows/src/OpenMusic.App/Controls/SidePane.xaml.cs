@@ -42,6 +42,8 @@ public sealed partial class SidePane : UserControl
         AutoplayNote.Text = Strings.T("Keep playing similar songs");
         AutomationProperties.SetName(AutoplaySwitch, Strings.T("Autoplay"));
         HistoryHeader.Text = Strings.T("Played Before");
+        EarlierButton.Content = Strings.T("Show Earlier");
+        AutomationProperties.SetName(BeforeList, Strings.T("Played Before"));
         AutomationProperties.SetName(HistoryList, Strings.T("Played Before"));
         InitEarlierQueues();
         Tabs.SelectedItem = LyricsTab;
@@ -68,9 +70,37 @@ public sealed partial class SidePane : UserControl
             AutoplaySwitch.IsOn = player.Autoplay;
             _settingAutoplay = false;
             player.PropertyChanged += Player_PropertyChanged;
+            Player.PropertyChanged += ViewModel_PropertyChanged;
+            PlaceHeading();
         };
-        Unloaded += (_, _) => player.PropertyChanged -= Player_PropertyChanged;
+        Unloaded += (_, _) =>
+        {
+            player.PropertyChanged -= Player_PropertyChanged;
+            Player.PropertyChanged -= ViewModel_PropertyChanged;
+        };
     }
+
+    private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ViewModels.PlayerViewModel.OneList) or nameof(ViewModels.PlayerViewModel.HasTrack)) PlaceHeading();
+    }
+
+    /// <summary>One list: the heading with its buttons goes on top and Now Playing's own heading away, so the played
+    /// songs, the current one and the next ones read as one list. Otherwise as before: Now Playing, then Playing Next.</summary>
+    private void PlaceHeading()
+    {
+        var one = Player.OneList;
+        NowPlayingHeader.Visibility = one || !Player.HasTrack ? Visibility.Collapsed : Visibility.Visible;
+        BeforeList.Visibility = one ? Visibility.Visible : Visibility.Collapsed;
+        var at = QueueStack.Children.IndexOf(QueueHeading);
+        var wanted = one ? 0 : QueueStack.Children.IndexOf(UpNextList);
+        if (one ? at == 0 : at == wanted - 1) return;
+        QueueStack.Children.RemoveAt(at);
+        QueueStack.Children.Insert(one ? 0 : QueueStack.Children.IndexOf(UpNextList), QueueHeading);
+        QueueHeading.Margin = new Thickness(12, one ? 12 : 16, 4, 4);
+    }
+
+    private void Earlier_Click(object sender, RoutedEventArgs e) => Player.ShowEarlier();
 
     private bool _settingAutoplay;
 

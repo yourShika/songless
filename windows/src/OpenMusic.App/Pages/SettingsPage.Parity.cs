@@ -171,6 +171,16 @@ public sealed partial class SettingsPage
             Toggle(values.SoundCloudStandIn, on => { values.SoundCloudStandIn = on; S.Settings.Save(); }, "SoundCloudStandInSwitch"));
     }
 
+    /// <summary>SoundCloud kept for its playlists and search alone (iOS: Always Play from YouTube Music): each song plays its
+    /// YouTube Music match at once, without a note.</summary>
+    private static FrameworkElement SoundCloudAlwaysYouTubeCard()
+    {
+        var values = S.Settings.Values;
+        return Card("\uE8AB", T("SoundCloud: Always Play from YouTube Music"),
+            T("Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay."),
+            Toggle(values.SoundCloudAlwaysYouTube, on => { values.SoundCloudAlwaysYouTube = on; S.Settings.Save(); }, "SoundCloudAlwaysYouTubeSwitch"));
+    }
+
     /// <summary>Keep Played Songs (iOS the same): how much of what was played stays on this PC, and emptying it.</summary>
     private static FrameworkElement PlayedSongsCard()
     {

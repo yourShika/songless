@@ -106,6 +106,9 @@ public sealed partial class AppSettings
         /// follows <see cref="SpotifyFallback"/> (one switch for both before Settings › Playback › When a Song Can't Play
         /// split them).</summary>
         [JsonPropertyName("soundCloudPreviewFallback")] public bool? SoundCloudPreviewFallback { get; set; }
+        /// <summary>SoundCloud only shows songs here: each plays its YouTube Music match at once, without asking SoundCloud
+        /// (as "youtube" in <see cref="SpotifyPlayback"/> for Spotify; iOS shownOnly).</summary>
+        [JsonPropertyName("soundCloudAlwaysYouTube")] public bool SoundCloudAlwaysYouTube { get; set; }
         /// <summary>Where the main window was (physical pixels, its restored size) and whether it was maximized.</summary>
         [JsonPropertyName("window")] public WindowPlacement? Window { get; set; }
     }
