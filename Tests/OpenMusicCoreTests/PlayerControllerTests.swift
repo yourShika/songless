@@ -467,7 +467,7 @@ struct PlayerControllerTests {
         #expect(player.current?.id == tracks[0].id)
     }
 
-    @Test func skipWhilePausedStaysPaused() async {
+    @Test func skipWhilePausedPlays() async {
         let (player, provider) = make()
         let tracks = makeTracks(3)
         player.play(tracks)
@@ -476,8 +476,13 @@ struct PlayerControllerTests {
         #expect(player.state == .paused)
         player.next()
         await player.settle()
-        #expect(provider.engine.lastLoad == .init(trackID: tracks[1].id, startAt: 0, autoplay: false))
-        #expect(player.state == .paused)
+        #expect(provider.engine.lastLoad == .init(trackID: tracks[1].id, startAt: 0, autoplay: true))
+        #expect(player.state == .playing)
+        player.pause()
+        player.previous()
+        await player.settle()
+        #expect(provider.engine.lastLoad == .init(trackID: tracks[0].id, startAt: 0, autoplay: true))
+        #expect(player.state == .playing)
     }
 
     @Test func finishAdvancesAndPlays() async {
@@ -538,6 +543,32 @@ struct PlayerControllerTests {
         player.next()
         await player.settle()
         #expect(player.current?.id == tracks[1].id)
+        // The listener moved on: Repeat One was about the last song.
+        #expect(player.repeatMode == .off)
+    }
+
+    @Test func choosingAnotherSongEndsRepeatOne() async {
+        let (player, _) = make()
+        let tracks = makeTracks(4)
+        player.play(tracks)
+        await player.settle()
+        player.repeatMode = .one
+        player.jump(to: player.queue[3].uid)
+        await player.settle()
+        #expect(player.repeatMode == .off)
+        player.repeatMode = .one
+        player.previous()
+        await player.settle()
+        #expect(player.repeatMode == .off)
+        player.repeatMode = .one
+        player.play(tracks, startAt: 2)
+        await player.settle()
+        #expect(player.repeatMode == .off)
+        // Repeat All is about the queue and stays.
+        player.repeatMode = .all
+        player.next()
+        await player.settle()
+        #expect(player.repeatMode == .all)
     }
 
     @Test func seekClampsToDuration() async {
@@ -800,9 +831,9 @@ struct PlayerControllerTests {
         let player = PlayerController(scheduler: scheduler)
         player.register(EngineProvider(engine: engine))
         player.autoplay = false
-        player.repeatMode = .one
         player.play(makeTracks(1))
         await player.settle()
+        player.repeatMode = .one
         engine.onEvent?(.finished)
         #expect(engine.restarts == 1)
         #expect(engine.seeks.isEmpty)
@@ -1247,15 +1278,15 @@ struct PlayerControllerTests {
         #expect(player.upNext.map(\.track.id).contains("youtubeMusic:r0"))
     }
 
-    @Test func nextWhilePausedOnTheLastTrackCuesRadioPaused() async {
+    @Test func nextWhilePausedOnTheLastTrackPlaysTheRadio() async {
         let (player, provider) = await playLastTrackWithRadioHeld()
         player.pause()
         player.next()
         provider.releaseRadio()
         await player.settle()
         #expect(player.current?.id == "youtubeMusic:r0")
-        #expect(provider.engine.lastLoad == .init(trackID: "youtubeMusic:r0", startAt: 0, autoplay: false))
-        #expect(player.state == .paused)
+        #expect(provider.engine.lastLoad == .init(trackID: "youtubeMusic:r0", startAt: 0, autoplay: true))
+        #expect(player.state == .playing)
     }
 
     @Test func pausingWhileWaitingOnRadioKeepsThePause() async {

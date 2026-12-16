@@ -866,10 +866,12 @@ public final class PlayerController {
         notify(.timing)
     }
 
+    /// Another song plays, also after a pause: the listener moved on. Repeat One ends with that song.
     public func next() {
         moveCount += 1
+        leaveRepeatOne()
         blendIntoNext()
-        advance(autoplay: shouldAutoplayOnSkip)
+        advance(autoplay: true)
     }
 
     /// The soft Next: asks the engine to blend into the next song, which `startEntry` then adopts. Nothing happens (and
@@ -889,16 +891,23 @@ public final class PlayerController {
             seek(to: ownStart)
         } else {
             moveCount += 1
-            go(to: i - 1, autoplay: shouldAutoplayOnSkip)
+            leaveRepeatOne()
+            go(to: i - 1, autoplay: true)
         }
     }
 
-    /// Goes back one entry whatever the position, keeping play or pause as Next does. Now Playing's card swipe shows the
+    /// Goes back one entry whatever the position, and plays it as Next does. Now Playing's card swipe shows the
     /// previous song as a card, so it goes there instead of restarting this one like `previous()`.
     public func backOneEntry() {
         guard let i = currentIndex, i > 0 else { return }
         moveCount += 1
-        go(to: i - 1, autoplay: shouldAutoplayOnSkip)
+        leaveRepeatOne()
+        go(to: i - 1, autoplay: true)
+    }
+
+    /// The listener chose another song: repeating one is about the song that was playing.
+    private func leaveRepeatOne() {
+        if repeatMode == .one { repeatMode = .off }
     }
 
     public func seek(to seconds: TimeInterval) {
@@ -1131,6 +1140,7 @@ public final class PlayerController {
     private func countPick() {
         pickCount += 1
         moveCount += 1
+        leaveRepeatOne()
     }
 
     /// For the states the engine doesn't report.

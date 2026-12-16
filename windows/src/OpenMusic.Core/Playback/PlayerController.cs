@@ -483,6 +483,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         // What the listener starts is tried, also when Windows says there is no connection.
         _offlineAt = null;
+        LeaveRepeatOne();
         return ++_startTicket;
     }
 
@@ -1088,11 +1089,19 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         Notify(PlayerChange.Timing);
     }
 
+    /// <summary>Another song plays, also after a pause: the listener moved on. Repeat One ends with that song.</summary>
     public void Next()
     {
         _networkFailedAt = null;
+        LeaveRepeatOne();
         BlendIntoNext();
-        Advance(ShouldAutoplayOnSkip);
+        Advance(true);
+    }
+
+    /// <summary>The listener chose another song: repeating one is about the song that was playing.</summary>
+    private void LeaveRepeatOne()
+    {
+        if (_repeatMode == RepeatMode.One) RepeatMode = RepeatMode.Off;
     }
 
     /// <summary>Restarts the track if more than 3 seconds in (or at the start of the queue), else goes back one.</summary>
@@ -1103,7 +1112,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         // This song is over (or was skipped) and the next one isn't there yet: back to it.
         if (_pendingRadioAdvance is { } shouldPlay) StartEntry(i, autoplay: shouldPlay);
         else if (_currentTime > OwnStart + 3 || i == 0) Seek(OwnStart);
-        else Go(i - 1, ShouldAutoplayOnSkip);
+        else
+        {
+            LeaveRepeatOne();
+            Go(i - 1, true);
+        }
     }
 
     public void Seek(double seconds)

@@ -31,8 +31,9 @@ public sealed class CanvasStage
         _open = new Motion(Hole, v => { Hole.Open = v; view.ShowBehind(v < 1 || Hole.Shift != 0); });
         _cover = new Motion(Hole, _ => CoverChanged?.Invoke());
         _cover.Set(1);
-        // Whatever happens to the next loop, the last one goes and the cover comes back after a while.
-        _late = Once(TimeSpan.FromSeconds(6), () => { if (_shown is null || _shown != _clip) Drop(); });
+        // Whatever happens to the next loop, the last one goes and the cover comes back soon: the old song's picture never
+        // plays on long under the new song.
+        _late = Once(TimeSpan.FromSeconds(1.5), () => { if (_shown is null || _shown != _clip) Drop(); });
         _wait = Once(TimeSpan.FromSeconds(1.5), () => { _waits = false; Show(); });
         Hole.OnPlayer(Follow, nameof(PlayerController.Current), nameof(PlayerController.IsPlaying));
         Hole.OnPlayer(LookAhead, nameof(PlayerController.CurrentTime));

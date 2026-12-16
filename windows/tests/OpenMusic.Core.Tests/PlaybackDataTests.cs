@@ -496,9 +496,9 @@ public class RecentlyPlayedTests
         var (player, provider) = Make();
         var reports = 0;
         player.OnTrackPlayed = _ => reports++;
-        player.RepeatMode = RepeatMode.One;
         player.Play(MakeTracks(1, duration: 60));
         await player.SettleAsync();
+        player.RepeatMode = RepeatMode.One;
         provider.Engine.PlayUntil(60);
         provider.Engine.Finish();
         provider.Engine.CurrentTime = 0;

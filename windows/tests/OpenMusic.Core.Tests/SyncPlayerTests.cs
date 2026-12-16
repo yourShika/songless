@@ -252,12 +252,13 @@ public class SyncPlayerTests
         pc.Player.Previous();
         await world.Run(1.5);
         Assert.Equal(0, other.Player.CurrentIndex);
-        // While paused a skip stays silent.
+        // While paused a skip plays the next song, on both.
         pc.Player.Pause();
         await world.Run(0.5);
         pc.Player.Next();
         await world.Run(1.5);
-        Assert.Equal((1, PlaybackState.Paused), (other.Player.CurrentIndex, other.Player.State));
+        Assert.Equal((1, PlaybackState.Playing), (other.Player.CurrentIndex, other.Player.State));
+        AssertTogether(pc, other);
     });
 
     /// <summary>The song began at 0:00, and is wanted there again: nobody stays where it was, and nobody is silent.</summary>

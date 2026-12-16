@@ -168,7 +168,7 @@ internal sealed class CanvasLayer
         {
             _holding = _phase;
             _hold.Stop();
-            _hold.Interval = TimeSpan.FromSeconds(_phase == Phase.Looking ? 1.5 : 3);
+            _hold.Interval = TimeSpan.FromSeconds(_phase == Phase.Looking ? 0.4 : 1.5);
             _hold.Start();
         }
     }

@@ -174,11 +174,13 @@ struct NowPlayingView: View {
             // Loops of songs skipped past that never showed are no use (they would never be shown): gone at once,
             // so quick skips don't leave several loading together.
             canvases.removeAll { !$0.ready && $0.trackID != track.id }
-            // The last song's loop stays until this song's is on screen (it crossfades from it), so the cover doesn't
-            // flash between two loops; only when the lookup or the clip takes too long does the cover come back.
+            // The last song's loop stays while this song's is on its way (it crossfades from it), so the cover doesn't
+            // flash between two loops. Not longer: with no loop found within 0.4 s, or one that isn't on screen after
+            // 1.5 s, the old song's picture goes, so it never plays on under the new song.
             let leaving = canvases.map(\.id)
             let handOver = Task {
-                try? await Task.sleep(for: .seconds(6))
+                try? await Task.sleep(for: .milliseconds(400))
+                if !Task.isCancelled, canvasLookup == .loading { try? await Task.sleep(for: .milliseconds(1100)) }
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeInOut(duration: 0.5)) {
                     canvases.removeAll { leaving.contains($0.id) }

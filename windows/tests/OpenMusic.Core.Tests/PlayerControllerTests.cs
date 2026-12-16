@@ -513,7 +513,7 @@ public class PlayerControllerTests
     });
 
     [Fact]
-    public void SkipWhilePausedStaysPaused() => OnMain(async () =>
+    public void SkipWhilePausedPlays() => OnMain(async () =>
     {
         var (player, provider) = Make();
         var tracks = MakeTracks(3);
@@ -523,8 +523,39 @@ public class PlayerControllerTests
         Assert.Equal(PlaybackState.Paused, player.State);
         player.Next();
         await player.SettleAsync();
-        Assert.Equal(new FakeEngine.LoadCall(tracks[1].Id, 0, false), provider.Engine.LastLoad);
-        Assert.Equal(PlaybackState.Paused, player.State);
+        Assert.Equal(new FakeEngine.LoadCall(tracks[1].Id, 0, true), provider.Engine.LastLoad);
+        Assert.Equal(PlaybackState.Playing, player.State);
+        player.Pause();
+        player.Previous();
+        await player.SettleAsync();
+        Assert.Equal(new FakeEngine.LoadCall(tracks[0].Id, 0, true), provider.Engine.LastLoad);
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    [Fact]
+    public void ChoosingAnotherSongEndsRepeatOne() => OnMain(async () =>
+    {
+        var (player, _) = Make();
+        var tracks = MakeTracks(4);
+        player.Play(tracks);
+        await player.SettleAsync();
+        player.RepeatMode = RepeatMode.One;
+        player.Next();
+        await player.SettleAsync();
+        Assert.Equal(RepeatMode.Off, player.RepeatMode);
+        player.RepeatMode = RepeatMode.One;
+        player.Jump(player.Queue[3].Uid);
+        await player.SettleAsync();
+        Assert.Equal(RepeatMode.Off, player.RepeatMode);
+        player.RepeatMode = RepeatMode.One;
+        player.Play(tracks, startAt: 2);
+        await player.SettleAsync();
+        Assert.Equal(RepeatMode.Off, player.RepeatMode);
+        // Repeat All is about the queue and stays.
+        player.RepeatMode = RepeatMode.All;
+        player.Next();
+        await player.SettleAsync();
+        Assert.Equal(RepeatMode.All, player.RepeatMode);
     });
 
     [Fact]
@@ -935,7 +966,7 @@ public class PlayerControllerTests
     });
 
     [Fact]
-    public void NextWhilePausedOnTheLastTrackCuesRadioPaused() => OnMain(async () =>
+    public void NextWhilePausedOnTheLastTrackPlaysTheRadio() => OnMain(async () =>
     {
         var (player, provider) = await PlayLastTrackWithRadioHeld();
         player.Pause();
@@ -943,8 +974,8 @@ public class PlayerControllerTests
         provider.ReleaseRadio();
         await player.SettleAsync();
         Assert.Equal("youtubeMusic:r0", player.Current?.Id);
-        Assert.Equal(new FakeEngine.LoadCall("youtubeMusic:r0", 0, false), provider.Engine.LastLoad);
-        Assert.Equal(PlaybackState.Paused, player.State);
+        Assert.Equal(new FakeEngine.LoadCall("youtubeMusic:r0", 0, true), provider.Engine.LastLoad);
+        Assert.Equal(PlaybackState.Playing, player.State);
     });
 
     [Fact]

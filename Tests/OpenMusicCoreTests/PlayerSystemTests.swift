@@ -159,9 +159,9 @@ struct RecentlyPlayedTests {
         let (player, provider) = make()
         var reports = 0
         player.onTrackPlayed = { _ in reports += 1 }
-        player.repeatMode = .one
         player.play(makeTracks(1, duration: 60))
         await player.settle()
+        player.repeatMode = .one
         provider.engine.play(until: 60)
         provider.engine.finish()
         provider.engine.currentTime = 0
