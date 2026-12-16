@@ -52,6 +52,8 @@ internal static class DemoCommands
                 case "discord": model.Discord.Turn(on); break;
                 case "choose": if (player.Current is { } chosen) model.ShowSheet(new Songless.Mobile.PlayerViews.CanvasChooser(chosen)); break;
                 case "next": player.Next(); break;
+                // Now Playing with its queue open (one list, scrolled to the current song).
+                case "queue": Shell.Current.NowPlaying.Open(Songless.Mobile.PlayerViews.PlayerMode.Queue); break;
                 // Android Auto without a car: browse the own CarService as a car would, and play through the session.
                 case "car": Car.Browse(Word(1) is { Length: > 0 } parent ? parent : null); break;
                 case "livelyrics": model.LiveLyrics.SetOn(on); break;

@@ -75,10 +75,8 @@
 
         <ScrollViewer x:Name="UpNextPanel" Grid.Row="1" Visibility="Collapsed" Padding="8,0,8,16">
             <StackPanel x:Name="QueueStack" Spacing="2">
-                <!-- One list (Autoplay off, SidePane.xaml.cs moves the heading up here): the last songs played in this queue,
-                     then the current one, then what follows. -->
-                <HyperlinkButton x:Name="EarlierButton" Content="Show Earlier" HorizontalAlignment="Center" Click="Earlier_Click" AutomationProperties.AutomationId="UpNextEarlier"
-                                 Visibility="{x:Bind Player.HasEarlier, Mode=OneWay}" />
+                <!-- One list (SidePane.xaml.cs moves the heading up here): the songs of this queue before the current one,
+                     then the current one, then what follows; the pane opens at the current one. -->
                 <ListView
                     x:Name="BeforeList"
                     ItemsSource="{x:Bind Player.Before}"
@@ -91,7 +89,7 @@
                     AutomationProperties.Name="Played Before" />
                 <!-- Now Playing: the song the queue continues from, with its state. -->
                 <TextBlock x:Name="NowPlayingHeader" Text="Now Playing" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="12,12,12,4" />
-                <Grid Height="52" ColumnSpacing="12" Padding="16,0,12,0" Visibility="{x:Bind Player.HasTrack, Mode=OneWay}" AutomationProperties.AutomationId="UpNextNowPlaying">
+                <Grid x:Name="NowPlayingRow" Height="52" ColumnSpacing="12" Padding="16,0,12,0" Visibility="{x:Bind Player.HasTrack, Mode=OneWay}" AutomationProperties.AutomationId="UpNextNowPlaying">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="40" />
                         <ColumnDefinition Width="*" />
@@ -163,7 +161,7 @@
                                   AutomationProperties.AutomationId="UpNextAutoplay" AutomationProperties.Name="Autoplay" />
                 </Grid>
                 <TextBlock x:Name="HistoryHeader" Text="Played Before" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="12,20,12,4"
-                           Visibility="{x:Bind local:SidePane.CountVisibility(Player.History.Count), Mode=OneWay}" />
+                           Visibility="{x:Bind local:SidePane.HistoryVisibility(Player.History.Count, Player.OneList), Mode=OneWay}" />
                 <ListView
                     x:Name="HistoryList"
                     ItemsSource="{x:Bind Player.History}"
@@ -171,6 +169,7 @@
                     SelectionMode="None"
                     IsItemClickEnabled="True"
                     ItemClick="History_ItemClick"
+                    Visibility="{x:Bind local:SidePane.HistoryVisibility(Player.History.Count, Player.OneList), Mode=OneWay}"
                     AutomationProperties.Name="Played Before" />
             </StackPanel>
         </ScrollViewer>

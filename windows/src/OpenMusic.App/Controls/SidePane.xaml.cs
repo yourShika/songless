@@ -42,7 +42,6 @@ public sealed partial class SidePane : UserControl
         AutoplayNote.Text = Strings.T("Keep playing similar songs");
         AutomationProperties.SetName(AutoplaySwitch, Strings.T("Autoplay"));
         HistoryHeader.Text = Strings.T("Played Before");
-        EarlierButton.Content = Strings.T("Show Earlier");
         AutomationProperties.SetName(BeforeList, Strings.T("Played Before"));
         AutomationProperties.SetName(HistoryList, Strings.T("Played Before"));
         InitEarlierQueues();
@@ -72,6 +71,7 @@ public sealed partial class SidePane : UserControl
             player.PropertyChanged += Player_PropertyChanged;
             Player.PropertyChanged += ViewModel_PropertyChanged;
             PlaceHeading();
+            ScrollToCurrent();
         };
         Unloaded += (_, _) =>
         {
@@ -83,6 +83,19 @@ public sealed partial class SidePane : UserControl
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ViewModels.PlayerViewModel.OneList) or nameof(ViewModels.PlayerViewModel.HasTrack)) PlaceHeading();
+        if (e.PropertyName is nameof(ViewModels.PlayerViewModel.CurrentUid)) ScrollToCurrent();
+    }
+
+    /// <summary>One list: the current song near the top, a few before it above in view and the rest in reach by
+    /// scrolling back. When the pane opens and when another song plays; a queue that only changed stays where it is.</summary>
+    private void ScrollToCurrent()
+    {
+        if (!Player.OneList || UpNextPanel.Visibility != Visibility.Visible) return;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (NowPlayingRow.TransformToVisual(QueueStack).TransformPoint(default) is var at)
+                UpNextPanel.ChangeView(null, Math.Max(0, at.Y - 52 * Math.Min(Player.Before.Count, 3) - 8), null, disableAnimation: true);
+        });
     }
 
     /// <summary>One list: the heading with its buttons goes on top and Now Playing's own heading away, so the played
@@ -99,8 +112,6 @@ public sealed partial class SidePane : UserControl
         QueueStack.Children.Insert(one ? 0 : QueueStack.Children.IndexOf(UpNextList), QueueHeading);
         QueueHeading.Margin = new Thickness(12, one ? 12 : 16, 4, 4);
     }
-
-    private void Earlier_Click(object sender, RoutedEventArgs e) => Player.ShowEarlier();
 
     private bool _settingAutoplay;
 
@@ -262,6 +273,9 @@ public sealed partial class SidePane : UserControl
 
     public static Visibility CountVisibility(int count) => count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>Played Before (the listening history) only beside a split queue; one list shows the queue's songs itself.</summary>
+    public static Visibility HistoryVisibility(int count, bool oneList) => count > 0 && !oneList ? Visibility.Visible : Visibility.Collapsed;
+
     private void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         var tab = sender.SelectedItem == UpNextTab ? SidePaneTab.UpNext : SidePaneTab.Lyrics;
@@ -275,6 +289,7 @@ public sealed partial class SidePane : UserControl
     {
         Lyrics.Visibility = _tab == SidePaneTab.Lyrics ? Visibility.Visible : Visibility.Collapsed;
         UpNextPanel.Visibility = _tab == SidePaneTab.UpNext ? Visibility.Visible : Visibility.Collapsed;
+        if (_tab == SidePaneTab.UpNext) ScrollToCurrent();
         if (_tab == SidePaneTab.Lyrics) DispatcherQueue.TryEnqueue(() => Lyrics.ScrollTo(Player.CurrentLyricIndex, animate: false));
     }
 

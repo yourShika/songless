@@ -424,14 +424,14 @@ struct QueuePane: View {
     var body: some View {
         let player = model.player
         let upNext = Array(player.upNext)
-        let played = Array(player.queue.prefix(player.currentIndex ?? 0).suffix(50))
-        // Without Autoplay the queue is the list being played: one list with the current song in it, a few played ones
-        // above it and the rest below, instead of Played Before and Playing Next apart.
-        let oneList = !model.playback.settings.autoplay && player.currentEntry != nil
+        let played = Array(player.queue.prefix(player.currentIndex ?? 0))
+        // The queue is the list being played: one list of all its songs with the current one in it (the list opens
+        // there), instead of Played Before and Playing Next apart. Autoplay's songs follow at its end.
+        let oneList = player.currentEntry != nil
         VStack(spacing: 10) {
             QueueToggles()
             if !played.isEmpty, !oneList {
-                PlayedBefore(entries: played, expanded: $showsPlayed)
+                PlayedBefore(entries: Array(played.suffix(50)), expanded: $showsPlayed)
             }
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -567,12 +567,10 @@ private struct PlayedBefore: View {
 
 private struct ReorderableQueue: View {
     let entries: [QueueEntry]
-    /// One list (`QueuePane`): the songs played before the current one, of which the last few show, and the current one.
+    /// One list (`QueuePane`): the songs of the list before the current one, and the current one.
     var before: [QueueEntry] = []
     var current: QueueEntry?
     @Environment(AppModel.self) private var model
-    /// How many played songs show above the current one; "Show Earlier" adds more, another song resets it.
-    @State private var earlier = ReorderableQueue.earlierShown
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The row being dragged, where it is in `entries` now and how far the finger moved. Kept by identity: when the
     /// queue changes mid-drag (playback advances, autoplay adds songs) `from` follows the song, and the drag ends
@@ -584,28 +582,13 @@ private struct ReorderableQueue: View {
     /// uses the same height.
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 58
 
-    static let earlierShown = 3
-
     var body: some View {
         let player = model.player
         ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(spacing: 0) {
                 if let current {
-                    let shown = before.suffix(earlier)
-                    if shown.count < before.count {
-                        Button {
-                            withAnimation(.snappy) { earlier += 10 }
-                        } label: {
-                            Label("Show Earlier", systemImage: "chevron.up")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white.opacity(0.7))
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    ForEach(Array(shown), id: \.uid) { entry in
+                    ForEach(before, id: \.uid) { entry in
                         PlayedRow(entry: entry)
                             .frame(height: rowHeight)
                             .contentShape(.rect)
@@ -661,10 +644,14 @@ private struct ReorderableQueue: View {
         .scrollIndicators(.hidden)
         .scrollDisabled(drag != nil)
         .contentMargins(.top, 4, for: .scrollContent)
-        // The current song near the top, the last played ones above it in view.
+        // The current song near the top, the songs before it above, in reach by scrolling back. Once more after the
+        // first layout: a long list isn't measured yet when it appears.
         .onAppear { if let current { proxy.scrollTo(current.uid, anchor: UnitPoint(x: 0.5, y: 0.3)) } }
+        .task {
+            try? await Task.sleep(for: .milliseconds(80))
+            if let current { proxy.scrollTo(current.uid, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+        }
         .onChange(of: current?.uid) { _, uid in
-            earlier = Self.earlierShown
             guard let uid else { return }
             withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(uid, anchor: UnitPoint(x: 0.5, y: 0.3)) }
         }

@@ -22,10 +22,11 @@ public sealed partial class QueueView : Panel
     private readonly ScrollViewer _scroll;
     private readonly Panel _toggles = new();
     private bool _before, _moving;
-    /// <summary>One list (Autoplay off): how many played songs show above the current one, and the song they were counted for.</summary>
-    private int _earlier = EarlierShown;
-    private Guid? _counted;
-    private const int EarlierShown = 3;
+    /// <summary>One list: the song the list was last scrolled to. Another song, or the queue opened again, scrolls to it;
+    /// a queue that only changed (Autoplay added songs) stays where it was scrolled.</summary>
+    private Guid? _placedFor;
+    /// <summary>How many of the songs before the current one show above it after scrolling there.</summary>
+    private const int EarlierInView = 3;
 
     public QueueView(AppModel model)
     {
@@ -42,6 +43,7 @@ public sealed partial class QueueView : Panel
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { _toggles, _scroll } };
         Grid.SetRow(_scroll, 1);
         Children.Add(grid);
+        AttachedToVisualTree += (_, _) => _placedFor = null;
         this.OnPlayer(Toggles, nameof(PlayerController.Shuffle), nameof(PlayerController.ShuffleMode), nameof(PlayerController.RepeatMode), nameof(PlayerController.Autoplay));
         this.OnPlayer(() => { if (!_moving) Write(); }, nameof(PlayerController.Queue), nameof(PlayerController.CurrentIndex), nameof(PlayerController.Current), nameof(PlayerController.Autoplay));
     }
@@ -64,9 +66,9 @@ public sealed partial class QueueView : Panel
     {
         _column.Children.Clear();
         var earlier = _player.PreviousEntries;
-        // Without Autoplay the queue is the list being played: one list with the current song in it, a few played ones
-        // above it and the rest below, instead of Played Before and Playing Next apart.
-        if (!_player.Autoplay && _player.CurrentEntry is { } current)
+        // The queue is the list being played: one list of all its songs with the current one in it (it opens there),
+        // instead of Played Before and Playing Next apart. Autoplay's songs follow at its end.
+        if (_player.CurrentEntry is { } current)
         {
             OneList(earlier, current);
             return;
@@ -102,39 +104,30 @@ public sealed partial class QueueView : Panel
 
     private void OneList(IReadOnlyList<QueueEntry> earlier, QueueEntry current)
     {
-        if (_counted != current.Uid) (_counted, _earlier) = (current.Uid, EarlierShown);
         var next = _player.UpNext;
         var context = _player.CurrentContext;
         var from = context is { Title.Length: > 0, Kind: not PlaybackContextKind.Autoplay } ? L.F("From %@", context.Title) : null;
         _column.Children.Add(Ui.Row(8, Ui.Column(1, Ui.Text(L.T("Queue"), Style.Headline, Brushes.White), from is null ? null : Ui.Text(from, Style.Subheadline, Look.White(0.6))).Grow(),
             TransitionButton(),
             new Press { Width = 40, Height = 40, Shrink = 0.86, Child = Ui.Icon("ellipsis", 21, Look.White(0.8)).Center() }.Do(p => p.OnTap = () => QueueMenu(p)).Named(L.T("More"))).Pad(24, 10, 14, 8));
-        var shown = earlier.Skip(Math.Max(0, earlier.Count - _earlier)).ToList();
-        if (shown.Count < earlier.Count)
-            _column.Children.Add(new RowPress
+        if (earlier.Count > 0)
+            _column.Children.Add(new Lazy(earlier.Count, i => new RowPress
             {
-                Height = 40, OnTap = () => { _earlier += 10; Write(); },
-                Child = Ui.Row(6, Ui.Icon("chevron.up", 14, Look.White(0.7)), Ui.Text(L.T("Show Earlier"), Style.Subheadline, Look.White(0.7), weight: FontWeight.SemiBold)).Center(),
-            }.Named(L.T("Show Earlier")));
-        foreach (var entry in shown)
-        {
-            var uid = entry.Uid;
-            _column.Children.Add(new RowPress
-            {
-                Height = RowHeight, OnTap = () => _player.Jump(uid),
-                Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, Words(entry)).PadX(24).Do(r => r.Opacity = 0.6),
-            });
-        }
+                Height = RowHeight, OnTap = () => _player.Jump(earlier[i].Uid),
+                Child = Ui.Row(12, new ArtworkView(earlier[i].Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, Words(earlier[i])).PadX(24).Do(r => r.Opacity = 0.6),
+            }) { Extent = RowHeight });
         var now = Ui.Rounded(Ui.Row(12, new ArtworkView(current.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 },
             Ui.Column(1, Ui.Text(current.Track.DisplayTitle, Style.Body, Brushes.White, weight: FontWeight.SemiBold), Ui.Text(current.Track.ArtistLine, Style.Subheadline, Look.White(0.7))).Grow(),
             Ui.Icon("speaker.wave.2.fill", 17, Look.White(0.85)).Named(L.T("Now Playing"))), Look.White(0.1), 12, new Thickness(10, 7)).PadX(14);
         _column.Children.Add(now);
         if (next.Count > 0) _column.Children.Add(new Lazy(next.Count, i => new QueueRow(this, next[i], i, next.Count)) { Extent = RowHeight });
-        else _column.Children.Add(Ui.Text(L.T("Nothing playing next."), Style.Subheadline, Look.White(0.6), lines: 3).Pad(24, 8, 24, 8));
-        // The current song near the top, the last played ones above it in view.
+        else _column.Children.Add(Ui.Text(L.T(_player.Autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next."), Style.Subheadline, Look.White(0.6), lines: 3).Pad(24, 8, 24, 8));
+        // The current song near the top, a few before it above in view and the rest in reach by scrolling back.
+        if (_placedFor == current.Uid) return;
+        _placedFor = current.Uid;
         Dispatcher.UIThread.Post(() =>
         {
-            if (now.TranslatePoint(default, _column) is { } at) _scroll.Offset = new Vector(0, Math.Max(0, at.Y - RowHeight * Math.Min(shown.Count, EarlierShown) - 8));
+            if (now.TranslatePoint(default, _column) is { } at) _scroll.Offset = new Vector(0, Math.Max(0, at.Y - RowHeight * Math.Min(earlier.Count, EarlierInView) - 8));
         }, DispatcherPriority.Loaded);
     }
 

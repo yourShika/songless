@@ -4196,10 +4196,6 @@
     <value>Any</value>
     <comment>Any</comment>
   </data>
-  <data name="T_8ECFB538" xml:space="preserve">
-    <value>Show Earlier</value>
-    <comment>Show Earlier</comment>
-  </data>
   <data name="T_8EE2E13D" xml:space="preserve">
     <value>Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.</value>
     <comment>Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.</comment>

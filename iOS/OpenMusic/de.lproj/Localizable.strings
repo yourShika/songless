@@ -1950,7 +1950,6 @@
 
 /* Now Playing › Queue without Autoplay: one list with the current song in it */
 "Queue" = "Warteschlange";
-"Show Earlier" = "Frühere zeigen";
 
 /* Settings › Playback: a service that only shows songs (CrossService.swift, PlayerController) */
 "%@ only shows songs here." = "%@ zeigt hier nur Songs.";

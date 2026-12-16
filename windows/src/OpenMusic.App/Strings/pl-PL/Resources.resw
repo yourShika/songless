@@ -5736,10 +5736,6 @@
     <value>Dowolnie</value>
     <comment>Any</comment>
   </data>
-  <data name="T_8ECFB538" xml:space="preserve">
-    <value>Pokaż wcześniejsze</value>
-    <comment>Show Earlier</comment>
-  </data>
   <data name="T_8EE2E13D" xml:space="preserve">
     <value>Przeciągnij górny utwór, aby przesunąć początek przejścia, a dolny, aby przesunąć wejście następnego utworu.</value>
     <comment>Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.</comment>
