@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.178.00",
+          "buildVersion": "194",
+          "date": "2026-12-16",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.178.00/Songless-1.178.00.ipa",
+          "size": 12103010,
+          "minOSVersion": "26.0",
+          "localizedDescription": "A widget, the line being sung on the lock screen, your hub away from home, and the rest of the wish list.\n\n• A widget for the Home Screen and the Lock Screen with the song that plays. AltStore and SideStore register an extra App ID for it\n• Lyrics on the Lock Screen: the line being sung shows on the lock screen, in the Dynamic Island and in the car\n• Your hub away from home through Tailscale, without an open port on the router\n• Recap is the year's, different every time, with snippets of its songs\n• One list for the queue with Autoplay off; smarter Shuffle; A Year Ago Today on Home\n• Spotify or SoundCloud can only show songs, which then play from YouTube Music\n• Smart playlists by key and energy; a song liked on several services shows once\n• Search closes the keyboard; choosing another song plays it and turns Repeat One off; a skipped song's Canvas goes at once",
+          "songlessNotes": {
+            "de": "Ein Widget, die gesungene Zeile auf dem Sperrbildschirm, dein Hub auch unterwegs und der Rest der Wunschliste.\n\n• Ein Widget für Home- und Sperrbildschirm mit dem Song, der gerade läuft. AltStore und SideStore legen dafür eine zusätzliche App-ID an\n• Liedtext auf dem Sperrbildschirm: Die gesungene Zeile steht auf dem Sperrbildschirm, in der Dynamic Island und im Auto\n• Dein Hub auch unterwegs über Tailscale, ohne offenen Port am Router\n• Der Rückblick gilt dem Jahr, ist jedes Mal anders und spielt Ausschnitte seiner Songs\n• Eine Liste für die Warteschlange ohne Autoplay; klügeres Zufällig; „Heute vor einem Jahr“ auf der Startseite\n• Spotify oder SoundCloud können Songs nur anzeigen, gespielt werden sie dann von YouTube Music\n• Intelligente Playlists nach Tonart und Energie; ein Song, der auf mehreren Diensten geliked ist, steht nur einmal da\n• Die Suche schließt die Tastatur; ein anderer Song spielt los und beendet „Lied wiederholen“; das Canvas eines übersprungenen Songs verschwindet sofort",
+            "pl": "Widżet, śpiewany wers na ekranie blokady, Twój hub także poza domem i reszta listy życzeń.\n\n• Widżet na ekran początkowy i ekran blokady z utworem, który gra. AltStore i SideStore rejestrują dla niego dodatkowe App ID\n• Tekst na ekranie blokady: śpiewany wers widać na ekranie blokady, w Dynamic Island i w samochodzie\n• Twój hub także poza domem przez Tailscale, bez otwartego portu na routerze\n• Podsumowanie obejmuje rok, za każdym razem jest inne i odtwarza fragmenty utworów\n• Jedna lista kolejki bez Autoplay; mądrzejsze losowanie; „Rok temu” na ekranie głównym\n• Spotify albo SoundCloud mogą tylko pokazywać utwory, które grają wtedy z YouTube Music\n• Inteligentne playlisty według tonacji i energii; utwór polubiony w kilku serwisach widać tylko raz\n• Wyszukiwanie zamyka klawiaturę; inny utwór zaczyna grać i wyłącza powtarzanie utworu; Canvas pominiętego utworu znika od razu"
+          }
+        },
+        {
           "version": "1.166.02",
           "buildVersion": "177",
           "date": "2026-12-15",
@@ -193,7 +206,9 @@
         }
       ],
       "appPermissions": {
-        "entitlements": [],
+        "entitlements": [
+          "com.apple.security.application-groups"
+        ],
         "privacy": {
           "NSCameraUsageDescription": "Songless scans the QR code your Songless Hub shows, to pair this iPhone with it.",
           "NSLocalNetworkUsageDescription": "Songless finds and connects to your own Songless Hub on your local network, to show your other devices and play on them.",
