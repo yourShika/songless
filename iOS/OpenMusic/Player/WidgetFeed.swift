@@ -13,9 +13,14 @@ extension AppModel {
         }
         var shown: WidgetSnapshot?
         var coverFor: String?
+        // A song's cover is fetched once: one that can't be loaded isn't downloaded again every two seconds.
+        var coverTried: String?
         while !Task.isCancelled {
             let track = player.current
-            if let track, coverFor != track.id, await saveWidgetCover(track) { coverFor = track.id }
+            if let track, coverTried != track.id {
+                coverTried = track.id
+                if await saveWidgetCover(track) { coverFor = track.id }
+            }
             let words = ["Play", "Pause", "Next", "Previous", "Your Mix", "Continue Listening"]
             let snapshot = WidgetSnapshot(
                 title: track?.displayTitle,
