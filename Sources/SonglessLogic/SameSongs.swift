@@ -70,6 +70,31 @@ public enum SameSongs {
         return groups
     }
 
+    /// The list with each song once across services (the library's songs): of a song on several services the copy worth
+    /// most (`worth`; the first of them when equal) stands where the song is first, the other services named in
+    /// `extra["alsoOn"]`. Copies on the kept one's own service stay rows of their own. C#: `SameSongs.OneRow`.
+    public static func oneRow(_ tracks: [Track], worth: (Track) -> Int) -> [Track] {
+        var put: [Int: Track] = [:]
+        var gone = Set<Int>()
+        for group in recordings(tracks) where group.count > 1 {
+            let best = SameSongs.best(group) { worth(tracks[$0]) }
+            var kept = tracks[best]
+            let others = group.filter { $0 != best && tracks[$0].provider != kept.provider }
+            guard !others.isEmpty else { continue }
+            var also: [String] = (kept.extra["alsoOn"] ?? "").split(separator: ",").map(String.init)
+            for place in others where !also.contains(tracks[place].provider.rawValue) && tracks[place].provider != kept.provider {
+                also.append(tracks[place].provider.rawValue)
+            }
+            kept.extra["alsoOn"] = also.joined(separator: ",")
+            let first = min(best, others.min() ?? best)
+            gone.formUnion(others)
+            gone.insert(best)
+            gone.remove(first)
+            put[first] = kept
+        }
+        return tracks.indices.compactMap { put[$0] ?? (gone.contains($0) ? nil : tracks[$0]) }
+    }
+
     /// How much a song is worth keeping (`best`): one that plays before all, then one that is on this device, then a liked
     /// one.
     /// - Parameter isFailed: it can't be played, whatever its service says of it: its download failed because of the song.

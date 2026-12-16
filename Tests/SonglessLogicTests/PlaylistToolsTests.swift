@@ -50,6 +50,16 @@ import Testing
         #expect(SameSongs.plays(gone, isDownloaded: true, isFailed: true) && !SameSongs.plays(fine, isDownloaded: false, isFailed: true))
     }
 
+    @Test func aSongOnSeveralServicesIsOneRow() {
+        let list = [Self.song("spotify:1", "Hello"), Self.song("youtubeMusic:2", "Other", "B"), Self.song("youtubeMusic:3", "Hello"),
+                    Self.song("soundcloud:4", "Hello"), Self.song("spotify:5", "Goodbye"), Self.song("spotify:6", "Hello"), Self.song("youtubeMusic:7", "Hello")]
+        let rows = SameSongs.oneRow(list) { $0.provider == .youtubeMusic ? 2 : 1 }
+        #expect(rows.map(\.id) == ["youtubeMusic:3", "youtubeMusic:2", "spotify:5", "youtubeMusic:7"])
+        #expect(rows[0].extra["alsoOn"] == "spotify,soundcloud")
+        #expect(rows[1].extra["alsoOn"] == nil)
+        #expect(SameSongs.oneRow(list.filter { $0.provider == .spotify }) { _ in 1 }.count == 3)
+    }
+
     @Test func theBestCopyIsTheFirstOfTheWorthiest() {
         #expect(SameSongs.best([1, 4, 6]) { $0 == 1 ? 0 : 5 } == 4)
         #expect(SameSongs.best([1, 4, 6]) { _ in 5 } == 1)

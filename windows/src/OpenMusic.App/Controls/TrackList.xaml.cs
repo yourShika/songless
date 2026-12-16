@@ -232,6 +232,14 @@ public sealed partial class TrackList : UserControl
         return mark;
     }
 
+    /// <summary>A row's service, and the others that have the same song when the list shows it once (null: none).</summary>
+    public static object? RowMarks(ProviderId? service, Track track)
+    {
+        if (service is not { } id) return null;
+        var also = OpenMusic.Core.Library.SameSongs.AlsoOn(track);
+        return also.Count == 0 ? ServiceMark(id) : ServiceMarks([id, .. also.Where(s => s != id)]);
+    }
+
     /// <summary>A card's service marks side by side (null: none).</summary>
     public static object? ServiceMarks(IReadOnlyList<ProviderId> services)
     {

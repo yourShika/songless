@@ -162,8 +162,10 @@ public static partial class Parts
             leading = Ui.Layers(new ArtworkView(track.Artwork) { CornerRadius = 6 }, shade).Frame(46, 46);
         }
         var heart = Ui.Icon("heart.fill", 13, tint);
-        var below = service is null && string.IsNullOrEmpty(subtitle) ? null : Ui.Row(5, service is { } s ? ServiceTag(s) : null,
-            string.IsNullOrEmpty(subtitle) ? null : Ui.Text(subtitle, Style.Subheadline, Look.Secondary));
+        // The same song on other services, when a list shows it once (SameSongs.OneRow).
+        var also = service is { } shownOn ? OpenMusic.Core.Library.SameSongs.AlsoOn(track).Where(s => s != shownOn).Select(s => (Control)ServiceTag(s)) : [];
+        var below = service is null && string.IsNullOrEmpty(subtitle) ? null : Ui.Row(5, [service is { } s ? ServiceTag(s) : null, .. also,
+            string.IsNullOrEmpty(subtitle) ? null : Ui.Text(subtitle, Style.Subheadline, Look.Secondary)]);
         var row = Ui.Row(12,
             rank is { } r ? Ui.Text(r.ToString(), Style.Callout, Look.Secondary, FontWeight.SemiBold).Centered().Frame(width: 22) : null,
             leading,

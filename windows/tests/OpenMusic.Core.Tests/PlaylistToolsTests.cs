@@ -51,6 +51,18 @@ public class PlaylistToolsTests
     }
 
     [Fact]
+    public void ASongOnSeveralServicesIsOneRow()
+    {
+        List<Track> list = [Song("spotify", "1", "Hello"), Song("youtubeMusic", "2", "Other", "B"), Song("youtubeMusic", "3", "Hello"), Song("soundcloud", "4", "Hello"),
+            Song("spotify", "5", "Goodbye"), Song("spotify", "6", "Hello"), Song("youtubeMusic", "7", "Hello")];
+        var rows = SameSongs.OneRow(list, t => t.Provider == ProviderId.YouTubeMusic ? 2 : 1);
+        Assert.Equal(["youtubeMusic:3", "youtubeMusic:2", "spotify:5", "youtubeMusic:7"], rows.Select(r => r.Id));
+        Assert.Equal([ProviderId.Spotify, ProviderId.SoundCloud], SameSongs.AlsoOn(rows[0]));
+        Assert.Empty(SameSongs.AlsoOn(rows[1]));
+        Assert.Equal(3, SameSongs.OneRow([.. list.Where(t => t.Provider == ProviderId.Spotify)], _ => 1).Count);
+    }
+
+    [Fact]
     public void TheBestCopyIsTheFirstOfTheWorthiest()
     {
         Assert.Equal(4, SameSongs.Best([1, 4, 6], i => i == 1 ? 0 : 5));

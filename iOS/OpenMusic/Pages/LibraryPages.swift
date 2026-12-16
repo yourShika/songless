@@ -336,7 +336,16 @@ struct LibraryListPage: View {
         case .title: list.sort { $0.displayTitle.localizedStandardCompare($1.displayTitle) == .orderedAscending }
         case .artist: list.sort { ($0.subtitle ?? "").localizedStandardCompare($1.subtitle ?? "") == .orderedAscending }
         }
-        return list
+        return oneRows(list)
+    }
+
+    /// A song liked on several services is one row, played from the one that plays it itself (the others' marks beside it).
+    private func oneRows(_ list: [MediaItem]) -> [MediaItem] {
+        guard onlyService == nil, kind == .likedSongs || kind == .songs, allServices.count > 1 else { return list }
+        let tracks = list.compactMap { if case .track(let t) = $0 { t } else { nil } }
+        guard tracks.count == list.count else { return list }
+        let shownOnly = model.shownOnly
+        return SameSongs.oneRow(tracks) { ($0.isPlayable ? 2 : 0) + (shownOnly.contains($0.provider) ? 0 : 1) }.map { .track($0) }
     }
 
     private var tracks: [Track] { shown.compactMap { if case .track(let t) = $0 { t } else { nil } } }

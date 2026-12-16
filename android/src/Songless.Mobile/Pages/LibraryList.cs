@@ -180,6 +180,7 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
             if (!IsRearranged && _list is not null)
             {
                 _shown.AddRange(added.Where(i => _only is null || i.Provider == _only));
+                _shown = OneRows(_shown);
                 _list.Count = _shown.Count;
             }
             Tell();
@@ -296,11 +297,21 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
         bool Has(string? text) => YourMusicResults.Fold(text ?? "").Contains(words, StringComparison.Ordinal);
         var list = _items.Where(i => (_only is null || i.Provider == _only) && (words.Length == 0 || Has(i.Title) || Has(i.DisplayTitle) || Has(i.Subtitle)));
         var compare = StringComparer.Create(L.Culture, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace);
-        _shown = [.. _sort switch { 1 => list.OrderBy(i => i.DisplayTitle, compare), 2 => list.OrderBy(i => i.Subtitle ?? "", compare), _ => list }];
+        _shown = OneRows([.. _sort switch { 1 => list.OrderBy(i => i.DisplayTitle, compare), 2 => list.OrderBy(i => i.Subtitle ?? "", compare), _ => list }]);
         if (_host is null) return;
         _host.Children.Clear();
         _host.Children.Add(Write());
         Tell();
+    }
+
+    /// <summary>A song liked on several services is one row, played from the one that plays it itself (the others' marks
+    /// beside it).</summary>
+    private List<MediaItem> OneRows(List<MediaItem> list)
+    {
+        if (_only is not null || kind is not (LibraryKind.LikedSongs or LibraryKind.Songs) || Services.Count < 2) return list;
+        var tracks = list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
+        if (tracks.Count != list.Count) return list;
+        return [.. SameSongs.OneRow(tracks, t => (t.IsPlayable ? 2 : 0) + (Model.ShownOnly(t) ? 0 : 1)).Select(MediaItem.Of)];
     }
 
     private Control Write()

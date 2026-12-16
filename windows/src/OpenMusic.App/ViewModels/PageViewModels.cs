@@ -787,6 +787,9 @@ public sealed partial class LibraryViewModel : PageViewModel
         else
         {
             var tracks = list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
+            // A song liked on several services is one row, played from the one that plays it itself.
+            if (tags && OnlyService is null && _kind is LibraryKind.LikedSongs or LibraryKind.Songs)
+                tracks = OpenMusic.Core.Library.SameSongs.OneRow(tracks, t => (t.IsPlayable ? 2 : 0) + (App.Services.Player.PlaysElsewhere?.Invoke(t) == true ? 0 : 1));
             Songs = tracks.Select((t, i) => new TrackRow(t, i) { Service = tags ? t.Provider : null, HidesLiked = _kind == LibraryKind.LikedSongs }).ToList();
             Summary = Format.Songs(tracks.Count, tracks.Sum(t => t.Duration ?? 0));
         }

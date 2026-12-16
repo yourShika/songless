@@ -98,6 +98,38 @@ public static class SameSongs
         return groups;
     }
 
+    /// <summary>The list with each song once across services (the library's songs): of a song on several services the copy
+    /// worth most (<paramref name="worth"/>; the first of them when equal) stands where the song is first, the other services
+    /// named in <c>Extra["alsoOn"]</c>. Copies on the kept one's own service stay rows of their own. Swift:
+    /// <c>SameSongs.oneRow</c>.</summary>
+    public static List<Track> OneRow(IReadOnlyList<Track> tracks, Func<Track, int> worth)
+    {
+        var put = new Dictionary<int, Track>();
+        var gone = new HashSet<int>();
+        foreach (var group in Recordings(tracks))
+        {
+            if (group.Count < 2) continue;
+            var best = Best(group, p => worth(tracks[p]));
+            var kept = tracks[best];
+            var others = group.Where(p => p != best && tracks[p].Provider != kept.Provider).ToList();
+            if (others.Count == 0) continue;
+            var also = (kept.Extra.TryGetValue("alsoOn", out var had) ? had : "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+            foreach (var place in others)
+                if (!also.Contains(tracks[place].Provider.RawValue())) also.Add(tracks[place].Provider.RawValue());
+            var extra = new Dictionary<string, string>(kept.Extra) { ["alsoOn"] = string.Join(',', also) };
+            var first = Math.Min(best, others.Min());
+            gone.UnionWith(others);
+            gone.Add(best);
+            gone.Remove(first);
+            put[first] = kept with { Extra = extra };
+        }
+        return [.. Enumerable.Range(0, tracks.Count).Where(p => put.ContainsKey(p) || !gone.Contains(p)).Select(p => put.TryGetValue(p, out var t) ? t : tracks[p])];
+    }
+
+    /// <summary>The services a row also stands for (<see cref="OneRow"/>, a search's merged results).</summary>
+    public static IReadOnlyList<ProviderId> AlsoOn(Track track) =>
+        track.Extra.TryGetValue("alsoOn", out var also) ? [.. also.Split(',').Select(ProviderIdExtensions.Parse).OfType<ProviderId>()] : [];
+
     /// <summary>The place of the song to keep: the one worth most, the first of them when several are.</summary>
     public static int Best(IReadOnlyList<int> places, Func<int, int> worth)
     {
