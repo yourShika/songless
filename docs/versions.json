@@ -5302,5 +5302,37 @@
   "kind": "feature",
   "commit": "",
   "text": "Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home"
+ },
+ {
+  "app": "ios",
+  "version": "1.179.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest"
+ },
+ {
+  "app": "ios",
+  "version": "1.179.01",
+  "date": "2026-12-16",
+  "kind": "fix",
+  "commit": "",
+  "text": "With Lyrics on the Lock Screen on, missing lyrics are asked for once per song instead of again and again, which could make the app quit after a while"
+ },
+ {
+  "app": "windows",
+  "version": "1.171.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest"
+ },
+ {
+  "app": "android",
+  "version": "1.46.00",
+  "date": "2026-12-16",
+  "kind": "feature",
+  "commit": "",
+  "text": "The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest"
  }
 ]

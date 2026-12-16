@@ -7,6 +7,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.179.01** · 2026-12-16 · Fix: With Lyrics on the Lock Screen on, missing lyrics are asked for once per song instead of again and again, which could make the app quit after a while
+- **1.179.00** · 2026-12-16 · New: The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest
 - **1.178.00** · 2026-12-16 · New: Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home
 - **1.177.00** · 2026-12-16 · New: A widget for the Home Screen and Lock Screen with the song that plays
 - **1.176.00** · 2026-12-16 · New: Lyrics on the Lock Screen: the line being sung shows on the lock screen, in the Dynamic Island and in the car
@@ -323,6 +325,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.171.00** · 2026-12-16 · New: The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest
 - **1.170.00** · 2026-12-16 · New: Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home
 - **1.169.00** · 2026-12-16 · New: Always in the Notification Area: the icon stays by the clock, and its menu plays Your Mix, Liked Songs or a song heard lately
 - **1.168.00** · 2026-12-16 · New: Lyrics in Media Controls: the line being sung shows in Windows' media controls and the mini player
@@ -615,6 +618,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.46.00** · 2026-12-16 · New: The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest
 - **1.45.00** · 2026-12-16 · New: Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home
 - **1.44.00** · 2026-12-16 · New: A Home screen widget with the song that plays, Previous, Play and Pause and Next; with nothing playing it starts Your Mix
 - **1.43.00** · 2026-12-16 · New: Android Auto: Recently Played, Liked Songs, Your Mix and your playlists in the car, and songs asked for by voice
