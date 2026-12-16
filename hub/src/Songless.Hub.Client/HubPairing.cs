@@ -24,6 +24,9 @@ public sealed record HubCredentials
     /// <summary>Where the hub was found on the local network since, when <see cref="HubUrl"/> stopped answering (its
     /// address changed). Both are tried.</summary>
     public Uri? FoundUrl { get; init; }
+    /// <summary>Where the hub answers away from home (<see cref="WelcomeData.AwayUrls"/>), such as its Tailscale address,
+    /// as it said when this device last connected. Tried after the others.</summary>
+    public Uri? AwayUrl { get; init; }
 
     public override string ToString() => $"HubCredentials {{ HubUrl = {HubUrl}, DeviceId = {DeviceId}, Token = <redacted> }}";
 }

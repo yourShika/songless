@@ -246,6 +246,8 @@ public sealed partial class HubService
     public string? DeviceId => IsPretending ? PretendedId : _credentials?.DeviceId;
     public string? Fingerprint => _credentials?.Fingerprint;
     public Uri? Address => _client?.Address ?? _credentials?.FoundUrl ?? _credentials?.HubUrl;
+    /// <summary>Where the hub answers away from home (its Tailscale address), when it said so.</summary>
+    public Uri? AwayAddress => _credentials?.AwayUrl;
     /// <summary>Why the hub let this phone go, for Settings.</summary>
     public string? EndedReason { get; private set; }
 

@@ -246,9 +246,11 @@ public sealed class SongFileTests : IDisposable
     [Fact]
     public void LocalAddressesAreTheSameAsOnTheIPhone()
     {
-        foreach (var host in new[] { "localhost", "127.0.0.1", "10.0.0.5", "192.168.1.20", "172.16.0.1", "172.31.9.9", "169.254.1.1", "hub.local", "hub", "[::1]", "fe80::1", "fd12::1" })
+        // Tailscale's addresses and names count too: only the owner's devices are in that network.
+        foreach (var host in new[] { "localhost", "127.0.0.1", "10.0.0.5", "192.168.1.20", "172.16.0.1", "172.31.9.9", "169.254.1.1", "hub.local", "hub", "[::1]", "fe80::1", "fd12::1",
+                     "100.64.0.1", "100.127.255.254", "hub.tailnet.ts.net", "HUB.tail1234.ts.net.", "[fd7a:115c:a1e0::1]" })
             Assert.True(LocalNetwork.IsLocal(host), host);
-        foreach (var host in new[] { "hub.example.net", "8.8.8.8", "172.32.0.1", "100.64.0.1", "hub.tailnet.ts.net", "2001:db8::1", "" })
+        foreach (var host in new[] { "hub.example.net", "8.8.8.8", "172.32.0.1", "100.63.255.255", "100.128.0.1", "ts.net", "hub.ts.net.example.com", "2001:db8::1", "" })
             Assert.False(LocalNetwork.IsLocal(host), host);
     }
 }

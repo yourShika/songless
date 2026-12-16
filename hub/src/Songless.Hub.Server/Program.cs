@@ -33,6 +33,8 @@ internal static class Cli
           --tls-password PW   Password of PATH.pfx.                               SONGLESS_HUB_TLS_PASSWORD
           --name NAME         Hub name shown on devices.                          SONGLESS_HUB_NAME
           --public-url URL    URL devices use (put into pairing links).           SONGLESS_HUB_PUBLIC_URL
+          --away-url URL      URL devices use away from home, such as the         SONGLESS_HUB_AWAY_URL
+                              machine's Tailscale address (default: found itself).
           --trusted-proxy IP  A reverse proxy whose X-Forwarded-For is trusted (repeatable; loopback always is).
                                                                                   SONGLESS_HUB_TRUSTED_PROXIES (comma-separated)
           --no-mdns           Don't advertise _songless._tcp on the LAN.          SONGLESS_HUB_MDNS=0
@@ -133,6 +135,8 @@ internal static class Cli
         }
         if (Option(args, "--public-url", "SONGLESS_HUB_PUBLIC_URL") is { } url)
             options.PublicUrl = Uri.TryCreate(url, UriKind.Absolute, out var parsed) ? parsed : throw new UsageException($"--public-url: {url} isn't an absolute URL");
+        if (Option(args, "--away-url", "SONGLESS_HUB_AWAY_URL") is { } awayUrl)
+            options.AwayUrl = Uri.TryCreate(awayUrl, UriKind.Absolute, out var parsedAway) ? parsedAway : throw new UsageException($"--away-url: {awayUrl} isn't an absolute URL");
         while (Option(args, "--trusted-proxy") is { } proxy) options.TrustedProxies.Add(IPAddress.Parse(proxy));
         if (Environment.GetEnvironmentVariable("SONGLESS_HUB_TRUSTED_PROXIES") is { Length: > 0 } proxies)
             foreach (var proxy in proxies.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) options.TrustedProxies.Add(IPAddress.Parse(proxy));

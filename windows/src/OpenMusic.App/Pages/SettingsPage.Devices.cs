@@ -42,7 +42,7 @@ public sealed partial class SettingsPage
         Body.Children.Add(_devicesStatus);
         void Refresh()
         {
-            var shape = $"{hub.IsPaired}|{hub.SharesLibrary}|{hub.FollowsSession}|{hub.State}|{hub.StatusText}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Name))}|{hub.Address}|{string.Join("\n", hub.TooLargeToShare)}";
+            var shape = $"{hub.IsPaired}|{hub.SharesLibrary}|{hub.FollowsSession}|{hub.State}|{hub.StatusText}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Name))}|{hub.Address}|{hub.AwayAddress}|{string.Join("\n", hub.TooLargeToShare)}";
             if (shape == _devicesShape) return;
             _devicesShape = shape;
             BuildDevicesStatus();
@@ -86,6 +86,9 @@ public sealed partial class SettingsPage
         var details = new StackPanel { Spacing = 2 };
         details.Children.Add(Caption(hub.StatusText));
         details.Children.Add(Caption($"{(hub.Address ?? credentials.HubUrl).ToString().TrimEnd('/')} · {F("This PC is {0}", HubService.ThisDevice(S.Settings).Name)}"));
+        // I10: the hub from anywhere, through the owner's own Tailscale network (WelcomeData.AwayUrls).
+        details.Children.Add(Caption(hub.AwayAddress is { } away ? $"{T("Away from Home")}: Tailscale · {away.Host}"
+            : T("Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.")));
         if (credentials.Fingerprint is { } fp) details.Children.Add(CertificateLink(fp));
         panel.Children.Add(Card("", hub.HubName.Length > 0 ? hub.HubName : T("Songless Hub"), details, forget, "HubStatus"));
         var share = Toggle(hub.SharesLibrary, on => hub.SetSharesLibrary(on), "HubShareLibrary");

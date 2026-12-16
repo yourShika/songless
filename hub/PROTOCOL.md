@@ -219,6 +219,18 @@ only with `device.rename`). If the same device is already connected, the older c
 connection and shows it to the others as `DeviceView.commands`; a hello without it announces none. A hub that is older
 than this field leaves it out, so its clients offer none of them and everything works as before.
 
+### Away from home (`welcome.awayUrls`)
+
+`welcome.awayUrls` (optional, an array of base URLs) names where the hub answers away from home: its addresses in a
+Tailscale network (100.64.0.0/10, fd7a:115c:a1e0::/48) with its scheme and port, or what its owner named with
+`--away-url` (a hub in a container doesn't see the machine's Tailscale address). Hubs outside a tailnet and older hubs
+leave it out. A client keeps the first usable one with its credentials (`awayUrl`) and, when the hub doesn't answer,
+tries its addresses in turn: where it was found, what it was paired with, then this one. The pinned key still decides
+whether it is the right hub, so any address is safe to try.
+
+Tailscale's addresses and its MagicDNS names (`*.ts.net`) count as the own network, like the LAN: plain `http` is
+allowed there, and what waits for the own network (song files, the whole library at once) goes through it.
+
 ### Clock
 
 `welcome.serverTime` and each `ping` reply carry hub time. Keep an offset `hubNow = localNow + offset`; refresh it from

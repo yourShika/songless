@@ -35,6 +35,10 @@ public sealed class HubOptions
     /// <summary>The URL devices use to reach the hub (put in pairing links). Default: the first private IPv4 address.</summary>
     public Uri? PublicUrl { get; set; }
 
+    /// <summary>The URL devices use away from home (<see cref="Songless.Hub.Protocol.WelcomeData.AwayUrls"/>). Default: the
+    /// machine's Tailscale addresses, when it is in a tailnet; name it for a hub in a container, which doesn't see them.</summary>
+    public Uri? AwayUrl { get; set; }
+
     /// <summary>Advertise <c>_songless._tcp</c> over mDNS.</summary>
     public bool Mdns { get; set; } = true;
 

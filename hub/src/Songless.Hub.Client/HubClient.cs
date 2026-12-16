@@ -476,11 +476,28 @@ public sealed partial class HubClient : IAsyncDisposable
         }
     }
 
-    /// <summary>The hub didn't answer: the address it was found at and the one it was paired with take turns (a hub paired
-    /// over a VPN answers there away from home, and at its local address at home).</summary>
+    /// <summary>The hub didn't answer: the address it was found at, the one it was paired with and the one it named for away
+    /// from home take turns (at home it answers at its local address, away from home only through Tailscale).</summary>
     private void NextAddress()
     {
-        if (_credentials.FoundUrl is { } found) _address = _address == found ? _credentials.HubUrl : found;
+        Uri[] all = [.. new[] { _credentials.FoundUrl, _credentials.HubUrl, _credentials.AwayUrl }.OfType<Uri>().Distinct()];
+        if (all.Length > 1) _address = all[(Array.IndexOf(all, _address) + 1) % all.Length];
+    }
+
+    /// <summary>Keeps where the hub said it answers away from home.</summary>
+    private void KeepAwayUrl(WelcomeData welcome)
+    {
+        var away = welcome.AwayUrls?.Select(text => Uri.TryCreate(text, UriKind.Absolute, out var url) ? url : null)
+            .FirstOrDefault(url => url is not null && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp && LocalNetwork.IsLocal(url)));
+        HubCredentials changed;
+        lock (_gate)
+        {
+            if (_credentials.AwayUrl == away) return;
+            _credentials = _credentials with { AwayUrl = away };
+            changed = _credentials;
+        }
+        Diagnostic?.Invoke(away is null ? "the hub has no address away from home" : $"away from home the hub is at {away.Host}");
+        AddressChanged?.Invoke(changed);
     }
 
     /// <summary>Looks for the hub on the local network. True when it answers somewhere.</summary>
@@ -570,6 +587,7 @@ public sealed partial class HubClient : IAsyncDisposable
                     welcomed = true;
                     _wasWelcomed = true;
                     OnWelcome(welcome);
+                    KeepAwayUrl(welcome);
                     heartbeat = HeartbeatLoopAsync(socket, TimeSpan.FromSeconds(Math.Max(1, welcome.HeartbeatSeconds)), connection.Token);
                     continue;
                 }

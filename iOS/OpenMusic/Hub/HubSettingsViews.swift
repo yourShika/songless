@@ -36,6 +36,15 @@ struct HubSettingsPage: View {
                             Text(verbatim: HubFingerprint.short(pin)).monospaced()
                         }
                     }
+                    // I10: the hub from anywhere, through the owner's own Tailscale network.
+                    LabeledContent("Away from Home") {
+                        if let away = client.credentials.awayURL?.host { Text(verbatim: "Tailscale · \(away)") } else { Text("Not set up") }
+                    }
+                } footer: {
+                    if client.credentials.awayURL == nil {
+                        Text("Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.")
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
                 Section {
                     TextField("Name", text: $myName)

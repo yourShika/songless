@@ -80,6 +80,44 @@ public sealed class RelocationTests : IDisposable
     }
 
     [Fact]
+    public async Task The_hub_names_its_Tailscale_address_and_the_client_keeps_it()
+    {
+        var options = Options(HubTlsMode.SelfSigned);
+        options.Party = false;
+        options.LocalAddresses = () => [IPAddress.Parse("192.168.1.20"), IPAddress.Parse("100.101.102.103")];
+        await using var hub = await SonglessHub.StartAsync(options);
+        var paired = await HubPairing.PairAsync(hub.LocalUrl, hub.CreatePairingCode().Code, new DeviceInfo { Kind = DeviceKinds.Pc, Name = "PC" }, hub.Fingerprint);
+        var saved = new TaskCompletionSource<HubCredentials>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var client = new HubClient(paired, Client((_, _) => Task.FromResult<Uri?>(null)));
+        client.AddressChanged += credentials => saved.TrySetResult(credentials);
+        client.Start();
+        var kept = await saved.Task.WaitAsync(Wait);
+        Assert.Equal(new Uri($"https://100.101.102.103:{hub.LocalUrl.Port}"), kept.AwayUrl);
+        Assert.Equal(hub.LocalUrl, kept.HubUrl);
+    }
+
+    [Fact]
+    public async Task Away_from_home_the_client_gets_through_at_the_away_address()
+    {
+        await using var hub = await SonglessHub.StartAsync(Options(HubTlsMode.SelfSigned));
+        var paired = await HubPairing.PairAsync(hub.LocalUrl, hub.CreatePairingCode().Code, new DeviceInfo { Kind = DeviceKinds.Pc, Name = "PC" }, hub.Fingerprint);
+        // Neither the address it was paired with nor the one found at home answers; the one for away does.
+        var away = paired with { HubUrl = Gone(), FoundUrl = new Uri("https://127.0.0.1:10"), AwayUrl = hub.LocalUrl };
+        await using var client = new HubClient(away, Client((_, _) => Task.FromResult<Uri?>(null)));
+        client.Start();
+        await client.WaitUntilConnectedAsync().WaitAsync(Wait);
+        Assert.Equal(hub.LocalUrl, client.Address);
+    }
+
+    [Fact]
+    public void Tailscale_addresses_become_the_hubs_away_urls()
+    {
+        IPAddress[] addresses = [IPAddress.Parse("192.168.1.20"), IPAddress.Parse("100.101.102.103"), IPAddress.Parse("fd7a:115c:a1e0::5"), IPAddress.Parse("10.0.0.2")];
+        Assert.Equal([new Uri("https://100.101.102.103:7843"), new Uri("https://[fd7a:115c:a1e0::5]:7843")], SonglessHub.AwayUrls(tls: true, 7843, addresses));
+        Assert.Empty(SonglessHub.AwayUrls(tls: false, 7843, [IPAddress.Parse("192.168.1.20")]));
+    }
+
+    [Fact]
     public async Task Without_a_pinned_key_nothing_is_looked_for()
     {
         var asked = 0;

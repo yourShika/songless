@@ -147,6 +147,8 @@ public sealed partial class HubService
     /// <summary>The address this PC reaches its hub at (it can differ from the one it was paired with: the hub is found
     /// again on the local network when its address changes).</summary>
     public Uri? Address => _client?.Address ?? _credentials?.FoundUrl ?? _credentials?.HubUrl;
+    /// <summary>Where the hub answers away from home (its Tailscale address), when it said so.</summary>
+    public Uri? AwayAddress => _credentials?.AwayUrl;
 
     /// <summary>Turns sharing the library with the paired hub on or off; on catches up at once when connected.</summary>
     public void SetSharesLibrary(bool on)

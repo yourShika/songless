@@ -61,11 +61,22 @@ Each option can also come from an environment variable.
 | `--tls-password PW` | `SONGLESS_HUB_TLS_PASSWORD` | | for a `.pfx` |
 | `--name NAME` | `SONGLESS_HUB_NAME` | `Songless Hub (<machine>)` | shown on devices and in mDNS |
 | `--public-url URL` | `SONGLESS_HUB_PUBLIC_URL` | first LAN address | what pairing links point to |
+| `--away-url URL` | `SONGLESS_HUB_AWAY_URL` | the machine's Tailscale addresses | where devices reach the hub away from home |
 | `--trusted-proxy IP` | `SONGLESS_HUB_TRUSTED_PROXIES` | loopback | whose `X-Forwarded-For` counts for rate limits |
 | `--no-mdns` | `SONGLESS_HUB_MDNS=0` | on | LAN discovery as `_songless._tcp` |
 | `--no-party` | `SONGLESS_HUB_PARTY=0` | on; in a container off until set to `1` | no party pages for guests |
 | `--party-port N` | `SONGLESS_HUB_PARTY_PORT` | `7847` | open only while a party runs; a firewall may have to allow it |
 | `--log-level L` | `SONGLESS_HUB_LOG_LEVEL` | `Information` | |
+
+## Away from home (Tailscale)
+
+Install [Tailscale](https://tailscale.com) on the hub's computer and on your phones and PCs, and sign in to the same
+account on all of them. Nothing else to set up and no port to open on the router: the hub sees its Tailscale address
+and tells every device at its next connection. At home they keep using the local address; away from home, when that
+doesn't answer, they reach the hub through Tailscale. Settings › Devices & Hub shows it under "Away from Home".
+
+A hub in a container doesn't see the machine's Tailscale address: pass it with `--away-url https://100.x.y.z:7843`
+(or the machine's `*.ts.net` name).
 
 ## Which TLS setup?
 

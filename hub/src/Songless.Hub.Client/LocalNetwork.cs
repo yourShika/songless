@@ -1,16 +1,20 @@
 using System.Net;
 using System.Net.Sockets;
+using Songless.Hub.Protocol;
 
 namespace Songless.Hub.Client;
 
-/// <summary>Whether a hub is reached over the local network (<c>HubAddress.isLocal</c> in Swift, the same rules): what is too
-/// much for a mobile connection or somebody else's line waits for that.</summary>
+/// <summary>Whether a hub is reached over the own network (<c>HubAddress.isLocal</c> in Swift, the same rules): the local
+/// network, or the owner's Tailscale network (<see cref="Tailnet"/>), which reaches home from anywhere. What is too much for
+/// somebody else's line waits for that.</summary>
 public static class LocalNetwork
 {
-    /// <summary>Loopback, private and link-local addresses, <c>.local</c> names and names without a dot.</summary>
+    /// <summary>Loopback, private and link-local addresses, <c>.local</c> names and names without a dot, and Tailscale's
+    /// addresses and names.</summary>
     public static bool IsLocal(string host)
     {
         host = host.Trim('[', ']').ToLowerInvariant();
+        if (Tailnet.IsHost(host)) return true;
         if (host == "localhost" || host.EndsWith(".local", StringComparison.Ordinal) || host.EndsWith(".local.", StringComparison.Ordinal)) return true;
         if (IPAddress.TryParse(host, out var address) && (address.AddressFamily == AddressFamily.InterNetworkV6 || host.Count(c => c == '.') == 3))
         {

@@ -67,6 +67,9 @@ internal sealed partial class HubEngine
     /// <summary>The URL put into pairing links.</summary>
     public Uri? PublicUrl { get; set; }
 
+    /// <summary>Where devices reach the hub away from home (<see cref="WelcomeData.AwayUrls"/>); empty when nowhere.</summary>
+    public IReadOnlyList<Uri> AwayUrls { get; set; } = [];
+
     /// <summary>Raised outside the lock whenever a pairing code is made (the host logs it).</summary>
     public event Action<PairingCodeData, string>? PairingCodeCreated;
 
@@ -413,6 +416,7 @@ internal sealed partial class HubEngine
                 ActiveDeviceId = _activeDeviceId,
             },
             Features = [HubFeatures.Library, HubFeatures.SongFiles, HubFeatures.Sync, .. Party is { IsPossible: true } ? new[] { HubFeatures.Party } : []],
+            AwayUrls = AwayUrls is { Count: > 0 } away ? [.. away.Select(u => u.ToString().TrimEnd('/'))] : null,
         };
         SendLocked(session, Envelope.Create(MessageTypes.Welcome, welcome, re: envelope.Id));
         Party?.CameBack(device.Id);

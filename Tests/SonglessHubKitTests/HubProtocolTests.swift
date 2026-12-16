@@ -158,10 +158,12 @@ import Testing
     // MARK: Addresses
 
     @Test func localAddresses() {
-        for host in ["192.168.1.20", "10.0.0.1", "172.20.1.1", "127.0.0.1", "169.254.3.4", "hub.local", "localhost", "hub", "[fe80::1%en0]", "fd00::5"] {
+        // Tailscale's addresses and names count too (LocalNetwork.IsLocal in C#, the same lists).
+        for host in ["192.168.1.20", "10.0.0.1", "172.20.1.1", "127.0.0.1", "169.254.3.4", "hub.local", "localhost", "hub", "[fe80::1%en0]", "fd00::5",
+                     "living-room.tail1234.ts.net", "HUB.tail1234.ts.net.", "100.101.102.103", "100.64.0.1", "100.127.255.254", "[fd7a:115c:a1e0::1]"] {
             #expect(HubAddress.isLocal(host: host), "\(host)")
         }
-        for host in ["8.8.8.8", "172.32.0.1", "hub.example.org", "living-room.tail1234.ts.net", "100.101.102.103", "2001:db8::1"] {
+        for host in ["8.8.8.8", "172.32.0.1", "hub.example.org", "100.63.255.255", "100.128.0.1", "ts.net", "hub.ts.net.example.com", "2001:db8::1"] {
             #expect(!HubAddress.isLocal(host: host), "\(host)")
         }
         #expect(HubAddress.isAllowed(URL(string: "http://192.168.1.5:7843")!))
@@ -172,7 +174,11 @@ import Testing
     @Test func candidatesForTypedAddresses() {
         #expect(HubAddress.candidates("192.168.1.5").map(\.absoluteString) == ["https://192.168.1.5:7843", "http://192.168.1.5:7843"])
         #expect(HubAddress.candidates("hub.local:9000").map(\.absoluteString) == ["https://hub.local:9000", "http://hub.local:9000"])
-        #expect(HubAddress.candidates("living-room.tail1234.ts.net").map(\.absoluteString) == ["https://living-room.tail1234.ts.net"])
+        // Tailscale: the hub's own port, else where `tailscale serve` puts it.
+        #expect(HubAddress.candidates("living-room.tail1234.ts.net").map(\.absoluteString)
+            == ["https://living-room.tail1234.ts.net:7843", "https://living-room.tail1234.ts.net", "http://living-room.tail1234.ts.net:7843"])
+        #expect(HubAddress.candidates("100.101.102.103").map(\.absoluteString)
+            == ["https://100.101.102.103:7843", "https://100.101.102.103", "http://100.101.102.103:7843"])
         #expect(HubAddress.candidates("http://192.168.1.5").map(\.absoluteString) == ["http://192.168.1.5:7843"])
         #expect(HubAddress.candidates("http://hub.example.org").isEmpty)
         #expect(HubAddress.candidates("https://hub.example.org/songless/").map(\.absoluteString) == ["https://hub.example.org/songless"])

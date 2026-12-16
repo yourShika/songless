@@ -16,6 +16,9 @@ public struct HubCredentials: Codable, Sendable, Hashable, CustomStringConvertib
     /// Where the hub was found on the local network since, when `hubURL` stopped answering (its address changed). Both
     /// are tried.
     public var foundURL: URL?
+    /// Where the hub answers away from home (`HubWelcome.awayUrls`), such as its Tailscale address, as it said when this
+    /// device last connected. Tried after the others.
+    public var awayURL: URL?
 
     public init(hubURL: URL, deviceId: String, token: String, fingerprint: String?, hubId: String, hubName: String) {
         self.hubURL = hubURL

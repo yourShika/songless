@@ -21,6 +21,8 @@ services:
       SONGLESS_HUB_NAME: Songless Hub
       # In a bridge network the container can't see the host's LAN address: tell the hub what devices should use.
       SONGLESS_HUB_PUBLIC_URL: https://192.168.1.10:7843
+      # Away from home through Tailscale: the host's Tailscale address (tailscale ip -4), which the container can't see.
+      # SONGLESS_HUB_AWAY_URL: https://100.101.102.103:7843
       # mDNS from inside a bridge network would advertise the container's address; off unless you use the host network.
       SONGLESS_HUB_MDNS: "0"
     # For LAN discovery (mDNS) use the host's network instead of "ports" (Linux only):

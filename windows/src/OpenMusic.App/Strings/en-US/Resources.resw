@@ -2956,6 +2956,10 @@
     <value>Remixes</value>
     <comment>Remixes</comment>
   </data>
+  <data name="T_6426495E" xml:space="preserve">
+    <value>Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.</value>
+    <comment>Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.</comment>
+  </data>
   <data name="T_6427FDA2" xml:space="preserve">
     <value>Found on LRCLIB</value>
     <comment>Found on LRCLIB</comment>
@@ -3983,6 +3987,10 @@
   <data name="T_87E1DCDB" xml:space="preserve">
     <value>Clean Up Song Titles</value>
     <comment>Clean Up Song Titles</comment>
+  </data>
+  <data name="T_87E5EACF" xml:space="preserve">
+    <value>Not set up</value>
+    <comment>Not set up</comment>
   </data>
   <data name="T_880B15F0" xml:space="preserve">
     <value>Show in iPhone Search</value>
@@ -5267,6 +5275,10 @@
   <data name="T_B4149BA7" xml:space="preserve">
     <value>Remove All Downloads</value>
     <comment>Remove All Downloads</comment>
+  </data>
+  <data name="T_B4AFBA38" xml:space="preserve">
+    <value>Away from Home</value>
+    <comment>Away from Home</comment>
   </data>
   <data name="T_B4B8DC1B" xml:space="preserve">
     <value>With {0}, {1} and {2}.</value>

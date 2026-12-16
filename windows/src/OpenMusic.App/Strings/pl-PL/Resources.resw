@@ -4116,6 +4116,10 @@
     <value>Hub na tym komputerze jest wyłączony.</value>
     <comment>The hub on this PC is off.</comment>
   </data>
+  <data name="T_6426495E" xml:space="preserve">
+    <value>Poza domem Songless łączy się z hubem przez Tailscale: zainstaluj go na tym urządzeniu i na komputerze z hubem i zaloguj się na obu tym samym kontem.</value>
+    <comment>Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.</comment>
+  </data>
   <data name="T_6427FDA2" xml:space="preserve">
     <value>Znalezione w LRCLIB</value>
     <comment>Found on LRCLIB</comment>
@@ -5479,6 +5483,10 @@
   <data name="T_87E1DCDB" xml:space="preserve">
     <value>Porządkuj tytuły utworów</value>
     <comment>Clean Up Song Titles</comment>
+  </data>
+  <data name="T_87E5EACF" xml:space="preserve">
+    <value>Nie skonfigurowano</value>
+    <comment>Not set up</comment>
   </data>
   <data name="T_880B15F0" xml:space="preserve">
     <value>Pokazuj w wyszukiwaniu iPhone’a</value>
@@ -7331,6 +7339,10 @@
   <data name="T_B4854ECB" xml:space="preserve">
     <value>Nowe klucze</value>
     <comment>New Keys</comment>
+  </data>
+  <data name="T_B4AFBA38" xml:space="preserve">
+    <value>Poza domem</value>
+    <comment>Away from Home</comment>
   </data>
   <data name="T_B4B8DC1B" xml:space="preserve">
     <value>Grają: {0}, {1} i {2}.</value>

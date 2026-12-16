@@ -139,7 +139,7 @@ public sealed partial class SettingsSheet
     private string HubShown()
     {
         var hub = Model.Hub;
-        return $"{hub.IsPaired}|{hub.State}|{hub.IsReplaced}|{hub.HubName}|{hub.Address}|{hub.Me?.Name}|{hub.SharesLibrary}|{hub.EndedReason}|{string.Join(',', hub.TooLargeToShare)}|{DevicesShown()}|{TogetherShown()}";
+        return $"{hub.IsPaired}|{hub.State}|{hub.IsReplaced}|{hub.HubName}|{hub.Address}|{hub.AwayAddress}|{hub.Me?.Name}|{hub.SharesLibrary}|{hub.EndedReason}|{string.Join(',', hub.TooLargeToShare)}|{DevicesShown()}|{TogetherShown()}";
     }
 
     private void HubPage(Stack into)
@@ -154,9 +154,11 @@ public sealed partial class SettingsSheet
                 Act(L.T("Pair with a Hub"), "link", () => Model.ShowSheet(Pairing(null))));
             return;
         }
-        Section(into, null, null,
+        // I10: the hub from anywhere, through the owner's own Tailscale network.
+        Section(into, null, hub.AwayAddress is null ? L.T("Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.") : null,
             Ui.Row(14, HubTile(48), Ui.Column(3, Ui.Text(hub.HubName, Style.Headline), ConnectionLine()).Grow()).Pad(16, 14, 16, 14),
             hub.Address is { } address ? Value(L.T("Address"), address.AbsoluteUri.TrimEnd('/')) : null,
+            Value(L.T("Away from Home"), hub.AwayAddress is { } away ? "Tailscale · " + away.Host : L.T("Not set up")),
             hub.Fingerprint is { } pin ? Value(L.T("Fingerprint"), H.Fingerprints.Short(pin), mono: true) : null);
 
         var name = Line(L.T("Name"), hub.Me?.Name ?? Platform.Current.DeviceName);

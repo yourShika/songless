@@ -2000,3 +2000,8 @@
 "The line being sung shows where the artist does: on the lock screen, in the Dynamic Island and on a car's display." = "The line being sung shows where the artist does: on the lock screen, in the Dynamic Island and on a car's display.";
 "Lyrics in Media Controls" = "Lyrics in Media Controls";
 "The line being sung shows where the artist does: in Windows' media controls and in the mini player." = "The line being sung shows where the artist does: in Windows' media controls and in the mini player.";
+
+/* Hub away from home through Tailscale (I10) */
+"Away from Home" = "Away from Home";
+"Not set up" = "Not set up";
+"Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account." = "Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.";

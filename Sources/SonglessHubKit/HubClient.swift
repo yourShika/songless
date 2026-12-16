@@ -231,8 +231,8 @@ public final class HubClient {
     /// Whether it is time to look for the hub on the local network, after a connection that failed.
     private var shouldLocate: Bool {
         if let lookedAt { return failures - lookedAt >= options.locateEvery }
-        // An address that doesn't answer: the other one first, when there are two.
-        let addresses = credentials.foundURL == nil ? 1 : 2
+        // An address that doesn't answer: the others first, when there are more.
+        let addresses = allAddresses.count
         return failures >= options.locateAfter || (silentConnection == connection && failures >= addresses)
     }
 
@@ -286,11 +286,28 @@ public final class HubClient {
         }
     }
 
-    /// The hub didn't answer: the address it was found at and the one it was paired with take turns (a hub paired over a
-    /// VPN answers there away from home, and at its local address at home).
+    /// Where the hub may answer: where it was found, what it was paired with, and where it said it answers away from home.
+    private var allAddresses: [URL] {
+        var all: [URL] = []
+        for url in [credentials.foundURL, credentials.hubURL, credentials.awayURL].compactMap({ $0 }) where !all.contains(url) { all.append(url) }
+        return all
+    }
+
+    /// The hub didn't answer: its addresses take turns (at home it answers at its local address, away from home only
+    /// through Tailscale).
     private func nextAddress() {
-        guard let found = credentials.foundURL else { return }
-        address = address == found ? credentials.hubURL : found
+        let all = allAddresses
+        guard all.count > 1 else { return }
+        address = all[((all.firstIndex(of: address) ?? -1) + 1) % all.count]
+    }
+
+    /// Keeps where the hub said it answers away from home.
+    private func keepAwayURL(_ welcome: HubWelcome) {
+        let away = (welcome.awayUrls ?? []).lazy.compactMap { URL(string: $0) }.first(where: HubAddress.isAllowed)
+        guard credentials.awayURL != away else { return }
+        credentials.awayURL = away
+        diagnostic(away.map { "away from home the hub is at \($0.host ?? "?")" } ?? "the hub has no address away from home")
+        onAddressChanged?(credentials)
     }
 
     /// Looks for the hub on the local network. True when it answers at another address than the last one tried.
@@ -383,6 +400,7 @@ public final class HubClient {
     }
 
     private func takeWelcome(_ welcome: HubWelcome, socket: any HubSocket) {
+        keepAwayURL(welcome)
         clockOffsetMs = welcome.serverTime - Self.localNow()
         bestRttMs = .max
         clockRevision += 1

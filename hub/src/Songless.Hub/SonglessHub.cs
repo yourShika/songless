@@ -40,6 +40,7 @@ public sealed class SonglessHub : IAsyncDisposable
     private readonly SemaphoreSlim _networkChanged = new(0, 1);
     /// <summary>The URL for these addresses; null when it is configured or the hub is bound to loopback.</summary>
     private Func<Uri?>? _findPublicUrl;
+    private Func<IReadOnlyList<Uri>>? _findAwayUrls;
     private IReadOnlyList<IPAddress> _addresses = [];
     private int _stopped;
 
@@ -163,6 +164,8 @@ public sealed class SonglessHub : IAsyncDisposable
         hub._addresses = localAddresses();
         if (options.PublicUrl is null && !loopbackOnly) hub._findPublicUrl = () => DefaultPublicUrl(certificate is not null, hub.Port, hub._addresses);
         engine.PublicUrl = options.PublicUrl ?? hub._findPublicUrl?.Invoke();
+        hub._findAwayUrls = () => options.AwayUrl is { } away ? [away] : AwayUrls(certificate is not null, hub.Port, hub._addresses);
+        engine.AwayUrls = hub._findAwayUrls();
 
         if (options.Party && !loopbackOnly)
             engine.Party = new PartyRelay(options, () => hub._addresses, () => engine.PublicUrl, engine.SendTo, loggerFactory.CreateLogger("Songless.Hub.Party"));
@@ -182,6 +185,7 @@ public sealed class SonglessHub : IAsyncDisposable
         log.LogInformation("Songless Hub {Version} \"{Name}\" ({HubId}) listening on {Addresses}{Tls}", HubEngine.Version, store.Data.Name,
             store.Data.HubId, string.Join(", ", addresses), certificate is null ? "" : $", TLS pin {engine.Fingerprint}");
         if (engine.PublicUrl is not null) log.LogInformation("Devices reach this hub at {Url}", engine.PublicUrl.ToString().TrimEnd('/'));
+        if (engine.AwayUrls.Count > 0) log.LogInformation("Away from home at {Urls}", string.Join(", ", engine.AwayUrls.Select(u => u.ToString().TrimEnd('/'))));
         hub._sweep = hub.SweepLoopAsync(options.SweepInterval);
         engine.Sweep(); // makes the first pairing code right away when nothing is paired
         return hub;
@@ -250,8 +254,17 @@ public sealed class SonglessHub : IAsyncDisposable
             _log.LogInformation("The network changed. Devices reach this hub at {Url} now", url.ToString().TrimEnd('/'));
             PublicUrlChanged?.Invoke(url);
         }
+        if (_findAwayUrls?.Invoke() is { } away && !away.SequenceEqual(_engine.AwayUrls))
+        {
+            _engine.AwayUrls = away;
+            _log.LogInformation("Away from home at {Urls} now", away.Count == 0 ? "nowhere" : string.Join(", ", away.Select(u => u.ToString().TrimEnd('/'))));
+        }
         if (_mdns is not null) await _mdns.NetworkChangedAsync(_stop.Token).ConfigureAwait(false);
     }
+
+    /// <summary>The machine's addresses in a Tailscale network, as URLs of this hub.</summary>
+    internal static IReadOnlyList<Uri> AwayUrls(bool tls, int port, IReadOnlyList<IPAddress> addresses) =>
+        [.. addresses.Where(Tailnet.Contains).Select(a => new Uri($"{(tls ? "https" : "http")}://{(a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{a}]" : a.ToString())}:{port}"))];
 
     private static Uri? DefaultPublicUrl(bool tls, int port, IReadOnlyList<IPAddress> addresses)
     {

@@ -4116,6 +4116,10 @@
     <value>Der Hub auf diesem PC ist aus.</value>
     <comment>The hub on this PC is off.</comment>
   </data>
+  <data name="T_6426495E" xml:space="preserve">
+    <value>Unterwegs erreicht Songless den Hub über Tailscale: Installiere es auf diesem Gerät und auf dem Computer des Hubs und melde dich bei beiden mit demselben Konto an.</value>
+    <comment>Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account.</comment>
+  </data>
   <data name="T_6427FDA2" xml:space="preserve">
     <value>Auf LRCLIB gefunden</value>
     <comment>Found on LRCLIB</comment>
@@ -5479,6 +5483,10 @@
   <data name="T_87E1DCDB" xml:space="preserve">
     <value>Songtitel aufräumen</value>
     <comment>Clean Up Song Titles</comment>
+  </data>
+  <data name="T_87E5EACF" xml:space="preserve">
+    <value>Nicht eingerichtet</value>
+    <comment>Not set up</comment>
   </data>
   <data name="T_880B15F0" xml:space="preserve">
     <value>In der iPhone-Suche zeigen</value>
@@ -7331,6 +7339,10 @@
   <data name="T_B4854ECB" xml:space="preserve">
     <value>Neue Schlüssel</value>
     <comment>New Keys</comment>
+  </data>
+  <data name="T_B4AFBA38" xml:space="preserve">
+    <value>Unterwegs</value>
+    <comment>Away from Home</comment>
   </data>
   <data name="T_B4B8DC1B" xml:space="preserve">
     <value>Mit {0}, {1} und {2}.</value>

@@ -397,6 +397,9 @@ public struct HubWelcome: Decodable, Sendable, Hashable {
     public var snapshot: HubSnapshot
     /// Older hubs send none.
     public var features: [String]?
+    /// Where the hub answers away from home, such as its Tailscale address (`HubAddress.isTailnet`). Older hubs and hubs
+    /// outside a tailnet send none.
+    public var awayUrls: [String]?
 }
 
 // MARK: Library (section 7a)

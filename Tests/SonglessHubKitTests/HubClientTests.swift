@@ -56,11 +56,12 @@ func eventually(_ timeout: TimeInterval = 3, _ condition: @MainActor () -> Bool)
     return condition()
 }
 
-func welcomeText(serverTime: Int64 = 1_765_396_800_000, active: String? = "pc", pcState: String? = nil) -> String {
+func welcomeText(serverTime: Int64 = 1_765_396_800_000, active: String? = "pc", pcState: String? = nil, away: String? = nil) -> String {
     let states = pcState.map { #"[{"deviceId":"pc","state":\#($0)}]"# } ?? "[]"
     let activeJSON = active.map { "\"\($0)\"" } ?? "null"
+    let awayJSON = away.map { #","awayUrls":["\#($0)"]"# } ?? ""
     return #"""
-    {"type":"welcome","re":"hello","data":{"protocol":1,"deviceId":"me","hub":{"id":"h1","name":"Test Hub","version":"0.1.0"},"serverTime":\#(serverTime),"heartbeatSeconds":15,"presenceTimeoutSeconds":45,"snapshot":{"devices":[{"id":"pc","name":"Desktop","kind":"pc","online":true,"lastSeenAt":1,"pairedAt":2},{"id":"me","name":"iPhone","kind":"iphone","online":true,"lastSeenAt":1,"pairedAt":1}],"states":\#(states),"activeDeviceId":\#(activeJSON)}}}
+    {"type":"welcome","re":"hello","data":{"protocol":1,"deviceId":"me","hub":{"id":"h1","name":"Test Hub","version":"0.1.0"},"serverTime":\#(serverTime),"heartbeatSeconds":15,"presenceTimeoutSeconds":45,"snapshot":{"devices":[{"id":"pc","name":"Desktop","kind":"pc","online":true,"lastSeenAt":1,"pairedAt":2},{"id":"me","name":"iPhone","kind":"iphone","online":true,"lastSeenAt":1,"pairedAt":1}],"states":\#(states),"activeDeviceId":\#(activeJSON)}\#(awayJSON)}}
     """#
 }
 
@@ -194,6 +195,27 @@ func welcomeText(serverTime: Int64 = 1_765_396_800_000, active: String? = "pc", 
         transport.sockets[3].hubSends(welcomeText())
         #expect(await eventually { client.connectionState == .connected })
         #expect(client.address.host == "192.168.1.9")
+        client.stop()
+    }
+
+    @Test func keepsTheAwayAddressAndTriesItWhenHomeDoesNotAnswer() async throws {
+        let transport = FakeHubTransport()
+        let client = pinned(transport)
+        var saved: [HubCredentials] = []
+        client.locate = { _ in nil }
+        client.onAddressChanged = { saved.append($0) }
+        client.start()
+        #expect(await eventually { transport.sockets.count == 1 })
+        transport.sockets[0].open()
+        transport.sockets[0].hubSends(welcomeText(away: "https://100.101.102.103:7843"))
+        #expect(await eventually { client.connectionState == .connected })
+        #expect(saved.map(\.awayURL) == [URL(string: "https://100.101.102.103:7843")])
+        // Away from home: the home address doesn't answer any more, the away one is next.
+        transport.sockets[0].hubCloses(code: nil, reason: "gone")
+        #expect(await eventually { transport.sockets.count == 2 })
+        transport.sockets[1].hubCloses(code: nil, reason: "unreachable")
+        #expect(await eventually { transport.sockets.count == 3 })
+        #expect(transport.urls.map { $0.host ?? "" } == ["192.168.1.5", "192.168.1.5", "100.101.102.103"])
         client.stop()
     }
 

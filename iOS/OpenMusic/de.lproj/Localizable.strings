@@ -2000,3 +2000,8 @@
 "The line being sung shows where the artist does: on the lock screen, in the Dynamic Island and on a car's display." = "Die gerade gesungene Zeile steht dort, wo sonst der Künstler steht: auf dem Sperrbildschirm, in der Dynamic Island und im Display des Autos.";
 "Lyrics in Media Controls" = "Songtext in der Mediensteuerung";
 "The line being sung shows where the artist does: in Windows' media controls and in the mini player." = "Die gerade gesungene Zeile steht dort, wo sonst der Künstler steht: in der Mediensteuerung von Windows und im Mini-Player.";
+
+/* Hub away from home through Tailscale (I10) */
+"Away from Home" = "Unterwegs";
+"Not set up" = "Nicht eingerichtet";
+"Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account." = "Unterwegs erreicht Songless den Hub über Tailscale: Installiere es auf diesem Gerät und auf dem Computer des Hubs und melde dich bei beiden mit demselben Konto an.";

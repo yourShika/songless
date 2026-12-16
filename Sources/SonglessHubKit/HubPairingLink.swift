@@ -121,7 +121,8 @@ public enum HubFingerprint {
 /// Addresses people type, and which ones this app may use.
 public enum HubAddress {
     /// Base URLs to try for what someone typed, in order: "192.168.1.5", "hub.local:7843", "https://hub.tailnet.ts.net".
-    /// Without a scheme a local address tries https, then http, on the default port; any other host only https on 443.
+    /// Without a scheme a local address tries https, then http, on the default port (a Tailscale name without a port also
+    /// https on 443, where `tailscale serve` puts it); any other host only https on 443.
     public static func candidates(_ input: String) -> [URL] {
         var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
@@ -130,15 +131,16 @@ public enum HubAddress {
         let explicit = lower.hasPrefix("http://") || lower.hasPrefix("https://")
         guard let parsed = URLComponents(string: explicit ? text : "https://\(text)"), let host = parsed.host, !host.isEmpty else { return [] }
         let local = isLocal(host: host)
-        func url(_ scheme: String) -> URL? {
+        func url(_ scheme: String, defaultPort: Bool = true) -> URL? {
             var c = URLComponents()
             c.scheme = scheme
             c.host = host
-            c.port = parsed.port ?? (local ? HubProtocol.defaultPort : nil)
+            c.port = parsed.port ?? (local && defaultPort ? HubProtocol.defaultPort : nil)
             c.path = parsed.path == "/" ? "" : parsed.path
             return c.url
         }
         if explicit { return [url(lower.hasPrefix("https://") ? "https" : "http")].compactMap { $0 }.filter(isAllowed) }
+        if isTailnet(host: host), parsed.port == nil { return [url("https"), url("https", defaultPort: false), url("http")].compactMap { $0 } }
         return (local ? [url("https"), url("http")] : [url("https")]).compactMap { $0 }
     }
 
@@ -151,11 +153,13 @@ public enum HubAddress {
         }
     }
 
-    /// Loopback, private and link-local addresses, `.local` names and names without a dot.
+    /// The own network: loopback, private and link-local addresses, `.local` names and names without a dot, and the
+    /// owner's Tailscale network (`isTailnet`), which reaches home from anywhere. C#: `LocalNetwork.IsLocal`.
     public static func isLocal(host raw: String) -> Bool {
         var host = raw.lowercased()
         if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
         if let percent = host.firstIndex(of: "%") { host = String(host[..<percent]) }
+        if isTailnet(host: host) { return true }
         if host == "localhost" || host.hasSuffix(".local") || host.hasSuffix(".local.") { return true }
         let parts = host.split(separator: ".", omittingEmptySubsequences: false)
         let octets = parts.compactMap { UInt8($0) }
@@ -172,6 +176,19 @@ public enum HubAddress {
         }
         // A single label ("hub") resolves on the LAN only.
         return !host.isEmpty && !host.contains(".") && host.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+    }
+
+    /// Tailscale's addresses (100.64.0.0/10, fd7a:115c:a1e0::/48) and MagicDNS names (`*.ts.net`): only the owner's own
+    /// devices are in that network, encrypted end to end. C#: `Tailnet.IsHost`.
+    public static func isTailnet(host raw: String) -> Bool {
+        var host = raw.lowercased()
+        if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
+        while host.hasSuffix(".") { host.removeLast() }
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        let octets = parts.compactMap { UInt8($0) }
+        if parts.count == 4, octets.count == 4 { return octets[0] == 100 && octets[1] & 0xC0 == 64 }
+        if host.contains(":") { return host.hasPrefix("fd7a:115c:a1e0:") }
+        return host.hasSuffix(".ts.net") && host.count > ".ts.net".count
     }
 
     /// The WebSocket URL of a hub: its base URL with `ws`/`wss` and `/v1/ws`.

@@ -276,6 +276,10 @@ public sealed record WelcomeData
     public Snapshot Snapshot { get; init; } = new();
     /// <summary>See <see cref="HubFeatures"/>.</summary>
     public List<string> Features { get; init; } = [];
+    /// <summary>Where the hub answers away from home: its addresses in a Tailscale network (<see cref="Tailnet"/>) with its
+    /// scheme and port, or what its owner named (<c>--away-url</c>). Devices keep the first and try it when the others don't
+    /// answer. Null when there is none.</summary>
+    public List<string>? AwayUrls { get; init; }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

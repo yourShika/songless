@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
+using Songless.Hub.Protocol;
 using Songless.Hub.Storage;
 
 namespace Songless.Hub.Hosting;
@@ -72,7 +73,7 @@ public static class TlsCertificates
     internal static string MdnsHostLabel(string hubId) => "songless-" + hubId[..Math.Min(8, hubId.Length)];
 
     /// <summary>Up, non-loopback unicast IPv4 addresses, the likeliest LAN address first (192.168/16, 10/8, then the rest;
-    /// container bridges such as docker0 last).</summary>
+    /// Tailscale's and container bridges such as docker0 last).</summary>
     internal static List<IPAddress> LocalAddresses()
     {
         var result = new List<(IPAddress Address, int Rank)>();
@@ -91,7 +92,8 @@ public static class TlsCertificates
                     if (address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(address)) continue;
                     var b = address.GetAddressBytes();
                     if (b[0] == 169 && b[1] == 254) continue; // link-local
-                    var rank = bridge ? 9 : b[0] == 192 && b[1] == 168 ? 0 : b[0] == 10 ? 1 : IsPrivate(address) ? 2 : 3;
+                    // A Tailscale address is for away from home (SonglessHub.AwayUrls), not the pairing link's.
+                    var rank = bridge ? 9 : Tailnet.Contains(address) ? 8 : b[0] == 192 && b[1] == 168 ? 0 : b[0] == 10 ? 1 : IsPrivate(address) ? 2 : 3;
                     result.Add((address, rank));
                 }
             }
