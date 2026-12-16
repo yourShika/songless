@@ -10,6 +10,27 @@ namespace Songless.Droid;
 /// <summary>Sets up the demo for tests in the emulator: am start … --es do "flow blend 16;left 20". Only in demo builds.</summary>
 internal static class DemoCommands
 {
+    /// <summary>The widget as a launcher would show it, four cells by one, into files/widget.png, and its texts in the log.</summary>
+    private static void WidgetShot()
+    {
+        var context = Android.App.Application.Context;
+        var density = context.Resources!.DisplayMetrics!.Density;
+        var holder = new Android.Widget.FrameLayout(context);
+        var view = HomeWidget.Views(context).Apply(context, holder)!;
+        var (width, height) = ((int)(360 * density), (int)(76 * density));
+        view.Measure(Android.Views.View.MeasureSpec.MakeMeasureSpec(width, Android.Views.MeasureSpecMode.Exactly),
+            Android.Views.View.MeasureSpec.MakeMeasureSpec(height, Android.Views.MeasureSpecMode.Exactly));
+        view.Layout(0, 0, width, height);
+        using var bitmap = Android.Graphics.Bitmap.CreateBitmap(width, height, Android.Graphics.Bitmap.Config.Argb8888!)!;
+        bitmap.EraseColor(Android.Graphics.Color.ParseColor("#3A4A5A"));
+        view.Draw(new Android.Graphics.Canvas(bitmap));
+        var file = Path.Combine(context.GetExternalFilesDir(null)!.AbsolutePath, "widget.png");
+        using (var stream = File.Create(file)) bitmap.Compress(Android.Graphics.Bitmap.CompressFormat.Png!, 100, stream);
+        string Text(int id) => view.FindViewById<Android.Widget.TextView>(id)!.Text ?? "";
+        var toggle = view.FindViewById<Android.Widget.ImageButton>(Resource.Id.widget_toggle)!;
+        Log.Info($"do: widget \"{Text(Resource.Id.widget_title)}\" / \"{Text(Resource.Id.widget_subtitle)}\", button {toggle.ContentDescription}, next {(view.FindViewById(Resource.Id.widget_next)!.Enabled ? "on" : "off")}, in {file}");
+    }
+
     public static async void Run(string said)
     {
         var model = AppModel.Current;
@@ -34,6 +55,9 @@ internal static class DemoCommands
                 // Android Auto without a car: browse the own CarService as a car would, and play through the session.
                 case "car": Car.Browse(Word(1) is { Length: > 0 } parent ? parent : null); break;
                 case "livelyrics": model.LiveLyrics.SetOn(on); break;
+                // The Home screen widget: "widget toggle|next|previous" presses a button, "widget" draws it into files/widget.png.
+                case "widget" when Word(1) is { Length: > 0 } button: WidgetButtons.Press(model, "songless.widget." + button); break;
+                case "widget": WidgetShot(); break;
                 case "carplay": Car.Controls()?.PlayFromMediaId(Word(1), null); break;
                 case "carsearch": Car.Controls()?.PlayFromSearch(string.Join(' ', words.Skip(1)), null); break;
                 case "seek": player.Seek(Number(1)); break;

@@ -44,6 +44,9 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
     /// <summary>The media session, for Android Auto (<see cref="CarService"/>).</summary>
     public MediaSession.Token Token => _session.SessionToken;
 
+    /// <summary>The cover of the song now, once it is loaded (for <see cref="HomeWidget"/>).</summary>
+    public Bitmap? CoverNow => _player.Current is { } track && _coverFor == track.Id ? _cover : null;
+
     public MediaCenter(Context context, AppModel model)
     {
         Current = this;
@@ -80,6 +83,7 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
             Notify();
         };
         if (_player.Current is not null) SongChanged();
+        else HomeWidget.Refresh(_context);
     }
 
     private PendingIntent OpenApp() => PendingIntent.GetActivity(_context, 0,
@@ -95,6 +99,7 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
             PlaybackService.End(_context);
             _notices.Cancel(NoticeId);
             Listen(false);
+            HomeWidget.Refresh(_context);
             return;
         }
         Describe(track);
@@ -201,6 +206,7 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
     private void Notify()
     {
         if (PlaybackService.IsRunning) _notices.Notify(NoticeId, Notice());
+        HomeWidget.Refresh(_context);
     }
 
     public void Do(string? action)

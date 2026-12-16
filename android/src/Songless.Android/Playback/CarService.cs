@@ -139,6 +139,13 @@ public sealed class CarService : MediaBrowserService
     {
         if (query is { Length: > 0 } words && words.Trim().Length > 0) model.Run(new SonglessCommand.PlaySearch(words.Trim()));
         else if (model.Player.Current is not null) model.Player.Resume();
-        else model.Run(new SonglessCommand.YourMix(false));
+        else Play(model, Something(model).MediaId);
     }
+
+    /// <summary>What plays when nothing is loaded and just "play" is asked for (here and on the Home screen widget):
+    /// Your Mix, else the song heard last, else Liked Songs; with what to call it.</summary>
+    public static (string MediaId, string Name) Something(AppModel model) =>
+        model.Suggestions.Mix is not null ? (Mix, L.T("Your Mix"))
+        : model.Player.RecentlyPlayed.FirstOrDefault() is { } last ? (Recent + ":0", last.Track.DisplayTitle)
+        : (Liked, L.T("Liked Songs"));
 }
