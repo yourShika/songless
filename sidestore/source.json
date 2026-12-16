@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.179.01",
+          "buildVersion": "196",
+          "date": "2026-12-16",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.179.01/Songless-1.179.01.ipa",
+          "size": 12102865,
+          "minOSVersion": "26.0",
+          "localizedDescription": "The queue as one list, and a fix for Songless quitting after a while with music playing.\n\n• The queue is one list of all its songs, also with Autoplay on: it opens at the song playing, and you scroll back and forward freely\n• Fixed: with Lyrics on the Lock Screen on, lyrics that couldn't be loaded were asked for again several times a second, and Songless could quit after a while. Now once per song\n• The widget loads a cover that failed only once per song",
+          "songlessNotes": {
+            "de": "Die Warteschlange als eine Liste und ein Fix dafür, dass Songless bei laufender Musik nach einer Weile ausging.\n\n• Die Warteschlange ist eine Liste mit allen Songs, auch mit Autoplay: Sie öffnet beim Song, der gerade läuft, und du scrollst frei vor und zurück\n• Behoben: Mit „Liedtext auf dem Sperrbildschirm“ wurden Liedtexte, die nicht geladen werden konnten, mehrmals pro Sekunde neu angefragt, und Songless konnte nach einer Weile ausgehen. Jetzt einmal pro Song\n• Das Widget lädt ein Cover, das nicht kam, nur einmal pro Song",
+            "pl": "Kolejka jako jedna lista i poprawka zamykania się Songless po pewnym czasie podczas odtwarzania.\n\n• Kolejka to jedna lista wszystkich utworów, także z Autoplay: otwiera się na utworze, który gra, i można swobodnie przewijać w przód i w tył\n• Poprawiono: przy włączonym tekście na ekranie blokady teksty, których nie udało się wczytać, były pobierane kilka razy na sekundę i Songless mógł się po pewnym czasie zamknąć. Teraz raz na utwór\n• Widżet wczytuje okładkę, która nie przyszła, tylko raz na utwór"
+          }
+        },
+        {
           "version": "1.178.00",
           "buildVersion": "194",
           "date": "2026-12-16",
