@@ -728,6 +728,17 @@ final class AppModel {
         // A playlist file opened in Files or a messenger.
         if url.isFileURL { return transfer.open(url, in: self) }
         if let command, handle(command) { return }
+        // The widget, tapped outside its buttons: the song playing, in Now Playing. What can simply go makes way for it;
+        // something the listener is in the middle of stays.
+        if url.scheme?.lowercased() == "songless", url.host()?.lowercased() == "nowplaying" {
+            guard !isNowPlayingPresented, !isCoverInUse else { return }
+            if closeCovers() {
+                Task { try? await Task.sleep(for: .milliseconds(450)); presentNowPlaying() }
+            } else {
+                presentNowPlaying()
+            }
+            return
+        }
         // Share Links' songless:// link plays what it's about.
         if let shared = ShareLinks.play(in: url), let link = ServiceLink.find(in: shared.page) { return play(link: link, words: shared.words) }
         // songless://open?url=<a Spotify, YouTube or SoundCloud link> (a Shortcut in the share sheet can send links here).

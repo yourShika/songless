@@ -42,7 +42,8 @@ struct NowView: View {
         switch family {
         case .accessoryRectangular: lockScreen
         case .systemSmall: small
-        default: medium
+        // Outside its buttons the widget opens the song playing.
+        default: medium.widgetURL(snapshot?.title == nil ? nil : link("nowplaying"))
         }
     }
 
@@ -111,15 +112,19 @@ struct NowView: View {
             HStack(alignment: .top) {
                 cover.frame(width: 58, height: 58)
                 Spacer(minLength: 0)
-                Image(systemName: snapshot?.playing == true ? "pause.fill" : "play.fill")
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.songlessBackground)
-                    .frame(width: 34, height: 34).background(Circle().fill(Color.songlessAccent))
+                // Whether it plays, not a button: the small widget is one tap, and that opens Songless.
+                if snapshot?.playing == true {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.songlessAccent)
+                        .frame(width: 34, height: 34)
+                }
             }
             Spacer(minLength: 0)
             titles
         }
-        // The whole small widget is one button: Play/Pause, or Your Mix with nothing loaded.
-        .widgetURL(link(snapshot?.title == nil ? "yourmix" : "toggle"))
+        // The whole small widget is one tap: it opens the song playing (a tap is no Pause), or plays Your Mix with
+        // nothing loaded.
+        .widgetURL(link(snapshot?.title == nil ? "yourmix" : "nowplaying"))
     }
 
     private var lockScreen: some View {
@@ -128,7 +133,7 @@ struct NowView: View {
                 .font(.headline).lineLimit(1)
             Text(snapshot?.title == nil ? (snapshot?.word("Your Mix") ?? "") : (snapshot?.artist ?? "")).lineLimit(1)
         }
-        .widgetURL(link(snapshot?.title == nil ? "yourmix" : "toggle"))
+        .widgetURL(link(snapshot?.title == nil ? "yourmix" : "nowplaying"))
     }
 
     private func symbol(_ name: String, size: CGFloat) -> some View {
