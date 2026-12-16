@@ -1980,3 +1980,18 @@
 "Also Keys That Go With It" = "Also Keys That Go With It";
 "From (0–100)" = "From (0–100)";
 "To (0–100)" = "To (0–100)";
+
+/* Recap: each time a little different, with snippets */
+"Press play on" = "Press play on";
+"one more time" = "one more time";
+"All together you listened for" = "All together you listened for";
+"The artist you came back to most" = "The artist you came back to most";
+"Who you listened to most" = "Who you listened to most";
+"One song stood out" = "One song stood out";
+"The songs that carried your year" = "The songs that carried your year";
+"Your year began with" = "Your year began with";
+"It all started with" = "It all started with";
+"On repeat" = "On repeat";
+"played on %@" = "played on %@";
+"Snippets On" = "Snippets On";
+"Snippets Off" = "Snippets Off";

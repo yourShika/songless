@@ -115,11 +115,10 @@ public static class PaletteItems
             yield return Act("Share as Picture…", "\uE91B", () => _ = Controls.NowPlayingCardDialog.ShowAsync(song)) with { Detail = song.DisplayTitle };
         }
         if (S.Suggestions.CanContinue) yield return Act("Continue Listening", "\uE768", () => S.Suggestions.ContinueNewest());
-        foreach (var kind in new[] { OpenMusic.Core.Library.RecapKind.Week, OpenMusic.Core.Library.RecapKind.Month })
+        if (OpenMusic.Core.Library.ListeningStats.RecapYears(S.PlayLog.Plays) is [var year, ..])
         {
-            if (OpenMusic.Core.Library.RecapSpan.Past(kind, S.PlayLog.Plays, DateTimeOffset.Now, limit: 1) is not [var span]) continue;
-            var title = Controls.RecapText.Title(span);
-            yield return new PaletteItem(Strings.F("Recap {0}", title), "", T("Command"), "\uE735", () => _ = Shell.ShowRecapAsync(span)) { Also = "recap", Bonus = 4 };
+            var title = year.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            yield return new PaletteItem(Strings.F("Recap {0}", title), "", T("Command"), "\uE735", () => Shell.ShowRecap(year)) { Also = "recap", Bonus = 4 };
         }
         yield return Act("Import Playlist File…", "\uE8B5", () => _ = PlaylistTransfer.ImportAsync());
         yield return Act("Playlist from Text or Picture…", "\uE8C8", () => _ = SongListImport.ShowAsync());

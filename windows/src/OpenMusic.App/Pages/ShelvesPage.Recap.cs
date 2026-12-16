@@ -39,7 +39,7 @@ public sealed partial class ShelvesPage
     private void DrawRecap()
     {
         var values = App.Services.Settings.Values;
-        var span = IsHome && values.HomeStats ? RecapSpan.Due(App.Services.PlayLog.Plays, values.RecapsClosed, TestNow ?? DateTimeOffset.Now) : null;
+        var span = IsHome && values.HomeStats ? RecapSpan.DueYear(App.Services.PlayLog.Plays, values.RecapsClosed, TestNow ?? DateTimeOffset.Now) : null;
         if (span == _recapShown) return;
         _recapShown = span;
         RecapSlot.Child = span is null ? null : RecapCards.Closable(span, () =>

@@ -660,6 +660,10 @@
     <value>All Rules</value>
     <comment>All Rules</comment>
   </data>
+  <data name="T_14D85B4E" xml:space="preserve">
+    <value>All together you listened for</value>
+    <comment>All together you listened for</comment>
+  </data>
   <data name="T_14E949B9" xml:space="preserve">
     <value>No Tracklist</value>
     <comment>No Tracklist</comment>
@@ -1003,6 +1007,10 @@
   <data name="T_2026FB0B" xml:space="preserve">
     <value>Today's mix comes in a moment.</value>
     <comment>Today's mix comes in a moment.</comment>
+  </data>
+  <data name="T_2035CC82" xml:space="preserve">
+    <value>Who you listened to most</value>
+    <comment>Who you listened to most</comment>
   </data>
   <data name="T_2078F121" xml:space="preserve">
     <value>Spotify plays in the Spotify app, where Songless can't change the sound.</value>
@@ -2116,6 +2124,10 @@
     <value>Scan QR Code</value>
     <comment>Scan QR Code</comment>
   </data>
+  <data name="T_451DC7FA" xml:space="preserve">
+    <value>Your year began with</value>
+    <comment>Your year began with</comment>
+  </data>
   <data name="T_452925EC" xml:space="preserve">
     <value>Running</value>
     <comment>Running</comment>
@@ -2143,6 +2155,10 @@
   <data name="T_45FB6C17" xml:space="preserve">
     <value>is replaced</value>
     <comment>is replaced</comment>
+  </data>
+  <data name="T_463F8E60" xml:space="preserve">
+    <value>Snippets On</value>
+    <comment>Snippets On</comment>
   </data>
   <data name="T_465AE09D" xml:space="preserve">
     <value>Show Downloads</value>
@@ -3796,6 +3812,10 @@
     <value>Other devices already play in sync. You can join them.</value>
     <comment>Other devices already play in sync. You can join them.</comment>
   </data>
+  <data name="T_816CA2C1" xml:space="preserve">
+    <value>one more time</value>
+    <comment>one more time</comment>
+  </data>
   <data name="T_819559CD" xml:space="preserve">
     <value>Stats &amp; Recap</value>
     <comment>Stats &amp; Recap</comment>
@@ -4828,6 +4848,10 @@
     <value>Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green.</value>
     <comment>Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green.</comment>
   </data>
+  <data name="T_A7862571" xml:space="preserve">
+    <value>The songs that carried your year</value>
+    <comment>The songs that carried your year</comment>
+  </data>
   <data name="T_A7A57AC9" xml:space="preserve">
     <value>At Least</value>
     <comment>At Least</comment>
@@ -4944,6 +4968,10 @@
     <value>{0} of {1, plural, one {{1} song} other {{1} songs}} added to “{2}”.</value>
     <comment>{0} of {1} songs added to “{2}”.</comment>
   </data>
+  <data name="T_AA9C1731" xml:space="preserve">
+    <value>played on {0}</value>
+    <comment>played on {0}</comment>
+  </data>
   <data name="T_AADA62F3" xml:space="preserve">
     <value>Link Copied</value>
     <comment>Link Copied</comment>
@@ -5035,6 +5063,10 @@
   <data name="T_AD892291" xml:space="preserve">
     <value>Browser (loopback)</value>
     <comment>Browser (loopback)</comment>
+  </data>
+  <data name="T_ADBD7DF5" xml:space="preserve">
+    <value>The artist you came back to most</value>
+    <comment>The artist you came back to most</comment>
   </data>
   <data name="T_ADE7D689" xml:space="preserve">
     <value>Open Google Takeout</value>
@@ -5308,6 +5340,10 @@
     <value>Waiting for Spotify…</value>
     <comment>Waiting for Spotify…</comment>
   </data>
+  <data name="T_B732E79F" xml:space="preserve">
+    <value>On repeat</value>
+    <comment>On repeat</comment>
+  </data>
   <data name="T_B748E414" xml:space="preserve">
     <value>Last 4 weeks</value>
     <comment>Last 4 weeks</comment>
@@ -5363,6 +5399,10 @@
   <data name="T_B94D6CB6" xml:space="preserve">
     <value>Get What’s Saved From Your Devices</value>
     <comment>Get What’s Saved From Your Devices</comment>
+  </data>
+  <data name="T_B94FDE87" xml:space="preserve">
+    <value>One song stood out</value>
+    <comment>One song stood out</comment>
   </data>
   <data name="T_B96A2718" xml:space="preserve">
     <value>Tempo</value>
@@ -5896,6 +5936,10 @@
     <value>192.168.1.20 or hub.example.org</value>
     <comment>192.168.1.20 or hub.example.org</comment>
   </data>
+  <data name="T_CC2066BA" xml:space="preserve">
+    <value>Snippets Off</value>
+    <comment>Snippets Off</comment>
+  </data>
   <data name="T_CC2E8B75" xml:space="preserve">
     <value>Doesn't Contain</value>
     <comment>Doesn't Contain</comment>
@@ -6344,6 +6388,10 @@
     <value>Delay of This Device</value>
     <comment>Delay of This Device</comment>
   </data>
+  <data name="T_DB60438A" xml:space="preserve">
+    <value>It all started with</value>
+    <comment>It all started with</comment>
+  </data>
   <data name="T_DB62F057" xml:space="preserve">
     <value>Spotify Connect needs Premium and a device with Spotify open.</value>
     <comment>Spotify Connect needs Premium and a device with Spotify open.</comment>
@@ -6559,6 +6607,10 @@
   <data name="T_E378AC53" xml:space="preserve">
     <value>Blocked</value>
     <comment>Blocked</comment>
+  </data>
+  <data name="T_E3BFAD8B" xml:space="preserve">
+    <value>Press play on</value>
+    <comment>Press play on</comment>
   </data>
   <data name="T_E3D25370" xml:space="preserve">
     <value>“{0}”: {1} of {2, plural, one {{2} song} other {{2} songs}} added</value>

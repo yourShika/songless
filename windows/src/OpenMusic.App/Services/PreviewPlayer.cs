@@ -42,6 +42,27 @@ public sealed class PreviewPlayer
 
     public void Stop() => _run?.Cancel();
 
+    /// <summary>The music comes back only with <see cref="Close"/>, not after each snippet (the Recap plays one after
+    /// another).</summary>
+    public bool HoldsMain { get; set; }
+
+    /// <summary>Plays <paramref name="track"/>'s snippet unless it plays already.</summary>
+    public void Play(Track track)
+    {
+        if (Active != track.Id) _ = PlayAsync(track);
+    }
+
+    /// <summary>Stops, and gives the music back now if a snippet paused it.</summary>
+    public void Close()
+    {
+        Stop();
+        _resume++;
+        if (!_pausedMain) return;
+        _pausedMain = false;
+        Watch(false);
+        if (!S.Player.IsPlaying) S.Player.Resume();
+    }
+
     private async Task PlayAsync(Track track)
     {
         _run?.Cancel();
@@ -105,8 +126,8 @@ public sealed class PreviewPlayer
                 Active = null;
                 IsLoading = false;
                 Changed?.Invoke();
-                if (_pausedMain) _ = ResumeMainAsync();
-                else Watch(false);
+                if (_pausedMain && !HoldsMain) _ = ResumeMainAsync();
+                else if (!_pausedMain) Watch(false);
             }
         }
     }

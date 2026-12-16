@@ -10,6 +10,8 @@ public sealed partial class MobileSettings
     public bool ReleaseNotices { get; set; }
     /// <summary>The card with this week's minutes, or the Recap, on top of Home.</summary>
     public bool HomeStats { get; set; } = true;
+    /// <summary>Snippets of the songs play behind the Recap's pages.</summary>
+    public bool RecapSound { get; set; } = true;
     /// <summary>The Recaps closed on Home, the last few.</summary>
     public List<string> ClosedRecaps { get; set; } = [];
 }

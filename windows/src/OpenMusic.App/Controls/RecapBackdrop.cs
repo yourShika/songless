@@ -25,6 +25,8 @@ public sealed partial class RecapBackdrop : Grid
         [Hex(0xFF2D55), Hex(0xAF52DE), Hex(0x5856D6), Hex(0xFF3B30), Hex(0xFF9500), Hex(0xFF2D55)],
         [Hex(0x007AFF), Hex(0x5856D6), Hex(0xAF52DE), Hex(0x32ADE6), Hex(0x30B0C7), Hex(0x007AFF)],
         [Hex(0x34C759), Hex(0x00C7BE), Hex(0x30B0C7), Hex(0x32ADE6), Hex(0x007AFF), Hex(0x34C759)],
+        [Hex(0xFF3B30), Hex(0xFF9500), Hex(0xFFCC00), Hex(0xFF2D55), Hex(0xAF52DE), Hex(0xFF3B30)],
+        [Hex(0x32ADE6), Hex(0x007AFF), Hex(0x5856D6), Hex(0x30B0C7), Hex(0xAF52DE), Hex(0xFF2D55)],
     ];
 
     private Compositor? _compositor;

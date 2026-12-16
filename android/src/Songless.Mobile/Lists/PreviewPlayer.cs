@@ -38,6 +38,27 @@ public sealed class PreviewPlayer
 
     public void Stop() => _run?.Cancel();
 
+    /// <summary>The music comes back only with <see cref="Close"/>, not after each snippet (the Recap plays one after
+    /// another).</summary>
+    public bool HoldsMain { get; set; }
+
+    /// <summary>Plays <paramref name="track"/>'s snippet unless it plays already.</summary>
+    public void Start(Track track)
+    {
+        if (Active != track.Id) Play(track);
+    }
+
+    /// <summary>Stops, and gives the music back now if a snippet paused it.</summary>
+    public void Close()
+    {
+        Stop();
+        _resume++;
+        if (!_pausedMain) return;
+        _pausedMain = false;
+        Watch(false);
+        if (!Model.Player.IsPlaying) Model.Player.Resume();
+    }
+
     private async void Play(Track track)
     {
         _run?.Cancel();
@@ -81,8 +102,8 @@ public sealed class PreviewPlayer
         _run = null;
         (Active, Started) = (null, null);
         Changed?.Invoke();
-        if (_pausedMain) ResumeMain();
-        else Watch(false);
+        if (_pausedMain && !HoldsMain) ResumeMain();
+        else if (!_pausedMain) Watch(false);
     }
 
     /// <summary>The music goes on a moment after the last preview, unless another one starts.</summary>

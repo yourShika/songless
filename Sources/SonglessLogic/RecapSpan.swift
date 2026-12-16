@@ -125,6 +125,18 @@ public enum RecapSpan: Hashable, Sendable, Identifiable {
 
     /// The Recap Home offers: the last month in the first week of a month, the last week from Monday to Wednesday, until
     /// it is closed. Only with enough plays.
+    /// The year's Recap Home offers: in December this year's, in January the last one's, until it is closed. Only
+    /// with enough plays in it.
+    public static func dueYear(_ log: [PlayRecord], closed: Set<String>, now: Date = Date(), zone: TimeZone = .current) -> RecapSpan? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let month = calendar.component(.month, from: now), year = calendar.component(.year, from: now)
+        guard month == 12 || month == 1 else { return nil }
+        let span = RecapSpan.year(month == 12 ? year : year - 1)
+        guard !closed.contains(span.id), span.playCount(log, zone: zone) >= span.leastPlays else { return nil }
+        return span
+    }
+
     public static func due(_ log: [PlayRecord], closed: Set<String>, now: Date = Date(), zone: TimeZone = .current) -> RecapSpan? {
         let calendar = Self.calendar(zone)
         let month = last(.month, at: now, zone: zone), week = last(.week, at: now, zone: zone)
@@ -155,6 +167,8 @@ extension [PlayRecord] {
 /// can't fill.
 public enum RecapPage: String, Hashable, Sendable {
     case intro, minutes, services, topArtist, artists, topSong, songs, clock, discoveries, months, days, summary
+    /// A year's first song and the song played most on one day; only in a `RecapMix`.
+    case firstSong, onRepeat
 }
 
 /// What a Recap shows: the numbers of its stretch, and for a week or a month its days and how it compares.
@@ -167,6 +181,11 @@ public struct RecapNumbers: Sendable {
     public let minutesBefore: Int?
     /// The log goes back further than the stretch, so it knows what was new in it.
     public let knowsWhatIsNew: Bool
+    /// A year's first song; nil for a week or a month.
+    public let firstSong: Track?
+    /// For a year, the song played most often on one day (at least `RecapMix.repeatPlays` times; the first of the
+    /// day and song that tie), with that day's start.
+    public let onRepeat: (track: Track, day: Date, plays: Int)?
 
     /// - Parameter log: oldest first.
     public init(_ span: RecapSpan, _ log: [PlayRecord], zone: TimeZone = .current) {
@@ -179,8 +198,22 @@ public struct RecapNumbers: Sendable {
             stats = .year(year, log, calendar: calendar)
             days = []
             minutesBefore = nil
+            let plays = log.between(start, end)
+            firstSong = plays.first?.track
+            var counts: [String: (track: Track, day: Date, plays: Int)] = [:]
+            var best: (track: Track, day: Date, plays: Int)?
+            for play in plays {
+                let day = calendar.startOfDay(for: play.at)
+                let key = "\(play.track.id)@\(day.timeIntervalSince1970)"
+                let count = (counts[key]?.plays ?? 0) + 1
+                counts[key] = (play.track, day, count)
+                if count > (best?.plays ?? 0) { best = (play.track, day, count) }
+            }
+            onRepeat = best.flatMap { $0.plays >= RecapMix.repeatPlays ? $0 : nil }
             return
         }
+        firstSong = nil
+        onRepeat = nil
         let calendar = RecapSpan.calendar(zone)
         stats = ListeningStats(log, from: start, to: end, calendar: calendar)
         var seconds = [Double](repeating: 0, count: max(1, calendar.dateComponents([.day], from: start, to: end).day ?? 1))

@@ -31,6 +31,8 @@ public sealed partial class RecapView
         RecapPage.Discoveries => Discoveries(),
         RecapPage.Months => Months(),
         RecapPage.Days => Days(),
+        RecapPage.FirstSong => FirstSong(),
+        RecapPage.OnRepeat => OnRepeat(),
         _ => Summary(),
     };
 
@@ -39,9 +41,9 @@ public sealed partial class RecapView
         var name = Huge(_span.BigTitle(), _span.Kind == RecapKind.Year ? 110 : 76, 1).Centered();
         name.TextTrimming = TextTrimming.None;
         return Ui.Layers(
-            Ui.Column(12, _span.Kind == RecapKind.Week ? null : new Rise(0, Words(L.T("Your"), Style.Title).Centered()),
+            Ui.Column(12, _span.Kind == RecapKind.Week ? null : new Rise(0, Words(Pick("Your", "Press play on"), Style.Title).Centered()),
                 new Rise(0.15, new Viewbox { Child = name, StretchDirection = StretchDirection.DownOnly }),
-                new Rise(0.35, Words(_span.Kind == RecapKind.Week ? _span.Title() : L.T("in music"), Style.Title).Centered())).At(HorizontalAlignment.Stretch),
+                new Rise(0.35, Words(_span.Kind == RecapKind.Week ? _span.Title() : Pick("in music", "one more time"), Style.Title).Centered())).At(HorizontalAlignment.Stretch),
             new Rise(0.7, Words(L.T("Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together."), Style.Headline, 0.85, FontWeight.SemiBold).Centered()).Bottom());
     }
 
@@ -51,7 +53,7 @@ public sealed partial class RecapView
         var compared = _span.Kind == RecapKind.Year
             ? days >= 1 ? L.F("That's %@ days of music.", days.ToString("0.0", L.Culture)) : L.F("That's %lld hours of music.", minutes / 60)
             : _numbers.Compared();
-        return Ui.Column(14, new Rise(0, Words(_span.Kind == RecapKind.Year ? L.T("This year you listened for") : L.T("You listened for"), Style.Title2)),
+        return Ui.Column(14, new Rise(0, Words(_span.Kind == RecapKind.Year ? Pick("This year you listened for", "All together you listened for") : L.T("You listened for"), Style.Title2)),
             new Rise(0.2, new CountUp(minutes, 84, FontWeight.Black, Brushes.White, 2.2, 0.3).Leading()),
             new Rise(0.4, Words(L.F("[label] %lld minutes", minutes), Style.LargeTitle, weight: FontWeight.ExtraBold)),
             compared is null ? null : new Rise(1.6, Words(compared, Style.Title3, 0.85, FontWeight.SemiBold)),
@@ -65,7 +67,7 @@ public sealed partial class RecapView
     private Control TopArtist()
     {
         var artist = Stats.TopArtists[0];
-        return Ui.Column(18, new Rise(0, Words(L.T("Your top artist"), Style.Title2, 0.9).Centered()),
+        return Ui.Column(18, new Rise(0, Words(Pick("Your top artist", "The artist you came back to most"), Style.Title2, 0.9).Centered()),
             new Rise(0.2, new ArtworkView(artist.Artwork) { IsCircle = true, Width = 230, Height = 230, Placeholder = "music.mic" }.Center(), turns: true),
             new Rise(0.7, Huge(artist.Name, 40).Centered()),
             new Rise(1, Words(L.F("%lld plays · %lld minutes", artist.Plays, artist.Minutes), Style.Headline, 0.85, FontWeight.SemiBold).Centered()));
@@ -75,8 +77,8 @@ public sealed partial class RecapView
         Ui.Row(14, Words((at + 1).ToString(), Style.Title, weight: FontWeight.Black).Frame(width: 30), picture.Frame(58, 58),
             Ui.Column(2, Words(title, Style.Title3, lines: 1), Words(detail, Style.Subheadline, 0.75, FontWeight.Medium, 1)).Grow()), side);
 
-    private Control Artists() => Ui.Column(14, [new Rise(0, Words(L.T("Your top artists"), Style.LargeTitle, weight: FontWeight.ExtraBold)),
-        .. Stats.TopArtists.Take(5).Select((a, i) => Line(i, new ArtworkView(a.Artwork) { IsCircle = true, Placeholder = "music.mic" }, a.Name, L.F("%lld plays", a.Plays), 1))]);
+    private Control Artists() => Ui.Column(14, [new Rise(0, Words(Pick("Your top artists", "Who you listened to most"), Style.LargeTitle, weight: FontWeight.ExtraBold)),
+        .. Stats.TopArtists.Take(5).Select((a, i) => Line(i, new ArtworkView(a.Artwork) { IsCircle = true, Placeholder = "music.mic" }, a.Name, L.F("%lld plays", a.Plays), Variant % 2 == 0 ? 1 : -1))]);
 
     private Control TopSong()
     {
@@ -88,7 +90,7 @@ public sealed partial class RecapView
             new ArtworkView(song.Track.Artwork) { IsCircle = true, Width = 90, Height = 90 }.Center(),
             new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = Brushes.Black }.Center()).Frame(220, 220);
         record.RenderTransform = angle;
-        var title = _span.Kind switch { RecapKind.Year => L.T("Your song of the year"), RecapKind.Month => L.T("Your song of the month"), _ => L.T("Your song of the week") };
+        var title = Pick(_span.Kind switch { RecapKind.Year => "Your song of the year", RecapKind.Month => "Your song of the month", _ => "Your song of the week" }, "One song stood out");
         return Ui.Column(18, new Rise(0, Words(title, Style.Title2, 0.9).Centered()),
             new Slide(0.2, record, new ArtworkView(song.Track.Artwork) { CornerRadius = 10, Width = 220, Height = 220 }).Frame(330, 220).Center(),
             new Rise(0.8, Ui.Column(6, Huge(song.Track.DisplayTitle, 34).Centered(), Words(song.Track.ArtistLine, Style.Title3, 0.85, FontWeight.SemiBold, 1).Centered())),
@@ -128,8 +130,8 @@ public sealed partial class RecapView
 
     private Control Songs()
     {
-        var column = Ui.Column(14, [new Rise(0, Words(L.T("Your top songs"), Style.LargeTitle, weight: FontWeight.ExtraBold)),
-            .. Stats.TopSongs.Take(5).Select((s, i) => Line(i, new ArtworkView(s.Track.Artwork), s.Track.DisplayTitle, s.Track.ArtistLine, -1))]);
+        var column = Ui.Column(14, [new Rise(0, Words(Pick("Your top songs", "The songs that carried your year"), Style.LargeTitle, weight: FontWeight.ExtraBold)),
+            .. Stats.TopSongs.Take(5).Select((s, i) => Line(i, new ArtworkView(s.Track.Artwork), s.Track.DisplayTitle, s.Track.ArtistLine, Variant % 2 == 0 ? -1 : 1))]);
         if (HasSongs) column.Children.Add(new Rise(1.4, Pill("play.fill", L.T("Play Your Top Songs"), PlayTop).Leading()));
         return column;
     }
@@ -181,9 +183,59 @@ public sealed partial class RecapView
             filled ? Brushes.White : Look.White(0.2), 23, new Thickness(20, 12)),
     }.Named(text);
 
+    private Control FirstSong()
+    {
+        var song = _numbers.FirstSong!;
+        return Ui.Column(18, new Rise(0, Words(Pick("Your year began with", "It all started with"), Style.Title2, 0.9).Centered()),
+            new Rise(0.2, new ArtworkView(song.Artwork) { CornerRadius = 16, Width = 220, Height = 220 }.Center(), turns: true),
+            new Rise(0.8, Ui.Column(6, Huge(song.DisplayTitle, 34).Centered(), Words(song.ArtistLine, Style.Title3, 0.85, FontWeight.SemiBold, 1).Centered())));
+    }
+
+    private Control OnRepeat()
+    {
+        var on = _numbers.OnRepeat!;
+        return Ui.Column(18, new Rise(0, Huge(L.T("On repeat"), 50).Centered()),
+            new Fan(0.25, on.Track.Artwork, Math.Min(on.Plays, 5)).Frame(330, 220).Center(),
+            new Rise(0.9, Ui.Column(6, Huge(on.Track.DisplayTitle, 30).Centered(), Words(on.Track.ArtistLine, Style.Title3, 0.85, FontWeight.SemiBold, 1).Centered())),
+            new Rise(1.2, Ui.Column(2, Ui.Row(2, new CountUp(on.Plays, 54, FontWeight.Black, Brushes.White, 0.8, 1.2), Huge("×", 54)).Center(),
+                Words(L.F("played on %@", DayNames.Long(on.Day.ToDateTime(TimeOnly.MinValue))), Style.Headline, 0.85, FontWeight.SemiBold).Centered())));
+    }
+
+    /// <summary>The song on repeat: its cover laid out again and again, fanning open.</summary>
+    private sealed class Fan : Panel
+    {
+        private readonly Motion _motion;
+        private readonly double _delay;
+
+        public Fan(double delay, Artwork? artwork, int copies)
+        {
+            _delay = delay;
+            copies = Math.Max(1, copies);
+            // The outer ones first, so the middle one lies on top.
+            var cards = Enumerable.Range(0, copies).OrderByDescending(i => Math.Abs(i - (copies - 1) / 2.0))
+                .Select(i => (Spread: i - (copies - 1) / 2.0, Card: new ArtworkView(artwork) { CornerRadius = 12, Width = 160, Height = 160 }.Center())).ToList();
+            foreach (var (_, card) in cards) Children.Add(card);
+            _motion = new Motion(this, v =>
+            {
+                Opacity = Math.Clamp(v * 2, 0, 1);
+                foreach (var (spread, card) in cards)
+                    card.RenderTransform = new TransformGroup { Children = { new RotateTransform(spread * 9 * v), new TranslateTransform(spread * 34 * v, Math.Abs(spread) * 10 * v) } };
+            });
+        }
+
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            if (Motion.Reduced) { _motion.Set(1); return; }
+            _motion.Set(0);
+            DispatcherTimer.RunOnce(() => _motion.Spring(1, 1.0, 0.7), TimeSpan.FromSeconds(_delay));
+        }
+    }
+
     private void Play(IReadOnlyList<Track> tracks)
     {
         Stop(true);
+        _preview.Stop();
         Model.Play(tracks, new PlaybackContext(PlaybackContextKind.Other, L.F("Recap %@", _span.Title()), "recap"));
     }
 

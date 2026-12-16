@@ -1980,3 +1980,18 @@
 "Also Keys That Go With It" = "Auch passende Tonarten";
 "From (0–100)" = "Von (0–100)";
 "To (0–100)" = "Bis (0–100)";
+
+/* Recap: each time a little different, with snippets */
+"Press play on" = "Drück auf Play für";
+"one more time" = "noch einmal";
+"All together you listened for" = "Insgesamt hast du gehört:";
+"The artist you came back to most" = "Zu diesem Künstler bist du am öftesten zurückgekehrt";
+"Who you listened to most" = "Wen du am meisten gehört hast";
+"One song stood out" = "Ein Song stach heraus";
+"The songs that carried your year" = "Die Songs, die dich durchs Jahr getragen haben";
+"Your year began with" = "Dein Jahr begann mit";
+"It all started with" = "Alles fing an mit";
+"On repeat" = "In Dauerschleife";
+"played on %@" = "gespielt am %@";
+"Snippets On" = "Ausschnitte an";
+"Snippets Off" = "Ausschnitte aus";

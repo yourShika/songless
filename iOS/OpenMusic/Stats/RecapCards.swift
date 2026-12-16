@@ -57,8 +57,8 @@ enum ClosedRecaps {
     }
 }
 
-/// On top of Home: the Recap of the last week or month at the start of the next one until it is closed, else a row with
-/// this week's minutes that opens Stats. From the play log only (a moment's work); off in Stats.
+/// On top of Home: the year's Recap in December and January until it is closed, else a row with this week's minutes
+/// that opens Stats. From the play log only (a moment's work); off in Stats.
 struct HomeStats: View {
     static let key = "home.stats"
     @Environment(AppModel.self) private var model
@@ -68,7 +68,7 @@ struct HomeStats: View {
     var body: some View {
         if isOn, !model.playLog.plays.isEmpty {
             Group {
-                if let span = RecapSpan.due(model.playLog.plays, closed: ClosedRecaps.ids(closed)) {
+                if let span = RecapSpan.dueYear(model.playLog.plays, closed: ClosedRecaps.ids(closed)) {
                     RecapTile(span: span, close: { withAnimation(.snappy) { closed = ClosedRecaps.adding(span, to: closed) } }) { model.homeRecap = span }
                 } else {
                     NavigationLink(value: Route.stats) { row }
@@ -102,8 +102,7 @@ struct HomeStats: View {
     }
 }
 
-/// On top of Stats under the year's banner: the last week and the last month, then older years and the earlier months
-/// and weeks in a menu.
+/// On top of Stats: the year's banner, then the older years. (Recaps are a year's only.)
 struct RecapRows: View {
     let recaps: Recaps
     let open: (RecapSpan) -> Void
@@ -111,23 +110,14 @@ struct RecapRows: View {
     /// Which Recaps there are.
     nonisolated struct Recaps: Equatable, Sendable {
         var years: [Int] = []
-        var months: [RecapSpan] = []
-        var weeks: [RecapSpan] = []
 
-        var isEmpty: Bool { years.isEmpty && months.isEmpty && weeks.isEmpty }
+        var isEmpty: Bool { years.isEmpty }
 
         init() {}
 
         init(_ plays: [PlayRecord]) {
             years = ListeningStats.recapYears(plays)
-            months = RecapSpan.past(.month, in: plays)
-            weeks = RecapSpan.past(.week, in: plays)
         }
-    }
-
-    /// The last week and month, when there was enough in them; older ones are in the menu.
-    private var latest: [RecapSpan] {
-        [recaps.weeks.first { $0 == .last(.week, at: Date()) }, recaps.months.first { $0 == .last(.month, at: Date()) }].compactMap(\.self)
     }
 
     var body: some View {
@@ -136,32 +126,10 @@ struct RecapRows: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
         }
-        if !latest.isEmpty {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { tiles(minWidth: 150) }
-                VStack(spacing: 10) { tiles(minWidth: 0) }
-            }
-            .listRowInsets(EdgeInsets(top: recaps.years.isEmpty ? 0 : 10, leading: 0, bottom: 0, trailing: 0))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-        }
         ForEach(recaps.years.dropFirst(), id: \.self) { year in
             Button { open(.year(year)) } label: {
                 Label { Text("Recap \(String(year))") } icon: { Image(systemName: "sparkles") }
             }
         }
-        let months = recaps.months.filter { !latest.contains($0) }, weeks = recaps.weeks.filter { !latest.contains($0) }
-        if !months.isEmpty || !weeks.isEmpty {
-            Menu {
-                Section { ForEach(months) { span in Button(span.title) { open(span) } } }
-                Section { ForEach(weeks) { span in Button(span.title) { open(span) } } }
-            } label: {
-                Label("Earlier Months and Weeks", systemImage: "calendar")
-            }
-        }
-    }
-
-    private func tiles(minWidth: CGFloat) -> some View {
-        ForEach(latest) { span in RecapTile(span: span) { open(span) }.frame(minWidth: minWidth) }
     }
 }

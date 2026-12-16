@@ -32,6 +32,8 @@ final class PreviewPlayer {
     @ObservationIgnored private var resumeTask: Task<Void, Never>?
     /// The main player was playing when the first preview started.
     @ObservationIgnored private var pausedMain = false
+    /// The music comes back only with `close()`, not after each snippet (the Recap plays one after another).
+    @ObservationIgnored var holdsMain = false
 
     init(model: AppModel) {
         self.model = model
@@ -113,9 +115,15 @@ final class PreviewPlayer {
         stop(resumeSoon: false)
     }
 
+    /// Something else plays now: stop without giving the music back.
+    func release() {
+        pausedMain = false
+        stop(resumeSoon: false)
+    }
+
     private func scheduleResume() {
         resumeTask?.cancel()
-        guard pausedMain else { return }
+        guard pausedMain, !holdsMain else { return }
         resumeTask = Task {
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled, playing == nil, loading == nil else { return }

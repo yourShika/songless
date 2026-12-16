@@ -63,6 +63,8 @@ public static class RecapText
         [Pink, Purple, Indigo, Red, Pink, Purple, Orange, Red, Pink],
         [Blue, Indigo, Purple, Cyan, Blue, Indigo, Teal, Blue, Purple],
         [Green, Mint, Teal, Green, Teal, Cyan, Mint, Green, Blue],
+        [Red, Orange, Yellow, Pink, Red, Orange, Purple, Pink, Red],
+        [Cyan, Blue, Indigo, Teal, Cyan, Purple, Blue, Indigo, Pink],
     ];
 
     /// <summary>The colors on its card: each kind has its own.</summary>

@@ -102,6 +102,16 @@ public sealed record RecapSpan(RecapKind Kind, DateOnly First)
         return found;
     }
 
+    /// <summary>The year's Recap Home offers: in December this year's, in January the last one's, until it is closed. Only
+    /// with enough plays in it.</summary>
+    public static RecapSpan? DueYear(IReadOnlyList<PlayLog.Play> plays, IReadOnlyCollection<string> closed, DateTimeOffset now, TimeZoneInfo? zone = null)
+    {
+        var today = Today(now, zone);
+        if (today.Month is not (12 or 1)) return null;
+        var span = Year(today.Month == 12 ? today.Year : today.Year - 1);
+        return !closed.Contains(span.Id) && span.PlayCount(plays, zone) >= span.LeastPlays ? span : null;
+    }
+
     /// <summary>The Recap Home offers: the last month in the first week of a month, the last week from Monday to Wednesday,
     /// until it is closed. Only with enough plays.</summary>
     public static RecapSpan? Due(IReadOnlyList<PlayLog.Play> plays, IReadOnlyCollection<string> closed, DateTimeOffset now, TimeZoneInfo? zone = null)
@@ -116,7 +126,11 @@ public sealed record RecapSpan(RecapKind Kind, DateOnly First)
 
 /// <summary>A Recap's pages. The year has them all, as ever; a week and a month are shorter and leave out what little
 /// listening can't fill.</summary>
-public enum RecapPage { Intro, Minutes, Services, TopArtist, Artists, TopSong, Songs, Clock, Discoveries, Months, Days, Summary }
+/// <remarks>FirstSong and OnRepeat (a year's first song, the song played most on one day) only come in a <see cref="RecapMix"/>.</remarks>
+public enum RecapPage { Intro, Minutes, Services, TopArtist, Artists, TopSong, Songs, Clock, Discoveries, Months, Days, Summary, FirstSong, OnRepeat }
+
+/// <summary>A year's song played most often on one day, with that day.</summary>
+public sealed record SongOnRepeat(Track Track, DateOnly Day, int Plays);
 
 /// <summary>What a Recap shows: the numbers of its stretch, and for a week or a month its days and how it compares.</summary>
 public sealed class RecapNumbers
@@ -129,6 +143,11 @@ public sealed class RecapNumbers
     public int? MinutesBefore { get; }
     /// <summary>The log goes back further than the stretch, so it knows what was new in it.</summary>
     public bool KnowsWhatIsNew { get; }
+    /// <summary>A year's first song; null for a week or a month.</summary>
+    public Track? FirstSong { get; }
+    /// <summary>For a year, the song played most often on one day (at least <see cref="RecapMix.RepeatPlays"/> times; the
+    /// first of the day and song that tie).</summary>
+    public SongOnRepeat? OnRepeat { get; }
 
     /// <param name="plays">Oldest first.</param>
     public RecapNumbers(RecapSpan span, IReadOnlyList<PlayLog.Play> plays, TimeZoneInfo? zone = null)
@@ -140,6 +159,16 @@ public sealed class RecapNumbers
         if (span.Kind == RecapKind.Year)
         {
             Stats = ListeningStats.Year(span.First.Year, plays, zone);
+            var (first, last) = RecapSpan.Between(plays, start, end);
+            if (first < last) FirstSong = plays[first].Track;
+            var counts = new Dictionary<(string, DateOnly), int>();
+            for (var i = first; i < last; i++)
+            {
+                var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(plays[i].At, zone).DateTime);
+                var count = counts[(plays[i].Track.Id, day)] = counts.GetValueOrDefault((plays[i].Track.Id, day)) + 1;
+                if (count > (OnRepeat?.Plays ?? 0)) OnRepeat = new(plays[i].Track, day, count);
+            }
+            if (OnRepeat is { Plays: < RecapMix.RepeatPlays }) OnRepeat = null;
             return;
         }
         Stats = new ListeningStats(plays, start, end, zone, DayOfWeek.Monday);

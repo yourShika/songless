@@ -18,8 +18,9 @@ using Color = Windows.UI.Color;
 namespace OpenMusic.App.Controls;
 
 /// <summary>
-/// The Recap of a year, a month or a week (iOS RecapView.swift): its listening from every service as a story of pages over
-/// the whole window that play on their own (7 s each). Click the right side (or →) for the next page, the left third (or ←) for
+/// The Recap of a year (iOS RecapView.swift): its listening from every service as a story of pages over the whole window
+/// that play on their own (7 s each), with snippets of the songs it names behind them, each time a little different
+/// (<see cref="RecapMix"/>: another order, other words, colors and songs). Click the right side (or →) for the next page, the left third (or ←) for
 /// the last one, hold the mouse (or Space) to pause, Esc closes. The last page is a card to copy or save as a picture.
 /// </summary>
 public sealed partial class RecapView : Grid
@@ -30,6 +31,10 @@ public sealed partial class RecapView : Grid
     private readonly RecapSpan _span;
     private readonly ListeningStats _stats;
     private readonly IReadOnlyList<RecapPage> _pages;
+    private readonly RecapMix _mix;
+    private readonly PreviewPlayer _preview = new() { HoldsMain = true };
+    private Button? _soundButton;
+    private FrameworkElement? _confetti;
     private readonly RecapBackdrop _backdrop = new();
     private readonly Grid _host = new() { MaxWidth = 820, Padding = new Thickness(56, 96, 56, 44) };
     private readonly Grid _bars = new() { ColumnSpacing = 4, Height = 3 };
@@ -51,7 +56,8 @@ public sealed partial class RecapView : Grid
         _numbers = numbers;
         _span = numbers.Span;
         _stats = numbers.Stats;
-        _pages = numbers.Pages;
+        _mix = new RecapMix(numbers, (ulong)Random.Shared.NextInt64(1, long.MaxValue), RecapBackdrop.Palettes.Length, t => !ImportedSong.IsNameOnly(t));
+        _pages = _mix.Pages;
 
         RequestedTheme = ElementTheme.Dark;
         IsTabStop = true;
@@ -83,6 +89,12 @@ public sealed partial class RecapView : Grid
         row.Children.Add(new TextBlock { Text = $"Songless · {Title}", FontWeight = FontWeights.Bold, Opacity = 0.85, VerticalAlignment = VerticalAlignment.Center, Foreground = RecapBackdrop.White });
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         _pauseButton = RoundButton("", Strings.T("Pause"), TogglePause, "RecapPause");
+        if (HasPlayableSongs)
+        {
+            _soundButton = RoundButton(App.Services.Settings.Values.RecapSound ? "\uE767" : "\uE74F",
+                Strings.T(App.Services.Settings.Values.RecapSound ? "Snippets Off" : "Snippets On"), ToggleSound, "RecapSound");
+            buttons.Children.Add(_soundButton);
+        }
         buttons.Children.Add(_pauseButton);
         buttons.Children.Add(RoundButton("", Strings.T("Close"), Close, "RecapClose"));
         Grid.SetColumn(buttons, 1);
@@ -102,7 +114,39 @@ public sealed partial class RecapView : Grid
             _timer.Start();
             Focus(FocusState.Programmatic);
         };
-        Unloaded += (_, _) => _timer.Stop();
+        Unloaded += (_, _) =>
+        {
+            _timer.Stop();
+            _preview.Close();
+        };
+    }
+
+    /// <summary>Which wording and move the page shows.</summary>
+    private int Variant => _mix.Variants[Math.Min(_index, _mix.Variants.Count - 1)];
+
+    private string Pick(params string[] keys) => Strings.T(keys[Variant % keys.Length]);
+
+    /// <summary>The page's song, unless it plays already.</summary>
+    private void PlaySnippet()
+    {
+        if (_closing || !App.Services.Settings.Values.RecapSound || _mix.Songs[_index] is not { } song) return;
+        _preview.Play(song);
+    }
+
+    private void ToggleSound()
+    {
+        var values = App.Services.Settings.Values;
+        values.RecapSound = !values.RecapSound;
+        App.Services.Settings.Save();
+        if (_soundButton is not null)
+        {
+            ((FontIcon)_soundButton.Content).Glyph = values.RecapSound ? "\uE767" : "\uE74F";
+            var label = Strings.T(values.RecapSound ? "Snippets Off" : "Snippets On");
+            AutomationProperties.SetName(_soundButton, label);
+            ToolTipService.SetToolTip(_soundButton, label);
+        }
+        if (values.RecapSound) PlaySnippet();
+        else _preview.Close();
     }
 
     /// <summary>"2026", "November 2026" or "Nov 30 – Dec 6".</summary>
@@ -137,7 +181,12 @@ public sealed partial class RecapView : Grid
         _index = index;
         _progress = 0;
         for (var i = 0; i < _fills.Count; i++) _fills[i].ScaleX = i < index ? 1 : 0;
-        _backdrop.SetPalette(RecapBackdrop.Palettes[index % RecapBackdrop.Palettes.Length], animate);
+        _backdrop.SetPalette(RecapBackdrop.Palettes[_mix.Palettes[index % _mix.Palettes.Count] % RecapBackdrop.Palettes.Length], animate);
+        if (_confetti is not null)
+        {
+            Children.Remove(_confetti);
+            _confetti = null;
+        }
         var old = _host.Children.OfType<FrameworkElement>().ToList();
         foreach (var page in old)
         {
@@ -160,16 +209,34 @@ public sealed partial class RecapView : Grid
         var content = Build(_pages[index]);
         if (animate && Motion.Enabled)
         {
-            var grow = new ScaleTransform { ScaleX = 1.06, ScaleY = 1.06 };
+            // Pages come in a little differently each time: growing, from the side, or up from below.
+            var way = Variant % 3;
+            var move = new CompositeTransform
+            {
+                ScaleX = way switch { 0 => 1.06, 2 => 0.92, _ => 1 }, ScaleY = way switch { 0 => 1.06, 2 => 0.92, _ => 1 },
+                TranslateX = way == 1 ? 90 : 0, TranslateY = way == 2 ? 70 : 0,
+            };
             content.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-            content.RenderTransform = grow;
+            content.RenderTransform = move;
             var enter = new Storyboard();
-            AddAnimation(enter, new DoubleAnimation { To = 1, Duration = new(TimeSpan.FromSeconds(0.5)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }, grow, "ScaleX");
-            AddAnimation(enter, new DoubleAnimation { To = 1, Duration = new(TimeSpan.FromSeconds(0.5)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }, grow, "ScaleY");
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            foreach (var (to, property) in new[] { (1.0, "ScaleX"), (1.0, "ScaleY"), (0.0, "TranslateX"), (0.0, "TranslateY") })
+                AddAnimation(enter, new DoubleAnimation { To = to, Duration = new(TimeSpan.FromSeconds(0.55)), EasingFunction = ease }, move, property);
+            if (way != 0)
+            {
+                content.Opacity = 0;
+                AddAnimation(enter, new DoubleAnimation { To = 1, Duration = new(TimeSpan.FromSeconds(0.4)) }, content, "Opacity");
+            }
             enter.Begin();
         }
         _host.Children.Add(content);
         AutomationProperties.SetName(content, $"{index + 1} / {_pages.Count}");
+        if (_pages[index] == RecapPage.Summary && Motion.Enabled)
+        {
+            _confetti = Confetti(Variant, ActualHeight > 0 ? ActualHeight : 900, ActualWidth > 0 ? ActualWidth : 1400);
+            Children.Insert(Children.IndexOf(_host), _confetti);
+        }
+        PlaySnippet();
     }
 
     private static void AddAnimation(Storyboard board, Timeline animation, DependencyObject target, string property)
@@ -198,6 +265,7 @@ public sealed partial class RecapView : Grid
         if (_closing) return;
         _closing = true;
         _timer.Stop();
+        _preview.Close();
         if (!Motion.Enabled)
         {
             Closed?.Invoke();
@@ -274,6 +342,8 @@ public sealed partial class RecapView : Grid
         RecapPage.Discoveries => Discoveries(),
         RecapPage.Months => Months(),
         RecapPage.Days => Days(),
+        RecapPage.FirstSong => FirstSong(),
+        RecapPage.OnRepeat => OnRepeat(),
         _ => Summary(),
     };
 
@@ -297,10 +367,10 @@ public sealed partial class RecapView : Grid
         }
         else
         {
-            middle.Children.Add(Motion.Rise(Text(Strings.T("Your"), 34, FontWeights.Bold, align: TextAlignment.Center), 0));
+            middle.Children.Add(Motion.Rise(Text(Pick("Your", "Press play on"), 34, FontWeights.Bold, align: TextAlignment.Center), 0));
             middle.Children.Add(Motion.Rise(_span.Kind == RecapKind.Year ? Text(Title, 150, FontWeights.Black, align: TextAlignment.Center)
                 : Text(RecapText.Month(_span), 92, FontWeights.Black, align: TextAlignment.Center), 0.15));
-            middle.Children.Add(Motion.Rise(Text(Strings.T("in music"), 34, FontWeights.Bold, align: TextAlignment.Center), 0.35));
+            middle.Children.Add(Motion.Rise(Text(Pick("in music", "one more time"), 34, FontWeights.Bold, align: TextAlignment.Center), 0.35));
         }
         grid.Children.Add(middle);
         var foot = Text(Strings.T("Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together."), 19, FontWeights.SemiBold, 0.85, TextAlignment.Center);
@@ -313,7 +383,7 @@ public sealed partial class RecapView : Grid
     private FrameworkElement Minutes()
     {
         var stack = Column(12);
-        stack.Children.Add(Motion.Rise(Text(Strings.T(_span.Kind == RecapKind.Year ? "This year you listened for" : "You listened for"), 30, FontWeights.Bold), 0));
+        stack.Children.Add(Motion.Rise(Text(_span.Kind == RecapKind.Year ? Pick("This year you listened for", "All together you listened for") : Strings.T("You listened for"), 30, FontWeights.Bold), 0));
         stack.Children.Add(Motion.Rise(Motion.CountUp(Text("", 110, FontWeights.Black), _stats.Minutes, 2.2, 0.3), 0.2));
         stack.Children.Add(Motion.Rise(Text(Strings.F("[label] {0} minutes", _stats.Minutes), 44, FontWeights.ExtraBold), 0.4));
         var days = _stats.Minutes / 1440.0;
@@ -358,7 +428,7 @@ public sealed partial class RecapView : Grid
     {
         var artist = _stats.TopArtists[0];
         var stack = Column(20, HorizontalAlignment.Center);
-        stack.Children.Add(Motion.Rise(Text(Strings.T("Your top artist"), 26, FontWeights.Bold, 0.9, TextAlignment.Center), 0));
+        stack.Children.Add(Motion.Rise(Text(Pick("Your top artist", "The artist you came back to most"), 26, FontWeights.Bold, 0.9, TextAlignment.Center), 0));
         var art = new ArtworkView { Width = 240, Height = 240, CornerRadius = new CornerRadius(120), Source = artist.Artwork?.Url(480), Pixels = 480 };
         var frame = new Grid { Width = 240, Height = 240, CornerRadius = new CornerRadius(120), HorizontalAlignment = HorizontalAlignment.Center, Children = { art } };
         frame.Shadow = new ThemeShadow();
@@ -372,13 +442,13 @@ public sealed partial class RecapView : Grid
     private FrameworkElement Artists()
     {
         var stack = Column(14);
-        stack.Children.Add(Motion.Rise(Text(Strings.T("Your top artists"), 44, FontWeights.ExtraBold), 0));
+        stack.Children.Add(Motion.Rise(Text(Pick("Your top artists", "Who you listened to most"), 44, FontWeights.ExtraBold), 0));
         var i = 0;
         foreach (var artist in _stats.TopArtists.Take(5))
         {
             var row = Ranked(++i, new ArtworkView { Width = 62, Height = 62, CornerRadius = new CornerRadius(31), Source = artist.Artwork?.Url(124), Pixels = 124 },
                 artist.Name, Strings.F("{0} plays", Strings.Count(artist.Plays)));
-            stack.Children.Add(Motion.Rise(row, 0.25 + (i - 1) * 0.18, fromX: 60));
+            stack.Children.Add(Motion.Rise(row, 0.25 + (i - 1) * 0.18, fromX: Variant % 2 == 0 ? 60 : -60));
         }
         return stack;
     }
@@ -413,7 +483,7 @@ public sealed partial class RecapView : Grid
     {
         var song = _stats.TopSongs[0];
         var stack = Column(20, HorizontalAlignment.Center);
-        stack.Children.Add(Motion.Rise(Text(Strings.T(_span.Kind switch { RecapKind.Year => "Your song of the year", RecapKind.Month => "Your song of the month", _ => "Your song of the week" }), 26, FontWeights.Bold, 0.9, TextAlignment.Center), 0));
+        stack.Children.Add(Motion.Rise(Text(Pick(_span.Kind switch { RecapKind.Year => "Your song of the year", RecapKind.Month => "Your song of the month", _ => "Your song of the week" }, "One song stood out"), 26, FontWeights.Bold, 0.9, TextAlignment.Center), 0));
         stack.Children.Add(Vinyl(song.Track.Artwork, 0.2));
         var titles = Column(6, HorizontalAlignment.Center);
         titles.Children.Add(Text(song.Track.DisplayTitle, 40, FontWeights.Black, align: TextAlignment.Center));
@@ -421,7 +491,11 @@ public sealed partial class RecapView : Grid
         stack.Children.Add(Motion.Rise(titles, 0.8));
         stack.Children.Add(Motion.Rise(Text(Strings.F("You played it {0} times.", song.Plays), 18, FontWeights.SemiBold, 0.85, TextAlignment.Center), 1.1));
         if (OpenMusic.Core.Library.ImportedSong.IsNameOnly(song.Track)) return stack; // an import only names it
-        var play = Pill("", Strings.T("Play"), () => App.Services.Player.Play([song.Track], context: StatsParts.Context(Strings.T("Recap"), "recap")), "RecapPlaySong");
+        var play = Pill("", Strings.T("Play"), () =>
+        {
+            _preview.Stop();
+            App.Services.Player.Play([song.Track], context: StatsParts.Context(Strings.T("Recap"), "recap"));
+        }, "RecapPlaySong");
         play.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(Motion.Rise(play, 1.3));
         return stack;
@@ -474,13 +548,13 @@ public sealed partial class RecapView : Grid
     private FrameworkElement Songs()
     {
         var stack = Column(14);
-        stack.Children.Add(Motion.Rise(Text(Strings.T("Your top songs"), 44, FontWeights.ExtraBold), 0));
+        stack.Children.Add(Motion.Rise(Text(Pick("Your top songs", "The songs that carried your year"), 44, FontWeights.ExtraBold), 0));
         var i = 0;
         foreach (var song in _stats.TopSongs.Take(5))
         {
             var row = Ranked(++i, new ArtworkView { Width = 62, Height = 62, CornerRadius = new CornerRadius(8), Source = song.Track.Artwork?.Url(124), Pixels = 124 },
                 song.Track.DisplayTitle, song.Track.ArtistLine);
-            stack.Children.Add(Motion.Rise(row, 0.25 + (i - 1) * 0.18, fromX: -60));
+            stack.Children.Add(Motion.Rise(row, 0.25 + (i - 1) * 0.18, fromX: Variant % 2 == 0 ? -60 : 60));
         }
         if (HasPlayableSongs) stack.Children.Add(Motion.Rise(Pill("", Strings.T("Play Your Top Songs"), PlayTopSongs, "RecapPlayTopSongs"), 1.4));
         return stack;
@@ -489,8 +563,119 @@ public sealed partial class RecapView : Grid
     /// <summary>Not only songs an import names without an id.</summary>
     private bool HasPlayableSongs => _stats.TopSongs.Any(s => !OpenMusic.Core.Library.ImportedSong.IsNameOnly(s.Track));
 
-    private void PlayTopSongs() =>
+    private void PlayTopSongs()
+    {
+        _preview.Stop();
         App.Services.Player.Play(_stats.TopSongs.Select(s => s.Track).ToList(), context: StatsParts.Context(Strings.F("Recap {0}", Title), "recap"));
+    }
+
+    private FrameworkElement FirstSong()
+    {
+        var song = _numbers.FirstSong!;
+        var stack = Column(20, HorizontalAlignment.Center);
+        stack.Children.Add(Motion.Rise(Text(Pick("Your year began with", "It all started with"), 26, FontWeights.Bold, 0.9, TextAlignment.Center), 0));
+        var art = new ArtworkView { Width = 230, Height = 230, CornerRadius = new CornerRadius(16), Source = song.Artwork?.Url(460), Pixels = 460 };
+        var frame = new Grid
+        {
+            Width = 230, Height = 230, CornerRadius = new CornerRadius(16), HorizontalAlignment = HorizontalAlignment.Center, Children = { art },
+            Shadow = new ThemeShadow(), Translation = new System.Numerics.Vector3(0, 0, 32),
+        };
+        stack.Children.Add(Motion.Spin(frame, 0.2));
+        stack.Children.Add(Motion.Rise(Titles(song), 0.8));
+        return stack;
+    }
+
+    private FrameworkElement OnRepeat()
+    {
+        var on = _numbers.OnRepeat!;
+        var stack = Column(20, HorizontalAlignment.Center);
+        stack.Children.Add(Motion.Rise(Text(Strings.T("On repeat"), 60, FontWeights.Black, align: TextAlignment.Center), 0));
+        stack.Children.Add(RepeatStack(on.Track.Artwork, Math.Min(on.Plays, 5), 0.25));
+        stack.Children.Add(Motion.Rise(Titles(on.Track), 0.9));
+        var count = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 2 };
+        count.Children.Add(Motion.CountUp(Text("", 58, FontWeights.Black), on.Plays, 0.8, 1.2));
+        count.Children.Add(Text("×", 58, FontWeights.Black));
+        var block = Column(2, HorizontalAlignment.Center);
+        block.Children.Add(count);
+        block.Children.Add(Text(Strings.F("played on {0}", on.Day.ToString("M", CultureInfo.CurrentCulture)), 19, FontWeights.SemiBold, 0.85, TextAlignment.Center));
+        stack.Children.Add(Motion.Rise(block, 1.2));
+        return stack;
+    }
+
+    private static StackPanel Titles(Track song)
+    {
+        var titles = Column(6, HorizontalAlignment.Center);
+        titles.Children.Add(Text(song.DisplayTitle, 40, FontWeights.Black, align: TextAlignment.Center));
+        titles.Children.Add(Text(song.ArtistLine, 20, FontWeights.SemiBold, 0.85, TextAlignment.Center));
+        return titles;
+    }
+
+    /// <summary>The song on repeat: its cover laid out again and again, fanning open.</summary>
+    private static FrameworkElement RepeatStack(Artwork? artwork, int copies, double delay)
+    {
+        const double side = 170;
+        var stage = new Grid { Height = 230, Width = side + 4 * 40, HorizontalAlignment = HorizontalAlignment.Center };
+        var board = new Storyboard();
+        var begin = TimeSpan.FromSeconds(delay);
+        var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 };
+        // The outer ones first, so the middle one lies on top.
+        foreach (var i in Enumerable.Range(0, Math.Max(1, copies)).OrderByDescending(i => Math.Abs(i - (copies - 1) / 2.0)))
+        {
+            var spread = i - (copies - 1) / 2.0;
+            var art = new ArtworkView { Width = side, Height = side, CornerRadius = new CornerRadius(12), Source = artwork?.Url(340), Pixels = 340 };
+            var card = new Grid
+            {
+                Width = side, Height = side, CornerRadius = new CornerRadius(12), Children = { art }, Shadow = new ThemeShadow(),
+                Translation = new System.Numerics.Vector3(0, 0, 16), RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
+            };
+            var move = new CompositeTransform();
+            card.RenderTransform = move;
+            stage.Children.Add(card);
+            double rotation = spread * 9, x = spread * 34, y = Math.Abs(spread) * 10;
+            if (!Motion.Enabled)
+            {
+                (move.Rotation, move.TranslateX, move.TranslateY) = (rotation, x, y);
+                continue;
+            }
+            AddAnimation(board, new DoubleAnimation { To = rotation, Duration = new(TimeSpan.FromSeconds(1.0)), BeginTime = begin, EasingFunction = ease }, move, "Rotation");
+            AddAnimation(board, new DoubleAnimation { To = x, Duration = new(TimeSpan.FromSeconds(1.0)), BeginTime = begin, EasingFunction = ease }, move, "TranslateX");
+            AddAnimation(board, new DoubleAnimation { To = y, Duration = new(TimeSpan.FromSeconds(1.0)), BeginTime = begin, EasingFunction = ease }, move, "TranslateY");
+        }
+        if (Motion.Enabled)
+        {
+            stage.Opacity = 0;
+            AddAnimation(board, new DoubleAnimation { To = 1, Duration = new(TimeSpan.FromSeconds(0.5)), BeginTime = begin }, stage, "Opacity");
+            board.Begin();
+        }
+        AutomationProperties.SetAccessibilityView(stage, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return stage;
+    }
+
+    /// <summary>A burst of paper falling over the summary, once.</summary>
+    private static FrameworkElement Confetti(int seed, double height, double width)
+    {
+        var canvas = new Canvas { IsHitTestVisible = false };
+        AutomationProperties.SetAccessibilityView(canvas, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var random = new Random(seed);
+        Color[] colors = [Microsoft.UI.Colors.White, Color.FromArgb(255, 255, 214, 10), Color.FromArgb(255, 255, 55, 95), Color.FromArgb(255, 0, 199, 190),
+            Color.FromArgb(255, 255, 149, 0), Color.FromArgb(255, 50, 173, 230)];
+        var board = new Storyboard();
+        for (var i = 0; i < 70; i++)
+        {
+            var piece = new Microsoft.UI.Xaml.Shapes.Rectangle { Width = 9, Height = 5, Fill = new SolidColorBrush(colors[i % colors.Length]), RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5) };
+            var move = new CompositeTransform { TranslateX = random.NextDouble() * width, TranslateY = -20, Rotation = random.Next(360) };
+            piece.RenderTransform = move;
+            canvas.Children.Add(piece);
+            var begin = TimeSpan.FromSeconds(random.NextDouble() * 0.8);
+            var fall = TimeSpan.FromSeconds(height / (160 + random.NextDouble() * 220));
+            AddAnimation(board, new DoubleAnimation { To = height + 20, Duration = new(fall), BeginTime = begin }, move, "TranslateY");
+            AddAnimation(board, new DoubleAnimation { By = (random.NextDouble() - 0.5) * 240, Duration = new(fall), BeginTime = begin }, move, "TranslateX");
+            AddAnimation(board, new DoubleAnimation { By = (i % 2 == 0 ? 1 : -1) * 220 * fall.TotalSeconds, Duration = new(fall), BeginTime = begin }, move, "Rotation");
+        }
+        AddAnimation(board, new DoubleAnimation { To = 0, Duration = new(TimeSpan.FromSeconds(0.8)), BeginTime = TimeSpan.FromSeconds(3.7) }, canvas, "Opacity");
+        board.Begin();
+        return canvas;
+    }
 
     private FrameworkElement Clock()
     {

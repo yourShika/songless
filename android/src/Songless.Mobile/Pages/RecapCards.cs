@@ -59,23 +59,15 @@ public static class RecapCards
         },
     }.Named(L.F("Recap %@", year.ToString()));
 
-    /// <summary>On top of Stats: this year's banner, the last week and month, older years, and the rest in a menu. Null when
-    /// there is none.</summary>
+    /// <summary>On top of Stats: this year's banner, then the older years (Recaps are a year's only). Null when there is
+    /// none.</summary>
     public static Control? Rows(IReadOnlyList<PlayLog.Play> plays)
     {
-        var now = DateTimeOffset.Now;
         var years = ListeningStats.RecapYears(plays);
-        var (months, weeks) = (RecapSpan.Past(RecapKind.Month, plays, now), RecapSpan.Past(RecapKind.Week, plays, now));
-        if (years.Count + months.Count + weeks.Count == 0) return null;
-        var latest = weeks.Where(w => w == RecapSpan.Last(RecapKind.Week, now)).Concat(months.Where(m => m == RecapSpan.Last(RecapKind.Month, now))).ToList();
+        if (years.Count == 0) return null;
         void Show(RecapSpan span) => Open(span, plays);
-        var column = Ui.Column(10, years.Count == 0 ? null : Banner(years[0], () => Show(RecapSpan.Year(years[0]))),
-            latest.Count == 0 ? null : Ui.Row(10, [.. latest.Select(s => Tile(s, () => Show(s)).Grow())]));
+        var column = Ui.Column(10, Banner(years[0], () => Show(RecapSpan.Year(years[0]))));
         foreach (var year in years.Skip(1)) column.Children.Add(Row("sparkles", L.F("Recap %@", year.ToString()), _ => Show(RecapSpan.Year(year))));
-        var (oldMonths, oldWeeks) = (months.Except(latest).ToList(), weeks.Except(latest).ToList());
-        if (oldMonths.Count + oldWeeks.Count > 0)
-            column.Children.Add(Row("calendar", L.T("Earlier Months and Weeks"), from => Menus.Show(from,
-                [.. oldMonths.Select(s => new MenuLine(s.Title(), "calendar", () => Show(s))), MenuLine.Gap, .. oldWeeks.Select(s => new MenuLine(s.Title(), "calendar", () => Show(s)))])));
         return column;
     }
 
@@ -86,13 +78,13 @@ public static class RecapCards
         return row.Named(title);
     }
 
-    /// <summary>On top of Home: the Recap of the last week or month at the start of the next one until it is closed, else a row
-    /// with this week's minutes that opens Stats. From the play log only.</summary>
+    /// <summary>On top of Home: the year's Recap in December and January until it is closed, else a row with this week's
+    /// minutes that opens Stats. From the play log only.</summary>
     public static Control? OnHome(Action changed)
     {
         var (settings, plays) = (Model.Settings, Model.PlayLog.Plays);
         if (!settings.HomeStats || plays.Count == 0) return null;
-        if (RecapSpan.Due(plays, settings.ClosedRecaps, DateTimeOffset.Now) is { } span)
+        if (RecapSpan.DueYear(plays, settings.ClosedRecaps, DateTimeOffset.Now) is { } span)
             return Tile(span, () => Open(span), () =>
             {
                 settings.ClosedRecaps = [.. settings.ClosedRecaps.Where(id => id != span.Id).Append(span.Id).TakeLast(10)];

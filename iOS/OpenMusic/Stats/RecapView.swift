@@ -1,11 +1,16 @@
 import OpenMusicCore
 import SwiftUI
 
-/// The Recap of a year, a month or a week: its listening from every service as a story of full-screen pages that play on their own.
-/// Tap right for the next page, left for the last one, hold to pause, or stop it with the button at the top. With
-/// VoiceOver nothing turns on its own.
+/// The Recap of a year: its listening from every service as a story of full-screen pages that play on their own, with
+/// snippets of the songs it names behind them. Each time a little different (`RecapMix`): another order, other words,
+/// colors and songs. Tap right for the next page, left for the last one, hold to pause, or stop it with the button at
+/// the top. With VoiceOver nothing turns on its own.
 struct RecapView: View {
     let numbers: RecapNumbers
+    @State private var mix: RecapMix
+    /// Snippets behind the pages; off with the speaker button.
+    @AppStorage("recap.sound") private var sound = true
+    @State private var preview: PreviewPlayer?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
     @State private var index = 0
@@ -18,6 +23,11 @@ struct RecapView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
+    init(numbers: RecapNumbers) {
+        self.numbers = numbers
+        _mix = State(initialValue: RecapMix(numbers, seed: .random(in: 1...UInt64.max), paletteCount: Self.palettes.count) { !$0.isImportedName })
+    }
+
     /// Each page's colors, top left first (a 3 × 3 mesh).
     static let palettes: [[Color]] = [
         [.indigo, .purple, .pink, .blue, .purple, .pink, .cyan, .indigo, .purple],
@@ -26,11 +36,16 @@ struct RecapView: View {
         [.pink, .purple, .indigo, .red, .pink, .purple, .orange, .red, .pink],
         [.blue, .indigo, .purple, .cyan, .blue, .indigo, .teal, .blue, .purple],
         [.green, .mint, .teal, .green, .teal, .cyan, .mint, .green, .blue],
+        [.red, .orange, .yellow, .pink, .red, .orange, .purple, .pink, .red],
+        [.cyan, .blue, .indigo, .teal, .cyan, .purple, .blue, .indigo, .pink],
     ]
 
     private var span: RecapSpan { numbers.span }
     private var stats: ListeningStats { numbers.stats }
-    private var pages: [RecapPage] { numbers.pages }
+    private var pages: [RecapPage] { mix.pages }
+    /// Which wording and move the page shows.
+    private var variant: Int { mix.variants[min(index, mix.variants.count - 1)] }
+    private func pick<T>(_ options: T...) -> T { options[variant % options.count] }
     private var page: RecapPage { pages[min(index, pages.count - 1)] }
 
     /// Not only songs an import names without an id.
@@ -39,13 +54,15 @@ struct RecapView: View {
 
     var body: some View {
         ZStack {
-            RecapMesh(colors: Self.palettes[index % Self.palettes.count], moving: !reduceMotion)
+            RecapMesh(colors: Self.palettes[mix.palettes[index % mix.palettes.count] % Self.palettes.count], moving: !reduceMotion)
                 .animation(.easeInOut(duration: 1.2), value: index)
+            RecapOrbs(seed: variant, moving: !reduceMotion)
+                .animation(.easeInOut(duration: 1.6), value: index)
             Color.black.opacity(0.18).ignoresSafeArea()
+            if page == .summary, !reduceMotion { RecapConfetti(seed: variant).id(index) }
             content(page)
                 .id(index)
-                .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.06)),
-                                        removal: .opacity.combined(with: .scale(scale: 0.94))))
+                .transition(pageTransition)
                 .padding(.horizontal, 28)
                 .padding(.top, 70)
                 .padding(.bottom, 40)
@@ -54,6 +71,15 @@ struct RecapView: View {
                 HStack {
                     Text(verbatim: "Songless · \(span.title)").font(.footnote.weight(.bold)).opacity(0.8)
                     Spacer()
+                    if hasPlayableSongs {
+                        Button { toggleSound() } label: {
+                            Image(systemName: sound ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.headline).frame(width: 40, height: 40)
+                                .background(.ultraThinMaterial, in: .circle)
+                                .frame(width: 44, height: 44)
+                                .contentShape(.circle)
+                        }
+                        .accessibilityLabel(sound ? "Snippets Off" : "Snippets On")
+                    }
                     if !voiceOver {
                         Button { stopped.toggle() } label: {
                             Image(systemName: stopped ? "play.fill" : "pause.fill").font(.headline).frame(width: 40, height: 40)
@@ -93,10 +119,48 @@ struct RecapView: View {
             }
             if index < pages.count - 1 { go(1) }
         }
+        .onChange(of: index, initial: true) { playSnippet() }
+        .onDisappear { preview?.close() }
         .accessibilityAction(named: Text("Next Page")) { go(1) }
         .accessibilityAction(named: Text("Previous Page")) { go(-1) }
         .statusBarHidden()
         .sensoryFeedback(.selection, trigger: index)
+    }
+
+    /// Pages come in a little differently each time.
+    private var pageTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return switch variant % 3 {
+        case 0: .asymmetric(insertion: .opacity.combined(with: .scale(scale: 1.06)), removal: .opacity.combined(with: .scale(scale: 0.94)))
+        case 1: .asymmetric(insertion: .opacity.combined(with: .move(edge: .trailing)), removal: .opacity.combined(with: .move(edge: .leading)))
+        default: .asymmetric(insertion: .opacity.combined(with: .offset(y: 80)).combined(with: .scale(scale: 0.92)),
+                             removal: .opacity.combined(with: .offset(y: -80)))
+        }
+    }
+
+    /// The page's song, unless it plays already.
+    private func playSnippet() {
+        guard sound, mix.songs.indices.contains(index), let song = mix.songs[index] else { return }
+        let preview = preview ?? {
+            let made = PreviewPlayer(model: model)
+            made.holdsMain = true
+            self.preview = made
+            return made
+        }()
+        guard preview.playing != song.id, preview.loading != song.id else { return }
+        preview.start(song)
+    }
+
+    private func toggleSound() {
+        sound.toggle()
+        if sound { playSnippet() } else { preview?.close() }
+    }
+
+    /// Playing something from here: the snippets stop, and the music they paused stays paused.
+    private func play(_ tracks: [Track], title: String) {
+        stopped = true
+        preview?.release()
+        model.play(tracks, from: PlaybackContext(kind: .other, id: "recap", title: title))
     }
 
     private func go(_ step: Int) {
@@ -139,6 +203,8 @@ struct RecapView: View {
         case .months: months
         case .days: days
         case .summary: summary
+        case .firstSong: firstSong
+        case .onRepeat: onRepeat
         }
     }
 
@@ -147,14 +213,14 @@ struct RecapView: View {
     private var intro: some View {
         VStack(spacing: 18) {
             Spacer()
-            if span.kind != .week { Rise(0) { Text("Your").font(.title.weight(.bold)) } }
+            Rise(0) { pick(Text("Your"), Text("Press play on")).font(.title.weight(.bold)) }
             Rise(0.15) {
                 Text(verbatim: span.bigTitle)
                     .font(.system(size: span.kind == .year ? 110 : 76, weight: .black, design: .rounded))
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
             }
-            Rise(0.35) { (span.kind == .week ? Text(verbatim: span.title) : Text("in music")).font(.title.weight(.bold)) }
+            Rise(0.35) { pick(Text("in music"), Text("one more time")).font(.title.weight(.bold)) }
             Spacer()
             Rise(0.7) {
                 Text("Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.")
@@ -168,7 +234,7 @@ struct RecapView: View {
     private var minutes: some View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
-            Rise(0) { (span.kind == .year ? Text("This year you listened for") : Text("You listened for")).font(.title2.weight(.bold)) }
+            Rise(0) { pick(Text("This year you listened for"), Text("All together you listened for")).font(.title2.weight(.bold)) }
             Rise(0.2) {
                 CountUp(target: stats.minutes, duration: 2.2, delay: 0.3)
                     .font(.system(size: 84, weight: .black, design: .rounded))
@@ -219,7 +285,8 @@ struct RecapView: View {
         let artist = stats.topArtists[0]
         return VStack(spacing: 20) {
             Spacer()
-            Rise(0) { Text("Your top artist").font(.title2.weight(.bold)).opacity(0.9) }
+            Rise(0) { pick(Text("Your top artist"), Text("The artist you came back to most")).font(.title2.weight(.bold)).opacity(0.9)
+                .multilineTextAlignment(.center) }
             Spin(delay: 0.2) {
                 ArtworkView(artwork: artist.artwork, points: 230, placeholder: "music.mic")
                     .frame(width: 230, height: 230)
@@ -243,9 +310,9 @@ struct RecapView: View {
     private var artists: some View {
         VStack(alignment: .leading, spacing: 14) {
             Spacer()
-            Rise(0) { Text("Your top artists").font(.largeTitle.weight(.heavy)) }
+            Rise(0) { pick(Text("Your top artists"), Text("Who you listened to most")).font(.largeTitle.weight(.heavy)) }
             ForEach(Array(stats.topArtists.prefix(5).enumerated()), id: \.element.id) { i, artist in
-                Rise(0.25 + Double(i) * 0.18, from: .trailing) {
+                Rise(0.25 + Double(i) * 0.18, from: variant % 2 == 0 ? .trailing : .leading) {
                     HStack(spacing: 14) {
                         Text("\(i + 1)").font(.title.weight(.black).monospacedDigit()).frame(width: 30)
                         ArtworkView(artwork: artist.artwork, points: 58, placeholder: "music.mic")
@@ -267,7 +334,7 @@ struct RecapView: View {
         let song = stats.topSongs[0]
         return VStack(spacing: 20) {
             Spacer()
-            Rise(0) { Text(songTitle).font(.title2.weight(.bold)).opacity(0.9) }
+            Rise(0) { pick(Text(songTitle), Text("One song stood out")).font(.title2.weight(.bold)).opacity(0.9) }
             Vinyl(artwork: song.track.artwork, delay: 0.2)
             Rise(0.8) {
                 VStack(spacing: 6) {
@@ -286,8 +353,7 @@ struct RecapView: View {
             if !song.track.isImportedName {
                 Rise(1.3) {
                     Button {
-                        stopped = true
-                        model.play([song.track], from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap", bundle: .app)))
+                        play([song.track], title: String(localized: "Recap", bundle: .app))
                     } label: {
                         Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 22).padding(.vertical, 12)
                             .background(.white.opacity(0.2), in: .capsule)
@@ -310,9 +376,9 @@ struct RecapView: View {
     private var songs: some View {
         VStack(alignment: .leading, spacing: 14) {
             Spacer()
-            Rise(0) { Text("Your top songs").font(.largeTitle.weight(.heavy)) }
+            Rise(0) { pick(Text("Your top songs"), Text("The songs that carried your year")).font(.largeTitle.weight(.heavy)) }
             ForEach(Array(stats.topSongs.prefix(5).enumerated()), id: \.element.id) { i, song in
-                Rise(0.25 + Double(i) * 0.18, from: .leading) {
+                Rise(0.25 + Double(i) * 0.18, from: variant % 2 == 0 ? .leading : .trailing) {
                     HStack(spacing: 14) {
                         Text("\(i + 1)").font(.title.weight(.black).monospacedDigit()).frame(width: 30)
                         ArtworkView(artwork: song.track.artwork, points: 58)
@@ -328,9 +394,7 @@ struct RecapView: View {
             if hasPlayableSongs {
                 Rise(1.4) {
                     Button {
-                        stopped = true
-                        model.play(stats.topSongs.map(\.track),
-                                   from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(span.title)", bundle: .app)))
+                        play(stats.topSongs.map(\.track), title: String(localized: "Recap \(span.title)", bundle: .app))
                     } label: {
                         Label("Play Your Top Songs", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
                             .background(.white.opacity(0.2), in: .capsule)
@@ -442,9 +506,7 @@ struct RecapView: View {
                     }
                     if hasPlayableSongs || stats.topSongs.isEmpty {
                         Button {
-                            stopped = true
-                            model.play(stats.topSongs.map(\.track),
-                                       from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(span.title)", bundle: .app)))
+                            play(stats.topSongs.map(\.track), title: String(localized: "Recap \(span.title)", bundle: .app))
                         } label: {
                             Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
                                 .background(.white.opacity(0.2), in: .capsule)
@@ -471,6 +533,65 @@ struct RecapView: View {
             let renderer = ImageRenderer(content: RecapCard(span: span, stats: stats).frame(width: 360).environment(\.locale, AppLanguage.locale))
             renderer.scale = 3
             if let image = renderer.uiImage { shareImage = Image(uiImage: image) }
+        }
+    }
+
+    private var firstSong: some View {
+        let song = numbers.firstSong
+        return VStack(spacing: 20) {
+            Spacer()
+            Rise(0) { pick(Text("Your year began with"), Text("It all started with")).font(.title2.weight(.bold)).opacity(0.9) }
+            Spin(delay: 0.2) {
+                ArtworkView(artwork: song?.artwork, points: 220)
+                    .frame(width: 220, height: 220)
+                    .clipShape(.rect(cornerRadius: 16))
+                    .shadow(color: .black.opacity(0.35), radius: 26, y: 12)
+            }
+            Rise(0.8) {
+                VStack(spacing: 6) {
+                    Text(song?.displayTitle ?? "")
+                        .font(.system(size: 34, weight: .black, design: .rounded))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.5)
+                    Text(song?.artistLine ?? "").font(.title3.weight(.semibold)).opacity(0.85).lineLimit(1)
+                }
+            }
+            Spacer()
+        }
+    }
+
+    private var onRepeat: some View {
+        let repeated = numbers.onRepeat
+        return VStack(spacing: 22) {
+            Spacer()
+            Rise(0) { Text("On repeat").font(.system(size: 52, weight: .black, design: .rounded)) }
+            RepeatStack(artwork: repeated?.track.artwork, copies: min(repeated?.plays ?? 3, 5), delay: 0.25)
+            Rise(0.9) {
+                VStack(spacing: 6) {
+                    Text(repeated?.track.displayTitle ?? "")
+                        .font(.system(size: 30, weight: .black, design: .rounded))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.5)
+                    Text(repeated?.track.artistLine ?? "").font(.title3.weight(.semibold)).opacity(0.85).lineLimit(1)
+                }
+            }
+            if let repeated {
+                Rise(1.2) {
+                    VStack(spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            CountUp(target: repeated.plays, duration: 0.8, delay: 1.2)
+                            Text(verbatim: "×")
+                        }
+                        .font(.system(size: 54, weight: .black, design: .rounded))
+                        Text("played on \(repeated.day.formatted(.dateTime.day().month(.wide).locale(AppLanguage.locale)))")
+                            .font(.headline)
+                            .opacity(0.85)
+                    }
+                }
+            }
+            Spacer()
         }
     }
 
@@ -569,6 +690,99 @@ struct RecapMesh: View {
             ], colors: colors)
         }
         .ignoresSafeArea()
+    }
+}
+
+/// Soft lights drifting over the colors, in other places each page.
+struct RecapOrbs: View {
+    let seed: Int
+    var moving = true
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { context in
+            let t = moving ? context.date.timeIntervalSinceReferenceDate : 0
+            GeometryReader { geo in
+                ForEach(0..<4, id: \.self) { i in
+                    // Each orb's place, size and speed from the seed.
+                    let n = Double((seed >> (i * 4)) & 0xF) / 15
+                    let x = (0.15 + 0.7 * n) * geo.size.width + sin(t * (0.13 + 0.05 * Double(i)) + Double(i)) * 40
+                    let y = (0.12 + 0.76 * Double((i * 37 + seed) % 100) / 100) * geo.size.height + cos(t * 0.11 + Double(i) * 2) * 50
+                    Circle()
+                        .fill(.white.opacity(0.10 + 0.05 * Double(i % 2)))
+                        .frame(width: 180 + 90 * n, height: 180 + 90 * n)
+                        .blur(radius: 50)
+                        .position(x: x, y: y)
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A burst of paper falling over the summary, once.
+struct RecapConfetti: View {
+    let seed: Int
+    @State private var start = Date()
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSince(start)
+            Canvas { canvas, size in
+                guard t < 4.5 else { return }
+                var random = UInt64(truncatingIfNeeded: seed) &+ 1
+                func next() -> Double {
+                    random = random &* 6364136223846793005 &+ 1442695040888963407
+                    return Double(random >> 33) / Double(1 << 31)
+                }
+                let colors: [Color] = [.white, .yellow, .pink, .mint, .orange, .cyan]
+                for i in 0..<70 {
+                    let x0 = next() * size.width, speed = 160 + next() * 220, drift = (next() - 0.5) * 90, delay = next() * 0.8
+                    let time = max(0, t - delay)
+                    let y = -20 + time * speed
+                    guard time > 0, y < size.height + 20 else { continue }
+                    let x = x0 + sin(time * 3 + Double(i)) * 18 + drift * time
+                    var piece = canvas
+                    piece.translateBy(x: x, y: y)
+                    piece.rotate(by: .degrees(time * 220 * (i % 2 == 0 ? 1 : -1) + Double(i * 23)))
+                    piece.opacity = min(1, max(0, 4.5 - t))
+                    piece.fill(Path(CGRect(x: -4, y: -2.5, width: 8, height: 5)), with: .color(colors[i % colors.count]))
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The song on repeat: its cover laid out again and again, fanning open.
+struct RepeatStack: View {
+    let artwork: Artwork?
+    let copies: Int
+    let delay: Double
+    @State private var open = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<max(1, copies), id: \.self) { i in
+                let spread = Double(i) - Double(copies - 1) / 2
+                ArtworkView(artwork: artwork, points: 170)
+                    .frame(width: 170, height: 170)
+                    .clipShape(.rect(cornerRadius: 12))
+                    .shadow(color: .black.opacity(0.3), radius: 14, y: 8)
+                    .rotationEffect(.degrees(open || reduceMotion ? spread * 9 : 0))
+                    .offset(x: open || reduceMotion ? spread * 34 : 0, y: open || reduceMotion ? abs(spread) * 10 : 0)
+                    .zIndex(-abs(spread))
+            }
+        }
+        .frame(height: 230)
+        .scaleEffect(open || reduceMotion ? 1 : 0.7)
+        .opacity(open || reduceMotion ? 1 : 0)
+        .onAppear { withAnimation(.spring(duration: 1.0, bounce: 0.35).delay(delay)) { open = true } }
+        .accessibilityHidden(true)
     }
 }
 

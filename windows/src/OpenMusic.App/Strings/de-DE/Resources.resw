@@ -864,6 +864,10 @@
     <value>Allen Regeln</value>
     <comment>All Rules</comment>
   </data>
+  <data name="T_14D85B4E" xml:space="preserve">
+    <value>Insgesamt hast du gehört:</value>
+    <comment>All together you listened for</comment>
+  </data>
   <data name="T_14E949B9" xml:space="preserve">
     <value>Keine Tracklist</value>
     <comment>No Tracklist</comment>
@@ -1319,6 +1323,10 @@
   <data name="T_2026FB0B" xml:space="preserve">
     <value>Der Mix für heute kommt gleich.</value>
     <comment>Today's mix comes in a moment.</comment>
+  </data>
+  <data name="T_2035CC82" xml:space="preserve">
+    <value>Wen du am meisten gehört hast</value>
+    <comment>Who you listened to most</comment>
   </data>
   <data name="T_2078F121" xml:space="preserve">
     <value>Spotify spielt in der Spotify-App, dort kann Songless den Klang nicht ändern.</value>
@@ -2872,6 +2880,10 @@
     <value>QR-Code scannen</value>
     <comment>Scan QR Code</comment>
   </data>
+  <data name="T_451DC7FA" xml:space="preserve">
+    <value>Dein Jahr begann mit</value>
+    <comment>Your year began with</comment>
+  </data>
   <data name="T_452925EC" xml:space="preserve">
     <value>Läuft</value>
     <comment>Running</comment>
@@ -2911,6 +2923,10 @@
   <data name="T_46393B8B" xml:space="preserve">
     <value>Songtext wird geladen …</value>
     <comment>Loading lyrics…</comment>
+  </data>
+  <data name="T_463F8E60" xml:space="preserve">
+    <value>Ausschnitte an</value>
+    <comment>Snippets On</comment>
   </data>
   <data name="T_465AE09D" xml:space="preserve">
     <value>Downloads zeigen</value>
@@ -5088,10 +5104,6 @@
     <value>Alles bleibt auf diesem iPhone. Sichere deine Playlists und Einstellungen als Datei oder kopple deinen eigenen Songless Hub, um deine anderen Geräte zu sehen und zu steuern.</value>
     <comment>Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices.</comment>
   </data>
-  <data name="T_7D03E839" xml:space="preserve">
-    <value>Zu Beginn einer Woche oder eines Monats zeigt Home den Rückblick auf die Woche oder den Monat davor. Dort kannst du ihn schließen.</value>
-    <comment>At the start of a week and a month, Home offers the Recap of the last one. You can close it there.</comment>
-  </data>
   <data name="T_7D41C0A7" xml:space="preserve">
     <value>Der Cookie-Header braucht die Cookies SAPISID (oder __Secure-3PAPISID) und SID von music.youtube.com.</value>
     <comment>The cookie header needs SAPISID (or __Secure-3PAPISID) and SID cookies from music.youtube.com.</comment>
@@ -5243,6 +5255,10 @@
   <data name="T_81431E4F" xml:space="preserve">
     <value>Andere Geräte hören schon gemeinsam. Du kannst mitspielen.</value>
     <comment>Other devices already play in sync. You can join them.</comment>
+  </data>
+  <data name="T_816CA2C1" xml:space="preserve">
+    <value>noch einmal</value>
+    <comment>one more time</comment>
   </data>
   <data name="T_819559CD" xml:space="preserve">
     <value>Statistik &amp; Rückblick</value>
@@ -6696,6 +6712,10 @@
     <value>Knöpfe, Schalter und der laufende Song. Automatisch nimmt die Farbe aus dem Cover des Songs; bei grauen Covern bleibt es das Meergrün von Songless.</value>
     <comment>Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green.</comment>
   </data>
+  <data name="T_A7862571" xml:space="preserve">
+    <value>Die Songs, die dich durchs Jahr getragen haben</value>
+    <comment>The songs that carried your year</comment>
+  </data>
   <data name="T_A7A57AC9" xml:space="preserve">
     <value>Mindestens</value>
     <comment>At Least</comment>
@@ -6847,6 +6867,10 @@
   <data name="T_AA927119" xml:space="preserve">
     <value>{0} von {1, plural, one {{1} Song} other {{1} Songs}} zu „{2}“ hinzugefügt.</value>
     <comment>{0} of {1} songs added to “{2}”.</comment>
+  </data>
+  <data name="T_AA9C1731" xml:space="preserve">
+    <value>gespielt am {0}</value>
+    <comment>played on {0}</comment>
   </data>
   <data name="T_AACC81F6" xml:space="preserve">
     <value>Der Download kam leer zurück.</value>
@@ -7007,6 +7031,10 @@
   <data name="T_AD892291" xml:space="preserve">
     <value>Browser (Loopback)</value>
     <comment>Browser (loopback)</comment>
+  </data>
+  <data name="T_ADBD7DF5" xml:space="preserve">
+    <value>Zu diesem Künstler bist du am öftesten zurückgekehrt</value>
+    <comment>The artist you came back to most</comment>
   </data>
   <data name="T_ADE7D689" xml:space="preserve">
     <value>Google Takeout öffnen</value>
@@ -7384,6 +7412,10 @@
     <value>Warten auf Spotify …</value>
     <comment>Waiting for Spotify…</comment>
   </data>
+  <data name="T_B732E79F" xml:space="preserve">
+    <value>In Dauerschleife</value>
+    <comment>On repeat</comment>
+  </data>
   <data name="T_B748E414" xml:space="preserve">
     <value>Letzte 4 Wochen</value>
     <comment>Last 4 weeks</comment>
@@ -7467,6 +7499,10 @@
   <data name="T_B94E7B5B" xml:space="preserve">
     <value>Türkisch</value>
     <comment>Turkish</comment>
+  </data>
+  <data name="T_B94FDE87" xml:space="preserve">
+    <value>Ein Song stach heraus</value>
+    <comment>One song stood out</comment>
   </data>
   <data name="T_B95466EB" xml:space="preserve">
     <value>Google-Anmeldung konnte nicht geöffnet werden</value>
@@ -8228,6 +8264,10 @@
     <value>192.168.1.20 oder hub.example.org</value>
     <comment>192.168.1.20 or hub.example.org</comment>
   </data>
+  <data name="T_CC2066BA" xml:space="preserve">
+    <value>Ausschnitte aus</value>
+    <comment>Snippets Off</comment>
+  </data>
   <data name="T_CC2E8B75" xml:space="preserve">
     <value>Enthält nicht</value>
     <comment>Doesn't Contain</comment>
@@ -8844,6 +8884,10 @@
     <value>Verzögerung dieses Geräts</value>
     <comment>Delay of This Device</comment>
   </data>
+  <data name="T_DB60438A" xml:space="preserve">
+    <value>Alles fing an mit</value>
+    <comment>It all started with</comment>
+  </data>
   <data name="T_DB62F057" xml:space="preserve">
     <value>Spotify Connect braucht Premium und ein Gerät, auf dem Spotify geöffnet ist.</value>
     <comment>Spotify Connect needs Premium and a device with Spotify open.</comment>
@@ -9131,6 +9175,10 @@
   <data name="T_E37D18FC" xml:space="preserve">
     <value>Neue Schlüssel gemacht</value>
     <comment>New keys made</comment>
+  </data>
+  <data name="T_E3BFAD8B" xml:space="preserve">
+    <value>Drück auf Play für</value>
+    <comment>Press play on</comment>
   </data>
   <data name="T_E3D25370" xml:space="preserve">
     <value>„{0}“: {1} von {2, plural, one {{2} Song} other {{2} Songs}} übertragen</value>
@@ -9703,6 +9751,10 @@
   <data name="T_F215C1DC" xml:space="preserve">
     <value>Neue Songs werden automatisch geladen.</value>
     <comment>New songs download by themselves.</comment>
+  </data>
+  <data name="T_F220FE4F" xml:space="preserve">
+    <value>Im Dezember und Januar zeigt Home den Rückblick auf das Jahr. Dort kannst du ihn schließen.</value>
+    <comment>In December and January, Home offers the year's Recap. You can close it there.</comment>
   </data>
   <data name="T_F244CB40" xml:space="preserve">
     <value>Songtext-Stil</value>
