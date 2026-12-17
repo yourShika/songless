@@ -590,7 +590,9 @@ private struct ReorderableQueue: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 if let current {
-                    ForEach(before, id: \.uid) { entry in
+                    // Ids of their own as well: a song picked further down moves the songs it skipped from below the
+                    // current one to above it, and under the same uid they stayed drawn as songs still to come.
+                    ForEach(before, id: \.playedRowID) { entry in
                         PlayedRow(entry: entry)
                             .frame(height: rowHeight)
                             .contentShape(.rect)
@@ -781,6 +783,11 @@ private struct QueueToggles: View {
         .accessibilityValue(isOn ? "On" : "Off")
         .sensoryFeedback(.selection, trigger: isOn)
     }
+}
+
+private extension QueueEntry {
+    /// The row id of a song above the current one in one list, apart from its id below it.
+    var playedRowID: String { "played." + uid.uuidString }
 }
 
 /// A song of the one-list queue that played already (dimmed; tap to go back to it), or the current one (marked).
