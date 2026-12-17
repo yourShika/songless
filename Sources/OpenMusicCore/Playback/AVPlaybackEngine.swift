@@ -31,6 +31,9 @@ private final class Slot {
     /// Flow: the song's beats (once measured) and its effects (when the stream can carry them).
     var flowInfo: FlowInfo?
     var fx: FlowFXControl?
+    /// Its effects tap is being attached (`prepareFlow`): a plan counts on it, instead of picking a transition without
+    /// effects for the seconds that takes and going back once it is there.
+    var fxPending = false
     var flowTask: Task<Void, Never>?
     /// `prepareFlow` ran for this item while Flow was wanted (otherwise it runs once Flow is: `ensureFlowPrepared`).
     var flowPrepared = false
@@ -80,6 +83,7 @@ private final class Slot {
         flowTask = nil
         flowInfo = nil
         fx = nil
+        fxPending = false
         flowPrepared = false
         adjustment = .none
         pastOwnEnd = false
@@ -1157,6 +1161,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         slot.flowTask = nil
         slot.flowInfo = nil
         slot.fx = nil
+        slot.fxPending = false
         slot.flowPrepared = false
         guard Self.flowWanted, let track = slot.track, let stream = slot.stream, let item = slot.item else { return }
         slot.flowPrepared = true
@@ -1165,6 +1170,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         slot.flowInfo = FlowAnalyzer.shared.cached(track)
         // The effects need a stream a tap can reach, and the Reduce Vocals tap isn't on it.
         let tappable = effects && VocalReduction.canTap(stream) && VocalReduction.shared.amount == 0
+        slot.fxPending = tappable
         let asset = item.asset
         slot.flowTask = Task { [weak self, weak slot] in
             if tappable, let audio = try? await asset.loadTracks(withMediaType: .audio).first,
@@ -1182,6 +1188,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                     slot.fx = control
                 }
             }
+            if let slot, slot.item === item { slot.fxPending = false }
             guard !Task.isCancelled, slot?.flowInfo?.isDetailed != true, FlowAnalyzer.canMeasure(stream) else { return }
             let info = await FlowAnalyzer.shared.info(for: track, stream: stream, detailed: true)
             guard !Task.isCancelled, let slot, slot.item === item else { return }
@@ -1259,8 +1266,12 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             guard aEnd - now <= 8 else { return nil }
             infoA = FlowPlanner.unmeasured
         }
+        // A next song whose tap is still being attached counts as having it, unless the start is close (then it may
+        // well come in without).
+        let startIsFar = flowPlan.map { ($0.outStart - now) / active.tempo > 4 } ?? true
         let effects = active.fx != nil
-            && (nextSlot.map { $0.fx != nil } ?? nextStream.map { VocalReduction.canTap($0) && VocalReduction.shared.amount == 0 } ?? true)
+            && (nextSlot.map { $0.fx != nil || ($0.fxPending && startIsFar) }
+                ?? nextStream.map { VocalReduction.canTap($0) && VocalReduction.shared.amount == 0 } ?? true)
         // Songs at a tempo of their own, or with a start and end of their own (none: as plain songs).
         let nextAdjustment = nextSlot?.adjustment ?? adjustment?(next) ?? .none
         let (rateA, rateB) = (active.tempo, nextAdjustment.tempo.rate)
@@ -1380,7 +1391,12 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 flowEarliest = flowRetries > 2 ? aEnd : now + 1.5 * active.tempo
             }
             made = makeFlowPlan(into: next, nextSlot: nextSlot, nextStream: nextStream, choice: choice, aEnd: aEnd, now: now)
-            diag("flow", String(format: "%@ → %@: the start at %.2f s was missed (now %.2f s): %@", a.title, next.title, missed.outStart, now,
+            // Why, for the log: whether the next song was there to start.
+            let why = nextSlot.map { s in
+                nextReady ? "" : String(format: " (next song not ready: item %d, player %d, %@)", s.item?.status.rawValue ?? -1,
+                                        s.player.status.rawValue, s.item?.isPlaybackLikelyToKeepUp == true ? "buffered" : "still buffering")
+            } ?? " (next song not loaded yet)"
+            diag("flow", String(format: "%@ → %@: the start at %.2f s was missed (now %.2f s)%@: %@", a.title, next.title, missed.outStart, now, why,
                                 made.map { String(format: "%@ at %.2f s instead", $0.plan.style.rawValue, $0.plan.outStart) } ?? "no time left, no transition"))
         }
         guard let chosen = made else {
