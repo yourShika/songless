@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.179.05",
+          "buildVersion": "200",
+          "date": "2026-12-17",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.179.05/Songless-1.179.05.ipa",
+          "size": 12104901,
+          "minOSVersion": "26.0",
+          "localizedDescription": "The queue keeps its order straight when you pick a song further down.\n\n• Picking a song further down in the queue shows the songs it skipped as played, with the picked song after them",
+          "songlessNotes": {
+            "de": "Die Warteschlange bleibt in Ordnung, wenn du einen Song weiter unten antippst.\n\n• Antippen eines Songs weiter unten zeigt die übersprungenen Songs als gespielt an, mit dem gewählten Song danach",
+            "pl": "Kolejka zachowuje właściwy porządek, gdy wybierzesz utwór niżej na liście.\n\n• Wybranie utworu niżej w kolejce pokazuje pominięte utwory jako odtworzone, a wybrany utwór po nich"
+          }
+        },
+        {
           "version": "1.179.04",
           "buildVersion": "199",
           "date": "2026-12-17",
