@@ -5342,5 +5342,21 @@
   "kind": "fix",
   "commit": "",
   "text": "A tap on the widget opens the song playing instead of pausing it; pausing stays on the medium widget's button"
+ },
+ {
+  "app": "ios",
+  "version": "1.179.03",
+  "date": "2026-12-17",
+  "kind": "fix",
+  "commit": "",
+  "text": "The queue shows the song you pick as the one playing, not the one before"
+ },
+ {
+  "app": "ios",
+  "version": "1.179.04",
+  "date": "2026-12-17",
+  "kind": "fix",
+  "commit": "",
+  "text": "A skip with Flow starts the next song from its start, without a moment of it from the wrong place and a gap first"
  }
 ]
