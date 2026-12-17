@@ -5366,5 +5366,13 @@
   "kind": "fix",
   "commit": "",
   "text": "Picking a song further down in the queue shows the songs it skipped as played, with the picked song after them"
+ },
+ {
+  "app": "ios",
+  "version": "1.179.06",
+  "date": "2026-12-17",
+  "kind": "fix",
+  "commit": "",
+  "text": "Flow keeps its planned transition while the next song loads (it briefly became a hard cut)"
  }
 ]
