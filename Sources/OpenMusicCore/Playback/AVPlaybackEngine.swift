@@ -1031,10 +1031,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             // Nothing of a planned transition stays on it: no effects, waiting for data as usual, from its start.
             active.fx?.clear()
             active.player.automaticallyWaitsToMinimizeStalling = true
-            rewind(active)
             dropFlowPlan()
             applyVolumes()
-            active.player.play()
+            playFromStart(active)
             handedOffTrackID = next.id
             nextTrack = nil
             updateTimeObserver()
@@ -1089,15 +1088,14 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         fading = old
         active.fade = 0
         active.recoveries = 0
-        // From its start, should a Flow plan dropped since have left it at a later bar.
-        rewind(active)
         old.fade = 1
         fadeWaitsFrom = nil
         fadeFilters = false
         fadeLength = seconds
         fadeStart = Date()
         applyVolumes()
-        active.player.play()
+        // From its start, should a Flow plan dropped since have left it at a later bar.
+        playFromStart(active)
         handedOffTrackID = next.id
         nextTrack = nil
         updateTimeObserver()
@@ -1109,8 +1107,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private func fadeStep() {
         guard let fading else { return finishFade() }
         if let from = fadeWaitsFrom {
-            // The soft Next: the last song stays up until the new one is heard.
-            if active.player.currentTime().seconds <= from + 0.01, Date().timeIntervalSince(fadeStart) < 1 { return }
+            // The soft Next: the last song stays up until the new one is heard (it may have to load its start first: a
+            // transition had it waiting at a later bar).
+            let heard = active.player.timeControlStatus == .playing && active.player.currentTime().seconds > from + 0.01
+            if !heard, Date().timeIntervalSince(fadeStart) < 4 { return }
             fadeWaitsFrom = nil
             fadeStart = Date()
         }
@@ -1436,6 +1436,22 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     /// The standby back at its song's start (or first sound), unless it already is: after a transition that didn't
     /// happen had put it where it would have come in.
+    /// Starts the slot's song from its start (or first sound). When a transition had it waiting at a later bar, it plays
+    /// only once it is back there: started at once, a moment of where it waited was heard, then nothing while its start
+    /// loaded, then the song again.
+    private func playFromStart(_ slot: Slot) {
+        let start = introStart(of: slot)
+        let t = slot.player.currentTime().seconds
+        guard t.isFinite, abs(t - start) > 0.25 else { return slot.player.play() }
+        let item = slot.item
+        slot.player.seek(to: Self.cmTime(start), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.active === slot, slot.item === item, self.wantsToPlay, slot.player.rate == 0 else { return }
+                slot.player.play()
+            }
+        }
+    }
+
     private func rewind(_ slot: Slot) {
         let start = introStart(of: slot)
         let t = slot.player.currentTime().seconds
