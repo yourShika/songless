@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.179.05** · 2026-12-17 · Fix: Picking a song further down in the queue shows the songs it skipped as played, with the picked song after them
 - **1.179.04** · 2026-12-17 · Fix: A skip with Flow starts the next song from its start, without a moment of it from the wrong place and a gap first
 - **1.179.03** · 2026-12-17 · Fix: The queue shows the song you pick as the one playing, not the one before
 - **1.179.02** · 2026-12-16 · Fix: A tap on the widget opens the song playing instead of pausing it; pausing stays on the medium widget's button
