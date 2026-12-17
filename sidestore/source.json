@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.179.06",
+          "buildVersion": "201",
+          "date": "2026-12-17",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.179.06/Songless-1.179.06.ipa",
+          "size": 12106176,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Flow keeps the transition it planned while the next song loads.\n\n• A transition no longer turns into a hard cut for a few seconds after the next song starts loading",
+          "songlessNotes": {
+            "de": "Flow behält den geplanten Übergang, während der nächste Song lädt.\n\n• Ein Übergang wird nicht mehr für ein paar Sekunden nach dem Laden des nächsten Songs zum harten Schnitt",
+            "pl": "Flow zachowuje zaplanowane przejście, gdy wczytuje się następny utwór.\n\n• Przejście nie zamienia się już na kilka sekund w ostre cięcie, gdy zaczyna się wczytywać następny utwór"
+          }
+        },
+        {
           "version": "1.179.05",
           "buildVersion": "200",
           "date": "2026-12-17",
