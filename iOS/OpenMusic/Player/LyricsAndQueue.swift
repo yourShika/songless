@@ -581,6 +581,8 @@ private struct ReorderableQueue: View {
     /// 58 pt at the default text size, growing with Dynamic Type so two lines of scaled text fit; the reorder math
     /// uses the same height.
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 58
+    /// The current song's row in one list.
+    private static let nowRow = "queue.now"
 
     var body: some View {
         let player = model.player
@@ -596,9 +598,11 @@ private struct ReorderableQueue: View {
                             .contextMenu { Button("Play Now", systemImage: "play") { player.jump(to: entry.uid) } }
                             .accessibilityAction(named: "Play Now") { player.jump(to: entry.uid) }
                     }
+                    // An id of its own, not the song's: the song's uid also names its row above or below, and with both
+                    // the list kept showing the song before as the one playing after a song was picked.
                     PlayedRow(entry: current, isCurrent: true)
                         .frame(height: rowHeight)
-                        .id(current.uid)
+                        .id(Self.nowRow)
                 }
                 ForEach(Array(entries.enumerated()), id: \.element.uid) { offset, entry in
                     let lifted = drag?.uid == entry.uid
@@ -646,14 +650,14 @@ private struct ReorderableQueue: View {
         .contentMargins(.top, 4, for: .scrollContent)
         // The current song near the top, the songs before it above, in reach by scrolling back. Once more after the
         // first layout: a long list isn't measured yet when it appears.
-        .onAppear { if let current { proxy.scrollTo(current.uid, anchor: UnitPoint(x: 0.5, y: 0.3)) } }
+        .onAppear { if current != nil { proxy.scrollTo(Self.nowRow, anchor: UnitPoint(x: 0.5, y: 0.3)) } }
         .task {
             try? await Task.sleep(for: .milliseconds(80))
-            if let current { proxy.scrollTo(current.uid, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+            if current != nil { proxy.scrollTo(Self.nowRow, anchor: UnitPoint(x: 0.5, y: 0.3)) }
         }
         .onChange(of: current?.uid) { _, uid in
-            guard let uid else { return }
-            withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(uid, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+            guard uid != nil else { return }
+            withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(Self.nowRow, anchor: UnitPoint(x: 0.5, y: 0.3)) }
         }
         // Rows fade out at both edges instead of stopping hard at the header or the scrubber.
         .mask {
