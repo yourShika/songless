@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.179.04",
+          "buildVersion": "199",
+          "date": "2026-12-17",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.179.04/Songless-1.179.04.ipa",
+          "size": 12104798,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Skipping with Flow sounds clean again, and the queue marks the song you pick.\n\n• Skipping with Flow on starts the next song from its beginning, without a moment of it from the wrong place and a gap first; the last song plays on until the new one is heard\n• The queue shows the song you pick as the one playing, not the one before",
+          "songlessNotes": {
+            "de": "Überspringen mit Flow klingt wieder sauber, und die Warteschlange markiert den gewählten Song.\n\n• Überspringen mit Flow startet den nächsten Song von vorn, ohne vorher kurz ein Stück von der falschen Stelle und eine Lücke; der alte Song spielt weiter, bis der neue zu hören ist\n• Die Warteschlange zeigt den Song, den du antippst, als laufend an, nicht den davor",
+            "pl": "Pomijanie z Flow znów brzmi czysto, a kolejka zaznacza wybrany utwór.\n\n• Pominięcie z włączonym Flow zaczyna następny utwór od początku, bez krótkiego fragmentu z niewłaściwego miejsca i przerwy; poprzedni gra dalej, aż nowy będzie słychać\n• Kolejka pokazuje wybrany utwór jako grający, a nie poprzedni"
+          }
+        },
+        {
           "version": "1.179.02",
           "buildVersion": "197",
           "date": "2026-12-16",
