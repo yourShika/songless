@@ -280,6 +280,9 @@ struct LyricRow: View, Equatable {
     let seek: () -> Void
     /// Large, like Apple Music's lyrics, and still following Dynamic Type.
     @ScaledMetric(relativeTo: .title) private var size: CGFloat = 30
+    /// Settings › Now Playing › Lyrics Size and Lyrics Alignment (`LyricsLook`), as on Windows.
+    @AppStorage(LyricsLook.sizeKey) private var sizeChoice = "medium"
+    @AppStorage(LyricsLook.alignKey) private var alignChoice = "left"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Counts the times this line became the sung one: Bounce hops on each.
     @State private var hops = 0
@@ -307,27 +310,29 @@ struct LyricRow: View, Equatable {
 
     var body: some View {
         let shown = text.isEmpty ? "♪" : text
-        let fontSize = compact ? size * 0.68 : size
+        let fontSize = (compact ? size * 0.68 : size) * LyricsLook.scale(sizeChoice)
+        let centered = alignChoice == "center"
+        let lines: TextAlignment = centered ? .center : .leading
         Button(action: seek) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: centered ? .center : .leading, spacing: 4) {
                 if style == .wave {
-                    WaveWords(text: shown, risen: emphasis != .upcoming, spacing: fontSize * 0.26)
+                    WaveWords(text: shown, risen: emphasis != .upcoming, spacing: fontSize * 0.26, centered: centered)
                 } else {
-                    Text(shown).multilineTextAlignment(.leading)
+                    Text(shown).multilineTextAlignment(lines)
                 }
                 if let below {
                     Text(verbatim: below)
                         .font(.system(size: fontSize * 0.6, weight: .semibold))
-                        .multilineTextAlignment(.leading)
+                        .multilineTextAlignment(lines)
                         .opacity(0.85)
                 }
             }
             .font(.system(size: fontSize, weight: .bold))
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: centered ? .center : .leading)
             .foregroundStyle(.white)
             .modifier(GlowModifier(on: style == .glow && emphasis == .active, enabled: style == .glow, accent: accent))
             .opacity(opacity)
-            .scaleEffect(scale, anchor: .leading)
+            .scaleEffect(scale, anchor: centered ? .center : .leading)
             .blur(radius: blur)
             .modifier(BounceModifier(enabled: style == .bounce, hops: hops))
             .contentShape(.rect)
@@ -455,9 +460,11 @@ struct QueuePane: View {
                 }
                 if let current = player.current {
                     Menu {
-                        // The current song and what follows; with Played Before shown, those too.
+                        // The whole list as it shows (Android saves the same): the songs played, the current one and
+                        // what follows; Autoplay's songs only when there is nothing else.
                         Button("Save Queue as Playlist", systemImage: "text.badge.plus") {
-                            let tracks = (showsPlayed ? played.map(\.track) : []) + [current] + upNext.map(\.track)
+                            let own = player.queue.filter { !$0.isAutoplay }.map(\.track)
+                            let tracks = !own.isEmpty ? own : (oneList || showsPlayed ? played.map(\.track) : []) + [current] + upNext.map(\.track)
                             let title = player.currentContext.flatMap { $0.kind == .autoplay || $0.title.isEmpty ? nil : String(localized: "\($0.kind == .radio ? TitleNoise.display($0.title) : $0.title) Queue", bundle: .app) }
                                 ?? String(localized: "Queue of \(Date().formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: AppLanguage.locale)))", bundle: .app)
                             let mix = model.mixes.create(title: title, tracks: tracks)

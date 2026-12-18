@@ -841,7 +841,9 @@ public sealed partial class LibraryViewModel : PageViewModel
             try { all.AddRange((await ask).OfType<MediaItem.TrackItem>().Select(t => t.Track)); }
             catch (Exception e) when (e is not OperationCanceledException) { failure ??= e; }
         }
-        return all.Count == 0 && failure is not null ? throw failure : all;
+        if (all.Count == 0 && failure is not null) throw failure;
+        // A song liked on several services plays once (as the Liked Songs page shows it).
+        return asks.Count > 1 ? OpenMusic.Core.Library.SameSongs.OneRow(all, t => (t.IsPlayable ? 2 : 0) + (App.Services.Player.PlaysElsewhere?.Invoke(t) == true ? 0 : 1)) : all;
     }
 
     /// <summary>A service's list without asking for much: all of it when it was loaded anyway, else its first pages until

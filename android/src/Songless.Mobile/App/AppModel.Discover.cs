@@ -95,6 +95,7 @@ public sealed partial class AppModel
         Shell.Current?.NowPlaying.Watch();
         OwnLoads.Look();
         Suggestions.NewDay();
+        BackfillHistory();
     }
 
     /// <summary>A toast with a button that does something else than Undo.</summary>

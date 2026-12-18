@@ -35,8 +35,23 @@ public sealed partial class PlayerViewModel : ObservableObject
     public ObservableCollection<LyricRow> LyricLines { get; } = [];
     public ObservableCollection<QueueRow> UpNext { get; } = [];
     public ObservableCollection<QueueRow> History { get; } = [];
-    /// <summary>One list: the songs of this queue before the current one, shown above it.</summary>
+    /// <summary>One list: the songs of this queue before the current one, shown above it (the last
+    /// <see cref="PlayedShown"/> of them).</summary>
     public ObservableCollection<QueueRow> Before { get; } = [];
+    /// <summary>The pane builds every row it shows (with its cover): a queue of thousands made it hang. It shows the songs to
+    /// come in steps of this many (Show More), and this many of the songs played.</summary>
+    public const int QueueStep = 150, PlayedShown = 100;
+    private int _upNextShown = QueueStep;
+    private PlaybackContext? _shownFor;
+    /// <summary>Songs to come that the pane doesn't show yet.</summary>
+    [ObservableProperty] public partial int UpNextHidden { get; set; }
+
+    /// <summary>The next step of the songs to come.</summary>
+    public void ShowMoreUpNext()
+    {
+        _upNextShown += QueueStep;
+        SyncQueue();
+    }
     /// <summary>The queue is the list being played: one list of all its songs with the current one in it (the pane opens
     /// there), instead of Played Before and Playing Next apart. Autoplay's songs follow at its end.</summary>
     [ObservableProperty] public partial bool OneList { get; set; }
@@ -184,6 +199,8 @@ public sealed partial class PlayerViewModel : ObservableObject
     private async Task LoadLikedAsync(Track? track)
     {
         var generation = ++_likeGeneration;
+        // A stand-in's heart is the song's it stands in for.
+        if (track is not null) track = MediaMenus.LikeTarget(track);
         CanLike = track is not null && MediaMenus.CanLikeOn(track.Provider);
         IsLiked = false;
         if (!CanLike || track is null) return;
@@ -204,11 +221,12 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand]
     public async Task ToggleLike()
     {
-        if (_player.Current is not { } track || !CanLike) return;
+        if (_player.Current is not { } playing || !CanLike) return;
+        var track = MediaMenus.LikeTarget(playing);
         _likeGeneration++; // a read still in flight is older than this choice
         var want = !IsLiked;
         IsLiked = want; // at once; put back if the service refuses
-        if (!await MediaMenus.SetLikedAsync(track, want) && _player.Current?.Id == track.Id) IsLiked = !want;
+        if (!await MediaMenus.SetLikedAsync(track, want) && _player.Current?.Id == playing.Id) IsLiked = !want;
     }
 
     [RelayCommand(CanExecute = nameof(HasTrack))] public void PlayPause() => _player.TogglePlayPause();
@@ -380,10 +398,14 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private void SyncQueue()
     {
-        Sync(UpNext, [.. _player.UpNext], (a, b) => a == b);
+        // Another list plays: its first step again.
+        if (!ReferenceEquals(_shownFor, _player.CurrentContext)) (_shownFor, _upNextShown) = (_player.CurrentContext, QueueStep);
+        var upNext = _player.UpNext;
+        Sync(UpNext, [.. upNext.Take(_upNextShown)], (a, b) => a == b);
+        UpNextHidden = Math.Max(0, upNext.Count - _upNextShown);
         Sync(History, [.. _player.ListeningHistory.Take(30).Select(p => new QueueEntry(p.Track, context: p.Context))], (a, b) => a.Track == b.Track && a.Context == b.Context);
         OneList = _player.CurrentEntry is not null;
-        Sync(Before, [.. OneList ? _player.PreviousEntries : []], (a, b) => a == b);
+        Sync(Before, [.. OneList ? _player.PreviousEntries.TakeLast(PlayedShown) : []], (a, b) => a == b);
         CurrentUid = _player.CurrentEntry?.Uid;
         SourceLabel = Source();
         IsDiscovery = _player.CurrentEntry is { IsDiscovery: true };

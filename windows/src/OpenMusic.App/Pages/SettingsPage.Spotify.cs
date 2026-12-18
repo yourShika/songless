@@ -57,7 +57,7 @@ public sealed partial class SettingsPage
                 }
                 catch (Exception e)
                 {
-                    ShellPage.Current.ShowNotice(e.Message, InfoBarSeverity.Error);
+                    ShellPage.Current.ShowNotice(Strings.Error(e), InfoBarSeverity.Error);
                 }
             });
             section.Children.Add(Card(picture, account.Name, account.Detail is { } plan ? F("Spotify {0}", plan) : T("Signed in"), signOut, "SpotifyAccountCard"));
@@ -145,7 +145,7 @@ public sealed partial class SettingsPage
                     }
                     catch (Exception e)
                     {
-                        ShellPage.Current.ShowNotice(e.Message, InfoBarSeverity.Error);
+                        ShellPage.Current.ShowNotice(Strings.Error(e), InfoBarSeverity.Error);
                     }
                 });
         }

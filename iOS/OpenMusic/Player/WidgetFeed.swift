@@ -13,19 +13,37 @@ extension AppModel {
         }
         var shown: WidgetSnapshot?
         var coverFor: String?
-        // A song's cover is fetched once: one that can't be loaded isn't downloaded again every two seconds.
-        var coverTried: String?
+        // A song's cover that couldn't be loaded is tried again after a while (a few times), not every two seconds.
+        var coverTried: (id: String, times: Int, again: Date)?
+        // The app ends while a song plays (swiped away): the widget doesn't show it playing on.
+        let ended = NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            guard var last = WidgetShelf.read(), last.playing else { return }
+            last.playing = false
+            last.endsAt = nil
+            if WidgetShelf.write(last) { WidgetCenter.shared.reloadTimelines(ofKind: WidgetShelf.kind) }
+        }
+        defer { NotificationCenter.default.removeObserver(ended) }
         while !Task.isCancelled {
             let track = player.current
-            if let track, coverTried != track.id {
-                coverTried = track.id
-                if await saveWidgetCover(track) { coverFor = track.id }
+            if let track, coverFor != track.id {
+                let tried = coverTried?.id == track.id ? coverTried : nil
+                if tried.map({ $0.times < 4 && Date() >= $0.again }) ?? true {
+                    let times = (tried?.times ?? 0) + 1
+                    coverTried = (track.id, times, Date().addingTimeInterval(15 * Double(times)))
+                    if await saveWidgetCover(track) { coverFor = track.id }
+                }
             }
+            let playing = [.playing, .loading, .buffering].contains(player.state)
+            // About when the song is over (a slower tempo, buffering: some time to spare). Moves only when that changes by
+            // more than a few seconds, or the widget would be drawn anew every two seconds.
+            var endsAt = playing ? player.duration.map { Date().addingTimeInterval(max(0, $0 - player.currentTime) * 1.25 + 30) } : nil
+            if let endsAt0 = endsAt, let before = shown?.endsAt, abs(endsAt0.timeIntervalSince(before)) < 20 { endsAt = before }
             let words = ["Play", "Pause", "Next", "Previous", "Your Mix", "Continue Listening"]
             let snapshot = WidgetSnapshot(
                 title: track?.displayTitle,
                 artist: track?.artistLine,
-                playing: [.playing, .loading, .buffering].contains(player.state),
+                playing: playing,
+                endsAt: endsAt,
                 coverID: track?.id == coverFor ? coverFor : nil,
                 words: Dictionary(uniqueKeysWithValues: words.map { ($0, String(localized: String.LocalizationValue($0), bundle: .app)) }))
             if snapshot != shown, WidgetShelf.write(snapshot) {
@@ -45,8 +63,13 @@ extension AppModel {
             let side: CGFloat = 300
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
+            // Square, its middle (a video's 16:9 cover isn't squeezed).
+            let scale = side / max(1, min(image.size.width, image.size.height))
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
             return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
-                .jpegData(withCompressionQuality: 0.85) { _ in image.draw(in: CGRect(x: 0, y: 0, width: side, height: side)) }
+                .jpegData(withCompressionQuality: 0.85) { _ in
+                    image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
+                }
         }.value
         guard let small, player.current?.id == track.id else { return false }
         return (try? small.write(to: target, options: .atomic)) != nil

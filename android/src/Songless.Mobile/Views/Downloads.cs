@@ -246,6 +246,8 @@ public sealed class OfflinePill : Panel
     /// <summary>In the colors and the language of now.</summary>
     public void Write()
     {
+        var savedOnly = AppModel.Current.Downloads.SavedOnly;
+        var title = L.T(savedOnly ? "Saved Only" : "Offline");
         Children.Clear();
         Children.Add(new Press
         {
@@ -253,9 +255,9 @@ public sealed class OfflinePill : Panel
             Child = new Glass
             {
                 CornerRadius = 17, Height = 34, Tint = Look.GlassTint.Mix(Look.Tint("orange"), 0.25),
-                Child = Ui.Row(7, Ui.Icon("wifi.slash", 15, Look.Solid(Look.Tint("orange"))), Ui.Text(L.T("Offline"), Style.Footnote, weight: FontWeight.SemiBold),
+                Child = Ui.Row(7, Ui.Icon(savedOnly ? "arrow.down.circle" : "wifi.slash", 15, Look.Solid(Look.Tint("orange"))), Ui.Text(title, Style.Footnote, weight: FontWeight.SemiBold),
                     Ui.Text(L.T("Downloaded songs still play."), Style.Footnote, Look.Secondary), Ui.Icon("chevron.right", 11, Look.Tertiary)).PadX(14),
             },
-        }.Named(L.T("Offline") + ". " + L.T("Downloaded songs still play.")));
+        }.Named(title + ". " + L.T("Downloaded songs still play.")));
     }
 }

@@ -63,7 +63,8 @@ public sealed partial class SettingsSheet
         PlayedSongsRows(into);
         var sleep = Value(L.T("Sleep Timer"), () => Model.Player.SleepTimer switch
         {
-            { Kind: SleepTimerKind.EndOfTrack } => L.T("End of Song"), { Deadline: { } at } => L.F("Until %@", Clock(at)), _ => L.T("Off"),
+            { Kind: SleepTimerKind.EndOfTrack } => L.T("End of Song"), { Kind: SleepTimerKind.EndOfList } => L.T("End of Playlist or Album"),
+            { Deadline: { } at } => L.F("Until %@", Clock(at)), _ => L.T("Off"),
         }, Menus.SleepLines);
         Section(into, null, L.T("Stops the music after a while, or at the end of the song."), sleep.OnPlayer(sleep.Read, nameof(PlayerController.SleepTimer)));
     }

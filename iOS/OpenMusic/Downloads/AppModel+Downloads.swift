@@ -21,7 +21,9 @@ extension AppModel {
                 return .play(track)
             }
             if !downloads.isOnline {
-                return .unavailable(String(localized: "You're offline, and this song isn't downloaded.", bundle: .app))
+                return .unavailable(downloads.savedOnly
+                                    ? String(localized: "Saved Only is on, and this song isn't downloaded.", bundle: .app)
+                                    : String(localized: "You're offline, and this song isn't downloaded.", bundle: .app))
             }
             return .play(track)
         }

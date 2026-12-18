@@ -304,7 +304,7 @@ public sealed partial class NowPlayingView : Panel
         lines.AddRange(Menus.Adjust(track));
         if (_model.Can(ProviderCapabilities.Lyrics, track.Provider)) lines.Add(new(L.T("Choose Lyrics…"), "text.magnifyingglass", () => _model.ShowSheet(Pages.SettingsSheet.ForLyricsVersions(track))));
         lines.Add(new(L.T("Auto Mode"), "car", _model.Auto.Open));
-        lines.Add(new(L.T("Sleep Timer"), "moon.zzz", More: () => Task.FromResult(Menus.SleepLines())));
+        lines.Add(new(Menus.SleepTitle(), "moon.zzz", More: () => Task.FromResult(Menus.SleepLines())));
         Menus.Show(from, lines, dark: true);
     }
 

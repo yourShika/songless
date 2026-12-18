@@ -32,6 +32,7 @@ internal static class RecapCards
     public static Button Card(RecapSpan span, string id, double height = 112)
     {
         var week = span.Kind == RecapKind.Week;
+        var year = span.Kind == RecapKind.Year;
         var grid = new Grid { Height = height, CornerRadius = new CornerRadius(14), Background = Colors(span), Padding = new Thickness(18, 0, 18, 0), ColumnSpacing = 14 };
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -41,8 +42,8 @@ internal static class RecapCards
         grid.Children.Add(shade);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
         text.Children.Add(new TextBlock { Text = Strings.T("YOUR RECAP"), FontSize = 11, FontWeight = FontWeights.Black, CharacterSpacing = 180, Opacity = 0.9, Foreground = RecapBackdrop.White });
-        text.Children.Add(new TextBlock { Text = week ? Strings.T("Your week") : RecapText.Month(span), FontSize = 26, FontWeight = FontWeights.Black, Foreground = RecapBackdrop.White, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = week ? RecapText.Title(span) : span.First.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), FontWeight = FontWeights.SemiBold, Opacity = 0.95, Foreground = RecapBackdrop.White, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = week ? Strings.T("Your week") : year ? RecapText.Title(span) : RecapText.Month(span), FontSize = 26, FontWeight = FontWeights.Black, Foreground = RecapBackdrop.White, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = week ? RecapText.Title(span) : year ? Strings.T("Your year in music, from every service") : span.First.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), FontWeight = FontWeights.SemiBold, Opacity = 0.95, Foreground = RecapBackdrop.White, TextTrimming = TextTrimming.CharacterEllipsis });
         grid.Children.Add(text);
         var play = new Border
         {

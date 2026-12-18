@@ -73,7 +73,7 @@ public sealed partial class SettingsPage
                 }
                 catch (Exception e)
                 {
-                    ShellPage.Current.ShowNotice(e.Message, InfoBarSeverity.Error);
+                    ShellPage.Current.ShowNotice(Strings.Error(e), InfoBarSeverity.Error);
                 }
             });
             section.Children.Add(Card(picture, account.Name, account.Detail ?? T("Signed in"), signOut, "SoundCloudAccountCard"));

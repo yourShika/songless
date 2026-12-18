@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Windows.ApplicationModel.Resources;
+using OpenMusic.Core;
 using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.Services;
@@ -67,6 +68,11 @@ public static class Strings
     /// has it. Placeholders are .NET's ({0}); the resource name is "T_" + FNV-1a of the English text, as
     /// scripts/windows-strings.py names them.</summary>
     public static string T(string english) => Lookup(Name(english), english);
+
+    /// <summary>An error for the listener in the app's language: the ones Songless itself says (a sign-in's) are translated,
+    /// a service's own text stays as it came.</summary>
+    public static string Error(Exception e) =>
+        e is ProviderException { Kind: ProviderErrorKind.Decoding, Detail: { } detail } && T(detail) is var said && said != detail ? said : T(e.Message);
 
     /// <summary><see cref="T"/> with {0}-style arguments. A text with a count ("{0} songs", from the iPhone's
     /// Localizable.stringsdict) comes in the form the number asks for, so the number itself has to be passed, or

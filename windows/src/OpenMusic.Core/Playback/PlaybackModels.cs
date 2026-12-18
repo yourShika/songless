@@ -114,13 +114,15 @@ public sealed record PlayedTrack
     [JsonIgnore] public string Id => $"{Track.Id}@{PlayedAt.ToUnixTimeMilliseconds() / 1000.0}";
 }
 
-public enum SleepTimerKind { Off, At, EndOfTrack }
+public enum SleepTimerKind { Off, At, EndOfTrack, EndOfList }
 
 public readonly record struct SleepTimer(SleepTimerKind Kind, DateTimeOffset? Deadline = null)
 {
     public static SleepTimer Off => default;
     /// <summary>Pause when the current track finishes.</summary>
     public static SleepTimer EndOfTrack => new(SleepTimerKind.EndOfTrack);
+    /// <summary>Pause when the last song of the playlist or album finishes: the last one not added by Autoplay.</summary>
+    public static SleepTimer EndOfList => new(SleepTimerKind.EndOfList);
     /// <summary>Pause at this wall-clock time.</summary>
     public static SleepTimer At(DateTimeOffset deadline) => new(SleepTimerKind.At, deadline);
 
@@ -163,9 +165,12 @@ public sealed record PlayerSnapshot
     [JsonPropertyName("savedAt")] [JsonConverter(typeof(SwiftDateConverter))] public DateTimeOffset SavedAt { get; init; }
     /// <summary>The queue was started, or got songs, in a Private Session; only written then.</summary>
     [JsonPropertyName("isPrivate")] public bool? IsPrivate { get; init; }
+    /// <summary>Where long sets were left, by song (<see cref="PlayerController.LongSetSeconds"/>); only written when there are.</summary>
+    [JsonPropertyName("longSpots")] public IReadOnlyDictionary<string, double>? LongSpots { get; init; }
 
     public bool Equals(PlayerSnapshot? o) =>
         o is not null && Version == o.Version && IsPrivate == o.IsPrivate && Queue.SequenceEqual(o.Queue) && CurrentIndex == o.CurrentIndex
+        && (LongSpots ?? new Dictionary<string, double>()).OrderBy(p => p.Key).SequenceEqual((o.LongSpots ?? new Dictionary<string, double>()).OrderBy(p => p.Key))
         && Position.Equals(o.Position) && Shuffle == o.Shuffle && Discover == o.Discover && RepeatMode == o.RepeatMode
         && Eq.SeqOrNull(OriginalOrder, o.OriginalOrder) && RecentlyPlayed.SequenceEqual(o.RecentlyPlayed) && SavedAt == o.SavedAt;
 

@@ -9,6 +9,8 @@ public enum JumpCommandKind
     Search,
     /// <summary>Open (and play) one of the listener's Songless playlists.</summary>
     OpenMix,
+    /// <summary>Play Your Mix, without the window.</summary>
+    YourMix,
 }
 
 /// <summary>
@@ -27,6 +29,7 @@ public readonly record struct JumpCommand(JumpCommandKind Kind, Guid? Mix = null
         JumpCommandKind.Next => "next",
         JumpCommandKind.Previous => "previous",
         JumpCommandKind.Search => "search",
+        JumpCommandKind.YourMix => "your-mix",
         _ => "mix:" + (Mix ?? Guid.Empty).ToString().ToUpperInvariant(),
     };
 
@@ -41,6 +44,7 @@ public readonly record struct JumpCommand(JumpCommandKind Kind, Guid? Mix = null
             case "next": return new(JumpCommandKind.Next);
             case "previous" or "prev": return new(JumpCommandKind.Previous);
             case "search": return new(JumpCommandKind.Search);
+            case "your-mix" or "yourmix": return new(JumpCommandKind.YourMix);
             case { } v when v.StartsWith("mix:", StringComparison.Ordinal) && Guid.TryParse(v[4..], out var id): return new(JumpCommandKind.OpenMix, id);
             default: return null;
         }

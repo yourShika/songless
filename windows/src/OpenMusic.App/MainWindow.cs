@@ -130,6 +130,7 @@ public sealed partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            App.Services.Settings.FlushQuiet();
             if (_placement is not { Width: > 0 }) return;
             _placement.Maximized |= _maximizeOnShow; // started with Windows and never shown
             App.Services.Settings.Values.Window = _placement;
@@ -175,10 +176,11 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>The caption buttons (minimize, maximize, close) follow the app's theme, not the system's.</summary>
-    public void UpdateCaptionColors()
+    public void UpdateCaptionColors() => CaptionColors(AppWindow.TitleBar, Shell.ActualTheme == ElementTheme.Dark);
+
+    /// <summary>A window's caption buttons in the light or dark theme (the main window, the mini player).</summary>
+    internal static void CaptionColors(Microsoft.UI.Windowing.AppWindowTitleBar bar, bool dark)
     {
-        var dark = Shell.ActualTheme == ElementTheme.Dark;
-        var bar = AppWindow.TitleBar;
         bar.ButtonBackgroundColor = Colors.Transparent;
         bar.ButtonInactiveBackgroundColor = Colors.Transparent;
         bar.ButtonForegroundColor = dark ? Colors.White : Colors.Black;

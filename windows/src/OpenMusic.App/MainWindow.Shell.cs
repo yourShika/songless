@@ -89,6 +89,16 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>A warning while the window is hidden or minimized (a tray command that found nothing to play): the tray
+    /// icon says it, as the window can't be seen. Never in a demo, isolated or self-test run (it would show on the real
+    /// desktop). False when it wasn't said there.</summary>
+    internal bool TellFromTray(string text)
+    {
+        if (_tray is not { IsShown: true } tray || !IsInBackground() || !RegistersWithWindows || AppOptions.Silent) return false;
+        tray.Tell(ProductInfo.Name, text);
+        return true;
+    }
+
     /// <summary>Minimized or hidden in the tray: where a song notification helps.</summary>
     private bool IsInBackground() =>
         !AppWindow.IsVisible || AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
@@ -212,11 +222,12 @@ public sealed partial class MainWindow
         _jumpListTimer.Start();
     }
 
-    /// <summary>Play/Pause, Next, Previous and Search, then the five newest Songless playlists.</summary>
+    /// <summary>Your Mix, Play/Pause, Next, Previous and Search, then the five newest Songless playlists.</summary>
     private static void UpdateJumpList()
     {
         var tasks = new List<JumpList.Entry>
         {
+            new(Strings.T("Your Mix"), new JumpCommand(JumpCommandKind.YourMix)),
             new(Strings.T("Play or Pause"), new JumpCommand(JumpCommandKind.PlayPause)),
             new(Strings.T("Next Song"), new JumpCommand(JumpCommandKind.Next)),
             new(Strings.T("Previous Song"), new JumpCommand(JumpCommandKind.Previous)),

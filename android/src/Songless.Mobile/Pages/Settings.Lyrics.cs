@@ -19,6 +19,12 @@ public sealed partial class SettingsSheet
         var s = Model.Settings;
         var style = LyricsStyles.All.FirstOrDefault(l => l.Id == s.LyricsStyle, LyricsStyles.All[0]);
         Section(into, null, L.T("How the full lyrics move from line to line."), Tile(L.T("Lyrics Style"), "quote.bubble.fill", Look.Tint("pink"), L.T(style.Title), () => Open(L.T("Lyrics Style"), LyricsStylePage)));
+        (string Id, string Name)[] sizes = [("small", "Small"), ("medium", "Medium"), ("large", "Large"), ("huge", "Extra Large")], aligns = [("left", "Left"), ("center", "Centered")];
+        Section(into, null, null,
+            Value(L.T("Lyrics Size"), () => L.T(sizes.FirstOrDefault(z => z.Id == s.LyricsSize, sizes[1]).Name),
+                () => [.. sizes.Select(z => new MenuLine(L.T(z.Name), null, () => { s.LyricsSize = z.Id; Keep(); Write(); }, Checked: s.LyricsSize == z.Id))]),
+            Value(L.T("Lyrics Alignment"), () => L.T(aligns.FirstOrDefault(a => a.Id == s.LyricsAlign, aligns[0]).Name),
+                () => [.. aligns.Select(a => new MenuLine(L.T(a.Name), null, () => { s.LyricsAlign = a.Id; Keep(); Write(); }, Checked: s.LyricsAlign == a.Id))]));
         var language = s.LyricsTranslateTo is { Length: > 0 } code ? LyricsCenter.LanguageName(code) : L.T("App Language");
         Section(into, null, L.T("A translation shows below each line. It is made on your phone, if your phone can translate; the lyrics aren't sent anywhere. With Songless Hub, translations made on your iPhone show here too."),
             Switch(L.T("Translate Lyrics"), s.LyricsTranslate, on => { Model.Lyrics.SetTranslates(on, Model.Player.Current); Write(); }),

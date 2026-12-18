@@ -18,7 +18,8 @@ internal sealed partial class TrayIcon : IDisposable
     private const uint CallbackMessage = 0x8000 + 0x4D; // WM_APP + 77
     private const uint IconId = 1;
     private const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETVERSION = 4;
-    private const uint NIF_MESSAGE = 0x1, NIF_ICON = 0x2, NIF_TIP = 0x4, NIF_SHOWTIP = 0x80;
+    private const uint NIF_MESSAGE = 0x1, NIF_ICON = 0x2, NIF_TIP = 0x4, NIF_INFO = 0x10, NIF_SHOWTIP = 0x80;
+    private const uint NIIF_WARNING = 0x2, NIIF_RESPECT_QUIET_TIME = 0x80;
     private const uint NOTIFYICON_VERSION_4 = 4;
     private const uint NIN_SELECT = 0x400, NIN_KEYSELECT = 0x401, WM_CONTEXTMENU = 0x7B, WM_LBUTTONDBLCLK = 0x203;
     private const uint MF_STRING = 0, MF_GRAYED = 1, MF_POPUP = 0x10, MF_SEPARATOR = 0x800;
@@ -69,6 +70,17 @@ internal sealed partial class TrayIcon : IDisposable
         _tip = tip;
         if (!_added) return;
         var data = Data(NIF_TIP | NIF_SHOWTIP);
+        Shell_NotifyIconW(NIM_MODIFY, ref data);
+    }
+
+    /// <summary>A short message from the icon (Windows shows it as a notification; not during Focus or a full-screen game).</summary>
+    public void Tell(string title, string text)
+    {
+        if (!_added) return;
+        var data = Data(NIF_INFO);
+        data.szInfoTitle = title.Length <= 63 ? title : title[..62] + "…";
+        data.szInfo = text.Length <= 255 ? text : text[..254] + "…";
+        data.dwInfoFlags = NIIF_WARNING | NIIF_RESPECT_QUIET_TIME;
         Shell_NotifyIconW(NIM_MODIFY, ref data);
     }
 

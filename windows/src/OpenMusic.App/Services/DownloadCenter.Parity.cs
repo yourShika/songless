@@ -43,7 +43,7 @@ public sealed partial class DownloadCenter
 
     private void CheckNetwork()
     {
-        var online = _forcedOffline is { } forced ? !forced : Connected();
+        var online = (_forcedOffline is { } forced ? !forced : Connected()) && !SavedOnly;
         if (online == IsOnline) return;
         IsOnline = online;
         Log.Info(online ? "network: online again" : "network: offline");
@@ -75,6 +75,22 @@ public sealed partial class DownloadCenter
     {
         _forcedOffline = offline;
         CheckNetwork();
+    }
+
+    /// <summary>Saved Only (iOS <c>DownloadCenter.savedOnly</c>): the app acts as offline on purpose, only downloads play and
+    /// nothing downloads.</summary>
+    public bool SavedOnly
+    {
+        get => Values.SavedOnly;
+        set
+        {
+            if (Values.SavedOnly == value) return;
+            Values.SavedOnly = value;
+            _services.Settings.Save();
+            Log.Info($"downloads: saved only {(value ? "on" : "off")}");
+            CheckNetwork();
+            Raise();
+        }
     }
 
     // MARK: Download Liked Songs

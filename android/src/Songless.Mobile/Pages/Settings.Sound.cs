@@ -153,6 +153,14 @@ public sealed partial class SettingsSheet
         Section(into, null, L.T("Works for YouTube Music, SoundCloud and downloaded songs. Spotify's audio is protected and plays as it comes."),
             Switch(L.T("Equalizer"), eq.IsOn, on => { eq.IsOn = on; Show(); Sound(); }));
         EqualizerSharing(into);
+        Section(into, null, L.T("Headphones, speakers and the car each keep their own equalizer settings."),
+            Switch(L.T("Remember per Output Device"), Model.Settings.RememberPerOutput, on =>
+            {
+                Model.Settings.RememberPerOutput = on;
+                // From now on: the output playing now keeps what it sounds like.
+                Model.Outputs?.Changed();
+                Keep();
+            }));
 
         var row = Ui.Row(8);
         foreach (var preset in EqualizerPresets.All)

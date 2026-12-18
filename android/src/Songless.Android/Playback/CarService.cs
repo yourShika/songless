@@ -22,6 +22,8 @@ namespace Songless.Droid.Playback;
 public sealed class CarService : MediaBrowserService
 {
     private const string Root = "root", Recent = "recent", Liked = "liked", Mix = "mix", Lists = "playlists";
+    /// <summary>The system's media controls after a restart: the song last played, to go on with (Play brings the queue back).</summary>
+    private const string Resume = "resume";
 
     /// <summary>Who may see the library: Songless itself, Android Auto, its voice assistant and the system's media
     /// controls. Any other app gets nothing.</summary>
@@ -45,8 +47,13 @@ public sealed class CarService : MediaBrowserService
     public override BrowserRoot? OnGetRoot(string clientPackageName, int clientUid, Bundle? rootHints)
     {
         if (clientPackageName != PackageName && !Callers.Contains(clientPackageName)) return null;
-        // The system's "resume the last app" offer: not here.
-        if (rootHints?.GetBoolean(BrowserRoot.ExtraRecent) == true) return null;
+        // The system's "resume the last app" offer after a restart: the song last played, with the queue behind it.
+        if (rootHints?.GetBoolean(BrowserRoot.ExtraRecent) == true)
+        {
+            var recent = new Bundle();
+            recent.PutBoolean(BrowserRoot.ExtraRecent, true);
+            return new BrowserRoot(Resume, recent);
+        }
         var extras = new Bundle();
         extras.PutBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED", true);
         extras.PutInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 1);
@@ -62,7 +69,9 @@ public sealed class CarService : MediaBrowserService
             List<CarItem> items;
             try
             {
-                items = AppModel.Current is { } model ? await ChildrenAsync(model, parentId) : [];
+                // Started by the car alone: the sign-ins and the last queue first (else they come back later over what plays).
+                if (AppModel.Current is { } model) await model.ReadyAsync();
+                items = AppModel.Current is { } ready ? await ChildrenAsync(ready, parentId) : [];
             }
             catch (Exception e)
             {
@@ -77,6 +86,8 @@ public sealed class CarService : MediaBrowserService
     {
         switch (parentId)
         {
+            case Resume:
+                return model.Player.Current is { } last ? [Item(Resume, last.DisplayTitle, last.ArtistLine, last.Artwork?.Url(300))] : [];
             case Root:
                 List<CarItem> top = [Item(Recent, L.T("Recently Played"), null, browsable: true), Item(Liked, L.T("Liked Songs"), null)];
                 if (model.Suggestions.Mix is not null) top.Add(Item(Mix, L.T("Your Mix"), null));
@@ -115,10 +126,13 @@ public sealed class CarService : MediaBrowserService
     }
 
     /// <summary>Plays what was picked on the car's screen.</summary>
-    public static void Play(AppModel model, string? mediaId)
+    public static async void Play(AppModel model, string? mediaId)
     {
+        // A cold start (the car, the widget, a headset): the last queue is put back first, or it would replace this later.
+        await model.ReadyAsync();
         switch (mediaId)
         {
+            case Resume: model.Player.Resume(); return;
             case Liked: model.Run(new SonglessCommand.Liked(false)); return;
             case Mix: model.Run(new SonglessCommand.YourMix(false)); return;
             case { } id when id.StartsWith(Recent + ":", StringComparison.Ordinal) && int.TryParse(id[(Recent.Length + 1)..], out var at):
@@ -135,8 +149,9 @@ public sealed class CarService : MediaBrowserService
     }
 
     /// <summary>"Play … on Songless": the words as Search would take them; no words, the music goes on.</summary>
-    public static void PlaySearch(AppModel model, string? query)
+    public static async void PlaySearch(AppModel model, string? query)
     {
+        await model.ReadyAsync();
         if (query is { Length: > 0 } words && words.Trim().Length > 0) model.Run(new SonglessCommand.PlaySearch(words.Trim()));
         else if (model.Player.Current is not null) model.Player.Resume();
         else Play(model, Something(model).MediaId);

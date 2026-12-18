@@ -63,6 +63,8 @@ public sealed partial class AppServices
     public SpotifyProvider? Spotify { get; }
     public PlayerController Player { get; }
     public MediaPlaybackEngine Engine { get; }
+    /// <summary>Remember per Output Device: the volume and equalizer of each output (Settings › Equalizer).</summary>
+    public OutputMemory Outputs { get; }
 
     /// <summary>Flow's beat measurements (by song, kept in flow-beats.json).</summary>
     public FlowAnalyzer FlowAnalyzer { get; }
@@ -225,6 +227,8 @@ public sealed partial class AppServices
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);
+        Outputs = new OutputMemory(() => Settings.Values.RememberPerOutput, () => Settings.Values.OutputSounds, () => Settings.Values.Equalizer,
+            () => Player.Volume, level => Player.Volume = (float)level, () => Settings.Save());
         // Flow: songs measured once (the demo keeps its own file), the engine asks the settings for each transition.
         Settings.Values.Flow = (Settings.Values.Flow ?? new FlowSettings()).Normalize();
         // When each transition changed, for the hub (HubService): every change is looked at before it's saved, and the
@@ -250,6 +254,7 @@ public sealed partial class AppServices
         Engine.AlbumInOrder = () => Player.PlaysAlbumInOrder;
         ApplyPlaybackSettings();
         Settings.Changed += ApplyPlaybackSettings;
+        WatchDefaultOutput();
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
         ReportFileProblem("Playlists", Mixes.Problem);
         if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
@@ -359,7 +364,8 @@ public sealed partial class AppServices
                     break;
                 case nameof(PlayerController.Volume):
                     Settings.Values.Volume = Player.Volume;
-                    Settings.Save();
+                    Outputs.Changed();
+                    Settings.SaveQuietly();
                     break;
                 case nameof(PlayerController.NormalizationEnabled):
                     Settings.Values.Normalize = Player.NormalizationEnabled;
@@ -545,10 +551,45 @@ public sealed partial class AppServices
         Player.SoftNext = values.SoftNext;
         var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause, values.SkipSilence);
         if (Engine.Style != style) Engine.Style = style;
+        // Before the equalizer goes to the audio: another output may bring its own (and its own volume).
+        Outputs.Switched(OutputKey());
+        Outputs.Changed();
         EqualizerHost.Publish(values.Equalizer);
         // Settings saved (a transition, Flow switched off, ...): plans are made again on every tick anyway; this lets a
         // pair that failed try again and calls off a waiting start when Flow is off.
         Engine.InvalidateFlowPlan();
+    }
+
+    /// <summary>The output playing now for <see cref="Outputs"/>: the one picked, else Windows' default.</summary>
+    private string OutputKey()
+    {
+        if (Settings.Values.OutputDevice is { Length: > 0 } picked) return picked;
+        try
+        {
+            return Windows.Media.Devices.MediaDevice.GetDefaultAudioRenderId(Windows.Media.Devices.AudioDeviceRole.Default) is { Length: > 0 } id ? id : "default";
+        }
+        catch (Exception e)
+        {
+            Log.Info($"output: no default device ({e.Message})");
+            return "default";
+        }
+    }
+
+    /// <summary>Headphones plugged in, Bluetooth speakers connected: Windows' default output changes, and with it the
+    /// sound Remember per Output Device brings back.</summary>
+    private void WatchDefaultOutput()
+    {
+        try
+        {
+            Windows.Media.Devices.MediaDevice.DefaultAudioRenderDeviceChanged += (_, e) =>
+            {
+                if (e.Role == Windows.Media.Devices.AudioDeviceRole.Default) Dispatcher.TryEnqueue(() => Outputs.Switched(OutputKey()));
+            };
+        }
+        catch (Exception e)
+        {
+            Log.Info($"output: can't follow the default device ({e.Message})");
+        }
     }
 
     private void OnSessionMaybeChanged()

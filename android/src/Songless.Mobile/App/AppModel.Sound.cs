@@ -26,6 +26,9 @@ public sealed partial class AppModel
         }
     }
 
+    /// <summary>Remember per Output Device (Settings › Equalizer).</summary>
+    public OutputMemory? Outputs { get; private set; }
+
     /// <summary>How much of the voice is taken out, 0…1, until the app closes.</summary>
     public double ReduceVocals { get => _vocals; set { _vocals = Math.Clamp(value, 0, 1); ApplySound(); } }
     private double _vocals;
@@ -68,7 +71,25 @@ public sealed partial class AppModel
             Player.OnTemposChanged = _tempos.Save;
             Player.OnTrimsChanged = _trims.Save;
         }
+        Outputs = new OutputMemory(() => Settings.RememberPerOutput, () => Settings.OutputSounds, () => Settings.Equalizer, null, null, () =>
+        {
+            Settings.Save();
+            ApplySound();
+        });
+        // Once more a little later: Android may switch over to new headphones a moment after they connect.
+        Platform.Current.OutputsChanged += () =>
+        {
+            FollowOutput();
+            Avalonia.Threading.DispatcherTimer.RunOnce(FollowOutput, TimeSpan.FromSeconds(2));
+        };
+        FollowOutput();
         ApplySound();
+    }
+
+    /// <summary>Headphones or a car came or went: the equalizer they were last used with comes back.</summary>
+    private void FollowOutput()
+    {
+        if (Platform.Current.CurrentOutput is { } output) Outputs?.Switched(output);
     }
 
     /// <summary>The id a song's transitions are kept under: the song as listed.</summary>
@@ -78,6 +99,7 @@ public sealed partial class AppModel
     public void ApplySound()
     {
         var s = Settings;
+        Outputs?.Changed();
         Player.CrossfadeDuration = s.Crossfade;
         Player.SoftNext = s.SoftNext;
         if (Mixer is { } engine) engine.Style = new CrossfadeStyle(CrossfadeCurves.Parse(s.CrossfadeCurve), s.GaplessAlbums, s.FadeOnPause, s.SkipSilence);

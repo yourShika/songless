@@ -86,6 +86,7 @@ public enum SameSongs {
                 also.append(tracks[place].provider.rawValue)
             }
             kept.extra["alsoOn"] = also.joined(separator: ",")
+            CopyBook.shared.set(kept.id, others.map { tracks[$0] })
             let first = min(best, others.min() ?? best)
             gone.formUnion(others)
             gone.insert(best)
@@ -94,6 +95,10 @@ public enum SameSongs {
         }
         return tracks.indices.compactMap { put[$0] ?? (gone.contains($0) ? nil : tracks[$0]) }
     }
+
+    /// The songs on other services a row of `oneRow` stands for (by the kept song's id), as last shown: taking the row
+    /// out of Liked Songs takes them out too, or it would be back on the next load, from another service.
+    public static func copies(of track: Track) -> [Track] { CopyBook.shared.get(track.id) }
 
     /// How much a song is worth keeping (`best`): one that plays before all, then one that is on this device, then a liked
     /// one.
@@ -129,5 +134,22 @@ public enum SameSongs {
         let artists = track.artists.flatMap { SongMatching.Upload.split($0.name) + [$0.name] }
             .map { SongMatching.Upload.glued(SongMatching.words(SongMatching.Upload.fold($0))) }.filter { !$0.isEmpty }
         return Name(base: parts.base, key: parts.base + "|" + versions, artists: Set(artists))
+    }
+}
+
+/// `SameSongs.copies(of:)`: what the last `oneRow` put behind each row it kept.
+private final class CopyBook: @unchecked Sendable {
+    static let shared = CopyBook()
+    private let lock = NSLock()
+    private var book: [String: [Track]] = [:]
+
+    func set(_ id: String, _ copies: [Track]) {
+        lock.lock(); defer { lock.unlock() }
+        book[id] = copies
+    }
+
+    func get(_ id: String) -> [Track] {
+        lock.lock(); defer { lock.unlock() }
+        return book[id] ?? []
     }
 }

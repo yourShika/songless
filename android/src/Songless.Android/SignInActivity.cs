@@ -33,6 +33,9 @@ public sealed class SignInActivity : Activity
     {
         base.OnCreate(savedInstanceState);
         if (AppModel.Current is not { IsDemo: false } model) { Finish(); return; }
+        // Android 13 on (and always from Android 16, targetSdk 36): Back comes here, not to OnBackPressed.
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+            OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(Android.Window.IOnBackInvokedDispatcher.PriorityDefault, new Back(this));
         _youTube = Intent?.GetStringExtra(Service) == ProviderId.YouTubeMusic.RawValue();
         var density = Resources!.DisplayMetrics!.Density;
         int Px(double dp) => (int)(dp * density);
@@ -179,13 +182,21 @@ public sealed class SignInActivity : Activity
         base.OnDestroy();
     }
 
-#pragma warning disable CS0672, CA1422
-    public override void OnBackPressed()
+    /// <summary>Back: the page before, else the sign-in ends.</summary>
+    private void GoBack()
     {
         if (_web.CanGoBack()) _web.GoBack();
         else Finish();
     }
+
+#pragma warning disable CS0672, CA1422
+    public override void OnBackPressed() => GoBack();
 #pragma warning restore CS0672, CA1422
+
+    private sealed class Back(SignInActivity owner) : Java.Lang.Object, Android.Window.IOnBackInvokedCallback
+    {
+        public void OnBackInvoked() => owner.GoBack();
+    }
 
     private sealed class Client(SignInActivity owner) : WebViewClient
     {

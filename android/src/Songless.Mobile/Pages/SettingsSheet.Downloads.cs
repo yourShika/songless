@@ -28,6 +28,8 @@ public sealed partial class SettingsSheet
 
     private void DownloadSettings(Stack into)
     {
+        Section(into, null, L.T("Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short."),
+            Switch(L.T("Saved Only"), Center.SavedOnly, on => Center.SavedOnly = on));
         Section(into, null, L.T("Download Liked Songs saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Without Download over Cellular they wait for Wi-Fi; songs you download yourself always start. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved."),
             Switch(L.T("Download Liked Songs"), Center.DownloadLiked, on => Center.DownloadLiked = on),
             Switch(L.T("Download over Cellular"), Center.OverCellular, on => Center.OverCellular = on));

@@ -13,7 +13,8 @@ struct RecapTile: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("YOUR RECAP").font(.caption2.weight(.heavy)).tracking(1.5).opacity(0.85)
                 Text(verbatim: span.bigTitle).font(.system(.title, design: .rounded, weight: .black)).lineLimit(1).minimumScaleFactor(0.6)
-                Text(verbatim: span.title)
+                // The year is its big title already: below it, what it is.
+                Group { if case .year = span { Text("Your year in music, from every service") } else { Text(verbatim: span.title) } }
                     .font(.footnote.weight(.semibold)).opacity(0.9).lineLimit(2).multilineTextAlignment(.leading)
             }
             .foregroundStyle(.white)

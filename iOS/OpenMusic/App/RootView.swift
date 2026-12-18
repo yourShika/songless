@@ -35,16 +35,20 @@ struct OpenMusicMobileApp: App {
                     model.hub?.setForeground(phase == .active, inBackground: phase == .background)
                     model.autoBackup.sceneChanged(phase, model: model)
                     if phase == .active {
+                        // Light or dark of its own: the window is there by now (also a window made anew).
+                        AppAppearance.apply(model.appearance)
                         model.backfillSpotifyHistory()
                         model.downloads.syncKept()
                         model.tellLaunchNotes()
                     }
                 }
                 // A short note when the connection goes or comes back; a flicker under 1.5 s says nothing.
-                .onChange(of: model.downloads.isOffline) { _, offline in
+                // The network's own coming and going: with Saved Only on, the app stays offline either way.
+                .onChange(of: model.downloads.networkOnline) { _, online in
+                    let offline = !online
                     Task {
                         try? await Task.sleep(for: .milliseconds(1500))
-                        guard model.downloads.isOffline == offline else { return }
+                        guard model.downloads.networkOnline == online, !model.downloads.savedOnly else { return }
                         model.show(offline
                                    ? AppModel.Toast(text: String(localized: "You're offline. Downloaded songs still play.", bundle: .app), symbol: "wifi.slash")
                                    : AppModel.Toast(text: String(localized: "Back online", bundle: .app), symbol: "wifi"),
@@ -65,11 +69,17 @@ private struct ScreenFollower: View {
         model.player.isPlaying || (model.isNowPlayingPresented && model.hub?.remote?.state.isPlaying == true)
     }
 
+    /// The lyrics are shown in Now Playing, with Also While Lyrics Are Shown on: the screen stays on, playing or not.
+    private var readsLyrics: Bool {
+        model.keepScreenOnWithLyrics && model.isNowPlayingPresented && model.nowPlayingMode == .lyrics
+    }
+
     var body: some View {
         let playing = playing
+        let lyrics = readsLyrics
         Color.clear
-            .onChange(of: "\(model.screenOnMinutes)|\(playing)|\(scenePhase == .active)|\(model.isNowPlayingPresented)", initial: true) {
-                ScreenKeeper.shared.update(minutes: model.screenOnMinutes, playing: playing,
+            .onChange(of: "\(model.screenOnMinutes)|\(playing)|\(scenePhase == .active)|\(model.isNowPlayingPresented)|\(lyrics)", initial: true) {
+                ScreenKeeper.shared.update(minutes: lyrics ? ScreenKeeper.always : model.screenOnMinutes, playing: playing || lyrics,
                                            foreground: scenePhase == .active, watching: model.isNowPlayingPresented)
             }
     }

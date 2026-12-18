@@ -32,7 +32,11 @@ internal static class SleepTimerMenu
 
     /// <summary>What it does now, in a sentence; null while it's off.</summary>
     public static string? Status() => !IsOn ? null
-        : Remaining() is { Length: > 0 } left ? F("Music stops in {0}.", left) : T("Music stops when this song ends.");
+        : Remaining() is { Length: > 0 } left ? F("Music stops in {0}.", left)
+        : Player.SleepTimer.Kind == SleepTimerKind.EndOfList ? T("Music stops when the playlist or album ends.") : T("Music stops when this song ends.");
+
+    /// <summary>End of Song or End of Playlist or Album, for a label; nothing for the other kinds.</summary>
+    private static string AtEnd() => Player.SleepTimer.Kind == SleepTimerKind.EndOfList ? T("End of Playlist or Album") : T("End of Song");
 
     /// <summary>The bar's menu: what runs and Turn Off, then the lengths and End of Song.</summary>
     public static MenuFlyout Build()
@@ -46,6 +50,7 @@ internal static class SleepTimerMenu
             menu.Items.Add(new MenuFlyoutSeparator());
             foreach (var m in Minutes) menu.Items.Add(Item(F("{0} min", m), "Sleep-" + m.ToString(CultureInfo.InvariantCulture), () => Start(m)));
             menu.Items.Add(Item(T("End of Song"), "SleepEnd", Player.SetSleepTimerEndOfTrack));
+            menu.Items.Add(Item(T("End of Playlist or Album"), "SleepEndOfList", Player.SetSleepTimerEndOfList));
         };
         return menu;
     }
@@ -69,8 +74,9 @@ internal static class SleepTimerMenu
         }
         choices.AddRange(Minutes.Select(m => new TrayIcon.MenuEntry(F("{0} min", m), () => Start(m))));
         choices.Add(new(T("End of Song"), Player.SetSleepTimerEndOfTrack, Player.Current is not null));
+        choices.Add(new(T("End of Playlist or Album"), Player.SetSleepTimerEndOfList, Player.Current is not null));
         var left = Remaining();
-        var text = !IsOn ? T("Sleep Timer") : $"{T("Sleep Timer")}: {(left.Length > 0 ? left : T("End of Song"))}";
+        var text = !IsOn ? T("Sleep Timer") : $"{T("Sleep Timer")}: {(left.Length > 0 ? left : AtEnd())}";
         return new(text, () => { }, Children: choices);
     }
 }

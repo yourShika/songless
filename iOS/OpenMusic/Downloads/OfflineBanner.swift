@@ -12,10 +12,10 @@ struct OfflineBanner: ViewModifier {
                 if offline {
                     Button { model.open(.downloads) } label: {
                         HStack(spacing: 7) {
-                            Image(systemName: "wifi.slash")
+                            Image(systemName: model.downloads.savedOnly ? "arrow.down.circle" : "wifi.slash")
                                 .font(.footnote.weight(.bold))
                                 .foregroundStyle(.orange)
-                            Text("Offline")
+                            Text(model.downloads.savedOnly ? "Saved Only" : "Offline")
                                 .font(.footnote.weight(.semibold))
                             Text("Downloaded songs still play.")
                                 .font(.footnote)

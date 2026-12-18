@@ -189,6 +189,7 @@ public sealed partial class AppModel
         if (!IsDemo) _ = Task.Run(ArtworkLoader.Shared.Trim);
         StartLists();
         Suggestions.StartDay();
+        BackfillHistory();
         NoteSignInCheck();
     }
 

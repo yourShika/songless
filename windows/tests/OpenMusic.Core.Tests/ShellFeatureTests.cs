@@ -188,7 +188,7 @@ public class JumpCommandTests
     public void RoundTripsThroughArguments()
     {
         var mix = Guid.Parse("6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162");
-        foreach (var command in new JumpCommand[] { new(JumpCommandKind.PlayPause), new(JumpCommandKind.Next), new(JumpCommandKind.Previous), new(JumpCommandKind.Search), new(JumpCommandKind.OpenMix, mix) })
+        foreach (var command in new JumpCommand[] { new(JumpCommandKind.PlayPause), new(JumpCommandKind.Next), new(JumpCommandKind.Previous), new(JumpCommandKind.Search), new(JumpCommandKind.YourMix), new(JumpCommandKind.OpenMix, mix) })
         {
             Assert.Equal(command, JumpCommand.FindIn(command.Arguments));
             Assert.Equal(command, JumpCommand.Find(["Songless.exe", .. JumpCommand.SplitCommandLine(command.Arguments)]));

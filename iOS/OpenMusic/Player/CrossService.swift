@@ -200,7 +200,8 @@ extension AppModel {
         }
     }
 
-    /// A short muted loop of the song's music video, or nil (no video, turned off, Low Power Mode, sample data).
+    /// A short muted loop of the song's music video, or nil (no video, turned off, Low Power Mode, Low Data Mode without a
+    /// saved one, sample data).
     func canvas(for track: Track) async -> CanvasClip? {
         guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return nil }
         // Turned off for this song by the listener.
@@ -223,8 +224,9 @@ extension AppModel {
         // No music video found a little while ago (or the lookup failed): don't search again for every open of Now
         // Playing. A song without one rests three days in `canvasClip` itself.
         if let missed = canvasMisses[key], Date().timeIntervalSince(missed) < 1800 { return nil }
-        // Offline: saved clips only. (While YouTube's bot check is on, `canvasClip` asks the listener's devices, not YouTube.)
-        guard !downloads.isOffline || YouTubeMusicProvider.savedCanvas(key) != nil else { return nil }
+        // Offline, and in Low Data Mode (the listener asked to save data): saved clips only. (While YouTube's bot check is
+        // on, `canvasClip` asks the listener's devices, not YouTube.)
+        guard !(downloads.isOffline || downloads.isConstrained) || YouTubeMusicProvider.savedCanvas(key) != nil else { return nil }
         // On cellular the clip is cut from 720p, about half the bytes of 1080p.
         YouTubeMusicProvider.canvasOnExpensiveNetwork = downloads.isExpensive
         let clip = await youtube.canvasClip(for: track)

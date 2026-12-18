@@ -140,6 +140,10 @@
                     KeyDown="UpNextList_KeyDown"
                     AutomationProperties.AutomationId="UpNextList"
                     AutomationProperties.Name="Playing Next" />
+                <!-- The songs to come are shown in steps (PlayerViewModel.QueueStep). -->
+                <HyperlinkButton x:Name="ShowMoreButton" Content="Show More" Margin="4,4,0,0" Click="ShowMore_Click"
+                                 Visibility="{x:Bind local:SidePane.CountVisibility(Player.UpNextHidden), Mode=OneWay}"
+                                 AutomationProperties.AutomationId="UpNextShowMore" />
                 <TextBlock
                     x:Name="EmptyText"
                     Text="Nothing queued. Autoplay adds similar songs when the queue runs out."

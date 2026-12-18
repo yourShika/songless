@@ -35,6 +35,7 @@ public sealed partial class SidePane : UserControl
         AutomationProperties.SetName(CloseButton, close);
         NowPlayingHeader.Text = Strings.T("Now Playing");
         ClearButton.Content = Strings.T("Clear");
+        ShowMoreButton.Content = Strings.T("Show More");
         ToolTipService.SetToolTip(ClearButton, Strings.T("Clear Queue"));
         AutomationProperties.SetName(UpNextList, Strings.T("Playing Next"));
         EmptyText.Text = Strings.T("Nothing queued. Autoplay adds similar songs when the queue runs out.");
@@ -47,6 +48,8 @@ public sealed partial class SidePane : UserControl
         InitEarlierQueues();
         Tabs.SelectedItem = LyricsTab;
         ListHelpers.AttachContextMenu(UpNextList, item => item is QueueRow row ? UpNextMenu(row) : null);
+        // The songs played, above the current one in the one list: their menu too (Play goes back to the song).
+        ListHelpers.AttachContextMenu(BeforeList, item => item is QueueRow row ? PlayedMenu(row) : null);
         ListHelpers.AttachContextMenu(HistoryList, item => item is QueueRow row ? Services.MediaMenus.ForTrack(row.Entry.Track) : null);
         // Songs dragged from a list go to the end of the queue (the list's own rows reorder as before).
         UpNextPanel.AllowDrop = true;
@@ -162,6 +165,33 @@ public sealed partial class SidePane : UserControl
             Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 
+    /// <summary>A song still to come moved to the front of what follows.</summary>
+    private void MoveToFront(QueueRow row)
+    {
+        var upNext = Player.Player.UpNext;
+        for (var i = 0; i < upNext.Count; i++)
+        {
+            if (upNext[i].Uid != row.Entry.Uid) continue;
+            if (i > 0) Player.Player.MoveUpNext([i], 0);
+            return;
+        }
+    }
+
+    /// <summary>A played song's usual menu, its Play going back to it in the queue.</summary>
+    private MenuFlyout PlayedMenu(QueueRow row)
+    {
+        var menu = Services.MediaMenus.ForTrack(row.Entry.Track);
+        menu.Opening += (_, _) =>
+        {
+            if (menu.Items.FirstOrDefault() is not MenuFlyoutItem) return;
+            menu.Items.RemoveAt(0);
+            var jump = new MenuFlyoutItem { Text = Strings.T("Play"), Icon = new FontIcon { Glyph = "\uE768" } };
+            jump.Click += (_, _) => Player.Play(row);
+            menu.Items.Insert(0, jump);
+        };
+        return menu;
+    }
+
     /// <summary>The song's usual menu, with Remove from Up Next after its play actions.</summary>
     private MenuFlyout UpNextMenu(QueueRow row)
     {
@@ -176,6 +206,22 @@ public sealed partial class SidePane : UserControl
                 jump.Click += (_, _) => Player.Play(row);
                 menu.Items.Insert(0, jump);
             }
+            // Already in the queue: Play Next moves it up front instead of adding it once more, Add to Queue goes.
+            foreach (var item in menu.Items.OfType<MenuFlyoutItem>().ToList())
+            {
+                switch (Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(item))
+                {
+                    case "MenuPlayNext":
+                        var next = new MenuFlyoutItem { Text = item.Text, Icon = item.Icon is FontIcon icon ? new FontIcon { Glyph = icon.Glyph } : null };
+                        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(next, "MenuPlayNext");
+                        next.Click += (_, _) => MoveToFront(row);
+                        menu.Items[menu.Items.IndexOf(item)] = next;
+                        break;
+                    case "MenuAddToQueue":
+                        menu.Items.Remove(item);
+                        break;
+                }
+            }
             var remove = new MenuFlyoutItem { Text = Strings.T("Remove from Queue"), Icon = new FontIcon { Glyph = MediaMenus.RemoveGlyph } };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(remove, "MenuRemoveFromQueue");
             remove.Click += (_, _) => Remove(row);
@@ -184,14 +230,18 @@ public sealed partial class SidePane : UserControl
         return menu;
     }
 
-    /// <summary>Save Queue as Playlist (iOS): what plays now and everything after it becomes a Songless playlist, named
+    /// <summary>Save Queue as Playlist (iOS): the whole list as it shows (the songs played, the current one and what
+    /// follows; Autoplay's songs only when there is nothing else) becomes a Songless playlist, named
     /// after what's playing ("Chill Mix Queue") or the day ("Queue of 11 Dec").</summary>
     private void SaveQueue_Click(object sender, RoutedEventArgs e)
     {
         var player = App.Services.Player;
-        var tracks = new List<Track>();
-        if (player.Current is { } current) tracks.Add(current);
-        tracks.AddRange(player.UpNext.Select(entry => entry.Track));
+        var tracks = player.Queue.Where(entry => !entry.IsAutoplay).Select(entry => entry.Track).ToList();
+        if (tracks.Count == 0)
+        {
+            if (player.Current is { } current) tracks.Add(current);
+            tracks.AddRange(player.UpNext.Select(entry => entry.Track));
+        }
         if (tracks.Count == 0)
         {
             ShellPage.Current.ShowNotice(Strings.T("Nothing is playing."), InfoBarSeverity.Informational);
@@ -204,6 +254,8 @@ public sealed partial class SidePane : UserControl
         ShellPage.Current.ShowNotice(Strings.F("Saved as {0}", mix.Title), InfoBarSeverity.Success, Strings.T("Show"),
             () => ShellPage.Current.Navigate("mix", mix.Id.ToString()));
     }
+
+    private void ShowMore_Click(object sender, RoutedEventArgs e) => Player.ShowMoreUpNext();
 
     private void Clear_Click(object sender, RoutedEventArgs e)
     {

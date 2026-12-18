@@ -1,1 +1,11 @@
 "The song that plays, with Play and Pause." = "Utwór, który właśnie gra, z odtwarzaniem i pauzą.";
+
+/* Control Center buttons (SonglessControls.swift) */
+"Songless Command" = "Polecenie Songless";
+"Command" = "Polecenie";
+"Like" = "Lubię to";
+"Likes the song that plays." = "Polubia utwór, który właśnie gra.";
+"Sleep Timer" = "Wyłącznik czasowy";
+"Starts the sleep timer with the length chosen last." = "Włącza wyłącznik czasowy z ostatnio wybranym czasem.";
+"Your Mix" = "Twój miks";
+"Plays Your Mix." = "Odtwarza Twój miks.";

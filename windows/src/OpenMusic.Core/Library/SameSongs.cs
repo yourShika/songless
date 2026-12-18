@@ -117,6 +117,7 @@ public static class SameSongs
             foreach (var place in others)
                 if (!also.Contains(tracks[place].Provider.RawValue())) also.Add(tracks[place].Provider.RawValue());
             var extra = new Dictionary<string, string>(kept.Extra) { ["alsoOn"] = string.Join(',', also) };
+            CopyBook[kept.Id] = [.. others.Select(p => tracks[p])];
             var first = Math.Min(best, others.Min());
             gone.UnionWith(others);
             gone.Add(best);
@@ -125,6 +126,13 @@ public static class SameSongs
         }
         return [.. Enumerable.Range(0, tracks.Count).Where(p => put.ContainsKey(p) || !gone.Contains(p)).Select(p => put.TryGetValue(p, out var t) ? t : tracks[p])];
     }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<Track>> CopyBook = new(StringComparer.Ordinal);
+
+    /// <summary>The songs on other services a row of <see cref="OneRow"/> stands for (by the kept song's id), as last
+    /// shown: taking the row out of Liked Songs takes them out too, or it would be back on the next load, from another
+    /// service. Swift: <c>SameSongs.copies(of:)</c>.</summary>
+    public static IReadOnlyList<Track> Copies(Track track) => CopyBook.TryGetValue(track.Id, out var copies) ? copies : [];
 
     /// <summary>The services a row also stands for (<see cref="OneRow"/>, a search's merged results).</summary>
     public static IReadOnlyList<ProviderId> AlsoOn(Track track) =>

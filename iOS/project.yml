@@ -120,6 +120,8 @@ targets:
     sources:
       - path: Widget
       - path: OpenMusic/WidgetShared/WidgetShelf.swift
+      # The Control Center buttons' action, which the app runs.
+      - path: OpenMusic/Intents/ControlCenterIntent.swift
     info:
       path: Widget/Info.plist
       properties:

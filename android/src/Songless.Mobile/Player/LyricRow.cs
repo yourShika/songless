@@ -16,6 +16,9 @@ public static class LyricsStyles
         ("wave", "Wave", "The words of each new line rise one after another."),
     ];
 
+    /// <summary>Lyrics Size against Medium, the size they always had (LyricsLook in LyricsStyles.swift).</summary>
+    public static double Scale(string? size) => size switch { "small" => 0.82, "large" => 1.18, "huge" => 1.36, _ => 1 };
+
     /// <summary>The style to draw: without animations, fades and color only.</summary>
     public static string Shown(string id) => All.All(s => s.Id != id) || (Motion.Reduced && id is "bounce" or "wave") ? "classic" : id;
 }
@@ -31,6 +34,7 @@ internal sealed class LyricRow : Press
     private readonly Motion _light;
     private readonly Motion? _hop, _wave;
     private readonly ScaleTransform _size;
+    private readonly bool _centered;
     private readonly TranslateTransform _lift = new();
     private (double Opacity, double Size, double Glow) _from, _to;
     private double _far = 1, _glow;
@@ -44,14 +48,16 @@ internal sealed class LyricRow : Press
         (_style, _accent) = (style, accent);
         // A pause in the singing is a line of its own.
         var shown = string.IsNullOrWhiteSpace(text) ? "♪" : text;
-        var size = compact ? 20.5 : 30;
-        _words = style == "wave" ? Wave(shown, size) : Line(shown, size, FontWeight.Bold);
+        var look = AppModel.Current.Settings;
+        _centered = look.LyricsAlign == "center";
+        var size = (compact ? 20.5 : 30) * LyricsStyles.Scale(look.LyricsSize);
+        _words = style == "wave" ? Wave(shown, size, _centered) : Line(shown, size, FontWeight.Bold, _centered);
         _body = new Stack { Spacing = 4, Children = { _words } };
-        if (below is not null) _body.Children.Add(Line(below, size * 0.6, FontWeight.SemiBold).Do(b => b.Opacity = 0.85));
+        if (below is not null) _body.Children.Add(Line(below, size * 0.6, FontWeight.SemiBold, _centered).Do(b => b.Opacity = 0.85));
         _from = _to = LookOf(1);
         _size = new ScaleTransform(_to.Size, _to.Size);
         _body.RenderTransform = new TransformGroup { Children = { _size, _lift } };
-        _body.RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative);
+        _body.RenderTransformOrigin = new RelativePoint(_centered ? 0.5 : 0, 0.5, RelativeUnit.Relative);
         _body.Opacity = _to.Opacity;
         _body.Margin = new Thickness(0, compact ? 7 : 13);
         Child = _body;
@@ -72,9 +78,10 @@ internal sealed class LyricRow : Press
         if (style == "wave") _wave = new Motion(this, Rise);
     }
 
-    private static TextBlock Line(string text, double size, FontWeight weight) => new()
+    private static TextBlock Line(string text, double size, FontWeight weight, bool centered = false) => new()
     {
         Text = text, FontSize = size, LineHeight = size * 1.2, FontWeight = weight, LetterSpacing = Ui.Tracking(size), Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap,
+        TextAlignment = centered ? TextAlignment.Center : TextAlignment.Left,
     };
 
     private (double Opacity, double Size, double Glow) LookOf(int where) => where == 0 ? (1, 1, 1)
@@ -121,9 +128,9 @@ internal sealed class LyricRow : Press
 
     private double Risen => 0.9 + Math.Min(14, ((WrapPanel)_words).Children.Count) * 0.055;
 
-    private static WrapPanel Wave(string text, double size)
+    private static WrapPanel Wave(string text, double size, bool centered)
     {
-        var panel = new WrapPanel { ItemSpacing = size * 0.26, LineSpacing = 2 };
+        var panel = new WrapPanel { ItemSpacing = size * 0.26, LineSpacing = 2, ItemsAlignment = centered ? WrapPanelItemsAlignment.Center : WrapPanelItemsAlignment.Start };
         foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             panel.Children.Add(Line(word, size, FontWeight.Bold).Do(w => (w.Opacity, w.RenderTransform) = (0.7, new TranslateTransform(0, 7))));
         return panel;

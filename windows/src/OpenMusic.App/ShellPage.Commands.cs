@@ -13,7 +13,12 @@ public sealed partial class ShellPage
 {
     private static void Say(string text) => Current.ShowNotice(text, InfoBarSeverity.Informational);
 
-    private static void Warn(string text) => Current.ShowNotice(text, InfoBarSeverity.Warning);
+    /// <summary>A command that couldn't be done; from the tray with the window hidden, the tray icon says it.</summary>
+    private static void Warn(string text)
+    {
+        App.MainWindow?.TellFromTray(text);
+        Current.ShowNotice(text, InfoBarSeverity.Warning);
+    }
 
     private void RunMore(SonglessCommand command)
     {
@@ -117,7 +122,7 @@ public sealed partial class ShellPage
         catch (Exception e)
         {
             Log.Info($"link: couldn't load the songs: {Log.Redact(e.Message)}");
-            if (player.IsLatestStart(start)) Warn(e.Message);
+            if (player.IsLatestStart(start)) Warn(Strings.Error(e));
         }
         finally
         {
@@ -264,7 +269,7 @@ public sealed partial class ShellPage
         catch (Exception e)
         {
             Log.Info($"link: search failed: {Log.Redact(e.Message)}");
-            if (player.IsLatestStart(start)) Warn(e.Message);
+            if (player.IsLatestStart(start)) Warn(Strings.Error(e));
             return;
         }
         var best = exact >= 0 ? exact : request.Best([.. items.Select(i => i.Candidate)]);

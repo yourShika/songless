@@ -112,7 +112,7 @@ public final class PlayerController {
         get { volumeLevel }
         set {
             volumeLevel = max(0, min(1, newValue))
-            activeEngine?.volume = volumeLevel
+            activeEngine?.volume = engineVolume
         }
     }
 
@@ -251,6 +251,12 @@ public final class PlayerController {
     @ObservationIgnored private var exhaustedRadioSeed: String?
 
     @ObservationIgnored private var sleepAction: ScheduledAction?
+    /// Long sets' spots, oldest first, and the long one playing now (`LongSets.swift`).
+    @ObservationIgnored var longSpotOrder: [(key: String, at: TimeInterval)] = []
+    @ObservationIgnored var longNow: (key: String, at: TimeInterval, length: TimeInterval)?
+    /// The sleep timer's last minute: the music fades out instead of stopping at once.
+    @ObservationIgnored private var sleepFadeStep: ScheduledAction?
+    @ObservationIgnored private var sleepFade: Float = 1
 
     @ObservationIgnored private var listenedSeconds: TimeInterval = 0
     @ObservationIgnored private var lastTickTime: TimeInterval = 0
@@ -950,13 +956,68 @@ public final class PlayerController {
         let seconds = max(0, minutes * 60)
         sleepTimer = .at(scheduler.now.addingTimeInterval(seconds))
         sleepAction = scheduler.schedule(after: seconds) { [weak self] in self?.sleepTimerFired() }
+        stopSleepFade()
+        sleepFadeStep = scheduler.schedule(after: max(0, seconds - Self.sleepFadeSeconds)) { [weak self] in self?.sleepFadeTick() }
         updatePrepareNext()
     }
 
-    /// Pause when the current track ends. The next entry is loaded paused, so Play continues from there.
-    public func setSleepTimerEndOfTrack() {
+    /// Pause when the last song of the playlist or album ends (the last one Autoplay didn't add). Like
+    /// `setSleepTimerEndOfTrack()` from that song on; until then everything plays as usual.
+    public func setSleepTimerEndOfList() {
+        guard currentEntry != nil else { return }
         sleepAction?.cancel()
         sleepAction = nil
+        stopSleepFade()
+        sleepTimer = .endOfList
+        updatePrepareNext()
+    }
+
+    /// The sleep timer stops the music when this song ends: End of Song, or End of List on its last song.
+    private var stopsAfterThisSong: Bool {
+        switch sleepTimer {
+        case .endOfTrack: return true
+        case .endOfList:
+            guard let at = currentIndex else { return false }
+            return !queue.dropFirst(at + 1).contains { !$0.isAutoplay }
+        default: return false
+        }
+    }
+
+    private static let sleepFadeSeconds: TimeInterval = 60
+    private var engineVolume: Float { volumeLevel * sleepFade }
+
+    /// One step of the last minute, about each second: the volume follows the time left, quieter faster towards the end.
+    /// Only for a sound this device makes itself; Spotify's app or a Connect speaker keeps its own volume.
+    private func sleepFadeTick() {
+        sleepFadeStep = nil
+        guard let left = sleepTimerRemaining else { return }
+        let share = Float(max(0, min(1, left / Self.sleepFadeSeconds)))
+        setSleepFade(activeEngine is ConfigurableAudioEngine && isPlaying ? share * share : 1)
+        if left > 0.25 {
+            sleepFadeStep = scheduler.schedule(after: min(1, left)) { [weak self] in self?.sleepFadeTick() }
+        }
+    }
+
+    private func setSleepFade(_ fade: Float) {
+        guard abs(sleepFade - fade) >= 0.001 else { return }
+        sleepFade = fade
+        activeEngine?.volume = engineVolume
+    }
+
+    /// Back to the full volume, set while paused after the timer stopped the music, so Play is as loud as before.
+    private func stopSleepFade() {
+        sleepFadeStep?.cancel()
+        sleepFadeStep = nil
+        setSleepFade(1)
+    }
+
+    /// Pause when the current track ends. The next entry is loaded paused, so Play continues from there (with Repeat One, the
+    /// same song from its start). Without a song there is no end to wait for: nothing changes (Siri, a link).
+    public func setSleepTimerEndOfTrack() {
+        guard currentEntry != nil else { return }
+        sleepAction?.cancel()
+        sleepAction = nil
+        stopSleepFade()
         sleepTimer = .endOfTrack
         updatePrepareNext()
     }
@@ -964,6 +1025,7 @@ public final class PlayerController {
     public func cancelSleepTimer() {
         sleepAction?.cancel()
         sleepAction = nil
+        stopSleepFade()
         sleepTimer = .off
         updatePrepareNext()
     }
@@ -972,6 +1034,7 @@ public final class PlayerController {
         sleepAction = nil
         sleepTimer = .off
         pause()
+        stopSleepFade()
         updatePrepareNext()
     }
 
@@ -989,7 +1052,8 @@ public final class PlayerController {
             originalOrder: order,
             recentlyPlayed: recentlyPlayed,
             savedAt: scheduler.now,
-            isPrivate: queueIsPrivate ? true : nil
+            isPrivate: queueIsPrivate ? true : nil,
+            longSpots: longSpotOrder.isEmpty ? nil : longSpots
         )
     }
 
@@ -1001,6 +1065,7 @@ public final class PlayerController {
         activeEngine = nil
         resetQueueState()
         queueIsPrivate = snapshot.isPrivate == true
+        restoreLongSpots(snapshot.longSpots)
         queue = snapshot.queue
         recentlyPlayed = Array(snapshot.recentlyPlayed.prefix(Self.maxRecentlyPlayed))
         shuffleEnabled = snapshot.shuffle
@@ -1023,6 +1088,7 @@ public final class PlayerController {
             needsLoad = false
         }
         lastTickTime = currentTime
+        followLongSet(currentTime)
         notify(.queue)
         notify(.track)
         notify(.state)
@@ -1043,6 +1109,8 @@ public final class PlayerController {
 
     private func startEntry(at index: Int, startAt: TimeInterval = 0, autoplay: Bool = true, reason: LoadReason = .turn) {
         guard queue.indices.contains(index) else { return }
+        // The same song again where it stood isn't a new start (`LongSets.swift`).
+        let startAt = reason == .again ? startAt : longSetStart(queue[index].track, startAt)
         endConnectionWait()
         clearRadioAdvance()
         switch reason {
@@ -1097,7 +1165,7 @@ public final class PlayerController {
             previousEngine.prepareNext(nil)
             previousEngine.stop()
         }
-        engine.volume = volume
+        engine.volume = engineVolume
         applyAudioSettings(to: engine)
         state = .loading
         pendingLoad = (startAt, autoplay)
@@ -1370,6 +1438,7 @@ public final class PlayerController {
             if retime { notify(.timing) }
             recordPlayIfNeeded()
             noteHeardMost()
+            followLongSet(current)
             if reachedOwnEnd(current) { trackFinished() }
         case .finished:
             trackFinished()
@@ -1422,12 +1491,16 @@ public final class PlayerController {
     }
 
     private func trackFinished() {
+        longSetFinished()
         syncAtEnd = true
         defer { syncAtEnd = false }
         songPlays()
-        if sleepTimer == .endOfTrack {
+        if stopsAfterThisSong {
             sleepTimer = .off
-            if let next = nextIndex(wrapping: repeatMode == .all) {
+            if repeatMode == .one, let again = currentIndex {
+                // Repeat One: Play goes on with this song, not the next one.
+                startEntry(at: again, autoplay: false)
+            } else if let next = nextIndex(wrapping: repeatMode == .all) {
                 startEntry(at: next, autoplay: false)
             } else {
                 endQueue(sleeps: true)
@@ -1532,7 +1605,7 @@ public final class PlayerController {
     private func updatePrepareNext() {
         guard let engine = activeEngine, !needsLoad else { return }
         var next: Track?
-        if repeatMode != .one, sleepTimer != .endOfTrack, let n = nextIndex(wrapping: repeatMode == .all), n != currentIndex {
+        if repeatMode != .one, !stopsAfterThisSong, let n = nextIndex(wrapping: repeatMode == .all), n != currentIndex {
             next = queue[n].track
         }
         if let n = next, providers[n.provider]?.playbackEngine !== engine {
@@ -2139,7 +2212,7 @@ extension PlayerController {
     /// The others' player came to the end of the song first and goes on at `position`, while the sleep timer stops here at
     /// the end of this very song: it wins, and has done its work then.
     private func sleepsBefore(_ position: TimeInterval) -> Bool {
-        guard sleepTimer == .endOfTrack, !syncHeld, [.playing, .buffering, .loading].contains(state), position < Self.sleepReach,
+        guard stopsAfterThisSong, !syncHeld, [.playing, .buffering, .loading].contains(state), position < Self.sleepReach,
               let length = duration ?? currentEntry?.track.duration, length > 2 * Self.sleepReach,
               syncPosition ?? currentTime >= length - Self.sleepReach else { return false }
         sleepTimer = .off

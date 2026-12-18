@@ -29,6 +29,7 @@ struct EqualizerPage: View {
     @Environment(AppModel.self) private var model
     @State private var eq = Equalizer.shared
     @AppStorage(SettingSharing.sameEqualizerKey) private var sameEverywhere = false
+    @AppStorage(OutputEqualizers.key) private var perOutput = false
 
     private var sharesLibrary: Bool { model.hub?.isPaired == true && model.hub?.sharesLibrary == true }
 
@@ -51,6 +52,13 @@ struct EqualizerPage: View {
                     }
                     Text("What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.")
                 }
+            }
+            Section {
+                Toggle("Remember per Output Device", isOn: $perOutput)
+                    // From now on: the output playing now keeps what it sounds like.
+                    .onChange(of: perOutput) { OutputEqualizers.shared.changed() }
+            } footer: {
+                Text("Headphones, speakers and the car each keep their own equalizer settings.")
             }
             Section("Preset") {
                 ScrollView(.horizontal) {

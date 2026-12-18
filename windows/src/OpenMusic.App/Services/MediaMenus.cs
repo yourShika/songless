@@ -85,7 +85,8 @@ public static partial class MediaMenus
             menu.Items.Add(VersionsItem(track, inMix));
             menu.Items.Add(new MenuFlyoutSeparator());
             AddPlaylistItems(menu, [track], service, here: ListKey(inMix, inPlaylist));
-            if (signedIn && caps.HasFlag(ProviderCapabilities.Like)) menu.Items.Add(LikeItem(track, account));
+            // A stand-in's heart is the song's it stands in for.
+            if (LikeTarget(track) is var heart && CanLikeOn(heart.Provider)) menu.Items.Add(LikeItem(heart, WriteAccount(P(heart.Provider))));
             if (inMix is { } mixId)
                 menu.Items.Add(RemoveFromPlaylistItem(() => RemoveFromMix([track], mixId, removed)));
             else if (signedIn && inPlaylist is { IsEditable: true } playlist && caps.HasFlag(ProviderCapabilities.PlaylistEditing))
@@ -253,9 +254,22 @@ public static partial class MediaMenus
     /// <summary>Whether the current service can like songs for the account signed in now.</summary>
     public static bool CanLikeOn(ProviderId id) => P(id) is { IsSignedIn: true } p && p.Capabilities.HasFlag(ProviderCapabilities.Like);
 
+    /// <summary>The song a heart is for: a stand-in playing in another service's place (<c>substituteFor</c>) is liked as
+    /// the song it stands in for, on that song's service (iOS <c>Track.chosen</c>, Android <c>Original</c>).</summary>
+    public static Track LikeTarget(Track track)
+    {
+        var key = SongKey.Of(track);
+        if (key == track.Id || key.IndexOf(':') is not (> 0 and var colon) || ProviderIdExtensions.Parse(key[..colon]) is not { } id) return track;
+        return track with { Provider = id, ProviderID = key[(colon + 1)..] };
+    }
+
     /// <summary>Likes or unlikes <paramref name="track"/> for the account signed in when this was asked (the player bar's
     /// heart); returns whether the change was made.</summary>
-    public static Task<bool> SetLikedAsync(Track track, bool liked) => SetLikedAsync(track, liked, WriteAccount(P(track.Provider)));
+    public static Task<bool> SetLikedAsync(Track track, bool liked)
+    {
+        track = LikeTarget(track);
+        return SetLikedAsync(track, liked, WriteAccount(P(track.Provider)));
+    }
 
     private static async Task<bool> SetLikedAsync(Track track, bool liked, PlaylistWriteAccount account)
     {
@@ -263,6 +277,8 @@ public static partial class MediaMenus
         {
             // Bound to the account the action was offered for: a sign-in that changed since sends nothing.
             await P(track.Provider).SetLikedAsync(track, liked, account);
+            // One row of Liked Songs for a song liked on several services: it goes from all of them.
+            if (!liked) await UnlikeCopiesAsync(track);
             // Download Liked Songs: a new like is saved too.
             if (liked) DownloadCenter.Shared.Liked(track);
             LikedSongs.Note(track, liked);
@@ -279,6 +295,25 @@ public static partial class MediaMenus
             Shell.ShowNotice(Strings.F("Couldn't change Liked Songs. {0}", e.Message), InfoBarSeverity.Error);
         }
         return false;
+    }
+
+    /// <summary>The same song on the other services a row of Liked Songs stood for (<see cref="SameSongs.OneRow"/>): taken
+    /// out there too, where signed in. One that fails stays (logged), the row's own change counts.</summary>
+    private static async Task UnlikeCopiesAsync(Track track)
+    {
+        foreach (var copy in OpenMusic.Core.Library.SameSongs.Copies(track))
+        {
+            if (!CanLikeOn(copy.Provider)) continue;
+            try
+            {
+                await P(copy.Provider).SetLikedAsync(copy, false, WriteAccount(P(copy.Provider)));
+                LikedSongs.Note(copy, false);
+            }
+            catch (Exception e)
+            {
+                Log.Error("unlike the same song on " + copy.Provider.RawValue(), e);
+            }
+        }
     }
 
     /// <summary>Like or remove from Liked Songs; the text follows the song's state once the service says it.</summary>

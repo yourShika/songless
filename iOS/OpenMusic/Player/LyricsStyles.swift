@@ -91,15 +91,33 @@ struct FlowLayout: Layout {
     }
 }
 
+/// Settings › Now Playing › Lyrics Size and Lyrics Alignment: the same choices as on Windows and Android.
+enum LyricsLook {
+    static let sizeKey = "lyrics.size"
+    static let alignKey = "lyrics.align"
+    static let sizes = ["small", "medium", "large", "huge"]
+
+    /// The size against Medium, the size the lyrics always had.
+    static func scale(_ choice: String) -> CGFloat {
+        switch choice {
+        case "small": 0.82
+        case "large": 1.18
+        case "huge": 1.36
+        default: 1
+        }
+    }
+}
+
 /// Wave: the line's words, which rise one after another when it becomes the sung line.
 struct WaveWords: View {
     let text: String
     let risen: Bool
     let spacing: CGFloat
+    var centered = false
 
     var body: some View {
         let words = text.split(separator: " ").map(String.init)
-        FlowLayout(spacing: spacing, lineSpacing: 2) {
+        FlowLayout(centered: centered, spacing: spacing, lineSpacing: 2) {
             ForEach(words.indices, id: \.self) { i in
                 Text(words[i])
                     .opacity(risen ? 1 : 0.7)

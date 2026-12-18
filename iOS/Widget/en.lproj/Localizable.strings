@@ -1,1 +1,11 @@
 "The song that plays, with Play and Pause." = "The song that plays, with Play and Pause.";
+
+/* Control Center buttons (SonglessControls.swift) */
+"Songless Command" = "Songless Command";
+"Command" = "Command";
+"Like" = "Like";
+"Likes the song that plays." = "Likes the song that plays.";
+"Sleep Timer" = "Sleep Timer";
+"Starts the sleep timer with the length chosen last." = "Starts the sleep timer with the length chosen last.";
+"Your Mix" = "Your Mix";
+"Plays Your Mix." = "Plays Your Mix.";

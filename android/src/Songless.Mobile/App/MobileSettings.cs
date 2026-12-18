@@ -20,6 +20,9 @@ public sealed partial class MobileSettings
     public bool CleanTitles { get; set; } = true;
     public bool SongColoredProgress { get; set; } = true;
     public string LyricsStyle { get; set; } = "classic";
+    /// <summary>"small", "medium", "large" or "huge", and "left" or "center": the full lyrics as on Windows and the iPhone.</summary>
+    public string LyricsSize { get; set; } = "medium";
+    public string LyricsAlign { get; set; } = "left";
     public bool KeepLyrics { get; set; } = true;
     public bool KeepScreenOnWithLyrics { get; set; } = true;
     public bool YouTubeStandIn { get; set; } = true;
@@ -37,6 +40,8 @@ public sealed partial class MobileSettings
     public Dictionary<string, int> LyricsOffsets { get; set; } = [];
     public bool WelcomeDone { get; set; }
     public bool CheckForUpdates { get; set; } = true;
+    /// <summary>Test versions published before a release are offered too (Windows: Include Prereleases).</summary>
+    public bool UpdatePrereleases { get; set; }
     public DateTimeOffset? LastUpdateCheck { get; set; }
     /// <summary>The version put off with Later, and until when it isn't offered by itself.</summary>
     public string? UpdateLater { get; set; }

@@ -6,6 +6,8 @@ namespace Songless.Mobile.App;
 public sealed partial class MobileSettings
 {
     public bool DownloadLiked { get; set; }
+    /// <summary>Saved Only: offline on purpose, only downloads play.</summary>
+    public bool SavedOnly { get; set; }
     /// <summary>When the liked songs were last gone through for that.</summary>
     public DateTimeOffset? LikedSynced { get; set; }
     /// <summary>What downloads by itself may use mobile data.</summary>

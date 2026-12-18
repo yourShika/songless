@@ -65,11 +65,11 @@ public sealed class StatsPage : Page
             var on = period == _period;
             chips.Children.Add(new Press
             {
-                Shrink = 1, Height = 34, OnTap = () => { (_period, _stats) = (period, null); Reload(); },
-                Child = Ui.Rounded(Ui.Text(L.T(name), Style.Subheadline, weight: on ? FontWeight.SemiBold : FontWeight.Medium).Center(), on ? Look.FillStrong : null, 17),
+                Shrink = 1, Height = 44, OnTap = () => { (_period, _stats) = (period, null); Reload(); },
+                Child = Ui.Rounded(Ui.Text(L.T(name), Style.Subheadline, weight: on ? FontWeight.SemiBold : FontWeight.Medium).Center(), on ? Look.FillStrong : null, 22),
             }.Grow());
         }
-        Body.Children.Add(Ui.Rounded(chips, Look.Fill, 19, new Thickness(2)).PadX(Ui.Gutter));
+        Body.Children.Add(Ui.Rounded(chips, Look.Fill, 24, new Thickness(2)).PadX(Ui.Gutter));
         if (stats.IsEmpty)
         {
             Body.Children.Add(Parts.Unavailable(L.T("Nothing Played Yet"), "chart.bar.xaxis", L.T("Songs you play from now on are counted here, from every service.")).Pad(36, 60, 36, 60));

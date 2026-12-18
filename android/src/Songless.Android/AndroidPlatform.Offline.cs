@@ -55,9 +55,22 @@ public sealed partial class AndroidPlatform
         }
     }
 
+    private bool _askedNotices;
+
     public override void KeepDownloading(string? line)
     {
-        if (line is null) DownloadService.End(_context);
-        else DownloadService.Begin(_context, line);
+        if (line is null)
+        {
+            DownloadService.End(_context);
+            return;
+        }
+        // Android 13 on: without the right to notify, the downloads' notice (how far they are) isn't seen. Asked once a run,
+        // when the app is in front; Android itself stops asking after a second no.
+        if (!_askedNotices && MainActivity.Current is not null)
+        {
+            _askedNotices = true;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = AllowNoticesAsync());
+        }
+        DownloadService.Begin(_context, line);
     }
 }

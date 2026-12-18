@@ -103,6 +103,9 @@ public sealed partial class SettingsPage
     private void BuildDownloadsSettingsPage()
     {
         var center = DownloadCenter.Shared;
+        Body.Children.Add(Card("\uE8F1", T("Saved Only"),
+            T("Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short."),
+            Toggle(center.SavedOnly, on => center.SavedOnly = on, "SavedOnlySwitch")));
         Body.Children.Add(Card("\uEB51", T("Download Liked Songs"),
             T("Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved."),
             Toggle(center.DownloadLiked, on => center.DownloadLiked = on, "DownloadLikedSwitch")));
@@ -273,7 +276,7 @@ public sealed partial class SettingsPage
             }
             catch (Exception e)
             {
-                message.Text = e.Message;
+                message.Text = Strings.Error(e);
             }
             use.IsEnabled = box.Text.Trim().Length > 0;
         };

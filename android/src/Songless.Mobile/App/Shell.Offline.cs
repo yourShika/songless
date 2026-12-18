@@ -14,7 +14,8 @@ public sealed partial class Shell
     {
         var offline = _model.IsOffline;
         await Task.Delay(1500);
-        if (_model.IsOffline != offline) return;
+        // Saved Only switched by hand: the pill says it, a note would only repeat it.
+        if (_model.IsOffline != offline || _model.Downloads.SavedOnly) return;
         if (offline) _model.Show(L.T("You're offline. Downloaded songs still play."), "wifi.slash");
         else _model.Show(L.T("Back online"), "wifi");
     }

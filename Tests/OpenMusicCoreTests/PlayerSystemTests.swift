@@ -38,7 +38,8 @@ struct SleepTimerTests {
         await player.settle()
         player.setSleepTimer(minutes: 5)
         player.setSleepTimer(minutes: 20)
-        #expect(scheduler.pendingCount == 1)
+        // The deadline and the start of the last minute's fade.
+        #expect(scheduler.pendingCount == 2)
         scheduler.advance(by: 6 * 60)
         #expect(player.state == .playing)
         scheduler.advance(by: 15 * 60)
@@ -87,6 +88,51 @@ struct SleepTimerTests {
         provider.engine.finish()
         #expect(player.state == .ended)
     }
+
+    /// A sound this device makes fades out over the last minute and is back at full volume once paused.
+    @Test func fadesOutInTheLastMinute() async {
+        let engine = FakeMixingEngine()
+        let player = PlayerController(scheduler: scheduler)
+        player.autoplay = false
+        player.register(FakeProvider(engine: engine))
+        player.volume = 0.8
+        player.play(makeTracks(3))
+        await player.settle()
+        player.setSleepTimer(minutes: 2)
+        scheduler.advance(by: 60)
+        #expect(abs(engine.volume - 0.8) < 0.001)
+        scheduler.advance(by: 30)
+        #expect((0.15...0.25).contains(engine.volume))
+        scheduler.advance(by: 30)
+        #expect(player.state == .paused)
+        #expect(abs(engine.volume - 0.8) < 0.001)
+    }
+
+    @Test func endOfListPlaysOnUntilTheLastSongOfTheList() async {
+        let (player, provider) = make()
+        let tracks = makeTracks(3)
+        player.play(tracks)
+        await player.settle()
+        player.setSleepTimerEndOfList()
+        #expect(player.sleepTimer == .endOfList)
+        provider.engine.finish()
+        await player.settle()
+        #expect(player.current?.id == tracks[1].id)
+        #expect(player.state == .playing)
+        provider.engine.finish()
+        await player.settle()
+        #expect(player.current?.id == tracks[2].id)
+        provider.engine.finish()
+        #expect(player.state == .ended)
+        #expect(player.sleepTimer == .off)
+    }
+}
+
+/// A `FakeEngine` that plays on this device (the sleep timer fades only such a sound).
+final class FakeMixingEngine: FakeEngine, ConfigurableAudioEngine {
+    var normalizationEnabled = false
+    var crossfadeDuration: TimeInterval = 0
+    var outputDeviceUID: String?
 }
 
 @MainActor

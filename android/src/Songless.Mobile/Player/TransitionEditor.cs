@@ -53,7 +53,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
             var page = i;
             var dot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4) };
             _dots.Add(dot);
-            dots.Children.Add(new Press { Shrink = 1, Width = 17, Height = 24, Child = dot.Center(), OnTap = () => Turn(page) });
+            dots.Children.Add(new Press { Shrink = 1, Width = 28, Height = 44, Child = dot.Center(), OnTap = () => Turn(page) });
         }
 
         _scroll = new ScrollViewer

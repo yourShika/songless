@@ -72,18 +72,7 @@ struct PlaybackSettingsPage: View {
             PlayedSongsSection()
             Section {
                 Menu {
-                    ForEach(PlaybackSettings.sleepTimerPresets, id: \.self) { minutes in
-                        Button("\(minutes) Minutes") {
-                            settings.sleepTimerMinutes = minutes
-                            player.setSleepTimer(minutes: Double(minutes))
-                        }
-                    }
-                    Button("End of Song") { player.setSleepTimerEndOfTrack() }
-                        .disabled(player.current == nil)
-                    if player.sleepTimer != .off {
-                        Divider()
-                        Button("Turn Off", role: .destructive) { player.cancelSleepTimer() }
-                    }
+                    SleepTimerChoices()
                 } label: {
                     LabeledContent { sleepLabel } label: { Text("Sleep Timer") }.foregroundStyle(.primary)
                 }
@@ -98,7 +87,54 @@ struct PlaybackSettingsPage: View {
         switch model.player.sleepTimer {
         case .off: Text("Off")
         case .endOfTrack: Text("End of Song")
+        case .endOfList: Text("End of Playlist or Album")
         case .at(let date): Text("Until \(date, style: .time)")
+        }
+    }
+}
+
+/// The sleep timer's lengths, End of Song and End of Playlist or Album: in Settings › Playback and in Now Playing's menu.
+struct SleepTimerChoices: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let player = model.player
+        ForEach(PlaybackSettings.sleepTimerPresets, id: \.self) { minutes in
+            Button("\(minutes) Minutes") {
+                model.playback.settings.sleepTimerMinutes = minutes
+                player.setSleepTimer(minutes: Double(minutes))
+            }
+        }
+        Button("End of Song") { player.setSleepTimerEndOfTrack() }
+            .disabled(player.current == nil)
+        Button("End of Playlist or Album") { player.setSleepTimerEndOfList() }
+            .disabled(player.current == nil)
+        if player.sleepTimer != .off {
+            Divider()
+            Button("Turn Off", role: .destructive) { player.cancelSleepTimer() }
+        }
+    }
+}
+
+/// Now Playing's menu: Sleep Timer, and while it runs what is left ("Stops in 12 min") or when it stops.
+struct SleepTimerMenu: View {
+    @Environment(AppModel.self) private var model
+
+    private var title: String {
+        switch model.player.sleepTimer {
+        case .off: String(localized: "Sleep Timer", bundle: .app)
+        case .endOfTrack: String(localized: "Sleep Timer", bundle: .app) + ": " + String(localized: "End of Song", bundle: .app)
+        case .endOfList: String(localized: "Sleep Timer", bundle: .app) + ": " + String(localized: "End of Playlist or Album", bundle: .app)
+        case .at:
+            String(localized: "Stops in \(Int(max(1, ((model.player.sleepTimerRemaining ?? 0) / 60).rounded(.up)))) min", bundle: .app)
+        }
+    }
+
+    var body: some View {
+        Menu {
+            SleepTimerChoices()
+        } label: {
+            Label(title, systemImage: model.player.sleepTimer == .off ? "moon.zzz" : "moon.zzz.fill")
         }
     }
 }
@@ -293,6 +329,7 @@ struct NowPlayingSettingsPage: View {
             } footer: {
                 Text("How the full lyrics move from line to line.")
             }
+            LyricsLookSection()
             LyricsSettingsSections()
             Section {
                 Toggle("Lyrics on the Lock Screen", isOn: $model.lockScreenLyrics)
@@ -315,6 +352,7 @@ struct NowPlayingSettingsPage: View {
                         Text(minutes == 0 ? "Off" : minutes == ScreenKeeper.always ? "Always" : minutes == 60 ? "1 Hour" : "\(minutes) Minutes").tag(minutes)
                     }
                 }
+                Toggle("Also While Lyrics Are Shown", isOn: $model.keepScreenOnWithLyrics)
             } footer: {
                 Text(model.keepScreenOnMinutes == ScreenKeeper.always
                      ? "While music plays with Songless open, the screen stays on and never dims."
@@ -322,6 +360,27 @@ struct NowPlayingSettingsPage: View {
             }
         }
         .navigationTitle("Now Playing")
+    }
+}
+
+/// Lyrics Size and Lyrics Alignment of the full lyrics, as on Windows (`LyricsLook`).
+private struct LyricsLookSection: View {
+    @AppStorage(LyricsLook.sizeKey) private var size = "medium"
+    @AppStorage(LyricsLook.alignKey) private var align = "left"
+
+    var body: some View {
+        Section {
+            Picker("Lyrics Size", selection: $size) {
+                Text("Small").tag("small")
+                Text("Medium").tag("medium")
+                Text("Large").tag("large")
+                Text("Extra Large").tag("huge")
+            }
+            Picker("Lyrics Alignment", selection: $align) {
+                Text("Left").tag("left")
+                Text("Centered").tag("center")
+            }
+        }
     }
 }
 

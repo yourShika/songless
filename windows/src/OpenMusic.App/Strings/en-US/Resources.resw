@@ -52,6 +52,10 @@
     <value>Spotify is turning away requests from {0} right now. Try again in a few minutes, or sign in with your own Client ID (Settings › Spotify › Advanced).</value>
     <comment>Spotify is turning away requests from {0} right now. Try again in a few minutes, or sign in with your own Client ID (Settings › Spotify › Advanced).</comment>
   </data>
+  <data name="T_01E7C782" xml:space="preserve">
+    <value>Spotify sent no sign-in code.</value>
+    <comment>Spotify sent no sign-in code.</comment>
+  </data>
   <data name="T_0209C5B1" xml:space="preserve">
     <value>Your liked songs on {0} are still being read. More may show up in a moment.</value>
     <comment>Your liked songs on {0} are still being read. More may show up in a moment.</comment>
@@ -95,6 +99,10 @@
   <data name="T_0349B4B7" xml:space="preserve">
     <value>Removed from {0}</value>
     <comment>Removed from {0}</comment>
+  </data>
+  <data name="T_034EA766" xml:space="preserve">
+    <value>The answer from Spotify didn't belong to this sign-in. Try again.</value>
+    <comment>The answer from Spotify didn't belong to this sign-in. Try again.</comment>
   </data>
   <data name="T_036DFACA" xml:space="preserve">
     <value>New Smart Playlist</value>
@@ -240,6 +248,10 @@
     <value>Leave It and Make a New Playlist</value>
     <comment>Leave It and Make a New Playlist</comment>
   </data>
+  <data name="T_08423718" xml:space="preserve">
+    <value>Headphones, speakers and other outputs each keep their own volume and equalizer.</value>
+    <comment>Headphones, speakers and other outputs each keep their own volume and equalizer.</comment>
+  </data>
   <data name="T_085AB5A4" xml:space="preserve">
     <value>{0} couldn't be asked.</value>
     <comment>{0} couldn't be asked.</comment>
@@ -295,6 +307,10 @@
   <data name="T_09A452B4" xml:space="preserve">
     <value>{0} songs in the file can't be used and are left out.</value>
     <comment>{0} songs in the file can't be used and are left out.</comment>
+  </data>
+  <data name="T_09BE5F96" xml:space="preserve">
+    <value>Medium</value>
+    <comment>Medium</comment>
   </data>
   <data name="T_0A451DCD" xml:space="preserve">
     <value>Play in Sync</value>
@@ -455,6 +471,10 @@
   <data name="T_0E34D757" xml:space="preserve">
     <value>Timing</value>
     <comment>Timing</comment>
+  </data>
+  <data name="T_0E7E907D" xml:space="preserve">
+    <value>Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short.</value>
+    <comment>Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short.</comment>
   </data>
   <data name="T_0E8160BF" xml:space="preserve">
     <value>Podcasts and Videos</value>
@@ -1176,6 +1196,10 @@
     <value>Edit Details</value>
     <comment>Edit Details</comment>
   </data>
+  <data name="T_24F68BF9" xml:space="preserve">
+    <value>Saved Only is on, and this song isn't downloaded.</value>
+    <comment>Saved Only is on, and this song isn't downloaded.</comment>
+  </data>
   <data name="T_252D4698" xml:space="preserve">
     <value>never played</value>
     <comment>never played</comment>
@@ -1360,9 +1384,17 @@
     <value>Your top artist</value>
     <comment>Your top artist</comment>
   </data>
+  <data name="T_2B2BE9EA" xml:space="preserve">
+    <value>Also While Lyrics Are Shown</value>
+    <comment>Also While Lyrics Are Shown</comment>
+  </data>
   <data name="T_2B56902E" xml:space="preserve">
     <value>Protected on SoundCloud</value>
     <comment>Protected on SoundCloud</comment>
+  </data>
+  <data name="T_2B5BD6E6" xml:space="preserve">
+    <value>Extra Large</value>
+    <comment>Extra Large</comment>
   </data>
   <data name="T_2B5D728A" xml:space="preserve">
     <value>No active Spotify device.</value>
@@ -1412,6 +1444,10 @@
     <value>Your Albums</value>
     <comment>Your Albums</comment>
   </data>
+  <data name="T_2CEF0B15" xml:space="preserve">
+    <value>Centered</value>
+    <comment>Centered</comment>
+  </data>
   <data name="T_2D0F4ACA" xml:space="preserve">
     <value>More from {0}</value>
     <comment>More from {0}</comment>
@@ -1459,6 +1495,10 @@
   <data name="T_2E240D9D" xml:space="preserve">
     <value>Run Songless Hub on a computer at home to see your devices and what they play, control them from here and move playback between them.</value>
     <comment>Run Songless Hub on a computer at home to see your devices and what they play, control them from here and move playback between them.</comment>
+  </data>
+  <data name="T_2E4A2B2E" xml:space="preserve">
+    <value>Discard your changes to this transition?</value>
+    <comment>Discard your changes to this transition?</comment>
   </data>
   <data name="T_2E4C54FD" xml:space="preserve">
     <value>Couldn't check the YouTube Music sign-in from your other device with YouTube. {0} tries again shortly.</value>
@@ -1551,6 +1591,10 @@
   <data name="T_30FB1D25" xml:space="preserve">
     <value>Copies the link</value>
     <comment>Copies the link</comment>
+  </data>
+  <data name="T_31018B9F" xml:space="preserve">
+    <value>Appearance</value>
+    <comment>Appearance</comment>
   </data>
   <data name="T_31319A6A" xml:space="preserve">
     <value>Flow picks how many beats each transition takes, to fit the two songs.</value>
@@ -2204,6 +2248,10 @@
     <value>YouTube Music no longer accepts the sign-in from your other device. Sign in again there or here.</value>
     <comment>YouTube Music no longer accepts the sign-in from your other device. Sign in again there or here.</comment>
   </data>
+  <data name="T_4880662C" xml:space="preserve">
+    <value>Small</value>
+    <comment>Small</comment>
+  </data>
   <data name="T_48E61195" xml:space="preserve">
     <value>The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white.</value>
     <comment>The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white.</comment>
@@ -2303,6 +2351,10 @@
   <data name="T_4BD53138" xml:space="preserve">
     <value>Delete Playlist</value>
     <comment>Delete Playlist</comment>
+  </data>
+  <data name="T_4C3E5741" xml:space="preserve">
+    <value>The Spotify sign-in timed out. Try again.</value>
+    <comment>The Spotify sign-in timed out. Try again.</comment>
   </data>
   <data name="T_4CF27EDD" xml:space="preserve">
     <value>“{0}” stays downloaded</value>
@@ -2411,6 +2463,10 @@
   <data name="T_4FF2310A" xml:space="preserve">
     <value>Show Playlist</value>
     <comment>Show Playlist</comment>
+  </data>
+  <data name="T_5008F248" xml:space="preserve">
+    <value>Music stops when the playlist or album ends.</value>
+    <comment>Music stops when the playlist or album ends.</comment>
   </data>
   <data name="T_500FC795" xml:space="preserve">
     <value>Stand-In</value>
@@ -3620,6 +3676,10 @@
     <value>Low-Pass In</value>
     <comment>Low-Pass In</comment>
   </data>
+  <data name="T_7A83ACC6" xml:space="preserve">
+    <value>Saved Only</value>
+    <comment>Saved Only</comment>
+  </data>
   <data name="T_7A93AEF4" xml:space="preserve">
     <value>Keep Lyrics on This iPhone</value>
     <comment>Keep Lyrics on This iPhone</comment>
@@ -3647,6 +3707,10 @@
   <data name="T_7B26CC11" xml:space="preserve">
     <value>End Private Session</value>
     <comment>End Private Session</comment>
+  </data>
+  <data name="T_7B3704AF" xml:space="preserve">
+    <value>End of Playlist or Album</value>
+    <comment>End of Playlist or Album</comment>
   </data>
   <data name="T_7B47B1F3" xml:space="preserve">
     <value>Classic</value>
@@ -4032,6 +4096,10 @@
     <value>Keep as Playlist</value>
     <comment>Keep as Playlist</comment>
   </data>
+  <data name="T_8A180F64" xml:space="preserve">
+    <value>Songless Command</value>
+    <comment>Songless Command</comment>
+  </data>
   <data name="T_8A407046" xml:space="preserve">
     <value>The page closes for everyone. Songs already in the queue stay.</value>
     <comment>The page closes for everyone. Songs already in the queue stay.</comment>
@@ -4212,9 +4280,17 @@
     <value>Sleep timer (minutes=off turns it off, end=song waits for the end of the song)</value>
     <comment>Sleep timer (minutes=off turns it off, end=song waits for the end of the song)</comment>
   </data>
+  <data name="T_8F7A7FD0" xml:space="preserve">
+    <value>Not enough space on this iPhone</value>
+    <comment>Not enough space on this iPhone</comment>
+  </data>
   <data name="T_8FDADF79" xml:space="preserve">
     <value>Keeps every song on its own service.</value>
     <comment>Keeps every song on its own service.</comment>
+  </data>
+  <data name="T_901E6056" xml:space="preserve">
+    <value>Also offer test versions published before a release.</value>
+    <comment>Also offer test versions published before a release.</comment>
   </data>
   <data name="T_907B227C" xml:space="preserve">
     <value>Show Transitions on the Progress Bar</value>
@@ -4260,6 +4336,10 @@
     <value>No Camera</value>
     <comment>No Camera</comment>
   </data>
+  <data name="T_9196A987" xml:space="preserve">
+    <value>Headphones, speakers and the car each keep their own equalizer settings.</value>
+    <comment>Headphones, speakers and the car each keep their own equalizer settings.</comment>
+  </data>
   <data name="T_91DEBABF" xml:space="preserve">
     <value>Go to Album</value>
     <comment>Go to Album</comment>
@@ -4283,6 +4363,10 @@
   <data name="T_924C13B0" xml:space="preserve">
     <value>Recently Deleted</value>
     <comment>Recently Deleted</comment>
+  </data>
+  <data name="T_92773890" xml:space="preserve">
+    <value>Left</value>
+    <comment>Left</comment>
   </data>
   <data name="T_928AC8A8" xml:space="preserve">
     <value>This Device's Sound</value>
@@ -5112,6 +5196,10 @@
     <value>One song per line, such as Artist - Title</value>
     <comment>One song per line, such as Artist - Title</comment>
   </data>
+  <data name="T_AEB1CCE5" xml:space="preserve">
+    <value>A Spotify Client ID is 32 letters and digits, from developer.spotify.com/dashboard.</value>
+    <comment>A Spotify Client ID is 32 letters and digits, from developer.spotify.com/dashboard.</comment>
+  </data>
   <data name="T_AF1156A0" xml:space="preserve">
     <value>Linked</value>
     <comment>Linked</comment>
@@ -5223,6 +5311,10 @@
   <data name="T_B2F01C34" xml:space="preserve">
     <value>On Screen</value>
     <comment>On Screen</comment>
+  </data>
+  <data name="T_B2F8CE34" xml:space="preserve">
+    <value>Include Prereleases</value>
+    <comment>Include Prereleases</comment>
   </data>
   <data name="T_B305CE7A" xml:space="preserve">
     <value>Songs, one per line</value>
@@ -5428,6 +5520,10 @@
     <value>Tempo</value>
     <comment>Tempo</comment>
   </data>
+  <data name="T_B9C9C274" xml:space="preserve">
+    <value>There's not enough space on this iPhone. Downloads wait until there is.</value>
+    <comment>There's not enough space on this iPhone. Downloads wait until there is.</comment>
+  </data>
   <data name="T_B9D195A1" xml:space="preserve">
     <value>Canvas set</value>
     <comment>Canvas set</comment>
@@ -5503,6 +5599,10 @@
   <data name="T_BBB50ED4" xml:space="preserve">
     <value>This playlist has no songs.</value>
     <comment>This playlist has no songs.</comment>
+  </data>
+  <data name="T_BBC00C48" xml:space="preserve">
+    <value>Lyrics Alignment</value>
+    <comment>Lyrics Alignment</comment>
   </data>
   <data name="T_BBD41ACA" xml:space="preserve">
     <value>New Smart Playlist…</value>
@@ -5816,6 +5916,10 @@
     <value>No YouTube Music copy of this song was found.</value>
     <comment>No YouTube Music copy of this song was found.</comment>
   </data>
+  <data name="T_C67C8F52" xml:space="preserve">
+    <value>Command</value>
+    <comment>Command</comment>
+  </data>
   <data name="T_C691454B" xml:space="preserve">
     <value>Synced</value>
     <comment>Synced</comment>
@@ -6055,6 +6159,10 @@
   <data name="T_CF8AA3D1" xml:space="preserve">
     <value>One of the devices is in a Private Session. Meanwhile none of them remembers the songs.</value>
     <comment>One of the devices is in a Private Session. Meanwhile none of them remembers the songs.</comment>
+  </data>
+  <data name="T_CFBB4BB7" xml:space="preserve">
+    <value>Stops in {0} min</value>
+    <comment>Stops in {0} min</comment>
   </data>
   <data name="T_CFCEBE83" xml:space="preserve">
     <value>{0} songs matched</value>
@@ -6580,6 +6688,10 @@
     <value>Paused until {0}</value>
     <comment>Paused until {0}</comment>
   </data>
+  <data name="T_E225B976" xml:space="preserve">
+    <value>Lyrics Size</value>
+    <comment>Lyrics Size</comment>
+  </data>
   <data name="T_E2365AA8" xml:space="preserve">
     <value>Spotify didn't finish the sign-in ({0}). Check that your Spotify app's redirect URI matches the one in Settings exactly.</value>
     <comment>Spotify didn't finish the sign-in ({0}). Check that your Spotify app's redirect URI matches the one in Settings exactly.</comment>
@@ -6976,6 +7088,10 @@
     <value>That isn't a listening history from Spotify or YouTube Music.</value>
     <comment>That isn't a listening history from Spotify or YouTube Music.</comment>
   </data>
+  <data name="T_EF9E0A8E" xml:space="preserve">
+    <value>You didn't allow Songless on Spotify.</value>
+    <comment>You didn't allow Songless on Spotify.</comment>
+  </data>
   <data name="T_EFD10C09" xml:space="preserve">
     <value>Spotify plays on iPhone through Spotify Connect.</value>
     <comment>Spotify plays on iPhone through Spotify Connect.</comment>
@@ -7027,6 +7143,10 @@
   <data name="T_F1776509" xml:space="preserve">
     <value>Single</value>
     <comment>Single</comment>
+  </data>
+  <data name="T_F18B9F54" xml:space="preserve">
+    <value>Large</value>
+    <comment>Large</comment>
   </data>
   <data name="T_F18D71A9" xml:space="preserve">
     <value>No answer from {0}: some of your music there may be missing here.</value>
@@ -7351,6 +7471,10 @@
   <data name="T_FCCDDBE3" xml:space="preserve">
     <value>not liked</value>
     <comment>not liked</comment>
+  </data>
+  <data name="T_FD3FB978" xml:space="preserve">
+    <value>Remember per Output Device</value>
+    <comment>Remember per Output Device</comment>
   </data>
   <data name="T_FD41B537" xml:space="preserve">
     <value>Keep Both</value>

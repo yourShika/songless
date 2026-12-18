@@ -309,6 +309,22 @@ public sealed partial class DownloadCenter
     }
 
     /// <summary>Download over Cellular.</summary>
+    /// <summary>Saved Only (iOS <c>DownloadCenter.savedOnly</c>): the app acts as offline on purpose, only downloads play and
+    /// nothing downloads.</summary>
+    public bool SavedOnly
+    {
+        get => _model.Settings.SavedOnly;
+        set
+        {
+            if (SavedOnly == value) return;
+            _model.Settings.SavedOnly = value;
+            _model.Settings.Save();
+            Log.Info($"downloads: saved only {(value ? "on" : "off")}");
+            CheckNetwork();
+            Raise();
+        }
+    }
+
     public bool OverCellular
     {
         get => _model.Settings.OverCellular;

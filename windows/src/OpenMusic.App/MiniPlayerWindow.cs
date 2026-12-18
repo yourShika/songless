@@ -29,8 +29,9 @@ public sealed class MiniPlayerWindow : Window
         var scale = Interop.Native.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         // 320 wide; 352 high leaves room for the time under the scrubber and the row of buttons.
         AppWindow.Resize(new SizeInt32((int)(320 * scale), (int)(352 * scale)));
-        AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
-        AppWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
-        AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
+        // Its caption buttons follow the theme (white ones vanished on the light one).
+        void Captions() => MainWindow.CaptionColors(AppWindow.TitleBar, View.ActualTheme == Microsoft.UI.Xaml.ElementTheme.Dark);
+        Captions();
+        View.ActualThemeChanged += (_, _) => Captions();
     }
 }

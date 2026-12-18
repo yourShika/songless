@@ -125,6 +125,7 @@ public sealed partial class ShellPage
             case JumpCommandKind.PlayPause: Transport.TogglePlayPause(); break;
             case JumpCommandKind.Next: Transport.Next(); break;
             case JumpCommandKind.Previous: Transport.Previous(); break;
+            case JumpCommandKind.YourMix: RunCommand(new SonglessCommand.YourMix(false)); break;
             case JumpCommandKind.Search:
                 _window.BringToFront();
                 OnceOpened(() =>

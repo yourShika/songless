@@ -260,6 +260,8 @@ public sealed partial class AppModel
         try
         {
             await ProviderOfLike(track)!.SetLikedAsync(Original(track), liked);
+            // One row of Liked Songs for a song liked on several services: it goes from all of them.
+            if (!liked) await UnlikeCopiesAsync(Original(track));
             if (liked) Downloads.Liked(Original(track));
             if (liked) Suggestions.Added([track]);
             Forget("library:");
@@ -271,6 +273,26 @@ public sealed partial class AppModel
             _likes[key] = !liked;
             LikeChanged?.Invoke(track.Id);
             Report(e);
+        }
+    }
+
+    /// <summary>The same song on the other services a row of Liked Songs stood for (<see cref="SameSongs.OneRow"/>): taken
+    /// out there too, where signed in. One that fails stays (logged); the row's own change counts.</summary>
+    private async Task UnlikeCopiesAsync(Track track)
+    {
+        foreach (var copy in SameSongs.Copies(track))
+        {
+            if (!CanLike(copy)) continue;
+            try
+            {
+                await Provider(copy.Provider)!.SetLikedAsync(copy, false);
+                _likes[LikeKey(copy)] = false;
+                NoteEdit(MediaItem.Of(copy), false);
+            }
+            catch (Exception e) when (e is ProviderException or HttpRequestException or OperationCanceledException)
+            {
+                Log.Error("unlike the same song on " + copy.Provider.RawValue(), e);
+            }
         }
     }
 

@@ -194,6 +194,7 @@ public sealed partial class AppModel
         return new(Player.SleepTimer switch
         {
             { Kind: SleepTimerKind.EndOfTrack } => L.T("Music stops when this song ends."),
+            { Kind: SleepTimerKind.EndOfList } => L.T("Music stops when the playlist or album ends."),
             { Deadline: { } at } => L.F("Music stops at %@.", at.LocalDateTime.ToString("t", L.Culture)),
             _ => L.T("Sleep timer off"),
         }, "moon.zzz.fill");

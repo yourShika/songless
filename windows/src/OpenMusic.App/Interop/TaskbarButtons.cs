@@ -5,20 +5,21 @@ using static OpenMusic.App.Interop.Native;
 namespace OpenMusic.App.Interop;
 
 /// <summary>
-/// Previous, Play/Pause and Next under the app's taskbar thumbnail (ITaskbarList3 thumbnail toolbar). The buttons are
-/// added once Explorer says the taskbar button exists, and the middle one follows play/pause. Icons are drawn here in
+/// Like, Previous, Play/Pause and Next under the app's taskbar thumbnail (ITaskbarList3 thumbnail toolbar). The buttons
+/// are added once Explorer says the taskbar button exists; Play/Pause follows the player and the heart the song's like. Icons are drawn here in
 /// the taskbar's foreground color (dark glyphs when the system uses the light theme).
 /// </summary>
 internal sealed class TaskbarButtons
 {
-    private const int PreviousId = 1, PlayPauseId = 2, NextId = 3;
+    private const int PreviousId = 1, PlayPauseId = 2, NextId = 3, LikeId = 4, Count = 4;
 
     private readonly IntPtr _hwnd;
     private readonly PlayerController _player;
     private ITaskbarList3? _taskbar;
-    private IntPtr _prev, _play, _pause, _next;
+    private IntPtr _prev, _play, _pause, _next, _heart, _hearted;
     private bool? _showingPause;
     private bool? _shownHasTrack;
+    private bool? _shownLiked;
 
     public TaskbarButtons(IntPtr hwnd, WindowHook hook, PlayerController player)
     {
@@ -30,7 +31,13 @@ internal sealed class TaskbarButtons
         {
             if (change is PlayerChange.State or PlayerChange.Track) Refresh();
         });
+        global::OpenMusic.App.App.Services.PlayerViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ViewModels.PlayerViewModel.IsLiked)) Refresh();
+        };
     }
+
+    private static bool Liked => global::OpenMusic.App.App.Services.PlayerViewModel.IsLiked;
 
     private void Create()
     {
@@ -45,8 +52,10 @@ internal sealed class TaskbarButtons
             _play = Glyph(size, light, DrawPlay);
             _pause = Glyph(size, light, DrawPause);
             _next = Glyph(size, light, DrawNext);
+            _heart = Glyph(size, light, DrawHeartOutline);
+            _hearted = Glyph(size, light, DrawHeart);
             _showingPause = _player.IsPlaying;
-            _taskbar.ThumbBarAddButtons(_hwnd, 3, Buttons());
+            _taskbar.ThumbBarAddButtons(_hwnd, Count, Buttons());
         }
         catch (Exception)
         {
@@ -57,11 +66,11 @@ internal sealed class TaskbarButtons
     private void Refresh()
     {
         var hasTrack = _player.Current is not null;
-        if (_taskbar is null || (_showingPause == _player.IsPlaying && _shownHasTrack == hasTrack)) return;
+        if (_taskbar is null || (_showingPause == _player.IsPlaying && _shownHasTrack == hasTrack && _shownLiked == Liked)) return;
         _showingPause = _player.IsPlaying;
         try
         {
-            _taskbar.ThumbBarUpdateButtons(_hwnd, 3, Buttons());
+            _taskbar.ThumbBarUpdateButtons(_hwnd, Count, Buttons());
         }
         catch (Exception)
         {
@@ -76,8 +85,13 @@ internal sealed class TaskbarButtons
         var flags = hasTrack ? THUMBBUTTONFLAGS.THBF_ENABLED : THUMBBUTTONFLAGS.THBF_DISABLED;
         const THUMBBUTTONMASK mask = THUMBBUTTONMASK.THB_ICON | THUMBBUTTONMASK.THB_TOOLTIP | THUMBBUTTONMASK.THB_FLAGS;
         var playing = _showingPause == true;
+        var liked = Liked;
+        _shownLiked = liked;
+        // Only songs of a service that keeps likes (a downloaded file without one has nothing to like on).
+        var likeFlags = hasTrack && _player.Current is { } song && Services.MediaMenus.CanLikeOn(song.Provider) ? THUMBBUTTONFLAGS.THBF_ENABLED : THUMBBUTTONFLAGS.THBF_DISABLED;
         return
         [
+            new THUMBBUTTON { dwMask = mask, iId = LikeId, hIcon = liked ? _hearted : _heart, szTip = Services.Strings.T(liked ? "Remove from Liked Songs" : "Like"), dwFlags = likeFlags },
             new THUMBBUTTON { dwMask = mask, iId = PreviousId, hIcon = _prev, szTip = "Previous", dwFlags = flags },
             new THUMBBUTTON { dwMask = mask, iId = PlayPauseId, hIcon = playing ? _pause : _play, szTip = playing ? "Pause" : "Play", dwFlags = flags },
             new THUMBBUTTON { dwMask = mask, iId = NextId, hIcon = _next, szTip = "Next", dwFlags = flags },
@@ -91,6 +105,7 @@ internal sealed class TaskbarButtons
             case PreviousId: Services.Transport.Previous(); break;
             case PlayPauseId: Services.Transport.TogglePlayPause(); break;
             case NextId: Services.Transport.Next(); break;
+            case LikeId: Services.Transport.ToggleLikeHere(); break;
         }
     }
 
@@ -102,7 +117,7 @@ internal sealed class TaskbarButtons
 
     private void DestroyIcons()
     {
-        foreach (var icon in new[] { _prev, _play, _pause, _next })
+        foreach (var icon in new[] { _prev, _play, _pause, _next, _heart, _hearted })
             if (icon != IntPtr.Zero) DestroyIcon(icon);
     }
 
@@ -149,4 +164,16 @@ internal sealed class TaskbarButtons
     private static bool DrawNext(double x, double y) => Triangle(x, y, (0.2, 0.2), (0.2, 0.8), (0.66, 0.5)) || Box(x, y, 0.68, 0.2, 0.8, 0.8);
 
     private static bool DrawPrevious(double x, double y) => DrawNext(1 - x, y);
+
+    /// <summary>Two circles and a point below them.</summary>
+    private static bool DrawHeart(double x, double y) => HeartAt(x, y, 1);
+
+    private static bool DrawHeartOutline(double x, double y) => HeartAt(x, y, 1) && !HeartAt(0.5 + (x - 0.5) / 0.72, 0.53 + (y - 0.53) / 0.72, 1);
+
+    private static bool HeartAt(double x, double y, double scale)
+    {
+        static bool InCircle(double x, double y, double cx, double cy, double r) => (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r;
+        return InCircle(x, y, 0.35, 0.38, 0.17 * scale) || InCircle(x, y, 0.65, 0.38, 0.17 * scale)
+            || Triangle(x, y, (0.19, 0.45), (0.81, 0.45), (0.5, 0.82));
+    }
 }

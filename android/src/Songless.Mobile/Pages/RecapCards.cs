@@ -18,7 +18,7 @@ public static class RecapCards
     {
         var colors = span.Palette();
         var words = Ui.Column(2, Ui.Text(L.T("YOUR RECAP"), Style.Caption2, Look.White(0.85), FontWeight.ExtraBold).Do(t => t.LetterSpacing = 1.5),
-            new Viewbox { Child = Ui.Text(span.BigTitle(), Style.Title, Brushes.White, FontWeight.Black), StretchDirection = StretchDirection.DownOnly, MaxHeight = 34 }.Leading(), Ui.Text(span.Title(), Style.Footnote, Look.White(0.9), FontWeight.SemiBold, lines: 2));
+            new Viewbox { Child = Ui.Text(span.BigTitle(), Style.Title, Brushes.White, FontWeight.Black), StretchDirection = StretchDirection.DownOnly, MaxHeight = 34 }.Leading(), Ui.Text(span.Kind == RecapKind.Year ? L.T("Your year in music, from every service") : span.Title(), Style.Footnote, Look.White(0.9), FontWeight.SemiBold, lines: 2));
         words.VerticalAlignment = VerticalAlignment.Center;
         words.Margin = new Thickness(16, 16, close is null ? 16 : 60, 16);
         Control card = new Press

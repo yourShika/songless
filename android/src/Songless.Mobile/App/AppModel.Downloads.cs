@@ -20,8 +20,10 @@ public sealed partial class AppModel
         Downloads = new DownloadCenter(this, Path.Combine(data, "Downloads"));
         Streams.Local = Downloads.Local;
         SetUpPlayed();
+        SetUpSpotifyHistory();
         ArtworkLoader.Shared.Saved = Downloads.CoverFor;
         Player.IsOnline = () => Downloads.IsOnline;
+        Player.StaysOffline = () => Downloads.SavedOnly;
         Player.PlaysOffline = track => Downloads.PlaysOffline(track) || Played.Has(track);
         Player.OnAutoplayFailed = () => Show(L.T("Autoplay couldn't load more songs."), "wifi.exclamationmark");
         Downloads.OnlineChanged += () =>
@@ -36,7 +38,7 @@ public sealed partial class AppModel
     private bool NeedsConnection(IReadOnlyList<Track> tracks, int? startAt)
     {
         if (!IsOffline || startAt is { } at && Downloads.PlaysOffline(tracks[at]) || startAt is null && tracks.Any(Downloads.PlaysOffline)) return false;
-        Show(L.T("You're offline, and this song isn't downloaded."), "wifi.slash");
+        Show(Downloads.SavedOnly ? L.T("Saved Only is on, and this song isn't downloaded.") : L.T("You're offline, and this song isn't downloaded."), "wifi.slash");
         return true;
     }
 

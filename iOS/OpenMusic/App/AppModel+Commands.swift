@@ -134,12 +134,17 @@ extension AppModel {
         switch length {
         case .minutes(let minutes): player.setSleepTimer(minutes: minutes)
         case .lastLength: player.setSleepTimer(minutes: Double(playback.settings.sleepTimerMinutes))
-        case .endOfSong: player.setSleepTimerEndOfTrack()
+        case .endOfSong:
+            guard player.current != nil else {
+                return .failed(String(localized: "Nothing is playing", bundle: .app), symbol: "moon.zzz.fill")
+            }
+            player.setSleepTimerEndOfTrack()
         case .off: player.cancelSleepTimer()
         }
         let text = switch player.sleepTimer {
         case .off: String(localized: "Sleep timer off", bundle: .app)
         case .endOfTrack: String(localized: "Music stops when this song ends.", bundle: .app)
+        case .endOfList: String(localized: "Music stops when the playlist or album ends.", bundle: .app)
         case .at(let date): String(localized: "Music stops at \(date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale))).", bundle: .app)
         }
         return CommandAnswer(text: text, symbol: "moon.zzz.fill")

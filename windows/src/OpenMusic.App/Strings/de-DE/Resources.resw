@@ -60,6 +60,10 @@
     <value>Spotify weist gerade Anfragen von {0} ab. Versuche es in ein paar Minuten noch einmal oder melde dich mit deiner eigenen Client-ID an („Einstellungen“ › „Spotify“ › „Erweitert“).</value>
     <comment>Spotify is turning away requests from {0} right now. Try again in a few minutes, or sign in with your own Client ID (Settings › Spotify › Advanced).</comment>
   </data>
+  <data name="T_01E7C782" xml:space="preserve">
+    <value>Spotify hat keinen Anmeldecode geschickt.</value>
+    <comment>Spotify sent no sign-in code.</comment>
+  </data>
   <data name="T_0209C5B1" xml:space="preserve">
     <value>Deine Lieblingssongs bei {0} werden noch gelesen. Gleich kann mehr auftauchen.</value>
     <comment>Your liked songs on {0} are still being read. More may show up in a moment.</comment>
@@ -107,6 +111,10 @@
   <data name="T_0349B4B7" xml:space="preserve">
     <value>Aus {0} entfernt</value>
     <comment>Removed from {0}</comment>
+  </data>
+  <data name="T_034EA766" xml:space="preserve">
+    <value>Die Antwort von Spotify gehörte nicht zu dieser Anmeldung. Versuch es noch einmal.</value>
+    <comment>The answer from Spotify didn't belong to this sign-in. Try again.</comment>
   </data>
   <data name="T_036DFACA" xml:space="preserve">
     <value>Neue schlaue Playlist</value>
@@ -295,6 +303,10 @@
   <data name="T_0834DEFB" xml:space="preserve">
     <value>So lassen und neue Playlist erstellen</value>
     <comment>Leave It and Make a New Playlist</comment>
+  </data>
+  <data name="T_08423718" xml:space="preserve">
+    <value>Kopfhörer, Lautsprecher und andere Ausgänge behalten jeweils ihre eigene Lautstärke und ihren eigenen Equalizer.</value>
+    <comment>Headphones, speakers and other outputs each keep their own volume and equalizer.</comment>
   </data>
   <data name="T_0855387F" xml:space="preserve">
     <value>Karte</value>
@@ -559,6 +571,10 @@
   <data name="T_0E34D757" xml:space="preserve">
     <value>Timing</value>
     <comment>Timing</comment>
+  </data>
+  <data name="T_0E7E907D" xml:space="preserve">
+    <value>Es spielen nur heruntergeladene Songs, wie offline, und nichts wird heruntergeladen. Für Flüge, das Ausland oder knappes Datenvolumen.</value>
+    <comment>Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short.</comment>
   </data>
   <data name="T_0E8160BF" xml:space="preserve">
     <value>Podcasts und Videos</value>
@@ -1544,6 +1560,10 @@
     <value>Details bearbeiten</value>
     <comment>Edit Details</comment>
   </data>
+  <data name="T_24F68BF9" xml:space="preserve">
+    <value>„Nur Gespeichertes“ ist an, und dieser Song ist nicht heruntergeladen.</value>
+    <comment>Saved Only is on, and this song isn't downloaded.</comment>
+  </data>
   <data name="T_252D4698" xml:space="preserve">
     <value>nie gespielt</value>
     <comment>never played</comment>
@@ -1828,6 +1848,10 @@
     <value>Ordner öffnen</value>
     <comment>Open Folder</comment>
   </data>
+  <data name="T_2B2BE9EA" xml:space="preserve">
+    <value>Auch beim Songtext</value>
+    <comment>Also While Lyrics Are Shown</comment>
+  </data>
   <data name="T_2B56902E" xml:space="preserve">
     <value>Auf SoundCloud geschützt</value>
     <comment>Protected on SoundCloud</comment>
@@ -1963,6 +1987,10 @@
   <data name="T_2E4231D8" xml:space="preserve">
     <value>Anderer Treffer</value>
     <comment>Other Match</comment>
+  </data>
+  <data name="T_2E4A2B2E" xml:space="preserve">
+    <value>Deine Änderungen an diesem Übergang verwerfen?</value>
+    <comment>Discard your changes to this transition?</comment>
   </data>
   <data name="T_2E4C54FD" xml:space="preserve">
     <value>Die YouTube-Music-Anmeldung von deinem anderen Gerät konnte nicht bei YouTube geprüft werden. {0} versucht es gleich noch einmal.</value>
@@ -3168,6 +3196,10 @@
     <value>1 davon ist geladen und lässt sich jetzt ohne Internet messen.</value>
     <comment>1 of them is downloaded and can be measured now, without the internet.</comment>
   </data>
+  <data name="T_4C3E5741" xml:space="preserve">
+    <value>Die Spotify-Anmeldung hat zu lange gedauert. Versuch es noch einmal.</value>
+    <comment>The Spotify sign-in timed out. Try again.</comment>
+  </data>
   <data name="T_4C4EB240" xml:space="preserve">
     <value>Listen aus Nachrichten und Notizen und Screenshots von Playlists in Spotify, YouTube Music oder Apple Music. Bilder werden auf diesem PC gelesen.</value>
     <comment>Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this PC.</comment>
@@ -3307,6 +3339,10 @@
   <data name="T_4FFD0CE4" xml:space="preserve">
     <value>Nur {0} von {1} Songs geladen</value>
     <comment>Only {0} of {1} songs loaded</comment>
+  </data>
+  <data name="T_5008F248" xml:space="preserve">
+    <value>Die Musik stoppt, wenn die Playlist oder das Album endet.</value>
+    <comment>Music stops when the playlist or album ends.</comment>
   </data>
   <data name="T_500FC795" xml:space="preserve">
     <value>Ersatz</value>
@@ -5004,6 +5040,10 @@
     <value>Tiefpassfilter eingehend</value>
     <comment>Low-Pass In</comment>
   </data>
+  <data name="T_7A83ACC6" xml:space="preserve">
+    <value>Nur Gespeichertes</value>
+    <comment>Saved Only</comment>
+  </data>
   <data name="T_7A931765" xml:space="preserve">
     <value>Lagune</value>
     <comment>Lagoon</comment>
@@ -5039,6 +5079,10 @@
   <data name="T_7B26CC11" xml:space="preserve">
     <value>Private Sitzung beenden</value>
     <comment>End Private Session</comment>
+  </data>
+  <data name="T_7B3704AF" xml:space="preserve">
+    <value>Ende der Playlist oder des Albums</value>
+    <comment>End of Playlist or Album</comment>
   </data>
   <data name="T_7B47B1F3" xml:space="preserve">
     <value>Klassisch</value>
@@ -5540,6 +5584,10 @@
     <value>Als Playlist behalten</value>
     <comment>Keep as Playlist</comment>
   </data>
+  <data name="T_8A180F64" xml:space="preserve">
+    <value>Songless-Befehl</value>
+    <comment>Songless Command</comment>
+  </data>
   <data name="T_8A3D61FB" xml:space="preserve">
     <value>Kopplungs-QR-Code</value>
     <comment>Pairing QR code</comment>
@@ -5760,6 +5808,10 @@
     <value>Schlaftimer (minutes=off schaltet ihn aus, end=song wartet auf das Ende des Songs)</value>
     <comment>Sleep timer (minutes=off turns it off, end=song waits for the end of the song)</comment>
   </data>
+  <data name="T_8F7A7FD0" xml:space="preserve">
+    <value>Nicht genug Platz auf diesem iPhone</value>
+    <comment>Not enough space on this iPhone</comment>
+  </data>
   <data name="T_8FB074A1" xml:space="preserve">
     <value>Polarlicht</value>
     <comment>Aurora</comment>
@@ -5835,6 +5887,10 @@
   <data name="T_91907C5D" xml:space="preserve">
     <value>Keine Kamera</value>
     <comment>No Camera</comment>
+  </data>
+  <data name="T_9196A987" xml:space="preserve">
+    <value>Kopfhörer, Lautsprecher und das Auto behalten jeweils ihre eigenen Equalizer-Einstellungen.</value>
+    <comment>Headphones, speakers and the car each keep their own equalizer settings.</comment>
   </data>
   <data name="T_919EB4F5" xml:space="preserve">
     <value>Die Party konnte nicht starten: Andere Programme benutzen ihre Ports. Versuch es gleich noch einmal.</value>
@@ -7092,6 +7148,10 @@
     <value>Das Update auf {0} hat nicht geklappt</value>
     <comment>The update to {0} didn't work</comment>
   </data>
+  <data name="T_AEB1CCE5" xml:space="preserve">
+    <value>Eine Spotify-Client-ID hat 32 Buchstaben und Ziffern, zu finden auf developer.spotify.com/dashboard.</value>
+    <comment>A Spotify Client ID is 32 letters and digits, from developer.spotify.com/dashboard.</comment>
+  </data>
   <data name="T_AEEA17C4" xml:space="preserve">
     <value>Spotify Connect spielt sie in der Spotify-App auf diesem PC (Premium, Spotify geöffnet). YouTube Music spielt stattdessen den passenden Song dort, gefunden über Titel, Künstler und Länge.</value>
     <comment>Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length.</comment>
@@ -7543,6 +7603,10 @@
   <data name="T_B9C6396F" xml:space="preserve">
     <value>Gerade an: {0} läuft.</value>
     <comment>On now: {0} is running.</comment>
+  </data>
+  <data name="T_B9C9C274" xml:space="preserve">
+    <value>Auf diesem iPhone ist nicht genug Platz frei. Die Downloads warten, bis wieder Platz da ist.</value>
+    <comment>There's not enough space on this iPhone. Downloads wait until there is.</comment>
   </data>
   <data name="T_B9D195A1" xml:space="preserve">
     <value>Canvas festgelegt</value>
@@ -8431,6 +8495,10 @@
   <data name="T_CF8AA3D1" xml:space="preserve">
     <value>Eines der Geräte ist in einer privaten Sitzung. Solange merkt sich keines von ihnen die Songs.</value>
     <comment>One of the devices is in a Private Session. Meanwhile none of them remembers the songs.</comment>
+  </data>
+  <data name="T_CFBB4BB7" xml:space="preserve">
+    <value>Stoppt in {0} Min.</value>
+    <comment>Stops in {0} min</comment>
   </data>
   <data name="T_CFBCE38E" xml:space="preserve">
     <value>Songs desselben Albums folgen ohne Überblendung aufeinander.</value>
@@ -9680,6 +9748,10 @@
     <value>Das ist kein Hörverlauf von Spotify oder YouTube Music.</value>
     <comment>That isn't a listening history from Spotify or YouTube Music.</comment>
   </data>
+  <data name="T_EF9E0A8E" xml:space="preserve">
+    <value>Du hast Songless bei Spotify nicht zugelassen.</value>
+    <comment>You didn't allow Songless on Spotify.</comment>
+  </data>
   <data name="T_EFC5BDB7" xml:space="preserve">
     <value>Bei Spotify angemeldet</value>
     <comment>Signed in to Spotify</comment>
@@ -10179,6 +10251,10 @@
   <data name="T_FD15B0BA" xml:space="preserve">
     <value>Mit deinem iPhone verbinden</value>
     <comment>Connect to your iPhone</comment>
+  </data>
+  <data name="T_FD3FB978" xml:space="preserve">
+    <value>Je Ausgabegerät merken</value>
+    <comment>Remember per Output Device</comment>
   </data>
   <data name="T_FD41B537" xml:space="preserve">
     <value>Beide behalten</value>

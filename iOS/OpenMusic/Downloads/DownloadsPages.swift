@@ -254,7 +254,9 @@ private struct WaitingRow: View {
                     Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
                 default:
                     Group {
-                        if let until = model.downloads.pausedUntil, until > .now {
+                        if model.downloads.isOutOfSpace {
+                            Text("Not enough space on this iPhone")
+                        } else if let until = model.downloads.pausedUntil, until > .now {
                             Text("YouTube asked for a break: downloads go on at \(until.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale)))")
                         } else if model.downloads.isExpensive && !model.downloads.overCellular {
                             Text("Waiting for Wi-Fi")
@@ -327,6 +329,11 @@ struct DownloadsSettingsPage: View {
     var body: some View {
         @Bindable var downloads = model.downloads
         Form {
+            Section {
+                Toggle("Saved Only", isOn: $downloads.savedOnly)
+            } footer: {
+                Text("Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short.")
+            }
             Section {
                 Toggle("Download Liked Songs", isOn: $downloads.downloadLiked)
                 Toggle("Download over Cellular", isOn: $downloads.overCellular)

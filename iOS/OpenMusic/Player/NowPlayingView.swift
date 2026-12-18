@@ -466,6 +466,7 @@ struct NowPlayingView: View {
                     Button("Choose Lyrics…", systemImage: "text.magnifyingglass") { lyricsChooser = track }
                 }
                 Button("Auto Mode", systemImage: "car") { model.openAutoMode() }
+                SleepTimerMenu()
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .bold))

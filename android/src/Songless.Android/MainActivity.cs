@@ -48,6 +48,8 @@ public sealed partial class MainActivity : AvaloniaMainActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         Current = this;
+        // The system's font size: the text follows it (within what the layouts take).
+        Songless.Mobile.Design.Ui.TextScale = Math.Clamp(Resources?.Configuration?.FontScale ?? 1f, 0.85, 1.3);
         base.OnCreate(savedInstanceState);
         CanvasScreen.Prepare(FindViewById<Android.Views.ViewGroup>(Android.Resource.Id.Content)!);
         Take(Intent);

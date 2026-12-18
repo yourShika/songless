@@ -2004,3 +2004,54 @@
 "Away from Home" = "Poza domem";
 "Not set up" = "Nie skonfigurowano";
 "Away from home Songless reaches the hub through Tailscale: install it on this device and on the hub's computer and sign in to the same account." = "Poza domem Songless łączy się z hubem przez Tailscale: zainstaluj go na tym urządzeniu i na komputerze z hubem i zaloguj się na obu tym samym kontem.";
+
+/* Windows sign-in errors (Spotify) */
+"A Spotify Client ID is 32 letters and digits, from developer.spotify.com/dashboard." = "Identyfikator klienta Spotify (Client ID) ma 32 litery i cyfry, znajdziesz go na developer.spotify.com/dashboard.";
+"The answer from Spotify didn't belong to this sign-in. Try again." = "Odpowiedź Spotify nie dotyczyła tego logowania. Spróbuj ponownie.";
+"You didn't allow Songless on Spotify." = "Songless nie otrzymał zgody w Spotify.";
+"Spotify sent no sign-in code." = "Spotify nie przysłał kodu logowania.";
+"The Spotify sign-in timed out. Try again." = "Logowanie do Spotify trwało zbyt długo. Spróbuj ponownie.";
+
+/* iPhone Flow editor: Cancel with unsaved changes */
+"Discard your changes to this transition?" = "Odrzucić zmiany w tym przejściu?";
+
+/* iPhone downloads: too little space left */
+"There's not enough space on this iPhone. Downloads wait until there is." = "Na tym iPhonie brakuje miejsca. Pobieranie poczeka, aż się zwolni.";
+"Not enough space on this iPhone" = "Za mało miejsca na tym iPhonie";
+
+/* Settings › Updates (Windows and Android): test versions */
+"Include Prereleases" = "Uwzględniaj wersje przedpremierowe";
+"Also offer test versions published before a release." = "Proponuj też wersje testowe publikowane przed wydaniem.";
+
+/* Settings: light or dark (iPhone and Android), screen on with lyrics */
+"Appearance" = "Wygląd";
+"Also While Lyrics Are Shown" = "Także przy wyświetlonym tekście";
+
+/* Settings › Now Playing: lyrics size and alignment (all apps) */
+"Lyrics Size" = "Rozmiar tekstu";
+"Lyrics Alignment" = "Wyrównanie";
+"Small" = "Mały";
+"Medium" = "Średni";
+"Large" = "Duży";
+"Extra Large" = "Bardzo duży";
+"Left" = "Do lewej";
+"Centered" = "Do środka";
+
+/* Sleep timer: end of the playlist or album, time left (all apps) */
+"End of Playlist or Album" = "Koniec playlisty lub albumu";
+"Music stops when the playlist or album ends." = "Muzyka zatrzyma się po końcu playlisty lub albumu.";
+"Stops in %lld min" = "Zatrzyma się za %lld min";
+
+/* Settings › Equalizer: remember per output device (all apps) */
+"Remember per Output Device" = "Zapamiętuj dla każdego wyjścia";
+"Headphones, speakers and other outputs each keep their own volume and equalizer." = "Słuchawki, głośniki i inne wyjścia zachowują własną głośność i własne ustawienia korektora.";
+"Headphones, speakers and the car each keep their own equalizer settings." = "Słuchawki, głośniki i samochód zachowują własne ustawienia korektora.";
+
+/* Saved Only: the app acts offline on purpose (all apps) */
+"Saved Only" = "Tylko zapisane";
+"Only downloaded songs play, as when you're offline, and nothing downloads. For a flight, abroad or when data runs short." = "Odtwarzane są tylko pobrane utwory, jak bez połączenia, i nic się nie pobiera. Na lot, za granicą lub gdy kończą się dane.";
+"Saved Only is on, and this song isn't downloaded." = "Włączone jest „Tylko zapisane”, a ten utwór nie jest pobrany.";
+
+/* Control Center buttons' action (ControlCenterIntent) */
+"Songless Command" = "Polecenie Songless";
+"Command" = "Polecenie";

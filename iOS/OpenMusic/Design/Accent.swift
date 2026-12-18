@@ -133,7 +133,20 @@ struct AccentFollower: View {
     }
 }
 
+/// The app's own light or dark look (Settings › Accent Color › Appearance), whatever the iPhone is set to: every window of
+/// the app takes it, sheets too. "system" follows the iPhone.
+@MainActor
+enum AppAppearance {
+    static func apply(_ choice: String) {
+        let style: UIUserInterfaceStyle = choice == "light" ? .light : choice == "dark" ? .dark : .unspecified
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for window in scene.windows { window.overrideUserInterfaceStyle = style }
+        }
+    }
+}
+
 struct AccentSettingsPage: View {
+    @Environment(AppModel.self) private var model
     private let store = AccentStore.shared
     private let columns = [GridItem(.adaptive(minimum: 64), spacing: 12)]
 
@@ -163,6 +176,15 @@ struct AccentSettingsPage: View {
                 }
             } footer: {
                 Text("Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green.")
+            }
+            Section("Appearance") {
+                Picker("Appearance", selection: Binding { model.appearance } set: { model.appearance = $0 }) {
+                    Text("Automatic").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
             }
         }
         .navigationTitle("Accent Color")

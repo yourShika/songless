@@ -24,7 +24,7 @@ public sealed partial class DownloadCenter
 
     private void CheckNetwork()
     {
-        var (online, metered) = (_forcedOffline is { } forced ? !forced : Platform.Current.IsOnline, Platform.Current.IsMetered);
+        var (online, metered) = ((_forcedOffline is { } forced ? !forced : Platform.Current.IsOnline) && !SavedOnly, Platform.Current.IsMetered);
         if (online == IsOnline && metered == IsMetered) return;
         var changed = online != IsOnline;
         (IsOnline, IsMetered) = (online, metered);

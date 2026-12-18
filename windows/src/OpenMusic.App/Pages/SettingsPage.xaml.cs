@@ -255,9 +255,11 @@ public sealed partial class SettingsPage : Page
         var options = new List<(string, string)> { ("off", T("Off")) };
         foreach (var m in SleepTimerMenu.Minutes) options.Add((m.ToString(System.Globalization.CultureInfo.InvariantCulture), F("{0} min", m)));
         options.Add(("end", T("End of Song")));
+        options.Add(("list", T("End of Playlist or Album")));
         string Current() => player.SleepTimer.Kind switch
         {
             SleepTimerKind.EndOfTrack => "end",
+            SleepTimerKind.EndOfList => "list",
             SleepTimerKind.Off => "off",
             _ => S.Settings.Values.SleepTimerMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
@@ -268,7 +270,7 @@ public sealed partial class SettingsPage : Page
         {
             caption.Text = player.SleepTimerRemaining is { } left
                 ? F("Music stops in {0}.", TimeSpan.FromSeconds(Math.Ceiling(left)).ToString(left >= 3600 ? @"h\:mm\:ss" : @"m\:ss", System.Globalization.CultureInfo.InvariantCulture))
-                : player.SleepTimer.Kind == SleepTimerKind.EndOfTrack ? T("Music stops when this song ends.") : T("Stop the music after a while.");
+                : SleepTimerMenu.Status() ?? T("Stop the music after a while.");
             // Set or turned off in the player bar or the tray menu, or run out.
             var index = options.FindIndex(o => o.Item1 == Current());
             if (box is null || index < 0 || box.SelectedIndex == index || box.IsDropDownOpen) return;
@@ -283,6 +285,7 @@ public sealed partial class SettingsPage : Page
             {
                 case "off": player.CancelSleepTimer(); break;
                 case "end": player.SetSleepTimerEndOfTrack(); break;
+                case "list": player.SetSleepTimerEndOfList(); break;
                 default:
                     SleepTimerMenu.Start(int.Parse(tag, System.Globalization.CultureInfo.InvariantCulture));
                     break;

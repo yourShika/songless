@@ -11,7 +11,8 @@ that a Mac built (`adopt`), which brings Apple's trained phrase models along.
   scripts/app-intents.py adopt PATH     take the index out of a Mac build: the unpacked "AppIntents" artifact of the
                                         "iOS build" workflow, an .app, or an .ipa
   scripts/app-intents.py install APP    put the index into a built .app (scripts/server-ios.sh). A copy that doesn't
-                                        match the Swift files is left out and a new index written instead.
+                                        match the Swift files is left out and a new index written instead. The widget
+                                        gets one of its own for the Control Center buttons' action (WIDGET_SOURCES).
 
 Only what the Swift files use is understood; anything else stops with a message, so nothing is left out unseen. The
 format follows indexes that Xcode 27 made (checked field by field), see docs/siri.md.
@@ -30,6 +31,9 @@ APP = ROOT / "iOS" / "OpenMusic"
 SOURCES = APP / "Intents"
 COPY = ROOT / "iOS" / "AppIntents"
 MODULE = "OpenMusic"
+# The widget extension builds these too (project.yml): its Control Center buttons run them, so its index names them.
+WIDGET = "SonglessWidget"
+WIDGET_SOURCES = ["ControlCenterIntent.swift"]
 LANGS = ["en", "de", "pl"]
 ANY_PLATFORM = {"LNPlatformNameWildcard": {"introducedVersion": "*"}}
 VISIBLE = {"assistantOnly": False, "isDiscoverable": True}
@@ -160,12 +164,13 @@ def interpolated(text, where):
 class Index:
     """What the Swift files define, in the index's own form."""
 
-    def __init__(self, folder, module=MODULE):
+    def __init__(self, folder, module=MODULE, only=None):
         self.module = module
         self.actions, self.entities, self.enums, self.queries, self.shortcuts = {}, {}, {}, {}, []
         self.provider = None
         self.texts = set()
-        text = "\n".join(without_comments(p.read_text(encoding="utf-8").replace("\r\n", "\n")) for p in sorted(folder.glob("*.swift")))
+        files = [folder / name for name in only] if only else sorted(folder.glob("*.swift"))
+        text = "\n".join(without_comments(p.read_text(encoding="utf-8").replace("\r\n", "\n")) for p in files)
         types = list(blocks(text))
         for kind, name, conforms, body in types:
             if "AppEnum" in conforms:
@@ -366,15 +371,19 @@ class Index:
 
     @property
     def type_names(self):
-        return [*self.actions, *self.entities, *self.enums, *self.queries, self.provider]
+        return [*self.actions, *self.entities, *self.enums, *self.queries, *([self.provider] if self.provider else [])]
 
     def document(self):
-        return {
+        document = {
             "actions": self.actions, "assistantEntities": [], "assistantIntentNegativePhrases": [], "assistantIntents": [],
-            "autoShortcutProviderMangledName": mangled(self.module, self.provider, "V"), "autoShortcuts": self.shortcuts, "entities": self.entities,
+            "autoShortcuts": self.shortcuts, "entities": self.entities,
             "enums": [self.enums[n] for n in sorted(self.enums)], "generator": {"name": "xcode-tools", "version": "27B52"}, "negativePhrases": [],
             "queries": self.queries, "shortcutTileColor": 14, "version": 1,
         }
+        # An extension without App Shortcuts (the widget) has no provider to name.
+        if self.provider:
+            document["autoShortcutProviderMangledName"] = mangled(self.module, self.provider, "V")
+        return document
 
     def write(self, folder):
         folder.mkdir(parents=True, exist_ok=True)
@@ -521,6 +530,22 @@ def install(index, app):
     lost = [n for n in [MODULE, *index.type_names] if n.encode() + b"\0" not in binary]
     if lost:
         print(f"error: app intents: not in the binary: {', '.join(lost)}")
+    install_widget(app / "PlugIns" / f"{WIDGET}.appex")
+
+
+def install_widget(appex):
+    """The widget's own index: iOS looks up the action of a Control Center button in the extension that shows it."""
+    if not appex.is_dir():
+        print(f"error: app intents: {appex.name} isn't in the app")
+        return
+    widget = Index(SOURCES, WIDGET, WIDGET_SOURCES)
+    shutil.rmtree(appex / "Metadata.appintents", ignore_errors=True)
+    widget.write(appex / "Metadata.appintents")
+    print(f"app intents: the widget's index is in {appex.name} ({len(widget.actions)} actions)")
+    binary = (appex / WIDGET).read_bytes()
+    lost = [n for n in [WIDGET, *widget.type_names] if n.encode() + b"\0" not in binary]
+    if lost:
+        print(f"error: app intents: not in the widget's binary: {', '.join(lost)}")
 
 
 def main():

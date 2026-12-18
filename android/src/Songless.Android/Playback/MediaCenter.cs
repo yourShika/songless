@@ -57,6 +57,12 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
         _session = new MediaSession(context, "Songless");
         _session.SetCallback(new Callback(this));
         _session.SetSessionActivity(OpenApp());
+        // A headset's Play after a restart, with Songless not running, still reaches it (PlayTile.cs).
+        var buttons = new ComponentName(context, Java.Lang.Class.FromType(typeof(MediaButtons)));
+        if (OperatingSystem.IsAndroidVersionAtLeast(31)) _session.SetMediaButtonBroadcastReceiver(buttons);
+#pragma warning disable CA1422
+        else _session.SetMediaButtonReceiver(PendingIntent.GetBroadcast(context, 0, new Intent(Intent.ActionMediaButton).SetComponent(buttons), PendingIntentFlags.Immutable));
+#pragma warning restore CA1422
         _focus = new AudioFocusRequestClass.Builder(AudioFocus.Gain)!
             .SetAudioAttributes(new AudioAttributes.Builder().SetUsage(AudioUsageKind.Media)!.SetContentType(AudioContentType.Music)!.Build()!)!
             .SetOnAudioFocusChangeListener(this)!.Build()!;
@@ -230,7 +236,10 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
     {
         var elsewhere = IsElsewhere;
         // Nothing sounds here, and the song's end must still be seen with the screen off.
-        if (plays && elsewhere) _awake.Acquire(15 * 60_000);
+        // Held until a while past the song's end (a long mix too, not 15 minutes only); taken again with each state the
+        // player tells, which sets the time anew (not reference counted).
+        if (plays && elsewhere)
+            _awake.Acquire((long)(Math.Max(15 * 60, (_player.Duration ?? 0) - _player.ExactTime + 10 * 60) * 1000));
         else if (_awake.IsHeld) _awake.Release();
         if (elsewhere && _focused)
         {
@@ -276,7 +285,12 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
 
     private sealed class Callback(MediaCenter center) : MediaSession.Callback
     {
-        public override void OnPlay() => center._player.Resume();
+        // A headset or the system's resume offer can start the app: the last queue back first, then it goes on.
+        public override async void OnPlay()
+        {
+            await center._model.ReadyAsync();
+            center._player.Resume();
+        }
         public override void OnPause() => center._player.Pause();
         public override void OnStop() => center._player.Pause();
         public override void OnSkipToNext() => center._player.Next();

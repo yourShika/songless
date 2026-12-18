@@ -82,6 +82,16 @@ public sealed partial class SettingsPage
                 same, "SameEqualizerCard"));
         }
 
+        Body.Children.Add(Card("\uE7F3", T("Remember per Output Device"), T("Headphones, speakers and other outputs each keep their own volume and equalizer."),
+            Toggle(S.Settings.Values.RememberPerOutput, on =>
+            {
+                if (S.Settings.Values.RememberPerOutput == on) return;
+                S.Settings.Values.RememberPerOutput = on;
+                // From now on: the output playing now keeps what it sounds like.
+                S.Outputs.Changed();
+                S.Settings.Save();
+            }, "RememberPerOutputSwitch"), "RememberPerOutputCard"));
+
         // The presets, as chips that wrap.
         Body.Children.Add(Header(T("Preset")));
         var chips = new ChipFlow { Spacing = 8 };

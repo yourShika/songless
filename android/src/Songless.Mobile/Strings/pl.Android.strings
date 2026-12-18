@@ -1,7 +1,6 @@
 /* What only the Android app says. */
 "%@ can't play here." = "%@ nie może tu odtwarzać.";
 "Acknowledgements" = "Podziękowania";
-"Appearance" = "Wygląd";
 "Couldn't Load This" = "Nie udało się tego wczytać";
 "Create a free app at developer.spotify.com, add http://127.0.0.1:43827/callback as its Redirect URI, and paste its Client ID here." = "Utwórz darmową aplikację na developer.spotify.com, dodaj http://127.0.0.1:43827/callback jako Redirect URI i wklej tutaj jej Client ID.";
 "Link copied" = "Skopiowano link";
@@ -15,7 +14,6 @@
 "Search: %@" = "Wyszukiwanie: %@";
 "Sign in to %@ to like songs." = "Zaloguj się do %@, aby polubić utwory.";
 "Speakers and Devices" = "Głośniki i urządzenia";
-"Stops in %lld min" = "Zatrzyma się za %lld min";
 "The screen doesn't turn off while lyrics are shown." = "Ekran nie wyłącza się, gdy widać tekst utworu.";
 "Time of Day" = "Pora dnia";
 "You're offline. Check your connection and try again." = "Jesteś offline. Sprawdź połączenie i spróbuj ponownie.";
@@ -128,7 +126,6 @@
 "Your phone can't translate from %@ into %@." = "Telefon nie potrafi tego przetłumaczyć (%@ → %@).";
 "With a Songless Hub, this phone and your computer see what the other plays, control it, and move playback between them." = "Dzięki Songless Hub ten telefon i Twój komputer widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.";
 "Optional. Needs a free Client ID of your own; the songs play from YouTube Music." = "Opcjonalnie. Wymaga własnego bezpłatnego Client ID; utwory są odtwarzane z YouTube Music.";
-"Also While Lyrics Are Shown" = "Także przy wyświetlonym tekście";
 "For an app that runs automations, such as the phone maker's own routines, MacroDroid or Tasker. The link opens Songless, so the phone has to be unlocked." = "Dla aplikacji z automatyzacjami, np. procedur producenta telefonu, MacroDroid lub Tasker. Link otwiera Songless, więc telefon musi być odblokowany.";
 "In a browser signed in to music.youtube.com, open the developer tools, copy the Cookie request header from any request to music.youtube.com, and paste it here. It's stored only on this phone, encrypted." = "W przeglądarce zalogowanej do music.youtube.com otwórz narzędzia deweloperskie, skopiuj nagłówek Cookie z dowolnego żądania do music.youtube.com i wklej go tutaj. Jest przechowywany tylko na tym telefonie, w postaci zaszyfrowanej.";
 "Shortcuts & Links" = "Skróty i linki";
@@ -165,3 +162,6 @@
 "On. Your profile shows the next song you play." = "Włączone. Twój profil pokaże następny odtwarzany utwór.";
 "Discord Status" = "Status Discord";
 "The line being sung shows where the artist does: in the notification, on the lock screen and in Android Auto." = "Śpiewany właśnie wers pojawia się w miejscu wykonawcy: w powiadomieniu, na ekranie blokady i w Android Auto.";
+"Hue" = "Odcień";
+"Saturation" = "Nasycenie";
+"Your own color is used when you let go of a slider." = "Twój kolor zostanie użyty, gdy puścisz suwak.";

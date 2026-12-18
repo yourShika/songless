@@ -182,9 +182,33 @@ public sealed partial class AppSettings
         App.Services.Dispatcher.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, SaveNow);
     }
 
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _quietSave;
+
+    /// <summary>A value nothing else follows (the volume, step by step): saved a second after the last change, without
+    /// telling the app the settings changed (that sets up the sound and Flow's plans again each time).</summary>
+    public void SaveQuietly()
+    {
+        if (_quietSave is null)
+        {
+            _quietSave = App.Services.Dispatcher.CreateTimer();
+            _quietSave.Interval = TimeSpan.FromSeconds(1);
+            _quietSave.IsRepeating = false;
+            _quietSave.Tick += (_, _) => SaveNow();
+        }
+        _quietSave.Stop();
+        _quietSave.Start();
+    }
+
+    /// <summary>The app ends: a quiet save still waiting is made now.</summary>
+    public void FlushQuiet()
+    {
+        if (_quietSave is { IsRunning: true }) SaveNow();
+    }
+
     public void SaveNow()
     {
         _savePending = false;
+        _quietSave?.Stop();
         try
         {
             _file.Save(JsonSerializer.SerializeToUtf8Bytes(Values, AppSettingsJson.Default.Data));

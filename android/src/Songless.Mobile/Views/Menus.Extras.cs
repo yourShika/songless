@@ -78,6 +78,20 @@ public static partial class Menus
                 Model.Show(L.F("Stops in %lld min", m), "moon.zzz");
             })),
             new(L.T("End of Song"), null, player.SetSleepTimerEndOfTrack, Checked: player.SleepTimer == SleepTimer.EndOfTrack),
+            new(L.T("End of Playlist or Album"), null, player.SetSleepTimerEndOfList, Checked: player.SleepTimer == SleepTimer.EndOfList),
         ];
+    }
+
+    /// <summary>The menu's line: "Sleep Timer", and while it runs what is left ("Stops in 12 min") or when it stops.</summary>
+    public static string SleepTitle()
+    {
+        var player = Model.Player;
+        return player.SleepTimer.Kind switch
+        {
+            SleepTimerKind.EndOfTrack => $"{L.T("Sleep Timer")}: {L.T("End of Song")}",
+            SleepTimerKind.EndOfList => $"{L.T("Sleep Timer")}: {L.T("End of Playlist or Album")}",
+            _ when player.SleepTimerRemaining is { } left => L.F("Stops in %lld min", (long)Math.Max(1, Math.Ceiling(left / 60))),
+            _ => L.T("Sleep Timer"),
+        };
     }
 }

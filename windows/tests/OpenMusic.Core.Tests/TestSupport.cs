@@ -259,3 +259,11 @@ internal sealed class FakeProvider(ProviderId id = ProviderId.YouTubeMusic, Fake
 
     public Task<Lyrics?> LyricsAsync(Track track, CancellationToken ct = default) => Task.FromResult<Lyrics?>(null);
 }
+
+/// <summary>A <see cref="FakeEngine"/> that plays on this device (the sleep timer fades only such a sound).</summary>
+internal sealed class FakeMixingEngine : FakeEngine, IConfigurableAudioEngine
+{
+    public bool NormalizationEnabled { get; set; }
+    public double CrossfadeDuration { get; set; }
+    public string? OutputDeviceId { get; set; }
+}

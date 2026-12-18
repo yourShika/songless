@@ -208,7 +208,7 @@ public sealed class LocalInterface : ILocalHost
             Flow = _settings.Values.Flow.Flow,
             Sleep = player.SleepTimer switch
             {
-                { Kind: SleepTimerKind.EndOfTrack } => new LocalSleep(AtEnd: true),
+                { Kind: SleepTimerKind.EndOfTrack or SleepTimerKind.EndOfList } => new LocalSleep(AtEnd: true),
                 { Kind: SleepTimerKind.At, Deadline: { } deadline } => new LocalSleep(AtEnd: false, deadline.ToUnixTimeMilliseconds()),
                 _ => null,
             },

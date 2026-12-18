@@ -51,6 +51,9 @@ extension AppModel {
         sharing.tempos = sharedTempos
         sharing.trims = sharedTrims
 
+        // Remember per Output Device: each output's own equalizer.
+        Equalizer.shared.onChange = { OutputEqualizers.shared.changed() }
+        OutputEqualizers.shared.start()
         // Sample data has no choices and no equalizer of its own to share.
         guard !options.mock else { return }
         sharing.canvases = CanvasSharing(sharedRecords[.canvas], here: { CanvasChoices.saved.compactMapValues { try? HubJSON.from($0) } },
@@ -63,7 +66,10 @@ extension AppModel {
             if let gains = record.gains, equalizer.take(isOn: record.on == true, gains: gains, preset: record.preset) { diag("eq", "taken from another device") }
         })
         sharing.equalizer = shared
-        equalizer.onChange = { shared.changed() }
+        equalizer.onChange = {
+            shared.changed()
+            OutputEqualizers.shared.changed()
+        }
         startMeasurementSharing()
     }
 

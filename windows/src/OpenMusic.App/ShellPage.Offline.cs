@@ -37,6 +37,9 @@ public sealed partial class ShellPage
     {
         if (_offlineBar is null) return;
         var offline = !DownloadCenter.Shared.IsOnline;
+        var savedOnly = DownloadCenter.Shared.SavedOnly;
+        _offlineBar.Title = Strings.T(savedOnly ? "Saved Only" : "Offline");
+        _offlineBar.Severity = savedOnly ? InfoBarSeverity.Informational : InfoBarSeverity.Warning;
         _offlineBar.IsOpen = offline;
         if (_offlineBar.ActionButton is UIElement action)
             action.Visibility = DownloadCenter.Shared.Store.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

@@ -75,7 +75,19 @@ final class DownloadCenter {
     private(set) var downloadedIDs: Set<String> = []
     private(set) var phases: [String: Phase] = [:]
     @ObservationIgnored private var failureMemory = DownloadFailureMemory()
-    private(set) var isOnline = true
+    /// The network is there, and Saved Only is off: songs, lyrics and pictures may come from the internet.
+    var isOnline: Bool { networkOnline && !savedOnly }
+    /// What the network says, whatever Saved Only says.
+    private(set) var networkOnline = true
+    /// Saved Only: the app acts as offline on purpose (a flight, abroad, little data left), with only downloads playing.
+    var savedOnly = UserDefaults.standard.bool(forKey: "downloads.savedOnly") {
+        didSet {
+            guard savedOnly != oldValue else { return }
+            UserDefaults.standard.set(savedOnly, forKey: "downloads.savedOnly")
+            diag("downloads", "saved only \(savedOnly ? "on" : "off")")
+            reachabilityChanged(wasOnline: networkOnline && !oldValue)
+        }
+    }
     /// Cellular (or a hotspot): liked songs wait for Wi-Fi unless Download over Cellular is on.
     private(set) var isExpensive = false
     /// Low Data Mode is on for this network.
@@ -507,8 +519,19 @@ final class DownloadCenter {
     private(set) var pausedUntil: Date?
     static let botPause: TimeInterval = YouTubeBotCheck.pause
 
+    /// Too little space left on the iPhone: downloads wait (said once) and look again every few minutes. Smart Downloads
+    /// make room themselves; a song asked for by hand had no check.
+    private(set) var isOutOfSpace = false
+    static let minimumFree: Int64 = 500_000_000
+
+    /// Off the main thread: iOS may take a moment to say it. Nil when it can't.
+    @concurrent private nonisolated static func freeSpace() async -> Int64? {
+        let values = try? DownloadStore.shared.folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return values?.volumeAvailableCapacityForImportantUsage.flatMap { $0 > 0 ? $0 : nil }
+    }
+
     private func pump() {
-        guard restored, isOnline, hooks != nil else { return }
+        guard restored, isOnline, hooks != nil, !isOutOfSpace else { return }
         if let until = pausedUntil {
             guard Date() >= until else { return pumpFromDevices() }
             pausedUntil = nil
@@ -548,6 +571,20 @@ final class DownloadCenter {
 
     private func run(_ id: String) async {
         guard var job = jobs.first(where: { $0.id == id }), let hooks else { running.remove(id); return }
+        if let free = await Self.freeSpace(), free < Self.minimumFree {
+            running.remove(id)
+            phases[id] = .queued
+            guard !isOutOfSpace else { return }
+            isOutOfSpace = true
+            diag("downloads", "only \(free / 1_000_000) MB free: downloads wait")
+            hooks.report(String(localized: "There's not enough space on this iPhone. Downloads wait until there is.", bundle: .app))
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(300))
+                self?.isOutOfSpace = false
+                self?.pump()
+            }
+            return
+        }
         phases[id] = .downloading(progress(of: job))
         if job.plan == nil {
             if await takeFromDevice(id) { return }
@@ -832,15 +869,20 @@ final class DownloadCenter {
         if online != isOnline || expensive != isExpensive {
             diag("downloads", "network: \(online ? (expensive ? "cellular" : "wi-fi") : "offline")")
         }
-        let cameOnline = online && !isOnline
-        isOnline = online
+        let wasOnline = isOnline
+        networkOnline = online
         isExpensive = expensive
         if constrained != isConstrained { isConstrained = constrained }
-        onPathChange?(online)
         // Its requests don't use this network and would only keep a place in the line.
         if isMetered { dropSmart() }
+        reachabilityChanged(wasOnline: wasOnline)
+    }
+
+    /// The network or Saved Only changed: the player and the waiting downloads hear of it.
+    private func reachabilityChanged(wasOnline: Bool) {
+        onPathChange?(isOnline)
         pump()
-        if cameOnline {
+        if isOnline, !wasOnline {
             syncKept()
             onReconnect?()
         }

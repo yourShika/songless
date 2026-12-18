@@ -196,7 +196,17 @@ public static class Ui
 {
     public const double Gutter = 20;
 
-    private static (double Size, double Line, FontWeight Weight) Metrics(Style style) => style switch
+    /// <summary>Android's font size (Settings › Display › Font size), as far as the layouts take it: 0.85 to 1.3. Set as
+    /// the app starts; a change while it runs counts from its next start.</summary>
+    public static double TextScale { get; set; } = 1;
+
+    private static (double Size, double Line, FontWeight Weight) Metrics(Style style)
+    {
+        var (size, line, weight) = Unscaled(style);
+        return (Math.Round(size * TextScale, 1), Math.Round(line * TextScale, 1), weight);
+    }
+
+    private static (double Size, double Line, FontWeight Weight) Unscaled(Style style) => style switch
     {
         Style.LargeTitle => (34, 41, FontWeight.Regular),
         Style.Title => (28, 34, FontWeight.Regular),

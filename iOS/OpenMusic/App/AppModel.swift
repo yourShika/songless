@@ -161,6 +161,17 @@ final class AppModel {
     var keepScreenOnMinutes = UserDefaults.standard.integer(forKey: "playback.keepScreenOn") {
         didSet { UserDefaults.standard.set(keepScreenOnMinutes, forKey: "playback.keepScreenOn") }
     }
+    /// The screen stays on while the lyrics are shown in Now Playing, playing or not (Android's switch of the same name).
+    var keepScreenOnWithLyrics = UserDefaults.standard.object(forKey: "playback.keepScreenOnWithLyrics") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(keepScreenOnWithLyrics, forKey: "playback.keepScreenOnWithLyrics") }
+    }
+    /// "system", "light" or "dark": the app's own, whatever the iPhone is set to (`AppAppearance`).
+    var appearance = UserDefaults.standard.string(forKey: "appearance.theme") ?? "system" {
+        didSet {
+            UserDefaults.standard.set(appearance, forKey: "appearance.theme")
+            AppAppearance.apply(appearance)
+        }
+    }
     var canvasEnabled = UserDefaults.standard.object(forKey: "playback.canvas") as? Bool ?? true {
         didSet { UserDefaults.standard.set(canvasEnabled, forKey: "playback.canvas") }
     }
@@ -343,6 +354,12 @@ final class AppModel {
         }
         installStandIns()
         installDownloads()
+        // The Control Center buttons (ControlCenterIntent): their songless:// command, once the last queue is back.
+        ControlCenterCommands.run = { [weak self] command in
+            guard let self, let link = URL(string: "songless://\(command)"), let parsed = SonglessCommand.parse(link) else { return }
+            await readyToPlay()
+            _ = handle(parsed)
+        }
         installSharedRecords()
         installOwnLoads()
         suggestions.attach(to: self)
@@ -1354,6 +1371,8 @@ final class AppModel {
                 try await provider.setLiked(track, liked: liked)
                 noteLibraryEdit(.track(track), added: liked)
                 likedSongs.note(track, liked: liked)
+                // One row of Liked Songs for a song liked on several services: it goes from all of them.
+                if !liked { await unlikeCopies(of: track) }
                 // Download Liked Songs: a new like is saved too.
                 if liked, downloads.downloadLiked { downloads.download([playing], liked: true) }
                 return nil
@@ -1362,6 +1381,21 @@ final class AppModel {
                 syncLikeCommand()
                 report(error)
                 return error
+            }
+        }
+    }
+
+    /// The same song on the other services a row of Liked Songs stood for (`SameSongs.oneRow`): taken out there too, where
+    /// signed in. One that fails stays; the row's own change counts.
+    private func unlikeCopies(of track: Track) async {
+        for copy in SameSongs.copies(of: track) {
+            guard canLike(copy), let other = provider(copy.provider) else { continue }
+            do {
+                try await other.setLiked(copy, liked: false)
+                likedSongs.note(copy, liked: false)
+                noteLibraryEdit(.track(copy), added: false)
+            } catch {
+                diag("like", "unlike the same song on \(copy.provider.rawValue): \(error.localizedDescription)")
             }
         }
     }
@@ -1752,8 +1786,13 @@ final class AppModel {
     // MARK: Feedback
 
     func show(_ toast: Toast, seconds: Double = 2) {
-        // Time to reach Undo.
-        let seconds = toast.undo == nil ? seconds : max(seconds, 5)
+        // Time to reach Undo, and to read a longer text (an error); with VoiceOver, which reads it out, more.
+        var seconds = toast.undo == nil ? seconds : max(seconds, 5)
+        seconds = max(seconds, min(8, Double(toast.text.count) / 15))
+        if UIAccessibility.isVoiceOverRunning {
+            seconds = max(seconds, 7)
+            UIAccessibility.post(notification: .announcement, argument: toast.text)
+        }
         self.toast = toast
         let id = toast.id
         Task {
@@ -1771,7 +1810,7 @@ final class AppModel {
 
     func report(_ error: any Error) {
         guard !(error is CancellationError) else { return }
-        show(Toast(text: error.localizedDescription, symbol: "exclamationmark.triangle.fill"))
+        show(Toast(text: error.localizedDescription, symbol: "exclamationmark.triangle.fill"), seconds: 5)
     }
 }
 

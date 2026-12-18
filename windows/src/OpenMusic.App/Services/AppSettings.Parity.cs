@@ -24,6 +24,8 @@ public sealed partial class AppSettings
 
         /// <summary>Download Liked Songs (iOS <c>downloads.liked</c>).</summary>
         [JsonPropertyName("downloadLiked")] public bool DownloadLiked { get; set; }
+        /// <summary>Saved Only: offline on purpose, only downloads play.</summary>
+        [JsonPropertyName("savedOnly")] public bool SavedOnly { get; set; }
 
         /// <summary>Keep Downloaded collections (iOS <c>downloads.kept</c>).</summary>
         [JsonPropertyName("keptCollections")] public List<KeptCollection> KeptCollections { get; set; } = [];

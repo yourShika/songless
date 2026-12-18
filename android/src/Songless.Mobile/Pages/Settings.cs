@@ -247,6 +247,58 @@ public sealed partial class SettingsSheet : Panel, IPages
             }.Named(L.T(name)));
         }
         Section(into, null, L.T("Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green."), grid);
+        OwnAccent(into);
+    }
+
+    /// <summary>Your Own (the iPhone's and Windows' color picker): a hue and how strong it is, used when the finger lets go.</summary>
+    private static void OwnAccent(Stack into)
+    {
+        var own = OpenMusic.Core.Support.AccentShades.Rgb.Parse(Model.Settings.Accent);
+        var (hue, strength) = own is { } start ? Hsv(start) : (170.0, 0.7);
+        var preview = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(17) };
+        void Show()
+        {
+            var c = FromHsv(hue, strength);
+            preview.Background = Look.Solid(Color.FromRgb(c.R, c.G, c.B));
+        }
+        void Apply()
+        {
+            var hex = FromHsv(hue, strength).Hex;
+            Model.Settings.Accent = hex;
+            Keep();
+            Look.SetAccent(hex);
+            Model.FollowSong();
+        }
+        Show();
+        var hues = new Views.Slider(hue, 0, 359, 1) { Changed = v => { hue = v; Show(); }, Done = Apply }.Named(L.T("Hue"));
+        var strengths = new Views.Slider(strength * 100, 25, 100, 1) { Changed = v => { strength = v / 100; Show(); }, Done = Apply }.Named(L.T("Saturation"));
+        Section(into, L.T("Your Own"), L.T("Your own color is used when you let go of a slider."),
+            Ui.Column(10, Ui.Row(12, preview, Ui.Text(L.T("Hue"), Style.Body)), hues, Ui.Text(L.T("Saturation"), Style.Body), strengths).Pad(16, 12, 16, 12));
+    }
+
+    /// <summary>A color's hue (0 to 360) and saturation (0 to 1).</summary>
+    private static (double Hue, double Saturation) Hsv(OpenMusic.Core.Support.AccentShades.Rgb c)
+    {
+        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;
+        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), d = max - min;
+        var hue = d == 0 ? 0 : max == r ? 60 * ((g - b) / d % 6) : max == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+        return ((hue + 360) % 360, max == 0 ? 0 : Math.Clamp(d / max, 0.25, 1));
+    }
+
+    /// <summary>A hue and saturation at nine tenths of full brightness (the shades come from it).</summary>
+    private static OpenMusic.Core.Support.AccentShades.Rgb FromHsv(double hue, double saturation)
+    {
+        const double value = 0.9;
+        var c = value * saturation;
+        var x = c * (1 - Math.Abs(hue / 60 % 2 - 1));
+        var m = value - c;
+        var (r, g, b) = (hue % 360) switch
+        {
+            < 60 => (c, x, 0.0), < 120 => (x, c, 0.0), < 180 => (0.0, c, x),
+            < 240 => (0.0, x, c), < 300 => (x, 0.0, c), _ => (c, 0.0, x),
+        };
+        byte B(double v) => (byte)Math.Round((v + m) * 255);
+        return new(B(r), B(g), B(b));
     }
 
     private static string LanguageName(string setting) => setting switch { "en" => "English", "de" => "Deutsch", "pl" => "Polski", _ => L.T("Automatic") };
@@ -286,6 +338,8 @@ public sealed partial class SettingsSheet : Panel, IPages
         Section(into, null, L.T("Songless asks GitHub for a newer version at most every six hours and says nothing about you."),
             Link(L.T(Model.Updates.IsChecking ? "Checking for updates…" : "Check for Updates"), CheckForUpdates),
             Switch(L.T("Check for updates automatically"), Model.Settings.CheckForUpdates, on => { Model.Settings.CheckForUpdates = on; Keep(); }));
+        Section(into, null, L.T("Also offer test versions published before a release."),
+            Switch(L.T("Include Prereleases"), Model.Settings.UpdatePrereleases, on => { Model.Settings.UpdatePrereleases = on; Keep(); }));
         News(into);
         Section(into, null, null, Words(L.T("YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.")));
         Section(into, null, null, Tile(L.T("Made by yourShika"), "person.crop.circle.fill", Look.Tint("songless"), null, () => Platform.Current.OpenLink(new Uri("https://github.com/yourShika"))));

@@ -358,7 +358,8 @@ public class SleepTimerTests
         await player.SettleAsync();
         player.SetSleepTimer(5);
         player.SetSleepTimer(20);
-        Assert.Equal(1, _scheduler.PendingCount);
+        // The deadline and the start of the last minute's fade.
+        Assert.Equal(2, _scheduler.PendingCount);
         _scheduler.Advance(6 * 60);
         Assert.Equal(PlaybackState.Playing, player.State);
         _scheduler.Advance(15 * 60);
@@ -401,6 +402,82 @@ public class SleepTimerTests
         Assert.Equal(SleepTimer.Off, player.SleepTimer);
         player.TogglePlayPause();
         Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    /// <summary>A sound this device makes fades out over the last minute and is back at full volume once paused.</summary>
+    [Fact]
+    public void FadesOutInTheLastMinute() => OnMain(async () =>
+    {
+        var engine = new FakeMixingEngine();
+        var player = new PlayerController(_scheduler) { Autoplay = false };
+        player.Register(new FakeProvider(engine: engine));
+        player.Volume = 0.8f;
+        player.Play(MakeTracks(3));
+        await player.SettleAsync();
+        player.SetSleepTimer(2);
+        _scheduler.Advance(60);
+        Assert.Equal(0.8f, engine.Volume, 3);
+        _scheduler.Advance(30);
+        Assert.InRange(engine.Volume, 0.15f, 0.25f);
+        player.Volume = 0.4f;
+        Assert.InRange(engine.Volume, 0.08f, 0.12f);
+        _scheduler.Advance(30);
+        Assert.Equal(PlaybackState.Paused, player.State);
+        Assert.Equal(0.4f, engine.Volume, 3);
+    });
+
+    /// <summary>Spotify's own app or a Connect speaker keeps its volume: only this device's sound fades.</summary>
+    [Fact]
+    public void NoFadeOnAnotherDevicesSound() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        player.Play(MakeTracks(3));
+        await player.SettleAsync();
+        player.SetSleepTimer(1);
+        _scheduler.Advance(45);
+        Assert.Equal(player.Volume, provider.Engine.Volume, 3);
+    });
+
+    [Fact]
+    public void EndOfListPlaysOnUntilTheLastSongOfTheList() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        var tracks = MakeTracks(3);
+        player.Play(tracks);
+        await player.SettleAsync();
+        player.SetSleepTimerEndOfList();
+        Assert.Equal(SleepTimer.EndOfList, player.SleepTimer);
+        Assert.Equal((true, tracks[1].Id), provider.Engine.LastPrepared);
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        Assert.Equal(tracks[1].Id, player.Current?.Id);
+        Assert.Equal(PlaybackState.Playing, player.State);
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        Assert.Equal(tracks[2].Id, player.Current?.Id);
+        // The last song: no handoff into whatever could follow.
+        Assert.Equal((true, (string?)null), provider.Engine.LastPrepared);
+        provider.Engine.Finish();
+        Assert.Equal(PlaybackState.Ended, player.State);
+        Assert.Equal(SleepTimer.Off, player.SleepTimer);
+    });
+
+    [Fact]
+    public void EndOfListWithRepeatAllStopsAtTheListsEnd() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        var tracks = MakeTracks(2);
+        player.Play(tracks);
+        await player.SettleAsync();
+        player.RepeatMode = RepeatMode.All;
+        player.SetSleepTimerEndOfList();
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        Assert.Equal(tracks[0].Id, player.Current?.Id);
+        Assert.Equal(PlaybackState.Paused, player.State);
+        Assert.Equal(SleepTimer.Off, player.SleepTimer);
     });
 
     [Fact]

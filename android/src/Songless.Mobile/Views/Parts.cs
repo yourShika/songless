@@ -173,7 +173,8 @@ public static partial class Parts
             DownloadMark(track),
             heart,
             duration && track.Duration is > 0 and var length ? Ui.Text(Ui.Clock(length), Style.Subheadline, Look.Secondary) : null,
-            new Press { Child = Ui.Icon("ellipsis", 20, Look.Secondary).Center(), Width = 32, Height = 44, Shrink = 0.86 }
+            // 44 wide: a finger finds it (Android asks for 48 dp, the row's height).
+            new Press { Child = Ui.Icon("ellipsis", 20, Look.Secondary).Center(), Width = 44, Height = 48, Shrink = 0.86 }
                 .Do(p => p.OnTap = () => Menus.Show(p, MediaItem.Of(track), remove, removeText)).Named(L.T("More")));
         row.Margin = new Thickness(gutter, 0, Math.Max(0, gutter - 6), 0);
         if (!track.IsPlayable) row.Opacity = 0.4;

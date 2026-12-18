@@ -35,6 +35,8 @@ public partial class Platform
     public event Action? OutputsChanged;
     protected void TellOutputs() => OutputsChanged?.Invoke();
     public virtual void WatchOutputs() { }
+    /// <summary>What the music plays through now (Remember per Output Device), as a key; null where it isn't known.</summary>
+    public virtual string? CurrentOutput => null;
 }
 
 public sealed partial class AppModel

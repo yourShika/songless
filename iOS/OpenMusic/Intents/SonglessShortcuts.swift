@@ -126,6 +126,6 @@ enum SiriActions {
         PlaySongsIntent.self, PlayChoiceIntent.self, PlayPlaylistIntent.self, PlayLikedIntent.self, PlayDownloadsIntent.self,
         ResumeIntent.self, StartRadioIntent.self, PauseIntent.self, NextSongIntent.self, PreviousSongIntent.self,
         LikeSongIntent.self, WhatsPlayingIntent.self, SleepTimerIntent.self, TurnOnIntent.self, TurnOffIntent.self,
-        AutoModeIntent.self,
+        AutoModeIntent.self, ControlCenterIntent.self,
     ]
 }

@@ -6,6 +6,9 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     var title: String?
     var artist: String?
     var playing = false
+    /// While it plays: about when the song is over. With no word from the app by then (it was ended), the widget shows it
+    /// paused instead of playing on forever.
+    var endsAt: Date?
     /// The song whose cover lies in `WidgetShelf.coverURL`.
     var coverID: String?
     /// The words in the app's language, which the widget can't know: Play, Pause, Next, Previous, Your Mix, Continue

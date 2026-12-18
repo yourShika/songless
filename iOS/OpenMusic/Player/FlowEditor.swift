@@ -265,6 +265,10 @@ struct TransitionEditor: View {
     /// The page whose curves are being drawn by hand in the deck (Customize).
     @State private var editing: TransitionPage?
     @State private var restart: Task<Void, Never>?
+    /// Cancel with changes not saved: asked before they go.
+    @State private var askDiscard = false
+    /// The pages under the deck grow with the text size (larger text was cut off at a fixed height).
+    @ScaledMetric(relativeTo: .footnote) private var pagesHeight: CGFloat = 440
 
     var body: some View {
         let plan = currentPlan
@@ -306,6 +310,11 @@ struct TransitionEditor: View {
         }
         .background(Color(white: 0.07).ignoresSafeArea())
         .preferredColorScheme(.dark)
+        // Swiping it away would lose the changes too.
+        .interactiveDismissDisabled(changed)
+        .confirmationDialog("Discard your changes to this transition?", isPresented: $askDiscard, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { dismiss() }
+        }
         .task { await load() }
         .onDisappear {
             restart?.cancel()
@@ -320,7 +329,7 @@ struct TransitionEditor: View {
     private var topBar: some View {
         let settings = model.playback.settings
         return HStack(spacing: 12) {
-            Button { dismiss() } label: {
+            Button { if changed { askDiscard = true } else { dismiss() } } label: {
                 Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
@@ -482,7 +491,7 @@ struct TransitionEditor: View {
             .scrollDisabled(editing != nil)
             .contentMargins(.horizontal, 22, for: .scrollContent)
             .scrollIndicators(.hidden)
-            .frame(height: 440)
+            .frame(height: min(max(440, pagesHeight), 900))
             HStack(spacing: 9) {
                 ForEach(TransitionPage.allCases, id: \.self) { p in
                     Circle().fill(Color.white.opacity((page ?? .volume) == p ? 0.95 : 0.3)).frame(width: 8, height: 8)

@@ -149,7 +149,9 @@ public sealed partial class QueueView : Panel
     [
         .. Earlier(),
         new(L.T("Save Queue as Playlist"), "music.note.list", () => Ask.ForText(L.T("New Playlist"), L.T("Playlist Name"), _player.CurrentContext?.Title ?? "", L.T("Create"),
-            name => _model.CreateMix(name, [.. _player.Queue.Where(e => !e.IsAutoplay).Select(e => e.Track)]))),
+            // Autoplay's songs only when there is nothing else (Autoplay alone, a radio).
+            name => _model.CreateMix(name, _player.Queue.Any(e => !e.IsAutoplay) ? [.. _player.Queue.Where(e => !e.IsAutoplay).Select(e => e.Track)]
+                : [.. _player.Queue.Select(e => e.Track)]))),
         MenuLine.Gap,
         new(L.T("Clear Queue"), "trash", () =>
         {

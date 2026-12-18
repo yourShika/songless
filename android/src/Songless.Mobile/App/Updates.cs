@@ -80,7 +80,7 @@ public sealed partial class Updates(AppModel model)
             model.Settings.LastUpdateCheck = DateTimeOffset.Now;
             model.Settings.Save();
             Known = found;
-            return Available = AppUpdates.Newest(found, Current, false);
+            return Available = AppUpdates.Newest(found, Current, model.Settings.UpdatePrereleases);
         }
         finally
         {

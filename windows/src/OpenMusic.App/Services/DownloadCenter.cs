@@ -84,6 +84,7 @@ public sealed partial class DownloadCenter
         services.Streams.Local = center.LocalStream;
         services.Engine.DownloadBroken = (track, file) => center.MarkDamaged(track, file) || services.Played.Drop(track, file);
         services.Player.IsOnline = () => center.IsOnline;
+        services.Player.StaysOffline = () => center.SavedOnly;
         services.Player.PlaysOffline = track => center.LocalStream(track) is not null || services.Played.Has(track);
         center.OnlineChanged += services.Player.ConnectionChanged;
         // Download Liked Songs and Keep Downloaded once the services restored their sign-ins; songs added to a kept

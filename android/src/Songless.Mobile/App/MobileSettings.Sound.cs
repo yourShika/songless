@@ -16,4 +16,8 @@ public sealed partial class MobileSettings
     public FlowSettings Flow { get; set; } = new();
     public bool FlowMarker { get; set; } = true;
     public EqualizerSettings Equalizer { get; set; } = new();
+    /// <summary>Remember per Output Device: each output's own equalizer (<see cref="OutputMemory"/>). Android keeps their
+    /// volume itself.</summary>
+    public bool RememberPerOutput { get; set; }
+    public Dictionary<string, OutputSound> OutputSounds { get; set; } = [];
 }

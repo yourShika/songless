@@ -31,6 +31,7 @@ public sealed class HomeWidget : AppWidgetProvider
     /// <summary>Draws every placed widget anew.</summary>
     public static void Refresh(Context context)
     {
+        PlayTile.Refresh(context);
         try
         {
             var manager = AppWidgetManager.GetInstance(context)!;
@@ -98,7 +99,13 @@ public sealed class WidgetButtons : BroadcastReceiver
     {
         if (intent?.Action is not { } action) return;
         var model = SonglessApp.EnsureModel();
-        Dispatcher.UIThread.Post(() => Press(model, action));
+        // The app may not have run yet: its sign-ins and last queue first, or the widget plays Liked Songs and the restore
+        // then stops it.
+        Dispatcher.UIThread.Post(async () =>
+        {
+            await model.ReadyAsync();
+            Press(model, action);
+        });
     }
 
     /// <summary>What a button does; the demo's <c>widget</c> command presses them too.</summary>

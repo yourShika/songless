@@ -122,6 +122,8 @@ public enum SleepTimer: Hashable, Sendable {
     case at(Date)
     /// Pause when the current track finishes.
     case endOfTrack
+    /// Pause when the last song of the playlist or album finishes: the last one not added by Autoplay.
+    case endOfList
 
     public var isActive: Bool { self != .off }
 }
@@ -171,6 +173,8 @@ public struct PlayerSnapshot: Codable, Sendable, Equatable {
     public var savedAt: Date
     /// The queue was started, or got songs, in a Private Session; only written then.
     public var isPrivate: Bool?
+    /// Where long sets were left, by song (`PlayerController.longSetSeconds`); only written when there are.
+    public var longSpots: [String: TimeInterval]?
 
     public init(
         queue: [QueueEntry],
@@ -182,7 +186,8 @@ public struct PlayerSnapshot: Codable, Sendable, Equatable {
         originalOrder: [UUID]?,
         recentlyPlayed: [PlayedTrack],
         savedAt: Date,
-        isPrivate: Bool? = nil
+        isPrivate: Bool? = nil,
+        longSpots: [String: TimeInterval]? = nil
     ) {
         self.version = Self.currentVersion
         self.queue = queue
@@ -195,6 +200,7 @@ public struct PlayerSnapshot: Codable, Sendable, Equatable {
         self.recentlyPlayed = recentlyPlayed
         self.savedAt = savedAt
         self.isPrivate = isPrivate
+        self.longSpots = longSpots
     }
 }
 

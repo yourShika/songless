@@ -49,6 +49,38 @@ public sealed partial class AndroidPlatform
         AskCar();
     }
 
+    // Headphones before the speaker on Androids that can't say what plays: Bluetooth (music, hearing aids, LE), then cables
+    // and USB.
+    private static readonly int[] Preferred = [8, 23, 26, 27, 30, 3, 4, 22, 11, 2];
+
+    public override string? CurrentOutput
+    {
+        get
+        {
+            try
+            {
+                AudioDeviceInfo? playing = null;
+                if (OperatingSystem.IsAndroidVersionAtLeast(33))
+                {
+                    using var media = new AudioAttributes.Builder().SetUsage(AudioUsageKind.Media)!.Build()!;
+                    playing = Audio.GetAudioDevicesForAttributes(media)?.FirstOrDefault();
+                }
+                playing ??= (Audio.GetDevices(GetDevicesTargets.Outputs) ?? []).Where(d => Preferred.Contains((int)d.Type))
+                    .OrderBy(d => Array.IndexOf(Preferred, (int)d.Type)).FirstOrDefault();
+                if (playing is null) return null;
+                var type = (int)playing.Type;
+                // The phone's own speaker, earpiece or a cable are one each; others are told apart by their address or name.
+                var which = type is 1 or 2 or 3 or 4 ? "" : playing.Address is { Length: > 0 } address ? address : playing.ProductNameFormatted?.ToString() ?? "";
+                return $"{type}:{which}";
+            }
+            catch (Java.Lang.Exception e)
+            {
+                Log.Error("output", e);
+                return null;
+            }
+        }
+    }
+
     /// <summary>Android Auto says through its provider whether it shows on a car's screen (2); a phone without it has none.</summary>
     private async void AskCar()
     {

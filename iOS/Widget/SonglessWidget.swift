@@ -16,8 +16,16 @@ struct NowProvider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (NowEntry) -> Void) { completion(entry()) }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<NowEntry>) -> Void) {
-        // Drawn anew when the app says so.
-        completion(Timeline(entries: [entry()], policy: .never))
+        // Drawn anew when the app says so; a song that should be over by now, with the app silent, shows paused (the app was
+        // ended while it played).
+        let now = entry()
+        var entries = [now]
+        if var over = now.snapshot, over.playing, let end = over.endsAt, end > .now {
+            over.playing = false
+            over.endsAt = nil
+            entries.append(NowEntry(date: end, snapshot: over, cover: now.cover))
+        }
+        completion(Timeline(entries: entries, policy: .never))
     }
 
     private func entry() -> NowEntry {
@@ -148,7 +156,17 @@ struct NowView: View {
     }
 }
 
+/// The widget and the Control Center buttons (`SonglessControls.swift`).
 @main
+struct SonglessWidgets: WidgetBundle {
+    var body: some Widget {
+        SonglessWidget()
+        LikeControl()
+        SleepTimerControl()
+        YourMixControl()
+    }
+}
+
 struct SonglessWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetShelf.kind, provider: NowProvider()) { entry in

@@ -182,7 +182,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         set
         {
             _volumeLevel = Math.Clamp(value, 0, 1);
-            if (_activeEngine is not null) _activeEngine.Volume = _volumeLevel;
+            if (_activeEngine is not null) _activeEngine.Volume = EngineVolume;
             Raise();
         }
     }
@@ -282,6 +282,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     /// <summary>Whether this PC has a connection; null: always.</summary>
     public Func<bool>? IsOnline { get; set; }
+
+    /// <summary>Saved Only: offline on purpose, so nothing is tried over the network even though it is there.</summary>
+    public Func<bool>? StaysOffline { get; set; }
 
     /// <summary>Whether a song plays without a connection (it is downloaded).</summary>
     public Func<Track, bool>? PlaysOffline { get; set; }
@@ -417,6 +420,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     private static readonly double[] RadioRetryDelays = [2, 6];
 
     private ScheduledAction? _sleepAction;
+    /// <summary>The sleep timer's last minute: the music fades out instead of stopping at once.</summary>
+    private ScheduledAction? _sleepFadeStep;
+    private float _sleepFade = 1;
 
     private double _listenedSeconds;
     private double _lastTickTime;
@@ -1174,14 +1180,64 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var seconds = Math.Max(0, minutes * 60);
         SleepTimer = SleepTimer.At(_scheduler.Now.AddSeconds(seconds));
         _sleepAction = _scheduler.Schedule(seconds, SleepTimerFired);
+        StopSleepFade();
+        _sleepFadeStep = _scheduler.Schedule(Math.Max(0, seconds - SleepFadeSeconds), SleepFadeStep);
         UpdatePrepareNext();
     }
 
-    /// <summary>Pause when the current track ends. The next entry is loaded paused, so Play continues from there.</summary>
-    public void SetSleepTimerEndOfTrack()
+    /// <summary>Pause when the last song of the playlist or album ends (the last one Autoplay didn't add). Like
+    /// <see cref="SetSleepTimerEndOfTrack"/> from that song on; until then everything plays as usual.</summary>
+    public void SetSleepTimerEndOfList()
     {
+        if (CurrentEntry is null) return;
         _sleepAction?.Cancel();
         _sleepAction = null;
+        StopSleepFade();
+        SleepTimer = SleepTimer.EndOfList;
+        UpdatePrepareNext();
+    }
+
+    /// <summary>The sleep timer stops the music when this song ends: End of Song, or End of List on its last song.</summary>
+    private bool StopsAfterThisSong => _sleepTimer.Kind == SleepTimerKind.EndOfTrack
+        || (_sleepTimer.Kind == SleepTimerKind.EndOfList && _currentIndex is { } at && !_queue.Skip(at + 1).Any(e => !e.IsAutoplay));
+
+    private const double SleepFadeSeconds = 60;
+    private float EngineVolume => _volumeLevel * _sleepFade;
+
+    /// <summary>One step of the last minute, about each second: the volume follows the time left, quieter faster towards the
+    /// end. Only for a sound this device makes itself; Spotify's app or a Connect speaker keeps its own volume.</summary>
+    private void SleepFadeStep()
+    {
+        _sleepFadeStep = null;
+        if (SleepTimerRemaining is not { } left) return;
+        var share = (float)Math.Clamp(left / SleepFadeSeconds, 0, 1);
+        SetSleepFade(_activeEngine is IConfigurableAudioEngine && IsPlaying ? share * share : 1);
+        if (left > 0.25) _sleepFadeStep = _scheduler.Schedule(Math.Min(1, left), SleepFadeStep);
+    }
+
+    private void SetSleepFade(float fade)
+    {
+        if (Math.Abs(_sleepFade - fade) < 0.001f) return;
+        _sleepFade = fade;
+        if (_activeEngine is not null) _activeEngine.Volume = EngineVolume;
+    }
+
+    /// <summary>Back to the full volume, set while paused after the timer stopped the music, so Play is as loud as before.</summary>
+    private void StopSleepFade()
+    {
+        _sleepFadeStep?.Cancel();
+        _sleepFadeStep = null;
+        SetSleepFade(1);
+    }
+
+    /// <summary>Pause when the current track ends. The next entry is loaded paused, so Play continues from there (with Repeat
+    /// One, the same song from its start). Without a song there is no end to wait for: nothing changes.</summary>
+    public void SetSleepTimerEndOfTrack()
+    {
+        if (CurrentEntry is null) return;
+        _sleepAction?.Cancel();
+        _sleepAction = null;
+        StopSleepFade();
         SleepTimer = SleepTimer.EndOfTrack;
         UpdatePrepareNext();
     }
@@ -1190,6 +1246,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         _sleepAction?.Cancel();
         _sleepAction = null;
+        StopSleepFade();
         SleepTimer = SleepTimer.Off;
         UpdatePrepareNext();
     }
@@ -1199,6 +1256,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _sleepAction = null;
         SleepTimer = SleepTimer.Off;
         Pause();
+        StopSleepFade();
         UpdatePrepareNext();
     }
 
@@ -1216,6 +1274,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         RecentlyPlayed = _recentlyPlayed.ToList(),
         SavedAt = _scheduler.Now,
         IsPrivate = _queueIsPrivate ? true : null,
+        LongSpots = _longSpots.Count > 0 ? new Dictionary<string, double>(_longSpots) : null,
     };
 
     /// <summary>Put back a saved queue, paused at the saved position. Nothing is resolved or loaded until Play, so launch
@@ -1228,6 +1287,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         ResetQueueState();
         _startTicket++;
         _queueIsPrivate = snapshot.IsPrivate == true;
+        RestoreLongSpots(snapshot.LongSpots);
         ReplaceQueue(snapshot.Queue);
         SetRecentlyPlayed(snapshot.RecentlyPlayed.Take(MaxRecentlyPlayed).ToList());
         SetShuffleEnabled(snapshot.Shuffle);
@@ -1255,6 +1315,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             _needsLoad = false;
         }
         _lastTickTime = _currentTime;
+        FollowLongSet(_currentTime);
         Notify(PlayerChange.Queue);
         Notify(PlayerChange.Track);
         Notify(PlayerChange.State);
@@ -1269,6 +1330,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (index < 0 || index >= _queue.Count) return;
         var track = _queue[index].Track;
+        startAt = LongSetStart(track, startAt);
         CurrentIndex = index;
         CurrentTime = startAt;
         _lastTickTime = startAt;
@@ -1318,7 +1380,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             previousEngine.PrepareNext(null);
             previousEngine.Stop();
         }
-        engine.Volume = _volumeLevel;
+        engine.Volume = EngineVolume;
         ApplyAudioSettings(engine);
         State = PlaybackState.Loading;
         if (!stillWaiting)
@@ -1344,7 +1406,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         try
         {
             if (_sync is not null && (engine is not ITimedPlaybackEngine || !track.IsPlayable)) throw new NotTimedException($"{track.Provider.DisplayName()} can't play in sync.");
-            if (KnownOffline && !CanPlayOffline(track)) throw ProviderException.Network("No internet connection.");
+            if ((KnownOffline || StaysOffline?.Invoke() == true) && !CanPlayOffline(track)) throw ProviderException.Network("No internet connection.");
             await engine.LoadAsync(track, StartFor(engine, track, startAt), autoplay, ct);
             if (token != _loadToken) return;
             _isLoading = false;
@@ -1619,6 +1681,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                 }
                 RecordPlayIfNeeded();
                 NoteHeardMost();
+                FollowLongSet(current);
                 if (ReachedOwnEnd(current)) TrackFinished();
                 break;
             case PlaybackEvent.Finished:
@@ -1632,6 +1695,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private void TrackFinished()
     {
+        LongSetFinished();
         _syncAtEnd = true;
         try
         {
@@ -1645,13 +1709,15 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private void AfterTrack()
     {
-        if (_sleepTimer.Kind == SleepTimerKind.EndOfTrack)
+        if (StopsAfterThisSong)
         {
             SleepTimer = SleepTimer.Off;
             // In sync this is an order, not just the song's end, which the first device to get there decides: with one that
             // was a moment earlier and plays on, the timer's stop would come to nothing.
             _syncAtEnd = false;
-            if (NextIndex(_repeatMode == RepeatMode.All) is { } next) StartEntry(next, autoplay: false);
+            // Repeat One: Play goes on with this song, not the next one.
+            if (_repeatMode == RepeatMode.One && _currentIndex is { } same) StartEntry(same, autoplay: false);
+            else if (NextIndex(_repeatMode == RepeatMode.All) is { } next) StartEntry(next, autoplay: false);
             else EndQueue(stops: true);
             return;
         }
@@ -1759,7 +1825,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (_activeEngine is not { } engine || _needsLoad) return;
         Track? next = null;
-        if (_repeatMode != RepeatMode.One && _sleepTimer.Kind != SleepTimerKind.EndOfTrack
+        if (_repeatMode != RepeatMode.One && !StopsAfterThisSong
             && NextIndex(_repeatMode == RepeatMode.All) is { } n && n != _currentIndex)
         {
             next = _queue[n].Track;
