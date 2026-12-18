@@ -159,10 +159,13 @@
  "terms": {
   "title": "Songless: terms of use",
   "h": "Terms of use",
-  "p": "Short and in plain words. These points apply when you download or use Songless. Last changed: 13 December 2026.",
+  "p": "Short and in plain words. These points apply when you download or use Songless. Last changed: 18 December 2026.",
   "parts": [
    ["What Songless is", [
     "Songless is a free hobby project by yourShika. There is no company behind it, no paid version and no ads from us. Songless doesn't belong to YouTube, Google, Spotify, SoundCloud, Discord, Apple or Microsoft, and they neither support nor check it. Their names and marks belong to them."
+   ]],
+   ["Who may use Songless", [
+    "You must be at least 13 years old to use Songless. If the law of your country sets a higher age for apps like this, that age applies. The Discord status needs a Discord account, and Discord has its own age rules for it."
    ]],
    ["Nobody promises that Songless will stay", [
     "Songless can change, stop working in part or completely, pause or be discontinued at any time, also without notice. That goes for the apps, the downloads, the updates and this website. It is enough that a service changes something. You have no claim to operation, updates or help. Back up your playlists regularly, in Settings, Backup."

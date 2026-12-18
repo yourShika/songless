@@ -159,10 +159,13 @@
  "terms": {
   "title": "Warunki korzystania z Songless",
   "h": "Warunki korzystania",
-  "p": "Krótko i prostym językiem. Te punkty obowiązują, gdy pobierasz Songless lub z niego korzystasz. Stan: 13 grudnia 2026.",
+  "p": "Krótko i prostym językiem. Te punkty obowiązują, gdy pobierasz Songless lub z niego korzystasz. Stan: 18 grudnia 2026.",
   "parts": [
    ["Czym jest Songless", [
     "Songless to darmowy projekt hobbystyczny yourShika. Nie stoi za nim firma, nie ma wersji płatnej ani naszych reklam. Songless nie należy do YouTube, Google, Spotify, SoundCloud, Discorda, Apple ani Microsoftu i nie jest przez nie wspierany ani sprawdzany. Ich nazwy i znaki należą do nich."
+   ]],
+   ["Kto może korzystać z Songless", [
+    "Aby korzystać z Songless, musisz mieć co najmniej 13 lat. Jeśli prawo twojego kraju wymaga dla takich aplikacji wyższego wieku, obowiązuje ten wiek. Status w Discordzie wymaga konta Discord, a dla niego obowiązują własne zasady wiekowe Discorda."
    ]],
    ["Nikt nie gwarantuje, że Songless zostanie", [
     "Songless może się w każdej chwili zmienić, przestać działać w części lub w całości, zostać wstrzymany albo zakończony, także bez zapowiedzi. Dotyczy to aplikacji, plików do pobrania, aktualizacji i tej strony. Wystarczy, że któryś serwis coś zmieni. Nie masz roszczenia o działanie, aktualizacje ani pomoc. Regularnie rób kopię playlist w Ustawieniach, Kopia zapasowa."
