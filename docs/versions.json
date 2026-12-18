@@ -5374,5 +5374,29 @@
   "kind": "fix",
   "commit": "",
   "text": "Flow keeps its planned transition while the next song loads (it briefly became a hard cut)"
+ },
+ {
+  "app": "ios",
+  "version": "1.180.00",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sleep timer fades out and can stop at the end of the playlist; equalizer per output device; long sets go on where they were left; Saved Only; Control Center buttons; light and dark; lyrics size and alignment; and many fixes"
+ },
+ {
+  "app": "windows",
+  "version": "1.172.00",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sleep timer fades out and can stop at the end of the playlist; volume and equalizer per output device; long sets go on where they were left; Saved Only; a Like button on the taskbar and Your Mix in the jump list; and many fixes"
+ },
+ {
+  "app": "android",
+  "version": "1.47.00",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sleep timer fades out and can stop at the end of the playlist; equalizer per output device; long sets go on where they were left; Saved Only; a Quick Settings tile and resume after a restart; Spotify history, own accent color, lyrics size; and many fixes"
  }
 ]
