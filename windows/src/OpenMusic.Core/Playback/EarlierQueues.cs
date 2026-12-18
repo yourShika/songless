@@ -98,8 +98,9 @@ public sealed partial class PlayerController
     /// <summary>Puts an earlier queue back and plays on where it was left: the songs, the place, the position and shuffle.
     /// Repeat stays as it is. The queue it replaces is kept in its place. In a Private Session it stays in the list as it
     /// was, since nothing of the session is kept.</summary>
+    /// <param name="fromStart">Continue Listening: the song plays from its beginning instead.</param>
     /// <returns>False when it isn't there any more.</returns>
-    public bool RestoreEarlierQueue(Guid id)
+    public bool RestoreEarlierQueue(Guid id, bool fromStart = false)
     {
         if (_earlierQueues.Find(q => q.Id == id) is not { Current: not null } kept) return false;
         if (!IsPrivate) _earlierQueues.RemoveAll(q => q.Id == id);
@@ -120,7 +121,8 @@ public sealed partial class PlayerController
         ReplaceQueue(kept.Queue.Select(e => e with { Track = WithKnownDuration(e.Track) }));
         CurrentIndex = null;
         Notify(PlayerChange.Queue);
-        StartEntry(kept.CurrentIndex, Math.Max(0, kept.Position));
+        if (fromStart) ForgetWhereLeft(kept.Current!.Track);
+        StartEntry(kept.CurrentIndex, fromStart ? 0 : Math.Max(0, kept.Position));
         return true;
     }
 

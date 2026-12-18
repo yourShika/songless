@@ -436,9 +436,10 @@ public final class PlayerController {
 
     /// Puts an earlier queue back and plays on where it was left: the songs, the place, the position and shuffle. Repeat
     /// stays as it is. The queue it replaces is kept in its place. In a Private Session it stays in the list as it was,
-    /// since nothing of the session is kept. False when it isn't there any more.
+    /// since nothing of the session is kept. False when it isn't there any more. `fromStart` (Continue Listening): the song
+    /// plays from its beginning instead.
     @discardableResult
-    public func restoreEarlierQueue(_ id: UUID) -> Bool {
+    public func restoreEarlierQueue(_ id: UUID, fromStart: Bool = false) -> Bool {
         guard let kept = earlierQueues.first(where: { $0.id == id }), kept.current != nil else { return false }
         if !isPrivate { earlierQueues.removeAll { $0.id == id } }
         keepEarlierQueue(replacedBy: kept.queue, tell: false)
@@ -459,7 +460,8 @@ public final class PlayerController {
         }
         currentIndex = nil
         notify(.queue)
-        startEntry(at: kept.currentIndex, startAt: max(0, kept.position))
+        if fromStart, let song = kept.current?.track { forgetWhereLeft(song) }
+        startEntry(at: kept.currentIndex, startAt: fromStart ? 0 : max(0, kept.position))
         return true
     }
 

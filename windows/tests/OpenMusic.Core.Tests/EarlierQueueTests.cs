@@ -48,6 +48,27 @@ public class EarlierQueueTests
     });
 
     [Fact]
+    public void ContinueListeningPutsAQueueBackFromTheSongsStart() => T.OnMain(async () =>
+    {
+        var (player, provider, _) = Make();
+        Track Set(string id) => T.MakeTracks(1, id)[0] with { Duration = 3600 };
+        player.Play([.. T.MakeTracks(2, "a"), Set("set")], startAt: 2, context: Album("a"));
+        await player.SettleAsync();
+        provider.Engine.Tick(1800);
+        player.Play(T.MakeTracks(3, "b"));
+        await player.SettleAsync();
+        var kept = Assert.Single(player.EarlierQueues);
+        Assert.Equal(1800, kept.Position);
+
+        // The listener wants the song from its beginning, also a long set that remembered its place.
+        Assert.True(player.RestoreEarlierQueue(kept.Id, fromStart: true));
+        await player.SettleAsync();
+        Assert.Equal(2, player.CurrentIndex);
+        Assert.Equal(0, provider.Engine.LastLoad!.StartAt);
+        Assert.DoesNotContain(player.LongSpots.Keys, k => k.EndsWith("set0", StringComparison.Ordinal));
+    });
+
+    [Fact]
     public void ALongMixAloneIsKeptInTheMiddle() => T.OnMain(async () =>
     {
         var (player, provider, _) = Make();

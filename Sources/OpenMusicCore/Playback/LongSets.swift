@@ -66,4 +66,9 @@ extension PlayerController {
     private func forgetLongSpot(_ key: String) {
         longSpotOrder.removeAll { $0.key == key }
     }
+
+    /// The song is to start from its beginning (Continue Listening): a long set forgets where it was left.
+    public func forgetWhereLeft(_ track: Track) {
+        forgetLongSpot(Self.longSpotKey(track))
+    }
 }

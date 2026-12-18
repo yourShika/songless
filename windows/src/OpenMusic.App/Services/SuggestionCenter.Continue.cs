@@ -7,12 +7,13 @@ namespace OpenMusic.App.Services;
 
 /// <summary>A place to go on from, as Home shows it.</summary>
 /// <param name="Title">The album, playlist or radio, else the song.</param>
-/// <param name="Detail">The song it goes on with and where: "Blinding Lights · 3 of 24", "Set · 41 min left".</param>
+/// <param name="Detail">The song it goes on with and where: "Blinding Lights · 3 of 24".</param>
 /// <param name="Pinned">A pinned Songless playlist, from its start ("Pinned · 24 songs").</param>
 public sealed record ContinuePlace(string Title, string Detail, Track Song, Action Run, Mix? Pinned = null);
 
 /// <summary>Continue Listening: the queue in the player, the earlier queues, the albums and playlists of the history, and the
-/// pinned Songless playlists. Nothing is stored for it and nothing asked of a service until one is chosen.</summary>
+/// pinned Songless playlists. Nothing is stored for it and nothing asked of a service until one is chosen. The song starts
+/// from its beginning, also a long set (the listener's wish); only the song that plays now goes on, by opening Now Playing.</summary>
 public sealed partial class SuggestionCenter
 {
     /// <summary>Two rows of tiles on Home, and up to <see cref="ContinueListening.Limit"/> with the pinned playlists.</summary>
@@ -34,10 +35,14 @@ public sealed partial class SuggestionCenter
             // Autoplay goes on after the album or playlist: that one is over.
             if (now.IsAutoplay) places.Add((new(ContinueListening.Kind.Over, ListOf(player.Queue.LastOrDefault(e => !e.IsAutoplay)?.Context), DateTimeOffset.UtcNow), NoPlace));
             places.Add((new(ContinueListening.Kind.Now, ListOf(context), DateTimeOffset.UtcNow),
-                Show(context, now.Track, player.CurrentTime, (player.CurrentIndex ?? 0) + 1, player.Queue.Count, () =>
+                Show(context, now.Track, (player.CurrentIndex ?? 0) + 1, player.Queue.Count, () =>
                 {
                     if (player.IsPlaying) ShellPage.Current.ShowNowPlaying(true);
-                    else player.Resume();
+                    else
+                    {
+                        player.ForgetWhereLeft(now.Track);
+                        player.Jump(now.Uid);
+                    }
                 })));
         }
         foreach (var kept in player.EarlierQueues)
@@ -52,12 +57,12 @@ public sealed partial class SuggestionCenter
             }
             if (end == ContinueListening.End.Finished || !Reachable(at.Track)) continue;
             places.Add((new(ContinueListening.Kind.Queue, ListOf(source), kept.SavedAt),
-                Show(source, at.Track, kept.Position, kept.CurrentIndex + 1, kept.Queue.Count, () => player.RestoreEarlierQueue(kept.Id))));
+                Show(source, at.Track, kept.CurrentIndex + 1, kept.Queue.Count, () => player.RestoreEarlierQueue(kept.Id, fromStart: true))));
         }
         foreach (var played in player.ListeningHistory)
             if (played.Context is { } list && CanOpen(list, offline, played.Track))
                 places.Add((new(ContinueListening.Kind.History, ListOf(list), played.PlayedAt),
-                    Show(list, played.Track, 0, 0, 0, () => _ = GoOnAsync(list, played.Track))));
+                    Show(list, played.Track, 0, 0, () => _ = GoOnAsync(list, played.Track))));
 
         foreach (var mix in withPinned ? S.Mixes.Sorted.Where(m => m.Pinned is not null) : [])
         {
@@ -71,13 +76,12 @@ public sealed partial class SuggestionCenter
         return [.. ContinueListening.Pick([.. places.Select(p => p.Place)], DateTimeOffset.UtcNow, limit).Select(i => places[i].Shown!)];
     }
 
-    private static ContinuePlace Show(PlaybackContext? list, Track song, double position, int place, int count, Action run)
+    private static ContinuePlace Show(PlaybackContext? list, Track song, int place, int count, Action run)
     {
         var parts = new List<string>();
         var title = list is null ? song.DisplayTitle : list.Kind == PlaybackContextKind.LikedSongs ? Strings.T("Liked Songs") : PlayerViewModel.ContextTitle(list);
         parts.Add(list is null ? song.ArtistLine : song.DisplayTitle);
-        if (ContinueListening.IsLongPlace(position, song.Duration)) parts.Add(Strings.F("{0} min left", Math.Max(1, (int)Math.Round((song.Duration!.Value - position) / 60))));
-        else if (count > 1) parts.Add(Strings.F("{0} of {1}", place, count));
+        if (count > 1) parts.Add(Strings.F("{0} of {1}", place, count));
         return new ContinuePlace(title, string.Join(" · ", parts.Where(p => p.Length > 0)), song, run);
     }
 
@@ -110,6 +114,7 @@ public sealed partial class SuggestionCenter
     private async Task GoOnAsync(PlaybackContext list, Track song)
     {
         var player = S.Player;
+        player.ForgetWhereLeft(song);
         if (list.Id == "downloads")
         {
             PlayFrom([.. DownloadCenter.Shared.Store.All.Select(s => s.Track)], song, list);

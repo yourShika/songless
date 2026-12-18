@@ -63,6 +63,9 @@ public sealed partial class PlayerController
 
     private void ForgetLongSpot(string key) => _longSpots.Remove(key);
 
+    /// <summary>The song is to start from its beginning (Continue Listening): a long set forgets where it was left.</summary>
+    public void ForgetWhereLeft(Track track) => ForgetLongSpot(LongSpotKey(track));
+
     private void RestoreLongSpots(IReadOnlyDictionary<string, double>? spots)
     {
         _longSpots.Clear();

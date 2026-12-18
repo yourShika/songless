@@ -17,8 +17,6 @@ struct ContinuePlace: Identifiable, Equatable {
     var start: Start
     var list: PlaybackContext?
     var song: Track
-    /// Left of a mix or a set, in minutes.
-    var minutesLeft: Int?
     /// The song's place in the queue, and its songs.
     var place = 0
     var count = 0
@@ -42,7 +40,7 @@ struct ContinuePlace: Identifiable, Equatable {
         }
     }
 
-    /// The song it goes on with and where: "Blinding Lights · 3 of 24", "Set · 41 min left". A pinned playlist says so:
+    /// The song it goes on with and where: "Blinding Lights · 3 of 24". A pinned playlist says so:
     /// "Pinned · 24 songs".
     var detail: String {
         if case .pinned = start {
@@ -50,9 +48,7 @@ struct ContinuePlace: Identifiable, Equatable {
                 + (count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(count) songs", bundle: .app))
         }
         var parts = [list.map { !$0.title.isEmpty } == true ? song.displayTitle : song.artistLine]
-        if let minutesLeft {
-            parts.append(String(localized: "\(minutesLeft) min left", bundle: .app))
-        } else if count > 1 {
+        if count > 1 {
             parts.append(String(localized: "\(place) of \(count)", bundle: .app))
         }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -94,7 +90,7 @@ extension SuggestionCenter {
                 places.append((.init(kind: .over, list: list, at: Date()), ContinuePlace(start: .player, song: now.track)))
             }
             places.append((.init(kind: .now, list: Self.list(of: context), at: Date()),
-                           Self.shown(.player, context, now.track, at: player.currentTime, place: index + 1, count: player.queue.count)))
+                           Self.shown(.player, context, now.track, place: index + 1, count: player.queue.count)))
         }
         for kept in player.earlierQueues {
             guard let at = kept.current else { continue }
@@ -107,7 +103,7 @@ extension SuggestionCenter {
             }
             guard end != .finished, isReachable(at.track) else { continue }
             places.append((.init(kind: .queue, list: Self.list(of: source), at: kept.savedAt),
-                           Self.shown(.queue(kept.id), source, at.track, at: kept.position, place: kept.currentIndex + 1, count: kept.queue.count)))
+                           Self.shown(.queue(kept.id), source, at.track, place: kept.currentIndex + 1, count: kept.queue.count)))
         }
         for played in player.listeningHistory {
             guard let list = played.context, canOpen(list, at: played.track, offline: offline) else { continue }
@@ -122,13 +118,9 @@ extension SuggestionCenter {
         return ContinueListening.pick(places.map(\.place), now: Date(), limit: limit).map { places[$0].shown }
     }
 
-    private static func shown(_ start: ContinuePlace.Start, _ list: PlaybackContext?, _ song: Track, at position: TimeInterval, place: Int,
-                              count: Int) -> ContinuePlace {
-        var left: Int?
-        if let length = song.duration, ContinueListening.isLongPlace(position: position, length: length) {
-            left = max(1, Int(((length - position) / 60).rounded()))
-        }
-        return ContinuePlace(start: start, list: list, song: song, minutesLeft: left, place: place, count: count)
+    /// The song plays from its beginning (the listener's wish), so the card says where it is in the queue, not what is left.
+    private static func shown(_ start: ContinuePlace.Start, _ list: PlaybackContext?, _ song: Track, place: Int, count: Int) -> ContinuePlace {
+        ContinuePlace(start: start, list: list, song: song, place: place, count: count)
     }
 
     /// What tells one album or playlist from another, whichever way it was started. Nil: in none (a search, the library, an
@@ -168,14 +160,18 @@ extension SuggestionCenter {
         return UUID(uuidString: String(id.dropFirst(4))).flatMap { model?.mixes.mix($0) }
     }
 
-    /// Plays on from a place.
+    /// Plays on from a place. The song starts from its beginning, also a long set (the listener's wish); only the song that
+    /// plays now goes on, by opening Now Playing.
     func start(_ place: ContinuePlace) {
         guard let model else { return }
         switch place.start {
         case .player:
-            if model.player.isPlaying { model.presentNowPlaying() } else { model.player.resume() }
+            if model.player.isPlaying { return model.presentNowPlaying() }
+            guard let entry = model.player.currentEntry else { return model.player.resume() }
+            model.player.forgetWhereLeft(entry.track)
+            model.player.jump(to: entry.uid)
         case .queue(let id):
-            model.player.restoreEarlierQueue(id)
+            model.player.restoreEarlierQueue(id, fromStart: true)
         case .list(let list):
             Task { await goOn(with: list, at: place.song) }
         case .pinned(let id):
@@ -189,6 +185,7 @@ extension SuggestionCenter {
     /// plays from its start.
     private func goOn(with list: PlaybackContext, at song: Track) async {
         guard let model else { return }
+        model.player.forgetWhereLeft(song)
         func sayMissing() {
             model.show(.init(text: String(localized: "Couldn't find “\(song.displayTitle)” there any more, so it plays from the start", bundle: .app),
                              symbol: "music.note.list"), seconds: 4)
@@ -196,6 +193,7 @@ extension SuggestionCenter {
         func play(_ songs: [Track], _ context: PlaybackContext?) {
             guard !songs.isEmpty else { return }
             let index = ContinueListening.index(of: song, in: songs)
+            model.player.forgetWhereLeft(songs[index ?? 0])
             model.play(songs, startAt: index ?? 0, from: context ?? list)
             if index == nil { sayMissing() }
         }
