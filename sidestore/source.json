@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.181.00",
+          "buildVersion": "203",
+          "date": "2026-12-18",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.181.00/Songless-1.181.00.ipa",
+          "size": 12181371,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Lyrics in the Discord status, Repeat One that flows into the song's own start, and Continue Listening from the beginning.\n\n• Discord shows the line being sung under the title (Settings › Discord)\n• Repeat One with Flow or a crossfade flows into the song's own beginning\n• Continue Listening on Home always starts the song from its beginning",
+          "songlessNotes": {
+            "de": "Songtext im Discord-Status, „Lied wiederholen“ mit Übergang in den eigenen Anfang und „Weiterhören“ von vorn.\n\n• Discord zeigt die gesungene Zeile unter dem Namen des Songs (Einstellungen › Discord)\n• „Lied wiederholen“ mit Flow oder Überblenden geht fließend in den Anfang des Songs über\n• „Weiterhören“ auf der Startseite startet den Song immer von vorn",
+            "pl": "Tekst w statusie Discorda, powtarzanie utworu z płynnym przejściem do jego początku i „Słuchaj dalej” od początku.\n\n• Discord pokazuje śpiewany wers pod tytułem (Ustawienia › Discord)\n• Powtarzanie utworu z Flow lub przenikaniem płynnie przechodzi do jego początku\n• „Słuchaj dalej” na stronie głównej zawsze zaczyna utwór od początku"
+          }
+        },
+        {
           "version": "1.180.00",
           "buildVersion": "202",
           "date": "2026-12-18",
