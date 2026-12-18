@@ -395,6 +395,9 @@ internal sealed partial class HubEngine
         {
             SendLocked(previous, Envelope.Create(MessageTypes.Error, new ErrorData { Code = "replaced", Message = "a newer connection of this device took over" }));
             CloseLocked(previous, CloseCodes.Replaced, "replaced");
+            // What the old connection was asked never comes back (Wi-Fi to mobile data): the senders hear so now rather
+            // than after the command timeout, and a handover doesn't leave both devices playing meanwhile.
+            FailPendingForLocked(device.Id, ErrorCodes.TargetOffline, $"{device.Name} reconnected");
         }
         session.DeviceId = device.Id;
         _online[device.Id] = session;
@@ -412,7 +415,7 @@ internal sealed partial class HubEngine
             Snapshot = new Snapshot
             {
                 Devices = _devices.Values.OrderBy(d => d.PairedAt).Select(ViewLocked).ToList(),
-                States = _states.Select(kv => new DeviceStateEntry { DeviceId = kv.Key, State = kv.Value }).ToList(),
+                States = WelcomeStates.Fit([.. _states.Select(kv => (kv.Key, kv.Value, _online.ContainsKey(kv.Key)))]),
                 ActiveDeviceId = _activeDeviceId,
             },
             Features = [HubFeatures.Library, HubFeatures.SongFiles, HubFeatures.Sync, .. Party is { IsPossible: true } ? new[] { HubFeatures.Party } : []],

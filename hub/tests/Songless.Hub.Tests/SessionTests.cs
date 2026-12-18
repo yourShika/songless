@@ -114,6 +114,19 @@ public class SessionTests
     }
 
     [Fact]
+    public async Task Commands_to_a_replaced_connection_fail_at_once()
+    {
+        using var hub = new EngineHarness();
+        var phone = await hub.ConnectAsync("Phone");
+        var (id, token) = hub.Pair("PC");
+        var pc = await hub.ConnectExistingAsync(id, token);
+        phone.Send(MessageTypes.CommandSend, new CommandSendData { Target = pc.Id, Command = new HubCommand { Kind = CommandKinds.Next } }, "n");
+        await pc.NextAsync(MessageTypes.Command);
+        await hub.ConnectExistingAsync(id, token); // Wi-Fi to mobile data: the old connection never answers
+        Assert.Equal(ErrorCodes.TargetOffline, (await phone.ReplyAsync("n")).Data<ErrorData>().Code);
+    }
+
+    [Fact]
     public async Task Presence_times_out_and_freezes_playback_where_it_was_last_heard()
     {
         using var hub = new EngineHarness();
