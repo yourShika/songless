@@ -70,12 +70,21 @@ internal class FakeEngine : IDurationReportingEngine
     public double CurrentTime { get; set; }
     public double? Duration { get; set; }
     public double StartPosition { get; set; }
+    /// <summary>Repeat One may hand it the playing song (as the real engines, which say themselves whether a transition
+    /// goes into it).</summary>
+    public bool PreparesItself { get; set; }
+    /// <summary>Set by <see cref="HandOff"/>: the song that took over by itself, until a load of it adopts it.</summary>
+    public string? HandedOffTrackId { get; set; }
+    /// <summary>Each load that adopted a handed-over song instead of loading it (not in <see cref="Loads"/>).</summary>
+    public List<string> Adopted { get; } = [];
 
     public sealed record LoadCall(string TrackId, double StartAt, bool Autoplay);
 
     public List<LoadCall> Loads { get; } = [];
-    /// <summary>Each <see cref="PrepareNext"/> call's track id (null for none).</summary>
+    /// <summary>Each <see cref="PrepareNext(Track?, bool)"/> call's track id (null for none).</summary>
     public List<string?> Prepared { get; } = [];
+    /// <summary>And whether it was Repeat One's song itself (<c>repeating</c>), call by call.</summary>
+    public List<bool> PreparedRepeating { get; } = [];
     public int Plays { get; private set; }
     public int Pauses { get; private set; }
     public int Stops { get; private set; }
@@ -89,10 +98,22 @@ internal class FakeEngine : IDurationReportingEngine
     public LoadCall? LastLoad => Loads.LastOrDefault();
     /// <summary>Whether anything was prepared, and the last id (null = "nothing next").</summary>
     public (bool Any, string? Id) LastPrepared => Prepared.Count == 0 ? (false, null) : (true, Prepared[^1]);
+    /// <summary>The last prepared song was Repeat One's song itself, not a next queue entry.</summary>
+    public bool LastPreparedRepeats => PreparedRepeating.Count > 0 && PreparedRepeating[^1];
     public int HeldCount => _held.Count;
 
     public async Task LoadAsync(Track track, double startAt, bool autoplay, CancellationToken ct)
     {
+        if (HandedOffTrackId == track.Id && startAt <= 0)
+        {
+            // As the real engines: it plays already, only the controller catches up.
+            HandedOffTrackId = null;
+            Adopted.Add(track.Id);
+            OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, Duration));
+            OnEvent?.Invoke(new PlaybackEvent.StateChanged(autoplay ? PlaybackState.Playing : PlaybackState.Paused));
+            return;
+        }
+        HandedOffTrackId = null;
         Loads.Add(new LoadCall(track.Id, startAt, autoplay));
         if (HoldLoads)
         {
@@ -143,7 +164,23 @@ internal class FakeEngine : IDurationReportingEngine
         CurrentTime = seconds;
     }
 
-    public void PrepareNext(Track? track) => Prepared.Add(track?.Id);
+    public void PrepareNext(Track? track) => PrepareNext(track, repeating: false);
+
+    public void PrepareNext(Track? track, bool repeating)
+    {
+        Prepared.Add(track?.Id);
+        PreparedRepeating.Add(repeating);
+    }
+
+    /// <summary>Each <see cref="DropRepeat"/> call, with the song handed over at the time.</summary>
+    public List<string?> RepeatDrops { get; } = [];
+
+    /// <summary>As the real engines: the copy that came in stops, nothing waits to be adopted.</summary>
+    public void DropRepeat()
+    {
+        RepeatDrops.Add(HandedOffTrackId);
+        HandedOffTrackId = null;
+    }
 
     // Event helpers
     public void Tick(double t)
@@ -161,6 +198,15 @@ internal class FakeEngine : IDurationReportingEngine
             now = Math.Min(t, now + 1);
             Tick(now);
         }
+    }
+
+    /// <summary>The prepared song took over by itself (a crossfade or Flow), from <paramref name="at"/> in it, and the
+    /// song before is reported finished, as the real engines do.</summary>
+    public void HandOff(double at = 0)
+    {
+        HandedOffTrackId = LastPrepared.Id ?? throw new InvalidOperationException("nothing prepared");
+        CurrentTime = at;
+        OnEvent?.Invoke(PlaybackEvent.Finished.Instance);
     }
 
     public void Finish()

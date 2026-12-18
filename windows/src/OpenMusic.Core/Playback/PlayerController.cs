@@ -1728,7 +1728,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
         // A song that ended again right after Repeat One started it over can't be played (1.158.01 froze in that loop with a
         // song the player jumped to the end of): the next one plays instead.
-        var endedAtOnce = _repeatedAt is { } at && _scheduler.Now - at < RepeatGap;
+        var endedAtOnce = RepeatTransition.EndedAtOnce(_repeatedAt, _scheduler.Now);
         _repeatedAt = null;
         if (_repeatMode == RepeatMode.One && !endedAtOnce)
         {
@@ -1736,8 +1736,20 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             _listenedSeconds = 0;
             _playRecorded = false;
             _heardMost = false;
-            var from = CurrentTrim.Start ?? _activeEngine?.StartPosition ?? 0;
             _pastOwnEnd = false;
+            if (_activeEngine is { } engine && Current is { } track && engine.HandedOffTrackId == track.Id)
+            {
+                // A crossfade or Flow went into the song's own start (the engine had it as the next song): the copy plays
+                // already, from where it came in. No seek: the engine only catches up, as for a next song it handed over.
+                var at = engine.CurrentTime;
+                _sentTo = null;
+                _lastTickTime = at;
+                CurrentTime = at;
+                Notify(PlayerChange.Timing);
+                AdoptRepeat(engine, track);
+                return;
+            }
+            var from = CurrentTrim.Start ?? _activeEngine?.StartPosition ?? 0;
             _sentTo = (from, _scheduler.Now);
             _lastTickTime = from;
             _activeEngine?.Seek(from);
@@ -1746,12 +1758,52 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             Notify(PlayerChange.Timing);
             return;
         }
+        // Gone into its own start by itself (a crossfade or Flow): that copy stops before the next song, also when nothing
+        // loads now (radio still coming, the queue's end), and a next entry of the same song loads afresh instead of adopting it.
+        if (_repeatMode == RepeatMode.One && endedAtOnce && _activeEngine is { } handed && Current is { } song && handed.HandedOffTrackId == song.Id)
+            handed.DropRepeat();
         Advance(true);
     }
 
-    /// <summary>When Repeat One last started the song over, and how soon after that its end means it can't be played.</summary>
+    /// <summary>When Repeat One last started the song over (how soon after that its end means it can't be played:
+    /// <see cref="RepeatTransition.Gap"/>).</summary>
     private DateTimeOffset? _repeatedAt;
-    private static readonly TimeSpan RepeatGap = TimeSpan.FromSeconds(2);
+
+    /// <summary>Repeat One went into the song's own start with a transition: the engine's load of the song adopts the
+    /// copy that plays (as it adopts a next song it handed over), and the song is prepared again for its next end. The
+    /// queue, the entry and the history stay as Repeat One leaves them.</summary>
+    private void AdoptRepeat(IPlaybackEngine engine, Track track)
+    {
+        _loadToken++;
+        var token = _loadToken;
+        CancelLoad();
+        var cts = new CancellationTokenSource();
+        _loadCts = cts;
+        _isLoading = true;
+        _loadTask = RunAdoptRepeat(engine, track, token, cts.Token);
+    }
+
+    private async Task RunAdoptRepeat(IPlaybackEngine engine, Track track, int token, CancellationToken ct)
+    {
+        // At once, unlike a load: the copy plays already, and nothing may come between it and the controller.
+        try
+        {
+            await engine.LoadAsync(track, 0, autoplay: true, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception e)
+        {
+            if (token != _loadToken) return;
+            SubstituteOrSkip(e.Message, e, token, NetworkErrors.Is(e));
+            return;
+        }
+        if (token != _loadToken) return;
+        _isLoading = false;
+        UpdatePrepareNext();
+    }
 
     /// <summary>Skips keep the current play/pause intent: paused (or restored) stays paused, everything else plays. After
     /// the player gave up on failures, a skip tries the next track.</summary>
@@ -1825,8 +1877,19 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (_activeEngine is not { } engine || _needsLoad) return;
         Track? next = null;
-        if (_repeatMode != RepeatMode.One && !StopsAfterThisSong
-            && NextIndex(_repeatMode == RepeatMode.All) is { } n && n != _currentIndex)
+        if (_repeatMode == RepeatMode.One)
+        {
+            // Repeat One: the song itself, for an engine that can go into its own start with a crossfade or Flow
+            // (RepeatTransition); it says itself whether one applies, else it starts the song over at its end.
+            // Told it is a repeat, so the engine doesn't take it for the same song queued twice in a row.
+            if (RepeatTransition.PreparesItself(repeatOne: true, inSync: _sync is not null, StopsAfterThisSong) && engine.PreparesItself
+                && Current is { } current && ReferenceEquals(Provider(current.Provider)?.PlaybackEngine, engine))
+                engine.PrepareNext(current, repeating: true);
+            else
+                engine.PrepareNext(null);
+            return;
+        }
+        if (!StopsAfterThisSong && NextIndex(_repeatMode == RepeatMode.All) is { } n && n != _currentIndex)
         {
             next = _queue[n].Track;
         }

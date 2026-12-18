@@ -27,7 +27,13 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     private int _active, _generation, _standbyGeneration;
     private Track? _track, _next, _standby, _standbyWanted;
     private bool _opened, _wants, _ended, _standbyReady;
+    /// <summary><see cref="_next"/> is the playing song again because of Repeat One (<see cref="PrepareNext(Track?, bool)"/>),
+    /// not a next queue entry that happens to be the same song.</summary>
+    private bool _nextRepeats;
     private string? _handedOff;
+    /// <summary>What took over was Repeat One's song itself (<see cref="_nextRepeats"/> at the handoff), a copy of the one that
+    /// ended: <see cref="DropRepeat"/> stops only that.</summary>
+    private bool _handedOffItself;
     private double? _pendingSeek;
     private DateTime _standbyRetry;
     private (string Id, DateTime At)? _recovered;
@@ -57,6 +63,10 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
     public Action<PlaybackEvent>? OnEvent { get; set; }
     public Action<string, double>? OnDurationResolved { get; set; }
+    /// <summary>Repeat One hands the playing song in as the next one: with a crossfade or Flow it comes in again like a next
+    /// song, on the other player (<see cref="IntoItself"/>).</summary>
+    public bool PreparesItself => true;
+    public string? HandedOffTrackId => _handedOff;
     public double CrossfadeDuration { get; set; }
     public string? OutputDeviceId { get; set; }
     public double? Duration { get; private set; }
@@ -223,6 +233,24 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         Raise(new PlaybackEvent.StateChanged(PlaybackState.Idle));
     }
 
+    /// <summary>Repeat One went into the song's own start by itself and the copy ended again at once
+    /// (<see cref="RepeatTransition.EndedAtOnce"/>): the controller moves on, so the copy stops, as the song had stopped at its
+    /// end, and nothing waits to be adopted (a next entry of the same song loads afresh).</summary>
+    public void DropRepeat()
+    {
+        if (!_handedOffItself || _handedOff is not { } handed || _track is not { } song || song.Id != handed) return;
+        Log.Info($"flow: {song.Title} (repeat) ended again at once: its copy stops, the next song follows");
+        (_handedOff, _handedOffItself) = (null, false);
+        _timed?.Cancel();
+        _generation++;
+        // A crossfade or Flow into it ends here (the song that ended goes), then the copy itself.
+        EndFade();
+        AbortFlow();
+        (_track, _opened, _ended) = (null, false, false);
+        _ticker.Stop();
+        Active.Clear();
+    }
+
     public void Seek(double seconds)
     {
         seconds = Math.Max(0, seconds);
@@ -238,8 +266,13 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
     // MARK: The next song
 
-    public void PrepareNext(Track? track)
+    public void PrepareNext(Track? track) => PrepareNext(track, repeating: false);
+
+    /// <param name="repeating">The song is the playing one again (Repeat One): it goes into its own start only with a
+    /// transition (<see cref="IntoItself"/>). Only that changing leaves what is open as it is: it is the same song.</param>
+    public void PrepareNext(Track? track, bool repeating)
     {
+        _nextRepeats = repeating && track is not null;
         if (_next?.Id != track?.Id)
         {
             CancelFlowStart();
@@ -281,24 +314,47 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         var rate = RateOf(current);
         var left = (end - now) / rate;
         EndOnTime(left);
+        if (_nextRepeats && !IntoItself(current))
+        {
+            // Repeat One without a transition: the song starts over at its end (the controller's seek), as always. A copy
+            // opened for a transition turned off since is let go (it would wait on the other player for nothing).
+            if (_flowRun is null)
+            {
+                FlowMarker.Clear();
+                if (_fade is not { Outgoing: true } && _standbyWanted is not null) DropStandby();
+            }
+            return;
+        }
         if (InTime)
         {
             // Open early too, but started with the other devices.
             OpenStandbyIfDue(next, left, 30);
             return;
         }
-        if (FlowTransition(current, next) is { } choice)
+        if (FlowTransition(current, next, _nextRepeats) is { } choice)
         {
             FlowTick(current, next, choice, end, left);
             return;
         }
         if (_flowRun is null) FlowMarker.Clear();
         OpenStandbyIfDue(next, left, OpenLead(Math.Max(30, CrossfadeDuration + 10)));
-        if (left <= CrossfadeDuration && _fade is null && StandbyIs(next) && Style.Blends(current, next, CrossfadeDuration, (end - (OwnStart(current, length) ?? 0)) / rate, AlbumInOrder?.Invoke() == true))
+        if (left <= CrossfadeDuration && _fade is null && StandbyIs(next) && Style.Blends(current, next, CrossfadeDuration, (end - (OwnStart(current, length) ?? 0)) / rate, AlbumInOrder?.Invoke() == true, _nextRepeats))
             TakeOver(Math.Max(0.5, left));
     }
 
     private bool StandbyIs(Track track) => _standbyReady && _standby?.Id == track.Id;
+
+    /// <summary>Repeat One's song goes into its own start like into a next song only with a transition: Flow, or a
+    /// crossfade (<see cref="RepeatTransition.GoesIntoItself"/>; never in sync, where the group starts it again). Whether
+    /// it crossfades or goes in without a gap is decided as for a next song. Without one, nothing is opened for it and
+    /// nothing is handed over.</summary>
+    private bool IntoItself(Track current) =>
+        !InTime && RepeatTransition.GoesIntoItself(FlowTransition(current, current, repeating: true) is not null, CrossfadeDuration);
+
+    /// <summary>The two songs of a transition as the log names them: "Song → Song (repeat)" for Repeat One's
+    /// (<paramref name="repeat"/>; the same song queued twice in a row is named plainly).</summary>
+    private static string PairTitles(Track? from, Track? to, bool repeat) =>
+        $"{from?.Title} → {RepeatTransition.Incoming(to?.Title ?? "", repeat)}";
 
     private void OpenStandbyIfDue(Track next, double left, double lead)
     {
@@ -354,9 +410,11 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     private void TakeStandby()
     {
         _active = 1 - _active;
+        _handedOffItself = _nextRepeats;
         _track = _next ?? _standby;
         _handedOff = _track!.Id;
         _next = null;
+        _nextRepeats = false;
         ForgetStandby();
         (_ended, _pastOwnEnd) = (false, false);
         Duration = Active.Length ?? _track.Duration;
@@ -368,7 +426,9 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     {
         CancelFlowStart();
         CueStandby();
+        var (from, repeats) = (_track, _nextRepeats);
         TakeStandby();
+        Log.Info(FormattableString.Invariant($"engine: {(seconds > 0 ? $"crossfade {seconds:F1} s" : "handed over")}, {PairTitles(from, _track, repeats)}"));
         Active.Player.Volume = LevelOf(Active, seconds > 0 ? 0 : 1);
         Active.Player.PlayWhenReady = true;
         if (seconds > 0) StartFade(new Fade { Seconds = seconds, Outgoing = true });
@@ -443,7 +503,9 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         _ended = true;
         _ticker.Stop();
         if (Duration is { } length) Raise(new PlaybackEvent.Time(length, length));
-        if (!InTime && _next is { } next && StandbyIs(next)) TakeOver(0);
+        if (!InTime && _next is { } next && StandbyIs(next) && !(_nextRepeats && _track is { } ending && !IntoItself(ending)))
+            TakeOver(0);
+        // Nothing open (or Repeat One's song with its transition turned off since it opened): the controller's turn.
         else Raise(PlaybackEvent.Finished.Instance);
     }
 

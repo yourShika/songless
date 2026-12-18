@@ -192,7 +192,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// Overlap between tracks, 0...12 s. 0 disables crossfade (tracks still hand off without a reload gap).
     public var crossfadeDuration: TimeInterval {
         get { crossfadeSeconds }
-        set { crossfadeSeconds = max(0, min(12, newValue)) }
+        set {
+            crossfadeSeconds = max(0, min(12, newValue))
+            // Set to none while Repeat One's copy waits: let go of it now.
+            releaseRepeatCopy()
+        }
     }
 
     /// macOS only. iOS routes audio through `AVAudioSession` (AirPlay, Bluetooth), so this is ignored there.
@@ -249,9 +253,15 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private var recoveryTask: Task<Void, Never>?
     /// Set when the engine started the next track by itself (end-of-track handoff or crossfade);
     /// the controller's following `load` of that track adopts it instead of reloading.
-    private var handedOffTrackID: String?
+    private var handedOffTrackID: String? { didSet { if handedOffTrackID == nil { handedOffItself = false } } }
+    /// That track is the one that played before it, gone into its own start (Repeat One with a transition): the
+    /// controller's `restart` adopts it.
+    private var handedOffItself = false
 
     private var nextTrack: Track?
+    /// `nextTrack` is the playing song again because of Repeat One (`prepareNext(_:repeating:)`), not a next queue entry
+    /// that happens to be the same song.
+    private var nextRepeats = false
     private var preparedStream: (trackID: String, stream: PlayableStream)?
     private var prepareTask: Task<Void, Never>?
 
@@ -521,12 +531,68 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         active.player.seek(to: Self.cmTime(target), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
-    /// Repeat One: from the song's start again, which Skip Silence puts at its first sound.
+    /// Repeat One: from the song's start again, which Skip Silence puts at its first sound. Gone into its own start by
+    /// itself already (with a crossfade or Flow, `preparesItself`): the copy plays on from where it is.
     public func restart() -> TimeInterval {
+        if handedOffItself, let handed = handedOffTrackID, active.track?.id == handed {
+            handedOffTrackID = nil
+            if wantsToPlay { emitCurrentState() } else { play() }
+            return currentTime
+        }
+        // Its turn came again: failures of its copy count no more (as a load does). Only while a transition goes into
+        // it: without one nothing of it is prepared.
+        if let id = active.track?.id, standbyFailures?.id == id, let next = nextTrack, isItself(next), mayGoInto(next) {
+            standbyFailures = nil
+        }
         let start = introStart(of: active)
         seek(to: start)
         play()
         return start
+    }
+
+    /// Repeat One may hand the playing song over as its own next one (`RestartingEngine.preparesItself`).
+    public var preparesItself: Bool { true }
+
+    /// Repeat One doesn't start the song over after all (it ended again at once): a copy the engine went into by itself
+    /// stops, as the song had stopped at its end, and nothing waits to be adopted. The next song then loads as usual.
+    public func dropRepeat() {
+        guard handedOffItself, let handed = handedOffTrackID, let song = active.track, song.id == handed else { return }
+        diag("flow", "\(song.title) (repeat) ended again at once: its copy stops, the next song follows")
+        handedOffTrackID = nil
+        // A crossfade or Flow into it ends here (the song that ended goes), then the copy itself.
+        finishFade()
+        soundWatch?.cancel()
+        soundWatch = nil
+        active.clear()
+        updateTimeObserver()
+    }
+
+    /// `next` is the playing song itself (Repeat One). The same song queued twice in a row is not: it is a next song.
+    private func isItself(_ next: Track) -> Bool {
+        nextRepeats && nextTrack?.id == next.id && (active.track.map { RepeatTransition.isRepeat($0.id, next.id) } ?? false)
+    }
+
+    /// Whether the engine may go into `next` by itself. The playing song as its own next one only while a transition
+    /// goes into it (Flow, or a crossfade, as Settings › Transitions says): without one it starts over at its end
+    /// (`restart`), as always.
+    private func mayGoInto(_ next: Track) -> Bool {
+        guard isItself(next), let a = active.track else { return true }
+        let flow = Self.transition(Self.flowID(a), Self.flowID(next)) != nil
+        return RepeatTransition.goesIntoItself(flowForPair: flow, crossfadeSeconds: crossfadeSeconds)
+    }
+
+    /// How the log names the song coming in: "Song → Song (repeat)" for Repeat One.
+    private func incoming(_ next: Track) -> String {
+        RepeatTransition.incoming(next.title, repeat: isItself(next))
+    }
+
+    /// The engine started `next` by itself (end-of-track handoff, crossfade, Flow) after `previous`: the controller's
+    /// `load` of it adopts it, or its `restart` when it is the same song again (Repeat One).
+    private func handOff(to next: Track, after previous: Track?) {
+        handedOffTrackID = next.id
+        handedOffItself = nextRepeats && nextTrack?.id == next.id && (previous.map { RepeatTransition.isRepeat($0.id, next.id) } ?? false)
+        nextTrack = nil
+        nextRepeats = false
     }
 
     /// Where a song played from its start begins: where the listener set it, else with Skip Silence where its sound does.
@@ -534,10 +600,16 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         ownStart(of: slot) ?? (ownStyle.skipSilence ? slot.silence?.introSkip ?? 0 : 0)
     }
 
-    public func prepareNext(_ track: Track?) {
+    public func prepareNext(_ track: Track?) { prepareNext(track, repeating: false) }
+
+    /// `repeating`: `track` is the playing song again (Repeat One), see `RestartingEngine.prepareNext(_:repeating:)`.
+    public func prepareNext(_ track: Track?, repeating: Bool) {
+        nextRepeats = repeating && track != nil
         if track?.id == nextTrack?.id {
             guard let track else { return }
-            if preparedStream?.trackID == track.id || standby?.track?.id == track.id || prepareTask != nil { return }
+            // Repeat One's: an expired stream counts as none (it stays the next song for hours, so it is resolved again).
+            if (preparedStream.map { $0.trackID == track.id && !(nextRepeats && Self.isExpired($0.stream)) } ?? false)
+                || standby?.track?.id == track.id || prepareTask != nil { return }
         }
         if track?.id != nextTrack?.id {
             cancelFlowStart(keepingTempoReturn: true)
@@ -546,7 +618,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         nextTrack = track
         prepareTask?.cancel()
         prepareTask = nil
-        if preparedStream?.trackID != track?.id { preparedStream = nil }
+        if preparedStream?.trackID != track?.id || (nextRepeats && Self.isExpired(preparedStream?.stream)) { preparedStream = nil }
         if let standby, standby.track != nil, standby.track?.id != track?.id { standby.clear() }
         guard let track, standby?.track?.id != track.id else { return }
         // Its standby failed again and again: it loads when its turn comes (`load`), not prepared here once more.
@@ -554,6 +626,18 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
         let refresh = refreshNext?.id == track.id ? refreshNext : nil
         if refresh != nil { refreshNext = nil }
+        // Repeat One: the playing song is its own next one. Its stream plays a second time (another item, on the same
+        // asset: `maybePreloadStandby`); asked for again only when it has to be (expired, failed while waiting,
+        // resolved again for Flow).
+        if refresh == nil, flowReresolved != track.id, isItself(track) {
+            if let stream = active.stream, !Self.isExpired(stream) {
+                preparedStream = (track.id, stream)
+                maybePreloadStandby()
+                return
+            }
+            // No transition goes into it: nothing is asked of the service, the song starts over at its end.
+            if !mayGoInto(track) { return }
+        }
         prepareTask = Task { [weak self] in
             guard let self else { return }
             // Looked up ahead, in the background: it never takes YouTube's one try during a bot-check pause (the song's
@@ -745,7 +829,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             if standbyHLS { standby?.clear() }
             preparedStream = nil
             nextTrack = nil
-            prepareNext(next)
+            prepareNext(next, repeating: nextRepeats)
         }
     }
 
@@ -1024,9 +1108,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             diag("flow", "the song ended before the transition started: the next song follows from its start")
             cancelFlowStart()
         }
-        if !inTime, wantsToPlay, let standby, let next = nextTrack, standby.track?.id == next.id, standby.isUsable {
+        if !inTime, wantsToPlay, let standby, let next = nextTrack, standby.track?.id == next.id, standby.isUsable, mayGoInto(next) {
             // Near-gapless: the next item is already buffered in the standby player.
             let old = active
+            let previous = old.track
             active = standby
             self.standby = old
             old.clear()
@@ -1038,8 +1123,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             dropFlowPlan()
             applyVolumes()
             playFromStart(active)
-            handedOffTrackID = next.id
-            nextTrack = nil
+            handOff(to: next, after: previous)
             updateTimeObserver()
             emit(.finished)
         } else {
@@ -1048,10 +1132,25 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
     }
 
+    /// Repeat One's copy waits, but no transition goes into it any more (Settings › Transitions set to none): it is let go
+    /// of, and the song starts over at its end (`restart`). Its stream stays prepared, should one be set again. A
+    /// transition already under way is left alone.
+    @discardableResult
+    private func releaseRepeatCopy() -> Bool {
+        guard let next = nextTrack, let standby, standby.track?.id == next.id, isItself(next), !mayGoInto(next),
+              fading == nil, flowRunning == nil, flowStarting == nil else { return false }
+        if let stream = standby.stream { preparedStream = (next.id, stream) }
+        dropFlowPlan()
+        standby.clear()
+        diag("flow", "\(incoming(next)): no transition into it any more, it starts over at its end")
+        return true
+    }
+
     private func maybePreloadStandby() {
+        if releaseRepeatCopy() { return }
         guard let next = nextTrack, let standby, standby.track == nil,
               let prepared = preparedStream, prepared.trackID == next.id, !Self.isExpired(prepared.stream),
-              let d = effectiveEnd(of: active) else { return }
+              mayGoInto(next), let d = effectiveEnd(of: active) else { return }
         // In seconds of listening.
         let remaining = (d - currentTime) / active.tempo
         // Flow needs the next song early enough to measure it and line its beat up, and ready before the transition
@@ -1060,7 +1159,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         if let plan = flowPlan, let a = active.track, flowPlanFor == a.id + ">" + next.id { lead = max(lead, (d - plan.outStart) / active.tempo + 15) }
         guard remaining <= lead || wantsNextReadyNow else { return }
         preparedStream = nil
-        install(prepared.stream, for: next, into: standby)
+        // The playing song again (Repeat One): a second item on the asset it plays from.
+        let opened = isItself(next) && active.stream?.url == prepared.stream.url ? active.item?.asset : nil
+        install(prepared.stream, for: next, into: standby, opened: opened)
         // The next song waits at its own start, or with Skip Silence at its first sound. (Measured later, `setSilence`
         // moves it there.)
         let start = introStart(of: standby)
@@ -1077,7 +1178,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
               standby.item?.status == .readyToPlay,
               let d = effectiveEnd(of: active), (d - (ownStart(of: active) ?? 0)) / active.tempo > crossfadeSeconds * 2 else { return }
         // Same album: let it run on gapless, as the record was made.
-        if let track = active.track, Self.style.keepsTogether(track, next, inOrder: Self.albumInOrder()) { return }
+        if let track = active.track, Self.style.keepsTogether(track, next, inOrder: Self.albumInOrder(), repeating: isItself(next)) { return }
         let remaining = (d - currentTime) / active.tempo
         guard remaining <= crossfadeSeconds, remaining > 0.25 else { return }
         crossfade(to: standby, next: next, over: remaining)
@@ -1100,8 +1201,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         applyVolumes()
         // From its start, should a Flow plan dropped since have left it at a later bar.
         playFromStart(active)
-        handedOffTrackID = next.id
-        nextTrack = nil
+        handOff(to: next, after: old.track)
         updateTimeObserver()
         fadeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.fadeStep() }
@@ -1231,7 +1331,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         if standby?.track?.id == next.id { standby?.clear() }
         preparedStream = nil
         nextTrack = nil
-        prepareNext(next)
+        prepareNext(next, repeating: nextRepeats)
         return true
     }
 
@@ -1350,9 +1450,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
         // Same album: it runs on gapless, as the record was made, unless this song was given a transition or Flow is
         // on for the playlist (or album) itself.
-        if Self.style.keepsTogether(a, next, inOrder: Self.albumInOrder()),
+        if Self.style.keepsTogether(a, next, inOrder: Self.albumInOrder(), repeating: isItself(next)),
            !Self.hasOwnTransition(Self.flowID(a), Self.flowID(next)), !Self.flowOnForContext() {
-            if flowPlanFor != nil { diag("flow", "\(a.title) → \(next.title): same album, gapless instead") }
+            if flowPlanFor != nil { diag("flow", "\(a.title) → \(incoming(next)): same album, gapless instead") }
             return dropFlowPlan()
         }
         guard !isLoading, !isRecovering, let aEnd = effectiveEnd(of: active) else { return }
@@ -1372,7 +1472,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         // Nothing of the next song is on its way (its stream couldn't be resolved, or its standby failed too often): no
         // transition can happen, so none is marked; it follows at the end.
         guard nextSlot != nil || nextStream != nil || prepareTask != nil else {
-            if flowPlan != nil { diag("flow", "\(a.title) → \(next.title): the next song isn't ready to blend in, no transition") }
+            if flowPlan != nil { diag("flow", "\(a.title) → \(incoming(next)): the next song isn't ready to blend in, no transition") }
             clearFlowPlanKeepingPair()
             return
         }
@@ -1396,18 +1496,18 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 nextReady ? "" : String(format: " (next song not ready: item %d, player %d, %@)", s.item?.status.rawValue ?? -1,
                                         s.player.status.rawValue, s.item?.isPlaybackLikelyToKeepUp == true ? "buffered" : "still buffering")
             } ?? " (next song not loaded yet)"
-            diag("flow", String(format: "%@ → %@: the start at %.2f s was missed (now %.2f s)%@: %@", a.title, next.title, missed.outStart, now, why,
+            diag("flow", String(format: "%@ → %@: the start at %.2f s was missed (now %.2f s)%@: %@", a.title, incoming(next), missed.outStart, now, why,
                                 made.map { String(format: "%@ at %.2f s instead", $0.plan.style.rawValue, $0.plan.outStart) } ?? "no time left, no transition"))
         }
         guard let chosen = made else {
-            if flowPlan != nil { diag("flow", "\(a.title) → \(next.title): no transition") }
+            if flowPlan != nil { diag("flow", "\(a.title) → \(incoming(next)): no transition") }
             clearFlowPlanKeepingPair()
             return
         }
         let plan = chosen.plan, ready = chosen.ready
         if flowPlan.map({ $0.style != plan.style || abs($0.outStart - plan.outStart) > 0.5 || abs($0.inStart - plan.inStart) > 0.01 }) ?? true
             || ready != flowPlanFinal {
-            diag("flow", String(format: "%@ → %@: %@ at %.2f s, %d beats, tempo ×%.3f, in at %.2f s%@", a.title, next.title,
+            diag("flow", String(format: "%@ → %@: %@ at %.2f s, %d beats, tempo ×%.3f, in at %.2f s%@", a.title, incoming(next),
                                 plan.recipe?.rawValue ?? plan.style.rawValue, plan.outStart, plan.beats, plan.rate, plan.inStart,
                                 ready ? "" : " (next song still being measured)"))
         }
@@ -1562,14 +1662,16 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         fading = a
         flowRunning = plan
         active.recoveries = 0
-        handedOffTrackID = next.id
-        nextTrack = nil
+        let title = incoming(next)
+        handOff(to: next, after: a.track)
+        // Into its own start (Repeat One): the mark is the last time round's, not this one's.
+        if handedOffItself { FlowMarker.shared.clear() }
         flowLeads = nil
         flowLastA = -1
         flowAStill = Date()
         if let fx = a.fx { diag("flow", String(format: "the effects work %.2f s ahead of what is heard", fx.reached - a.player.currentTime().seconds)) }
         diag("flow", String(format: "began %@ into %@: last song at %.2f s (planned %.2f), next at %.2f s (planned %.2f), checked %.0f ms after",
-                            plan.recipe?.rawValue ?? plan.style.rawValue, next.title, a.player.currentTime().seconds, plan.outStart, b.player.currentTime().seconds,
+                            plan.recipe?.rawValue ?? plan.style.rawValue, title, a.player.currentTime().seconds, plan.outStart, b.player.currentTime().seconds,
                             plan.inStart, late * 1000))
         flowStep()
         updateTimeObserver()
@@ -1962,7 +2064,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 }
                 standbyFailures = (next.id, count, false)
                 nextTrack = nil
-                prepareNext(next)
+                prepareNext(next, repeating: nextRepeats)
             }
             return
         }

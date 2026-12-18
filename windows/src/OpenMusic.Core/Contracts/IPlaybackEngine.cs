@@ -46,6 +46,23 @@ public interface IPlaybackEngine
     double StartPosition => 0;
     /// <summary>Hint for gapless playback and preloading. Engines may ignore it.</summary>
     void PrepareNext(Track? track);
+    /// <summary><see cref="PrepareNext(Track?)"/>, saying whether <paramref name="track"/> is the playing song again because
+    /// of Repeat One (<paramref name="repeating"/>) and not the next queue entry: the same song queued twice in a row is a
+    /// next song like any other (gapless without a transition). Engines without transitions need nothing for it.</summary>
+    void PrepareNext(Track? track, bool repeating) => PrepareNext(track);
+    /// <summary>Repeat One may hand it the playing song as the next one (<see cref="PrepareNext(Track?, bool)"/>): with a crossfade or
+    /// Flow it goes into the song's own start the way it goes into a next song (<see cref="RepeatTransition"/>); without
+    /// one it ignores it and the song starts over at its end (a seek). False: the default (Repeat One prepares
+    /// nothing).</summary>
+    bool PreparesItself => false;
+    /// <summary>The song that took over by itself at the end of the last one (a crossfade, Flow, a gapless handover) and
+    /// waits for the controller's load of it to adopt it; null when none. When it is the song that just ended, Repeat One
+    /// went into its own start: the controller stays on that entry and adopts the copy.</summary>
+    string? HandedOffTrackId => null;
+    /// <summary>Repeat One doesn't start the song over after all (it ended again at once, <see cref="RepeatTransition.EndedAtOnce"/>):
+    /// a copy the engine went into by itself stops, as the song had stopped at its end. Nothing for engines that never go
+    /// into a song's own start.</summary>
+    void DropRepeat() { }
 }
 
 /// <summary>A resolved, directly playable stream.</summary>

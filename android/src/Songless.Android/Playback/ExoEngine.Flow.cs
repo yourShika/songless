@@ -60,11 +60,13 @@ public sealed partial class ExoEngine
         if (FlowWanted?.Invoke() != true) CancelFlowStart();
     }
 
-    private TransitionChoice? FlowTransition(Track current, Track next)
+    /// <summary>The transition from <paramref name="current"/> into <paramref name="next"/>, when Flow is wanted and one
+    /// applies. Repeat One's song into itself (<paramref name="repeating"/>) is never kept together.</summary>
+    private TransitionChoice? FlowTransition(Track current, Track next, bool repeating = false)
     {
         var (a, b) = (FlowId(current), FlowId(next));
         if (FlowWanted?.Invoke() != true || Transition?.Invoke(a, b) is not { } choice) return null;
-        if (Style.KeepsTogether(current, next, AlbumInOrder?.Invoke() == true)
+        if (Style.KeepsTogether(current, next, AlbumInOrder?.Invoke() == true, repeating)
             && HasOwnTransition?.Invoke(a, b) != true && FlowOnForContext?.Invoke() != true)
             return null;
         return choice;
@@ -109,7 +111,7 @@ public sealed partial class ExoEngine
         }
         var (plan, ready) = chosen;
         if (_flowPlan?.SameTiming(plan) != true || ready != _flowPlanReady)
-            Log.Info(FormattableString.Invariant($"flow: {plan.Recipe?.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}"));
+            Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}"));
         (_flowPlan, _flowPlanReady) = (plan, ready);
         FlowMarker.Set(current.Id, next.Id, plan.OutStart, plan.OutEnd);
         if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan.LeadingFrom(_flowLeads == plan.OutStart ? plan.LeadStart : now), current, next, rate);
@@ -207,8 +209,11 @@ public sealed partial class ExoEngine
                 return;
             }
             run.Begun = true;
+            var repeats = _nextRepeats;
             TakeStandby();
-            Log.Info(FormattableString.Invariant($"flow: began, next song at {run.B.Seconds:F3} s (planned {run.Plan.InStart + t / run.RateA * run.Plan.Rate:F3})"));
+            // Repeat One's song came in again: the mark was for the stretch it leaves, at its end, and the song is at its start now.
+            if (repeats) FlowMarker.Clear();
+            Log.Info(FormattableString.Invariant($"flow: began, {PairTitles(run.From, run.To, repeats)}, next song at {run.B.Seconds:F3} s (planned {run.Plan.InStart + t / run.RateA * run.Plan.Rate:F3})"));
             Raise(PlaybackEvent.Finished.Instance);
             return;
         }

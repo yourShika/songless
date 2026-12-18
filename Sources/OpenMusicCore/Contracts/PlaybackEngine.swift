@@ -47,8 +47,26 @@ public extension PlaybackEngine {
 /// Repeat One. Others are sent back to 0 and told to play.
 @MainActor
 public protocol RestartingEngine: PlaybackEngine {
-    /// Plays the current song from its start again and returns where that is.
+    /// Plays the current song from its start again and returns where that is. When the engine already went into the
+    /// song's own start by itself (Repeat One with a transition, see `preparesItself`), it keeps that copy playing and
+    /// returns where the copy is: no seek, no gap.
     func restart() -> TimeInterval
+    /// Repeat One may hand it the playing song as the next one (`prepareNext(_:repeating:)`): with a crossfade or Flow it
+    /// goes into the song's own start the way it goes into a next song (`RepeatTransition`); without one it ignores it
+    /// and the song starts over at its end (`restart`). False: the default (Repeat One prepares nothing).
+    var preparesItself: Bool { get }
+    /// `prepareNext`, saying whether `track` is the playing song again because of Repeat One (`repeating`) and not the
+    /// next queue entry: a song queued twice in a row is a next song like any other (gapless without a transition).
+    func prepareNext(_ track: Track?, repeating: Bool)
+    /// Repeat One doesn't start the song over after all (it ended again at once, `RepeatTransition.endedAtOnce`): a copy
+    /// the engine went into by itself stops, as the song had stopped at its end.
+    func dropRepeat()
+}
+
+public extension RestartingEngine {
+    var preparesItself: Bool { false }
+    func prepareNext(_ track: Track?, repeating: Bool) { prepareNext(track) }
+    func dropRepeat() {}
 }
 
 /// A resolved, directly playable stream.

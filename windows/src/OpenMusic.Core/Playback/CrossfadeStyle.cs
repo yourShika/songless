@@ -61,17 +61,19 @@ public sealed record CrossfadeStyle(CrossfadeCurve Curve = CrossfadeCurve.Smooth
 {
     /// <summary>The two run on into each other as the record was made (live albums, DJ mixes): an album that plays in its
     /// order (<paramref name="inOrder"/>), or two songs that follow each other on it. Two songs of one album that met in
-    /// a mix or a shuffled queue are two songs like any others.</summary>
-    public bool KeepsTogether(Track current, Track next, bool inOrder) =>
-        GaplessAlbums && current.Album?.Id is { } album && album == next.Album?.Id && current.Provider == next.Provider
+    /// a mix or a shuffled queue are two songs like any others. Never Repeat One's song followed by itself
+    /// (<paramref name="repeating"/>): it goes into its own start with the transition, as into a next song. The same song
+    /// queued twice in a row is two songs of the album like any others.</summary>
+    public bool KeepsTogether(Track current, Track next, bool inOrder, bool repeating = false) =>
+        GaplessAlbums && !repeating && current.Album?.Id is { } album && album == next.Album?.Id && current.Provider == next.Provider
         && (inOrder || (current.TrackNumber is { } number && next.TrackNumber == number + 1));
 
     /// <summary>The next song gets a crossfade from <paramref name="current"/>: not where the album runs on
     /// (<see cref="KeepsTogether"/>), and only for songs long enough to hold two fades.</summary>
-    public bool Blends(Track current, Track next, double seconds, double? duration, bool inOrder)
+    public bool Blends(Track current, Track next, double seconds, double? duration, bool inOrder, bool repeating = false)
     {
         if (seconds <= 0) return false;
         if (duration is not { } d || d <= seconds * 2) return false;
-        return !KeepsTogether(current, next, inOrder);
+        return !KeepsTogether(current, next, inOrder, repeating);
     }
 }

@@ -1512,7 +1512,7 @@ public final class PlayerController {
         if repeatMode == .one, syncGate != nil, let again = currentIndex { return startEntry(at: again) }
         // A song that ended again right after Repeat One started it over can't be played (Windows 1.158.01 froze in that
         // loop with a song the player jumped to the end of): the next one plays instead.
-        let endedAtOnce = repeatedAt.map { scheduler.now.timeIntervalSince($0) < Self.repeatGap } ?? false
+        let endedAtOnce = RepeatTransition.endedAtOnce(repeatedAt: repeatedAt, now: scheduler.now)
         repeatedAt = nil
         if repeatMode == .one, !endedAtOnce {
             repeatedAt = scheduler.now
@@ -1521,7 +1521,10 @@ public final class PlayerController {
             heardMost = false
             lastTickWall = nil
             if let engine = activeEngine as? any RestartingEngine {
+                // With a crossfade or Flow the engine already went into the song's own start by itself (it was prepared
+                // as the next song): the copy that plays is kept, and is prepared once more for the next time round.
                 currentTime = engine.restart()
+                if engine.preparesItself { updatePrepareNext() }
             } else {
                 sentTo = (ownStart, scheduler.now)
                 activeEngine?.seek(to: ownStart)
@@ -1533,13 +1536,15 @@ public final class PlayerController {
             notify(.timing)
             return
         }
+        // Gone into its own start by itself (a crossfade or Flow): that copy stops before the next song.
+        if endedAtOnce { (activeEngine as? any RestartingEngine)?.dropRepeat() }
         currentFinished = true
         advance(autoplay: true)
     }
 
-    /// When Repeat One last started the song over, and how soon after that its end means it can't be played.
+    /// When Repeat One last started the song over (how soon after that its end means it can't be played:
+    /// `RepeatTransition.gap`).
     private var repeatedAt: Date?
-    static let repeatGap: TimeInterval = 2
 
     /// Skips keep the current play/pause intent: paused (or restored) stays paused, everything else plays.
     /// After the player gave up on failures, a skip tries the next track.
@@ -1607,7 +1612,19 @@ public final class PlayerController {
     private func updatePrepareNext() {
         guard let engine = activeEngine, !needsLoad else { return }
         var next: Track?
-        if repeatMode != .one, !stopsAfterThisSong, let n = nextIndex(wrapping: repeatMode == .all), n != currentIndex {
+        if repeatMode == .one {
+            // Repeat One: the song itself, for an engine that can go into its own start with a crossfade or Flow
+            // (`RepeatTransition`); it says itself whether one applies, else it starts the song over at its end.
+            // Told it is a repeat, so the engine doesn't take it for the same song queued twice in a row.
+            if RepeatTransition.preparesItself(repeatOne: true, inSync: syncGate != nil, stopsAfterThisSong: stopsAfterThisSong),
+               let restarting = engine as? any RestartingEngine, restarting.preparesItself, let current = currentEntry?.track,
+               providers[current.provider]?.playbackEngine === engine {
+                restarting.prepareNext(current, repeating: true)
+            } else {
+                engine.prepareNext(nil)
+            }
+            return
+        } else if !stopsAfterThisSong, let n = nextIndex(wrapping: repeatMode == .all), n != currentIndex {
             next = queue[n].track
         }
         if let n = next, providers[n.provider]?.playbackEngine !== engine {
@@ -2154,6 +2171,8 @@ extension PlayerController {
         syncGate = gate
         for engine in timedEngines { engine.inTime = true }
         adjustmentsDidChange()
+        // Repeat One's copy of the song isn't wanted in sync (the group starts it again).
+        if repeatMode == .one { updatePrepareNext() }
     }
 
     /// The player is this device's own again. What waited for its moment plays now, unless `pause`.
@@ -2168,6 +2187,7 @@ extension PlayerController {
         syncPlace = nil
         for engine in timedEngines { engine.inTime = false }
         adjustmentsDidChange()
+        if repeatMode == .one { updatePrepareNext() }
         if pause {
             self.pause()
             // Silent already: the engine has nothing new to say.

@@ -61,8 +61,10 @@ public sealed partial class MediaPlaybackEngine
     /// <summary>When the next song may be opened again after it failed to open.</summary>
     private DateTime _standbyRetryAt;
     private static readonly TimeSpan StandbyRetry = TimeSpan.FromSeconds(10);
-    /// <summary>The pair whose transition failed to start (it isn't tried again).</summary>
+    /// <summary>The pair whose transition failed to start (it isn't tried again), and whether it was Repeat One's song
+    /// into itself: that is tried again on the song's next round (<see cref="ForgetRepeatFlowFailure"/>).</summary>
     private string? _flowFailedFor;
+    private bool _flowFailedRepeats;
     /// <summary>The transition starting (the next song running up silently) or running.</summary>
     private FlowRun? _flowRun;
     private CancellationTokenSource? _soundWatch;
@@ -149,18 +151,19 @@ public sealed partial class MediaPlaybackEngine
     /// used to call off every start, so a volume change in the run-up cost the transition its beat.)</summary>
     public void InvalidateFlowPlan()
     {
-        _flowFailedFor = null;
+        (_flowFailedFor, _flowFailedRepeats) = (null, false);
         if (_flowRun is { Started: false } && FlowWanted?.Invoke() != true) CancelFlowStart();
     }
 
     /// <summary>The transition from <paramref name="current"/> into <paramref name="next"/>, when Flow is wanted and
     /// one applies. Songs of one album run on gapless (when that setting is on) unless the song was given its own or
-    /// Flow is on for the playlist (or album) itself.</summary>
-    private TransitionChoice? FlowTransition(Track current, Track next)
+    /// Flow is on for the playlist (or album) itself. Repeat One's song into itself (<paramref name="repeating"/>) is never
+    /// kept together.</summary>
+    private TransitionChoice? FlowTransition(Track current, Track next, bool repeating = false)
     {
         var (a, b) = (FlowId(current), FlowId(next));
         if (FlowWanted?.Invoke() != true || Transition?.Invoke(a, b) is not { } choice) return null;
-        if (Style.KeepsTogether(current, next, AlbumInOrder?.Invoke() == true)
+        if (Style.KeepsTogether(current, next, AlbumInOrder?.Invoke() == true, repeating)
             && HasOwnTransition?.Invoke(a, b) != true && FlowOnForContext?.Invoke() != true)
             return null;
         return choice;
@@ -219,7 +222,7 @@ public sealed partial class MediaPlaybackEngine
                 _flowEarliest = _flowRetries > 2 ? aEnd : now + Notice * rate;
             }
             made = MakeFlowPlan(current, next, choice, aEnd, now);
-            Log.Info(FormattableString.Invariant($"flow: {current.Title} → {next.Title}: the start at {missed.OutStart:F2} s was missed (now {now:F2} s): ")
+            Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: the start at {missed.OutStart:F2} s was missed (now {now:F2} s): ")
                      + (made is { Plan: var later } ? FormattableString.Invariant($"{later.Style.RawValue()} at {later.OutStart:F2} s instead") : "no time left, no transition"));
         }
         // The next song opens on the other player in time for the transition (75 s ahead, more for an early one).
@@ -228,7 +231,7 @@ public sealed partial class MediaPlaybackEngine
         OpenStandbyIfDue(next, remaining, OpenLead(openLead));
         if (made is not { } chosen)
         {
-            if (_flowPlan is not null) Log.Info($"flow: {current.Title} → {next.Title}: no transition");
+            if (_flowPlan is not null) Log.Info($"flow: {PairTitles(current, next, _nextRepeats)}: no transition");
             (_flowPlan, _flowPlanReady) = (null, false);
             FlowMarker.Clear();
             return;
@@ -239,7 +242,7 @@ public sealed partial class MediaPlaybackEngine
         {
             var infoA = FlowAnalyzer?.Cached(current);
             var infoB = FlowAnalyzer?.Cached(next);
-            Log.Info(FormattableString.Invariant($"flow: {current.Title} → {next.Title}: {plan.Recipe?.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s, {plan.Beats} beats, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s (A {FlowAnalyzer.Describe(infoA?.Tail)}, B {FlowAnalyzer.Describe(infoB?.Intro)}){(ready ? "" : ", next song still being measured")}"));
+            Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s, {plan.Beats} beats, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s (A {FlowAnalyzer.Describe(infoA?.Tail)}, B {FlowAnalyzer.Describe(infoB?.Intro)}){(ready ? "" : ", next song still being measured")}"));
         }
         (_flowPlan, _flowPlanReady) = (plan, ready);
         FlowMarker.Set(current.Id, next.Id, plan.OutStart, plan.OutEnd);
@@ -283,10 +286,12 @@ public sealed partial class MediaPlaybackEngine
     }
 
     /// <summary>Opens the next song on the other player once it is due (<paramref name="lead"/> seconds before the end).
-    /// One try per song; after a failure another after <see cref="StandbyRetry"/>.</summary>
+    /// One try per song; after a failure another after <see cref="StandbyRetry"/>. Not while a crossfade or a transition
+    /// still plays on the other player (a short song, Repeat One's song coming in again): it would be dropped there.</summary>
     private void OpenStandbyIfDue(Track next, double remaining, double lead)
     {
-        if (_standby is not null || _standbyFor == next.Id || remaining > lead || _tempoReturn is not null || DateTime.UtcNow < _standbyRetryAt) return;
+        if (_standby is not null || _standbyFor == next.Id || remaining > lead || _tempoReturn is not null || DateTime.UtcNow < _standbyRetryAt
+            || _fade?.Outgoing is not null || _flowRun is not null) return;
         _standbyFor = next.Id;
         _ = OpenStandby(next);
     }
@@ -362,9 +367,17 @@ public sealed partial class MediaPlaybackEngine
         {
             Log.Error("flow: couldn't start the transition", e);
             if (ReferenceEquals(_flowRun, run)) CancelFlowStart();
-            // Not again for these two songs: the song plays out and the next one follows as without Flow.
-            _flowFailedFor = FlowSettings.PairKey(from.Id, standby.TrackId);
+            // Not again for these two songs: the song plays out and the next one follows as without Flow. Repeat One's
+            // song tries again on its next round.
+            (_flowFailedFor, _flowFailedRepeats) = (FlowSettings.PairKey(from.Id, standby.TrackId), _nextRepeats);
         }
+    }
+
+    /// <summary>The round of Repeat One's song whose transition into itself failed to start is over (it ended, or went
+    /// into its start anyway): the next round tries again.</summary>
+    private void ForgetRepeatFlowFailure()
+    {
+        if (_flowFailedRepeats) (_flowFailedFor, _flowFailedRepeats) = (null, false);
     }
 
     private static async Task SeekAsync(MediaPlayer player, double seconds, CancellationToken ct)
@@ -536,10 +549,13 @@ public sealed partial class MediaPlaybackEngine
         _standby = null;
         _source = run.Standby.Source;
         _item = run.Standby.Item;
-        var finished = _track;
+        var (finished, repeats) = (_track, _nextRepeats);
         _track = _next;
         _next = null;
+        _nextRepeats = false;
+        ForgetRepeatFlowFailure();
         _handedOffTrackId = run.Standby.TrackId;
+        _handedOffItself = repeats;
         Duration = run.Standby.Duration;
         CurrentTime = bPos;
         _ended = false;
@@ -550,7 +566,9 @@ public sealed partial class MediaPlaybackEngine
         _pastOwnEnd = false;
         run.LastA = Heard(run.SlotA);
         run.AStillSince = run.Clock.Elapsed.TotalSeconds;
-        Log.Info(FormattableString.Invariant($"flow: began {run.Plan.Recipe?.RawValue() ?? run.Plan.Style.RawValue()} from {finished?.Title} into {_track?.Title} at A {run.LastA:F3} s (planned {run.Plan.OutStart:F3}), B {bPos:F3} s (planned {run.Plan.InStart:F3}), off by {(run.Error ?? double.NaN) * 1000:+0;-0} ms"));
+        // Repeat One's song came in again: the mark was for the stretch it leaves, at its end, and the song is at its start now.
+        if (repeats) FlowMarker.Clear();
+        Log.Info(FormattableString.Invariant($"flow: began {run.Plan.Recipe?.RawValue() ?? run.Plan.Style.RawValue()}, {PairTitles(finished, _track, repeats)}, at A {run.LastA:F3} s (planned {run.Plan.OutStart:F3}), B {bPos:F3} s (planned {run.Plan.InStart:F3}), off by {(run.Error ?? double.NaN) * 1000:+0;-0} ms"));
         // The controller moves on to the next song (and adopts it in LoadAsync).
         OnEvent?.Invoke(PlaybackEvent.Finished.Instance);
     }

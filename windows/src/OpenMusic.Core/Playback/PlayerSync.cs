@@ -70,6 +70,8 @@ public sealed partial class PlayerController
         _sync = gate;
         foreach (var engine in TimedEngines) engine.InTime = true;
         AdjustmentsChanged();
+        // Repeat One's song itself isn't the next one any more: in sync the group starts it again.
+        if (_repeatMode == RepeatMode.One) UpdatePrepareNext();
     }
 
     /// <summary>The player is this device's own again. What waited for its moment plays now, unless
