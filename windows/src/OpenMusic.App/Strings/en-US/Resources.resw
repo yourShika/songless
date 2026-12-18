@@ -3072,6 +3072,10 @@
     <value>Copy</value>
     <comment>Copy</comment>
   </data>
+  <data name="T_65BDB397" xml:space="preserve">
+    <value>Lyrics in the Status</value>
+    <comment>Lyrics in the Status</comment>
+  </data>
   <data name="T_65E7FF0A" xml:space="preserve">
     <value>For Excel, Numbers and other services.</value>
     <comment>For Excel, Numbers and other services.</comment>
@@ -4223,6 +4227,10 @@
   <data name="T_8CC2141C" xml:space="preserve">
     <value>Tempo &amp; Pitch</value>
     <comment>Tempo &amp; Pitch</comment>
+  </data>
+  <data name="T_8CE47B14" xml:space="preserve">
+    <value>When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover.</value>
+    <comment>When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover.</comment>
   </data>
   <data name="T_8D063A47" xml:space="preserve">
     <value>Downloading</value>
@@ -6255,10 +6263,6 @@
   <data name="T_D2B6C6C1" xml:space="preserve">
     <value>{0}: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.</value>
     <comment>{0}: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.</comment>
-  </data>
-  <data name="T_D2CC06BE" xml:space="preserve">
-    <value>{0} min left</value>
-    <comment>{0} min left</comment>
   </data>
   <data name="T_D300EA5C" xml:space="preserve">
     <value>Flow Off</value>

@@ -22,6 +22,14 @@ struct DiscordSettingsPage: View {
                     Text("While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. You sign in through the Discord app; Songless may only set your status there. Songless sends Discord nothing while it's paused.")
                         .foregroundStyle(.secondaryText)
                 }
+                if discord.isLinked {
+                    Section {
+                        Toggle("Lyrics in the Status", isOn: Binding(get: { discord.showsLyrics }, set: { discord.showsLyrics = $0 }))
+                    } footer: {
+                        Text("When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover.")
+                            .foregroundStyle(.secondaryText)
+                    }
+                }
             } else {
                 Section {
                     Text("Discord isn't part of this build of Songless.")

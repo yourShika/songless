@@ -1505,7 +1505,6 @@
 "Release Radar" = "Radar premier";
 "Suggestions" = "Propozycje";
 "Shuffle Downloads" = "Pobrane losowo";
-"%lld min left" = "Zostało %lld min";
 "Nothing to continue yet" = "Nie ma jeszcze czego słuchać dalej";
 "%@, one of them new to you." = "%@, w tym jeden nowy dla Ciebie.";
 "%@, %lld of them new to you." = "%1$@, w tym nowe dla Ciebie: %2$lld.";
@@ -2055,3 +2054,7 @@
 /* Control Center buttons' action (ControlCenterIntent) */
 "Songless Command" = "Polecenie Songless";
 "Command" = "Polecenie";
+
+/* Settings › Discord: switch that puts the sung lyric line in the Discord status */
+"Lyrics in the Status" = "Tekst w statusie";
+"When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover." = "Gdy utwór ma zsynchronizowany tekst, pod tytułem widać śpiewany wers, a krótkie wersy po kilka naraz. Wykonawca jest wtedy przy okładce.";

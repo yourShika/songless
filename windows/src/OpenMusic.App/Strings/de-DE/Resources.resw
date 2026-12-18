@@ -4216,6 +4216,10 @@
     <value>Kopieren</value>
     <comment>Copy</comment>
   </data>
+  <data name="T_65BDB397" xml:space="preserve">
+    <value>Songtext im Status</value>
+    <comment>Lyrics in the Status</comment>
+  </data>
   <data name="T_65E7FF0A" xml:space="preserve">
     <value>Für Excel, Numbers und andere Dienste.</value>
     <comment>For Excel, Numbers and other services.</comment>
@@ -5727,6 +5731,10 @@
   <data name="T_8CC2141C" xml:space="preserve">
     <value>Tempo &amp; Tonhöhe</value>
     <comment>Tempo &amp; Pitch</comment>
+  </data>
+  <data name="T_8CE47B14" xml:space="preserve">
+    <value>Hat ein Song synchronen Songtext, steht die gesungene Zeile unter dem Namen des Songs, kurze Zeilen auch zu mehreren. Der Künstler steht dann am Cover.</value>
+    <comment>When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover.</comment>
   </data>
   <data name="T_8D063A47" xml:space="preserve">
     <value>Wird geladen</value>
@@ -8619,10 +8627,6 @@
   <data name="T_D2C95DE4" xml:space="preserve">
     <value>Glut</value>
     <comment>Ember</comment>
-  </data>
-  <data name="T_D2CC06BE" xml:space="preserve">
-    <value>Noch {0} Min.</value>
-    <comment>{0} min left</comment>
   </data>
   <data name="T_D2FF6F72" xml:space="preserve">
     <value>Spielmodus</value>

@@ -10,6 +10,7 @@ namespace OpenMusic.App.Services;
 /// (<see cref="DiscordSdk"/>) and the Discord app on this PC, without a sign-in and without Overtone. Off until it's turned
 /// on. While it's on, <see cref="OvertoneClient"/> stays quiet, so a song never shows twice. What is sent and when:
 /// <see cref="DiscordStatus"/>. Never in demo runs; with <c>--discord-log</c> one writes to the log what it would send.
+/// With synced lyrics the line being sung shows under the title; the song's lyrics are fetched once if they aren't here yet.
 /// </summary>
 public sealed class DiscordPresence
 {
@@ -18,13 +19,17 @@ public sealed class DiscordPresence
     private readonly DispatcherQueueTimer _timer;
     private readonly bool _allowed;
     private readonly bool _logOnly;
+    private readonly LyricsService _lyrics;
+    /// <summary>The songs whose lyrics were asked for in this run: each once.</summary>
+    private readonly HashSet<string> _asked = [];
 
-    public DiscordPresence(INowPlayingSource source, AppSettings settings, DispatcherQueue dispatcher, bool allowed, bool logOnly)
+    public DiscordPresence(INowPlayingSource source, AppSettings settings, LyricsService lyrics, DispatcherQueue dispatcher, bool allowed, bool logOnly)
     {
         _settings = settings;
+        _lyrics = lyrics;
         _logOnly = logOnly;
         _allowed = logOnly || allowed && DiscordSdk.IsAvailable;
-        _status = new DiscordStatus(source, Log.Info);
+        _status = new DiscordStatus(source, Log.Info) { LyricsOf = LyricsOf, ShowsLyrics = () => ShowsLyrics };
         _status.ReachedChanged += () => StatusChanged?.Invoke();
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(250);
@@ -43,6 +48,18 @@ public sealed class DiscordPresence
             if (value) Start();
             else Stop();
             StatusChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Settings › Discord Status › Lyrics in the Status.</summary>
+    public bool ShowsLyrics
+    {
+        get => _settings.Values.DiscordLyrics != false;
+        set
+        {
+            _settings.Values.DiscordLyrics = value;
+            _settings.Save();
+            _status.Soon();
         }
     }
 
@@ -75,5 +92,26 @@ public sealed class DiscordPresence
     {
         _timer.Stop();
         _status.Stop();
+    }
+
+    /// <summary>The song's lyrics as the listener has them (none when they're turned off for it), as Lyrics in Media Controls
+    /// reads them (<see cref="LiveLyrics"/>).</summary>
+    private (Lyrics, double)? LyricsOf(Track track)
+    {
+        if (_lyrics.Cached(track) is { } lyrics) return (lyrics, _lyrics.Offset(track) / 1000.0);
+        if (_asked.Add(track.Id)) _ = Fetch(track);
+        return null;
+    }
+
+    private async Task Fetch(Track track)
+    {
+        try
+        {
+            await _lyrics.LoadAsync(track);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"discord lyrics: {e.GetType().Name}: {e.Message}");
+        }
     }
 }

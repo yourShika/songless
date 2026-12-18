@@ -9,6 +9,9 @@ public sealed partial class MobileSettings
 {
     /// <summary>The song that plays shows on the listener's Discord profile.</summary>
     public bool Discord { get; set; }
+
+    /// <summary>The line being sung shows under the title (<see cref="DiscordLyrics"/>); null: on.</summary>
+    public bool? DiscordLyrics { get; set; }
 }
 
 public partial class Platform
@@ -30,23 +33,26 @@ public sealed partial class AppModel
 
 /// <summary>Settings › Discord: the song on the listener's Discord profile, through the Discord app on this phone and without
 /// a sign-in. Off until it's turned on. What is sent and when: <see cref="DiscordStatus"/>. In the demo it only says in the
-/// log what it would send.</summary>
+/// log what it would send. With synced lyrics the line being sung shows under the title; the song's lyrics are fetched once if
+/// they aren't here yet.</summary>
 public sealed class DiscordPresence
 {
     private readonly AppModel _model;
     private readonly DiscordStatus _status;
     private readonly DispatcherTimer _timer;
+    /// <summary>The songs whose lyrics were asked for in this run: each once.</summary>
+    private readonly HashSet<string> _asked = [];
 
     public DiscordPresence(AppModel model)
     {
         _model = model;
         var source = new LocalNowPlayingSource(model.Player);
-        _status = new DiscordStatus(source, Log.Info) { IsPrivate = () => model.Private.IsOn };
+        _status = new DiscordStatus(source, Log.Info) { IsPrivate = () => model.Private.IsOn, LyricsOf = LyricsOf, ShowsLyrics = () => ShowsLyrics };
         _status.ReachedChanged += () => Changed?.Invoke();
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
         {
             _status.Tick();
-            // Nothing plays: nothing to wake the phone for.
+            // Nothing plays: nothing to wake the phone for. (While a song shows it is busy, so its lines keep coming.)
             if (!_status.IsBusy) _timer!.Stop();
         });
         _timer.Stop();
@@ -59,6 +65,16 @@ public sealed class DiscordPresence
     public static bool IsAvailable => Platform.Current.HasDiscord;
     public bool IsOn => IsAvailable && _model.Settings.Discord;
     public event Action? Changed;
+
+    /// <summary>Settings › Discord › Lyrics in the Status.</summary>
+    public bool ShowsLyrics => _model.Settings.DiscordLyrics != false;
+
+    public void ShowLyrics(bool on)
+    {
+        _model.Settings.DiscordLyrics = on;
+        _model.Settings.Save();
+        Soon();
+    }
 
     public string Words => !IsOn ? L.T("Off") : _status.Reached switch
     {
@@ -91,5 +107,27 @@ public sealed class DiscordPresence
         if (!_status.IsRunning) return;
         _status.Soon(now);
         _timer.Start();
+    }
+
+    /// <summary>The song's lyrics as the listener has them (none when they're turned off for it), as Lyrics on the Lock
+    /// Screen reads them (<see cref="LiveLyrics"/>).</summary>
+    private (Lyrics, double)? LyricsOf(Track track)
+    {
+        var lyrics = _model.Lyrics;
+        if (lyrics.Cached(track) is { } found) return (found, lyrics.Offset(track) / 1000.0);
+        if (!lyrics.Knows(track) && _asked.Add(track.Id)) _ = Fetch(track);
+        return null;
+    }
+
+    private async Task Fetch(Track track)
+    {
+        try
+        {
+            await _model.Lyrics.LoadAsync(track);
+        }
+        catch (Exception e)
+        {
+            Log.Error("discord lyrics", e);
+        }
     }
 }

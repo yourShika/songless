@@ -35,6 +35,16 @@ final class DiscordPresence {
     private(set) var phase: Phase = .off
     var isLinked: Bool { tokens != nil }
 
+    /// Settings › Discord › Lyrics in the Status: the line sung now stands under the title (as Overtone shows it) when the
+    /// song has synced lyrics, and the artist moves to the cover. On unless the listener turned it off.
+    var showsLyrics = UserDefaults.standard.object(forKey: DiscordPresence.lyricsKey) as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(showsLyrics, forKey: Self.lyricsKey)
+            scheduleUpdate()
+        }
+    }
+    private static let lyricsKey = "discord.lyrics"
+
     nonisolated struct Tokens: Codable, Sendable {
         var access: String
         var refresh: String
@@ -49,6 +59,12 @@ final class DiscordPresence {
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var lastSent: String?
     @ObservationIgnored private var lastSentAt: Date = .distantPast
+    /// The song and place of the last status, without its line: whether only the line changed since.
+    @ObservationIgnored private var lastPlace: String?
+    /// The coming send already waited once for a line to start.
+    @ObservationIgnored private var waitedForLine = false
+    /// Songs whose lyrics the status asked for (once per song while the app runs, as the lock-screen line does).
+    @ObservationIgnored private var askedLyrics: Set<String> = []
 
     init(model: AppModel) {
         self.model = model
@@ -96,6 +112,7 @@ final class DiscordPresence {
         engine.disconnect()
         #endif
         retryTask?.cancel()
+        pendingUpdate?.cancel()
         save(nil)
         lastSent = nil
         phase = .off
@@ -160,6 +177,7 @@ final class DiscordPresence {
         case 3:
             phase = .ready
             lastSent = nil
+            lastPlace = nil
             scheduleUpdate(after: 0.2)
         case 0:
             guard isLinked else { phase = .off; return }
@@ -189,16 +207,21 @@ final class DiscordPresence {
     /// what's left, at most every few seconds (Discord takes about five updates in 20 seconds).
     private func scheduleUpdate(after delay: Double = 1) {
         guard phase == .ready else { return }
+        wake(at: max(Date().addingTimeInterval(delay), lastSentAt.addingTimeInterval(4)))
+    }
+
+    /// One wake at a time: a player change replaces a wake for the next line (the status is worked out again then).
+    private func wake(at due: Date) {
         pendingUpdate?.cancel()
         pendingUpdate = Task { [weak self] in
-            guard let self else { return }
-            let wait = max(delay, 4 - Date().timeIntervalSince(self.lastSentAt))
-            try? await Task.sleep(for: .seconds(wait))
-            guard !Task.isCancelled else { return }
+            try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow)))
+            guard !Task.isCancelled, let self else { return }
             self.sendPresence()
         }
     }
 
+    /// Works out the status now (so a line is the one sung when it goes out, not when it was planned) and sends it when
+    /// it isn't on the profile yet. While a line shows, wakes again when the line can change.
     private func sendPresence() {
         #if DISCORD_SDK
         guard phase == .ready, let player = model?.player else { return }
@@ -206,33 +229,80 @@ final class DiscordPresence {
             if lastSent != "" {
                 engine.clearPresence()
                 lastSent = ""
+                lastPlace = nil
                 lastSentAt = Date()
                 diag("discord", "status cleared (not playing)")
             }
             return
         }
+        // Never more often than every 4 s, whatever woke it.
+        let free = lastSentAt.addingTimeInterval(4)
+        guard Date() >= free else { return wake(at: free) }
         let now = Date().timeIntervalSince1970
+        let rate = player.rate > 0 ? player.rate : 1
+        // To the tenth of a second (`currentTime` only moves on the engine's half-second ticks): the line must be the
+        // one sung when it goes out, and the start must stay steady for the place below.
+        let position = player.exactTime
         // By the clock, also for a song at another tempo.
-        let start = now - player.currentTime / player.rate
-        let length = (player.duration ?? track.duration).map { $0 / player.rate }
-        // Small drifts of the position aren't worth an update; a seek or a new song is.
-        let signature = "\(track.id)|\(Int((start / 3).rounded()))"
-        guard signature != lastSent else { return }
-        let song = DiscordSong(
-            title: track.displayTitle,
-            artist: track.artistLine,
-            album: track.album?.title,
-            cover: track.artwork?.url(minPixels: 512)?.absoluteString,
-            link: track.webURL?.absoluteString,
-            start: start,
-            end: length.map { start + $0 })
-        engine.setPresence(song) { message in
-            if let message { diag("discord", "status not taken: \(message)") }
+        let start = now - position / rate
+        let length = (player.duration ?? track.duration).map { $0 / rate }
+        // The lyrics are at the listener's timing already (as the lock-screen line). One update stands about 4 s.
+        let lyrics = statusLyrics(track)
+        let view = lyrics.map { DiscordLyrics.at($0, seconds: position, reach: 4 * rate) }
+        // Small drifts of the position aren't worth an update; a seek, a new song or another line is.
+        let place = "\(track.id)|\(Int((start / 3).rounded()))"
+        let signature = place + "|" + (view?.text ?? "")
+        if signature != lastSent {
+            // Only the line changed and the next one starts within 2 s of the free slot: send when it starts instead,
+            // so the status shows it as it's sung. Once per send, so lines close together can't hold the status back.
+            if place == lastPlace, !waitedForLine, let next = view?.next {
+                let wait = (next - 0.25 - position) / rate
+                if wait > 0, Date().addingTimeInterval(wait).timeIntervalSince(free) < 2 {
+                    waitedForLine = true
+                    return wake(at: Date().addingTimeInterval(wait + 0.05))
+                }
+            }
+            let song = DiscordSong(
+                title: track.displayTitle,
+                artist: track.artistLine,
+                album: track.album?.title,
+                cover: track.artwork?.url(minPixels: 512)?.absoluteString,
+                link: track.webURL?.absoluteString,
+                line: view?.text,
+                start: start,
+                end: length.map { start + $0 })
+            engine.setPresence(song) { message in
+                if let message { diag("discord", "status not taken: \(message)") }
+            }
+            if lastPlace != place { diag("discord", "status: \(track.title) – \(track.artistLine)") }
+            lastSent = signature
+            lastPlace = place
+            lastSentAt = Date()
+            waitedForLine = false
         }
-        lastSent = signature
-        lastSentAt = Date()
-        diag("discord", "status: \(track.title) – \(track.artistLine)")
+        // Lyrics: look again when the line can change, never before the next free slot (and not in a tight loop while
+        // the song is stuck buffering at a line's start).
+        if let lyrics, let change = DiscordLyrics.nextChange(lyrics, seconds: position, reach: 4 * rate) {
+            let due = Date().addingTimeInterval(max(0.25, (change - position) / rate + 0.05))
+            wake(at: max(due, lastSentAt.addingTimeInterval(4)))
+        }
         #endif
+    }
+
+    /// The song's synced lyrics for the status; nil when the setting is off, the listener turned the song's lyrics off,
+    /// or there are none (yet). Asks for them once per song, as the lock-screen line does, and looks again when they came.
+    private func statusLyrics(_ track: Track) -> Lyrics? {
+        guard showsLyrics, let model else { return nil }
+        if let lyrics = model.cachedLyrics(track) ?? nil { return lyrics.isSynced ? lyrics : nil }
+        if !model.knowsLyrics(track), askedLyrics.insert(track.id).inserted {
+            Task { [weak self] in
+                await model.prefetchLyrics(track)
+                guard let self, model.player.currentEntry?.track.id == track.id,
+                      (model.cachedLyrics(track) ?? nil)?.isSynced == true else { return }
+                self.scheduleUpdate(after: 0)
+            }
+        }
+        return nil
     }
 
     #if DISCORD_SDK
@@ -247,6 +317,8 @@ nonisolated struct DiscordSong: Sendable {
     var album: String?
     var cover: String?
     var link: String?
+    /// The lyrics sung now (`DiscordLyrics`), nil for none: then the artist stands under the title.
+    var line: String?
     var start: TimeInterval
     var end: TimeInterval?
 }
@@ -367,7 +439,9 @@ private final class DiscordEngine {
         var display = Discord_StatusDisplayTypes_Details
         Discord_Activity_SetStatusDisplayType(&activity, &display)
         C.with(C.clip(song.title, 128)) { text in var text = text; Discord_Activity_SetDetails(&activity, &text) }
-        C.with(C.clip(song.artist, 128)) { text in var text = text; Discord_Activity_SetState(&activity, &text) }
+        // With lyrics, the line stands under the title and the artist moves to the cover's text (as Overtone shows it).
+        let state = song.line.map { "♪ " + $0 } ?? song.artist
+        C.with(C.clip(state, 128)) { text in var text = text; Discord_Activity_SetState(&activity, &text) }
 
         var times = Discord_ActivityTimestamps()
         Discord_ActivityTimestamps_Init(&times)
@@ -380,9 +454,13 @@ private final class DiscordEngine {
         Discord_ActivityAssets_Init(&assets)
         if let cover = song.cover, cover.hasPrefix("https://") {
             C.with(cover) { text in var text = text; Discord_ActivityAssets_SetLargeImage(&assets, &text) }
-            // Shown as a third line: only an album that isn't just the song's own title (YouTube singles are), and
-            // Discord wants at least two characters.
-            if let album = song.album, album.count >= 2, album.caseInsensitiveCompare(song.title) != .orderedSame {
+            // Shown as a third line: the artist while a line of lyrics shows, else only an album that isn't just the
+            // song's own title (YouTube singles are). Discord wants at least two characters.
+            if song.line != nil {
+                if song.artist.count >= 2 {
+                    C.with(C.clip(song.artist, 128)) { text in var text = text; Discord_ActivityAssets_SetLargeText(&assets, &text) }
+                }
+            } else if let album = song.album, album.count >= 2, album.caseInsensitiveCompare(song.title) != .orderedSame {
                 C.with(C.clip(album, 128)) { text in var text = text; Discord_ActivityAssets_SetLargeText(&assets, &text) }
             }
         }

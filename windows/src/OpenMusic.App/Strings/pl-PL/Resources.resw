@@ -4216,6 +4216,10 @@
     <value>Kopiuj</value>
     <comment>Copy</comment>
   </data>
+  <data name="T_65BDB397" xml:space="preserve">
+    <value>Tekst w statusie</value>
+    <comment>Lyrics in the Status</comment>
+  </data>
   <data name="T_65E7FF0A" xml:space="preserve">
     <value>Dla Excela, Numbers i innych serwisów.</value>
     <comment>For Excel, Numbers and other services.</comment>
@@ -5727,6 +5731,10 @@
   <data name="T_8CC2141C" xml:space="preserve">
     <value>Tempo i wysokość dźwięku</value>
     <comment>Tempo &amp; Pitch</comment>
+  </data>
+  <data name="T_8CE47B14" xml:space="preserve">
+    <value>Gdy utwór ma zsynchronizowany tekst, pod tytułem widać śpiewany wers, a krótkie wersy po kilka naraz. Wykonawca jest wtedy przy okładce.</value>
+    <comment>When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover.</comment>
   </data>
   <data name="T_8D063A47" xml:space="preserve">
     <value>Pobieranie</value>
@@ -8619,10 +8627,6 @@
   <data name="T_D2C95DE4" xml:space="preserve">
     <value>Żar</value>
     <comment>Ember</comment>
-  </data>
-  <data name="T_D2CC06BE" xml:space="preserve">
-    <value>Zostało {0} min</value>
-    <comment>{0} min left</comment>
   </data>
   <data name="T_D2FF6F72" xml:space="preserve">
     <value>Tryb gry</value>

@@ -356,6 +356,9 @@ public sealed partial class SettingsPage : Page
         var (direct, viaOvertone) = (Line(discord.StatusText), Line(overtone.StatusText));
         // One way at a time, or the song would show twice: turning one on turns the other off.
         ToggleSwitch directSwitch = null!, overtoneSwitch = null!;
+        // Only means something while the status is on.
+        var lyricsSwitch = Toggle(discord.ShowsLyrics, on => discord.ShowsLyrics = on, "DiscordLyricsSwitch");
+        lyricsSwitch.IsEnabled = discord.Enabled;
         directSwitch = Toggle(discord.Enabled, on =>
         {
             if (on == discord.Enabled) return;
@@ -376,6 +379,7 @@ public sealed partial class SettingsPage : Page
         {
             (direct.Text, viaOvertone.Text) = (discord.StatusText, overtone.StatusText);
             (directSwitch.IsOn, overtoneSwitch.IsOn) = (discord.Enabled, overtone.Enabled);
+            lyricsSwitch.IsEnabled = discord.Enabled;
         });
         discord.StatusChanged += Refresh;
         overtone.StatusChanged += Refresh;
@@ -387,6 +391,9 @@ public sealed partial class SettingsPage : Page
         Body.Children.Add(Card("", T("Show Songs on Discord"),
             T("While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. It needs the Discord app on this PC and no sign-in. Songless sends Discord nothing while it's paused."),
             directSwitch));
+        Body.Children.Add(Card("\uE8D6", T("Lyrics in the Status"),
+            T("When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover."),
+            lyricsSwitch));
         Body.Children.Add(Card("", T("Status"), direct, null));
         Body.Children.Add(Card("", T("Discord Status via Overtone"),
             T("The other way, if you use the Overtone app for your Discord status. Only one of the two is on at a time."),

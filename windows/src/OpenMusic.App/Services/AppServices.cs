@@ -302,7 +302,7 @@ public sealed partial class AppServices
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         if (!options.IsSnapshot) _ = new SpeechDucker(Player, Engine, Settings, dispatcher);
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
-        Discord = new DiscordPresence(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo, options.DiscordLog);
+        Discord = new DiscordPresence(NowPlaying, Settings, Lyrics, dispatcher, allowed: !options.IsDemo, options.DiscordLog);
         Updater = new AppUpdater(Settings, options);
         // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.
         Player.IsPrivate = Private.IsOn;

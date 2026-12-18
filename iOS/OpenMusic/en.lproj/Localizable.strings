@@ -1505,7 +1505,6 @@
 "Release Radar" = "Release Radar";
 "Suggestions" = "Suggestions";
 "Shuffle Downloads" = "Shuffle Downloads";
-"%lld min left" = "%lld min left";
 "Nothing to continue yet" = "Nothing to continue yet";
 "%@, one of them new to you." = "%@, one of them new to you.";
 "%@, %lld of them new to you." = "%@, %lld of them new to you.";
@@ -2055,3 +2054,7 @@
 /* Control Center buttons' action (ControlCenterIntent) */
 "Songless Command" = "Songless Command";
 "Command" = "Command";
+
+/* Settings › Discord: switch that puts the sung lyric line in the Discord status */
+"Lyrics in the Status" = "Lyrics in the Status";
+"When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover." = "When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover.";

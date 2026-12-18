@@ -4,8 +4,9 @@ using System.Text;
 
 namespace OpenMusic.Core.Discord;
 
-/// <summary>What Discord shows of a song. Times are Unix seconds.</summary>
-public sealed record DiscordSong(string Title, string Artist, string? Album, string? Cover, string? Link, double Start, double? End);
+/// <summary>What Discord shows of a song. Times are Unix seconds. <paramref name="Line"/>: the lyrics sung now
+/// (<see cref="DiscordLyrics"/>), which then stand under the title while the artist moves to the cover's text.</summary>
+public sealed record DiscordSong(string Title, string Artist, string? Album, string? Cover, string? Link, double Start, double? End, string? Line = null);
 
 /// <summary>Where the status goes: Discord, or only the log in a test.</summary>
 public interface IDiscordStatus : IDisposable
@@ -59,11 +60,13 @@ public sealed unsafe class DiscordSdk : IDiscordStatus
         Discord_Activity_SetType(&activity, 2); // Listening
         var details = 2;
         Discord_Activity_SetStatusDisplayType(&activity, &details); // the title next to the name, as on the iPhone
+        // With lyrics the line sung now stands under the title, as Overtone shows it; the artist goes to the cover.
+        var state = song.Line is { Length: > 0 } line ? "♪ " + line : song.Artist;
         using (var title = new Text(Clip(song.Title)))
-        using (var artist = new Text(Clip(song.Artist)))
+        using (var under = new Text(Clip(state)))
         {
             Discord_Activity_SetDetails(&activity, title.Pointer);
-            if (song.Artist.Length > 0) Discord_Activity_SetState(&activity, artist.Pointer);
+            if (state.Length > 0) Discord_Activity_SetState(&activity, under.Pointer);
         }
         Discord_ActivityTimestamps_Init(&times);
         Discord_ActivityTimestamps_SetStart(&times, (ulong)(Math.Max(0, song.Start) * 1000));
@@ -76,7 +79,15 @@ public sealed unsafe class DiscordSdk : IDiscordStatus
             using var cover = new Text(song.Cover!);
             Discord_ActivityAssets_SetLargeImage(&assets, cover.Pointer);
             // Discord refuses a text of one letter; the title a second time says nothing.
-            if (song.Album is { Length: >= 2 } album && album != song.Title)
+            if (song.Line is { Length: > 0 })
+            {
+                if (song.Artist.Length >= 2)
+                {
+                    using var text = new Text(Clip(song.Artist));
+                    Discord_ActivityAssets_SetLargeText(&assets, text.Pointer);
+                }
+            }
+            else if (song.Album is { Length: >= 2 } album && album != song.Title)
             {
                 using var text = new Text(Clip(album));
                 Discord_ActivityAssets_SetLargeText(&assets, text.Pointer);

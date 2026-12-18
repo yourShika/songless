@@ -87,6 +87,9 @@ public sealed partial class AppSettings
         [JsonPropertyName("language")] public string Language { get; set; } = "";
         /// <summary>Discord status straight through the Discord app on this PC. While it's on, Overtone gets nothing.</summary>
         [JsonPropertyName("discord")] public bool Discord { get; set; }
+        /// <summary>The line being sung shows under the title of the Discord status (<see cref="OpenMusic.Core.Discord.DiscordLyrics"/>);
+        /// null: on.</summary>
+        [JsonPropertyName("discordLyrics")] public bool? DiscordLyrics { get; set; }
         /// <summary>Discord status through Overtone: null until the user chooses (on whenever the agent answers).</summary>
         [JsonPropertyName("overtone")] public bool? Overtone { get; set; }
         [JsonPropertyName("overtonePort")] public int OvertonePort { get; set; } = 8787;
