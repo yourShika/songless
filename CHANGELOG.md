@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.181.00** · 2026-12-18 · New: Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade
 - **1.180.00** · 2026-12-18 · New: Sleep timer fades out and can stop at the end of the playlist; equalizer per output device; long sets go on where they were left; Saved Only; Control Center buttons; light and dark; lyrics size and alignment; and many fixes
 - **1.179.06** · 2026-12-17 · Fix: Flow keeps its planned transition while the next song loads (it briefly became a hard cut)
 - **1.179.05** · 2026-12-17 · Fix: Picking a song further down in the queue shows the songs it skipped as played, with the picked song after them
@@ -331,6 +332,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.173.00** · 2026-12-18 · New: Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade
 - **1.172.00** · 2026-12-18 · New: Sleep timer fades out and can stop at the end of the playlist; volume and equalizer per output device; long sets go on where they were left; Saved Only; a Like button on the taskbar and Your Mix in the jump list; and many fixes
 - **1.171.00** · 2026-12-16 · New: The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest
 - **1.170.00** · 2026-12-16 · New: Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home
@@ -625,6 +627,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.48.00** · 2026-12-18 · New: Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade
 - **1.47.00** · 2026-12-18 · New: Sleep timer fades out and can stop at the end of the playlist; equalizer per output device; long sets go on where they were left; Saved Only; a Quick Settings tile and resume after a restart; Spotify history, own accent color, lyrics size; and many fixes
 - **1.46.00** · 2026-12-16 · New: The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest
 - **1.45.00** · 2026-12-16 · New: Your hub away from home through Tailscale, without an open port; Devices & Hub shows it under Away from Home

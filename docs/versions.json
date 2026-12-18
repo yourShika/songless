@@ -5398,5 +5398,29 @@
   "kind": "feature",
   "commit": "",
   "text": "Sleep timer fades out and can stop at the end of the playlist; equalizer per output device; long sets go on where they were left; Saved Only; a Quick Settings tile and resume after a restart; Spotify history, own accent color, lyrics size; and many fixes"
+ },
+ {
+  "app": "ios",
+  "version": "1.181.00",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "commit": "",
+  "text": "Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade"
+ },
+ {
+  "app": "windows",
+  "version": "1.173.00",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "commit": "",
+  "text": "Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade"
+ },
+ {
+  "app": "android",
+  "version": "1.48.00",
+  "date": "2026-12-18",
+  "kind": "feature",
+  "commit": "",
+  "text": "Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade"
  }
 ]
