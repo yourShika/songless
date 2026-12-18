@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.180.00",
+          "buildVersion": "202",
+          "date": "2026-12-18",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.180.00/Songless-1.180.00.ipa",
+          "size": 12168987,
+          "minOSVersion": "26.0",
+          "localizedDescription": "A gentler sleep timer, an equalizer for each output, long sets that go on where you left them, Saved Only and buttons for Control Center.\n\n• The sleep timer fades out and can stop at the end of the playlist or album\n• Remember per Output Device: headphones, speakers and the car keep their own equalizer\n• Sets and mixes of 20 minutes and more go on where you left them\n• Saved Only: only downloaded songs play, and nothing downloads\n• Control Center buttons for Like, Sleep Timer and Your Mix\n• Light or dark for Songless alone, lyrics size and alignment\n• Many fixes",
+          "songlessNotes": {
+            "de": "Ein sanfterer Schlaftimer, ein Equalizer je Ausgabegerät, lange Sets, die dort weitergehen, wo du warst, „Nur Gespeichertes“ und Knöpfe fürs Kontrollzentrum.\n\n• Der Schlaftimer wird leiser und kann am Ende der Playlist oder des Albums stoppen\n• Je Ausgabegerät merken: Kopfhörer, Lautsprecher und Auto behalten ihren eigenen Equalizer\n• Sets und Mixe ab 20 Minuten gehen dort weiter, wo du aufgehört hast\n• Nur Gespeichertes: Es spielen nur Downloads, und nichts wird geladen\n• Knöpfe im Kontrollzentrum für Gefällt mir, Schlaftimer und Dein Mix\n• Hell oder dunkel nur für Songless, Größe und Ausrichtung des Songtexts\n• Viele Fehlerbehebungen",
+            "pl": "Łagodniejszy wyłącznik czasowy, korektor dla każdego wyjścia, długie sety, które grają dalej tam, gdzie skończyłeś, „Tylko zapisane” i przyciski w Centrum sterowania.\n\n• Wyłącznik czasowy ścisza muzykę i może zatrzymać ją na końcu playlisty lub albumu\n• Zapamiętuj dla każdego wyjścia: słuchawki, głośniki i samochód mają własny korektor\n• Sety i miksy od 20 minut grają dalej tam, gdzie skończyłeś\n• Tylko zapisane: grają tylko pobrane utwory i nic się nie pobiera\n• Przyciski w Centrum sterowania: Lubię to, Wyłącznik czasowy i Twój miks\n• Jasny lub ciemny wygląd tylko dla Songless, rozmiar i wyrównanie tekstu\n• Wiele poprawek"
+          }
+        },
+        {
           "version": "1.179.06",
           "buildVersion": "201",
           "date": "2026-12-17",
