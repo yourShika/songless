@@ -3,6 +3,7 @@ using OpenMusic.App.Services;
 using OpenMusic.Core;
 using OpenMusic.Core.Discord;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -149,14 +150,59 @@ public sealed partial class SettingsPage : Page
 
     private void BuildHome()
     {
-        Body.Children.Add(PrivateSessionCard()); // win-n-data
-        foreach (var c in Categories())
+        // QOL-02: a word finds the page a setting is on, with the words the command palette knows (Ctrl+K).
+        var search = new TextBox
         {
-            var category = c;
-            var row = NavCard(category.Glyph, category.Title, category.Caption, () => ShellPage.Current.Navigate("settings", category.Key));
-            AutomationProperties.SetAutomationId(row, "SettingsCategory-" + category.Key);
-            Body.Children.Add(row);
+            PlaceholderText = T("Search Settings"), Margin = new Thickness(0, 0, 0, 12),
+        };
+        // On the left, up to 480 wide: narrower in a small window.
+        var searchRow = new Grid();
+        searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 480 });
+        searchRow.Children.Add(search);
+        AutomationProperties.SetName(search, T("Search Settings"));
+        AutomationProperties.SetAutomationId(search, "SettingsSearch");
+        var list = new StackPanel { Spacing = 4 };
+        var first = (Action?)null;
+        search.TextChanged += (_, _) => first = ShowCategories(list, search.Text);
+        search.KeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter || first is null) return;
+            e.Handled = true;
+            first();
+        };
+        Body.Children.Add(searchRow);
+        Body.Children.Add(list);
+        first = ShowCategories(list, "");
+    }
+
+    /// <summary>Every page, or those that fit what was typed, best first; a page found by one of its settings names it.
+    /// Returns what opens the first one.</summary>
+    private Action? ShowCategories(StackPanel list, string typed)
+    {
+        list.Children.Clear();
+        typed = typed.Trim();
+        if (typed.Length == 0) list.Children.Add(PrivateSessionCard()); // win-n-data
+        var found = Categories().Select((c, order) =>
+        {
+            if (typed.Length == 0) return (c, Caption: c.Caption, Score: 0.0, order);
+            var names = c.Also.Select(p => (Name: (string?)T(p), Score: Math.Max(FuzzyMatch.Score(typed, T(p)) ?? -1, FuzzyMatch.Score(typed, p) ?? -1))).ToList();
+            var title = FuzzyMatch.Score(typed, c.Title, $"{c.Caption} {c.Key}");
+            var part = names.Count == 0 ? (Name: null, Score: -1.0) : names.MaxBy(n => n.Score);
+            var best = Math.Max(title ?? -1, part.Score);
+            return (c, Caption: title is null || part.Score > title ? part.Name ?? c.Caption : c.Caption, Score: best, order);
+        }).Where(x => x.Score >= 0).OrderByDescending(x => x.Score).ThenBy(x => x.order).ToList();
+        Action? first = null;
+        foreach (var (category, caption, _, _) in found)
+        {
+            var key = category.Key;
+            void Open() => ShellPage.Current.Navigate("settings", key);
+            first ??= Open;
+            var row = NavCard(category.Glyph, category.Title, caption, Open);
+            AutomationProperties.SetAutomationId(row, "SettingsCategory-" + key);
+            list.Children.Add(row);
         }
+        if (found.Count == 0) list.Children.Add(new TextBlock { Text = T("No results"), Opacity = 0.75, Margin = new Thickness(4, 8, 0, 0) });
+        return first;
     }
 
     // MARK: Pages
@@ -184,14 +230,18 @@ public sealed partial class SettingsPage : Page
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
         header.Children.Add(new FontIcon { Glyph = "", FontSize = 16 });
         header.Children.Add(new TextBlock { Text = T("Advanced"), VerticalAlignment = VerticalAlignment.Center });
-        Body.Children.Add(new Expander
+        var expander = new Expander
         {
             Header = header,
             Content = advanced,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             MinHeight = 64,
-        });
+        };
+        // BUG-23: its toggle is read as "Advanced", not left without a name.
+        AutomationProperties.SetName(expander, T("Advanced"));
+        expander.Loaded += (_, _) => AccessibleNames.NamePart(expander, "ExpanderHeader", T("Advanced"));
+        Body.Children.Add(expander);
         BuildOtherServices();
     }
 
@@ -783,6 +833,8 @@ public sealed partial class SettingsPage : Page
         if (right is not null)
         {
             right.VerticalAlignment = VerticalAlignment.Center;
+            // A choice beside the title is named by it (BUG-23: Sleep Timer, On Lock and the others had no name).
+            AccessibleNames.Name(right, title);
             Grid.SetColumn(right, 2);
             grid.Children.Add(right);
         }

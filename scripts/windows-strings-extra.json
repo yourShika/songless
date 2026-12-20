@@ -704,7 +704,8 @@
     "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Das Symbol bleibt neben der Uhr. Sein Menü spielt deinen Mix, deine Lieblingssongs oder einen Song, den du zuletzt gehört hast, ohne das Fenster zu öffnen.",
     "Windows trusts this hub's certificate, so there's nothing to compare.": "Windows vertraut dem Zertifikat dieses Hubs, du musst also nichts vergleichen.",
     "Connect to your phone": "Mit deinem Handy verbinden",
-    "With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.": "Mit einem Songless Hub sehen dieser PC und dein Handy (iPhone oder Android), was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her."
+    "With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.": "Mit einem Songless Hub sehen dieser PC und dein Handy (iPhone oder Android), was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.",
+    "Search Settings": "Einstellungen durchsuchen"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1412,6 +1413,7 @@
     "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Ikona zostaje przy zegarze. Jej menu odtwarza Twój Mix, polubione utwory albo jeden z ostatnio słuchanych utworów, bez otwierania okna.",
     "Windows trusts this hub's certificate, so there's nothing to compare.": "Windows ufa certyfikatowi tego huba, więc nie trzeba niczego porównywać.",
     "Connect to your phone": "Połącz z telefonem",
-    "With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.": "Dzięki Songless Hub ten komputer i Twój telefon (iPhone lub Android) widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą."
+    "With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.": "Dzięki Songless Hub ten komputer i Twój telefon (iPhone lub Android) widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.",
+    "Search Settings": "Szukaj w ustawieniach"
   }
 }

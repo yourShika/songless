@@ -5780,6 +5780,10 @@
     <value>Dodano {0} z {1, plural, one {{1} utworu} few {{1} utworów} many {{1} utworów} other {{1} utworów}} do „{2}” w {3}.</value>
     <comment>{0} of {1} songs added to “{2}” on {3}.</comment>
   </data>
+  <data name="T_8E064D56" xml:space="preserve">
+    <value>Szukaj w ustawieniach</value>
+    <comment>Search Settings</comment>
+  </data>
   <data name="T_8E08E589" xml:space="preserve">
     <value>Połącz</value>
     <comment>Link</comment>
