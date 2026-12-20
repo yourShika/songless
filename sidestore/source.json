@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.181.02",
+          "buildVersion": "205",
+          "date": "2026-12-20",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.181.02/Songless-1.181.02.ipa",
+          "size": 12198532,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Smoother Flow transitions, no more songs skipped right after they start, and long lines of lyrics on Discord.\n\n• A Flow transition no longer stutters while the song changes or you scroll\n• A song that jumps to its end right after it started is opened again instead of being skipped\n• A short pause reported by iOS no longer cancels the next transition\n• Long lines of lyrics fit in the Discord status",
+          "songlessNotes": {
+            "de": "Ruhigere Flow-Übergänge, keine übersprungenen Songs mehr gleich nach dem Start und lange Songtextzeilen auf Discord.\n\n• Ein Flow-Übergang hackt nicht mehr, während der Song wechselt oder du scrollst\n• Ein Song, der gleich nach dem Start an sein Ende springt, wird wieder geöffnet statt übersprungen\n• Eine kurze Pause, die iOS meldet, verhindert den nächsten Übergang nicht mehr\n• Lange Songtextzeilen passen in den Discord-Status",
+            "pl": "Płynniejsze przejścia Flow, koniec z pomijaniem utworów tuż po starcie i długie wersy tekstu na Discordzie.\n\n• Przejście Flow nie zacina się już podczas zmiany utworu ani przewijania listy\n• Utwór, który tuż po starcie przeskakuje na koniec, otwiera się ponownie, zamiast zostać pominięty\n• Krótka pauza zgłoszona przez iOS nie blokuje już następnego przejścia\n• Długie wersy tekstu mieszczą się w statusie Discorda"
+          }
+        },
+        {
           "version": "1.181.00",
           "buildVersion": "203",
           "date": "2026-12-18",
