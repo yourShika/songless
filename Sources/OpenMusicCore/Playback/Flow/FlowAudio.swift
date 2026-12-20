@@ -261,14 +261,31 @@ final class FlowFXControl: Sendable {
     private let dry = Atomic<UInt32>(Float(1).bitPattern)
     private let rendered = Atomic<UInt64>(0)
     private let place = Atomic<UInt64>(0)
-    private let planned = Mutex<(@Sendable (TimeInterval) -> FlowFX)?>(nil)
-
-    /// What to do to the sound by its place in the song (seconds), instead of `set`'s settings (the volume stays the
-    /// player's). AVPlayer hands the tap its sound ahead of time: set by the clock, a filter comes that much off.
-    var mix: (@Sendable (TimeInterval) -> FlowFX)? {
-        get { planned.withLock { $0 } }
-        set { planned.withLock { $0 = newValue } }
+    private struct Planned: Sendable {
+        var mix: (@Sendable (TimeInterval) -> FlowFX)?
+        var shaped = ShapedRange()
     }
+    private let planned = Mutex(Planned())
+
+    /// What to do to the sound by its place in the song (seconds), its volume too, instead of `set`'s settings (there the
+    /// volume is the player's). AVPlayer hands the tap its sound ahead of time: set by the clock, a filter comes that much
+    /// off, and a volume set from the main thread stands still whenever the app is busy.
+    var mix: (@Sendable (TimeInterval) -> FlowFX)? {
+        get { planned.withLock { $0.mix } }
+        set { planned.withLock { $0 = Planned(mix: newValue) } }
+    }
+
+    /// For the tap, which works on the sound at `seconds` now.
+    func mixing(at seconds: TimeInterval) -> (@Sendable (TimeInterval) -> FlowFX)? {
+        planned.withLock {
+            if $0.mix != nil { $0.shaped.reach(seconds) }
+            return $0.mix
+        }
+    }
+
+    /// Whether what is heard at `seconds` has `mix` in it already, its volume included. If not (handed over before `mix` was
+    /// set, or a format the tap can't work on), the player's volume does it.
+    func shapes(_ seconds: TimeInterval) -> Bool { planned.withLock { $0.mix != nil && $0.shaped.holds(seconds) } }
 
     /// Back to nothing.
     func clear() {
@@ -353,6 +370,7 @@ final class FlowTapState {
     private var writeIndex = 0
     private var eq = EQState()
     private var booster = TapBooster()
+    private var ramp = GainRamp()
 
     init(control: FlowFXControl) { self.control = control }
 
@@ -366,6 +384,7 @@ final class FlowTapState {
         tuned = (0, 0)
         delay = Array(repeating: [Float](repeating: 0, count: Int(rate * 2.2)), count: channels)
         writeIndex = 0
+        ramp = GainRamp()
         eq.prepare(sampleRate: rate, channels: channels)
         booster.prepare(sampleRate: rate, gain: control.gain.value)
     }
@@ -376,19 +395,44 @@ final class FlowTapState {
         eq.update()
         let at = range.start.seconds, span = range.duration.seconds
         if at.isFinite { control.reach(at + (span.isFinite ? span : 0)) }
-        if let mix = control.mix, at.isFinite, span.isFinite, span > 0 {
+        ramp.begin(at: at, duration: span)
+        if at.isFinite, span.isFinite, span > 0, let mix = control.mixing(at: at) {
             // Set anew about every 5 ms.
             let part = max(1, Int(rate * 0.005))
             var from = 0
             while from < frames {
                 let count = min(part, frames - from)
-                shape(buffers, from: from, frames: count, fx: mix(at + span * (Double(from) + Double(count) / 2) / Double(frames)))
+                let fx = mix(at + span * (Double(from) + Double(count) / 2) / Double(frames))
+                shape(buffers, from: from, frames: count, fx: fx)
+                let gain = ramp.next(fx.gain)
+                fade(buffers, from: from, frames: count, start: gain.from, end: gain.to)
                 from += count
             }
         } else {
             shape(buffers, from: 0, frames: frames, fx: control.current)
+            // Cut short: up to full over 30 ms instead of a jump.
+            if let back = ramp.release(frames: frames, over: Int(rate * 0.03)) {
+                fade(buffers, from: 0, frames: back.frames, start: back.from, end: back.to)
+            }
         }
         booster.run(buffers, frames: frames, interleaved: interleaved, channels: channels, gain: control.gain.value)
+    }
+
+    /// The volume from `start` to `end`, in a straight line.
+    private func fade(_ buffers: UnsafeMutableAudioBufferListPointer, from: Int, frames: Int, start: Float, end: Float) {
+        guard start != 1 || end != 1, frames > 0 else { return }
+        let step = (end - start) / Float(frames)
+        if interleaved, let data = buffers.first?.mData?.assumingMemoryBound(to: Float.self) {
+            for i in 0..<frames {
+                let level = start + step * Float(i + 1)
+                for c in 0..<channels { data[(from + i) * channels + c] *= level }
+            }
+        } else {
+            for buffer in buffers {
+                guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
+                for i in 0..<frames { data[from + i] *= start + step * Float(i + 1) }
+            }
+        }
     }
 
     /// The transition's filters and echo, and the equalizer.

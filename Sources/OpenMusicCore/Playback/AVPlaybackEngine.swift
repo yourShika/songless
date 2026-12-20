@@ -1,5 +1,8 @@
 import AVFoundation
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// One AVPlayer plus what the engine knows about the item in it.
 @MainActor
@@ -19,6 +22,15 @@ private final class Slot {
     var recoveries = 0
     /// Last position known to have played, used to resume after a re-resolve.
     var lastGoodTime: TimeInterval = 0
+    /// Where it was known to be and when: a song at its end sooner than it can have played there only jumped (`EndJump`).
+    var heard: EndJump.Place?
+    /// How often it was opened again for that.
+    var jumps = 0
+    /// A seek still under way (its number, and since when): the player may go on telling the old place until it lands.
+    var seeking: (number: Int, since: Date)?
+    var isSeeking: Bool { seeking.map { Date().timeIntervalSince($0.since) < 10 } ?? false }
+    /// Paused during a transition: what the player has ready still has the old volume and filters in it.
+    var staleSound = false
     var itemObservers: [NSObjectProtocol] = []
     var statusObservation: NSKeyValueObservation?
     var timeControlObservation: NSKeyValueObservation?
@@ -71,6 +83,10 @@ private final class Slot {
         fade = 1
         recoveries = 0
         lastGoodTime = 0
+        heard = nil
+        jumps = 0
+        seeking = nil
+        staleSound = false
         silenceTask?.cancel()
         silenceTask = nil
         silence = nil
@@ -172,6 +188,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private var soundWatch: Task<Void, Never>?
     /// The short fade on play and pause while `style.fadeOnPause` is on.
     private var pauseRamp: Task<Void, Never>?
+    /// `pause()` fades the song out: it still plays for that moment, and that is as it should be.
+    private var pausing = false
     public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
     public var onDurationResolved: (@MainActor (_ trackID: String, _ seconds: TimeInterval) -> Void)?
 
@@ -239,7 +257,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// What holds for this engine: nothing of it while it plays in sync.
     private var ownStyle: CrossfadeStyle { inTime ? CrossfadeStyle(fadeOnPause: false, skipSilence: false) : Self.style }
 
-    private var wantsToPlay = false
+    private var wantsToPlay = false { didSet { pausedItself = false } }
+    /// `wantsToPlay` is off only because the player paused by itself (`timeControlChanged`), not because someone paused.
+    private var pausedItself = false
+    private var seekCount = 0
     private var loadGeneration = 0
     private var isLoading = false
     /// A seek asked for while the song loads: it starts there.
@@ -355,6 +376,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             } else {
                 finishFade()
                 active.player.pause()
+                renewSound(active)
                 emit(.state(.paused))
             }
             return
@@ -362,6 +384,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
         handedOffTrackID = nil
         hasFailed = false
+        pausing = false
         finishFade()
         dropFlowPlan()
         isLoading = true
@@ -399,6 +422,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             install(stream, for: track, into: active)
         }
         active.recoveries = 0
+        active.jumps = 0
         // Skip Silence: a song played from its start begins where its sound does.
         var start = startAt
         if startAt == 0 { start = introStart(of: active) }
@@ -425,6 +449,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             try ensureCurrent()
         }
         isLoading = false
+        noteHeard(active, at: start)
         applyVolumes()
 
         if let failure = failureDuringLoad {
@@ -441,6 +466,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     public func play() {
         onTransportCommand?(.play)
         wantsToPlay = true
+        pausing = false
+        active.staleSound = false
         guard active.item != nil, !isLoading, !isRecovering else { return }
         if active.item?.status == .failed {
             let error = active.item?.error
@@ -466,15 +493,20 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         cancelStallWatch()
         if ownStyle.fadeOnPause, active.player.rate > 0, !isLoading, !isRecovering {
             let slot = active
+            pausing = true
             ramp(slot, to: 0, over: 0.3) { [weak self] in
                 guard let self, !self.wantsToPlay else { return }
+                self.pausing = false
                 slot.player.pause()
                 slot.fade = 1
                 self.applyVolumes()
+                self.renewSound(slot)
             }
         } else {
+            pausing = false
             pauseRamp?.cancel()
             active.player.pause()
+            renewSound(active)
             if active.fade < 1, fading == nil { active.fade = 1; applyVolumes() }
         }
         if isLoading || isRecovering { emit(.state(.paused)) }
@@ -502,6 +534,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         loadGeneration += 1
         hasFailed = false
         wantsToPlay = false
+        pausing = false
         isLoading = false
         isRecovering = false
         recoveryTask?.cancel()
@@ -525,10 +558,37 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         flowEarliest = nil
         let target = max(0, seconds)
         active.lastGoodTime = target
+        active.staleSound = false
+        noteHeard(active, at: target)
         if isLoading { seekWhileLoading = target }
         guard !isLoading, !isRecovering else { return }
         noteOwnEnd(active, at: target)
-        active.player.seek(to: Self.cmTime(target), toleranceBefore: .zero, toleranceAfter: .zero)
+        put(active, at: target)
+    }
+
+    /// Seeks, and takes no place the player tells for true until it is there (`tick`).
+    private func put(_ slot: Slot, at seconds: TimeInterval, then: (@MainActor () -> Void)? = nil) {
+        seekCount += 1
+        let number = seekCount
+        slot.seeking = (number, Date())
+        noteHeard(slot, at: seconds)
+        slot.player.seek(to: Self.cmTime(seconds), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak slot] _ in
+            Task { @MainActor in
+                if let self, let slot, slot.seeking?.number == number {
+                    slot.seeking = nil
+                    self.noteHeard(slot, at: seconds)
+                }
+                then?()
+            }
+        }
+    }
+
+    /// After a pause during a transition: what the player has ready is made anew, or it would go on with a moment of it.
+    private func renewSound(_ slot: Slot) {
+        guard slot.staleSound, slot.player.rate == 0 else { return }
+        slot.staleSound = false
+        let at = slot.player.currentTime().seconds
+        if at.isFinite { put(slot, at: at) }
     }
 
     /// Repeat One: from the song's start again, which Skip Silence puts at its first sound. Gone into its own start by
@@ -545,6 +605,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             standbyFailures = nil
         }
         let start = introStart(of: active)
+        active.jumps = 0
         seek(to: start)
         play()
         return start
@@ -768,6 +829,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         item.preferredForwardBufferDuration = 30
         slot.track = track
         slot.stream = stream
+        slot.heard = nil
+        slot.seeking = nil
+        slot.staleSound = false
         slot.gain = Self.gain(forLoudnessDB: stream.loudnessDB ?? FlowAnalyzer.shared.loudness(track))
         measureLoudness(track, stream: stream, slot: slot)
         slot.fade = 1
@@ -854,6 +918,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 return
             }
             slot.tapGain = gain
+            // It takes the place of Flow's effects: a transition's volume is the player's again (`flowStep`).
+            slot.fx?.clear()
+            slot.fx = nil
+            if self.flowStarting != nil, slot === self.standby { slot.fade = 0 }
             self.applyVolumes()
             item.audioMix = mix
             VocalReduction.shared.set(.filtering, for: track.id)
@@ -906,6 +974,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             }
             guard generation == self.loadGeneration else { return }
             self.isRecovering = false
+            self.noteHeard(self.active, at: resume)
             diag("player", "vocal filter: \(track.title) switched from HLS to the audio file at \(Int(resume)) s")
             if self.wantsToPlay {
                 self.active.player.play()
@@ -949,7 +1018,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             let t = slot.player.currentTime().seconds
             let busy = slot === active && (isLoading || isRecovering)
             if t.isFinite, t < skip - 0.3, !busy {
-                slot.player.seek(to: Self.cmTime(skip), toleranceBefore: .zero, toleranceAfter: .zero)
+                put(slot, at: skip)
             }
         }
     }
@@ -1068,10 +1137,13 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 // AVPlayer pauses itself at the end of an item; the end notification handles that.
                 if isNearEnd(active) { watchStuckEnd(); return }
                 if active.item?.status == .failed { return }
+                diag("player", String(format: "paused from outside at %.1f s", currentTime))
                 wantsToPlay = false
+                pausedItself = true
                 // Paused from outside (an interruption, a route change): a transition getting ready is called off, one
                 // running ends with the new song alone, as on a pause.
                 finishFade()
+                renewSound(active)
             }
             emit(.state(.paused))
         @unknown default:
@@ -1099,6 +1171,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private func itemEnded(_ slot: Slot) {
         if slot === fading { flowRunning != nil ? finishFlow() : finishFade(); return }
         guard slot === active else { return }
+        if undoJump(of: slot, at: slot.player.currentTime().seconds) { return }
         endWatchTask?.cancel()
         endWatchTask = nil
         cancelStallWatch()
@@ -1203,9 +1276,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         playFromStart(active)
         handOff(to: next, after: old.track)
         updateTimeObserver()
-        fadeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.fadeStep() }
-        }
+        fadeTimer = Timer.whileTouched(every: 1.0 / 30) { [weak self] in self?.fadeStep() }
     }
 
     private func fadeStep() {
@@ -1557,14 +1628,13 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// loaded, then the song again.
     private func playFromStart(_ slot: Slot) {
         let start = introStart(of: slot)
+        noteHeard(slot, at: start)
         let t = slot.player.currentTime().seconds
         guard t.isFinite, abs(t - start) > 0.25 else { return slot.player.play() }
         let item = slot.item
-        slot.player.seek(to: Self.cmTime(start), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.active === slot, slot.item === item, self.wantsToPlay, slot.player.rate == 0 else { return }
-                slot.player.play()
-            }
+        put(slot, at: start) { [weak self] in
+            guard let self, self.active === slot, slot.item === item, self.wantsToPlay, slot.player.rate == 0 else { return }
+            slot.player.play()
         }
     }
 
@@ -1581,7 +1651,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         slot.player.pause()
         slot.player.automaticallyWaitsToMinimizeStalling = true
         slot.fade = 1
+        let shaped = slot.fx?.mix != nil
         slot.fx?.clear()
+        // What it has ready has the transition in it (quiet, filtered): made anew.
+        if shaped { slot.player.seek(to: slot.player.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero) }
         flowCuedAt = nil
         applyVolumes()
     }
@@ -1598,7 +1671,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             self.applyVolumes()
             b.player.automaticallyWaitsToMinimizeStalling = false
             let at = b.player.currentTime().seconds
-            if !(at.isFinite && abs(at - plan.inStart) < 0.02) {
+            // With effects always: what it has ready from waiting there is still without them.
+            if b.fx != nil || !(at.isFinite && abs(at - plan.inStart) < 0.02) {
                 await b.player.seek(to: Self.cmTime(plan.inStart), toleranceBefore: .zero, toleranceAfter: .zero)
             }
             let prerolled = await b.player.preroll(atRate: Float(plan.rate))
@@ -1617,6 +1691,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                                                                           prerolled ? "" : " (its preroll was cut short)"), retry: true)
             }
             let hostStart = CMTimeAdd(hostNow, CMTime(seconds: wait, preferredTimescale: 1_000_000_000))
+            // Its volume is in its sound already: nothing to wait for once it starts.
+            if b.fx?.shapes(plan.inStart) == true {
+                b.fade = 1
+                self.applyVolumes()
+            }
             // Prerolled where it comes in: started from there (an item time would seek again).
             b.player.setRate(Float(plan.rate), time: .invalid, atHostTime: hostStart)
             a.fx?.mix = { plan.atA($0) }
@@ -1661,6 +1740,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         standby = nil
         fading = a
         flowRunning = plan
+        noteHeard(b, at: plan.inStart + late * plan.rate)
         active.recoveries = 0
         let title = incoming(next)
         handOff(to: next, after: a.track)
@@ -1669,15 +1749,17 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         flowLeads = nil
         flowLastA = -1
         flowAStill = Date()
-        if let fx = a.fx { diag("flow", String(format: "the effects work %.2f s ahead of what is heard", fx.reached - a.player.currentTime().seconds)) }
+        if let fx = a.fx {
+            diag("flow", String(format: "the effects work %.2f s ahead of what is heard; volume in the sound: last song %@, next %@",
+                                fx.reached - a.player.currentTime().seconds, fx.shapes(a.player.currentTime().seconds) ? "yes" : "no",
+                                b.fx?.shapes(b.player.currentTime().seconds) == true ? "yes" : "no"))
+        }
         diag("flow", String(format: "began %@ into %@: last song at %.2f s (planned %.2f), next at %.2f s (planned %.2f), checked %.0f ms after",
                             plan.recipe?.rawValue ?? plan.style.rawValue, title, a.player.currentTime().seconds, plan.outStart, b.player.currentTime().seconds,
                             plan.inStart, late * 1000))
         flowStep()
         updateTimeObserver()
-        fadeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.flowStep() }
-        }
+        fadeTimer = Timer.whileTouched(every: 1.0 / 60) { [weak self] in self?.flowStep() }
         emit(.finished)
     }
 
@@ -1694,8 +1776,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
         let t = aTime - plan.outStart
         let fx = plan.fx(at: t)
-        a.fade = fx.a.gain
-        active.fade = fx.b.gain
+        // Their volume is in their sound, by its place in the song (`FlowFXControl.mix`). The player's does it only where
+        // that can't be: it stands still while the app is busy, as it is when the song changes, and was heard in steps.
+        a.fade = a.fx?.shapes(aTime) == true ? 1 : fx.a.gain
+        active.fade = active.fx?.shapes(active.player.currentTime().seconds) == true ? 1 : fx.b.gain
         a.fx?.set(fx.a)
         active.fx?.set(fx.b)
         applyVolumes()
@@ -1716,6 +1800,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             standby = old
         }
         active.fade = 1
+        if cutShort, !wantsToPlay, active.fx?.mix != nil { active.staleSound = true }
         active.fx?.clear()
         applyVolumes()
         diag("flow", String(format: "transition done: volume %.2f, rate %.3f", active.player.volume, active.player.rate))
@@ -1847,6 +1932,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         spare.fade = 1
         spare.recoveries = old.recoveries
         spare.lastGoodTime = old.lastGoodTime
+        spare.jumps = old.jumps
+        if let heard = old.heard { spare.heard = heard }
         spare.pastOwnEnd = old.pastOwnEnd
         applyOwnEnd(to: spare)
         spare.player.automaticallyWaitsToMinimizeStalling = true
@@ -1931,6 +2018,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             self.flowStarting = nil
             flowStartGeneration += 1
             if let standby { resetStandby(standby) }
+            // The playing song plays on as it was: it must not fade out where that transition would have been.
+            flowLeads = nil
+            active.fx?.clear()
         }
         if !keepingTempoReturn { cancelTempoReturn(apply: true) }
     }
@@ -2076,7 +2166,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// Re-resolve the current track and resume at the last good position.
-    private func recover(reason: String, connection: Bool = false, countsAsFailure: Bool = true) {
+    /// `again`: opened once more from this stream, instead of asking for another one.
+    private func recover(reason: String, connection: Bool = false, countsAsFailure: Bool = true, again: PlayableStream? = nil) {
         guard !isRecovering, let track = active.track else { return }
         if countsAsFailure {
             guard active.recoveries < maxRecoveryAttempts else { return fail(reason, connection: connection) }
@@ -2108,7 +2199,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             do {
                 // Force a fresh lookup: a resolver cache would hand back the URL that just failed. (Going to HLS, what
                 // failed was the file URL: a cached rendition, or a file downloaded meanwhile, is fine.)
-                let stream = try await self.resolve(track, forceRefresh: !hls, allowLocal: hls, hls: hls)
+                let stream: PlayableStream
+                if let again { stream = again } else {
+                    stream = try await self.resolve(track, forceRefresh: !hls, allowLocal: hls, hls: hls)
+                }
                 guard generation == self.loadGeneration, !Task.isCancelled else { return }
                 diag("player", "\(track.title): recovering (attempt \(recoveries)) from "
                      + (stream.url.isFileURL ? "the downloaded file" : VocalReduction.canTap(stream) ? "a fresh file URL" : "HLS"))
@@ -2121,6 +2215,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                     guard generation == self.loadGeneration, !Task.isCancelled else { return }
                 }
                 self.isRecovering = false
+                self.noteHeard(self.active, at: max(0, self.active.lastGoodTime))
                 if self.wantsToPlay {
                     self.active.player.play()
                     self.emitCurrentState()
@@ -2243,6 +2338,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 guard generation == self.loadGeneration, !Task.isCancelled else { return }
             }
             self.isRecovering = false
+            self.noteHeard(self.active, at: position)
             if self.wantsToPlay {
                 self.active.player.play()
                 self.emitCurrentState()
@@ -2250,6 +2346,59 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 self.emit(.state(.paused))
             }
         }
+    }
+
+    // MARK: A song that only jumped to its end
+
+    private func noteHeard(_ slot: Slot, at seconds: TimeInterval) {
+        guard seconds.isFinite else { return }
+        slot.heard = EndJump.Place(position: seconds, date: Date())
+    }
+
+    /// The playing song stands at its end, but can't have played there: it isn't over. Opened again where it was last
+    /// heard, first from the stream it has, then from a fresh one (what is on the device may be what can't be read);
+    /// after that its end counts. True when that is under way.
+    private func undoJump(of slot: Slot, at t: TimeInterval) -> Bool {
+        // (In sync the group says where the song is.)
+        guard !inTime, slot === active, let last = slot.heard,
+              EndJump.jumped(from: last, to: t, end: effectiveEnd(of: slot), now: Date(),
+                             rate: max(slot.tempo, Double(slot.player.rate)) * 1.1) else { return false }
+        // The old item's end, told late.
+        if isRecovering { return true }
+        let what = String(format: "%@: jumped from %.1f s to its end at %.1f s after %.1f s", slot.track?.title ?? "?", last.position, t,
+                          Date().timeIntervalSince(last.date))
+        guard slot.jumps < EndJump.tries else {
+            diag("player", "\(what) (\(circumstances(slot))): opened again \(slot.jumps) times already, moving on")
+            return false
+        }
+        slot.jumps += 1
+        diag("player", "\(what) (\(circumstances(slot))): opening it again there, try \(slot.jumps)")
+        endWatchTask?.cancel()
+        endWatchTask = nil
+        finishFade()
+        slot.lastGoodTime = last.position
+        // The player had paused by itself just before: nobody asked for silence.
+        if pausedItself, !pausing { wantsToPlay = true }
+        recover(reason: "Jumped to its end", countsAsFailure: false,
+                again: slot.jumps == 1 && !Self.isExpired(slot.stream) ? slot.stream : nil)
+        return true
+    }
+
+    /// What the log needs to tell why AVPlayer did that.
+    private func circumstances(_ slot: Slot) -> String {
+        var facts = [slot.stream?.url.isFileURL == true ? "file" : "stream"]
+        if let item = slot.item {
+            let loaded = item.loadedTimeRanges.map(\.timeRangeValue).map { String(format: "%.0f-%.0f", $0.start.seconds, $0.end.seconds) }
+            facts.append("loaded \(loaded.isEmpty ? "nothing" : loaded.joined(separator: ","))")
+            facts.append(String(format: "ends at %.1f", item.forwardPlaybackEndTime.seconds))
+            if let error = item.error { facts.append("error \((error as NSError).domain) \((error as NSError).code)") }
+            if let last = item.errorLog()?.events.last { facts.append("log \(last.errorStatusCode)") }
+        }
+        #if os(iOS)
+        facts.append(UIApplication.shared.applicationState == .background ? "background" : "in front")
+        if !UIApplication.shared.isProtectedDataAvailable { facts.append("iPhone locked") }
+        #endif
+        return facts.joined(separator: ", ")
     }
 
     // MARK: Time
@@ -2271,7 +2420,17 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private func tick() {
         guard !isLoading, !isRecovering else { return }
         let t = currentTime
-        if active.item?.status == .readyToPlay, t > 0 { active.lastGoodTime = t }
+        // It plays, and nobody is pausing it: then it is meant to. (AVPlayer reports a pause of a moment, which counted as
+        // one from outside: the transition into the next song then never started.)
+        if !wantsToPlay, !pausing, !inTime, !hasFailed, active.player.rate > 0, active.player.timeControlStatus == .playing {
+            diag("player", String(format: "plays on after a pause from outside, at %.1f s", t))
+            wantsToPlay = true
+        }
+        if !active.isSeeking {
+            if undoJump(of: active, at: t) { return }
+            noteHeard(active, at: t)
+            if active.item?.status == .readyToPlay, t > 0 { active.lastGoodTime = t }
+        }
         emit(.time(current: t, duration: duration))
         maybePreloadStandby()
         // The next song starts with the other devices.
@@ -2300,6 +2459,16 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// Runs the same path as a mid-track HTTP 403: re-resolve and resume at the last good position.
     func simulateStreamFailure(_ message: String = "HTTP 403 (simulated)", connection: Bool = false) {
         itemFailed(active, message: message, connection: connection)
+    }
+}
+
+extension Timer {
+    /// A timer that also runs while a list is scrolled or a slider held (a scheduled one stands still meanwhile).
+    @MainActor
+    static func whileTouched(every seconds: TimeInterval, _ step: @escaping @MainActor () -> Void) -> Timer {
+        let timer = Timer(timeInterval: seconds, repeats: true) { _ in MainActor.assumeIsolated { step() } }
+        RunLoop.main.add(timer, forMode: .common)
+        return timer
     }
 }
 
@@ -2352,6 +2521,7 @@ extension AVPlaybackEngine {
         slot.player.automaticallyWaitsToMinimizeStalling = false
         if item.audioTimePitchAlgorithm != .spectral { item.audioTimePitchAlgorithm = .spectral }
         slot.lastGoodTime = seconds
+        noteHeard(slot, at: seconds)
         noteOwnEnd(slot, at: seconds)
         while item.status != .readyToPlay || slot.player.status != .readyToPlay {
             try? await Task.sleep(for: .milliseconds(30))

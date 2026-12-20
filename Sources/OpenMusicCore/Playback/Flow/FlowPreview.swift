@@ -62,9 +62,7 @@ public final class FlowPreview {
             self.isStarting = false
             self.volume = volume
             self.step()
-            self.timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.step() }
-            }
+            self.timer = Timer.whileTouched(every: 1.0 / 60) { [weak self] in self?.step() }
         }
     }
 
@@ -96,13 +94,14 @@ public final class FlowPreview {
         position = t
         if t < 0 {
             a.volume = volume
-            b.volume = 0
+            b.volume = fxB?.shapes(plan.inStart) == true ? volume : 0
             fxA?.set(plan.before(t))
             fxB?.set(.neutral)
         } else if t <= plan.length {
             let fx = plan.fx(at: t)
-            a.volume = volume * fx.a.gain
-            b.volume = volume * fx.b.gain
+            // (In the sound already, as in the player: `FlowFXControl.mix`.)
+            a.volume = fxA?.shapes(ta) == true ? volume : volume * fx.a.gain
+            b.volume = fxB?.shapes(b.currentTime().seconds) == true ? volume : volume * fx.b.gain
             fxA?.set(fx.a)
             fxB?.set(fx.b)
         } else {

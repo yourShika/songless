@@ -225,7 +225,9 @@ public final class NowPlayingCenter {
         add(commandCenter.previousTrackCommand, transport: true) { player, _ in player.previous() }
         add(commandCenter.stopCommand, transport: true) { player, _ in player.pause() }
         add(commandCenter.changePlaybackPositionCommand, transport: true) { player, position in
-            if let position { player.seek(to: position) }
+            guard let position else { return }
+            diag("player", String(format: "the lock screen goes to %.1f s", position))
+            player.seek(to: position)
         }
         add(commandCenter.likeCommand) { [weak self] player, _ in
             if let track = player.current { self?.onLike?(track) }
