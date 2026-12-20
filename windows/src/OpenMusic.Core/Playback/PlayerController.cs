@@ -509,7 +509,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     /// <summary>Asked with the queue and the place in it when the listener starts songs here: true when another device plays
     /// them instead. This player then stays as it is.</summary>
-    public Func<IReadOnlyList<QueueEntry>, int, bool>? StartsElsewhere { get; set; }
+    /// <remarks>The last argument: whether they were shuffled.</remarks>
+    public Func<IReadOnlyList<QueueEntry>, int, bool, bool>? StartsElsewhere { get; set; }
+
+    /// <summary>Whether shuffle is on where <see cref="StartsElsewhere"/> would play songs; null: here, or it isn't known.</summary>
+    public Func<bool?>? ShufflesElsewhere { get; set; }
 
     /// <summary>Gets the later pages of a playlist that <see cref="StartsElsewhere"/> took, as they arrive.</summary>
     public Action<IReadOnlyList<Track>>? MoreElsewhere { get; set; }
@@ -533,7 +537,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var playable = Enumerable.Range(0, tracks.Count).Where(i => tracks[i].IsPlayable).ToList();
         if (playable.Count == 0) return;
         BeginStart();
-        var useShuffle = shuffled ?? _shuffleEnabled;
+        var useShuffle = shuffled ?? (here ? null : ShufflesElsewhere?.Invoke()) ?? _shuffleEnabled;
 
         // The first playable track at or after the requested index.
         int startSource;
@@ -553,7 +557,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             List<QueueEntry> there = [.. entries];
             if (useShuffle) ShuffleFrom(there, start);
-            if (elsewhere(there, useShuffle ? 0 : start))
+            if (elsewhere(there, useShuffle ? 0 : start, useShuffle))
             {
                 StartsTaken++;
                 return;

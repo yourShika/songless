@@ -270,7 +270,7 @@ public sealed partial class HubService
                 return state with { Queue = queue with { Tracks = songs, Total = songs.Count } };
             case H.CommandKinds.PlayTrack:
                 songs = [.. command.Queue ?? [command.Track!]];
-                return state with { Track = command.Track, PositionMs = command.PositionMs ?? 0, IsPlaying = true, Liked = false, Queue = new() { Tracks = songs, Index = command.Index ?? 0, Start = 0, Total = songs.Count } };
+                return state with { Track = command.Track, PositionMs = command.PositionMs ?? 0, IsPlaying = true, Liked = false, Shuffle = false, Queue = new() { Tracks = songs, Index = command.Index ?? 0, Start = 0, Total = songs.Count } };
             case H.CommandKinds.PlayIndex when queue is not null && command.Index is { } index && index < songs.Count: return At(index);
             case H.CommandKinds.QueueRemove when queue is not null && command.Index is { } gone && gone < songs.Count:
                 songs.RemoveAt(gone);

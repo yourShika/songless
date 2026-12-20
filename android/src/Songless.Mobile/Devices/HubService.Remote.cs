@@ -504,7 +504,9 @@ public sealed partial class HubService
         SelectedRemote = null;
         _failure = null;
         double Start() => (_client?.StartPositionMs(command) ?? command.PositionMs ?? 0) / 1000.0;
-        _player.Load(entries, index, Start(), shuffle: false, _player.RepeatMode, autoplay: play);
+        // A song picked on another device ends Repeat One, as one picked here does. Music moved here keeps it.
+        var repeat = command.TransferId is null && _player.RepeatMode == RepeatMode.One ? RepeatMode.Off : _player.RepeatMode;
+        _player.Load(entries, index, Start(), shuffle: false, repeat, autoplay: play);
         var asked = entries[index].Uid;
         for (var until = Environment.TickCount64 + 15000; Environment.TickCount64 < until;)
         {

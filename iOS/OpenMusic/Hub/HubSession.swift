@@ -612,8 +612,10 @@ final class HubSession {
         }
         let play = command.play != false
         selectedRemote = nil
+        // A song picked on another device ends Repeat One, as one picked here does. Music moved here keeps it.
+        let repeatMode = command.transferId == nil && player.repeatMode == .one ? .off : player.repeatMode
         player.load(entries, at: index, position: Double(client.startPositionMs(command)) / 1000, shuffle: false,
-                    repeatMode: player.repeatMode, autoplay: play)
+                    repeatMode: repeatMode, autoplay: play)
         let asked = entries[index].uid, moves = player.moveCount
         let started = Date()
         while Date().timeIntervalSince(started) < 15 {

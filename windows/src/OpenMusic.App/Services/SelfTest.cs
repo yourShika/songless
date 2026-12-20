@@ -186,11 +186,16 @@ public static class SelfTest
             case "remote":
                 // "remote on|off|view": pretends an iPhone is playing (no hub), or opens its large view. "remote queue": one
                 // that takes every command and plays this PC's queue; "remote pane queue|lyrics|off". "remote song <s> <at>": its
-                // next song, <s> seconds long and <at> seconds in; "remote say": where it is (nobody may have moved it); "remote history|long": a song of the history,
+                // next song, <s> seconds long and <at> seconds in; "remote say": where it is (nobody may have moved it); "remote modes|stand-in|more": shuffle and
+                // Repeat One on, a copy plays, a list's later songs; "remote history|long": a song of the history,
                 // 1200 songs.
                 if (arg == "view") shell.ShowRemoteNowPlaying(true);
                 else if (arg.StartsWith("pane ", StringComparison.Ordinal)) shell.RemotePlayer?.ShowPane(arg[5..]);
-                else if (arg == "say") Log.Info($"selftest: the phone plays {services.Hub.TestRemote?.State.Track?.Title} from {services.Hub.TestRemote?.State.PositionMs / 1000}, {services.Hub.TestRemote?.State.Queue?.Tracks.Count} songs; here {services.Player.State}, {services.Player.Queue.Count} songs");
+                else if (arg == "say") Log.Info($"selftest: the phone plays {services.Hub.TestRemote?.State.Track?.Title} from {services.Hub.TestRemote?.State.PositionMs / 1000}, {services.Hub.TestRemote?.State.Queue?.Tracks.Count} songs; here {services.Player.State}, {services.Player.Queue.Count} songs; shuffle {services.Hub.TestRemote?.State.Shuffle}, repeat {services.Hub.TestRemote?.State.Repeat}");
+                else if (arg == "modes" && services.Hub.TestRemote is { } plain) services.Hub.TestRemote = (plain.Device, plain.State with { Shuffle = true, Repeat = "one" });
+                else if (arg == "stand-in" && services.Hub.TestRemote is { State.Track: { } asked } other)
+                    services.Hub.TestRemote = (other.Device, other.State with { Track = asked with { Id = "copy", Extra = new() { ["substituteFor"] = HubTracks.Key(asked) } } });
+                else if (arg == "more") Transport.SendMore([.. services.Mock!.Catalog.AllTracks.Take(3)]);
                 else if (arg == "history") Transport.PlayNow(services.Mock!.Catalog.AllTracks[^1], null);
                 else if (arg == "long")
                 {

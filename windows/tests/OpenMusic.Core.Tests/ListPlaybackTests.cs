@@ -65,7 +65,7 @@ public class PlaylistPlaybackTests
     {
         var player = Player();
         var (first, more) = (new List<string>(), new List<string>());
-        player.StartsElsewhere = (songs, _) =>
+        player.StartsElsewhere = (songs, _, _) =>
         {
             first = [.. songs.Select(e => e.Track.ProviderID)];
             return true;

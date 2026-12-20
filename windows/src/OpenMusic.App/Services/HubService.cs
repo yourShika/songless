@@ -913,7 +913,9 @@ public sealed partial class HubService
         }
         if (command.Queue is not { Count: > 0 }) at = 0;
         var position = (_client?.StartPositionMs(command) ?? command.PositionMs ?? 0) / 1000.0;
-        _player.Load(entries, at, position, _player.Shuffle, _player.RepeatMode, autoplay: command.Play != false);
+        // A song picked on another device ends Repeat One, as one picked here does. Music moved here keeps it.
+        var repeat = command.TransferId is null && _player.RepeatMode == RepeatMode.One ? RepeatMode.Off : _player.RepeatMode;
+        _player.Load(entries, at, position, _player.Shuffle, repeat, autoplay: command.Play != false);
         SchedulePublish();
         return Result(data);
     }
@@ -1010,6 +1012,9 @@ public static class HubTracks
     public static string Key(H.Track track) => $"{track.Provider}:{track.Id}";
 
     public static string Key(Track track) => $"{track.Provider.RawValue()}:{track.ProviderID}";
+
+    /// <summary>The song that was asked for: a device that plays a copy from another service says which one it stands for.</summary>
+    public static string Original(H.Track track) => track.Extra?.GetValueOrDefault("substituteFor") ?? Key(track);
 
     public static Track? FromHub(H.Track track)
     {

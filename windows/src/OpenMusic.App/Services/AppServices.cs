@@ -295,7 +295,8 @@ public sealed partial class AppServices
             Transitions, SharedRecords);
         Hub.Follow(PlayerViewModel);
         // While the iPhone plays, a song picked on this PC plays there.
-        Player.StartsElsewhere = (songs, index) => Transport.PlayThere(songs, index);
+        Player.StartsElsewhere = (songs, index, shuffled) => Transport.PlayThere(songs, index, shuffled: shuffled);
+        Player.ShufflesElsewhere = () => Transport.ShufflesThere;
         Player.MoreElsewhere = Transport.SendMore;
         StartPacks();
         Party = new PartyService(Settings, Player, dispatcher, options.IsDemo);

@@ -41,7 +41,7 @@ public class PlayerControllerMockProviderTests
         player.Pause();
         IReadOnlyList<QueueEntry> sent = [];
         var (place, takes) = (-1, true);
-        player.StartsElsewhere = (songs, index) =>
+        player.StartsElsewhere = (songs, index, _) =>
         {
             (sent, place) = (songs, index);
             return takes;
@@ -69,6 +69,30 @@ public class PlayerControllerMockProviderTests
     });
 
     [Fact]
+    public void ShuffleIsTheOtherDevicesWhenItTakesTheSongs() => OnMain(() =>
+    {
+        var (player, provider) = Make();
+        var tracks = provider.SampleTracks(30);
+        (List<string> Ids, int Index, bool Shuffled) got = ([], -1, false);
+        player.StartsElsewhere = (songs, index, shuffled) =>
+        {
+            got = ([.. songs.Select(e => e.Track.Id)], index, shuffled);
+            return true;
+        };
+        player.ShufflesElsewhere = () => true;
+        player.Play(tracks, startAt: 4);
+        Assert.Equal((0, true), (got.Index, got.Shuffled));
+        Assert.Equal(tracks[4].Id, got.Ids[0]);
+        Assert.NotEqual(tracks.Select(t => t.Id), got.Ids);
+        // Asked for in order, it stays in order; this player's own shuffle isn't touched.
+        player.Play(tracks, startAt: 4, shuffled: false);
+        Assert.Equal((4, false), (got.Index, got.Shuffled));
+        Assert.Equal(tracks.Select(t => t.Id), got.Ids);
+        Assert.False(player.Shuffle);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public void SongsForAnEmptyQueueStayHereWhileAnotherDevicePlays() => OnMain(async () =>
     {
         var (first, provider) = Make();
@@ -77,7 +101,7 @@ public class PlayerControllerMockProviderTests
         foreach (var way in ways)
         {
             var (player, _) = Make();
-            player.StartsElsewhere = (_, _) => throw new InvalidOperationException("asked");
+            player.StartsElsewhere = (_, _, _) => throw new InvalidOperationException("asked");
             way(player);
             Assert.Equal(song[0].Id, player.Current?.Id);
             await player.SettleAsync();
