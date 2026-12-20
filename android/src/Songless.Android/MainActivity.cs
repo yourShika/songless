@@ -22,6 +22,8 @@ public sealed class SonglessApplication(IntPtr handle, JniHandleOwnership owners
         AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => { Android.Util.Log.Error("Songless", e.Exception.ToString()); Log.Error("crash", e.Exception); Diagnostics.Flush(); };
         TaskScheduler.UnobservedTaskException += (_, e) => { Log.Error("unobserved", e.Exception); e.SetObserved(); };
         Platform.Current = new AndroidPlatform(this);
+        // YouTube's file servers out of reach, and which one answered after all (HttpRangeStream).
+        OpenMusic.Providers.YouTube.Playback.StreamServers.Log = text => Log.Info(text);
         // Made-up music and no network: build with -p:Demo=true.
 #if DEMO
         SonglessApp.Demo = true;
