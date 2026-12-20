@@ -613,9 +613,16 @@ final class HubSession {
         }
         let play = command.play != false
         selectedRemote = nil
-        // A song picked on another device ends Repeat One, as one picked here does. Music moved here keeps it.
-        let repeatMode = command.transferId == nil && player.repeatMode == .one ? .off : player.repeatMode
-        player.load(entries, at: index, position: Double(client.startPositionMs(command)) / 1000, shuffle: false,
+        // Music moved here keeps the other device's repeat and shuffle, when the hub tells them; the queue comes in the
+        // order it played there, so nothing is mixed again. Else a song picked on another device ends Repeat One, as one
+        // picked here does, and music moved here keeps this iPhone's.
+        let repeatMode: RepeatMode = switch command.repeat {
+        case "all": .all
+        case "one": .one
+        case "off": .off
+        default: command.transferId == nil && player.repeatMode == .one ? .off : player.repeatMode
+        }
+        player.load(entries, at: index, position: Double(client.startPositionMs(command)) / 1000, shuffle: command.shuffle ?? false,
                     repeatMode: repeatMode, autoplay: play)
         let asked = entries[index].uid, moves = player.moveCount
         let started = Date()

@@ -226,6 +226,12 @@ public sealed partial class HubService
     public void Start()
     {
         if (!IsAllowed) return;
+        var told = _player.OnLoadFailure;
+        _player.OnLoadFailure = failure =>
+        {
+            _loadFailed = true;
+            told?.Invoke(failure);
+        };
         _player.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(PlayerController.Current) or nameof(PlayerController.State) or nameof(PlayerController.Volume)
@@ -849,8 +855,19 @@ public sealed partial class HubService
         var done = new TaskCompletionSource<H.CommandResultData>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!_ui.TryEnqueue(async () =>
         {
-            try { done.TrySetResult(data.Command.Kind == H.CommandKinds.Like ? await LikeAsync(data) : Run(data)); }
+            // Playback a command starts doesn't pause the others (StartedPlaying): the hub pauses a transfer's source itself.
+            _runningCommands++;
+            try
+            {
+                done.TrySetResult(data.Command.Kind switch
+                {
+                    H.CommandKinds.Like => await LikeAsync(data),
+                    H.CommandKinds.PlayTrack => await PlayTrackAsync(data),
+                    _ => Run(data),
+                });
+            }
             catch (Exception e) { done.TrySetResult(Result(data, H.CommandFailureReasons.Failed, e.Message)); }
+            finally { _runningCommands--; }
         })) return Result(data, H.CommandFailureReasons.Failed, "The app is closing.");
         var result = await done.Task.WaitAsync(ct);
         Log.Info($"hub: command {data.Command.Kind} from {data.From}: {(result.Ok ? "ok" : result.Reason)}");
@@ -881,8 +898,6 @@ public sealed partial class HubService
             case H.CommandKinds.SetVolume:
                 _player.Volume = (float)Math.Clamp(command.Volume ?? 1, 0, 1);
                 break;
-            case H.CommandKinds.PlayTrack:
-                return PlayTrack(data);
             default:
                 if (RunAnnounced(data) is { } result) return result;
                 return Result(data, H.CommandFailureReasons.Unsupported, $"Unknown command {command.Kind}.");
@@ -891,7 +906,10 @@ public sealed partial class HubService
         return Result(data);
     }
 
-    private H.CommandResultData PlayTrack(H.CommandData data)
+    /// <summary>Starts the song (and the queue around it) another device sent, at its live position. Answers once it plays (or
+    /// is ready, paused), so a transfer pauses the other device only when this PC really took over, and a song that can't
+    /// play here leaves the other device playing (as on the iPhone and Android).</summary>
+    private async Task<H.CommandResultData> PlayTrackAsync(H.CommandData data)
     {
         var command = data.Command;
         var list = command.Queue is { Count: > 0 } queue ? queue : command.Track is { } single ? [single] : [];
@@ -912,13 +930,48 @@ public sealed partial class HubService
             entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = t });
         }
         if (command.Queue is not { Count: > 0 }) at = 0;
-        var position = (_client?.StartPositionMs(command) ?? command.PositionMs ?? 0) / 1000.0;
-        // A song picked on another device ends Repeat One, as one picked here does. Music moved here keeps it.
-        var repeat = command.TransferId is null && _player.RepeatMode == RepeatMode.One ? RepeatMode.Off : _player.RepeatMode;
-        _player.Load(entries, at, position, _player.Shuffle, repeat, autoplay: command.Play != false);
+        double Start() => (_client?.StartPositionMs(command) ?? command.PositionMs ?? 0) / 1000.0;
+        // Music moved here keeps the other device's repeat and shuffle, when the hub tells them; the queue comes in the order
+        // it played there, so nothing is mixed again. Else a song picked on another device ends Repeat One, as one picked
+        // here does, and music moved here keeps this PC's.
+        var repeat = command.Repeat switch
+        {
+            "all" => RepeatMode.All,
+            "one" => RepeatMode.One,
+            "off" => RepeatMode.Off,
+            _ => command.TransferId is null && _player.RepeatMode == RepeatMode.One ? RepeatMode.Off : _player.RepeatMode,
+        };
+        var play = command.Play != false;
+        _loadFailed = false;
+        _player.Load(entries, at, Start(), command.Shuffle ?? _player.Shuffle, repeat, autoplay: play);
         SchedulePublish();
+        var outcome = await HandoffStart.WaitAsync(_player, entries[at].Uid, play, catchUp: command.PositionAt is not null, Start, () => _loadFailed);
+        Log.Info($"hub: the song sent here: {outcome}");
+        switch (outcome)
+        {
+            case HandoffStart.Outcome.OtherPicked:
+                return Result(data, H.CommandFailureReasons.Failed, "Another song was picked on this PC.");
+            case HandoffStart.Outcome.MovedOn when command.TransferId is null:
+                // It couldn't play and the next one took its turn: fine for songs picked on another device.
+                break;
+            case HandoffStart.Outcome.MovedOn or HandoffStart.Outcome.NoConnection:
+                // Moved here, the music plays on over there, so this PC stays quiet.
+                _player.Pause();
+                _lastPublished = "";
+                await PublishAsync();
+                return Result(data, H.CommandFailureReasons.PlaybackFailed, "The song can't play on this PC right now.");
+            case HandoffStart.Outcome.Failed:
+                return Result(data, H.CommandFailureReasons.PlaybackFailed, _player.LastError ?? "The song can't play on this PC right now.");
+        }
+        _lastPublished = "";
+        await PublishAsync();
         return Result(data);
     }
+
+    /// <summary>A song couldn't load since the last <see cref="PlayTrackAsync"/> began (<see cref="PlayerController.OnLoadFailure"/>).</summary>
+    private bool _loadFailed;
+    /// <summary>Commands from other devices under way.</summary>
+    private int _runningCommands;
 
     private static H.CommandResultData Result(H.CommandData data, string? reason = null, string? message = null) =>
         new() { CommandId = data.CommandId, Ok = reason is null, Reason = reason, Message = message };
