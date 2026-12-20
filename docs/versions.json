@@ -5494,5 +5494,13 @@
   "kind": "fix",
   "commit": "",
   "text": "Songs that loaded forever while the Canvas already played start again"
+ },
+ {
+  "app": "windows",
+  "version": "1.174.02",
+  "date": "2026-12-20",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songs start quickly even when some of YouTube's servers can't be reached from your connection"
  }
 ]
