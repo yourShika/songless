@@ -54,6 +54,9 @@ internal sealed partial class HubEngine
         }
         _lastSave = Now;
         _library = LibraryStore.Open(store.Directory, Now);
+        if (_library.SetAside is { } aside)
+            _log.LogWarning("{File} couldn't be read and was kept as {Aside}. The library starts again; the devices send what they have once more.",
+                LibraryStore.FileName, Path.GetFileName(aside));
         _lastLibrarySave = Now;
         _sync = new SyncRoom(() => Now, () => _online.Keys, (id, state) =>
         {

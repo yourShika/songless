@@ -171,6 +171,11 @@ internal static class Cli
             Console.Error.WriteLine($"Port {options.Port} is already in use. Is the hub already running? Pick another with --port.");
             return 1;
         }
+        catch (HubDataException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 1;
+        }
         await using var _ = hub;
 
         using var stop = new CancellationTokenSource();

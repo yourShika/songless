@@ -44,17 +44,36 @@ internal sealed class LibraryStore
 
     private LibraryStore(string path) => _path = path;
 
+    /// <summary>Where a <c>library.json</c> that couldn't be read was put (<c>library.broken-&lt;time&gt;.json</c>); null when
+    /// there was none.</summary>
+    public string? SetAside { get; private set; }
+
     /// <param name="now">Unix ms.</param>
     public static LibraryStore Open(string directory, long now)
     {
         var store = new LibraryStore(Path.Combine(directory, FileName));
         if (File.Exists(store._path))
         {
-            var file = JsonSerializer.Deserialize(File.ReadAllText(store._path), LibraryJsonContext.Default.LibraryFile) ?? new LibraryFile();
+            LibraryFile file;
+            try
+            {
+                file = JsonSerializer.Deserialize(File.ReadAllText(store._path), LibraryJsonContext.Default.LibraryFile) ?? new LibraryFile();
+            }
+            catch (JsonException)
+            {
+                // A damaged file (a disk error) doesn't stop the hub: it's kept beside, and the library starts again with a
+                // new id, so every device sends what it has once more (PROTOCOL.md 7a, "A library that was started again").
+                var aside = Path.Combine(directory, $"library.broken-{DateTimeOffset.FromUnixTimeMilliseconds(now):yyyyMMdd-HHmmss}.json");
+                File.Move(store._path, aside, overwrite: true);
+                store.SetAside = aside;
+                store.Dirty = true;
+                return store;
+            }
             store.Revision = file.Revision;
             if (file.Id is { Length: > 0 } id) store.Id = id;
             else store.Dirty = true;
-            foreach (var record in file.Records) store._records[(record.Collection, record.Id)] = record;
+            foreach (var record in file.Records ?? [])
+                if (record is { Collection.Length: > 0, Id.Length: > 0 }) store._records[(record.Collection, record.Id)] = record;
             // A hub from before only stored the marker, as it came.
             if (store._records.TryGetValue((LibraryRecords.Plays, LibraryRecords.ClearedId), out var marker))
             {
