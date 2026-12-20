@@ -86,7 +86,7 @@ public sealed partial class DownloadCenter
                 if (Store.Get(song.Id) is null) DeleteCover(song);
                 _covers = null;
             }
-            if (!_model.Settings.KeepLyrics || _model.Private.IsOn) return;
+            if (!_model.Settings.KeepLyrics || _model.IsPrivateNow) return;
             await _model.Lyrics.LoadAsync(song.PlayableTrack);
             // Without a connection a SoundCloud song plays as itself, from its copy.
             if (song.Source is not null && song.Track.Provider != OpenMusic.Core.ProviderId.Spotify) await _model.Lyrics.LoadAsync(song.Track);

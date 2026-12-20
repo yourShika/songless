@@ -8,10 +8,19 @@ public sealed partial class AppModel
     /// <summary>The listener's own hub: the other devices, what they play, and the library they share.</summary>
     public HubService Hub { get; private set; } = null!;
 
+    /// <summary>Nothing of what plays is kept now: this phone's Private Session, or a device in its Play in Sync group in
+    /// one (iPhone: isPrivateNow; Windows: AppServices.IsPrivateNow). Lyrics, tracklists, shared records, Discord, packs,
+    /// loading by itself and the next songs ahead go by it.</summary>
+    public bool IsPrivateNow => Private.IsOn || Hub is { Sync.IsPrivate: true };
+
+    /// <summary><see cref="IsPrivateNow"/> may have changed.</summary>
+    public event Action? PrivacyChanged;
+
     /// <summary>Once the rest of the model is there.</summary>
     private void OpenHub(string data)
     {
         Hub = new HubService(this, data);
+        Hub.Sync.PrivacyChanged += () => PrivacyChanged?.Invoke();
         StartPacks(data);
     }
 
