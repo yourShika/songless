@@ -929,6 +929,7 @@ public sealed partial class HubService
 
     public Task<bool> RemoteAsync(string deviceId, H.HubCommand command)
     {
+        if (command.Kind is H.CommandKinds.PlayTrack or H.CommandKinds.PlayIndex or H.CommandKinds.Next or H.CommandKinds.Previous) Moves++;
 #if DEBUG
         if (_testRemote is { } test)
         {

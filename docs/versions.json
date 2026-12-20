@@ -5470,5 +5470,21 @@
   "kind": "feature",
   "commit": "",
   "text": "Songs you pick on the PC while your iPhone plays start on the iPhone; pause it, and they play on the PC"
+ },
+ {
+  "app": "ios",
+  "version": "1.181.03",
+  "date": "2026-12-20",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songs picked on the PC go on with the next one when the first can't play on the iPhone, and long sets picked there keep their place"
+ },
+ {
+  "app": "android",
+  "version": "1.48.02",
+  "date": "2026-12-20",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songs picked on the PC go on with the next one when the first can't play on the phone, and long sets picked there keep their place"
  }
 ]

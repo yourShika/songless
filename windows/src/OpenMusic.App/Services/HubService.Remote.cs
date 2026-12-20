@@ -152,7 +152,17 @@ public sealed partial class HubService
     public string? LastProblem { get; private set; }
 
     /// <summary>The other device's reason (<see cref="H.CommandFailureReasons"/>).</summary>
-    private string? LastReason { get; set; }
+    internal string? LastReason { get; private set; }
+
+    /// <summary>How often another device was sent to another song from here.</summary>
+    internal int Moves { get; private set; }
+
+    /// <summary>Whether commands get to the other devices now.</summary>
+    internal bool Reaches =>
+#if DEBUG
+        _testRemote is not null ||
+#endif
+        IsConnected;
 
     /// <summary>Whether <paramref name="device"/> runs this command: nothing else is sent, and no button shows for it.</summary>
     public bool Runs(H.DeviceView device, string kind) => device.Online && device.Runs(kind);

@@ -168,10 +168,16 @@ public static class Transport
     private static string? _startingOn;
     private static int _starts;
 
-    /// <summary>The device that plays the songs picked here: while the bar shows another device playing, that one. Paused, this
-    /// PC plays them.</summary>
+    /// <summary>What was sent last, for the songs that follow it (<see cref="SendMore"/>): where to, which songs, and the
+    /// commands still on their way.</summary>
+    private static H.DeviceView? _sentTo;
+    private static readonly HashSet<string> _sent = [];
+    private static Task _sending = Task.CompletedTask;
+
+    /// <summary>The device that plays the songs picked here: while the bar shows another device playing, that one. Paused, or
+    /// without a connection to the hub, this PC plays them.</summary>
     private static (H.DeviceView Device, H.PlaybackState State)? PlayTarget =>
-        Remote is { } r && (r.State.IsPlaying || r.Device.Id == _startingOn) ? r : null;
+        Remote is { } r && Hub.Reaches && (r.State.IsPlaying || r.Device.Id == _startingOn) ? r : null;
 
     public static bool PlaysThere => PlayTarget is not null;
 
@@ -180,8 +186,68 @@ public static class Transport
     public static bool PlayThere(IReadOnlyList<QueueEntry> songs, int index, double position = 0)
     {
         if (PlayTarget is not { } r || index < 0 || index >= songs.Count) return false;
-        _ = PlayOnAsync(r.Device, songs, index, position);
+        var (start, count) = H.QueuePlaces.Window(songs.Count, index, before: 50, after: 400);
+        var queue = songs.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track)).ToList();
+        _sentTo = r.Device;
+        _sent.Clear();
+        _sent.UnionWith(queue.Select(HubTracks.Key));
+        _sending = PlayOnAsync(r.Device, queue, index - start, position);
+        // One command carries only so many: the others follow it.
+        SendMore([.. songs.Skip(start + count).Select(e => e.Track)]);
         return true;
+    }
+
+    /// <summary>Songs that belong after the ones sent last: they go to the end of that device's queue, while it still plays
+    /// those.</summary>
+    public static void SendMore(IReadOnlyList<Track> songs)
+    {
+        if (songs.Count > 0 && _sentTo is { } device) _sending = SendMoreAsync(_sending, device, _starts, songs);
+    }
+
+    private static async Task SendMoreAsync(Task before, H.DeviceView device, int start, IReadOnlyList<Track> songs)
+    {
+        await before;
+        if (!Hub.Runs(device, H.CommandKinds.QueueAdd)) return;
+        // Its answer may come before what it plays. Something picked on the device itself gets none of these songs.
+        for (var wait = 0; !PlaysSent(); wait++)
+        {
+            if (start != _starts || wait == 10) return;
+            await Task.Delay(300);
+        }
+        foreach (var (from, count) in H.QueuePlaces.Pieces(songs.Count, next: false))
+        {
+            if (start != _starts || !PlaysSent()) return;
+            var piece = songs.Skip(from).Take(count).Select(HubTracks.ToHub).ToList();
+            if (!await Hub.RemoteAsync(device.Id, new H.HubCommand { Kind = H.CommandKinds.QueueAdd, Tracks = piece })
+                && Hub.LastReason != H.CommandFailureReasons.ProviderUnavailable) return;
+            if (start == _starts) _sent.UnionWith(piece.Select(HubTracks.Key));
+        }
+
+        bool PlaysSent() => Hub.StateOf(device.Id)?.Track is { } now && _sent.Contains(HubTracks.Key(now));
+    }
+
+    /// <summary>Plays a song now and goes on with the queue after it, where the music plays now (a song of the history).</summary>
+    public static void PlayNow(Track song, PlaybackContext? context)
+    {
+        if (PlayTarget is not { } r) Player.PlayNow(song, context);
+        else if (!Hub.Runs(r.Device, H.CommandKinds.QueueNext)) PlayThere([new QueueEntry(song, context: context)], 0);
+        else
+        {
+            _sentTo = null;
+            _sending = PlayNowOnAsync(r.Device, song);
+        }
+    }
+
+    private static async Task PlayNowOnAsync(H.DeviceView device, Track song)
+    {
+        var mine = ++_starts;
+        _startingOn = device.Id;
+        var worked = await Hub.RemoteAsync(device.Id, new H.HubCommand { Kind = H.CommandKinds.QueueNext, Tracks = [HubTracks.ToHub(song)] });
+        if (mine != _starts) return;
+        if (worked) worked = await Hub.RemoteAsync(device.Id, H.CommandKinds.Next);
+        if (mine != _starts) return;
+        _startingOn = null;
+        if (!worked) Hub.ShowProblem();
     }
 
     /// <summary>Plays a song of this PC's queue, where the music plays now.</summary>
@@ -208,20 +274,26 @@ public static class Transport
         return true;
     }
 
-    private static async Task PlayOnAsync(H.DeviceView device, IReadOnlyList<QueueEntry> songs, int index, double position)
+    private static async Task PlayOnAsync(H.DeviceView device, List<H.Track> queue, int index, double position)
     {
-        var (start, count) = H.QueuePlaces.Window(songs.Count, index, before: 50, after: 400);
-        var queue = songs.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track)).ToList();
         var mine = ++_starts;
         _startingOn = device.Id;
-        var worked = await Hub.RemoteAsync(device.Id, new H.HubCommand
+        var sending = Hub.RemoteAsync(device.Id, new H.HubCommand
         {
-            Kind = H.CommandKinds.PlayTrack, Track = queue[index - start], Queue = queue, Index = index - start, PositionMs = (long)(position * 1000),
+            Kind = H.CommandKinds.PlayTrack, Track = queue[index], Queue = queue, Index = index, PositionMs = (long)(position * 1000),
         });
-        // A song picked after it took its place: its failure is no news.
+        var moves = Hub.Moves;
+        var worked = await sending;
+        // A phone that can't play the song stops at the next one, as for music moved to it while another device plays on.
+        // Nothing plays here: it goes on.
+        if (!worked && moves == Hub.Moves && Hub.LastReason == H.CommandFailureReasons.PlaybackFailed
+            && Hub.StateOf(device.Id) is { Track: { } now } && HubTracks.Key(now) != HubTracks.Key(queue[index]))
+            worked = await Hub.RemoteAsync(device.Id, H.CommandKinds.Play);
+        // A song picked after it took its place.
         if (mine != _starts) return;
         _startingOn = null;
-        if (!worked) Hub.ShowProblem();
+        // Next, or a song of its queue, came before it had started: its failure is no news.
+        if (!worked && moves == Hub.Moves) Hub.ShowProblem();
     }
 
     private static void Send(H.DeviceView device, string kind) => _ = Hub.RemoteAsync(device.Id, kind);

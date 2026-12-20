@@ -56,8 +56,6 @@ public class PlayerControllerMockProviderTests
         Assert.Equal(0, place);
         Assert.Equal(tracks[4].Id, sent[0].Track.Id);
         Assert.Equal(tracks.Select(t => t.Id).Order(), sent.Select(e => e.Track.Id).Order());
-        player.PlayNow(tracks[5]);
-        Assert.Equal(tracks[5].Id, Assert.Single(sent).Track.Id);
         // Nothing of it reached this player.
         Assert.Equal(here.Select(t => t.Id), player.Queue.Select(e => e.Track.Id));
         Assert.False(player.IsPlaying);
@@ -68,6 +66,23 @@ public class PlayerControllerMockProviderTests
         Assert.Equal(tracks[3].Id, player.Current?.Id);
         await player.SettleAsync();
         player.Pause();
+    });
+
+    [Fact]
+    public void SongsForAnEmptyQueueStayHereWhileAnotherDevicePlays() => OnMain(async () =>
+    {
+        var (first, provider) = Make();
+        var song = provider.SampleTracks(1);
+        Action<PlayerController>[] ways = [p => p.AddToQueue(song), p => p.PlayNext(song), p => p.Insert(song, 0), p => p.PlayHere(song)];
+        foreach (var way in ways)
+        {
+            var (player, _) = Make();
+            player.StartsElsewhere = (_, _) => throw new InvalidOperationException("asked");
+            way(player);
+            Assert.Equal(song[0].Id, player.Current?.Id);
+            await player.SettleAsync();
+            player.Pause();
+        }
     });
 
     [Fact]

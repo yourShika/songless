@@ -164,7 +164,7 @@ public sealed partial class NowPlayingBar
         _remoteScrubber = new Slider { Minimum = 0, StepFrequency = 1, VerticalAlignment = VerticalAlignment.Center, IsThumbToolTipEnabled = false };
         foreach (var key in TintKeys) _remoteScrubber.Resources[key] = _tint;
         AutomationProperties.SetName(_remoteScrubber, Strings.T("Position"));
-        _remoteScrubber.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _remoteScrubbing = true), true);
+        _remoteScrubber.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => (_remoteScrubbing, _remoteScrubbed) = (true, RemoteSong())), true);
         _remoteScrubber.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndRemoteScrub()), true);
         _remoteScrubber.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndRemoteScrub()), true);
         _remoteScrubber.ValueChanged += (_, e) =>
@@ -196,11 +196,18 @@ public sealed partial class NowPlayingBar
 
     private Style TimeStyle() => (Style)(Resources.TryGetValue("TimeTextStyle", out var local) ? local : Application.Current.Resources["TimeTextStyle"]);
 
+    /// <summary>The song the thumb was taken in.</summary>
+    private string? _remoteScrubbed;
+
+    private string? RemoteSong() => RemoteDevice is { } d && App.Services.Hub.StateOf(d.Id)?.Track is { } song ? $"{d.Id} {HubTracks.Key(song)}" : null;
+
     private void EndRemoteScrub()
     {
         if (!_remoteScrubbing) return;
         _remoteScrubbing = false;
-        if (RemoteDevice is { } d) _ = App.Services.Hub.RemoteAsync(d.Id, H.CommandKinds.Seek, positionMs: (long)(_remoteScrubber!.Value * 1000));
+        // Another song came while the thumb was held: the place was one in the last song.
+        if (_remoteScrubbed != RemoteSong()) TickRemote();
+        else if (RemoteDevice is { } d) _ = App.Services.Hub.RemoteAsync(d.Id, H.CommandKinds.Seek, positionMs: (long)(_remoteScrubber!.Value * 1000));
     }
 
     private Button RemoteButton(string glyph, string label, string kind, string style)

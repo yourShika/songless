@@ -12,6 +12,7 @@ namespace OpenMusic.App.Controls;
 public sealed partial class MiniPlayerView : UserControl
 {
     private bool _scrubbing;
+    private Guid? _scrubbed;
     private bool _setting;
 
     public PlayerViewModel Player { get; } = App.Services.PlayerViewModel;
@@ -37,7 +38,7 @@ public sealed partial class MiniPlayerView : UserControl
         Shortcuts.Register(MiniRoot, () => false, playbackOnly: true);
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, e) => Shortcuts.HandleSpace(XamlRoot, e)), true);
         // A drag only seeks when it ends; arrows and clicks on the track seek at once.
-        Scrubber.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _scrubbing = true), true);
+        Scrubber.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => (_scrubbing, _scrubbed) = (true, App.Services.Player.CurrentEntry?.Uid)), true);
         Scrubber.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         Scrubber.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         Scrubber.ValueChanged += Scrubber_ValueChanged;
@@ -101,7 +102,9 @@ public sealed partial class MiniPlayerView : UserControl
     {
         if (!_scrubbing) return;
         _scrubbing = false;
-        Player.Seek(Scrubber.Value);
+        // Another song came meanwhile (as in the bar).
+        if (_scrubbed != App.Services.Player.CurrentEntry?.Uid) SetScrubber();
+        else Player.Seek(Scrubber.Value);
     }
 
     private void UpdateVolumeGlyph() => VolumeButton.Content = NowPlayingBar.VolumeGlyph(App.Services.Player.Volume);

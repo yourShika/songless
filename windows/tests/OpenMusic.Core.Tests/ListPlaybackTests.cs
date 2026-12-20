@@ -61,6 +61,38 @@ public class PlaylistPlaybackTests
     });
 
     [Fact]
+    public void LaterPagesFollowTheStartToAnotherDevice() => OnMain(async () =>
+    {
+        var player = Player();
+        var (first, more) = (new List<string>(), new List<string>());
+        player.StartsElsewhere = (songs, _) =>
+        {
+            first = [.. songs.Select(e => e.Track.ProviderID)];
+            return true;
+        };
+        player.MoreElsewhere = songs => more.AddRange(songs.Select(t => t.ProviderID));
+        var pages = new Pages(3, 2) { Failures = { ["p2"] = 1 } };
+        var pager = pages.Pager();
+        var partial = await PlaylistPlayback.PlayAsync(player, pager, pages.Fetch, Context, shuffled: false);
+        Assert.Equal(["s0-0", "s0-1"], first);
+        Assert.Equal(["s1-0", "s1-1"], more);
+        Assert.Equal(PlaylistPlayback.Result.Partial, partial.Result);
+        // Try Again sends only what is missing.
+        Assert.Equal(PlaylistPlayback.Result.Whole, (await PlaylistPlayback.ContinueAsync(player, pager, pages.Fetch, Context, partial)).Result);
+        Assert.Equal(["s1-0", "s1-1", "s2-0", "s2-1"], more);
+        Assert.Empty(player.Queue);
+
+        // Something else picked meanwhile: no more of it.
+        more.Clear();
+        pages = new Pages(3, 2) { Gates = { ["p1"] = new TaskCompletionSource() } };
+        var replaced = PlaylistPlayback.PlayAsync(player, pages.Pager(), pages.Fetch, Context, shuffled: false);
+        player.Play(MakeTracks(1, "other"));
+        pages.Gates["p1"].SetResult();
+        Assert.Equal(PlaylistPlayback.Result.Replaced, (await replaced).Result);
+        Assert.Empty(more);
+    });
+
+    [Fact]
     public void LaterPagesGoAfterSongsQueuedByHand() => OnMain(async () =>
     {
         var player = Player();

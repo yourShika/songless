@@ -511,11 +511,24 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// them instead. This player then stays as it is.</summary>
     public Func<IReadOnlyList<QueueEntry>, int, bool>? StartsElsewhere { get; set; }
 
+    /// <summary>Gets the later pages of a playlist that <see cref="StartsElsewhere"/> took, as they arrive.</summary>
+    public Action<IReadOnlyList<Track>>? MoreElsewhere { get; set; }
+
+    /// <summary>How many starts another device took.</summary>
+    internal int StartsTaken { get; private set; }
+
     /// <summary>Replace the queue with <paramref name="tracks"/> and start playing.</summary>
     /// <param name="startAt">The track to start with. Null starts at the first track, or a random one when shuffling.</param>
     /// <param name="shuffled">True or false turns shuffle on or off; null keeps the current setting.</param>
     /// <param name="context">Shown as "Playing from &lt;title&gt;".</param>
-    public void Play(IReadOnlyList<Track> tracks, int? startAt = null, bool? shuffled = null, PlaybackContext? context = null)
+    public void Play(IReadOnlyList<Track> tracks, int? startAt = null, bool? shuffled = null, PlaybackContext? context = null) =>
+        Play(tracks, startAt, shuffled, context, here: false);
+
+    /// <summary><see cref="Play(IReadOnlyList{Track}, int?, bool?, PlaybackContext?)"/> on this device, whatever plays elsewhere:
+    /// for songs put into an empty queue, and a party's.</summary>
+    public void PlayHere(IReadOnlyList<Track> tracks, PlaybackContext? context = null) => Play(tracks, null, null, context, here: true);
+
+    private void Play(IReadOnlyList<Track> tracks, int? startAt, bool? shuffled, PlaybackContext? context, bool here)
     {
         var playable = Enumerable.Range(0, tracks.Count).Where(i => tracks[i].IsPlayable).ToList();
         if (playable.Count == 0) return;
@@ -536,11 +549,15 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (i == startSource) start = entries.Count;
             entries.Add(new QueueEntry(WithKnownDuration(tracks[i]), context: context));
         }
-        if (StartsElsewhere is { } elsewhere)
+        if (!here && StartsElsewhere is { } elsewhere)
         {
             List<QueueEntry> there = [.. entries];
             if (useShuffle) ShuffleFrom(there, start);
-            if (elsewhere(there, useShuffle ? 0 : start)) return;
+            if (elsewhere(there, useShuffle ? 0 : start))
+            {
+                StartsTaken++;
+                return;
+            }
         }
 
         KeepEarlierQueue(entries);
@@ -668,7 +685,6 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             return;
         }
         BeginStart();
-        if (StartsElsewhere?.Invoke([new QueueEntry(WithKnownDuration(track), context: context)], 0) == true) return;
         _networkFailedAt = null;
         // It starts below, not as the song the end of the queue waited for.
         ClearWaits();
@@ -683,7 +699,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (_currentIndex is null)
         {
-            Play(tracks, context: context);
+            PlayHere(tracks, context);
             return [];
         }
         return InsertUserEntries(tracks, UpNextStartIndex, context);
@@ -695,7 +711,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (_currentIndex is null)
         {
-            Play(tracks, context: context);
+            PlayHere(tracks, context);
             return [];
         }
         var firstAuto = _queue.Count;
@@ -762,7 +778,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (_currentIndex is null)
         {
-            Play(tracks, context: context);
+            PlayHere(tracks, context);
             return;
         }
         InsertUserEntries(tracks, Math.Max(UpNextStartIndex, Math.Min(index, _queue.Count)), context);

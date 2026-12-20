@@ -14,6 +14,7 @@ public sealed partial class NowPlayingBar : UserControl
 {
     private bool _scrubbing;
     private bool _settingScrubber;
+    private Guid? _scrubbed;
 
     public PlayerViewModel ViewModel { get; } = App.Services.PlayerViewModel;
 
@@ -28,7 +29,7 @@ public sealed partial class NowPlayingBar : UserControl
         OpenMusic.App.Services.Strings.Localize(this);
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         // The slider handles pointer events itself; listen to handled ones too, so a drag only seeks when it ends.
-        Scrubber.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _scrubbing = true), true);
+        Scrubber.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => (_scrubbing, _scrubbed) = (true, App.Services.Player.CurrentEntry?.Uid)), true);
         Scrubber.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         Scrubber.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         Scrubber.ValueChanged += Scrubber_ValueChanged;
@@ -157,7 +158,9 @@ public sealed partial class NowPlayingBar : UserControl
     {
         if (!_scrubbing) return;
         _scrubbing = false;
-        ViewModel.Seek(Scrubber.Value);
+        // Another song came while the thumb was held: the place was one in the last song.
+        if (_scrubbed != App.Services.Player.CurrentEntry?.Uid) SetScrubber(ViewModel.Position);
+        else ViewModel.Seek(Scrubber.Value);
     }
 
     private void TrackButton_Click(object sender, RoutedEventArgs e) => NowPlayingRequested?.Invoke();

@@ -186,10 +186,18 @@ public static class SelfTest
             case "remote":
                 // "remote on|off|view": pretends an iPhone is playing (no hub), or opens its large view. "remote queue": one
                 // that takes every command and plays this PC's queue; "remote pane queue|lyrics|off". "remote song <s> <at>": its
-                // next song, <s> seconds long and <at> seconds in; "remote say": where it is (nobody may have moved it).
+                // next song, <s> seconds long and <at> seconds in; "remote say": where it is (nobody may have moved it); "remote history|long": a song of the history,
+                // 1200 songs.
                 if (arg == "view") shell.ShowRemoteNowPlaying(true);
                 else if (arg.StartsWith("pane ", StringComparison.Ordinal)) shell.RemotePlayer?.ShowPane(arg[5..]);
-                else if (arg == "say") Log.Info($"selftest: the phone plays {services.Hub.TestRemote?.State.Track?.Title} from {services.Hub.TestRemote?.State.PositionMs / 1000}");
+                else if (arg == "say") Log.Info($"selftest: the phone plays {services.Hub.TestRemote?.State.Track?.Title} from {services.Hub.TestRemote?.State.PositionMs / 1000}, {services.Hub.TestRemote?.State.Queue?.Tracks.Count} songs; here {services.Player.State}, {services.Player.Queue.Count} songs");
+                else if (arg == "history") Transport.PlayNow(services.Mock!.Catalog.AllTracks[^1], null);
+                else if (arg == "long")
+                {
+                    // More songs than one command carries.
+                    var all = services.Mock!.Catalog.AllTracks;
+                    services.Player.Play([.. Enumerable.Range(0, 1200).Select(i => all[i % all.Count])], startAt: 60, shuffled: false);
+                }
                 else if (arg.StartsWith("song ", StringComparison.Ordinal) && services.Hub.TestRemote is { } before)
                 {
                     var next = arg.Split(' ').Skip(1).Select(long.Parse).ToArray();

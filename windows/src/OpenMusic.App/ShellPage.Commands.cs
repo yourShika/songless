@@ -205,7 +205,7 @@ public sealed partial class ShellPage
         var player = App.Services.Player;
         if (player.Current is { } track)
         {
-            player.Resume();
+            if (!Transport.PlayThere(player.Queue, player.CurrentIndex ?? -1, player.CurrentTime)) player.Resume();
             Say(Strings.F("Playing {0}", track.DisplayTitle));
             return;
         }

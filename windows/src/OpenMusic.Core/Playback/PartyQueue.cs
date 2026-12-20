@@ -124,7 +124,7 @@ public sealed class PartyWishes(PlayerController player)
         if (player.CurrentIndex is null)
         {
             // Nothing is loaded: the first wish starts the music.
-            player.Play(wish.Track);
+            player.PlayHere([wish.Track]);
             uid = player.CurrentEntry?.Uid ?? player.Queue.FirstOrDefault()?.Uid;
         }
         else

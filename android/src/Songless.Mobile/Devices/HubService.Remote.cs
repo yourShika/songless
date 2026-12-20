@@ -514,7 +514,13 @@ public sealed partial class HubService
             if (_player.CurrentEntry?.Uid != asked)
             {
                 if (_failure is null) return No(H.CommandFailureReasons.Failed, L.T("Another song was picked on this phone."));
-                // It couldn't play and the next one took its turn. The other device plays on, so this one stays quiet.
+                // It couldn't play and the next one took its turn: fine for songs picked on another device.
+                if (command.TransferId is null)
+                {
+                    _ = PublishAsync(force: true);
+                    return Yes;
+                }
+                // Moved here, the music plays on over there, so this device stays quiet.
                 _player.Pause();
                 await PublishAsync(force: true);
                 return No(H.CommandFailureReasons.PlaybackFailed, L.T("The song can't play on this phone right now."));
@@ -522,8 +528,8 @@ public sealed partial class HubService
             switch (_player.State)
             {
                 case PlaybackState.Playing:
-                    // Loading took a moment: catch up to where the song is now.
-                    if (play && !_player.IsInSync && Start() is var now && Math.Abs(now - _player.CurrentTime) > 1.5) _player.Seek(now);
+                    // Loading took a moment: catch up to where the moved song is now. One picked there starts where it starts here.
+                    if (play && command.PositionAt is not null && !_player.IsInSync && Start() is var now && Math.Abs(now - _player.CurrentTime) > 1.5) _player.Seek(now);
                     _ = PublishAsync(force: true);
                     return Yes;
                 case PlaybackState.Paused when !play:

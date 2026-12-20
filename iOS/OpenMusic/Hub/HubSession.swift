@@ -624,16 +624,21 @@ final class HubSession {
                 if player.moveCount != moves {
                     return .failure(HubCommandFailure.failed, String(localized: "Another song was picked on this iPhone.", bundle: .app))
                 }
-                // It couldn't play and the next one took its turn. The other device plays on, so this one stays quiet.
+                // It couldn't play and the next one took its turn: fine for songs picked on another device.
+                if command.transferId == nil {
+                    publishNow(force: true)
+                    return .success
+                }
+                // Moved here, the music plays on over there, so this device stays quiet.
                 player.pause()
                 publishNow(force: true)
                 return .failure(HubCommandFailure.playbackFailed, String(localized: "The song can't play on this iPhone right now.", bundle: .app))
             }
             switch player.state {
             case .playing:
-                // Loading took a moment: catch up to where the song is now.
+                // Loading took a moment: catch up to where the moved song is now. One picked there starts where it starts here.
                 let target = Double(client.startPositionMs(command)) / 1000
-                if play, !player.isInSync, abs(target - player.currentTime) > 1.5 { player.seek(to: target) }
+                if play, command.positionAt != nil, !player.isInSync, abs(target - player.currentTime) > 1.5 { player.seek(to: target) }
                 publishNow(force: true)
                 return .success
             case .paused where !play:

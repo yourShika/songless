@@ -260,7 +260,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     public void Play(QueueRow row) => Transport.Jump(row.Entry.Uid);
 
-    public void PlayFromHistory(QueueRow row) => _player.PlayNow(row.Entry.Track, row.Entry.Context);
+    public void PlayFromHistory(QueueRow row) => Transport.PlayNow(row.Entry.Track, row.Entry.Context);
 
     public void SeekToLyric(LyricRow row)
     {

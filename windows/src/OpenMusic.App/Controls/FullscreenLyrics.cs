@@ -38,6 +38,7 @@ internal sealed partial class FullscreenLyrics : Grid
     private readonly Slider _seek = new() { Minimum = 0, StepFrequency = 1, SmallChange = 5, LargeChange = 15, Margin = new Thickness(0, 12, 0, -14) };
     private readonly SolidColorBrush _thumb = new(Microsoft.UI.Colors.White) { Opacity = 0 };
     private bool _seeking, _settingSeek;
+    private Guid? _sought;
     private readonly TextBlock _position = new() { FontSize = 13, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF)) };
     private readonly TextBlock _remaining = new() { FontSize = 13, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF)), HorizontalAlignment = HorizontalAlignment.Right };
     private readonly FontIcon _playGlyph = new() { FontSize = 22, Foreground = new SolidColorBrush(Microsoft.UI.Colors.Black) };
@@ -280,7 +281,7 @@ internal sealed partial class FullscreenLyrics : Grid
         _seek.GotFocus += (_, _) => _thumb.Opacity = 1;
         _seek.LostFocus += (_, _) => _thumb.Opacity = 0;
         // The slider handles the pointer itself; a drag seeks once, when it ends (as in the bar).
-        _seek.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _seeking = true), true);
+        _seek.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => (_seeking, _sought) = (true, App.Services.Player.CurrentEntry?.Uid)), true);
         _seek.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndSeek()), true);
         _seek.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndSeek()), true);
         _seek.ValueChanged += (_, e) =>
@@ -295,7 +296,9 @@ internal sealed partial class FullscreenLyrics : Grid
     {
         if (!_seeking) return;
         _seeking = false;
-        _player.Seek(_seek.Value);
+        // Another song came meanwhile (as in the bar).
+        if (_sought != App.Services.Player.CurrentEntry?.Uid) UpdateProgress();
+        else _player.Seek(_seek.Value);
     }
 
     // MARK: Controls that step back
