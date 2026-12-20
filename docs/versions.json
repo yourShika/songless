@@ -5486,5 +5486,13 @@
   "kind": "fix",
   "commit": "",
   "text": "Songs picked on the PC go on with the next one when the first can't play on the phone, and long sets picked there keep their place"
+ },
+ {
+  "app": "windows",
+  "version": "1.174.01",
+  "date": "2026-12-20",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songs that loaded forever while the Canvas already played start again"
  }
 ]

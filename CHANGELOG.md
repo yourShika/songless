@@ -335,6 +335,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.174.01** · 2026-12-20 · Fix: Songs that loaded forever while the Canvas already played start again
 - **1.174.00** · 2026-12-20 · New: Songs you pick on the PC while your iPhone plays start on the iPhone; pause it, and they play on the PC
 - **1.173.02** · 2026-12-20 · Fix: Songs on your iPhone are no longer skipped while Songless on the PC shows what it plays
 - **1.173.01** · 2026-12-20 · Fix: Discord takes long lines of lyrics, also with Polish letters
