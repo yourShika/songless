@@ -49,6 +49,7 @@ public sealed partial class HistoryPage : Page
             VerticalAlignment = VerticalAlignment.Center,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(stats, "HistoryStats");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(stats, Strings.T("Stats"));
         stats.Click += (_, _) => ShellPage.Current.Navigate("stats");
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { stats, _clear } };
         Grid.SetColumn(actions, 1);

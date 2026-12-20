@@ -64,6 +64,7 @@ internal static class SongRows
         };
         if (accent) button.Style = PageParts.Style("AccentButtonStyle");
         AutomationProperties.SetAutomationId(button, automationId);
+        AutomationProperties.SetName(button, text);
         button.Click += (_, _) => run();
         return button;
     }

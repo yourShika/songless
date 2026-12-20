@@ -50,6 +50,7 @@ public sealed partial class SearchPage : Page, IRefreshable
             content.Children.Add(new TextBlock { Text = id.DisplayName(), VerticalAlignment = VerticalAlignment.Center });
             var pill = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Content = content, IsChecked = id == chosen, CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 5, 14, 6) };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(pill, $"SearchService-{id.RawValue()}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pill, id.DisplayName());
             pill.Click += async (_, _) =>
             {
                 foreach (var other in _services.Children.OfType<Microsoft.UI.Xaml.Controls.Primitives.ToggleButton>()) other.IsChecked = other == pill;
@@ -146,6 +147,8 @@ public sealed partial class SearchPage : Page, IRefreshable
                 MediaItem.PlaylistItem p => $"{Strings.T("Playlist")} · {p.Playlist.Owner}",
                 _ => "",
             };
+            // BUG-23: the card is read as what it shows.
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(TopCard, TopSubtitle.Text.Length > 0 ? $"{top.Title}, {TopSubtitle.Text}" : top.Title);
         }
         SongsPanel.Visibility = ViewModel.Songs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         Songs.Context = new PlaybackContext(PlaybackContextKind.Search, ViewModel.Query);

@@ -157,6 +157,7 @@ internal static class LyricsShareDialog
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new FontIcon { Glyph = glyph, FontSize = 14 }, new TextBlock { Text = label } } },
         };
         AutomationProperties.SetAutomationId(button, id);
+        AutomationProperties.SetName(button, label);
         button.Click += async (_, _) =>
         {
             try

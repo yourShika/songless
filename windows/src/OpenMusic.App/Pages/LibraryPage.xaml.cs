@@ -153,6 +153,7 @@ public sealed partial class LibraryPage : Page, IRefreshable
             },
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(create, "LibraryNewPlaylist");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(create, Strings.Get("NewPlaylist_Title", "New Playlist"));
         create.Click += async (_, _) => await ShellPage.Current.NewMixAsync();
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         // Songless playlists deleted in the last 30 days, here or on another device.
