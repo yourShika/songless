@@ -65,7 +65,7 @@ public static partial class Parts
     }
 
     /// <summary>A page that couldn't load without a connection points to the downloads, which still play.</summary>
-    private static Control Offline(Action again)
+    internal static Control Offline(Action again)
     {
         var tryAgain = Button(L.T("Try Again"), again, prominent: Model.Downloads.Store.Count == 0);
         return Unavailable(L.T("You're Offline"), "wifi.slash", L.T("Downloaded songs play without a connection."), Look.Tint("orange"),

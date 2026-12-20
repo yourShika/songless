@@ -97,7 +97,11 @@ public sealed partial class AppModel
         OwnLoads.Look();
         Suggestions.NewDay();
         BackfillHistory();
+        Returned?.Invoke();
     }
+
+    /// <summary>The app is in front again (<see cref="CameBack"/>): pages may load what went stale.</summary>
+    public event Action? Returned;
 
     /// <summary>A toast with a button that does something else than Undo.</summary>
     public void Show(string text, string symbol, string action, Action run) => ToastShown?.Invoke(new Toast(text, symbol, run, action));

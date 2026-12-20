@@ -370,3 +370,32 @@ public static class Ui
         return s >= 3600 ? $"{s / 3600}:{s % 3600 / 60:00}:{s % 60:00}" : $"{s / 60}:{s % 60:00}";
     }
 }
+
+/// <summary>A line that gets smaller to fit, down to <see cref="Least"/> of its size, instead of breaking a word (the
+/// iPhone's minimumScaleFactor); past that it ends in "…".</summary>
+public sealed class Fit : Decorator
+{
+    public double Least { get; init; } = 0.7;
+    private double _scale = 1;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        if (Child is null) return default;
+        Child.Measure(new Size(double.PositiveInfinity, available.Height));
+        var whole = Child.DesiredSize;
+        _scale = double.IsInfinity(available.Width) || whole.Width <= available.Width || whole.Width <= 0 ? 1 : Math.Max(Least, available.Width / whole.Width);
+        if (_scale < 1) Child.Measure(new Size(available.Width / _scale, available.Height));
+        // The height stays: what follows doesn't move up when a title is long.
+        return new Size(Math.Min(Child.DesiredSize.Width * _scale, double.IsInfinity(available.Width) ? double.MaxValue : available.Width), Child.DesiredSize.Height);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        if (Child is null) return final;
+        // Smaller about its left middle: it keeps its place in the line.
+        Child.RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative);
+        Child.RenderTransform = _scale < 1 ? new ScaleTransform(_scale, _scale) : null;
+        Child.Arrange(new Rect(0, 0, final.Width / _scale, final.Height));
+        return final;
+    }
+}

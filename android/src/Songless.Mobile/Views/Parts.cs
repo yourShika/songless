@@ -285,44 +285,102 @@ public static partial class Parts
     }
 
     /// <summary>Content that has to be loaded: a spinner, then the page; a fault says so and tries again on a tap.</summary>
-    public static Control Loading<T>(Func<Task<T>> load, Func<T, Control> show, T? ready = null, Action<T>? loaded = null) where T : class
+    public static Loader<T> Loading<T>(Func<Task<T>> load, Func<T, Control> show, T? ready = null, Action<T>? loaded = null) where T : class =>
+        new(load, show, ready, loaded);
+}
+
+/// <summary>What <see cref="Parts.Loading"/> makes: it knows whether its last try failed, can try again, and can load
+/// anew while what it shows stays (Home pulled down, back online).</summary>
+public sealed class Loader<T> : Panel where T : class
+{
+    private readonly Func<Task<T>> _load;
+    private readonly Func<T, Control> _show;
+    private readonly Action<T>? _loaded;
+    private int _try;
+
+    public Loader(Func<Task<T>> load, Func<T, Control> show, T? ready, Action<T>? loaded)
     {
-        var host = new Panel();
-        async void Start()
-        {
-            host.Children.Clear();
-            host.Children.Add(new Spinner { Width = 30, Height = 30, Margin = new Thickness(0, 180, 0, 0) }.At(HorizontalAlignment.Center, VerticalAlignment.Top));
-            try
-            {
-                var value = await load();
-                loaded?.Invoke(value);
-                Put(show(value), fade: true);
-            }
-            catch (Exception e)
-            {
-                if (e is not OperationCanceledException) Log.Error("page", e);
-                var offline = e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException;
-                if (Model.IsOffline) { Put(Offline(Start), fade: false); return; }
-                Put(Unavailable(L.T(offline ? "You're Offline" : "Couldn't Load This"), offline ? "wifi.slash" : "exclamationmark.triangle.fill", AppModel.Describe(e), Look.Tint("orange"),
-                    Button(L.T("Try Again"), Start)), fade: false);
-            }
-        }
-        void Put(Control view, bool fade)
-        {
-            host.Children.Clear();
-            host.Children.Add(view);
-            if (!fade) return;
-            var motion = new Motion(host, v => view.Opacity = v);
-            motion.Set(0);
-            Dispatcher.UIThread.Post(() => motion.Ease(1, 0.25));
-        }
+        (_load, _show, _loaded) = (load, show, loaded);
         if (ready is not null)
         {
             loaded?.Invoke(ready);
-            host.Children.Add(show(ready));
+            Children.Add(show(ready));
         }
-        else Start();
-        return host;
+        else Again();
+    }
+
+    /// <summary>The last try ended in the fault's page.</summary>
+    public bool Failed { get; private set; }
+    public bool IsLoading { get; private set; }
+
+    /// <summary>From the start: the spinner, then the content or the fault.</summary>
+    public async void Again()
+    {
+        var mine = ++_try;
+        Put(new Spinner { Width = 30, Height = 30, Margin = new Thickness(0, 180, 0, 0) }.At(HorizontalAlignment.Center, VerticalAlignment.Top), fade: false);
+        (IsLoading, Failed) = (true, false);
+        try
+        {
+            var value = await _load();
+            if (mine != _try) return;
+            _loaded?.Invoke(value);
+            Put(_show(value), fade: true);
+        }
+        catch (Exception e)
+        {
+            if (mine != _try) return;
+            Fault(e);
+        }
+        finally
+        {
+            if (mine == _try) IsLoading = false;
+        }
+    }
+
+    /// <summary>Loads anew while the content stays, and swaps it when the new one is there. A fault while content is
+    /// shown is only told (or, <paramref name="quiet"/>, only logged); without content it shows the fault's page.</summary>
+    public async Task RefreshAsync(Func<Task<T>>? fresh = null, bool quiet = false)
+    {
+        if (Failed || Children.Count == 0) { Again(); return; }
+        var mine = ++_try;
+        IsLoading = true;
+        try
+        {
+            var value = await (fresh ?? _load)();
+            if (mine != _try) return;
+            _loaded?.Invoke(value);
+            Put(_show(value), fade: false);
+        }
+        catch (Exception e)
+        {
+            if (mine != _try || e is OperationCanceledException) return;
+            if (quiet) Log.Error("page", e);
+            else AppModel.Current.Report(e);
+        }
+        finally
+        {
+            if (mine == _try) IsLoading = false;
+        }
+    }
+
+    private void Fault(Exception e)
+    {
+        Failed = true;
+        if (e is not OperationCanceledException) Log.Error("page", e);
+        var offline = e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException;
+        if (AppModel.Current.IsOffline) { Put(Parts.Offline(Again), fade: false); return; }
+        Put(Parts.Unavailable(L.T(offline ? "You're Offline" : "Couldn't Load This"), offline ? "wifi.slash" : "exclamationmark.triangle.fill", AppModel.Describe(e), Look.Tint("orange"),
+            Parts.Button(L.T("Try Again"), Again)), fade: false);
+    }
+
+    private void Put(Control view, bool fade)
+    {
+        Children.Clear();
+        Children.Add(view);
+        if (!fade) return;
+        var motion = new Motion(this, v => view.Opacity = v);
+        motion.Set(0);
+        Dispatcher.UIThread.Post(() => motion.Ease(1, 0.25));
     }
 }
 

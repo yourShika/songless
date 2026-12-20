@@ -184,12 +184,51 @@ public sealed partial class HomePage : Page
         yield return AccountButton.Make();
     }
 
+    private Loader<IReadOnlyList<(ProviderId, Shelf)>>? _shelves;
+
     protected override void Build()
     {
         Body.Children.Add(new HomeTop());
-        Body.Children.Add(Parts.Loading(() => Model.CachedAsync("home", () => Model.ShelvesAsync(ProviderCapabilities.Home)), shelves => shelves.Count == 0
+        Body.Children.Add(_shelves = Parts.Loading(() => Model.CachedAsync("home", () => Model.ShelvesAsync(ProviderCapabilities.Home)), shelves => shelves.Count == 0
             ? Parts.Unavailable(L.T("Nothing Here Yet"), "music.note.house", L.T("Play some music and Home fills up with picks for you."))
             : Shelves.Stacked(shelves).Pad(0, 10, 0, 0), Model.Cached<IReadOnlyList<(ProviderId, Shelf)>>("home")));
+    }
+
+    // Home loads anew by itself (iPhone: cameOnline) when its last try failed, or once what it shows is older than the
+    // cache's 30 minutes and the page is at its top (so it doesn't jump): back online, back in the app, back on Home.
+    protected override Func<Task>? Refresher => () =>
+    {
+        Model.Forget("home");
+        return _shelves?.RefreshAsync() ?? Task.CompletedTask;
+    };
+
+    private void Freshen()
+    {
+        if (_shelves is not { IsLoading: false } shelves || !IsEffectivelyVisible || Model.IsOffline) return;
+        if (shelves.Failed) shelves.Again();
+        else if (Model.Cached<IReadOnlyList<(ProviderId, Shelf)>>("home") is null && Scroll.Offset.Y < 4) _ = shelves.RefreshAsync(quiet: true);
+    }
+
+    private void Later() => Avalonia.Threading.Dispatcher.UIThread.Post(Freshen, Avalonia.Threading.DispatcherPriority.Background);
+    private void TabShown(AppTab tab) { if (tab == AppTab.Home) Later(); }
+
+    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Model.Downloads.OnlineChanged += Later;
+        Model.Returned += Later;
+        Model.TabChanged += TabShown;
+        Model.TabAgain += TabShown;
+        Later();
+    }
+
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Model.Downloads.OnlineChanged -= Later;
+        Model.Returned -= Later;
+        Model.TabChanged -= TabShown;
+        Model.TabAgain -= TabShown;
     }
 }
 
