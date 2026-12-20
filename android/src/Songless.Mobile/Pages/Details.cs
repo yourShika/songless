@@ -53,7 +53,8 @@ public abstract class CoverPage : Page
         if (!string.IsNullOrEmpty(artist))
         {
             var name = Ui.Text(artist, Style.Title3, Tint.Accent, FontWeight.SemiBold, 2).Centered();
-            link = openArtist is null ? name : new Press { Child = Ui.Row(4, name, Ui.Icon("chevron.right", 13, Tint.Accent)).Center(), OnTap = openArtist, Shrink = 1, Dim = 0.6 }.Center();
+            // 48 high to tap, as the rest (UX-10); the line itself stays where it was.
+            link = openArtist is null ? name : new Press { Child = Ui.Row(4, name, Ui.Icon("chevron.right", 13, Tint.Accent)).Center(), OnTap = openArtist, Shrink = 1, Dim = 0.6 }.Reach(0, 12).Center();
         }
         return Ui.Column(6, _cover.Pad(0, 0, 0, 18), Ui.Text(title, Style.Title2, weight: FontWeight.Bold, lines: 3).Centered(), link,
             string.IsNullOrEmpty(meta) && marks is null ? null : Ui.Row(6, marks, Ui.Text(meta, Style.Footnote, Look.Secondary, FontWeight.SemiBold)).Center()).Pad(Ui.Gutter, 12, Ui.Gutter, 18);
