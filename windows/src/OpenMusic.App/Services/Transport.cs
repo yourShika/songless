@@ -75,9 +75,16 @@ public static class Transport
     public static void SetVolume(double volume)
     {
         volume = Math.Clamp(volume, 0, 1);
-        if (Remote is { } r) _ = Hub.RemoteAsync(r.Device.Id, H.CommandKinds.SetVolume, volume: volume);
+        if (Remote is { } r)
+        {
+            if (HasVolume(r.Device, r.State)) _ = Hub.RemoteAsync(r.Device.Id, H.CommandKinds.SetVolume, volume: volume);
+        }
         else Player.Volume = (float)volume;
     }
+
+    /// <summary>Whether a device's volume can be set from here: an iPhone refuses it (iOS doesn't let an app set the
+    /// volume; the iPhone and Android apps leave the slider out for it), and a device that tells no volume has none.</summary>
+    public static bool HasVolume(H.DeviceView device, H.PlaybackState state) => device.Kind != H.DeviceKinds.IPhone && state.Volume is not null;
 
     public static void VolumeBy(double delta) => SetVolume(Volume + delta);
 

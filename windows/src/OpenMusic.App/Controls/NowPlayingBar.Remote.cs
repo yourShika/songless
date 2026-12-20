@@ -1,4 +1,5 @@
 using OpenMusic.App.Services;
+using OpenMusic.Core;
 using OpenMusic.App.ViewModels;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -22,6 +23,8 @@ public sealed partial class NowPlayingBar
     private StackPanel? _remoteCenter;
     private Image? _remoteArt;
     private TextBlock? _remoteTitle, _remoteArtist, _remoteDevice, _remotePosition, _remoteDuration;
+    private FontIcon? _remoteDeviceIcon;
+    private ContentPresenter? _remoteService;
     private Button? _remotePlay;
     private Slider? _remoteScrubber;
     private bool _remoteScrubbing, _remoteSetting;
@@ -58,6 +61,7 @@ public sealed partial class NowPlayingBar
             ShellPage.Current?.ShowRemoteNowPlaying(false);
             ShowLocalOnly(true);
             ShowDevicesButton();
+            ShowVolume();
             SyncVolume();
             return;
         }
@@ -71,7 +75,15 @@ public sealed partial class NowPlayingBar
         ShowDevicesButton();
         _remoteTitle!.Text = OpenMusic.Core.Support.TitleNoise.Display(track.Title);
         _remoteArtist!.Text = string.Join(", ", track.Artists.Select(a => a.Name));
-        _remoteDevice!.Text = Strings.F("Playing on {0}", device.Name);
+        // Which service the song comes from, as for this PC's own song (HUB-13).
+        var service = ProviderIdExtensions.Parse(track.Provider);
+        _remoteService!.Content = service is { } id ? BrandMarks.For(id, 12) : null;
+        _remoteService.Visibility = service is null ? Visibility.Collapsed : Visibility.Visible;
+        ToolTipService.SetToolTip(_remoteService, service?.DisplayName());
+        AutomationProperties.SetName(_remoteService, service?.DisplayName() ?? "");
+        // Paused says so, as the large view and the lock screen do, and isn't tinted (HUB-5).
+        _remoteDevice!.Text = state.IsPlaying ? Strings.F("Playing on {0}", device.Name) : Strings.F("Paused on {0}", device.Name);
+        PaintRemoteDevice(state.IsPlaying);
         if (track.ArtworkUrl != _remoteArtUrl)
         {
             _remoteArtUrl = track.ArtworkUrl;
@@ -86,6 +98,7 @@ public sealed partial class NowPlayingBar
         _remoteScrubber!.Maximum = Math.Max(1, (track.DurationMs ?? 0) / 1000.0);
         _remoteSetting = false;
         TickRemote();
+        ShowVolume();
         SyncVolume();
         if (state.IsPlaying) _remoteTick!.Start();
         else _remoteTick!.Stop();
@@ -127,13 +140,21 @@ public sealed partial class NowPlayingBar
         var deviceLine = new Grid { ColumnSpacing = 6 };
         deviceLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         deviceLine.ColumnDefinitions.Add(new ColumnDefinition());
-        deviceLine.Children.Add(new FontIcon { Glyph = "", FontSize = 12, Foreground = _tint });
+        _remoteDeviceIcon = new FontIcon { Glyph = "", FontSize = 12, Foreground = _tint };
+        deviceLine.Children.Add(_remoteDeviceIcon);
         _remoteDevice = new TextBlock { FontSize = 12, Foreground = _tint, TextTrimming = TextTrimming.CharacterEllipsis };
         AutomationProperties.SetAutomationId(_remoteDevice, "RemoteDeviceLabel");
         Grid.SetColumn(_remoteDevice, 1);
         deviceLine.Children.Add(_remoteDevice);
         text.Children.Add(_remoteTitle);
-        text.Children.Add(_remoteArtist);
+        var artistLine = new Grid();
+        artistLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        artistLine.ColumnDefinitions.Add(new ColumnDefinition());
+        _remoteService = new ContentPresenter { Width = 12, Height = 12, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        artistLine.Children.Add(_remoteService);
+        Grid.SetColumn(_remoteArtist, 1);
+        artistLine.Children.Add(_remoteArtist);
+        text.Children.Add(artistLine);
         text.Children.Add(deviceLine);
         Grid.SetColumn(text, 1);
         _remoteLeft.Children.Add(text);
@@ -182,6 +203,22 @@ public sealed partial class NowPlayingBar
         _remoteCenter.Children.Add(row);
         BarRoot.Children.Add(_remoteCenter);
     }
+
+    /// <summary>The device line in the accent while the device plays, in the secondary text color while it's paused.</summary>
+    private void PaintRemoteDevice(bool playing)
+    {
+        if (_remoteDevice is null || _remoteDeviceIcon is null) return;
+        if (playing)
+        {
+            _remoteDevice.Foreground = _remoteDeviceIcon.Foreground = _tint;
+            return;
+        }
+        _remoteDevice.Foreground = _remoteDeviceIcon.Foreground = Appearance.ThemeBrush("TextFillColorSecondaryBrush", _remoteDevice.ActualTheme);
+    }
+
+    /// <summary>Volume and Mute for a device that can't be turned up or down from here (an iPhone refuses it, as the iPhone
+    /// and Android apps know: they leave the slider out for it too) are hidden instead of doing nothing (HUB-4).</summary>
+    private bool RemoteHasVolume => RemoteDevice is not { } device || App.Services.Hub.StateOf(device.Id) is not { } state || Transport.HasVolume(device, state);
 
     /// <summary>Lyrics, Playing Next, the sleep timer, the mini player and the heart are about this PC's song: hidden while
     /// the bar is a remote. Volume and Devices stay (they control the remote device, or pick another).</summary>
