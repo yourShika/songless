@@ -98,7 +98,7 @@ public sealed partial class LibraryPage
     private static Control Glassless(string symbol, string name, Action<Control> tapped)
     {
         Press? press = null;
-        press = new Press { Shrink = 0.86, Width = 44, Height = 34, Child = Ui.Icon(symbol, 21, Look.Accent).Center(), OnTap = () => tapped(press!) };
+        press = new Press { Shrink = 0.86, Width = 44, Height = 34, Child = Ui.Icon(symbol, 21, Look.Accent).Center(), OnTap = () => tapped(press!) }.Reach(2, 7);
         return press.Named(name);
     }
 

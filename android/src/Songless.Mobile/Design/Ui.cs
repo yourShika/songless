@@ -310,6 +310,17 @@ public static class Ui
 
     public static T Do<T>(this T control, Action<T> with) { with(control); return control; }
 
+    /// <summary>A finger's room around a small button (48 dp, Android's least): it takes taps that far out but looks and sits
+    /// as before. <paramref name="x"/> and <paramref name="y"/> are what it gains on each side.</summary>
+    public static T Reach<T>(this T press, double x, double y) where T : Press
+    {
+        press.Padding = new Thickness(press.Padding.Left + x, press.Padding.Top + y, press.Padding.Right + x, press.Padding.Bottom + y);
+        press.Margin = new Thickness(press.Margin.Left - x, press.Margin.Top - y, press.Margin.Right - x, press.Margin.Bottom - y);
+        if (!double.IsNaN(press.Width)) press.Width += 2 * x;
+        if (!double.IsNaN(press.Height)) press.Height += 2 * y;
+        return press;
+    }
+
     /// <summary>For screen readers.</summary>
     public static T Named<T>(this T control, string name) where T : Control
     {

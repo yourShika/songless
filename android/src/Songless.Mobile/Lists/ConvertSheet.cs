@@ -339,7 +339,7 @@ public sealed class ConvertSheet : FormSheet, IStays
         {
             Shrink = 1, Dim = 0.5, Height = 36, OnTap = tapped,
             Child = Ui.Row(5, icon is null ? null : Ui.Icon(icon, 14, color ?? Look.Accent), Ui.Text(text, Style.Footnote, color ?? Look.Accent, FontWeight.SemiBold)).Pad(0, 0, icon is null ? 8 : 0, 0),
-        }.Named(text);
+        }.Reach(0, 6).Named(text);
 
         private Control Candidate(Track track) => _sheet.Candidate(track, _row.Source);
     }

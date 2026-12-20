@@ -128,9 +128,9 @@ public sealed partial class HomeTop : Decorator
         var cover = MixPage.Cover(new Mix { Id = Guid.Empty, Title = title, Tracks = [.. songs.Take(12)] }, 8);
         var top = play is null ? cover : Ui.Layers(cover, new Press
         {
-            OnTap = play, Shrink = 0.92,
+            OnTap = play, Shrink = 0.92, Padding = new Thickness(7),
             Child = Ui.Rounded(Ui.Icon("play.fill", 16, Look.White(1)).Center(), new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromArgb(115, 0, 0, 0)), 17).Frame(34, 34),
-        }.Named(L.F("Play %@", title)).At(Avalonia.Layout.HorizontalAlignment.Right, Avalonia.Layout.VerticalAlignment.Bottom).Pad(0, 0, 8, 8));
+        }.Named(L.F("Play %@", title)).At(Avalonia.Layout.HorizontalAlignment.Right, Avalonia.Layout.VerticalAlignment.Bottom).Pad(0, 0, 1, 1));
         var card = new SquareTop(top, Ui.Column(1, Ui.Text(title, Style.Subheadline), Ui.Text(line, Style.Subheadline, Look.Secondary)).Pad(0, 6, 0, 0));
         return new Press { Child = card, OnTap = open }.Named(title);
     }

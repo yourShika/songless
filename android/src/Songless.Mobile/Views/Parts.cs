@@ -31,7 +31,7 @@ public static partial class Parts
             Ui.Row(5, Ui.Text(title, Style.Title2, weight: FontWeight.Bold, lines: 2),
                 opens is null ? null : Ui.Icon("chevron.right", 17, Look.Secondary).Pad(0, 3, 0, 0)));
         var row = Ui.Row(8, words.Grow(), trailing).PadX(Ui.Gutter);
-        return opens is null ? row : new Press { Child = row, OnTap = opens, Shrink = 1 };
+        return opens is null ? row : new Press { Child = row, OnTap = opens, Shrink = 1 }.Reach(0, 10);
     }
 
     // MARK: Sideways rows
@@ -121,13 +121,13 @@ public static partial class Parts
             Shrink = 0.95, IsEnabled = !loading, DisabledOpacity = 1, OnTap = () => { Haptics.Selection(); tapped(); },
             Child = Ui.Rounded(Ui.Row(7, loading ? new Spinner { Width = 18, Height = 18, Margin = new Thickness(1), Foreground = Look.Secondary } : service is { } s ? ServiceMark(s, 20) : Ui.Icon("square.stack.fill", 15, ink).Pad(3, 0, 0, 0),
                 Ui.Text(title, Style.Subheadline, ink, FontWeight.SemiBold)), selected ? tint.Accent : Look.Fill, 16, new Thickness(7, 6, 12, 6)),
-        }.Named(title);
+        }.Reach(0, 7).Named(title);
     }
 
     public static Control ServiceTag(ProviderId id) => new Border
     {
         Background = Look.Solid(Look.Tag(id).Fade(0.16)), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 1), VerticalAlignment = VerticalAlignment.Center,
-        Child = new TextBlock { Text = Look.TagName(id), FontSize = 10, LineHeight = 13, FontWeight = FontWeight.SemiBold, Foreground = Look.Solid(Look.Tag(id)) },
+        Child = new TextBlock { Text = Look.TagName(id), FontSize = 10, LineHeight = 13, FontWeight = FontWeight.SemiBold, Foreground = Look.Solid(Look.TagInk(id)) },
     };
 
     public static Control ExplicitBadge() => new Border
@@ -259,7 +259,7 @@ public static partial class Parts
     };
 
     public static Control TextButton(string text, Action tapped, IBrush? color = null) =>
-        new Press { Child = Ui.Text(text, Style.Body, color ?? Look.Accent, FontWeight.SemiBold), OnTap = tapped, Shrink = 1, Dim = 0.5 };
+        new Press { Child = Ui.Text(text, Style.Body, color ?? Look.Accent, FontWeight.SemiBold), OnTap = tapped, Shrink = 1, Dim = 0.5 }.Reach(4, 13);
 
     // MARK: Tiles
 
