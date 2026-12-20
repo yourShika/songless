@@ -251,6 +251,23 @@ public final class FlowAnalyzer: @unchecked Sendable {
 
 // MARK: - Effects
 
+/// Where the song that leaves in a crossfade by place begins to go (its place, written from the main thread when the new
+/// one is heard, read by its tap), and over how much of it.
+final class LeavingPlace: Sendable {
+    private let start = Atomic<UInt64>(Double.infinity.bitPattern)
+    let length: TimeInterval
+
+    init(length: TimeInterval) { self.length = max(0.01, length) }
+
+    var from: TimeInterval {
+        get { Double(bitPattern: start.load(ordering: .relaxed)) }
+        set { start.store(newValue.bitPattern, ordering: .relaxed) }
+    }
+
+    /// How far it has gone at `seconds` of it, 0...1.
+    func part(at seconds: TimeInterval) -> Double { max(0, min(1, (seconds - from) / length)) }
+}
+
 /// The effect settings a transition writes from the main thread and the audio thread reads, one per player.
 final class FlowFXControl: Sendable {
     private let highPass = Atomic<UInt32>(0)
@@ -384,6 +401,9 @@ final class FlowTapState {
         tuned = (0, 0)
         delay = Array(repeating: [Float](repeating: 0, count: Int(rate * 2.2)), count: channels)
         writeIndex = 0
+        soft = Soft()
+        held = .neutral
+        echoed = false
         ramp = GainRamp()
         eq.prepare(sampleRate: rate, channels: channels)
         booster.prepare(sampleRate: rate, gain: control.gain.value)
@@ -435,64 +455,123 @@ final class FlowTapState {
         }
     }
 
+    /// Filters and echo come in and go out over 15 ms (the filtered sound against the song as it is), and the echo's send
+    /// and the dry part move over 8 ms: a filter switched on or off in one step clicks, even at 20 Hz.
+    private struct Soft {
+        var on: Float = 0, send: Float = 0, dry: Float = 1, hp: Float = 0, lp: Float = 0
+    }
+    private var soft = Soft()
+    private var held = FlowFX.neutral
+    private var echoed = false
+    private static let switchTime = 0.015, slewTime = 0.008
+
+    /// One sample's step from `value` to `target`.
+    private static func toward(_ value: Float, _ target: Float, _ step: Float) -> Float {
+        value < target ? min(target, value + step) : value > target ? max(target, value - step) : value
+    }
+
     /// The transition's filters and echo, and the equalizer.
     private func shape(_ buffers: UnsafeMutableAudioBufferListPointer, from: Int, frames: Int, fx: FlowFX) {
-        let echoOn = fx.echoSend > 0 || fx.echoFeedback > 0.01
-        if fx.highPass < 20, fx.lowPass < 20 || fx.lowPass > 19000, !echoOn, fx.dry >= 0.999 {
+        let neutral = fx.highPass < 20 && (fx.lowPass < 20 || fx.lowPass > 19000) && !(fx.echoSend > 0 || fx.echoFeedback > 0.01) && fx.dry >= 0.999
+        if neutral, soft.on <= 0 {
             // Untouched; the filters' memory is cleared so the next sweep starts clean.
             if tuned != (0, 0) { hp = Array(repeating: [Biquad(), Biquad()], count: channels); lp = hp; tuned = (0, 0) }
+            if echoed {
+                for c in 0..<delay.count { for i in 0..<delay[c].count { delay[c][i] = 0 } }
+                echoed = false
+            }
+            soft = Soft()
             if eq.isOn { equalizeOnly(buffers, from: from, frames: frames) }
             return
         }
-        if abs(fx.highPass - tuned.hp) > 0.5 {
-            for c in 0..<channels { for s in 0..<2 { hp[c][s].retune(.highPass, frequency: Double(max(20, fx.highPass)), sampleRate: rate) } }
-            tuned.hp = fx.highPass
+        // Going out: the last settings ring on under the song until it is back as it is.
+        let shaping = neutral ? held : fx
+        if !neutral { held = fx }
+        // Each filter comes in and goes out by itself too (one may go on while the other is on already); going out at
+        // the corner it had.
+        let hpTo = shaping.highPass >= 20, lpTo = shaping.lowPass >= 20 && shaping.lowPass <= 19000
+        if hpTo, abs(shaping.highPass - tuned.hp) > 0.5 {
+            for c in 0..<channels { for s in 0..<2 { hp[c][s].retune(.highPass, frequency: Double(shaping.highPass), sampleRate: rate) } }
+            tuned.hp = shaping.highPass
         }
-        if abs(fx.lowPass - tuned.lp) > 0.5 {
-            for c in 0..<channels { for s in 0..<2 { lp[c][s].retune(.lowPass, frequency: Double(fx.lowPass > 0 ? fx.lowPass : 20000), sampleRate: rate) } }
-            tuned.lp = fx.lowPass
+        if lpTo, abs(shaping.lowPass - tuned.lp) > 0.5 {
+            for c in 0..<channels { for s in 0..<2 { lp[c][s].retune(.lowPass, frequency: Double(shaping.lowPass), sampleRate: rate) } }
+            tuned.lp = shaping.lowPass
         }
-        let useHP = fx.highPass >= 20, useLP = fx.lowPass >= 20 && fx.lowPass <= 19000
+        let useHP = hpTo || soft.hp > 0, useLP = lpTo || soft.lp > 0
+        // Once on, the echo line is heard until the song is back as it is: what is in it rings out.
+        if shaping.echoSend > 0 || shaping.echoFeedback > 0.01 || soft.send > 0 { echoed = true }
+        let echoOn = echoed
         let lineLength = delay.first?.count ?? 1
-        let delayFrames = max(1, min(lineLength - 1, Int(Double(fx.echoDelay) * rate)))
-        let send = fx.echoSend, feedback = min(0.85, fx.echoFeedback), dryGain = fx.dry
+        let delayFrames = max(1, min(lineLength - 1, Int(Double(shaping.echoDelay) * rate)))
+        let feedback = min(0.85, shaping.echoFeedback)
+        let onTo: Float = neutral ? 0 : 1, sendTo: Float = neutral ? 0 : fx.echoSend, dryTo: Float = neutral ? 1 : fx.dry
+        let onStep = Float(1 / (Self.switchTime * rate)), slew = Float(1 / (Self.slewTime * rate))
 
-        func run(_ x: Float, _ c: Int, _ w: Int) -> Float {
+        func step(_ s: inout Soft) {
+            s.on = Self.toward(s.on, onTo, onStep)
+            s.send = Self.toward(s.send, sendTo, slew)
+            s.dry = Self.toward(s.dry, dryTo, slew)
+            s.hp = Self.toward(s.hp, hpTo ? 1 : 0, onStep)
+            s.lp = Self.toward(s.lp, lpTo ? 1 : 0, onStep)
+        }
+        func run(_ x: Float, _ c: Int, _ w: Int, _ s: Soft) -> Float {
             var y = eq.run(Double(x), channel: c)
-            if useHP { y = hp[c][1].run(hp[c][0].run(y)) }
-            if useLP { y = lp[c][1].run(lp[c][0].run(y)) }
+            let plain = Float(y)
+            if useHP {
+                let high = hp[c][1].run(hp[c][0].run(y))
+                y = s.hp >= 1 ? high : y + (high - y) * Double(s.hp)
+            }
+            if useLP {
+                let low = lp[c][1].run(lp[c][0].run(y))
+                y = s.lp >= 1 ? low : y + (low - y) * Double(s.lp)
+            }
             let wet = Float(y)
-            var out = wet * dryGain
+            var out = wet * s.dry
             if echoOn {
                 let r = (w - delayFrames + lineLength) % lineLength
                 let echo = delay[c][r]
-                delay[c][w] = wet * send + echo * feedback
+                delay[c][w] = wet * s.send + echo * feedback
                 out += echo
             }
-            return out
+            return s.on >= 1 ? out : out * s.on + plain * (1 - s.on)
         }
 
         if interleaved, let data = buffers.first?.mData?.assumingMemoryBound(to: Float.self) {
             var w = writeIndex
             for f in from..<from + frames {
-                for c in 0..<channels { data[f * channels + c] = run(data[f * channels + c], c, w) }
+                step(&soft)
+                for c in 0..<channels { data[f * channels + c] = run(data[f * channels + c], c, w, soft) }
                 w = (w + 1) % lineLength
             }
             writeIndex = w
         } else {
-            var end = writeIndex
+            // Each channel on its own buffer, all from the same start.
+            var end = writeIndex, last = soft
             for (c, buffer) in buffers.enumerated() where c < channels {
                 guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
-                var w = writeIndex
+                var w = writeIndex, s = soft
                 for f in from..<from + frames {
-                    data[f] = run(data[f], c, w)
+                    step(&s)
+                    data[f] = run(data[f], c, w, s)
                     w = (w + 1) % lineLength
                 }
                 end = w
+                last = s
             }
             writeIndex = end
+            soft = last
         }
         for c in 0..<channels { for s in 0..<2 { hp[c][s].flush(); lp[c][s].flush() } }
+        // A filter gone out starts clean when it comes again.
+        if !hpTo, soft.hp <= 0, tuned.hp != 0 {
+            for c in 0..<channels { hp[c] = [Biquad(), Biquad()] }
+            tuned.hp = 0
+        }
+        if !lpTo, soft.lp <= 0, tuned.lp != 0 {
+            for c in 0..<channels { lp[c] = [Biquad(), Biquad()] }
+            tuned.lp = 0
+        }
         eq.flush()
     }
 
