@@ -86,6 +86,8 @@ public sealed partial class Shell : Panel
     public Thickness Safe => _safe;
     /// <summary>Free space under a page's content: the tab bar and, with a song, the mini player.</summary>
     public double BottomRoom => _safe.Bottom + 4 + 62 + 12 + (_model.Player.Current is null ? 0 : 56) + HubRoom;
+    /// <summary>A note's distance from the bottom: 8 above the mini player, or the tabs (BottomBar's places).</summary>
+    public double ToastRoom => Math.Max(_safe.Bottom, 12) + 4 + 62 + 8 + (_model.Player.Current is null ? 0 : 52 + 8) + HubRoom;
     /// <summary>No sheet, menu or player over the pages.</summary>
     public bool IsQuiet => _open.Count == 0 && !_player.IsShown;
     /// <summary>Something is open that Auto Mode must not push away by itself.</summary>

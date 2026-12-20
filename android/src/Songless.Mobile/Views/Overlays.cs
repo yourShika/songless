@@ -398,20 +398,23 @@ public class Field : TextBox
     }
 }
 
-/// <summary>Short notes at the top, gone after two seconds; some can be taken back.</summary>
+/// <summary>Short notes, gone after a few seconds; some can be taken back. They come up 8 above the mini player (or the
+/// tabs, or the keyboard), clear of titles, Back and search fields; over the open player or a sheet they come from the top.
+/// The action goes under the words when both don't fit in one line.</summary>
 public sealed class ToastHost : Panel
 {
     private readonly DispatcherTimer _gone;
     private Control? _shown;
     private readonly Motion _motion;
+    private bool _below;
 
     public ToastHost()
     {
-        VerticalAlignment = VerticalAlignment.Top;
+        // Without a background only the card takes taps; the rest of the screen goes on working below it.
         _motion = new Motion(this, v =>
         {
             if (_shown is null) return;
-            _shown.RenderTransform = new TranslateTransform(0, (v - 1) * 90);
+            _shown.RenderTransform = new TranslateTransform(0, (1 - v) * (_below ? 40 : -90));
             _shown.Opacity = Math.Clamp(v * 1.5, 0, 1);
         });
         _gone = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.4) };
@@ -421,12 +424,35 @@ public sealed class ToastHost : Panel
     public void Show(Toast toast)
     {
         Children.Clear();
-        var row = Ui.Row(9, Ui.Icon(toast.Symbol, 19, Look.Accent), Ui.Text(toast.Text, Style.Subheadline, weight: FontWeight.Medium, lines: 4).Do(t => t.MaxWidth = toast.Undo is null ? 290 : 240).Grow(),
-            toast.Undo is null ? null : new Press { Child = Ui.Text(toast.Action ?? L.T("Undo"), Style.Subheadline, Look.Accent, FontWeight.SemiBold), OnTap = () => { Hide(); toast.Undo(); }, Shrink = 1 }.Pad(8, 0, 0, 0));
-        row.Margin = new Thickness(18, 12);
-        _shown = new Press { Child = new Glass { CornerRadius = 24, HasShadow = true, Blur = 24, Child = row }, OnTap = Hide, Shrink = 1, Dim = 1 };
-        _shown.Margin = new Thickness(20, Shell.Current.Safe.Top + 8, 20, 0);
-        _shown.Center();
+        var shell = Shell.Current;
+        _below = shell.IsQuiet;
+        var text = Ui.Text(toast.Text, Style.Subheadline, weight: FontWeight.Medium, lines: 4);
+        Control? action = toast.Undo is null ? null : new Press
+        {
+            MinHeight = 48, Shrink = 1, OnTap = () => { Hide(); toast.Undo(); },
+            Child = Ui.Text(toast.Action ?? L.T("Undo"), Style.Subheadline, Look.Accent, FontWeight.SemiBold).Do(t => t.VerticalAlignment = VerticalAlignment.Center),
+        }.Named(toast.Action ?? L.T("Undo"));
+        // Room for the words: the card's width less its edges and the symbol.
+        var room = Math.Max(120, Math.Min(440, shell.Bounds.Width - 40) - 36 - 19 - 9);
+        text.Measure(Size.Infinity);
+        action?.Measure(Size.Infinity);
+        var side = action is not null && text.DesiredSize.Width + 12 + action.DesiredSize.Width <= room;
+        Control words = action is null ? text : side ? Ui.Row(12, text.Grow(), action) : Ui.Column(0, text, action.Do(a => { a.HorizontalAlignment = HorizontalAlignment.Left; a.Margin = new Thickness(0, 2, 0, -12); }));
+        var row = Ui.Row(9, Ui.Icon(toast.Symbol, 19, Look.Accent).Do(i => i.VerticalAlignment = VerticalAlignment.Top).Do(i => i.Margin = new Thickness(0, 1, 0, 0)), words.Grow());
+        row.Margin = new Thickness(18, action is null || !side ? 12 : 0, 18, action is null ? 12 : side ? 0 : 6);
+        if (side) row.MinHeight = 48;
+        _shown = new Press { Child = new Glass { CornerRadius = 24, HasShadow = true, Blur = 24, Child = row }, OnTap = Hide, Shrink = 1, Dim = 1, MaxWidth = 440 };
+        _shown.HorizontalAlignment = HorizontalAlignment.Stretch;
+        if (_below)
+        {
+            _shown.VerticalAlignment = VerticalAlignment.Bottom;
+            _shown.Margin = new Thickness(20, 0, 20, shell.KeyboardHeight > 0 ? shell.KeyboardHeight + 8 : shell.ToastRoom);
+        }
+        else
+        {
+            _shown.VerticalAlignment = VerticalAlignment.Top;
+            _shown.Margin = new Thickness(20, shell.Safe.Top + 8, 20, 0);
+        }
         Children.Add(_shown);
         _gone.Stop();
         _gone.Interval = TimeSpan.FromSeconds(toast.Undo is null && toast.Text.Length < 60 ? 2.4 : 4.5);

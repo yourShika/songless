@@ -105,7 +105,7 @@ public sealed partial class LyricsView
         _timingBar.Children.Add(Ui.Rounded(Ui.Column(8,
             Ui.Row(12, Ui.Text(L.T("Tap the line you hear right now."), Style.Footnote, Look.White(0.75), lines: 2).Grow(),
                 new Press { Height = 44, MinWidth = 48, OnTap = () => SetTiming(false), Child = Ui.Text(L.T("Done"), Style.Subheadline, Brushes.White, FontWeight.Bold).Center().PadX(6) }.Named(L.T("Done"))),
-            Ui.Row(6, Step(-LyricsOffset.Large), Step(-LyricsOffset.Small), value, Step(LyricsOffset.Small), Step(LyricsOffset.Large))), Look.Solid(Colors.Black.Fade(0.62)), 18, new Thickness(14, 10)));
+            Ui.Row(6, Step(-LyricsOffset.Large), Step(-LyricsOffset.Small), value, Step(LyricsOffset.Small), Step(LyricsOffset.Large))), Look.Solid(Colors.Black.Fade(0.9)), 18, new Thickness(14, 10)));
     }
 
     // MARK: Translation

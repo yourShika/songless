@@ -153,6 +153,8 @@ public sealed partial class BottomBar : Panel
         _selected.RenderTransform = new TranslateTransform(_pill.Value * cell, 0);
         _row.Width = width - Tall - 8 - 8;
         var tall = final.Height - bottom + Between(Tall + (shown > 0.5 ? 70 : 24), Small + 26, f);
+        // "Continue from …" above the player lies on the blur too, not on sharp text.
+        if (_banner.IsVisible) tall += (Banner + 8) * Math.Clamp(_bannerIn.Value, 0, 1);
         _edge.Reach = Math.Max(0, final.Height - tall - Math.Min(player.Y, tabs.Y) + 24);
         _boxes = [(_edge, new Rect(0, final.Height - tall, final.Width, tall)), (_tabs, tabs), (_search, search), (_player, player), (_banner, BannerBox(player, tabs, left, width))];
         foreach (var (pane, box) in _boxes)
