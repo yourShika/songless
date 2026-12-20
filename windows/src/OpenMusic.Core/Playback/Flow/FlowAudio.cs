@@ -486,11 +486,18 @@ public sealed class FlowProcessor
     public static bool IsNeutral(FlowFX fx) =>
         fx.HighPass < 20 && (fx.LowPass < 20 || fx.LowPass > 19000) && !(fx.EchoSend > 0 || fx.EchoFeedback > 0.01f) && fx.Dry >= 0.999f;
 
+    // Filters and echo come in and go out over 15 ms (the filtered sound against the song as it is), and the echo's send
+    // and the dry part move over 8 ms: a filter switched on or off in one step clicks, even at 20 Hz.
+    private const double SwitchTime = 0.015, SlewTime = 0.008;
+    private float _on, _send, _dry = 1, _hpOn, _lpOn;
+    private bool _echoed;
+    private FlowFX _held = FlowFX.Neutral;
+
     /// <summary>Runs the effects on <paramref name="samples"/> in place. Returns false when it left them untouched.</summary>
     public bool Process(Span<float> samples, FlowFX fx)
     {
-        var echoOn = fx.EchoSend > 0 || fx.EchoFeedback > 0.01f;
-        if (IsNeutral(fx))
+        var neutral = IsNeutral(fx);
+        if (neutral && _on <= 0)
         {
             // Untouched; the filters' memory is cleared so the next sweep starts clean.
             if (_tunedHp != 0 || _tunedLp != 0)
@@ -499,45 +506,75 @@ public sealed class FlowProcessor
                 Array.Fill(_lp, Biquad.Identity);
                 (_tunedHp, _tunedLp) = (0, 0);
             }
+            if (_echoed)
+            {
+                foreach (var line in _delay) Array.Clear(line);
+                _echoed = false;
+            }
+            (_send, _dry, _hpOn, _lpOn) = (0, 1, 0, 0);
             return false;
         }
-        if (Math.Abs(fx.HighPass - _tunedHp) > 0.5f)
+        // Going out: the last settings ring on under the song until it is back as it is.
+        var shaping = neutral ? _held : fx;
+        if (!neutral) _held = fx;
+        // Each filter comes in and goes out by itself too (one may go on while the other is on already); going out at
+        // the corner it had.
+        bool hpTo = shaping.HighPass >= 20, lpTo = shaping.LowPass >= 20 && shaping.LowPass <= 19000;
+        if (hpTo && Math.Abs(shaping.HighPass - _tunedHp) > 0.5f)
         {
-            for (var i = 0; i < _hp.Length; i++) _hp[i].Retune(PassKind.HighPass, Math.Max(20, fx.HighPass), _rate);
-            _tunedHp = fx.HighPass;
+            for (var i = 0; i < _hp.Length; i++) _hp[i].Retune(PassKind.HighPass, shaping.HighPass, _rate);
+            _tunedHp = shaping.HighPass;
         }
-        if (Math.Abs(fx.LowPass - _tunedLp) > 0.5f)
+        if (lpTo && Math.Abs(shaping.LowPass - _tunedLp) > 0.5f)
         {
-            for (var i = 0; i < _lp.Length; i++) _lp[i].Retune(PassKind.LowPass, fx.LowPass > 0 ? fx.LowPass : 20000, _rate);
-            _tunedLp = fx.LowPass;
+            for (var i = 0; i < _lp.Length; i++) _lp[i].Retune(PassKind.LowPass, shaping.LowPass, _rate);
+            _tunedLp = shaping.LowPass;
         }
-        var useHP = fx.HighPass >= 20;
-        var useLP = fx.LowPass >= 20 && fx.LowPass <= 19000;
+        var useHP = hpTo || _hpOn > 0;
+        var useLP = lpTo || _lpOn > 0;
+        // Once on, the echo line is heard until the song is back as it is: what is in it rings out.
+        _echoed |= shaping.EchoSend > 0 || shaping.EchoFeedback > 0.01f || _send > 0;
+        var echoOn = _echoed;
         var lineLength = _delay[0].Length;
-        var delayFrames = Math.Max(1, Math.Min(lineLength - 1, (int)(fx.EchoDelay * _rate)));
-        float send = fx.EchoSend, feedback = Math.Min(0.85f, fx.EchoFeedback), dry = fx.Dry;
+        var delayFrames = Math.Max(1, Math.Min(lineLength - 1, (int)(shaping.EchoDelay * _rate)));
+        var feedback = Math.Min(0.85f, shaping.EchoFeedback);
+        float onTo = neutral ? 0 : 1, sendTo = neutral ? 0 : fx.EchoSend, dryTo = neutral ? 1 : fx.Dry;
+        float onStep = (float)(1 / (SwitchTime * _rate)), slew = (float)(1 / (SlewTime * _rate));
         var channels = _channels;
         var frames = samples.Length / channels;
         var w = _writeIndex;
         for (var f = 0; f < frames; f++)
         {
+            _on = Toward(_on, onTo, onStep);
+            _send = Toward(_send, sendTo, slew);
+            _dry = Toward(_dry, dryTo, slew);
+            _hpOn = Toward(_hpOn, hpTo ? 1 : 0, onStep);
+            _lpOn = Toward(_lpOn, lpTo ? 1 : 0, onStep);
             for (var c = 0; c < channels; c++)
             {
                 ref var sample = ref samples[f * channels + c];
                 double y = sample;
-                if (useHP) y = _hp[c * 2 + 1].Run(_hp[c * 2].Run(y));
-                if (useLP) y = _lp[c * 2 + 1].Run(_lp[c * 2].Run(y));
+                if (useHP)
+                {
+                    var hp = _hp[c * 2 + 1].Run(_hp[c * 2].Run(y));
+                    y = _hpOn >= 1 ? hp : y + (hp - y) * _hpOn;
+                }
+                if (useLP)
+                {
+                    var lp = _lp[c * 2 + 1].Run(_lp[c * 2].Run(y));
+                    y = _lpOn >= 1 ? lp : y + (lp - y) * _lpOn;
+                }
                 var wet = (float)y;
-                var output = wet * dry;
+                var output = wet * _dry;
                 if (echoOn)
                 {
                     var line = _delay[c];
                     var r = (w - delayFrames + lineLength) % lineLength;
                     var echo = line[r];
-                    line[w] = wet * send + echo * feedback;
+                    line[w] = wet * _send + echo * feedback;
                     output += echo;
                 }
-                sample = output;
+                sample = _on >= 1 ? output : output * _on + sample * (1 - _on);
             }
             w = (w + 1) % lineLength;
         }
@@ -547,8 +584,26 @@ public sealed class FlowProcessor
             _hp[i].Flush();
             _lp[i].Flush();
         }
+        // A filter gone out starts clean when it comes again.
+        if (!hpTo && _hpOn <= 0 && _tunedHp != 0)
+        {
+            for (var i = 0; i < _hp.Length; i++) _hp[i] = Biquad.Identity;
+            _tunedHp = 0;
+        }
+        if (!lpTo && _lpOn <= 0 && _tunedLp != 0)
+        {
+            for (var i = 0; i < _lp.Length; i++) _lp[i] = Biquad.Identity;
+            _tunedLp = 0;
+        }
         return true;
     }
+
+    /// <summary>Its filters or echo are still on, or going out: a neutral block still has to run through it.</summary>
+    public bool IsSwitching => _on > 0;
+
+    /// <summary>One sample's step from <paramref name="value"/> to <paramref name="target"/>.</summary>
+    private static float Toward(float value, float target, float step) =>
+        value < target ? Math.Min(target, value + step) : value > target ? Math.Max(target, value - step) : value;
 
     private float _gain = 1;
 
@@ -582,6 +637,7 @@ public sealed class FlowProcessor
     /// <summary>A seek: the filters' memory and the echo are forgotten.</summary>
     public void Reset()
     {
+        (_on, _send, _dry, _hpOn, _lpOn) = (0, 0, 1, 0, 0);
         for (var i = 0; i < _hp.Length; i++)
         {
             (_hp[i].Z1, _hp[i].Z2) = (0, 0);

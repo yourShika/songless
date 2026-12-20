@@ -136,7 +136,7 @@ public sealed class SongSound
         var vocals = SharedSound.ReduceVocals;
         var channels = Math.Max(1, _channels);
         var frames = input.Length / channels;
-        if (_eq is null || (mix is null && _gain == 1 && !_eq.WouldProcess(eq) && _vocals?.WouldProcess(vocals) != true))
+        if (_eq is null || (mix is null && _gain == 1 && _flow?.IsSwitching != true && !_eq.WouldProcess(eq) && _vocals?.WouldProcess(vocals) != true))
         {
             input.CopyTo(output);
             Volatile.Write(ref _position, _position + frames / (double)Math.Max(1, _rate));

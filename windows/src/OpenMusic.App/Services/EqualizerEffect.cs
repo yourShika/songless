@@ -302,7 +302,8 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         var meter = _meter;
         // Flow's effects while a transition asks for any (the processor also clears its filters once they're neutral).
         FlowFX? fx = control is { IsActive: true } ? control.Current : null;
-        if (fx is null && _flowBusy) fx = FlowFX.Neutral;
+        // Also while its filters are still going out (over 15 ms, longer than some blocks).
+        if (fx is null && (_flowBusy || _flow is { IsSwitching: true })) fx = FlowFX.Neutral;
         _flowBusy = control is { IsActive: true };
         // A transition mixes by the place in the song: this block is heard more than a second from now.
         var at = context.InputFrame.RelativeTime?.TotalSeconds;
