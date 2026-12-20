@@ -22,6 +22,8 @@ public sealed partial class QueueView : Panel
     private readonly ScrollViewer _scroll;
     private readonly Panel _toggles = new();
     private bool _before, _moving;
+    /// <summary>The row a finger drags now.</summary>
+    private QueueRow? _dragged;
     /// <summary>One list: the song the list was last scrolled to. Another song, or the queue opened again, scrolls to it;
     /// a queue that only changed (Autoplay added songs) stays where it was scrolled.</summary>
     private Guid? _placedFor;
@@ -45,7 +47,7 @@ public sealed partial class QueueView : Panel
         Children.Add(grid);
         AttachedToVisualTree += (_, _) => _placedFor = null;
         this.OnPlayer(Toggles, nameof(PlayerController.Shuffle), nameof(PlayerController.ShuffleMode), nameof(PlayerController.RepeatMode), nameof(PlayerController.Autoplay));
-        this.OnPlayer(() => { if (!_moving) Write(); }, nameof(PlayerController.Queue), nameof(PlayerController.CurrentIndex), nameof(PlayerController.Current), nameof(PlayerController.Autoplay));
+        this.OnPlayer(() => { if (!_moving) Write(); else _dragged?.Changed(); }, nameof(PlayerController.Queue), nameof(PlayerController.CurrentIndex), nameof(PlayerController.Current), nameof(PlayerController.Autoplay));
     }
 
     private void Toggles()
@@ -190,16 +192,22 @@ public sealed partial class QueueView : Panel
     {
         private readonly QueueView _queue;
         private readonly QueueEntry _entry;
-        private readonly int _at, _count;
+        private readonly int _at;
         private readonly Motion _side, _lift;
         private readonly Control _row;
         private readonly Border _bin;
         private bool _down, _swiping, _dragging;
         private Point _start;
+        /// <summary>How far the list scrolled under the finger while dragging, and how fast it scrolls at an edge.</summary>
+        private double _scrolled, _pace, _finger;
+        private DateTime? _edgeSince;
+        private DateTime _ticked;
+        private double _owed;
+        private bool _framing;
 
         public QueueRow(QueueView queue, QueueEntry entry, int at, int count)
         {
-            (_queue, _entry, _at, _count) = (queue, entry, at, count);
+            (_queue, _entry, _at) = (queue, entry, at);
             ClipToBounds = false;
             var handle = new Border { Width = 44, Background = Brushes.Transparent, Child = Ui.Icon("line.3.horizontal", 20, Look.White(0.4)).Center() };
             _bin = new Border { Background = Look.Solid(Color.Parse("#FF453A")), Child = Ui.Icon("trash", 22, Brushes.White).At(HorizontalAlignment.Right).Pad(0, 0, 28, 0), Opacity = 0 };
@@ -228,8 +236,28 @@ public sealed partial class QueueView : Panel
             AddHandler(PointerReleasedEvent, (_, _) => Let(), RoutingStrategies.Tunnel, handledEventsToo: true);
             PointerCaptureLost += (_, _) => Let();
 
-            handle.PointerPressed += (_, e) => { _dragging = _queue._moving = true; _start = e.GetPosition(_queue); ZIndex = 5; (Parent as Control)?.SetValue(ZIndexProperty, 5); Haptics.Impact(); e.Pointer.Capture(handle); e.Handled = true; _row.Opacity = 0.9; };
-            handle.PointerMoved += (_, e) => { if (_dragging) _lift.Set(e.GetPosition(_queue).Y - _start.Y); };
+            handle.PointerPressed += (_, e) =>
+            {
+                _dragging = _queue._moving = true;
+                _queue._dragged = this;
+                (_start, _scrolled) = (e.GetPosition(_queue), 0);
+                ZIndex = 5;
+                (Parent as Control)?.SetValue(ZIndexProperty, 5);
+                if (Parent is Lazy list) list.Holding = _at;
+                Haptics.Impact();
+                // The list must not take a finger on the handle for a scroll (as in Edit Playlist, DragList).
+                e.PreventGestureRecognition();
+                e.Pointer.Capture(handle);
+                e.Handled = true;
+                _row.Opacity = 0.9;
+            };
+            handle.PointerMoved += (_, e) =>
+            {
+                if (!_dragging) return;
+                _finger = e.GetPosition(_queue).Y;
+                _lift.Set(_finger - _start.Y + _scrolled);
+                Edge(e.GetPosition(_queue._scroll).Y);
+            };
             handle.PointerReleased += (_, _) => Drop();
             handle.PointerCaptureLost += (_, _) => Drop();
         }
@@ -243,16 +271,73 @@ public sealed partial class QueueView : Panel
             else _side.Spring(0, 0.3, 0.9);
         }
 
+        /// <summary>Held at the top or the bottom of the list, it scrolls on, and the song with it: hardly at first, faster
+        /// the longer and the deeper, as Android's own lists do it (ItemTouchHelper: up to full speed in two seconds), so a
+        /// finger only passing by moves nothing.</summary>
+        private void Edge(double y)
+        {
+            var room = _queue._scroll.Bounds.Height;
+            var zone = Math.Min(48, room * 0.15);
+            var depth = y < zone ? y - zone : y > room - zone ? y - room + zone : 0;
+            _pace = Math.Clamp(depth / zone, -1.3, 1.3) * 700;
+            if (_pace == 0) { _edgeSince = null; return; }
+            if (_edgeSince is not null) return;
+            (_edgeSince, _ticked, _owed) = (DateTime.UtcNow, DateTime.UtcNow, 0);
+            if (_framing) return;
+            _framing = true;
+            TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Frame);
+        }
+
+        /// <summary>One frame of scrolling at the edge, while the finger stays there.</summary>
+        private void Frame(TimeSpan _)
+        {
+            if (!_dragging || _edgeSince is not { } since || TopLevel.GetTopLevel(this) is not { } top) { _framing = false; return; }
+            var now = DateTime.UtcNow;
+            var held = (now - since).TotalSeconds;
+            var dt = Math.Min(0.1, (now - _ticked).TotalSeconds);
+            _ticked = now;
+            _owed += _pace * dt * Math.Pow(Math.Min(1, held / 2), 5);
+            if (Math.Abs(_owed) >= 1)
+            {
+                var scroll = _queue._scroll;
+                var before = scroll.Offset.Y;
+                scroll.Offset = new Vector(0, Math.Clamp(before + Math.Truncate(_owed), 0, Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height)));
+                _owed -= Math.Truncate(_owed);
+                if (scroll.Offset.Y != before)
+                {
+                    _scrolled += scroll.Offset.Y - before;
+                    _lift.Set(_finger - _start.Y + _scrolled);
+                }
+            }
+            top.RequestAnimationFrame(Frame);
+            // Asks for the next frame also when nothing moved yet.
+            InvalidateVisual();
+        }
+
+        /// <summary>The queue changed under the finger (another song began): the edge waits anew.</summary>
+        public void Changed()
+        {
+            if (_edgeSince is not null) _edgeSince = DateTime.UtcNow;
+        }
+
         private void Drop()
         {
             if (!_dragging) return;
             _dragging = _queue._moving = false;
+            _queue._dragged = null;
+            _edgeSince = null;
+            if (Parent is Lazy list) list.Holding = -1;
             ZIndex = 0;
             _row.Opacity = 1;
-            var to = Math.Clamp(_at + (int)Math.Round(_lift.Value / RowHeight), 0, _count - 1);
+            var by = (int)Math.Round(_lift.Value / RowHeight);
             _lift.Set(0);
+            // The song by its place now: another may have started meanwhile, and the queue moved up by one.
+            var next = _queue._player.UpNext;
+            var at = -1;
+            for (var i = 0; i < next.Count; i++) if (next[i].Uid == _entry.Uid) { at = i; break; }
+            var to = Math.Clamp(at + by, 0, next.Count - 1);
             // A move names the place before which the song goes, as SwiftUI's lists do.
-            if (to != _at) _queue._player.MoveUpNext([_at], to > _at ? to + 1 : to);
+            if (at >= 0 && to != at) _queue._player.MoveUpNext([at], to > at ? to + 1 : to);
             _queue.Write();
         }
     }
