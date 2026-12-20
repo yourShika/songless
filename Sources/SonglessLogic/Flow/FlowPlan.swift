@@ -172,6 +172,9 @@ public struct FlowPlan: Sendable, Equatable {
     public var recipe: FlowRecipe?
     /// Beats before `outStart` on which A's filter already begins (`before`).
     public var leadBeats = 0
+    /// How far the filters close, 1 all the way: Automatic closes them less where a song would lose too much of its
+    /// sound (`TransitionMix.layers`).
+    public var depth = 1.0
 
     public var length: TimeInterval { outEnd - outStart }
     /// When A begins to change (its time): the filter's start, else `outStart`.
@@ -204,7 +207,7 @@ public struct FlowPlan: Sendable, Equatable {
     /// already.
     public func before(_ t: TimeInterval) -> FlowFX {
         guard leadBeats > 0, t < 0, t > -Double(leadBeats) * beat else { return .neutral }
-        var a = mix.layers(beatsIn: t / max(0.01, beat), of: Double(max(1, beats)), beat: beat, lead: Double(leadBeats)).fx.a
+        var a = mix.layers(beatsIn: t / max(0.01, beat), of: Double(max(1, beats)), beat: beat, lead: Double(leadBeats), depth: depth).fx.a
         a.gain = 1
         return a
     }
@@ -238,7 +241,7 @@ public struct FlowPlan: Sendable, Equatable {
     public func layers(at t: TimeInterval) -> FlowLayers {
         let n = Double(max(1, beats))
         let sp = max(0, min(n, t / max(0.01, beat)))  // beats into the transition
-        return mix.layers(beatsIn: sp, of: n, beat: beat, lead: Double(leadBeats))
+        return mix.layers(beatsIn: sp, of: n, beat: beat, lead: Double(leadBeats), depth: depth)
     }
 }
 
@@ -358,7 +361,7 @@ public enum FlowPlanner {
         // Moved in the editor: as far as the song (and what was measured of it) allows.
         let last = gridA.beat(atOrBefore: aEnd - 0.05)
         let start = choice.outShift == 0 ? c.start : max(0, min(last - max(c.beats, 1), c.start + choice.outShift))
-        let inStart = gridB.map { $0.time(ofBeat: max(0, c.entryB + choice.inShift)) } ?? b.lead + Double(choice.inShift) * gridA.period
+        let inStart = gridB.map { $0.time(ofBeat: max(0, c.entryB + choice.inShift)) } ?? (c.entryAt ?? b.lead) + Double(choice.inShift) * gridA.period
         let outStart = gridA.time(ofBeat: start)
         let outEnd = c.beats == 0 ? outStart + 0.03 : gridA.time(ofBeat: start + c.beats)
         let mix = c.recipe.mix
@@ -366,6 +369,7 @@ public enum FlowPlanner {
                             rate: c.recipe.isMatched ? rate ?? 1 : 1, beat: gridA.period, beats: max(1, c.beats), mix: effects ? mix : mix.volumeOnly)
         plan.recipe = c.recipe
         plan.leadBeats = effects ? c.lead : 0
+        plan.depth = effects ? c.depth : 1
         return plan
     }
 

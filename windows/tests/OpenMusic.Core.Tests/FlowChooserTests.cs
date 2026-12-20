@@ -119,6 +119,35 @@ public class FlowChooserTests
     }
 
     [Fact]
+    public void AQuietStartIsHeardWithoutASureBeatToo()
+    {
+        // BUG-01: B's beat isn't sure, its first 32 beats are quiet. Its loudness was taken for full then: a hard way in
+        // went into the quiet start, a hole of 15 dB and more. Now it comes in where it gets going, or under a longer mix.
+        var intro = Song(124, 0.1, Quiet(32), Full(60)) with { Confidence = 0.1 };
+        var plan = Auto(Ending(Song(122, 120, Full(120))), Starting(intro));
+        Assert.True(plan.Recipe is not (FlowRecipe.Lift or FlowRecipe.Dive or FlowRecipe.Trail or FlowRecipe.Cut) || plan.InStart >= intro.TimeOfBeat(28),
+            $"{plan.Recipe} in at {plan.InStart:F1} s");
+        // Without any beat in it at all, as before: from its start.
+        Assert.Equal(0.1, Auto(Ending(Song(122, 120, Full(120))), new FlowInfo { Lead = 0.1, Length = 200 }).InStart, 3);
+    }
+
+    [Fact]
+    public void AFilterClosesLessWhereTheSongWouldBeGone()
+    {
+        // Depth: how far the filters close. All the way: the corner of the sweep as before.
+        var lift = new FlowPlan(TransitionStyle.Filter, 100, 102, 0, 1, 0.5, 4, FlowRecipe.Lift.Mix()) { Recipe = FlowRecipe.Lift, LeadBeats = 8 };
+        var half = lift with { Depth = 0.45 };
+        Assert.Equal(1800, lift.Fx(1.99).A.HighPass, 60f);
+        Assert.True(half.Fx(1.99).A.HighPass < 200, $"{half.Fx(1.99).A.HighPass}");
+        // Without a step where the next song comes in, at any depth.
+        Assert.Equal(half.Before(-0.001).HighPass, half.Fx(0).A.HighPass, 1f);
+        // What passes it: the bass is gone through a high-pass at 1.8 kHz, the top stays.
+        Assert.True(FlowChooser.Pass(lift.Fx(1.99).A, 0) < 0.001);
+        Assert.True(FlowChooser.Pass(lift.Fx(1.99).A, 2) > 0.6);
+        Assert.Equal(1, FlowChooser.Pass(FlowFX.Neutral, 1));
+    }
+
+    [Fact]
     public void DifferentPairsGoDifferentWays()
     {
         var recipes = new Dictionary<FlowRecipe, int>();
@@ -208,10 +237,19 @@ public class FlowChooserTests
         var cases = new JsonArray();
         var seen = new Dictionary<string, int>();
         var i = 0;
-        foreach (var (a, b) in Pairs(900))
+        foreach (var (pa, pb) in Pairs(900))
         {
+            var (a, b) = (pa, pb);
             i++;
             var choice = i % 9 == 0 ? new TransitionChoice { Beats = 8 } : i % 11 == 0 ? new TransitionChoice { OutShift = -4, InShift = 4 } : new TransitionChoice();
+            // Some with B's beat unsure (its loudness counts all the same), and some with the other end of each song
+            // measured too (what is loud in a song is measured over both).
+            if (i % 7 == 3) b = b with { Intro = b.Intro! with { Confidence = 0.12 } };
+            if (i % 5 == 1)
+            {
+                a = a with { Intro = Song(a.Tail!.Bpm, 0.2, Quiet(16), Full(64)) };
+                b = b with { Tail = Song(b.Intro!.Bpm, 150, Full(48), (16, 0.6, 0.5, 0.2)) };
+            }
             var c = new JsonObject
             {
                 ["a"] = JsonSerializer.SerializeToNode(a, FlowJsonContext.Default.FlowInfo), ["b"] = JsonSerializer.SerializeToNode(i % 37 == 0 ? FlowPlanner.Unmeasured : b, FlowJsonContext.Default.FlowInfo),

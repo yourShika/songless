@@ -83,7 +83,17 @@ enum FlowChooser {
         /// Beat of B it comes in on (0 without a beat in B).
         var entryB: Int
         var points: Int
+        /// How far its filters close (`FlowPlan.depth`).
+        var depth = 1.0
+        /// Where in B it comes in (s), when that isn't its start and B has no beat to count by.
+        var entryAt: TimeInterval?
     }
+
+    /// How far the filters of a way may close: all the way, or less where the song would lose too much.
+    private static let depths = [1, 0.7, 0.45]
+
+    /// Ways whose filters take something away from this song before or while the next one comes.
+    private static func filters(_ recipe: FlowRecipe) -> Bool { recipe == .wash || recipe == .lift || recipe == .dive || recipe == .sink }
 
     private static let ways: [(recipe: FlowRecipe, lengths: [Int])] = [
         (.blend, [16, 32]), (.drop, [8, 16, 32]), (.quick, [4, 8]), (.handover, [16, 32]), (.wash, [8, 16]), (.lift, [4]), (.dive, [4]), (.trail, [4]),
@@ -103,9 +113,13 @@ enum FlowChooser {
     static func choose(a: FlowInfo, b: FlowInfo, gridA: BeatGrid, gridB: BeatGrid?, aEnd: TimeInterval, rate: Double?, beatsOfB: Double, beats: Int,
                        effects: Bool, earliest: Int?) -> Choice? {
         let last = gridA.beat(atOrBefore: aEnd - 0.05)
-        let firstB = gridB.map { $0.barStart(atOrAfter: max(0, $0.beat(atOrAfter: b.lead - 0.02))) } ?? 0
-        let songA = Side(gridA, sung: a.sung)
-        let songB = gridB.map { Side($0, sung: b.sung) }
+        // B's start as measured, also where its beat isn't sure: how loud it comes in counts all the same (its beats are then
+        // only a measure of time).
+        let heardB = gridB ?? b.intro.flatMap { $0.energy.count >= 8 ? $0 : nil }
+        let firstB = gridB.map { $0.barStart(atOrAfter: max(0, $0.beat(atOrAfter: b.lead - 0.02))) }
+            ?? heardB.map { max(0, $0.beat(atOrAfter: b.lead - 0.02)) } ?? 0
+        let songA = Side(gridA, sung: a.sung, other: a.intro)
+        let songB = heardB.map { Side($0, sung: b.sung, other: b.tail) }
         let drop = gridB.flatMap { FlowPlanner.dropStart($0, from: firstB) }
         // Where B gets going after a quiet start nobody sings in: it may come in there.
         let wake = songB?.wake(firstB)
@@ -114,11 +128,14 @@ enum FlowChooser {
         let turn = Self.turn(gridA, gridB, aEnd: aEnd)
         let bent = rate.map { Int((abs($0 - 1) * 1000).rounded()) } ?? 0
 
-        func points(_ recipe: FlowRecipe, _ start: Int, _ n: Int, _ entry: Int, _ gains: [(a: Double, b: Double)]) -> Int {
+        var mixed = [Double](repeating: 0, count: (16 + 1 + 32 + 8) * steps)
+        var shapes: [ShapeKey: Shape] = [:]
+
+        func points(_ recipe: FlowRecipe, _ start: Int, _ n: Int, _ entry: Int, _ shape: Shape) -> (points: Int, hole: Int) {
             let end = start + n
             let matched = recipe.isMatched
             // B's beat while A is at beat i of the transition (side by side when they aren't matched).
-            let step: Double = matched ? beatsOfB : gridB.map { gridA.period / $0.period } ?? 1
+            let step: Double = matched ? beatsOfB : heardB.map { gridA.period / $0.period } ?? 1
             func inB(_ i: Int) -> Int { entry + Int(Double(i) * step) }
             var points = 0
 
@@ -188,20 +205,11 @@ enum FlowChooser {
             if !matched { points -= min(10, drums) }
             points -= min(6, voices / 2)
 
-            // The loudness from two bars before to two bars after, against what both songs usually have: no hole.
-            var lowest = 100.0, power = 0.0
-            var around = [Double](repeating: 0, count: n + 16)
-            for i in -8..<(n + 8) {
-                let gain: (a: Double, b: Double) = i < 0 ? (1, 0) : i < n ? gains[i] : (0, 1)
-                let la = Double(min(100, songA.at(start + i))) * gain.a
-                let heard = i < 0 ? 0 : songB.map { min(100, $0.at(inB(i))) } ?? 100
-                let lb = Double(heard) * gain.b
-                around[i + 8] = la * la + lb * lb
-                power += around[i + 8]
-                if i >= -4 { power -= around[i + 4] }
-                if i >= -5 { lowest = min(lowest, (max(0, power) / 4).squareRoot()) }
-            }
-            points -= max(0, 65 - Int(lowest)) / 6
+            // The loudness, as the two would sound together through their filters, against how loud A is before it begins:
+            // no hole (one song gone, or filtered away, before the other is there).
+            Self.mix(shape, start: start, songA, songB, inB, into: &mixed)
+            let hole = Self.hole(mixed, shape, songA, start: start, period: gridA.period)
+            points -= hole
 
             // Seconds: long ones tire, hurried ones stumble.
             let seconds = Double(n) * gridA.period
@@ -219,7 +227,7 @@ enum FlowChooser {
             // Its quiet start skipped.
             if recipe != .drop { points -= (entry - firstB + 8) / 16 }
 
-            return points * 2 + ((turn >> (recipe.index * 2)) & 3)
+            return (points * 2 + ((turn >> (recipe.index * 2)) & 3), hole)
         }
 
         var best: Choice?
@@ -240,19 +248,26 @@ enum FlowChooser {
                 }
                 let before = recipe == .drop ? (drop ?? 0) - Int(Double(n) * beatsOfB) : firstB
                 if before < firstB { continue }
-                let gains = Self.gains(recipe, n)
                 var entries = [before]
                 if recipe != .drop, let wake { entries.append(wake) }
-                for entry in entries {
-                    let latest = gridA.barStart(atOrBefore: last - max(n, 1))
-                    for bar in 0...earlierBars {
-                        let start = latest - bar * 4
-                        if start - lead < 4 { break }
-                        if let earliest, start - lead < earliest { break }
-                        let points = points(recipe, start, n, entry, gains)
-                        // The later one when two are as good: more of the song.
-                        if best.map({ points > $0.points }) ?? true {
-                            best = Choice(recipe: recipe, start: start, beats: n, lead: lead, entryB: entry, points: points)
+                for depth in effects && Self.filters(recipe) ? Self.depths : [1.0] {
+                    let key = ShapeKey(recipe: recipe, n: n, lead: lead, depth: depth)
+                    let shape = shapes[key] ?? Shape(recipe, n: n, lead: lead, depth: depth, effects: effects)
+                    shapes[key] = shape
+                    for entry in entries {
+                        let latest = gridA.barStart(atOrBefore: last - max(n, 1))
+                        for bar in 0...earlierBars {
+                            let start = latest - bar * 4
+                            if start - lead < 4 { break }
+                            if let earliest, start - lead < earliest { break }
+                            let weighed = points(recipe, start, n, entry, shape)
+                            // A filter closed all the way sounds as it is meant; less only where that loses too much.
+                            let points = weighed.points + (depth == 1 ? 1 : 0)
+                            // The later one when two are as good: more of the song.
+                            if best.map({ points > $0.points }) ?? true {
+                                best = Choice(recipe: recipe, start: start, beats: n, lead: lead, entryB: entry, points: points, depth: depth,
+                                              entryAt: gridB == nil && entry > firstB ? heardB?.time(ofBeat: entry) : nil)
+                            }
                         }
                     }
                 }
@@ -261,13 +276,130 @@ enum FlowChooser {
         return best
     }
 
-    /// How loud both songs are on each beat of it.
-    private static func gains(_ recipe: FlowRecipe, _ n: Int) -> [(a: Double, b: Double)] {
-        let mix = recipe.mix
-        return (0..<n).map { i in
-            let layers = mix.layers(beatsIn: Double(i) + 0.5, of: Double(n), beat: 0.5)
-            return (Double(layers.volumeA), Double(layers.volumeB))
+    // MARK: Listening ahead: how the two would sound together
+
+    /// Steps per beat the sound of a transition is followed by.
+    private static let steps = 2
+
+    /// How much the ear makes of the power of bass, middle and top: fitted to how loud (K weighted, as loudness is
+    /// measured) real songs are through Flow's filters.
+    fileprivate static let ear = [0.55, 1, 3.1]
+
+    private struct ShapeKey: Hashable {
+        var recipe: FlowRecipe, n: Int, lead: Int, depth: Double
+    }
+
+    /// What a way does to the two songs, step by step from `from` beats before it begins to some beats after it: their
+    /// volumes, how much of their bass, middle and top passes their filters, and A's echo.
+    private struct Shape {
+        var from = 0, count = 0
+        var gainA: [Float] = [], gainB: [Float] = [], dryA: [Float] = [], sendA: [Float] = [], feedbackA: [Float] = [], delayA: [Float] = []
+        /// Per step three values: bass, middle, top.
+        var passA: [Float] = [], passB: [Float] = []
+
+        init(_ recipe: FlowRecipe, n: Int, lead: Int, depth: Double, effects: Bool) {
+            let mix = effects ? recipe.mix : recipe.mix.volumeOnly
+            from = lead + 1
+            count = (from + max(n, 0) + 8) * FlowChooser.steps
+            gainA = [Float](repeating: 0, count: count)
+            gainB = gainA; dryA = gainA; sendA = gainA; feedbackA = gainA; delayA = gainA
+            passA = [Float](repeating: 0, count: count * 3)
+            passB = passA
+            for k in 0..<count {
+                let sp = (Double(k) + 0.5) / Double(FlowChooser.steps) - Double(from)
+                var a = FlowFX.neutral, b = FlowFX.neutral
+                if sp < 0 {
+                    if lead > 0, sp > -Double(lead) {
+                        a = mix.layers(beatsIn: sp, of: Double(max(1, n)), beat: 0.5, lead: Double(lead), depth: depth).fx.a
+                        a.gain = 1
+                    }
+                    b.gain = 0
+                } else if sp < Double(n), recipe != .cut {
+                    (a, b) = mix.layers(beatsIn: sp, of: Double(n), beat: 0.5, lead: Double(lead), depth: depth).fx
+                } else {
+                    a.gain = 0
+                }
+                gainA[k] = a.gain; gainB[k] = b.gain; dryA[k] = a.dry
+                sendA[k] = a.echoSend; feedbackA[k] = min(0.85, a.echoFeedback); delayA[k] = a.echoDelay / 0.5
+                for band in 0..<3 {
+                    passA[k * 3 + band] = Float(FlowChooser.pass(a, band))
+                    passB[k * 3 + band] = Float(FlowChooser.pass(b, band))
+                }
+            }
         }
+    }
+
+    /// How much of a band's power (bass to 150 Hz, middle to 2 kHz, top) passes a song's filters (two stages each, as the
+    /// tap runs them).
+    static func pass(_ fx: FlowFX, _ band: Int) -> Double {
+        let (low, high): (Double, Double) = band == 0 ? (40, 150) : band == 1 ? (150, 2000) : (2000, 12000)
+        let hp = fx.highPass >= 20, lp = fx.lowPass >= 20 && fx.lowPass <= 19000
+        if !hp, !lp { return 1 }
+        var sum = 0.0
+        let points = 6
+        for i in 0..<points {
+            let f = low * pow(high / low, (Double(i) + 0.5) / Double(points))
+            var t = 1.0
+            if hp { let x = 1 + pow(Double(fx.highPass) / f, 4); t /= x * x }
+            if lp { let x = 1 + pow(f / Double(fx.lowPass), 4); t /= x * x }
+            sum += t
+        }
+        return sum / Double(points)
+    }
+
+    /// How loud the two are together at each step of `shape` (power, 1 = the loud part of a song), beginning on A's beat
+    /// `start`; B's beat at A's beat i of it is `inB(i)`.
+    private static func mix(_ shape: Shape, start: Int, _ a: Side, _ b: Side?, _ inB: (Int) -> Int, into: inout [Double]) {
+        var echo = 0.0
+        for k in 0..<shape.count {
+            let beat = Double(k) / Double(steps) - Double(shape.from)
+            let i = Int(beat.rounded(.down))
+            var wetA = 0.0, heardB = 0.0
+            for band in 0..<3 {
+                wetA += a.tone(start + i, band) * Double(shape.passA[k * 3 + band])
+                heardB += (b.map { $0.tone(i < 0 ? -1 : inB(i), band, hold: true) } ?? Side.typical(band)) * Double(shape.passB[k * 3 + band])
+            }
+            // The echo: what goes in, and what of it comes back each repeat (a step against the repeat time).
+            if shape.sendA[k] > 0 || echo > 1e-6 {
+                let f = shape.feedbackA[k]
+                let keep = shape.delayA[k] > 0 ? pow(Double(f * f), 1.0 / Double(steps) / Double(shape.delayA[k])) : 0
+                echo = echo * keep + Double(shape.sendA[k] * shape.sendA[k]) * wetA * (1 - keep) / max(0.05, Double(1 - f * f))
+            }
+            let ga = Double(shape.gainA[k]), gb = Double(shape.gainB[k]), dry = Double(shape.dryA[k])
+            into[k] = ga * ga * (dry * dry * wetA + echo) + gb * gb * heardB
+        }
+    }
+
+    /// Points off for a hole: how far the two together fall below how loud A was before it began (dB, as heard over a
+    /// second). Up to 3 dB is the music; from 10 on it is a hole.
+    private static func hole(_ mixed: [Double], _ shape: Shape, _ a: Side, start: Int, period: Double) -> Int {
+        // A as it was: the loudness of its beats over the 12 s before (the louder of each two thirds).
+        let span = Int((12 / period).rounded(.up))
+        var levels: [Double] = []
+        let most = min(span + 1, 96)
+        var i = start - shape.from - span
+        while i <= start - shape.from, levels.count < most {
+            if i >= 0 { levels.append(a.tone(i, 0) + a.tone(i, 1) + a.tone(i, 2)) }
+            i += 1
+        }
+        guard levels.count >= 4 else { return 0 }
+        levels.sort()
+        let was = levels[levels.count * 6 / 10]
+        guard was > 1e-6 else { return 0 }
+        // The quietest second from just before A's filter begins to two seconds after it is over.
+        let window = max(1, Int((Double(steps) / period).rounded()))
+        var sum = 0.0, lowest = Double.greatestFiniteMagnitude
+        let last = min(shape.count, shape.count - (8 - Int((2 / period).rounded(.up))) * steps)
+        var k = 0
+        while k < last {
+            sum += mixed[k]
+            if k >= window { sum -= mixed[k - window] }
+            if k >= window - 1 { lowest = min(lowest, sum / Double(window)) }
+            k += 1
+        }
+        let dip = -10 * log10(max(1e-6, lowest) / was)
+        if dip <= 3 { return 0 }
+        return Int((dip - 3) * 1.2) + (dip > 10 ? 8 : 0) + (dip > 16 ? 12 : 0)
     }
 
     /// How well the notes of two songs go together: 1 well, -1 not, 0 in between or not known.
@@ -309,8 +441,13 @@ enum FlowChooser {
         private var firstSung = Int.max
         private var phrase: Int?
 
-        init(_ grid: BeatGrid, sung lines: [SungLine]?) {
+        /// Per beat the power of its bass, middle and top as the ear weighs them, against the loud part of the song (where
+        /// both of its measured pieces count: a quiet start is quiet, not the measure).
+        private let tones: [Float]
+
+        init(_ grid: BeatGrid, sung lines: [SungLine]?, other: BeatGrid?) {
             let count = grid.energy.count
+            tones = Self.measure(grid, other)
             levels = Self.percent(grid.energy)
             // Without bands (an older measurement) the loudness has to do.
             if let bands = grid.bands.map({ [UInt8]($0) }), bands.count >= count * 3 {
@@ -331,6 +468,57 @@ enum FlowChooser {
             for i in 1..<4 where sums[i] > sums[best] { best = i }
             let all = sums.reduce(0, +)
             phrase = sums[best] * 10 >= all * 4 && all > 0 ? grid.barPhase + best * 4 : nil
+        }
+
+        /// Bass, middle and top of a song nothing is known of (power, weighed by the ear).
+        static func typical(_ band: Int) -> Double {
+            (band == 0 ? 0.75 * FlowChooser.ear[0] : band == 1 ? 0.2 * FlowChooser.ear[1] : 0.05 * FlowChooser.ear[2]) / 0.7675
+        }
+
+        private static func measure(_ grid: BeatGrid, _ other: BeatGrid?) -> [Float] {
+            func banded(_ g: BeatGrid) -> Bool { (g.bands?.count ?? 0) >= g.energy.count * 3 }
+            func fill(_ g: BeatGrid, _ banded: Bool) -> [Float] {
+                var into = [Float](repeating: 0, count: g.energy.count * 3)
+                let bands = g.bands.map { [UInt8]($0) } ?? []
+                for i in 0..<g.energy.count {
+                    if banded {
+                        for band in 0..<3 {
+                            let rms = Double(bands[i * 3 + band]) / 255 * (Double(bands[i * 3 + band]) / 255)
+                            into[i * 3 + band] = Float(rms * rms * FlowChooser.ear[band])
+                        }
+                    } else {
+                        let power = Double(g.energy[i]) * Double(g.energy[i])
+                        for band in 0..<3 { into[i * 3 + band] = Float(power * typical(band)) }
+                    }
+                }
+                return into
+            }
+            let isBanded = banded(grid)
+            var tone = fill(grid, isBanded)
+            var all: [Float] = []
+            all.reserveCapacity(grid.energy.count * 2)
+            for i in 0..<grid.energy.count { all.append(tone[i * 3] + tone[i * 3 + 1] + tone[i * 3 + 2]) }
+            if let other, banded(other) == isBanded, !other.energy.isEmpty {
+                let more = fill(other, isBanded)
+                for i in 0..<other.energy.count { all.append(more[i * 3] + more[i * 3 + 1] + more[i * 3 + 2]) }
+            }
+            all.sort()
+            let loud = all.isEmpty ? 0 : all[all.count * 3 / 4]
+            for i in 0..<tone.count { tone[i] = loud > 0 ? min(4, tone[i] / loud) : 0 }
+            return tone
+        }
+
+        /// One band of a beat (power against the loud part of the song): 0 outside what was measured, or with `hold` after
+        /// it, as the last bars were.
+        func tone(_ beat: Int, _ band: Int, hold: Bool = false) -> Double {
+            let count = tones.count / 3
+            if beat < 0 || count == 0 { return 0 }
+            if beat < count { return Double(tones[beat * 3 + band]) }
+            if !hold { return 0 }
+            var sum = 0.0
+            let from = max(0, count - 8)
+            for i in from..<count { sum += Double(tones[i * 3 + band]) }
+            return sum / Double(count - from)
         }
 
         /// Each beat against the loud part of the song (the beat louder than three quarters of them).

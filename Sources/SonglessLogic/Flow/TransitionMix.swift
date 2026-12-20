@@ -212,10 +212,11 @@ public struct FlowLayers: Sendable {
 
 extension TransitionMix {
     /// The parts `early` beats into a transition of `n` beats of `beat` seconds. `lead`: this song's filter began so many
-    /// beats before (`early` may be negative then).
-    func layers(beatsIn early: Double, of n: Double, beat: TimeInterval, lead: Double = 0) -> FlowLayers {
+    /// beats before (`early` may be negative then). `depth`: how far the filters close, 1 all the way (Automatic closes
+    /// them less where a song would lose too much of its sound).
+    func layers(beatsIn early: Double, of n: Double, beat: TimeInterval, lead: Double = 0, depth: Double = 1) -> FlowLayers {
         var l = FlowLayers()
-        let swept = max(0, (early + lead) / (n + lead))  // how far this song's filter is
+        let swept = max(0, (early + lead) / (n + lead)) * depth  // how far this song's filter is
         let sp = max(0, early)
         let p = sp / n
         func ease(_ x: Double) -> Float { Float(x * x * (3 - 2 * x)) }
@@ -269,9 +270,10 @@ extension TransitionMix {
         }
 
         let lowOut = Float(18000 * pow(250 / 18000, swept))
-        let lowIn = p < 1 ? Float(250 * pow(18000 / 250, p)) : 0
+        // A filter that opens starts as far closed as the depth says.
+        let lowIn = p < 1 ? Float(18000 * pow(250 / 18000, (1 - p) * depth)) : 0
         let highOut = swept > 0 ? Float(20 * pow(1800 / 20, swept)) : 0
-        let highIn = p < 1 ? Float(1800 * pow(20 / 1800, p)) : 0
+        let highIn = p < 1 ? Float(20 * pow(1800 / 20, (1 - p) * depth)) : 0
         switch filter {
         case .none: break
         case .lowPassOut: l.filterA.lowPass = lowOut
