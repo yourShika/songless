@@ -158,7 +158,7 @@ public sealed partial class NowPlayingView : UserControl
 
     /// <summary>In a small window the title needs the width more than the menu, which a right click opens there too.</summary>
     private void ShowMore() =>
-        MoreButton.Visibility = Player.HasTrack && (_canvasLayout ? ArtPanel.Width : _side) >= 260 ? Visibility.Visible : Visibility.Collapsed;
+        MoreButton.Visibility = Player.HasTrack && (_canvasLayout ? ArtPanel.Width : _sideBySide ? SongPanel.Width : _side) >= 260 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Where the song plays from, in full: the line itself may be cut off.</summary>
     private void ShowSourceTip() => ToolTipService.SetToolTip(SourceText, Player.SourceLabel.Length > 0 ? Player.SourceLabel : null);
@@ -292,7 +292,6 @@ public sealed partial class NowPlayingView : UserControl
         _songMove = null;
         _canvasLayout = canvas;
         CoverHost.Visibility = canvas ? Visibility.Collapsed : Visibility.Visible;
-        SongPanel.Margin = new Thickness(0, canvas ? 0 : 26, 0, 0);
         ArtPanel.VerticalAlignment = canvas ? VerticalAlignment.Bottom : VerticalAlignment.Center;
         LayoutFor(Size);
         if (!animate) return;
@@ -420,6 +419,12 @@ public sealed partial class NowPlayingView : UserControl
         var room = size.Width - margin * 2;
         var lyrics = LyricsInMiddle;
         var beside = lyrics && Beside(size);
+        // Measured for the cover over the song first (below: maybe beside it).
+        ArtPanel.Orientation = Orientation.Vertical;
+        ArtPanel.Spacing = 6;
+        SongPanel.Width = double.NaN;
+        SongPanel.VerticalAlignment = VerticalAlignment.Stretch;
+        SongPanel.Margin = new Thickness(0, _canvasLayout ? 0 : 26, 0, 0);
         _side = Math.Max(160, Math.Min(Math.Min(beside ? room * 0.34 : room, 580), size.Height - 260 - (_set.IsShown ? 66 : 0)));
         // A title over two lines and the note about the lyrics need more than that: what they really take (a smaller
         // cover makes them narrower, so once more).
@@ -427,6 +432,19 @@ public sealed partial class NowPlayingView : UserControl
         {
             SongPanel.Measure(new Windows.Foundation.Size(_side, double.PositiveInfinity));
             _side = Math.Max(160, Math.Min(_side, size.Height - Layout.Padding.Top - Layout.Padding.Bottom - ArtPanel.Spacing - SongPanel.DesiredSize.Height));
+        }
+        // A low window, where the cover over the song would be small: the cover on the left and the song beside it, at
+        // least TextBeside wide, so a short title isn't broken in two and the menu fits (BUG-34). From about 700 high
+        // the cover stands over the song as before.
+        _sideBySide = !_canvasLayout && !lyrics && _side < 260 && room >= 160 + SideGap + TextBeside;
+        if (_sideBySide)
+        {
+            _side = Math.Clamp(Math.Min(size.Height - Layout.Padding.Top - Layout.Padding.Bottom, room - SideGap - TextBeside), 160, 260);
+            ArtPanel.Orientation = Orientation.Horizontal;
+            ArtPanel.Spacing = SideGap;
+            SongPanel.Margin = new Thickness(0);
+            SongPanel.VerticalAlignment = VerticalAlignment.Center;
+            SongPanel.Width = Math.Min(room - _side - SideGap, 460);
         }
         // The song's column is as wide as its cover, with a Canvas too: the lyrics keep their place when one starts.
         SongColumn.Width = beside ? new GridLength(_side) : new GridLength(1, GridUnitType.Star);
@@ -446,9 +464,14 @@ public sealed partial class NowPlayingView : UserControl
         CoverHost.Width = _side;
         CoverHost.Height = _side;
         ArtPanel.Width = !_canvasLayout ? double.NaN : beside ? _side : Math.Min(room, 520);
-        ArtPanel.MaxWidth = _canvasLayout ? double.PositiveInfinity : _side;
+        ArtPanel.MaxWidth = _canvasLayout || _sideBySide ? double.PositiveInfinity : _side;
         ShowMore();
     }
+
+    /// <summary>The song beside its cover (a low window), not under it.</summary>
+    private bool _sideBySide;
+    private const double SideGap = 36;
+    private const double TextBeside = 300;
 
     private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 }
