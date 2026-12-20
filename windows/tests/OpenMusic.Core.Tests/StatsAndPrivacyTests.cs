@@ -302,4 +302,15 @@ public class YourMusicTests
         Assert.True(YourMusicResults.Search("   ", mixes, plays, history, saved).IsEmpty);
         Assert.True(YourMusicResults.Search("night zzz", mixes, plays, history, saved).IsEmpty);
     }
+
+    [Fact]
+    public void FindsDownloadsAndEveryLikedSongItIsGiven()
+    {
+        // BUG-18: Windows passed only the first page of liked songs and no downloads.
+        var liked = Enumerable.Range(0, 143).Select(i => MediaItem.Of(Song($"l{i}", $"Liked {i:000}", "Beta"))).ToList();
+        var download = Song("d1", "Offline Anthem", "Gamma");
+        var results = YourMusicResults.Search("liked 142", [], [], [], liked, [download]);
+        Assert.Equal(["l142"], results.Tracks.Select(t => t.Id));
+        Assert.Equal(["d1"], YourMusicResults.Search("offline", [], [], [], liked, [download]).Tracks.Select(t => t.Id));
+    }
 }

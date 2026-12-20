@@ -51,10 +51,14 @@ public sealed partial class SearchPage
         _yoursTop.Children.Clear();
         Empty.Visibility = EmptyNote.Visibility = Visibility.Collapsed;
         var services = App.Services;
+        // Saved playlists, albums and artists: each service's first page, kept for a while. Liked songs come whole from
+        // what smart playlists know (read at most once a day, and every heart given here goes in at once), as on the
+        // iPhone and Android.
         var saved = new List<MediaItem>();
+        var unanswered = new List<ProviderId>();
         foreach (var provider in services.Providers.Where(p => p.IsSignedIn && p.Capabilities.HasFlag(ProviderCapabilities.Library)))
         {
-            foreach (var kind in new[] { LibraryKind.LikedSongs, LibraryKind.Playlists, LibraryKind.Albums, LibraryKind.Artists })
+            foreach (var kind in new[] { LibraryKind.Playlists, LibraryKind.Albums, LibraryKind.Artists })
             {
                 try
                 {
@@ -65,16 +69,51 @@ public sealed partial class SearchPage
                 {
                     Log.Info($"your music: {provider.Id} {kind} unavailable: {e.Message}");
                     YouTubePageCheck.TellIf(e);
+                    if (!unanswered.Contains(provider.Id)) unanswered.Add(provider.Id);
                 }
                 catch (OperationCanceledException) { return; }
             }
         }
         if (run != _yoursRun || !IsYours) return;
-        var results = YourMusicResults.Search(_query, services.Mixes.Sorted, services.PlayLog.Plays, services.Player.RecentlyPlayed, saved);
+        var reading = services.Smart.LikedSongsAsync(read: false);
+        await ShowYours(run, saved, unanswered, await reading, stillReading: services.Smart.LikedIsStale);
+        if (run != _yoursRun || !IsYours || !services.Smart.LikedIsStale) return;
+        // Liked songs never read, or not for a day: read now, then found again.
+        IReadOnlyList<Track> liked;
+        try { liked = await services.Smart.LikedSongsAsync(read: true); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Log.Info($"your music: liked songs: {e.Message}");
+            liked = await services.Smart.LikedSongsAsync(read: false);
+        }
+        if (run != _yoursRun || !IsYours) return;
+        await ShowYours(run, saved, unanswered, liked, stillReading: false);
+    }
+
+    /// <summary>What matches the query, with a line naming the services whose music may be missing.</summary>
+    private async Task ShowYours(int run, List<MediaItem> saved, List<ProviderId> unanswered, IReadOnlyList<Track> liked, bool stillReading)
+    {
+        var services = App.Services;
+        _yoursTop.Children.Clear();
+        Empty.Visibility = EmptyNote.Visibility = Visibility.Collapsed;
+        var downloads = DownloadCenter.Shared.Store.All.Select(d => d.Track).ToList();
+        var results = YourMusicResults.Search(_query, services.Mixes.Sorted, services.PlayLog.Plays, services.Player.RecentlyPlayed,
+            [.. saved, .. liked.Select(MediaItem.Of)], downloads);
         Songs.Context = new PlaybackContext(PlaybackContextKind.Search, _query);
         Songs.Rows = results.Tracks.Select((t, i) => new TrackRow(t, i)).ToList();
         SongsPanel.Visibility = results.Tracks.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         TopRow.Visibility = SongsPanel.Visibility;
+        var unread = services.Smart.UnreadLiked;
+        var silent = unanswered.Union(stillReading ? [] : unread).Distinct().OrderBy(s => s).ToList();
+        static string Names(IEnumerable<ProviderId> ids) => string.Join(", ", ids.Select(s => s.DisplayName()));
+        var missing = silent.Count > 0 ? Strings.F("No answer from {0}: some of your music there may be missing here.", Names(silent))
+            : stillReading && unread.Count > 0 ? Strings.F("Your liked songs on {0} are still being read. More may show up in a moment.", Names(unread)) : null;
+        if (missing is not null)
+        {
+            var note = new TextBlock { Text = missing, Style = Ui.Style("OpenMusicSecondaryTextStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8) };
+            AutomationProperties.SetAutomationId(note, "YoursMissing");
+            _yoursTop.Children.Add(note);
+        }
         if (results.Mixes.Count > 0 || results.Items.Count > 0)
         {
             var section = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
@@ -107,7 +146,7 @@ public sealed partial class SearchPage
             if (_lyricsHits.Visibility == Visibility.Collapsed) EmptyNote.Visibility = Visibility.Visible;
         }
         Layout(ActualWidth);
-        await LoadLyricsHitsAsync(50);
+        if (run == _yoursRun) await LoadLyricsHitsAsync(50);
     }
 
     /// <summary>Back from Your Music to a scope: the services and the original order return.</summary>
