@@ -47,7 +47,10 @@ public sealed partial class SidePane
             var item = new MenuFlyoutItem { Text = title, KeyboardAcceleratorTextOverride = place, MaxWidth = 460 };
             AutomationProperties.SetName(item, $"{title}, {place}");
             AutomationProperties.SetAutomationId(item, "EarlierQueue");
-            item.Click += (_, _) => player.RestoreEarlierQueue(kept.Id);
+            item.Click += (_, _) =>
+            {
+                if (!Transport.PlayThere(kept.Queue, kept.CurrentIndex, kept.Position)) player.RestoreEarlierQueue(kept.Id);
+            };
             menu.Items.Add(item);
         }
         if (menu.Items.Count == 0) return;

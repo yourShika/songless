@@ -33,7 +33,8 @@ public sealed partial class ListPlayState(Func<IReadOnlyCollection<string>> trac
 
     public void Press()
     {
-        if (IsCurrent) Player.TogglePlayPause();
+        // While another device plays, the list starts there.
+        if (IsCurrent && !Transport.PlaysThere) Player.TogglePlayPause();
         else playFromStart();
     }
 

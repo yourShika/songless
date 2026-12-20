@@ -41,7 +41,7 @@ public sealed partial class SuggestionCenter
                     else
                     {
                         player.ForgetWhereLeft(now.Track);
-                        player.Jump(now.Uid);
+                        Transport.Jump(now.Uid);
                     }
                 })));
         }
@@ -57,7 +57,10 @@ public sealed partial class SuggestionCenter
             }
             if (end == ContinueListening.End.Finished || !Reachable(at.Track)) continue;
             places.Add((new(ContinueListening.Kind.Queue, ListOf(source), kept.SavedAt),
-                Show(source, at.Track, kept.CurrentIndex + 1, kept.Queue.Count, () => player.RestoreEarlierQueue(kept.Id, fromStart: true))));
+                Show(source, at.Track, kept.CurrentIndex + 1, kept.Queue.Count, () =>
+                {
+                    if (!Transport.PlayThere(kept.Queue, kept.CurrentIndex)) player.RestoreEarlierQueue(kept.Id, fromStart: true);
+                })));
         }
         foreach (var played in player.ListeningHistory)
             if (played.Context is { } list && CanOpen(list, offline, played.Track))
@@ -146,7 +149,7 @@ public sealed partial class SuggestionCenter
         var player = S.Player;
         if (player.CurrentEntry is not null)
         {
-            player.Resume();
+            if (!Transport.PlayThere(player.Queue, player.CurrentIndex ?? -1, player.CurrentTime)) player.Resume();
             return true;
         }
         if (Places(1).FirstOrDefault() is not { } newest) return false;

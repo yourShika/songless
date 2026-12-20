@@ -162,5 +162,67 @@ public static class Transport
         else ShellPage.Current?.ShowNotice(Strings.F("{0} can't do that.", device.Name), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
     }
 
+    // MARK: Songs picked on this PC
+
+    /// <summary>The device a song picked last goes to, until it answers: it may not say yet that it plays.</summary>
+    private static string? _startingOn;
+    private static int _starts;
+
+    /// <summary>The device that plays the songs picked here: while the bar shows another device playing, that one. Paused, this
+    /// PC plays them.</summary>
+    private static (H.DeviceView Device, H.PlaybackState State)? PlayTarget =>
+        Remote is { } r && (r.State.IsPlaying || r.Device.Id == _startingOn) ? r : null;
+
+    public static bool PlaysThere => PlayTarget is not null;
+
+    /// <summary>Plays <paramref name="songs"/> from <paramref name="index"/> on the device that plays now; false when that is
+    /// this PC. Every start by the listener asks here (<see cref="PlayerController.StartsElsewhere"/>).</summary>
+    public static bool PlayThere(IReadOnlyList<QueueEntry> songs, int index, double position = 0)
+    {
+        if (PlayTarget is not { } r || index < 0 || index >= songs.Count) return false;
+        _ = PlayOnAsync(r.Device, songs, index, position);
+        return true;
+    }
+
+    /// <summary>Plays a song of this PC's queue, where the music plays now.</summary>
+    public static void Jump(Guid uid)
+    {
+        var queue = Player.Queue;
+        for (var i = 0; i < queue.Count; i++)
+            if (queue[i].Uid == uid && PlayThere(queue, i)) return;
+        Player.Jump(uid);
+    }
+
+    /// <summary>A press on a song a list shows as this PC's current one: pauses it or goes on. False when another device plays
+    /// something else: the press starts the song there.</summary>
+    public static bool ToggleIfCurrent(Track song)
+    {
+        if (PlayTarget is { } r)
+        {
+            if (r.State.Track is not { } there || HubTracks.Key(there) != HubTracks.Key(song)) return false;
+            TogglePlayPause();
+            return true;
+        }
+        if (Player.Current?.Id != song.Id) return false;
+        Player.TogglePlayPause();
+        return true;
+    }
+
+    private static async Task PlayOnAsync(H.DeviceView device, IReadOnlyList<QueueEntry> songs, int index, double position)
+    {
+        var (start, count) = H.QueuePlaces.Window(songs.Count, index, before: 50, after: 400);
+        var queue = songs.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track)).ToList();
+        var mine = ++_starts;
+        _startingOn = device.Id;
+        var worked = await Hub.RemoteAsync(device.Id, new H.HubCommand
+        {
+            Kind = H.CommandKinds.PlayTrack, Track = queue[index - start], Queue = queue, Index = index - start, PositionMs = (long)(position * 1000),
+        });
+        // A song picked after it took its place: its failure is no news.
+        if (mine != _starts) return;
+        _startingOn = null;
+        if (!worked) Hub.ShowProblem();
+    }
+
     private static void Send(H.DeviceView device, string kind) => _ = Hub.RemoteAsync(device.Id, kind);
 }

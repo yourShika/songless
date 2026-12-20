@@ -5462,5 +5462,13 @@
   "kind": "fix",
   "commit": "",
   "text": "Songs on your iPhone are no longer skipped while Songless on the PC shows what it plays"
+ },
+ {
+  "app": "windows",
+  "version": "1.174.00",
+  "date": "2026-12-20",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songs you pick on the PC while your iPhone plays start on the iPhone; pause it, and they play on the PC"
  }
 ]

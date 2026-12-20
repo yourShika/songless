@@ -258,7 +258,7 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     public void Seek(double seconds) => _player.Seek(seconds);
 
-    public void Play(QueueRow row) => _player.Jump(row.Entry.Uid);
+    public void Play(QueueRow row) => Transport.Jump(row.Entry.Uid);
 
     public void PlayFromHistory(QueueRow row) => _player.PlayNow(row.Entry.Track, row.Entry.Context);
 

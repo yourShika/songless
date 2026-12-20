@@ -32,6 +32,45 @@ public class PlayerControllerMockProviderTests
     });
 
     [Fact]
+    public void AnotherDevicePlaysWhatIsStartedHere() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        var here = provider.SampleTracks(2);
+        player.Play(here);
+        await player.SettleAsync();
+        player.Pause();
+        IReadOnlyList<QueueEntry> sent = [];
+        var (place, takes) = (-1, true);
+        player.StartsElsewhere = (songs, index) =>
+        {
+            (sent, place) = (songs, index);
+            return takes;
+        };
+        var tracks = provider.SampleTracks(6);
+
+        player.Play(tracks, startAt: 3, shuffled: false);
+        Assert.Equal(tracks.Select(t => t.Id), sent.Select(e => e.Track.Id));
+        Assert.Equal(3, place);
+        // Shuffled, the picked song comes first and none is missing.
+        player.Play(tracks, startAt: 4, shuffled: true);
+        Assert.Equal(0, place);
+        Assert.Equal(tracks[4].Id, sent[0].Track.Id);
+        Assert.Equal(tracks.Select(t => t.Id).Order(), sent.Select(e => e.Track.Id).Order());
+        player.PlayNow(tracks[5]);
+        Assert.Equal(tracks[5].Id, Assert.Single(sent).Track.Id);
+        // Nothing of it reached this player.
+        Assert.Equal(here.Select(t => t.Id), player.Queue.Select(e => e.Track.Id));
+        Assert.False(player.IsPlaying);
+        Assert.False(player.Shuffle);
+
+        takes = false;
+        player.Play(tracks, startAt: 3, shuffled: false);
+        Assert.Equal(tracks[3].Id, player.Current?.Id);
+        await player.SettleAsync();
+        player.Pause();
+    });
+
+    [Fact]
     public void PlayNextInsertsAfterCurrent() => OnMain(async () =>
     {
         var (player, provider) = Make();

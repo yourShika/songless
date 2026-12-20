@@ -75,9 +75,12 @@ public sealed partial class SearchPage
     internal static void Play(LyricsLibrary.Found hit, string query)
     {
         var services = App.Services;
-        services.Player.Play([hit.Track], context: new PlaybackContext(PlaybackContextKind.Search, query));
+        var context = new PlaybackContext(PlaybackContextKind.Search, query);
         // A breath before the line, at the times the listener set.
-        if (hit.Time is { } time) services.Player.Seek(Math.Max(0, time + services.Lyrics.Offset(hit.Track) / 1000.0 - 0.3));
+        double? from = hit.Time is { } time ? Math.Max(0, time + services.Lyrics.Offset(hit.Track) / 1000.0 - 0.3) : null;
+        if (Transport.PlayThere([new QueueEntry(hit.Track, context: context)], 0, from ?? 0)) return;
+        services.Player.Play([hit.Track], context: context);
+        if (from is { } line) services.Player.Seek(line);
         ShellPage.Current.ShowLyrics(true);
     }
 }

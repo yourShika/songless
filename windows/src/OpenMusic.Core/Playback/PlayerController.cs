@@ -507,6 +507,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>The ticket of what was started last: for a caller whose start took it itself (<see cref="PlayRadioAsync(Track)"/>).</summary>
     public int LatestStart => _startTicket;
 
+    /// <summary>Asked with the queue and the place in it when the listener starts songs here: true when another device plays
+    /// them instead. This player then stays as it is.</summary>
+    public Func<IReadOnlyList<QueueEntry>, int, bool>? StartsElsewhere { get; set; }
+
     /// <summary>Replace the queue with <paramref name="tracks"/> and start playing.</summary>
     /// <param name="startAt">The track to start with. Null starts at the first track, or a random one when shuffling.</param>
     /// <param name="shuffled">True or false turns shuffle on or off; null keeps the current setting.</param>
@@ -532,6 +536,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (i == startSource) start = entries.Count;
             entries.Add(new QueueEntry(WithKnownDuration(tracks[i]), context: context));
         }
+        if (StartsElsewhere is { } elsewhere)
+        {
+            List<QueueEntry> there = [.. entries];
+            if (useShuffle) ShuffleFrom(there, start);
+            if (elsewhere(there, useShuffle ? 0 : start)) return;
+        }
 
         KeepEarlierQueue(entries);
         _queueIsPrivate = IsPrivate;
@@ -540,10 +550,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (useShuffle)
         {
             _originalRank = RankMap(entries);
-            var first = entries[start];
-            entries.RemoveAt(start);
-            ShuffleInPlace(entries);
-            entries.Insert(0, first);
+            ShuffleFrom(entries, start);
             start = 0;
         }
         ReplaceQueue(entries);
@@ -661,6 +668,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             return;
         }
         BeginStart();
+        if (StartsElsewhere?.Invoke([new QueueEntry(WithKnownDuration(track), context: context)], 0) == true) return;
         _networkFailedAt = null;
         // It starts below, not as the song the end of the queue waited for.
         ClearWaits();
@@ -2021,6 +2029,15 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     /// <summary>Shuffled as <see cref="SmartShuffle"/> does: artists apart, what was heard in the last days further back,
     /// tempos following each other.</summary>
+    /// <summary>The song at <paramref name="start"/> first, the others shuffled after it.</summary>
+    private void ShuffleFrom(List<QueueEntry> list, int start)
+    {
+        var first = list[start];
+        list.RemoveAt(start);
+        ShuffleInPlace(list);
+        list.Insert(0, first);
+    }
+
     private void ShuffleInPlace(List<QueueEntry> list)
     {
         var heard = new Dictionary<string, DateTimeOffset>();

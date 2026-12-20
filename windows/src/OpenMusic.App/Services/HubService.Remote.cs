@@ -165,7 +165,7 @@ public sealed partial class HubService
         return false;
     }
 
-    private void ShowProblem() =>
+    internal void ShowProblem() =>
         ShellPage.Current?.ShowNotice(LastProblem ?? Strings.T("Not connected to your hub."), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
 
     /// <summary>"Play Next on …" and "Add to Queue on …" for songs of any list.</summary>
@@ -258,6 +258,9 @@ public sealed partial class HubService
             case H.CommandKinds.QueueAdd when queue is not null:
                 songs.InsertRange(command.Kind == H.CommandKinds.QueueNext ? queue.Index + 1 : songs.Count, command.Tracks ?? []);
                 return state with { Queue = queue with { Tracks = songs, Total = songs.Count } };
+            case H.CommandKinds.PlayTrack:
+                songs = [.. command.Queue ?? [command.Track!]];
+                return state with { Track = command.Track, PositionMs = command.PositionMs ?? 0, IsPlaying = true, Liked = false, Queue = new() { Tracks = songs, Index = command.Index ?? 0, Start = 0, Total = songs.Count } };
             case H.CommandKinds.PlayIndex when queue is not null && command.Index is { } index && index < songs.Count: return At(index);
             case H.CommandKinds.QueueRemove when queue is not null && command.Index is { } gone && gone < songs.Count:
                 songs.RemoveAt(gone);

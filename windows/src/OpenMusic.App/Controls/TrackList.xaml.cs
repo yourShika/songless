@@ -300,16 +300,11 @@ public sealed partial class TrackList : UserControl
         return true;
     }
 
-    /// <summary>Plays the rows shown from <paramref name="row"/>. The song already playing (or paused) there doesn't
-    /// start over: it pauses or goes on.</summary>
+    /// <summary>Plays the rows shown from <paramref name="row"/>, on the device that plays now. The song already playing (or
+    /// paused) there doesn't start over: it pauses or goes on.</summary>
     private void Play(TrackRow row)
     {
-        if (row.IsCurrent)
-        {
-            Transport.TogglePlayPause();
-            return;
-        }
-        PlayFromRow(row);
+        if (!Transport.ToggleIfCurrent(row.Track)) PlayFromRow(row);
     }
 
     private void PlayFromRow(TrackRow row)

@@ -294,6 +294,8 @@ public sealed partial class AppServices
         Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
             Transitions, SharedRecords);
         Hub.Follow(PlayerViewModel);
+        // While the iPhone plays, a song picked on this PC plays there.
+        Player.StartsElsewhere = (songs, index) => Transport.PlayThere(songs, index);
         StartPacks();
         Party = new PartyService(Settings, Player, dispatcher, options.IsDemo);
         Sync = new SyncService(Settings, Player, Hub, dispatcher);
