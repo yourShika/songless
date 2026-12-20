@@ -48,9 +48,10 @@
         BorderThickness="1,0,0,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Border x:Name="OverlayBackground" Grid.RowSpan="2" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Visibility="Collapsed" />
+        <Border x:Name="OverlayBackground" Grid.RowSpan="3" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" Visibility="Collapsed" />
         <Grid Padding="8,4,8,0">
             <SelectorBar x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
                 <SelectorBarItem x:Name="LyricsTab" Text="Lyrics" />
@@ -71,9 +72,12 @@
                 ToolTipService.ToolTip="Close" />
         </Grid>
 
-        <local:LyricsView x:Name="Lyrics" Grid.Row="1" Margin="8,12,0,0" IdPrefix="Pane" />
+        <!-- One list: the queue's heading with Earlier Queues, Save and Clear stays here while the songs scroll (win-8). -->
+        <Border x:Name="FixedHeading" Grid.Row="1" Padding="8,0,8,0" Visibility="Collapsed" />
 
-        <ScrollViewer x:Name="UpNextPanel" Grid.Row="1" Visibility="Collapsed" Padding="8,0,8,16">
+        <local:LyricsView x:Name="Lyrics" Grid.Row="2" Margin="8,12,0,0" IdPrefix="Pane" />
+
+        <ScrollViewer x:Name="UpNextPanel" Grid.Row="2" Visibility="Collapsed" Padding="8,0,8,16">
             <StackPanel x:Name="QueueStack" Spacing="2">
                 <!-- One list (SidePane.xaml.cs moves the heading up here): the songs of this queue before the current one,
                      then the current one, then what follows; the pane opens at the current one. -->

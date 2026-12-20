@@ -252,7 +252,7 @@ public sealed partial class NowPlayingBar : UserControl
         SyncVolume();
         _hasDevicesRoom = width >= 900;
         ShowDevicesButton();
-        Center.Width = width switch { >= 1280 => 560, >= 1000 => 440, >= 880 => 360, _ => 300 };
+        Center.Width = width switch { >= 1280 => 560, >= 1000 => 440, >= 880 => 360, >= 720 => 300, _ => 260 };
         if (_remoteCenter is not null) _remoteCenter.Width = Center.Width;
         _side = (width - Center.Width - 28 - 24) / 2;
         LayoutSides();

@@ -54,6 +54,17 @@ public sealed partial class ShellPage : Page
         else _remoteNowPlaying.Close();
         UpdateBackButton();
         LayoutForWidth(ActualWidth);
+        UpdatePageReach();
+    }
+
+    /// <summary>A page covered by Now Playing (this PC's or another device's) is out of the Tab order: Tab and Enter
+    /// reached its hidden buttons (win-3). Disabled, its controls take no focus; nobody sees them meanwhile.</summary>
+    private void UpdatePageReach()
+    {
+        var reach = !IsNowPlayingOpen && !IsRemoteNowPlayingOpen;
+        if (ContentFrame.IsEnabled == reach) return;
+        ContentFrame.IsEnabled = reach;
+        foreach (var bar in InfoBars.Children.OfType<Control>()) bar.IsEnabled = reach;
     }
 
     public bool IsRemoteNowPlayingOpen => _remoteNowPlaying?.IsOpen == true;
@@ -1037,6 +1048,7 @@ public sealed partial class ShellPage : Page
             }
         }
         NowPlaying.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePageReach();
         SidePane.QueueOnly = show;
         // Playing Next came along from full screen only: it goes with Now Playing.
         if (!show && _queueFromFullscreen && OpenPane == SidePaneTab.UpNext) SidePane.Visibility = Visibility.Collapsed;

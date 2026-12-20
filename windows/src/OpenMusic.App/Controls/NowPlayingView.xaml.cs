@@ -434,9 +434,10 @@ public sealed partial class NowPlayingView : UserControl
             _side = Math.Max(160, Math.Min(_side, size.Height - Layout.Padding.Top - Layout.Padding.Bottom - ArtPanel.Spacing - SongPanel.DesiredSize.Height));
         }
         // A low window, where the cover over the song would be small: the cover on the left and the song beside it, at
-        // least TextBeside wide, so a short title isn't broken in two and the menu fits (BUG-34). From about 700 high
+        // least TextBeside wide where there's room (TextBesideAtLeast in the narrowest window), so a short title isn't
+        // broken in two (BUG-34). From about 700 high
         // the cover stands over the song as before.
-        _sideBySide = !_canvasLayout && !lyrics && _side < 260 && room >= 160 + SideGap + TextBeside;
+        _sideBySide = !_canvasLayout && !lyrics && _side < 260 && room >= 160 + SideGap + TextBesideAtLeast;
         if (_sideBySide)
         {
             _side = Math.Clamp(Math.Min(size.Height - Layout.Padding.Top - Layout.Padding.Bottom, room - SideGap - TextBeside), 160, 260);
@@ -471,7 +472,7 @@ public sealed partial class NowPlayingView : UserControl
     /// <summary>The song beside its cover (a low window), not under it.</summary>
     private bool _sideBySide;
     private const double SideGap = 36;
-    private const double TextBeside = 300;
+    private const double TextBeside = 300, TextBesideAtLeast = 240;
 
     private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 }

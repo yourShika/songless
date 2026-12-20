@@ -39,6 +39,9 @@ public sealed partial class PlaylistPage : Page, Services.IRefreshable, Services
         Songs.NearEnd += () => _ = ViewModel.LoadMoreAsync();
         Songs.Removed += () => _ = ViewModel.ReloadAsync();
         Songs.Rows = ViewModel.Tracks;
+        // Without songs (the playlist didn't load) Play and Shuffle are grey, as Flow is (win-10).
+        ViewModel.Tracks.CollectionChanged += (_, _) => ShowPlayable();
+        ShowPlayable();
         // win-flow: the playlist's Flow switch, after Shuffle.
         var flow = Controls.FlowToggle.Make(Songs, () => ViewModel.Context);
         Buttons.Children.Insert(2, flow);
@@ -54,6 +57,8 @@ public sealed partial class PlaylistPage : Page, Services.IRefreshable, Services
             }
         };
     }
+
+    private void ShowPlayable() => PlayButton.IsEnabled = ShuffleButton.IsEnabled = ViewModel.Tracks.Count > 0;
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
