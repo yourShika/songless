@@ -365,8 +365,10 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
             if (!Model.Player.IsLatestStart(ticket)) return;
         }
         var list = Songs;
+        var before = Model.Player.ListGeneration;
         Model.Play(list, Context, from is null ? null : Math.Max(0, list.FindIndex(t => t.Id == from.Id)), shuffled ? true : null);
-        if (shuffled || IsRearranged) return;
+        // A song that can't play, or no connection: what played before plays on and gets none of this list.
+        if (shuffled || IsRearranged || Model.Player.ListGeneration == before) return;
         // The rest of the list follows what plays, also when this page is gone.
         var (generation, context, only) = (Model.Player.ListGeneration, Context, _only);
         var sent = list.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
