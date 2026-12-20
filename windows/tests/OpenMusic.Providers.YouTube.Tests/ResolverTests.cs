@@ -181,6 +181,24 @@ public class StreamResolverFallbackTests : IDisposable
         Assert.Equal(["VISIONOS"], fake.PlayerCalls());
     }
 
+    /// <summary>The first link's second server is out of reach: the player is asked once more, as its next link may name
+    /// another one. Only then HLS.</summary>
+    [Theory]
+    [InlineData(1, 2, "VISIONOS")]
+    [InlineData(2, 3, "VISIONOS")]
+    [InlineData(3, 3, "VISIONOS HLS")]
+    public async Task ALinkWhoseServersAreOutOfReachIsAskedForAgain(int dead, int answers, string used)
+    {
+        var fake = new FakeYouTube();
+        fake.Answers["VISIONOS"].Hls = true;
+        var asked = 0;
+        var handler = new SilentHandler(r => r.RequestUri!.Host == "rr1.googlevideo.com" && Interlocked.Increment(ref asked) <= dead
+            ? throw new UnreachableServerException("rr2---sn-x.googlevideo.com") : false) { InnerHandler = fake.Handler };
+        var resolver = new YouTubeStreamResolver(new InnerTubeClient(handler: handler));
+        Assert.Equal(used, (await resolver.ResolveAsync("vid1")).Client);
+        Assert.Equal(Enumerable.Repeat("VISIONOS", answers), fake.PlayerCalls());
+    }
+
     /// <summary>Never answers the requests <paramref name="silent"/> picks.</summary>
     sealed class SilentHandler(Func<HttpRequestMessage, bool> silent) : DelegatingHandler
     {

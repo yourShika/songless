@@ -357,7 +357,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     /// <summary>Whether a new link may help: the server turned this one away, or the player couldn't open it. Not for a
     /// file, nor without an answer at all (offline).</summary>
     private static bool LinkRefused(PlayableStream stream, Exception e) =>
-        !stream.Url.IsFile && e is HttpRequestException { StatusCode: not null } or ProviderException { Kind: ProviderErrorKind.Unplayable };
+        !stream.Url.IsFile && e is HttpRequestException { StatusCode: not null } or OpenMusic.Providers.YouTube.Playback.UnreachableServerException or ProviderException { Kind: ProviderErrorKind.Unplayable };
 
     /// <summary>Marks an open that failed because of what is in the file (not for want of an audio device).</summary>
     private const string DamageKey = "damaged";

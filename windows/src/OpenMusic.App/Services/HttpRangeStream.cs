@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices.WindowsRuntime;
 using OpenMusic.Core.Support;
+using OpenMusic.Providers.YouTube.Playback;
 using Windows.Foundation;
 using Windows.Storage.Streams;
 
@@ -15,7 +16,7 @@ namespace OpenMusic.App.Services;
 /// for in <see cref="ChunkSize"/> pieces, as YouTube throttles open-ended requests. A read that gets nothing for 15 s
 /// (<see cref="StallLimit"/>) counts as a dropped connection.</para>
 /// <para>For a file it doesn't have at hand, YouTube's server may point to another one for a moment, and that one can be
-/// out of reach. So a connection gets <see cref="ConnectLimit"/> only, and then the first server is asked again.</para>
+/// out of reach: <see cref="StreamServers"/> then asks the first one again.</para>
 /// </summary>
 public sealed class HttpRangeStream : Stream
 {
@@ -25,12 +26,12 @@ public sealed class HttpRangeStream : Stream
     /// <summary>How long to wait before each further try of a request that got no answer.</summary>
     private static readonly TimeSpan[] Pauses = [TimeSpan.FromSeconds(0.3), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
 
-    private static readonly HttpClient Http = new(new SocketsHttpHandler
+    private static readonly HttpClient Http = new(StreamServers.Over(() => new SocketsHttpHandler
     {
         AutomaticDecompression = DecompressionMethods.None,
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         ConnectTimeout = ConnectLimit,
-    })
+    }))
     { Timeout = Timeout.InfiniteTimeSpan };
 
     private readonly Uri _url;
@@ -77,7 +78,7 @@ public sealed class HttpRangeStream : Stream
             {
                 return await request().ConfigureAwait(false);
             }
-            catch (Exception e) when (attempt < Pauses.Length && e is IOException or HttpRequestException { StatusCode: null } && !ct.IsCancellationRequested)
+            catch (Exception e) when (attempt < Pauses.Length && e is IOException or HttpRequestException { StatusCode: null } and not UnreachableServerException && !ct.IsCancellationRequested)
             {
                 await PauseAsync(url, attempt, e, ct).ConfigureAwait(false);
             }
@@ -178,7 +179,7 @@ public sealed class HttpRangeStream : Stream
                     _position += read;
                     return read;
                 }
-                catch (Exception e) when (attempt < Pauses.Length && e is IOException or HttpRequestException && !cancellationToken.IsCancellationRequested)
+                catch (Exception e) when (attempt < Pauses.Length && e is IOException or HttpRequestException and not UnreachableServerException && !cancellationToken.IsCancellationRequested)
                 {
                     // A dropped connection: open the range again where we are. The first time at once: a connection that
                     // waited unused (the next song, opened early) is usually closed by then.

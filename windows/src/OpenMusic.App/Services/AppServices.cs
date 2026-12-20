@@ -134,6 +134,7 @@ public sealed partial class AppServices
         Dispatcher = dispatcher;
         YouTubeBotCheck.Log = text => Log.Info(text);
         YouTubePageCheck.Log = text => Log.Info(text);
+        OpenMusic.Providers.YouTube.Playback.StreamServers.Log = text => Log.Info(text);
         YouTubePageCheck.OnChange = () => dispatcher.TryEnqueue(() =>
             App.MainWindow?.Shell.ShowNotice(Strings.T("YouTube changed something. Songless needs an update."), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational));
         Settings = new AppSettings(Path.Combine(DataDirectory, options.IsDemo ? "settings-demo.json" : "settings.json"));

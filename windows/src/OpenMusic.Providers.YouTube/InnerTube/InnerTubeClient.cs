@@ -67,7 +67,7 @@ public sealed partial class InnerTubeClient : IDisposable
         }
         else
         {
-            _http = new HttpClient(CreateHandler(), disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
+            _http = new HttpClient(Playback.StreamServers.Over(CreateHandler), disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
         }
         _ownsHttp = true;
     }

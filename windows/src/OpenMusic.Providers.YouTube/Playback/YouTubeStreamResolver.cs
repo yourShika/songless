@@ -84,6 +84,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
     /// <paramref name="forceRefresh"/> drops the cached entry first: googlevideo can revoke a URL before it expires. A
     /// direct URL it refused is followed by the HLS rendition (with the direct one behind it): googlevideo at times serves
     /// only the start of every direct file of a session and answers 403 further in, so another direct URL would fail too.
+    /// Not when its second server is out of reach (<see cref="StreamServers"/>): a new direct URL may name another one.
     /// </summary>
     public async Task<StreamResolution> ResolveAsync(string videoId, bool forceRefresh = false, CancellationToken ct = default)
     {
@@ -97,7 +98,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             {
                 _cache.Remove(videoId, out var refused);
                 _restored.Remove(videoId);
-                if (refused is null || refused.Stream.MimeType != HlsMimeType) preference = StreamPreference.Hls;
+                if (refused is null || refused.Stream.MimeType != HlsMimeType && !StreamServers.HasUnreachable(refused.Stream.Url)) preference = StreamPreference.Hls;
             }
             else if (Valid(videoId) is { } hit && !_restored.Contains(videoId))
             {
@@ -291,7 +292,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
                     if (YouTubeBotCheck.IsBotCheck(info.Reason)) break;
                     continue;
                 }
-                if (await UsableAsync(info, name, profile, preference, ct).ConfigureAwait(false) is { } resolution)
+                if (await UsableAsync(videoId, info, name, profile, preference, ct).ConfigureAwait(false) is { } resolution)
                 {
                     lock (_lock) _preferred = name;
                     return resolution;
@@ -313,7 +314,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
     static bool IsConnection(Exception e) => e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException or IOException;
 
     /// <summary>The stream of a client's answer that can be played, or null. Throws a network failure when that is why none can.</summary>
-    async Task<StreamResolution?> UsableAsync(PlayerInfo info, string name, InnerTubeProfile profile, StreamPreference preference, CancellationToken ct)
+    async Task<StreamResolution?> UsableAsync(string videoId, PlayerInfo info, string name, InnerTubeProfile profile, StreamPreference preference, CancellationToken ct)
     {
         var expires = _time.GetUtcNow() + TimeSpan.FromSeconds(info.ExpiresIn ?? 6 * 3600);
         var headers = new Dictionary<string, string> { ["User-Agent"] = profile.UserAgent };
@@ -344,7 +345,19 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         {
             // Not from IOS: its direct formats need a PO token.
             if (name == "IOS" || mode == "hls" || info.BestDirectAudio is not { Url: { } url } format) return null;
-            if (!await ProbeAsync(url, format.ContentLength, headers, e => lost ??= e, ct).ConfigureAwait(false)) return null;
+            // With a second server out of reach the file may stop anywhere: the next answer often names another one.
+            for (var asked = 1; asked <= 3; asked++)
+            {
+                if (asked > 1 || !StreamServers.HasUnreachable(url))
+                {
+                    lost = null;
+                    if (await ProbeAsync(url, format.ContentLength, headers, e => lost = e, ct).ConfigureAwait(false)) break;
+                    if (lost is not UnreachableServerException || asked == 3) return null;
+                }
+                var next = await _client.PlayerAsync(videoId, profile, ct).ConfigureAwait(false);
+                if (next.Status != "OK" || next.BestDirectAudio is not { Url: { } other } again) return null;
+                (info, url, format) = (next, other, again);
+            }
             var stream = new PlayableStream(url)
             {
                 HttpHeaders = headers, ExpiresAt = expires, LoudnessDb = format.LoudnessDb ?? info.LoudnessDb, MimeType = format.MimeType,
@@ -372,6 +385,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             foreach (var (k, v) in headers) request.Headers.TryAddWithoutValidation(k, v);
+            request.Options.Set(StreamServers.Patience, TimeSpan.FromSeconds(2));
             request.Headers.TryAddWithoutValidation("Range", string.Create(CultureInfo.InvariantCulture, $"bytes={from}-{from + 1}"));
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(ProbeLimits[attempt]);
@@ -392,7 +406,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
     }
 
     /// <summary>How long each try of <see cref="ProbeAsync"/> waits. Tests set their own.</summary>
-    internal IReadOnlyList<TimeSpan> ProbeLimits { get; init; } = [TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(8)];
+    internal IReadOnlyList<TimeSpan> ProbeLimits { get; init; } = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(8)];
 
     public sealed record HlsRendition(Uri Url, int? Itag, int? Bitrate, double? LoudnessDb);
 
