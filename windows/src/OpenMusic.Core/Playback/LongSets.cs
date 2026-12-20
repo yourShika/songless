@@ -46,6 +46,14 @@ public sealed partial class PlayerController
         return startAt <= 0 && _longSpots.TryGetValue(key, out var spot) ? spot : startAt;
     }
 
+    /// <summary>The song starts at a spot of its own when it comes next (not the long one playing now, which starts over):
+    /// the engine doesn't prepare it, as a crossfade or Flow would go into its beginning (audit 2026-12-20, BUG-20).</summary>
+    private bool StartsWhereLeft(Track next)
+    {
+        var key = LongSpotKey(next);
+        return _longNow?.Key != key && _longSpots.ContainsKey(key);
+    }
+
     /// <summary>Played to its end: the next time from the beginning.</summary>
     private void LongSetFinished()
     {

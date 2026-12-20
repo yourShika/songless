@@ -45,6 +45,13 @@ extension PlayerController {
         return spot.at
     }
 
+    /// The song starts at a spot of its own when it comes next (not the long one playing now, which starts over):
+    /// the engine doesn't prepare it, as a crossfade or Flow would go into its beginning (audit 2026-12-20, BUG-20).
+    func startsWhereLeft(_ next: Track) -> Bool {
+        let key = Self.longSpotKey(next)
+        return longNow?.key != key && longSpotOrder.contains { $0.key == key }
+    }
+
     /// Played to its end: the next time from the beginning.
     func longSetFinished() {
         guard let was = longNow else { return }
