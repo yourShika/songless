@@ -948,6 +948,10 @@
     <value>albumy</value>
     <comment>albums</comment>
   </data>
+  <data name="T_1667122E" xml:space="preserve">
+    <value>Brak odpowiedzi od: {0}. Może brakować części wyników.</value>
+    <comment>No answer from {0}. Some results may be missing.</comment>
+  </data>
   <data name="T_166C256A" xml:space="preserve">
     <value>1 playlista</value>
     <comment>1 playlist</comment>
@@ -3536,6 +3540,10 @@
     <value>Polecenia, strony, playlisty, utwory…</value>
     <comment>Commands, pages, playlists, songs…</comment>
   </data>
+  <data name="T_54D6E0EE" xml:space="preserve">
+    <value>Wersja w YouTube Music</value>
+    <comment>Version on YouTube Music</comment>
+  </data>
   <data name="T_551FAFFA" xml:space="preserve">
     <value>Energia to przybliżona ocena na podstawie tempa, głośności i jasności brzmienia, od 0 (spokojnie) do 100 (z werwą).</value>
     <comment>Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.</comment>
@@ -3915,6 +3923,10 @@
   <data name="T_5E5180A5" xml:space="preserve">
     <value>Odtwórz playlistę Songless po nazwie (dodaj &amp;shuffle=1, by losować)</value>
     <comment>Play a Songless playlist by name (add &amp;shuffle=1 to shuffle)</comment>
+  </data>
+  <data name="T_5E87583E" xml:space="preserve">
+    <value>Od teraz odtwarzana dla tego utworu na tym urządzeniu.</value>
+    <comment>Plays for this song from now on, on this device.</comment>
   </data>
   <data name="T_5E8A39E8" xml:space="preserve">
     <value>chiński (tradycyjny)</value>
@@ -8064,6 +8076,10 @@
     <value>Spotify Connect</value>
     <comment>Spotify Connect</comment>
   </data>
+  <data name="T_C477A7C9" xml:space="preserve">
+    <value>Wersja: {0}</value>
+    <comment>Version: {0}</comment>
+  </data>
   <data name="T_C47C37C8" xml:space="preserve">
     <value>Offline</value>
     <comment>Offline</comment>
@@ -8347,6 +8363,10 @@
   <data name="T_CB44DFCE" xml:space="preserve">
     <value>Brak</value>
     <comment>No Button</comment>
+  </data>
+  <data name="T_CB532CD1" xml:space="preserve">
+    <value>Nie znaleziono innych wersji.</value>
+    <comment>No other versions found.</comment>
   </data>
   <data name="T_CB66CA41" xml:space="preserve">
     <value>Zamknij „Teraz odtwarzane”</value>
@@ -10239,6 +10259,10 @@
   <data name="T_FC63B3CF" xml:space="preserve">
     <value>Twój tydzień, dzień po dniu</value>
     <comment>Your week, day by day</comment>
+  </data>
+  <data name="T_FCA7F693" xml:space="preserve">
+    <value>Wybierz inną wersję</value>
+    <comment>Choose Another Version</comment>
   </data>
   <data name="T_FCC6753A" xml:space="preserve">
     <value>Goście widzą, co gra i co będzie następne, nic więcej od Ciebie. Imiona, życzenia i głosy istnieją tylko podczas imprezy. Gdy ją zakończysz, strona zamknie się dla wszystkich. Gdy ten iPhone śpi, a muzyka jest wstrzymana, goście nie mogą wyszukiwać.</value>

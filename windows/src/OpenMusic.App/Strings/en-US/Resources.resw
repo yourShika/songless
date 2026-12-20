@@ -744,6 +744,10 @@
     <value>Nothing to continue yet</value>
     <comment>Nothing to continue yet</comment>
   </data>
+  <data name="T_1667122E" xml:space="preserve">
+    <value>No answer from {0}. Some results may be missing.</value>
+    <comment>No answer from {0}. Some results may be missing.</comment>
+  </data>
   <data name="T_166C256A" xml:space="preserve">
     <value>1 playlist</value>
     <comment>1 playlist</comment>
@@ -2604,6 +2608,10 @@
     <value>Style</value>
     <comment>Style</comment>
   </data>
+  <data name="T_54D6E0EE" xml:space="preserve">
+    <value>Version on YouTube Music</value>
+    <comment>Version on YouTube Music</comment>
+  </data>
   <data name="T_551FAFFA" xml:space="preserve">
     <value>Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.</value>
     <comment>Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.</comment>
@@ -2875,6 +2883,10 @@
   <data name="T_5E5180A5" xml:space="preserve">
     <value>Play a Songless playlist by name (add &amp;shuffle=1 to shuffle)</value>
     <comment>Play a Songless playlist by name (add &amp;shuffle=1 to shuffle)</comment>
+  </data>
+  <data name="T_5E87583E" xml:space="preserve">
+    <value>Plays for this song from now on, on this device.</value>
+    <comment>Plays for this song from now on, on this device.</comment>
   </data>
   <data name="T_5ECB58C1" xml:space="preserve">
     <value>It can't use the hub any more until it pairs again with a new code.</value>
@@ -5852,6 +5864,10 @@
     <value>What you played most in the last 30 days</value>
     <comment>What you played most in the last 30 days</comment>
   </data>
+  <data name="T_C477A7C9" xml:space="preserve">
+    <value>Version: {0}</value>
+    <comment>Version: {0}</comment>
+  </data>
   <data name="T_C47C37C8" xml:space="preserve">
     <value>Offline</value>
     <comment>Offline</comment>
@@ -6051,6 +6067,10 @@
   <data name="T_CB44DFCE" xml:space="preserve">
     <value>No Button</value>
     <comment>No Button</comment>
+  </data>
+  <data name="T_CB532CD1" xml:space="preserve">
+    <value>No other versions found.</value>
+    <comment>No other versions found.</comment>
   </data>
   <data name="T_CB66CA41" xml:space="preserve">
     <value>Close Now Playing</value>
@@ -7463,6 +7483,10 @@
   <data name="T_FC63B3CF" xml:space="preserve">
     <value>Your week, day by day</value>
     <comment>Your week, day by day</comment>
+  </data>
+  <data name="T_FCA7F693" xml:space="preserve">
+    <value>Choose Another Version</value>
+    <comment>Choose Another Version</comment>
   </data>
   <data name="T_FCC6753A" xml:space="preserve">
     <value>Guests see what plays and the next songs, nothing else of yours. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone. While this iPhone is asleep with the music paused, guests can't search.</value>

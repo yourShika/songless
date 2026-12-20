@@ -200,7 +200,7 @@ private struct SearchContent: View {
                         .padding(.bottom, 10)
                 }
         } else {
-            Loader(key: "search:\(model.searchScope.rawValue):\(model.submittedQuery)") {
+            Loader(key: model.searchKey(model.submittedQuery, scope: model.searchScope)) {
                 try await model.search(model.submittedQuery, scope: model.searchScope)
             } content: { results in
                 if results.isEmpty {
@@ -411,6 +411,7 @@ private struct TopResults: View {
                         }
                     }
                 }
+                MissingServicesNote()
                 if !results.artists.isEmpty {
                     VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: String(localized: "Artists", bundle: .app))
@@ -502,6 +503,29 @@ private struct TopResultCard: View {
     }
 }
 
+/// The services that didn't answer this search, so some of what they have may be missing, and Try Again. Nothing when
+/// every service answered.
+private struct MissingServicesNote: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let missing = model.searchMissing[model.searchKey(model.submittedQuery, scope: model.searchScope)], !missing.isEmpty {
+            let names = missing.map(\.displayName).formatted(.list(type: .and).locale(AppLanguage.locale))
+            HStack(alignment: .center, spacing: 12) {
+                Text(String(localized: "No answer from \(names). Some results may be missing.", bundle: .app))
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button("Try Again") { model.searchAttempt += 1 }
+                    .fontWeight(.semibold)
+                    .frame(minHeight: 44)
+            }
+            .font(.footnote)
+            .padding(.horizontal, Metrics.gutter)
+        }
+    }
+}
+
 private struct ScopedResults: View {
     let results: SearchResults
     let scope: SearchScope
@@ -509,6 +533,7 @@ private struct ScopedResults: View {
 
     var body: some View {
         ScrollView {
+            MissingServicesNote().padding(.top, 12)
             switch scope {
             case .songs, .all:
                 LazyVStack(spacing: 0) {

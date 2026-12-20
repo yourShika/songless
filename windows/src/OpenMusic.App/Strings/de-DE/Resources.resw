@@ -948,6 +948,10 @@
     <value>Alben</value>
     <comment>albums</comment>
   </data>
+  <data name="T_1667122E" xml:space="preserve">
+    <value>Keine Antwort von {0}. Manche Treffer fehlen vielleicht.</value>
+    <comment>No answer from {0}. Some results may be missing.</comment>
+  </data>
   <data name="T_166C256A" xml:space="preserve">
     <value>1 Playlist</value>
     <comment>1 playlist</comment>
@@ -3536,6 +3540,10 @@
     <value>Befehle, Seiten, Playlists, Songs …</value>
     <comment>Commands, pages, playlists, songs…</comment>
   </data>
+  <data name="T_54D6E0EE" xml:space="preserve">
+    <value>Fassung auf YouTube Music</value>
+    <comment>Version on YouTube Music</comment>
+  </data>
   <data name="T_551FAFFA" xml:space="preserve">
     <value>Die Energie ist grob geschätzt aus Tempo, Lautstärke und Helligkeit, von 0 ruhig bis 100 treibend.</value>
     <comment>Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.</comment>
@@ -3915,6 +3923,10 @@
   <data name="T_5E5180A5" xml:space="preserve">
     <value>Eine Songless-Playlist nach Namen abspielen (&amp;shuffle=1 für Zufall)</value>
     <comment>Play a Songless playlist by name (add &amp;shuffle=1 to shuffle)</comment>
+  </data>
+  <data name="T_5E87583E" xml:space="preserve">
+    <value>Spielt ab jetzt für diesen Song, auf diesem Gerät.</value>
+    <comment>Plays for this song from now on, on this device.</comment>
   </data>
   <data name="T_5E8A39E8" xml:space="preserve">
     <value>Chinesisch (traditionell)</value>
@@ -8064,6 +8076,10 @@
     <value>Spotify Connect</value>
     <comment>Spotify Connect</comment>
   </data>
+  <data name="T_C477A7C9" xml:space="preserve">
+    <value>Fassung: {0}</value>
+    <comment>Version: {0}</comment>
+  </data>
   <data name="T_C47C37C8" xml:space="preserve">
     <value>Offline</value>
     <comment>Offline</comment>
@@ -8347,6 +8363,10 @@
   <data name="T_CB44DFCE" xml:space="preserve">
     <value>Keine</value>
     <comment>No Button</comment>
+  </data>
+  <data name="T_CB532CD1" xml:space="preserve">
+    <value>Keine anderen Fassungen gefunden.</value>
+    <comment>No other versions found.</comment>
   </data>
   <data name="T_CB66CA41" xml:space="preserve">
     <value>„Jetzt läuft“ schließen</value>
@@ -10239,6 +10259,10 @@
   <data name="T_FC63B3CF" xml:space="preserve">
     <value>Deine Woche, Tag für Tag</value>
     <comment>Your week, day by day</comment>
+  </data>
+  <data name="T_FCA7F693" xml:space="preserve">
+    <value>Andere Fassung wählen</value>
+    <comment>Choose Another Version</comment>
   </data>
   <data name="T_FCC6753A" xml:space="preserve">
     <value>Gäste sehen, was läuft und was als Nächstes kommt, sonst nichts von dir. Namen, Wünsche und Stimmen gibt es nur, solange die Party läuft. Beendest du sie, schließt sich die Seite für alle. Schläft dieses iPhone, während die Musik pausiert, können Gäste nicht suchen.</value>

@@ -2058,3 +2058,15 @@
 /* Settings › Discord: switch that puts the sung lyric line in the Discord status */
 "Lyrics in the Status" = "Tekst w statusie";
 "When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover." = "Gdy utwór ma zsynchronizowany tekst, pod tytułem widać śpiewany wers, a krótkie wersy po kilka naraz. Wykonawca jest wtedy przy okładce.";
+
+/* Search: under the results when a service didn't answer (%@: the services' names) */
+"No answer from %@. Some results may be missing." = "Brak odpowiedzi od: %@. Może brakować części wyników.";
+
+/* Now Playing: the mark of which recording plays for a song from another service (%@: Live, Remix, Original …), read by VoiceOver */
+"Version: %@" = "Wersja: %@";
+"Choose Another Version" = "Wybierz inną wersję";
+
+/* Now Playing: the list of versions a song from another service can play as */
+"Version on YouTube Music" = "Wersja w YouTube Music";
+"Plays for this song from now on, on this device." = "Od teraz odtwarzana dla tego utworu na tym urządzeniu.";
+"No other versions found." = "Nie znaleziono innych wersji.";

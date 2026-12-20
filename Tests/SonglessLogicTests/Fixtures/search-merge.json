@@ -1,0 +1,18 @@
+{
+  "about": "One search's songs from every service (SearchMerge), for both apps. \"services\": each service's songs in the order the services are asked, a song: [id, title, artist, seconds]. \"rows\": what is shown, as service:id, with \" +\" and the other services a row stands for.",
+  "cases": [
+    { "name": "The services take turns, so a service with few songs isn't below all of another's",
+      "services": [["youtubeMusic", [["1", "One", "Band", 200], ["2", "Two", "Band", 210], ["3", "Three", "Band", 220]]],
+                   ["soundcloud", [["4", "One (Club Mix)", "DJ", 300]]]],
+      "rows": ["youtubeMusic:1", "soundcloud:4", "youtubeMusic:2", "youtubeMusic:3"] },
+    { "name": "The same recording is one row, other recordings and songs stay rows of their own",
+      "services": [["youtubeMusic", [["1", "Levitating", "Dua Lipa", 203], ["2", "Houdini", "Dua Lipa", 185]]],
+                   ["spotify", [["3", "Levitating", "Dua Lipa", 204], ["4", "Levitating - Live", "Dua Lipa", 204]]],
+                   ["soundcloud", [["5", "Levitating (Instrumental)", "Dua Lipa", 203], ["6", "Dua Lipa - Training Season", "Dua Lipa", 186],
+                                   ["7", "Levitating [Nightcore]", "Dua Lipa", 160]]]],
+      "rows": ["youtubeMusic:1 +spotify", "soundcloud:5", "youtubeMusic:2", "spotify:4", "soundcloud:6", "soundcloud:7"] },
+    { "name": "A service with nothing found is left out",
+      "services": [["youtubeMusic", []], ["spotify", [["1", "Song", "Band", 200]]]],
+      "rows": ["spotify:1"] }
+  ]
+}

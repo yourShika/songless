@@ -106,6 +106,12 @@ final class AppModel {
     /// launch (`FirstRun.shouldShow`); nil once finished or skipped.
     var firstRun: FirstRunFlow?
     @ObservationIgnored let cache = PageCache()
+    /// Page cache keys whose last load wasn't whole (`cached` doesn't keep them).
+    @ObservationIgnored private var incompleteLoads: Set<String> = []
+    /// The services that didn't answer a search, by `searchKey`, for the note under its results.
+    var searchMissing: [String: [ProviderID]] = [:]
+    /// Bumped by Try Again under such a search (part of `searchKey`).
+    var searchAttempt = 0
     /// Canvas loops by track (nil: the song has no video), for this run.
     @ObservationIgnored var spotifyWaker: SpotifyWaker?
     @ObservationIgnored var canvasMisses: [String: Date] = [:]
@@ -1334,7 +1340,8 @@ final class AppModel {
     func cached<T: Sendable>(_ key: String, force: Bool = false, _ load: () async throws -> T) async throws -> T {
         if !force, let hit: (value: T, date: Date) = cache.value(for: key) { return hit.value }
         let value = try await load()
-        cache.set(value, for: key)
+        // Not all of it came (a search a service didn't answer): shown, but asked again next time.
+        if incompleteLoads.remove(key) == nil { cache.set(value, for: key) }
         return value
     }
 
@@ -1620,67 +1627,40 @@ final class AppModel {
         if !options.mock { UserDefaults.standard.removeObject(forKey: Keys.recentSearches) }
     }
 
-    /// Search results merged across services, in provider order. Cancelling the caller (a newer query replaced
-    /// this one) cancels every provider's request too, and a cancelled search throws instead of returning.
+    /// The page cache's key for a search; `searchAttempt` is in it, so Try Again under a search a service didn't answer
+    /// asks again.
+    func searchKey(_ query: String, scope: SearchScope) -> String { "search:\(scope.rawValue):\(query)#\(searchAttempt)" }
+
+    /// Search results merged across services (`SearchMerge`): the services take turns, the same recording on several is
+    /// one row. Cancelling the caller (a newer query replaced this one) cancels every provider's request too, and a
+    /// cancelled search throws instead of returning. The services that didn't answer are in `searchMissing`, and such a
+    /// search isn't kept in the page cache, so the same search later asks again.
     func search(_ query: String, scope: SearchScope) async throws -> SearchResults {
-        let tasks = browseProviders(.search).map { provider in Task { try await provider.search(query, scope: scope) } }
+        let key = searchKey(query, scope: scope)
+        let providers = browseProviders(.search)
+        let tasks = providers.map { provider in Task { try await provider.search(query, scope: scope) } }
         return try await withTaskCancellationHandler {
-            var merged = SearchResults()
+            var answers: [SearchResults] = []
             var errors: [any Error] = []
-            for task in tasks {
+            var missing: [ProviderID] = []
+            for (provider, task) in zip(providers, tasks) {
                 do {
-                    let r = try await task.value
-                    if merged.top == nil { merged.top = r.top }
-                    merged.tracks += r.tracks
-                    merged.albums += r.albums
-                    merged.artists += r.artists
-                    merged.playlists += r.playlists
+                    answers.append(try await task.value)
                 } catch {
                     errors.append(error)
+                    missing.append(provider.id)
                 }
             }
             try Task.checkCancellation()
+            let merged = SearchMerge.merge(answers)
             if merged.isEmpty, let first = errors.first { throw first }
             YouTubePageCheck.tell(ifIn: errors)
-            merged.tracks = Self.combineSameSongs(merged.tracks)
+            searchMissing[key] = missing.isEmpty ? nil : missing
+            if !missing.isEmpty { incompleteLoads.insert(key) }
             return merged
         } onCancel: {
             for task in tasks { task.cancel() }
         }
-    }
-
-    /// One row for a song several services have: the first service's copy (the order services are searched in),
-    /// with the others named in `extra["alsoOn"]` for its marks. Same song: the same title and first artist, once
-    /// "(feat. …)", "- Remastered" and the like are taken off, and lengths no more than 4 s apart when both are known.
-    static func combineSameSongs(_ tracks: [Track]) -> [Track] {
-        func key(_ t: Track) -> String {
-            var title = t.title.lowercased()
-            for cut in [" (", " [", " - ", " – "] {
-                if let r = title.range(of: cut) { title = String(title[..<r.lowerBound]) }
-            }
-            let artist = t.artists.first?.name.lowercased() ?? ""
-            return title.filter { $0.isLetter || $0.isNumber } + "|" + artist.filter { $0.isLetter || $0.isNumber }
-        }
-        var result: [Track] = []
-        var firstIndex: [String: [Int]] = [:]
-        for track in tracks {
-            let k = key(track)
-            let match = firstIndex[k, default: []].first { i in
-                let kept = result[i]
-                guard kept.provider != track.provider,
-                      !(kept.extra["alsoOn"] ?? "").split(separator: ",").contains(Substring(track.provider.rawValue)) else { return false }
-                if let a = kept.duration, let b = track.duration, a > 0, b > 0 { return abs(a - b) <= 4 }
-                return true
-            }
-            if let i = match {
-                let also = (result[i].extra["alsoOn"].map { $0 + "," } ?? "") + track.provider.rawValue
-                result[i].extra["alsoOn"] = also
-            } else {
-                firstIndex[k, default: []].append(result.count)
-                result.append(track)
-            }
-        }
-        return result
     }
 
     func suggestions(_ query: String) async -> SearchSuggestions {
