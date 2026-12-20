@@ -84,6 +84,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         public bool Ready { get; set; }
         /// <summary>The player failed before <see cref="Ready"/>.</summary>
         public bool Failed { get; set; }
+        /// <summary>Opened from a file on this PC.</summary>
+        public bool FromFile { get; init; }
     }
 
     private sealed class Fade
@@ -386,6 +388,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         else OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
     }
 
+    /// <summary>An open that takes longer counts as failed: Media Foundation can try forever without a word.</summary>
+    private static readonly TimeSpan OpenLimit = TimeSpan.FromSeconds(30);
+
     /// <summary>Sets <paramref name="item"/> on <paramref name="player"/> and waits until it opened (or failed).</summary>
     private static async Task OpenAsync(MediaPlayer player, MediaPlaybackItem item, CancellationToken ct)
     {
@@ -407,8 +412,11 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         try
         {
             player.Source = item;
-            using (ct.Register(() => opened.TrySetCanceled()))
-                await opened.Task;
+            await opened.Task.WaitAsync(OpenLimit, ct);
+        }
+        catch (TimeoutException)
+        {
+            throw ProviderException.Unplayable($"The song didn't open within {OpenLimit.TotalSeconds:0} seconds.");
         }
         finally
         {
@@ -429,9 +437,11 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         {
             var http = new Windows.Web.Http.HttpClient();
             foreach (var (name, value) in stream.HttpHeaders) http.DefaultRequestHeaders.TryAppendWithoutValidation(name, value);
-            var result = await AdaptiveMediaSource.CreateFromUriAsync(stream.Url, http);
+            var result = await AdaptiveMediaSource.CreateFromUriAsync(stream.Url, http).AsTask(ct);
             if (result.Status != AdaptiveMediaSourceCreationStatus.Success)
                 throw ProviderException.Unplayable($"The stream couldn't be opened ({result.Status}).");
+            HlsPieces.Give(result.MediaSource, stream.HttpHeaders);
+            Log.Info($"engine: stream in pieces (HLS), {stream.Duration:F0}s");
             return MediaSource.CreateFromAdaptiveMediaSource(result.MediaSource);
         }
         var opened = await OpenHttpStreamAsync(stream, ct);
@@ -744,7 +754,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             }
             if (stream.Url.IsFile) file = stream.Url;
             var item = new MediaPlaybackItem(source);
-            var standby = new Standby(track.Id, item, source, stream.Duration, track);
+            var standby = new Standby(track.Id, item, source, stream.Duration, track) { FromFile = stream.Url.IsFile };
             _standby = standby;
             _loudness[SlotOf(player)] = LoudnessOf(track, stream);
             _streams[SlotOf(player)] = (track.Id, stream);

@@ -363,26 +363,36 @@ public sealed class YouTubeStreamResolver : IStreamResolver
 
     /// <summary>A 2-byte range request: googlevideo answers 403 when a URL needs a PO token or is bound elsewhere. The
     /// file's last two bytes when its length is known: a refused file often still serves its start. Without an answer
-    /// <paramref name="lost"/> is told why.</summary>
+    /// <paramref name="lost"/> is told why. No answer in time is asked for once more: the server may point to another
+    /// one that is out of reach, and a moment later answer itself.</summary>
     async Task<bool> ProbeAsync(Uri url, long? length, IReadOnlyDictionary<string, string> headers, Action<Exception> lost, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        foreach (var (k, v) in headers) request.Headers.TryAddWithoutValidation(k, v);
         var from = length is > 2 ? length.Value - 2 : 0;
-        request.Headers.TryAddWithoutValidation("Range", string.Create(CultureInfo.InvariantCulture, $"bytes={from}-{from + 1}"));
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(8));
-        try
+        for (var attempt = 0; ; attempt++)
         {
-            using var response = await _client.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
-            return response.StatusCode is HttpStatusCode.PartialContent or HttpStatusCode.OK;
-        }
-        catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !ct.IsCancellationRequested))
-        {
-            lost(e);
-            return false;
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            foreach (var (k, v) in headers) request.Headers.TryAddWithoutValidation(k, v);
+            request.Headers.TryAddWithoutValidation("Range", string.Create(CultureInfo.InvariantCulture, $"bytes={from}-{from + 1}"));
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(ProbeLimits[attempt]);
+            try
+            {
+                using var response = await _client.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
+                return response.StatusCode is HttpStatusCode.PartialContent or HttpStatusCode.OK;
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && attempt < ProbeLimits.Count - 1)
+            {
+            }
+            catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !ct.IsCancellationRequested))
+            {
+                lost(e);
+                return false;
+            }
         }
     }
+
+    /// <summary>How long each try of <see cref="ProbeAsync"/> waits. Tests set their own.</summary>
+    internal IReadOnlyList<TimeSpan> ProbeLimits { get; init; } = [TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(8)];
 
     public sealed record HlsRendition(Uri Url, int? Itag, int? Bitrate, double? LoudnessDb);
 

@@ -290,11 +290,29 @@ public sealed partial class MediaPlaybackEngine
     /// still plays on the other player (a short song, Repeat One's song coming in again): it would be dropped there.</summary>
     private void OpenStandbyIfDue(Track next, double remaining, double lead)
     {
+        if (OpenedBeforeSaved(next, remaining))
+        {
+            Log.Info($"engine: {next.Title} is saved now, opening it from its file");
+            _reopenedFor = next.Id;
+            DropStandby();
+        }
         if (_standby is not null || _standbyFor == next.Id || remaining > lead || _tempoReturn is not null || DateTime.UtcNow < _standbyRetryAt
             || _fade?.Outgoing is not null || _flowRun is not null) return;
         _standbyFor = next.Id;
         _ = OpenStandby(next);
     }
+
+    /// <summary>Whether the next song was opened over the network and is on this PC by now (Keep Played Songs fetches it
+    /// while this one plays). Its connection has waited unused since, and may not come back in time for the transition.
+    /// Not shortly before that, and once per song (a file that can't be used is streamed again).</summary>
+    private bool OpenedBeforeSaved(Track next, double remaining) =>
+        _standby is { Ready: true, FromFile: false } open && open.TrackId == next.Id && _reopenedFor != next.Id && _fade?.Outgoing is null && _flowRun is null
+        && Math.Min(remaining, _flowPlan is { } plan ? plan.OutStart - CurrentTime : remaining) > 15 && IsSaved?.Invoke(next) == true;
+
+    private string? _reopenedFor;
+
+    /// <summary>Whether a song's audio is on this PC (downloaded, or kept after it played).</summary>
+    public Func<Track, bool>? IsSaved { get; set; }
 
     /// <summary>Starts the next song (silently, <see cref="MaxRunUp"/> early where it can) so that it reaches
     /// <see cref="FlowPlan.InStart"/> when this one reaches <see cref="FlowPlan.OutStart"/>.</summary>

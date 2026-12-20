@@ -19,7 +19,9 @@ public static class StallLimit
         }
         catch (OperationCanceledException e) when (!ct.IsCancellationRequested)
         {
-            throw new HttpIOException(HttpRequestError.ResponseEnded, $"The server sent nothing for {allowed.TotalSeconds:0} seconds.", e);
+            throw new HttpIOException(HttpRequestError.ResponseEnded, 
+                // Not this limit: the client's own for connecting.
+                timer.IsCancellationRequested ? $"The server sent nothing for {allowed.TotalSeconds:0} seconds." : "The server couldn't be reached in time.", e);
         }
     }
 

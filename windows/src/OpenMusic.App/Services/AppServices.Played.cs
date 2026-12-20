@@ -15,6 +15,7 @@ public sealed partial class AppServices
             Log = text => Log.Info(text),
         };
         Streams.Played = Played.StreamOf;
+        Engine.IsSaved = track => Played.Has(track) || DownloadCenter.Shared.IsDownloaded(track);
         Player.OnListened = (current, next) =>
         {
             // The next one first: it then opens, and is measured, from its file. That's its only transfer, so a metered

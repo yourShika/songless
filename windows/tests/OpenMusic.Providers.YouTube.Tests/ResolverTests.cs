@@ -161,6 +161,36 @@ public class StreamResolverFallbackTests : IDisposable
         Assert.Equal(["VISIONOS"], fake.PlayerCalls());
     }
 
+    /// <summary>The file server pointed to one that is out of reach (no answer), and a moment later answered itself: the
+    /// direct file is used. Without an answer both times the HLS rendition is.</summary>
+    [Theory]
+    [InlineData(1, "VISIONOS")]
+    [InlineData(2, "VISIONOS HLS")]
+    public async Task AFileServerWithoutAnAnswerIsAskedOnceMore(int silent, string used)
+    {
+        var fake = new FakeYouTube();
+        fake.Answers["VISIONOS"].Hls = true;
+        var asked = 0;
+        var handler = new SilentHandler(r => r.RequestUri!.Host == "rr1.googlevideo.com" && Interlocked.Increment(ref asked) <= silent) { InnerHandler = fake.Handler };
+        var resolver = new YouTubeStreamResolver(new InnerTubeClient(handler: handler))
+        {
+            ProbeLimits = [TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(silent == 2 ? 50 : 20_000)],
+        };
+        Assert.Equal(used, (await resolver.ResolveAsync("vid1")).Client);
+        Assert.Equal(2, asked);
+        Assert.Equal(["VISIONOS"], fake.PlayerCalls());
+    }
+
+    /// <summary>Never answers the requests <paramref name="silent"/> picks.</summary>
+    sealed class SilentHandler(Func<HttpRequestMessage, bool> silent) : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (silent(request)) await Task.Delay(Timeout.Infinite, cancellationToken);
+            return await base.SendAsync(request, cancellationToken);
+        }
+    }
+
     /// <summary>A refusal (LOGIN_REQUIRED, as recorded live from ANDROID_VR) moves on to the next client.</summary>
     [Fact]
     public async Task RefusedClientFallsThroughInOrder()
