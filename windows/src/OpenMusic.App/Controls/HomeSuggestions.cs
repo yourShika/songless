@@ -28,11 +28,29 @@ public sealed partial class HomeSuggestions : StackPanel
 
     private static AppServices S => App.Services;
 
+    /// <summary>The Recap's card (ShelvesPage.Recap.cs): first, or beside Continue Listening in a wide window.</summary>
+    public Border Recap { get; } = new() { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 8, 0, 24), VerticalAlignment = VerticalAlignment.Top };
+
+    /// <summary>Wide, the parts stand two by two (the Recap and Continue Listening, For You and the services' first song
+    /// shelf), so the width is used and songs show without scrolling (UX-02). Narrow, one under the other.</summary>
+    private readonly Grid _top = new() { ColumnSpacing = 40 };
+    private readonly Border _beside = new() { VerticalAlignment = VerticalAlignment.Top };
+    private bool _wide;
+    /// <summary>A shelf's heading stands this far below its top (ShelfHeaderMargin).</summary>
+    private const double ShelfHeaderTop = 28;
+
     public HomeSuggestions()
     {
-        Children.Add(_places);
-        Children.Add(_forYou);
+        _top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _top.ColumnDefinitions.Add(new ColumnDefinition());
+        for (var i = 0; i < 4; i++) _top.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _top.Children.Add(Recap);
+        _top.Children.Add(_places);
+        _top.Children.Add(_forYou);
+        _top.Children.Add(_beside);
+        Children.Add(_top);
         Children.Add(_radar);
+        Place();
         AutomationProperties.SetAutomationId(this, "HomeSuggestions");
         Loaded += (_, _) =>
         {
@@ -55,6 +73,47 @@ public sealed partial class HomeSuggestions : StackPanel
             S.Suggestions.FindsChanged -= ForYouChanged;
             S.Suggestions.RadarChanged -= RadarChanged;
         };
+    }
+
+    /// <summary>Two by two or one under the other; <paramref name="beside"/> is the song shelf that stands beside For You
+    /// (taken out of the page's shelves meanwhile), null for none.</summary>
+    public void Arrange(bool wide, ShelfModel? beside)
+    {
+        _wide = wide;
+        if (beside is null) _beside.Child = null;
+        else if ((_beside.Child as ShelfView)?.Shelf != beside) _beside.Child = new ShelfView { Shelf = beside };
+        Place();
+    }
+
+    /// <summary>Puts the parts in their cells; again when one of them came or went.</summary>
+    public void Place()
+    {
+        static void Cell(FrameworkElement e, int row, int column, int span)
+        {
+            Grid.SetRow(e, row);
+            Grid.SetColumn(e, column);
+            Grid.SetColumnSpan(e, span);
+        }
+        var recap = Recap.Visibility == Visibility.Visible && Recap.Child is not null;
+        var places = _places.Children.Count > 0;
+        var forYou = _forYou.Children.Count > 0;
+        _beside.Visibility = _beside.Child is null ? Visibility.Collapsed : Visibility.Visible;
+        if (!_wide)
+        {
+            Cell(Recap, 0, 0, 2);
+            Cell(_places, 1, 0, 2);
+            Cell(_forYou, 2, 0, 2);
+            Cell(_beside, 3, 0, 2);
+            return;
+        }
+        // Continue Listening beside the Recap, its heading level with the card's top.
+        Cell(Recap, 0, 0, places ? 1 : 2);
+        Cell(_places, recap ? 0 : 1, recap ? 1 : 0, recap ? 1 : 2);
+        _places.Margin = new Thickness(0, recap ? -4 : 0, 0, 0);
+        Cell(_forYou, 2, 0, _beside.Child is null ? 2 : 1);
+        Cell(_beside, 2, forYou ? 1 : 0, forYou ? 1 : 2);
+        // Beside For You's heading, at the same height.
+        _beside.Margin = new Thickness(0, forYou ? (places || recap ? 24 : 12) - ShelfHeaderTop : 0, 0, 0);
     }
 
     /// <summary>On Home only; its page also shows New Releases and Search.</summary>
@@ -124,7 +183,11 @@ public sealed partial class HomeSuggestions : StackPanel
         }
         _drawnPlaces = now;
         _places.Children.Clear();
-        if (places.Count == 0 && saved == 0) return;
+        if (places.Count == 0 && saved == 0)
+        {
+            Place();
+            return;
+        }
         _places.Children.Add(Header(T("Continue Listening"), first: true));
         var grid = new WrapGrid { ItemWidth = 300, Spacing = 8, Stretch = true };
         foreach (var place in places)
@@ -134,6 +197,7 @@ public sealed partial class HomeSuggestions : StackPanel
             grid.Children.Add(Tile(Glyph("", 64), T("Shuffle Downloads"), Format.SongCount(saved), () =>
                 S.Player.Play([.. DownloadCenter.Shared.Store.All.Select(s => s.Track)], shuffled: true, context: new PlaybackContext(PlaybackContextKind.Playlist, T("Downloads"), "downloads")), "ShuffleDownloads"));
         _places.Children.Add(grid);
+        Place();
     }
 
     /// <summary>A cover with two lines beside it; the whole tile is the button.</summary>
@@ -175,7 +239,11 @@ public sealed partial class HomeSuggestions : StackPanel
         var values = S.Settings.Values;
         var finds = values.Finds ? S.Suggestions.Found : [];
         var yearAgo = Pages.YearAgoPage.Day();
-        if (!values.DailyMix && finds.Count == 0 && yearAgo is null) return;
+        if (!values.DailyMix && finds.Count == 0 && yearAgo is null)
+        {
+            Place();
+            return;
+        }
         _forYou.Children.Add(Header(T("For You"), first: _places.Children.Count == 0));
         // A row of covers like Home's other playlists; what the mix holds is on its page.
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
@@ -190,13 +258,14 @@ public sealed partial class HomeSuggestions : StackPanel
                 finds.Count == 1 ? T("1 song you heard to the end. Keep it?") : F("{0} songs you heard to the end. Keep them?", finds.Count),
                 () => S.Player.Play(finds, context: new PlaybackContext(PlaybackContextKind.Other, T("Finds"), "finds")), () => ShellPage.Current.Navigate("finds"), "HomeFinds"));
         if (yearAgo is not null)
-            row.Children.Add(Card(yearAgo.Songs, T("A Year Ago Today"), Pages.YearAgoPage.Line(yearAgo), Format.SongCount(yearAgo.Songs.Count),
+            row.Children.Add(Card(yearAgo.Songs, T("A Year Ago Today"), Pages.YearAgoPage.Line(yearAgo, shortDate: true), Format.SongCount(yearAgo.Songs.Count),
                 () => Pages.YearAgoPage.Play(yearAgo, 0), () => ShellPage.Current.Navigate("yearago"), "HomeYearAgo"));
         _forYou.Children.Add(new ScrollViewer
         {
             Content = row, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         });
+        Place();
     }
 
     /// <summary>Under Your Mix: "40 songs · Today", or in a word why there is none.</summary>
@@ -265,7 +334,8 @@ public sealed partial class HomeSuggestions : StackPanel
         }
         var column = new StackPanel { Width = (double)Application.Current.Resources["CardWidth"], Padding = new Thickness(0, 0, 0, 6) };
         column.Children.Add(cover);
-        column.Children.Add(new TextBlock { Text = title, Style = PageParts.Style("CardTwoLineTitleTextStyle"), Margin = new Thickness(0, 8, 0, 0) });
+        // As high as its lines: a one-line title has its second line right under it, not after an empty one.
+        column.Children.Add(new TextBlock { Text = title, Style = PageParts.Style("CardTwoLineTitleTextStyle"), Margin = new Thickness(0, 8, 0, 0), Height = double.NaN });
         column.Children.Add(new TextBlock { Text = line, Style = PageParts.Style("CardSubtitleTextStyle") });
         var card = new Button
         {
