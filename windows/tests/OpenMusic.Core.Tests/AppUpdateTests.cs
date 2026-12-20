@@ -181,6 +181,19 @@ public class AppUpdateTests
     }
 
     [Fact]
+    public void UpdateInstallsTheNewestReleaseNotTheRememberedOne()
+    {
+        // Remembered 1.0.0 from an earlier check; 1.3.0 came out since (BUG-16).
+        var releases = AppUpdates.ParseReleases(Sample);
+        var remembered = releases.First(r => r.Version == V("1.0.0"));
+        Assert.Equal(V("1.3.0"), AppUpdates.ToInstall(remembered, releases, V("0.9.0"), includePrereleases: false)?.Version);
+        // The check right before failed: the remembered release.
+        Assert.Same(remembered, AppUpdates.ToInstall(remembered, null, V("0.9.0"), includePrereleases: false));
+        // Nothing newer any more (withdrawn): nothing to install.
+        Assert.Null(AppUpdates.ToInstall(remembered, AppUpdates.ParseReleases("[]"), V("0.9.0"), includePrereleases: false));
+    }
+
+    [Fact]
     public void RefusesAnswersThatArentAList()
     {
         Assert.Throws<UpdateException>(() => AppUpdates.ParseReleases("""{ "message": "API rate limit exceeded" }"""));

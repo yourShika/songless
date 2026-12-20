@@ -142,6 +142,9 @@ public sealed partial class ShellPage
             case AppUpdater.InstallResult.Failed:
                 ShowNotice(Strings.T("Couldn't download the update. Try again later."), InfoBarSeverity.Warning);
                 break;
+            case AppUpdater.InstallResult.UpToDate:
+                ShowNotice(Strings.F("{0} is up to date", ProductInfo.Name), InfoBarSeverity.Informational);
+                break;
             case AppUpdater.InstallResult.NotInDemo:
                 ShowNotice(Strings.T("Downloaded and checked. Demo runs don't install updates."), InfoBarSeverity.Informational);
                 break;
