@@ -125,11 +125,14 @@ public sealed partial class QueueView : Panel
         if (next.Count > 0) _column.Children.Add(new Lazy(next.Count, i => new QueueRow(this, next[i], i, next.Count)) { Extent = RowHeight });
         else _column.Children.Add(Ui.Text(L.T(_player.Autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next."), Style.Subheadline, Look.White(0.6), lines: 3).Pad(24, 8, 24, 8));
         // The current song near the top, a few before it above in view and the rest in reach by scrolling back.
+        // A song already in sight from the top stays there: the heading with its menu stays in view.
         if (_placedFor == current.Uid) return;
         _placedFor = current.Uid;
         Dispatcher.UIThread.Post(() =>
         {
-            if (now.TranslatePoint(default, _column) is { } at) _scroll.Offset = new Vector(0, Math.Max(0, at.Y - RowHeight * Math.Min(earlier.Count, EarlierInView) - 8));
+            if (now.TranslatePoint(default, _column) is not { } at) return;
+            var inSight = at.Y + now.Bounds.Height <= _scroll.Viewport.Height * 0.7;
+            _scroll.Offset = new Vector(0, inSight ? 0 : Math.Max(0, at.Y - RowHeight * Math.Min(earlier.Count, EarlierInView) - 8));
         }, DispatcherPriority.Loaded);
     }
 
