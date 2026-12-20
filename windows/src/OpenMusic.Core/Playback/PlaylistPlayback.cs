@@ -22,7 +22,7 @@ public static class PlaylistPlayback
     /// <summary>What came of it, and where the queue stands, for <see cref="ContinueAsync"/>.</summary>
     /// <param name="Generation">The queue's <see cref="PlayerController.ListGeneration"/>.</param>
     /// <param name="Queued">How many of the pager's songs it has.</param>
-    /// <param name="Elsewhere">Another device plays it (<see cref="PlayerController.StartsElsewhere"/>): the start it took.</param>
+    /// <param name="Elsewhere">Another device plays it (<see cref="PlayerController.StartsElsewhere"/>): its <see cref="PlayerController.ListsElsewhere"/>.</param>
     public readonly record struct Outcome(Result Result, int Generation = 0, int Queued = 0, int? Elsewhere = null);
 
     /// <param name="shown">The songs as the list shows them now (the listener may have moved some); null: the pager's.</param>
@@ -56,11 +56,11 @@ public static class PlaylistPlayback
             if (sorted is not null) (shown, startAt) = sorted();
         }
         var queued = pager.Tracks.Count;
-        var taken = player.StartsTaken;
+        var taken = player.ListsElsewhere;
         player.Play(shown ?? [.. pager.Tracks], startAt, shuffled, context);
-        if (player.StartsTaken != taken)
+        if (player.ListsElsewhere != taken)
         {
-            var there = new Outcome(pager.Error is null ? Result.Whole : Result.Partial, Queued: queued, Elsewhere: player.LatestStart);
+            var there = new Outcome(pager.Error is null ? Result.Whole : Result.Partial, player.ListGeneration, Queued: queued, Elsewhere: player.ListsElsewhere);
             return whole ? there : await ContinueAsync(player, pager, fetch, context, there);
         }
         // Nothing playable: what played before plays on, and gets none of this list's songs.
@@ -75,7 +75,7 @@ public static class PlaylistPlayback
         Func<string, CancellationToken, Task<Page<Track>>> fetch, PlaybackContext? context, Outcome from)
     {
         var queued = from.Queued;
-        bool Replaced() => from.Elsewhere is { } start ? !player.IsLatestStart(start) : player.ListGeneration != from.Generation;
+        bool Replaced() => player.ListGeneration != from.Generation || (from.Elsewhere is { } list && player.ListsElsewhere != list);
         pager.ClearError();
         Append(); // pages the list's page loaded meanwhile
         pager.Added += Append;

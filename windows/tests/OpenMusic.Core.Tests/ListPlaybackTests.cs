@@ -82,6 +82,28 @@ public class PlaylistPlaybackTests
         Assert.Equal(["s1-0", "s1-1", "s2-0", "s2-1"], more);
         Assert.Empty(player.Queue);
 
+        // A song of the history picked meanwhile plays in front of the rest.
+        more.Clear();
+        pages = new Pages(3, 2) { Gates = { ["p1"] = new TaskCompletionSource() } };
+        var kept = PlaylistPlayback.PlayAsync(player, pages.Pager(), pages.Fetch, Context, shuffled: false);
+        player.BeginStart();
+        pages.Gates["p1"].SetResult();
+        Assert.Equal(PlaylistPlayback.Result.Whole, (await kept).Result);
+        Assert.Equal(4, more.Count);
+
+        // Another list that device took, and something played here: no more of it.
+        foreach (var other in new Action[] { player.ListTakenElsewhere, () => player.PlayHere(MakeTracks(1, "here")) })
+        {
+            more.Clear();
+            pages = new Pages(3, 2) { Gates = { ["p1"] = new TaskCompletionSource() } };
+            var stopped = PlaylistPlayback.PlayAsync(player, pages.Pager(), pages.Fetch, Context, shuffled: false);
+            other();
+            pages.Gates["p1"].SetResult();
+            Assert.Equal(PlaylistPlayback.Result.Replaced, (await stopped).Result);
+            Assert.Empty(more);
+        }
+        await player.SettleAsync();
+
         // Something else picked meanwhile: no more of it.
         more.Clear();
         pages = new Pages(3, 2) { Gates = { ["p1"] = new TaskCompletionSource() } };

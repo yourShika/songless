@@ -179,15 +179,40 @@ public static class Transport
     private static Task _sending = Task.CompletedTask;
     private static Task _picking = Task.CompletedTask;
 
-    /// <summary>The device that plays the songs picked here: while the bar shows another device playing, that one. Paused, or
-    /// without a connection to the hub, this PC plays them.</summary>
-    private static (H.DeviceView Device, H.PlaybackState State)? PlayTarget =>
-        Remote is { } r && Hub.Reaches && (r.State.IsPlaying || r.Device.Id == _startingOn) ? r : null;
+    private static readonly RemotePlaying _playing = new();
+
+    /// <summary>A list on its way: shuffle will be as it was sent, whatever the device says meanwhile.</summary>
+    private static bool _listStarting;
+
+    /// <summary>The device that plays the songs picked here: while the bar shows another device playing, or loading its next
+    /// song, that one. Paused, or without a connection to the hub, this PC plays them.</summary>
+    private static (H.DeviceView Device, H.PlaybackState State)? PlayTarget
+    {
+        get
+        {
+            if (!Hub.Reaches) return null;
+            if (Remote is { } r) return r.State.IsPlaying || r.Device.Id == _startingOn || Loads(r.Device) ? r : null;
+            // The bar may be this PC's again while that device loads. In sync it is, too: this PC plays along.
+            return !Player.IsPlaying && App.Services.Sync?.IsActive != true
+                && Hub.Devices.FirstOrDefault(d => d.Online && d.Id != Hub.DeviceId && Loads(d)) is { } device
+                && Hub.StateOf(device.Id) is { Track: not null } state ? (device, state) : null;
+
+            static bool Loads(H.DeviceView device) => _playing.Loads(device.Id, DateTimeOffset.UtcNow);
+        }
+    }
+
+    /// <summary>The hub has news: what the other devices play now.</summary>
+    public static void Watch()
+    {
+        var now = DateTimeOffset.UtcNow;
+        foreach (var id in Hub.Devices.Select(d => d.Id).Append(Hub.ActiveRemote?.Id).OfType<string>().Distinct())
+            if (Hub.StateOf(id) is { } state) _playing.See(id, state.IsPlaying, state.Track is { } song ? HubTracks.Original(song) : null, now);
+    }
 
     public static bool PlaysThere => PlayTarget is not null;
 
     /// <summary>Whether shuffle is on at the device that plays now; null when that is this PC.</summary>
-    public static bool? ShufflesThere => PlayTarget?.State.Shuffle;
+    public static bool? ShufflesThere => PlayTarget is not { } r ? null : _listStarting ? _sentShuffled : r.State.Shuffle;
 
     /// <summary>Plays <paramref name="songs"/> from <paramref name="index"/> on the device that plays now; false when that is
     /// this PC. Every start by the listener asks here (<see cref="PlayerController.StartsElsewhere"/>).</summary>
@@ -195,12 +220,13 @@ public static class Transport
     {
         if (PlayTarget is not { } r || index < 0 || index >= songs.Count) return false;
         // Lists that still load, to play or to follow the last one, are out of date now.
-        Player.BeginStart();
+        Player.ListTakenElsewhere();
         var (start, count) = H.QueuePlaces.Window(songs.Count, index, before: 50, after: 400);
         var queue = songs.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track)).ToList();
         _lists++;
         _sentTo = r.Device;
         _sentShuffled = shuffled;
+        _listStarting = true;
         _sent.Clear();
         _sent.UnionWith(queue.Select(HubTracks.Original));
         _sending = PlayOnAsync(r.Device, queue, index - start, position);
@@ -255,7 +281,8 @@ public static class Transport
         else
         {
             var sent = HubTracks.ToHub(song);
-            // Songs still on their way go on to the end of the same queue.
+            // A list still loading, to be played, is out of date. Songs on their way go on to the end of the same queue.
+            Player.BeginStart();
             _sent.Add(HubTracks.Original(sent));
             _picking = PlayNowOnAsync(_picking, r.Device, sent);
         }
@@ -328,6 +355,7 @@ public static class Transport
                     await Hub.RemoteAsync(device.Id, new H.HubCommand { Kind = H.CommandKinds.SetShuffle, Shuffle = true });
                 if (list == _lists) await LeaveRepeatOneAsync(device);
             }
+            if (list == _lists) _listStarting = false;
         }
         // A song picked after it took its place.
         if (mine != _starts) return;
@@ -342,5 +370,9 @@ public static class Transport
             ? Hub.RemoteAsync(device.Id, new H.HubCommand { Kind = H.CommandKinds.SetRepeat, Repeat = "off" })
             : Task.CompletedTask;
 
-    private static void Send(H.DeviceView device, string kind) => _ = Hub.RemoteAsync(device.Id, kind);
+    private static void Send(H.DeviceView device, string kind)
+    {
+        if (kind == H.CommandKinds.Pause) _playing.Pause(device.Id);
+        _ = Hub.RemoteAsync(device.Id, kind);
+    }
 }

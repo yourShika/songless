@@ -518,8 +518,15 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Gets the later pages of a playlist that <see cref="StartsElsewhere"/> took, as they arrive.</summary>
     public Action<IReadOnlyList<Track>>? MoreElsewhere { get; set; }
 
-    /// <summary>How many starts another device took.</summary>
-    internal int StartsTaken { get; private set; }
+    /// <summary>Counts the lists another device took: the later songs of one follow it only until the next.</summary>
+    internal int ListsElsewhere { get; private set; }
+
+    /// <summary>Another device took a list. Those still loading here, to be played, are out of date.</summary>
+    public void ListTakenElsewhere()
+    {
+        BeginStart();
+        ListsElsewhere++;
+    }
 
     /// <summary>Replace the queue with <paramref name="tracks"/> and start playing.</summary>
     /// <param name="startAt">The track to start with. Null starts at the first track, or a random one when shuffling.</param>
@@ -559,7 +566,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (useShuffle) ShuffleFrom(there, start);
             if (elsewhere(there, useShuffle ? 0 : start, useShuffle))
             {
-                StartsTaken++;
+                ListsElsewhere++;
                 return;
             }
         }

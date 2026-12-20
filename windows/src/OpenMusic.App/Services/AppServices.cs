@@ -298,6 +298,7 @@ public sealed partial class AppServices
         Player.StartsElsewhere = (songs, index, shuffled) => Transport.PlayThere(songs, index, shuffled: shuffled);
         Player.ShufflesElsewhere = () => Transport.ShufflesThere;
         Player.MoreElsewhere = Transport.SendMore;
+        Hub.Changed += Transport.Watch;
         StartPacks();
         Party = new PartyService(Settings, Player, dispatcher, options.IsDemo);
         Sync = new SyncService(Settings, Player, Hub, dispatcher);
