@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OpenMusic.Core;
 
 namespace Songless.Mobile.Views;
@@ -208,9 +209,14 @@ public static partial class Parts
             Children.Add(_row);
         }
 
+        /// <summary>The width that shows the word too.</summary>
+        public double Wanted { get; private set; }
+
         protected override Size MeasureOverride(Size available)
         {
             _word.IsVisible = true;
+            _row.Measure(Size.Infinity);
+            Wanted = _row.DesiredSize.Width + 12;
             _row.Measure(Size.Infinity);
             if (_row.DesiredSize.Width <= available.Width - 12) return _row.DesiredSize;
             _word.IsVisible = false;
@@ -225,8 +231,54 @@ public static partial class Parts
         }
     }
 
+    /// <summary>Play, Shuffle and a round button in one line. Half each, unless Play's word then doesn't fit: Play gets what
+    /// it needs first, as long as Shuffle keeps room for its symbol.</summary>
+    private sealed class ThreeButtons : Panel
+    {
+        private const double Gap = 10;
+        private readonly Control _play, _shuffle, _round;
+
+        public ThreeButtons(Control play, Control shuffle, Control round)
+        {
+            (_play, _shuffle, _round) = (play, shuffle, round);
+            Children.Add(play);
+            Children.Add(shuffle);
+            Children.Add(round);
+        }
+
+        private double PlayWidth(double room)
+        {
+            var half = room / 2;
+            _play.Measure(Size.Infinity);
+            // What the button adds around its word, and what the word needs.
+            var wanted = _play.GetVisualDescendants().OfType<IconAndWord>().FirstOrDefault() is { } inner ? inner.Wanted + _play.DesiredSize.Width - inner.DesiredSize.Width : 0;
+            return Math.Clamp(wanted, half, Math.Max(half, room - 60));
+        }
+
+        protected override Size MeasureOverride(Size available)
+        {
+            _round.Measure(available);
+            var room = Math.Max(0, available.Width - _round.DesiredSize.Width - 2 * Gap);
+            var play = PlayWidth(room);
+            _play.Measure(new Size(play, available.Height));
+            _shuffle.Measure(new Size(room - play, available.Height));
+            return new Size(available.Width, Math.Max(_play.DesiredSize.Height, _round.DesiredSize.Height));
+        }
+
+        protected override Size ArrangeOverride(Size size)
+        {
+            var room = Math.Max(0, size.Width - _round.DesiredSize.Width - 2 * Gap);
+            var play = PlayWidth(room);
+            _play.Arrange(new Rect(0, 0, play, size.Height));
+            _shuffle.Arrange(new Rect(play + Gap, 0, room - play, size.Height));
+            _round.Arrange(new Rect(size.Width - _round.DesiredSize.Width, (size.Height - _round.DesiredSize.Height) / 2, _round.DesiredSize.Width, _round.DesiredSize.Height));
+            return size;
+        }
+    }
+
     /// <summary>Play filled with the page's color, Shuffle beside it on glass.</summary>
-    public static Control PlayButtons(PageTint tint, Func<bool> isCurrent, Action play, Action shuffle, bool enabled = true)
+    /// <param name="beside">A round button after them (an album's Download).</param>
+    public static Control PlayButtons(PageTint tint, Func<bool> isCurrent, Action play, Action shuffle, bool enabled = true, Control? beside = null)
     {
         var icon = Ui.Icon("play.fill", 18, tint.OnAccent);
         var word = Ui.Text(L.T("Play"), Style.Headline, tint.OnAccent);
@@ -247,7 +299,8 @@ public static partial class Parts
             Shrink = 0.96, Dim = 0.85, OnTap = shuffle, IsEnabled = enabled,
             Child = Ui.Rounded(new IconAndWord(Ui.Icon("shuffle", 18, tint.Accent), Ui.Text(L.T("Shuffle"), Style.Headline, tint.Accent)), Look.Fill, 25).Frame(height: 50),
         };
-        return Ui.Row(12, left.Grow(), right.Grow()).PadX(Ui.Gutter);
+        if (beside is null) return Ui.Row(12, left.Grow(), right.Grow()).PadX(Ui.Gutter);
+        return new ThreeButtons(left, right, beside).PadX(Ui.Gutter);
     }
 
     /// <summary>A filled capsule button.</summary>

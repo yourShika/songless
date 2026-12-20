@@ -138,6 +138,36 @@ public sealed class DownloadRow : Panel
         this.OnDownloads(() => Write());
     }
 
+    private bool _compact;
+    /// <summary>Only a round button (an album beside Play and Shuffle); what it has to say is in <see cref="Notes"/>, and
+    /// Keep Offline in the page's menu (<see cref="KeepLine"/>).</summary>
+    public bool Compact
+    {
+        get => _compact;
+        init
+        {
+            _compact = value;
+            if (!value) return;
+            Margin = default;
+            VerticalAlignment = VerticalAlignment.Center;
+        }
+    }
+
+    /// <summary>With <see cref="Compact"/>: smart downloads and failed ones, when there are any.</summary>
+    public Stack Notes { get; } = new Stack { Spacing = 2, Margin = new Thickness(Ui.Gutter, 0, Ui.Gutter, 8), IsVisible = false };
+
+    /// <summary>"Keep Offline" for a menu, checked while it is kept.</summary>
+    public MenuLine KeepLine()
+    {
+        var kept = Center.IsKept(_collection);
+        return new(L.T(_collection.Kind == "album" ? "Keep Offline" : "Keep Downloaded"), "arrow.down.circle.dotted", () =>
+        {
+            Haptics.Selection();
+            if (kept) Center.StopKeeping(_collection);
+            else WithAll(songs => Center.Keep(_collection, songs));
+        }, Checked: kept);
+    }
+
     private bool IsPartial => _isPartial?.Invoke() == true;
 
     /// <summary>More of the list is loaded.</summary>
@@ -178,6 +208,20 @@ public sealed class DownloadRow : Panel
                 : _total > state.Done ? L.F("%lld of about %lld on this phone", state.Done, _total.Value) : L.F("%lld on this phone so far", state.Done), Look.Secondary).Grow());
         }
         Control Note(string symbol, string text, string action, Action act) => Ui.Row(8, Ui.Icon(symbol, 16, Look.Secondary), Ui.Text(text, Style.Subheadline, Look.Secondary, lines: 2).Grow(), Action(action, act));
+        Control? smartNote = smart.Count == 0 ? null : Note("sparkles", smart.Count == 1 ? L.T("1 song is a smart download and may be removed again") : L.F("%lld songs are smart downloads and may be removed again", smart.Count),
+            L.T("Keep Download"), () => Center.Smart.Keep(smart));
+        Control? failedNote = failed.Count == 0 ? null : Note("exclamationmark.triangle.fill", failed.Count == 1 ? L.T("1 song couldn't be downloaded") : L.F("%lld songs couldn't be downloaded", failed.Count),
+            L.T("Try Again"), () => Center.Download(failed));
+        if (Compact)
+        {
+            Children.Clear();
+            Children.Add(Round(state, IsPartial));
+            Notes.Children.Clear();
+            if (smartNote is not null) Notes.Children.Add(smartNote);
+            if (failedNote is not null) Notes.Children.Add(failedNote);
+            Notes.IsVisible = Notes.Children.Count > 0;
+            return;
+        }
 
         var toggle = new Pages.Toggle(kept)
         {
@@ -191,12 +235,23 @@ public sealed class DownloadRow : Panel
         // An album gets no new songs: there the switch keeps all of it on the phone.
         var keep = L.T(_collection.Kind == "album" ? "Keep Offline" : "Keep Downloaded");
         Children.Clear();
-        Children.Add(Ui.Column(2, first.Frame(height: 44),
-            smart.Count == 0 ? null : Note("sparkles", smart.Count == 1 ? L.T("1 song is a smart download and may be removed again") : L.F("%lld songs are smart downloads and may be removed again", smart.Count),
-                L.T("Keep Download"), () => Center.Smart.Keep(smart)),
-            failed.Count == 0 ? null : Note("exclamationmark.triangle.fill", failed.Count == 1 ? L.T("1 song couldn't be downloaded") : L.F("%lld songs couldn't be downloaded", failed.Count),
-                L.T("Try Again"), () => Center.Download(failed)),
+        Children.Add(Ui.Column(2, first.Frame(height: 44), smartNote, failedNote,
             new Press { Shrink = 1, Dim = 1, Height = 44, OnTap = toggle.Flip, Child = Ui.Row(8, Ui.Icon("arrow.down.circle.dotted", 18, Look.Label), Ui.Text(keep, Style.Subheadline).Grow(), toggle) }.Named(keep)));
+    }
+
+    /// <summary>The round button: Download, how far it is, or Downloaded (a tap offers to remove them).</summary>
+    private Control Round(CollectionDownloads state, bool partial)
+    {
+        var done = state.IsComplete && !partial;
+        var busy = _loading || state.IsDownloading;
+        var name = busy ? L.F("Downloading: %lld of %lld", state.Done, state.Total) : done ? L.T("Downloaded") : L.T(state.Done == 0 ? "Download" : "Download the Rest");
+        Control inner = busy ? new Spinner { Width = 20, Height = 20, Foreground = _tint.Accent } : Ui.Icon(done ? "arrow.down.circle.fill" : "arrow.down.circle", 22, _tint.Accent);
+        return new Press
+        {
+            Width = 48, Height = 48, Shrink = 0.9, Dim = 0.7,
+            OnTap = busy ? null : done ? AskRemove : () => WithAll(songs => Model.TellDownloading(Center.Download(songs))),
+            Child = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(24), Background = Look.Fill, Child = inner.Center() },
+        }.Named(name);
     }
 
     /// <summary>Runs it with every song of the list; the pages left are loaded first.</summary>
