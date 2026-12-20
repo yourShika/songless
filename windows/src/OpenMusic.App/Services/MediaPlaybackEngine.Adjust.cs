@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using OpenMusic.Core;
 using OpenMusic.Core.Support;
 using Windows.Media.Playback;
@@ -47,13 +48,89 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
         track is not null && LoopedUploads.Shared.Pass(track.Id) is { } pass && pass < natural ? pass : natural;
 
     /// <summary>The song's tempo on a player. A rate is only written when it changes: MediaPlayer holds the song up for a
-    /// moment each time.</summary>
+    /// moment each time. A bend kept from a transition (<see cref="_keptBend"/>) ends with it.</summary>
     private void ApplyTempo(int slot, Track? track)
     {
         var tempo = track is null ? SongTempo.Normal : AdjustmentOf(track).Tempo;
         PitchHost.Set(slot, tempo);
+        if (_keptBend?.Slot == slot) _keptBend = null;
         var session = _players[slot].PlaybackSession;
         if (session.PlaybackRate != tempo.Rate) session.PlaybackRate = tempo.Rate;
+    }
+
+    /// <summary>A song that came in with a transition less than 1 % off its own tempo keeps the tempo it came in at until
+    /// it ends, is paused or moved: going back would need a second player that takes too long to meet the first (they
+    /// drift together by under 1 % of a second each second), and one step back makes MediaPlayer go silent for a moment.
+    /// Under 1 % nobody hears the difference.</summary>
+    private (int Slot, string TrackId, double Rate)? _keptBend;
+
+    /// <summary>The longest bend that is kept (a share of the song's own tempo).</summary>
+    internal const double KeptBend = 0.01;
+
+    /// <summary>The rate a song plays at on the player that sounds it: its own, or a bend it kept.</summary>
+    private double PlayingRate(Track? track) =>
+        track is not null && _keptBend is { } kept && kept.Slot == _active && kept.TrackId == track.Id ? kept.Rate : RateOf(track);
+
+    /// <summary>Paused or moved: a kept bend gives way to the song's own tempo (the pause or the seek hides the step).</summary>
+    private void EndKeptBend(string why)
+    {
+        if (_keptBend is not { } kept) return;
+        Log.Info(FormattableString.Invariant($"flow: back to the song's own tempo from ×{kept.Rate:F4} ({why})"));
+        ApplyTempo(kept.Slot, kept.Slot == _active ? _track : null);
+    }
+
+    // MARK: How fast the players really go
+
+    private readonly PaceMeter[] _pace = [new(), new()];
+    private readonly Stopwatch _paceClock = Stopwatch.StartNew();
+
+    /// <summary>Each player that plays tells where it is (a few times a second).</summary>
+    private void FeedPace()
+    {
+        for (var slot = 0; slot < 2; slot++)
+        {
+            var session = _players[slot].PlaybackSession;
+            if (session.PlaybackState == MediaPlaybackState.Playing && _wantsToPlay)
+                _pace[slot].Add(_paceClock.Elapsed.TotalSeconds, session.Position.TotalSeconds, session.PlaybackRate);
+            else _pace[slot].Clear();
+        }
+    }
+
+    /// <summary>How much faster than it was told the player in <paramref name="slot"/> really plays (1 when it plays as
+    /// told, or that isn't known yet).</summary>
+    private double PaceOff(int slot) =>
+        _pace[slot] is { } meter && meter.IsOff() && meter.Rate is { } rate && !double.IsNaN(meter.Told) && meter.Told > 0 ? rate / meter.Told : 1;
+
+    private CancellationTokenSource? _paceCheck;
+
+    /// <summary>After a tempo was written: a few seconds later the player is checked for really playing at it, and told
+    /// again if not (seen once: after a transition MediaPlayer kept ×1.004 although it said ×1.000, and the next
+    /// transition, timed by what it said, drifted 37 ms off the beat).</summary>
+    private async void CheckPace(int slot, Track? track)
+    {
+        _paceCheck?.Cancel();
+        var check = _paceCheck = new CancellationTokenSource();
+        var item = _players[slot].Source;
+        try
+        {
+            for (var attempt = 1; attempt <= 2; attempt++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(PaceMeter.Least + 2), check.Token);
+                if (!ReferenceEquals(_players[slot].Source, item) || !_wantsToPlay || _flowRun is not null) return;
+                var meter = _pace[slot];
+                if (meter.Rate is not { } rate) continue;
+                var session = _players[slot].PlaybackSession;
+                Log.Info(FormattableString.Invariant($"flow: the player plays at ×{rate:F4}, told ×{session.PlaybackRate:F4}"));
+                if (!meter.IsOff()) return;
+                // Told the same rate again it may do nothing: a rate a hair off it is written instead (0.001 %).
+                var wanted = _keptBend is { } kept && kept.Slot == slot ? kept.Rate : track is null ? 1 : AdjustmentOf(track).Tempo.Rate;
+                session.PlaybackRate = session.PlaybackRate == wanted ? wanted * 1.00001 : wanted;
+                meter.Clear();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     /// <summary>How far the pitch of the song playing is moved (the self-test).</summary>

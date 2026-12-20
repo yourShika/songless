@@ -110,6 +110,8 @@ public sealed partial class MediaPlaybackEngine
         public Track From { get; } = from;
         /// <summary>A's own tempo: its time runs this much faster than the clock.</summary>
         public double RateA { get; init; } = 1;
+        /// <summary>How fast A's player really went before it (<see cref="PaceMeter"/>), for the log.</summary>
+        public double? PaceA { get; set; }
         public CancellationTokenSource Cancel { get; } = new();
         /// <summary>How much sooner than its place in the mix B is started (s by the clock), its sound held back by as
         /// much; made exact as soon as B has played for a moment.</summary>
@@ -202,7 +204,7 @@ public sealed partial class MediaPlaybackEngine
         MeasureForFlow(next);
         var now = CurrentTime;
         var aEnd = duration;
-        var rate = RateOf(current);
+        var rate = PlayingRate(current);
         var made = MakeFlowPlan(current, next, choice, aEnd, now);
         // A plain fade can still be made by the clock at the last moment; everything else needs its run-up.
         var tooLate = made is { Plan.Style: not TransitionStyle.Fade } && FlowHost.EffectsAvailable ? (RunUp + 0.15) * rate : -0.25;
@@ -265,7 +267,7 @@ public sealed partial class MediaPlaybackEngine
         else if (aEnd - now > 8) return null;
         else infoA = FlowPlanner.Unmeasured;
         var effects = FlowHost.EffectsAvailable;
-        var (rateA, rateB) = (RateOf(current), RateOf(next));
+        var (rateA, rateB) = (PlayingRate(current), RateOf(next));
         infoA = (infoA with { Sung = Sung?.Invoke(current) }).EndingAt(OwnEnd(Duration));
         // The next song where it starts without a beat to come in on (the start set for it, Skip Silence: its first sound).
         var ownIn = OwnStart(next, _standby is { Ready: true } open && open.TrackId == next.Id ? open.Duration : next.Duration);
@@ -323,7 +325,7 @@ public sealed partial class MediaPlaybackEngine
         if (!ReferenceEquals(b.Source, standby.Item)) return;
         // As much of B as can play before its planned beat, up to MaxRunUp of A's time; what is missing to a full run-up is
         // made up by holding its sound back.
-        var rateA = RateOf(from);
+        var rateA = PlayingRate(from);
         var runUp = Math.Min(MaxRunUp, plan.InStart / plan.Rate);
         var byPlace = FlowHost.EffectsAvailable && (plan.OutStart - Heard(_active)) / rateA > RunUp + 0.1;
         var early = byPlace ? Math.Max(StartEarly, RunUp - runUp) : 0;
@@ -348,11 +350,18 @@ public sealed partial class MediaPlaybackEngine
             }
             var bFrom = Math.Max(0, plan.InStart - runUp * plan.Rate);
             run.StartedAt = bFrom;
-            b.PlaybackSession.PlaybackRate = plan.Rate;
+            // This song as fast as its player really goes: told one rate, MediaPlayer has been seen to keep the one before.
+            // The next one goes as much faster or slower, so that the two stay on one beat.
+            var off = PaceOff(run.SlotA);
+            var told = a.PlaybackSession.PlaybackRate;
+            run.PaceA = _pace[run.SlotA].Rate;
+            if (off != 1)
+                Log.Info(FormattableString.Invariant($"flow: this song plays at ×{told * off:F4}, told ×{told:F4}: the next one ×{plan.Rate * off:F4} instead of ×{plan.Rate:F4}"));
+            b.PlaybackSession.PlaybackRate = plan.Rate * off;
             await SeekAsync(b, bFrom, token);
             if (token.IsCancellationRequested || !ReferenceEquals(_flowRun, run) || !_wantsToPlay) return;
             // When A reaches the moment B has to start (its own rate: it may still be easing back from a bend).
-            var aRate = Math.Max(0.1, a.PlaybackSession.PlaybackRate);
+            var aRate = Math.Max(0.1, a.PlaybackSession.PlaybackRate * off);
             var target = (plan.OutStart - (runUp + early) * run.RateA - Heard(run.SlotA)) / aRate - _startLatency;
             // Opening and seeking the next song took longer than the lead: started now it would be off the beat by as
             // much. A later bar instead (or a fade over what is left).
@@ -374,7 +383,7 @@ public sealed partial class MediaPlaybackEngine
             if (token.IsCancellationRequested || !ReferenceEquals(_flowRun, run)) return;
             run.Started = true;
             run.Clock.Start();
-            Log.Info(FormattableString.Invariant($"flow: next song running silently {runUp + early:F2} s ahead of the mix, as planned, at {bFrom:F2} s (×{plan.Rate:F3}), start latency guess {_startLatency * 1000:F0} ms"));
+            Log.Info(FormattableString.Invariant($"flow: next song running silently {runUp + early:F2} s ahead of the mix, as planned, at {bFrom:F2} s (×{plan.Rate:F3}), start latency guess {_startLatency * 1000:F0} ms; this song ×{told:F4}, measured {(run.PaceA is { } pace ? pace.ToString("F4", System.Globalization.CultureInfo.InvariantCulture) : "not yet")}"));
             _flowTimer.Start();
             FlowStep();
         }
@@ -622,14 +631,28 @@ public sealed partial class MediaPlaybackEngine
         Log.Info(FormattableString.Invariant($"flow: transition done{(why is null ? "" : $" ({why})")}: volume {run.B.Volume:F2}, rate ×{run.B.PlaybackSession.PlaybackRate:F4}; beat offset at the start {(run.ErrorAtStart ?? double.NaN) * 1000:+0;-0} ms, while heard mean {heard * 1000:F1} ms, max {run.MaxHeardError * 1000:F1} ms"));
         // Back to its own tempo (and pitch: the listener may have changed either while both songs played). Changed on the
         // player that sounds it would be silent for a moment (see the class); a pause, a seek or a new song hides that.
-        if ((Math.Abs(run.B.PlaybackSession.PlaybackRate - RateOf(run.Standby.Track)) > 0.0005 || controlB.Delay > 0.3) && !transport && _wantsToPlay)
+        var own = RateOf(run.Standby.Track);
+        var bent = run.B.PlaybackSession.PlaybackRate;
+        if ((Math.Abs(bent - own) > 0.0005 || controlB.Delay > 0.3) && !transport && _wantsToPlay)
         {
+            if (controlB.Delay <= 0.3 && Math.Abs(bent / own - 1) < KeptBend)
+            {
+                // Under 1 % off: it keeps the tempo it came in at (see _keptBend), its pitch its own.
+                _keptBend = (run.SlotB, run.Standby.Track.Id, bent);
+                PitchHost.Set(run.SlotB, AdjustmentOf(run.Standby.Track).Tempo);
+                Log.Info(FormattableString.Invariant($"flow: keeps the tempo it came in at, ×{bent:F4} (its own ×{own:F4}), until it ends"));
+                controlB.LetDelayFall();
+                WatchSoundAfterFlow(run.SlotB);
+                CheckPace(run.SlotB, run.Standby.Track);
+                return;
+            }
             ReturnToOwnTempo(run.Standby.Track);
             return;
         }
         ApplyTempo(run.SlotB, run.Standby.Track);
         controlB.LetDelayFall();
         WatchSoundAfterFlow(run.SlotB);
+        CheckPace(run.SlotB, run.Standby.Track);
     }
 
     /// <summary>A pause or a seek: a running transition ends (the new song goes on alone, at its own tempo); one that

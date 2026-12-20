@@ -88,6 +88,7 @@ public sealed partial class MediaPlaybackEngine
                     Log.Info($"flow: {(same ? "over to a player on time" : "back to the song's own tempo")} {TempoReturnResult}");
                     if (same) FlowHost.Control(_active).LetDelayFall();
                     WatchSoundAfterFlow(_active);
+                    CheckPace(_active, track);
                     return;
                 }
                 latency = Math.Clamp(latency + off.Late, 0, 0.6);
@@ -119,6 +120,7 @@ public sealed partial class MediaPlaybackEngine
         ApplyTempo(_active, track);
         FlowHost.Control(_active).LetDelayFall();
         WatchSoundAfterFlow(_active);
+        CheckPace(_active, track);
     }
 
     /// <summary>Starts <paramref name="fresh"/> so that it meets <paramref name="old"/> soon, and waits for that.
