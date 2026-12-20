@@ -24,14 +24,31 @@
 ---
 
 <p align="center">
-  <img src="docs/windows-screenshots/dark-nowplaying-canvas.png" width="49%" alt="Now Playing with Canvas and synced lyrics">
-  <img src="docs/windows-screenshots/dark-home.png" width="49%" alt="Home">
+  <img src="docs/windows-screenshots/dark-nowplaying.png" width="49%" alt="Now Playing with synced lyrics">
+  <img src="docs/windows-screenshots/dark-home.png" width="49%" alt="Home with Your Recap, Continue Listening and Your Mix">
 </p>
 <p align="center">
-  <img src="docs/windows-screenshots/dark-mix-multiservice.png" width="49%" alt="A playlist mixing YouTube Music, Spotify and SoundCloud">
+  <img src="docs/windows-screenshots/dark-mix.png" width="49%" alt="A playlist mixing YouTube Music, Spotify and SoundCloud">
   <img src="docs/windows-screenshots/dark-devices.png" width="49%" alt="Devices: control the iPhone from the PC">
 </p>
-<p align="center"><sub>Songless for Windows. Demo catalog with generated covers.</sub></p>
+<p align="center"><sub>Windows. <a href="docs/windows-screenshots">More pictures</a></sub></p>
+
+<p align="center">
+  <img src="docs/iphone-screenshots/dark-nowplaying.png" width="24%" alt="iPhone: Now Playing">
+  <img src="docs/iphone-screenshots/dark-mix.png" width="24%" alt="iPhone: a playlist mixing YouTube Music and Spotify">
+  <img src="docs/iphone-screenshots/dark-library.png" width="24%" alt="iPhone: Library">
+  <img src="docs/iphone-screenshots/light-mix.png" width="24%" alt="iPhone: the same playlist in light">
+</p>
+<p align="center"><sub>iPhone, in the Simulator (version 1.73). <a href="docs/iphone-screenshots">More pictures</a></sub></p>
+
+<p align="center">
+  <img src="docs/android-screenshots/dark-home.png" width="24%" alt="Android: Home">
+  <img src="docs/android-screenshots/dark-player.png" width="24%" alt="Android: the player">
+  <img src="docs/android-screenshots/dark-lyrics.png" width="24%" alt="Android: synced lyrics">
+  <img src="docs/android-screenshots/dark-queue.png" width="24%" alt="Android: the queue">
+</p>
+<p align="center"><sub>Android, drawn by the app without the system's bars. <a href="docs/android-screenshots">More pictures</a></sub></p>
+<p align="center"><sub>Demo catalog: invented artists and generated covers.</sub></p>
 
 ## What it does
 

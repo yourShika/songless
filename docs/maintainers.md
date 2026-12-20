@@ -58,6 +58,8 @@ Windows, for `docs/windows-screenshots/`: a Debug build with `--demo`, a data fo
 
 iPhone: the `ios-build.yml` workflow, started by hand, takes the names of the screens to capture (`iOS/OpenMusic/App/SnapshotDriver.swift`) and keeps the pictures as an artifact, light and dark. On a Mac, `scripts/ios.sh <slot> snapshots` ([upstream/maintainers.md](upstream/maintainers.md#build-mac)).
 
+Android, for `docs/android-screenshots/`: `dotnet run --project android/src/Songless.Shots -- <dir> --lang en` draws the screens without a phone, with `--light` for the light ones. It starts with the demo dataset; for published pictures give `AppModel` `MockDataset.Sample` there.
+
 ## The website
 
 <https://yourshika.github.io/songless/> is plain HTML built by [`site/build.py`](../site/build.py): English at the root, German in `de/`, Polish in `pl/`. It loads nothing from other sites but the list of releases from GitHub's API, so the download buttons always lead to the newest IPA and MSI without a new build.

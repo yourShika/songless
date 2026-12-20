@@ -11,7 +11,7 @@ Start with the [README](../README.md) for what Songless is and how to get it.
 - [Privacy](privacy.md): what stays on your devices and whom the apps talk to.
 - [Stream Deck, OBS and other programs](local-api.md): the local interface of the Windows app, its commands and the overlay.
 - [YouTube playback and your account](youtube-playback.md): why songs play without your Google account, and what the bot check is.
-- [Windows screenshots](windows-screenshots).
+- Screenshots: [Windows](windows-screenshots), [iPhone](iphone-screenshots) and [Android](android-screenshots).
 
 ## Working on it
 
