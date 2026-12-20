@@ -169,6 +169,7 @@ internal static class Validation
                     throw Bad("playTrack with a queue needs index inside it");
                 if (command.PositionMs is < 0) throw Bad("positionMs must not be negative");
                 if (command.Rate is { } rate && !(rate >= 0.25 && rate <= 4)) throw Bad("rate must be between 0.25 and 4");
+                if (command.Repeat is not (null or "off" or "all" or "one")) throw Bad("repeat must be off, all or one");
                 return new HubCommand
                 {
                     Kind = command.Kind,
@@ -179,6 +180,8 @@ internal static class Validation
                     PositionAt = command.PositionAt,
                     Rate = command.Rate,
                     Play = command.Play,
+                    Shuffle = command.Shuffle,
+                    Repeat = command.Repeat,
                 };
             case CommandKinds.SetShuffle:
                 if (command.Shuffle is not { } shuffle) throw Bad("setShuffle needs shuffle");

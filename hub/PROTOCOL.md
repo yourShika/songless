@@ -793,7 +793,7 @@ apps' own model types (`Lyrics`, `Playlist`, `Album`, `Track`), the same on ever
 | `next` / `previous` | | Skip |
 | `seek` | `positionMs` (required) | Seek |
 | `setVolume` | `volume` 0…1 (required) | Set its own volume |
-| `playTrack` | `track` (required), `queue`?, `index`? (required with `queue`, inside it), `positionMs`?, `positionAt`?, `rate`? (0.25…4), `play`? (default true), `transferId`? | Load the queue (or just the track) at `index`, cue at the position, play unless `play` is `false` |
+| `playTrack` | `track` (required), `queue`?, `index`? (required with `queue`, inside it), `positionMs`?, `positionAt`?, `rate`? (0.25…4), `play`? (default true), `transferId`?, `shuffle`? bool, `repeat`? `off` \| `all` \| `one` | Load the queue (or just the track) at `index`, cue at the position, play unless `play` is `false`. With `shuffle` / `repeat` take them on (the queue is already in the order it plays: don't mix it again); without them keep its own |
 
 Every device runs these seven, or refuses one itself with `unsupported`. The following ones are **announced**: a device
 runs them only when they are in its `DeviceView.commands`. Never send one to a device that doesn't announce it, and don't
@@ -842,9 +842,18 @@ goes offline fails its pending commands with `targetOffline`. Commands are never
    the transfer continues from where it was last seen).
 2. It sends `to` a `playTrack` with `from`'s track and queue window, `positionMs` = `from`'s live position (or the
    request's `positionMs`), `positionAt` = now, `rate` = `from`'s, `play` = the request's `play` (default true), and a `transferId`.
-3. If `to` fails or times out, the request fails with `to`'s error and **`from` keeps playing**.
-4. Otherwise `to` becomes the active device, and if `from` is online and playing the hub sends it `pause` (same
-   `transferId`) and waits for that too.
+   The `playTrack` also carries `from`'s `shuffle` and `repeat`, so the music goes on as it did (since 2026-12-20; a
+   target from before ignores them and keeps its own).
+3. If `to` fails, the request fails with `to`'s error and **`from` keeps playing**. The target answers only once it
+   really plays (section 8), so a song that can't play there never leaves both quiet.
+   - When `to` went offline in the middle (`targetOffline`) or didn't answer in time (`timeout`), the request fails the
+     same way, but the hub remembers the transfer for **60 seconds**: if `to` then publishes a state that plays the same
+     song (same `provider` and `id`), the transfer completes after all: `to` becomes active and `from` gets its `pause`
+     (same `transferId`, sent `from` the target). A state with another song, or none in time, forgets it; `from` plays on.
+   - A `timeout` while `to` already plays that song counts as done: the reply is the normal one (step 5).
+4. Otherwise `to` becomes the active device, and if `from` is online the hub sends it `pause` (same `transferId`) and
+   waits for that too. Also when `from`'s last state says it doesn't play: between two songs a device says so while it
+   loads the next one, which it then would play alongside (before 2026-12-20 only a playing `from` was paused).
 5. Reply: `{ transferId, from, to, positionMs, sourcePaused }`. `sourcePaused` is false only when `from` was playing and
    its pause failed.
 
