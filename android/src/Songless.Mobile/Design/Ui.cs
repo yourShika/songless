@@ -121,6 +121,25 @@ public class Press : Decorator
     }
 
     public double DisabledOpacity { get; set; } = 0.4;
+
+    private bool? _checked;
+    /// <summary>On or off, for a button that switches something (Shuffle, the heart); null for one that only does something.
+    /// TalkBack says it.</summary>
+    public bool? IsChecked
+    {
+        get => _checked;
+        set
+        {
+            if (_checked == value) return;
+            var was = _checked;
+            _checked = value;
+            if (Avalonia.Automation.Peers.ControlAutomationPeer.FromElement(this) is { } peer)
+                peer.RaisePropertyChangedEvent(Avalonia.Automation.TogglePatternIdentifiers.ToggleStateProperty, was == true ? Avalonia.Automation.Provider.ToggleState.On : Avalonia.Automation.Provider.ToggleState.Off,
+                    value == true ? Avalonia.Automation.Provider.ToggleState.On : Avalonia.Automation.Provider.ToggleState.Off);
+        }
+    }
+
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new PressPeer(this);
     public static readonly StyledProperty<IBrush?> BackgroundProperty = Border.BackgroundProperty.AddOwner<Press>();
     public IBrush? Background { get => GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
 

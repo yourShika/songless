@@ -54,9 +54,9 @@ public sealed partial class QueueView : Panel
     {
         static Control One(string icon, string name, bool on, Action tapped) => new Press
         {
-            Shrink = 0.94, OnTap = () => { Haptics.Selection(); tapped(); },
+            Shrink = 0.94, OnTap = () => { Haptics.Selection(); tapped(); }, IsChecked = on,
             Child = Ui.Rounded(Ui.Icon(icon, 20, on ? Brushes.Black : Brushes.White).Center(), on ? Look.White(0.92) : Look.White(0.14), 18).Frame(height: 36),
-        }.Named(name).Grow();
+        }.Reach(0, 6).Named(name).Grow();
         _toggles.Children.Clear();
         _toggles.Children.Add(Ui.Row(10, One(_player.ShuffleMode == ShuffleMode.Discover ? "sparkles" : "shuffle", L.T(_player.ShuffleMode == ShuffleMode.Discover ? "Shuffle & Discover" : "Shuffle"), _player.Shuffle, _model.NextShuffle),
             One(_player.RepeatMode == RepeatMode.One ? "repeat.1" : "repeat", L.T("Repeat"), _player.RepeatMode != RepeatMode.Off,

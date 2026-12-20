@@ -189,7 +189,7 @@ public sealed partial class NowPlayingView
             Haptics.Selection();
             Hub.Send(new H.HubCommand { Kind = H.CommandKinds.Like, Track = now.Track, Liked = !liked });
         };
-        var row = Ui.Row(0, Ui.Column(2, title, new Press { Child = artist, Shrink = 1, Dim = 0.6, HorizontalAlignment = HorizontalAlignment.Left,
+        var row = Ui.Row(0, Ui.Column(2, title, new Press { Child = artist, Shrink = 1, Dim = 0.6, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(0, 13), Margin = new Thickness(0, -13),
             OnTap = () => { if (Hub.Remote is { } now && HubTracks.FromHub(now.Track) is { } song) _model.GoToArtist(song); } }).Grow(), heart, more);
         return OnRemote(row, remote =>
         {
@@ -199,6 +199,7 @@ public sealed partial class NowPlayingView
             heart.IsVisible = remote.State.Liked is not null && Hub.Runs(remote.Device, H.CommandKinds.Like);
             icon.Icon = liked ? "heart.fill" : "heart";
             icon.Foreground = liked ? Look.Solid(Color.Parse("#FF375F")) : Brushes.White;
+            ((Press)heart).Named(L.T(liked ? "Unlike" : "Like")).IsChecked = liked;
             more.IsVisible = HubTracks.FromHub(remote.Track) is not null;
         });
     }
@@ -309,6 +310,7 @@ public sealed partial class NowPlayingView
         return OnRemote(row, remote =>
         {
             play.Icon = remote.State.IsPlaying ? "pause.fill" : "play.fill";
+            disc.Named(L.T(remote.State.IsPlaying ? "Pause" : "Play"));
             shuffle.View.IsVisible = Hub.Runs(remote.Device, H.CommandKinds.SetShuffle);
             shuffle.Set(remote.State.Shuffle == true, "shuffle");
             repeat.View.IsVisible = Hub.Runs(remote.Device, H.CommandKinds.SetRepeat);

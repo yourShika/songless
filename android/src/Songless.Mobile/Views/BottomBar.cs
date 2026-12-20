@@ -203,6 +203,7 @@ public sealed partial class BottomBar : Panel
             loading.IsVisible = waits;
             play.IsVisible = !waits;
             play.Icon = player.IsPlaying ? "pause.fill" : "play.fill";
+            toggle.Named(L.T(player.IsPlaying ? "Pause" : "Play"));
         }, nameof(PlayerController.State), nameof(PlayerController.IsPlaying));
         _fold.Also = row.InvalidateMeasure;
         return new Press
