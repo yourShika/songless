@@ -7,8 +7,9 @@ namespace Songless.Mobile.Devices;
 /// <summary>Songs between the app's model and the hub's wire shape (HubTrack in HubSession.swift).</summary>
 public static class HubTracks
 {
-    /// <summary>Provider values the other devices need travel in <c>extra</c>; long ones (stream data) stay here.</summary>
-    public static H.Track ToHub(Track track) => new()
+    /// <summary>Provider values the other devices need travel in <c>extra</c>; long ones (stream data) stay here. Within the
+    /// hub's limits (<see cref="H.TrackLimits.Fit"/>): one song with 21 artists would have an older hub refuse the whole state.</summary>
+    public static H.Track ToHub(Track track) => H.TrackLimits.Fit(new()
     {
         Id = track.ProviderID,
         Provider = track.Provider.RawValue(),
@@ -17,8 +18,8 @@ public static class HubTracks
         Album = track.Album is { } album ? new H.AlbumRef { Title = album.Title, Id = album.Id } : null,
         ArtworkUrl = track.Artwork?.Url(600)?.ToString() is { } url && url.StartsWith("http", StringComparison.Ordinal) ? url : null,
         DurationMs = track.Duration is { } d ? (long)Math.Round(d * 1000) : null,
-        Extra = track.Extra.Where(e => e.Key.Length is > 0 and <= 64 && e.Value.Length <= 256).Take(16).ToDictionary(e => e.Key, e => e.Value) is { Count: > 0 } extra ? extra : null,
-    };
+        Extra = track.Extra.Where(e => e.Value.Length <= 256).ToDictionary(e => e.Key, e => e.Value) is { Count: > 0 } extra ? extra : null,
+    });
 
     /// <summary>Null for a service this app doesn't have.</summary>
     public static Track? FromHub(H.Track track)

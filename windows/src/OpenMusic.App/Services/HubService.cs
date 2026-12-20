@@ -995,7 +995,9 @@ public sealed partial class HubService
 /// <summary>Songs between the app's model and the hub's wire shape.</summary>
 public static class HubTracks
 {
-    public static H.Track ToHub(Track track) => new()
+    /// <summary>Within the hub's limits (<see cref="H.TrackLimits.Fit"/>): one song with 21 artists or a long value would have
+    /// an older hub refuse the whole state.</summary>
+    public static H.Track ToHub(Track track) => H.TrackLimits.Fit(new()
     {
         Id = track.ProviderID,
         Provider = track.Provider.RawValue(),
@@ -1004,9 +1006,8 @@ public static class HubTracks
         Album = track.Album is { } album ? new H.AlbumRef { Title = album.Title, Id = album.Id } : null,
         ArtworkUrl = track.Artwork?.Url(544)?.ToString() is { } url && url.StartsWith("http", StringComparison.Ordinal) ? url : null,
         DurationMs = track.Duration is { } d ? (long)(d * 1000) : null,
-        // Within the hub's limits: one song with a long value would have it refuse the whole state.
-        Extra = track.Extra.Where(e => e.Key.Length is > 0 and <= 64 && e.Value is { Length: <= 1024 }).Take(16).ToDictionary(e => e.Key, e => e.Value) is { Count: > 0 } extra ? extra : null,
-    };
+        Extra = track.Extra.Count > 0 ? new Dictionary<string, string>(track.Extra) : null,
+    });
 
     /// <summary>The app's id of a song on the hub (<c>provider:id</c>).</summary>
     public static string Key(H.Track track) => $"{track.Provider}:{track.Id}";

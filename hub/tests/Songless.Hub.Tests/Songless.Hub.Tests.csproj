@@ -12,6 +12,8 @@
   <ItemGroup>
     <!-- The same cases as the iPhone app's (SyncClockTests.swift). -->
     <Content Include="..\..\..\Tests\SonglessLogicTests\Fixtures\sync.json" Link="sync.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The same cases as SonglessHubKit's (HubTrackLimitsTests.swift). -->
+    <Content Include="..\..\..\Tests\SonglessLogicTests\Fixtures\hub-track-limits.json" Link="hub-track-limits.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

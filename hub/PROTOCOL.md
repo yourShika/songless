@@ -253,6 +253,14 @@ pings, preferring the fastest round trips (`offset = serverTime + rtt/2 − loca
 
 From the Swift `Track`: `id` = `providerID`, `durationMs` = `duration × 1000`, `artworkUrl` = `artwork?.url(minPixels: 600)`.
 
+Over a limit the hub **cuts** a track instead of refusing the message it is in (since 2026-12-20; before, one song with 21
+artists made the whole state or queue `badRequest`): the first 20 artists, titles and names cut to 500 (never inside a
+character), an artist or album id over 256 and an `artworkUrl` over 2048 left out, `extra` without invalid entries and
+then the first 16 by key (ordinal). The `id` is never cut, it would name another song: an `id` over 256 is still
+`badRequest`. Clients cut the same way before sending, so an older hub takes their songs too (`TrackLimits.Fit`,
+`HubTrack.withinLimits()`, shared cases in `Tests/SonglessLogicTests/Fixtures/hub-track-limits.json`). An `artworkUrl`
+that isn't `http`/`https` is still refused.
+
 ### `PlaybackState`
 
 | Field | Type | |
@@ -936,7 +944,7 @@ the truth.
 | --- | --- |
 | Message | 1 MiB |
 | Device name | 1–64 characters |
-| Track: id 256, title/artist/album 500, artists 20, URL 2048, extra 16 entries (key 64, value 1024) | |
+| Track: id 256, title/artist/album 500, artists 20, URL 2048, extra 16 entries (key 64, value 1024) | cut, not refused (section 6); a longer id is refused |
 | Queue window, songs of a `queueNext` or `queueAdd` | 500 tracks |
 | Announced commands | 64 short words |
 | A song file's part / a song file | 384 KiB / 120 MiB |

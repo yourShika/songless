@@ -526,9 +526,10 @@ final class HubSession {
         let lower = max(0, index - HubProtocol.queueWindowBefore)
         // Paused, more of it: the queue may go on elsewhere.
         let upper = min(player.queue.count, index + (playing ? HubProtocol.queueWindowAfter : HubProtocol.queueWindowAfterPaused) + 1)
-        let window = player.queue[lower..<upper].map { HubTrack($0.track) }
+        // Within the hub's limits: one song with 21 artists would have an older hub refuse the whole state.
+        let window = player.queue[lower..<upper].map { HubTrack($0.track).withinLimits() }
         let state = HubPlaybackState(
-            track: HubTrack(entry.track), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
+            track: HubTrack(entry.track).withinLimits(), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
             isPlaying: playing, rate: player.rate == 1 ? nil : player.rate,
             volume: Double(AVAudioSession.sharedInstance().outputVolume), shuffle: player.shuffle,
             repeat: Self.repeatName(player.repeatMode),

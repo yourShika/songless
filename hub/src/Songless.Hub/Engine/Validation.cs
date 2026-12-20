@@ -13,13 +13,13 @@ internal sealed class HubRequestException(string code, string message, string? r
 internal static class Validation
 {
     public const int MaxNameLength = 64;
-    public const int MaxIdLength = 256;
-    public const int MaxTitleLength = 500;
-    public const int MaxArtists = 20;
-    public const int MaxUrlLength = 2048;
-    public const int MaxExtraEntries = 16;
-    public const int MaxExtraKeyLength = 64;
-    public const int MaxExtraValueLength = 1024;
+    public const int MaxIdLength = TrackLimits.MaxIdLength;
+    public const int MaxTitleLength = TrackLimits.MaxTitleLength;
+    public const int MaxArtists = TrackLimits.MaxArtists;
+    public const int MaxUrlLength = TrackLimits.MaxUrlLength;
+    public const int MaxExtraEntries = TrackLimits.MaxExtraEntries;
+    public const int MaxExtraKeyLength = TrackLimits.MaxExtraKeyLength;
+    public const int MaxExtraValueLength = TrackLimits.MaxExtraValueLength;
     public const int MaxQueueTracks = 500;
     public const int MaxShortLength = 64;
     public const int MaxCommands = 64;
@@ -74,11 +74,14 @@ internal static class Validation
         };
     }
 
+    /// <summary>Checks a track, cut to the limits first (<see cref="TrackLimits.Fit"/>): an app from before that sends a song with
+    /// 21 artists or a long title still has its state taken, not refused as a whole.</summary>
     public static Track Track(Track? track)
     {
         if (track is null) throw Bad("track is required");
         if (string.IsNullOrEmpty(track.Id) || track.Id.Length > MaxIdLength) throw Bad("track.id must be 1–256 characters");
         if (string.IsNullOrEmpty(track.Provider) || track.Provider.Length > MaxShortLength) throw Bad("track.provider is required");
+        track = TrackLimits.Fit(track);
         if (track.Title is null || track.Title.Length > MaxTitleLength) throw Bad("track.title is required (≤ 500 characters)");
         var artists = track.Artists ?? [];
         if (artists.Count > MaxArtists) throw Bad($"at most {MaxArtists} artists");
