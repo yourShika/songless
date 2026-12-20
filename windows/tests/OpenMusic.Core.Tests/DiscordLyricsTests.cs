@@ -27,7 +27,7 @@ public class DiscordLyricsTests
     }
 
     [Fact]
-    public void ALineIsNeverCut()
+    public void OnlyWhatDiscordTakesIsJoined()
     {
         var (one, two, three) = (Long("One"), Long("Two"), Long("Three"));
         var lyrics = new Lyrics([new(10, one), new(11, two), new(12, three)]);
@@ -40,7 +40,15 @@ public class DiscordLyricsTests
         view = DiscordLyrics.At(lyrics, 10, 4);
         Assert.Equal(short1 + " · " + short2, view.Text);
         Assert.Equal(12, view.Next);
-        Assert.True(view.Text!.Length <= DiscordLyrics.MaxChars);
+        Assert.True(DiscordText.Size("♪ " + view.Text) <= DiscordText.MaxBytes);
+        // " · c" is five bytes: 124 beside "♪ " (four) are Discord's 128.
+        var fits = new string('b', 119);
+        Assert.Equal(fits + " · c", DiscordLyrics.At(new Lyrics([new(10, fits), new(11, "c")]), 10, 4).Text);
+        Assert.Equal(128, DiscordText.Size("♪ " + fits + " · c"));
+        Assert.Equal(fits + "b", DiscordLyrics.At(new Lyrics([new(10, fits + "b"), new(11, "c")]), 10, 4).Text);
+        // Bytes, not letters: 60 times "ł" are 120 of them.
+        var polish = new string('ł', 60);
+        Assert.Equal(polish, DiscordLyrics.At(new Lyrics([new(10, polish), new(11, "c")]), 10, 4).Text);
     }
 
     [Fact]

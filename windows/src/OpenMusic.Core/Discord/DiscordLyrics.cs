@@ -3,13 +3,13 @@ namespace OpenMusic.Core.Discord;
 /// <summary>
 /// The song's lyrics in the Discord status, the way Overtone shows them: the line sung now under the title ("♪ …"), while the
 /// artist moves to the cover's text. Discord takes one update about every 4 s and fast songs change lines every 2, so the
-/// lines one update has to cover are joined with " · " when they fit together; a line is never cut, and nothing is joined
-/// across a line without words (a break). Swift: DiscordLyrics.swift.
+/// lines one update has to cover are joined with " · " when they fit together; a line is cut only when
+/// it is too long for Discord by itself (<see cref="DiscordText.Clip"/>, when it is sent), and nothing is joined across a line without words (a break). Swift: DiscordLyrics.swift.
 /// </summary>
 public static class DiscordLyrics
 {
-    /// <summary>What fits beside "♪ " in Discord's 128 characters.</summary>
-    public const int MaxChars = 120;
+    /// <summary>What fits beside "♪ " in Discord's 128 bytes (UTF-8, as Discord counts: <see cref="DiscordText"/>).</summary>
+    public const int MaxBytes = 124;
 
     /// <summary>A line stands at most this long (the last one, or one before a long break without a mark).</summary>
     public const double LongestHold = 12;
@@ -33,15 +33,16 @@ public static class DiscordLyrics
         var next = After(lines, first);
         if (text.Length == 0 || at - lines[first].Time!.Value > LongestHold) return new(null, next);
         var last = first;
-        var length = text.Length;
+        var length = DiscordText.Size(text);
         var joined = new List<string> { text };
         for (var i = Following(lines, last); i is { } k; i = Following(lines, last))
         {
             if (lines[k].Time!.Value >= at + reach) break;
             var more = Words(lines[k].Text);
-            if (more.Length == 0 || length + Separator.Length + more.Length > MaxChars) break;
+            var size = DiscordText.Size(Separator) + DiscordText.Size(more);
+            if (more.Length == 0 || length + size > MaxBytes) break;
             joined.Add(more);
-            length += Separator.Length + more.Length;
+            length += size;
             last = k;
         }
         return new(string.Join(Separator, joined), After(lines, last));

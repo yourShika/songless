@@ -438,10 +438,10 @@ private final class DiscordEngine {
         // The member list says "Listening to <song>" instead of the app's name.
         var display = Discord_StatusDisplayTypes_Details
         Discord_Activity_SetStatusDisplayType(&activity, &display)
-        C.with(C.clip(song.title, 128)) { text in var text = text; Discord_Activity_SetDetails(&activity, &text) }
+        C.with(DiscordText.clip(song.title)) { text in var text = text; Discord_Activity_SetDetails(&activity, &text) }
         // With lyrics, the line stands under the title and the artist moves to the cover's text (as Overtone shows it).
         let state = song.line.map { "♪ " + $0 } ?? song.artist
-        C.with(C.clip(state, 128)) { text in var text = text; Discord_Activity_SetState(&activity, &text) }
+        if !state.isEmpty { C.with(DiscordText.clip(state)) { text in var text = text; Discord_Activity_SetState(&activity, &text) } }
 
         var times = Discord_ActivityTimestamps()
         Discord_ActivityTimestamps_Init(&times)
@@ -458,10 +458,10 @@ private final class DiscordEngine {
             // song's own title (YouTube singles are). Discord wants at least two characters.
             if song.line != nil {
                 if song.artist.count >= 2 {
-                    C.with(C.clip(song.artist, 128)) { text in var text = text; Discord_ActivityAssets_SetLargeText(&assets, &text) }
+                    C.with(DiscordText.clip(song.artist)) { text in var text = text; Discord_ActivityAssets_SetLargeText(&assets, &text) }
                 }
             } else if let album = song.album, album.count >= 2, album.caseInsensitiveCompare(song.title) != .orderedSame {
-                C.with(C.clip(album, 128)) { text in var text = text; Discord_ActivityAssets_SetLargeText(&assets, &text) }
+                C.with(DiscordText.clip(album)) { text in var text = text; Discord_ActivityAssets_SetLargeText(&assets, &text) }
             }
         }
         Discord_Activity_SetAssets(&activity, &assets)
@@ -543,10 +543,6 @@ private nonisolated enum C {
         if Discord_ClientResult_Successful(result) { return nil }
         let message = text { Discord_ClientResult_Error(result, &$0) }
         return message.isEmpty ? "failed" : message
-    }
-
-    static func clip(_ text: String, _ limit: Int) -> String {
-        text.count <= limit ? text : String(text.prefix(limit - 1)) + "…"
     }
 }
 #endif

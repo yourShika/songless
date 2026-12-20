@@ -2,11 +2,11 @@ import Foundation
 
 /// The song's lyrics in the Discord status, the way Overtone shows them: the line sung now under the title ("♪ …"), while
 /// the artist moves to the cover's text. Discord takes one update about every 4 s and fast songs change lines every 2, so
-/// the lines one update has to cover are joined with " · " when they fit together; a line is never cut, and nothing is
-/// joined across a line without words (a break). Windows and Android: DiscordLyrics.cs.
+/// the lines one update has to cover are joined with " · " when they fit together; a line is cut
+/// only when it is too long for Discord by itself (`DiscordText.clip`, when it is sent), and nothing is joined across a line without words (a break). Windows and Android: DiscordLyrics.cs.
 public enum DiscordLyrics {
-    /// What fits beside "♪ " in Discord's 128 characters (counted as Windows counts them, in UTF-16 units).
-    public static let maxChars = 120
+    /// What fits beside "♪ " in Discord's 128 bytes (UTF-8, as Discord counts: `DiscordText`).
+    public static let maxBytes = 124
 
     /// A line stands at most this long (the last one, or one before a long break without a mark).
     public static let longestHold: TimeInterval = 12
@@ -35,14 +35,14 @@ public enum DiscordLyrics {
         let next = after(lines, first)
         if text.isEmpty || at - lines[first].time! > longestHold { return View(text: nil, next: next) }
         var last = first
-        var length = text.utf16.count
+        var length = text.utf8.count
         var joined = [text]
         while let k = following(lines, last) {
             if lines[k].time! >= at + reach { break }
             let more = trimmed(lines[k].text)
-            if more.isEmpty || length + separator.utf16.count + more.utf16.count > maxChars { break }
+            if more.isEmpty || length + separator.utf8.count + more.utf8.count > maxBytes { break }
             joined.append(more)
-            length += separator.utf16.count + more.utf16.count
+            length += separator.utf8.count + more.utf8.count
             last = k
         }
         return View(text: joined.joined(separator: separator), next: after(lines, last))

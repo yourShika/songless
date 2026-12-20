@@ -25,15 +25,20 @@ struct DiscordLyricsTests {
         #expect(DiscordLyrics.at(song, seconds: 10, reach: 0) == .init(text: "One", next: 11.5))
     }
 
-    @Test func nothingLongerThan120AndNoLineIsCut() {
+    @Test func onlyWhatDiscordTakesIsJoined() {
         let long = String(repeating: "a", count: 100)
         let song = lyrics((10, long), (11, "This one does not fit"), (12, "Short"))
         #expect(DiscordLyrics.at(song, seconds: 10, reach: 4) == .init(text: long, next: 11))
-        let exact = String(repeating: "b", count: 117)
+        // " · c" is five bytes: 124 beside "♪ " (four) are Discord's 128.
+        let exact = String(repeating: "b", count: 120)
         #expect(DiscordLyrics.at(lyrics((10, exact), (11, "c")), seconds: 10, reach: 4) == .init(text: exact, next: 11))
-        let fits = String(repeating: "b", count: 116)
+        let fits = String(repeating: "b", count: 119)
         #expect(DiscordLyrics.at(lyrics((10, fits), (11, "c")), seconds: 10, reach: 4).text == fits + " · c")
-        // A single line over the limit still shows whole (Discord's 128 take it beside "♪ ").
+        #expect(("♪ " + fits + " · c").utf8.count == 128)
+        // Bytes, not letters: 60 times "ł" are 120 of them.
+        let polish = String(repeating: "ł", count: 60)
+        #expect(DiscordLyrics.at(lyrics((10, polish), (11, "c")), seconds: 10, reach: 4).text == polish)
+        // A single line over the limit is cut when it is sent (`DiscordText.clip`).
         #expect(DiscordLyrics.at(lyrics((10, String(repeating: "d", count: 125))), seconds: 10, reach: 4).text?.count == 125)
     }
 

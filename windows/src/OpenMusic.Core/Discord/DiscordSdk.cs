@@ -116,14 +116,7 @@ public sealed unsafe class DiscordSdk : IDiscordStatus
 
     private static bool IsWeb(string? url) => url?.StartsWith("https://", StringComparison.Ordinal) == true;
 
-    /// <summary>At most 128 characters and, as Discord wants, at least 2.</summary>
-    internal static string Clip(string text)
-    {
-        if (text.Length < 2) return text.PadRight(2);
-        if (text.Length <= 128) return text;
-        var end = char.IsHighSurrogate(text[126]) ? 126 : 127;
-        return text[..end] + "…";
-    }
+    private static string Clip(string text) => DiscordText.Clip(text);
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Updated(Handle* result, void* user)
