@@ -81,7 +81,10 @@ public sealed partial class NowPlayingBar
         var label = state.IsPlaying ? Strings.T("Pause") : Strings.T("Play");
         AutomationProperties.SetName(_remotePlay, $"{label} · {device.Name}");
         ToolTipService.SetToolTip(_remotePlay, Shortcuts.Tip($"{label} · {device.Name}", "playpause"));
+        // A shorter song pulls the thumb back to its end: nobody moved it, so the device isn't sent there (it skipped the song).
+        _remoteSetting = true;
         _remoteScrubber!.Maximum = Math.Max(1, (track.DurationMs ?? 0) / 1000.0);
+        _remoteSetting = false;
         TickRemote();
         SyncVolume();
         if (state.IsPlaying) _remoteTick!.Start();

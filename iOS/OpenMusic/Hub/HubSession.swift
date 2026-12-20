@@ -576,7 +576,9 @@ final class HubSession {
             player.previous()
         case HubCommandKind.seek:
             guard player.current != nil else { return nothing }
-            player.seek(to: Double(max(0, command.positionMs ?? 0)) / 1000)
+            let position = Double(max(0, command.positionMs ?? 0)) / 1000
+            diag("hub", String(format: "another device goes to %.1f s", position))
+            player.seek(to: position)
         case HubCommandKind.setVolume:
             // The iPhone's volume is the system volume; apps can't set it.
             return .failure(HubCommandFailure.unsupported, String(localized: "Set this iPhone's volume with its buttons.", bundle: .app))

@@ -185,9 +185,16 @@ public static class SelfTest
             case "scroll": await ScrollAsync(arg); break;
             case "remote":
                 // "remote on|off|view": pretends an iPhone is playing (no hub), or opens its large view. "remote queue": one
-                // that takes every command and plays this PC's queue; "remote pane queue|lyrics|off".
+                // that takes every command and plays this PC's queue; "remote pane queue|lyrics|off". "remote song <s> <at>": its
+                // next song, <s> seconds long and <at> seconds in; "remote say": where it is (nobody may have moved it).
                 if (arg == "view") shell.ShowRemoteNowPlaying(true);
                 else if (arg.StartsWith("pane ", StringComparison.Ordinal)) shell.RemotePlayer?.ShowPane(arg[5..]);
+                else if (arg == "say") Log.Info($"selftest: the phone plays {services.Hub.TestRemote?.State.Track?.Title} from {services.Hub.TestRemote?.State.PositionMs / 1000}");
+                else if (arg.StartsWith("song ", StringComparison.Ordinal) && services.Hub.TestRemote is { } before)
+                {
+                    var next = arg.Split(' ').Skip(1).Select(long.Parse).ToArray();
+                    services.Hub.TestRemote = (before.Device, before.State with { Track = new() { Title = $"Remote Song of {next[0]} s", DurationMs = next[0] * 1000 }, PositionMs = next[1] * 1000 });
+                }
                 else if (arg.StartsWith("queue", StringComparison.Ordinal)) services.Hub.TestRemote = SelfTestRemote.Queue(arg);
                 else services.Hub.TestRemote = arg == "off" ? null
                     : (new() { Id = "test-phone", Name = "iPhone", Kind = Songless.Hub.Protocol.DeviceKinds.IPhone, Online = true },

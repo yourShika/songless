@@ -334,6 +334,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.173.02** · 2026-12-20 · Fix: Songs on your iPhone are no longer skipped while Songless on the PC shows what it plays
 - **1.173.01** · 2026-12-20 · Fix: Discord takes long lines of lyrics, also with Polish letters
 - **1.173.00** · 2026-12-18 · New: Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade
 - **1.172.00** · 2026-12-18 · New: Sleep timer fades out and can stop at the end of the playlist; volume and equalizer per output device; long sets go on where they were left; Saved Only; a Like button on the taskbar and Your Mix in the jump list; and many fixes

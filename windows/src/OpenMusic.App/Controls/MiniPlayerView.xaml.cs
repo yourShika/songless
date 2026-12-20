@@ -80,6 +80,8 @@ public sealed partial class MiniPlayerView : UserControl
     private void SetScrubber()
     {
         _setting = true;
+        // Set here, not bound (as in the bar).
+        Scrubber.Maximum = Player.DurationSeconds;
         Scrubber.Value = Math.Min(Player.Position, Scrubber.Maximum);
         _setting = false;
     }

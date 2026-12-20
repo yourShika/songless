@@ -135,6 +135,8 @@ public sealed partial class NowPlayingBar : UserControl
     private void SetScrubber(double value)
     {
         _settingScrubber = true;
+        // Set here, not bound: a shorter song pulls the thumb back to its end, which would count as a seek.
+        Scrubber.Maximum = ViewModel.DurationSeconds;
         Scrubber.Value = Math.Min(value, Scrubber.Maximum);
         _settingScrubber = false;
     }

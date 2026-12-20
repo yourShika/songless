@@ -139,7 +139,6 @@
                     Grid.Column="1"
                     IsEnabled="{x:Bind ViewModel.HasTrack, Mode=OneWay}"
                     Minimum="0"
-                    Maximum="{x:Bind ViewModel.DurationSeconds, Mode=OneWay}"
                     StepFrequency="1"
                     SmallChange="5"
                     LargeChange="15"
