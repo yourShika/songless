@@ -842,6 +842,10 @@ private struct TitleRow: View {
                                 .lineLimit(1)
                         }
                         .buttonStyle(.plain)
+                        // A stand-in from YouTube Music: which recording plays, and a tap chooses another.
+                        if large, StandInMatch.hasVersions(track) {
+                            StandInVersionMark(track: track)
+                        }
                     }
                 }
             }

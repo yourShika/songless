@@ -1543,6 +1543,16 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Plays <paramref name="track"/> in place of the current song (another copy of a stand-in, chosen in Now
+    /// Playing) from <paramref name="position"/>, on when it was playing (Swift <c>replaceCurrent(with:at:)</c>).</summary>
+    public void ReplaceCurrent(Track track, double position)
+    {
+        if (_currentIndex is not { } i || i < 0 || i >= _queue.Count || !_providers.ContainsKey(track.Provider)) return;
+        var plays = State is PlaybackState.Playing or PlaybackState.Loading or PlaybackState.Buffering;
+        SetTrack(i, track);
+        Ordered(() => StartEntry(i, Math.Max(0, position), plays));
+    }
+
     /// <summary>Puts another copy of the song into the entry at <paramref name="index"/>.</summary>
     private void SetTrack(int index, Track track)
     {

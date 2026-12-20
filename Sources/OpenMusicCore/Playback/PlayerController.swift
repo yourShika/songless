@@ -1451,6 +1451,16 @@ public final class PlayerController {
 
     /// A track that can't play: first another service's copy of it (a Spotify song from YouTube Music when Spotify
     /// can't play), asked once per entry; else skip as usual.
+    /// Plays `track` in place of the current song (another copy of a stand-in, chosen in Now Playing) from `position`,
+    /// on when it was playing (C#: `ReplaceCurrent`).
+    public func replaceCurrent(with track: Track, at position: TimeInterval) {
+        guard let i = currentIndex, queue.indices.contains(i), providers[track.provider] != nil else { return }
+        let plays = state == .playing || state == .loading || state == .buffering
+        queue[i].track = track
+        notify(.queue)
+        ordered { startEntry(at: i, startAt: max(0, position), autoplay: plays) }
+    }
+
     private func substituteOrSkip(_ message: String, error: (any Error)?, token: Int) {
         guard token == loadToken else { return }
         syncError = error

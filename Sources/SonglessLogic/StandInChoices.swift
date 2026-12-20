@@ -1,0 +1,65 @@
+import Foundation
+
+/// The copy the listener chose to stand in for a song (Now Playing's version picker), by the song's id (the original's,
+/// a stand-in's `extra["substituteFor"]`): it plays instead of the one `StandInMatch` picks, without a search. Kept for
+/// good on this device, at most 500. C#: `StandInChoices` in windows/src/OpenMusic.Core/Library, a file with the same
+/// JSON (`{"spotify:…": <Track>}`).
+public enum StandInChoices {
+    public static let key = "standIn.choices.v1"
+    static let limit = 500
+    nonisolated(unsafe) public static var defaults: UserDefaults = .standard
+    private static let lock = NSLock()
+
+    public static func choice(for song: String) -> Track? {
+        lock.lock(); defer { lock.unlock() }
+        return all()[song]
+    }
+
+    /// Sets the song's copy, or with nil forgets it (back to the one found by itself).
+    public static func set(_ copy: Track?, for song: String) {
+        lock.lock(); defer { lock.unlock() }
+        var choices = all()
+        choices[song] = copy
+        // Plenty; the oldest choices aren't known, so any go (they are found again by themselves).
+        while choices.count > limit, let any = choices.keys.first(where: { $0 != song }) { choices.removeValue(forKey: any) }
+        if let data = try? JSONEncoder().encode(choices) { defaults.set(data, forKey: key) }
+    }
+
+    private static func all() -> [String: Track] {
+        guard let data = defaults.data(forKey: key) else { return [:] }
+        return (try? JSONDecoder().decode([String: Track].self, from: data)) ?? [:]
+    }
+}
+
+extension StandInMatch {
+    /// `copy` as the stand-in for `song`: the song's title and cover with the copy's id, artists and album, marked with
+    /// `substituteFor`/`substituteFrom` (so Now Playing says where it comes from, and downloads and Canvas stay with the
+    /// original) and `substituteTitle`, the copy's own title (so Now Playing shows which version plays).
+    public static func standIn(_ copy: Track, for song: Track) -> Track {
+        var extra = copy.extra
+        extra["substituteFor"] = song.extra["substituteFor"] ?? song.id
+        extra["substituteFrom"] = song.extra["substituteFrom"] ?? song.provider.rawValue
+        extra["substituteTitle"] = copy.title
+        // Copy Link and Share pass on the original (a Spotify song as its Spotify link).
+        extra[WebLink.key] = song.extra["substituteFor"] != nil ? song.extra[WebLink.key] : song.webURL?.absoluteString
+        let artists = copy.artists.isEmpty ? song.artists.map { ArtistRef(id: nil, name: $0.name) } : copy.artists
+        return Track(providerID: copy.providerID, provider: copy.provider, title: song.title, artists: artists, album: copy.album,
+                     duration: copy.duration ?? song.duration, artwork: song.artwork ?? copy.artwork, isExplicit: song.isExplicit,
+                     isPlayable: true, extra: extra)
+    }
+
+    /// The words on Now Playing's version mark for a stand-in: the versions of the copy that plays ("Live", "Remix"), nil
+    /// for none (the original recording).
+    public static func versionLabel(_ standIn: Track) -> String? {
+        let versions = SongMatching.parts(standIn.extra["substituteTitle"] ?? standIn.title).versions
+        guard !versions.isEmpty else { return nil }
+        return versions.sorted { $0.rawValue < $1.rawValue }.map(\.label).joined(separator: " · ")
+    }
+
+    /// Whether Now Playing shows the version mark: a copy from YouTube Music standing in for another service's song.
+    public static func hasVersions(_ track: Track?) -> Bool {
+        guard let track, track.provider == .youtubeMusic, track.extra["substituteFor"] != nil,
+              let from = track.extra["substituteFrom"] else { return false }
+        return from != ProviderID.youtubeMusic.rawValue
+    }
+}

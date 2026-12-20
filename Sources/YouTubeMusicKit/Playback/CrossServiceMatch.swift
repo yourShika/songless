@@ -10,33 +10,20 @@ public enum CanvasClip: Sendable, Hashable {
     case stream(URL, start: TimeInterval, length: TimeInterval, userAgent: String)
 }
 
-/// Finds a song's YouTube Music copy and its official video from title, artists and length alone.
+/// Finds a song's YouTube Music copy and its official video from title, artists and length alone (the rules are
+/// `StandInMatch`, in SonglessLogic, so they are tested on Linux and shared with Windows).
 enum SongMatcher {
     /// Lowercased, without bracketed extras ("(Official Video)", "[Remastered]", "(feat. …)") and punctuation.
     static func normalize(_ text: String) -> String { SongMatching.normalize(text) }
 
-    /// How well `candidate` stands for `target`. Title and an artist must agree; length breaks ties.
+    /// How well `candidate` stands for `target`. Title and an artist must agree, another recording never does; length
+    /// breaks ties.
     static func score(_ candidate: Track, for target: Track, lengthSlack: TimeInterval) -> Int {
-        let want = normalize(target.title)
-        let have = normalize(candidate.title)
-        guard !want.isEmpty, !have.isEmpty else { return 0 }
-        var score = 0
-        if have == want { score += 4 } else if have.contains(want) || want.contains(have) { score += 2 } else { return 0 }
-        let artists = target.artists.map { normalize($0.name) }.filter { !$0.isEmpty }
-        let line = normalize(candidate.artistLine + " " + candidate.title)
-        if artists.contains(where: { line.contains($0) }) { score += 3 } else if !artists.isEmpty { return 0 }
-        if let a = candidate.duration, let b = target.duration {
-            let diff = abs(a - b)
-            if diff <= 3 { score += 2 } else if diff <= lengthSlack { score += 1 } else { score -= 3 }
-        }
-        return score
+        StandInMatch.score(candidate, for: target, lengthSlack: lengthSlack)
     }
 
     static func best(_ candidates: [Track], for target: Track, lengthSlack: TimeInterval, minimum: Int = 6) -> Track? {
-        candidates
-            .map { ($0, score($0, for: target, lengthSlack: lengthSlack)) }
-            .filter { $0.1 >= minimum }
-            .max { $0.1 < $1.1 }?.0
+        StandInMatch.best(candidates, for: target, lengthSlack: lengthSlack, minimum: minimum)
     }
 }
 
@@ -95,6 +82,11 @@ extension YouTubeMusicProvider {
     /// As `matchSong`, but throws when nothing was found because YouTube Music couldn't be asked: that isn't "no copy"
     /// (Windows: `throwOffline`).
     public func findSong(_ track: Track) async throws -> Track? {
+        // The copy the listener chose for this song (Now Playing's version picker): no search.
+        if let chosen = StandInChoices.choice(for: track.id) {
+            diag("youtube", "stand-in for \(track.title): the chosen \(chosen.title) (\(chosen.providerID))")
+            return StandInMatch.standIn(chosen, for: track)
+        }
         var failure: (any Error)?
         func songs(_ query: String) async -> [Track]? {
             do { return try await client.search(query, scope: .songs).tracks.filter(\.isPlayable) } catch {
@@ -137,17 +129,21 @@ extension YouTubeMusicProvider {
             return nil
         }
         diag("youtube", "stand-in for \(query): \(hit.title) – \(hit.artistLine) (\(hit.providerID))")
-        var extra = hit.extra
-        extra["substituteFor"] = track.id
-        // The service the listener chose it from (Now Playing says "from YouTube Music instead of Spotify").
-        extra["substituteFrom"] = track.provider.rawValue
-        // Copy Link and Share pass on the original (a Spotify song as its Spotify link).
-        extra[WebLink.key] = track.webURL?.absoluteString
-        // YouTube's artist and album links, so Go to Artist / Album open YouTube Music pages.
-        let artists = hit.artists.isEmpty ? track.artists.map { ArtistRef(id: nil, name: $0.name) } : hit.artists
-        return Track(providerID: hit.providerID, provider: .youtubeMusic, title: track.title, artists: artists,
-                     album: hit.album, duration: hit.duration ?? track.duration, artwork: track.artwork ?? hit.artwork,
-                     isExplicit: track.isExplicit, isPlayable: true, extra: extra)
+        // YouTube's artist and album links, so Go to Artist / Album open YouTube Music pages; the service the listener
+        // chose it from, so Now Playing says "from YouTube Music instead of Spotify".
+        return StandInMatch.standIn(hit, for: track)
+    }
+
+    /// The copies on YouTube Music that may stand in for the song `playing` stands in for, whatever recording they are
+    /// (Now Playing's version picker): the same recording first. One search for songs, and one for videos when that
+    /// found fewer than two.
+    public func standInVersions(for playing: Track) async throws -> [Track] {
+        let query = ([playing.artists.first?.name, playing.title].compactMap { $0 }).joined(separator: " ")
+        var found = StandInMatch.choices(try await client.search(query, scope: .songs).tracks, for: playing)
+        if found.count < 2, let videos = try? await client.searchVideos(query) {
+            found = StandInMatch.choices(found + videos, for: playing)
+        }
+        return found
     }
 
     /// The song's video for its Canvas: its own when it is one, else the best search result (see `CanvasMatching`).

@@ -113,6 +113,11 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial string ServiceName { get; set; } = "";
     /// <summary>Just the service's name, for Now Playing's chip ("YouTube Music").</summary>
     [ObservableProperty] public partial string ServiceShortName { get; set; } = "";
+    /// <summary>A stand-in from YouTube Music plays: Now Playing shows which recording (<see cref="VersionLabel"/>) and lets
+    /// the listener choose another.</summary>
+    [ObservableProperty] public partial bool HasVersions { get; set; }
+    [ObservableProperty] public partial string VersionLabel { get; set; } = "";
+    [ObservableProperty] public partial string VersionName { get; set; } = "";
     [ObservableProperty] public partial ProviderId? Service { get; set; }
 
     /// <summary>"Playing from search “taylor swift”", "Playing from Chill Mix", "Autoplay": where the queue came from, in
@@ -330,6 +335,9 @@ public sealed partial class PlayerViewModel : ObservableObject
         SourceLabel = Source();
         IsDiscovery = _player.CurrentEntry is { IsDiscovery: true };
         ServiceShortName = track?.Provider.DisplayName() ?? "";
+        HasVersions = OpenMusic.Core.Library.StandIns.HasVersions(track);
+        VersionLabel = HasVersions ? OpenMusic.Core.Library.StandIns.VersionLabel(track!) ?? Strings.T("Original") : "";
+        VersionName = HasVersions ? Strings.F("Version: {0}", VersionLabel) : "";
         // A stand-in (a Spotify or SoundCloud song playing from YouTube Music) says so: iOS PlayingService.
         ServiceName = track is null ? ""
             : track.Extra.ContainsKey("substituteFor") && track.Extra.GetValueOrDefault("substituteFrom") is { } raw && ProviderIdExtensions.Parse(raw) is { } from && from != track.Provider

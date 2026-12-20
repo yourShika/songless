@@ -80,6 +80,8 @@ public sealed partial class AppServices
     public LiveLyrics LiveLyrics { get; }
     public BrowseCache Cache { get; } = new();
     public BrowseDiskCache DiskCache { get; } = new(Path.Combine(DataDirectory, "cache", "browse"));
+    /// <summary>The copies chosen to stand in for songs (Now Playing's version picker).</summary>
+    public OpenMusic.Core.Library.StandInChoices StandInChoices { get; } = new(Path.Combine(DataDirectory, "stand-in-choices.json"));
     public PlayerViewModel PlayerViewModel { get; }
     public UndoStack Undo { get; } = new();
     /// <summary>For a Stream Deck, OBS and own programs on this PC: off until switched on.</summary>
@@ -197,6 +199,7 @@ public sealed partial class AppServices
             });
             Engine = engine ?? throw new InvalidOperationException("The YouTube provider didn't make its engine.");
             YouTube.Log = text => Log.Info(text);
+            YouTube.StandInChoices = StandInChoices;
             Provider = YouTube;
             _providers.Add(YouTube);
             // SoundCloud plays through the same engine: its resolver joins the others, so crossfades cross services.
@@ -531,12 +534,8 @@ public sealed partial class AppServices
             var mock = ProviderFor(ProviderId.YouTubeMusic);
             var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
             var results = await mock.SearchAsync(query, SearchScope.Songs);
-            var hit = OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
-            stand = hit is null ? null : hit with
-            {
-                Title = track.Title, Artwork = track.Artwork ?? hit.Artwork,
-                Extra = new Dictionary<string, string>(hit.Extra) { ["substituteFor"] = track.Id, ["substituteFrom"] = track.Provider.RawValue() },
-            };
+            var hit = StandInChoices.Choice(track.Id) ?? OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
+            stand = hit is null ? null : OpenMusic.Core.Library.StandIns.StandIn(hit, track);
         }
         Log.Info(stand is null
             ? $"no YouTube Music stand-in for a {track.Provider.RawValue()} song ({error.Message})"

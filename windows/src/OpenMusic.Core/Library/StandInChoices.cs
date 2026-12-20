@@ -1,0 +1,120 @@
+using System.Text.Json;
+using OpenMusic.Core.Support;
+
+namespace OpenMusic.Core.Library;
+
+/// <summary>
+/// The copy the listener chose to stand in for a song (Now Playing's version picker), by the song's id (the original's, a
+/// stand-in's <c>Extra["substituteFor"]</c>): it plays instead of the one <c>SongMatcher</c> picks, without a search. Kept
+/// for good in one JSON file, at most 500 (Swift <c>StandInChoices</c>, UserDefaults <c>standIn.choices.v1</c>, the same
+/// JSON: <c>{"spotify:…": &lt;Track&gt;}</c>).
+/// </summary>
+public sealed class StandInChoices(string path)
+{
+    private const int Limit = 500;
+    private readonly Lock _gate = new();
+
+    public string Path { get; } = path;
+
+    public Track? Choice(string song)
+    {
+        lock (_gate) return Read()?.GetValueOrDefault(song);
+    }
+
+    /// <summary>Sets the song's copy, or with null forgets it (back to the one found by itself). False (and nothing
+    /// changed) when the file can't be read or written now.</summary>
+    public bool Set(Track? copy, string song)
+    {
+        lock (_gate)
+        {
+            if (Read() is not { } all) return false;
+            if (copy is null) all.Remove(song);
+            else all[song] = copy;
+            // Plenty; the oldest choices aren't known, so any go (they are found again by themselves).
+            while (all.Count > Limit && all.Keys.FirstOrDefault(k => k != song) is { } any) all.Remove(any);
+            try
+            {
+                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
+                var temp = Path + ".tmp";
+                File.WriteAllText(temp, OpenMusicJson.Serialize(all, OpenMusicJsonContext.Default.DictionaryStringTrack));
+                File.Move(temp, Path, overwrite: true);
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <summary>Null when the file can't be read now: that isn't the same as no choices. A file that doesn't decode is
+    /// no choices (they are only a preference).</summary>
+    private Dictionary<string, Track>? Read()
+    {
+        try
+        {
+            if (!File.Exists(Path)) return new(StringComparer.Ordinal);
+            var all = OpenMusicJson.Deserialize(File.ReadAllText(Path), OpenMusicJsonContext.Default.DictionaryStringTrack);
+            return all is null ? new(StringComparer.Ordinal) : new(all, StringComparer.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return new(StringComparer.Ordinal);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+}
+
+/// <summary>Stand-ins: another service's copy of a song playing for it (Swift: <c>StandInMatch.standIn</c>,
+/// <c>versionLabel</c>).</summary>
+public static class StandIns
+{
+    /// <summary><paramref name="copy"/> as the stand-in for <paramref name="song"/>: the song's title and cover with the
+    /// copy's id, artists and album, marked with <c>substituteFor</c>/<c>substituteFrom</c> (so Now Playing says where it
+    /// comes from, and downloads and Canvas stay with the original) and <c>substituteTitle</c>, the copy's own title (so Now
+    /// Playing shows which version plays).</summary>
+    public static Track StandIn(Track copy, Track song)
+    {
+        var extra = new Dictionary<string, string>(copy.Extra);
+        if (song.Extra.TryGetValue("substituteFor", out var original))
+        {
+            // Another copy for a song already standing in: its original stays, with its page.
+            extra.Remove("url");
+            extra.Remove("webURL");
+            if (song.Extra.TryGetValue("webURL", out var page)) extra["webURL"] = page;
+            extra["substituteFor"] = original;
+            extra["substituteFrom"] = song.Extra.GetValueOrDefault("substituteFrom") ?? song.Provider.RawValue();
+        }
+        else
+        {
+            WebLinks.SharedAs(song, extra);
+            extra["substituteFor"] = song.Id;
+            extra["substituteFrom"] = song.Provider.RawValue();
+        }
+        extra["substituteTitle"] = copy.Title;
+        return new Track
+        {
+            ProviderID = copy.ProviderID, Provider = copy.Provider, Title = song.Title,
+            Artists = copy.Artists.Count == 0 ? [.. song.Artists.Select(a => new ArtistRef(null, a.Name))] : copy.Artists,
+            Album = copy.Album, Duration = copy.Duration ?? song.Duration, Artwork = song.Artwork ?? copy.Artwork,
+            IsExplicit = song.IsExplicit, IsPlayable = true, Extra = extra,
+        };
+    }
+
+    /// <summary>The words on Now Playing's version mark for a stand-in: the versions of the copy that plays ("Live",
+    /// "Remix"), null for none (the original recording).</summary>
+    public static string? VersionLabel(Track standIn)
+    {
+        var versions = SongMatching.Parts(standIn.Extra.GetValueOrDefault("substituteTitle") ?? standIn.Title).Versions;
+        return versions.Count == 0 ? null : string.Join(" · ", versions.OrderBy(v => v.RawValue(), StringComparer.Ordinal).Select(v => v.Label()));
+    }
+
+    /// <summary>Whether Now Playing shows the version mark: a copy from YouTube Music standing in for another service's
+    /// song.</summary>
+    public static bool HasVersions(Track? track) =>
+        track is { Provider: ProviderId.YouTubeMusic } && track.Extra.ContainsKey("substituteFor")
+        && track.Extra.GetValueOrDefault("substituteFrom") is { } from && from != ProviderId.YouTubeMusic.RawValue();
+}

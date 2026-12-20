@@ -19,6 +19,32 @@ extension AppModel {
         #endif
     }
 
+    // MARK: The stand-in's version (Now Playing's version mark)
+
+    /// The copies on YouTube Music that may stand in for the song `playing` stands in for, the same recording first.
+    func standInVersions(for playing: Track) async throws -> [Track] {
+        guard let youtube else { return [] }
+        return try await youtube.standInVersions(for: playing)
+    }
+
+    /// Keeps `copy` as the stand-in for the song `playing` stands in for and plays it now; nil goes back to the copy
+    /// found by itself. Another cut starts from the beginning, the same one goes on where it was.
+    func chooseStandIn(_ copy: Track?, for playing: Track) async {
+        guard let song = playing.extra["substituteFor"] else { return }
+        StandInChoices.set(copy, for: song)
+        let next: Track?
+        if let copy {
+            next = StandInMatch.standIn(copy, for: playing)
+        } else if let youtube {
+            next = await youtube.matchSong(playing.chosen)
+        } else {
+            next = nil
+        }
+        guard let next, next.providerID != playing.providerID, player.currentEntry?.track.id == playing.id else { return }
+        let sameCut = abs((next.duration ?? 0) - (playing.duration ?? 0)) <= 3
+        player.replaceCurrent(with: next, at: sameCut ? player.currentTime : 0)
+    }
+
     /// Spotify on iPhone only plays through Spotify Connect, which needs the Spotify app awake. When it can't play,
     /// the same song plays from YouTube Music instead of being skipped. So does a SoundCloud song SoundCloud can't
     /// play in full here (a Go+ preview, DRM-protected, blocked in this country, gone). Any other failure says why it
