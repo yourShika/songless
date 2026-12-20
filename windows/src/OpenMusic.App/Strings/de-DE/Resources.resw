@@ -4401,7 +4401,7 @@
     <comment>No Canvas for this song</comment>
   </data>
   <data name="T_6A69E077" xml:space="preserve">
-    <value>Zeigt ein paar Sekunden aus dem Musikvideo des Songs als Schleife hinter „Jetzt läuft“. Jeder Clip bleibt auf dem iPhone gespeichert und erscheint beim nächsten Mal sofort.</value>
+    <value>Zeigt ein paar Sekunden aus dem Musikvideo des Songs als Schleife hinter „Jetzt läuft“. Jeder Clip bleibt auf dem Handy gespeichert und erscheint beim nächsten Mal sofort.</value>
     <comment>Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time.</comment>
   </data>
   <data name="T_6A76A5B4" xml:space="preserve">
@@ -9709,7 +9709,7 @@
     <comment>In Song Lists</comment>
   </data>
   <data name="T_EE46E613" xml:space="preserve">
-    <value>YouTube Music, Spotify und SoundCloud in einem Player, mit eigenen Playlists über alle Dienste hinweg. Kein Konto bei uns, kein Server von uns: Alles bleibt auf deinem iPhone oder auf einem Server, den du selbst betreibst.</value>
+    <value>YouTube Music, Spotify und SoundCloud in einem Player, mit eigenen Playlists über alle Dienste hinweg. Kein Konto bei uns, kein Server von uns: Alles bleibt auf deinem Handy oder auf einem Server, den du selbst betreibst.</value>
     <comment>YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.</comment>
   </data>
   <data name="T_EEA3968C" xml:space="preserve">
