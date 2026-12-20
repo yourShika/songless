@@ -636,11 +636,24 @@ public sealed partial class AppServices
     private void LogPlayback()
     {
         var positions = new PositionLog();
+        // In a Private Session the songs' titles stay out of the log (they're written as "(private)"): the one playing
+        // and the next ones, which the engine prepares and names before they play.
+        void HidePrivate()
+        {
+            if (!IsPrivateNow) return;
+            if (Player.Current is { } current) Log.HideSong(current);
+            foreach (var next in Player.UpNext.Take(2)) Log.HideSong(next.Track);
+        }
+        Private.Changed += HidePrivate;
         Player.PropertyChanged += (_, e) =>
         {
             switch (e.PropertyName)
             {
+                case nameof(PlayerController.Current):
+                    HidePrivate();
+                    break;
                 case nameof(PlayerController.State):
+                    HidePrivate();
                     if (!Player.IsPlaying) positions.Reset();
                     Log.Info($"player: {Player.State} {Player.Current?.Title} at {Player.CurrentTime:0.0}s");
                     break;

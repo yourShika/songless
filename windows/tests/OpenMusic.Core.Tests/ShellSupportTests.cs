@@ -87,6 +87,18 @@ public class ShellSupportTests
     public void OrdinaryLinesStayAsTheyAre(string text) => Assert.Equal(text, LogRedaction.Redact(text));
 
     [Fact]
+    public void SongsOfAPrivateSessionDontReachTheLog()
+    {
+        // FRAGE-03: the player's lines name the song; in a Private Session they don't.
+        string[] names = ["Paper Crowns", "Mara Vale", "Mara Vale, June Harlow", "Up"];
+        Assert.Equal("player: Playing (private) at 3.0s", LogRedaction.HideNames("player: Playing Paper Crowns at 3.0s", names));
+        Assert.Equal("flow: (private) → (private)", LogRedaction.HideNames("flow: paper crowns → Mara Vale, June Harlow", names));
+        // Short names would hide ordinary words.
+        Assert.Equal("player: Paused Up at 1.0s", LogRedaction.HideNames("player: Paused Up at 1.0s", ["Up"]));
+        Assert.Equal("player: Paused", LogRedaction.HideNames("player: Paused", []));
+    }
+
+    [Fact]
     public void PickingAPresetTurnsTheEqualizerOn()
     {
         var eq = new EqualizerSettings();

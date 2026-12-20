@@ -23,6 +23,16 @@ public static partial class LogRedaction
         return ObjectEcho().Replace(text, "Object: <arguments left out>");
     }
 
+    /// <summary>The titles and artists of songs heard in a Private Session: each occurrence becomes "(private)", so the
+    /// log doesn't keep what was heard then. Names under three characters stay, they would hide too much.</summary>
+    public static string HideNames(string text, IEnumerable<string> names)
+    {
+        if (text.Length == 0) return text;
+        foreach (var name in names.Where(n => n.Trim().Length >= 3).OrderByDescending(n => n.Length))
+            text = text.Replace(name, "(private)", StringComparison.OrdinalIgnoreCase);
+        return text;
+    }
+
     [GeneratedRegex(@"(""?(?:token|jwt|sealed|secret|key|cookie|refreshToken|accessToken|clientToken|deviceKey|proposedKey)""?\s*[:=]\s*"")([^""]*)("")", RegexOptions.IgnoreCase)]
     private static partial Regex SecretArg();
 
