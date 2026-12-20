@@ -84,6 +84,8 @@ public sealed class MockProvider : IMusicProvider
     public ProviderSession Session => SessionOverride ?? ProviderSession.Derived(AuthStatus);
     /// <summary>Browse calls (<see cref="HomeAsync"/>, <see cref="ExploreAsync"/>) throw this when set.</summary>
     public ProviderException? BrowseFailure { get; set; }
+    /// <summary><see cref="SearchAsync"/> throws this when set.</summary>
+    public ProviderException? SearchFailure { get; set; }
     public TimeSpan LibraryDelay { get; set; } = TimeSpan.Zero;
     public ProviderException? LibraryFailure { get; set; }
     /// <summary>Every library call made ("likedSongs:first", "likedSongs:50").</summary>
@@ -282,6 +284,7 @@ public sealed class MockProvider : IMusicProvider
     public async Task<SearchResults> SearchAsync(string query, SearchScope scope, CancellationToken ct = default)
     {
         await Delay(ct);
+        if (SearchFailure is not null) throw SearchFailure;
         var q = query.Trim().ToLowerInvariant();
         if (q.Length == 0) return new SearchResults();
         var c = Catalog;

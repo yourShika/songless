@@ -398,33 +398,37 @@ public sealed partial class AppModel
         Settings.Save();
     }
 
-    /// <summary>Every service searched at once. The results take turns, so no service hides the others.</summary>
+    /// <summary>Every service searched at once. The results take turns, so no service hides the others. A service that
+    /// failed while nothing was found shows its error instead of "No Results" (iPhone: search(_:scope:)), and a result
+    /// with a failed service isn't kept: the same search asks it again.</summary>
     public async Task<SearchResults> SearchAsync(string query, SearchScope scope)
     {
         await ReadyAsync();
-        return await CachedAsync($"search:{scope}:{query.ToLowerInvariant()}", async () =>
+        var key = $"search:{scope}:{query.ToLowerInvariant()}";
+        if (Cached<SearchResults>(key) is { } hit) return hit;
+        var tasks = BrowseProviders(ProviderCapabilities.Search).Select(p => p.SearchAsync(query, scope)).ToList();
+        var all = new List<SearchResults>();
+        Exception? first = null;
+        foreach (var task in tasks)
         {
-            var tasks = BrowseProviders(ProviderCapabilities.Search).Select(p => p.SearchAsync(query, scope)).ToList();
-            var all = new List<SearchResults>();
-            Exception? first = null;
-            foreach (var task in tasks)
-            {
-                try { all.Add(await task); } catch (Exception e) { first ??= e; Log.Error("search", e); }
-            }
-            if (all.Count == 0 && first is not null) throw first;
-            return new SearchResults
-            {
-                Top = all.Select(r => r.Top).FirstOrDefault(t => t is not null),
-                Tracks = Turns(all.Select(r => r.Tracks)), Albums = Turns(all.Select(r => r.Albums)),
-                Artists = Turns(all.Select(r => r.Artists)), Playlists = Turns(all.Select(r => r.Playlists)),
-            };
-        });
+            try { all.Add(await task); } catch (Exception e) { first ??= e; Log.Error("search", e); }
+        }
+        if (all.Count == 0 && first is not null) throw first;
+        var merged = new SearchResults
+        {
+            Top = all.Select(r => r.Top).FirstOrDefault(t => t is not null),
+            Tracks = Turns(all.Select(r => r.Tracks)), Albums = Turns(all.Select(r => r.Albums)),
+            Artists = Turns(all.Select(r => r.Artists)), Playlists = Turns(all.Select(r => r.Playlists)),
+        };
+        if (first is not null && merged.Top is null && merged.Tracks.Count == 0 && merged.Albums.Count == 0 && merged.Artists.Count == 0 && merged.Playlists.Count == 0) throw first;
+        return first is null ? await CachedAsync(key, () => Task.FromResult(merged), force: true) : merged;
     }
 
     private static List<T> Turns<T>(IEnumerable<IReadOnlyList<T>> lists)
     {
         var all = lists.ToList();
         var found = new List<T>();
+        if (all.Count == 0) return found;
         for (var i = 0; i < all.Max(l => l.Count); i++)
             foreach (var list in all)
                 if (i < list.Count) found.Add(list[i]);
