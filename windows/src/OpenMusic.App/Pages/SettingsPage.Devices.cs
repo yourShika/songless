@@ -73,15 +73,22 @@ public sealed partial class SettingsPage
         }
         var forget = Plain(T("Forget"), "HubForget", async () =>
         {
+            // As on the iPhone and Android: off the hub too, or only here (then it stays in the hub's list, and pairing again
+            // adds it a second time).
             var dialog = new ContentDialog
             {
                 Title = F("Forget {0}?", hub.HubName),
-                Content = T("This PC stops showing and controlling your other devices. To use the hub again, pair with a new code."),
-                PrimaryButtonText = T("Forget"),
+                Content = T("Your other devices stay paired. To use the hub here again, pair with a new code."),
+                PrimaryButtonText = T("Remove This PC from the Hub"),
+                SecondaryButtonText = T("Only Forget the Hub Here"),
                 CloseButtonText = T("Cancel"),
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (await Dialogs.ShowAsync(dialog) == ContentDialogResult.Primary) await hub.ForgetAsync();
+            switch (await Dialogs.ShowAsync(dialog))
+            {
+                case ContentDialogResult.Primary: await hub.ForgetAsync(removeFromHub: true); break;
+                case ContentDialogResult.Secondary: await hub.ForgetAsync(removeFromHub: false); break;
+            }
         });
         var details = new StackPanel { Spacing = 2 };
         details.Children.Add(Caption(hub.StatusText));

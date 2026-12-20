@@ -4752,10 +4752,6 @@
     <value>{0, plural, one {{0} minuta} few {{0} minuty} many {{0} minut} other {{0} minut}}</value>
     <comment>{0} Minutes</comment>
   </data>
-  <data name="T_73301BA2" xml:space="preserve">
-    <value>Ten komputer przestanie pokazywać inne urządzenia i nimi sterować. Aby znów użyć huba, sparuj nowym kodem.</value>
-    <comment>This PC stops showing and controlling your other devices. To use the hub again, pair with a new code.</comment>
-  </data>
   <data name="T_73727CEF" xml:space="preserve">
     <value>Uruchamianie…</value>
     <comment>Starting…</comment>
@@ -6384,6 +6380,10 @@
     <value>Tekst</value>
     <comment>Lyrics</comment>
   </data>
+  <data name="T_9E3DF57B" xml:space="preserve">
+    <value>Plik huba {0} jest uszkodzony, więc hub się nie uruchamia. Przywróć kopię z kopii zapasowej albo przenieś plik gdzie indziej, aby uruchomić nowy hub; wtedy każde urządzenie trzeba sparować ponownie.</value>
+    <comment>The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.</comment>
+  </data>
   <data name="T_9E457A18" xml:space="preserve">
     <value>Własne przejścia: {0}</value>
     <comment>{0} transitions of its own</comment>
@@ -7063,6 +7063,10 @@
   <data name="T_ACCEFC44" xml:space="preserve">
     <value>Odtwarzaj jako następne</value>
     <comment>Play Next</comment>
+  </data>
+  <data name="T_ACCF8304" xml:space="preserve">
+    <value>Usuń ten komputer z huba</value>
+    <comment>Remove This PC from the Hub</comment>
   </data>
   <data name="T_ACD353CA" xml:space="preserve">
     <value>Użyj ciasteczka</value>

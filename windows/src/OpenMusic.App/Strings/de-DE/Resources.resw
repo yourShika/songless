@@ -4752,10 +4752,6 @@
     <value>{0, plural, one {{0} Minute} other {{0} Minuten}}</value>
     <comment>{0} Minutes</comment>
   </data>
-  <data name="T_73301BA2" xml:space="preserve">
-    <value>Dieser PC zeigt und steuert deine anderen Geräte nicht mehr. Um den Hub wieder zu nutzen, kopple mit einem neuen Code.</value>
-    <comment>This PC stops showing and controlling your other devices. To use the hub again, pair with a new code.</comment>
-  </data>
   <data name="T_73727CEF" xml:space="preserve">
     <value>Wird gestartet …</value>
     <comment>Starting…</comment>
@@ -6384,6 +6380,10 @@
     <value>Songtext</value>
     <comment>Lyrics</comment>
   </data>
+  <data name="T_9E3DF57B" xml:space="preserve">
+    <value>Die Datei {0} des Hubs ist beschädigt, deshalb startet der Hub nicht. Leg eine Kopie aus einer Sicherung zurück oder verschieb die Datei, um einen neuen Hub zu starten; dann koppelst du jedes Gerät neu.</value>
+    <comment>The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.</comment>
+  </data>
   <data name="T_9E457A18" xml:space="preserve">
     <value>{0} eigene Übergänge</value>
     <comment>{0} transitions of its own</comment>
@@ -7063,6 +7063,10 @@
   <data name="T_ACCEFC44" xml:space="preserve">
     <value>Als Nächstes</value>
     <comment>Play Next</comment>
+  </data>
+  <data name="T_ACCF8304" xml:space="preserve">
+    <value>Diesen PC aus dem Hub entfernen</value>
+    <comment>Remove This PC from the Hub</comment>
   </data>
   <data name="T_ACD353CA" xml:space="preserve">
     <value>Cookie verwenden</value>
