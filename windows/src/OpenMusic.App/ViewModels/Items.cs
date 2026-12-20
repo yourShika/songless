@@ -33,7 +33,8 @@ public static class Format
     public static string Songs(int count, double totalSeconds)
     {
         var minutes = (int)(totalSeconds / 60);
-        return SongCount(count) + ", " + Strings.F("{0} minutes", minutes);
+        // From an hour on in hours, as albums and the iPhone have it ("207 minutes" was hard to read).
+        return SongCount(count) + ", " + (minutes >= 60 ? Strings.F("{0} hr {1} min", minutes / 60, minutes % 60) : Strings.F("{0} minutes", minutes));
     }
 }
 
@@ -56,8 +57,11 @@ public sealed class CardItem
                 ? a.Album.ArtistLine
                 : $"{Format.AlbumKind(a.Album.Kind)} · {a.Album.ArtistLine}",
             MediaItem.PlaylistItem p => p.Playlist.Summary ?? p.Playlist.Owner ?? "",
-            // Spotify's artists carry just "Artist" there.
-            MediaItem.ArtistItem a => a.Artist.Subtitle is { } about and not "Artist" ? about : Strings.T("Artist"),
+            // Spotify's artists carry just "Artist" there. "27.4M subscribers" in the app's language, as on the artist's
+            // page (win-7); a text it doesn't know stays as the service wrote it.
+            MediaItem.ArtistItem a => a.Artist.Subtitle is { } about and not "Artist"
+                ? OpenMusic.Core.Library.ArtistStats.Number(about) is not null && OpenMusic.Core.Library.ArtistStats.For(a.Artist) is { } stat ? ArtistViewModel.StatText(stat) : about
+                : Strings.T("Artist"),
             MediaItem.TrackItem t => t.Track.ArtistLine,
             _ => "",
         };

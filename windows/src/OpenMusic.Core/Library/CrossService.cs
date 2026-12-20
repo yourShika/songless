@@ -242,9 +242,11 @@ public static class ArtistStats
     }
 
     /// <summary>The service's audience number for the artist, and what it counts; null when it gives none.</summary>
-    public static Stat? For(ArtistDetail detail)
+    public static Stat? For(ArtistDetail detail) => For(detail.Artist);
+
+    /// <summary>The same from the artist alone (a card in a list): what its subtitle counts.</summary>
+    public static Stat? For(Artist artist)
     {
-        var artist = detail.Artist;
         var subtitle = artist.Subtitle?.ToLowerInvariant() ?? "";
         if (artist.Extra.TryGetValue(ArtistLinks.FollowersKey, out var raw) && int.TryParse(raw, CultureInfo.InvariantCulture, out var f))
             return new Stat(artist.Provider, f, StatKind.Followers);

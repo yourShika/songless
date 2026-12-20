@@ -1644,6 +1644,10 @@
     <value>Zwinięty</value>
     <comment>Collapsed</comment>
   </data>
+  <data name="T_276FD223" xml:space="preserve">
+    <value>Twoje playlisty ({0}), historia ({1, plural, one {{1} utwór} few {{1} utwory} many {{1} utworów} other {{1} utworów}}) i ustawienia w jednym pliku. Aplikacje na iPhone’a i Androida też go otworzą. Logowania nie są w nim zapisane.</value>
+    <comment>Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone and Android apps open it too. Sign-ins are not in it.</comment>
+  </data>
   <data name="T_2789A680" xml:space="preserve">
     <value>Nowe w statystykach</value>
     <comment>New in Your Stats</comment>
@@ -2780,10 +2784,6 @@
     <value>Nic nie rób</value>
     <comment>Do nothing</comment>
   </data>
-  <data name="T_419E9C59" xml:space="preserve">
-    <value>Dzięki Songless Hub ten komputer i Twój iPhone widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.</value>
-    <comment>With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.</comment>
-  </data>
   <data name="T_41A66BBD" xml:space="preserve">
     <value>Pobudka z muzyką</value>
     <comment>Wake up with music</comment>
@@ -2879,6 +2879,10 @@
   <data name="T_441D3725" xml:space="preserve">
     <value>Szukanie utworów w {0}…</value>
     <comment>Matching songs on {0}…</comment>
+  </data>
+  <data name="T_4429B9CC" xml:space="preserve">
+    <value>Dzięki Songless Hub ten komputer i Twój telefon (iPhone lub Android) widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.</value>
+    <comment>With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.</comment>
   </data>
   <data name="T_444A608A" xml:space="preserve">
     <value>Nakładka przejmuje kolor okładki. Podczas sesji prywatnej pozostaje pusta.</value>
@@ -3131,10 +3135,6 @@
   <data name="T_4A957CCB" xml:space="preserve">
     <value>Usunięto pobrane z „{0}”</value>
     <comment>Removed the downloads of “{0}”</comment>
-  </data>
-  <data name="T_4AA008B7" xml:space="preserve">
-    <value>Twoje playlisty ({0}), historia ({1, plural, one {{1} utwór} few {{1} utwory} many {{1} utworów} other {{1} utworów}}) i ustawienia w jednym pliku. Aplikacja na iPhone’a też go otworzy. Logowania nie są w nim zapisane.</value>
-    <comment>Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.</comment>
   </data>
   <data name="T_4AA0F5D4" xml:space="preserve">
     <value>Chroniony na SoundCloud, nigdzie indziej nie znaleziono kopii.</value>
@@ -9152,6 +9152,10 @@
     <value>Wyjmij z folderu</value>
     <comment>Take Out of Folder</comment>
   </data>
+  <data name="T_DF8A85B5" xml:space="preserve">
+    <value>Połącz z telefonem</value>
+    <comment>Connect to your phone</comment>
+  </data>
   <data name="T_DF8BDEAA" xml:space="preserve">
     <value>Występy na żywo</value>
     <comment>Live performances</comment>
@@ -10255,10 +10259,6 @@
   <data name="T_FCCDDBE3" xml:space="preserve">
     <value>niepolubione</value>
     <comment>not liked</comment>
-  </data>
-  <data name="T_FD15B0BA" xml:space="preserve">
-    <value>Połącz z iPhonem</value>
-    <comment>Connect to your iPhone</comment>
   </data>
   <data name="T_FD3FB978" xml:space="preserve">
     <value>Zapamiętuj dla każdego wyjścia</value>

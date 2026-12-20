@@ -29,9 +29,13 @@ public sealed partial class ShellPage
         var first = accounts.Select(a => a.Account).FirstOrDefault();
         AccountPicture.DisplayName = first?.Name ?? "";
         AccountPicture.ProfilePicture = first?.Avatar is { } avatar ? new BitmapImage(avatar) { DecodePixelWidth = 56 } : null;
-        ToolTipService.SetToolTip(AccountButton, accounts.Count == 0
+        var tip = accounts.Count == 0
             ? Strings.T("Sign in")
-            : string.Join('\n', accounts.Select(a => $"{a.Service.Id.DisplayName()}: {a.Account.Name}{(a.Account.Detail is { } d ? " · " + d : "")}")));
+            : string.Join('\n', accounts.Select(a => $"{a.Service.Id.DisplayName()}: {a.Account.Name}{(a.Account.Detail is { } d ? " · " + d : "")}"));
+        ToolTipService.SetToolTip(AccountButton, tip);
+        // What the button is, then who is signed in: the XAML's English name stayed otherwise (win-2).
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(AccountButton, Strings.T("Account and help"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(AccountButton, tip.Replace("\n", "; ", StringComparison.Ordinal));
     }
 
     /// <summary>The account menu's top: each service with its account or "not signed in", and its sign-in or sign-out.</summary>

@@ -373,7 +373,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         UpdateLyricIndex();
     }
 
-    private void SyncRepeat()
+    internal void SyncRepeat()
     {
         var mode = _player.RepeatMode;
         IsRepeatOn = mode != RepeatMode.Off;

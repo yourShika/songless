@@ -460,7 +460,7 @@ public sealed partial class SettingsPage : Page
         var mixes = S.Mixes.All.Count;
         var history = S.Player.RecentlyPlayed.Count;
         Body.Children.Add(Card("", T("Save Backup"),
-            F("Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.", mixes, history),
+            F("Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone and Android apps open it too. Sign-ins are not in it.", mixes, history),
             Accent(T("Save…"), "BackupSave", SaveBackupAsync)));
         Body.Children.Add(Card("", T("Restore Backup"),
             T("Playlists from the file join yours, and a playlist that's in both is replaced by the file's copy. History joins yours and settings are taken over."),
