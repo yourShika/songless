@@ -5422,5 +5422,37 @@
   "kind": "feature",
   "commit": "",
   "text": "Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade"
+ },
+ {
+  "app": "ios",
+  "version": "1.181.01",
+  "date": "2026-12-20",
+  "kind": "fix",
+  "commit": "",
+  "text": "Flow transitions no longer stutter: the volume of both songs now moves inside their sound instead of being set from the app, which stood still for moments while the song changed or a list was scrolled"
+ },
+ {
+  "app": "ios",
+  "version": "1.181.02",
+  "date": "2026-12-20",
+  "kind": "fix",
+  "commit": "",
+  "text": "A song that jumps to its end right after it started, seen while the app was in the background, is opened again instead of being skipped, and Discord takes long lines of lyrics, also with Polish letters"
+ },
+ {
+  "app": "windows",
+  "version": "1.173.01",
+  "date": "2026-12-20",
+  "kind": "fix",
+  "commit": "",
+  "text": "Discord takes long lines of lyrics, also with Polish letters"
+ },
+ {
+  "app": "android",
+  "version": "1.48.01",
+  "date": "2026-12-20",
+  "kind": "fix",
+  "commit": "",
+  "text": "Discord takes long lines of lyrics, also with Polish letters"
  }
 ]

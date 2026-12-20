@@ -7,6 +7,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.181.02** · 2026-12-20 · Fix: A song that jumps to its end right after it started, seen while the app was in the background, is opened again instead of being skipped, and Discord takes long lines of lyrics, also with Polish letters
+- **1.181.01** · 2026-12-20 · Fix: Flow transitions no longer stutter: the volume of both songs now moves inside their sound instead of being set from the app, which stood still for moments while the song changed or a list was scrolled
 - **1.181.00** · 2026-12-18 · New: Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade
 - **1.180.00** · 2026-12-18 · New: Sleep timer fades out and can stop at the end of the playlist; equalizer per output device; long sets go on where they were left; Saved Only; Control Center buttons; light and dark; lyrics size and alignment; and many fixes
 - **1.179.06** · 2026-12-17 · Fix: Flow keeps its planned transition while the next song loads (it briefly became a hard cut)
@@ -332,6 +334,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.173.01** · 2026-12-20 · Fix: Discord takes long lines of lyrics, also with Polish letters
 - **1.173.00** · 2026-12-18 · New: Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade
 - **1.172.00** · 2026-12-18 · New: Sleep timer fades out and can stop at the end of the playlist; volume and equalizer per output device; long sets go on where they were left; Saved Only; a Like button on the taskbar and Your Mix in the jump list; and many fixes
 - **1.171.00** · 2026-12-16 · New: The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest
@@ -627,6 +630,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.48.01** · 2026-12-20 · Fix: Discord takes long lines of lyrics, also with Polish letters
 - **1.48.00** · 2026-12-18 · New: Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade
 - **1.47.00** · 2026-12-18 · New: Sleep timer fades out and can stop at the end of the playlist; equalizer per output device; long sets go on where they were left; Saved Only; a Quick Settings tile and resume after a restart; Spotify history, own accent color, lyrics size; and many fixes
 - **1.46.00** · 2026-12-16 · New: The queue is always one list of all its songs, also with Autoplay on: it opens at the one playing, and you scroll back and forward through the rest
