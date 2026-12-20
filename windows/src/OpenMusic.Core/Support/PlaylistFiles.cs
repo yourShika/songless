@@ -143,6 +143,21 @@ public static class PlaylistFiles
 
     // MARK: Reading
 
+    /// <summary>The largest list file read (as on Android).</summary>
+    public const long MaxBytes = 16 * 1024 * 1024;
+
+    /// <summary>A list file's text: UTF-16 with its byte order mark, UTF-8 (with or without one), else Windows' Western
+    /// code page 1252, which older programs such as a German Excel's "CSV (comma delimited)" write (PlaylistFiles.swift
+    /// falls back the same way). Polish CP1250 can't be told from 1252 safely and reads as 1252.</summary>
+    public static string Decode(byte[] data)
+    {
+        if (data is [0xFF, 0xFE, ..]) return Encoding.Unicode.GetString(data, 2, data.Length - 2);
+        if (data is [0xFE, 0xFF, ..]) return Encoding.BigEndianUnicode.GetString(data, 2, data.Length - 2);
+        var bom = data is [0xEF, 0xBB, 0xBF, ..] ? 3 : 0;
+        try { return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(data, bom, data.Length - bom); }
+        catch (DecoderFallbackException) { return (CodePagesEncodingProvider.Instance.GetEncoding(1252) ?? Encoding.Latin1).GetString(data); }
+    }
+
     /// <summary>Reads a playlist file by its content: M3U/M3U8 when it starts with <c>#EXTM3U</c> or holds no commas
     /// on its first lines, CSV otherwise.</summary>
     /// <summary>The playlist's name: an M3U8's <c>#PLAYLIST:</c> line, else the file's name without extension.</summary>

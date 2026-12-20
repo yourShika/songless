@@ -92,7 +92,13 @@ public static class PlaylistTransfer
         string text;
         try
         {
-            text = await File.ReadAllTextAsync(file.Path);
+            if (new FileInfo(file.Path).Length > PlaylistFiles.MaxBytes)
+            {
+                Shell.ShowNotice(T("This file is too large."), InfoBarSeverity.Error);
+                return;
+            }
+            // Not only UTF-8: a German Excel writes its CSV in code page 1252 (DATEN-04).
+            text = PlaylistFiles.Decode(await File.ReadAllBytesAsync(file.Path));
         }
         catch (Exception e)
         {
