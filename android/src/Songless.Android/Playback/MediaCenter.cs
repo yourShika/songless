@@ -68,7 +68,13 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
             .SetOnAudioFocusChangeListener(this)!.Build()!;
         _awake = ((PowerManager)context.GetSystemService(Context.PowerService)!).NewWakeLock(WakeLockFlags.Partial, "songless:spotify")!;
         _awake.SetReferenceCounted(false);
-        _noisy = new Noisy(() => { if (_player.IsPlaying && !IsElsewhere) _player.Pause(); });
+        _noisy = new Noisy(() =>
+        {
+            if (_player.IsPlaying && !IsElsewhere) _player.Pause();
+            // Unplugged during a call: after it, silence instead of the loudspeaker.
+            else _resume = false;
+            Listen(_player.IsPlaying);
+        });
         // Paused for long: the service may go.
         _rest = new DispatcherTimer(TimeSpan.FromMinutes(10), DispatcherPriority.Background, (_, _) => Rest());
         _rest.Stop();
@@ -175,14 +181,17 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
             _rest.Stop();
             PlaybackService.Begin(_context);
         }
-        else if (PlaybackService.IsRunning) _rest.Start();
+        // Paused by a call, it goes on afterwards: the service stays for a long call too, since Android may not let it start
+        // again from the background.
+        else if (PlaybackService.IsRunning && !_resume) _rest.Start();
+        else _rest.Stop();
         Notify();
     }
 
     private void Rest()
     {
         _rest.Stop();
-        if (!_player.IsPlaying) PlaybackService.End(_context);
+        if (!_player.IsPlaying && !_resume) PlaybackService.End(_context);
     }
 
     public Notification Notice()
@@ -246,11 +255,22 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
             _audio.AbandonAudioFocusRequest(_focus);
             _focused = false;
         }
-        if (plays && !_focused && !elsewhere) _focused = _audio.RequestAudioFocus(_focus) == AudioFocusRequest.Granted;
+        if (plays && !_focused && !elsewhere)
+        {
+            _focused = _audio.RequestAudioFocus(_focus) == AudioFocusRequest.Granted;
+            // Refused (a call is on): no sound over it.
+            if (!_focused)
+            {
+                Log.Info("audio focus refused: paused");
+                Dispatcher.UIThread.Post(() => { if (!_focused && _player.IsPlaying && !IsElsewhere) _player.Pause(); });
+            }
+        }
         if (plays) _resume = false;
-        if (plays == _listening) return;
-        _listening = plays;
-        if (plays) _context.RegisterReceiver(_noisy, new IntentFilter(AudioManager.ActionAudioBecomingNoisy));
+        // Headphones pulled out during a call still count: what was paused by the call stays paused.
+        var hears = plays || _resume;
+        if (hears == _listening) return;
+        _listening = hears;
+        if (hears) _context.RegisterReceiver(_noisy, new IntentFilter(AudioManager.ActionAudioBecomingNoisy));
         else _context.UnregisterReceiver(_noisy);
     }
 
@@ -260,13 +280,15 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
         switch (change)
         {
             // A call, a voice message: on again afterwards. (Short sounds: Android turns the music down itself.)
+            // Set first: pausing tells the state at once, and that keeps the service and the headphone receiver for later.
             case AudioFocus.LossTransient when _player.IsPlaying:
-                _player.Pause();
                 _resume = true;
+                _player.Pause();
                 break;
             case AudioFocus.Loss:
                 (_focused, _resume) = (false, false);
                 if (_player.IsPlaying) _player.Pause();
+                else StateChanged();
                 break;
             case AudioFocus.Gain when _resume:
                 _resume = false;

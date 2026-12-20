@@ -100,11 +100,19 @@ public sealed class WidgetButtons : BroadcastReceiver
         if (intent?.Action is not { } action) return;
         var model = SonglessApp.EnsureModel();
         // The app may not have run yet: its sign-ins and last queue first, or the widget plays Liked Songs and the restore
-        // then stops it.
+        // then stops it. Meanwhile Android keeps the app awake for it, as for a headset's button (MediaButtons).
+        var pending = GoAsync();
         Dispatcher.UIThread.Post(async () =>
         {
-            await model.ReadyAsync();
-            Press(model, action);
+            try
+            {
+                await model.ReadyAsync();
+                Press(model, action);
+            }
+            finally
+            {
+                pending?.Finish();
+            }
         });
     }
 
