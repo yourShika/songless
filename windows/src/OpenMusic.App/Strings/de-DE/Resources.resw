@@ -2696,6 +2696,10 @@
     <value>Song wiederholen</value>
     <comment>Repeat One</comment>
   </data>
+  <data name="T_3F24B0F6" xml:space="preserve">
+    <value>Windows vertraut dem Zertifikat dieses Hubs, du musst also nichts vergleichen.</value>
+    <comment>Windows trusts this hub's certificate, so there's nothing to compare.</comment>
+  </data>
   <data name="T_3F2B33FB" xml:space="preserve">
     <value>Passende Songs</value>
     <comment>Songs That Match</comment>

@@ -2696,6 +2696,10 @@
     <value>Powtarzaj utwór</value>
     <comment>Repeat One</comment>
   </data>
+  <data name="T_3F24B0F6" xml:space="preserve">
+    <value>Windows ufa certyfikatowi tego huba, więc nie trzeba niczego porównywać.</value>
+    <comment>Windows trusts this hub's certificate, so there's nothing to compare.</comment>
+  </data>
   <data name="T_3F2B33FB" xml:space="preserve">
     <value>Pasujące utwory</value>
     <comment>Songs That Match</comment>

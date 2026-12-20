@@ -227,8 +227,18 @@ public sealed partial class SettingsPage
             }
             try
             {
-                // Step 1: read the certificate the hub presents, for the user to compare with what the hub shows.
-                if (url.Scheme == "https" && (checkedPin is null || checkedUrl != url))
+                // Step 1: read the certificate the hub presents, for the user to compare with what the hub shows. A
+                // certificate Windows trusts (a hub behind Tailscale Serve or Caddy) needs no comparing and isn't pinned:
+                // it's renewed with a new key now and then, and a pin would refuse the hub from then on (PROTOCOL.md:
+                // "Normal system trust … No pin."). The iPhone and Android ask the system first too.
+                if (url.Scheme == "https" && checkedUrl != url && link?.Fingerprint is null && await SystemTrustsAsync(url))
+                {
+                    fingerprint.Text = T("Windows trusts this hub's certificate, so there's nothing to compare.");
+                    fingerprint.Visibility = Visibility.Visible;
+                    checkedPin = null;
+                    checkedUrl = url;
+                }
+                if (url.Scheme == "https" && checkedUrl != url)
                 {
                     var pin = await HubPairing.FetchPinAsync(url);
                     var matches = link?.Fingerprint is not { } expected ? (bool?)null : expected == pin;
@@ -265,7 +275,7 @@ public sealed partial class SettingsPage
                     return;
                 }
                 // Step 3: pair, pinning what the link says when it carries a fingerprint (as the iPhone does), else
-                // the certificate just compared (none over plain http).
+                // the certificate just compared (none over plain http or for a certificate Windows trusts).
                 var pinned = url.Scheme == "https" ? link?.Fingerprint ?? checkedPin : null;
                 await S.Hub.PairAsync(url, normalized, pinned, share.IsChecked == true);
                 address.Text = "";
@@ -282,6 +292,21 @@ public sealed partial class SettingsPage
                 Fail(F("Couldn't reach the hub. {0}", e.Message));
             }
         });
+
+        // Whether the hub answers with a certificate Windows accepts. Any other failure is left to the pin's check.
+        static async Task<bool> SystemTrustsAsync(Uri url)
+        {
+            try
+            {
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                await Task.Run(() => HubPairing.GetInfoAsync(url, null, limit.Token), limit.Token);
+                return true;
+            }
+            catch (Exception e) when (e is HttpRequestException or HubException or OperationCanceledException or System.Text.Json.JsonException)
+            {
+                return false;
+            }
+        }
 
         void Fail(string message)
         {
