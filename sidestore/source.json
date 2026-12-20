@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.181.03",
+          "buildVersion": "206",
+          "date": "2026-12-20",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.181.03/Songless-1.181.03.ipa",
+          "size": 12198352,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Songs you pick on the PC start more reliably on your iPhone. Goes with Songless for Windows 1.174.00.\n\n• When the first song of a list started on the PC can't play on the iPhone, it goes on with the next one\n• Long sets picked on the PC go on where you left them on the iPhone\n• A song picked on the PC ends Repeat One",
+          "songlessNotes": {
+            "de": "Songs, die du am PC auswählst, starten zuverlässiger auf deinem iPhone. Passt zu Songless für Windows 1.174.00.\n\n• Kann das iPhone den ersten Song einer am PC gestarteten Liste nicht abspielen, geht es mit dem nächsten weiter\n• Lange Sets, die du am PC auswählst, laufen dort weiter, wo du sie auf dem iPhone verlassen hast\n• Ein am PC ausgewählter Song beendet das Wiederholen eines einzelnen Songs",
+            "pl": "Utwory wybrane na komputerze pewniej uruchamiają się na iPhonie. Pasuje do Songless dla Windows 1.174.00.\n\n• Gdy iPhone nie może odtworzyć pierwszego utworu z listy uruchomionej na komputerze, przechodzi do następnego\n• Długie sety wybrane na komputerze są wznawiane od miejsca, w którym przerwano je na iPhonie\n• Utwór wybrany na komputerze kończy powtarzanie jednego utworu"
+          }
+        },
+        {
           "version": "1.181.02",
           "buildVersion": "205",
           "date": "2026-12-20",
