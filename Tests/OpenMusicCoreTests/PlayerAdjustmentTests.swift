@@ -175,6 +175,59 @@ struct PlayerAdjustmentTests {
         #expect(played == 1)
     }
 
+    /// After a Flow transition the engine may play the song a little off its own tempo: the position moves as it is heard,
+    /// and whoever carries it on by the clock (the hub's state) is told when that changes, while the tempo set for the
+    /// song stays what the listener chose (merge of audit 2026-12-20).
+    @Test func aBendIsHowFastThePositionMoves() async {
+        let clock = ManualScheduler()
+        let player = PlayerController(scheduler: clock)
+        player.autoplay = false
+        let engine = AdjustingFakeEngine()
+        player.register(FakeProvider(engine: engine))
+        var told = 0
+        _ = player.addChangeHandler { change in if change == .timing { told += 1 } }
+        player.play(makeTracks(2))
+        await player.settle()
+        engine.tick(10)
+        #expect(player.heardRate == 1)
+        let before = told
+        engine.heardRate = 0.9917
+        engine.tick(11)
+        #expect(player.heardRate == 0.9917)
+        #expect(player.rate == 1)
+        #expect(player.tempo == .normal)
+        #expect(told == before + 1)
+        clock.advance(by: 0.5)
+        #expect(abs(player.exactTime - (11 + 0.5 * 0.9917)) < 0.000001)
+        // Ticks at the same rate say nothing new.
+        engine.tick(12)
+        engine.tick(13)
+        #expect(told == before + 1)
+        // A pause gives the bend up: the next event says so.
+        engine.heardRate = nil
+        engine.pause()
+        #expect(player.heardRate == 1)
+        #expect(told == before + 2)
+        // A tempo set for the song is how fast it moves, when nothing bends it.
+        player.setTempo(SongTempo(rate: 0.8))
+        #expect(player.heardRate == 0.8)
+    }
+
+    /// The listening counted for a bent song is the time it was heard (`listeningTimeIsTheListenersNotTheSongs`).
+    @Test func aBentSongCountsTheTimeItWasHeard() async throws {
+        let (player, engine) = make()
+        var played = 0
+        player.onTrackPlayed = { _ in played += 1 }
+        player.play(makeTracks(2))
+        await player.settle()
+        engine.heardRate = 2
+        engine.tick(0)
+        engine.play(until: 59)
+        #expect(played == 0)
+        engine.play(until: 61)
+        #expect(played == 1)
+    }
+
     @Test func aShortPieceCountsFromHalfOfIt() async throws {
         let (player, engine) = make()
         var played = 0

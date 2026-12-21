@@ -51,6 +51,8 @@ class FakeEngine: PlaybackEngine, DurationReportingEngine {
     var volume: Float = 1
     var currentTime: TimeInterval = 0
     var duration: TimeInterval?
+    /// As a Flow transition's bend: the song is heard at this rate, not its own tempo.
+    var heardRate: Double?
 
     struct Load: Equatable { var trackID: String; var startAt: TimeInterval; var autoplay: Bool }
     private(set) var loads: [Load] = []
