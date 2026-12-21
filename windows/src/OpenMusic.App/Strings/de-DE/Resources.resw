@@ -240,6 +240,10 @@
     <value>Demos, Extended Mixes und Radio Edits</value>
     <comment>Demos, Extended Mixes and Radio Edits</comment>
   </data>
+  <data name="T_06E4F817" xml:space="preserve">
+    <value>Ist der Song mehrmals drin, gehen alle Kopien.</value>
+    <comment>If the song is in it more than once, every copy goes.</comment>
+  </data>
   <data name="T_06EF6E6B" xml:space="preserve">
     <value>In den letzten</value>
     <comment>In the Last</comment>
@@ -391,6 +395,10 @@
   <data name="T_0A451DCD" xml:space="preserve">
     <value>Gemeinsam hören</value>
     <comment>Play in Sync</comment>
+  </data>
+  <data name="T_0A66999F" xml:space="preserve">
+    <value>Ist ein Song mehrmals drin, gehen alle Kopien.</value>
+    <comment>If a song is in it more than once, every copy goes.</comment>
   </data>
   <data name="T_0A81D27E" xml:space="preserve">
     <value>Länge: {0} s</value>
@@ -5380,6 +5388,10 @@
     <value>Nahtlos überblenden</value>
     <comment>Seamless Crossfade</comment>
   </data>
+  <data name="T_81C83305" xml:space="preserve">
+    <value>Alle Kopien aus {0} entfernt</value>
+    <comment>Removed every copy from {0}</comment>
+  </data>
   <data name="T_81C9BAA6" xml:space="preserve">
     <value>Diese Playlist wurde mit einem neueren Songless gemacht. Aktualisiere Songless, um sie zu öffnen.</value>
     <comment>This playlist was made with a newer Songless. Update Songless to open it.</comment>
@@ -6587,6 +6599,10 @@
   <data name="T_A1D7F0D9" xml:space="preserve">
     <value>Deine Mediathek konnte nicht geändert werden. {0}</value>
     <comment>Couldn't change your library. {0}</comment>
+  </data>
+  <data name="T_A1EDD8A9" xml:space="preserve">
+    <value>{0} Kopien aus {1} entfernt</value>
+    <comment>Removed {0} copies from {1}</comment>
   </data>
   <data name="T_A20319C6" xml:space="preserve">
     <value>Anmeldung läuft …</value>

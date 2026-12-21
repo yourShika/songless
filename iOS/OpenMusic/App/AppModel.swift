@@ -1136,16 +1136,25 @@ final class AppModel {
         provider(playlist.provider)?.capabilities.contains(.playlistReorder) == true
     }
 
-    /// Takes a song out of one of the listener's playlists on its service, with Undo. Returns whether it went.
+    /// Takes a song out of one of the listener's playlists on its service, with Undo. Returns whether it went. The service
+    /// takes out every copy of the song: the text says so, and Undo puts each back (audit 2026-12-20, BUG-12).
     /// `place`: where it was in the whole playlist (0-based), for Undo; `restored` runs once Undo put it back.
     func remove(_ track: Track, fromServicePlaylist playlist: Playlist, at place: Int? = nil,
                 restored: @escaping @MainActor () -> Void = {}) async -> Bool {
         guard let provider = provider(playlist.provider) else { return false }
+        // Where its copies are, read before they go; nil when the playlist can't be read to its end.
+        let places = try? await Self.places(of: track, in: playlist.providerID, on: provider)
         do {
             try await provider.remove([track], fromPlaylist: playlist.providerID)
             forgetPage(playlist)
-            show(Toast(text: String(localized: "Removed from \(playlist.title)", bundle: .app), symbol: "minus.circle", undo: { [weak self] in
-                Task { if await self?.putBack(track, inServicePlaylist: playlist, at: place) == true { restored() } }
+            let back = places.flatMap { $0.isEmpty ? nil : $0 } ?? place.map { [$0] } ?? []
+            let text = switch places?.count {
+            case nil: String(localized: "Removed every copy from \(playlist.title)", bundle: .app)
+            case let count? where count > 1: String(localized: "Removed \(count) copies from \(playlist.title)", bundle: .app)
+            default: String(localized: "Removed from \(playlist.title)", bundle: .app)
+            }
+            show(Toast(text: text, symbol: "minus.circle", undo: { [weak self] in
+                Task { if await self?.putBack(track, inServicePlaylist: playlist, at: back) == true { restored() } }
             }))
             return true
         } catch {
@@ -1154,33 +1163,58 @@ final class AppModel {
         }
     }
 
-    /// Undo of a removal: the song back where it was. A service that only adds at the end (YouTube Music) adds it there
-    /// and moves it. Returns whether it is in the playlist again.
-    private func putBack(_ track: Track, inServicePlaylist playlist: Playlist, at place: Int?) async -> Bool {
+    /// Where the song is in the playlist as the service has it now, every copy, counting the entries the pages leave out
+    /// (Spotify's local files); throws when it can't be read to its end.
+    private static func places(of track: Track, in id: String, on provider: any MusicProvider) async throws -> [Int] {
+        var entries: [String?] = []
+        func take(_ tracks: [Track], _ positions: [Int]?) {
+            for (i, song) in tracks.enumerated() {
+                if let positions, positions.indices.contains(i) {
+                    while entries.count < positions[i] { entries.append(nil) }
+                }
+                entries.append(song.id)
+            }
+        }
+        let first = try await provider.uncachedPlaylist(id: id)
+        take(first.tracks, first.positions)
+        var next = first.continuation
+        // YouTube caps a playlist at 5,000 songs, 100 a page.
+        for _ in 0..<60 {
+            guard let token = next else { break }
+            let page = try await provider.uncachedPlaylistTracks(continuation: token)
+            take(page.items, page.positions)
+            next = page.continuation == token ? nil : page.continuation
+        }
+        guard next == nil else { throw ProviderError.decoding("the playlist doesn't end") }
+        return entries.indices.filter { entries[$0] == track.id }
+    }
+
+    /// Undo of a removal: each copy back where it was. A service that only adds at the end (YouTube Music) adds them there
+    /// and moves them. Returns whether the song is in the playlist again.
+    private func putBack(_ track: Track, inServicePlaylist playlist: Playlist, at places: [Int]) async -> Bool {
         guard let provider = provider(playlist.provider) else { return false }
         defer { forgetPage(playlist) }
+        let order = places.sorted()
         do {
-            if let place, provider.capabilities.contains(.playlistInsert) {
-                try await provider.insert([track], intoPlaylist: playlist.providerID, at: place)
+            if !order.isEmpty, provider.capabilities.contains(.playlistInsert) {
+                // In the order they stood: each lands where it was, as the ones before it are back already.
+                for place in order { try await provider.insert([track], intoPlaylist: playlist.providerID, at: place) }
                 return true
             }
-            try await provider.add([track], toPlaylist: playlist.providerID)
+            try await provider.add(Array(repeating: track, count: max(1, order.count)), toPlaylist: playlist.providerID)
         } catch {
             report(error)
             return false
         }
         var moved = false
-        if let place, provider.capabilities.contains(.playlistReorder) {
+        if !order.isEmpty, provider.capabilities.contains(.playlistReorder) {
             do {
-                let first = try await provider.uncachedPlaylist(id: playlist.providerID)
-                // YouTube caps a playlist at 5,000 songs, 100 a page.
-                let rest = await PagedLoad<Track>.rest(after: first.continuation, maxPages: 60) { token in
-                    let page = try await provider.uncachedPlaylistTracks(continuation: token)
-                    return (page.items, page.continuation)
-                }
-                let entries = first.tracks + rest.items
-                if rest.isComplete, let from = entries.lastIndex(where: { $0.id == track.id }) {
-                    if from != place { try await provider.move(track, inPlaylist: playlist.providerID, from: from, to: place) }
+                let ends = try await Self.places(of: track, in: playlist.providerID, on: provider)
+                // The copies just added are the last ones; moving one forward leaves the others where they are.
+                if ends.count >= order.count {
+                    for (from, to) in zip(ends.suffix(order.count), order) where from != to {
+                        try await provider.move(track, inPlaylist: playlist.providerID, from: from, to: to)
+                    }
                     moved = true
                 }
             } catch {

@@ -57,11 +57,23 @@ public sealed partial class AppModel
         }
     }
 
-    /// <summary>Takes a song out of one of the listener's playlists on its service, with Undo. Returns whether it went.</summary>
+    /// <summary>Takes a song out of one of the listener's playlists on its service, with Undo. Returns whether it went. The
+    /// service takes out every copy of the song: the text says so, and Undo puts each back (audit 2026-12-20, BUG-12).</summary>
     /// <param name="place">Where it was in the whole playlist, for Undo; null when that isn't known.</param>
     /// <param name="restored">Runs once Undo put it back.</param>
     public async Task<bool> RemoveAsync(Track track, Playlist playlist, int? place, Action restored)
     {
+        // Where its copies are, read before they go; null when the playlist can't be read to its end.
+        List<int>? places = null;
+        try
+        {
+            var (entries, isWhole) = await EntriesAsync(playlist);
+            if (isWhole) places = [.. entries.Select((t, i) => (t, i)).Where(p => p.t?.Id == track.Id).Select(p => p.i)];
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Log.Info($"service playlist: couldn't read it before a removal: {e.Message}");
+        }
         try
         {
             await (Provider(playlist.Provider) ?? throw ProviderException.NotFound()).RemoveAsync([track], playlist.ProviderID);
@@ -72,23 +84,33 @@ public sealed partial class AppModel
             return false;
         }
         Forget("playlist:" + playlist.Id);
-        Show(L.F("Removed from %@", playlist.Title), "minus.circle", async () => { if (await PutBackAsync(track, playlist, place)) restored(); });
+        var back = places is { Count: > 0 } ? places : place is { } at ? [at] : new List<int>();
+        var text = places switch
+        {
+            { Count: > 1 } => L.F("Removed %lld copies from %@", places.Count, playlist.Title),
+            null => L.F("Removed every copy from %@", playlist.Title),
+            _ => L.F("Removed from %@", playlist.Title),
+        };
+        Show(text, "minus.circle", async () => { if (await PutBackAsync(track, playlist, back)) restored(); });
         return true;
     }
 
-    /// <summary>Undo of a removal: the song back where it was. A service that only adds at the end (YouTube Music) adds it
-    /// there and moves it. Returns whether it is in the playlist again.</summary>
-    private async Task<bool> PutBackAsync(Track track, Playlist playlist, int? place)
+    /// <summary>Undo of a removal: each copy back where it was. A service that only adds at the end (YouTube Music) adds
+    /// them there and moves them. Returns whether the song is in the playlist again.</summary>
+    private async Task<bool> PutBackAsync(Track track, Playlist playlist, IReadOnlyList<int> places)
     {
         if (Provider(playlist.Provider) is not { } provider) return false;
+        var copies = Math.Max(1, places.Count);
+        var order = places.Order().ToList();
         try
         {
-            if (place is { } at && provider.Capabilities.HasFlag(ProviderCapabilities.PlaylistInsert))
+            if (order.Count > 0 && provider.Capabilities.HasFlag(ProviderCapabilities.PlaylistInsert))
             {
-                await provider.InsertAsync([track], playlist.ProviderID, at);
+                // In the order they stood: each lands where it was, as the ones before it are back already.
+                foreach (var at in order) await provider.InsertAsync([track], playlist.ProviderID, at);
                 return true;
             }
-            await provider.AddAsync([track], playlist.ProviderID);
+            await provider.AddAsync([.. Enumerable.Repeat(track, copies)], playlist.ProviderID);
         }
         catch (Exception e)
         {
@@ -98,13 +120,16 @@ public sealed partial class AppModel
         finally { Forget("playlist:" + playlist.Id); }
         try
         {
-            if (place is { } to && provider.Capabilities.HasFlag(ProviderCapabilities.PlaylistReorder))
+            if (order.Count > 0 && provider.Capabilities.HasFlag(ProviderCapabilities.PlaylistReorder))
             {
                 var (entries, isWhole) = await EntriesAsync(playlist);
-                var from = entries.FindLastIndex(t => t?.Id == track.Id);
-                if (isWhole && from >= 0)
+                var ends = entries.Select((t, i) => (t, i)).Where(p => p.t?.Id == track.Id).Select(p => p.i).ToList();
+                // The copies just added are the last ones; moving one forward leaves the others where they are.
+                if (isWhole && ends.Count >= order.Count)
                 {
-                    if (from != to) await provider.MoveAsync(track, playlist.ProviderID, from, to);
+                    var added = ends.TakeLast(order.Count).ToList();
+                    for (var i = 0; i < order.Count; i++)
+                        if (added[i] != order[i]) await provider.MoveAsync(track, playlist.ProviderID, added[i], order[i]);
                     return true;
                 }
             }

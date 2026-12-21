@@ -240,6 +240,10 @@
     <value>Dema, wersje rozszerzone i radiowe</value>
     <comment>Demos, Extended Mixes and Radio Edits</comment>
   </data>
+  <data name="T_06E4F817" xml:space="preserve">
+    <value>Jeśli utwór jest na niej kilka razy, znikną wszystkie kopie.</value>
+    <comment>If the song is in it more than once, every copy goes.</comment>
+  </data>
   <data name="T_06EF6E6B" xml:space="preserve">
     <value>W ciągu ostatnich</value>
     <comment>In the Last</comment>
@@ -391,6 +395,10 @@
   <data name="T_0A451DCD" xml:space="preserve">
     <value>Wspólne odtwarzanie</value>
     <comment>Play in Sync</comment>
+  </data>
+  <data name="T_0A66999F" xml:space="preserve">
+    <value>Jeśli utwór jest na niej kilka razy, znikną wszystkie kopie.</value>
+    <comment>If a song is in it more than once, every copy goes.</comment>
   </data>
   <data name="T_0A81D27E" xml:space="preserve">
     <value>Długość: {0} s</value>
@@ -5380,6 +5388,10 @@
     <value>Płynne przenikanie</value>
     <comment>Seamless Crossfade</comment>
   </data>
+  <data name="T_81C83305" xml:space="preserve">
+    <value>Usunięto wszystkie kopie z {0}</value>
+    <comment>Removed every copy from {0}</comment>
+  </data>
   <data name="T_81C9BAA6" xml:space="preserve">
     <value>Ta playlista powstała w nowszej wersji Songless. Zaktualizuj Songless, żeby ją otworzyć.</value>
     <comment>This playlist was made with a newer Songless. Update Songless to open it.</comment>
@@ -6587,6 +6599,10 @@
   <data name="T_A1D7F0D9" xml:space="preserve">
     <value>Nie udało się zmienić biblioteki. {0}</value>
     <comment>Couldn't change your library. {0}</comment>
+  </data>
+  <data name="T_A1EDD8A9" xml:space="preserve">
+    <value>Usunięto kopie ({0}) z {1}</value>
+    <comment>Removed {0} copies from {1}</comment>
   </data>
   <data name="T_A20319C6" xml:space="preserve">
     <value>Logowanie…</value>

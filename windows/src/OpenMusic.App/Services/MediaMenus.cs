@@ -518,7 +518,9 @@ public static partial class MediaMenus
         var dialog = new ContentDialog
         {
             Title = Strings.F("Remove “{0}” from {1}?", what, playlist.Title),
-            Content = Strings.F("This changes the playlist on {0} too.", playlist.Provider.DisplayName()),
+            // The service takes out every copy of a song (audit 2026-12-20, BUG-12).
+            Content = Strings.F("This changes the playlist on {0} too.", playlist.Provider.DisplayName()) + " "
+                + T(tracks.Count == 1 ? "If the song is in it more than once, every copy goes." : "If a song is in it more than once, every copy goes."),
             PrimaryButtonText = T("Remove"), CloseButtonText = T("Cancel"), DefaultButton = ContentDialogButton.Close,
         };
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;

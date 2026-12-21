@@ -2079,3 +2079,7 @@
 "1 playlist in the file can't be read and is left out." = "1 playlist in the file can't be read and is left out.";
 "%lld playlists in the file can't be read and are left out." = "%lld playlists in the file can't be read and are left out.";
 "Added %lld of %lld songs to %@. %@" = "Added %lld of %lld songs to %@. %@";
+"Removed %lld copies from %@" = "Removed %lld copies from %@";
+"Removed every copy from %@" = "Removed every copy from %@";
+"If the song is in it more than once, every copy goes." = "If the song is in it more than once, every copy goes.";
+"If a song is in it more than once, every copy goes." = "If a song is in it more than once, every copy goes.";

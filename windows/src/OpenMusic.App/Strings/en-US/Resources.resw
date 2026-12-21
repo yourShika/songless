@@ -204,6 +204,10 @@
     <value>Demos, Extended Mixes and Radio Edits</value>
     <comment>Demos, Extended Mixes and Radio Edits</comment>
   </data>
+  <data name="T_06E4F817" xml:space="preserve">
+    <value>If the song is in it more than once, every copy goes.</value>
+    <comment>If the song is in it more than once, every copy goes.</comment>
+  </data>
   <data name="T_06EF6E6B" xml:space="preserve">
     <value>In the Last</value>
     <comment>In the Last</comment>
@@ -315,6 +319,10 @@
   <data name="T_0A451DCD" xml:space="preserve">
     <value>Play in Sync</value>
     <comment>Play in Sync</comment>
+  </data>
+  <data name="T_0A66999F" xml:space="preserve">
+    <value>If a song is in it more than once, every copy goes.</value>
+    <comment>If a song is in it more than once, every copy goes.</comment>
   </data>
   <data name="T_0A81D27E" xml:space="preserve">
     <value>Length: {0} s</value>
@@ -3944,6 +3952,10 @@
     <value>Seamless Crossfade</value>
     <comment>Seamless Crossfade</comment>
   </data>
+  <data name="T_81C83305" xml:space="preserve">
+    <value>Removed every copy from {0}</value>
+    <comment>Removed every copy from {0}</comment>
+  </data>
   <data name="T_81C9BAA6" xml:space="preserve">
     <value>This playlist was made with a newer Songless. Update Songless to open it.</value>
     <comment>This playlist was made with a newer Songless. Update Songless to open it.</comment>
@@ -4803,6 +4815,10 @@
   <data name="T_A1AA9CA2" xml:space="preserve">
     <value>Nothing New Yet</value>
     <comment>Nothing New Yet</comment>
+  </data>
+  <data name="T_A1EDD8A9" xml:space="preserve">
+    <value>Removed {0} copies from {1}</value>
+    <comment>Removed {0} copies from {1}</comment>
   </data>
   <data name="T_A20319C6" xml:space="preserve">
     <value>Signing you in…</value>
