@@ -12,6 +12,8 @@ internal static class SelfTestHub
 {
     private static HubClient? _phone;
     private static readonly List<string> _phoneAsked = [];
+    /// <summary>The commands the made-up iPhone got (a transfer from it ends with a pause).</summary>
+    private static readonly List<string> _phoneGot = [];
 
     public static async Task<bool> RunAsync(string command, string arg)
     {
@@ -63,6 +65,11 @@ internal static class SelfTestHub
                 _phone = new HubClient(credentials, new HubClientOptions
                 {
                     Device = device,
+                    CommandHandler = (command, _) =>
+                    {
+                        lock (_phoneGot) _phoneGot.Add(command.Command.Kind);
+                        return Task.FromResult(new H.CommandResultData { CommandId = command.CommandId, Ok = true });
+                    },
                     SongHandler = async (ask, ct) =>
                     {
                         await Task.Delay(pause, ct);
@@ -84,6 +91,43 @@ internal static class SelfTestHub
                 {
                     Track = list[0], PositionMs = 60_000, IsPlaying = says[0] == "playing", PlayedAt = _phone.ServerNow, Queue = new H.QueueSnapshot { Tracks = list, Index = 0 },
                 });
+                return true;
+            }
+            case "hub-phone-transfer":
+            {
+                // "hub-phone-transfer <n>": the iPhone plays the sample songs from the nth on at 0:30 and moves them to this PC
+                // (audit 2026-12-20, HUB-1): when the hub answers, whether the iPhone was paused, and what it sees of this PC
+                // meanwhile (with "stream-delay" and "streams fail" before it).
+                var list = services.Mock!.Catalog.AllTracks.DistinctBy(t => t.Id).Skip(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)).Take(3).Select(HubTracks.ToHub).ToList();
+                await _phone!.PublishStateAsync(new H.PlaybackState
+                {
+                    Track = list[0], PositionMs = 30_000, IsPlaying = true, PlayedAt = _phone.ServerNow, Queue = new H.QueueSnapshot { Tracks = list, Index = 0, Total = list.Count },
+                });
+                await Task.Delay(500);
+                lock (_phoneGot) _phoneGot.Clear();
+                var pc = _phone.Devices.First(d => d.Kind == H.DeviceKinds.Pc).Id;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var seen = new List<string>();
+                using var watching = new CancellationTokenSource();
+                var watch = Task.Run(async () =>
+                {
+                    var last = "";
+                    while (!watching.IsCancellationRequested)
+                    {
+                        var now = _phone.States.TryGetValue(pc, out var s) ? $"{s.Track?.Title} playing {s.IsPlaying}" : "nothing";
+                        if (now != last) lock (seen) seen.Add($"{clock.ElapsedMilliseconds} ms: {last = now}");
+                        try { await Task.Delay(50, watching.Token); } catch (OperationCanceledException) { }
+                    }
+                });
+                string answer;
+                try { answer = $"ok, sourcePaused {(await _phone.TransferAsync(_phone.DeviceId, pc)).SourcePaused}"; }
+                catch (HubException e) { answer = $"{e.Code} {e.Message}"; }
+                var answeredAt = clock.ElapsedMilliseconds;
+                await Task.Delay(6000);
+                watching.Cancel();
+                await watch;
+                lock (_phoneGot) Log.Info($"selftest: transfer answered after {answeredAt} ms: {answer}; the iPhone got {(_phoneGot.Count == 0 ? "no command" : string.Join(", ", _phoneGot))}; here {services.Player.State}");
+                lock (seen) Log.Info("selftest: the iPhone saw this PC: " + string.Join("; ", seen));
                 return true;
             }
             case "hub-here":
