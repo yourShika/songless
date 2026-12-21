@@ -256,6 +256,66 @@ public class KaraokeAndCanvasTests
         Assert.Equal(CanvasLetterbox.Placement.Identity, CanvasLetterbox.Place(box, 0, 0, 100, 100));
     }
 
+    /// <summary>A BGRA picture: <paramref name="color"/> where <paramref name="lit"/> says no, light gray where it says yes.</summary>
+    private static byte[] Colored(int w, int h, (byte R, byte G, byte B) color, Func<int, int, bool> lit)
+    {
+        var px = new byte[w * h * 4];
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var i = (y * w + x) * 4;
+                var (r, g, b) = lit(x, y) ? ((byte)90, (byte)90, (byte)90) : color;
+                (px[i], px[i + 1], px[i + 2], px[i + 3]) = (b, g, r, 255);
+            }
+        return px;
+    }
+
+    private static CanvasLetterbox.Box? Bars(byte[] bgra, int w, int h) =>
+        CanvasLetterbox.Combine([.. Enumerable.Repeat(0, 3).Select(_ => CanvasLetterbox.Frame(CanvasLetterbox.Brightest(bgra), w, h))]);
+
+    [Fact]
+    public void ADarkPurpleClipHasNoBars()
+    {
+        // The audit's case: dark violet (20, 10, 40 = gray 16) around a lit part from 19 % to 70 % and 8 % to 94 %.
+        const int w = 160, h = 90;
+        var px = Colored(w, h, (20, 10, 40), (x, y) => x >= 0.08 * w && x < 0.94 * w && y >= 0.19 * h && y < 0.70 * h);
+        Assert.Null(Bars(px, w, h));
+        // Its brightest channel is what is read, not its gray.
+        Assert.Equal(40, CanvasLetterbox.Brightest([40, 10, 20, 255])[0]);
+    }
+
+    [Fact]
+    public void TrueBlackBarsOfTwelvePercentAreFound()
+    {
+        const int w = 160, h = 90;
+        // 11 of 90 rows above and below (12 %), nearly black.
+        var px = Colored(w, h, (3, 2, 4), (_, y) => y >= 11 && y < 79);
+        var box = Bars(px, w, h);
+        Assert.NotNull(box);
+        Assert.Equal(11 / 90.0, box!.Value.Top, 6);
+        Assert.Equal(79 / 90.0, box.Value.Bottom, 6);
+        Assert.Equal(0, box.Value.Left, 6);
+        Assert.Equal(1, box.Value.Right, 6);
+    }
+
+    [Fact]
+    public void BarsOnlyCountInPairsOfAboutTheSameSize()
+    {
+        const int w = 160, h = 90;
+        // Black above (19 %), black below (30 %): a dark picture lit off-center, not bars.
+        Assert.Null(Bars(Colored(w, h, (0, 0, 0), (_, y) => y >= 17 && y < 63), w, h));
+        // Black only above (a night sky).
+        Assert.Null(Bars(Colored(w, h, (0, 0, 0), (_, y) => y >= 15), w, h));
+        // Uneven sides are dropped, even bars above and below kept: only that axis zooms.
+        var box = Bars(Colored(w, h, (0, 0, 0), (x, y) => y >= 10 && y < 80 && x >= 30 && x < 155), w, h);
+        Assert.NotNull(box);
+        Assert.Equal(10 / 90.0, box!.Value.Top, 6);
+        Assert.Equal(0, box.Value.Left, 6);
+        Assert.Equal(1, box.Value.Right, 6);
+        // A little uneven (a logo, a soft edge) is still a pair.
+        Assert.NotNull(Bars(Colored(w, h, (0, 0, 0), (_, y) => y >= 9 && y < 79), w, h));
+    }
+
     [Fact]
     public void PanMovesTheSliceWithinThePicture()
     {

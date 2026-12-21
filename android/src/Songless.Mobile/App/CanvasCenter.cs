@@ -247,7 +247,7 @@ public sealed class CanvasCenter
         {
             var frames = await Platform.Current.FramesAsync(path, length => [0.5, length / 2, Math.Max(0, length - 0.5)],
                 (w, h) => (360, Math.Max(16, (int)Math.Round(360.0 * h / Math.Max(1, w)))), ct);
-            return _bars[path] = CanvasLetterbox.Combine([.. frames.Select(f => CanvasLetterbox.Frame(f.Gray, f.Width, f.Height))]);
+            return _bars[path] = CanvasLetterbox.Combine([.. frames.Select(f => CanvasLetterbox.Frame(f.Brightest ?? f.Gray, f.Width, f.Height))]);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

@@ -1,20 +1,24 @@
 import AVFoundation
 import CoreGraphics
+import OpenMusicCore
 import UIKit
 
 /// Many music videos carry black bars inside the picture (a cinema-wide film in a 16:9 frame). Canvas fills the
 /// screen by cropping the sides, so such bars would show as black bands above and below; this finds them so the
-/// clip can be zoomed until they are gone.
+/// clip can be zoomed until they are gone. The math is `CanvasBars` (shared with Windows and Android): only true black,
+/// read as each pixel's brightest channel, and only bars in pairs of about the same size.
 enum CanvasLetterbox {
     /// The picture's lit part in the frame, normalized (0...1), or nil when there are no bars worth removing.
-    struct Box: Codable, Equatable {
-        var top: Double, bottom: Double, left: Double, right: Double
-    }
+    typealias Box = CanvasBars.Box
 
     private static var memory: [String: Box?] = [:]
-    private static let defaultsKey = "canvas.letterbox"
+    /// The second key: what the first one kept was found by looser rules (dark violet counted as black), so it is
+    /// dropped once and every clip is looked at again.
+    private static let defaultsKey = "canvas.letterbox.2"
+    private static let oldDefaultsKey = "canvas.letterbox"
 
     static func cached(_ key: String) -> Box?? {
+        forgetOld()
         if let hit = memory[key] { return hit }
         if let stored = (UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: Data])?[key] {
             let box = try? JSONDecoder().decode(Box?.self, from: stored)
@@ -32,6 +36,14 @@ enum CanvasLetterbox {
         UserDefaults.standard.set(all, forKey: defaultsKey)
     }
 
+    private static var forgotOld = false
+
+    private static func forgetOld() {
+        guard !forgotOld else { return }
+        forgotOld = true
+        if UserDefaults.standard.object(forKey: oldDefaultsKey) != nil { UserDefaults.standard.removeObject(forKey: oldDefaultsKey) }
+    }
+
     /// Looks at a few frames; a band counts as bar only where it is dark in all of them (a dark scene isn't a bar).
     nonisolated static func detect(_ asset: AVAsset, at times: [Double]) async -> Box? {
         // Used by this one task only, one frame at a time.
@@ -40,45 +52,24 @@ enum CanvasLetterbox {
         generator.maximumSize = CGSize(width: 160, height: 160)
         generator.requestedTimeToleranceBefore = CMTime(seconds: 0.5, preferredTimescale: 600)
         generator.requestedTimeToleranceAfter = CMTime(seconds: 0.5, preferredTimescale: 600)
-        var result: Box?
-        var frames = 0
+        var frames: [Box?] = []
         for t in times {
-            guard let image = try? await generator.image(at: CMTime(seconds: t, preferredTimescale: 600)).image,
-                  let box = box(in: image) else { continue }
-            frames += 1
-            // Keep the smallest bars seen: the picture reaches at least that far in some frame.
-            result = result.map { Box(top: min($0.top, box.top), bottom: max($0.bottom, box.bottom),
-                                      left: min($0.left, box.left), right: max($0.right, box.right)) } ?? box
+            guard let image = try? await generator.image(at: CMTime(seconds: t, preferredTimescale: 600)).image else { continue }
+            frames.append(box(in: image))
         }
-        guard frames > 0, let r = result else { return nil }
-        // Bars thinner than 4 % aren't worth a zoom.
-        let vertical = r.top > 0.04 || r.bottom < 0.96
-        let horizontal = r.left > 0.04 || r.right < 0.96
-        return vertical || horizontal ? r : nil
+        return CanvasBars.combine(frames)
     }
 
     private nonisolated static func box(in image: CGImage) -> Box? {
         let w = image.width, h = image.height
         guard w > 8, h > 8 else { return nil }
-        var pixels = [UInt8](repeating: 0, count: w * h)
-        guard let context = CGContext(data: &pixels, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
-                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+        // In color: a pixel's brightest channel tells black from dark violet, which gray doesn't.
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        guard let context = CGContext(data: &pixels, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        func dark(_ values: some Sequence<UInt8>) -> Bool {
-            var sum = 0, count = 0, peak: UInt8 = 0
-            for v in values { sum += Int(v); count += 1; peak = max(peak, v) }
-            return count > 0 && sum / count < 22 && peak < 70
-        }
-        func rowDark(_ y: Int) -> Bool { dark(pixels[(y * w)..<(y * w + w)]) }
-        func columnDark(_ x: Int) -> Bool { dark(stride(from: x, to: w * h, by: w).lazy.map { pixels[$0] }) }
-        var top = 0; while top < h / 2, rowDark(top) { top += 1 }
-        var bottom = h - 1; while bottom > h / 2, rowDark(bottom) { bottom -= 1 }
-        var left = 0; while left < w / 2, columnDark(left) { left += 1 }
-        var right = w - 1; while right > w / 2, columnDark(right) { right -= 1 }
-        // All dark (a black frame): no answer from this one.
-        if top >= h / 2 || left >= w / 2 { return nil }
-        return Box(top: Double(top) / Double(h), bottom: Double(bottom + 1) / Double(h),
-                   left: Double(left) / Double(w), right: Double(right + 1) / Double(w))
+        return CanvasBars.frame(CanvasBars.brightest(pixels), width: w, height: h)
     }
 
     /// The zoom and shift that make the lit part fill `view` (aspect fill of a `video`-sized picture), at most 2.4×.

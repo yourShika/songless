@@ -23,8 +23,9 @@ public interface ICanvasScreen
     void Close();
 }
 
-/// <summary>A picture out of a video, in gray.</summary>
-public sealed record VideoFrame(byte[] Gray, int Width, int Height);
+/// <summary>A picture out of a video, in gray, and each pixel's brightest color channel (what the black bars are found
+/// in, <see cref="CanvasLetterbox.Brightest"/>; null: the gray stands in).</summary>
+public sealed record VideoFrame(byte[] Gray, int Width, int Height, byte[]? Brightest = null);
 
 public partial class Platform
 {

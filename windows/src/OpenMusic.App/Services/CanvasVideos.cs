@@ -252,11 +252,8 @@ internal static class CanvasVideos
                 var decoder = await BitmapDecoder.CreateAsync(stream);
                 var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
                     new BitmapTransform { ScaledWidth = (uint)w, ScaledHeight = (uint)h }, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
-                var px = data.DetachPixelData();
-                var gray = new byte[w * h];
-                for (var i = 0; i < gray.Length; i++)
-                    gray[i] = (byte)Math.Min(255, (px[4 * i + 2] * 299 + px[4 * i + 1] * 587 + px[4 * i] * 114) / 1000);
-                frames.Add(CanvasLetterbox.Frame(gray, (int)w, (int)h));
+                // Each pixel's brightest channel: dark violet isn't black.
+                frames.Add(CanvasLetterbox.Frame(CanvasLetterbox.Brightest(data.DetachPixelData()), (int)w, (int)h));
             }
             box = CanvasLetterbox.Combine(frames);
             Log.Info(box is { } b
