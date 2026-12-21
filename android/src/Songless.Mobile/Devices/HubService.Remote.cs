@@ -531,6 +531,14 @@ public sealed partial class HubService
                 return No(H.CommandFailureReasons.PlaybackFailed, L.T("The song can't play on this phone right now."));
             case HandoffStart.Outcome.Failed:
                 return No(H.CommandFailureReasons.PlaybackFailed, _player.LastError);
+            case HandoffStart.Outcome.Paused:
+                // Paused here meanwhile, mostly by a call that holds the sound: the music plays on over there, so it doesn't
+                // start here either once the call is over.
+                var taken = Platform.Current.SoundTaken;
+                Platform.Current.StayPaused();
+                await PublishAsync(force: true);
+                return No(H.CommandFailureReasons.PlaybackFailed,
+                    taken ? L.T("Another app has the sound on this phone, a call for example.") : L.T("The song was paused on this phone."));
             case HandoffStart.Outcome.Playing or HandoffStart.Outcome.Cued:
                 _ = PublishAsync(force: true);
                 return Yes;

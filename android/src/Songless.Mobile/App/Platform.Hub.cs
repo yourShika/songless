@@ -11,6 +11,13 @@ public partial class Platform
     /// <summary>False when the phone doesn't let an app set it.</summary>
     public virtual bool SetMediaVolume(double volume) => false;
 
+    /// <summary>Another app holds the sound (a call): Android refused it to Songless, or took it away, and hasn't given it
+    /// back since.</summary>
+    public virtual bool SoundTaken => false;
+    /// <summary>What was paused stays paused, also once the call that paused it is over (a song another device sent, that
+    /// plays on there).</summary>
+    public virtual void StayPaused() { }
+
     /// <summary>Opens the phone's own camera app, which reads the hub's QR code and opens its link here.</summary>
     public virtual bool OpenCamera() => false;
 }

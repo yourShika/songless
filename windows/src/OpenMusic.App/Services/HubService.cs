@@ -1035,6 +1035,11 @@ public sealed partial class HubService
                 return Result(data, H.CommandFailureReasons.PlaybackFailed, "The song can't play on this PC right now.");
             case HandoffStart.Outcome.Failed:
                 return Result(data, H.CommandFailureReasons.PlaybackFailed, _player.LastError ?? "The song can't play on this PC right now.");
+            case HandoffStart.Outcome.Paused:
+                // Paused here meanwhile: it doesn't play, so the other device plays on (as on the iPhone and Android).
+                _lastPublished = "";
+                await PublishAsync();
+                return Result(data, H.CommandFailureReasons.PlaybackFailed, "The song was paused on this PC.");
         }
         _lastPublished = "";
         await PublishAsync();

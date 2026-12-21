@@ -28,6 +28,10 @@ public sealed partial class AndroidPlatform
         }
     }
 
+    public override bool SoundTaken => Playback.MediaCenter.Current?.SoundTaken == true;
+
+    public override void StayPaused() => Playback.MediaCenter.Current?.StayPaused();
+
     public override bool OpenCamera()
     {
         if (MainActivity.Current is not { } activity) return false;

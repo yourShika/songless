@@ -644,19 +644,35 @@ final class HubSession {
                 publishNow(force: true)
                 return .failure(HubCommandFailure.playbackFailed, String(localized: "The song can't play on this iPhone right now.", bundle: .app))
             }
-            switch player.state {
+            let state: HandoffStep.PlayerState = switch player.state {
+            case .loading: .loading
+            case .playing: .playing
+            case .paused: .paused
+            case .failed: .failed
+            default: .other
+            }
+            switch HandoffStep.decide(state, isPlaying: player.isPlaying, play: play) {
             case .playing:
                 // Loading took a moment: catch up to where the moved song is now. One picked there starts where it starts here.
                 let target = Double(client.startPositionMs(command)) / 1000
                 if play, command.positionAt != nil, !player.isInSync, abs(target - player.currentTime) > 1.5 { player.seek(to: target) }
                 publishNow(force: true)
                 return .success
-            case .paused where !play:
+            case .cued:
                 publishNow(force: true)
                 return .success
             case .failed:
                 return .failure(HubCommandFailure.playbackFailed, player.lastError)
-            default:
+            case .paused:
+                // Paused here meanwhile, mostly by a call that holds the sound: the music plays on over there, so it doesn't
+                // start here either once the call is over (an explicit pause ends the wait for it).
+                let taken = model?.playback.audioSession.soundTaken == true
+                player.pause()
+                publishNow(force: true)
+                return .failure(HubCommandFailure.playbackFailed, taken
+                    ? String(localized: "Another app has the sound on this iPhone, a call for example.", bundle: .app)
+                    : String(localized: "The song was paused on this iPhone.", bundle: .app))
+            case nil:
                 continue
             }
         }
