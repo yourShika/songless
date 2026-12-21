@@ -124,7 +124,7 @@ public sealed partial class MainWindow
     {
         var player = App.Services.Player;
         var hasTrack = player.Current is not null || Transport.IsRemote;
-        var playing = Transport.Remote is { } r ? r.State.IsPlaying : player.IsPlaying;
+        var playing = Transport.IsRemote ? Transport.RemotePlays : player.IsPlaying;
         return
         [
             new(playing ? Strings.T("Pause") : Strings.T("Play"), Transport.TogglePlayPause, hasTrack),

@@ -113,7 +113,7 @@ public sealed partial class BottomBar
         var title = Ui.Text("", Style.Subheadline, weight: FontWeight.Medium);
         var artist = Ui.Text("", Style.Caption, Look.Secondary);
         var play = Ui.Icon("play.fill", 21);
-        var toggle = new Press { Child = play.Center(), Width = 42, Height = Mini, Shrink = 0.82, OnTap = () => { Haptics.Impact(); hub.Send(hub.Remote?.State.IsPlaying == true ? H.CommandKinds.Pause : H.CommandKinds.Play); } }.Named(L.T("Play"));
+        var toggle = new Press { Child = play.Center(), Width = 42, Height = Mini, Shrink = 0.82, OnTap = () => { Haptics.Impact(); hub.Send(hub.Remote?.Plays == true ? H.CommandKinds.Pause : H.CommandKinds.Play); } }.Named(L.T("Play"));
         _remoteNext = new Press { Child = Ui.Icon("forward.fill", 21).Center(), Width = 42, Height = Mini, Shrink = 0.82, OnTap = () => { Haptics.Impact(); hub.Send(H.CommandKinds.Next); } }.Named(L.T("Next"));
         var row = new MiniRow(Ui.Row(10, art.Pad(8, 0, 0, 0), Ui.Column(0, title, artist).Grow()), toggle, _remoteNext, () => Math.Clamp(_fold.Value, 0, 1));
         var local = _fold.Also;
@@ -123,8 +123,8 @@ public sealed partial class BottomBar
             art.Artwork = HubTracks.ArtworkOf(remote.Track);
             title.Text = HubTracks.DisplayTitle(remote.Track);
             artist.Text = HubTracks.ArtistLine(remote.Track);
-            play.Icon = remote.State.IsPlaying ? "pause.fill" : "play.fill";
-            toggle.Named(L.T(remote.State.IsPlaying ? "Pause" : "Play"));
+            play.Icon = remote.Plays ? "pause.fill" : "play.fill";
+            toggle.Named(L.T(remote.Plays ? "Pause" : "Play"));
         };
         _remoteRow = new Press
         {

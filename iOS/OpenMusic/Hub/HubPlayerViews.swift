@@ -263,9 +263,9 @@ struct RemoteNowPlayingView: View {
                     ArtworkView(artwork: artwork, points: side)
                         .frame(width: side, height: side)
                         .clipShape(.rect(cornerRadius: 8))
-                        .shadow(color: .black.opacity(0.45), radius: remote.state.isPlaying ? 28 : 12, y: remote.state.isPlaying ? 18 : 8)
-                        .scaleEffect(remote.state.isPlaying ? 1 : 0.9)
-                        .animation(.spring(response: 0.45, dampingFraction: 0.72), value: remote.state.isPlaying)
+                        .shadow(color: .black.opacity(0.45), radius: remote.plays ? 28 : 12, y: remote.plays ? 18 : 8)
+                        .scaleEffect(remote.plays ? 1 : 0.9)
+                        .animation(.spring(response: 0.45, dampingFraction: 0.72), value: remote.plays)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .accessibilityLabel("Artwork for \(remote.track.displayTitle)")
                 }
@@ -406,7 +406,8 @@ struct RemoteTransport: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let playing = remote.state.isPlaying
+        // Loading its next song it plays.
+        let playing = remote.plays
         let hub = model.hub
         HStack {
             if hub?.remoteRuns(HubCommandKind.setShuffle) == true {

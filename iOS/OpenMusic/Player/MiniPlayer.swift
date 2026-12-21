@@ -18,7 +18,8 @@ struct MiniPlayer: View {
     }
 
     private func remoteBody(_ remote: HubSession.Remote) -> some View {
-        let playing = remote.state.isPlaying
+        // Loading its next song it plays.
+        let playing = remote.plays
         return HStack(spacing: 10) {
             ArtworkView(artwork: remote.track.artwork, points: 34)
                 .frame(width: 34, height: 34)

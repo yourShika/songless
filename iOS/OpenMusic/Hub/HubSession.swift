@@ -62,7 +62,21 @@ final class HubSession {
         let device: HubDeviceView
         let state: HubPlaybackState
         let track: HubTrack
+        /// It plays: it says so, or it loads its next song (until that sounds it says it doesn't, as when somebody paused
+        /// it). What it shows and Play/Pause go by this, the time by `state.isPlaying`.
+        let plays: Bool
+
+        init(device: HubDeviceView, state: HubPlaybackState, track: HubTrack, plays: Bool? = nil) {
+            self.device = device
+            self.state = state
+            self.track = track
+            self.plays = plays ?? state.isPlaying
+        }
     }
+
+    /// What the other devices play, also while one loads its next song (`Remote.plays`).
+    private(set) var remotePlaying = RemotePlaying()
+    @ObservationIgnored private var loadEndTask: Task<Void, Never>?
 
     /// Guests wish for songs (PartySession.swift).
     let party = PartySession()
@@ -217,6 +231,7 @@ final class HubSession {
         self.library = library
         sharesLibrary = library?.isSharing ?? false
         client.onWelcome = { [weak self, weak client] _ in
+            self?.seeStates()
             self?.publishNow()
             self?.takeOver()
             if let client { library?.connected(client) }
@@ -225,7 +240,10 @@ final class HubSession {
             self?.model?.downloads.devicesChanged()
             self?.followSession()
         }
-        client.onStateChanged = { [weak self] _, _ in self?.followSession() }
+        client.onStateChanged = { [weak self] _, _ in
+            self?.seeStates()
+            self?.followSession()
+        }
         client.onDevicesChanged = { [weak self] in self?.followSession() }
         client.onLibraryChanged = { [weak client] change in
             if let client { library?.changed(change, client) }
@@ -348,9 +366,28 @@ final class HubSession {
             let held = id == watched && !watchLost
             guard connected || held, let device = client.device(id), device.online || held,
                   let state = client.states[id], let track = state.track else { continue }
-            if state.isPlaying || id == selectedRemote || held { return Remote(device: device, state: state, track: track) }
+            let plays = remotePlaying.plays(id, says: state.isPlaying, now: Date())
+            if plays || id == selectedRemote || held { return Remote(device: device, state: state, track: track, plays: plays) }
         }
         return nil
+    }
+
+    /// What the devices say now; told again once a load seen is no longer taken for one.
+    private func seeStates() {
+        guard let client else { return }
+        let now = Date()
+        var seen = remotePlaying
+        for (id, state) in client.states {
+            seen.see(id, plays: state.isPlaying, song: state.track.map { $0.extra?["substituteFor"] ?? "\($0.provider):\($0.id)" }, now: now)
+        }
+        if seen != remotePlaying { remotePlaying = seen }
+        loadEndTask?.cancel()
+        loadEndTask = nil
+        guard let end = remotePlaying.nextEnd(now: now) else { return }
+        loadEndTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(Int(end.timeIntervalSince(now) * 1000) + 100))
+            if !Task.isCancelled { self?.seeStates() }
+        }
     }
 
     /// The remote's position now, in seconds.
@@ -370,6 +407,8 @@ final class HubSession {
     @discardableResult
     func ask(_ target: String, _ command: HubCommand) async -> Bool {
         guard let client else { return false }
+        // What it says next is a pause, whatever song it stands at.
+        if command.kind == HubCommandKind.pause { remotePlaying.pause(target) }
         do {
             try await client.send(command, to: target)
             return true
@@ -492,8 +531,9 @@ final class HubSession {
         selectedRemote = nil
         guard runningCommands == 0, !sync.isActive, let client else { return }
         guard client.connectionState == .connected else { return startedUnconnected = Date() }
-        guard let candidate = remoteCandidate, candidate.state.isPlaying else { return }
+        guard let candidate = remoteCandidate, candidate.plays else { return }
         let target = candidate.device.id
+        remotePlaying.pause(target)
         Task { try? await client.send(.pause, to: target) }
     }
 

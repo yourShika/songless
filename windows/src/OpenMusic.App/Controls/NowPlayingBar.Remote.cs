@@ -81,16 +81,17 @@ public sealed partial class NowPlayingBar
         _remoteService.Visibility = service is null ? Visibility.Collapsed : Visibility.Visible;
         ToolTipService.SetToolTip(_remoteService, service?.DisplayName());
         AutomationProperties.SetName(_remoteService, service?.DisplayName() ?? "");
-        // Paused says so, as the large view and the lock screen do, and isn't tinted (HUB-5).
-        _remoteDevice!.Text = state.IsPlaying ? Strings.F("Playing on {0}", device.Name) : Strings.F("Paused on {0}", device.Name);
-        PaintRemoteDevice(state.IsPlaying);
+        // Paused says so, as the large view and the lock screen do, and isn't tinted (HUB-5). Loading its next song it plays.
+        var plays = hub.Plays(device.Id, state);
+        _remoteDevice!.Text = plays ? Strings.F("Playing on {0}", device.Name) : Strings.F("Paused on {0}", device.Name);
+        PaintRemoteDevice(plays);
         if (track.ArtworkUrl != _remoteArtUrl)
         {
             _remoteArtUrl = track.ArtworkUrl;
             _remoteArt!.Source = Uri.TryCreate(track.ArtworkUrl, UriKind.Absolute, out var art) ? new BitmapImage(art) { DecodePixelWidth = 112 } : null;
         }
-        _remotePlay!.Content = state.IsPlaying ? "" : "";
-        var label = state.IsPlaying ? Strings.T("Pause") : Strings.T("Play");
+        _remotePlay!.Content = plays ? "" : "";
+        var label = plays ? Strings.T("Pause") : Strings.T("Play");
         AutomationProperties.SetName(_remotePlay, $"{label} · {device.Name}");
         ToolTipService.SetToolTip(_remotePlay, Shortcuts.Tip($"{label} · {device.Name}", "playpause"));
         // A shorter song pulls the thumb back to its end: nobody moved it, so the device isn't sent there (it skipped the song).
@@ -100,6 +101,7 @@ public sealed partial class NowPlayingBar
         TickRemote();
         ShowVolume();
         SyncVolume();
+        // The time moves only once the song sounds.
         if (state.IsPlaying) _remoteTick!.Start();
         else _remoteTick!.Stop();
     }
@@ -255,7 +257,7 @@ public sealed partial class NowPlayingBar
         button.Click += async (_, _) =>
         {
             if (RemoteDevice is not { } d) return;
-            var k = kind.Length > 0 ? kind : App.Services.Hub.StateOf(d.Id)?.IsPlaying == true ? H.CommandKinds.Pause : H.CommandKinds.Play;
+            var k = kind.Length > 0 ? kind : App.Services.Hub.StateOf(d.Id) is { } s && App.Services.Hub.Plays(d.Id, s) ? H.CommandKinds.Pause : H.CommandKinds.Play;
             await App.Services.Hub.RemoteAsync(d.Id, k);
         };
         return button;

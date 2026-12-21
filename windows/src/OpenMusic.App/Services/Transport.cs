@@ -22,7 +22,8 @@ public static class Transport
 
     public static void TogglePlayPause()
     {
-        if (Remote is { } r) Send(r.Device, r.State.IsPlaying ? H.CommandKinds.Pause : H.CommandKinds.Play);
+        // A device that loads its next song plays: Pause, as its bar shows.
+        if (Remote is { } r) Send(r.Device, Hub.Plays(r.Device.Id, r.State) ? H.CommandKinds.Pause : H.CommandKinds.Play);
         else Player.TogglePlayPause();
     }
 
@@ -186,8 +187,6 @@ public static class Transport
     private static Task _sending = Task.CompletedTask;
     private static Task _picking = Task.CompletedTask;
 
-    private static readonly RemotePlaying _playing = new();
-
     /// <summary>A list on its way: shuffle will be as it was sent, whatever the device says meanwhile.</summary>
     private static bool _listStarting;
 
@@ -198,23 +197,17 @@ public static class Transport
         get
         {
             if (!Hub.Reaches) return null;
-            if (Remote is { } r) return r.State.IsPlaying || r.Device.Id == _startingOn || Loads(r.Device) ? r : null;
+            if (Remote is { } r) return Hub.Plays(r.Device.Id, r.State) || r.Device.Id == _startingOn ? r : null;
             // The bar may be this PC's again while that device loads. In sync it is, too: this PC plays along.
             return !Player.IsPlaying && App.Services.Sync?.IsActive != true
-                && Hub.Devices.FirstOrDefault(d => d.Online && d.Id != Hub.DeviceId && Loads(d)) is { } device
+                && Hub.Devices.FirstOrDefault(d => d.Online && d.Id != Hub.DeviceId && Hub.Loads(d.Id)) is { } device
                 && Hub.StateOf(device.Id) is { Track: not null } state ? (device, state) : null;
-
-            static bool Loads(H.DeviceView device) => _playing.Loads(device.Id, DateTimeOffset.UtcNow);
         }
     }
 
-    /// <summary>The hub has news: what the other devices play now.</summary>
-    public static void Watch()
-    {
-        var now = DateTimeOffset.UtcNow;
-        foreach (var id in Hub.Devices.Select(d => d.Id).Append(Hub.ActiveRemote?.Id).OfType<string>().Distinct())
-            if (Hub.StateOf(id) is { } state) _playing.See(id, state.IsPlaying, state.Track is { } song ? HubTracks.Original(song) : null, now);
-    }
+    /// <summary>Whether the device the bar controls plays (also while it loads its next song): its label, its Play/Pause
+    /// button and the tray menu go by this.</summary>
+    public static bool RemotePlays => Remote is { } r && Hub.Plays(r.Device.Id, r.State);
 
     public static bool PlaysThere => PlayTarget is not null;
 
@@ -377,9 +370,5 @@ public static class Transport
             ? Hub.RemoteAsync(device.Id, new H.HubCommand { Kind = H.CommandKinds.SetRepeat, Repeat = "off" })
             : Task.CompletedTask;
 
-    private static void Send(H.DeviceView device, string kind)
-    {
-        if (kind == H.CommandKinds.Pause) _playing.Pause(device.Id);
-        _ = Hub.RemoteAsync(device.Id, kind);
-    }
+    private static void Send(H.DeviceView device, string kind) => _ = Hub.RemoteAsync(device.Id, kind);
 }

@@ -3,7 +3,9 @@ namespace OpenMusic.Core;
 /// <summary>
 /// Whether another device plays, also while it loads its next song: until that one sounds, the device says it isn't playing,
 /// exactly as when somebody paused it. A pause leaves the song as it is; a device that moved on to another song in the same
-/// moment is still playing, for as long as loading may take.
+/// moment is still playing, for as long as loading may take. Whatever shows or controls another device's playback goes by
+/// <see cref="Plays"/>: its label and Play/Pause button, Space and the media keys, where a picked song plays. The iPhone's
+/// <c>RemotePlaying</c> (SonglessLogic) is the same.
 /// </summary>
 public sealed class RemotePlaying
 {
@@ -29,6 +31,15 @@ public sealed class RemotePlaying
     }
 
     public bool Loads(string device, DateTimeOffset now) => _seen.TryGetValue(device, out var last) && Within(last.LoadsSince, now);
+
+    /// <summary>Whether the device plays: it says so, or it loads its next song.</summary>
+    public bool Plays(string device, bool says, DateTimeOffset now) => says || Loads(device, now);
+
+    /// <summary>When the first load seen now is no longer taken for one (then what shows it is told again); null when none
+    /// loads.</summary>
+    public DateTimeOffset? NextEnd(DateTimeOffset now) =>
+        _seen.Values.Select(v => v.LoadsSince).OfType<DateTimeOffset>().Where(since => Within(since, now)).Select(since => since + LongestLoad)
+            .Order().Cast<DateTimeOffset?>().FirstOrDefault();
 
     private static bool Within(DateTimeOffset? since, DateTimeOffset now) => since is { } from && now - from < LongestLoad;
 }

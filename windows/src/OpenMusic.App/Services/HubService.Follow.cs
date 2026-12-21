@@ -56,7 +56,7 @@ public sealed partial class HubService
         if (ActiveRemote is { } shown)
         {
             // Later, unless it goes on there.
-            if (StateOf(shown.Id) is { IsPlaying: false } state)
+            if (StateOf(shown.Id) is { } state && !Plays(shown.Id, state))
             {
                 _holdTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1000, Math.Max(_heldSince, state.PlayedAt ?? 0) + H.SessionFollow.HoldsMs - HubNow + 500));
                 _holdTimer.Start();

@@ -38,7 +38,7 @@ public sealed partial class HubService
         if (RemoteCandidate is { } shown)
         {
             // Later, unless it goes on there.
-            if (shown.State.IsPlaying) return;
+            if (shown.Plays) return;
             _holdTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1000, Math.Max(_heldSince, shown.State.PlayedAt ?? 0) + H.SessionFollow.HoldsMs - HubNow + 500));
             _holdTimer.Start();
             return;

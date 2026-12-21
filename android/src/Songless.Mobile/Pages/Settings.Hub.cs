@@ -133,7 +133,7 @@ public sealed partial class SettingsSheet
     private static string DevicesShown() => string.Join('|', Model.Hub.OtherDevices.Select(d =>
     {
         var state = Model.Hub.StateOf(d.Id);
-        return $"{d.Id},{d.Name},{Model.Hub.IsOnline(d)},{state?.Track?.Id},{state?.IsPlaying}";
+        return $"{d.Id},{d.Name},{Model.Hub.IsOnline(d)},{state?.Track?.Id},{state is not null && Model.Hub.Plays(d.Id, state)}";
     }));
 
     private string HubShown()
@@ -210,8 +210,10 @@ public sealed partial class SettingsSheet
     {
         var online = Model.Hub.IsOnline(device);
         var state = online ? Model.Hub.StateOf(device.Id) : null;
-        var line = state?.Track is not { } track ? L.T(online ? "Online" : "Offline") : Playing(HubTracks.DisplayTitle(track), HubTracks.ArtistLine(track), state.IsPlaying);
-        return Row(DeviceSymbol(device.Kind), device.Name, line, active, busy, state?.IsPlaying == true, tapped, held, online);
+        // Loading its next song it plays.
+        var plays = state is not null && Model.Hub.Plays(device.Id, state);
+        var line = state?.Track is not { } track ? L.T(online ? "Online" : "Offline") : Playing(HubTracks.DisplayTitle(track), HubTracks.ArtistLine(track), plays);
+        return Row(DeviceSymbol(device.Kind), device.Name, line, active, busy, plays, tapped, held, online);
     }
 
     private static string Playing(string title, string artists, bool isPlaying)

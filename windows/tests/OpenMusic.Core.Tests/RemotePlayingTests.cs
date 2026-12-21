@@ -51,4 +51,38 @@ public class RemotePlayingTests
         remote.See("phone", false, null, At(7));
         Assert.False(remote.Loads("phone", At(7)));
     }
+
+    /// <summary>A device that loads its next song still plays: its bar says "Playing on", and Play/Pause pauses it (merge of
+    /// the audit 2026-12-20 packages: a PC says it doesn't play while it loads, as the phones do).</summary>
+    [Fact]
+    public void ADeviceThatLoadsItsNextSongPlays()
+    {
+        var remote = new RemotePlaying();
+        remote.See("pc", true, "a", At(0));
+        Assert.True(remote.Plays("pc", true, At(0)));
+        remote.See("pc", false, "b", At(1));
+        Assert.True(remote.Plays("pc", false, At(2)));
+        Assert.Equal(At(1) + RemotePlaying.LongestLoad, remote.NextEnd(At(2)));
+        Assert.False(remote.Plays("pc", false, At(17)));
+        Assert.Null(remote.NextEnd(At(17)));
+        // Told to pause meanwhile: paused, and nothing more to wait for.
+        remote.See("pc", true, "b", At(20));
+        remote.See("pc", false, "c", At(21));
+        remote.Pause("pc");
+        Assert.False(remote.Plays("pc", false, At(21)));
+        Assert.Null(remote.NextEnd(At(21)));
+    }
+
+    [Fact]
+    public void TheFirstLoadToEndIsTheNextEnd()
+    {
+        var remote = new RemotePlaying();
+        Assert.Null(remote.NextEnd(At(0)));
+        remote.See("phone", true, "a", At(0));
+        remote.See("tablet", true, "a", At(0));
+        remote.See("tablet", false, "b", At(5));
+        remote.See("phone", false, "b", At(3));
+        Assert.Equal(At(18), remote.NextEnd(At(6)));
+        Assert.Equal(At(20), remote.NextEnd(At(19)));
+    }
 }
