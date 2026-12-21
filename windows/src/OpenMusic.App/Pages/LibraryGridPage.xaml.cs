@@ -118,6 +118,8 @@ public sealed partial class LibraryGridPage : Page, IRefreshable, IFindable
         if (item?.ContentTemplateRoot is not StackPanel card || card.Children.FirstOrDefault() is not Microsoft.UI.Xaml.FrameworkElement art) return;
         card.Width = _art;
         art.Width = art.Height = _art;
+        // An artist's picture stays a circle at the widened size (win-6: a fixed 86 px radius made it a rounded square).
+        if (item.Content is CardItem { IsArtist: true } && art is Grid round) round.CornerRadius = new Microsoft.UI.Xaml.CornerRadius(_art / 2);
     }
 
     private void Grid_ItemClick(object sender, ItemClickEventArgs e)

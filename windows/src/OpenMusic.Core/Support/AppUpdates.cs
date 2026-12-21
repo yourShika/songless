@@ -156,6 +156,12 @@ public static partial class AppUpdates
         return newest;
     }
 
+    /// <summary>What Update installs: the newest release of a check made right before it, or, when that check failed
+    /// (<paramref name="fresh"/> null), the release remembered from an earlier one. Null when the fresh check found
+    /// nothing newer than <paramref name="current"/> (the remembered release was withdrawn).</summary>
+    public static UpdateRelease? ToInstall(UpdateRelease remembered, IEnumerable<UpdateRelease>? fresh, AppVersion current, bool includePrereleases) =>
+        fresh is null ? remembered : Newest(fresh, current, includePrereleases);
+
     /// <summary>Whether the automatic check is due: never checked, <see cref="CheckInterval"/> passed, or the clock went
     /// back since.</summary>
     public static bool IsDue(DateTimeOffset? lastCheck, DateTimeOffset now) =>

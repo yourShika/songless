@@ -66,7 +66,7 @@
                         </StackPanel.RenderTransform>
                         <!-- The title opens the album, the artist the artist's page. -->
                         <HyperlinkButton x:Name="TitleLink" Padding="0" Click="TitleLink_Click" AutomationProperties.AutomationId="NowPlayingTitle">
-                            <TextBlock Text="{x:Bind Player.Title, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" FontSize="30" Foreground="{ThemeResource NowPlayingTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind Player.Title, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" FontSize="30" Foreground="{ThemeResource NowPlayingTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="WrapWholeWords" />
                         </HyperlinkButton>
                         <HyperlinkButton x:Name="ArtistLink" Padding="0" Click="ArtistLink_Click" AutomationProperties.AutomationId="NowPlayingArtist">
                             <TextBlock Text="{x:Bind Player.Artist, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="Normal" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" TextTrimming="CharacterEllipsis" />

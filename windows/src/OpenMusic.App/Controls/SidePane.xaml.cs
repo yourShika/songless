@@ -108,13 +108,26 @@ public sealed partial class SidePane : UserControl
         var one = Player.OneList;
         NowPlayingHeader.Visibility = one || !Player.HasTrack ? Visibility.Collapsed : Visibility.Visible;
         BeforeList.Visibility = one ? Visibility.Visible : Visibility.Collapsed;
+        // One list: above the scrolling songs, so its buttons are there whichever song plays (win-8).
+        ShowFixedHeading();
         var at = QueueStack.Children.IndexOf(QueueHeading);
-        var wanted = one ? 0 : QueueStack.Children.IndexOf(UpNextList);
-        if (one ? at == 0 : at == wanted - 1) return;
-        QueueStack.Children.RemoveAt(at);
-        QueueStack.Children.Insert(one ? 0 : QueueStack.Children.IndexOf(UpNextList), QueueHeading);
-        QueueHeading.Margin = new Thickness(12, one ? 12 : 16, 4, 4);
+        if (one)
+        {
+            if (at < 0) return;
+            QueueStack.Children.RemoveAt(at);
+            FixedHeading.Child = QueueHeading;
+            QueueHeading.Margin = new Thickness(12, 8, 4, 4);
+            return;
+        }
+        if (at >= 0 && at == QueueStack.Children.IndexOf(UpNextList) - 1) return;
+        if (at >= 0) QueueStack.Children.RemoveAt(at);
+        FixedHeading.Child = null;
+        QueueStack.Children.Insert(QueueStack.Children.IndexOf(UpNextList), QueueHeading);
+        QueueHeading.Margin = new Thickness(12, 16, 4, 4);
     }
+
+    private void ShowFixedHeading() =>
+        FixedHeading.Visibility = Player.OneList && _tab == SidePaneTab.UpNext ? Visibility.Visible : Visibility.Collapsed;
 
     private bool _settingAutoplay;
 
@@ -317,7 +330,7 @@ public sealed partial class SidePane : UserControl
     /// <summary>The edge that changes the pane's width, over its left side.</summary>
     internal void AddGrip(PaneGrip grip)
     {
-        Grid.SetRowSpan(grip, 2);
+        Grid.SetRowSpan(grip, 3);
         PaneRoot.Children.Add(grip);
     }
 
@@ -341,6 +354,7 @@ public sealed partial class SidePane : UserControl
     {
         Lyrics.Visibility = _tab == SidePaneTab.Lyrics ? Visibility.Visible : Visibility.Collapsed;
         UpNextPanel.Visibility = _tab == SidePaneTab.UpNext ? Visibility.Visible : Visibility.Collapsed;
+        ShowFixedHeading();
         if (_tab == SidePaneTab.UpNext) ScrollToCurrent();
         if (_tab == SidePaneTab.Lyrics) DispatcherQueue.TryEnqueue(() => Lyrics.ScrollTo(Player.CurrentLyricIndex, animate: false));
     }

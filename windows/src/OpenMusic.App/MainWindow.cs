@@ -27,7 +27,7 @@ public sealed partial class MainWindow : Window
         var services = App.Services;
         Title = OpenMusic.Core.ProductInfo.Name;
         Hwnd = WindowNative.GetWindowHandle(this);
-        _hook = new WindowHook(Hwnd) { AllowOversize = services.Options.IsSnapshot, MinimumSize = (800, 560) };
+        _hook = new WindowHook(Hwnd) { AllowOversize = services.Options.IsSnapshot, MinimumSize = (640, 560) };
 
         SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
         ExtendsContentIntoTitleBar = true;

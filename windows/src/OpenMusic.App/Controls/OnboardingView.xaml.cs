@@ -89,7 +89,7 @@ public sealed partial class OnboardingView : UserControl
         (StepTitle.Text, StepBody.Text) = step switch
         {
             Step.Services => (Strings.T("Your music"), Strings.T("Choose where your music comes from. You can change this later in Settings.")),
-            Step.Devices => (Strings.T("Connect to your iPhone"), Strings.T("With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.")),
+            Step.Devices => (Strings.T("Connect to your phone"), Strings.T("With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.")),
             _ => ("", ""),
         };
         LayoutPadding();

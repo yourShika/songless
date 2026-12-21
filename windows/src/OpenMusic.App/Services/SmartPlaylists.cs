@@ -74,6 +74,13 @@ public sealed class SmartPlaylists
         return [.. _liked.Songs.SelectMany(l => l.Songs.Select((song, i) => (song, i))).OrderBy(x => x.i).Select(x => x.song)];
     }
 
+    /// <summary>Services whose liked songs were never read here, so Your Music can say what it may miss (after
+    /// <see cref="LikedSongsAsync"/>).</summary>
+    internal IReadOnlyList<ProviderId> UnreadLiked => _liked.Unread;
+
+    /// <summary>Some service's liked songs were never read, or not for a day, and can be (after <see cref="LikedSongsAsync"/>).</summary>
+    internal bool LikedIsStale => _liked.IsStale;
+
     // MARK: Choosing
 
     private Task<SmartPool>? _pool;
@@ -383,6 +390,9 @@ internal sealed class LikedSnapshot
                 DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         }
     }
+
+    /// <summary>The services whose whole list was never read here (Android's twin).</summary>
+    public IReadOnlyList<ProviderId> Unread => [.. Services.Where(s => Of(s) is not { At: > 0 }).Select(s => s.Id)];
 
     /// <summary>Some list was never read, or not for a day, and can be.</summary>
     public bool IsStale => Missing.Count > 0;

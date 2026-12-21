@@ -38,6 +38,28 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         Grid.SetColumn(_refresh.View, 1);
         HeadingRow.Children.Add(_refresh.View);
         WatchRecap();
+        SizeChanged += (_, e) =>
+        {
+            var wide = e.NewSize.Width >= WideHome;
+            if (wide == _wide) return;
+            _wide = wide;
+            Arrange();
+        };
+    }
+
+    /// <summary>From this width (the page's, which the window gives it) Home stands two by two at the top.</summary>
+    private const double WideHome = 820;
+    private bool _wide;
+
+    /// <summary>Wide Home: the services' first shelf, when it's songs, stands beside For You instead of under it.</summary>
+    private void Arrange()
+    {
+        var shelves = _drawn;
+        var beside = _wide && IsHome && shelves is [{ Style: OpenMusic.Core.ShelfStyle.TrackList } first, ..] ? first : null;
+        Suggestions.Arrange(_wide && IsHome, beside);
+        if (shelves is null) return;
+        if (beside is not null) ShelfHost.ItemsSource = shelves.Skip(1).ToList();
+        else if (!ReferenceEquals(ShelfHost.ItemsSource, shelves)) ShelfHost.ItemsSource = shelves;
     }
 
     private readonly Services.RefreshButton _refresh;
@@ -98,7 +120,7 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         var offset = _drawn is null ? 0 : Scroller.VerticalOffset;
         _drawn = shelves;
         Loading.IsActive = false;
-        ShelfHost.ItemsSource = shelves;
+        Arrange();
         if (offset > 0)
         {
             ShelfHost.UpdateLayout();

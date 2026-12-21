@@ -75,6 +75,15 @@ public class CrossServiceTests : IDisposable
     }
 
     [Fact]
+    public void AnArtistCardReadsItsStatFromTheArtistAlone()
+    {
+        // win-7: a card has the artist, not its page.
+        Assert.Equal(ArtistStats.StatKind.MonthlyListeners, ArtistStats.For(Ar(ProviderId.Spotify, "x", "X", "27.4M monthly listeners"))!.Kind);
+        Assert.Equal(27_400_000, ArtistStats.For(Ar(ProviderId.YouTubeMusic, "x", "X", "27.4M subscribers"))!.Count);
+        Assert.Null(ArtistStats.For(Ar(ProviderId.YouTubeMusic, "x", "X", "Band from Berlin")));
+    }
+
+    [Fact]
     public void TopSongsRankSongsHighOnSeveralServicesFirst()
     {
         var yt = ProviderId.YouTubeMusic;

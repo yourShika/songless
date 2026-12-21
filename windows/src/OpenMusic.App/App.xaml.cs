@@ -85,6 +85,8 @@ public partial class App : Application
             Services = new AppServices(options, _dispatcher);
             // The language from Settings › Language (or --lang for snapshots), before any page is made.
             Strings.Apply(options.Language ?? Services.Settings.Values.Language);
+            // Made with the services, before the language was known (win-2: "Repeat: Off" stayed English until toggled).
+            Services.PlayerViewModel.SyncRepeat();
             if (!options.IsDemo) Program.RegisterUrlScheme();
             if (!options.IsDemo) SonglessFiles.RegisterFileType();
             if (!options.IsDemo) AutostartRegistry.Repair();

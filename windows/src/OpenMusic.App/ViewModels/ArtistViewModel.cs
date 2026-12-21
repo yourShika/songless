@@ -171,9 +171,11 @@ public sealed partial class ArtistViewModel : PageViewModel
         };
     }
 
-    private static string Compact(int n)
+    /// <summary>In the app's language, not the Windows region's (FRAGE-06): "27.4M" in English, "27,4M" in German, as
+    /// the artist cards and the phones have it.</summary>
+    internal static string Compact(int n)
     {
-        var culture = CultureInfo.CurrentCulture;
+        var culture = CultureInfo.CurrentUICulture;
         return n switch
         {
             >= 1_000_000_000 => (n / 1e9).ToString("0.#", culture) + "B",

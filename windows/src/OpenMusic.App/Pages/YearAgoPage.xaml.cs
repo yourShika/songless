@@ -41,9 +41,13 @@ public sealed partial class YearAgoPage : Page
     internal static YearAgo.Result? Day() => YearAgo.Songs(App.Services.PlayLog.Plays, DateTimeOffset.Now);
 
     /// <summary>"16 December 2025" or "Around 16 December 2025".</summary>
-    internal static string Line(YearAgo.Result day)
+    internal static string Line(YearAgo.Result day, bool shortDate = false)
     {
-        var date = day.Day.ToString("D", System.Globalization.CultureInfo.CurrentCulture);
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        // Home's card is narrow: the date alone ("20. Dezember 2025"), which was always cut off there; the page says
+        // "around" and the weekday.
+        if (shortDate) return day.Day.ToString(System.Text.RegularExpressions.Regex.Replace(culture.DateTimeFormat.LongDatePattern, @"dddd,?\s*|,?\s*dddd", "").Trim(), culture);
+        var date = day.Day.ToString("D", culture);
         return day.Around ? F("Around {0}", date) : date;
     }
 

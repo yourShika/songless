@@ -1703,7 +1703,22 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _activeEngine?.Stop();
         _consecutiveFailures = 0;
         _needsLoad = true;
+        // Given up for the network while Windows still says it's connected: back to the first song it took, where it
+        // was, as SkipOffline does once Windows notices. Else every Play moved the queue on by a few songs (win-9).
+        var moved = false;
+        if (network && _networkFailedAt is { } firstFailed && IndexOf(firstFailed.Uid) is { } back && back != _currentIndex)
+        {
+            CurrentIndex = back;
+            Duration = _queue[back].Track.Duration;
+            CurrentTime = _lastTickTime = firstFailed.Position;
+            moved = true;
+        }
         State = PlaybackState.Failed;
+        if (moved)
+        {
+            Notify(PlayerChange.Track);
+            Notify(PlayerChange.Timing);
+        }
         Notify(PlayerChange.State);
     }
 

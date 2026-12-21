@@ -248,11 +248,11 @@ public sealed partial class NowPlayingBar : UserControl
     public void LayoutForWidth(double width)
     {
         _wide = width >= 1180;
-        VolumeSlider.Visibility = _wide ? Visibility.Visible : Visibility.Collapsed;
+        ShowVolume();
         SyncVolume();
         _hasDevicesRoom = width >= 900;
         ShowDevicesButton();
-        Center.Width = width switch { >= 1280 => 560, >= 1000 => 440, >= 880 => 360, _ => 300 };
+        Center.Width = width switch { >= 1280 => 560, >= 1000 => 440, >= 880 => 360, >= 720 => 300, _ => 260 };
         if (_remoteCenter is not null) _remoteCenter.Width = Center.Width;
         _side = (width - Center.Width - 28 - 24) / 2;
         LayoutSides();
@@ -353,6 +353,14 @@ public sealed partial class NowPlayingBar : UserControl
     };
 
     /// <summary>Shows the volume of what the bar controls (this PC, or the remote device) on the button and sliders.</summary>
+    /// <summary>The volume slider when the bar is wide, the button always, both only for a device whose volume can be set.</summary>
+    private void ShowVolume()
+    {
+        var has = RemoteHasVolume;
+        VolumeButton.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+        VolumeSlider.Visibility = has && _wide ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void SyncVolume()
     {
         var volume = Transport.Volume;

@@ -214,7 +214,7 @@ public static class SelfTest
                 else if (arg.StartsWith("queue", StringComparison.Ordinal)) services.Hub.TestRemote = SelfTestRemote.Queue(arg);
                 else services.Hub.TestRemote = arg == "off" ? null
                     : (new() { Id = "test-phone", Name = "iPhone", Kind = Songless.Hub.Protocol.DeviceKinds.IPhone, Online = true },
-                        new() { Track = new() { Title = "Remote Song", DurationMs = 200000 }, IsPlaying = true, PositionMs = 30000, Volume = 0.8 });
+                        new() { Track = new() { Title = "Remote Song", Provider = "youtubeMusic", Artists = [new() { Name = "Remote Artist" }], DurationMs = 200000 }, IsPlaying = true, PositionMs = 30000, Volume = 0.8 });
                 break;
             case "lock":
                 // "lock [keep|pause|offer|move]", "unlock [nothing|ask|continue]": as Windows says it, after choosing that setting.
@@ -251,6 +251,7 @@ public static class SelfTest
                 Application.Current.Exit();
                 return false;
             default:
+                if (await SelfTestA11y.Run(parts[0], arg)) break;
                 if (await SelfTestData.Run(parts[0], arg)) break; // win-n-data
                 if (await SelfTestMore.Run(parts[0], arg)) break;
                 if (await SelfTestLists.Run(parts[0], arg)) break;

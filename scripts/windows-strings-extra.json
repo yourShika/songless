@@ -398,8 +398,6 @@
     "{0} of {1} on this PC": "{0} von {1} auf diesem PC",
     "Shorter": "Kürzer",
     "Longer": "Länger",
-    "Connect to your iPhone": "Mit deinem iPhone verbinden",
-    "With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.": "Mit einem Songless Hub sehen dieser PC und dein iPhone, was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.",
     "A small relay you run yourself, on this PC or another computer at home. Nothing goes through a cloud.": "Ein kleiner Vermittler, den du selbst betreibst, auf diesem PC oder einem anderen Computer zu Hause. Nichts läuft über eine Cloud.",
     "Pair with {0} at {1}?": "Mit {0} unter {1} koppeln?",
     "Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.": "Kopple nur mit einem Hub, den du selbst betreibst. Ein gekoppelter Hub sieht, was dieser PC spielt, und kann ihn steuern.",
@@ -703,7 +701,11 @@
     "Can't reach Discord. Start the Discord app on this PC; Songless keeps trying.": "Discord ist nicht erreichbar. Starte die Discord-App auf diesem PC, Songless versucht es weiter.",
     "On. Your profile shows the next song you play.": "An. Dein Profil zeigt den nächsten Song, den du spielst.",
     "Always in the Notification Area": "Immer im Infobereich",
-    "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Das Symbol bleibt neben der Uhr. Sein Menü spielt deinen Mix, deine Lieblingssongs oder einen Song, den du zuletzt gehört hast, ohne das Fenster zu öffnen."
+    "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Das Symbol bleibt neben der Uhr. Sein Menü spielt deinen Mix, deine Lieblingssongs oder einen Song, den du zuletzt gehört hast, ohne das Fenster zu öffnen.",
+    "Windows trusts this hub's certificate, so there's nothing to compare.": "Windows vertraut dem Zertifikat dieses Hubs, du musst also nichts vergleichen.",
+    "Connect to your phone": "Mit deinem Handy verbinden",
+    "With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.": "Mit einem Songless Hub sehen dieser PC und dein Handy (iPhone oder Android), was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.",
+    "Search Settings": "Einstellungen durchsuchen"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1104,8 +1106,6 @@
     "{0} of {1} on this PC": "{0} z {1} na tym komputerze",
     "Shorter": "Krócej",
     "Longer": "Dłużej",
-    "Connect to your iPhone": "Połącz z iPhonem",
-    "With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.": "Dzięki Songless Hub ten komputer i Twój iPhone widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.",
     "A small relay you run yourself, on this PC or another computer at home. Nothing goes through a cloud.": "Mały przekaźnik na Twoim własnym komputerze: tym albo innym w domu. Nic nie przechodzi przez chmurę.",
     "Pair with {0} at {1}?": "Sparować z {0} pod adresem {1}?",
     "Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.": "Paruj tylko z własnym hubem. Sparowany hub widzi, co gra ten komputer, i może nim sterować.",
@@ -1410,6 +1410,10 @@
     "Can't reach Discord. Start the Discord app on this PC; Songless keeps trying.": "Nie można połączyć się z Discordem. Uruchom aplikację Discord na tym komputerze; Songless będzie próbować dalej.",
     "On. Your profile shows the next song you play.": "Włączone. Twój profil pokaże następny odtwarzany utwór.",
     "Always in the Notification Area": "Zawsze w obszarze powiadomień",
-    "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Ikona zostaje przy zegarze. Jej menu odtwarza Twój Mix, polubione utwory albo jeden z ostatnio słuchanych utworów, bez otwierania okna."
+    "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Ikona zostaje przy zegarze. Jej menu odtwarza Twój Mix, polubione utwory albo jeden z ostatnio słuchanych utworów, bez otwierania okna.",
+    "Windows trusts this hub's certificate, so there's nothing to compare.": "Windows ufa certyfikatowi tego huba, więc nie trzeba niczego porównywać.",
+    "Connect to your phone": "Połącz z telefonem",
+    "With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.": "Dzięki Songless Hub ten komputer i Twój telefon (iPhone lub Android) widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.",
+    "Search Settings": "Szukaj w ustawieniach"
   }
 }

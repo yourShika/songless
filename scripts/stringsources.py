@@ -219,6 +219,7 @@ ELSEWHERE = {
     "Pages/PartyPage.xaml.cs": {"english": ""},
     "Pages/SettingsPage.Appearance.cs": {"preset.Name": ("Services/Appearance.cs", r'new\("\w+", ("[^"]*"), \["#'),
                                          "name": ("Services/AccentColor.cs", r'\(("\w+"), "#')},
+    "Pages/SettingsPage.xaml.cs": {"p": r"\bAlso = \[([^\]]*)\]"},
     "Pages/SettingsPage.Parity.cs": {"what": ("../OpenMusic.Core/Support/SonglessCommand.cs", r'\("songless://[^"]*", ("[^"]*")\)')},
     "Pages/StatsPage.Imports.cs": {"text": ""},
     "Pages/StatsPage.xaml.cs": {"title": r'\(StatsPeriod\.\w+, ("[^"]*")\)'},

@@ -66,6 +66,8 @@ internal sealed partial class FullscreenLyrics : Grid
         Background = new SolidColorBrush(Microsoft.UI.Colors.Black);
         Visibility = Visibility.Collapsed;
         AutomationProperties.SetAutomationId(this, "FullscreenLyrics");
+        // Tab stays in full screen, as in the Recap and the command palette (win-3); Esc still closes (Shortcuts).
+        TabFocusNavigation = KeyboardNavigationMode.Cycle;
 
         // The Canvas, under a scrim dark enough for white lyrics.
         var canvasHost = new Grid { Opacity = 0, IsHitTestVisible = false };

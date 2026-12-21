@@ -13,6 +13,7 @@ public sealed partial class ShelvesPage
     /// <summary>Another day for the self-test's pictures.</summary>
     internal static DateTimeOffset? TestNow;
     private RecapSpan? _recapShown;
+    private Border RecapSlot => Suggestions.Recap;
     private bool _recapQueued;
 
     private void WatchRecap()
@@ -51,5 +52,6 @@ public sealed partial class ShelvesPage
             DrawRecap();
         });
         RecapSlot.Visibility = span is null ? Visibility.Collapsed : Visibility.Visible;
+        Suggestions.Place();
     }
 }

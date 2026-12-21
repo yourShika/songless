@@ -12,7 +12,7 @@ There is no Songless account, no Songless server, no telemetry and no ads. This 
 | The guest number YouTube gave the app, and the addresses of songs it looked up in the last hours, so that it asks YouTube less | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
 | The playlists and albums opened last, for up to a week, so that opening them again asks nobody (none from a Private Session) | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
 | The audio of YouTube Music songs you played, up to 1 GB, so that it asks YouTube less (Settings › Playback › Keep Played Songs turns it off; none from a Private Session) | the app's cache | `%LOCALAPPDATA%\Songless\cache` | the app's cache |
-| The diagnostics log | the app's cache | `%LOCALAPPDATA%\Songless\logs` | the app's cache |
+| The diagnostics log (on Windows without the titles and artists of songs from a Private Session) | the app's cache | `%LOCALAPPDATA%\Songless\logs` | the app's cache |
 
 Settings › Backup writes playlists, history, plays and settings into one JSON file where you choose to save it. Sign-ins are never in it ([backup.md](backup.md)). A Private Session keeps what you play out of History, Stats and Discord.
 

@@ -24,7 +24,7 @@ public sealed partial class SettingsPage
             Toggle(values.CloseToTray, on => { values.CloseToTray = on; S.Settings.Save(); }, "CloseToTraySwitch")));
         Body.Children.Add(Card("", T("Minimize to Tray"), T("Minimizing hides the window to the notification area instead of the taskbar."),
             Toggle(values.MinimizeToTray, on => { values.MinimizeToTray = on; S.Settings.Save(); }, "MinimizeToTraySwitch")));
-        Body.Children.Add(Card("", T("Always in the Notification Area"), T("The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window."),
+        Body.Children.Add(Card("\uE718", T("Always in the Notification Area"), T("The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window."),
             Toggle(values.TrayAlways, on => { values.TrayAlways = on; S.Settings.Save(); }, "TrayAlwaysSwitch")));
 
         Body.Children.Add(Header(T("Notifications")));

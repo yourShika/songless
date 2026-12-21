@@ -42,4 +42,26 @@ public sealed class PlaylistFileFixtureTests
         foreach (var c in Root["links"]!.AsArray())
             Assert.Equal((string?)c![2], new PlaylistFileEntry { Link = (string)c[0]!, Service = (string)c[1]! }.LinkedService?.RawValue());
     }
+
+    [Fact]
+    public void DecodesExcelsCodePageUtf16AndUtf8()
+    {
+        // BUG-19 (DATEN-04): a German Excel's "CSV (comma delimited)" is code page 1252, not UTF-8.
+        const string csv = "Title,Artist\r\nGrüße aus Köln,Straße\r\n";
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        byte[][] files =
+        [
+            System.Text.Encoding.GetEncoding(1252).GetBytes(csv),
+            [0xFF, 0xFE, .. System.Text.Encoding.Unicode.GetBytes(csv)],
+            [0xFE, 0xFF, .. System.Text.Encoding.BigEndianUnicode.GetBytes(csv)],
+            [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes(csv)],
+            System.Text.Encoding.UTF8.GetBytes(csv),
+        ];
+        foreach (var bytes in files)
+        {
+            Assert.Equal(csv, PlaylistFiles.Decode(bytes));
+            var entry = Assert.Single(PlaylistFiles.Read(PlaylistFiles.Decode(bytes), "list.csv"));
+            Assert.Equal(("Grüße aus Köln", "Straße"), (entry.Title, entry.Artist));
+        }
+    }
 }

@@ -35,7 +35,15 @@ public sealed partial class AlbumPage : Page, IRefreshable
         };
         ViewModel.ShownChanged += ShowAlbum;
         ViewModel.ChipsChanged += DrawChips;
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AlbumViewModel.Tracks)) ShowPlayable();
+        };
+        ShowPlayable();
     }
+
+    /// <summary>Without songs (the album didn't load) Play and Shuffle are grey, as Flow is (win-10).</summary>
+    private void ShowPlayable() => PlayButton.IsEnabled = ShuffleButton.IsEnabled = ViewModel.Tracks.Count > 0;
 
     private void OnSavedChanged(MediaItem item, bool saved)
     {

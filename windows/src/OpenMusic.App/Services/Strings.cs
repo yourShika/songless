@@ -123,6 +123,13 @@ public static class Strings
     /// </summary>
     public static void Localize(object? node)
     {
+        Translate(node);
+        // In every language: a button showing an icon and a word is named by the word (BUG-23).
+        AccessibleNames.Fill(node);
+    }
+
+    private static void Translate(object? node)
+    {
         if (Current == "en" || node is null) return;
         if (node is Microsoft.UI.Xaml.DependencyObject d)
         {
@@ -149,19 +156,19 @@ public static class Strings
             case Microsoft.UI.Xaml.Controls.InfoBar info:
                 if (!string.IsNullOrEmpty(info.Title)) info.Title = T(info.Title);
                 if (!string.IsNullOrEmpty(info.Message)) info.Message = T(info.Message);
-                Localize(info.ActionButton);
-                Localize(info.Content);
+                Translate(info.ActionButton);
+                Translate(info.Content);
                 break;
             case Microsoft.UI.Xaml.Controls.NavigationView nav:
-                foreach (var item in nav.MenuItems) Localize(item);
-                foreach (var item in nav.FooterMenuItems) Localize(item);
-                Localize(nav.PaneHeader);
-                Localize(nav.PaneFooter);
-                Localize(nav.Content);
+                foreach (var item in nav.MenuItems) Translate(item);
+                foreach (var item in nav.FooterMenuItems) Translate(item);
+                Translate(nav.PaneHeader);
+                Translate(nav.PaneFooter);
+                Translate(nav.Content);
                 break;
             case Microsoft.UI.Xaml.Controls.NavigationViewItem item:
                 if (item.Content is string label) item.Content = T(label);
-                foreach (var child in item.MenuItems) Localize(child);
+                foreach (var child in item.MenuItems) Translate(child);
                 break;
             case Microsoft.UI.Xaml.Controls.NavigationViewItemHeader itemHeader:
                 if (itemHeader.Content is string label2) itemHeader.Content = T(label2);
@@ -171,27 +178,27 @@ public static class Strings
                 break;
             case Microsoft.UI.Xaml.Controls.ContentControl content:
                 if (content.Content is string value) content.Content = T(value);
-                else Localize(content.Content);
-                if (content is Microsoft.UI.Xaml.Controls.Button { Flyout: Microsoft.UI.Xaml.Controls.Flyout flyout }) Localize(flyout.Content);
+                else Translate(content.Content);
+                if (content is Microsoft.UI.Xaml.Controls.Button { Flyout: Microsoft.UI.Xaml.Controls.Flyout flyout }) Translate(flyout.Content);
                 break;
             case Microsoft.UI.Xaml.Controls.UserControl user:
-                Localize(user.Content);
+                Translate(user.Content);
                 break;
             case Microsoft.UI.Xaml.Controls.Panel panel:
-                foreach (var child in panel.Children) Localize(child);
+                foreach (var child in panel.Children) Translate(child);
                 break;
             case Microsoft.UI.Xaml.Controls.Border border:
-                Localize(border.Child);
+                Translate(border.Child);
                 break;
             case Microsoft.UI.Xaml.Controls.Viewbox viewbox:
-                Localize(viewbox.Child);
+                Translate(viewbox.Child);
                 break;
             case Microsoft.UI.Xaml.Controls.ListViewBase list:
-                Localize(list.Header);
-                Localize(list.Footer);
+                Translate(list.Header);
+                Translate(list.Footer);
                 break;
             case Microsoft.UI.Xaml.Controls.ItemsControl items:
-                foreach (var item in items.Items) Localize(item);
+                foreach (var item in items.Items) Translate(item);
                 break;
         }
     }

@@ -835,10 +835,10 @@
 			<string>%lld minutes</string>
 		</dict>
 	</dict>
-	<key>Your %lld playlists, %lld songs of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.</key>
+	<key>Your %lld playlists, %lld songs of history and your settings, in one file. The iPhone and Android apps open it too. Sign-ins are not in it.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Your %1$#@playlists@, %2$#@songs@ of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.</string>
+		<string>Your %1$#@playlists@, %2$#@songs@ of history and your settings, in one file. The iPhone and Android apps open it too. Sign-ins are not in it.</string>
 		<key>playlists</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>

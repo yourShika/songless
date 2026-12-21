@@ -21,7 +21,7 @@ namespace OpenMusic.App.Services;
 public sealed class AppUpdater
 {
     public enum CheckResult { UpToDate, Available, Failed }
-    public enum InstallResult { Started, Cancelled, Failed, NotInDemo }
+    public enum InstallResult { Started, Cancelled, Failed, NotInDemo, UpToDate }
     public enum Phase { Idle, Checking, Downloading, Installing }
 
     private readonly AppSettings _settings;
@@ -97,7 +97,8 @@ public sealed class AppUpdater
                 _settings.Save();
             }
         }
-        if (values.AutoUpdateCheck && (_options.UpdateCheck || AppUpdates.IsDue(values.LastUpdateCheck, DateTimeOffset.UtcNow))) _ = CheckSoonAsync();
+        // A remembered notice may be out of date already (a newer release came out since): asked again at once then.
+        if (values.AutoUpdateCheck && (_options.UpdateCheck || Available is not null || AppUpdates.IsDue(values.LastUpdateCheck, DateTimeOffset.UtcNow))) _ = CheckSoonAsync();
         else _ready = true;
     }
 
@@ -187,12 +188,34 @@ public sealed class AppUpdater
     /// download's checks.</summary>
     public async Task<InstallResult> InstallAsync()
     {
-        if (Available is not { } release || State is Phase.Downloading or Phase.Installing) return InstallResult.Failed;
+        if (Available is not { } remembered || State is Phase.Downloading or Phase.Installing) return InstallResult.Failed;
         using var cancel = new CancellationTokenSource();
         _download = cancel;
         FailedInstall = null;
         Progress = 0;
         SetState(Phase.Downloading);
+        // The notice can be hours or days old: asked once more, briefly, so Update gets the newest release. A check
+        // that fails keeps the remembered one.
+        var fresh = await FreshReleasesAsync(cancel.Token);
+        if (fresh is not null) Log.Info($"updates: checked before updating: {fresh.Count} Windows releases");
+        if (AppUpdates.ToInstall(remembered, fresh, Current, _settings.Values.UpdatePrereleases) is not { } release)
+        {
+            Log.Info("updates: nothing newer any more, the notice is gone");
+            Available = null;
+            _settings.Values.AvailableUpdate = null;
+            _settings.Save();
+            _download = null;
+            SetState(Phase.Idle);
+            return InstallResult.UpToDate;
+        }
+        if (release != remembered)
+        {
+            Log.Info($"updates: {release.Version} came out after {remembered.Version}, updating to it");
+            Available = release;
+            _settings.Values.AvailableUpdate = ToSaved(release);
+            _settings.Save();
+            Changed?.Invoke();
+        }
         string path;
         try
         {
@@ -247,6 +270,24 @@ public sealed class AppUpdater
             return InstallResult.Failed;
         }
         return InstallResult.Started;
+    }
+
+    /// <summary>GitHub's releases for the check right before an update, within a few seconds; null when that failed.</summary>
+    private async Task<IReadOnlyList<UpdateRelease>?> FreshReleasesAsync(CancellationToken cancel)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            var releases = await Task.Run(() => AppUpdates.FetchAsync(_http, Feed, _settings.Values.UpdatePrereleases, timeout.Token));
+            _settings.Values.LastUpdateCheck = DateTimeOffset.UtcNow;
+            return releases;
+        }
+        catch (Exception e) when (e is HttpRequestException or UpdateException or JsonException or OperationCanceledException or IOException or UnauthorizedAccessException)
+        {
+            Log.Info($"updates: couldn't check before updating, taking the remembered release: {e.GetType().Name}");
+            return null;
+        }
     }
 
     public void CancelDownload() => _download?.Cancel();

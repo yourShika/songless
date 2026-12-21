@@ -35,7 +35,9 @@ public sealed partial class StatsPage
 
     private static Button YearButton(int year)
     {
-        var button = new Button { Content = Labelled(Strings.F("Recap {0}", year.ToString(CultureInfo.InvariantCulture))) };
+        var label = Strings.F("Recap {0}", year.ToString(CultureInfo.InvariantCulture));
+        var button = new Button { Content = Labelled(label) };
+        AutomationProperties.SetName(button, label);
         AutomationProperties.SetAutomationId(button, $"Recap-{year}");
         button.Click += (_, _) => ShellPage.Current.ShowRecap(year);
         return button;

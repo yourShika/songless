@@ -144,6 +144,7 @@ public sealed partial class MixPage : Page, IFindable
             };
             if (accent) b.Style = Style("AccentButtonStyle");
             b.IsEnabled = mix.Tracks.Count > 0;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, label);
             b.Click += (_, _) => run();
             return b;
         }

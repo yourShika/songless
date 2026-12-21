@@ -459,7 +459,8 @@ public class PlaybackReliabilityTests
         player.Next();
         await player.SettleAsync();
         Assert.Equal(PlaybackState.Failed, player.State);
-        Assert.Equal(7, player.CurrentIndex);
+        // Given up after a few songs: back on the first one that failed (win-9), not on the last one tried.
+        Assert.Equal(3, player.CurrentIndex);
         online = false;
         player.ConnectionChanged();
         Assert.True(player.IsWaitingForConnection);
@@ -471,6 +472,44 @@ public class PlaybackReliabilityTests
         await player.SettleAsync();
         Assert.Equal("t3", player.Current?.ProviderID);
         Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    /// <summary>The connection is dead but Windows keeps saying it's there: every Play tries a few songs and gives up, and
+    /// the queue stays on the first of them instead of moving on four songs each time (BUG-36, win-9).</summary>
+    [Fact]
+    public void ADeadConnectionWindowsDoesntNoticeKeepsTheQueueWhereItWas() => OnMain(async () =>
+    {
+        var (player, provider, _) = Make();
+        player.IsOnline = () => true;
+        provider.Engine.FailWith = ProviderException.Network("The operation has timed out.");
+        provider.Engine.FailingIds = MakeTracks(12).Select(t => t.Id).ToHashSet();
+        player.Play(MakeTracks(12), startAt: 0);
+        await player.SettleAsync();
+        Assert.Equal((PlaybackState.Failed, 0), (player.State, player.CurrentIndex));
+        player.Resume();
+        await player.SettleAsync();
+        Assert.Equal((PlaybackState.Failed, 0), (player.State, player.CurrentIndex));
+        player.Resume();
+        await player.SettleAsync();
+        Assert.Equal(0, player.CurrentIndex);
+        // The connection is back: the first song plays.
+        provider.Engine.FailingIds = [];
+        player.Resume();
+        await player.SettleAsync();
+        Assert.Equal(("t0", PlaybackState.Playing), (player.Current?.ProviderID, player.State));
+    });
+
+    /// <summary>Songs that can't play for their own reason are still skipped.</summary>
+    [Fact]
+    public void SongsThatFailForTheirOwnReasonAreStillSkipped() => OnMain(async () =>
+    {
+        var (player, provider, _) = Make();
+        player.IsOnline = () => true;
+        provider.Engine.FailWith = ProviderException.Unplayable("Video unavailable");
+        provider.Engine.FailingIds = MakeTracks(12).Select(t => t.Id).Take(2).ToHashSet();
+        player.Play(MakeTracks(12), startAt: 0);
+        await player.SettleAsync();
+        Assert.Equal(("t2", PlaybackState.Playing), (player.Current?.ProviderID, player.State));
     });
 
     public enum Loss { Network, Http, Stall }
