@@ -284,7 +284,7 @@ public sealed class ConvertSession
             else
             {
                 _sent = [.. IncludedRows];
-                var made = await Target.CreatePlaylistAsync(FinalName, description, account, ct).ConfigureAwait(true);
+                var made = await LostCreateAsync(ct).ConfigureAwait(true) ?? await CreateOnceAsync(description, account, ct).ConfigureAwait(true);
                 Job = new ConvertJob(Guid.NewGuid(), Source, Target.Id, made.ProviderID, FinalName, [.. _sent.Select(r => r.Choice!)], 0, DateTimeOffset.UtcNow) { AccountId = account.AccountId };
                 _jobs.Save(Job);
                 finished = await _jobs.FillAsync(Job, Target, account, resumes: false, NoteProgress, ct).ConfigureAwait(true);
@@ -298,6 +298,85 @@ public sealed class ConvertSession
             Changed?.Invoke();
         }
     }
+
+    // MARK: A create whose answer got lost (audit 2026-12-20, BUG-29)
+
+    /// <summary>The listener's own playlists of the name before a create whose answer didn't come (a network error, a
+    /// server error): one more of that name there afterwards, and empty, is the one that create made.</summary>
+    private (string Name, HashSet<string> Ids)? _beforeLostCreate;
+
+    /// <summary>Most pages of the listener's playlists looked through for one.</summary>
+    private const int NamedPlaylistPages = 5;
+
+    private async Task<Playlist> CreateOnceAsync(string? description, PlaylistWriteAccount account, CancellationToken ct)
+    {
+        var name = FinalName;
+        HashSet<string>? before = null;
+        try
+        {
+            before = await NamedPlaylistsAsync(name, ct).ConfigureAwait(true);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Not known: a lost answer can't be told apart from a playlist of the same name, and nothing is taken.
+        }
+        try
+        {
+            return await Target.CreatePlaylistAsync(name, description, account, ct).ConfigureAwait(true);
+        }
+        catch (Exception e) when (before is not null && !ct.IsCancellationRequested && AnswerMayBeLost(e))
+        {
+            _beforeLostCreate = (name, before);
+            if (await LostCreateAsync(ct).ConfigureAwait(true) is { } made) return made;
+            throw;
+        }
+    }
+
+    /// <summary>The playlist an earlier create made though its answer was lost: the one new, empty playlist of the name.
+    /// Null when there is none (or it can't be looked at now: then the next try looks again).</summary>
+    private async Task<Playlist?> LostCreateAsync(CancellationToken ct)
+    {
+        if (_beforeLostCreate is not { } before || before.Name != FinalName) return null;
+        HashSet<string> now;
+        try
+        {
+            now = await NamedPlaylistsAsync(before.Name, ct).ConfigureAwait(true);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return null;
+        }
+        _beforeLostCreate = null;
+        var fresh = now.Except(before.Ids).ToList();
+        if (fresh.Count != 1) return null;
+        try
+        {
+            var detail = await Target.UncachedPlaylistAsync(fresh[0], ct).ConfigureAwait(true);
+            return detail.Tracks.Count == 0 && detail.Continuation is null ? detail.Playlist : null;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<HashSet<string>> NamedPlaylistsAsync(string name, CancellationToken ct)
+    {
+        var ids = new HashSet<string>();
+        string? next = null;
+        for (var page = 0; page < NamedPlaylistPages; page++)
+        {
+            var got = await Target.LibraryAsync(LibraryKind.Playlists, next, ct).ConfigureAwait(true);
+            foreach (var item in got.Items)
+                if (item is MediaItem.PlaylistItem { Playlist: var p } && p.Title == name) ids.Add(p.ProviderID);
+            if ((next = got.Continuation) is null) break;
+        }
+        return ids;
+    }
+
+    /// <summary>The service may have made the playlist and only its answer went missing.</summary>
+    private static bool AnswerMayBeLost(Exception e) =>
+        NetworkErrors.Is(e) || e is ProviderException { Kind: ProviderErrorKind.Server or ProviderErrorKind.Network } || e is TaskCanceledException;
 
     /// <summary>The job going on with the choices as they are now: what is in the playlist stays first, the rest follows in
     /// the source's order. A song of a batch that had arrived after all, but was skipped or exchanged since, is taken out
