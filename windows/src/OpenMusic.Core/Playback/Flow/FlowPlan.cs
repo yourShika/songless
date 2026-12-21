@@ -206,7 +206,7 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
     public bool SameTiming(FlowPlan? other) =>
         other is not null && other.Style == Style && Math.Abs(other.OutStart - OutStart) < 0.001 && Math.Abs(other.OutEnd - OutEnd) < 0.001
         && Math.Abs(other.InStart - InStart) < 0.001 && Math.Abs(other.Rate - Rate) < 1e-6 && other.Beats == Beats && other.Recipe == Recipe
-        && other.Depth == Depth;
+        && other.Depth == Depth && other.Parts.Filter == Parts.Filter;
 
     /// <summary>Both songs' effects <paramref name="t"/> seconds after <see cref="OutStart"/> (in A's time).</summary>
     public (FlowFX A, FlowFX B) Fx(double t)
@@ -379,7 +379,7 @@ public static class FlowPlanner
         var inStart = gridB is null ? (c.EntryAt ?? b.Lead) + choice.InShift * gridA.Period : gridB.TimeOfBeat(Math.Max(0, c.EntryB + choice.InShift));
         var outStart = gridA.TimeOfBeat(start);
         var outEnd = c.Beats == 0 ? outStart + 0.03 : gridA.TimeOfBeat(start + c.Beats);
-        var mix = c.Recipe.Mix();
+        var mix = FlowChooser.Mix(c.Recipe, c.Opens);
         return new FlowPlan(c.Recipe.Style(), outStart, Math.Min(outEnd, aEnd), Math.Max(0, inStart), c.Recipe.IsMatched() ? rate ?? 1 : 1, gridA.Period,
             Math.Max(1, c.Beats), effects ? mix : mix.VolumeOnly) { Recipe = c.Recipe, LeadBeats = effects ? c.Lead : 0, Depth = effects ? c.Depth : 1, Why = c.Why };
     }

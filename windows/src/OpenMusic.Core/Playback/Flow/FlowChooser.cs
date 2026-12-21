@@ -100,7 +100,9 @@ internal static class FlowChooser
     /// <param name="Depth">How far its filters close (<see cref="FlowPlan.Depth"/>).</param>
     /// <param name="EntryAt">Where in B it comes in (s), when that isn't its start and B has no beat to count by.</param>
     /// <param name="Why">What its points are made of, for the log.</param>
-    internal readonly record struct Choice(FlowRecipe Recipe, int Start, int Beats, int Lead, int EntryB, int Points, double Depth = 1, double? EntryAt = null, string? Why = null);
+    /// <param name="Opens">The next song comes in through a high-pass that opens (<see cref="Opening"/>).</param>
+    internal readonly record struct Choice(FlowRecipe Recipe, int Start, int Beats, int Lead, int EntryB, int Points, double Depth = 1, double? EntryAt = null, string? Why = null,
+        bool Opens = false);
 
     /// <summary>What a way's points are made of: the way itself for these songs, the two together (drums, voices), a hole
     /// in the loudness, its length, where this song is left and where the next one comes in.</summary>
@@ -115,6 +117,14 @@ internal static class FlowChooser
 
     /// <summary>Ways whose filters take something away from this song before or while the next one comes.</summary>
     private static bool Filters(FlowRecipe recipe) => recipe is FlowRecipe.Wash or FlowRecipe.Lift or FlowRecipe.Dive or FlowRecipe.Sink;
+
+    /// <summary>Ways the next song may come into through a high-pass that opens, while this one's low-pass closes: the
+    /// two hand the bass over instead of running two bass lines side by side.</summary>
+    private static bool Opening(FlowRecipe recipe) => recipe == FlowRecipe.Sink;
+
+    /// <summary>The way's parts, the next song opening (<see cref="Choice.Opens"/>) or not.</summary>
+    internal static TransitionMix Mix(FlowRecipe recipe, bool opens) =>
+        opens && recipe.Mix() is { Filter: MixFilter.LowPassOut } mix ? mix with { Filter = MixFilter.LowPassOutHighPassIn } : recipe.Mix();
 
     private static readonly (FlowRecipe Recipe, int[] Lengths)[] Ways =
     [
@@ -151,7 +161,7 @@ internal static class FlowChooser
         // The same for these two songs every time, different for the next pair.
         var turn = Turn(gridA, gridB, aEnd);
         var bent = rate is { } r ? (int)Math.Round(Math.Abs(r - 1) * 1000, MidpointRounding.AwayFromZero) : 0;
-        var shapes = new Dictionary<(FlowRecipe, int, int, double), Shape>();
+        var shapes = new Dictionary<(FlowRecipe, int, int, double, bool), Shape>();
         var mixed = new double[(16 + 1 + 32 + 8) * Steps];
         var parts = default(Parts);
         Choice? best = null;
@@ -173,8 +183,12 @@ internal static class FlowChooser
                 var before = recipe == FlowRecipe.Drop ? drop!.Value - (int)(n * beatsOfB) : firstB;
                 if (before < firstB) continue;
                 foreach (var depth in effects && Filters(recipe) ? Depths : [1.0])
+                // Opening the next song only where it keeps two kicks apart (it takes away from its start): as good, it
+                // stays closed (weighed first).
+                foreach (var opens in effects && Opening(recipe) && songB is not null ? [false, true] : new[] { false })
                 {
-                    if (!shapes.TryGetValue((recipe, n, lead, depth), out var shape)) shapes[(recipe, n, lead, depth)] = shape = Shape.Of(recipe, n, lead, depth, effects);
+                    if (!shapes.TryGetValue((recipe, n, lead, depth, opens), out var shape))
+                        shapes[(recipe, n, lead, depth, opens)] = shape = Shape.Of(recipe, n, lead, depth, effects, opens);
                     foreach (var entry in recipe != FlowRecipe.Drop && wake is { } later ? [before, later] : new[] { before })
                     {
                         var latest = gridA.BarStartAtOrBefore(last - Math.Max(n, 1));
@@ -184,12 +198,12 @@ internal static class FlowChooser
                             if (start - lead < 4 || earliest is { } from && start - lead < from) break;
                             // A filter closed all the way sounds as it is meant; less only where that loses too much.
                             var variety = Variety(recipe, recent);
-                            var points = Points(recipe, start, n, entry, shape) + (depth == 1 ? 1 : 0) + variety;
-                            Trace?.Invoke(new Choice(recipe, start, n, lead, entry, points, depth), _lastHole);
+                            var points = Points(recipe, start, n, entry, shape, opens) + (depth == 1 ? 1 : 0) + variety;
+                            Trace?.Invoke(new Choice(recipe, start, n, lead, entry, points, depth, Opens: opens), _lastHole);
                             // The later one when two are as good: more of the song.
                             if (best is null || points > best.Value.Points)
                                 best = new Choice(recipe, start, n, lead, entry, points, depth, gridB is null && entry > firstB ? heardB!.TimeOfBeat(entry) : null,
-                                    Explain(recipe, n, depth, start, entry, parts, variety, points));
+                                    Explain(recipe, n, depth, opens, start, entry, parts, variety, points), opens);
                         }
                     }
                 }
@@ -197,7 +211,7 @@ internal static class FlowChooser
         }
         return best;
 
-        int Points(FlowRecipe recipe, int start, int n, int entry, Shape shape)
+        int Points(FlowRecipe recipe, int start, int n, int entry, Shape shape, bool opens)
         {
             var end = start + n;
             var matched = recipe.IsMatched();
@@ -211,9 +225,11 @@ internal static class FlowChooser
             {
                 if (songB is null) break;
                 var j = InB(i);
-                if (songA.HasDrums(start + i) && songB.HasDrums(j)) drums++;
+                // The next song opening: its kick is held back over the first half.
+                if (songA.HasDrums(start + i) && songB.HasDrums(j)) drums += opens && i * 2 < n ? 1 : 2;
                 if (songA.IsSung(start + i) && songB.IsSung(j)) voices++;
             }
+            drums /= 2;
             var quietA = songA.Level(start, end) < 50;
             var quietB = songB is not null && songB.Level(entry, entry + 8) < 60;
             var strongB = songB is null || songB.Level(entry, entry + 4) >= 65;
@@ -351,9 +367,9 @@ internal static class FlowChooser
     }
 
     /// <summary>For the log: the way, and what its points are made of.</summary>
-    private static string Explain(FlowRecipe recipe, int n, double depth, int start, int entry, Parts p, int variety, int points) =>
+    private static string Explain(FlowRecipe recipe, int n, double depth, bool opens, int start, int entry, Parts p, int variety, int points) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"{recipe.RawValue()} {n}{(depth < 1 ? $" (filter {depth:0.##})" : "")} at beat {start}, in at {entry}: way {p.Way:+0;-0;0}, together {p.Together:+0;-0;0}, hole {-p.Hole:+0;-0;0}, length {p.Length:+0;-0;0}, leaving {p.Leaving:+0;-0;0}, entry {p.Entry:+0;-0;0} (×2), turn {p.Turn}, variety {variety:+0;-0;0} = {points}");
+            $"{recipe.RawValue()} {n}{(depth < 1 ? $" (filter {depth:0.##})" : "")}{(opens ? " (next opens)" : "")} at beat {start}, in at {entry}: way {p.Way:+0;-0;0}, together {p.Together:+0;-0;0}, hole {-p.Hole:+0;-0;0}, length {p.Length:+0;-0;0}, leaving {p.Leaving:+0;-0;0}, entry {p.Entry:+0;-0;0} (×2), turn {p.Turn}, variety {variety:+0;-0;0} = {points}");
 
     // MARK: Listening ahead: how the two would sound together
 
@@ -374,9 +390,9 @@ internal static class FlowChooser
         /// <summary>Per step three values: bass, middle, top.</summary>
         public float[] PassA = [], PassB = [];
 
-        public static Shape Of(FlowRecipe recipe, int n, int lead, double depth, bool effects)
+        public static Shape Of(FlowRecipe recipe, int n, int lead, double depth, bool effects, bool opens = false)
         {
-            var mix = effects ? recipe.Mix() : recipe.Mix().VolumeOnly;
+            var mix = effects ? Mix(recipe, opens) : recipe.Mix().VolumeOnly;
             int from = lead + 1, count = (from + Math.Max(n, 0) + 8) * Steps;
             var shape = new Shape
             {

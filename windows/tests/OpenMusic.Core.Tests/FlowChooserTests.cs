@@ -337,9 +337,12 @@ public class FlowChooserTests
             if (i % 8 == 6 && played.Count >= 1) c["recent"] = new JsonArray(played[^1], played[^1]);
             // The numbers as they are read, so both apps begin with the same.
             c = JsonNode.Parse(c.ToJsonString())!.AsObject();
-            var expect = Expected(Plan(c));
-            var kind = (string?)expect?["recipe"] ?? "none";
-            if (expect?["recipe"] is not null) played.Add(kind);
+            var plan = Plan(c);
+            var expect = Expected(plan);
+            var way = (string?)expect?["recipe"] ?? "none";
+            if (expect?["recipe"] is not null) played.Add(way);
+            // The next song opening through its filter counted on its own.
+            var kind = plan?.Parts.Filter == MixFilter.LowPassOutHighPassIn ? way + " opens" : way;
             if (seen.GetValueOrDefault(kind) >= 4) continue;
             seen[kind] = seen.GetValueOrDefault(kind) + 1;
             c["expect"] = expect;

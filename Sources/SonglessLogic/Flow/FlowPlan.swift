@@ -368,7 +368,7 @@ public enum FlowPlanner {
         let inStart = gridB.map { $0.time(ofBeat: max(0, c.entryB + choice.inShift)) } ?? (c.entryAt ?? b.lead) + Double(choice.inShift) * gridA.period
         let outStart = gridA.time(ofBeat: start)
         let outEnd = c.beats == 0 ? outStart + 0.03 : gridA.time(ofBeat: start + c.beats)
-        let mix = c.recipe.mix
+        let mix = FlowChooser.mix(c.recipe, opens: c.opens)
         var plan = FlowPlan(style: c.recipe.style, outStart: outStart, outEnd: min(outEnd, aEnd), inStart: max(0, inStart),
                             rate: c.recipe.isMatched ? rate ?? 1 : 1, beat: gridA.period, beats: max(1, c.beats), mix: effects ? mix : mix.volumeOnly)
         plan.recipe = c.recipe

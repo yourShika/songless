@@ -89,6 +89,8 @@ enum FlowChooser {
         var entryAt: TimeInterval?
         /// What its points are made of, for the log.
         var why: String?
+        /// The next song comes in through a high-pass that opens (`opening`).
+        var opens = false
     }
 
     /// What a way's points are made of: the way itself for these songs, the two together (drums, voices), a hole in the
@@ -102,6 +104,17 @@ enum FlowChooser {
 
     /// Ways whose filters take something away from this song before or while the next one comes.
     private static func filters(_ recipe: FlowRecipe) -> Bool { recipe == .wash || recipe == .lift || recipe == .dive || recipe == .sink }
+
+    /// Ways the next song may come into through a high-pass that opens, while this one's low-pass closes: the two hand the
+    /// bass over instead of running two bass lines side by side.
+    private static func opening(_ recipe: FlowRecipe) -> Bool { recipe == .sink }
+
+    /// The way's parts, the next song opening (`Choice.opens`) or not.
+    static func mix(_ recipe: FlowRecipe, opens: Bool) -> TransitionMix {
+        var mix = recipe.mix
+        if opens, mix.filter == .lowPassOut { mix.filter = .lowPassOutHighPassIn }
+        return mix
+    }
 
     private static let ways: [(recipe: FlowRecipe, lengths: [Int])] = [
         (.blend, [16, 32]), (.drop, [8, 16, 32]), (.quick, [4, 8]), (.handover, [16, 32]), (.wash, [8, 16]), (.lift, [4]), (.dive, [4]), (.trail, [4]),
@@ -141,7 +154,7 @@ enum FlowChooser {
         var mixed = [Double](repeating: 0, count: (16 + 1 + 32 + 8) * steps)
         var shapes: [ShapeKey: Shape] = [:]
 
-        func points(_ recipe: FlowRecipe, _ start: Int, _ n: Int, _ entry: Int, _ shape: Shape) -> (points: Int, parts: Parts) {
+        func points(_ recipe: FlowRecipe, _ start: Int, _ n: Int, _ entry: Int, _ shape: Shape, _ opens: Bool) -> (points: Int, parts: Parts) {
             let end = start + n
             let matched = recipe.isMatched
             // B's beat while A is at beat i of the transition (side by side when they aren't matched).
@@ -154,10 +167,12 @@ enum FlowChooser {
             if let songB {
                 for i in 0..<n {
                     let j = inB(i)
-                    if songA.hasDrums(start + i), songB.hasDrums(j) { drums += 1 }
+                    // The next song opening: its kick is held back over the first half.
+                    if songA.hasDrums(start + i), songB.hasDrums(j) { drums += opens && i * 2 < n ? 1 : 2 }
                     if songA.isSung(start + i), songB.isSung(j) { voices += 1 }
                 }
             }
+            drums /= 2
             let quietA = songA.level(start, end) < 50
             let quietB = songB.map { $0.level(entry, entry + 8) < 60 } ?? false
             let strongB = songB.map { $0.level(entry, entry + 4) >= 65 } ?? true
@@ -278,9 +293,12 @@ enum FlowChooser {
                 if before < firstB { continue }
                 var entries = [before]
                 if recipe != .drop, let wake { entries.append(wake) }
+                // Opening the next song only where it keeps two kicks apart (it takes away from its start): as good, it stays
+                // closed (weighed first).
                 for depth in effects && Self.filters(recipe) ? Self.depths : [1.0] {
-                    let key = ShapeKey(recipe: recipe, n: n, lead: lead, depth: depth)
-                    let shape = shapes[key] ?? Shape(recipe, n: n, lead: lead, depth: depth, effects: effects)
+                for opens in effects && Self.opening(recipe) && songB != nil ? [false, true] : [false] {
+                    let key = ShapeKey(recipe: recipe, n: n, lead: lead, depth: depth, opens: opens)
+                    let shape = shapes[key] ?? Shape(recipe, n: n, lead: lead, depth: depth, effects: effects, opens: opens)
                     shapes[key] = shape
                     for entry in entries {
                         let latest = gridA.barStart(atOrBefore: last - max(n, 1))
@@ -288,7 +306,7 @@ enum FlowChooser {
                             let start = latest - bar * 4
                             if start - lead < 4 { break }
                             if let earliest, start - lead < earliest { break }
-                            let weighed = points(recipe, start, n, entry, shape)
+                            let weighed = points(recipe, start, n, entry, shape, opens)
                             // A filter closed all the way sounds as it is meant; less only where that loses too much.
                             let variety = Self.variety(recipe, recent)
                             let points = weighed.points + (depth == 1 ? 1 : 0) + variety
@@ -296,10 +314,11 @@ enum FlowChooser {
                             if best.map({ points > $0.points }) ?? true {
                                 best = Choice(recipe: recipe, start: start, beats: n, lead: lead, entryB: entry, points: points, depth: depth,
                                               entryAt: gridB == nil && entry > firstB ? heardB?.time(ofBeat: entry) : nil,
-                                              why: Self.explain(recipe, n, depth, start, entry, weighed.parts, variety, points))
+                                              why: Self.explain(recipe, n, depth, opens, start, entry, weighed.parts, variety, points), opens: opens)
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -325,7 +344,8 @@ enum FlowChooser {
     }
 
     /// For the log: the way, and what its points are made of.
-    private static func explain(_ recipe: FlowRecipe, _ n: Int, _ depth: Double, _ start: Int, _ entry: Int, _ p: Parts, _ variety: Int, _ points: Int) -> String {
+    private static func explain(_ recipe: FlowRecipe, _ n: Int, _ depth: Double, _ opens: Bool, _ start: Int, _ entry: Int, _ p: Parts, _ variety: Int,
+                                _ points: Int) -> String {
         func signed(_ x: Int) -> String { x > 0 ? "+\(x)" : "\(x)" }
         // As C#'s "0.##": at most two decimals, none that are zero.
         var filter = ""
@@ -337,6 +357,7 @@ enum FlowChooser {
             if text.hasSuffix(".") { text.removeLast() }
             filter = " (filter \(text))"
         }
+        if opens { filter += " (next opens)" }
         return "\(recipe.rawValue) \(n)\(filter) at beat \(start), in at \(entry): way \(signed(p.way)), together \(signed(p.together)), "
             + "hole \(signed(-p.hole)), length \(signed(p.length)), leaving \(signed(p.leaving)), entry \(signed(p.entry)) (×2), turn \(p.turn), "
             + "variety \(signed(variety)) = \(points)"
@@ -352,7 +373,7 @@ enum FlowChooser {
     fileprivate static let ear = [0.55, 1, 3.1]
 
     private struct ShapeKey: Hashable {
-        var recipe: FlowRecipe, n: Int, lead: Int, depth: Double
+        var recipe: FlowRecipe, n: Int, lead: Int, depth: Double, opens: Bool
     }
 
     /// What a way does to the two songs, step by step from `from` beats before it begins to some beats after it: their
@@ -363,8 +384,8 @@ enum FlowChooser {
         /// Per step three values: bass, middle, top.
         var passA: [Float] = [], passB: [Float] = []
 
-        init(_ recipe: FlowRecipe, n: Int, lead: Int, depth: Double, effects: Bool) {
-            let mix = effects ? recipe.mix : recipe.mix.volumeOnly
+        init(_ recipe: FlowRecipe, n: Int, lead: Int, depth: Double, effects: Bool, opens: Bool = false) {
+            let mix = effects ? FlowChooser.mix(recipe, opens: opens) : recipe.mix.volumeOnly
             from = lead + 1
             count = (from + max(n, 0) + 8) * FlowChooser.steps
             gainA = [Float](repeating: 0, count: count)
