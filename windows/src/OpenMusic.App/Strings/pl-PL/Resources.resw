@@ -7036,6 +7036,10 @@
     <value>Nie ma własnej strony.</value>
     <comment>It has no page of its own.</comment>
   </data>
+  <data name="T_AB5669DE" xml:space="preserve">
+    <value>Więcej opcji</value>
+    <comment>More Options</comment>
+  </data>
   <data name="T_AB57B69C" xml:space="preserve">
     <value>Link do OBS</value>
     <comment>Link for OBS</comment>

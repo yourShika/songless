@@ -369,6 +369,7 @@ struct TransitionEditor: View {
                     .background(Color.white.opacity(0.08), in: .circle)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("More Options")
             Button {
                 settings.setTransition(choice, from: a.id, to: b.id)
                 dismiss()

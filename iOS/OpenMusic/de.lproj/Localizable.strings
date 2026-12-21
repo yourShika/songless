@@ -2070,6 +2070,7 @@
 "Version on YouTube Music" = "Fassung auf YouTube Music";
 "Plays for this song from now on, on this device." = "Spielt ab jetzt für diesen Song, auf diesem Gerät.";
 "No other versions found." = "Keine anderen Fassungen gefunden.";
+"More Options" = "Weitere Optionen";
 "In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”." = "Öffne in der Kurzbefehle-App „Automation“, tippe auf + und wähle Wecker, „Wird gestoppt“ und „Sofort ausführen“. Füge die Songless-Aktion „Lieblingssongs abspielen“ hinzu.";
 "Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped." = "Automation, +, Bluetooth, dein Auto, „Ist verbunden“ und „Sofort ausführen“. Füge die Songless-Aktion „Weiterspielen“ hinzu: Die Musik spielt da weiter, wo du aufgehört hast.";
 "Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour." = "Automation, +, Fokus „Schlafen“, „Beim Aktivieren“ und „Sofort ausführen“. Füge die Songless-Aktion „Schlaftimer stellen“ mit 30 Minuten hinzu: Nach einer halben Stunde stoppt die Musik.";
