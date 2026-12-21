@@ -109,12 +109,14 @@ public class HandoffStartTests
     });
 
     /// <summary>A call took the sound while the song loaded (Android pauses the player then): it won't play, so the answer
-    /// comes at once and says so, and the other device isn't paused for nothing.</summary>
+    /// comes at once and says so, and the other device isn't paused for nothing. The engine says nothing about a pause while
+    /// it loads (as the real ones), so the player still loads when it answers: that is the case the answer must see.</summary>
     [Fact]
     public void ASongPausedHereWhileItLoadsIsTold() => OnMain(async () =>
     {
         var (player, provider, failed) = Make();
         provider.Engine.HoldLoads = true;
+        provider.Engine.QuietWhileLoading = true;
         var entries = Entries(2);
         player.Load(entries, 0, 30, shuffle: false, RepeatMode.Off, autoplay: true);
         var started = Environment.TickCount64;
@@ -123,6 +125,8 @@ public class HandoffStartTests
         Assert.False(wait.IsCompleted);
         player.Pause();
         Assert.Equal(HandoffStart.Outcome.Paused, await wait);
+        Assert.Equal(PlaybackState.Loading, player.State);
+        Assert.False(player.IsPlaying);
         Assert.True(Environment.TickCount64 - started < 5000);
         Assert.Empty(provider.Engine.Seeks);
     });
