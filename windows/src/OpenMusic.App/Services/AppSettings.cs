@@ -79,6 +79,12 @@ public sealed partial class AppSettings
         [JsonPropertyName("spotifyFallback")] public bool SpotifyFallback { get; set; } = true;
         /// <summary>The looping music-video clip behind Now Playing.</summary>
         [JsonPropertyName("canvas")] public bool Canvas { get; set; } = true;
+        /// <summary>The Canvas plays the whole music video in time with the song instead of the loop (the Canvas menu's
+        /// Loop / Whole Music Video), where the sound isn't Spotify's (<see cref="OpenMusic.Core.Support.CanvasVideo"/>).</summary>
+        [JsonPropertyName("canvasVideo")] public bool CanvasVideo { get; set; }
+        /// <summary>The listener's fine-tuning of a song's whole video (seconds; plus: the picture earlier), by song and
+        /// video (<c>song|videoId</c>), the newest 200.</summary>
+        [JsonPropertyName("canvasVideoNudges")] public Dictionary<string, double> CanvasVideoNudges { get; set; } = [];
         [JsonPropertyName("songColoredProgress")] public bool SongColoredProgress { get; set; } = true;
         /// <summary>Shown song titles drop upload noise such as "(Official Video)" (<c>TitleNoise</c>, iOS
         /// "nowPlaying.cleanTitles"). Display only; AppServices keeps <c>TitleNoise.Enabled</c> in step.</summary>

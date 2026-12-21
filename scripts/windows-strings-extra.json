@@ -703,7 +703,23 @@
     "Can't reach Discord. Start the Discord app on this PC; Songless keeps trying.": "Discord ist nicht erreichbar. Starte die Discord-App auf diesem PC, Songless versucht es weiter.",
     "On. Your profile shows the next song you play.": "An. Dein Profil zeigt den nächsten Song, den du spielst.",
     "Always in the Notification Area": "Immer im Infobereich",
-    "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Das Symbol bleibt neben der Uhr. Sein Menü spielt deinen Mix, deine Lieblingssongs oder einen Song, den du zuletzt gehört hast, ohne das Fenster zu öffnen."
+    "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Das Symbol bleibt neben der Uhr. Sein Menü spielt deinen Mix, deine Lieblingssongs oder einen Song, den du zuletzt gehört hast, ohne das Fenster zu öffnen.",
+    "Loop": "Schleife",
+    "Whole Music Video": "Ganzes Musikvideo",
+    "Video Timing": "Video-Timing",
+    "As Lined Up": "Wie abgeglichen",
+    "Moved by {0}": "Verschoben um {0}",
+    "Picture {0} Earlier": "Bild {0} früher",
+    "Picture {0} Later": "Bild {0} später",
+    "Reset Timing": "Timing zurücksetzen",
+    "The music video, in time with the song": "Das Musikvideo, synchron zum Song",
+    "The whole video doesn't play along with Spotify's sound.": "Zum Ton von Spotify läuft das ganze Video nicht mit.",
+    "Loading the whole video…": "Das ganze Video wird geladen …",
+    "The whole video couldn't be loaded.": "Das ganze Video konnte nicht geladen werden.",
+    "The video didn't keep up with the song, so the loop plays.": "Das Video kam beim Song nicht mit, darum läuft die Schleife.",
+    "The whole video isn't loaded on a metered connection.": "Über eine getaktete Verbindung wird das ganze Video nicht geladen.",
+    "There's no whole video for this song now.": "Für diesen Song gibt es gerade kein ganzes Video.",
+    "The video doesn't line up with this song for sure, so the loop plays.": "Das Video passt nicht sicher zu diesem Song, darum läuft die Schleife."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1410,6 +1426,22 @@
     "Can't reach Discord. Start the Discord app on this PC; Songless keeps trying.": "Nie można połączyć się z Discordem. Uruchom aplikację Discord na tym komputerze; Songless będzie próbować dalej.",
     "On. Your profile shows the next song you play.": "Włączone. Twój profil pokaże następny odtwarzany utwór.",
     "Always in the Notification Area": "Zawsze w obszarze powiadomień",
-    "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Ikona zostaje przy zegarze. Jej menu odtwarza Twój Mix, polubione utwory albo jeden z ostatnio słuchanych utworów, bez otwierania okna."
+    "The icon stays by the clock. Its menu plays Your Mix, your Liked Songs or a song you heard lately, without opening the window.": "Ikona zostaje przy zegarze. Jej menu odtwarza Twój Mix, polubione utwory albo jeden z ostatnio słuchanych utworów, bez otwierania okna.",
+    "Loop": "Pętla",
+    "Whole Music Video": "Cały teledysk",
+    "Video Timing": "Synchronizacja wideo",
+    "As Lined Up": "Jak dopasowano",
+    "Moved by {0}": "Przesunięto o {0}",
+    "Picture {0} Earlier": "Obraz {0} wcześniej",
+    "Picture {0} Later": "Obraz {0} później",
+    "Reset Timing": "Resetuj synchronizację",
+    "The music video, in time with the song": "Teledysk zsynchronizowany z utworem",
+    "The whole video doesn't play along with Spotify's sound.": "Przy dźwięku ze Spotify cały teledysk nie jest odtwarzany.",
+    "Loading the whole video…": "Ładowanie całego teledysku…",
+    "The whole video couldn't be loaded.": "Nie udało się wczytać całego teledysku.",
+    "The video didn't keep up with the song, so the loop plays.": "Teledysk nie nadążał za utworem, więc odtwarzana jest pętla.",
+    "The whole video isn't loaded on a metered connection.": "Przy połączeniu taryfowym cały teledysk nie jest wczytywany.",
+    "There's no whole video for this song now.": "Teraz nie ma całego teledysku do tego utworu.",
+    "The video doesn't line up with this song for sure, so the loop plays.": "Teledysk nie pasuje na pewno do tego utworu, więc odtwarzana jest pętla."
   }
 }

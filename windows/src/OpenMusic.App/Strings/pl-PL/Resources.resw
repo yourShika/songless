@@ -48,6 +48,10 @@
     <value>Z SoundCloud. Niedostępne na YouTube.</value>
     <comment>From SoundCloud. Not available on YouTube.</comment>
   </data>
+  <data name="T_01B69016" xml:space="preserve">
+    <value>Teraz nie ma całego teledysku do tego utworu.</value>
+    <comment>There's no whole video for this song now.</comment>
+  </data>
   <data name="T_01CB0EA6" xml:space="preserve">
     <value>Odwróć kolejność</value>
     <comment>Reverse the Order</comment>
@@ -1924,6 +1928,10 @@
     <value>Twoje albumy</value>
     <comment>Your Albums</comment>
   </data>
+  <data name="T_2CE5360C" xml:space="preserve">
+    <value>Cały teledysk</value>
+    <comment>Whole Music Video</comment>
+  </data>
   <data name="T_2CEF0B15" xml:space="preserve">
     <value>Do środka</value>
     <comment>Centered</comment>
@@ -2235,6 +2243,10 @@
   <data name="T_337DD783" xml:space="preserve">
     <value>Poprzednia strona</value>
     <comment>Previous Page</comment>
+  </data>
+  <data name="T_3382DC29" xml:space="preserve">
+    <value>Obraz {0} później</value>
+    <comment>Picture {0} Later</comment>
   </data>
   <data name="T_33881A91" xml:space="preserve">
     <value>Przycisk</value>
@@ -2676,6 +2688,10 @@
     <value>Głośniej</value>
     <comment>Volume Up</comment>
   </data>
+  <data name="T_3EE04481" xml:space="preserve">
+    <value>Teledysk nie pasuje na pewno do tego utworu, więc odtwarzana jest pętla.</value>
+    <comment>The video doesn't line up with this song for sure, so the loop plays.</comment>
+  </data>
   <data name="T_3EE4563E" xml:space="preserve">
     <value>Goście w Twojej sieci Wi-Fi skanują kod, zamawiają utwory i głosują.</value>
     <comment>Guests in your Wi-Fi scan a code, wish for songs and vote.</comment>
@@ -3011,6 +3027,10 @@
   <data name="T_47CB0DCE" xml:space="preserve">
     <value>Przypnij na górze</value>
     <comment>Pin to Top</comment>
+  </data>
+  <data name="T_47F8C19B" xml:space="preserve">
+    <value>Obraz {0} wcześniej</value>
+    <comment>Picture {0} Earlier</comment>
   </data>
   <data name="T_481C3BEA" xml:space="preserve">
     <value>Certyfikat {0}</value>
@@ -3764,6 +3784,10 @@
     <value>Nie można odtworzyć „{0}”: {1}</value>
     <comment>Couldn't play {0}: {1}</comment>
   </data>
+  <data name="T_5A5EB0DA" xml:space="preserve">
+    <value>Przy połączeniu taryfowym cały teledysk nie jest wczytywany.</value>
+    <comment>The whole video isn't loaded on a metered connection.</comment>
+  </data>
   <data name="T_5A97DC75" xml:space="preserve">
     <value>Nie pobrano</value>
     <comment>Couldn't Download</comment>
@@ -3984,6 +4008,10 @@
     <value>SoundCloud nie przesłał adresu strumienia.</value>
     <comment>SoundCloud sent no stream URL.</comment>
   </data>
+  <data name="T_6095FD8B" xml:space="preserve">
+    <value>Pętla</value>
+    <comment>Loop</comment>
+  </data>
   <data name="T_60BD223E" xml:space="preserve">
     <value>Wszystkie polecenia i przykłady</value>
     <comment>All Commands and Examples</comment>
@@ -4192,6 +4220,10 @@
     <value>Włącz Canvas</value>
     <comment>Turn On Canvas</comment>
   </data>
+  <data name="T_64F5CEDD" xml:space="preserve">
+    <value>Teledysk nie nadążał za utworem, więc odtwarzana jest pętla.</value>
+    <comment>The video didn't keep up with the song, so the loop plays.</comment>
+  </data>
   <data name="T_6531F307" xml:space="preserve">
     <value>Eksport playlisty</value>
     <comment>Export Playlist</comment>
@@ -4344,6 +4376,10 @@
     <value>Polubione utwory pojawią się tutaj.</value>
     <comment>Songs you like show up here.</comment>
   </data>
+  <data name="T_6901DDCA" xml:space="preserve">
+    <value>Przy dźwięku ze Spotify cały teledysk nie jest odtwarzany.</value>
+    <comment>The whole video doesn't play along with Spotify's sound.</comment>
+  </data>
   <data name="T_691E0CF5" xml:space="preserve">
     <value>Wyczyścić statystyki?</value>
     <comment>Clear your statistics?</comment>
@@ -4455,6 +4491,10 @@
   <data name="T_6B0AD3D9" xml:space="preserve">
     <value>Usuń regułę</value>
     <comment>Remove Rule</comment>
+  </data>
+  <data name="T_6B14135E" xml:space="preserve">
+    <value>Synchronizacja wideo</value>
+    <comment>Video Timing</comment>
   </data>
   <data name="T_6B29B8E5" xml:space="preserve">
     <value>„{0}” nie będzie już w propozycjach</value>
@@ -4935,6 +4975,10 @@
   <data name="T_78027B7E" xml:space="preserve">
     <value>Nie można zapisać logowania w pęku kluczy. {0}</value>
     <comment>Couldn't save the sign-in to the Keychain. {0}</comment>
+  </data>
+  <data name="T_7804A8F8" xml:space="preserve">
+    <value>Ładowanie całego teledysku…</value>
+    <comment>Loading the whole video…</comment>
   </data>
   <data name="T_780EFFDA" xml:space="preserve">
     <value>Nic nie znaleziono</value>
@@ -6004,6 +6048,10 @@
     <value>Kontynuuj</value>
     <comment>Keep Going</comment>
   </data>
+  <data name="T_93FF19CC" xml:space="preserve">
+    <value>Teledysk zsynchronizowany z utworem</value>
+    <comment>The music video, in time with the song</comment>
+  </data>
   <data name="T_940C2E0A" xml:space="preserve">
     <value>japoński</value>
     <comment>Japanese</comment>
@@ -6383,6 +6431,10 @@
   <data name="T_9E1F0405" xml:space="preserve">
     <value>Tekst</value>
     <comment>Lyrics</comment>
+  </data>
+  <data name="T_9E3C2F02" xml:space="preserve">
+    <value>Nie udało się wczytać całego teledysku.</value>
+    <comment>The whole video couldn't be loaded.</comment>
   </data>
   <data name="T_9E457A18" xml:space="preserve">
     <value>Własne przejścia: {0}</value>
@@ -7459,6 +7511,10 @@
   <data name="T_B5A6CFB6" xml:space="preserve">
     <value>Polubione</value>
     <comment>Liked</comment>
+  </data>
+  <data name="T_B5B54CEC" xml:space="preserve">
+    <value>Jak dopasowano</value>
+    <comment>As Lined Up</comment>
   </data>
   <data name="T_B5FD805F" xml:space="preserve">
     <value>Odśwież urządzenia</value>
@@ -10252,6 +10308,10 @@
     <value>niepolubione</value>
     <comment>not liked</comment>
   </data>
+  <data name="T_FD060083" xml:space="preserve">
+    <value>Przesunięto o {0}</value>
+    <comment>Moved by {0}</comment>
+  </data>
   <data name="T_FD15B0BA" xml:space="preserve">
     <value>Połącz z iPhonem</value>
     <comment>Connect to your iPhone</comment>
@@ -10347,5 +10407,9 @@
   <data name="T_FFD2AC9C" xml:space="preserve">
     <value>Pobrano i sprawdzono. W trybie demo aktualizacje nie są instalowane.</value>
     <comment>Downloaded and checked. Demo runs don't install updates.</comment>
+  </data>
+  <data name="T_FFDF9F8A" xml:space="preserve">
+    <value>Resetuj synchronizację</value>
+    <comment>Reset Timing</comment>
   </data>
 </root>

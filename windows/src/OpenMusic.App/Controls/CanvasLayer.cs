@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Numerics;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -20,12 +22,16 @@ namespace OpenMusic.App.Controls;
 /// ready, zoomed past any black bars burnt into the picture (<see cref="CanvasLetterbox"/>, iOS <c>CanvasLetterbox</c>) and,
 /// for a chosen Canvas, moved sideways to the chosen slice. Plays only while Now Playing is open and the song plays (iOS
 /// <c>CanvasLayer</c>). The mark at the top says what's going on (looking, showing, none, or off in Settings) and opens
-/// the Canvas menu (iOS <c>CanvasMark</c>): Choose Canvas…, No Canvas for This Song, Automatic Canvas, and Canvas on or
-/// off for all songs.
+/// the Canvas menu (iOS <c>CanvasMark</c>): Choose Canvas…, No Canvas for This Song, Automatic Canvas, Loop or Whole
+/// Music Video, the whole video's timing, and Canvas on or off for all songs.
+///
+/// The whole video (<see cref="CanvasFullVideos"/>, <see cref="CanvasVideo"/>) comes over the loop once it is saved and
+/// lined up with the song, muted, and is kept in time by <see cref="CanvasVideoSync"/> at every tick of the song (pause,
+/// seek, tempo). Never with Spotify's sound; a video that doesn't line up for sure or can't keep up leaves the loop.
 /// </summary>
 internal sealed class CanvasLayer
 {
-    private enum Phase { Looking, Loading, Showing, None, Off, Stopped }
+    private enum Phase { Looking, Loading, Showing, Video, None, Off, Stopped }
 
     private readonly Grid _host;
     private readonly Border _scrim;
@@ -69,10 +75,12 @@ internal sealed class CanvasLayer
         _mark = mark;
         _markText = markText;
         _player.PropertyChanged += Player_PropertyChanged;
-        // Any setting saved (the volume too): only the Canvas switch matters, and Refresh sees whether it changed.
+        App.Services.Player.PropertyChanged += Song_PropertyChanged;
+        // Any setting saved (the volume too): only the Canvas switches matter, and Refresh sees whether they changed.
         App.Services.Settings.Changed += () => host.DispatcherQueue.TryEnqueue(() =>
         {
             if (Wanted) Refresh(force: false);
+            UpdateFullWanted();
             UpdateLights();
         });
         _player.PaletteChanged += palette =>
@@ -128,7 +136,10 @@ internal sealed class CanvasLayer
     }
 
     /// <summary>For the self-test: whether a clip is there, and whether it moves.</summary>
-    internal string DebugState => $"clip {(_media is null ? "none" : "ready")}, watch {(_watch.IsEnabled ? "running" : "off")}, {_media?.PlaybackSession.PlaybackState} at {_media?.PlaybackSession.Position.TotalSeconds:0.00}";
+    internal string DebugState => $"clip {(_media is null ? "none" : "ready")}, watch {(_watch.IsEnabled ? "running" : "off")}, {_media?.PlaybackSession.PlaybackState} at {_media?.PlaybackSession.Position.TotalSeconds:0.00}" +
+        (_full is { } full && _sync is { } sync
+            ? FormattableString.Invariant($"; whole video {(_fullShown ? "shown" : "loading")}, {full.PlaybackSession.PlaybackState} at {full.PlaybackSession.Position.TotalSeconds:0.00} for song {App.Services.Player.ExactTime:0.00} (offset {sync.Offset:0.00}, off by {full.PlaybackSession.Position.TotalSeconds - sync.Target(App.Services.Player.ExactTime):0.00}, lead {sync.Lead:0.00}, rate {full.PlaybackSession.PlaybackRate:0.00})")
+            : $"; whole video none ({_videoNote ?? "-"})");
 
     /// <summary>Open, so the song's clip is looked up and opened. Also behind other windows: it waits there on its first
     /// picture, the right one the moment the window is seen again. Not while minimized or in the tray (it's looked up on
@@ -157,7 +168,7 @@ internal sealed class CanvasLayer
 
     private void UpdateFills()
     {
-        if (_shown || !Fills || _phase is not (Phase.Looking or Phase.Loading or Phase.Showing))
+        if (_shown || !Fills || _phase is not (Phase.Looking or Phase.Loading or Phase.Showing or Phase.Video))
         {
             _hold.Stop();
             _holding = null;
@@ -221,6 +232,7 @@ internal sealed class CanvasLayer
                 menu.Items.Add(Item(T("Automatic Canvas"), "", "CanvasAutomatic", () => CanvasVideos.SetChoice(null, track)));
             menu.Items.Add(new MenuFlyoutSeparator());
         }
+        if (enabled) AddVideoItems(menu);
         menu.Items.Add(Item(enabled ? T("Turn Off Canvas for All Songs") : T("Turn On Canvas"), enabled ? "" : "", "CanvasToggle", () =>
         {
             var values = App.Services.Settings.Values;
@@ -229,6 +241,57 @@ internal sealed class CanvasLayer
             ShellPage.Current?.ShowNotice(values.Canvas ? T("Canvas On") : T("Canvas Off"), InfoBarSeverity.Success);
         }));
     }
+
+    /// <summary>Loop or Whole Music Video, why the whole video isn't there, and its timing while it plays.</summary>
+    private void AddVideoItems(MenuFlyout menu)
+    {
+        var video = App.Services.Settings.Values.CanvasVideo;
+        menu.Items.Add(Mode(T("Loop"), "CanvasLoop", !video, false));
+        menu.Items.Add(Mode(T("Whole Music Video"), "CanvasWholeVideo", video, true));
+        if (video && _videoNote is { } note) menu.Items.Add(new MenuFlyoutItem { Text = note, IsEnabled = false });
+        if (_fullShown && _fullVideo is { } ready && _fullTrack is { } track)
+        {
+            var nudge = CanvasFullVideos.Nudge(track, ready.VideoId);
+            var timing = new MenuFlyoutSubItem { Text = T("Video Timing"), Icon = new FontIcon { Glyph = "\uE916" } };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(timing, "CanvasTiming");
+            timing.Items.Add(new MenuFlyoutItem
+            {
+                Text = Math.Abs(nudge) < 0.001 ? T("As Lined Up") : F("Moved by {0}", Seconds(nudge, signed: true)),
+                IsEnabled = false,
+            });
+            timing.Items.Add(new MenuFlyoutSeparator());
+            foreach (var (step, id) in new[] { (CanvasVideo.SmallStep, "CanvasEarlierSmall"), (CanvasVideo.LargeStep, "CanvasEarlierLarge"), (-CanvasVideo.SmallStep, "CanvasLaterSmall"), (-CanvasVideo.LargeStep, "CanvasLaterLarge") })
+            {
+                var text = step > 0 ? F("Picture {0} Earlier", Seconds(step, signed: false)) : F("Picture {0} Later", Seconds(-step, signed: false));
+                timing.Items.Add(Item(text, step > 0 ? "\uE892" : "\uE893", id, () => Nudge(track, ready, CanvasVideo.Nudged(CanvasFullVideos.Nudge(track, ready.VideoId), step))));
+            }
+            if (Math.Abs(nudge) >= 0.001)
+            {
+                timing.Items.Add(new MenuFlyoutSeparator());
+                timing.Items.Add(Item(T("Reset Timing"), "\uE777", "CanvasTimingReset", () => Nudge(track, ready, 0)));
+            }
+            menu.Items.Add(timing);
+        }
+        menu.Items.Add(new MenuFlyoutSeparator());
+
+        RadioMenuFlyoutItem Mode(string text, string id, bool on, bool whole)
+        {
+            var item = new RadioMenuFlyoutItem { Text = text, GroupName = "CanvasMode", IsChecked = on };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(item, id);
+            item.Click += (_, _) =>
+            {
+                var values = App.Services.Settings.Values;
+                if (values.CanvasVideo == whole) return;
+                values.CanvasVideo = whole;
+                App.Services.Settings.Save();
+            };
+            return item;
+        }
+    }
+
+    /// <summary>"0.1 s", "+1 s", in the app's language.</summary>
+    private static string Seconds(double value, bool signed) =>
+        (signed && value > 0 ? "+" : "") + value.ToString("0.0#", System.Globalization.CultureInfo.CurrentCulture) + " s";
 
     private static MenuFlyoutItem Item(string text, string glyph, string id, Action run)
     {
@@ -250,6 +313,7 @@ internal sealed class CanvasLayer
         _trackId = key;
         _lookup?.Cancel();
         Clear();
+        _videoNote = null;
         _clip = null;
         _clipTrack = null;
         _stalls = 0;
@@ -380,6 +444,239 @@ internal sealed class CanvasLayer
         return element;
     }
 
+    // MARK: The whole video
+
+    private MediaPlayer? _full;
+    private MediaPlayerElement? _fullElement;
+    private CanvasVideoSync? _sync;
+    private CanvasFullVideos.Ready? _fullVideo;
+    private Track? _fullTrack;
+    /// <summary>The whole video's lookup for this song: set once it started, so it runs once per song.</summary>
+    private CancellationTokenSource? _fullLookup;
+    /// <summary>The whole video is on screen over the loop.</summary>
+    private bool _fullShown;
+    /// <summary>Why the whole video isn't on screen (the menu says it), or null.</summary>
+    private string? _videoNote;
+    private (double W, double H) _fullSize;
+    private CanvasLetterbox.Box? _fullBars;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private (double Time, double At)? _lastSong;
+    /// <summary>It was out of sight or away: the next steer starts afresh.</summary>
+    private bool _resteer;
+
+    /// <summary>The loop is on screen and the whole video was chosen: looked for once per song, a few seconds on (songs
+    /// skipped through ask for nothing).</summary>
+    private void StartFull()
+    {
+        if (_fullLookup is not null || !CanvasFullVideos.Chosen || !OnScreen || _phase != Phase.Showing || App.Services.Player.Current is not { } playing) return;
+        var lookup = new CancellationTokenSource();
+        _fullLookup = lookup;
+        if (!CanvasVideo.Allowed(playing))
+        {
+            _videoNote = T("The whole video doesn't play along with Spotify's sound.");
+            return;
+        }
+        _videoNote = T("Loading the whole video…");
+        _ = LoadFullAsync(playing, _trackId, lookup.Token);
+    }
+
+    private async Task LoadFullAsync(Track playing, string? key, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(4), ct);
+            var outcome = await CanvasFullVideos.PrepareAsync(playing, ct);
+            if (ct.IsCancellationRequested || key != _trackId) return;
+            _videoNote = outcome.Note;
+            if (outcome.Video is { } ready && CanvasFullVideos.Chosen) OpenFull(playing, ready);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>Loop or whole video was switched in the menu (or Canvas off).</summary>
+    private void UpdateFullWanted()
+    {
+        if (CanvasFullVideos.Chosen)
+        {
+            if (Wanted) StartFull();
+            return;
+        }
+        if (_fullLookup is null && _full is null) return;
+        ClearFull();
+        _videoNote = null;
+        if (_phase == Phase.Video) SetPhase(_media is null ? Phase.None : Phase.Showing);
+        UpdatePlayback();
+    }
+
+    private void OpenFull(Track playing, CanvasFullVideos.Ready ready)
+    {
+        ClearFull(keepLookup: true);
+        _fullVideo = ready;
+        _fullTrack = playing;
+        var sync = new CanvasVideoSync(ready.Offset + CanvasFullVideos.Nudge(playing, ready.VideoId), ready.Length > 0 ? ready.Length : double.MaxValue);
+        _sync = sync;
+        var media = Player(new MediaPlaybackItem(MediaSource.CreateFromUri(new Uri(ready.Path))));
+        media.IsLoopingEnabled = false;
+        var element = Screen(media);
+        element.Opacity = 0;
+        Canvas.SetZIndex(element, 5);
+        (_full, _fullElement) = (media, element);
+        Log.Info(FormattableString.Invariant($"canvas: {playing.Title}: the whole video {ready.VideoId}, {ready.Length:0} s, song starts at {ready.Offset:0.00} s in it"));
+        media.PlaybackSession.NaturalVideoSizeChanged += (session, _) =>
+        {
+            var size = ((double)session.NaturalVideoWidth, (double)session.NaturalVideoHeight);
+            _host.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!ReferenceEquals(media, _full)) return;
+                _fullSize = size;
+                Place();
+            });
+        };
+        media.MediaOpened += (_, _) => _host.DispatcherQueue.TryEnqueue(async () =>
+        {
+            if (!ReferenceEquals(media, _full)) return;
+            if (ready.Length <= 0 && media.PlaybackSession.NaturalDuration > TimeSpan.Zero)
+                _sync = new CanvasVideoSync(sync.Offset, media.PlaybackSession.NaturalDuration.TotalSeconds);
+            Steer();
+            // Its picture at the song's place is decoded meanwhile.
+            await Task.Delay(400);
+            if (ReferenceEquals(media, _full)) ShowFull();
+        });
+        media.MediaFailed += (_, e) => _host.DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!ReferenceEquals(media, _full)) return;
+            Log.Info($"canvas: the whole video didn't play ({e.Error} 0x{e.ExtendedErrorCode?.HResult:X8}: {e.ErrorMessage})");
+            GiveUpFull(T("The whole video couldn't be loaded."));
+        });
+        _ = MeasureFullBarsAsync(ready.Path, media);
+    }
+
+    private async Task MeasureFullBarsAsync(string path, MediaPlayer media)
+    {
+        try
+        {
+            var bars = await CanvasVideos.BarsAsync(path, _fullLookup?.Token ?? CancellationToken.None);
+            if (!ReferenceEquals(media, _full)) return;
+            _fullBars = bars;
+            Place();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>Over the loop, which waits paused underneath.</summary>
+    private void ShowFull()
+    {
+        if (_fullShown || _fullElement is not { } element) return;
+        _fullShown = true;
+        _videoNote = null;
+        var fade = new Storyboard();
+        Animate(fade, element, 1, 400);
+        fade.Completed += (_, _) =>
+        {
+            element.Opacity = 1;
+            fade.Stop();
+        };
+        fade.Begin();
+        if (!_shown) FadeIn();
+        SetPhase(Phase.Video);
+        UpdatePlayback();
+    }
+
+    /// <summary>The song's time moved (a tick, a seek), its tempo changed, or it paused: the video follows.</summary>
+    private void Song_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_full is null || e.PropertyName is not (nameof(PlayerController.CurrentTime) or nameof(PlayerController.Rate))) return;
+        var player = App.Services.Player;
+        var now = _clock.Elapsed.TotalSeconds;
+        // More than a second away from where it would be: the song jumped (a seek), which isn't the video's fault.
+        if (_lastSong is { } last && Math.Abs(player.CurrentTime - (last.Time + (_player.IsPlaying ? (now - last.At) * player.Rate : 0))) > 1) _sync?.SongJumped();
+        _lastSong = (player.CurrentTime, now);
+        Steer();
+    }
+
+    /// <summary>One step of keeping the video with the song (<see cref="CanvasVideoSync"/>).</summary>
+    private void Steer()
+    {
+        if (_full is not { } media || _sync is not { } sync) return;
+        var session = media.PlaybackSession;
+        if (!OnScreen)
+        {
+            // Nobody sees it: it waits, and picks up where the song is when seen again.
+            media.Pause();
+            _resteer = true;
+            return;
+        }
+        if (_resteer)
+        {
+            _resteer = false;
+            sync.SongJumped();
+        }
+        var player = App.Services.Player;
+        var playing = _player.IsPlaying;
+        var rate = Math.Clamp(player.Rate, 0.25, 4);
+        if (Math.Abs(session.PlaybackRate - rate) > 0.001) session.PlaybackRate = rate;
+        switch (sync.Next(player.ExactTime, session.Position.TotalSeconds, playing, _clock.Elapsed.TotalSeconds))
+        {
+            case CanvasVideoSync.Step.Seek seek:
+                session.Position = TimeSpan.FromSeconds(seek.To);
+                if (playing) media.Play();
+                else media.Pause();
+                break;
+            case CanvasVideoSync.Step.Hold hold:
+                media.Pause();
+                if (Math.Abs(session.Position.TotalSeconds - hold.At) > 0.2) session.Position = TimeSpan.FromSeconds(hold.At);
+                break;
+            case CanvasVideoSync.Step.GiveUp:
+                Log.Info("canvas: the whole video doesn't keep up with the song, back to the loop");
+                GiveUpFull(T("The video didn't keep up with the song, so the loop plays."));
+                break;
+            default:
+                if (!playing) media.Pause();
+                else if (session.PlaybackState != MediaPlaybackState.Playing) media.Play();
+                break;
+        }
+    }
+
+    /// <summary>The listener moved the picture earlier or later (seconds; plus: earlier), saved by song and video.</summary>
+    private void Nudge(Track track, CanvasFullVideos.Ready ready, double nudge)
+    {
+        CanvasFullVideos.SetNudge(track, ready.VideoId, nudge);
+        if (_sync is not { } sync || !ReferenceEquals(ready, _fullVideo)) return;
+        sync.Offset = ready.Offset + nudge;
+        sync.SongJumped();
+        Steer();
+    }
+
+    /// <summary>Back to the loop for this song, saying why.</summary>
+    private void GiveUpFull(string note)
+    {
+        ClearFull(keepLookup: true);
+        _videoNote = note;
+        if (_phase == Phase.Video) SetPhase(_media is null ? Phase.None : Phase.Showing);
+        UpdatePlayback();
+    }
+
+    private void ClearFull(bool keepLookup = false)
+    {
+        if (!keepLookup)
+        {
+            _fullLookup?.Cancel();
+            _fullLookup = null;
+        }
+        var (media, element) = (_full, _fullElement);
+        (_full, _fullElement, _sync, _fullVideo, _fullTrack, _fullBars, _lastSong) = (null, null, null, null, null, null, null);
+        _fullSize = default;
+        _fullShown = false;
+        _resteer = false;
+        if (media is null && element is null) return;
+        media?.Pause();
+        _ = LetGoAsync(media, element);
+    }
+
     // MARK: Turns of a saved clip
 
     /// <summary>The second player gets the clip once the first picture is on screen: songs skipped through need only one.</summary>
@@ -457,18 +754,24 @@ internal sealed class CanvasLayer
         _waiting = _measuring;
         if (_waiting) return;
         FadeIn();
-        SetPhase(Phase.Showing);
+        SetPhase(_fullShown ? Phase.Video : Phase.Showing);
         PrepareNext();
+        StartFull();
     }
 
     /// <summary>Zooms the picture past its black bars and moves a chosen slice into view (on top of filling the view).</summary>
     private void Place()
     {
-        if (_element is not { } element) return;
+        if ((_element ?? _fullElement) is not { } element) return;
         double w = _host.ActualWidth, h = _host.ActualHeight;
         var placement = CanvasLetterbox.Place(_bars, _video.W, _video.H, w, h, _pan);
-        Put(element);
+        if (_element is not null) Put(element);
         if (_next is { } next) Put(next.Element);
+        if (_fullElement is { } full)
+        {
+            placement = CanvasLetterbox.Place(_fullBars, _fullSize.W, _fullSize.H, w, h, _pan);
+            Put(full);
+        }
 
         void Put(MediaPlayerElement e)
         {
@@ -484,7 +787,18 @@ internal sealed class CanvasLayer
         UpdateLights();
         if (!_visible) _mark.Visibility = Visibility.Collapsed;
         else if (_phase is not Phase.None || _player.HasTrack) _mark.Visibility = Visibility.Visible;
-        WindowSight.Moves(this, _media is not null && _visible && !_covered && _player.IsPlaying);
+        WindowSight.Moves(this, (_media is not null || _full is not null) && _visible && !_covered && _player.IsPlaying);
+        if (_fullShown)
+        {
+            // The loop waits underneath, for when the whole video gives up.
+            _media?.Pause();
+            _next?.Media.Pause();
+            _watch.Stop();
+            _turn.Stop();
+            Steer();
+            return;
+        }
+        if (_phase == Phase.Showing) StartFull();
         if (_media is not { } media)
         {
             _watch.Stop();
@@ -581,6 +895,7 @@ internal sealed class CanvasLayer
 
     private void Clear()
     {
+        ClearFull();
         _shown = false;
         // A finished fade holds its value over what is set here: the scrim would stay, dark, with no picture.
         _fade?.Stop();
@@ -634,6 +949,7 @@ internal sealed class CanvasLayer
             Phase.Looking => T("Looking for a Canvas…"),
             Phase.Loading => T("Loading the Canvas…"),
             Phase.Showing => T("Canvas from the music video"),
+            Phase.Video => T("The music video, in time with the song"),
             Phase.Off => T("Canvas is off in Settings"),
             Phase.Stopped => T("The Canvas stopped playing"),
             _ => T("No Canvas for this song"),

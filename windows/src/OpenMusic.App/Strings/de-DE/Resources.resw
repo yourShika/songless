@@ -48,6 +48,10 @@
     <value>Von SoundCloud. Auf YouTube nicht verfügbar.</value>
     <comment>From SoundCloud. Not available on YouTube.</comment>
   </data>
+  <data name="T_01B69016" xml:space="preserve">
+    <value>Für diesen Song gibt es gerade kein ganzes Video.</value>
+    <comment>There's no whole video for this song now.</comment>
+  </data>
   <data name="T_01CB0EA6" xml:space="preserve">
     <value>Reihenfolge umkehren</value>
     <comment>Reverse the Order</comment>
@@ -1924,6 +1928,10 @@
     <value>Deine Alben</value>
     <comment>Your Albums</comment>
   </data>
+  <data name="T_2CE5360C" xml:space="preserve">
+    <value>Ganzes Musikvideo</value>
+    <comment>Whole Music Video</comment>
+  </data>
   <data name="T_2CEF0B15" xml:space="preserve">
     <value>Mittig</value>
     <comment>Centered</comment>
@@ -2235,6 +2243,10 @@
   <data name="T_337DD783" xml:space="preserve">
     <value>Vorherige Seite</value>
     <comment>Previous Page</comment>
+  </data>
+  <data name="T_3382DC29" xml:space="preserve">
+    <value>Bild {0} später</value>
+    <comment>Picture {0} Later</comment>
   </data>
   <data name="T_33881A91" xml:space="preserve">
     <value>Taste</value>
@@ -2676,6 +2688,10 @@
     <value>Lauter</value>
     <comment>Volume Up</comment>
   </data>
+  <data name="T_3EE04481" xml:space="preserve">
+    <value>Das Video passt nicht sicher zu diesem Song, darum läuft die Schleife.</value>
+    <comment>The video doesn't line up with this song for sure, so the loop plays.</comment>
+  </data>
   <data name="T_3EE4563E" xml:space="preserve">
     <value>Gäste in deinem WLAN scannen einen Code, wünschen sich Songs und stimmen ab.</value>
     <comment>Guests in your Wi-Fi scan a code, wish for songs and vote.</comment>
@@ -3011,6 +3027,10 @@
   <data name="T_47CB0DCE" xml:space="preserve">
     <value>Oben anheften</value>
     <comment>Pin to Top</comment>
+  </data>
+  <data name="T_47F8C19B" xml:space="preserve">
+    <value>Bild {0} früher</value>
+    <comment>Picture {0} Earlier</comment>
   </data>
   <data name="T_481C3BEA" xml:space="preserve">
     <value>Zertifikat {0}</value>
@@ -3764,6 +3784,10 @@
     <value>„{0}“ konnte nicht abgespielt werden: {1}</value>
     <comment>Couldn't play {0}: {1}</comment>
   </data>
+  <data name="T_5A5EB0DA" xml:space="preserve">
+    <value>Über eine getaktete Verbindung wird das ganze Video nicht geladen.</value>
+    <comment>The whole video isn't loaded on a metered connection.</comment>
+  </data>
   <data name="T_5A97DC75" xml:space="preserve">
     <value>Nicht geladen</value>
     <comment>Couldn't Download</comment>
@@ -3984,6 +4008,10 @@
     <value>SoundCloud hat keine Stream-URL gesendet.</value>
     <comment>SoundCloud sent no stream URL.</comment>
   </data>
+  <data name="T_6095FD8B" xml:space="preserve">
+    <value>Schleife</value>
+    <comment>Loop</comment>
+  </data>
   <data name="T_60BD223E" xml:space="preserve">
     <value>Alle Befehle und Beispiele</value>
     <comment>All Commands and Examples</comment>
@@ -4192,6 +4220,10 @@
     <value>Canvas einschalten</value>
     <comment>Turn On Canvas</comment>
   </data>
+  <data name="T_64F5CEDD" xml:space="preserve">
+    <value>Das Video kam beim Song nicht mit, darum läuft die Schleife.</value>
+    <comment>The video didn't keep up with the song, so the loop plays.</comment>
+  </data>
   <data name="T_6531F307" xml:space="preserve">
     <value>Playlist exportieren</value>
     <comment>Export Playlist</comment>
@@ -4344,6 +4376,10 @@
     <value>Songs, die dir gefallen, erscheinen hier.</value>
     <comment>Songs you like show up here.</comment>
   </data>
+  <data name="T_6901DDCA" xml:space="preserve">
+    <value>Zum Ton von Spotify läuft das ganze Video nicht mit.</value>
+    <comment>The whole video doesn't play along with Spotify's sound.</comment>
+  </data>
   <data name="T_691E0CF5" xml:space="preserve">
     <value>Deine Statistik löschen?</value>
     <comment>Clear your statistics?</comment>
@@ -4455,6 +4491,10 @@
   <data name="T_6B0AD3D9" xml:space="preserve">
     <value>Regel entfernen</value>
     <comment>Remove Rule</comment>
+  </data>
+  <data name="T_6B14135E" xml:space="preserve">
+    <value>Video-Timing</value>
+    <comment>Video Timing</comment>
   </data>
   <data name="T_6B29B8E5" xml:space="preserve">
     <value>„{0}“ wird nicht mehr vorgeschlagen</value>
@@ -4935,6 +4975,10 @@
   <data name="T_78027B7E" xml:space="preserve">
     <value>Die Anmeldung konnte nicht im Schlüsselbund gesichert werden. {0}</value>
     <comment>Couldn't save the sign-in to the Keychain. {0}</comment>
+  </data>
+  <data name="T_7804A8F8" xml:space="preserve">
+    <value>Das ganze Video wird geladen …</value>
+    <comment>Loading the whole video…</comment>
   </data>
   <data name="T_780EFFDA" xml:space="preserve">
     <value>Nichts gefunden</value>
@@ -6004,6 +6048,10 @@
     <value>Weitermachen</value>
     <comment>Keep Going</comment>
   </data>
+  <data name="T_93FF19CC" xml:space="preserve">
+    <value>Das Musikvideo, synchron zum Song</value>
+    <comment>The music video, in time with the song</comment>
+  </data>
   <data name="T_940C2E0A" xml:space="preserve">
     <value>Japanisch</value>
     <comment>Japanese</comment>
@@ -6383,6 +6431,10 @@
   <data name="T_9E1F0405" xml:space="preserve">
     <value>Songtext</value>
     <comment>Lyrics</comment>
+  </data>
+  <data name="T_9E3C2F02" xml:space="preserve">
+    <value>Das ganze Video konnte nicht geladen werden.</value>
+    <comment>The whole video couldn't be loaded.</comment>
   </data>
   <data name="T_9E457A18" xml:space="preserve">
     <value>{0} eigene Übergänge</value>
@@ -7459,6 +7511,10 @@
   <data name="T_B5A6CFB6" xml:space="preserve">
     <value>Gefällt mir</value>
     <comment>Liked</comment>
+  </data>
+  <data name="T_B5B54CEC" xml:space="preserve">
+    <value>Wie abgeglichen</value>
+    <comment>As Lined Up</comment>
   </data>
   <data name="T_B5FD805F" xml:space="preserve">
     <value>Geräte aktualisieren</value>
@@ -10252,6 +10308,10 @@
     <value>ohne „Gefällt mir“</value>
     <comment>not liked</comment>
   </data>
+  <data name="T_FD060083" xml:space="preserve">
+    <value>Verschoben um {0}</value>
+    <comment>Moved by {0}</comment>
+  </data>
   <data name="T_FD15B0BA" xml:space="preserve">
     <value>Mit deinem iPhone verbinden</value>
     <comment>Connect to your iPhone</comment>
@@ -10347,5 +10407,9 @@
   <data name="T_FFD2AC9C" xml:space="preserve">
     <value>Geladen und geprüft. Demo-Läufe installieren keine Updates.</value>
     <comment>Downloaded and checked. Demo runs don't install updates.</comment>
+  </data>
+  <data name="T_FFDF9F8A" xml:space="preserve">
+    <value>Timing zurücksetzen</value>
+    <comment>Reset Timing</comment>
   </data>
 </root>
