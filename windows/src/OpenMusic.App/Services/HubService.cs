@@ -1097,6 +1097,8 @@ public sealed partial class HubService
     public Task<bool> RemoteAsync(string deviceId, H.HubCommand command)
     {
         if (command.Kind is H.CommandKinds.PlayTrack or H.CommandKinds.PlayIndex or H.CommandKinds.Next or H.CommandKinds.Previous) Moves++;
+        // What it says next is a pause, whatever song it stands at.
+        if (command.Kind == H.CommandKinds.Pause) _remotePlaying.Pause(deviceId);
 #if DEBUG
         if (_testRemote is { } test)
         {
@@ -1107,8 +1109,6 @@ public sealed partial class HubService
         }
 #endif
         Hold(deviceId);
-        // What it says next is a pause, whatever song it stands at.
-        if (command.Kind == H.CommandKinds.Pause) _remotePlaying.Pause(deviceId);
         return Try(() => _client!.SendCommandAsync(deviceId, command), command.Kind, Devices.FirstOrDefault(d => d.Id == deviceId)?.Name);
     }
 
