@@ -51,6 +51,7 @@ public sealed partial class ExoEngine
             NoteOwnEnd(CurrentTime);
             // A transition that waits for its beat is planned anew; one that runs keeps its tempo until it is over.
             CancelFlowStart();
+            CancelTempoReturn(apply: false);
             if (_flowRun is null) ApplyTempo(Active, track);
         }
         CueStandby();
@@ -60,6 +61,7 @@ public sealed partial class ExoEngine
     private void CueStandby()
     {
         if (!_standbyReady || _standby is not { } track || _flowRun is not null) return;
+        _cuedEntry = null;
         ApplyTempo(Other, track);
         var start = OwnStart(track, Other.Length) ?? (Style.SkipSilence ? Silence?.Cached(track)?.IntroSkip : null) ?? 0;
         if (Math.Abs(Other.Seconds - start) > 0.05) Other.SeekTo(start);
@@ -110,16 +112,17 @@ public sealed partial class ExoEngine
         CueStandby();
         var (old, rate) = (Active, RateOf(_track));
         TakeStandby();
-        if (filters)
+        // Both by their place in the song, the volume inside the sound too (not by the app's timer); Flow joins these two
+        // as a DJ's, through a filter. The leaving one stays up until the new one is heard.
+        var curve = Style.Curve;
+        var fade = FadeByPlace(old, Active, seconds, rate, RateOf(_track), filters ? TransitionMix.SoftNext : p =>
         {
-            // Both by their place in the song; the volume is the fade's.
-            var (leaves, comes, pace) = (old.Seconds, Active.Seconds, RateOf(_track));
-            old.Sound.Mix = at => TransitionMix.SoftNext((at - leaves) / (seconds * rate)).A with { Gain = 1 };
-            Active.Sound.Mix = at => TransitionMix.SoftNext((at - comes) / (seconds * pace)).B with { Gain = 1 };
-        }
-        Active.Player.Volume = 0;
+            var (incoming, outgoing) = curve.Gains(p);
+            return (new FlowFX { Gain = (float)outgoing }, new FlowFX { Gain = (float)incoming });
+        }, waits: true);
+        fade.Filters = filters;
         Active.Player.PlayWhenReady = true;
-        StartFade(new Fade { Seconds = seconds, Outgoing = true, Filters = filters, WaitsFrom = Active.Seconds });
+        StartFade(fade);
         return true;
     }
 }

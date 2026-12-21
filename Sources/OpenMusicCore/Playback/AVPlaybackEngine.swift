@@ -304,6 +304,12 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private var fadeWaitsFrom: TimeInterval?
     /// The soft Next between two songs of Flow: through a filter (`TransitionMix.softNext`).
     private var fadeFilters = false
+    /// The crossfade is worked out by the place in each song, its volumes inside their sound (`FlowFXControl.mix`), not
+    /// by the 30 Hz timer: where the leaving song begins to go and how long it takes (its places).
+    private var fadeByPlace: LeavingPlace?
+    /// Both songs' parts of it over 0...1, and where and how fast the new one comes in.
+    private var fadeCurve: (@Sendable (Double) -> (a: FlowFX, b: FlowFX))?
+    private var fadeComes = (from: 0.0, length: 1.0)
 
     public var adjustment: (@MainActor (Track) -> SongAdjustment)?
     public var keepsNextReady = false
@@ -1262,7 +1268,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// The next song comes in on its own player while the one playing fades out; the controller's `load` of it adopts it.
-    private func crossfade(to incoming: Slot, next: Track, over seconds: TimeInterval) {
+    private func crossfade(to incoming: Slot, next: Track, over seconds: TimeInterval, filters: Bool = false, waits: Bool = false) {
         let old = active
         active = incoming
         standby = nil
@@ -1271,9 +1277,32 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         active.recoveries = 0
         old.fade = 1
         fadeWaitsFrom = nil
-        fadeFilters = false
+        fadeFilters = filters
         fadeLength = seconds
         fadeStart = Date()
+        fadeByPlace = nil
+        fadeCurve = nil
+        if let fxOld = old.fx, let fxNew = incoming.fx {
+            // By the place in each song, inside their sound: the 30 Hz timer of the app stands still whenever the app is
+            // busy, as it is when the song changes, and a filter set by the clock comes off what is heard. What the taps
+            // had worked out before is given its volume by the players, by the same places.
+            let leaving = LeavingPlace(length: seconds * old.tempo)
+            let comes = (from: introStart(of: incoming), length: max(0.01, seconds * incoming.tempo))
+            let curve = Self.style.curve
+            let both: @Sendable (Double) -> (a: FlowFX, b: FlowFX) = { p in
+                if filters { return TransitionMix.softNext(at: p) }
+                let gains = curve.gains(at: p)
+                var a = FlowFX.neutral, b = FlowFX.neutral
+                a.gain = gains.outgoing
+                b.gain = gains.incoming
+                return (a, b)
+            }
+            fxOld.mix = { both(leaving.part(at: $0)).a }
+            fxNew.mix = { both(max(0, min(1, ($0 - comes.from) / comes.length))).b }
+            // Not waiting for the new one's first sound: the leaving one goes from where it is heard now.
+            if !waits { leaving.from = old.player.currentTime().seconds }
+            (fadeByPlace, fadeCurve, fadeComes) = (leaving, both, comes)
+        }
         applyVolumes()
         // From its start, should a Flow plan dropped since have left it at a later bar.
         playFromStart(active)
@@ -1291,8 +1320,22 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             if !heard, Date().timeIntervalSince(fadeStart) < 4 { return }
             fadeWaitsFrom = nil
             fadeStart = Date()
+            // By place: the leaving one goes from where it is heard now.
+            if let leaving = fadeByPlace { leaving.from = fading.player.currentTime().seconds }
         }
         let p = min(1, Date().timeIntervalSince(fadeStart) / max(0.01, fadeLength))
+        if let leaving = fadeByPlace, let curve = fadeCurve {
+            // Their volumes are in their sound; the players' only where the tap hadn't got the mix yet (by the same places).
+            let aTime = fading.player.currentTime().seconds, bTime = active.player.currentTime().seconds
+            let pB = aTime.isFinite && bTime.isFinite ? max(0, min(1, (bTime - fadeComes.from) / fadeComes.length)) : p
+            fading.fade = fading.fx?.shapes(aTime) == true ? 1 : curve(aTime.isFinite ? leaving.part(at: aTime) : p).a.gain
+            active.fade = active.fx?.shapes(bTime) == true ? 1 : curve(pB).b.gain
+            applyVolumes()
+            // Over once the leaving song is heard to be gone (its tap works ahead of what is heard).
+            let gone = aTime.isFinite && aTime >= leaving.from + leaving.length
+            if gone || fading.player.rate == 0 || Date().timeIntervalSince(fadeStart) > fadeLength + 3 { finishFade() }
+            return
+        }
         if fadeFilters {
             let fx = TransitionMix.softNext(at: p)
             fading.fade = fx.a.gain
@@ -1318,10 +1361,15 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         old.clear()
         standby = old
         active.fade = 1
-        if fadeFilters {
+        if fadeByPlace != nil, !wantsToPlay, active.fx?.mix != nil {
+            // Cut short by a pause: what the new song has ready is still quieter (or thinner), made anew on Play.
+            active.staleSound = true
+        }
+        if fadeFilters || fadeByPlace != nil {
             fadeFilters = false
             active.fx?.clear()
         }
+        (fadeByPlace, fadeCurve) = (nil, nil)
         applyVolumes()
         maybePreloadStandby()
     }
@@ -1459,8 +1507,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             FlowPlanner.fallbackFade(aEnd: aEnd, earliest: max(self.flowEarliest ?? 0, now + 0.3), inStart: plainIn, rateA: rateA, rateB: rateB)
         }
         let planned = { (infoB: FlowInfo) in
+            // Automatic varies its ways by the ones it played last (UX-03).
             FlowPlanner.plan(a: endingA, b: infoB, aEnd: aEnd, choice: choice, effects: effects, earliest: self.flowEarliest,
-                             rateA: rateA, rateB: rateB) ?? fallback()
+                             rateA: rateA, rateB: rateB, recent: FlowVariety.shared.recent(for: choice)) ?? fallback()
         }
         // Its beat couldn't be met twice: a fade.
         if flowRetries >= 2 { return fallback().map { (plan: $0, ready: true) } }
@@ -1583,7 +1632,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             || ready != flowPlanFinal {
             diag("flow", String(format: "%@ → %@: %@ at %.2f s, %d beats, tempo ×%.3f, in at %.2f s%@", a.title, incoming(next),
                                 plan.recipe?.rawValue ?? plan.style.rawValue, plan.outStart, plan.beats, plan.rate, plan.inStart,
-                                ready ? "" : " (next song still being measured)"))
+                                ready ? "" : " (next song still being measured)") + (plan.why.map { "; why: \($0)" } ?? ""))
         }
         if let cued = flowCuedAt, abs(cued - plan.inStart) > 0.01 { flowCuedAt = nil }
         flowPlan = plan
@@ -1611,7 +1660,39 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private func stopLead() {
         guard flowLeads != nil else { return }
         flowLeads = nil
-        active.fx?.clear()
+        letGoOfMix(flowPlan)
+    }
+
+    /// The playing song's mix let go of (its lead dropped, a start called off). What its tap has worked already stays: while
+    /// the song is still mostly there in it (a filter closing, its volume not far down), it glides back to untouched from
+    /// there (FRAGE-02). Worked again (`renewIfMixed`) only when it is further gone: the seek that does it leaves a gap.
+    private func letGoOfMix(_ plan: FlowPlan?) {
+        guard let fx = active.fx else { return }
+        let reached = fx.reached
+        if let mix = fx.mix, reached.isFinite, case let from = mix(reached), from.gain >= 0.5 {
+            fx.settle(from: from)
+            return
+        }
+        renewIfMixed(plan)
+        fx.clear()
+    }
+
+    /// The most a song may be off its beat when a transition begins (s, as Windows).
+    static let maxOffBeat = 0.15
+
+    /// The playing song's tap has worked ahead with the start of a transition that won't come in it (quieter, or
+    /// filtered): made anew where it is, with a seek in place while it plays, on Play when it is paused. Only then: the
+    /// jump itself can be heard.
+    private func renewIfMixed(_ plan: FlowPlan?) {
+        guard let plan, let fx = active.fx, fx.mix != nil else { return }
+        let begins = plan.leadBeats > 0 ? plan.leadStart : plan.outStart
+        let heard = active.player.currentTime().seconds
+        guard fx.reached > begins, heard.isFinite, heard < plan.outEnd else { return }
+        if wantsToPlay, active.player.rate > 0 {
+            active.player.seek(to: active.player.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero)
+        } else {
+            active.staleSound = true
+        }
     }
 
     /// Puts the waiting next song where the transition brings it in, well before the start, so the start only has to
@@ -1671,6 +1752,15 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             b.fx?.set(plan.fx(at: 0).b)
             let rateA = a.tempo
             b.fx?.mix = { plan.atB($0, rateA: rateA) }
+            // Both songs are listened to as they come out of their effects: where the two would leave a hole, the next one is
+            // turned up a little (BUG-01).
+            let listener = FlowListener(plan: plan, rateA: rateA)
+            b.fx?.hearing = FlowHearing(listener: listener, incoming: true)
+            a.fx?.hearing = FlowHearing(listener: listener, incoming: false)
+            // This song's part now, not once the next one is ready (FRAGE-02): its tap works ahead of what is heard, by more
+            // than what is left of the lead when getting the next one ready takes long. What it had worked by then began
+            // the transition untouched, then jumped to where it should have been: both at full volume for a moment, a step.
+            a.fx?.mix = { plan.atA($0) }
             self.applyVolumes()
             b.player.automaticallyWaitsToMinimizeStalling = false
             let at = b.player.currentTime().seconds
@@ -1683,6 +1773,21 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             guard !Task.isCancelled else { return }
             guard self.active === a, self.standby === b, self.wantsToPlay else {
                 return self.abandonFlowStart(generation, b: b, why: "the songs changed while it got ready", retry: false)
+            }
+            // Ready to play is not enough: enough of it loaded to play on (as the tempo return asks), and its preroll not cut
+            // short. Else it may stand still at its beat, after this song has begun to go: a hole, then two beats apart.
+            guard prerolled || plan.style == .fade else {
+                return self.abandonFlowStart(generation, b: b, why: "its preroll was cut short", retry: true)
+            }
+            while b.item?.isPlaybackLikelyToKeepUp != true, b.item?.isPlaybackBufferFull != true, plan.style != .fade {
+                guard (plan.outStart - a.player.currentTime().seconds) / Double(max(0.1, a.player.rate)) > 0.3 else {
+                    return self.abandonFlowStart(generation, b: b, why: "the next song wasn't loaded far enough in time", retry: true)
+                }
+                try? await Task.sleep(for: .milliseconds(30))
+                guard !Task.isCancelled else { return }
+                guard self.active === a, self.standby === b, self.wantsToPlay else {
+                    return self.abandonFlowStart(generation, b: b, why: "the songs changed while it loaded", retry: false)
+                }
             }
             // Where this song is on the device clock now, and so when it reaches the planned beat.
             let aRate = Double(max(0.1, a.player.rate))
@@ -1701,7 +1806,6 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             }
             // Prerolled where it comes in: started from there (an item time would seek again).
             b.player.setRate(Float(plan.rate), time: .invalid, atHostTime: hostStart)
-            a.fx?.mix = { plan.atA($0) }
             try? await Task.sleep(for: .seconds(wait), tolerance: .zero)
             guard !Task.isCancelled else { return }
             guard self.active === a, self.standby === b, self.wantsToPlay else {
@@ -1711,9 +1815,15 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             // (which can come late): only this song stalling or jumping calls the start off.
             let elapsed = max(0, CMTimeGetSeconds(CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), hostStart)))
             let drift = a.player.currentTime().seconds - (plan.outStart + elapsed * aRate)
-            guard abs(drift) < 0.3 || plan.style == .fade else {
+            guard abs(drift) < Self.maxOffBeat || plan.style == .fade else {
                 return self.abandonFlowStart(generation, b: b, why: String(format: "the playing song is %.2f s off its clock (a stall?)", drift),
-                                             retry: true)
+                                             retry: true, plan: plan)
+            }
+            // As Windows: the next song has to be playing, and on its beat (it may have started late, or stood still).
+            let offB = (b.player.currentTime().seconds - (plan.inStart + elapsed * plan.rate)) / plan.rate
+            guard plan.style == .fade || b.player.rate > 0 && offB.isFinite && abs(offB) < Self.maxOffBeat else {
+                return self.abandonFlowStart(generation, b: b, why: b.player.rate > 0 ? String(format: "the next song is %+.0f ms off its beat", offB * 1000)
+                                             : "the next song isn't playing at its beat", retry: true, plan: plan)
             }
             if self.flowStartGeneration == generation { self.flowStarting = nil }
             self.beginFlow(plan, from: a, into: b, next: next, late: elapsed)
@@ -1722,13 +1832,13 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     /// A start that can't go ahead: the next song waits again, untouched (only while it is still the standby: a song
     /// that took over in the meantime plays on). `retry`: a later bar is planned on the next tick.
-    private func abandonFlowStart(_ generation: Int, b: Slot, why: String, retry: Bool) {
+    private func abandonFlowStart(_ generation: Int, b: Slot, why: String, retry: Bool, plan: FlowPlan? = nil) {
         guard generation == flowStartGeneration else { return }
         flowStarting = nil
         flowStartGeneration += 1
         if standby === b { resetStandby(b) }
         flowLeads = nil
-        active.fx?.clear()
+        letGoOfMix(plan ?? flowPlan)
         if retry {
             flowEarliest = currentTime + 1.5 * active.tempo
             flowRetries += 1
@@ -1757,6 +1867,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                                 fx.reached - a.player.currentTime().seconds, fx.shapes(a.player.currentTime().seconds) ? "yes" : "no",
                                 b.fx?.shapes(b.player.currentTime().seconds) == true ? "yes" : "no"))
         }
+        // What Automatic played, for it to vary the next ones (UX-03).
+        if let way = plan.recipe { FlowVariety.shared.played(way) }
         diag("flow", String(format: "began %@ into %@: last song at %.2f s (planned %.2f), next at %.2f s (planned %.2f), checked %.0f ms after",
                             plan.recipe?.rawValue ?? plan.style.rawValue, title, a.player.currentTime().seconds, plan.outStart, b.player.currentTime().seconds,
                             plan.inStart, late * 1000))
@@ -1857,7 +1969,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 _ = await waitUntil(1.5) { (slot.fx == nil || spare.fx != nil) && (slot.tapGain == nil || spare.tapGain != nil) }
                 spare.fx?.set(.neutral)
                 // Where it starts has to be loaded first: each try leaves it more time.
-                for (attempt, lead) in [1.5, 3, 6].enumerated() {
+                for (attempt, lead) in [1.5, 3, 4.5, 6].enumerated() {
                     guard current() else { break }
                     if let apart = await self?.meet(slot, spare, bent: bent, own: own, lead: lead, current: current) {
                         why = "the song changed"
@@ -1909,7 +2021,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let since = CMTimeGetSeconds(CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), start))
         let apart = spare.player.currentTime().seconds - slot.player.currentTime().seconds
         // It gains (or loses) the difference of the tempos since they met.
-        guard spare.player.rate > 0, apart.isFinite, abs(apart - (own - bent) * since) < 0.015, abs(apart) < 0.03 else { return nil }
+        // Within 5 ms of where it should be: further apart, a kick sounds twice while the sound moves over.
+        guard spare.player.rate > 0, apart.isFinite, abs(apart - (own - bent) * since) < 0.005, abs(apart) < 0.03 else { return nil }
         return apart
     }
 
@@ -2023,7 +2136,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             if let standby { resetStandby(standby) }
             // The playing song plays on as it was: it must not fade out where that transition would have been.
             flowLeads = nil
+            renewIfMixed(flowPlan)
             active.fx?.clear()
+        } else if flowLeads != nil {
+            stopLead()
         }
         if !keepingTempoReturn { cancelTempoReturn(apply: true) }
     }
@@ -2116,9 +2232,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         standby.fx?.set(filters ? TransitionMix.softNext(at: 0).b : .neutral)
         standby.player.automaticallyWaitsToMinimizeStalling = true
         dropFlowPlan(uncue: false)
-        crossfade(to: standby, next: next, over: seconds)
+        crossfade(to: standby, next: next, over: seconds, filters: filters, waits: true)
         fadeWaitsFrom = introStart(of: active)
-        fadeFilters = filters
         return true
     }
 

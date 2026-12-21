@@ -37,10 +37,14 @@ public sealed class SongSound
     private float _gain = 1;
     private float[] _samples = [];
     private Func<double, FlowFX>? _mix;
+    private FlowHearing? _hearing;
     private long _silence, _silent, _armed, _blocks;
 
     /// <summary>The effects at a place (s) of the song; null: none. Its <see cref="FlowFX.Gain"/> is applied here.</summary>
     public Func<double, FlowFX>? Mix { get => Volatile.Read(ref _mix); set => Volatile.Write(ref _mix, value); }
+    /// <summary>The transition's listener for this song (<see cref="FlowListener"/>): told its sound after the effects, and
+    /// the next song turned up by what it says. Null: nobody listens.</summary>
+    public FlowHearing? Hearing { get => Volatile.Read(ref _hearing); set => Volatile.Write(ref _hearing, value); }
     /// <summary>Counts on while sound comes through.</summary>
     public long Blocks => Interlocked.Read(ref _blocks);
     /// <summary>Where in the song the next sample is.</summary>
@@ -136,7 +140,7 @@ public sealed class SongSound
         var vocals = SharedSound.ReduceVocals;
         var channels = Math.Max(1, _channels);
         var frames = input.Length / channels;
-        if (_eq is null || (mix is null && _gain == 1 && !_eq.WouldProcess(eq) && _vocals?.WouldProcess(vocals) != true))
+        if (_eq is null || (mix is null && Hearing is null && _gain == 1 && _flow?.IsSwitching != true && !_eq.WouldProcess(eq) && _vocals?.WouldProcess(vocals) != true))
         {
             input.CopyTo(output);
             Volatile.Write(ref _position, _position + frames / (double)Math.Max(1, _rate));
@@ -153,6 +157,7 @@ public sealed class SongSound
             if (_eq.WouldProcess(eq)) _eq.Process(samples, eq);
             var end = _position + count / (double)_rate;
             var fx = mix?.Invoke(end) ?? FlowFX.Neutral;
+            var hearing = Hearing;
             _flow!.Process(samples, fx);
             if (fx.Gain != 1 || _gain != 1)
             {
@@ -166,6 +171,7 @@ public sealed class SongSound
                 }
                 _gain = wanted;
             }
+            _flow.Listen(samples, _position, hearing?.Listener, hearing?.Incoming ?? false);
             var to = output.Slice(at * channels, count * channels);
             for (var i = 0; i < to.Length; i++) to[i] = (short)Math.Clamp(MathF.Round(samples[i] * 32768f), short.MinValue, short.MaxValue);
             Volatile.Write(ref _position, end);

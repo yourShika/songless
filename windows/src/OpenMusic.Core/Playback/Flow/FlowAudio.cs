@@ -318,10 +318,21 @@ public sealed class FlowFXControl
         set => Volatile.Write(ref _mix, value);
     }
 
+    private FlowHearing? _hearing;
+
+    /// <summary>The transition's <see cref="FlowListener"/> for this song while it is mixed by place: the effect tells it
+    /// the sound, and turns the next song up by what it says. Null: nobody listens.</summary>
+    public FlowHearing? Hearing
+    {
+        get => Volatile.Read(ref _hearing);
+        set => Volatile.Write(ref _hearing, value);
+    }
+
     /// <summary>Back to nothing: no mix, no effects, no delay (another song, or the song was moved).</summary>
     public void Clear()
     {
         Mix = null;
+        Hearing = null;
         Set(FlowFX.Neutral);
         HoldBack(0);
     }
@@ -386,6 +397,10 @@ public sealed class FlowFXControl
         Dry = BitConverter.Int32BitsToSingle(Volatile.Read(ref _dry)),
     };
 }
+
+/// <summary>Who listens to a song of a transition (<see cref="FlowFXControl.Hearing"/>): the listener, and whether this is
+/// the next song (turned up by it) or the last one (only heard).</summary>
+public sealed record FlowHearing(FlowListener Listener, bool Incoming);
 
 /// <summary>
 /// Lets a song's sound come later than its player's position, by <see cref="FlowFXControl.Delay"/>. MediaPlayer starts
@@ -486,11 +501,18 @@ public sealed class FlowProcessor
     public static bool IsNeutral(FlowFX fx) =>
         fx.HighPass < 20 && (fx.LowPass < 20 || fx.LowPass > 19000) && !(fx.EchoSend > 0 || fx.EchoFeedback > 0.01f) && fx.Dry >= 0.999f;
 
+    // Filters and echo come in and go out over 15 ms (the filtered sound against the song as it is), and the echo's send
+    // and the dry part move over 8 ms: a filter switched on or off in one step clicks, even at 20 Hz.
+    private const double SwitchTime = 0.015, SlewTime = 0.008;
+    private float _on, _send, _dry = 1, _hpOn, _lpOn;
+    private bool _echoed;
+    private FlowFX _held = FlowFX.Neutral;
+
     /// <summary>Runs the effects on <paramref name="samples"/> in place. Returns false when it left them untouched.</summary>
     public bool Process(Span<float> samples, FlowFX fx)
     {
-        var echoOn = fx.EchoSend > 0 || fx.EchoFeedback > 0.01f;
-        if (IsNeutral(fx))
+        var neutral = IsNeutral(fx);
+        if (neutral && _on <= 0)
         {
             // Untouched; the filters' memory is cleared so the next sweep starts clean.
             if (_tunedHp != 0 || _tunedLp != 0)
@@ -499,45 +521,75 @@ public sealed class FlowProcessor
                 Array.Fill(_lp, Biquad.Identity);
                 (_tunedHp, _tunedLp) = (0, 0);
             }
+            if (_echoed)
+            {
+                foreach (var line in _delay) Array.Clear(line);
+                _echoed = false;
+            }
+            (_send, _dry, _hpOn, _lpOn) = (0, 1, 0, 0);
             return false;
         }
-        if (Math.Abs(fx.HighPass - _tunedHp) > 0.5f)
+        // Going out: the last settings ring on under the song until it is back as it is.
+        var shaping = neutral ? _held : fx;
+        if (!neutral) _held = fx;
+        // Each filter comes in and goes out by itself too (one may go on while the other is on already); going out at
+        // the corner it had.
+        bool hpTo = shaping.HighPass >= 20, lpTo = shaping.LowPass >= 20 && shaping.LowPass <= 19000;
+        if (hpTo && Math.Abs(shaping.HighPass - _tunedHp) > 0.5f)
         {
-            for (var i = 0; i < _hp.Length; i++) _hp[i].Retune(PassKind.HighPass, Math.Max(20, fx.HighPass), _rate);
-            _tunedHp = fx.HighPass;
+            for (var i = 0; i < _hp.Length; i++) _hp[i].Retune(PassKind.HighPass, shaping.HighPass, _rate);
+            _tunedHp = shaping.HighPass;
         }
-        if (Math.Abs(fx.LowPass - _tunedLp) > 0.5f)
+        if (lpTo && Math.Abs(shaping.LowPass - _tunedLp) > 0.5f)
         {
-            for (var i = 0; i < _lp.Length; i++) _lp[i].Retune(PassKind.LowPass, fx.LowPass > 0 ? fx.LowPass : 20000, _rate);
-            _tunedLp = fx.LowPass;
+            for (var i = 0; i < _lp.Length; i++) _lp[i].Retune(PassKind.LowPass, shaping.LowPass, _rate);
+            _tunedLp = shaping.LowPass;
         }
-        var useHP = fx.HighPass >= 20;
-        var useLP = fx.LowPass >= 20 && fx.LowPass <= 19000;
+        var useHP = hpTo || _hpOn > 0;
+        var useLP = lpTo || _lpOn > 0;
+        // Once on, the echo line is heard until the song is back as it is: what is in it rings out.
+        _echoed |= shaping.EchoSend > 0 || shaping.EchoFeedback > 0.01f || _send > 0;
+        var echoOn = _echoed;
         var lineLength = _delay[0].Length;
-        var delayFrames = Math.Max(1, Math.Min(lineLength - 1, (int)(fx.EchoDelay * _rate)));
-        float send = fx.EchoSend, feedback = Math.Min(0.85f, fx.EchoFeedback), dry = fx.Dry;
+        var delayFrames = Math.Max(1, Math.Min(lineLength - 1, (int)(shaping.EchoDelay * _rate)));
+        var feedback = Math.Min(0.85f, shaping.EchoFeedback);
+        float onTo = neutral ? 0 : 1, sendTo = neutral ? 0 : fx.EchoSend, dryTo = neutral ? 1 : fx.Dry;
+        float onStep = (float)(1 / (SwitchTime * _rate)), slew = (float)(1 / (SlewTime * _rate));
         var channels = _channels;
         var frames = samples.Length / channels;
         var w = _writeIndex;
         for (var f = 0; f < frames; f++)
         {
+            _on = Toward(_on, onTo, onStep);
+            _send = Toward(_send, sendTo, slew);
+            _dry = Toward(_dry, dryTo, slew);
+            _hpOn = Toward(_hpOn, hpTo ? 1 : 0, onStep);
+            _lpOn = Toward(_lpOn, lpTo ? 1 : 0, onStep);
             for (var c = 0; c < channels; c++)
             {
                 ref var sample = ref samples[f * channels + c];
                 double y = sample;
-                if (useHP) y = _hp[c * 2 + 1].Run(_hp[c * 2].Run(y));
-                if (useLP) y = _lp[c * 2 + 1].Run(_lp[c * 2].Run(y));
+                if (useHP)
+                {
+                    var hp = _hp[c * 2 + 1].Run(_hp[c * 2].Run(y));
+                    y = _hpOn >= 1 ? hp : y + (hp - y) * _hpOn;
+                }
+                if (useLP)
+                {
+                    var lp = _lp[c * 2 + 1].Run(_lp[c * 2].Run(y));
+                    y = _lpOn >= 1 ? lp : y + (lp - y) * _lpOn;
+                }
                 var wet = (float)y;
-                var output = wet * dry;
+                var output = wet * _dry;
                 if (echoOn)
                 {
                     var line = _delay[c];
                     var r = (w - delayFrames + lineLength) % lineLength;
                     var echo = line[r];
-                    line[w] = wet * send + echo * feedback;
+                    line[w] = wet * _send + echo * feedback;
                     output += echo;
                 }
-                sample = output;
+                sample = _on >= 1 ? output : output * _on + sample * (1 - _on);
             }
             w = (w + 1) % lineLength;
         }
@@ -547,34 +599,97 @@ public sealed class FlowProcessor
             _hp[i].Flush();
             _lp[i].Flush();
         }
+        // A filter gone out starts clean when it comes again.
+        if (!hpTo && _hpOn <= 0 && _tunedHp != 0)
+        {
+            for (var i = 0; i < _hp.Length; i++) _hp[i] = Biquad.Identity;
+            _tunedHp = 0;
+        }
+        if (!lpTo && _lpOn <= 0 && _tunedLp != 0)
+        {
+            for (var i = 0; i < _lp.Length; i++) _lp[i] = Biquad.Identity;
+            _tunedLp = 0;
+        }
         return true;
     }
+
+    /// <summary>Its filters or echo are still on, or going out, or the song is still turned up by a listener (going back
+    /// to its own level): a neutral block still has to run through it.</summary>
+    public bool IsSwitching => _on > 0 || _lift != 1;
+
+    /// <summary>Tells the transition's listener (<see cref="FlowListener"/>) this song's sound at <paramref name="at"/>
+    /// (seconds of it, the block's start), after its effects; the next song (<paramref name="incoming"/>) is turned up by
+    /// what it says, in steps of 5 ms. Without a listener a song still turned up goes back to its own level as the
+    /// listener lets it go (3 dB a second). Returns false when the sound was left as it was.</summary>
+    public bool Listen(Span<float> samples, double at, FlowListener? listener, bool incoming)
+    {
+        if (listener is null && _lift == 1) return false;
+        var part = Math.Max(1, (int)(_rate * 0.005));
+        var frames = samples.Length / _channels;
+        var changed = false;
+        for (var from = 0; from < frames; from += part)
+        {
+            var count = Math.Min(part, frames - from);
+            var place = at + (from + count / 2) / _rate;
+            var piece = samples.Slice(from * _channels, count * _channels);
+            if (!incoming && listener is not null)
+            {
+                listener.HeardA(place, piece, _channels, _rate);
+                continue;
+            }
+            listener?.HeardB(place, piece, _channels, _rate);
+            var lift = listener?.LiftB(place) ?? Math.Max(1, _lift * LiftRelease);
+            if (_lift == 1 && lift == 1) continue;
+            var by = (lift - _lift) / count;
+            for (var f = 0; f < count; f++)
+            {
+                var gain = _lift + by * (f + 1);
+                for (var c = 0; c < _channels; c++) piece[f * _channels + c] *= gain;
+            }
+            _lift = lift;
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>One sample's step from <paramref name="value"/> to <paramref name="target"/>.</summary>
+    private static float Toward(float value, float target, float step) =>
+        value < target ? Math.Min(target, value + step) : value > target ? Math.Max(target, value - step) : value;
 
     private float _gain = 1;
 
     /// <summary>The effects and the volume by the place in the song, set anew every 5 ms: a block that begins at
     /// <paramref name="at"/> (seconds) is <paramref name="mix"/>ed from there.</summary>
-    public void Process(Span<float> samples, double at, Func<double, FlowFX> mix)
+    /// <param name="listener">Listens to both songs of the transition (<see cref="FlowListener"/>): this one's sound is
+    /// told to it, and the next song (<paramref name="incoming"/>) is turned up by what it says.</param>
+    public void Process(Span<float> samples, double at, Func<double, FlowFX> mix, FlowListener? listener = null, bool incoming = false)
     {
         var part = Math.Max(1, (int)(_rate * 0.005));
         var frames = samples.Length / _channels;
         for (var from = 0; from < frames; from += part)
         {
             var count = Math.Min(part, frames - from);
-            var fx = mix(at + (from + count / 2) / _rate);
+            var place = at + (from + count / 2) / _rate;
+            var fx = mix(place);
             var piece = samples.Slice(from * _channels, count * _channels);
             Process(piece, fx);
-            if (_gain == 1 && fx.Gain == 1) continue;
-            // From one volume to the next within the 5 ms: no step, no click.
-            var step = (fx.Gain - _gain) / count;
-            for (var f = 0; f < count; f++)
+            if (_gain != 1 || fx.Gain != 1)
             {
-                var gain = _gain + step * (f + 1);
-                for (var c = 0; c < _channels; c++) piece[f * _channels + c] *= gain;
+                // From one volume to the next within the 5 ms: no step, no click.
+                var step = (fx.Gain - _gain) / count;
+                for (var f = 0; f < count; f++)
+                {
+                    var gain = _gain + step * (f + 1);
+                    for (var c = 0; c < _channels; c++) piece[f * _channels + c] *= gain;
+                }
+                _gain = fx.Gain;
             }
-            _gain = fx.Gain;
+            Listen(piece, at + (double)from / _rate, listener, incoming);
         }
     }
+
+    private float _lift = 1;
+    private static readonly float LiftRelease = (float)Math.Pow(10, -0.015 / 20);
 
     /// <summary>The volume goes back to full (no mix any more).</summary>
     public void FullVolume() => _gain = 1;
@@ -582,6 +697,8 @@ public sealed class FlowProcessor
     /// <summary>A seek: the filters' memory and the echo are forgotten.</summary>
     public void Reset()
     {
+        (_on, _send, _dry, _hpOn, _lpOn) = (0, 0, 1, 0, 0);
+        _lift = 1;
         for (var i = 0; i < _hp.Length; i++)
         {
             (_hp[i].Z1, _hp[i].Z2) = (0, 0);

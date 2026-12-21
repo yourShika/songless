@@ -119,6 +119,66 @@ public class FlowChooserTests
     }
 
     [Fact]
+    public void AQuietStartIsHeardWithoutASureBeatToo()
+    {
+        // BUG-01: B's beat isn't sure, its first 32 beats are quiet. Its loudness was taken for full then: a hard way in
+        // went into the quiet start, a hole of 15 dB and more. Now it comes in where it gets going, or under a longer mix.
+        var intro = Song(124, 0.1, Quiet(32), Full(60)) with { Confidence = 0.1 };
+        var plan = Auto(Ending(Song(122, 120, Full(120))), Starting(intro));
+        Assert.True(plan.Recipe is not (FlowRecipe.Lift or FlowRecipe.Dive or FlowRecipe.Trail or FlowRecipe.Cut) || plan.InStart >= intro.TimeOfBeat(28),
+            $"{plan.Recipe} in at {plan.InStart:F1} s");
+        // Without any beat in it at all, as before: from its start.
+        Assert.Equal(0.1, Auto(Ending(Song(122, 120, Full(120))), new FlowInfo { Lead = 0.1, Length = 200 }).InStart, 3);
+    }
+
+    [Fact]
+    public void AStartWithMusicInItIsHeard()
+    {
+        // FRAGE-01: B's first eight bars are music, only quieter than what follows: it starts from its start (by any way,
+        // the drop too), not 30 s in.
+        var intro = Song(124, 0.1, (32, 0.12, 0.12, 0.05), Full(60));
+        var plan = Auto(Ending(Song(122, 120, Full(120))), Starting(intro));
+        Assert.True(plan.InStart < intro.TimeOfBeat(8), $"{plan.Recipe} in at {plan.InStart:F1} s");
+        // Its first eight bars all but empty: come into it where it begins, or end in its drop (ABuildUpEndsInTheDrop).
+        var empty = Song(124, 0.1, Quiet(32), Full(60));
+        var into = Auto(Ending(Song(122, 120, Full(120))), Starting(empty));
+        Assert.True(into.Recipe == FlowRecipe.Drop || into.InStart >= empty.TimeOfBeat(24), $"{into.Recipe} in at {into.InStart:F1} s");
+    }
+
+    [Fact]
+    public void KeysNearOnTheCircleOfFifthsGoTogether()
+    {
+        Assert.Equal((0, false), FlowChooser.Key(C));
+        Assert.Equal((7, false), FlowChooser.Key(Moved(7)));
+        Assert.Null(FlowChooser.Key(null));
+        Assert.Null(FlowChooser.Key(new byte[12]));
+        Assert.Equal(0, FlowChooser.Camelot((0, false), (9, true)));
+        Assert.Equal(1, FlowChooser.Camelot((0, false), (7, false)));
+        Assert.Equal(1, FlowChooser.Camelot((0, false), (4, true)));
+        Assert.Equal(6, FlowChooser.Camelot((0, false), (6, false)));
+        // A minor, the relative of C: the notes alike, the keys too.
+        byte[] minor = [200, 20, 120, 20, 150, 120, 20, 160, 20, 255, 20, 140];
+        Assert.Equal((9, true), FlowChooser.Key(minor));
+        Assert.Equal(1, FlowChooser.Harmony(C, minor));
+    }
+
+    [Fact]
+    public void AFilterClosesLessWhereTheSongWouldBeGone()
+    {
+        // Depth: how far the filters close. All the way: the corner of the sweep as before.
+        var lift = new FlowPlan(TransitionStyle.Filter, 100, 102, 0, 1, 0.5, 4, FlowRecipe.Lift.Mix()) { Recipe = FlowRecipe.Lift, LeadBeats = 8 };
+        var half = lift with { Depth = 0.45 };
+        Assert.Equal(1800, lift.Fx(1.99).A.HighPass, 60f);
+        Assert.True(half.Fx(1.99).A.HighPass < 200, $"{half.Fx(1.99).A.HighPass}");
+        // Without a step where the next song comes in, at any depth.
+        Assert.Equal(half.Before(-0.001).HighPass, half.Fx(0).A.HighPass, 1f);
+        // What passes it: the bass is gone through a high-pass at 1.8 kHz, the top stays.
+        Assert.True(FlowChooser.Pass(lift.Fx(1.99).A, 0) < 0.001);
+        Assert.True(FlowChooser.Pass(lift.Fx(1.99).A, 2) > 0.6);
+        Assert.Equal(1, FlowChooser.Pass(FlowFX.Neutral, 1));
+    }
+
+    [Fact]
     public void DifferentPairsGoDifferentWays()
     {
         var recipes = new Dictionary<FlowRecipe, int>();
@@ -135,6 +195,49 @@ public class FlowChooserTests
         }
         Assert.True(recipes.Count >= 9, string.Join(", ", recipes));
         Assert.True(recipes.Values.Max() < 600 * 0.4, string.Join(", ", recipes));
+    }
+
+    [Fact]
+    public void OneAfterAnotherTheWaysVary()
+    {
+        // UX-03: pairs played one after another, Automatic remembering its last ways.
+        var recent = new List<FlowRecipe>();
+        var count = new Dictionary<FlowRecipe, int>();
+        foreach (var (a, b) in Pairs(300))
+        {
+            var plan = FlowPlanner.Plan(a, b, 180, new TransitionChoice(), recent: recent)!;
+            var way = plan.Recipe!.Value;
+            Assert.False(recent.Count >= 2 && recent[^1] == way && recent[^2] == way, $"three times {way}");
+            count[way] = count.GetValueOrDefault(way) + 1;
+            recent.Add(way);
+            if (recent.Count > FlowVariety.Remembered) recent.RemoveAt(0);
+            // What its points were made of, for the log.
+            Assert.Contains(way.RawValue(), plan.Why);
+        }
+        Assert.True(count.Values.Max() <= 300 * 0.35, string.Join(", ", count));
+        // Only where nothing else goes: three times the same (without effects and a beat only a few ways are left).
+        Assert.Equal(-1000, FlowChooser.Variety(FlowRecipe.Dive, [FlowRecipe.Dive, FlowRecipe.Dive]));
+        Assert.Equal(0, FlowChooser.Variety(FlowRecipe.Dive, null));
+        Assert.True(FlowChooser.Variety(FlowRecipe.Lift, [.. Enumerable.Repeat(FlowRecipe.Lift, 6), FlowRecipe.Cut]) < FlowChooser.Variety(FlowRecipe.Lift, [FlowRecipe.Lift, FlowRecipe.Cut]));
+    }
+
+    [Fact]
+    public void ASavedOrPickedTransitionIsNotVaried()
+    {
+        var (a, b) = Pairs(1).First();
+        var picked = new TransitionChoice { Style = TransitionStyle.Filter };
+        var once = FlowPlanner.Plan(a, b, 180, picked)!;
+        Assert.Equal(once, FlowPlanner.Plan(a, b, 180, picked, recent: [.. Enumerable.Repeat(FlowRecipe.Lift, 20)]));
+        var auto = FlowPlanner.Plan(a, b, 180, new TransitionChoice())!;
+        Assert.NotEqual(auto.Recipe, FlowPlanner.Plan(a, b, 180, new TransitionChoice(), recent: [auto.Recipe!.Value, auto.Recipe.Value])!.Recipe);
+        // The players vary only Automatic as it is: one moved, given a length or picked plays as the editor showed it.
+        var variety = new FlowVariety();
+        variety.Played(FlowRecipe.Dive);
+        Assert.Equal([FlowRecipe.Dive], variety.For(new TransitionChoice()));
+        Assert.Null(variety.For(new TransitionChoice { OutShift = 2 }));
+        Assert.Null(variety.For(new TransitionChoice { InShift = -1 }));
+        Assert.Null(variety.For(new TransitionChoice { Beats = 16 }));
+        Assert.Null(variety.For(picked));
     }
 
     /// <summary>Made-up pairs of songs: tempos, keys, starts and endings of every kind.</summary>
@@ -189,7 +292,8 @@ public class FlowChooserTests
 
     private static FlowPlan? Plan(JsonNode c) => FlowTempo.Plan(
         c["a"]!.Deserialize(FlowJsonContext.Default.FlowInfo)! with { Sung = Sung(c["sungA"]) }, c["b"]!.Deserialize(FlowJsonContext.Default.FlowInfo)! with { Sung = Sung(c["sungB"]) },
-        180, c["choice"]!.Deserialize(FlowJsonContext.Default.TransitionChoice)!, (bool)c["effects"]!, (double?)c["earliest"], (double)c["rateA"]!, 1);
+        180, c["choice"]!.Deserialize(FlowJsonContext.Default.TransitionChoice)!, (bool)c["effects"]!, (double?)c["earliest"], (double)c["rateA"]!, 1,
+        c["recent"] is JsonArray recent ? [.. recent.Select(r => FlowRecipes.All.First(w => w.RawValue() == (string)r!))] : null);
 
     [Fact]
     public void TheSharedCases()
@@ -207,21 +311,38 @@ public class FlowChooserTests
     {
         var cases = new JsonArray();
         var seen = new Dictionary<string, int>();
+        var played = new List<string>();
         var i = 0;
-        foreach (var (a, b) in Pairs(900))
+        foreach (var (pa, pb) in Pairs(900))
         {
+            var (a, b) = (pa, pb);
             i++;
             var choice = i % 9 == 0 ? new TransitionChoice { Beats = 8 } : i % 11 == 0 ? new TransitionChoice { OutShift = -4, InShift = 4 } : new TransitionChoice();
+            // Some with B's beat unsure (its loudness counts all the same), and some with the other end of each song
+            // measured too (what is loud in a song is measured over both).
+            if (i % 7 == 3) b = b with { Intro = b.Intro! with { Confidence = 0.12 } };
+            if (i % 5 == 1)
+            {
+                a = a with { Intro = Song(a.Tail!.Bpm, 0.2, Quiet(16), Full(64)) };
+                b = b with { Tail = Song(b.Intro!.Bpm, 150, Full(48), (16, 0.6, 0.5, 0.2)) };
+            }
             var c = new JsonObject
             {
                 ["a"] = JsonSerializer.SerializeToNode(a, FlowJsonContext.Default.FlowInfo), ["b"] = JsonSerializer.SerializeToNode(i % 37 == 0 ? FlowPlanner.Unmeasured : b, FlowJsonContext.Default.FlowInfo),
                 ["sungA"] = Lines(a.Sung), ["sungB"] = Lines(b.Sung), ["choice"] = JsonSerializer.SerializeToNode(choice, FlowJsonContext.Default.TransitionChoice),
                 ["effects"] = i % 13 != 0, ["earliest"] = i % 17 == 0 ? 168.0 : null, ["rateA"] = i % 19 == 0 ? 1.1 : 1.0,
             };
+            // Some with the ways played before (the last one twice: never a third time).
+            if (i % 4 == 2 && played.Count >= 6) c["recent"] = new JsonArray([.. played.TakeLast(i % 8 == 2 ? 6 : 2).Select(w => (JsonNode)w)]);
+            if (i % 8 == 6 && played.Count >= 1) c["recent"] = new JsonArray(played[^1], played[^1]);
             // The numbers as they are read, so both apps begin with the same.
             c = JsonNode.Parse(c.ToJsonString())!.AsObject();
-            var expect = Expected(Plan(c));
-            var kind = (string?)expect?["recipe"] ?? "none";
+            var plan = Plan(c);
+            var expect = Expected(plan);
+            var way = (string?)expect?["recipe"] ?? "none";
+            if (expect?["recipe"] is not null) played.Add(way);
+            // The next song opening through its filter counted on its own.
+            var kind = plan?.Parts.Filter == MixFilter.LowPassOutHighPassIn ? way + " opens" : way;
             if (seen.GetValueOrDefault(kind) >= 4) continue;
             seen[kind] = seen.GetValueOrDefault(kind) + 1;
             c["expect"] = expect;

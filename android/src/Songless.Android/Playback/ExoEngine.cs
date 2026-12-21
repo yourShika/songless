@@ -82,7 +82,9 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
     private void Level()
     {
-        if (_fade is null) Active.Player.Volume = LevelOf(Active);
+        // A crossfade by place has its volumes in the sound: the players stay at the song's level.
+        if (_fade is null || _fade.ByPlace is not null) Active.Player.Volume = LevelOf(Active);
+        if (_fade?.ByPlace is not null) Other.Player.Volume = LevelOf(Other);
         if (_flowRun is { Begun: true } run) run.A.Player.Volume = LevelOf(run.A);
     }
 
@@ -205,7 +207,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         _wants = false;
         if (!_opened) return;
         // A crossfade or transition ends now: the song leaving stops, the new one stays.
-        if (_fade is { Outgoing: true }) EndFade();
+        if (_fade is { Outgoing: true }) EndFade(cut: true);
         StopFlowForTransport();
         _ticker.Stop();
         Raise(new PlaybackEvent.Time(CurrentTime, Duration));
@@ -358,7 +360,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
     private void OpenStandbyIfDue(Track next, double left, double lead)
     {
-        if (left <= lead && _standbyWanted?.Id != next.Id && _fade is not { Outgoing: true } && _flowRun is null && DateTime.UtcNow >= _standbyRetry) OpenStandby(next);
+        if (left <= lead && _standbyWanted?.Id != next.Id && _fade is not { Outgoing: true } && _flowRun is null && _tempoReturn is null && DateTime.UtcNow >= _standbyRetry) OpenStandby(next);
     }
 
     private async void OpenStandby(Track track)
@@ -430,9 +432,18 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         TakeStandby();
         Log.Info(FormattableString.Invariant($"engine: {(seconds > 0 ? $"crossfade {seconds:F1} s" : "handed over")}, {PairTitles(from, _track, repeats)}"));
         Active.Player.Volume = LevelOf(Active, seconds > 0 ? 0 : 1);
+        if (seconds > 0)
+        {
+            // By the place in each song: the volumes in their sound, not by this app's timer.
+            var curve = Style.Curve;
+            StartFade(FadeByPlace(Other, Active, seconds, RateOf(from), RateOf(_track), p =>
+            {
+                var (incoming, outgoing) = curve.Gains(p);
+                return (new FlowFX { Gain = (float)outgoing }, new FlowFX { Gain = (float)incoming });
+            }, waits: false));
+        }
         Active.Player.PlayWhenReady = true;
-        if (seconds > 0) StartFade(new Fade { Seconds = seconds, Outgoing = true });
-        else Other.Clear();
+        if (seconds <= 0) Other.Clear();
         _ticker.Start();
         Raise(PlaybackEvent.Finished.Instance);
     }
@@ -449,6 +460,10 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         /// <summary>The new song's place when it was started: the old one stays up until it moves.</summary>
         public double? WaitsFrom;
         public Action? Done;
+        /// <summary>A crossfade worked out by the place in each song, inside their sound (not by this timer): where the
+        /// leaving song begins to go (its place; until then it stays up), and where it is gone.</summary>
+        public Leaving? ByPlace;
+        public double Started => (DateTime.UtcNow - Start).TotalSeconds;
         public double Part => Math.Clamp((DateTime.UtcNow - Start).TotalSeconds / Seconds, 0, 1);
         public double Gain => From + (To - From) * Part;
     }
@@ -461,9 +476,47 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
     private void Ramp(double from, double to, double seconds, Action? done) => StartFade(new Fade { From = from, To = to, Seconds = seconds, Done = done });
 
+    /// <summary>Where the song that leaves in a crossfade by place begins to go and is gone (its places, read by its
+    /// sound on the audio thread).</summary>
+    private sealed class Leaving
+    {
+        private double _from = double.PositiveInfinity;
+        public double From { get => Volatile.Read(ref _from); set => Volatile.Write(ref _from, value); }
+        public double Length;
+        public double Part(double at) => Math.Clamp((at - From) / Length, 0, 1);
+    }
+
+    /// <summary>A crossfade into the song on the other player, worked out by the place in each song: the volumes (and
+    /// for the soft Next its filters) are in the sound, where they keep to the song whatever the app is busy with.
+    /// <paramref name="curve"/>: both gains over 0…1.</summary>
+    private Fade FadeByPlace(Deck leaves, Deck comes, double seconds, double rateLeaves, double rateComes, Func<double, (FlowFX A, FlowFX B)> curve, bool waits)
+    {
+        var leaving = new Leaving { Length = seconds * rateLeaves };
+        var from = comes.Seconds;
+        leaves.Sound.Mix = at => curve(leaving.Part(at)).A;
+        comes.Sound.Mix = at => curve(Math.Clamp((at - from) / (seconds * rateComes), 0, 1)).B;
+        (leaves.Player.Volume, comes.Player.Volume) = (LevelOf(leaves), LevelOf(comes));
+        // Not waiting for the new one's first sound: the leaving one goes from what it is working out now.
+        if (!waits) leaving.From = leaves.Sound.Position;
+        return new Fade { Seconds = seconds, Outgoing = true, ByPlace = leaving, WaitsFrom = waits ? from : null };
+    }
+
     private void FadeStep()
     {
         if (_fade is not { } fade) { _fader.Stop(); return; }
+        if (fade is { Outgoing: true, ByPlace: { } leaving })
+        {
+            if (fade.WaitsFrom is { } waits)
+            {
+                if (Active.Seconds <= waits + 0.01 && fade.Started < MaxBlendWait) return;
+                // The new one is heard: the leaving one goes from what its sound works out now.
+                (fade.WaitsFrom, fade.Start) = (null, DateTime.UtcNow);
+                leaving.From = Other.Sound.Position;
+            }
+            // Over once it is heard to be gone (its sound works ahead of what is heard).
+            if (Other.Seconds >= leaving.From + leaving.Length || !Other.IsPlaying || fade.Started > fade.Seconds + 3) EndFade();
+            return;
+        }
         if (fade.Outgoing)
         {
             if (fade.WaitsFrom is { } from)
@@ -479,8 +532,10 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         if (fade.Part >= 1) EndFade();
     }
 
-    /// <summary>The fade is over, or cut short: where it should end.</summary>
-    private void EndFade()
+    /// <summary>The fade is over, or cut short: where it should end. <paramref name="cut"/>: by a pause or a move, when a
+    /// crossfade by place has been worked out ahead into the new song (quieter, thinner): taken back with a jump in
+    /// place, which the pause hides.</summary>
+    private void EndFade(bool cut = false)
     {
         _fader.Stop();
         if (_fade is not { } fade) return;
@@ -489,6 +544,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         {
             Other.Clear();
             Active.Sound.Mix = null;
+            if (cut && fade.ByPlace is not null && _opened) Active.SeekTo(Active.Seconds);
         }
         fade.Done?.Invoke();
         Level();
@@ -523,7 +579,12 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         if (!_decks.Contains(deck)) return;
         if (deck != Active)
         {
-            if (_flowRun is { Begun: true }) FinishFlow("the last song broke off");
+            if (_tempoReturn is { } back && back.Fresh == deck)
+            {
+                CancelTempoReturn(apply: false);
+                StepToOwnTempo("the second player broke off");
+            }
+            else if (_flowRun is { Begun: true }) FinishFlow("the last song broke off");
             else if (_fade is { Outgoing: true }) EndFade();
             else { DropStandby(); _standbyRetry = DateTime.UtcNow.AddSeconds(15); }
             return;
@@ -714,7 +775,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Player.ClearMediaItems();
             _stream?.Dispose();
             _stream = null;
-            Sound.Mix = null;
+            (Sound.Mix, Sound.Hearing) = (null, null);
             (Length, LoudnessDb, _ahead, _lastRaw, _from) = (null, null, 0, 0, 0);
         }
     }

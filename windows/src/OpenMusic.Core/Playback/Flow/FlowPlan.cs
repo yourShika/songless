@@ -188,6 +188,13 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
     /// <summary>Beats before <see cref="OutStart"/> on which A's filter already begins (<see cref="Before"/>).</summary>
     public int LeadBeats { get; init; }
 
+    /// <summary>How far the filters close, 1 all the way: Automatic closes them less where a song would lose too much of
+    /// its sound (<see cref="TransitionMix.Layers"/>).</summary>
+    public double Depth { get; init; } = 1;
+
+    /// <summary>Automatic: what its points were made of, for the log (not part of the timing).</summary>
+    public string? Why { get; init; }
+
     /// <summary>When A begins to change (its time): the filter's start, else <see cref="OutStart"/>.</summary>
     public double LeadStart => OutStart - LeadBeats * Beat;
 
@@ -198,7 +205,8 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
     /// same songs carry equal but separate mixes).</summary>
     public bool SameTiming(FlowPlan? other) =>
         other is not null && other.Style == Style && Math.Abs(other.OutStart - OutStart) < 0.001 && Math.Abs(other.OutEnd - OutEnd) < 0.001
-        && Math.Abs(other.InStart - InStart) < 0.001 && Math.Abs(other.Rate - Rate) < 1e-6 && other.Beats == Beats && other.Recipe == Recipe;
+        && Math.Abs(other.InStart - InStart) < 0.001 && Math.Abs(other.Rate - Rate) < 1e-6 && other.Beats == Beats && other.Recipe == Recipe
+        && other.Depth == Depth && other.Parts.Filter == Parts.Filter;
 
     /// <summary>Both songs' effects <paramref name="t"/> seconds after <see cref="OutStart"/> (in A's time).</summary>
     public (FlowFX A, FlowFX B) Fx(double t)
@@ -212,7 +220,7 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
     public FlowFX Before(double t)
     {
         if (LeadBeats == 0 || t >= 0 || t <= -LeadBeats * Beat) return FlowFX.Neutral;
-        return Parts.Layers(t / Math.Max(0.01, Beat), Math.Max(1, Beats), Beat, LeadBeats).Fx.A with { Gain = 1 };
+        return Parts.Layers(t / Math.Max(0.01, Beat), Math.Max(1, Beats), Beat, LeadBeats, Depth).Fx.A with { Gain = 1 };
     }
 
     /// <summary>What the transition does to A at <paramref name="seconds"/> of A, from start to end: untouched before it,
@@ -241,7 +249,7 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
     {
         double n = Math.Max(1, Beats);
         var sp = Math.Max(0, Math.Min(n, t / Math.Max(0.01, Beat))); // beats into the transition
-        return Parts.Layers(sp, n, Beat, LeadBeats);
+        return Parts.Layers(sp, n, Beat, LeadBeats, Depth);
     }
 }
 
@@ -260,7 +268,9 @@ public static class FlowPlanner
     /// sooner (in A's time), on the first bar from there, shortened to what is left of A; for a start that was missed
     /// (a seek past it, a start that came too late). Null when not even 4 beats are left.
     /// </summary>
-    public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects = true, double? earliest = null)
+    /// <param name="recent">The ways Automatic played last (<see cref="FlowVariety"/>), for Automatic to vary.</param>
+    public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects = true, double? earliest = null,
+        IReadOnlyList<FlowRecipe>? recent = null)
     {
         var gridA = a.Tail is { IsTrusted: true } ta ? ta : null;
         var gridB = b.Intro is { IsTrusted: true } ib ? ib : null;
@@ -278,7 +288,7 @@ public static class FlowPlanner
             if (Math.Abs(best - 1) <= MaxBend) rate = best;
         }
         var style = choice.Style;
-        if (style == TransitionStyle.Auto && choice.Mix is null && gridA is not null && Chosen(a, b, gridA, gridB, aEnd, rate, beatsOfB, choice, effects, earliest) is { } chosen)
+        if (style == TransitionStyle.Auto && choice.Mix is null && gridA is not null && Chosen(a, b, gridA, gridB, aEnd, rate, beatsOfB, choice, effects, earliest, recent) is { } chosen)
             return chosen;
         if (style == TransitionStyle.Auto) style = rate is not null ? TransitionStyle.Blend : gridA is not null ? TransitionStyle.Filter : TransitionStyle.Fade;
         if (style == TransitionStyle.Blend && rate is null) style = gridA is not null ? TransitionStyle.Filter : TransitionStyle.Fade;
@@ -358,19 +368,20 @@ public static class FlowPlanner
     }
 
     /// <summary>What Automatic does with these two songs (<see cref="FlowChooser"/>); null: nothing fits.</summary>
-    private static FlowPlan? Chosen(FlowInfo a, FlowInfo b, BeatGrid gridA, BeatGrid? gridB, double aEnd, double? rate, double beatsOfB, TransitionChoice choice, bool effects, double? earliest)
+    private static FlowPlan? Chosen(FlowInfo a, FlowInfo b, BeatGrid gridA, BeatGrid? gridB, double aEnd, double? rate, double beatsOfB, TransitionChoice choice, bool effects, double? earliest,
+        IReadOnlyList<FlowRecipe>? recent)
     {
         if (FlowChooser.Choose(a, b, gridA, gridB, aEnd, rate, beatsOfB, choice.IsAutomaticLength ? 0 : Math.Max(4, choice.Beats), effects,
-                earliest is { } from ? gridA.BeatAtOrAfter(from) : null) is not { } c) return null;
+                earliest is { } from ? gridA.BeatAtOrAfter(from) : null, recent) is not { } c) return null;
         // Moved in the editor: as far as the song (and what was measured of it) allows.
         var last = gridA.BeatAtOrBefore(aEnd - 0.05);
         var start = choice.OutShift == 0 ? c.Start : Math.Max(0, Math.Min(last - Math.Max(c.Beats, 1), c.Start + choice.OutShift));
-        var inStart = gridB is null ? b.Lead + choice.InShift * gridA.Period : gridB.TimeOfBeat(Math.Max(0, c.EntryB + choice.InShift));
+        var inStart = gridB is null ? (c.EntryAt ?? b.Lead) + choice.InShift * gridA.Period : gridB.TimeOfBeat(Math.Max(0, c.EntryB + choice.InShift));
         var outStart = gridA.TimeOfBeat(start);
         var outEnd = c.Beats == 0 ? outStart + 0.03 : gridA.TimeOfBeat(start + c.Beats);
-        var mix = c.Recipe.Mix();
+        var mix = FlowChooser.Mix(c.Recipe, c.Opens);
         return new FlowPlan(c.Recipe.Style(), outStart, Math.Min(outEnd, aEnd), Math.Max(0, inStart), c.Recipe.IsMatched() ? rate ?? 1 : 1, gridA.Period,
-            Math.Max(1, c.Beats), effects ? mix : mix.VolumeOnly) { Recipe = c.Recipe, LeadBeats = effects ? c.Lead : 0 };
+            Math.Max(1, c.Beats), effects ? mix : mix.VolumeOnly) { Recipe = c.Recipe, LeadBeats = effects ? c.Lead : 0, Depth = effects ? c.Depth : 1, Why = c.Why };
     }
 
     /// <summary>Nothing to time it by (or no time left for the planned one): a plain fade over A's last seconds (6 at

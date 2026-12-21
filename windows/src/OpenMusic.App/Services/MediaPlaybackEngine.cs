@@ -504,6 +504,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             Active.Volume = 0;
             Ramp(0, 1, 0.4, null);
         }
+        // Paused while it faded out: the bend it kept goes before it plays on.
+        if (resuming) EndKeptBend("paused");
         Active.Play();
         _ticker.Start();
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Playing));
@@ -526,13 +528,18 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             var item = _item;
             Ramp(_fade is { Outgoing: null } r ? CurrentGain(r) : 1, 0, 0.3, () =>
             {
-                if (ReferenceEquals(item, _item) && !_wantsToPlay) Active.Pause();
+                if (ReferenceEquals(item, _item) && !_wantsToPlay)
+                {
+                    Active.Pause();
+                    EndKeptBend("paused");
+                }
                 Active.Volume = Level(_active);
             });
             return;
         }
         EndFade();
         Active.Pause();
+        EndKeptBend("paused");
     }
 
     public void Stop()
@@ -591,6 +598,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     public void Seek(double seconds)
     {
         Ran(seconds);
+        EndKeptBend("moved");
         // A transition start missed before the seek may be on time again (seeking back); one seeked past is planned anew.
         _flowEarliest = null;
         CurrentTime = seconds;
@@ -657,6 +665,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     private void Tick()
     {
         EmitTime();
+        FeedPace();
         if (!_opened || !_wantsToPlay || Duration is not { } length) return;
         // Skip Silence: the song ends where its long quiet ending starts. Or at the end set for it.
         var duration = EndOf(length);
@@ -674,7 +683,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             return;
         }
         // In seconds of listening.
-        var rate = RateOf(current);
+        var rate = PlayingRate(current);
         var remaining = (duration - CurrentTime) / rate;
         EndOnTime(remaining);
         if (_nextRepeats && !IntoItself(current))

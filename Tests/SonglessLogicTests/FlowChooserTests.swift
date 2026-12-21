@@ -26,6 +26,8 @@ struct FlowChooserTests {
         var effects: Bool
         var earliest: Double?
         var rateA: Double
+        /// The ways Automatic played before (`FlowVariety`).
+        var recent: [FlowRecipe]?
         var expect: Expected?
     }
 
@@ -42,7 +44,8 @@ struct FlowChooserTests {
             var (a, b) = (c.a, c.b)
             a.sung = lines(c.sungA)
             b.sung = lines(c.sungB)
-            let plan = FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: c.choice, effects: c.effects, earliest: c.earliest, rateA: c.rateA, rateB: 1)
+            let plan = FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: c.choice, effects: c.effects, earliest: c.earliest, rateA: c.rateA, rateB: 1,
+                                          recent: c.recent)
             guard let expected = c.expect else {
                 #expect(plan == nil, "case \(i)")
                 continue
@@ -52,6 +55,8 @@ struct FlowChooserTests {
                 continue
             }
             #expect(plan.recipe == expected.recipe, "case \(i)")
+            // What its points were made of, for the log.
+            if let recipe = expected.recipe { #expect(plan.why?.hasPrefix(recipe.rawValue + " ") == true, "case \(i)") }
             #expect(plan.style == expected.style, "case \(i)")
             #expect(plan.beats == expected.beats && plan.leadBeats == expected.lead, "case \(i)")
             #expect(abs(plan.outStart - expected.outStart) < 1e-5 && abs(plan.outEnd - expected.outEnd) < 1e-5, "case \(i)")
@@ -63,6 +68,43 @@ struct FlowChooserTests {
                 for (x, y) in zip(mine, sound.dropFirst()) { #expect(abs(Double(x) - y) <= max(0.002, abs(y) * 1e-4), "case \(i) at beat \(sound[0])") }
             }
         }
+    }
+
+    /// UX-03: a way heard lately costs points, three times in a row only where nothing else goes.
+    @Test func waysHeardLatelyCost() {
+        #expect(FlowChooser.variety(.dive, [.dive, .dive]) == -1000)
+        #expect(FlowChooser.variety(.dive, nil) == 0)
+        #expect(FlowChooser.variety(.dive, [.lift]) == 0)
+        #expect(FlowChooser.variety(.dive, [.lift, .dive]) == -6)
+        #expect(FlowChooser.variety(.lift, Array(repeating: .lift, count: 6) + [.cut]) < FlowChooser.variety(.lift, [.lift, .cut]))
+        let variety = FlowVariety()
+        for _ in 0..<25 { variety.played(.dive) }
+        #expect(variety.recent.count == FlowVariety.remembered)
+        // The players vary only Automatic as it is: one moved, given a length or picked plays as the editor showed it.
+        #expect(variety.recent(for: TransitionChoice()) == variety.recent)
+        #expect(variety.recent(for: TransitionChoice(outShift: 2)) == nil)
+        #expect(variety.recent(for: TransitionChoice(inShift: -1)) == nil)
+        #expect(variety.recent(for: TransitionChoice(beats: 16)) == nil)
+        #expect(variety.recent(for: TransitionChoice(style: .filter)) == nil)
+        variety.clear()
+        #expect(variety.recent.isEmpty)
+    }
+
+    @Test func keysNearOnTheCircleOfFifthsGoTogether() {
+        let c = Data([255, 20, 160, 20, 220, 150, 20, 240, 20, 160, 20, 120])
+        let g = Data((0..<12).map { c[($0 - 7 + 12) % 12] })
+        #expect(FlowChooser.key(c).map { [$0.root, $0.minor ? 1 : 0] } == [0, 0])
+        #expect(FlowChooser.key(g).map { [$0.root, $0.minor ? 1 : 0] } == [7, 0])
+        #expect(FlowChooser.key(nil) == nil)
+        #expect(FlowChooser.key(Data(count: 12)) == nil)
+        #expect(FlowChooser.camelot((0, false), (9, true)) == 0)
+        #expect(FlowChooser.camelot((0, false), (7, false)) == 1)
+        #expect(FlowChooser.camelot((0, false), (4, true)) == 1)
+        #expect(FlowChooser.camelot((0, false), (6, false)) == 6)
+        let minor = Data([200, 20, 120, 20, 150, 120, 20, 160, 20, 255, 20, 140])
+        #expect(FlowChooser.key(minor).map { [$0.root, $0.minor ? 1 : 0] } == [9, 1])
+        #expect(FlowChooser.harmony(c, minor) == 1)
+        #expect(FlowChooser.harmony(c, g) == 1)
     }
 
     @Test func theFilterBeginsBeforeTheNextSong() {

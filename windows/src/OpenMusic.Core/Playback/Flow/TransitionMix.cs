@@ -133,11 +133,12 @@ public sealed record TransitionMix
 
     /// <summary>The parts <paramref name="sp"/> beats into a transition of <paramref name="n"/> beats of
     /// <paramref name="beat"/> seconds. <paramref name="lead"/>: this song's filter began so many beats before
-    /// (<paramref name="sp"/> may be negative then).</summary>
-    public FlowLayers Layers(double sp, double n, double beat, double lead = 0)
+    /// (<paramref name="sp"/> may be negative then). <paramref name="depth"/>: how far the filters close, 1 all the way
+    /// (Automatic closes them less where a song would lose too much of its sound).</summary>
+    public FlowLayers Layers(double sp, double n, double beat, double lead = 0, double depth = 1)
     {
         var l = new FlowLayers();
-        var swept = Math.Max(0, (sp + lead) / (n + lead)); // how far this song's filter is
+        var swept = Math.Max(0, (sp + lead) / (n + lead)) * depth; // how far this song's filter is
         var early = sp;
         sp = Math.Max(0, sp);
         var p = sp / n;
@@ -202,9 +203,10 @@ public sealed record TransitionMix
         }
 
         var lowOut = (float)(18000 * Math.Pow(250.0 / 18000, swept));
-        var lowIn = p < 1 ? (float)(250 * Math.Pow(18000.0 / 250, p)) : 0;
+        // A filter that opens starts as far closed as the depth says.
+        var lowIn = p < 1 ? (float)(18000 * Math.Pow(250.0 / 18000, (1 - p) * depth)) : 0;
         var highOut = swept > 0 ? (float)(20 * Math.Pow(1800.0 / 20, swept)) : 0;
-        var highIn = p < 1 ? (float)(1800 * Math.Pow(20.0 / 1800, p)) : 0;
+        var highIn = p < 1 ? (float)(20 * Math.Pow(1800.0 / 20, (1 - p) * depth)) : 0;
         switch (Filter)
         {
             case MixFilter.LowPassOut: l.FilterA = l.FilterA with { LowPass = lowOut }; break;
@@ -254,7 +256,8 @@ public sealed record TransitionMix
             l.EffectA = new FlowFX
             {
                 EchoDelay = (float)(beat * 0.75),
-                EchoSend = early < 0 || lead <= 0 && sp < 1 ? 0.6f : 0,
+                // Closed a little before the beat: the attack of its first hit, cut off in the echo, would click.
+                EchoSend = early < -0.06 || lead <= 0 && sp < 0.94 ? 0.6f : 0,
                 EchoFeedback = (float)(0.5 * (1 - p * 0.6)),
                 Dry = (float)(1 - Clamp((lead > 0 ? sp : sp - 1) / 0.25)),
                 HighPass = (float)(400 * Clamp(lead > 0 ? early + 1 : sp)),
