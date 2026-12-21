@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.182.00",
+          "buildVersion": "207",
+          "date": "2026-12-21",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.182.00/Songless-1.182.00.ipa",
+          "size": 12336505,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Widget and Control Center buttons that work without opening Songless, quick actions on the app icon, Flow transitions that listen while they mix, and many fixes. Goes with Songless for Windows 1.175.00 and Android 1.49.00.\n\n• The buttons on the widget and in Control Center work without opening the app, also with the iPhone locked\n• Touch and hold the app icon for Continue Listening, Your Mix, Liked Songs and Search\n• Now Playing shows which recording a stand-in plays, and a tap picks another one\n• Flow hears both songs while it mixes them, varies its transitions and keeps starts that have music\n• Transitions start on the beat, without clicks or stutter\n• After a call or Siri the music comes back\n• Offline, the Lock Screen and the widget show a downloaded song's cover\n• Search says which service didn't answer\n• Music moved to another device takes Repeat and Shuffle along",
+          "songlessNotes": {
+            "de": "Knöpfe im Widget und im Kontrollzentrum, die ohne Öffnen von Songless funktionieren, Schnellaktionen am App-Symbol, Flow-Übergänge, die beim Mischen mithören, und viele Fehlerbehebungen. Passt zu Songless für Windows 1.175.00 und Android 1.49.00.\n\n• Die Knöpfe im Widget und im Kontrollzentrum funktionieren, ohne die App zu öffnen, auch bei gesperrtem iPhone\n• Halte das App-Symbol gedrückt für Weiterhören, Dein Mix, Lieblingssongs und Suchen\n• „Jetzt läuft“ zeigt, welche Aufnahme ein Ersatz spielt, und ein Tipp wählt eine andere\n• Flow hört beim Mischen beide Songs, wechselt seine Übergänge ab und behält Anfänge, in denen schon Musik ist\n• Übergänge starten auf dem Takt, ohne Knacken und ohne Hacken\n• Nach einem Anruf oder Siri kommt die Musik zurück\n• Offline zeigen Sperrbildschirm und Widget das Cover eines heruntergeladenen Songs\n• Die Suche sagt, welcher Dienst nicht geantwortet hat\n• Musik, die du an ein anderes Gerät gibst, nimmt Wiederholen und Zufällig mit",
+            "pl": "Przyciski w widżecie i w Centrum sterowania, które działają bez otwierania Songless, szybkie czynności na ikonie aplikacji, przejścia Flow, które słuchają podczas miksowania, i wiele poprawek. Pasuje do Songless dla Windows 1.175.00 i Androida 1.49.00.\n\n• Przyciski w widżecie i w Centrum sterowania działają bez otwierania aplikacji, także na zablokowanym iPhonie\n• Przytrzymaj ikonę aplikacji, aby wybrać Słuchaj dalej, Twój miks, Polubione utwory lub Szukaj\n• „Teraz odtwarzane” pokazuje, które nagranie odtwarza zamiennik, a stuknięcie wybiera inne\n• Flow słucha obu utworów podczas miksowania, urozmaica przejścia i zachowuje początki, w których już jest muzyka\n• Przejścia zaczynają się w rytm, bez trzasków i zacięć\n• Po rozmowie lub Siri muzyka wraca\n• Offline ekran blokady i widżet pokazują okładkę pobranego utworu\n• Wyszukiwanie mówi, który serwis nie odpowiedział\n• Muzyka przekazana na inne urządzenie zabiera ze sobą powtarzanie i tryb losowy"
+          }
+        },
+        {
           "version": "1.181.03",
           "buildVersion": "206",
           "date": "2026-12-20",
