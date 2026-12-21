@@ -269,7 +269,7 @@ that isn't `http`/`https` is still refused.
 | `positionMs` | int ≥ 0 | Position at `positionAt` |
 | `positionAt` | int? | Hub time at which `positionMs` was true. The client may set it (`hubNow` at the moment it read the position); the hub clamps it into `[now − 10 s, now]` and fills in `now` when missing. |
 | `isPlaying` | bool | `true` only while the song sounds (or waits for data in the middle of it). A device that still loads a song says `false`, even when it will play it: the others see the load by the song having changed while it played. |
-| `rate` | number 0.25…4? | How fast the position moves while playing, when the song plays at another tempo (Tempo & Pitch). Missing: 1. A device that doesn't know it is corrected by the next publish. |
+| `rate` | number 0.25…4? | How fast the position moves while playing, when the song plays at another tempo: the one set for it (Tempo & Pitch), or for the moment the one a Flow transition plays it at (a bend towards the last song's beat, which a song may keep until it ends). Missing: 1. A device that doesn't know it is corrected by the next publish. |
 | `volume` | number 0…1? | |
 | `shuffle` | bool? | |
 | `repeat` | `off` \| `all` \| `one`? | |
@@ -281,7 +281,7 @@ that isn't `http`/`https` is still refused.
 
 **Live position** while playing: `min(durationMs, positionMs + max(0, hubNow − positionAt) × rate)`; while paused,
 `positionMs`.
-Publish on changes (track, play/pause, seek, tempo, volume, queue), not as a stream of ticks; a playing device need not
+Publish on changes (track, play/pause, seek, tempo or `rate`, volume, queue), not as a stream of ticks; a playing device need not
 publish while nothing changes.
 
 ### `QueueSnapshot`

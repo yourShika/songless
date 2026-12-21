@@ -165,7 +165,7 @@ internal sealed partial class SoundPictureView : Grid
         var player = App.Services.Player;
         var seconds = player.CurrentTime;
         if (seconds != _anchor.Seconds || _anchor.At == 0 || !_timer.IsEnabled) _anchor = (seconds, Stopwatch.GetTimestamp());
-        return _anchor.Seconds + (_timer.IsEnabled ? Math.Min(1, Stopwatch.GetElapsedTime(_anchor.At).TotalSeconds) * player.Rate : 0);
+        return _anchor.Seconds + (_timer.IsEnabled ? Math.Min(1, Stopwatch.GetElapsedTime(_anchor.At).TotalSeconds) * player.HeardRate : 0);
     }
 
     private void Draw()

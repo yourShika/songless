@@ -71,6 +71,21 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
     private double PlayingRate(Track? track) =>
         track is not null && _keptBend is { } kept && kept.Slot == _active && kept.TrackId == track.Id ? kept.Rate : RateOf(track);
 
+    /// <summary>The rate the player that sounds was told, when it isn't the song's own: the next song's bend while a
+    /// transition plays it (<see cref="FlowPlan.Rate"/>, as much off as this player was measured), a bend kept after it
+    /// (<see cref="_keptBend"/>), and the bent player of a return to the song's own tempo until the sound has moved over.
+    /// What MediaPlayer is told is what it plays: when it keeps another rate, <see cref="CheckPace"/> tells it again
+    /// within seconds. Not in sync, where the group's clock keeps the place.</summary>
+    public double? HeardRate
+    {
+        get
+        {
+            if (!_opened || InTime || Active.Source is null) return null;
+            var rate = Active.PlaybackSession.PlaybackRate;
+            return Math.Abs(rate - RateOf(_track)) > 0.0005 ? rate : null;
+        }
+    }
+
     /// <summary>Paused or moved: a kept bend gives way to the song's own tempo (the pause or the seek hides the step).</summary>
     private void EndKeptBend(string why)
     {

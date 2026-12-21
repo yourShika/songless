@@ -52,7 +52,7 @@ public sealed class LocalInterface : ILocalHost
         services.Player.AddChangeHandler(_ => Changed());
         services.Player.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(PlayerController.Volume) or nameof(PlayerController.SleepTimer)) Changed();
+            if (e.PropertyName is nameof(PlayerController.Volume) or nameof(PlayerController.SleepTimer) or nameof(PlayerController.HeardRate)) Changed();
         };
         services.PlayerViewModel.PropertyChanged += (_, e) =>
         {
@@ -199,7 +199,7 @@ public sealed class LocalInterface : ILocalHost
             Position = current is null ? 0 : Math.Round(player.CurrentTime, 2),
             Duration = current is null ? null : length,
             At = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            Rate = player.Rate,
+            Rate = player.HeardRate,
             Volume = (int)Math.Round(player.Volume * 100),
             Muted = player.Volume <= 0.001,
             Liked = current is not null && vm.CanLike ? vm.IsLiked : null,

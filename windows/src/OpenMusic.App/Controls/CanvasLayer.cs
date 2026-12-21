@@ -589,11 +589,11 @@ internal sealed class CanvasLayer
     /// <summary>The song's time moved (a tick, a seek), its tempo changed, or it paused: the video follows.</summary>
     private void Song_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_full is null || e.PropertyName is not (nameof(PlayerController.CurrentTime) or nameof(PlayerController.Rate))) return;
+        if (_full is null || e.PropertyName is not (nameof(PlayerController.CurrentTime) or nameof(PlayerController.HeardRate))) return;
         var player = App.Services.Player;
         var now = _clock.Elapsed.TotalSeconds;
         // More than a second away from where it would be: the song jumped (a seek), which isn't the video's fault.
-        if (_lastSong is { } last && Math.Abs(player.CurrentTime - (last.Time + (_player.IsPlaying ? (now - last.At) * player.Rate : 0))) > 1) _sync?.SongJumped();
+        if (_lastSong is { } last && Math.Abs(player.CurrentTime - (last.Time + (_player.IsPlaying ? (now - last.At) * player.HeardRate : 0))) > 1) _sync?.SongJumped();
         _lastSong = (player.CurrentTime, now);
         Steer();
     }
@@ -617,7 +617,8 @@ internal sealed class CanvasLayer
         }
         var player = App.Services.Player;
         var playing = _player.IsPlaying;
-        var rate = Math.Clamp(player.Rate, 0.25, 4);
+        // As fast as the song is heard: after a Flow transition that may be a bend, not the song's own tempo.
+        var rate = Math.Clamp(player.HeardRate, 0.25, 4);
         if (Math.Abs(session.PlaybackRate - rate) > 0.001) session.PlaybackRate = rate;
         switch (sync.Next(player.ExactTime, session.Position.TotalSeconds, playing, _clock.Elapsed.TotalSeconds))
         {

@@ -63,6 +63,7 @@ public sealed partial class PlayerController
         NoteOwnEnd(_currentTime);
         Raise(nameof(Tempo));
         Raise(nameof(Rate));
+        FollowHeardRate();
         Raise(nameof(RemembersTempo));
         Raise(nameof(CurrentTrim));
         Notify(PlayerChange.Timing);
@@ -82,8 +83,25 @@ public sealed partial class PlayerController
     /// every song until it is reset or the app is closed.</summary>
     public SongTempo Tempo => Current is { } track && CanSetTempo ? AdjustmentOf(track).Tempo : SongTempo.Normal;
 
-    /// <summary>How fast the position moves while it plays, 1 at the song's own tempo.</summary>
+    /// <summary>The tempo set for the song playing now (Tempo &amp; Pitch), 1 at its own: what the listener chose. How fast the
+    /// position really moves is <see cref="HeardRate"/>.</summary>
     public double Rate => Tempo.Rate;
+
+    private double _heardRate = 1;
+
+    /// <summary>How fast the position moves while it plays, as it is heard: <see cref="Rate"/>, or the tempo a Flow
+    /// transition plays the song at for now (<see cref="IPlaybackEngine.HeardRate"/>). Everything that carries the position
+    /// on by the clock (the hub's state, the Canvas video, the lyrics) goes by this one (audit 2026-12-20, merge).</summary>
+    public double HeardRate => _heardRate;
+
+    /// <summary>Takes the rate the engine plays at now, and tells it when it changed.</summary>
+    private void FollowHeardRate()
+    {
+        var rate = _activeEngine?.HeardRate ?? Rate;
+        if (rate.Equals(_heardRate)) return;
+        _heardRate = rate;
+        Raise(nameof(HeardRate));
+    }
 
     /// <summary>The tempo is remembered for the song playing now.</summary>
     public bool RemembersTempo => Current is { } track && _tempos[SongKey.Of(track)] is not null;
