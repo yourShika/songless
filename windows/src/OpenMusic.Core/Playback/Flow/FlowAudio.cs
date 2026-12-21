@@ -609,27 +609,51 @@ public sealed class FlowProcessor
 
     /// <summary>The effects and the volume by the place in the song, set anew every 5 ms: a block that begins at
     /// <paramref name="at"/> (seconds) is <paramref name="mix"/>ed from there.</summary>
-    public void Process(Span<float> samples, double at, Func<double, FlowFX> mix)
+    /// <param name="listener">Listens to both songs of the transition (<see cref="FlowListener"/>): this one's sound is
+    /// told to it, and the next song (<paramref name="incoming"/>) is turned up by what it says.</param>
+    public void Process(Span<float> samples, double at, Func<double, FlowFX> mix, FlowListener? listener = null, bool incoming = false)
     {
         var part = Math.Max(1, (int)(_rate * 0.005));
         var frames = samples.Length / _channels;
         for (var from = 0; from < frames; from += part)
         {
             var count = Math.Min(part, frames - from);
-            var fx = mix(at + (from + count / 2) / _rate);
+            var place = at + (from + count / 2) / _rate;
+            var fx = mix(place);
             var piece = samples.Slice(from * _channels, count * _channels);
             Process(piece, fx);
-            if (_gain == 1 && fx.Gain == 1) continue;
-            // From one volume to the next within the 5 ms: no step, no click.
-            var step = (fx.Gain - _gain) / count;
+            if (_gain != 1 || fx.Gain != 1)
+            {
+                // From one volume to the next within the 5 ms: no step, no click.
+                var step = (fx.Gain - _gain) / count;
+                for (var f = 0; f < count; f++)
+                {
+                    var gain = _gain + step * (f + 1);
+                    for (var c = 0; c < _channels; c++) piece[f * _channels + c] *= gain;
+                }
+                _gain = fx.Gain;
+            }
+            if (!incoming && listener is not null)
+            {
+                listener.HeardA(place, piece, _channels, _rate);
+                continue;
+            }
+            listener?.HeardB(place, piece, _channels, _rate);
+            // No one listening any more while it is still turned up: down to its own level over a third of a second.
+            var lift = listener?.LiftB(place) ?? Math.Max(1, _lift * LiftRelease);
+            if (_lift == 1 && lift == 1) continue;
+            var by = (lift - _lift) / count;
             for (var f = 0; f < count; f++)
             {
-                var gain = _gain + step * (f + 1);
+                var gain = _lift + by * (f + 1);
                 for (var c = 0; c < _channels; c++) piece[f * _channels + c] *= gain;
             }
-            _gain = fx.Gain;
+            _lift = lift;
         }
     }
+
+    private float _lift = 1;
+    private static readonly float LiftRelease = (float)Math.Pow(10, -0.1 / 20);
 
     /// <summary>The volume goes back to full (no mix any more).</summary>
     public void FullVolume() => _gain = 1;
