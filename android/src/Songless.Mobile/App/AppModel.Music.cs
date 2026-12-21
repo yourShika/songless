@@ -23,13 +23,21 @@ public sealed partial class AppModel
     {
         if (!force && Cached<T>(key) is { } hit) return hit;
         var generation = _cacheGeneration;
-        var value = await load();
-        // Quiet (Report leaves cancellations alone); the page reloads for the new account.
-        if (generation != _cacheGeneration) throw new OperationCanceledException("The account changed during the request.");
+        return Keep(key, await load(), generation);
+    }
+
+    /// <summary>Keeps <paramref name="value"/>, asked for at <paramref name="generation"/> (read before asking). An answer
+    /// for an account that changed meanwhile is neither kept nor shown: quiet (Report leaves cancellations alone), the page
+    /// reloads for the new account.</summary>
+    private T Keep<T>(string key, T value, int generation) where T : class
+    {
+        if (!SameAccounts(generation)) throw new OperationCanceledException("The account changed during the request.");
         _cache[key] = (value, DateTime.UtcNow);
         if (_cache.Count > 80) _cache.Remove(_cache.MinBy(p => p.Value.At).Key);
         return value;
     }
+
+    private bool SameAccounts(int generation) => generation == _cacheGeneration;
 
     public void Forget(string prefix)
     {
@@ -407,12 +415,19 @@ public sealed partial class AppModel
 
     /// <summary>Every service searched at once. The results take turns, so no service hides the others. A service that
     /// failed while nothing was found shows its error instead of "No Results" (iPhone: search(_:scope:)), and a result
-    /// with a failed service isn't kept: the same search asks it again.</summary>
-    public async Task<SearchResults> SearchAsync(string query, SearchScope scope)
+    /// with a failed service isn't kept: the same search asks it again. An account that changed while the services were
+    /// asked (signed out, another one) had them answer for the old one: searched again for the new one, and only that is
+    /// kept (BUG-32).</summary>
+    public Task<SearchResults> SearchAsync(string query, SearchScope scope) => SearchAsync(query, scope, tries: 3);
+
+    /// <param name="tries">A sign-in changes the account twice (signing in, then signed in): asked again twice at most,
+    /// then quiet, as <see cref="CachedAsync"/> is.</param>
+    private async Task<SearchResults> SearchAsync(string query, SearchScope scope, int tries)
     {
         await ReadyAsync();
         var key = $"search:{scope}:{query.ToLowerInvariant()}";
         if (Cached<SearchResults>(key) is { } hit) return hit;
+        var generation = _cacheGeneration;
         var tasks = BrowseProviders(ProviderCapabilities.Search).Select(p => p.SearchAsync(query, scope)).ToList();
         var all = new List<SearchResults>();
         Exception? first = null;
@@ -420,6 +435,8 @@ public sealed partial class AppModel
         {
             try { all.Add(await task); } catch (Exception e) { first ??= e; Log.Error("search", e); }
         }
+        if (!SameAccounts(generation))
+            return tries > 1 ? await SearchAsync(query, scope, tries - 1) : throw new OperationCanceledException("The account changed during the request.");
         if (all.Count == 0 && first is not null) throw first;
         var merged = new SearchResults
         {
@@ -428,7 +445,7 @@ public sealed partial class AppModel
             Artists = Turns(all.Select(r => r.Artists)), Playlists = Turns(all.Select(r => r.Playlists)),
         };
         if (first is not null && merged.Top is null && merged.Tracks.Count == 0 && merged.Albums.Count == 0 && merged.Artists.Count == 0 && merged.Playlists.Count == 0) throw first;
-        return first is null ? await CachedAsync(key, () => Task.FromResult(merged), force: true) : merged;
+        return first is null ? Keep(key, merged, generation) : merged;
     }
 
     private static List<T> Turns<T>(IEnumerable<IReadOnlyList<T>> lists)

@@ -9,7 +9,7 @@ using Songless.Mobile.Design;
 using Songless.Mobile.Pages;
 using Songless.Mobile.PlayerViews;
 
-// songless-shots <folder> [only these shots…]   --light  --lang de  --size 412x915
+// songless-shots <folder> [only these shots…]   --light  --lang de  --size 412x915   (--checks: AccountChecks)
 var folder = args.FirstOrDefault(a => !a.StartsWith('-')) ?? "shots";
 string? Option(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? args[i + 1] : null;
 var size = (Option("--size") ?? "412x915").Split('x').Select(double.Parse).ToArray();
@@ -35,6 +35,8 @@ shell.FollowSystemLook();
 Wait(2.5);
 await_(model.ReadyAsync());
 var you = model.Provider(ProviderId.YouTubeMusic)!;
+// songless-shots <folder> --checks: no pictures, only what AccountChecks checks.
+if (args.Contains("--checks")) Environment.Exit(AccountChecks.Run(model, Wait, await_));
 
 void Wait(double seconds)
 {
