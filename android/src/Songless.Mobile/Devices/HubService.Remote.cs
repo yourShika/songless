@@ -373,7 +373,7 @@ public sealed partial class HubService
             Track = HubTracks.ToHub(current),
             PositionMs = (long)Math.Round(_player.CurrentTime * 1000),
             PositionAt = client.ServerNow,
-            IsPlaying = _player.State is PlaybackState.Playing or PlaybackState.Buffering,
+            IsPlaying = _player.Sounds,
             Rate = _player.Rate == 1 ? null : _player.Rate,
             Volume = Platform.Current.MediaVolume is { } volume ? Math.Round(volume, 2) : null,
             Shuffle = _player.Shuffle,
@@ -504,49 +504,39 @@ public sealed partial class HubService
         SelectedRemote = null;
         _failure = null;
         double Start() => (_client?.StartPositionMs(command) ?? command.PositionMs ?? 0) / 1000.0;
-        // A song picked on another device ends Repeat One, as one picked here does. Music moved here keeps it.
-        var repeat = command.TransferId is null && _player.RepeatMode == RepeatMode.One ? RepeatMode.Off : _player.RepeatMode;
-        _player.Load(entries, index, Start(), shuffle: false, repeat, autoplay: play);
-        var asked = entries[index].Uid;
-        for (var until = Environment.TickCount64 + 15000; Environment.TickCount64 < until;)
+        // Music moved here keeps the other device's repeat and shuffle, when the hub tells them; the queue comes in the order
+        // it played there, so nothing is mixed again. Else a song picked on another device ends Repeat One, as one picked
+        // here does, and music moved here keeps this phone's.
+        var repeat = command.Repeat switch
         {
-            await Task.Delay(100);
-            // Only the song that was sent counts (a stand-in for it is the same entry): another one is neither what the
-            // other device asked for, nor may it be moved to that song's position.
-            if (_player.CurrentEntry?.Uid != asked)
-            {
-                if (_failure is null) return No(H.CommandFailureReasons.Failed, L.T("Another song was picked on this phone."));
+            "all" => RepeatMode.All,
+            "one" => RepeatMode.One,
+            "off" => RepeatMode.Off,
+            _ => command.TransferId is null && _player.RepeatMode == RepeatMode.One ? RepeatMode.Off : _player.RepeatMode,
+        };
+        _player.Load(entries, index, Start(), shuffle: command.Shuffle ?? false, repeat, autoplay: play);
+        // Loading took a moment: a moved song catches up to where it is now. One picked there starts where it starts here.
+        switch (await HandoffStart.WaitAsync(_player, entries[index].Uid, play, catchUp: command.PositionAt is not null, Start, () => _failure is not null))
+        {
+            case HandoffStart.Outcome.OtherPicked:
+                return No(H.CommandFailureReasons.Failed, L.T("Another song was picked on this phone."));
+            case HandoffStart.Outcome.MovedOn when command.TransferId is null:
                 // It couldn't play and the next one took its turn: fine for songs picked on another device.
-                if (command.TransferId is null)
-                {
-                    _ = PublishAsync(force: true);
-                    return Yes;
-                }
+                _ = PublishAsync(force: true);
+                return Yes;
+            case HandoffStart.Outcome.MovedOn or HandoffStart.Outcome.NoConnection:
                 // Moved here, the music plays on over there, so this device stays quiet.
                 _player.Pause();
                 await PublishAsync(force: true);
                 return No(H.CommandFailureReasons.PlaybackFailed, L.T("The song can't play on this phone right now."));
-            }
-            switch (_player.State)
-            {
-                case PlaybackState.Playing:
-                    // Loading took a moment: catch up to where the moved song is now. One picked there starts where it starts here.
-                    if (play && command.PositionAt is not null && !_player.IsInSync && Start() is var now && Math.Abs(now - _player.CurrentTime) > 1.5) _player.Seek(now);
-                    _ = PublishAsync(force: true);
-                    return Yes;
-                case PlaybackState.Paused when !play:
-                    _ = PublishAsync(force: true);
-                    return Yes;
-                case PlaybackState.Failed: return No(H.CommandFailureReasons.PlaybackFailed, _player.LastError);
-            }
+            case HandoffStart.Outcome.Failed:
+                return No(H.CommandFailureReasons.PlaybackFailed, _player.LastError);
+            case HandoffStart.Outcome.Playing or HandoffStart.Outcome.Cued:
+                _ = PublishAsync(force: true);
+                return Yes;
+            default:
+                // Still loading: it will most likely play; don't leave the other device waiting longer.
+                return Yes;
         }
-        if (_player.IsWaitingForConnection)
-        {
-            _player.Pause();
-            await PublishAsync(force: true);
-            return No(H.CommandFailureReasons.PlaybackFailed, L.T("The song can't play on this phone right now."));
-        }
-        // Still loading: it will most likely play; don't leave the other device waiting longer.
-        return Yes;
     }
 }

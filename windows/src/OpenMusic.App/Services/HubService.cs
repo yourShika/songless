@@ -226,12 +226,24 @@ public sealed partial class HubService
     public void Start()
     {
         if (!IsAllowed) return;
+        var told = _player.OnLoadFailure;
+        _player.OnLoadFailure = failure =>
+        {
+            _loadFailed = true;
+            told?.Invoke(failure);
+        };
         _player.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(PlayerController.Current) or nameof(PlayerController.State) or nameof(PlayerController.Volume)
                 or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue)
                 or nameof(PlayerController.Rate)) SchedulePublish();
             else if (e.PropertyName == nameof(PlayerController.CurrentTime) && Jumped()) SchedulePublish();
+            if (_player.IsPlaying != _wasPlaying)
+            {
+                _wasPlaying = _player.IsPlaying;
+                if (_wasPlaying) StartedPlaying();
+                else _startedUnconnected = null;
+            }
             // Played here: this PC is the one its own buttons mean again.
             if (_player.IsPlaying) _held = null;
         };
@@ -312,9 +324,26 @@ public sealed partial class HubService
         await UseAsync(credentials);
     }
 
-    /// <summary>Forgets the hub (and stops hosting one). The hub keeps the device until it's removed there.</summary>
-    public async Task ForgetAsync()
+    /// <summary>Forgets the hub. With <paramref name="removeFromHub"/> this PC is taken off the hub first (as on the iPhone and
+    /// Android), else the hub keeps it until it's removed there.</summary>
+    public async Task ForgetAsync(bool removeFromHub = false)
     {
+        if (removeFromHub && _credentials is { } credentials)
+        {
+            if (_host?.RemoveDevice(credentials.DeviceId) == true) Log.Info("hub: removed this PC from its own hub");
+            else if (_client is { State: HubConnectionState.Connected } client)
+            {
+                try
+                {
+                    await client.RemoveDeviceAsync(credentials.DeviceId);
+                    Log.Info("hub: removed this PC from the hub");
+                }
+                catch (Exception e) when (e is HubException or OperationCanceledException)
+                {
+                    Log.Info($"hub: couldn't remove this PC from the hub: {e.Message}");
+                }
+            }
+        }
         await DisconnectAsync();
         _credentials = null;
         _secrets.Write(_secretName, null);
@@ -386,6 +415,7 @@ public sealed partial class HubService
         {
             _lastPublished = "";
             _ui.TryEnqueue(async () => await PublishAsync());
+            _ui.TryEnqueue(TakeOver);
             _ui.TryEnqueue(async () => await CatchUpAsync(client, library));
             _ui.TryEnqueue(() => DownloadCenter.Shared.DevicesChanged());
             RaiseChanged();
@@ -511,7 +541,9 @@ public sealed partial class HubService
         }
         catch (Exception e)
         {
-            HostError = e is IOException or System.Net.Sockets.SocketException || e.InnerException is System.Net.Sockets.SocketException
+            HostError = e is HubDataException damaged
+                ? Strings.F("The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.", damaged.FilePath)
+                : e is IOException or System.Net.Sockets.SocketException || e.InnerException is System.Net.Sockets.SocketException
                 ? Strings.F("Port {0} is in use by another program.", _settings.Values.HubPort)
                 : e.Message;
             Log.Error("hub: couldn't start the hub", e);
@@ -587,6 +619,50 @@ public sealed partial class HubService
         return jumped;
     }
 
+    private bool _wasPlaying;
+    /// <summary>Playback started here while the hub wasn't connected: whoever played then pauses once it is. Not for a
+    /// connection that only comes back much later.</summary>
+    private DateTime? _startedUnconnected;
+
+    /// <summary>Playback started here: only one device plays, so another one that plays is paused (as the iPhone and Android
+    /// do). Not when a command or a transfer started it, where the hub pauses the source itself, and not in sync.</summary>
+    private void StartedPlaying()
+    {
+        if (_runningCommands > 0 || App.Services?.Sync?.IsActive == true || _credentials is null) return;
+        if (_client is not { State: HubConnectionState.Connected } client)
+        {
+            _startedUnconnected = DateTime.UtcNow;
+            return;
+        }
+        _startedUnconnected = null;
+        if (PlayingElsewhere() is not { } other) return;
+        Log.Info("hub: playing here, so the other device pauses");
+        _ = PauseQuietlyAsync(client, other);
+    }
+
+    /// <summary>Connected again: what started here shortly before counts now.</summary>
+    private void TakeOver()
+    {
+        if (_startedUnconnected is not { } started) return;
+        _startedUnconnected = null;
+        if (DateTime.UtcNow - started < TimeSpan.FromMinutes(1) && _player.IsPlaying) StartedPlaying();
+    }
+
+    /// <summary>The other device that plays: the active one, the one controlled last, else any.</summary>
+    private string? PlayingElsewhere()
+    {
+        bool Plays(string? id) => id is not null && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } && StateOf(id) is { IsPlaying: true, Track: not null };
+        if (Plays(ActiveDeviceId)) return ActiveDeviceId;
+        if (Plays(_held)) return _held;
+        return OtherDevices.Select(d => d.Id).FirstOrDefault(Plays);
+    }
+
+    private static async Task PauseQuietlyAsync(HubClient client, string device)
+    {
+        try { await client.PauseAsync(device); }
+        catch (Exception e) when (e is HubException or OperationCanceledException) { Log.Info($"hub: pausing the other device failed: {e.Message}"); }
+    }
+
     private void SchedulePublish()
     {
         if (_client is null) return;
@@ -599,7 +675,8 @@ public sealed partial class HubService
     {
         if (_client is not { } client) return;
         if (_queueIsBack) _session.Seen(client.ServerNow);
-        if (client.State != HubConnectionState.Connected) return;
+        // Also while the hub is away: the client keeps it and sends it when it's back. Else it would send what played
+        // before the break, and a PC paused meanwhile would count as the one that plays.
         var state = LocalState();
         var key = state is null ? "" : $"{state.Track?.Provider}:{state.Track?.Id}|{state.IsPlaying}|{state.PositionMs / 1000}|{state.Volume:0.00}|{state.Repeat}|{state.Shuffle}|{state.Queue?.Total}|{state.Queue?.Index}{DetailsKey(state)}";
         if (key == _lastPublished && state is not null && !state.IsPlaying) return;
@@ -629,7 +706,9 @@ public sealed partial class HubService
         {
             Track = HubTracks.ToHub(current),
             PositionMs = (long)(_player.CurrentTime * 1000),
-            IsPlaying = _player.IsPlaying,
+            // Not while it still loads, as on the iPhone and Android: the others see the load by the song (RemotePlaying), and
+            // the hub takes a transfer here as done only once it sounds.
+            IsPlaying = _player.Sounds,
             Rate = _player.Rate == 1 ? null : _player.Rate,
             Volume = Math.Round(_player.Volume, 2),
             Shuffle = _player.Shuffle,
@@ -849,8 +928,19 @@ public sealed partial class HubService
         var done = new TaskCompletionSource<H.CommandResultData>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!_ui.TryEnqueue(async () =>
         {
-            try { done.TrySetResult(data.Command.Kind == H.CommandKinds.Like ? await LikeAsync(data) : Run(data)); }
+            // Playback a command starts doesn't pause the others (StartedPlaying): the hub pauses a transfer's source itself.
+            _runningCommands++;
+            try
+            {
+                done.TrySetResult(data.Command.Kind switch
+                {
+                    H.CommandKinds.Like => await LikeAsync(data),
+                    H.CommandKinds.PlayTrack => await PlayTrackAsync(data),
+                    _ => Run(data),
+                });
+            }
             catch (Exception e) { done.TrySetResult(Result(data, H.CommandFailureReasons.Failed, e.Message)); }
+            finally { _runningCommands--; }
         })) return Result(data, H.CommandFailureReasons.Failed, "The app is closing.");
         var result = await done.Task.WaitAsync(ct);
         Log.Info($"hub: command {data.Command.Kind} from {data.From}: {(result.Ok ? "ok" : result.Reason)}");
@@ -881,8 +971,6 @@ public sealed partial class HubService
             case H.CommandKinds.SetVolume:
                 _player.Volume = (float)Math.Clamp(command.Volume ?? 1, 0, 1);
                 break;
-            case H.CommandKinds.PlayTrack:
-                return PlayTrack(data);
             default:
                 if (RunAnnounced(data) is { } result) return result;
                 return Result(data, H.CommandFailureReasons.Unsupported, $"Unknown command {command.Kind}.");
@@ -891,7 +979,10 @@ public sealed partial class HubService
         return Result(data);
     }
 
-    private H.CommandResultData PlayTrack(H.CommandData data)
+    /// <summary>Starts the song (and the queue around it) another device sent, at its live position. Answers once it plays (or
+    /// is ready, paused), so a transfer pauses the other device only when this PC really took over, and a song that can't
+    /// play here leaves the other device playing (as on the iPhone and Android).</summary>
+    private async Task<H.CommandResultData> PlayTrackAsync(H.CommandData data)
     {
         var command = data.Command;
         var list = command.Queue is { Count: > 0 } queue ? queue : command.Track is { } single ? [single] : [];
@@ -912,13 +1003,48 @@ public sealed partial class HubService
             entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = t });
         }
         if (command.Queue is not { Count: > 0 }) at = 0;
-        var position = (_client?.StartPositionMs(command) ?? command.PositionMs ?? 0) / 1000.0;
-        // A song picked on another device ends Repeat One, as one picked here does. Music moved here keeps it.
-        var repeat = command.TransferId is null && _player.RepeatMode == RepeatMode.One ? RepeatMode.Off : _player.RepeatMode;
-        _player.Load(entries, at, position, _player.Shuffle, repeat, autoplay: command.Play != false);
+        double Start() => (_client?.StartPositionMs(command) ?? command.PositionMs ?? 0) / 1000.0;
+        // Music moved here keeps the other device's repeat and shuffle, when the hub tells them; the queue comes in the order
+        // it played there, so nothing is mixed again. Else a song picked on another device ends Repeat One, as one picked
+        // here does, and music moved here keeps this PC's.
+        var repeat = command.Repeat switch
+        {
+            "all" => RepeatMode.All,
+            "one" => RepeatMode.One,
+            "off" => RepeatMode.Off,
+            _ => command.TransferId is null && _player.RepeatMode == RepeatMode.One ? RepeatMode.Off : _player.RepeatMode,
+        };
+        var play = command.Play != false;
+        _loadFailed = false;
+        _player.Load(entries, at, Start(), command.Shuffle ?? _player.Shuffle, repeat, autoplay: play);
         SchedulePublish();
+        var outcome = await HandoffStart.WaitAsync(_player, entries[at].Uid, play, catchUp: command.PositionAt is not null, Start, () => _loadFailed);
+        Log.Info($"hub: the song sent here: {outcome}");
+        switch (outcome)
+        {
+            case HandoffStart.Outcome.OtherPicked:
+                return Result(data, H.CommandFailureReasons.Failed, "Another song was picked on this PC.");
+            case HandoffStart.Outcome.MovedOn when command.TransferId is null:
+                // It couldn't play and the next one took its turn: fine for songs picked on another device.
+                break;
+            case HandoffStart.Outcome.MovedOn or HandoffStart.Outcome.NoConnection:
+                // Moved here, the music plays on over there, so this PC stays quiet.
+                _player.Pause();
+                _lastPublished = "";
+                await PublishAsync();
+                return Result(data, H.CommandFailureReasons.PlaybackFailed, "The song can't play on this PC right now.");
+            case HandoffStart.Outcome.Failed:
+                return Result(data, H.CommandFailureReasons.PlaybackFailed, _player.LastError ?? "The song can't play on this PC right now.");
+        }
+        _lastPublished = "";
+        await PublishAsync();
         return Result(data);
     }
+
+    /// <summary>A song couldn't load since the last <see cref="PlayTrackAsync"/> began (<see cref="PlayerController.OnLoadFailure"/>).</summary>
+    private bool _loadFailed;
+    /// <summary>Commands from other devices under way.</summary>
+    private int _runningCommands;
 
     private static H.CommandResultData Result(H.CommandData data, string? reason = null, string? message = null) =>
         new() { CommandId = data.CommandId, Ok = reason is null, Reason = reason, Message = message };
@@ -995,7 +1121,9 @@ public sealed partial class HubService
 /// <summary>Songs between the app's model and the hub's wire shape.</summary>
 public static class HubTracks
 {
-    public static H.Track ToHub(Track track) => new()
+    /// <summary>Within the hub's limits (<see cref="H.TrackLimits.Fit"/>): one song with 21 artists or a long value would have
+    /// an older hub refuse the whole state.</summary>
+    public static H.Track ToHub(Track track) => H.TrackLimits.Fit(new()
     {
         Id = track.ProviderID,
         Provider = track.Provider.RawValue(),
@@ -1004,9 +1132,8 @@ public static class HubTracks
         Album = track.Album is { } album ? new H.AlbumRef { Title = album.Title, Id = album.Id } : null,
         ArtworkUrl = track.Artwork?.Url(544)?.ToString() is { } url && url.StartsWith("http", StringComparison.Ordinal) ? url : null,
         DurationMs = track.Duration is { } d ? (long)(d * 1000) : null,
-        // Within the hub's limits: one song with a long value would have it refuse the whole state.
-        Extra = track.Extra.Where(e => e.Key.Length is > 0 and <= 64 && e.Value is { Length: <= 1024 }).Take(16).ToDictionary(e => e.Key, e => e.Value) is { Count: > 0 } extra ? extra : null,
-    };
+        Extra = track.Extra.Count > 0 ? new Dictionary<string, string>(track.Extra) : null,
+    });
 
     /// <summary>The app's id of a song on the hub (<c>provider:id</c>).</summary>
     public static string Key(H.Track track) => $"{track.Provider}:{track.Id}";

@@ -139,7 +139,6 @@
     "The pairing code has 8 digits.": "Der Kopplungscode hat 8 Ziffern.",
     "This PC is {0}": "Dieser PC heißt {0}",
     "This PC runs the hub.": "Dieser PC führt den Hub aus.",
-    "This PC stops showing and controlling your other devices. To use the hub again, pair with a new code.": "Dieser PC zeigt und steuert deine anderen Geräte nicht mehr. Um den Hub wieder zu nutzen, kopple mit einem neuen Code.",
     "Windows Firewall": "Windows-Firewall",
     "Your other devices pair with this PC and find it on your network. It runs while Songless is open.": "Deine anderen Geräte koppeln sich mit diesem PC und finden ihn in deinem Netzwerk. Er läuft, solange Songless geöffnet ist.",
     "Your other devices show up here once they're paired with the same hub.": "Deine anderen Geräte erscheinen hier, sobald sie mit demselben Hub gekoppelt sind.",
@@ -705,7 +704,9 @@
     "Windows trusts this hub's certificate, so there's nothing to compare.": "Windows vertraut dem Zertifikat dieses Hubs, du musst also nichts vergleichen.",
     "Connect to your phone": "Mit deinem Handy verbinden",
     "With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.": "Mit einem Songless Hub sehen dieser PC und dein Handy (iPhone oder Android), was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.",
-    "Search Settings": "Einstellungen durchsuchen"
+    "Search Settings": "Einstellungen durchsuchen",
+    "Remove This PC from the Hub": "Diesen PC aus dem Hub entfernen",
+    "The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.": "Die Datei {0} des Hubs ist beschädigt, deshalb startet der Hub nicht. Leg eine Kopie aus einer Sicherung zurück oder verschieb die Datei, um einen neuen Hub zu starten; dann koppelst du jedes Gerät neu."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -848,7 +849,6 @@
     "The pairing code has 8 digits.": "Kod parowania ma 8 cyfr.",
     "This PC is {0}": "Ten komputer to {0}",
     "This PC runs the hub.": "Ten komputer uruchamia hub.",
-    "This PC stops showing and controlling your other devices. To use the hub again, pair with a new code.": "Ten komputer przestanie pokazywać inne urządzenia i nimi sterować. Aby znów użyć huba, sparuj nowym kodem.",
     "Windows Firewall": "Zapora Windows",
     "Your other devices pair with this PC and find it on your network. It runs while Songless is open.": "Inne urządzenia parują się z tym komputerem i znajdują go w sieci. Działa, gdy Songless jest otwarty.",
     "Your other devices show up here once they're paired with the same hub.": "Inne urządzenia pojawią się tu, gdy zostaną sparowane z tym samym hubem.",
@@ -1414,6 +1414,8 @@
     "Windows trusts this hub's certificate, so there's nothing to compare.": "Windows ufa certyfikatowi tego huba, więc nie trzeba niczego porównywać.",
     "Connect to your phone": "Połącz z telefonem",
     "With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.": "Dzięki Songless Hub ten komputer i Twój telefon (iPhone lub Android) widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.",
-    "Search Settings": "Szukaj w ustawieniach"
+    "Search Settings": "Szukaj w ustawieniach",
+    "Remove This PC from the Hub": "Usuń ten komputer z huba",
+    "The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.": "Plik huba {0} jest uszkodzony, więc hub się nie uruchamia. Przywróć kopię z kopii zapasowej albo przenieś plik gdzie indziej, aby uruchomić nowy hub; wtedy każde urządzenie trzeba sparować ponownie."
   }
 }

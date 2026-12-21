@@ -168,7 +168,7 @@ final class PartySession {
         Task {
             // What was searched for is the guest's: it goes into no log and no search history.
             let found = try? await model.search(query, scope: .songs)
-            try? await client.partyResult(id, found.map { $0.tracks.filter(\.isPlayable).prefix(30).map { HubTrack($0) } })
+            try? await client.partyResult(id, found.map { $0.tracks.filter(\.isPlayable).prefix(30).map { HubTrack($0).withinLimits() } })
         }
     }
 
@@ -189,7 +189,7 @@ final class PartySession {
     private func now() -> HubPartyNow? {
         guard let player = model?.player else { return nil }
         func entry(_ entry: QueueEntry) -> HubPartyQueueEntry {
-            HubPartyQueueEntry(track: HubTrack(entry.track), wishId: wishes?.wish(of: entry.uid)?.id)
+            HubPartyQueueEntry(track: HubTrack(entry.track).withinLimits(), wishId: wishes?.wish(of: entry.uid)?.id)
         }
         return HubPartyNow(current: player.currentEntry.map(entry), isPlaying: player.isPlaying,
                            queue: player.upNext.prefix(HubPartyNow.maxQueue).map(entry))

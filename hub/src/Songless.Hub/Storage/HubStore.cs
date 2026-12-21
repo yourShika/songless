@@ -59,8 +59,17 @@ internal sealed class HubStore
         HubFile data;
         if (File.Exists(path))
         {
-            data = JsonSerializer.Deserialize(File.ReadAllText(path), StoreJsonContext.Default.HubFile)
-                   ?? throw new InvalidDataException($"{path} is empty");
+            // Not started over: an empty hub.json would undo every pairing. The file stays as it is for whoever repairs it.
+            try
+            {
+                data = JsonSerializer.Deserialize(File.ReadAllText(path), StoreJsonContext.Default.HubFile)
+                       ?? throw new JsonException("it holds null");
+            }
+            catch (JsonException e)
+            {
+                throw new HubDataException(path, $"{path} is damaged and can't be read ({e.Message}). The hub doesn't start and leaves the file as it is: "
+                    + "put back a copy from a backup, or move the file away to start a new hub, with which every device then pairs again.", e);
+            }
         }
         else
         {
@@ -107,8 +116,18 @@ internal sealed class HubStore
         var path = Path.Combine(directory, SecretFile);
         if (File.Exists(path))
         {
-            var secret = Convert.FromBase64String(File.ReadAllText(path).Trim());
-            if (secret.Length < 32) throw new InvalidDataException($"{path} holds fewer than 32 bytes");
+            byte[] secret;
+            try
+            {
+                secret = Convert.FromBase64String(File.ReadAllText(path).Trim());
+            }
+            catch (FormatException)
+            {
+                secret = [];
+            }
+            if (secret.Length < 32)
+                throw new HubDataException(path, $"{path} is damaged and can't be read. The hub doesn't start and leaves the file as it is: put back a copy "
+                    + "from a backup, or move the whole data directory away to start a new hub, with which every device then pairs again.");
             return secret;
         }
         var created = RandomNumberGenerator.GetBytes(32);

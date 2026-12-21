@@ -55,3 +55,19 @@ internal sealed class PendingCommand(string commandId, string from, string targe
     public long ExpiresAt { get; } = expiresAt;
     public TaskCompletionSource<CommandOutcome> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
+
+/// <summary>A transfer the hub keeps an eye on (HubEngine): from the playTrack it sent the target until the target answered,
+/// and after a failure for the connection or the time (<see cref="Failed"/>) for <see cref="SettlesWithinMs"/>, in case the
+/// target plays after all.</summary>
+internal sealed class OpenTransfer(string transferId, string initiator, string from, string to, string track)
+{
+    public const long SettlesWithinMs = 60_000;
+    public string TransferId { get; } = transferId;
+    public string Initiator { get; } = initiator;
+    public string From { get; } = from;
+    public string To { get; } = to;
+    /// <summary><c>provider:id</c> of the song sent.</summary>
+    public string Track { get; } = track;
+    public bool Failed { get; set; }
+    public long ExpiresAt { get; set; } = long.MaxValue;
+}

@@ -526,9 +526,10 @@ final class HubSession {
         let lower = max(0, index - HubProtocol.queueWindowBefore)
         // Paused, more of it: the queue may go on elsewhere.
         let upper = min(player.queue.count, index + (playing ? HubProtocol.queueWindowAfter : HubProtocol.queueWindowAfterPaused) + 1)
-        let window = player.queue[lower..<upper].map { HubTrack($0.track) }
+        // Within the hub's limits: one song with 21 artists would have an older hub refuse the whole state.
+        let window = player.queue[lower..<upper].map { HubTrack($0.track).withinLimits() }
         let state = HubPlaybackState(
-            track: HubTrack(entry.track), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
+            track: HubTrack(entry.track).withinLimits(), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
             isPlaying: playing, rate: player.rate == 1 ? nil : player.rate,
             volume: Double(AVAudioSession.sharedInstance().outputVolume), shuffle: player.shuffle,
             repeat: Self.repeatName(player.repeatMode),
@@ -612,9 +613,16 @@ final class HubSession {
         }
         let play = command.play != false
         selectedRemote = nil
-        // A song picked on another device ends Repeat One, as one picked here does. Music moved here keeps it.
-        let repeatMode = command.transferId == nil && player.repeatMode == .one ? .off : player.repeatMode
-        player.load(entries, at: index, position: Double(client.startPositionMs(command)) / 1000, shuffle: false,
+        // Music moved here keeps the other device's repeat and shuffle, when the hub tells them; the queue comes in the
+        // order it played there, so nothing is mixed again. Else a song picked on another device ends Repeat One, as one
+        // picked here does, and music moved here keeps this iPhone's.
+        let repeatMode: RepeatMode = switch command.repeat {
+        case "all": .all
+        case "one": .one
+        case "off": .off
+        default: command.transferId == nil && player.repeatMode == .one ? .off : player.repeatMode
+        }
+        player.load(entries, at: index, position: Double(client.startPositionMs(command)) / 1000, shuffle: command.shuffle ?? false,
                     repeatMode: repeatMode, autoplay: play)
         let asked = entries[index].uid, moves = player.moveCount
         let started = Date()

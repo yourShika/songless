@@ -83,7 +83,7 @@ extension HubSession {
     func queue(_ tracks: [Track], next: Bool, on device: HubDeviceView, note: (String) -> String = { $0 }) async {
         guard let client, let model, !tracks.isEmpty else { return }
         // A stand-in's original travels: the other device finds its own way to play it.
-        let songs = tracks.map { HubTrack($0.chosen) }
+        let songs = tracks.map { HubTrack($0.chosen).withinLimits() }
         do {
             var refused: HubError?
             var took = false

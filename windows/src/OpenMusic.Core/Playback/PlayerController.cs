@@ -382,6 +382,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     public bool IsPlaying => _state is PlaybackState.Playing or PlaybackState.Buffering || (_state == PlaybackState.Loading && LoadAutoplays);
 
+    /// <summary>Whether the song sounds now, or waits for data in the middle of it: what the hub hears as playing
+    /// (<c>isPlaying</c>, hub/PROTOCOL.md). A song that still loads doesn't, even when it will play: the iPhone says the same,
+    /// and the others see the load by the song having changed (<see cref="RemotePlaying"/>).</summary>
+    public bool Sounds => _state is PlaybackState.Playing or PlaybackState.Buffering;
+
     /// <summary>Seconds until the sleep timer pauses playback, null when it isn't a timed one.</summary>
     public double? SleepTimerRemaining =>
         _sleepTimer is { Kind: SleepTimerKind.At, Deadline: { } d } ? Math.Max(0, (d - _scheduler.Now).TotalSeconds) : null;

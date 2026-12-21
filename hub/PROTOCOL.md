@@ -253,6 +253,14 @@ pings, preferring the fastest round trips (`offset = serverTime + rtt/2 − loca
 
 From the Swift `Track`: `id` = `providerID`, `durationMs` = `duration × 1000`, `artworkUrl` = `artwork?.url(minPixels: 600)`.
 
+Over a limit the hub **cuts** a track instead of refusing the message it is in (since 2026-12-20; before, one song with 21
+artists made the whole state or queue `badRequest`): the first 20 artists, titles and names cut to 500 (never inside a
+character), an artist or album id over 256 and an `artworkUrl` over 2048 left out, `extra` without invalid entries and
+then the first 16 by key (ordinal). The `id` is never cut, it would name another song: an `id` over 256 is still
+`badRequest`. Clients cut the same way before sending, so an older hub takes their songs too (`TrackLimits.Fit`,
+`HubTrack.withinLimits()`, shared cases in `Tests/SonglessLogicTests/Fixtures/hub-track-limits.json`). An `artworkUrl`
+that isn't `http`/`https` is still refused.
+
 ### `PlaybackState`
 
 | Field | Type | |
@@ -260,7 +268,7 @@ From the Swift `Track`: `id` = `providerID`, `durationMs` = `duration × 1000`, 
 | `track` | `Track`? | Missing: nothing loaded (prefer `state.clear`) |
 | `positionMs` | int ≥ 0 | Position at `positionAt` |
 | `positionAt` | int? | Hub time at which `positionMs` was true. The client may set it (`hubNow` at the moment it read the position); the hub clamps it into `[now − 10 s, now]` and fills in `now` when missing. |
-| `isPlaying` | bool | |
+| `isPlaying` | bool | `true` only while the song sounds (or waits for data in the middle of it). A device that still loads a song says `false`, even when it will play it: the others see the load by the song having changed while it played. |
 | `rate` | number 0.25…4? | How fast the position moves while playing, when the song plays at another tempo (Tempo & Pitch). Missing: 1. A device that doesn't know it is corrected by the next publish. |
 | `volume` | number 0…1? | |
 | `shuffle` | bool? | |
@@ -785,7 +793,7 @@ apps' own model types (`Lyrics`, `Playlist`, `Album`, `Track`), the same on ever
 | `next` / `previous` | | Skip |
 | `seek` | `positionMs` (required) | Seek |
 | `setVolume` | `volume` 0…1 (required) | Set its own volume |
-| `playTrack` | `track` (required), `queue`?, `index`? (required with `queue`, inside it), `positionMs`?, `positionAt`?, `rate`? (0.25…4), `play`? (default true), `transferId`? | Load the queue (or just the track) at `index`, cue at the position, play unless `play` is `false` |
+| `playTrack` | `track` (required), `queue`?, `index`? (required with `queue`, inside it), `positionMs`?, `positionAt`?, `rate`? (0.25…4), `play`? (default true), `transferId`?, `shuffle`? bool, `repeat`? `off` \| `all` \| `one` | Load the queue (or just the track) at `index`, cue at the position, play unless `play` is `false`. With `shuffle` / `repeat` take them on (the queue is already in the order it plays: don't mix it again); without them keep its own |
 
 Every device runs these seven, or refuses one itself with `unsupported`. The following ones are **announced**: a device
 runs them only when they are in its `DeviceView.commands`. Never send one to a device that doesn't announce it, and don't
@@ -834,9 +842,18 @@ goes offline fails its pending commands with `targetOffline`. Commands are never
    the transfer continues from where it was last seen).
 2. It sends `to` a `playTrack` with `from`'s track and queue window, `positionMs` = `from`'s live position (or the
    request's `positionMs`), `positionAt` = now, `rate` = `from`'s, `play` = the request's `play` (default true), and a `transferId`.
-3. If `to` fails or times out, the request fails with `to`'s error and **`from` keeps playing**.
-4. Otherwise `to` becomes the active device, and if `from` is online and playing the hub sends it `pause` (same
-   `transferId`) and waits for that too.
+   The `playTrack` also carries `from`'s `shuffle` and `repeat`, so the music goes on as it did (since 2026-12-20; a
+   target from before ignores them and keeps its own).
+3. If `to` fails, the request fails with `to`'s error and **`from` keeps playing**. The target answers only once it
+   really plays (section 8), so a song that can't play there never leaves both quiet.
+   - When `to` went offline in the middle (`targetOffline`) or didn't answer in time (`timeout`), the request fails the
+     same way, but the hub remembers the transfer for **60 seconds**: if `to` then publishes a state that plays the same
+     song (same `provider` and `id`), the transfer completes after all: `to` becomes active and `from` gets its `pause`
+     (same `transferId`, sent `from` the target). A state with another song, or none in time, forgets it; `from` plays on.
+   - A `timeout` while `to` already plays that song counts as done: the reply is the normal one (step 5).
+4. Otherwise `to` becomes the active device, and if `from` is online the hub sends it `pause` (same `transferId`) and
+   waits for that too. Also when `from`'s last state says it doesn't play: between two songs a device says so while it
+   loads the next one, which it then would play alongside (before 2026-12-20 only a playing `from` was paused).
 5. Reply: `{ transferId, from, to, positionMs, sourcePaused }`. `sourcePaused` is false only when `from` was playing and
    its pause failed.
 
@@ -936,7 +953,7 @@ the truth.
 | --- | --- |
 | Message | 1 MiB |
 | Device name | 1–64 characters |
-| Track: id 256, title/artist/album 500, artists 20, URL 2048, extra 16 entries (key 64, value 1024) | |
+| Track: id 256, title/artist/album 500, artists 20, URL 2048, extra 16 entries (key 64, value 1024) | cut, not refused (section 6); a longer id is refused |
 | Queue window, songs of a `queueNext` or `queueAdd` | 500 tracks |
 | Announced commands | 64 short words |
 | A song file's part / a song file | 384 KiB / 120 MiB |

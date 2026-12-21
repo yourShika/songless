@@ -223,6 +223,12 @@ walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
 | `tls.pfx` | The self-signed certificate and its key (self-signed mode only) |
 | `runtime.json` | Port and TLS of the running hub, for the admin commands; deleted on shutdown |
 
+A damaged `library.json` doesn't stop the hub: it is moved to `library.broken-<date>-<time>.json` (for whoever wants to
+look into it), the hub starts with a new, empty library, and the devices that share send what they have again (they see
+the new library id). A damaged `hub.json` or `hub.secret` stops the start with a message and is left as it is: put back a
+copy from a backup, or move it away to start a new hub with which every device pairs again. The hub doesn't take an older
+copy by itself, because a device removed since would come back with it.
+
 What goes from one device to another (downloaded and played songs, lyrics, Canvas clips, playlists, albums; on by default, only encrypted and in the local network; each app's
 Get What’s Saved From Your Devices turns it off) are passed on and never stored.
 

@@ -33,6 +33,9 @@ internal sealed partial class HubEngine
     private readonly Dictionary<string, PendingCommand> _pending = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (Task<CommandOutcome> Task, string CommandId, long ExpiresAt)> _dedupe = new(StringComparer.Ordinal);
     private readonly SyncRoom _sync;
+    /// <summary>Transfers by their target: under way, or failed because the target dropped off or didn't answer in time
+    /// (<see cref="OpenTransfer"/>).</summary>
+    private readonly Dictionary<string, OpenTransfer> _transfers = new(StringComparer.Ordinal);
     private string? _activeDeviceId;
     private bool _dirty;
     private long _lastSave;
@@ -54,6 +57,9 @@ internal sealed partial class HubEngine
         }
         _lastSave = Now;
         _library = LibraryStore.Open(store.Directory, Now);
+        if (_library.SetAside is { } aside)
+            _log.LogWarning("{File} couldn't be read and was kept as {Aside}. The library starts again; the devices send what they have once more.",
+                LibraryStore.FileName, Path.GetFileName(aside));
         _lastLibrarySave = Now;
         _sync = new SyncRoom(() => Now, () => _online.Keys, (id, state) =>
         {
@@ -489,6 +495,7 @@ internal sealed partial class HubEngine
         if (state.IsPlaying && state.Track is not null && _activeDeviceId != id) SetActiveLocked(id);
         else if (state.Track is null && _activeDeviceId == id) SetActiveLocked(null);
         ReplyOkLocked(session, envelope.Id);
+        if (_transfers.TryGetValue(id, out var transfer) && transfer.Failed) SettleLocked(transfer);
     }
 
     private void ClearStateLocked(string id)
@@ -641,33 +648,65 @@ internal sealed partial class HubEngine
             PositionAt = now,
             Rate = state.Rate,
             Play = data.Play ?? true,
+            // Repeat and shuffle go along: an album on "repeat all" doesn't end on the other device. The queue comes in
+            // the order it plays, so the target only takes the setting and mixes nothing again.
+            Shuffle = state.Shuffle,
+            Repeat = state.Repeat,
             TransferId = transferId,
         };
         var start = SendCommandLocked(initiator, data.To, command);
+        var transfer = new OpenTransfer(transferId, initiator, data.From, data.To, TrackKey(state.Track));
+        _transfers[data.To] = transfer;
         _log.LogInformation("Transfer {TransferId}: {From} → {To} at {Position} ms", transferId, Name(data.From), Name(data.To), position);
-        return CompleteTransferAsync(session, envelope.Id, transferId, initiator, data.From, data.To, position, start.Completion.Task);
+        return CompleteTransferAsync(session, envelope.Id, transfer, position, start.Completion.Task);
     }
 
-    private async Task CompleteTransferAsync(HubSession session, string? requestId, string transferId, string initiator,
-        string from, string to, long position, Task<CommandOutcome> started)
+    private async Task CompleteTransferAsync(HubSession session, string? requestId, OpenTransfer transfer, long position, Task<CommandOutcome> started)
     {
+        var (transferId, initiator, from, to) = (transfer.TransferId, transfer.Initiator, transfer.From, transfer.To);
         var outcome = await started.ConfigureAwait(false);
+        Task<CommandOutcome>? pause = null;
+        var wasPlaying = false;
         if (!outcome.Ok)
         {
             _log.LogInformation("Transfer {TransferId} failed: {Code} {Reason}", transferId, outcome.ErrorCode, outcome.Reason);
-            if (requestId is not null)
-                lock (_gate) SendErrorLocked(session, requestId, outcome.ErrorCode ?? ErrorCodes.CommandFailed, outcome.Message, outcome.Reason);
-            return;
+            lock (_gate)
+            {
+                if (outcome.ErrorCode is ErrorCodes.TargetOffline or ErrorCodes.Timeout && _transfers.GetValueOrDefault(to) == transfer)
+                {
+                    // The target may play all the same: it lost its connection right after it started (or reconnected), or
+                    // it was slow. Once it tells so, the source pauses after all, so only one of them plays.
+                    transfer.Failed = true;
+                    transfer.ExpiresAt = Now + OpenTransfer.SettlesWithinMs;
+                    if (SettleLocked(transfer) is { } settled)
+                    {
+                        _log.LogInformation("Transfer {TransferId}: {To} plays after all", transferId, Name(to));
+                        (pause, wasPlaying) = (settled, _states.TryGetValue(from, out var sourceState) && sourceState.IsPlaying);
+                        SetActiveLocked(to);
+                    }
+                }
+                else if (_transfers.GetValueOrDefault(to) == transfer) _transfers.Remove(to);
+                if (pause is null)
+                {
+                    if (requestId is not null) SendErrorLocked(session, requestId, outcome.ErrorCode ?? ErrorCodes.CommandFailed, outcome.Message, outcome.Reason);
+                    return;
+                }
+            }
         }
-
-        Task<CommandOutcome>? pause = null;
-        lock (_gate)
-        {
-            if (_devices.ContainsKey(to)) SetActiveLocked(to);
-            if (_online.ContainsKey(from) && _states.TryGetValue(from, out var sourceState) && sourceState.IsPlaying)
-                pause = SendCommandLocked(initiator, from, new HubCommand { Kind = CommandKinds.Pause, TransferId = transferId }).Completion.Task;
-        }
-        var sourcePaused = pause is null || (await pause.ConfigureAwait(false)).Ok;
+        else
+            lock (_gate)
+            {
+                if (_transfers.GetValueOrDefault(to) == transfer) _transfers.Remove(to);
+                if (_devices.ContainsKey(to)) SetActiveLocked(to);
+                // Paused also when its state says it doesn't play: between two songs a phone says so while it loads the
+                // next one, which it would then play beside the target. A paused source ignores it.
+                if (_online.ContainsKey(from))
+                {
+                    wasPlaying = _states.TryGetValue(from, out var sourceState) && sourceState.IsPlaying;
+                    pause = SendCommandLocked(initiator, from, new HubCommand { Kind = CommandKinds.Pause, TransferId = transferId }).Completion.Task;
+                }
+            }
+        var sourcePaused = pause is null || (await pause.ConfigureAwait(false)).Ok || !wasPlaying;
         if (requestId is null) return;
         lock (_gate)
             ReplyOkLocked(session, requestId, new TransferResultData
@@ -679,6 +718,33 @@ internal sealed partial class HubEngine
                 SourcePaused = sourcePaused,
             });
     }
+
+    /// <summary>A transfer whose target failed for its connection or time: when the target now plays the song it was sent,
+    /// the source, if it is online, is paused after all (with the transfer's id). Returns that pause; null when nothing
+    /// was sent. Forgets the transfer once the target said something else or the time is up.</summary>
+    private Task<CommandOutcome>? SettleLocked(OpenTransfer transfer)
+    {
+        if (_transfers.GetValueOrDefault(transfer.To) != transfer) return null;
+        if (Now > transfer.ExpiresAt || !_states.TryGetValue(transfer.To, out var target) || target.Track is null)
+        {
+            if (Now > transfer.ExpiresAt) _transfers.Remove(transfer.To);
+            return null;
+        }
+        if (TrackKey(target.Track) != transfer.Track)
+        {
+            _transfers.Remove(transfer.To);
+            return null;
+        }
+        // The same song, not (yet) playing: it may still be loading. Its next state decides.
+        if (!target.IsPlaying || !_online.ContainsKey(transfer.To)) return null;
+        _transfers.Remove(transfer.To);
+        // Also when the source says it doesn't play: it may be loading its next song (as after a transfer that went well).
+        if (!_online.ContainsKey(transfer.From)) return null;
+        _log.LogInformation("Transfer {TransferId}: pausing {From}, {To} plays", transfer.TransferId, Name(transfer.From), Name(transfer.To));
+        return SendCommandLocked(transfer.To, transfer.From, new HubCommand { Kind = CommandKinds.Pause, TransferId = transfer.TransferId }).Completion.Task;
+    }
+
+    private static string TrackKey(Track track) => track.Provider + ":" + track.Id;
 
     // -----------------------------------------------------------------------------------------------------------
     // Devices
@@ -713,6 +779,7 @@ internal sealed partial class HubEngine
         _byTokenHash.Remove(device.TokenHash);
         _store.Data.Devices.RemoveAll(d => d.Id == id);
         _states.Remove(id);
+        _transfers.Remove(id);
         if (_activeDeviceId == id) SetActiveLocked(null);
         FailPendingForLocked(id, ErrorCodes.NotFound, "the device was removed");
         Party?.Removed(id);
@@ -797,6 +864,7 @@ internal sealed partial class HubEngine
             }
             ExpireAsksLocked(now);
             foreach (var (key, entry) in _dedupe.Where(kv => kv.Value.ExpiresAt <= now).ToList()) _dedupe.Remove(key);
+            foreach (var (key, transfer) in _transfers.Where(kv => kv.Value.Failed && kv.Value.ExpiresAt < now).ToList()) _transfers.Remove(key);
             _pairing.Sweep(now);
             _sync.Sweep();
             if (_options.PairingCodeWhenEmpty && _devices.Count == 0 && !_pairing.HasActiveCode(now))

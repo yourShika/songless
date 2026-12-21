@@ -86,7 +86,7 @@ final class SyncPlayer {
     /// The part of the queue the others get, as the hub knows its songs, and the place of `index` in it.
     private func songs(around index: Int) -> ([HubTrack], Int) {
         let window = SyncWindow.of(count: player.queue.count, index: index)
-        return (player.queue[window].map { known[Self.key($0.track)] ?? HubTrack($0.track) }, index - window.lowerBound)
+        return (player.queue[window].map { known[Self.key($0.track)] ?? HubTrack($0.track).withinLimits() }, index - window.lowerBound)
     }
 
     /// The group's songs as this player's, with those of a long queue here that the others don't have.
