@@ -123,6 +123,70 @@ public sealed class CanvasFullVideoTests : IDisposable
         Assert.Equal(YouTubeRequests.ExtrasShort, Players(server));
     }
 
+    /// <summary>A Spotify song with two of its copies on YouTube Music, the second chosen with the version mark.</summary>
+    private static (Track Studio, Track Live) TwoVersions()
+    {
+        var song = new Track { ProviderID = "spotsong001", Provider = ProviderId.Spotify, Title = "Song", Duration = 174, IsPlayable = true, Artists = [new ArtistRef(null, "Artist")] };
+        var studio = OpenMusic.Core.Library.StandIns.StandIn(Song with { ProviderID = "studio00001" }, song);
+        var live = OpenMusic.Core.Library.StandIns.StandIn(Song with { ProviderID = "live0000001", Title = "Song (Live)", Duration = 230 }, studio);
+        return (studio, live);
+    }
+
+    /// <summary>Saved, with the sound of its intro, so a copy without a lineup of its own lines it up from there.</summary>
+    private async Task SaveWholeVideo(string videoId)
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "full"));
+        await File.WriteAllBytesAsync(Path.Combine(_folder, "full", videoId + ".mp4"), [0]);
+        await File.WriteAllBytesAsync(Path.Combine(_folder, "full", videoId + ".intro.mp4"), [0]);
+        await File.WriteAllTextAsync(Path.Combine(_folder, "full", videoId + ".length.txt"), "190");
+    }
+
+    [Fact]
+    public async Task AnotherVersionOfAStandInIsLinedUpOfItsOwn()
+    {
+        var (provider, server) = Make();
+        var (studio, live) = TwoVersions();
+        // The loop goes by the song, the lining up by the copy heard.
+        Assert.Equal(YouTubeMusicProvider.CanvasKey(studio), YouTubeMusicProvider.CanvasKey(live));
+        Assert.NotEqual(YouTubeMusicProvider.CanvasHeardKey(studio), YouTubeMusicProvider.CanvasHeardKey(live));
+        LoopFrom("video000003", studio);
+        await SaveWholeVideo("video000003");
+        YouTubeMusicProvider.RememberCanvasLineup(studio, "video000003", _folder, 12.25);
+        Assert.Equal(12.25, (await provider.CanvasFullVideoAsync(studio, _folder, mayFetch: false, default))!.KnownOffset!.Offset);
+        // The live copy has its own intro: lined up anew, from the saved sound, not with the studio copy's offset.
+        var other = await provider.CanvasFullVideoAsync(live, _folder, mayFetch: false, default);
+        Assert.Equal("video000003", other!.VideoId);
+        Assert.Null(other.KnownOffset);
+        Assert.NotNull(other.Audio);
+        // An "unsure" of one copy doesn't keep the loop for the other.
+        YouTubeMusicProvider.RememberCanvasLineup(studio, "video000003", _folder, null);
+        Assert.Null((await provider.CanvasFullVideoAsync(live, _folder, mayFetch: false, default))!.KnownOffset);
+        YouTubeMusicProvider.RememberCanvasLineup(live, "video000003", _folder, -3.5);
+        Assert.Equal(-3.5, (await provider.CanvasFullVideoAsync(live, _folder, mayFetch: false, default))!.KnownOffset!.Offset);
+        Assert.Null((await provider.CanvasFullVideoAsync(studio, _folder, mayFetch: false, default))!.KnownOffset!.Offset);
+        Assert.Equal(0, Players(server));
+    }
+
+    [Fact]
+    public async Task ALineupKeptByTheSongAloneIsntTakenForAnyCopy()
+    {
+        var (provider, _) = Make();
+        var (studio, _) = TwoVersions();
+        LoopFrom("video000004", studio);
+        await SaveWholeVideo("video000004");
+        // Kept before by the song and video only, whatever copy was heard then.
+        new CanvasIndex(Path.Combine(_folder, "full", "lineups.json")).Remember("unsure", YouTubeMusicProvider.CanvasKey(studio) + "|video000004");
+        var full = await provider.CanvasFullVideoAsync(studio, _folder, mayFetch: false, default);
+        Assert.Null(full!.KnownOffset);
+        Assert.NotNull(full.Audio);
+        // Nor for a song that plays as itself.
+        var own = Song with { ProviderID = "song0000005" };
+        LoopFrom("video000005", own);
+        await SaveWholeVideo("video000005");
+        new CanvasIndex(Path.Combine(_folder, "full", "lineups.json")).Remember("7.000", YouTubeMusicProvider.CanvasKey(own) + "|video000005");
+        Assert.Null((await provider.CanvasFullVideoAsync(own, _folder, mayFetch: false, default))!.KnownOffset);
+    }
+
     [Fact]
     public void FourHundredEightyIsPickedToSaveData()
     {

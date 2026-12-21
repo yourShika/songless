@@ -33,8 +33,8 @@ internal static class CanvasFullVideos
     /// <summary>Whether the listener chose the whole video (and Canvas is on).</summary>
     public static bool Chosen => App.Services.Settings.Values is { Canvas: true, CanvasVideo: true };
 
-    /// <summary>The fine-tuning key of a song and its video.</summary>
-    public static string NudgeKey(Track playing, string videoId) => YouTubeMusicProvider.CanvasKey(playing) + "|" + videoId;
+    /// <summary>The fine-tuning key of a song, the copy heard and its video (another version has its own timing).</summary>
+    public static string NudgeKey(Track playing, string videoId) => YouTubeMusicProvider.CanvasHeardKey(playing) + "|" + videoId;
 
     public static double Nudge(Track playing, string videoId) => App.Services.Settings.Values.CanvasVideoNudges.GetValueOrDefault(NudgeKey(playing, videoId));
 
@@ -77,7 +77,7 @@ internal static class CanvasFullVideos
     /// <summary>One lookup for all who ask; it goes on until the last of them stops waiting (the song changed).</summary>
     private static async Task<Outcome> ShareAsync(ICanvasVideos videos, Track playing, CancellationToken ct)
     {
-        var key = playing.Id + "|" + YouTubeMusicProvider.CanvasKey(playing);
+        var key = YouTubeMusicProvider.CanvasHeardKey(playing);
         Lookup? lookup;
         lock (Running)
         {

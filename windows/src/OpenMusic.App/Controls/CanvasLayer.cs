@@ -48,6 +48,9 @@ internal sealed class CanvasLayer
     private static readonly TimeSpan TurnFade = TimeSpan.FromMilliseconds(600);
     private CancellationTokenSource? _lookup;
     private string? _trackId;
+    /// <summary>The copy of the song that is heard (<see cref="Track.Id"/>, a stand-in's own): the whole video is lined up
+    /// with it, the loop with the song (<see cref="_trackId"/>).</summary>
+    private string? _heard;
     private bool _visible;
     private bool _shown;
     private Phase _phase = Phase.None;
@@ -303,14 +306,18 @@ internal sealed class CanvasLayer
 
     // MARK: The clip
 
+    /// <summary>What the loop goes by: the song (a stand-in's original) and whether Canvas is on.</summary>
+    private static string LoopKey(Track track) => YouTubeMusicProvider.CanvasKey(track) + (App.Services.Settings.Values.Canvas ? "" : "|off");
+
     /// <summary>Looks up the current song's clip when the song (or the Canvas setting) changed.</summary>
     private void Refresh(bool force)
     {
         var track = App.Services.Player.Current;
         var enabled = App.Services.Settings.Values.Canvas;
-        var key = track is null ? null : YouTubeMusicProvider.CanvasKey(track) + (enabled ? "" : "|off");
+        var key = track is null ? null : LoopKey(track);
         if (!force && key == _trackId) return;
         _trackId = key;
+        _heard = track?.Id;
         _lookup?.Cancel();
         Clear();
         _videoNote = null;
@@ -589,6 +596,7 @@ internal sealed class CanvasLayer
     /// <summary>The song's time moved (a tick, a seek), its tempo changed, or it paused: the video follows.</summary>
     private void Song_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(PlayerController.Current)) HeardChanged();
         if (_full is null || e.PropertyName is not (nameof(PlayerController.CurrentTime) or nameof(PlayerController.Rate))) return;
         var player = App.Services.Player;
         var now = _clock.Elapsed.TotalSeconds;
@@ -596,6 +604,24 @@ internal sealed class CanvasLayer
         if (_lastSong is { } last && Math.Abs(player.CurrentTime - (last.Time + (_player.IsPlaying ? (now - last.At) * player.Rate : 0))) > 1) _sync?.SongJumped();
         _lastSong = (player.CurrentTime, now);
         Steer();
+    }
+
+    /// <summary>
+    /// Another copy of the same song plays (another version chosen in Now Playing, a stand-in after a failed load): the
+    /// loop stays, but the whole video was lined up with the copy before, its intro and length, so it goes and is looked
+    /// up again for the copy heard now (<see cref="YouTubeMusicProvider.CanvasHeardKey"/>). A new song is
+    /// <see cref="Refresh"/>'s.
+    /// </summary>
+    private void HeardChanged()
+    {
+        if (App.Services.Player.Current is not { } now || now.Id == _heard || _trackId is null || LoopKey(now) != _trackId) return;
+        _heard = now.Id;
+        if (_fullLookup is null && _full is null) return;
+        ClearFull();
+        _videoNote = null;
+        if (_phase == Phase.Video) SetPhase(_media is null ? Phase.None : Phase.Showing);
+        // Looked up again from here while the loop shows (StartFull).
+        UpdatePlayback();
     }
 
     /// <summary>One step of keeping the video with the song (<see cref="CanvasVideoSync"/>).</summary>
