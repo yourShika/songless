@@ -878,8 +878,11 @@ public final class PlayerController {
         if pendingLoad != nil || searchesStandIn {
             // The engine has nothing to play yet: it starts once the song is there.
             pendingLoad?.autoplay = true
+            let pausedWhileLoading = state == .loading && !loadAutoplays
             loadAutoplays = true
             setState(.loading)
+            // Already loading, paused meanwhile: it plays again, told at once like the pause (the others hear `loading`).
+            if pausedWhileLoading { notify(.state) }
             return
         }
         switch state {
@@ -890,7 +893,10 @@ public final class PlayerController {
         case .failed:
             startEntry(at: i, startAt: currentTime)
         case .loading:
+            let was = loadAutoplays
             loadAutoplays = true
+            // Paused while it loaded and now asked to play: told at once, as from the C# core (`loading` again).
+            if !was { notify(.state) }
             activeEngine?.play()
         default:
             activeEngine?.play()
