@@ -32,6 +32,11 @@ public sealed partial class ExoEngine
     /// the first. Never played past, unlike an end the listener set.</summary>
     private double? LoopEnd => _track is { } track ? OpenMusic.Core.Support.LoopedUploads.Shared.Pass(track.Id) : null;
 
+    /// <summary>The rate of the player that sounds, when it isn't the song's own: the next song's bend while a transition
+    /// plays it, and until the second player took over in the return to its own tempo (as the Windows app's engine). Not
+    /// in sync, where the group's clock keeps the place.</summary>
+    public double? HeardRate => !_opened || InTime || Math.Abs(Active.Rate - RateOf(_track)) <= 0.0005 ? null : Active.Rate;
+
     private void ApplyTempo(Deck deck, Track? track)
     {
         var tempo = track is null ? SongTempo.Normal : AdjustmentOf(track).Tempo;
