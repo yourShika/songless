@@ -40,6 +40,9 @@ public final class NowPlayingCenter {
     /// The lyrics line sung now, shown in the artist's place (the artist moves to the album's): the lock screen, the
     /// Dynamic Island and a car's display then follow the song. Nil shows the artist.
     public var lyricLine: (@MainActor (Track, TimeInterval) -> String?)?
+    /// The cover as the app shows it, from its own store first (a downloaded song's saved cover, offline too). Nil, or
+    /// nothing found: it is fetched from the network (audit 2026-12-20, BUG-33).
+    public var artworkLoader: (@MainActor (Track) async -> NowPlayingArtworkImage?)?
 
     public init(player: PlayerController, infoCenter: MPNowPlayingInfoCenter = .default(), commandCenter: MPRemoteCommandCenter = .shared()) {
         self.player = player
@@ -100,7 +103,7 @@ public final class NowPlayingCenter {
             if let cached = artworkCache[url] {
                 info[MPMediaItemPropertyArtwork] = cached
             } else if includeArtwork || artworkTrackID != track.id {
-                loadArtwork(url, for: track.id)
+                loadArtwork(url, for: track)
             } else if let existing = infoCenter.nowPlayingInfo?[MPMediaItemPropertyArtwork] {
                 info[MPMediaItemPropertyArtwork] = existing
             }
@@ -166,16 +169,27 @@ public final class NowPlayingCenter {
         }
     }
 
-    private func loadArtwork(_ url: URL, for trackID: String) {
+    private func loadArtwork(_ url: URL, for track: Track) {
         artworkTask?.cancel()
+        let trackID = track.id
         artworkTrackID = trackID
+        let loader = artworkLoader
         artworkTask = Task { [weak self] in
-            guard let data = try? await HTTP.session.data(from: url).0 else { return }
-            // Decode off the main actor; NSImage(data:) and UIImage(data:) are thread-safe for this.
-            let box = await Task.detached(priority: .utility) { () -> ImageBox? in
-                NowPlayingImage(data: data).map(ImageBox.init)
-            }.value
-            guard let self, let box, !Task.isCancelled else { return }
+            var box: ImageBox?
+            if let loader, let image = await loader(track) {
+                box = ImageBox(Self.image(image.cgImage))
+            } else if let data = try? await HTTP.session.data(from: url).0 {
+                // Decode off the main actor; NSImage(data:) and UIImage(data:) are thread-safe for this.
+                box = await Task.detached(priority: .utility) { () -> ImageBox? in
+                    NowPlayingImage(data: data).map(ImageBox.init)
+                }.value
+            }
+            guard let self, !Task.isCancelled else { return }
+            guard let box else {
+                // None this time (offline, a dropped connection): the song's next publish asks again.
+                if self.artworkTrackID == trackID { self.artworkTrackID = nil }
+                return
+            }
             let artwork = Self.artwork(from: box)
             self.cache(artwork, for: url)
             guard self.player?.current?.id == trackID, var info = self.infoCenter.nowPlayingInfo else { return }
@@ -195,6 +209,14 @@ public final class NowPlayingCenter {
             DispatchQueue.main.async { MainActor.assumeIsolated { _ = run(position) } }
             return .success
         }
+    }
+
+    private static func image(_ cgImage: CGImage) -> NowPlayingImage {
+        #if os(macOS)
+        NSImage(cgImage: cgImage, size: .zero)
+        #else
+        UIImage(cgImage: cgImage)
+        #endif
     }
 
     /// MediaPlayer calls the request handler on its own background queue, so it must not be main-actor
@@ -272,4 +294,10 @@ public final class NowPlayingCenter {
 private final class ImageBox: @unchecked Sendable {
     let image: NowPlayingImage
     init(_ image: NowPlayingImage) { self.image = image }
+}
+
+/// A decoded cover for `NowPlayingCenter.artworkLoader`. `CGImage` is immutable, so sharing it across threads is safe.
+public struct NowPlayingArtworkImage: @unchecked Sendable {
+    public let cgImage: CGImage
+    public init(_ cgImage: CGImage) { self.cgImage = cgImage }
 }

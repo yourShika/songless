@@ -448,6 +448,10 @@ final class AppModel {
         let log = playLog
         // Flow keeps two voices apart, when a song's lyrics are here already.
         AVPlaybackEngine.sung = { [weak self] track in SungLine.of(self?.cachedLyrics(track) ?? nil) }
+        // The lock screen's cover from the app's own store first: a downloaded song has it offline (audit 2026-12-20, BUG-33).
+        playback.nowPlaying.artworkLoader = { track in
+            await Self.coverOnPhoneOrLoaded(track, pixels: 600).map { NowPlayingArtworkImage($0.cgImage) }
+        }
         playback.nowPlaying.lyricLine = { [weak self] track, time in
             guard let self, self.lockScreenLyrics, let lyrics = self.cachedLyrics(track) ?? nil else { return nil }
             return lyrics.liveLine(at: time)
