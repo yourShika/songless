@@ -50,7 +50,7 @@ struct HubDevicesSheet: View {
                             Button { choose(client.deviceId) } label: { thisIPhone(remote: remote, busy: hub.busyDevice == client.deviceId) }
                             ForEach(hub.otherDevices) { device in
                                 Button { choose(device.id) } label: {
-                                    HubDeviceRow(device: device, state: hub.state(of: device.id), isBusy: hub.busyDevice == device.id,
+                                    HubDeviceRow(device: device, state: hub.state(of: device.id), plays: hub.plays(device.id), isBusy: hub.busyDevice == device.id,
                                                  isActive: remote?.device.id == device.id)
                                 }
                                 .disabled(!device.online || !hub.isConnected)
