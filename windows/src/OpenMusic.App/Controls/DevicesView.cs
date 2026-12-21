@@ -112,7 +112,7 @@ public sealed partial class DevicesView : UserControl
         var hub = App.Services.Hub;
         var player = App.Services.Player;
         var shape = $"{hub.IsAllowed}{hub.IsPaired}{hub.State}|{hub.ActiveDeviceId}|{player.Current?.Id}{player.IsPlaying}|{hub.LastError}|"
-            + string.Join(";", hub.OtherDevices.Select(d => $"{d.Id}|{d.Name}|{d.Online}|{(hub.StateOf(d.Id) is { } s ? s.Track?.Id + s.IsPlaying : "-")}"));
+            + string.Join(";", hub.OtherDevices.Select(d => $"{d.Id}|{d.Name}|{d.Online}|{(hub.StateOf(d.Id) is { } s ? $"{s.Track?.Id}{s.IsPlaying}{hub.Plays(d.Id, s)}" : "-")}"));
         if (!force && shape == _shape) return;
         _shape = shape;
         _list.Children.Clear();
