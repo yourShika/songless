@@ -821,7 +821,7 @@ private struct TitleRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 4) {
             VStack(alignment: .leading, spacing: 2) {
-                MarqueeText(text: track.displayTitle, font: large ? .title2.weight(.heavy) : .headline)
+                MarqueeText(text: track.displayTitle, font: large ? .title2.weight(.heavy) : .headline, moves: model.player.isPlaying)
                 if model.player.isWaitingForConnection {
                     WaitingForConnection()
                         .font(large ? .body.weight(.medium) : .subheadline)
@@ -876,17 +876,20 @@ private struct TitleRow: View {
 struct MarqueeText: View {
     let text: String
     let font: Font
+    /// False rests the title at its start: paused, nothing glides (audit 2026-12-20, TECH-01).
+    var moves = true
 
     var body: some View {
         // A new title starts from scratch: no width measured for the last one, no glide still running. (A short
         // title right after a long one used to inherit the long one's width and drift across the row.)
-        MarqueeCore(text: text, font: font).id(text)
+        MarqueeCore(text: text, font: font, moves: moves).id(text)
     }
 }
 
 private struct MarqueeCore: View {
     let text: String
     let font: Font
+    let moves: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var textWidth: CGFloat = 0
     @State private var boxWidth: CGFloat = 0
@@ -923,7 +926,7 @@ private struct MarqueeCore: View {
                         }
                     }
                 }
-                .task(id: "\(text)|\(overflows)|\(Int(textWidth))") { await scroll(overflows) }
+                .task(id: "\(text)|\(overflows && moves)|\(Int(textWidth))") { await scroll(overflows && moves) }
                 .accessibilityElement()
                 .accessibilityLabel(text)
         }
