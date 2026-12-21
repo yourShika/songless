@@ -48,6 +48,10 @@
     <value>Von SoundCloud. Auf YouTube nicht verfügbar.</value>
     <comment>From SoundCloud. Not available on YouTube.</comment>
   </data>
+  <data name="T_01B69016" xml:space="preserve">
+    <value>Für diesen Song gibt es gerade kein ganzes Video.</value>
+    <comment>There's no whole video for this song now.</comment>
+  </data>
   <data name="T_01CB0EA6" xml:space="preserve">
     <value>Reihenfolge umkehren</value>
     <comment>Reverse the Order</comment>
@@ -1664,6 +1668,10 @@
     <value>Zugeklappt</value>
     <comment>Collapsed</comment>
   </data>
+  <data name="T_276FD223" xml:space="preserve">
+    <value>Deine {0, plural, one {{0} Playlist} other {{0} Playlists}}, {1, plural, one {{1} Song} other {{1} Songs}} im Verlauf und deine Einstellungen in einer Datei. Die iPhone- und die Android-App öffnen sie auch. Anmeldungen sind nicht enthalten.</value>
+    <comment>Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone and Android apps open it too. Sign-ins are not in it.</comment>
+  </data>
   <data name="T_2789A680" xml:space="preserve">
     <value>Neu in deiner Statistik</value>
     <comment>New in Your Stats</comment>
@@ -1947,6 +1955,10 @@
   <data name="T_2CDC2ACA" xml:space="preserve">
     <value>Deine Alben</value>
     <comment>Your Albums</comment>
+  </data>
+  <data name="T_2CE5360C" xml:space="preserve">
+    <value>Ganzes Musikvideo</value>
+    <comment>Whole Music Video</comment>
   </data>
   <data name="T_2CEF0B15" xml:space="preserve">
     <value>Mittig</value>
@@ -2259,6 +2271,10 @@
   <data name="T_337DD783" xml:space="preserve">
     <value>Vorherige Seite</value>
     <comment>Previous Page</comment>
+  </data>
+  <data name="T_3382DC29" xml:space="preserve">
+    <value>Bild {0} später</value>
+    <comment>Picture {0} Later</comment>
   </data>
   <data name="T_33881A91" xml:space="preserve">
     <value>Taste</value>
@@ -2700,6 +2716,10 @@
     <value>Lauter</value>
     <comment>Volume Up</comment>
   </data>
+  <data name="T_3EE04481" xml:space="preserve">
+    <value>Das Video passt nicht sicher zu diesem Song, darum läuft die Schleife.</value>
+    <comment>The video doesn't line up with this song for sure, so the loop plays.</comment>
+  </data>
   <data name="T_3EE4563E" xml:space="preserve">
     <value>Gäste in deinem WLAN scannen einen Code, wünschen sich Songs und stimmen ab.</value>
     <comment>Guests in your Wi-Fi scan a code, wish for songs and vote.</comment>
@@ -2719,6 +2739,10 @@
   <data name="T_3F13AD36" xml:space="preserve">
     <value>Song wiederholen</value>
     <comment>Repeat One</comment>
+  </data>
+  <data name="T_3F24B0F6" xml:space="preserve">
+    <value>Windows vertraut dem Zertifikat dieses Hubs, du musst also nichts vergleichen.</value>
+    <comment>Windows trusts this hub's certificate, so there's nothing to compare.</comment>
   </data>
   <data name="T_3F2B33FB" xml:space="preserve">
     <value>Passende Songs</value>
@@ -2803,10 +2827,6 @@
   <data name="T_418ACB8D" xml:space="preserve">
     <value>{0} von {1} Songs zu {2} hinzugefügt. {3}</value>
     <comment>Added {0} of {1} songs to {2}. {3}</comment>
-  </data>
-  <data name="T_419E9C59" xml:space="preserve">
-    <value>Mit einem Songless Hub sehen dieser PC und dein iPhone, was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.</value>
-    <comment>With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.</comment>
   </data>
   <data name="T_41A66BBD" xml:space="preserve">
     <value>Mit Musik aufwachen</value>
@@ -2903,6 +2923,10 @@
   <data name="T_441D3725" xml:space="preserve">
     <value>Songs werden auf {0} gesucht …</value>
     <comment>Matching songs on {0}…</comment>
+  </data>
+  <data name="T_4429B9CC" xml:space="preserve">
+    <value>Mit einem Songless Hub sehen dieser PC und dein Handy (iPhone oder Android), was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.</value>
+    <comment>With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.</comment>
   </data>
   <data name="T_444A608A" xml:space="preserve">
     <value>Das Overlay übernimmt die Farbe des Covers. Während einer privaten Sitzung bleibt es leer.</value>
@@ -3040,6 +3064,10 @@
     <value>Oben anheften</value>
     <comment>Pin to Top</comment>
   </data>
+  <data name="T_47F8C19B" xml:space="preserve">
+    <value>Bild {0} früher</value>
+    <comment>Picture {0} Earlier</comment>
+  </data>
   <data name="T_481C3BEA" xml:space="preserve">
     <value>Zertifikat {0}</value>
     <comment>Certificate {0}</comment>
@@ -3155,10 +3183,6 @@
   <data name="T_4A957CCB" xml:space="preserve">
     <value>Downloads von „{0}“ entfernt</value>
     <comment>Removed the downloads of “{0}”</comment>
-  </data>
-  <data name="T_4AA008B7" xml:space="preserve">
-    <value>Deine {0, plural, one {{0} Playlist} other {{0} Playlists}}, {1, plural, one {{1} Song} other {{1} Songs}} im Verlauf und deine Einstellungen in einer Datei. Die iPhone-App öffnet sie auch. Anmeldungen sind nicht enthalten.</value>
-    <comment>Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.</comment>
   </data>
   <data name="T_4AA0F5D4" xml:space="preserve">
     <value>Auf SoundCloud geschützt, keine Kopie anderswo gefunden.</value>
@@ -3796,6 +3820,10 @@
     <value>„{0}“ konnte nicht abgespielt werden: {1}</value>
     <comment>Couldn't play {0}: {1}</comment>
   </data>
+  <data name="T_5A5EB0DA" xml:space="preserve">
+    <value>Über eine getaktete Verbindung wird das ganze Video nicht geladen.</value>
+    <comment>The whole video isn't loaded on a metered connection.</comment>
+  </data>
   <data name="T_5A97DC75" xml:space="preserve">
     <value>Nicht geladen</value>
     <comment>Couldn't Download</comment>
@@ -4020,6 +4048,10 @@
     <value>SoundCloud hat keine Stream-URL gesendet.</value>
     <comment>SoundCloud sent no stream URL.</comment>
   </data>
+  <data name="T_6095FD8B" xml:space="preserve">
+    <value>Schleife</value>
+    <comment>Loop</comment>
+  </data>
   <data name="T_60BD223E" xml:space="preserve">
     <value>Alle Befehle und Beispiele</value>
     <comment>All Commands and Examples</comment>
@@ -4228,6 +4260,10 @@
     <value>Canvas einschalten</value>
     <comment>Turn On Canvas</comment>
   </data>
+  <data name="T_64F5CEDD" xml:space="preserve">
+    <value>Das Video kam beim Song nicht mit, darum läuft die Schleife.</value>
+    <comment>The video didn't keep up with the song, so the loop plays.</comment>
+  </data>
   <data name="T_6531F307" xml:space="preserve">
     <value>Playlist exportieren</value>
     <comment>Export Playlist</comment>
@@ -4380,6 +4416,10 @@
     <value>Songs, die dir gefallen, erscheinen hier.</value>
     <comment>Songs you like show up here.</comment>
   </data>
+  <data name="T_6901DDCA" xml:space="preserve">
+    <value>Zum Ton von Spotify läuft das ganze Video nicht mit.</value>
+    <comment>The whole video doesn't play along with Spotify's sound.</comment>
+  </data>
   <data name="T_691E0CF5" xml:space="preserve">
     <value>Deine Statistik löschen?</value>
     <comment>Clear your statistics?</comment>
@@ -4437,7 +4477,7 @@
     <comment>No Canvas for this song</comment>
   </data>
   <data name="T_6A69E077" xml:space="preserve">
-    <value>Zeigt ein paar Sekunden aus dem Musikvideo des Songs als Schleife hinter „Jetzt läuft“. Jeder Clip bleibt auf dem iPhone gespeichert und erscheint beim nächsten Mal sofort.</value>
+    <value>Zeigt ein paar Sekunden aus dem Musikvideo des Songs als Schleife hinter „Jetzt läuft“. Jeder Clip bleibt auf dem Handy gespeichert und erscheint beim nächsten Mal sofort.</value>
     <comment>Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time.</comment>
   </data>
   <data name="T_6A76A5B4" xml:space="preserve">
@@ -4491,6 +4531,10 @@
   <data name="T_6B0AD3D9" xml:space="preserve">
     <value>Regel entfernen</value>
     <comment>Remove Rule</comment>
+  </data>
+  <data name="T_6B14135E" xml:space="preserve">
+    <value>Video-Timing</value>
+    <comment>Video Timing</comment>
   </data>
   <data name="T_6B29B8E5" xml:space="preserve">
     <value>„{0}“ wird nicht mehr vorgeschlagen</value>
@@ -4788,10 +4832,6 @@
     <value>{0, plural, one {{0} Minute} other {{0} Minuten}}</value>
     <comment>{0} Minutes</comment>
   </data>
-  <data name="T_73301BA2" xml:space="preserve">
-    <value>Dieser PC zeigt und steuert deine anderen Geräte nicht mehr. Um den Hub wieder zu nutzen, kopple mit einem neuen Code.</value>
-    <comment>This PC stops showing and controlling your other devices. To use the hub again, pair with a new code.</comment>
-  </data>
   <data name="T_73727CEF" xml:space="preserve">
     <value>Wird gestartet …</value>
     <comment>Starting…</comment>
@@ -4975,6 +5015,10 @@
   <data name="T_78027B7E" xml:space="preserve">
     <value>Die Anmeldung konnte nicht im Schlüsselbund gesichert werden. {0}</value>
     <comment>Couldn't save the sign-in to the Keychain. {0}</comment>
+  </data>
+  <data name="T_7804A8F8" xml:space="preserve">
+    <value>Das ganze Video wird geladen …</value>
+    <comment>Loading the whole video…</comment>
   </data>
   <data name="T_780EFFDA" xml:space="preserve">
     <value>Nichts gefunden</value>
@@ -5820,6 +5864,10 @@
     <value>{0} von {1, plural, one {{1} Song} other {{1} Songs}} zu „{2}“ auf {3} hinzugefügt.</value>
     <comment>{0} of {1} songs added to “{2}” on {3}.</comment>
   </data>
+  <data name="T_8E064D56" xml:space="preserve">
+    <value>Einstellungen durchsuchen</value>
+    <comment>Search Settings</comment>
+  </data>
   <data name="T_8E08E589" xml:space="preserve">
     <value>Verbinden</value>
     <comment>Link</comment>
@@ -6047,6 +6095,10 @@
   <data name="T_93DD42CA" xml:space="preserve">
     <value>Weitermachen</value>
     <comment>Keep Going</comment>
+  </data>
+  <data name="T_93FF19CC" xml:space="preserve">
+    <value>Das Musikvideo, synchron zum Song</value>
+    <comment>The music video, in time with the song</comment>
   </data>
   <data name="T_940C2E0A" xml:space="preserve">
     <value>Japanisch</value>
@@ -6427,6 +6479,14 @@
   <data name="T_9E1F0405" xml:space="preserve">
     <value>Songtext</value>
     <comment>Lyrics</comment>
+  </data>
+  <data name="T_9E3C2F02" xml:space="preserve">
+    <value>Das ganze Video konnte nicht geladen werden.</value>
+    <comment>The whole video couldn't be loaded.</comment>
+  </data>
+  <data name="T_9E3DF57B" xml:space="preserve">
+    <value>Die Datei {0} des Hubs ist beschädigt, deshalb startet der Hub nicht. Leg eine Kopie aus einer Sicherung zurück oder verschieb die Datei, um einen neuen Hub zu starten; dann koppelst du jedes Gerät neu.</value>
+    <comment>The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.</comment>
   </data>
   <data name="T_9E457A18" xml:space="preserve">
     <value>{0} eigene Übergänge</value>
@@ -7120,6 +7180,10 @@
     <value>Als Nächstes</value>
     <comment>Play Next</comment>
   </data>
+  <data name="T_ACCF8304" xml:space="preserve">
+    <value>Diesen PC aus dem Hub entfernen</value>
+    <comment>Remove This PC from the Hub</comment>
+  </data>
   <data name="T_ACD353CA" xml:space="preserve">
     <value>Cookie verwenden</value>
     <comment>Use Cookie</comment>
@@ -7515,6 +7579,10 @@
   <data name="T_B5A6CFB6" xml:space="preserve">
     <value>Gefällt mir</value>
     <comment>Liked</comment>
+  </data>
+  <data name="T_B5B54CEC" xml:space="preserve">
+    <value>Wie abgeglichen</value>
+    <comment>As Lined Up</comment>
   </data>
   <data name="T_B5FD805F" xml:space="preserve">
     <value>Geräte aktualisieren</value>
@@ -9212,6 +9280,10 @@
     <value>Aus dem Ordner nehmen</value>
     <comment>Take Out of Folder</comment>
   </data>
+  <data name="T_DF8A85B5" xml:space="preserve">
+    <value>Mit deinem Handy verbinden</value>
+    <comment>Connect to your phone</comment>
+  </data>
   <data name="T_DF8BDEAA" xml:space="preserve">
     <value>Live-Auftritte</value>
     <comment>Live performances</comment>
@@ -9781,7 +9853,7 @@
     <comment>In Song Lists</comment>
   </data>
   <data name="T_EE46E613" xml:space="preserve">
-    <value>YouTube Music, Spotify und SoundCloud in einem Player, mit eigenen Playlists über alle Dienste hinweg. Kein Konto bei uns, kein Server von uns: Alles bleibt auf deinem iPhone oder auf einem Server, den du selbst betreibst.</value>
+    <value>YouTube Music, Spotify und SoundCloud in einem Player, mit eigenen Playlists über alle Dienste hinweg. Kein Konto bei uns, kein Server von uns: Alles bleibt auf deinem Handy oder auf einem Server, den du selbst betreibst.</value>
     <comment>YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.</comment>
   </data>
   <data name="T_EEA3968C" xml:space="preserve">
@@ -10328,9 +10400,9 @@
     <value>ohne „Gefällt mir“</value>
     <comment>not liked</comment>
   </data>
-  <data name="T_FD15B0BA" xml:space="preserve">
-    <value>Mit deinem iPhone verbinden</value>
-    <comment>Connect to your iPhone</comment>
+  <data name="T_FD060083" xml:space="preserve">
+    <value>Verschoben um {0}</value>
+    <comment>Moved by {0}</comment>
   </data>
   <data name="T_FD3FB978" xml:space="preserve">
     <value>Je Ausgabegerät merken</value>
@@ -10423,5 +10495,9 @@
   <data name="T_FFD2AC9C" xml:space="preserve">
     <value>Geladen und geprüft. Demo-Läufe installieren keine Updates.</value>
     <comment>Downloaded and checked. Demo runs don't install updates.</comment>
+  </data>
+  <data name="T_FFDF9F8A" xml:space="preserve">
+    <value>Timing zurücksetzen</value>
+    <comment>Reset Timing</comment>
   </data>
 </root>

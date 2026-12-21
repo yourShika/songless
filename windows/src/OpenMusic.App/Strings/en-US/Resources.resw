@@ -1268,6 +1268,10 @@
     <value>Your song of the week</value>
     <comment>Your song of the week</comment>
   </data>
+  <data name="T_276FD223" xml:space="preserve">
+    <value>Your {0, plural, one {{0} playlist} other {{0} playlists}}, {1, plural, one {{1} song} other {{1} songs}} of history and your settings, in one file. The iPhone and Android apps open it too. Sign-ins are not in it.</value>
+    <comment>Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone and Android apps open it too. Sign-ins are not in it.</comment>
+  </data>
   <data name="T_2789A680" xml:space="preserve">
     <value>New in Your Stats</value>
     <comment>New in Your Stats</comment>
@@ -2339,10 +2343,6 @@
   <data name="T_4A63356C" xml:space="preserve">
     <value>Queue replaced</value>
     <comment>Queue replaced</comment>
-  </data>
-  <data name="T_4AA008B7" xml:space="preserve">
-    <value>Your {0, plural, one {{0} playlist} other {{0} playlists}}, {1, plural, one {{1} song} other {{1} songs}} of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.</value>
-    <comment>Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.</comment>
   </data>
   <data name="T_4AA0F5D4" xml:space="preserve">
     <value>Protected on SoundCloud, no copy found elsewhere.</value>
