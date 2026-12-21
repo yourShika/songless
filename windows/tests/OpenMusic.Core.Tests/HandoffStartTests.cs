@@ -108,6 +108,44 @@ public class HandoffStartTests
         Assert.Empty(provider.Engine.Seeks);
     });
 
+    /// <summary>A call took the sound while the song loaded (Android pauses the player then): it won't play, so the answer
+    /// comes at once and says so, and the other device isn't paused for nothing. The engine says nothing about a pause while
+    /// it loads (as the real ones), so the player still loads when it answers: that is the case the answer must see.</summary>
+    [Fact]
+    public void ASongPausedHereWhileItLoadsIsTold() => OnMain(async () =>
+    {
+        var (player, provider, failed) = Make();
+        provider.Engine.HoldLoads = true;
+        provider.Engine.QuietWhileLoading = true;
+        var entries = Entries(2);
+        player.Load(entries, 0, 30, shuffle: false, RepeatMode.Off, autoplay: true);
+        var started = Environment.TickCount64;
+        var wait = HandoffStart.WaitAsync(player, entries[0].Uid, play: true, catchUp: true, () => 31, failed);
+        await Task.Delay(250);
+        Assert.False(wait.IsCompleted);
+        player.Pause();
+        Assert.Equal(HandoffStart.Outcome.Paused, await wait);
+        Assert.Equal(PlaybackState.Loading, player.State);
+        Assert.False(player.IsPlaying);
+        Assert.True(Environment.TickCount64 - started < 5000);
+        Assert.Empty(provider.Engine.Seeks);
+    });
+
+    /// <summary>The same once it loaded: the player paused it by itself, or the listener did, before it played.</summary>
+    [Fact]
+    public void ASongThatStandsPausedAlthoughItShouldPlayIsTold() => OnMain(async () =>
+    {
+        var (player, provider, failed) = Make();
+        provider.Engine.HoldLoads = true;
+        var entries = Entries(1);
+        player.Load(entries, 0, 0, shuffle: false, RepeatMode.Off, autoplay: true);
+        Assert.True(await WaitUntil(() => provider.Engine.HeldCount == 1));
+        var wait = HandoffStart.WaitAsync(player, entries[0].Uid, play: true, catchUp: true, () => 0, failed);
+        provider.Engine.OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
+        Assert.Equal(HandoffStart.Outcome.Paused, await wait);
+        Assert.False(player.IsPlaying);
+    });
+
     [Fact]
     public void WhatStillLoadsWhenTheTimeIsUpIsSaid() => OnMain(async () =>
     {

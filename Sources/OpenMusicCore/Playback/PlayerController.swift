@@ -205,6 +205,9 @@ public final class PlayerController {
         return recentlyPlayed.filter { $0.track.id != id }
     }
     public var isPlaying: Bool { state == .playing || state == .buffering || (state == .loading && loadAutoplays) }
+    /// It loads the current song to play it as soon as it can: what the hub hears as `loading`. Not a song it loads to stand
+    /// paused at, also not the next one after the sleep timer's "after this song". The C# core's `LoadsToPlay` is the same.
+    public var loadsToPlay: Bool { state == .loading && loadAutoplays }
     /// Seconds until the sleep timer pauses playback, nil when it isn't a timed one.
     public var sleepTimerRemaining: TimeInterval? {
         guard case .at(let date) = sleepTimer else { return nil }
@@ -838,7 +841,11 @@ public final class PlayerController {
             return
         }
         guard !needsLoad else { return }
-        if state == .loading { loadAutoplays = false }
+        if state == .loading, loadAutoplays {
+            loadAutoplays = false
+            // It no longer plays: told at once, as from the C# core (the others hear `loading` end).
+            notify(.state)
+        }
         // Waiting on radio after the last track: cue the next one paused when it arrives.
         if pendingRadioAdvance != nil { pendingRadioAdvance = false }
         activeEngine?.pause()
@@ -871,8 +878,11 @@ public final class PlayerController {
         if pendingLoad != nil || searchesStandIn {
             // The engine has nothing to play yet: it starts once the song is there.
             pendingLoad?.autoplay = true
+            let pausedWhileLoading = state == .loading && !loadAutoplays
             loadAutoplays = true
             setState(.loading)
+            // Already loading, paused meanwhile: it plays again, told at once like the pause (the others hear `loading`).
+            if pausedWhileLoading { notify(.state) }
             return
         }
         switch state {
@@ -883,7 +893,10 @@ public final class PlayerController {
         case .failed:
             startEntry(at: i, startAt: currentTime)
         case .loading:
+            let was = loadAutoplays
             loadAutoplays = true
+            // Paused while it loaded and now asked to play: told at once, as from the C# core (`loading` again).
+            if !was { notify(.state) }
             activeEngine?.play()
         default:
             activeEngine?.play()

@@ -1094,6 +1094,8 @@
 "Autoplay couldn't load more songs." = "Autoodtwarzanie nie wczytało kolejnych utworów.";
 "Another song was picked on this iPhone." = "Na tym iPhonie wybrano inny utwór.";
 "The song can't play on this iPhone right now." = "Nie można teraz odtworzyć tego utworu na tym iPhonie.";
+"Another app has the sound on this iPhone, a call for example." = "Dźwięk na tym iPhonie zajmuje teraz inna aplikacja, na przykład połączenie.";
+"The song was paused on this iPhone." = "Utwór został wstrzymany na tym iPhonie.";
 "Added back at the end of %@" = "Dodano ponownie na końcu „%@”";
 "Only %lld of %lld songs could be loaded." = "Udało się wczytać tylko %1$lld z %2$lld utworów.";
 "The Whole Playlist Couldn't Be Loaded" = "Nie wczytano całej playlisty";

@@ -81,6 +81,7 @@ public sealed partial class HubService
         Dispatcher.UIThread.Post(() =>
         {
             _changeQueued = false;
+            SeeStates();
             Changed?.Invoke();
         });
     }

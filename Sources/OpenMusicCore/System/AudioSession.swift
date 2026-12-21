@@ -50,6 +50,10 @@ public final class AudioSessionController {
     public private(set) var isActive = false
     /// True while an interruption that paused playback may still resume it.
     public var pausedByInterruption: Bool { policy.resumeAfterInterruption }
+    /// Another app holds the sound (a call): an interruption that hasn't ended, or iOS refused the session when it was
+    /// last asked for.
+    public var soundTaken: Bool { policy.isInterrupted || activationRefused }
+    private var activationRefused = false
     /// Last error from configuring, activating or releasing the session, for diagnostics.
     public private(set) var lastError: String?
 
@@ -126,9 +130,11 @@ public final class AudioSessionController {
         do {
             try session.setActive(true)
             isActive = true
+            activationRefused = false
             policy.sessionActivated()
             lastError = nil
         } catch {
+            activationRefused = true
             lastError = error.localizedDescription
         }
     }

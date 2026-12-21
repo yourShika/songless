@@ -852,6 +852,10 @@
     <value>Wybierz, skąd pochodzi Twoja muzyka. Możesz to później zmienić w Ustawieniach.</value>
     <comment>Choose where your music comes from. You can change this later in Settings.</comment>
   </data>
+  <data name="T_1415A285" xml:space="preserve">
+    <value>Dźwięk na tym iPhonie zajmuje teraz inna aplikacja, na przykład połączenie.</value>
+    <comment>Another app has the sound on this iPhone, a call for example.</comment>
+  </data>
   <data name="T_14177BF9" xml:space="preserve">
     <value>Dodano do kolejki</value>
     <comment>Added to Queue</comment>
@@ -9723,6 +9727,10 @@
   <data name="T_EA6473DC" xml:space="preserve">
     <value>Poświata</value>
     <comment>Glow</comment>
+  </data>
+  <data name="T_EA6E1CD0" xml:space="preserve">
+    <value>Utwór został wstrzymany na tym iPhonie.</value>
+    <comment>The song was paused on this iPhone.</comment>
   </data>
   <data name="T_EAA60E3E" xml:space="preserve">
     <value>Pobrano inteligentnie</value>

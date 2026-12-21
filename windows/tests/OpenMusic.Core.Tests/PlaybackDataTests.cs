@@ -404,6 +404,42 @@ public class SleepTimerTests
         Assert.Equal(PlaybackState.Playing, player.State);
     });
 
+    /// <summary>While the next song loads, the others hear whether it will play (<c>loading</c>, hub/PROTOCOL.md): after
+    /// "after this song" it won't, and a remote that took it for a load showed "Playing on" and sent Pause for Play (merge
+    /// of the audit 2026-12-20 packages).</summary>
+    [Fact]
+    public void TheSongCuedAfterTheLastOneIsNotLoadedToPlay() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        var tracks = MakeTracks(3);
+        player.Play(tracks);
+        await player.SettleAsync();
+        player.SetSleepTimerEndOfTrack();
+        provider.Engine.HoldLoads = true;
+        provider.Engine.Finish();
+        Assert.True(await WaitUntil(() => provider.Engine.HeldCount == 1));
+        Assert.Equal(tracks[1].Id, player.Current?.Id);
+        Assert.Equal(PlaybackState.Loading, player.State);
+        Assert.False(player.LoadsToPlay);
+        Assert.False(player.Sounds);
+        provider.Engine.ReleaseAll();
+        await player.SettleAsync();
+        Assert.Equal(PlaybackState.Paused, player.State);
+        Assert.False(player.LoadsToPlay);
+
+        // Without the timer the next song loads to play.
+        player.Skip(30);
+        player.TogglePlayPause();
+        provider.Engine.Finish();
+        Assert.True(await WaitUntil(() => provider.Engine.HeldCount == 1));
+        Assert.Equal(tracks[2].Id, player.Current?.Id);
+        Assert.True(player.LoadsToPlay);
+        player.Pause();
+        Assert.False(player.LoadsToPlay);
+        provider.Engine.ReleaseAll();
+        await player.SettleAsync();
+    });
+
     /// <summary>A sound this device makes fades out over the last minute and is back at full volume once paused.</summary>
     [Fact]
     public void FadesOutInTheLastMinute() => OnMain(async () =>

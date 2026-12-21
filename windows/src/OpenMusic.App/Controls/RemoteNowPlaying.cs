@@ -127,7 +127,7 @@ internal sealed partial class RemoteNowPlaying : Grid
         _play.Click += async (_, _) =>
         {
             if (Device() is not { } d) return;
-            var playing = App.Services.Hub.StateOf(d.Id)?.IsPlaying == true;
+            var playing = App.Services.Hub.StateOf(d.Id) is { } s && App.Services.Hub.Plays(d.Id, s);
             await App.Services.Hub.RemoteAsync(d.Id, playing ? H.CommandKinds.Pause : H.CommandKinds.Play);
         };
         transport.Children.Add(_play);
@@ -219,9 +219,11 @@ internal sealed partial class RemoteNowPlaying : Grid
         }
         _title.Text = OpenMusic.Core.Support.TitleNoise.Display(track.Title);
         _artist.Text = string.Join(", ", track.Artists.Select(a => a.Name));
-        _where.Text = (state.IsPlaying ? Strings.F("Playing on {0}", device.Name) : Strings.F("Paused on {0}", device.Name));
-        _playGlyph.Glyph = state.IsPlaying ? "\uE769" : "\uE768";
-        var label = Strings.T(state.IsPlaying ? "Pause" : "Play");
+        // Loading its next song it plays.
+        var plays = hub.Plays(device.Id, state);
+        _where.Text = plays ? Strings.F("Playing on {0}", device.Name) : Strings.F("Paused on {0}", device.Name);
+        _playGlyph.Glyph = plays ? "\uE769" : "\uE768";
+        var label = Strings.T(plays ? "Pause" : "Play");
         AutomationProperties.SetName(_play, label);
         ToolTipService.SetToolTip(_play, label);
         ShowModes(device, state);

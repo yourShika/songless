@@ -93,6 +93,9 @@ internal class FakeEngine : IDurationReportingEngine
     /// <summary>What <see cref="FailingIds"/> fail with; null: an unplayable song.</summary>
     public Exception? FailWith { get; set; }
     public bool HoldLoads { get; set; }
+    /// <summary>As the real engines (ExoEngine, MediaPlaybackEngine): a pause while a load is held says nothing, so the
+    /// player stays in Loading.</summary>
+    public bool QuietWhileLoading { get; set; }
     private readonly List<(string Id, TaskCompletionSource Gate)> _held = [];
 
     public LoadCall? LastLoad => Loads.LastOrDefault();
@@ -149,6 +152,7 @@ internal class FakeEngine : IDurationReportingEngine
     public void Pause()
     {
         Pauses++;
+        if (QuietWhileLoading && _held.Count > 0) return;
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
     }
 

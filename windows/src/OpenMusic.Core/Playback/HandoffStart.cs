@@ -17,6 +17,9 @@ public static class HandoffStart
         Cued,
         /// <summary>It couldn't play.</summary>
         Failed,
+        /// <summary>It should play, but something here paused it meanwhile (a call that holds the sound, the listener), and it
+        /// won't start by itself: the other device plays on.</summary>
+        Paused,
         /// <summary>It couldn't play and the next song took its turn.</summary>
         MovedOn,
         /// <summary>The listener picked another song here meanwhile.</summary>
@@ -34,7 +37,9 @@ public static class HandoffStart
     /// fails or is no longer the current one. <paramref name="startAt"/> is where the song should be now
     /// (<c>HubClient.StartPositionMs</c>); with <paramref name="catchUp"/> (a moved song: the command had a
     /// <c>positionAt</c>) the player goes there once it plays, if it's more than 1.5 s off. <paramref name="failedMeanwhile"/>
-    /// tells whether the player reported a song that couldn't load since it was asked (its <c>OnLoadFailure</c>).</summary>
+    /// tells whether the player reported a song that couldn't load since it was asked (its <c>OnLoadFailure</c>). Paused here
+    /// although it should play (still loading, or loaded), it answers at once (<see cref="Outcome.Paused"/>), instead of
+    /// waiting the whole time and passing for a song that still loads.</summary>
     public static async Task<Outcome> WaitAsync(PlayerController player, Guid asked, bool play, bool catchUp, Func<double> startAt,
         Func<bool> failedMeanwhile, TimeSpan? limit = null, CancellationToken cancellationToken = default)
     {
@@ -45,17 +50,24 @@ public static class HandoffStart
             // Only the song that was sent counts (a stand-in for it is the same entry): another one is neither what the
             // other device asked for, nor may it be moved to that song's position.
             if (player.CurrentEntry?.Uid != asked) return failedMeanwhile() ? Outcome.MovedOn : Outcome.OtherPicked;
-            switch (player.State)
+            if (Step(player, play) is { } outcome)
             {
-                case PlaybackState.Playing:
-                    if (play && catchUp && !player.IsInSync && startAt() is var now && Math.Abs(now - player.CurrentTime) > 1.5) player.Seek(now);
-                    return Outcome.Playing;
-                case PlaybackState.Paused when !play:
-                    return Outcome.Cued;
-                case PlaybackState.Failed:
-                    return Outcome.Failed;
+                if (outcome == Outcome.Playing && play && catchUp && !player.IsInSync && startAt() is var now && Math.Abs(now - player.CurrentTime) > 1.5) player.Seek(now);
+                return outcome;
             }
         }
         return player.IsWaitingForConnection ? Outcome.NoConnection : Outcome.StillLoading;
     }
+
+    /// <summary>What the player's state says about the song sent, or null while it is still on its way. The iPhone's
+    /// <c>HandoffStep</c> (SonglessLogic) decides the same.</summary>
+    internal static Outcome? Step(PlayerController player, bool play) => player.State switch
+    {
+        PlaybackState.Playing => Outcome.Playing,
+        PlaybackState.Paused => play ? Outcome.Paused : Outcome.Cued,
+        PlaybackState.Failed => Outcome.Failed,
+        // Paused while it still loads: it is cued paused once loaded.
+        PlaybackState.Loading when play && !player.IsPlaying => Outcome.Paused,
+        _ => null,
+    };
 }

@@ -94,6 +94,9 @@ public sealed partial class HubService
         _holdTimer = ui.CreateTimer();
         _holdTimer.IsRepeating = false;
         _holdTimer.Tick += (_, _) => RaiseChanged();
+        _loadEndTimer = ui.CreateTimer();
+        _loadEndTimer.IsRepeating = false;
+        _loadEndTimer.Tick += (_, _) => RaiseChanged();
     }
 
     /// <summary>Off in demo runs unless <c>--hub</c>.</summary>
@@ -182,6 +185,35 @@ public sealed partial class HubService
 #endif
         _client is { } c && c.States.TryGetValue(deviceId, out var s) ? s : null;
 
+    /// <summary>What the other devices play, also while one loads its next song: until it sounds, the device says it doesn't
+    /// play (this PC too, see <c>LocalState</c>), as when somebody paused it.</summary>
+    private readonly RemotePlaying _remotePlaying = new();
+    /// <summary>Tells again once a load seen is no longer taken for one.</summary>
+    private readonly DispatcherQueueTimer _loadEndTimer;
+
+    /// <summary>Whether the device plays: it says so, or it loads its next song. The bar, its Play/Pause, Space and the media
+    /// keys, and where a song picked here plays go by this, not by <c>IsPlaying</c> alone.</summary>
+    public bool Plays(string deviceId, H.PlaybackState state) => _remotePlaying.Plays(deviceId, state.IsPlaying, DateTimeOffset.UtcNow);
+
+    /// <summary>The device loads its next song (it said it plays a moment before).</summary>
+    public bool Loads(string deviceId) => _remotePlaying.Loads(deviceId, DateTimeOffset.UtcNow);
+
+    /// <summary>What the devices say now, before anybody is told of the change.</summary>
+    private void SeeStates()
+    {
+        var now = DateTimeOffset.UtcNow;
+        IEnumerable<string> ids = Devices.Select(d => d.Id);
+#if DEBUG
+        if (_testRemote is { } test) ids = ids.Append(test.Device.Id);
+#endif
+        foreach (var id in ids.Distinct())
+            if (StateOf(id) is { } state) _remotePlaying.See(id, state.IsPlaying, state.Track is { } song ? HubTracks.Original(song) : null, now, state.Loading);
+        _loadEndTimer.Stop();
+        if (_remotePlaying.NextEnd(now) is not { } end) return;
+        _loadEndTimer.Interval = end - now + TimeSpan.FromMilliseconds(100);
+        _loadEndTimer.Start();
+    }
+
     /// <summary>Another device plays, or was paused from here a moment ago: the bottom bar controls it. In sync this PC plays
     /// the same: the bar is its own.</summary>
     public H.DeviceView? ActiveRemote =>
@@ -192,7 +224,7 @@ public sealed partial class HubService
 
     private H.DeviceView? Shown(string? id) =>
         id is not null && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } device && StateOf(id) is { Track: not null } state
-        && (state.IsPlaying || (FollowsSession ? id == _held && H.SessionFollow.Holds(state, _heldSince, HubNow) : id == ActiveDeviceId)) ? device : null;
+        && (Plays(id, state) || (FollowsSession ? id == _held && H.SessionFollow.Holds(state, _heldSince, HubNow) : id == ActiveDeviceId)) ? device : null;
 
     public double LivePosition(H.PlaybackState state) => (_client?.LivePositionMs(state) ?? state.LivePositionMs(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())) / 1000.0;
 
@@ -234,9 +266,10 @@ public sealed partial class HubService
         };
         _player.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(PlayerController.Current) or nameof(PlayerController.State) or nameof(PlayerController.Volume)
-                or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue)
-                or nameof(PlayerController.Rate)) SchedulePublish();
+            // IsPlaying: also a pause while the song loads, which ends the load the others were told of.
+            if (e.PropertyName is nameof(PlayerController.Current) or nameof(PlayerController.State) or nameof(PlayerController.IsPlaying)
+                or nameof(PlayerController.Volume) or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode)
+                or nameof(PlayerController.Queue) or nameof(PlayerController.Rate)) SchedulePublish();
             else if (e.PropertyName == nameof(PlayerController.CurrentTime) && Jumped()) SchedulePublish();
             if (_player.IsPlaying != _wasPlaying)
             {
@@ -637,6 +670,7 @@ public sealed partial class HubService
         _startedUnconnected = null;
         if (PlayingElsewhere() is not { } other) return;
         Log.Info("hub: playing here, so the other device pauses");
+        _remotePlaying.Pause(other);
         _ = PauseQuietlyAsync(client, other);
     }
 
@@ -651,10 +685,11 @@ public sealed partial class HubService
     /// <summary>The other device that plays: the active one, the one controlled last, else any.</summary>
     private string? PlayingElsewhere()
     {
-        bool Plays(string? id) => id is not null && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } && StateOf(id) is { IsPlaying: true, Track: not null };
-        if (Plays(ActiveDeviceId)) return ActiveDeviceId;
-        if (Plays(_held)) return _held;
-        return OtherDevices.Select(d => d.Id).FirstOrDefault(Plays);
+        // One that loads its next song plays too.
+        bool There(string? id) => id is not null && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } && StateOf(id) is { Track: not null } state && Plays(id, state);
+        if (There(ActiveDeviceId)) return ActiveDeviceId;
+        if (There(_held)) return _held;
+        return OtherDevices.Select(d => d.Id).FirstOrDefault(There);
     }
 
     private static async Task PauseQuietlyAsync(HubClient client, string device)
@@ -678,7 +713,7 @@ public sealed partial class HubService
         // Also while the hub is away: the client keeps it and sends it when it's back. Else it would send what played
         // before the break, and a PC paused meanwhile would count as the one that plays.
         var state = LocalState();
-        var key = state is null ? "" : $"{state.Track?.Provider}:{state.Track?.Id}|{state.IsPlaying}|{state.PositionMs / 1000}|{state.Volume:0.00}|{state.Repeat}|{state.Shuffle}|{state.Queue?.Total}|{state.Queue?.Index}{DetailsKey(state)}";
+        var key = state is null ? "" : $"{state.Track?.Provider}:{state.Track?.Id}|{state.IsPlaying}|{state.Loading}|{state.PositionMs / 1000}|{state.Volume:0.00}|{state.Repeat}|{state.Shuffle}|{state.Queue?.Total}|{state.Queue?.Index}{DetailsKey(state)}";
         if (key == _lastPublished && state is not null && !state.IsPlaying) return;
         _lastPublished = key;
         try
@@ -706,9 +741,10 @@ public sealed partial class HubService
         {
             Track = HubTracks.ToHub(current),
             PositionMs = (long)(_player.CurrentTime * 1000),
-            // Not while it still loads, as on the iPhone and Android: the others see the load by the song (RemotePlaying), and
-            // the hub takes a transfer here as done only once it sounds.
+            // Not while it still loads, as on the iPhone and Android: it says it loads instead (RemotePlaying), and the hub takes
+            // a transfer here as done only once it sounds.
             IsPlaying = _player.Sounds,
+            Loading = _player.LoadsToPlay,
             Rate = _player.Rate == 1 ? null : _player.Rate,
             Volume = Math.Round(_player.Volume, 2),
             Shuffle = _player.Shuffle,
@@ -1035,6 +1071,11 @@ public sealed partial class HubService
                 return Result(data, H.CommandFailureReasons.PlaybackFailed, "The song can't play on this PC right now.");
             case HandoffStart.Outcome.Failed:
                 return Result(data, H.CommandFailureReasons.PlaybackFailed, _player.LastError ?? "The song can't play on this PC right now.");
+            case HandoffStart.Outcome.Paused:
+                // Paused here meanwhile: it doesn't play, so the other device plays on (as on the iPhone and Android).
+                _lastPublished = "";
+                await PublishAsync();
+                return Result(data, H.CommandFailureReasons.PlaybackFailed, "The song was paused on this PC.");
         }
         _lastPublished = "";
         await PublishAsync();
@@ -1058,6 +1099,8 @@ public sealed partial class HubService
     public Task<bool> RemoteAsync(string deviceId, H.HubCommand command)
     {
         if (command.Kind is H.CommandKinds.PlayTrack or H.CommandKinds.PlayIndex or H.CommandKinds.Next or H.CommandKinds.Previous) Moves++;
+        // What it says next is a pause, whatever song it stands at.
+        if (command.Kind == H.CommandKinds.Pause) _remotePlaying.Pause(deviceId);
 #if DEBUG
         if (_testRemote is { } test)
         {
@@ -1113,6 +1156,7 @@ public sealed partial class HubService
         _ui.TryEnqueue(() =>
         {
             _changeQueued = false;
+            SeeStates();
             Changed?.Invoke();
         });
     }

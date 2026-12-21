@@ -62,7 +62,23 @@ final class HubSession {
         let device: HubDeviceView
         let state: HubPlaybackState
         let track: HubTrack
+        /// It plays: it says so, or it loads its next song (until that sounds it says it doesn't, as when somebody paused
+        /// it). What it shows and Play/Pause go by this, the time by `state.isPlaying`.
+        let plays: Bool
+
+        init(device: HubDeviceView, state: HubPlaybackState, track: HubTrack, plays: Bool? = nil) {
+            self.device = device
+            self.state = state
+            self.track = track
+            self.plays = plays ?? state.isPlaying
+        }
     }
+
+    /// What the other devices play, also while one loads its next song (`Remote.plays`).
+    private(set) var remotePlaying = RemotePlaying()
+    /// Counts the loads that are no longer taken for one: the time alone changes nothing the views watch.
+    private var loadsEnded = 0
+    @ObservationIgnored private var loadEndTask: Task<Void, Never>?
 
     /// Guests wish for songs (PartySession.swift).
     let party = PartySession()
@@ -217,6 +233,7 @@ final class HubSession {
         self.library = library
         sharesLibrary = library?.isSharing ?? false
         client.onWelcome = { [weak self, weak client] _ in
+            self?.seeStates()
             self?.publishNow()
             self?.takeOver()
             if let client { library?.connected(client) }
@@ -225,7 +242,10 @@ final class HubSession {
             self?.model?.downloads.devicesChanged()
             self?.followSession()
         }
-        client.onStateChanged = { [weak self] _, _ in self?.followSession() }
+        client.onStateChanged = { [weak self] _, _ in
+            self?.seeStates()
+            self?.followSession()
+        }
         client.onDevicesChanged = { [weak self] in self?.followSession() }
         client.onLibraryChanged = { [weak client] change in
             if let client { library?.changed(change, client) }
@@ -330,6 +350,15 @@ final class HubSession {
 
     func state(of id: String) -> HubPlaybackState? { client?.states[id] }
 
+    /// Whether the device plays: it says so, or it loads a song to play (`RemotePlaying`). The device lists go by this, as
+    /// on Windows and Android.
+    func plays(_ id: String) -> Bool {
+        // Read, so a load that is over is shown as such.
+        _ = loadsEnded
+        guard let state = client?.states[id] else { return false }
+        return remotePlaying.plays(id, says: state.isPlaying, now: Date())
+    }
+
     func name(of id: String) -> String { client?.device(id)?.name ?? String(localized: "The other device", bundle: .app) }
 
     /// The device shown and controlled from here: the active one while it plays, the one picked in Devices, or the one
@@ -343,14 +372,38 @@ final class HubSession {
     var remoteCandidate: Remote? {
         guard let client else { return nil }
         let connected = client.connectionState == .connected
+        // Read, so a load that is over is shown as such.
+        _ = loadsEnded
         for id in [client.activeDeviceId, selectedRemote, watched].compactMap({ $0 }) where id != client.deviceId {
             // An open player stays while its device pauses, and through a short break in the connection.
             let held = id == watched && !watchLost
             guard connected || held, let device = client.device(id), device.online || held,
                   let state = client.states[id], let track = state.track else { continue }
-            if state.isPlaying || id == selectedRemote || held { return Remote(device: device, state: state, track: track) }
+            let plays = remotePlaying.plays(id, says: state.isPlaying, now: Date())
+            if plays || id == selectedRemote || held { return Remote(device: device, state: state, track: track, plays: plays) }
         }
         return nil
+    }
+
+    /// What the devices say now; told again once a load seen is no longer taken for one.
+    private func seeStates() {
+        guard let client else { return }
+        let now = Date()
+        var seen = remotePlaying
+        for (id, state) in client.states {
+            seen.see(id, plays: state.isPlaying, song: state.track.map { $0.extra?["substituteFor"] ?? "\($0.provider):\($0.id)" },
+                     loading: state.loading, now: now)
+        }
+        if seen != remotePlaying { remotePlaying = seen }
+        loadEndTask?.cancel()
+        loadEndTask = nil
+        guard let end = remotePlaying.nextEnd(now: now) else { return }
+        loadEndTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(Int(end.timeIntervalSince(now) * 1000) + 100))
+            guard !Task.isCancelled, let self else { return }
+            loadsEnded += 1
+            seeStates()
+        }
     }
 
     /// The remote's position now, in seconds.
@@ -370,6 +423,8 @@ final class HubSession {
     @discardableResult
     func ask(_ target: String, _ command: HubCommand) async -> Bool {
         guard let client else { return false }
+        // What it says next is a pause, whatever song it stands at.
+        if command.kind == HubCommandKind.pause { remotePlaying.pause(target) }
         do {
             try await client.send(command, to: target)
             return true
@@ -492,8 +547,9 @@ final class HubSession {
         selectedRemote = nil
         guard runningCommands == 0, !sync.isActive, let client else { return }
         guard client.connectionState == .connected else { return startedUnconnected = Date() }
-        guard let candidate = remoteCandidate, candidate.state.isPlaying else { return }
+        guard let candidate = remoteCandidate, candidate.plays else { return }
         let target = candidate.device.id
+        remotePlaying.pause(target)
         Task { try? await client.send(.pause, to: target) }
     }
 
@@ -530,13 +586,13 @@ final class HubSession {
         let window = player.queue[lower..<upper].map { HubTrack($0.track).withinLimits() }
         let state = HubPlaybackState(
             track: HubTrack(entry.track).withinLimits(), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
-            isPlaying: playing, rate: player.rate == 1 ? nil : player.rate,
+            isPlaying: playing, loading: player.loadsToPlay, rate: player.rate == 1 ? nil : player.rate,
             volume: Double(AVAudioSession.sharedInstance().outputVolume), shuffle: player.shuffle,
             repeat: Self.repeatName(player.repeatMode),
             queue: HubQueueSnapshot(tracks: window, index: index - lower, total: player.queue.count, start: lower),
             liked: model.canLike(entry.track) ? model.isLiked(entry.track) : nil,
             playedAt: player.isQueuePrivate ? nil : clock.playedAt)
-        if !force, let last = client.publishedState, last.track == state.track, last.isPlaying == state.isPlaying,
+        if !force, let last = client.publishedState, last.track == state.track, last.isPlaying == state.isPlaying, last.loading == state.loading,
            last.rate == state.rate, last.shuffle == state.shuffle, last.repeat == state.repeat, last.queue == state.queue,
            last.liked == state.liked, (last.playedAt == nil) == (state.playedAt == nil),
            abs(client.livePositionMs(last) - state.positionMs) < 1500 {
@@ -644,19 +700,35 @@ final class HubSession {
                 publishNow(force: true)
                 return .failure(HubCommandFailure.playbackFailed, String(localized: "The song can't play on this iPhone right now.", bundle: .app))
             }
-            switch player.state {
+            let state: HandoffStep.PlayerState = switch player.state {
+            case .loading: .loading
+            case .playing: .playing
+            case .paused: .paused
+            case .failed: .failed
+            default: .other
+            }
+            switch HandoffStep.decide(state, isPlaying: player.isPlaying, play: play) {
             case .playing:
                 // Loading took a moment: catch up to where the moved song is now. One picked there starts where it starts here.
                 let target = Double(client.startPositionMs(command)) / 1000
                 if play, command.positionAt != nil, !player.isInSync, abs(target - player.currentTime) > 1.5 { player.seek(to: target) }
                 publishNow(force: true)
                 return .success
-            case .paused where !play:
+            case .cued:
                 publishNow(force: true)
                 return .success
             case .failed:
                 return .failure(HubCommandFailure.playbackFailed, player.lastError)
-            default:
+            case .paused:
+                // Paused here meanwhile, mostly by a call that holds the sound: the music plays on over there, so it doesn't
+                // start here either once the call is over (an explicit pause ends the wait for it).
+                let taken = model?.playback.audioSession.soundTaken == true
+                player.pause()
+                publishNow(force: true)
+                return .failure(HubCommandFailure.playbackFailed, taken
+                    ? String(localized: "Another app has the sound on this iPhone, a call for example.", bundle: .app)
+                    : String(localized: "The song was paused on this iPhone.", bundle: .app))
+            case nil:
                 continue
             }
         }

@@ -804,10 +804,10 @@ internal sealed partial class HubEngine
         FailPendingForLocked(id, ErrorCodes.TargetOffline, $"{device.Name} went offline");
         Party?.WentAway(id);
         _sync.WentAway(id);
-        if (_states.TryGetValue(id, out var state) && state.IsPlaying)
+        if (_states.TryGetValue(id, out var state) && (state.IsPlaying || state.Loading == true))
         {
-            // A device that disappears while playing counts as paused where it was last heard from.
-            var frozen = state with { PositionMs = state.LivePositionMs(lastSeen), PositionAt = now, IsPlaying = false, PlayedAt = state.PlayedAt is null ? null : lastSeen, UpdatedAt = now };
+            // A device that disappears while playing (or loading a song to play) counts as paused where it was last heard from.
+            var frozen = state with { PositionMs = state.LivePositionMs(lastSeen), PositionAt = now, IsPlaying = false, Loading = state.Loading is null ? null : false, PlayedAt = state.PlayedAt is null ? null : lastSeen, UpdatedAt = now };
             _states[id] = frozen;
             BroadcastLocked(Envelope.Create(MessageTypes.StateChanged, new StateChangedData { DeviceId = id, State = frozen }), except: id);
         }

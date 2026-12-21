@@ -140,7 +140,7 @@ public sealed partial class NowPlayingView
         OnRemote(square, remote =>
         {
             art.Artwork = HubTracks.ArtworkOf(remote.Track);
-            var want = remote.State.IsPlaying ? 1 : 0.84;
+            var want = remote.Plays ? 1 : 0.84;
             if (Math.Abs(size.Goal - want) > 0.001) size.Spring(want, 0.5, 0.72);
         });
         Pull(square);
@@ -299,7 +299,7 @@ public sealed partial class NowPlayingView
         var play = Ui.Icon("play.fill", 32, Brushes.Black);
         var disc = new Press
         {
-            Shrink = 0.9, Dim = 1, Width = 78, Height = 78, OnTap = () => { Haptics.Impact(); Hub.Send(Hub.Remote?.State.IsPlaying == true ? H.CommandKinds.Pause : H.CommandKinds.Play); },
+            Shrink = 0.9, Dim = 1, Width = 78, Height = 78, OnTap = () => { Haptics.Impact(); Hub.Send(Hub.Remote?.Plays == true ? H.CommandKinds.Pause : H.CommandKinds.Play); },
             Child = new Border { Width = 70, Height = 70, CornerRadius = new CornerRadius(35), Background = Brushes.White, Child = Shade.Under(play.Center(), 35, (18, 6, Colors.Black.Fade(0.25))) }.Center(),
         }.Named(L.T("Play"));
         var shuffle = Toggle("shuffle", L.T("Shuffle"), () => Hub.Send(new H.HubCommand { Kind = H.CommandKinds.SetShuffle, Shuffle = Hub.Remote?.State.Shuffle != true }));
@@ -309,8 +309,8 @@ public sealed partial class NowPlayingView
             Button("forward.fill", 34, _ => { Haptics.Impact(); Hub.Send(H.CommandKinds.Next); }, L.T("Next")).Frame(64, 64), Ui.Spacer(), new Panel { Width = 48, Children = { repeat.View } });
         return OnRemote(row, remote =>
         {
-            play.Icon = remote.State.IsPlaying ? "pause.fill" : "play.fill";
-            disc.Named(L.T(remote.State.IsPlaying ? "Pause" : "Play"));
+            play.Icon = remote.Plays ? "pause.fill" : "play.fill";
+            disc.Named(L.T(remote.Plays ? "Pause" : "Play"));
             shuffle.View.IsVisible = Hub.Runs(remote.Device, H.CommandKinds.SetShuffle);
             shuffle.Set(remote.State.Shuffle == true, "shuffle");
             repeat.View.IsVisible = Hub.Runs(remote.Device, H.CommandKinds.SetRepeat);

@@ -58,7 +58,7 @@ public sealed partial class DevicesView : UserControl
     private void Tick()
     {
         foreach (var (id, label) in _hubPositions)
-            if (App.Services.Hub.StateOf(id) is { } state) label.Text = HubPositionText(state);
+            if (App.Services.Hub.StateOf(id) is { } state) label.Text = HubPositionText(id, state);
     }
 
     private void Rebuild(bool force = false) => BuildHub(force);
@@ -97,10 +97,11 @@ public sealed partial class DevicesView : UserControl
         return grid;
     }
 
-    private string HubPositionText(Songless.Hub.Protocol.PlaybackState state)
+    private string HubPositionText(string deviceId, Songless.Hub.Protocol.PlaybackState state)
     {
         var position = App.Services.Hub.LivePosition(state);
-        var label = state.IsPlaying ? Strings.T("Playing") : Strings.T("Paused");
+        // Loading its next song it plays.
+        var label = App.Services.Hub.Plays(deviceId, state) ? Strings.T("Playing") : Strings.T("Paused");
         return state.Track?.DurationMs is { } ms ? $"{label} · {Format.Time(position)} / {Format.Time(ms / 1000.0)}" : $"{label} · {Format.Time(position)}";
     }
 
@@ -111,7 +112,7 @@ public sealed partial class DevicesView : UserControl
         var hub = App.Services.Hub;
         var player = App.Services.Player;
         var shape = $"{hub.IsAllowed}{hub.IsPaired}{hub.State}|{hub.ActiveDeviceId}|{player.Current?.Id}{player.IsPlaying}|{hub.LastError}|"
-            + string.Join(";", hub.OtherDevices.Select(d => $"{d.Id}|{d.Name}|{d.Online}|{(hub.StateOf(d.Id) is { } s ? s.Track?.Id + s.IsPlaying : "-")}"));
+            + string.Join(";", hub.OtherDevices.Select(d => $"{d.Id}|{d.Name}|{d.Online}|{(hub.StateOf(d.Id) is { } s ? $"{s.Track?.Id}{s.IsPlaying}{hub.Plays(d.Id, s)}" : "-")}"));
         if (!force && shape == _shape) return;
         _shape = shape;
         _list.Children.Clear();
@@ -196,7 +197,7 @@ public sealed partial class DevicesView : UserControl
         {
             var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
             controls.Children.Add(HubRemoteButton(hub, device, "\uE892", Strings.T("Previous"), Songless.Hub.Protocol.CommandKinds.Previous));
-            controls.Children.Add(state.IsPlaying
+            controls.Children.Add(hub.Plays(device.Id, state)
                 ? HubRemoteButton(hub, device, "\uE769", Strings.T("Pause"), Songless.Hub.Protocol.CommandKinds.Pause)
                 : HubRemoteButton(hub, device, "\uE768", Strings.T("Play"), Songless.Hub.Protocol.CommandKinds.Play));
             controls.Children.Add(HubRemoteButton(hub, device, "\uE893", Strings.T("Next"), Songless.Hub.Protocol.CommandKinds.Next));
@@ -215,7 +216,7 @@ public sealed partial class DevicesView : UserControl
         var card = DeviceCard(glyph, device.Name + (device.Id == hub.ActiveDeviceId ? $" · {Strings.T("Active")}" : ""), detail, remote, buttons);
         if (state?.Track is not null)
         {
-            var position = new TextBlock { Text = HubPositionText(state), Style = Ui.Style("OpenMusicSecondaryCaptionStyle") };
+            var position = new TextBlock { Text = HubPositionText(device.Id, state), Style = Ui.Style("OpenMusicSecondaryCaptionStyle") };
             AutomationProperties.SetAutomationId(position, $"Position-{idPart}");
             _hubPositions[device.Id] = position;
             ((StackPanel)((Grid)card.Child).Children[1]).Children.Insert(2, position);

@@ -82,7 +82,7 @@ struct HubSettingsPage: View {
                 }
                 Section {
                     ForEach(hub.otherDevices) { device in
-                        HubDeviceRow(device: device, state: hub.state(of: device.id))
+                        HubDeviceRow(device: device, state: hub.state(of: device.id), plays: hub.plays(device.id))
                             .swipeActions {
                                 Button("Remove", role: .destructive) { removing = device }
                             }
@@ -207,6 +207,8 @@ struct HubConnectionLabel: View {
 struct HubDeviceRow: View {
     let device: HubDeviceView
     let state: HubPlaybackState?
+    /// It plays, also while it loads a song to play (`HubSession.plays`), as on Windows and Android.
+    let plays: Bool
     var isBusy = false
     var isActive = false
 
@@ -229,7 +231,7 @@ struct HubDeviceRow: View {
             Spacer(minLength: 0)
             if isBusy {
                 ProgressView()
-            } else if device.online, state?.isPlaying == true {
+            } else if device.online, plays {
                 Image(systemName: "waveform")
                     .symbolEffect(.variableColor.iterative, options: .repeating)
                     .foregroundStyle(Color.songless)
@@ -243,7 +245,7 @@ struct HubDeviceRow: View {
         guard device.online else { return Text("Offline") }
         guard let track = state?.track else { return Text("Online") }
         let line = track.artistLine.isEmpty ? track.displayTitle : "\(track.displayTitle) · \(track.artistLine)"
-        return state?.isPlaying == true ? Text(verbatim: line) : Text("Paused: \(line)")
+        return plays ? Text(verbatim: line) : Text("Paused: \(line)")
     }
 
     static func symbol(_ kind: String) -> String {

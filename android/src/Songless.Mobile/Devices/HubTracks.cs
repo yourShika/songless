@@ -45,4 +45,7 @@ public static class HubTracks
     /// <summary>A song's id as the hub and the app write it (<c>provider:id</c>).</summary>
     public static string Key(H.Track track) => $"{track.Provider}:{track.Id}";
     public static string Key(Track track) => $"{track.Provider.RawValue()}:{track.ProviderID}";
+
+    /// <summary>The song that was asked for: a device that plays a copy from another service says which one it stands for.</summary>
+    public static string Original(H.Track track) => track.Extra?.GetValueOrDefault("substituteFor") ?? Key(track);
 }

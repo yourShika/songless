@@ -41,6 +41,16 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
 
     public static MediaCenter? Current { get; private set; }
 
+    /// <summary>Android refused the sound to Songless, or took it away (a call), and hasn't given it back since.</summary>
+    public bool SoundTaken { get; private set; }
+
+    /// <summary>What a call paused stays paused once it is over: a song another device sent, that plays on there.</summary>
+    public void StayPaused()
+    {
+        _resume = false;
+        if (!_player.IsPlaying) StateChanged();
+    }
+
     /// <summary>The media session, for Android Auto (<see cref="CarService"/>).</summary>
     public MediaSession.Token Token => _session.SessionToken;
 
@@ -258,6 +268,7 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
         if (plays && !_focused && !elsewhere)
         {
             _focused = _audio.RequestAudioFocus(_focus) == AudioFocusRequest.Granted;
+            SoundTaken = !_focused;
             // Refused (a call is on): no sound over it.
             if (!_focused)
             {
@@ -282,15 +293,19 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
             // A call, a voice message: on again afterwards. (Short sounds: Android turns the music down itself.)
             // Set first: pausing tells the state at once, and that keeps the service and the headphone receiver for later.
             case AudioFocus.LossTransient when _player.IsPlaying:
+                SoundTaken = true;
                 _resume = true;
                 _player.Pause();
                 break;
             case AudioFocus.Loss:
                 (_focused, _resume) = (false, false);
+                SoundTaken = true;
                 if (_player.IsPlaying) _player.Pause();
                 else StateChanged();
                 break;
-            case AudioFocus.Gain when _resume:
+            case AudioFocus.Gain:
+                SoundTaken = false;
+                if (!_resume) break;
                 _resume = false;
                 _player.Resume();
                 break;

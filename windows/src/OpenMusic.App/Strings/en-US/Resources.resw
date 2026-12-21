@@ -664,6 +664,10 @@
     <value>YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.</value>
     <comment>YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.</comment>
   </data>
+  <data name="T_1415A285" xml:space="preserve">
+    <value>Another app has the sound on this iPhone, a call for example.</value>
+    <comment>Another app has the sound on this iPhone, a call for example.</comment>
+  </data>
   <data name="T_14177BF9" xml:space="preserve">
     <value>Added to Queue</value>
     <comment>Added to Queue</comment>
@@ -7051,6 +7055,10 @@
   <data name="T_EA6473DC" xml:space="preserve">
     <value>Glow</value>
     <comment>Glow</comment>
+  </data>
+  <data name="T_EA6E1CD0" xml:space="preserve">
+    <value>The song was paused on this iPhone.</value>
+    <comment>The song was paused on this iPhone.</comment>
   </data>
   <data name="T_EAA60E3E" xml:space="preserve">
     <value>Smart Download</value>

@@ -42,7 +42,7 @@ extension HubSession {
         holdTask?.cancel()
         holdTask = nil
         if let shown = remoteCandidate {
-            guard !shown.state.isPlaying, shown.device.id == selectedRemote else { return }
+            guard !shown.plays, shown.device.id == selectedRemote else { return }
             let left = max(remoteSince, shown.state.playedAt ?? 0) + HubSessionFollow.holdsMs - hubNow
             if left > 0 {
                 holdTask = Task { [weak self] in

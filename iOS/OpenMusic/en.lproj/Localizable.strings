@@ -1094,6 +1094,8 @@
 "Autoplay couldn't load more songs." = "Autoplay couldn't load more songs.";
 "Another song was picked on this iPhone." = "Another song was picked on this iPhone.";
 "The song can't play on this iPhone right now." = "The song can't play on this iPhone right now.";
+"Another app has the sound on this iPhone, a call for example." = "Another app has the sound on this iPhone, a call for example.";
+"The song was paused on this iPhone." = "The song was paused on this iPhone.";
 "Added back at the end of %@" = "Added back at the end of %@";
 "Only %lld of %lld songs could be loaded." = "Only %1$lld of %2$lld songs could be loaded.";
 "The Whole Playlist Couldn't Be Loaded" = "The Whole Playlist Couldn't Be Loaded";
