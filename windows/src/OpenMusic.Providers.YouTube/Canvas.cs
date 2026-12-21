@@ -534,7 +534,24 @@ public static class CanvasSegments
         return (covered, Math.Max(0, start - firstTime));
     }
 
+    /// <summary>Asked for in pieces of this size, as playback does: a whole music video in one request would have 30 s
+    /// for 25 MB, and long ranges are what a server cuts off first.</summary>
+    private const long Piece = 4 << 20;
+
     private static async Task<byte[]> FetchAsync(Uri url, string userAgent, long from, long to, CancellationToken ct)
+    {
+        if (to - from + 1 <= Piece) return await FetchPieceAsync(url, userAgent, from, to, ct).ConfigureAwait(false);
+        using var all = new MemoryStream((int)(to - from + 1));
+        for (var at = from; at <= to; at += Piece)
+        {
+            var piece = await FetchPieceAsync(url, userAgent, at, Math.Min(to, at + Piece - 1), ct).ConfigureAwait(false);
+            all.Write(piece);
+            if (piece.Length < Math.Min(Piece, to - at + 1)) break;
+        }
+        return all.ToArray();
+    }
+
+    private static async Task<byte[]> FetchPieceAsync(Uri url, string userAgent, long from, long to, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(from, to);
