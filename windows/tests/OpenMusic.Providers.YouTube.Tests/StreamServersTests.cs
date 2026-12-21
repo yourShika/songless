@@ -115,6 +115,8 @@ public sealed class StreamServersTests
         var http = new HttpClient(new StreamServers(new Fake(Ok), first, second) { SecondAfter = TimeSpan.FromMilliseconds(20) });
         Assert.Equal(HttpStatusCode.PartialContent, (await http.SendAsync(Ask(string.Format(null, Both, "near2")))).StatusCode);
         Assert.Equal(string.Format(null, Both, "near2").Replace("rr1---sn-a.", "rr3---sn-near2."), Assert.Single(second.Asked).RequestUri!.AbsoluteUri);
+        // The silent one learns of it on its own thread: under load a moment after the answer is back.
+        for (var waited = 0; !first.Cancelled && waited < 2000; waited += 10) await Task.Delay(10);
         Assert.True(first.Cancelled);
     }
 
