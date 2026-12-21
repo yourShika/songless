@@ -2058,3 +2058,28 @@
 /* Settings › Discord: switch that puts the sung lyric line in the Discord status */
 "Lyrics in the Status" = "Lyrics in the Status";
 "When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover." = "When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover.";
+
+/* Search: under the results when a service didn't answer (%@: the services' names) */
+"No answer from %@. Some results may be missing." = "No answer from %@. Some results may be missing.";
+
+/* Now Playing: the mark of which recording plays for a song from another service (%@: Live, Remix, Original …), read by VoiceOver */
+"Version: %@" = "Version: %@";
+"Choose Another Version" = "Choose Another Version";
+
+/* Now Playing: the list of versions a song from another service can play as */
+"Version on YouTube Music" = "Version on YouTube Music";
+"Plays for this song from now on, on this device." = "Plays for this song from now on, on this device.";
+"No other versions found." = "No other versions found.";
+"More Options" = "More Options";
+"In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”." = "In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”.";
+"Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped." = "Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped.";
+"Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour." = "Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour.";
+"Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button." = "Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button.";
+"The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it." = "The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.";
+"1 playlist in the file can't be read and is left out." = "1 playlist in the file can't be read and is left out.";
+"%lld playlists in the file can't be read and are left out." = "%lld playlists in the file can't be read and are left out.";
+"Added %lld of %lld songs to %@. %@" = "Added %lld of %lld songs to %@. %@";
+"Removed %lld copies from %@" = "Removed %lld copies from %@";
+"Removed every copy from %@" = "Removed every copy from %@";
+"If the song is in it more than once, every copy goes." = "If the song is in it more than once, every copy goes.";
+"If a song is in it more than once, every copy goes." = "If a song is in it more than once, every copy goes.";

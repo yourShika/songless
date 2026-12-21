@@ -77,6 +77,7 @@ public sealed partial class AppModel
             });
             Engine = engine!;
             YouTube.Log = Log.Info;
+            YouTube.StandInChoices = new OpenMusic.Core.Library.StandInChoices(Path.Combine(data, "stand-in-choices.json"));
             SoundCloud = new SoundCloudProvider(new SoundCloudProviderOptions
             {
                 Store = secrets is null ? null : new SoundCloudSecrets(secrets),
@@ -141,6 +142,7 @@ public sealed partial class AppModel
                 known = provider.Session.Identity;
                 _likes.Clear();
                 _cache.Clear();
+                _cacheGeneration++;
                 SessionChanged?.Invoke();
             };
         }

@@ -23,6 +23,46 @@ nonisolated struct SonglessBackup: Codable, Sendable {
     /// Every other collection that is the same on every device (`SharedRecordStore.backup`): the records' data by id, by
     /// collection. Nil when there are none, and in a file from before there were any.
     var shared: HubJSON?
+    /// Read from a file: songs (in playlists, History and the plays) that couldn't be read and were left out, for the
+    /// listener to be told. Never written.
+    var unreadableSongs = 0
+    /// Read from a file: entries of its playlists that aren't a playlist this app can read.
+    var unreadablePlaylists = 0
+
+    private enum CodingKeys: String, CodingKey {
+        case version, created, playlists, history, plays, playImports, settings, shared
+    }
+
+    init(version: Int = SonglessBackup.currentVersion, created: Date = Date(), playlists: [Mix], history: [PlayedTrack],
+         plays: [PlayLog.Play]? = nil, playImports: String? = nil, settings: [String: SettingValue], shared: HubJSON? = nil) {
+        self.version = version
+        self.created = created
+        self.playlists = playlists
+        self.history = history
+        self.plays = plays
+        self.playImports = playImports
+        self.settings = settings
+        self.shared = shared
+    }
+
+    /// Entry by entry: a song this app can't read (a newer app's service, a damaged entry) costs only itself and is
+    /// counted, and so does a setting of a kind it doesn't know (audit 2026-12-20, BUG-27; Windows: `SonglessBackup.Decode`).
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decode(Int.self, forKey: .version)
+        created = try c.decode(Date.self, forKey: .created)
+        let lists = LenientMix.read(try c.decode([LenientMix].self, forKey: .playlists))
+        playlists = lists.mixes
+        let history = try c.decode([LenientEntry<PlayedTrack>].self, forKey: .history)
+        self.history = history.compactMap(\.value)
+        let plays = try c.decodeIfPresent([LenientEntry<PlayLog.Play>].self, forKey: .plays)
+        self.plays = plays?.compactMap(\.value)
+        playImports = try c.decodeIfPresent(String.self, forKey: .playImports)
+        settings = try c.decode([String: LenientEntry<SettingValue>].self, forKey: .settings).compactMapValues(\.value)
+        shared = try c.decodeIfPresent(HubJSON.self, forKey: .shared)
+        unreadablePlaylists = lists.unreadablePlaylists
+        unreadableSongs = lists.unreadableSongs + history.count - self.history.count + (plays?.count ?? 0) - (self.plays?.count ?? 0)
+    }
 
     /// A setting's value. What isn't a bool, a number or a text (Flow's transitions, the equalizer's gains) is JSON in a
     /// text.
@@ -84,6 +124,9 @@ enum BackupService {
         .init("playback.youtubeStandIn", .bool),
         .init("playback.soundCloudStandIn", .bool),
         .init("playback.keepScreenOn", .number),
+        .init("playback.keepScreenOnWithLyrics", .bool, only: .iPhone),
+        .init("playback.shownOnly", .strings),
+        .init("playback.playedSongsLimit", .number),
         .init("autoMode.opens", .bool, only: .iPhone),
         .init("autoMode.resumes", .bool, only: .iPhone),
         .init("autoMode.closes", .bool, only: .iPhone),
@@ -103,9 +146,12 @@ enum BackupService {
         .init("nowPlaying.cleanTitles", .bool),
         .init("nowPlaying.lyricsStyle", .text),
         .init("nowPlaying.soundPicture", .bool),
+        .init("nowPlaying.lockScreenLyrics", .bool),
         .init("lyrics.keep", .bool),
         .init("lyrics.translate", .bool),
         .init("lyrics.translateTo", .text),
+        .init("lyrics.size", .text),
+        .init("lyrics.align", .text),
         .init("app.accent", .text),
         .init("eq.on", .bool),
         .init("eq.preset", .text),
@@ -188,6 +234,8 @@ enum BackupService {
             "playback.youtubeStandIn": .bool(model.youtubeStandIn),
             "playback.soundCloudStandIn": .bool(model.soundCloudStandIn),
             "playback.keepScreenOn": .number(Double(model.keepScreenOnMinutes)),
+            "playback.keepScreenOnWithLyrics": .bool(model.keepScreenOnWithLyrics),
+            "playback.playedSongsLimit": .number(Double(PlayedSongs.savedLimit)),
             "autoMode.opens": .bool(model.autoMode.opens),
             "autoMode.resumes": .bool(model.autoMode.resumes),
             "autoMode.closes": .bool(model.autoMode.closes),
@@ -202,6 +250,9 @@ enum BackupService {
             "nowPlaying.cleanTitles": .bool(model.cleanTitles),
             "nowPlaying.lyricsStyle": .text(model.lyricsStyle.rawValue),
             "nowPlaying.soundPicture": .bool(SoundPictureSetting.shared.isOn),
+            "nowPlaying.lockScreenLyrics": .bool(model.lockScreenLyrics),
+            "lyrics.size": .text(defaults.string(forKey: LyricsLook.sizeKey) ?? "medium"),
+            "lyrics.align": .text(defaults.string(forKey: LyricsLook.alignKey) ?? "left"),
             "lyrics.keep": .bool(model.lyricsTools.keeps),
             "lyrics.translate": .bool(model.lyricsTools.translates),
             "lyrics.translateTo": .text(model.lyricsTools.language),
@@ -226,6 +277,7 @@ enum BackupService {
         settings["playback.transitions"] = encoded(playback.transitions)
         settings["playback.pairTransitions"] = encoded(playback.pairTransitions)
         settings["playback.flowPlaylists"] = encoded(playback.flowPlaylists.sorted())
+        settings["playback.shownOnly"] = encoded(model.shownOnly.map(\.rawValue).sorted())
         settings["eq.gains"] = encoded(eq.gains)
         let canvases = CanvasChoices.saved
         if !canvases.isEmpty { settings["canvas.choices.v1"] = encoded(canvases) }
@@ -324,7 +376,9 @@ enum BackupService {
             // A version 1 backup may have written a 0 or 1 setting as the other kind.
             defaults.set(n != 0, forKey: key.name)
         case (.number, .number(let n)) where n.isFinite:
-            if key.name == "history.clearedAt" {
+            if key.name == "playback.playedSongsLimit" {
+                defaults.set(Int(min(100_000, max(0, n))), forKey: key.name)
+            } else if key.name == "history.clearedAt" {
                 defaults.set(max(defaults.double(forKey: key.name), n), forKey: key.name)
             } else {
                 defaults.set(n, forKey: key.name)
@@ -349,6 +403,9 @@ enum BackupService {
             guard let list = parse(json) as? [String] else { return false }
             if key.name == "downloads.smartSources" {
                 defaults.set(list, forKey: key.name)
+            } else if key.name == "playback.shownOnly" {
+                // The backup's list as it is: a service it leaves out plays from its own app again.
+                defaults.set(list.filter { ProviderID(rawValue: $0) != nil }.sorted(), forKey: key.name)
             } else if key.name == "history.forgotten" {
                 var all = defaults.stringArray(forKey: key.name) ?? []
                 for id in list where !all.contains(id) { all.append(id) }
@@ -462,6 +519,15 @@ extension AppModel {
         if cleanTitles != clean { cleanTitles = clean }
         let style = LyricsStyle(rawValue: defaults.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic
         if lyricsStyle != style { lyricsStyle = style }
+        let lockScreen = defaults.bool(forKey: "nowPlaying.lockScreenLyrics")
+        if lockScreenLyrics != lockScreen { lockScreenLyrics = lockScreen }
+        let withLyrics = defaults.object(forKey: "playback.keepScreenOnWithLyrics") as? Bool ?? true
+        if keepScreenOnWithLyrics != withLyrics { keepScreenOnWithLyrics = withLyrics }
+        let shown = Set((defaults.stringArray(forKey: "playback.shownOnly") ?? []).compactMap(ProviderID.init(rawValue:)))
+        if shownOnly != shown { shownOnly = shown }
+        // Its setter hands the limit to the store of played songs.
+        let playedLimit = PlayedSongs.savedLimit
+        PlayedSongs.savedLimit = playedLimit
         lyricsTools.reload()
         SoundPictureSetting.shared.reload()
         AccentStore.shared.reload()

@@ -135,6 +135,62 @@ public class ConvertSessionTests : IDisposable
         return (session, target, jobs);
     }
 
+    // MARK: A create whose answer got lost (audit 2026-12-20, BUG-29)
+
+    [Fact]
+    public async Task ACreateWhoseAnswerGotLostLeavesOnePlaylist()
+    {
+        var (session, target, _) = await Matched(3);
+        var lost = true;
+        target.PlaylistEditGate = async kind =>
+        {
+            if (kind != "create" || !lost) return;
+            lost = false;
+            // The service makes it, and the answer doesn't come back.
+            await target.CreatePlaylistAsync("Mine", null);
+            throw ProviderException.Network("timeout");
+        };
+        await session.CreateAsync(Account(target), null);
+        var made = Assert.Single(target.Catalog.Playlists, p => p.Title == "Mine");
+        Assert.Equal(3, target.Catalog.PlaylistTracks[made.ProviderID].Count);
+    }
+
+    [Fact]
+    public async Task OfflineAfterALostAnswerTheNextTryTakesThatPlaylist()
+    {
+        var (session, target, _) = await Matched(2);
+        var lost = true;
+        target.PlaylistEditGate = async kind =>
+        {
+            if (kind != "create" || !lost) return;
+            lost = false;
+            await target.CreatePlaylistAsync("Mine", null);
+            // Gone at once: looking for it fails too.
+            target.LibraryFailure = ProviderException.Network("offline");
+            throw ProviderException.Network("timeout");
+        };
+        await Assert.ThrowsAsync<ProviderException>(() => session.CreateAsync(Account(target), null));
+        target.LibraryFailure = null;
+        await session.CreateAsync(Account(target), null);
+        var made = Assert.Single(target.Catalog.Playlists, p => p.Title == "Mine");
+        Assert.Equal(2, target.Catalog.PlaylistTracks[made.ProviderID].Count);
+    }
+
+    [Fact]
+    public async Task AnEmptyPlaylistOfTheNameFromBeforeIsNotTaken()
+    {
+        var (session, target, _) = await Matched(1);
+        var old = await target.CreatePlaylistAsync("Mine", null);
+        var fails = true;
+        // Nothing made, the answer is an error: the listener's own empty "Mine" stays as it is.
+        target.PlaylistEditGate = kind => kind == "create" && fails ? throw ProviderException.Network("timeout") : Task.CompletedTask;
+        await Assert.ThrowsAsync<ProviderException>(() => session.CreateAsync(Account(target), null));
+        fails = false;
+        await session.CreateAsync(Account(target), null);
+        Assert.Equal(2, target.Catalog.Playlists.Count(p => p.Title == "Mine"));
+        Assert.Empty(target.Catalog.PlaylistTracks.GetValueOrDefault(old.ProviderID) ?? []);
+    }
+
     [Fact]
     public async Task MatchingSortsSongsBySure()
     {

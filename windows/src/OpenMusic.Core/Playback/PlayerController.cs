@@ -172,6 +172,29 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             _autoplay = value;
             if (old != value) Raise();
             if (value && !old) ExtendWithRadioIfNeeded();
+            if (!value && old) AutoplayTurnedOff();
+        }
+    }
+
+    /// <summary>Autoplay's entries the listener moved: they count as the listener's own and stay when Autoplay is turned off.</summary>
+    private readonly HashSet<Guid> _movedAutoplay = [];
+
+    /// <summary>Autoplay was turned off: "Autoplay picks similar songs when the queue ends" no longer holds. Its songs that
+    /// haven't played leave Up Next (not those the listener moved), a fetch still running is dropped, and a queue that
+    /// waited for it ends (audit 2026-12-20, BUG-31).</summary>
+    private void AutoplayTurnedOff()
+    {
+        var waited = _pendingRadioAdvance;
+        _radioCts?.Cancel();
+        _radioCts = null;
+        _radioTask = null;
+        var doomed = UpNext.Where(e => e.IsAutoplay && !_movedAutoplay.Contains(e.Uid)).Select(e => e.Uid).ToHashSet();
+        if (doomed.Count > 0) ClearUpNextWhere(e => doomed.Contains(e.Uid));
+        if (waited is null) return;
+        if (!StartPendingEntry())
+        {
+            CancelRadioAdvance();
+            EndQueue();
         }
     }
 
@@ -829,7 +852,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             }
             else
             {
+                // The song before it is shown now, with its own length (audit 2026-12-20, BUG-31).
                 CurrentIndex = _queue.Count - 1;
+                Duration = _queue[^1].Track.Duration;
                 EndQueue();
                 Notify(PlayerChange.Queue);
                 Notify(PlayerChange.Track);
@@ -864,6 +889,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var removedBefore = valid.Count(i => i < destination);
         remaining.InsertRange(Math.Min(destination - removedBefore, remaining.Count), moving);
         if (remaining.Select(e => e.Uid).SequenceEqual(_queue.Select(e => e.Uid))) return;
+        foreach (var e in moving.Where(e => e.IsAutoplay)) _movedAutoplay.Add(e.Uid);
         ReplaceQueue(remaining);
         CurrentIndex = currentUid is { } uid ? IndexOf(uid) : null;
         QueueDidChange();
@@ -1543,6 +1569,16 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Plays <paramref name="track"/> in place of the current song (another copy of a stand-in, chosen in Now
+    /// Playing) from <paramref name="position"/>, on when it was playing (Swift <c>replaceCurrent(with:at:)</c>).</summary>
+    public void ReplaceCurrent(Track track, double position)
+    {
+        if (_currentIndex is not { } i || i < 0 || i >= _queue.Count || !_providers.ContainsKey(track.Provider)) return;
+        var plays = State is PlaybackState.Playing or PlaybackState.Loading or PlaybackState.Buffering;
+        SetTrack(i, track);
+        Ordered(() => StartEntry(i, Math.Max(0, position), plays));
+    }
+
     /// <summary>Puts another copy of the song into the entry at <paramref name="index"/>.</summary>
     private void SetTrack(int index, Track track)
     {
@@ -1717,10 +1753,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                 RecordPlayIfNeeded();
                 NoteHeardMost();
                 FollowLongSet(current);
-                if (ReachedOwnEnd(current)) TrackFinished();
+                if (!_isLoading && ReachedOwnEnd(current)) TrackFinished();
                 break;
             case PlaybackEvent.Finished:
-                TrackFinished();
+                // The old song's end while the next one loads: the listener already moved on, and counting it would
+                // skip one more (audit 2026-12-20, BUG-31; Swift drops events until the engine is asked, too).
+                if (!_isLoading) TrackFinished();
                 break;
             case PlaybackEvent.Failed { Message: var message, IsNetwork: var network }:
                 SubstituteOrSkip(message, null, _loadToken, network);
@@ -1927,6 +1965,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (!StopsAfterThisSong && NextIndex(_repeatMode == RepeatMode.All) is { } n && n != _currentIndex)
         {
             next = _queue[n].Track;
+        }
+        // A long set left in the middle loads at its spot: prepared, the engine would go into its beginning first.
+        if (next is not null && StartsWhereLeft(next))
+        {
+            engine.PrepareNext(null);
+            return;
         }
         if (next is not null && !ReferenceEquals(Provider(next.Provider)?.PlaybackEngine, engine))
         {
@@ -2295,6 +2339,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private void AppendRadio(IReadOnlyList<Track> tracks, Track seed)
     {
+        // Turned off while the fetch ran: its songs don't come any more.
+        if (!_autoplay)
+        {
+            if (_pendingRadioAdvance is not null && !StartPendingEntry()) EndQueue();
+            return;
+        }
         // Radio listings carry lengths. Learn them before dropping songs already queued, so a queued copy that arrived
         // without one (artist top songs) gets it.
         LearnCatalogDurations(tracks);

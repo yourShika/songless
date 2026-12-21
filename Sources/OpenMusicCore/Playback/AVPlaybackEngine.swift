@@ -260,6 +260,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private var wantsToPlay = false { didSet { pausedItself = false } }
     /// `wantsToPlay` is off only because the player paused by itself (`timeControlChanged`), not because someone paused.
     private var pausedItself = false
+    /// The player paused on its own (an interruption, a route change), nobody asked: `AudioSessionController` still
+    /// resumes it after a call or Siri.
+    public var pausedByItself: Bool { pausedItself }
     private var seekCount = 0
     private var loadGeneration = 0
     private var isLoading = false

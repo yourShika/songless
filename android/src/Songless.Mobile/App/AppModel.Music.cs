@@ -13,12 +13,19 @@ public sealed partial class AppModel
 
     private readonly Dictionary<string, (object Value, DateTime At)> _cache = [];
 
+    /// <summary>Goes up whenever an account changes and the cache is emptied: an answer asked for before belongs to the old
+    /// account and isn't kept (audit 2026-12-20, BUG-32).</summary>
+    private int _cacheGeneration;
+
     public T? Cached<T>(string key) where T : class => _cache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(30) ? hit.Value as T : null;
 
     public async Task<T> CachedAsync<T>(string key, Func<Task<T>> load, bool force = false) where T : class
     {
         if (!force && Cached<T>(key) is { } hit) return hit;
+        var generation = _cacheGeneration;
         var value = await load();
+        // Quiet (Report leaves cancellations alone); the page reloads for the new account.
+        if (generation != _cacheGeneration) throw new OperationCanceledException("The account changed during the request.");
         _cache[key] = (value, DateTime.UtcNow);
         if (_cache.Count > 80) _cache.Remove(_cache.MinBy(p => p.Value.At).Key);
         return value;

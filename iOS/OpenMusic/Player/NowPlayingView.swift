@@ -1,5 +1,4 @@
 import AVKit
-import MediaPlayer
 import OpenMusicCore
 import SwiftUI
 import YouTubeMusicKit
@@ -821,7 +820,7 @@ private struct TitleRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 4) {
             VStack(alignment: .leading, spacing: 2) {
-                MarqueeText(text: track.displayTitle, font: large ? .title2.weight(.heavy) : .headline)
+                MarqueeText(text: track.displayTitle, font: large ? .title2.weight(.heavy) : .headline, moves: model.player.isPlaying)
                 if model.player.isWaitingForConnection {
                     WaitingForConnection()
                         .font(large ? .body.weight(.medium) : .subheadline)
@@ -842,6 +841,10 @@ private struct TitleRow: View {
                                 .lineLimit(1)
                         }
                         .buttonStyle(.plain)
+                        // A stand-in from YouTube Music: which recording plays, and a tap chooses another.
+                        if large, StandInMatch.hasVersions(track) {
+                            StandInVersionMark(track: track)
+                        }
                     }
                 }
             }
@@ -872,17 +875,20 @@ private struct TitleRow: View {
 struct MarqueeText: View {
     let text: String
     let font: Font
+    /// False rests the title at its start: paused, nothing glides (audit 2026-12-20, TECH-01).
+    var moves = true
 
     var body: some View {
         // A new title starts from scratch: no width measured for the last one, no glide still running. (A short
         // title right after a long one used to inherit the long one's width and drift across the row.)
-        MarqueeCore(text: text, font: font).id(text)
+        MarqueeCore(text: text, font: font, moves: moves).id(text)
     }
 }
 
 private struct MarqueeCore: View {
     let text: String
     let font: Font
+    let moves: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var textWidth: CGFloat = 0
     @State private var boxWidth: CGFloat = 0
@@ -919,7 +925,7 @@ private struct MarqueeCore: View {
                         }
                     }
                 }
-                .task(id: "\(text)|\(overflows)|\(Int(textWidth))") { await scroll(overflows) }
+                .task(id: "\(text)|\(overflows && moves)|\(Int(textWidth))") { await scroll(overflows && moves) }
                 .accessibilityElement()
                 .accessibilityLabel(text)
         }
@@ -1155,18 +1161,6 @@ extension View {
     func skipButtonArea() -> some View { frame(minWidth: 48, minHeight: 52).contentShape(.rect) }
 }
 
-private struct VolumeRow: View {
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "speaker.fill").font(.caption)
-            SystemVolumeSlider().frame(height: 34)
-            Image(systemName: "speaker.wave.3.fill").font(.caption)
-        }
-        .foregroundStyle(.white.opacity(0.6))
-        .accessibilityElement(children: .contain)
-    }
-}
-
 private struct BottomBar: View {
     @Environment(AppModel.self) private var model
 
@@ -1313,17 +1307,6 @@ struct LoadingRing: UIViewRepresentable {
 }
 
 // MARK: System views
-
-/// The system volume slider (hardware buttons and Control Center move it too).
-private struct SystemVolumeSlider: UIViewRepresentable {
-    func makeUIView(context: Context) -> MPVolumeView {
-        let view = MPVolumeView(frame: .zero)
-        view.tintColor = .white
-        return view
-    }
-
-    func updateUIView(_ uiView: MPVolumeView, context: Context) {}
-}
 
 /// AirPlay and Bluetooth output picker.
 struct RoutePicker: UIViewRepresentable {

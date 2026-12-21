@@ -1,4 +1,5 @@
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -455,10 +456,17 @@ public static partial class MediaMenus
         {
             var list = await tracks();
             if (list.Count == 0) return;
-            await P(playlist.Provider).AddAsync(list, playlist.ProviderID, account);
+            // In batches; after a write that may have landed anyway the playlist is read again, so nothing goes in twice
+            // (audit 2026-12-20, BUG-11).
+            await PlaylistAdds.Shared.AddAsync(P(playlist.Provider), list, playlist.ProviderID, account);
             S.Suggestions.Added(list);
             S.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
             Shell.ShowNotice(Strings.F("Added to {0}", playlist.Title), InfoBarSeverity.Success);
+        }
+        catch (PlaylistAddException e)
+        {
+            S.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
+            Shell.ShowNotice(Strings.F("Added {0} of {1} songs to {2}. {3}", e.Added, e.Total, playlist.Title, e.Message), InfoBarSeverity.Warning);
         }
         catch (PlaylistEditException e)
         {
@@ -510,7 +518,9 @@ public static partial class MediaMenus
         var dialog = new ContentDialog
         {
             Title = Strings.F("Remove “{0}” from {1}?", what, playlist.Title),
-            Content = Strings.F("This changes the playlist on {0} too.", playlist.Provider.DisplayName()),
+            // The service takes out every copy of a song (audit 2026-12-20, BUG-12).
+            Content = Strings.F("This changes the playlist on {0} too.", playlist.Provider.DisplayName()) + " "
+                + T(tracks.Count == 1 ? "If the song is in it more than once, every copy goes." : "If a song is in it more than once, every copy goes."),
             PrimaryButtonText = T("Remove"), CloseButtonText = T("Cancel"), DefaultButton = ContentDialogButton.Close,
         };
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;

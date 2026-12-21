@@ -89,6 +89,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <!-- The chip names the service; its tooltip says more (a stand-in: "instead of Spotify"). -->
@@ -100,7 +101,18 @@
                         </StackPanel>
                     </Border>
                     <local:DiscoveryBadge Grid.Column="1" Margin="0,0,8,0" OnCover="True" Visibility="{x:Bind Player.IsDiscovery, Mode=OneWay}" />
-                    <TextBlock x:Name="SourceText" Grid.Column="2" Text="{x:Bind Player.SourceLabel, Mode=OneWay}" TextWrapping="NoWrap" AutomationProperties.AutomationId="NowPlayingSource" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NowPlayingTertiaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <!-- A stand-in from YouTube Music: which recording plays ("Live", "Original"); a click chooses another
+                         (NowPlayingView.Version.cs). -->
+                    <Button x:Name="VersionChip" Grid.Column="2" Margin="0,0,8,0" Padding="8,3" CornerRadius="10" MinHeight="0" VerticalAlignment="Center"
+                            Background="{ThemeResource NowPlayingChipBrush}" BorderBrush="{ThemeResource NowPlayingCardBorderBrush}" BorderThickness="1"
+                            Visibility="{x:Bind Player.HasVersions, Mode=OneWay}" Click="Version_Click" AutomationProperties.AutomationId="NowPlayingVersion"
+                            AutomationProperties.Name="{x:Bind Player.VersionName, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="{x:Bind Player.VersionLabel, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource NowPlayingTextBrush}" VerticalAlignment="Center" />
+                            <FontIcon Glyph="&#xE70D;" FontSize="9" Foreground="{ThemeResource NowPlayingTextBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="SourceText" Grid.Column="3" Text="{x:Bind Player.SourceLabel, Mode=OneWay}" TextWrapping="NoWrap" AutomationProperties.AutomationId="NowPlayingSource" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NowPlayingTertiaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </Grid>
                 <!-- A long set: the song inside it that plays (Controls/TracklistUI.cs). -->
                 <Border x:Name="SetHost" />

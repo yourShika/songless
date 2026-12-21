@@ -240,6 +240,10 @@
     <value>Demos, Extended Mixes und Radio Edits</value>
     <comment>Demos, Extended Mixes and Radio Edits</comment>
   </data>
+  <data name="T_06E4F817" xml:space="preserve">
+    <value>Ist der Song mehrmals drin, gehen alle Kopien.</value>
+    <comment>If the song is in it more than once, every copy goes.</comment>
+  </data>
   <data name="T_06EF6E6B" xml:space="preserve">
     <value>In den letzten</value>
     <comment>In the Last</comment>
@@ -391,6 +395,10 @@
   <data name="T_0A451DCD" xml:space="preserve">
     <value>Gemeinsam hören</value>
     <comment>Play in Sync</comment>
+  </data>
+  <data name="T_0A66999F" xml:space="preserve">
+    <value>Ist ein Song mehrmals drin, gehen alle Kopien.</value>
+    <comment>If a song is in it more than once, every copy goes.</comment>
   </data>
   <data name="T_0A81D27E" xml:space="preserve">
     <value>Länge: {0} s</value>
@@ -947,6 +955,10 @@
   <data name="T_166028CD" xml:space="preserve">
     <value>Alben</value>
     <comment>albums</comment>
+  </data>
+  <data name="T_1667122E" xml:space="preserve">
+    <value>Keine Antwort von {0}. Manche Treffer fehlen vielleicht.</value>
+    <comment>No answer from {0}. Some results may be missing.</comment>
   </data>
   <data name="T_166C256A" xml:space="preserve">
     <value>1 Playlist</value>
@@ -1536,6 +1548,10 @@
     <value>Warteschlange auf {0}</value>
     <comment>Queue on {0}</comment>
   </data>
+  <data name="T_2458EDE4" xml:space="preserve">
+    <value>Automation, +, Fokus „Schlafen“, „Beim Aktivieren“ und „Sofort ausführen“. Füge die Songless-Aktion „Schlaftimer stellen“ mit 30 Minuten hinzu: Nach einer halben Stunde stoppt die Musik.</value>
+    <comment>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour.</comment>
+  </data>
   <data name="T_245AD233" xml:space="preserve">
     <value>Von SoundCloud. YouTube sperrt dieses Netz gerade.</value>
     <comment>From SoundCloud. YouTube is blocking this network right now.</comment>
@@ -1587,6 +1603,10 @@
   <data name="T_25BB4ED1" xml:space="preserve">
     <value>Farben</value>
     <comment>Colors</comment>
+  </data>
+  <data name="T_25DC6830" xml:space="preserve">
+    <value>1 Playlist in der Datei kann nicht gelesen werden und fehlt.</value>
+    <comment>1 playlist in the file can't be read and is left out.</comment>
   </data>
   <data name="T_25F168A7" xml:space="preserve">
     <value>Nichts geändert: Das {0}-Konto hat gewechselt, seit das Menü geöffnet wurde.</value>
@@ -1827,6 +1847,10 @@
   <data name="T_2A98185B" xml:space="preserve">
     <value>In {0} verschieben</value>
     <comment>Move to {0}</comment>
+  </data>
+  <data name="T_2ABA6AB6" xml:space="preserve">
+    <value>Erstelle einen Kurzbefehl mit der Songless-Aktion „Downloads abspielen“. Wähle ihn dann in den Einstellungen des iPhones unter „Aktionstaste“.</value>
+    <comment>Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button.</comment>
   </data>
   <data name="T_2AC330A7" xml:space="preserve">
     <value>Ersetzt durch:</value>
@@ -2776,6 +2800,10 @@
     <value>Nichts tun</value>
     <comment>Do nothing</comment>
   </data>
+  <data name="T_418ACB8D" xml:space="preserve">
+    <value>{0} von {1} Songs zu {2} hinzugefügt. {3}</value>
+    <comment>Added {0} of {1} songs to {2}. {3}</comment>
+  </data>
   <data name="T_419E9C59" xml:space="preserve">
     <value>Mit einem Songless Hub sehen dieser PC und dein iPhone, was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.</value>
     <comment>With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.</comment>
@@ -3536,6 +3564,10 @@
     <value>Befehle, Seiten, Playlists, Songs …</value>
     <comment>Commands, pages, playlists, songs…</comment>
   </data>
+  <data name="T_54D6E0EE" xml:space="preserve">
+    <value>Fassung auf YouTube Music</value>
+    <comment>Version on YouTube Music</comment>
+  </data>
   <data name="T_551FAFFA" xml:space="preserve">
     <value>Die Energie ist grob geschätzt aus Tempo, Lautstärke und Helligkeit, von 0 ruhig bis 100 treibend.</value>
     <comment>Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.</comment>
@@ -3915,6 +3947,10 @@
   <data name="T_5E5180A5" xml:space="preserve">
     <value>Eine Songless-Playlist nach Namen abspielen (&amp;shuffle=1 für Zufall)</value>
     <comment>Play a Songless playlist by name (add &amp;shuffle=1 to shuffle)</comment>
+  </data>
+  <data name="T_5E87583E" xml:space="preserve">
+    <value>Spielt ab jetzt für diesen Song, auf diesem Gerät.</value>
+    <comment>Plays for this song from now on, on this device.</comment>
   </data>
   <data name="T_5E8A39E8" xml:space="preserve">
     <value>Chinesisch (traditionell)</value>
@@ -4904,6 +4940,10 @@
     <value>Zieh einen Song am Griff. Jede Änderung wird sofort bei {0} gespeichert.</value>
     <comment>Drag a song by its handle. Each move is saved on {0} right away.</comment>
   </data>
+  <data name="T_771BD841" xml:space="preserve">
+    <value>Die Songless-Aktionen spielen auch bei gesperrtem iPhone, ohne die App zu öffnen. Der Auto-Modus öffnet Songless, dafür muss das iPhone entsperrt sein.</value>
+    <comment>The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.</comment>
+  </data>
   <data name="T_7721A8F3" xml:space="preserve">
     <value>Bild kopiert</value>
     <comment>Picture copied</comment>
@@ -5347,6 +5387,10 @@
   <data name="T_81AA8034" xml:space="preserve">
     <value>Nahtlos überblenden</value>
     <comment>Seamless Crossfade</comment>
+  </data>
+  <data name="T_81C83305" xml:space="preserve">
+    <value>Alle Kopien aus {0} entfernt</value>
+    <comment>Removed every copy from {0}</comment>
   </data>
   <data name="T_81C9BAA6" xml:space="preserve">
     <value>Diese Playlist wurde mit einem neueren Songless gemacht. Aktualisiere Songless, um sie zu öffnen.</value>
@@ -6424,6 +6468,10 @@
     <value>Die Musik stoppt um {0}.</value>
     <comment>Music stops at {0}.</comment>
   </data>
+  <data name="T_9F1699EC" xml:space="preserve">
+    <value>Öffne in der Kurzbefehle-App „Automation“, tippe auf + und wähle Wecker, „Wird gestoppt“ und „Sofort ausführen“. Füge die Songless-Aktion „Lieblingssongs abspielen“ hinzu.</value>
+    <comment>In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”.</comment>
+  </data>
   <data name="T_9F190C21" xml:space="preserve">
     <value>Hinter „Jetzt läuft“ spielt eine kurze, stumme Schleife aus dem Musikvideo des Songs, wenn es eins gibt.</value>
     <comment>A short, silent loop of the song's music video plays behind Now Playing, when there is one.</comment>
@@ -6551,6 +6599,10 @@
   <data name="T_A1D7F0D9" xml:space="preserve">
     <value>Deine Mediathek konnte nicht geändert werden. {0}</value>
     <comment>Couldn't change your library. {0}</comment>
+  </data>
+  <data name="T_A1EDD8A9" xml:space="preserve">
+    <value>{0} Kopien aus {1} entfernt</value>
+    <comment>Removed {0} copies from {1}</comment>
   </data>
   <data name="T_A20319C6" xml:space="preserve">
     <value>Anmeldung läuft …</value>
@@ -7007,6 +7059,10 @@
   <data name="T_AB47F625" xml:space="preserve">
     <value>Es gibt dafür keine eigene Seite.</value>
     <comment>It has no page of its own.</comment>
+  </data>
+  <data name="T_AB5669DE" xml:space="preserve">
+    <value>Weitere Optionen</value>
+    <comment>More Options</comment>
   </data>
   <data name="T_AB57B69C" xml:space="preserve">
     <value>Link für OBS</value>
@@ -8064,6 +8120,10 @@
     <value>Spotify Connect</value>
     <comment>Spotify Connect</comment>
   </data>
+  <data name="T_C477A7C9" xml:space="preserve">
+    <value>Fassung: {0}</value>
+    <comment>Version: {0}</comment>
+  </data>
   <data name="T_C47C37C8" xml:space="preserve">
     <value>Offline</value>
     <comment>Offline</comment>
@@ -8347,6 +8407,10 @@
   <data name="T_CB44DFCE" xml:space="preserve">
     <value>Keine</value>
     <comment>No Button</comment>
+  </data>
+  <data name="T_CB532CD1" xml:space="preserve">
+    <value>Keine anderen Fassungen gefunden.</value>
+    <comment>No other versions found.</comment>
   </data>
   <data name="T_CB66CA41" xml:space="preserve">
     <value>„Jetzt läuft“ schließen</value>
@@ -9372,6 +9436,10 @@
     <value>Hart einblenden und ausblenden</value>
     <comment>Hard In, Fade Out</comment>
   </data>
+  <data name="T_E5898887" xml:space="preserve">
+    <value>Automation, +, Bluetooth, dein Auto, „Ist verbunden“ und „Sofort ausführen“. Füge die Songless-Aktion „Weiterspielen“ hinzu: Die Musik spielt da weiter, wo du aufgehört hast.</value>
+    <comment>Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped.</comment>
+  </data>
   <data name="T_E5AEFAEC" xml:space="preserve">
     <value>Kein Songtext für diesen Song</value>
     <comment>No lyrics for this song</comment>
@@ -9411,6 +9479,10 @@
   <data name="T_E69CE202" xml:space="preserve">
     <value>Übergang</value>
     <comment>Transition</comment>
+  </data>
+  <data name="T_E6A46BB8" xml:space="preserve">
+    <value>{0} Playlists in der Datei können nicht gelesen werden und fehlen.</value>
+    <comment>{0} playlists in the file can't be read and are left out.</comment>
   </data>
   <data name="T_E6A75319" xml:space="preserve">
     <value>Das Entdecken mit dieser Spotify-App</value>
@@ -10239,6 +10311,10 @@
   <data name="T_FC63B3CF" xml:space="preserve">
     <value>Deine Woche, Tag für Tag</value>
     <comment>Your week, day by day</comment>
+  </data>
+  <data name="T_FCA7F693" xml:space="preserve">
+    <value>Andere Fassung wählen</value>
+    <comment>Choose Another Version</comment>
   </data>
   <data name="T_FCC6753A" xml:space="preserve">
     <value>Gäste sehen, was läuft und was als Nächstes kommt, sonst nichts von dir. Namen, Wünsche und Stimmen gibt es nur, solange die Party läuft. Beendest du sie, schließt sich die Seite für alle. Schläft dieses iPhone, während die Musik pausiert, können Gäste nicht suchen.</value>

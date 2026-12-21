@@ -222,7 +222,9 @@ public sealed class JsonFileStoreTests : IDisposable
         File.WriteAllText(path, original);
 
         var store = new MixStore(path, () => Noon);
-        Assert.Equal(["First", "Last"], store.All.Select(m => m.Title));
+        // A song that can't be read costs only itself: its playlist stays (audit 2026-12-20, BUG-27).
+        Assert.Equal(["First", "Bad song", "Last"], store.All.Select(m => m.Title));
+        Assert.Empty(store.All[1].Tracks);
         Assert.True(store.Problem!.PartlyRead);
         var copy = store.Problem.BrokenCopy!;
         Assert.Equal(original, File.ReadAllText(copy));
@@ -230,12 +232,12 @@ public sealed class JsonFileStoreTests : IDisposable
         // What was read is written back at once: the next start reads a clean file and makes no second copy.
         var reopened = new MixStore(path, () => Noon);
         Assert.Null(reopened.Problem);
-        Assert.Equal(["First", "Last"], reopened.All.Select(m => m.Title));
+        Assert.Equal(["First", "Bad song", "Last"], reopened.All.Select(m => m.Title));
         Assert.Single(Broken("mixes"));
 
         // A change writes what was read; the copy keeps all four.
         store.Create("New");
-        Assert.Equal(["First", "Last", "New"], new MixStore(path).All.Select(m => m.Title));
+        Assert.Equal(["First", "Bad song", "Last", "New"], new MixStore(path).All.Select(m => m.Title));
         Assert.Equal(original, File.ReadAllText(copy));
     }
 

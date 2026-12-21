@@ -93,6 +93,7 @@ actor SoundCloudClient {
                 diag("soundcloud", "\(method) \(Self.logPath(request)) → 429")
                 throw ProviderError.rateLimited
             default:
+                // diag blanks what looks like a secret in it (LogRedaction).
                 let body = String(decoding: data.prefix(200), as: UTF8.self)
                 diag("soundcloud", "\(method) \(Self.logPath(request)) → \(status) \(body)")
                 throw ProviderError.server(status, body)

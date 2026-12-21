@@ -348,7 +348,14 @@ public sealed partial class NowPlayingView : Panel
         var artist = Ui.Text("", small, Quiet, FontWeight.Medium);
         var badge = Parts.DiscoveryBadge(Look.White(0.14), Look.White(0.85));
         var heart = HeartButton(24);
-        var row = Ui.Row(10, Ui.Column(2, title, new Press { Child = Ui.Row(6, badge, artist), Shrink = 1, Dim = 0.6, HorizontalAlignment = HorizontalAlignment.Left, OnTap = () => { if (_player.Current is { } t) _model.GoToArtist(t); } }).Grow(), heart);
+        var artistPress = new Press { Child = Ui.Row(6, badge, artist), Shrink = 1, Dim = 0.6, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, OnTap = () => { if (_player.Current is { } t) _model.GoToArtist(t); } };
+        // A stand-in from YouTube Music: which recording plays, and a tap chooses another (NowPlayingView.Version.cs).
+        var version = VersionMark();
+        version.Margin = new Thickness(8, 0, 0, 0);
+        Grid.SetColumn(version, 1);
+        // The artist gives way (trimmed) before the mark does; with a short artist the mark sits right after it.
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), HorizontalAlignment = HorizontalAlignment.Left, Children = { artistPress, version } };
+        var row = Ui.Row(10, Ui.Column(2, title, line).Grow(), heart);
         row.OnPlayer(() =>
         {
             title.Text = _player.Current?.DisplayTitle;

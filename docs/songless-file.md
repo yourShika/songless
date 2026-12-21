@@ -1,6 +1,6 @@
 # The .songless file
 
-A Songless playlist to give away: name, description, cover, songs, and the transitions made for them. Both apps write and
+A Songless playlist to give away: name, description, cover, songs, and the transitions made for them. The apps write and
 read it (`Sources/SonglessLogic/SharedPlaylist.swift`, `windows/src/OpenMusic.Core/Library/SharedPlaylist.cs`), and both
 test suites read the same example (`Tests/SonglessLogicTests/Fixtures/songless-file.json`).
 

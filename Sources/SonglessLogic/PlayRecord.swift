@@ -156,9 +156,11 @@ public struct ListeningStats: Sendable {
         let before = Set(log.filter { $0.at < start }.map(\.track.id))
         discoveries = Set(inRange.map(\.track.id)).subtracting(before).count
 
-        var months = [Int](repeating: 0, count: 12)
-        for p in inRange { months[calendar.component(.month, from: p.at) - 1] += Int(p.seconds / 60) }
-        self.months = months
+        // Seconds added up first, minutes at the end: cut per play, up to a minute of each went missing
+        // (audit 2026-12-20, BUG-28).
+        var monthSeconds = [Double](repeating: 0, count: 12)
+        for p in inRange { monthSeconds[calendar.component(.month, from: p.at) - 1] += p.seconds }
+        self.months = monthSeconds.map { Int($0 / 60) }
     }
 
     /// Years with enough listening for a Recap (at least 10 plays), newest first.

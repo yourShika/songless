@@ -104,7 +104,27 @@ public final class PlayerController {
 
     /// Continue with radio tracks when the queue runs out.
     public var autoplay = true {
-        didSet { if autoplay && !oldValue { extendWithRadioIfNeeded() } }
+        didSet {
+            if autoplay && !oldValue { extendWithRadioIfNeeded() }
+            if !autoplay && oldValue { autoplayTurnedOff() }
+        }
+    }
+
+    /// Autoplay's entries the listener moved: they count as the listener's own and stay when Autoplay is turned off.
+    @ObservationIgnored private var movedAutoplay: Set<UUID> = []
+
+    /// Autoplay was turned off: "Autoplay picks similar songs when the queue ends" no longer holds. Its songs that haven't
+    /// played leave Up Next (not those the listener moved), a fetch still running is dropped, and a queue that waited for
+    /// it ends (audit 2026-12-20, BUG-31).
+    private func autoplayTurnedOff() {
+        let waited = pendingRadioAdvance
+        radioTask?.cancel()
+        radioTask = nil
+        let doomed = Set(upNext.filter { $0.isAutoplay && !movedAutoplay.contains($0.uid) }.map(\.uid))
+        if !doomed.isEmpty { _ = clearUpNext { doomed.contains($0.uid) } }
+        guard let plays = waited else { return }
+        clearRadioAdvance()
+        if let i = currentIndex, i + 1 < queue.count { startEntry(at: i + 1, autoplay: plays) } else { endQueue() }
     }
 
     /// 0...1
@@ -581,7 +601,9 @@ public final class PlayerController {
             } else if queue.isEmpty {
                 clearQueue()
             } else {
+                // The song before it is shown now, with its own length (audit 2026-12-20, BUG-31).
                 currentIndex = queue.count - 1
+                duration = queue[queue.count - 1].track.duration
                 endQueue()
                 notify(.queue)
                 notify(.track)
@@ -612,6 +634,7 @@ public final class PlayerController {
         let removedBefore = valid.filter { $0 < destination }.count
         remaining.insert(contentsOf: moving, at: min(destination - removedBefore, remaining.count))
         guard remaining.map(\.uid) != queue.map(\.uid) else { return }
+        movedAutoplay.formUnion(moving.filter(\.isAutoplay).map(\.uid))
         queue = remaining
         currentIndex = currentUID.flatMap { uid in queue.firstIndex { $0.uid == uid } }
         queueDidChange()
@@ -1451,6 +1474,16 @@ public final class PlayerController {
 
     /// A track that can't play: first another service's copy of it (a Spotify song from YouTube Music when Spotify
     /// can't play), asked once per entry; else skip as usual.
+    /// Plays `track` in place of the current song (another copy of a stand-in, chosen in Now Playing) from `position`,
+    /// on when it was playing (C#: `ReplaceCurrent`).
+    public func replaceCurrent(with track: Track, at position: TimeInterval) {
+        guard let i = currentIndex, queue.indices.contains(i), providers[track.provider] != nil else { return }
+        let plays = state == .playing || state == .loading || state == .buffering
+        queue[i].track = track
+        notify(.queue)
+        ordered { startEntry(at: i, startAt: max(0, position), autoplay: plays) }
+    }
+
     private func substituteOrSkip(_ message: String, error: (any Error)?, token: Int) {
         guard token == loadToken else { return }
         syncError = error
@@ -1626,6 +1659,11 @@ public final class PlayerController {
             return
         } else if !stopsAfterThisSong, let n = nextIndex(wrapping: repeatMode == .all), n != currentIndex {
             next = queue[n].track
+        }
+        // A long set left in the middle loads at its spot: prepared, the engine would go into its beginning first.
+        if let n = next, startsWhereLeft(n) {
+            engine.prepareNext(nil)
+            return
         }
         if let n = next, providers[n.provider]?.playbackEngine !== engine {
             engine.prepareNext(nil)
@@ -1960,6 +1998,14 @@ public final class PlayerController {
     }
 
     private func appendRadio(_ tracks: [Track], seed: Track) {
+        // Turned off while the fetch ran: its songs don't come any more.
+        guard autoplay else {
+            if let plays = pendingRadioAdvance {
+                clearRadioAdvance()
+                if let i = currentIndex, i + 1 < queue.count { startEntry(at: i + 1, autoplay: plays) } else { endQueue() }
+            }
+            return
+        }
         // Radio listings carry lengths. Learn them before dropping songs already queued, so a queued copy
         // that arrived without one (artist top songs) gets it.
         learnCatalogDurations(tracks)

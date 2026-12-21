@@ -80,6 +80,8 @@ public sealed partial class AppServices
     public LiveLyrics LiveLyrics { get; }
     public BrowseCache Cache { get; } = new();
     public BrowseDiskCache DiskCache { get; } = new(Path.Combine(DataDirectory, "cache", "browse"));
+    /// <summary>The copies chosen to stand in for songs (Now Playing's version picker).</summary>
+    public OpenMusic.Core.Library.StandInChoices StandInChoices { get; } = new(Path.Combine(DataDirectory, "stand-in-choices.json"));
     public PlayerViewModel PlayerViewModel { get; }
     public UndoStack Undo { get; } = new();
     /// <summary>For a Stream Deck, OBS and own programs on this PC: off until switched on.</summary>
@@ -197,6 +199,7 @@ public sealed partial class AppServices
             });
             Engine = engine ?? throw new InvalidOperationException("The YouTube provider didn't make its engine.");
             YouTube.Log = text => Log.Info(text);
+            YouTube.StandInChoices = StandInChoices;
             Provider = YouTube;
             _providers.Add(YouTube);
             // SoundCloud plays through the same engine: its resolver joins the others, so crossfades cross services.
@@ -356,7 +359,7 @@ public sealed partial class AppServices
                 known = other.Session.Identity;
                 // Another service's account changed: its cached pages go (keys carry "soundcloud~" or "library:playlists:soundcloud").
                 var raw = other.Id.RawValue();
-                Cache.RemoveWhere(k => k.Contains(raw, StringComparison.Ordinal));
+                Cache.ForgetAccount(k => k.Contains(raw, StringComparison.Ordinal));
                 SessionChanged?.Invoke();
             };
         }
@@ -531,12 +534,8 @@ public sealed partial class AppServices
             var mock = ProviderFor(ProviderId.YouTubeMusic);
             var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
             var results = await mock.SearchAsync(query, SearchScope.Songs);
-            var hit = OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
-            stand = hit is null ? null : hit with
-            {
-                Title = track.Title, Artwork = track.Artwork ?? hit.Artwork,
-                Extra = new Dictionary<string, string>(hit.Extra) { ["substituteFor"] = track.Id, ["substituteFrom"] = track.Provider.RawValue() },
-            };
+            var hit = StandInChoices.Choice(track.Id) ?? OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
+            stand = hit is null ? null : OpenMusic.Core.Library.StandIns.StandIn(hit, track);
         }
         Log.Info(stand is null
             ? $"no YouTube Music stand-in for a {track.Provider.RawValue()} song ({error.Message})"
@@ -760,10 +759,12 @@ public sealed class BrowseCache
     public async Task<T> LoadAsync<T>(string key, Func<Task<T>> load) where T : notnull
     {
         var session = App.Services.Provider.Session;
+        var changes = _accountChanges;
         var loaded = await load();
         // What came back for an account that is no longer current is neither kept nor shown (the page reloads for the
-        // new one; Run treats the cancellation as quiet).
-        if (App.Services.Provider.Session != session) throw new OperationCanceledException("The account changed during the request.");
+        // new one; Run treats the cancellation as quiet). Another service's account too (audit 2026-12-20, BUG-32).
+        if (App.Services.Provider.Session != session || ChangedSince(changes, key))
+            throw new OperationCanceledException("The account changed during the request.");
         Set(key, loaded);
         return loaded;
     }
@@ -781,6 +782,27 @@ public sealed class BrowseCache
     }
 
     public void RemoveWhere(Func<string, bool> match) => _items.RemoveWhere(match);
+
+    private int _accountChanges;
+    private readonly List<(int At, Func<string, bool> Match)> _changes = [];
+
+    /// <summary>Another service's account changed: its pages go, and an answer asked for before isn't kept.</summary>
+    public void ForgetAccount(Func<string, bool> match)
+    {
+        lock (_changes)
+        {
+            _changes.Add((++_accountChanges, match));
+            if (_changes.Count > 16) _changes.RemoveAt(0);
+        }
+        _items.RemoveWhere(match);
+    }
+
+    /// <summary>Whether an account the key belongs to changed after change number <paramref name="at"/>.</summary>
+    private bool ChangedSince(int at, string key)
+    {
+        // More changes than are remembered: can't tell, so not kept.
+        lock (_changes) return _accountChanges - at > _changes.Count || _changes.Exists(c => c.At > at && c.Match(key));
+    }
 
     public void Clear() => _items.Clear();
 }

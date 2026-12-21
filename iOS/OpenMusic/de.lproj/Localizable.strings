@@ -2058,3 +2058,28 @@
 /* Settings › Discord: switch that puts the sung lyric line in the Discord status */
 "Lyrics in the Status" = "Songtext im Status";
 "When a song has synced lyrics, the line being sung shows under the title, short lines a few at a time. The artist then shows on the cover." = "Hat ein Song synchronen Songtext, steht die gesungene Zeile unter dem Namen des Songs, kurze Zeilen auch zu mehreren. Der Künstler steht dann am Cover.";
+
+/* Search: under the results when a service didn't answer (%@: the services' names) */
+"No answer from %@. Some results may be missing." = "Keine Antwort von %@. Manche Treffer fehlen vielleicht.";
+
+/* Now Playing: the mark of which recording plays for a song from another service (%@: Live, Remix, Original …), read by VoiceOver */
+"Version: %@" = "Fassung: %@";
+"Choose Another Version" = "Andere Fassung wählen";
+
+/* Now Playing: the list of versions a song from another service can play as */
+"Version on YouTube Music" = "Fassung auf YouTube Music";
+"Plays for this song from now on, on this device." = "Spielt ab jetzt für diesen Song, auf diesem Gerät.";
+"No other versions found." = "Keine anderen Fassungen gefunden.";
+"More Options" = "Weitere Optionen";
+"In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”." = "Öffne in der Kurzbefehle-App „Automation“, tippe auf + und wähle Wecker, „Wird gestoppt“ und „Sofort ausführen“. Füge die Songless-Aktion „Lieblingssongs abspielen“ hinzu.";
+"Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped." = "Automation, +, Bluetooth, dein Auto, „Ist verbunden“ und „Sofort ausführen“. Füge die Songless-Aktion „Weiterspielen“ hinzu: Die Musik spielt da weiter, wo du aufgehört hast.";
+"Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour." = "Automation, +, Fokus „Schlafen“, „Beim Aktivieren“ und „Sofort ausführen“. Füge die Songless-Aktion „Schlaftimer stellen“ mit 30 Minuten hinzu: Nach einer halben Stunde stoppt die Musik.";
+"Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button." = "Erstelle einen Kurzbefehl mit der Songless-Aktion „Downloads abspielen“. Wähle ihn dann in den Einstellungen des iPhones unter „Aktionstaste“.";
+"The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it." = "Die Songless-Aktionen spielen auch bei gesperrtem iPhone, ohne die App zu öffnen. Der Auto-Modus öffnet Songless, dafür muss das iPhone entsperrt sein.";
+"1 playlist in the file can't be read and is left out." = "1 Playlist in der Datei kann nicht gelesen werden und fehlt.";
+"%lld playlists in the file can't be read and are left out." = "%lld Playlists in der Datei können nicht gelesen werden und fehlen.";
+"Added %lld of %lld songs to %@. %@" = "%lld von %lld Songs zu %@ hinzugefügt. %@";
+"Removed %lld copies from %@" = "%lld Kopien aus %@ entfernt";
+"Removed every copy from %@" = "Alle Kopien aus %@ entfernt";
+"If the song is in it more than once, every copy goes." = "Ist der Song mehrmals drin, gehen alle Kopien.";
+"If a song is in it more than once, every copy goes." = "Ist ein Song mehrmals drin, gehen alle Kopien.";

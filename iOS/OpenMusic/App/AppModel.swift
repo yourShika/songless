@@ -106,6 +106,12 @@ final class AppModel {
     /// launch (`FirstRun.shouldShow`); nil once finished or skipped.
     var firstRun: FirstRunFlow?
     @ObservationIgnored let cache = PageCache()
+    /// Page cache keys whose last load wasn't whole (`cached` doesn't keep them).
+    @ObservationIgnored private var incompleteLoads: Set<String> = []
+    /// The services that didn't answer a search, by `searchKey`, for the note under its results.
+    var searchMissing: [String: [ProviderID]] = [:]
+    /// Bumped by Try Again under such a search (part of `searchKey`).
+    var searchAttempt = 0
     /// Canvas loops by track (nil: the song has no video), for this run.
     @ObservationIgnored var spotifyWaker: SpotifyWaker?
     @ObservationIgnored var canvasMisses: [String: Date] = [:]
@@ -412,7 +418,7 @@ final class AppModel {
                                  symbol: "exclamationmark.triangle.fill"), seconds: 5)
             }
         }
-        // iOS volume is the system volume (buttons, Control Center, MPVolumeView); the player stays at full.
+        // iOS volume is the system volume (buttons, Control Center); the player stays at full.
         playback.settings.volume = 1
         if options.mock { await playback.persistence.store.clear() }
         // Before anything can play: what starts in a Private Session is private from its first song on.
@@ -442,6 +448,10 @@ final class AppModel {
         let log = playLog
         // Flow keeps two voices apart, when a song's lyrics are here already.
         AVPlaybackEngine.sung = { [weak self] track in SungLine.of(self?.cachedLyrics(track) ?? nil) }
+        // The lock screen's cover from the app's own store first: a downloaded song has it offline (audit 2026-12-20, BUG-33).
+        playback.nowPlaying.artworkLoader = { track in
+            await Self.coverOnPhoneOrLoaded(track, pixels: 600).map { NowPlayingArtworkImage($0.cgImage) }
+        }
         playback.nowPlaying.lyricLine = { [weak self] track, time in
             guard let self, self.lockScreenLyrics, let lyrics = self.cachedLyrics(track) ?? nil else { return nil }
             return lyrics.liveLine(at: time)
@@ -1058,7 +1068,13 @@ final class AppModel {
     func add(_ tracks: [Track], toServicePlaylist playlist: Playlist) async -> Bool {
         guard let provider = provider(playlist.provider), !tracks.isEmpty else { return false }
         do {
-            try await provider.add(tracks, toPlaylist: playlist.providerID)
+            // In batches; after a write that may have landed anyway the playlist is read again, so nothing goes in twice
+            // (audit 2026-12-20, BUG-11).
+            try await PlaylistAdding.shared.add(tracks.map(\.id), to: playlist.id, send: { _, range in
+                try await provider.add(Array(tracks[range]), toPlaylist: playlist.providerID)
+            }, read: {
+                try await Self.entries(of: playlist.providerID, on: provider)
+            }, mayHaveLanded: Self.mayHaveLanded)
             lastPlaylist = .service(playlist.id)
             suggestions.added(tracks)
             forgetPage(playlist)
@@ -1066,9 +1082,39 @@ final class AppModel {
                                                : String(localized: "Added \(tracks.count) songs to \(playlist.title)", bundle: .app),
                        symbol: "text.badge.plus"))
             return true
+        } catch let stopped as PlaylistAdding.Stopped {
+            forgetPage(playlist)
+            show(Toast(text: String(localized: "Added \(stopped.added) of \(stopped.total) songs to \(playlist.title). \(stopped.reason.localizedDescription)", bundle: .app),
+                       symbol: "exclamationmark.triangle.fill"), seconds: 5)
+            return false
         } catch {
             report(error)
             return false
+        }
+    }
+
+    /// The ids of every entry of a playlist as the service has it now, read past any cache.
+    private static func entries(of id: String, on provider: any MusicProvider) async throws -> [String] {
+        let detail = try await provider.uncachedPlaylist(id: id)
+        var all = detail.tracks.map(\.id)
+        var next = detail.continuation
+        var pages = 0
+        while let token = next {
+            pages += 1
+            guard pages <= 200 else { throw ProviderError.decoding("the playlist doesn't end") }
+            let page = try await provider.uncachedPlaylistTracks(continuation: token)
+            all += page.items.map(\.id)
+            next = page.continuation
+        }
+        return all
+    }
+
+    /// The service may have taken a request that threw this, and only its answer went missing.
+    private nonisolated static func mayHaveLanded(_ error: any Error) -> Bool {
+        if let error = error as? URLError { return error.code != .cancelled }
+        switch error as? ProviderError {
+        case .network, .server: return true
+        default: return false
         }
     }
 
@@ -1090,16 +1136,25 @@ final class AppModel {
         provider(playlist.provider)?.capabilities.contains(.playlistReorder) == true
     }
 
-    /// Takes a song out of one of the listener's playlists on its service, with Undo. Returns whether it went.
+    /// Takes a song out of one of the listener's playlists on its service, with Undo. Returns whether it went. The service
+    /// takes out every copy of the song: the text says so, and Undo puts each back (audit 2026-12-20, BUG-12).
     /// `place`: where it was in the whole playlist (0-based), for Undo; `restored` runs once Undo put it back.
     func remove(_ track: Track, fromServicePlaylist playlist: Playlist, at place: Int? = nil,
                 restored: @escaping @MainActor () -> Void = {}) async -> Bool {
         guard let provider = provider(playlist.provider) else { return false }
+        // Where its copies are, read before they go; nil when the playlist can't be read to its end.
+        let places = try? await Self.places(of: track, in: playlist.providerID, on: provider)
         do {
             try await provider.remove([track], fromPlaylist: playlist.providerID)
             forgetPage(playlist)
-            show(Toast(text: String(localized: "Removed from \(playlist.title)", bundle: .app), symbol: "minus.circle", undo: { [weak self] in
-                Task { if await self?.putBack(track, inServicePlaylist: playlist, at: place) == true { restored() } }
+            let back = places.flatMap { $0.isEmpty ? nil : $0 } ?? place.map { [$0] } ?? []
+            let text = switch places?.count {
+            case nil: String(localized: "Removed every copy from \(playlist.title)", bundle: .app)
+            case let count? where count > 1: String(localized: "Removed \(count) copies from \(playlist.title)", bundle: .app)
+            default: String(localized: "Removed from \(playlist.title)", bundle: .app)
+            }
+            show(Toast(text: text, symbol: "minus.circle", undo: { [weak self] in
+                Task { if await self?.putBack(track, inServicePlaylist: playlist, at: back) == true { restored() } }
             }))
             return true
         } catch {
@@ -1108,33 +1163,58 @@ final class AppModel {
         }
     }
 
-    /// Undo of a removal: the song back where it was. A service that only adds at the end (YouTube Music) adds it there
-    /// and moves it. Returns whether it is in the playlist again.
-    private func putBack(_ track: Track, inServicePlaylist playlist: Playlist, at place: Int?) async -> Bool {
+    /// Where the song is in the playlist as the service has it now, every copy, counting the entries the pages leave out
+    /// (Spotify's local files); throws when it can't be read to its end.
+    private static func places(of track: Track, in id: String, on provider: any MusicProvider) async throws -> [Int] {
+        var entries: [String?] = []
+        func take(_ tracks: [Track], _ positions: [Int]?) {
+            for (i, song) in tracks.enumerated() {
+                if let positions, positions.indices.contains(i) {
+                    while entries.count < positions[i] { entries.append(nil) }
+                }
+                entries.append(song.id)
+            }
+        }
+        let first = try await provider.uncachedPlaylist(id: id)
+        take(first.tracks, first.positions)
+        var next = first.continuation
+        // YouTube caps a playlist at 5,000 songs, 100 a page.
+        for _ in 0..<60 {
+            guard let token = next else { break }
+            let page = try await provider.uncachedPlaylistTracks(continuation: token)
+            take(page.items, page.positions)
+            next = page.continuation == token ? nil : page.continuation
+        }
+        guard next == nil else { throw ProviderError.decoding("the playlist doesn't end") }
+        return entries.indices.filter { entries[$0] == track.id }
+    }
+
+    /// Undo of a removal: each copy back where it was. A service that only adds at the end (YouTube Music) adds them there
+    /// and moves them. Returns whether the song is in the playlist again.
+    private func putBack(_ track: Track, inServicePlaylist playlist: Playlist, at places: [Int]) async -> Bool {
         guard let provider = provider(playlist.provider) else { return false }
         defer { forgetPage(playlist) }
+        let order = places.sorted()
         do {
-            if let place, provider.capabilities.contains(.playlistInsert) {
-                try await provider.insert([track], intoPlaylist: playlist.providerID, at: place)
+            if !order.isEmpty, provider.capabilities.contains(.playlistInsert) {
+                // In the order they stood: each lands where it was, as the ones before it are back already.
+                for place in order { try await provider.insert([track], intoPlaylist: playlist.providerID, at: place) }
                 return true
             }
-            try await provider.add([track], toPlaylist: playlist.providerID)
+            try await provider.add(Array(repeating: track, count: max(1, order.count)), toPlaylist: playlist.providerID)
         } catch {
             report(error)
             return false
         }
         var moved = false
-        if let place, provider.capabilities.contains(.playlistReorder) {
+        if !order.isEmpty, provider.capabilities.contains(.playlistReorder) {
             do {
-                let first = try await provider.uncachedPlaylist(id: playlist.providerID)
-                // YouTube caps a playlist at 5,000 songs, 100 a page.
-                let rest = await PagedLoad<Track>.rest(after: first.continuation, maxPages: 60) { token in
-                    let page = try await provider.uncachedPlaylistTracks(continuation: token)
-                    return (page.items, page.continuation)
-                }
-                let entries = first.tracks + rest.items
-                if rest.isComplete, let from = entries.lastIndex(where: { $0.id == track.id }) {
-                    if from != place { try await provider.move(track, inPlaylist: playlist.providerID, from: from, to: place) }
+                let ends = try await Self.places(of: track, in: playlist.providerID, on: provider)
+                // The copies just added are the last ones; moving one forward leaves the others where they are.
+                if ends.count >= order.count {
+                    for (from, to) in zip(ends.suffix(order.count), order) where from != to {
+                        try await provider.move(track, inPlaylist: playlist.providerID, from: from, to: to)
+                    }
                     moved = true
                 }
             } catch {
@@ -1334,7 +1414,8 @@ final class AppModel {
     func cached<T: Sendable>(_ key: String, force: Bool = false, _ load: () async throws -> T) async throws -> T {
         if !force, let hit: (value: T, date: Date) = cache.value(for: key) { return hit.value }
         let value = try await load()
-        cache.set(value, for: key)
+        // Not all of it came (a search a service didn't answer): shown, but asked again next time.
+        if incompleteLoads.remove(key) == nil { cache.set(value, for: key) }
         return value
     }
 
@@ -1620,67 +1701,40 @@ final class AppModel {
         if !options.mock { UserDefaults.standard.removeObject(forKey: Keys.recentSearches) }
     }
 
-    /// Search results merged across services, in provider order. Cancelling the caller (a newer query replaced
-    /// this one) cancels every provider's request too, and a cancelled search throws instead of returning.
+    /// The page cache's key for a search; `searchAttempt` is in it, so Try Again under a search a service didn't answer
+    /// asks again.
+    func searchKey(_ query: String, scope: SearchScope) -> String { "search:\(scope.rawValue):\(query)#\(searchAttempt)" }
+
+    /// Search results merged across services (`SearchMerge`): the services take turns, the same recording on several is
+    /// one row. Cancelling the caller (a newer query replaced this one) cancels every provider's request too, and a
+    /// cancelled search throws instead of returning. The services that didn't answer are in `searchMissing`, and such a
+    /// search isn't kept in the page cache, so the same search later asks again.
     func search(_ query: String, scope: SearchScope) async throws -> SearchResults {
-        let tasks = browseProviders(.search).map { provider in Task { try await provider.search(query, scope: scope) } }
+        let key = searchKey(query, scope: scope)
+        let providers = browseProviders(.search)
+        let tasks = providers.map { provider in Task { try await provider.search(query, scope: scope) } }
         return try await withTaskCancellationHandler {
-            var merged = SearchResults()
+            var answers: [SearchResults] = []
             var errors: [any Error] = []
-            for task in tasks {
+            var missing: [ProviderID] = []
+            for (provider, task) in zip(providers, tasks) {
                 do {
-                    let r = try await task.value
-                    if merged.top == nil { merged.top = r.top }
-                    merged.tracks += r.tracks
-                    merged.albums += r.albums
-                    merged.artists += r.artists
-                    merged.playlists += r.playlists
+                    answers.append(try await task.value)
                 } catch {
                     errors.append(error)
+                    missing.append(provider.id)
                 }
             }
             try Task.checkCancellation()
+            let merged = SearchMerge.merge(answers)
             if merged.isEmpty, let first = errors.first { throw first }
             YouTubePageCheck.tell(ifIn: errors)
-            merged.tracks = Self.combineSameSongs(merged.tracks)
+            searchMissing[key] = missing.isEmpty ? nil : missing
+            if !missing.isEmpty { incompleteLoads.insert(key) }
             return merged
         } onCancel: {
             for task in tasks { task.cancel() }
         }
-    }
-
-    /// One row for a song several services have: the first service's copy (the order services are searched in),
-    /// with the others named in `extra["alsoOn"]` for its marks. Same song: the same title and first artist, once
-    /// "(feat. …)", "- Remastered" and the like are taken off, and lengths no more than 4 s apart when both are known.
-    static func combineSameSongs(_ tracks: [Track]) -> [Track] {
-        func key(_ t: Track) -> String {
-            var title = t.title.lowercased()
-            for cut in [" (", " [", " - ", " – "] {
-                if let r = title.range(of: cut) { title = String(title[..<r.lowerBound]) }
-            }
-            let artist = t.artists.first?.name.lowercased() ?? ""
-            return title.filter { $0.isLetter || $0.isNumber } + "|" + artist.filter { $0.isLetter || $0.isNumber }
-        }
-        var result: [Track] = []
-        var firstIndex: [String: [Int]] = [:]
-        for track in tracks {
-            let k = key(track)
-            let match = firstIndex[k, default: []].first { i in
-                let kept = result[i]
-                guard kept.provider != track.provider,
-                      !(kept.extra["alsoOn"] ?? "").split(separator: ",").contains(Substring(track.provider.rawValue)) else { return false }
-                if let a = kept.duration, let b = track.duration, a > 0, b > 0 { return abs(a - b) <= 4 }
-                return true
-            }
-            if let i = match {
-                let also = (result[i].extra["alsoOn"].map { $0 + "," } ?? "") + track.provider.rawValue
-                result[i].extra["alsoOn"] = also
-            } else {
-                firstIndex[k, default: []].append(result.count)
-                result.append(track)
-            }
-        }
-        return result
     }
 
     func suggestions(_ query: String) async -> SearchSuggestions {

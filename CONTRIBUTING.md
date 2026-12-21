@@ -88,7 +88,7 @@ Never commit tokens, cookies, keys or personal data, in code, fixtures, logs or 
 
 ## Code style
 
-- **Both apps stay in step.** A feature or setting that makes sense on both goes into both, with the same words, the same numbers and the same saved format.
+- **The apps stay in step.** A feature or setting that makes sense on all of them goes into each, with the same words, the same numbers and the same saved format.
 - **Swift:** Swift 6 with strict concurrency; app targets are main-actor isolated by default. Network and JSON parsing stay off the main actor. Apple frameworks only.
 - **C#:** follows `windows/Directory.Build.props` (nullable on, nullable warnings are errors). The core mirrors the Swift sources; port a change to a Swift model or the player together with its tests ([windows/AGENTS.md](windows/AGENTS.md#porting-rules)).
 - **Behavior:** an operation a service doesn't support throws `ProviderError.notSupported` and its `capabilities` say so, so the UI can hide it. No polling timers while paused. YouTube requests are scarce: don't add one that isn't needed, and none to a test.

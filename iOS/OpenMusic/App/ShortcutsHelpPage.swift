@@ -3,8 +3,8 @@ import OpenMusicCore
 import SwiftUI
 import UIKit
 
-/// Settings › Shortcuts & Action Button: what Siri understands, the songless:// links a Shortcut's "Open URL" action can use, and recipes with
-/// them. Tapping a link copies it.
+/// Settings › Shortcuts & Action Button: what Siri understands, the songless:// links a Shortcut's "Open URL" action can use, and recipes:
+/// with Songless's own actions when this build has them (they run with the iPhone locked), else with the links. Tapping a link copies it.
 struct ShortcutsHelpPage: View {
     @Environment(AppModel.self) private var model
 
@@ -15,20 +15,28 @@ struct ShortcutsHelpPage: View {
         let symbol: String
         let title: LocalizedStringKey
         let steps: LocalizedStringKey
+        /// The same with a Songless action instead of the link: it runs with the iPhone locked, without opening the app
+        /// (docs/siri.md). Used when this build has the actions (`hasSiriActions`).
+        var withAction: LocalizedStringKey?
         var link: String { id }
     }
 
     private static let recipes = [
         Recipe(id: "songless://liked?shuffle=1", symbol: "alarm", title: "Wake up with music",
-               steps: "In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the action “Open URLs” with this link."),
+               steps: "In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the action “Open URLs” with this link.",
+               withAction: "In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”."),
         Recipe(id: "songless://resume", symbol: "car", title: "Music when the car connects",
-               steps: "Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add “Open URLs” with this link: the music goes on where you stopped."),
+               steps: "Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add “Open URLs” with this link: the music goes on where you stopped.",
+               withAction: "Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped."),
+        // Auto Mode has to open the app: it keeps its link.
         Recipe(id: "songless://auto", symbol: "car.fill", title: "Auto Mode when the car connects",
                steps: "The same automation with this link: Songless opens with the large cover and buttons."),
         Recipe(id: "songless://sleep?minutes=30", symbol: "moon.zzz", title: "Fall asleep to music",
-               steps: "Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add “Open URLs” with this link: the music stops after half an hour."),
+               steps: "Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add “Open URLs” with this link: the music stops after half an hour.",
+               withAction: "Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour."),
         Recipe(id: "songless://downloads?shuffle=1", symbol: "button.programmable", title: "Downloads on the Action Button",
-               steps: "Make a shortcut with the action “Open URLs” and this link. Then choose it in the iPhone's Settings under Action Button."),
+               steps: "Make a shortcut with the action “Open URLs” and this link. Then choose it in the iPhone's Settings under Action Button.",
+               withAction: "Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button."),
     ]
 
     /// Some of the sentences in AppShortcuts.strings, in the language of the app.
@@ -81,23 +89,40 @@ struct ShortcutsHelpPage: View {
             }
             Section {
                 ForEach(Self.recipes) { recipe in
-                    Button { copy(recipe.link) } label: {
+                    if Self.hasSiriActions, let withAction = recipe.withAction {
+                        // Nothing to copy: the action is picked in the Shortcuts app.
                         Label {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(recipe.title).foregroundStyle(.primary)
-                                Text(recipe.steps).font(.subheadline).foregroundStyle(.secondary)
-                                Text(verbatim: recipe.link).font(.footnote.monospaced()).foregroundStyle(.secondary)
+                                Text(withAction).font(.subheadline).foregroundStyle(.secondary)
                             }
                         } icon: {
                             Image(systemName: recipe.symbol)
                         }
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        Button { copy(recipe.link) } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(recipe.title).foregroundStyle(.primary)
+                                    Text(recipe.steps).font(.subheadline).foregroundStyle(.secondary)
+                                    Text(verbatim: recipe.link).font(.footnote.monospaced()).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: recipe.symbol)
+                            }
+                        }
+                        .accessibilityHint("Copies the link")
                     }
-                    .accessibilityHint("Copies the link")
                 }
             } header: {
                 Text("Recipes")
             } footer: {
-                Text("“Open URLs” opens Songless, so the iPhone has to be unlocked for it. Replace the link to play something else.")
+                if Self.hasSiriActions {
+                    Text("The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.")
+                } else {
+                    Text("“Open URLs” opens Songless, so the iPhone has to be unlocked for it. Replace the link to play something else.")
+                }
             }
         }
         .navigationTitle("Shortcuts & Action Button")

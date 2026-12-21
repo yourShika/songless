@@ -188,8 +188,10 @@ struct ToastView: View {
         ZStack {
             if let toast = model.toast, inFront {
                 HStack(spacing: 14) {
+                    // Four lines, as on Android: the advice at the end of a long notice (YouTube blocking this network) is
+                    // read too, in German and Polish as well (audit 2026-12-20, UX-06).
                     Label(toast.text, systemImage: toast.symbol)
-                        .lineLimit(2)
+                        .lineLimit(4)
                     if let undo = toast.undo {
                         Button {
                             undo()
@@ -204,7 +206,8 @@ struct ToastView: View {
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .glassEffect(.regular, in: .capsule)
+                    // A fixed corner, not a capsule: a capsule around four lines would be half circles at the ends.
+                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
                     .padding(.horizontal, 24)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .id(toast.id)

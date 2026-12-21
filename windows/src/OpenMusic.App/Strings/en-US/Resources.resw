@@ -204,6 +204,10 @@
     <value>Demos, Extended Mixes and Radio Edits</value>
     <comment>Demos, Extended Mixes and Radio Edits</comment>
   </data>
+  <data name="T_06E4F817" xml:space="preserve">
+    <value>If the song is in it more than once, every copy goes.</value>
+    <comment>If the song is in it more than once, every copy goes.</comment>
+  </data>
   <data name="T_06EF6E6B" xml:space="preserve">
     <value>In the Last</value>
     <comment>In the Last</comment>
@@ -315,6 +319,10 @@
   <data name="T_0A451DCD" xml:space="preserve">
     <value>Play in Sync</value>
     <comment>Play in Sync</comment>
+  </data>
+  <data name="T_0A66999F" xml:space="preserve">
+    <value>If a song is in it more than once, every copy goes.</value>
+    <comment>If a song is in it more than once, every copy goes.</comment>
   </data>
   <data name="T_0A81D27E" xml:space="preserve">
     <value>Length: {0} s</value>
@@ -743,6 +751,10 @@
   <data name="T_16515CF2" xml:space="preserve">
     <value>Nothing to continue yet</value>
     <comment>Nothing to continue yet</comment>
+  </data>
+  <data name="T_1667122E" xml:space="preserve">
+    <value>No answer from {0}. Some results may be missing.</value>
+    <comment>No answer from {0}. Some results may be missing.</comment>
   </data>
   <data name="T_166C256A" xml:space="preserve">
     <value>1 playlist</value>
@@ -1180,6 +1192,10 @@
     <value>Queue on {0}</value>
     <comment>Queue on {0}</comment>
   </data>
+  <data name="T_2458EDE4" xml:space="preserve">
+    <value>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour.</value>
+    <comment>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour.</comment>
+  </data>
   <data name="T_245AD233" xml:space="preserve">
     <value>From SoundCloud. YouTube is blocking this network right now.</value>
     <comment>From SoundCloud. YouTube is blocking this network right now.</comment>
@@ -1215,6 +1231,10 @@
   <data name="T_25825060" xml:space="preserve">
     <value>{0} (Flow)</value>
     <comment>{0} (Flow)</comment>
+  </data>
+  <data name="T_25DC6830" xml:space="preserve">
+    <value>1 playlist in the file can't be read and is left out.</value>
+    <comment>1 playlist in the file can't be read and is left out.</comment>
   </data>
   <data name="T_265915F3" xml:space="preserve">
     <value>Dismiss</value>
@@ -1371,6 +1391,10 @@
   <data name="T_2A5A8405" xml:space="preserve">
     <value>1 s</value>
     <comment>1 s</comment>
+  </data>
+  <data name="T_2ABA6AB6" xml:space="preserve">
+    <value>Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button.</value>
+    <comment>Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button.</comment>
   </data>
   <data name="T_2AC330A7" xml:space="preserve">
     <value>Replaced with:</value>
@@ -2076,6 +2100,10 @@
     <value>None yet</value>
     <comment>None yet</comment>
   </data>
+  <data name="T_418ACB8D" xml:space="preserve">
+    <value>Added {0} of {1} songs to {2}. {3}</value>
+    <comment>Added {0} of {1} songs to {2}. {3}</comment>
+  </data>
   <data name="T_41A66BBD" xml:space="preserve">
     <value>Wake up with music</value>
     <comment>Wake up with music</comment>
@@ -2604,6 +2632,10 @@
     <value>Style</value>
     <comment>Style</comment>
   </data>
+  <data name="T_54D6E0EE" xml:space="preserve">
+    <value>Version on YouTube Music</value>
+    <comment>Version on YouTube Music</comment>
+  </data>
   <data name="T_551FAFFA" xml:space="preserve">
     <value>Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.</value>
     <comment>Energy is a rough guess from tempo, loudness and brightness, 0 calm to 100 driving.</comment>
@@ -2875,6 +2907,10 @@
   <data name="T_5E5180A5" xml:space="preserve">
     <value>Play a Songless playlist by name (add &amp;shuffle=1 to shuffle)</value>
     <comment>Play a Songless playlist by name (add &amp;shuffle=1 to shuffle)</comment>
+  </data>
+  <data name="T_5E87583E" xml:space="preserve">
+    <value>Plays for this song from now on, on this device.</value>
+    <comment>Plays for this song from now on, on this device.</comment>
   </data>
   <data name="T_5ECB58C1" xml:space="preserve">
     <value>It can't use the hub any more until it pairs again with a new code.</value>
@@ -3596,6 +3632,10 @@
     <value>Drag a song by its handle. Each move is saved on {0} right away.</value>
     <comment>Drag a song by its handle. Each move is saved on {0} right away.</comment>
   </data>
+  <data name="T_771BD841" xml:space="preserve">
+    <value>The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.</value>
+    <comment>The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.</comment>
+  </data>
   <data name="T_775FFE00" xml:space="preserve">
     <value>Official</value>
     <comment>Official</comment>
@@ -3911,6 +3951,10 @@
   <data name="T_81AA8034" xml:space="preserve">
     <value>Seamless Crossfade</value>
     <comment>Seamless Crossfade</comment>
+  </data>
+  <data name="T_81C83305" xml:space="preserve">
+    <value>Removed every copy from {0}</value>
+    <comment>Removed every copy from {0}</comment>
   </data>
   <data name="T_81C9BAA6" xml:space="preserve">
     <value>This playlist was made with a newer Songless. Update Songless to open it.</value>
@@ -4684,6 +4728,10 @@
     <value>Music stops at {0}.</value>
     <comment>Music stops at {0}.</comment>
   </data>
+  <data name="T_9F1699EC" xml:space="preserve">
+    <value>In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”.</value>
+    <comment>In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”.</comment>
+  </data>
   <data name="T_9F3AB7E2" xml:space="preserve">
     <value>Looking on your services…</value>
     <comment>Looking on your services…</comment>
@@ -4767,6 +4815,10 @@
   <data name="T_A1AA9CA2" xml:space="preserve">
     <value>Nothing New Yet</value>
     <comment>Nothing New Yet</comment>
+  </data>
+  <data name="T_A1EDD8A9" xml:space="preserve">
+    <value>Removed {0} copies from {1}</value>
+    <comment>Removed {0} copies from {1}</comment>
   </data>
   <data name="T_A20319C6" xml:space="preserve">
     <value>Signing you in…</value>
@@ -5103,6 +5155,10 @@
   <data name="T_AB47F625" xml:space="preserve">
     <value>It has no page of its own.</value>
     <comment>It has no page of its own.</comment>
+  </data>
+  <data name="T_AB5669DE" xml:space="preserve">
+    <value>More Options</value>
+    <comment>More Options</comment>
   </data>
   <data name="T_AB5BAE88" xml:space="preserve">
     <value>Move Down</value>
@@ -5852,6 +5908,10 @@
     <value>What you played most in the last 30 days</value>
     <comment>What you played most in the last 30 days</comment>
   </data>
+  <data name="T_C477A7C9" xml:space="preserve">
+    <value>Version: {0}</value>
+    <comment>Version: {0}</comment>
+  </data>
   <data name="T_C47C37C8" xml:space="preserve">
     <value>Offline</value>
     <comment>Offline</comment>
@@ -6051,6 +6111,10 @@
   <data name="T_CB44DFCE" xml:space="preserve">
     <value>No Button</value>
     <comment>No Button</comment>
+  </data>
+  <data name="T_CB532CD1" xml:space="preserve">
+    <value>No other versions found.</value>
+    <comment>No other versions found.</comment>
   </data>
   <data name="T_CB66CA41" xml:space="preserve">
     <value>Close Now Playing</value>
@@ -6824,6 +6888,10 @@
     <value>Hard In, Fade Out</value>
     <comment>Hard In, Fade Out</comment>
   </data>
+  <data name="T_E5898887" xml:space="preserve">
+    <value>Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped.</value>
+    <comment>Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped.</comment>
+  </data>
   <data name="T_E5AEFAEC" xml:space="preserve">
     <value>No lyrics for this song</value>
     <comment>No lyrics for this song</comment>
@@ -6851,6 +6919,10 @@
   <data name="T_E69CE202" xml:space="preserve">
     <value>Transition</value>
     <comment>Transition</comment>
+  </data>
+  <data name="T_E6A46BB8" xml:space="preserve">
+    <value>{0} playlists in the file can't be read and are left out.</value>
+    <comment>{0} playlists in the file can't be read and are left out.</comment>
   </data>
   <data name="T_E6A75319" xml:space="preserve">
     <value>Browse for this Spotify app</value>
@@ -7463,6 +7535,10 @@
   <data name="T_FC63B3CF" xml:space="preserve">
     <value>Your week, day by day</value>
     <comment>Your week, day by day</comment>
+  </data>
+  <data name="T_FCA7F693" xml:space="preserve">
+    <value>Choose Another Version</value>
+    <comment>Choose Another Version</comment>
   </data>
   <data name="T_FCC6753A" xml:space="preserve">
     <value>Guests see what plays and the next songs, nothing else of yours. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone. While this iPhone is asleep with the music paused, guests can't search.</value>

@@ -135,6 +135,43 @@
       ]
     },
     {
+      "name": "a .txt of lines as somebody wrote them",
+      "text": "Some Band - First Song\nEarth, Wind & Air - Second Song\n",
+      "fileName": "list.txt",
+      "listName": "list",
+      "expect": [
+        {
+          "title": "First Song",
+          "artist": "Some Band",
+          "album": "",
+          "service": "",
+          "link": ""
+        },
+        {
+          "title": "Second Song",
+          "artist": "Earth, Wind & Air",
+          "album": "",
+          "service": "",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "name": "a .txt that is a table",
+      "text": "Title,Artist\nFirst Song,Some Band\n",
+      "fileName": "table.txt",
+      "listName": "table",
+      "expect": [
+        {
+          "title": "First Song",
+          "artist": "Some Band",
+          "album": "",
+          "service": "",
+          "link": ""
+        }
+      ]
+    },
+    {
       "name": "tabs, quotes over two lines",
       "text": "Title\tArtist\r\n\"A\r\nB\"\tC\r\n",
       "fileName": "b.tsv",

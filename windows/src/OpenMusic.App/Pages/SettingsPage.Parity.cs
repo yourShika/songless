@@ -330,6 +330,11 @@ public sealed partial class SettingsPage
             LyricsTranslate = v.LyricsTranslate,
             LyricsTranslateTo = v.LyricsTranslateTo,
             SoundPicture = v.SoundPicture,
+            LockScreenLyrics = v.LiveLyrics,
+            LyricsSize = v.LyricsSize,
+            LyricsAlign = v.LyricsAlign,
+            ShownOnly = [.. new[] { v.SpotifyPlayback == "youtube" ? "spotify" : null, v.SoundCloudAlwaysYouTube ? "soundcloud" : null }.OfType<string>()],
+            PlayedSongsLimit = v.PlayedSongsLimit,
             Accent = v.Accent,
             Equalizer = v.Equalizer,
             ContinueListening = v.ContinueListening,
@@ -381,6 +386,16 @@ public sealed partial class SettingsPage
         v.LyricsTranslate = state.LyricsTranslate;
         v.LyricsTranslateTo = state.LyricsTranslateTo;
         v.SoundPicture = state.SoundPicture;
+        v.LiveLyrics = state.LockScreenLyrics;
+        v.LyricsSize = state.LyricsSize;
+        v.LyricsAlign = state.LyricsAlign;
+        // Spotify's "Always YouTube Music" is one of its three ways; without it, Connect (with or without YouTube Music
+        // after it, as playback.youtubeStandIn says).
+        if (state.ShownOnly.Contains("spotify")) v.SpotifyPlayback = "youtube";
+        else if (v.SpotifyPlayback == "youtube") v.SpotifyPlayback = "connect";
+        v.SoundCloudAlwaysYouTube = state.ShownOnly.Contains("soundcloud");
+        v.PlayedSongsLimit = state.PlayedSongsLimit;
+        S.Played.Limit = state.PlayedSongsLimit * PlayedSongs.Megabyte;
         v.Accent = state.Accent;
         v.ContinueListening = state.ContinueListening;
         v.DailyMix = state.DailyMix;
@@ -402,6 +417,7 @@ public sealed partial class SettingsPage
         S.Settings.Save(); // the player's crossfade, the engine's style and speakers, the equalizer, Canvas, the tint
         v.Flow.Changed?.Invoke();
         Controls.LyricsView.NotifyLookChanged();
+        S.LiveLyrics.Update();
         S.Lyrics.SetTranslates(v.LyricsTranslate);
         AccentColor.Apply();
         S.Suggestions.SettingsChanged();

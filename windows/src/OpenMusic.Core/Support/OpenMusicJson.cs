@@ -106,6 +106,7 @@ public static class OpenMusicJson
     Converters = [typeof(UppercaseGuidConverter)])]
 [JsonSerializable(typeof(Track))]
 [JsonSerializable(typeof(List<Track>))]
+[JsonSerializable(typeof(Dictionary<string, Track>))]
 [JsonSerializable(typeof(Album))]
 [JsonSerializable(typeof(List<Album>))]
 [JsonSerializable(typeof(Artist))]

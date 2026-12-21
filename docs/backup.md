@@ -1,8 +1,8 @@
 # The backup file
 
-Settings › Backup on the iPhone and on Windows saves one JSON file and restores it. Both apps write the same format,
-so a backup from one opens on the other, and iPhone → Windows → iPhone gives back what the iPhone had. Sign-ins are
-never in it (they stay in the Keychain and in DPAPI).
+Settings › Backup on the iPhone, on Windows and on Android saves one JSON file and restores it. The apps write the same
+format, so a backup from one opens on the others, and iPhone → Windows → iPhone gives back what the iPhone had. Sign-ins are
+never in it (they stay in the Keychain, in DPAPI and in Android's key store).
 
 Songless for Android reads and writes it too (`android/src/Songless.Mobile/App/Backups.cs`, the settings in `BackupParts.cs`).
 It leaves out the settings it doesn't have, and keeps the ones a restored backup brought for its next backup.
@@ -71,6 +71,9 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `playback.youtubeStandIn` | bool | | Play from YouTube Music instead. |
 | `playback.soundCloudStandIn` | bool | | Play from SoundCloud instead. |
 | `playback.keepScreenOn` | number | | Minutes; 0 off, -1 always (Windows: anything but 0 is on). |
+| `playback.keepScreenOnWithLyrics` | bool | iPhone, Android | The screen also stays on while the lyrics are shown. On by default. |
+| `playback.shownOnly` | strings | | Services whose songs always play from YouTube Music: `spotify`, `soundcloud` (Windows: Spotify's "Always YouTube Music" and SoundCloud's switch). Taken over as it is. |
+| `playback.playedSongsLimit` | number | | Keep Played Songs: what songs heard may take, in MB; 0 is off. |
 | `autoMode.opens` | bool | iPhone, Android | Auto Mode opens when a chosen car or speaker connects. Off by default. Which ones stays on the phone. |
 | `autoMode.resumes` | bool | iPhone, Android | The music goes on then. |
 | `autoMode.closes` | bool | iPhone, Android | Auto Mode closes again when the car is gone. |
@@ -90,9 +93,12 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `nowPlaying.cleanTitles` | bool | | Clean Up Song Titles: hides tags such as (Official Video) in shown titles. |
 | `nowPlaying.lyricsStyle` | text | | `classic`, `glow`, `focus`, `bounce` or `wave`. |
 | `nowPlaying.soundPicture` | bool | | Sound Picture: songs without a Canvas get a moving picture in their cover's colors. Off by default. |
+| `nowPlaying.lockScreenLyrics` | bool | | The sung line on the Lock Screen (Windows: in Media Controls). Off by default. |
 | `lyrics.keep` | bool | | The lyrics of songs heard stay on the device, for Search and without internet. On by default. The lyrics themselves aren't in a backup. |
 | `lyrics.translate` | bool | | A translation below each line. Off by default. |
 | `lyrics.translateTo` | text | | Into this language (`de`, `zh-Hans`, …); `""` is the app's. |
+| `lyrics.size` | text | | The full lyrics' size: `small`, `medium`, `large` or `huge`. |
+| `lyrics.align` | text | | The full lyrics `left` or `center`. |
 | `app.accent` | text | | Accent Color: `auto` (from the color scheme on Windows, else from the playing song), `songless` (the sea green) or `#RRGGBB`. |
 | `eq.on` | bool | | |
 | `eq.preset` | text | | The preset the gains came from; missing when they were set by hand. Without `eq.gains`, the preset's gains are taken. |
@@ -122,9 +128,10 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 iPhone-only one in `settings.json` (`backupCarried`) and writes it into its next backup.
 
 Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), the downloaded songs, recent
-searches, the device's name, what the iPhone's display for another device last showed, Windows' own look (theme,
-color scheme, lyrics size and alignment, window and its right pane's width, tray, hotkeys, the overlay at a song
-change, Game Mode), and what belongs to one device: the weekly backup's folder and dates, and on Windows what it does
+searches, the device's name, what the iPhone's display for another device last showed, the look (light or dark,
+Windows' color scheme, window and its right pane's width, tray, hotkeys, the overlay at a song change, Game Mode),
+Continue on Every Device and Lyrics in the Status (Discord), which go with the device's hub and Discord, and what belongs
+to one device: the weekly backup's folder and dates, and on Windows what it does
 when it is locked or unlocked, starting with Windows, When Someone Speaks, and Stream Deck & OBS with its keys. The same goes for a
 party's rules (who needs an OK, how many wishes, votes, hours) and the device's delay in Play in Sync: it is its speaker's.
 

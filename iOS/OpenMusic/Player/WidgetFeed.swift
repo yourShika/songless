@@ -5,7 +5,8 @@ import WidgetKit
 
 extension AppModel {
     /// The Home Screen widget: writes the song, whether it plays and its cover into the shared container whenever one of
-    /// them changes, and has WidgetKit draw the widget anew. Looks every two seconds and does nothing while nothing changes.
+    /// them changes, and has WidgetKit draw the widget anew. Looks every two seconds while music plays, and does nothing
+    /// while nothing changes; paused, when the player changes.
     func followWidget() async {
         guard WidgetShelf.folder != nil else {
             diag("widget", "no shared container (\(WidgetShelf.group)), the widget stays empty")
@@ -22,17 +23,36 @@ extension AppModel {
             last.endsAt = nil
             if WidgetShelf.write(last) { WidgetCenter.shared.reloadTimelines(ofKind: WidgetShelf.kind) }
         }
-        defer { NotificationCenter.default.removeObserver(ended) }
+        let wake = PlayerWake(player)
+        defer {
+            NotificationCenter.default.removeObserver(ended)
+            wake.end()
+        }
         while !Task.isCancelled {
             let track = player.current
+            // The title first, the cover after it: on a slow connection the widget doesn't show the song before for as long
+            // as the cover takes (audit 2026-12-20, BUG-33).
+            publishWidget(track, coverFor: coverFor, shown: &shown)
             if let track, coverFor != track.id {
                 let tried = coverTried?.id == track.id ? coverTried : nil
                 if tried.map({ $0.times < 4 && Date() >= $0.again }) ?? true {
                     let times = (tried?.times ?? 0) + 1
                     coverTried = (track.id, times, Date().addingTimeInterval(15 * Double(times)))
-                    if await saveWidgetCover(track) { coverFor = track.id }
+                    if await saveWidgetCover(track) {
+                        coverFor = track.id
+                        publishWidget(player.current, coverFor: coverFor, shown: &shown)
+                    }
                 }
             }
+            // Paused, nothing on the widget moves: it waits for the player to change (a cover that couldn't be loaded and
+            // a new language come with the next look, at the latest after a minute; audit 2026-12-20, TECH-01).
+            let playing = [.playing, .loading, .buffering].contains(player.state)
+            await wake.wait(upTo: playing ? 2 : 60)
+        }
+    }
+
+    /// The song, whether it plays and the cover's name, written for the widget when one of them changed.
+    private func publishWidget(_ track: Track?, coverFor: String?, shown: inout WidgetSnapshot?) {
             let playing = [.playing, .loading, .buffering].contains(player.state)
             // About when the song is over (a slower tempo, buffering: some time to spare). Moves only when that changes by
             // more than a few seconds, or the widget would be drawn anew every two seconds.
@@ -50,16 +70,14 @@ extension AppModel {
                 shown = snapshot
                 WidgetCenter.shared.reloadTimelines(ofKind: WidgetShelf.kind)
             }
-            try? await Task.sleep(for: .seconds(2))
-        }
     }
 
     /// The cover, small, where the widget finds it. False when there is none or it couldn't be loaded.
     private func saveWidgetCover(_ track: Track) async -> Bool {
-        guard let url = track.artwork?.url(minPixels: 300), let target = WidgetShelf.coverURL,
-              let data = try? await HTTP.session.data(from: url).0 else { return false }
+        // From the app's own store first: a downloaded song's saved cover is there offline.
+        guard let target = WidgetShelf.coverURL, let decoded = await Self.coverOnPhoneOrLoaded(track, pixels: 300) else { return false }
         let small = await Task.detached(priority: .utility) { () -> Data? in
-            guard let image = UIImage(data: data) else { return nil }
+            let image = UIImage(cgImage: decoded.cgImage)
             let side: CGFloat = 300
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
@@ -73,5 +91,12 @@ extension AppModel {
         }.value
         guard let small, player.current?.id == track.id else { return false }
         return (try? small.write(to: target, options: .atomic)) != nil
+    }
+
+    /// A song's cover as the app shows it: any size already on the phone (a downloaded song's saved one), else loaded.
+    nonisolated static func coverOnPhoneOrLoaded(_ track: Track, pixels: Int) async -> DecodedImage? {
+        if let here = await ArtworkPipeline.shared.onPhone(track.artwork, pixels: pixels) { return here }
+        guard let url = track.artwork?.url(minPixels: pixels) else { return nil }
+        return await ArtworkPipeline.shared.image(url, pixels: pixels)
     }
 }

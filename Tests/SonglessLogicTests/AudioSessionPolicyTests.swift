@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import OpenMusicCore
+@testable import SonglessLogic
 
 /// The interruption and session-lifetime rules behind the iOS `AudioSessionController`.
 struct AudioSessionPolicyTests {
@@ -121,5 +121,54 @@ struct AudioSessionPolicyTests {
         // Paused by an interruption: stay paused; the interruption's end decides.
         _ = policy.interruptionBegan(isPlayingLocally: true, appWasSuspended: false)
         #expect(!policy.resumeAfterMediaReset)
+    }
+
+    // MARK: AVPlayer pausing by itself first (audit 2026-12-20, BUG-21)
+
+    @Test func aPauseFromOutsideBeforeTheCallStillResumesAfterIt() {
+        var policy = AudioSessionPolicy()
+        policy.command(.play)
+        // AVPlayer paused for the call before the interruption's "began" arrived: nothing plays any more.
+        let pauses = policy.interruptionBegan(isPlayingLocally: false, pausedItself: true, appWasSuspended: false)
+        #expect(!pauses)
+        #expect(policy.resumeAfterInterruption)
+        let resumes1 = policy.interruptionEnded(shouldResume: true)
+        #expect(resumes1)
+    }
+
+    @Test func aPauseFromOutsideResumesOnlyWhenIOSAllows() {
+        var policy = AudioSessionPolicy()
+        policy.command(.play)
+        _ = policy.interruptionBegan(isPlayingLocally: false, pausedItself: true, appWasSuspended: false)
+        let resumes2 = policy.interruptionEnded(shouldResume: false)
+        #expect(!resumes2)
+    }
+
+    @Test func unpluggedHeadphonesThenACallStaysPaused() {
+        var policy = AudioSessionPolicy()
+        policy.command(.play)
+        // AVPlayer pauses by itself when the headphones go, and the player isn't playing when the unplug is handled.
+        policy.outputLost()
+        let pauses = policy.interruptionBegan(isPlayingLocally: false, pausedItself: true, appWasSuspended: false)
+        #expect(!pauses)
+        #expect(!policy.resumeAfterInterruption)
+        let resumes3 = policy.interruptionEnded(shouldResume: true)
+        #expect(!resumes3)
+    }
+
+    @Test func aListenersPauseThenACallStaysPaused() {
+        var policy = AudioSessionPolicy()
+        policy.command(.play)
+        policy.command(.pause)
+        _ = policy.interruptionBegan(isPlayingLocally: false, pausedItself: true, appWasSuspended: false)
+        let resumes4 = policy.interruptionEnded(shouldResume: true)
+        #expect(!resumes4)
+    }
+
+    @Test func aLateBeganForASuspendedAppArmsNothingEvenWhenPausedItself() {
+        var policy = AudioSessionPolicy()
+        policy.command(.play)
+        _ = policy.interruptionBegan(isPlayingLocally: false, pausedItself: true, appWasSuspended: true)
+        #expect(!policy.resumeAfterInterruption)
     }
 }

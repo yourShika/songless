@@ -421,9 +421,11 @@ final class ConvertSession {
             let account = Self.account(provider)
             do {
                 let origin = sourceProvider?.displayName ?? "Songless"
-                let playlist = try await provider.createPlaylist(title: finalName,
-                                                                 description: isList ? String(localized: "Made with Songless.", bundle: .app)
-                                                                     : String(localized: "Converted from \(origin) with Songless.", bundle: .app), as: account)
+                let description = isList ? String(localized: "Made with Songless.", bundle: .app)
+                    : String(localized: "Converted from \(origin) with Songless.", bundle: .app)
+                let lost = await lostCreate(on: provider)
+                let playlist: Playlist
+                if let lost { playlist = lost } else { playlist = try await createOnce(on: provider, description: description, as: account) }
                 let job = PendingConversion(source: sourceKey, target: target, playlist: playlist, tracks: tracks, date: Date(), account: account.accountID)
                 PendingConversions.shared.save(job)
                 model.cache.invalidate(prefix: "library")
@@ -434,6 +436,61 @@ final class ConvertSession {
                 phase = .review
                 model.report(error)
             }
+        }
+    }
+
+    // MARK: A create whose answer got lost (audit 2026-12-20, BUG-29; ConvertSession.cs)
+
+    /// The listener's own playlists of the name before a create whose answer didn't come (a network error, a server
+    /// error): one more of that name there afterwards, and empty, is the one that create made.
+    private var beforeLostCreate: (name: String, ids: Set<String>)?
+
+    private func createOnce(on provider: any MusicProvider, description: String, as account: PlaylistWriteAccount) async throws -> Playlist {
+        let name = finalName
+        // Not known: a lost answer can't be told apart from a playlist of the same name, and nothing is taken.
+        let before = try? await Self.namedPlaylists(name, on: provider)
+        do {
+            return try await provider.createPlaylist(title: name, description: description, as: account)
+        } catch {
+            guard let before, !Task.isCancelled, Self.answerMayBeLost(error) else { throw error }
+            beforeLostCreate = (name, before)
+            if let made = await lostCreate(on: provider) { return made }
+            throw error
+        }
+    }
+
+    /// The playlist an earlier create made though its answer was lost: the one new, empty playlist of the name. Nil when
+    /// there is none (or it can't be looked at now: then the next try looks again).
+    private func lostCreate(on provider: any MusicProvider) async -> Playlist? {
+        guard let before = beforeLostCreate, before.name == finalName,
+              let now = try? await Self.namedPlaylists(before.name, on: provider) else { return nil }
+        beforeLostCreate = nil
+        let fresh = now.subtracting(before.ids)
+        guard fresh.count == 1, let id = fresh.first,
+              let detail = try? await provider.uncachedPlaylist(id: id),
+              detail.tracks.isEmpty, detail.continuation == nil else { return nil }
+        diag("convert", "took the playlist an earlier try made")
+        return detail.playlist
+    }
+
+    private static func namedPlaylists(_ name: String, on provider: any MusicProvider) async throws -> Set<String> {
+        var ids = Set<String>()
+        var next: String?
+        for _ in 0..<5 {
+            let page = try await provider.library(.playlists, continuation: next)
+            for case .playlist(let p) in page.items where p.title == name { ids.insert(p.providerID) }
+            next = page.continuation
+            if next == nil { break }
+        }
+        return ids
+    }
+
+    /// The service may have made the playlist and only its answer went missing.
+    private static func answerMayBeLost(_ error: Error) -> Bool {
+        if error is URLError { return (error as? URLError)?.code != .cancelled }
+        switch error as? ProviderError {
+        case .network, .server: return true
+        default: return false
         }
     }
 

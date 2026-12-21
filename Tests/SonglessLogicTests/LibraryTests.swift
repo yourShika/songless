@@ -49,6 +49,16 @@ import Testing
         #expect(!plays[1].isSame(trackID: b.id, at: t))
     }
 
+    @Test func monthsAddUpTheirSecondsBeforeMinutes() {
+        // 100 plays of 2:59 in March, 60 of 4:00 in April: March has more (audit 2026-12-20, BUG-28; StatsAndPrivacyTests.cs).
+        let a = song("A", "X", duration: 179, id: "a"), b = song("B", "Y", duration: 240, id: "b")
+        let march = (0..<100).map { PlayRecord(track: a, at: utc("2026-03-01T08:00:00Z").addingTimeInterval(Double($0 % 28) * 86_400), seconds: 179) }
+        let april = (0..<60).map { PlayRecord(track: b, at: utc("2026-04-01T08:00:00Z").addingTimeInterval(Double($0 % 28) * 86_400), seconds: 240) }
+        let stats = ListeningStats.year(2026, march + april, calendar: utcCalendar)
+        #expect(stats.months[2] == 298)
+        #expect(stats.months[3] == 240)
+    }
+
     @Test func statisticsForAYear() throws {
         let stats = ListeningStats.year(2026, try log(), calendar: utcCalendar)
         #expect(!stats.isEmpty)

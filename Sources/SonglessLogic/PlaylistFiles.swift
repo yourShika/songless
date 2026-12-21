@@ -190,6 +190,9 @@ public enum PlaylistFiles {
         let name = lastComponent(fileName ?? "").lowercased()
         let ext = name.lastIndex(of: ".").map { String(name[name.index(after: $0)...]) } ?? ""
         if ["m3u", "m3u8"].contains(ext) || hasPrefix(text.trimmingCharacters(in: .whitespacesAndNewlines), "#EXTM3U") { return readM3U(text) }
+        // A .txt is a table only with a heading row; otherwise it is lines as somebody wrote them ("Artist - Title"),
+        // read like pasted text (audit 2026-12-20, BUG-27).
+        if ext == "txt", !hasCSVHeader(text) { return SongListText.parse(text).songs }
         if ["csv", "tsv", "txt"].contains(ext) { return readCSV(text) }
         return lines(text).prefix(5).contains { $0.contains(",") } ? readCSV(text) : readM3U(text)
     }
@@ -260,12 +263,18 @@ public enum PlaylistFiles {
         return String(rest.drop { " .-_".contains($0) })
     }
 
+    private static let titleHeads = ["title", "track name", "track", "name", "song", "titel", "tytuł"]
+
+    private static func hasCSVHeader(_ text: String) -> Bool {
+        csvRows(text).first?.contains { titleHeads.contains($0.trimmingCharacters(in: .whitespaces).lowercased()) } ?? false
+    }
+
     public static func readCSV(_ text: String) -> [PlaylistFileEntry] {
         let rows = csvRows(withoutMark(text))
         guard let first = rows.first else { return [] }
         let header = first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
         func find(_ names: String...) -> Int? { names.lazy.compactMap { header.firstIndex(of: $0) }.first }
-        var title = find("title", "track name", "track", "name", "song", "titel", "tytuł")
+        var title = titleHeads.lazy.compactMap { header.firstIndex(of: $0) }.first
         var artist = find("artist", "artist name(s)", "artists", "artist name", "interpret", "wykonawca")
         var album = find("album", "album name")
         let durationMs = find("duration (ms)", "duration_ms")

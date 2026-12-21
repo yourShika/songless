@@ -162,6 +162,9 @@ public static class PlaylistFiles
         text = text.TrimStart('﻿');
         var ext = Path.GetExtension(fileName ?? "").ToLowerInvariant();
         if (ext is ".m3u" or ".m3u8" || text.TrimStart().StartsWith("#EXTM3U", StringComparison.OrdinalIgnoreCase)) return ReadM3U(text);
+        // A .txt is a table only with a heading row; otherwise it is lines as somebody wrote them ("Artist - Title"),
+        // read like pasted text (audit 2026-12-20, BUG-27).
+        if (ext is ".txt" && !HasCsvHeader(text)) return SongListText.Parse(text).Songs;
         if (ext is ".csv" or ".tsv" or ".txt") return ReadCsv(text);
         return text.Split('\n').Take(5).Any(l => l.Contains(',')) ? ReadCsv(text) : ReadM3U(text);
     }
@@ -238,6 +241,11 @@ public static class PlaylistFiles
         return name;
     }
 
+    private static readonly string[] TitleHeads = ["title", "track name", "track", "name", "song", "titel", "tytuł"];
+
+    private static bool HasCsvHeader(string text) =>
+        ParseCsvRows(text) is [var first, ..] && first.Any(h => TitleHeads.Contains(h.Trim().ToLowerInvariant()));
+
     public static IReadOnlyList<PlaylistFileEntry> ReadCsv(string text)
     {
         var rows = ParseCsvRows(text.TrimStart('﻿'));
@@ -249,7 +257,7 @@ public static class PlaylistFiles
                 if (header.IndexOf(n) is var i and >= 0) return i;
             return -1;
         }
-        var title = Find("title", "track name", "track", "name", "song", "titel", "tytuł");
+        var title = Find(TitleHeads);
         var artist = Find("artist", "artist name(s)", "artists", "artist name", "interpret", "wykonawca");
         var album = Find("album", "album name");
         var durationMs = Find("duration (ms)", "duration_ms");
