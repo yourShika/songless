@@ -70,6 +70,8 @@ final class AppModel {
     @ObservationIgnored var packs: PackExchange?
     @ObservationIgnored var keptPages: KeptPages?
     @ObservationIgnored var playedElsewhere: PlayedElsewhere?
+    /// How often a widget button wrote the widget's shelf itself (`showOnWidgetNow`), for `followWidget` to read it again.
+    @ObservationIgnored var widgetWrites = 0
     /// Low Power Mode is on.
     var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// Everything small that is the same on every device (`AppModel+SharedRecords.swift`).
@@ -354,11 +356,10 @@ final class AppModel {
         }
         installStandIns()
         installDownloads()
-        // The Control Center buttons (ControlCenterIntent): their songless:// command, once the last queue is back.
+        // The widget's and the Control Center buttons (ControlCenterIntent): their songless:// command, in the background.
         ControlCenterCommands.run = { [weak self] command in
             guard let self, let link = URL(string: "songless://\(command)"), let parsed = SonglessCommand.parse(link) else { return }
-            await readyToPlay()
-            _ = handle(parsed)
+            await runFromButton(parsed)
         }
         installSharedRecords()
         installOwnLoads()

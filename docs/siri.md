@@ -36,6 +36,12 @@ of its own. Instead:
 - `scripts/app-intents.py --check` (CI) compares actions, names, settings, sentences, types and all three translations
   with the Swift files.
 
+The widget extension has an index of its own (`WIDGET_SOURCES` in the script), written by `install` into
+`SonglessWidget.appex`: iOS looks up the action of a widget's or a Control Center button in the extension that shows it.
+Its one action, `ControlCenterIntent` (a `songless://` command), is built into the app and the widget. It is an audio
+action (`AudioPlaybackIntent`), so iOS runs it in the app, in the background, also with the iPhone locked: Play/Pause,
+Next and Like don't open Songless. The build log says `the widget's index is in SonglessWidget.appex (1 actions)`.
+
 **After a change in `iOS/OpenMusic/Intents`:** run `python3 scripts/app-intents.py` and commit `iOS/AppIntents`. The script
 only knows what those files use today and stops with a message at anything else.
 

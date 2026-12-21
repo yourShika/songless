@@ -12,6 +12,7 @@ extension AppModel {
             return
         }
         var shown: WidgetSnapshot?
+        var seenWrites = widgetWrites
         var coverFor: String?
         // A song's cover that couldn't be loaded is tried again after a while (a few times), not every two seconds.
         var coverTried: (id: String, times: Int, again: Date)?
@@ -33,25 +34,46 @@ extension AppModel {
                     if await saveWidgetCover(track) { coverFor = track.id }
                 }
             }
-            let playing = [.playing, .loading, .buffering].contains(player.state)
-            // About when the song is over (a slower tempo, buffering: some time to spare). Moves only when that changes by
-            // more than a few seconds, or the widget would be drawn anew every two seconds.
-            var endsAt = playing ? player.duration.map { Date().addingTimeInterval(max(0, $0 - player.currentTime) * 1.25 + 30) } : nil
-            if let endsAt0 = endsAt, let before = shown?.endsAt, abs(endsAt0.timeIntervalSince(before)) < 20 { endsAt = before }
-            let words = ["Play", "Pause", "Next", "Previous", "Your Mix", "Continue Listening"]
-            let snapshot = WidgetSnapshot(
-                title: track?.displayTitle,
-                artist: track?.artistLine,
-                playing: playing,
-                endsAt: endsAt,
-                coverID: track?.id == coverFor ? coverFor : nil,
-                words: Dictionary(uniqueKeysWithValues: words.map { ($0, String(localized: String.LocalizationValue($0), bundle: .app)) }))
+            // A widget button wrote the shelf itself meanwhile (`showOnWidgetNow`).
+            if widgetWrites != seenWrites {
+                seenWrites = widgetWrites
+                shown = WidgetShelf.read()
+            }
+            let snapshot = widgetSnapshot(coverFor: coverFor, endsNear: shown?.endsAt)
             if snapshot != shown, WidgetShelf.write(snapshot) {
                 shown = snapshot
                 WidgetCenter.shared.reloadTimelines(ofKind: WidgetShelf.kind)
             }
             try? await Task.sleep(for: .seconds(2))
         }
+    }
+
+    /// What the widget shows now: the cover only once it lies on the shelf for this song (`coverFor`). The time the song is
+    /// about over (a slower tempo, buffering: some time to spare) stays `endsNear`, the one shown, while it moves by less
+    /// than a few seconds, or the widget would be drawn anew every two seconds.
+    private func widgetSnapshot(coverFor: String?, endsNear before: Date?) -> WidgetSnapshot {
+        let track = player.current
+        let playing = [.playing, .loading, .buffering].contains(player.state)
+        var endsAt = playing ? player.duration.map { Date().addingTimeInterval(max(0, $0 - player.currentTime) * 1.25 + 30) } : nil
+        if let endsAt0 = endsAt, let before, abs(endsAt0.timeIntervalSince(before)) < 20 { endsAt = before }
+        let words = ["Play", "Pause", "Next", "Previous", "Your Mix", "Continue Listening"]
+        return WidgetSnapshot(
+            title: track?.displayTitle,
+            artist: track?.artistLine,
+            playing: playing,
+            endsAt: endsAt,
+            coverID: track?.id == coverFor ? coverFor : nil,
+            words: Dictionary(uniqueKeysWithValues: words.map { ($0, String(localized: String.LocalizationValue($0), bundle: .app)) }))
+    }
+
+    /// A widget or Control Center button ran (`runFromButton`): what it changed goes on the shelf at once, not with the next
+    /// look two seconds later. WidgetKit draws the widget anew as soon as the action returns.
+    func showOnWidgetNow() {
+        guard let before = WidgetShelf.read() else { return }
+        let now = widgetSnapshot(coverFor: before.coverID, endsNear: before.endsAt)
+        guard now != before, WidgetShelf.write(now) else { return }
+        widgetWrites += 1
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetShelf.kind)
     }
 
     /// The cover, small, where the widget finds it. False when there is none or it couldn't be loaded.

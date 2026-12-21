@@ -1,8 +1,8 @@
 import SwiftUI
 import WidgetKit
 
-/// Control Center buttons (also for the Lock Screen and the Action button): Like, Sleep Timer and Your Mix. Each opens
-/// Songless with its songless:// command, and the app does it (`ControlCenterIntent`, built into both).
+/// Control Center buttons (also for the Lock Screen and the Action button): Like, Sleep Timer and Your Mix. Each runs its
+/// songless:// command in the app without opening it, also with the iPhone locked (`ControlCenterIntent`, built into both).
 struct LikeControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "dev.openmusic.songless.control.like") {

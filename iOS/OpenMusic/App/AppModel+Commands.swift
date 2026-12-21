@@ -70,6 +70,26 @@ extension AppModel {
         show(Toast(text: answer.text, symbol: answer.symbol), seconds: answer.worked ? 2 : 4)
     }
 
+    /// A button of the widget or Control Center (`ControlCenterIntent`). iOS runs it in the background, also with the
+    /// iPhone locked, and puts the app to sleep again soon after it returns; so like Siri's actions it returns once a song
+    /// it starts sounds, and a Like once the service has it. What changed is on the widget by then: WidgetKit draws it anew
+    /// as the action ends, and a Pause that still showed Play would be tapped again.
+    func runFromButton(_ command: SonglessCommand) async {
+        await readyToPlay()
+        let wasPlaying = player.isPlaying
+        switch command {
+        case .like:
+            if let track = player.current, canLike(track), !isLiked(track) { _ = await toggleLike(track)?.value }
+        case .control, .playlist, .open, .search:
+            _ = handle(command)
+        default:
+            let before = toast?.id
+            say(await run(command), since: before)
+        }
+        if command.startsMusic(wasPlaying: wasPlaying), player.current != nil { await Siri.waitForSound() }
+        showOnWidgetNow()
+    }
+
     /// Does what the command says and tells what happened; nil when something else was chosen meanwhile.
     func run(_ command: SonglessCommand) async -> CommandAnswer? {
         switch command {
