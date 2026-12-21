@@ -4,13 +4,14 @@ This file is for coding agents, and anyone changing the code: what Songless is t
 
 ## What Songless is today
 
-One music player for YouTube Music, Spotify and SoundCloud, with playlists that mix them. Three things are built, released and supported:
+One music player for YouTube Music, Spotify and SoundCloud, with playlists that mix them. Four things are built, released and supported:
 
 - **Songless for iPhone** (`iOS/`, on the shared Swift packages in `Sources/`): Swift 6, SwiftUI, iOS 26. Sideloaded as an IPA, offered through a SideStore source.
 - **Songless for Windows** (`windows/`): C#, .NET 10, WinUI 3. An MSI from GitHub releases that updates itself. Its logic is a port of the Swift code, in `OpenMusic.Core`.
+- **Songless for Android** (`android/`): C#, .NET 10, Avalonia. The iPhone's screens on the Windows app's core; an APK from GitHub releases that updates itself ([android/README.md](android/README.md)).
 - **Songless Hub** (`hub/`): C#, .NET 10. A relay the listener runs at home, or inside the Windows app. It connects their devices: presence, remote control, moving playback, Play in Sync, parties, and what the devices share (playlists, plays, transitions, suggestions, settings of single songs, downloads at home).
 
-There is no Songless account, no Songless server and no telemetry. Goals in priority order: feels native on each platform, fast (instant UI, no spinners for cached content), light (zero idle CPU while paused), and the same features with the same words and numbers on both apps.
+There is no Songless account, no Songless server and no telemetry. Goals in priority order: feels native on each platform, fast (instant UI, no spinners for cached content), light (zero idle CPU while paused), and the same features with the same words and numbers on every app.
 
 **Not part of Songless:** the macOS app (`Sources/OpenMusic/`, `Resources/`) and the hosted Convex/Clerk sync (`Sources/OpenMusicSync/`, `sync/`) came with the fork from [OpenMusic](https://github.com/opencoredev/openmusic). They are neither released nor deployed; CI builds and tests the Mac package because the iPhone shares its packages. Don't add features there, and don't break its build. Their old chapters and design documents are in [docs/upstream](docs/upstream/README.md): read [mac-app.md](docs/upstream/mac-app.md) before touching that code. In docs and UI text "hub" always means the Songless Hub (the Mac's `SyncHub` is something else).
 
@@ -74,7 +75,7 @@ Some strings keep an old name because existing installs depend on them. Never re
 - A run for tests or screenshots never uses a real install's data: `--demo --data-dir <dir>` on Windows, `-OpenMusicMock YES` on the iPhone. `--demo` keeps the hub, Discord and updates off unless a switch asks for them.
 - On a shared Mac make your own simulator, address it by UDID, delete it when you finish, and never `simctl shutdown all`, `erase all` or `killall Simulator`.
 
-## Keeping the two apps in step
+## Keeping the apps in step
 
 - `windows/src/OpenMusic.Core` mirrors the Swift sources. When a Swift model, `PlayerController`, a matching rule or Flow changes, port the change and its tests. `Tests/SonglessLogicTests/Fixtures` and `Tests/SoundCloudKitTests/Fixtures` are read by the tests of both sides: change a rule's cases there, once.
 - The saved formats are shared: playlists (`mixes.json`), the play log, the downloads index, transition choices, Convert Playlist's remembered choices, `.songless` files ([docs/songless-file.md](docs/songless-file.md)), the backup. New fields are optional, old files must keep opening, and a side that writes a record back must carry every field the other one has.

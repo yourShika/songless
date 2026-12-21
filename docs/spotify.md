@@ -25,7 +25,7 @@ Without your own Client ID the iPhone app signs in with the public Client ID of 
 
 Settings › Services › Spotify: paste the Client ID and click **Sign In**. Spotify's page opens in your browser and hands the sign-in back to Songless on this PC (`127.0.0.1`). Windows has no built-in Client ID.
 
-On both apps the sign-in is OAuth with PKCE. The tokens stay on the device: in the Keychain on the iPhone, sealed with DPAPI on Windows. They are never in a backup and never go to the hub.
+On every app the sign-in is OAuth with PKCE. The tokens stay on the device: in the Keychain on the iPhone, sealed with DPAPI on Windows, sealed with Android's key store on Android. They are never in a backup and never go to the hub.
 
 ## How Spotify songs play
 

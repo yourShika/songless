@@ -52,7 +52,7 @@
 
 ## What it does
 
-Both apps can do what is listed here, unless it says otherwise.
+All three apps can do what is listed here, unless it says otherwise.
 
 **Your services together**
 
@@ -139,12 +139,12 @@ There is no Songless account, no Songless server and no telemetry. Songless talk
 - Discord, only after you turn the status on.
 
 Playlists, history, stats, downloads and settings live on your device. **Settings › Backup** saves them (without the
-downloads) as one file that both apps read ([docs/backup.md](docs/backup.md)). Sign-ins stay in the iPhone's Keychain, or
+downloads) as one file that every app reads ([docs/backup.md](docs/backup.md)). Sign-ins stay in the iPhone's Keychain, or
 sealed by Windows or Android, and are never part of a backup. What is asked when, and how to turn it off:
 [docs/privacy.md](docs/privacy.md).
 
 Want your iPhone and PC to see and control each other? Pair them with your **own** Songless Hub, a small relay that runs
-inside Songless for Windows or on a computer at home: **Settings › Devices & Hub** in both apps
+inside Songless for Windows or on a computer at home: **Settings › Devices & Hub** in every app
 ([hub/README.md](hub/README.md)). Until you pair one, your devices know nothing of each other.
 
 ## Install

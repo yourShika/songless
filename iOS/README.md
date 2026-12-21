@@ -45,7 +45,7 @@ Open the project as above, pick an iPhone simulator and press Run. Launch argume
 | `OpenMusic/App/SnapshotDriver.swift` | Screenshot mode and the live self-test. |
 | `OpenMusic/Design/` | Artwork pipeline, shared rows, cards, menus and the `Loader` (loading, error, retry, pull to refresh). |
 | `OpenMusic/Pages/` | Home, See All, album, artist, playlist, search (also by a line of the lyrics), library, history. |
-| `OpenMusic/Player/` | Mini player, Now Playing (scrubber, transport, volume, AirPlay), lyrics and their tools and translation, queue, Canvas and Sound Picture, the Flow editor, Auto Mode, tempo and own start and end, tracklists, Stream Info. |
+| `OpenMusic/Player/` | Mini player, Now Playing (scrubber, transport, AirPlay), lyrics and their tools and translation, queue, Canvas and Sound Picture, the Flow editor, Auto Mode, tempo and own start and end, tracklists, Stream Info. |
 | `OpenMusic/Mixes/` | Songless playlists: the store, their pages, cover and details, Recently Deleted. |
 | `OpenMusic/Lists/` | Folders and pins, smart playlists, Keep Linked, Sort for Flow, Clean Up. |
 | `OpenMusic/Transfer/` | Playlists as `.songless`, M3U8 and CSV files, and from text or screenshots. |
@@ -77,4 +77,4 @@ The hooks it plugs into, without editing the core screens:
 - Now Playing info and remote commands come from `OpenMusicCore.NowPlayingCenter`: lock screen, Control Center, AirPods and the Love command.
 - The queue is saved on every change and when the app goes to the background, then restored paused at launch.
 - Siri finds the app's actions through an index that only Xcode makes; the Linux build takes the checked-in copy from `iOS/AppIntents` ([docs/siri.md](../docs/siri.md#the-index-metadataappintents)).
-- Volume is the system volume (`MPVolumeView`). The player itself stays at full volume.
+- Volume is the system volume (the side buttons, Control Center); Now Playing has no slider of its own. The player itself stays at full volume.

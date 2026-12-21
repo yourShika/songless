@@ -1,5 +1,4 @@
 import AVKit
-import MediaPlayer
 import OpenMusicCore
 import SwiftUI
 import YouTubeMusicKit
@@ -1162,18 +1161,6 @@ extension View {
     func skipButtonArea() -> some View { frame(minWidth: 48, minHeight: 52).contentShape(.rect) }
 }
 
-private struct VolumeRow: View {
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "speaker.fill").font(.caption)
-            SystemVolumeSlider().frame(height: 34)
-            Image(systemName: "speaker.wave.3.fill").font(.caption)
-        }
-        .foregroundStyle(.white.opacity(0.6))
-        .accessibilityElement(children: .contain)
-    }
-}
-
 private struct BottomBar: View {
     @Environment(AppModel.self) private var model
 
@@ -1320,17 +1307,6 @@ struct LoadingRing: UIViewRepresentable {
 }
 
 // MARK: System views
-
-/// The system volume slider (hardware buttons and Control Center move it too).
-private struct SystemVolumeSlider: UIViewRepresentable {
-    func makeUIView(context: Context) -> MPVolumeView {
-        let view = MPVolumeView(frame: .zero)
-        view.tintColor = .white
-        return view
-    }
-
-    func updateUIView(_ uiView: MPVolumeView, context: Context) {}
-}
 
 /// AirPlay and Bluetooth output picker.
 struct RoutePicker: UIViewRepresentable {

@@ -418,7 +418,7 @@ final class AppModel {
                                  symbol: "exclamationmark.triangle.fill"), seconds: 5)
             }
         }
-        // iOS volume is the system volume (buttons, Control Center, MPVolumeView); the player stays at full.
+        // iOS volume is the system volume (buttons, Control Center); the player stays at full.
         playback.settings.volume = 1
         if options.mock { await playback.persistence.store.clear() }
         // Before anything can play: what starts in a Private Session is private from its first song on.

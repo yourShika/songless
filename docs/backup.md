@@ -1,8 +1,8 @@
 # The backup file
 
-Settings › Backup on the iPhone and on Windows saves one JSON file and restores it. Both apps write the same format,
-so a backup from one opens on the other, and iPhone → Windows → iPhone gives back what the iPhone had. Sign-ins are
-never in it (they stay in the Keychain and in DPAPI).
+Settings › Backup on the iPhone, on Windows and on Android saves one JSON file and restores it. The apps write the same
+format, so a backup from one opens on the others, and iPhone → Windows → iPhone gives back what the iPhone had. Sign-ins are
+never in it (they stay in the Keychain, in DPAPI and in Android's key store).
 
 Songless for Android reads and writes it too (`android/src/Songless.Mobile/App/Backups.cs`, the settings in `BackupParts.cs`).
 It leaves out the settings it doesn't have, and keeps the ones a restored backup brought for its next backup.
