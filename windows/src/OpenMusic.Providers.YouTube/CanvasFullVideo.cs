@@ -39,9 +39,11 @@ public sealed partial class YouTubeMusicProvider
 
     private static string FullFolder(string folder) => Path.Combine(folder, "full");
 
-    private static string LineupKey(Track track, string videoId) => CanvasKey(track) + "|" + videoId;
+    /// <summary>By song, the copy heard and video: another version of a stand-in is lined up anew.</summary>
+    private static string LineupKey(Track track, string videoId) => CanvasHeardKey(track) + "|" + videoId;
 
-    /// <summary>Remembers what lining up the song with its video found (null: not sure), so it is done once.</summary>
+    /// <summary>Remembers what lining up the song (the copy heard) with its video found (null: not sure), so it is done
+    /// once.</summary>
     public static void RememberCanvasLineup(Track track, string videoId, string folder, double? offset) =>
         new CanvasIndex(Path.Combine(FullFolder(folder), "lineups.json"))
             .Remember(offset is { } o ? o.ToString("0.000", CultureInfo.InvariantCulture) : "unsure", LineupKey(track, videoId));

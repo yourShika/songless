@@ -228,6 +228,12 @@ public sealed partial class YouTubeMusicProvider
     /// <summary>The song a Canvas belongs to: a stand-in's original, else the song itself.</summary>
     public static string CanvasKey(Track track) => track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
 
+    /// <summary>The song and the copy of it that is heard (a stand-in's own id after its original's; the song itself twice):
+    /// what the whole music video is lined up and fine-tuned with, as every copy has its own intro and length. The loop
+    /// stays with <see cref="CanvasKey"/>. Always two parts, so the keys of before, the original's alone whatever copy was
+    /// heard then, are never taken for these.</summary>
+    public static string CanvasHeardKey(Track track) => CanvasKey(track) + "|" + track.Id;
+
     /// <summary>Where a chosen stretch is kept: one file per video, stretch and slice.</summary>
     public static string ChosenFile(string folder, CanvasChoice.Video v) => System.IO.Path.Combine(folder,
         FormattableString.Invariant($"{v.Id}-{(int)Math.Round(v.Start * 10)}-{(int)Math.Round(v.Length * 10)}-{(int)Math.Round(v.Pan * 100)}.mp4"));
