@@ -2070,3 +2070,8 @@
 "Version on YouTube Music" = "Version on YouTube Music";
 "Plays for this song from now on, on this device." = "Plays for this song from now on, on this device.";
 "No other versions found." = "No other versions found.";
+"In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”." = "In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”.";
+"Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped." = "Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped.";
+"Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour." = "Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour.";
+"Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button." = "Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button.";
+"The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it." = "The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.";

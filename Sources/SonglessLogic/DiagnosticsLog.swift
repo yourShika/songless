@@ -49,7 +49,8 @@ public final class DiagnosticsLog: @unchecked Sendable {
     public func add(_ area: String, _ text: String) {
         let line: Line
         lock.lock()
-        line = Line(id: nextID, date: Date(), area: area, text: text)
+        // Nothing shaped like a secret is kept, on screen or in the file (`LogRedaction`).
+        line = Line(id: nextID, date: Date(), area: area, text: LogRedaction.redact(text))
         nextID += 1
         lines.append(line)
         if lines.count > limit { lines.removeFirst(lines.count - limit) }

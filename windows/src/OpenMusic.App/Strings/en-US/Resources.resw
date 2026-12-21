@@ -1184,6 +1184,10 @@
     <value>Queue on {0}</value>
     <comment>Queue on {0}</comment>
   </data>
+  <data name="T_2458EDE4" xml:space="preserve">
+    <value>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour.</value>
+    <comment>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour.</comment>
+  </data>
   <data name="T_245AD233" xml:space="preserve">
     <value>From SoundCloud. YouTube is blocking this network right now.</value>
     <comment>From SoundCloud. YouTube is blocking this network right now.</comment>
@@ -1375,6 +1379,10 @@
   <data name="T_2A5A8405" xml:space="preserve">
     <value>1 s</value>
     <comment>1 s</comment>
+  </data>
+  <data name="T_2ABA6AB6" xml:space="preserve">
+    <value>Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button.</value>
+    <comment>Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button.</comment>
   </data>
   <data name="T_2AC330A7" xml:space="preserve">
     <value>Replaced with:</value>
@@ -3608,6 +3616,10 @@
     <value>Drag a song by its handle. Each move is saved on {0} right away.</value>
     <comment>Drag a song by its handle. Each move is saved on {0} right away.</comment>
   </data>
+  <data name="T_771BD841" xml:space="preserve">
+    <value>The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.</value>
+    <comment>The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.</comment>
+  </data>
   <data name="T_775FFE00" xml:space="preserve">
     <value>Official</value>
     <comment>Official</comment>
@@ -4695,6 +4707,10 @@
   <data name="T_9EF8936A" xml:space="preserve">
     <value>Music stops at {0}.</value>
     <comment>Music stops at {0}.</comment>
+  </data>
+  <data name="T_9F1699EC" xml:space="preserve">
+    <value>In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”.</value>
+    <comment>In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”.</comment>
   </data>
   <data name="T_9F3AB7E2" xml:space="preserve">
     <value>Looking on your services…</value>
@@ -6843,6 +6859,10 @@
   <data name="T_E582B2A5" xml:space="preserve">
     <value>Hard In, Fade Out</value>
     <comment>Hard In, Fade Out</comment>
+  </data>
+  <data name="T_E5898887" xml:space="preserve">
+    <value>Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped.</value>
+    <comment>Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped.</comment>
   </data>
   <data name="T_E5AEFAEC" xml:space="preserve">
     <value>No lyrics for this song</value>

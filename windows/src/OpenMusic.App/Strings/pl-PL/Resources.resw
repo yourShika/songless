@@ -1540,6 +1540,10 @@
     <value>Kolejka na {0}</value>
     <comment>Queue on {0}</comment>
   </data>
+  <data name="T_2458EDE4" xml:space="preserve">
+    <value>Automatyzacja, +, tryb skupienia Sen, „Po włączeniu” i „Uruchom natychmiast”. Dodaj czynność Songless „Ustaw wyłącznik czasowy” z wartością 30 minut: muzyka zatrzyma się po pół godziny.</value>
+    <comment>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour.</comment>
+  </data>
   <data name="T_245AD233" xml:space="preserve">
     <value>Z SoundCloud. YouTube blokuje teraz tę sieć.</value>
     <comment>From SoundCloud. YouTube is blocking this network right now.</comment>
@@ -1831,6 +1835,10 @@
   <data name="T_2A98185B" xml:space="preserve">
     <value>Przenieś do: {0}</value>
     <comment>Move to {0}</comment>
+  </data>
+  <data name="T_2ABA6AB6" xml:space="preserve">
+    <value>Utwórz skrót z czynnością Songless „Odtwórz pobrane”. Potem wybierz go w Ustawieniach iPhone’a w sekcji Przycisk czynności.</value>
+    <comment>Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button.</comment>
   </data>
   <data name="T_2AC330A7" xml:space="preserve">
     <value>Zamiennik:</value>
@@ -4916,6 +4924,10 @@
     <value>Przeciągnij utwór za uchwyt. Każda zmiana od razu zapisuje się w {0}.</value>
     <comment>Drag a song by its handle. Each move is saved on {0} right away.</comment>
   </data>
+  <data name="T_771BD841" xml:space="preserve">
+    <value>Czynności Songless działają przy zablokowanym iPhonie, bez otwierania aplikacji. Tryb samochodowy otwiera Songless, więc iPhone musi być odblokowany.</value>
+    <comment>The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.</comment>
+  </data>
   <data name="T_7721A8F3" xml:space="preserve">
     <value>Skopiowano obraz</value>
     <comment>Picture copied</comment>
@@ -6435,6 +6447,10 @@
   <data name="T_9EF8936A" xml:space="preserve">
     <value>Muzyka zatrzyma się o {0}.</value>
     <comment>Music stops at {0}.</comment>
+  </data>
+  <data name="T_9F1699EC" xml:space="preserve">
+    <value>W aplikacji Skróty otwórz Automatyzację, stuknij + i wybierz Alarm, „Zostanie zatrzymany” oraz „Uruchom natychmiast”. Dodaj czynność Songless „Odtwórz polubione utwory”.</value>
+    <comment>In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the Songless action “Play Liked Songs”.</comment>
   </data>
   <data name="T_9F190C21" xml:space="preserve">
     <value>Za ekranem „Teraz odtwarzane” gra krótka, wyciszona pętla z teledysku utworu, jeśli istnieje.</value>
@@ -9391,6 +9407,10 @@
   <data name="T_E582B2A5" xml:space="preserve">
     <value>Ostre wejście, płynne wyjście</value>
     <comment>Hard In, Fade Out</comment>
+  </data>
+  <data name="T_E5898887" xml:space="preserve">
+    <value>Automatyzacja, +, Bluetooth, Twoje auto, „Połączono” i „Uruchom natychmiast”. Dodaj czynność Songless „Kontynuuj odtwarzanie”: muzyka gra dalej od miejsca zatrzymania.</value>
+    <comment>Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add the Songless action “Continue Playing”: the music goes on where you stopped.</comment>
   </data>
   <data name="T_E5AEFAEC" xml:space="preserve">
     <value>Brak tekstu dla tego utworu</value>

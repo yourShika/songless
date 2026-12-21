@@ -1,0 +1,86 @@
+{
+  "_about": "Log lines and what reaches the log (audit 2026-12-20, TECH-01). Read by LogRedactionTests in Swift (SonglessLogicTests) and in C# (OpenMusic.Core.Tests). Ordinary lines stay as they are.",
+  "secrets": [
+    {
+      "line": "  Pairing link songless://pair?hub=http%3A%2F%2Fhost%3A8787&code=12345678",
+      "logged": "  Pairing link songless://pair?<redacted>"
+    },
+    {
+      "line": "opened with songless://pair/?code=12345678 now",
+      "logged": "opened with songless://pair?<redacted> now"
+    },
+    {
+      "line": "Pairing code 1234 5678 (one use, 10 minutes)",
+      "logged": "Pairing code <redacted> (one use, 10 minutes)"
+    },
+    {
+      "line": "pairing code: 12345678",
+      "logged": "pairing code: <redacted>"
+    },
+    {
+      "line": "Authorization: Bearer abc.def-1",
+      "logged": "Authorization: Bearer <redacted>"
+    },
+    {
+      "line": "SAPISID=abc/def; x=1",
+      "logged": "SAPISID=<redacted>; x=1"
+    },
+    {
+      "line": "{\"accessToken\": \"abc\", \"n\": 1}",
+      "logged": "{\"accessToken\": \"<redacted>\", \"n\": 1}"
+    },
+    {
+      "line": "http://127.0.0.1:8787/now?token=abc123",
+      "logged": "http://127.0.0.1:8787/now?token=<redacted>"
+    },
+    {
+      "line": "GET /connect?client_id=x&access_token=abc123&n=1",
+      "logged": "GET /connect?client_id=x&access_token=<redacted>&n=1"
+    },
+    {
+      "line": "body refresh_token=r-1.2&grant_type=refresh_token",
+      "logged": "body refresh_token=<redacted>&grant_type=refresh_token"
+    },
+    {
+      "line": "ACCESS_TOKEN=abc",
+      "logged": "ACCESS_TOKEN=<redacted>"
+    },
+    {
+      "line": "callback songless://spotify?code=AQB-x_y&state=s1",
+      "logged": "callback songless://spotify?code=<redacted>&state=s1"
+    },
+    {
+      "line": "oauth_token=1-abc",
+      "logged": "oauth_token=<redacted>"
+    },
+    {
+      "line": "Authorization: OAuth 2-29xyz",
+      "logged": "Authorization: OAuth <redacted>"
+    },
+    {
+      "line": "authorization: bearer abc.def",
+      "logged": "authorization: bearer <redacted>"
+    },
+    {
+      "line": "Authorization: SAPISIDHASH 1700000000_abcdef0123",
+      "logged": "Authorization: SAPISIDHASH <redacted>"
+    },
+    {
+      "line": "Cookie: sp_dc=AQ-xyz; sp_t=1",
+      "logged": "Cookie: sp_dc=<redacted>; sp_t=1"
+    },
+    {
+      "line": "{\"access_token\":\"abc\",\"expires_in\":3600}",
+      "logged": "{\"access_token\":\"<redacted>\",\"expires_in\":3600}"
+    }
+  ],
+  "ordinary": [
+    "",
+    "songless://play?link=https://open.spotify.com/track/1",
+    "player: Playing, position 12.3",
+    "The pairing code has 8 digits",
+    "soundcloud: GET /tracks/123 → 500 Internal Server Error",
+    "youtube: status code=403, asking again once",
+    "spotify: token renewed, 3600 s"
+  ]
+}

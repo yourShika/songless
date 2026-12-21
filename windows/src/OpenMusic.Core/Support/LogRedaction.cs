@@ -15,7 +15,10 @@ public static partial class LogRedaction
         if (text.Length == 0) return text;
         text = SecretArg().Replace(text, m => $"{m.Groups[1].Value}<redacted>{m.Groups[3].Value}");
         text = UrlToken().Replace(text, "$1<redacted>");
-        text = Bearer().Replace(text, "Bearer <redacted>");
+        text = NamedToken().Replace(text, "$1<redacted>");
+        text = Bearer().Replace(text, "$1 <redacted>");
+        text = OAuthHeader().Replace(text, "$1 <redacted>");
+        text = SapisidHash().Replace(text, "$1 <redacted>");
         text = Cookie().Replace(text, m => $"{m.Groups[1].Value}=<redacted>");
         text = PairLink().Replace(text, "$1?<redacted>");
         text = PairCode().Replace(text, "$1 <redacted>");
@@ -23,17 +26,32 @@ public static partial class LogRedaction
         return ObjectEcho().Replace(text, "Object: <arguments left out>");
     }
 
-    [GeneratedRegex(@"(""?(?:token|jwt|sealed|secret|key|cookie|refreshToken|accessToken|clientToken|deviceKey|proposedKey)""?\s*[:=]\s*"")([^""]*)("")", RegexOptions.IgnoreCase)]
+    // The same rules as Swift's LogRedaction (SonglessLogic), checked against one list: Tests/SonglessLogicTests/Fixtures/
+    // log-redaction.json (audit 2026-12-20, TECH-01).
+
+    [GeneratedRegex(@"(""?(?:\w*_token|token|jwt|sealed|secret|key|cookie|refreshToken|accessToken|clientToken|deviceKey|proposedKey)""?\s*[:=]\s*"")([^""]*)("")", RegexOptions.IgnoreCase)]
     private static partial Regex SecretArg();
 
-    /// <summary>The local interface's token in an address: ?token=…</summary>
-    [GeneratedRegex(@"([?&#]token=)[^&\s""#]+", RegexOptions.IgnoreCase)]
+    /// <summary>A token or a sign-in's code in an address: ?token=…, &amp;code=… (an "error code 403" stays).</summary>
+    [GeneratedRegex(@"([?&#](?:token|code)=)[^&\s""#]+", RegexOptions.IgnoreCase)]
     private static partial Regex UrlToken();
 
-    [GeneratedRegex(@"Bearer\s+[A-Za-z0-9\-._~+/=]+")]
+    /// <summary>access_token=…, refresh_token=…, oauth_token=…, in an address or a form.</summary>
+    [GeneratedRegex(@"\b(\w*_token=)[^&\s""';#]+", RegexOptions.IgnoreCase)]
+    private static partial Regex NamedToken();
+
+    [GeneratedRegex(@"\b(Bearer)\s+[A-Za-z0-9\-._~+/=]+", RegexOptions.IgnoreCase)]
     private static partial Regex Bearer();
 
-    [GeneratedRegex(@"\b(SAPISID|APISID|SID|HSID|SSID|LOGIN_INFO|__Secure-[0-9A-Za-z-]+)=[^;\s""]+")]
+    /// <summary>Authorization: OAuth … (SoundCloud's header).</summary>
+    [GeneratedRegex(@"\b(Authorization:\s*OAuth)\s+[^\s,;""]+", RegexOptions.IgnoreCase)]
+    private static partial Regex OAuthHeader();
+
+    /// <summary>YouTube's signed header: SAPISIDHASH 1700000000_…</summary>
+    [GeneratedRegex(@"\b(SAPISID\w*HASH)\s+[^\s,;""]+", RegexOptions.IgnoreCase)]
+    private static partial Regex SapisidHash();
+
+    [GeneratedRegex(@"\b(SAPISID|APISID|SID|HSID|SSID|LOGIN_INFO|sp_dc|sp_key|__Secure-[0-9A-Za-z-]+)=[^;\s""]+")]
     private static partial Regex Cookie();
 
     /// <summary>songless://pair?hub=…&amp;code=…</summary>
