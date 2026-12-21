@@ -33,6 +33,28 @@ public class HandoffStartTests
         Assert.Equal([26.0], provider.Engine.Seeks);
     });
 
+    /// <summary>What the others hear meanwhile (the hub's isPlaying): not playing until it sounds, as from the iPhone and
+    /// Android, so the hub takes the transfer as done only then, and the others see the load by the song.</summary>
+    [Fact]
+    public void ASongThatStillLoadsDoesNotSoundYet() => OnMain(async () =>
+    {
+        var (player, provider, _) = Make();
+        provider.Engine.HoldLoads = true;
+        var entries = Entries(2);
+        player.Load(entries, 0, 0, shuffle: false, RepeatMode.Off, autoplay: true);
+        Assert.True(await WaitUntil(() => provider.Engine.HeldCount == 1));
+        Assert.Equal(PlaybackState.Loading, player.State);
+        Assert.True(player.IsPlaying);
+        Assert.False(player.Sounds);
+        provider.Engine.Release(0);
+        Assert.True(await WaitUntil(() => player.State == PlaybackState.Playing));
+        Assert.True(player.Sounds);
+        provider.Engine.OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Buffering));
+        Assert.True(player.Sounds);
+        player.Pause();
+        Assert.False(player.Sounds);
+    });
+
     [Fact]
     public void ASongPickedThereStartsWhereItStarts() => OnMain(async () =>
     {

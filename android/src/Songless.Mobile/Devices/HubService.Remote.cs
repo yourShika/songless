@@ -373,7 +373,7 @@ public sealed partial class HubService
             Track = HubTracks.ToHub(current),
             PositionMs = (long)Math.Round(_player.CurrentTime * 1000),
             PositionAt = client.ServerNow,
-            IsPlaying = _player.State is PlaybackState.Playing or PlaybackState.Buffering,
+            IsPlaying = _player.Sounds,
             Rate = _player.Rate == 1 ? null : _player.Rate,
             Volume = Platform.Current.MediaVolume is { } volume ? Math.Round(volume, 2) : null,
             Shuffle = _player.Shuffle,

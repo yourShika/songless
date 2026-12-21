@@ -706,7 +706,9 @@ public sealed partial class HubService
         {
             Track = HubTracks.ToHub(current),
             PositionMs = (long)(_player.CurrentTime * 1000),
-            IsPlaying = _player.IsPlaying,
+            // Not while it still loads, as on the iPhone and Android: the others see the load by the song (RemotePlaying), and
+            // the hub takes a transfer here as done only once it sounds.
+            IsPlaying = _player.Sounds,
             Rate = _player.Rate == 1 ? null : _player.Rate,
             Volume = Math.Round(_player.Volume, 2),
             Shuffle = _player.Shuffle,
