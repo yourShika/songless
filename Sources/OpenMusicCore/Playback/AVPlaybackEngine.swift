@@ -1657,8 +1657,21 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private func stopLead() {
         guard flowLeads != nil else { return }
         flowLeads = nil
-        renewIfMixed(flowPlan)
-        active.fx?.clear()
+        letGoOfMix(flowPlan)
+    }
+
+    /// The playing song's mix let go of (its lead dropped, a start called off). What its tap has worked already stays: while
+    /// the song is still mostly there in it (a filter closing, its volume not far down), it glides back to untouched from
+    /// there (FRAGE-02). Worked again (`renewIfMixed`) only when it is further gone: the seek that does it leaves a gap.
+    private func letGoOfMix(_ plan: FlowPlan?) {
+        guard let fx = active.fx else { return }
+        let reached = fx.reached
+        if let mix = fx.mix, reached.isFinite, case let from = mix(reached), from.gain >= 0.5 {
+            fx.settle(from: from)
+            return
+        }
+        renewIfMixed(plan)
+        fx.clear()
     }
 
     /// The most a song may be off its beat when a transition begins (s, as Windows).
@@ -1741,6 +1754,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             let listener = FlowListener(plan: plan, rateA: rateA)
             b.fx?.hearing = FlowHearing(listener: listener, incoming: true)
             a.fx?.hearing = FlowHearing(listener: listener, incoming: false)
+            // This song's part now, not once the next one is ready (FRAGE-02): its tap works ahead of what is heard, by more
+            // than what is left of the lead when getting the next one ready takes long. What it had worked by then began
+            // the transition untouched, then jumped to where it should have been: both at full volume for a moment, a step.
+            a.fx?.mix = { plan.atA($0) }
             self.applyVolumes()
             b.player.automaticallyWaitsToMinimizeStalling = false
             let at = b.player.currentTime().seconds
@@ -1786,7 +1803,6 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             }
             // Prerolled where it comes in: started from there (an item time would seek again).
             b.player.setRate(Float(plan.rate), time: .invalid, atHostTime: hostStart)
-            a.fx?.mix = { plan.atA($0) }
             try? await Task.sleep(for: .seconds(wait), tolerance: .zero)
             guard !Task.isCancelled else { return }
             guard self.active === a, self.standby === b, self.wantsToPlay else {
@@ -1819,8 +1835,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         flowStartGeneration += 1
         if standby === b { resetStandby(b) }
         flowLeads = nil
-        renewIfMixed(plan ?? flowPlan)
-        active.fx?.clear()
+        letGoOfMix(plan ?? flowPlan)
         if retry {
             flowEarliest = currentTime + 1.5 * active.tempo
             flowRetries += 1

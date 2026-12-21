@@ -281,6 +281,8 @@ final class FlowFXControl: Sendable {
     private struct Planned: Sendable {
         var mix: (@Sendable (TimeInterval) -> FlowFX)?
         var shaped = ShapedRange()
+        /// `settle`'s glide is over once the tap works past here (seconds of the song).
+        var settledBy: TimeInterval?
     }
     private let planned = Mutex(Planned())
     private let listening = Mutex<FlowHearing?>(nil)
@@ -303,6 +305,7 @@ final class FlowFXControl: Sendable {
     /// For the tap, which works on the sound at `seconds` now.
     func mixing(at seconds: TimeInterval) -> (@Sendable (TimeInterval) -> FlowFX)? {
         planned.withLock {
+            if let end = $0.settledBy, seconds > end + 1 { $0 = Planned() }
             if $0.mix != nil { $0.shaped.reach(seconds) }
             return $0.mix
         }
@@ -317,6 +320,17 @@ final class FlowFXControl: Sendable {
         mix = nil
         hearing = nil
         set(.neutral)
+    }
+
+    /// Back to nothing from where the tap has worked: what it has worked already stays as it is, and from there the sound,
+    /// `from` at that place, glides back to untouched over `seconds` (FRAGE-02: instead of the song being worked again, which
+    /// a seek does with a gap in it).
+    func settle(from: FlowFX, over seconds: TimeInterval = 0.5) {
+        let start = reached
+        hearing = nil
+        set(.neutral)
+        let glide: @Sendable (TimeInterval) -> FlowFX = { at in at <= start ? .neutral : from.glide(toNeutral: (at - start) / seconds) }
+        planned.withLock { $0 = Planned(mix: glide, settledBy: start + seconds) }
     }
 
     /// The tap has worked up to here (seconds of the song).
@@ -380,6 +394,22 @@ final class FlowFXControl: Sendable {
         let mix = AVMutableAudioMix()
         mix.inputParameters = [parameters]
         return mix
+    }
+}
+
+extension FlowFX {
+    /// Part of the way (0...1) from these settings back to untouched: volumes straight, filters by their corners (a low-pass
+    /// up to 20 kHz, a high-pass down to 20 Hz, then off), the echo's send down, what it has rings on.
+    func glide(toNeutral part: Double) -> FlowFX {
+        let p = Float(max(0, min(1, part)))
+        guard p < 1 else { return .neutral }
+        var fx = self
+        fx.gain = gain + (1 - gain) * p
+        fx.dry = dry + (1 - dry) * p
+        if highPass >= 20 { fx.highPass = highPass * powf(20 / highPass, p) }
+        if lowPass >= 20 { fx.lowPass = lowPass * powf(max(1, 20_000 / lowPass), p) }
+        fx.echoSend = echoSend * (1 - p)
+        return fx
     }
 }
 
