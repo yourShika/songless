@@ -25,6 +25,11 @@ internal interface ICanvasVideos
     Task<IReadOnlyList<Track>> SearchAsync(string query, CancellationToken ct);
     Task<CanvasEditorSource> SourceAsync(Track video, CancellationToken ct);
     Task<string> CutAsync(CanvasChoice.Video choice, CanvasEditorSource source, CancellationToken ct);
+    /// <summary>The whole video of the song's Canvas, for playing along (<see cref="CanvasFullVideos"/>); fetched only when
+    /// <paramref name="mayFetch"/> (not on a metered connection).</summary>
+    Task<CanvasFullVideo?> FullVideoAsync(Track playing, bool mayFetch, CancellationToken ct);
+    /// <summary>Remembers what lining the song up with its video found (null: not sure).</summary>
+    void RememberLineup(Track playing, string videoId, double? offset);
 }
 
 internal sealed class YouTubeCanvasVideos(YouTubeMusicProvider youtube) : ICanvasVideos
@@ -41,6 +46,12 @@ internal sealed class YouTubeCanvasVideos(YouTubeMusicProvider youtube) : ICanva
 
     public Task<string> CutAsync(CanvasChoice.Video choice, CanvasEditorSource source, CancellationToken ct) =>
         youtube.CutChosenCanvasAsync(choice, AppServices.CanvasDirectory, source.Inner as CanvasSource, ct);
+
+    public Task<CanvasFullVideo?> FullVideoAsync(Track playing, bool mayFetch, CancellationToken ct) =>
+        youtube.CanvasFullVideoAsync(playing, AppServices.CanvasDirectory, mayFetch, ct);
+
+    public void RememberLineup(Track playing, string videoId, double? offset) =>
+        YouTubeMusicProvider.RememberCanvasLineup(playing, videoId, AppServices.CanvasDirectory, offset);
 }
 
 /// <summary>The listener's Canvas choices and the video work around them (Windows' own media editing).</summary>
@@ -252,11 +263,8 @@ internal static class CanvasVideos
                 var decoder = await BitmapDecoder.CreateAsync(stream);
                 var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
                     new BitmapTransform { ScaledWidth = (uint)w, ScaledHeight = (uint)h }, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
-                var px = data.DetachPixelData();
-                var gray = new byte[w * h];
-                for (var i = 0; i < gray.Length; i++)
-                    gray[i] = (byte)Math.Min(255, (px[4 * i + 2] * 299 + px[4 * i + 1] * 587 + px[4 * i] * 114) / 1000);
-                frames.Add(CanvasLetterbox.Frame(gray, (int)w, (int)h));
+                // Each pixel's brightest channel: dark violet isn't black.
+                frames.Add(CanvasLetterbox.Frame(CanvasLetterbox.Brightest(data.DetachPixelData()), (int)w, (int)h));
             }
             box = CanvasLetterbox.Combine(frames);
             Log.Info(box is { } b

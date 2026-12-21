@@ -372,7 +372,8 @@ internal sealed class CanvasScreen : ICanvasScreen
             using var fits = picture.Width == w && picture.Height == h ? null : Bitmap.CreateScaledBitmap(picture, w, h, true);
             var pixels = new int[w * h];
             (fits ?? picture).GetPixels(pixels, 0, w, 0, 0, w, h);
-            frames.Add(new VideoFrame(Array.ConvertAll(pixels, p => (byte)(((p >> 16 & 255) * 299 + (p >> 8 & 255) * 587 + (p & 255) * 114) / 1000)), w, h));
+            frames.Add(new VideoFrame(Array.ConvertAll(pixels, p => (byte)(((p >> 16 & 255) * 299 + (p >> 8 & 255) * 587 + (p & 255) * 114) / 1000)), w, h,
+                Array.ConvertAll(pixels, p => (byte)Math.Max(p >> 16 & 255, Math.Max(p >> 8 & 255, p & 255)))));
         }
         return frames;
     }, ct);

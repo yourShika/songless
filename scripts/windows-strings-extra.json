@@ -706,7 +706,23 @@
     "With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.": "Mit einem Songless Hub sehen dieser PC und dein Handy (iPhone oder Android), was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.",
     "Search Settings": "Einstellungen durchsuchen",
     "Remove This PC from the Hub": "Diesen PC aus dem Hub entfernen",
-    "The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.": "Die Datei {0} des Hubs ist beschädigt, deshalb startet der Hub nicht. Leg eine Kopie aus einer Sicherung zurück oder verschieb die Datei, um einen neuen Hub zu starten; dann koppelst du jedes Gerät neu."
+    "The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.": "Die Datei {0} des Hubs ist beschädigt, deshalb startet der Hub nicht. Leg eine Kopie aus einer Sicherung zurück oder verschieb die Datei, um einen neuen Hub zu starten; dann koppelst du jedes Gerät neu.",
+    "Loop": "Schleife",
+    "Whole Music Video": "Ganzes Musikvideo",
+    "Video Timing": "Video-Timing",
+    "As Lined Up": "Wie abgeglichen",
+    "Moved by {0}": "Verschoben um {0}",
+    "Picture {0} Earlier": "Bild {0} früher",
+    "Picture {0} Later": "Bild {0} später",
+    "Reset Timing": "Timing zurücksetzen",
+    "The music video, in time with the song": "Das Musikvideo, synchron zum Song",
+    "The whole video doesn't play along with Spotify's sound.": "Zum Ton von Spotify läuft das ganze Video nicht mit.",
+    "Loading the whole video…": "Das ganze Video wird geladen …",
+    "The whole video couldn't be loaded.": "Das ganze Video konnte nicht geladen werden.",
+    "The video didn't keep up with the song, so the loop plays.": "Das Video kam beim Song nicht mit, darum läuft die Schleife.",
+    "The whole video isn't loaded on a metered connection.": "Über eine getaktete Verbindung wird das ganze Video nicht geladen.",
+    "There's no whole video for this song now.": "Für diesen Song gibt es gerade kein ganzes Video.",
+    "The video doesn't line up with this song for sure, so the loop plays.": "Das Video passt nicht sicher zu diesem Song, darum läuft die Schleife."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1416,6 +1432,22 @@
     "With a Songless Hub, this PC and your phone (iPhone or Android) see what the other plays, control it, and move playback between them.": "Dzięki Songless Hub ten komputer i Twój telefon (iPhone lub Android) widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.",
     "Search Settings": "Szukaj w ustawieniach",
     "Remove This PC from the Hub": "Usuń ten komputer z huba",
-    "The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.": "Plik huba {0} jest uszkodzony, więc hub się nie uruchamia. Przywróć kopię z kopii zapasowej albo przenieś plik gdzie indziej, aby uruchomić nowy hub; wtedy każde urządzenie trzeba sparować ponownie."
+    "The hub's file {0} is damaged, so the hub doesn't start. Put back a copy from a backup, or move the file away to start a new hub; every device then pairs again.": "Plik huba {0} jest uszkodzony, więc hub się nie uruchamia. Przywróć kopię z kopii zapasowej albo przenieś plik gdzie indziej, aby uruchomić nowy hub; wtedy każde urządzenie trzeba sparować ponownie.",
+    "Loop": "Pętla",
+    "Whole Music Video": "Cały teledysk",
+    "Video Timing": "Synchronizacja wideo",
+    "As Lined Up": "Jak dopasowano",
+    "Moved by {0}": "Przesunięto o {0}",
+    "Picture {0} Earlier": "Obraz {0} wcześniej",
+    "Picture {0} Later": "Obraz {0} później",
+    "Reset Timing": "Resetuj synchronizację",
+    "The music video, in time with the song": "Teledysk zsynchronizowany z utworem",
+    "The whole video doesn't play along with Spotify's sound.": "Przy dźwięku ze Spotify cały teledysk nie jest odtwarzany.",
+    "Loading the whole video…": "Ładowanie całego teledysku…",
+    "The whole video couldn't be loaded.": "Nie udało się wczytać całego teledysku.",
+    "The video didn't keep up with the song, so the loop plays.": "Teledysk nie nadążał za utworem, więc odtwarzana jest pętla.",
+    "The whole video isn't loaded on a metered connection.": "Przy połączeniu taryfowym cały teledysk nie jest wczytywany.",
+    "There's no whole video for this song now.": "Teraz nie ma całego teledysku do tego utworu.",
+    "The video doesn't line up with this song for sure, so the loop plays.": "Teledysk nie pasuje na pewno do tego utworu, więc odtwarzana jest pętla."
   }
 }

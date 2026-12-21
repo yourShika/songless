@@ -13,7 +13,8 @@ namespace OpenMusic.App.Services;
 /// black bars burnt in (top and bottom, 12.5 % each) and serves it as every song's automatic Canvas, as Choose Canvas…'s
 /// search results and preview, and as the source a chosen stretch is cut from (with Windows' own trimming, as in the app).
 /// <c>canvas-choose &lt;start&gt; &lt;length&gt; &lt;pan&gt;</c> sets a choice for the current song directly,
-/// <c>canvas-auto</c> and <c>canvas-none</c> the other two; <c>canvas-state</c> logs the choice.
+/// <c>canvas-auto</c> and <c>canvas-none</c> the other two; <c>canvas-state</c> logs the choice. <c>canvas-video on|off
+/// [offset|unsure]</c> switches to the whole video, a 200-second test video with its seconds written large.
 /// </summary>
 internal static class SelfTestCanvas
 {
@@ -37,6 +38,15 @@ internal static class SelfTestCanvas
                 var broken = Path.Combine(AppServices.DataDirectory, "cache", "canvas-mock", "broken.mp4");
                 await File.WriteAllTextAsync(broken, "not a video");
                 CanvasVideos.Mock = new MockCanvasVideos(broken);
+                return true;
+            case "canvas-video":
+                // "canvas-video on|off [offset|unsure]": the whole video instead of the loop; the mock's video lines up at
+                // that offset (default 0), or not for sure.
+                var words = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (CanvasVideos.Mock is MockCanvasVideos fake && words.Length > 1)
+                    fake.Lineup = words[1] == "unsure" ? null : double.Parse(words[1], System.Globalization.CultureInfo.InvariantCulture);
+                App.Services.Settings.Values.CanvasVideo = words.FirstOrDefault() != "off";
+                App.Services.Settings.Save();
                 return true;
             case "canvas-auto" when App.Services.Player.Current is { } track:
                 CanvasVideos.SetChoice(null, track);
@@ -64,6 +74,72 @@ internal static class SelfTestCanvas
             default:
                 return false;
         }
+    }
+
+    /// <summary>The whole-video mock: 200 s, a new picture every 5 s with its second written large (to see that it keeps
+    /// time with the song), colors going round.</summary>
+    internal static async Task<string> MakeFullVideoAsync()
+    {
+        var folder = Path.Combine(AppServices.DataDirectory, "cache", "canvas-mock");
+        Directory.CreateDirectory(folder);
+        var target = Path.Combine(folder, "mock-full.mp4");
+        if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
+        var composition = new MediaComposition();
+        for (var second = 0; second < 200; second += 5)
+        {
+            var png = Path.Combine(folder, $"full{second:000}.png");
+            await File.WriteAllBytesAsync(png, await SecondFrameAsync(second));
+            composition.Clips.Add(await MediaClip.CreateFromImageFileAsync(await StorageFile.GetFileFromPathAsync(png), TimeSpan.FromSeconds(5)));
+        }
+        await File.WriteAllBytesAsync(target, []);
+        var profile = Windows.Media.MediaProperties.MediaEncodingProfile.CreateMp4(Windows.Media.MediaProperties.VideoEncodingQuality.Vga);
+        profile.Audio = null;
+        var result = await composition.RenderToFileAsync(await StorageFile.GetFileFromPathAsync(target), MediaTrimmingPreference.Fast, profile);
+        if (result != Windows.Media.Transcoding.TranscodeFailureReason.None) throw new IOException($"mock video: {result}");
+        return target;
+    }
+
+    /// <summary>A frame with <paramref name="second"/> in seven-segment digits.</summary>
+    private static async Task<byte[]> SecondFrameAsync(int second)
+    {
+        const int w = 640, h = 360;
+        var px = new byte[w * h * 4];
+        var hue = second / 200.0 * 6;
+        double Channel(double shift) => 80 + 120 * Math.Max(0, 1 - Math.Abs((hue + shift) % 6 - 3) / 1.5);
+        var (r, g, b) = (Channel(0), Channel(2), Channel(4));
+        for (var i = 0; i < w * h; i++) (px[4 * i], px[4 * i + 1], px[4 * i + 2], px[4 * i + 3]) = ((byte)b, (byte)g, (byte)r, 255);
+        // Segments a–g of each digit: top, upper right, lower right, bottom, lower left, upper left, middle.
+        int[] masks = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
+        var text = second.ToString("000", System.Globalization.CultureInfo.InvariantCulture);
+        const int dw = 90, dh = 160, t = 16, gap = 30;
+        var x0 = (w - (3 * dw + 2 * gap)) / 2;
+        var y0 = (h - dh) / 2;
+        void Fill(int x, int y, int fw, int fh)
+        {
+            for (var yy = y; yy < y + fh; yy++)
+                for (var xx = x; xx < x + fw; xx++)
+                    (px[(yy * w + xx) * 4], px[(yy * w + xx) * 4 + 1], px[(yy * w + xx) * 4 + 2]) = (255, 255, 255);
+        }
+        for (var d = 0; d < 3; d++)
+        {
+            var m = masks[text[d] - '0'];
+            var x = x0 + d * (dw + gap);
+            if ((m & 1) != 0) Fill(x, y0, dw, t);
+            if ((m & 2) != 0) Fill(x + dw - t, y0, t, dh / 2);
+            if ((m & 4) != 0) Fill(x + dw - t, y0 + dh / 2, t, dh / 2);
+            if ((m & 8) != 0) Fill(x, y0 + dh - t, dw, t);
+            if ((m & 16) != 0) Fill(x, y0 + dh / 2, t, dh / 2);
+            if ((m & 32) != 0) Fill(x, y0, t, dh / 2);
+            if ((m & 64) != 0) Fill(x, y0 + dh / 2 - t / 2, dw, t);
+        }
+        using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, w, h, 96, 96, px);
+        await encoder.FlushAsync();
+        var bytes = new byte[stream.Size];
+        stream.Seek(0);
+        await stream.ReadAsync(bytes.AsBuffer(), (uint)bytes.Length, Windows.Storage.Streams.InputStreamOptions.None);
+        return bytes;
     }
 
     /// <summary>Two stills (warm, then cool) with stripes to see a sideways move, black bars above and below.</summary>
@@ -120,6 +196,18 @@ internal static class SelfTestCanvas
 /// <summary>The test video for everything Canvas does (see <see cref="SelfTestCanvas"/>).</summary>
 internal sealed class MockCanvasVideos(string video) : ICanvasVideos
 {
+    /// <summary>Where the song starts in the whole-video mock; null: it doesn't line up for sure.</summary>
+    public double? Lineup { get; set; } = 0;
+
+    public async Task<CanvasFullVideo?> FullVideoAsync(Track playing, bool mayFetch, CancellationToken ct)
+    {
+        if (CanvasVideos.Choice(playing) is CanvasChoice.Off) return null;
+        var path = await SelfTestCanvas.MakeFullVideoAsync();
+        return new CanvasFullVideo(path, "mockvideo01", 200, false, null, new CanvasFullVideo.Lineup(Lineup));
+    }
+
+    public void RememberLineup(Track playing, string videoId, double? offset) => Lineup = offset;
+
     public static Track Video(string id, string title, bool official = false) => new()
     {
         ProviderID = id,

@@ -95,7 +95,7 @@ All three apps can do what is listed here, unless it says otherwise.
 
 **The picture**
 
-- **Canvas.** A few seconds of the song's music video loop behind Now Playing, in up to 1080p.
+- **Canvas.** A few seconds of the song's music video loop behind Now Playing, in up to 1080p. On Windows the whole music video can play instead, muted and in time with the song (Canvas menu › Whole Music Video; not with Spotify's sound).
 - **Lyrics** in time with the song, in several styles, full screen, with karaoke and translations. Move lyrics that run
   early or late, pick another version, find a song by a line of its lyrics, or share a verse as a card.
 - **Your colors.** Color schemes, accent colors, light and dark.

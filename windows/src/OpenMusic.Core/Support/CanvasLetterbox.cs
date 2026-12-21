@@ -3,7 +3,9 @@ namespace OpenMusic.Core;
 /// <summary>
 /// Many music videos carry black bars inside the picture (a cinema-wide film in a 16:9 frame). The Canvas fills its view
 /// by cropping, so such bars would show as black bands; this finds them so the clip can be zoomed until they are gone
-/// (iOS <c>CanvasLetterbox</c>). The app samples a few frames as grayscale pixels; the math is here.
+/// (iOS <c>CanvasLetterbox</c>). The app samples a few frames, each pixel as its brightest color channel
+/// (<see cref="Brightest"/>); the math is here. Only true black counts: a dark colored picture (deep violet, night blue)
+/// isn't a bar, and bars count only in pairs of about the same size, above and below or left and right.
 /// </summary>
 public static class CanvasLetterbox
 {
@@ -17,8 +19,19 @@ public static class CanvasLetterbox
         public static Placement Identity => new(1, 0, 0);
     }
 
-    /// <summary>The lit part of one frame (8-bit gray, row by row), or null for a frame that is all dark (a black frame
-    /// says nothing). A row or column counts as bar when its average is under 22 and no pixel over 70.</summary>
+    /// <summary>The brightest of each pixel's three color channels, from 4 bytes a pixel (BGRA or RGBA alike): what
+    /// <see cref="Frame"/> reads. A plain gray would make dark violet (20, 10, 40) look black.</summary>
+    public static byte[] Brightest(ReadOnlySpan<byte> fourChannel)
+    {
+        var values = new byte[fourChannel.Length / 4];
+        for (var i = 0; i < values.Length; i++)
+            values[i] = Math.Max(fourChannel[4 * i], Math.Max(fourChannel[4 * i + 1], fourChannel[4 * i + 2]));
+        return values;
+    }
+
+    /// <summary>The lit part of one frame (each pixel's brightest channel, <see cref="Brightest"/>, row by row), or null for
+    /// a frame that is all dark (a black frame says nothing). A row or column counts as bar when its average is under 22
+    /// and no pixel over 70.</summary>
     public static Box? Frame(ReadOnlySpan<byte> gray, int width, int height)
     {
         if (width <= 8 || height <= 8 || gray.Length < width * height) return null;
@@ -43,8 +56,15 @@ public static class CanvasLetterbox
         return new Box((double)top / height, (double)(bottom + 1) / height, (double)left / width, (double)(right + 1) / width);
     }
 
-    /// <summary>The frames together: a band counts as bar only where it is dark in all of them (the smallest bars seen),
-    /// and bars thinner than 4 % aren't worth a zoom (null).</summary>
+    /// <summary>Bars thinner than this (of the frame) aren't worth a zoom.</summary>
+    public const double Thinnest = 0.04;
+
+    /// <summary>Opposite bars may differ by this much (of the frame): a logo in one of them, a soft edge.</summary>
+    public const double Uneven = 0.07;
+
+    /// <summary>The frames together: a band counts as bar only where it is dark in all of them (the smallest bars seen).
+    /// Bars come in pairs: on each axis both must be at least 4 % and about the same size, else that axis is left as it
+    /// is (a dark sky above, a dark floor below, a picture lit off-center); null when neither axis has bars.</summary>
     public static Box? Combine(IEnumerable<Box?> frames)
     {
         Box? result = null;
@@ -54,9 +74,12 @@ public static class CanvasLetterbox
             result = result is { } r ? new Box(Math.Min(r.Top, box.Top), Math.Max(r.Bottom, box.Bottom), Math.Min(r.Left, box.Left), Math.Max(r.Right, box.Right)) : box;
         }
         if (result is not { } found) return null;
-        var vertical = found.Top > 0.04 || found.Bottom < 0.96;
-        var horizontal = found.Left > 0.04 || found.Right < 0.96;
-        return vertical || horizontal ? found : null;
+        var vertical = Paired(found.Top, 1 - found.Bottom);
+        var horizontal = Paired(found.Left, 1 - found.Right);
+        if (!vertical && !horizontal) return null;
+        return new Box(vertical ? found.Top : 0, vertical ? found.Bottom : 1, horizontal ? found.Left : 0, horizontal ? found.Right : 1);
+
+        static bool Paired(double a, double b) => a >= Thinnest && b >= Thinnest && Math.Abs(a - b) <= Uneven;
     }
 
     /// <summary>The zoom and shift that make the lit part fill the view (aspect fill of a video-sized picture), at most 2.4×.</summary>

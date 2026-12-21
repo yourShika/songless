@@ -363,6 +363,8 @@ public static class SelfTest
         // A radio or toggle menu item (Sort By, a service) picks itself as a click does.
         else if (target is RadioMenuFlyoutItem radio) radio.IsChecked = true;
         else if (peer?.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Toggle) is Microsoft.UI.Xaml.Automation.Provider.IToggleProvider toggle) toggle.Toggle();
+        // A submenu opens.
+        else if (peer?.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.ExpandCollapse) is Microsoft.UI.Xaml.Automation.Provider.IExpandCollapseProvider expand) expand.Expand();
         else throw new InvalidOperationException($"{id} can't be invoked");
     }
 
