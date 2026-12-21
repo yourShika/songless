@@ -142,6 +142,7 @@ public sealed partial class AppModel
                 known = provider.Session.Identity;
                 _likes.Clear();
                 _cache.Clear();
+                _cacheGeneration++;
                 SessionChanged?.Invoke();
             };
         }

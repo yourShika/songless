@@ -278,6 +278,9 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         // What the connection did to the clients, and whether any of them said something about the song.
         Exception? lost = null;
         var answered = false;
+        // One more question to the player for the whole song at most, when a file's second server is out of reach (audit
+        // 2026-12-20, BUG-32): YouTube counts every one of them.
+        var asking = new Asking();
         foreach (var (name, profile) in ClientsInOrder())
         {
             try
@@ -292,7 +295,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
                     if (YouTubeBotCheck.IsBotCheck(info.Reason)) break;
                     continue;
                 }
-                if (await UsableAsync(videoId, info, name, profile, preference, ct).ConfigureAwait(false) is { } resolution)
+                if (await UsableAsync(videoId, info, name, profile, preference, asking, ct).ConfigureAwait(false) is { } resolution)
                 {
                     lock (_lock) _preferred = name;
                     return resolution;
@@ -311,10 +314,16 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         throw ProviderException.Unplayable(string.Join("; ", failures));
     }
 
+    /// <summary>Whether the player was asked again for this song already.</summary>
+    sealed class Asking
+    {
+        public bool Again;
+    }
+
     static bool IsConnection(Exception e) => e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException or IOException;
 
     /// <summary>The stream of a client's answer that can be played, or null. Throws a network failure when that is why none can.</summary>
-    async Task<StreamResolution?> UsableAsync(string videoId, PlayerInfo info, string name, InnerTubeProfile profile, StreamPreference preference, CancellationToken ct)
+    async Task<StreamResolution?> UsableAsync(string videoId, PlayerInfo info, string name, InnerTubeProfile profile, StreamPreference preference, Asking asking, CancellationToken ct)
     {
         var expires = _time.GetUtcNow() + TimeSpan.FromSeconds(info.ExpiresIn ?? 6 * 3600);
         var headers = new Dictionary<string, string> { ["User-Agent"] = profile.UserAgent };
@@ -346,15 +355,24 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             // Not from IOS: its direct formats need a PO token.
             if (name == "IOS" || mode == "hls" || info.BestDirectAudio is not { Url: { } url } format) return null;
             // With a second server out of reach the file may stop anywhere: the next answer often names another one.
-            for (var asked = 1; asked <= 3; asked++)
+            for (var asked = 1; ; asked++)
             {
                 if (asked > 1 || !StreamServers.HasUnreachable(url))
                 {
                     lost = null;
                     if (await ProbeAsync(url, format.ContentLength, headers, e => lost = e, ct).ConfigureAwait(false)) break;
-                    if (lost is not UnreachableServerException || asked == 3) return null;
+                    if (lost is not UnreachableServerException || asked > 1) return null;
                 }
+                if (asking.Again) return null;
+                asking.Again = true;
                 var next = await _client.PlayerAsync(videoId, profile, ct).ConfigureAwait(false);
+                if (next.Status != "OK" && YouTubeBotCheck.IsBotCheck(next.Reason))
+                {
+                    // The first answer was good, so the song still plays (by HLS); whatever no song needs rests, and
+                    // nothing more is asked for this one (AGENTS.md: the bot check for one client is the bot check for all).
+                    YouTubeBotCheck.NoteWarning();
+                    return null;
+                }
                 if (next.Status != "OK" || next.BestDirectAudio is not { Url: { } other } again) return null;
                 (info, url, format) = (next, other, again);
             }

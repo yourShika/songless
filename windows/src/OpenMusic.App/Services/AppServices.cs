@@ -359,7 +359,7 @@ public sealed partial class AppServices
                 known = other.Session.Identity;
                 // Another service's account changed: its cached pages go (keys carry "soundcloud~" or "library:playlists:soundcloud").
                 var raw = other.Id.RawValue();
-                Cache.RemoveWhere(k => k.Contains(raw, StringComparison.Ordinal));
+                Cache.ForgetAccount(k => k.Contains(raw, StringComparison.Ordinal));
                 SessionChanged?.Invoke();
             };
         }
@@ -759,10 +759,12 @@ public sealed class BrowseCache
     public async Task<T> LoadAsync<T>(string key, Func<Task<T>> load) where T : notnull
     {
         var session = App.Services.Provider.Session;
+        var changes = _accountChanges;
         var loaded = await load();
         // What came back for an account that is no longer current is neither kept nor shown (the page reloads for the
-        // new one; Run treats the cancellation as quiet).
-        if (App.Services.Provider.Session != session) throw new OperationCanceledException("The account changed during the request.");
+        // new one; Run treats the cancellation as quiet). Another service's account too (audit 2026-12-20, BUG-32).
+        if (App.Services.Provider.Session != session || ChangedSince(changes, key))
+            throw new OperationCanceledException("The account changed during the request.");
         Set(key, loaded);
         return loaded;
     }
@@ -780,6 +782,27 @@ public sealed class BrowseCache
     }
 
     public void RemoveWhere(Func<string, bool> match) => _items.RemoveWhere(match);
+
+    private int _accountChanges;
+    private readonly List<(int At, Func<string, bool> Match)> _changes = [];
+
+    /// <summary>Another service's account changed: its pages go, and an answer asked for before isn't kept.</summary>
+    public void ForgetAccount(Func<string, bool> match)
+    {
+        lock (_changes)
+        {
+            _changes.Add((++_accountChanges, match));
+            if (_changes.Count > 16) _changes.RemoveAt(0);
+        }
+        _items.RemoveWhere(match);
+    }
+
+    /// <summary>Whether an account the key belongs to changed after change number <paramref name="at"/>.</summary>
+    private bool ChangedSince(int at, string key)
+    {
+        // More changes than are remembered: can't tell, so not kept.
+        lock (_changes) return _accountChanges - at > _changes.Count || _changes.Exists(c => c.At > at && c.Match(key));
+    }
 
     public void Clear() => _items.Clear();
 }

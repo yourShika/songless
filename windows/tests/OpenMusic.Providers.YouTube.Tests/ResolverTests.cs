@@ -182,11 +182,11 @@ public class StreamResolverFallbackTests : IDisposable
     }
 
     /// <summary>The first link's second server is out of reach: the player is asked once more, as its next link may name
-    /// another one. Only then HLS.</summary>
+    /// another one. Only then HLS: once per song, as YouTube counts every question (audit 2026-12-20, BUG-32).</summary>
     [Theory]
     [InlineData(1, 2, "VISIONOS")]
-    [InlineData(2, 3, "VISIONOS")]
-    [InlineData(3, 3, "VISIONOS HLS")]
+    [InlineData(2, 2, "VISIONOS HLS")]
+    [InlineData(3, 2, "VISIONOS HLS")]
     public async Task ALinkWhoseServersAreOutOfReachIsAskedForAgain(int dead, int answers, string used)
     {
         var fake = new FakeYouTube();

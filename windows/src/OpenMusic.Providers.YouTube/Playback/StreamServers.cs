@@ -27,6 +27,10 @@ public sealed class StreamServers : HttpMessageHandler
     /// <summary>When each group of servers out of reach was last found so (<see cref="Environment.TickCount64"/>).</summary>
     private static readonly ConcurrentDictionary<string, long> OutOfReach = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Groups found out of reach while the first server couldn't be reached either: likely the line was gone, not
+    /// they. They count until a first server answers again (audit 2026-12-20, BUG-32).</summary>
+    private static readonly ConcurrentDictionary<string, long> WhileOffline = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly HttpMessageInvoker _rest, _first, _second;
     private readonly HttpMessageInvoker[] _again;
 
@@ -99,13 +103,18 @@ public sealed class StreamServers : HttpMessageHandler
             HttpResponseMessage? answer = null;
             string? host = null;
             Exception? why = null;
+            var tried = Environment.TickCount64;
             try
             {
                 (answer, host, why) = await FirstAsync(attempt == 1 ? _first : _again[attempt % _again.Length], request, link, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception e) when (attempt > 1 && !cancellationToken.IsCancellationRequested && NotConnected(e))
+            catch (Exception e) when (!cancellationToken.IsCancellationRequested && NotConnected(e))
             {
+                // The first server is out of reach too: what was found out of reach meanwhile may be the line.
+                foreach (var (group, since) in OutOfReach)
+                    if (since >= tried) WhileOffline[group] = since;
                 // No IPv6 (or IPv4) here: the other one is next.
+                if (attempt == 1) throw;
             }
             unreachable = host ?? unreachable;
             if (answer is not null)
@@ -145,6 +154,7 @@ public sealed class StreamServers : HttpMessageHandler
             }
         }
         var answer = await first.ConfigureAwait(false);
+        LineIsUp();
         if (Target(answer) is not { } target) return new Outcome(answer, null, null);
         answer.Dispose();
         return await OtherAsync(request, target, ct).ConfigureAwait(false);
@@ -170,6 +180,18 @@ public sealed class StreamServers : HttpMessageHandler
             if (hop == 5 || Target(answer) is not { } next) return new Outcome(answer, null, null);
             answer.Dispose();
             target = next;
+        }
+    }
+
+    /// <summary>A first server answered: the groups found out of reach while the line was gone are tried again.</summary>
+    private static void LineIsUp()
+    {
+        foreach (var (group, since) in WhileOffline)
+        {
+            if (!WhileOffline.TryRemove(group, out _)) continue;
+            // Only that finding: a newer one stands.
+            if (((ICollection<KeyValuePair<string, long>>)OutOfReach).Remove(new(group, since)))
+                Log?.Invoke($"stream: the line is back, {group} is tried again");
         }
     }
 
