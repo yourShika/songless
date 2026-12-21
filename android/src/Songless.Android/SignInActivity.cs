@@ -165,7 +165,8 @@ public sealed class SignInActivity : Activity
     {
         Log.Info($"sign-in: {e.GetType().Name}");
         Busy(false);
-        if (!IsFinishing) new AlertDialog.Builder(this).SetTitle(L.T("Couldn't sign in"))!.SetMessage(e.Message)!.SetPositiveButton(L.T("OK"), (_, _) => { })!.Show();
+        // In the app's language, as elsewhere ("You're offline…" instead of "Network error: …").
+        if (!IsFinishing) new AlertDialog.Builder(this).SetTitle(L.T("Couldn't sign in"))!.SetMessage(AppModel.Describe(e))!.SetPositiveButton(L.T("OK"), (_, _) => { })!.Show();
     }
 
     protected override void OnDestroy()

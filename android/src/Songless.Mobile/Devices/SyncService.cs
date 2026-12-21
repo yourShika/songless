@@ -35,11 +35,21 @@ public sealed class SyncService : ISyncLink
         {
             _sync?.Follower.SetPrivate(model.Private.IsOn);
             _hub.Tell();
+            Notice();
         };
     }
 
     /// <summary>A made-up group for screenshots.</summary>
-    internal H.SyncState? Pretended { get; set; }
+    internal H.SyncState? Pretended
+    {
+        get => _pretendedGroup;
+        set
+        {
+            _pretendedGroup = value;
+            Notice();
+        }
+    }
+    private H.SyncState? _pretendedGroup;
 
     /// <summary>This phone plays along.</summary>
     public bool IsActive => _sync is not null || Pretended is not null;
@@ -58,6 +68,17 @@ public sealed class SyncService : ISyncLink
 
     /// <summary>One of the devices that play along is in a Private Session: none of them remembers the songs.</summary>
     public bool IsPrivate => _sync?.Follower.IsPrivate == true || Pretended?.Members.Any(m => m.Private == true) == true;
+
+    /// <summary><see cref="IsPrivate"/> changed: a device in the group started or ended a Private Session, or the group did.</summary>
+    public event Action? PrivacyChanged;
+    private bool _wasPrivate;
+
+    private void Notice()
+    {
+        if (IsPrivate == _wasPrivate) return;
+        _wasPrivate = IsPrivate;
+        PrivacyChanged?.Invoke();
+    }
 
     /// <summary>What this phone's speaker is late by (a Bluetooth one): it starts that much earlier.</summary>
     public int DelayMs
@@ -102,6 +123,7 @@ public sealed class SyncService : ISyncLink
     {
         IsStarting = true;
         _hub.Tell();
+        Notice();
         try
         {
             _clock = new SyncClock();
@@ -134,6 +156,7 @@ public sealed class SyncService : ISyncLink
         {
             IsStarting = false;
             _hub.Tell();
+            Notice();
         }
     }
 
@@ -143,6 +166,7 @@ public sealed class SyncService : ISyncLink
         Pretended = null;
         _sync?.Follower.Leave();
         _hub.Tell();
+        Notice();
     }
 
     /// <summary>Another device plays along; this phone starts the group when there is none.</summary>
@@ -198,6 +222,7 @@ public sealed class SyncService : ISyncLink
         // The app was closed while it played along: it doesn't start by itself.
         else if (!IsStarting && room?.Members.Any(m => m.DeviceId == client.DeviceId) == true) _ = Quietly(client.SyncLeaveAsync());
         _hub.Tell();
+        Notice();
     }
 
     private async Task RefreshAsync(HubClient client)
@@ -277,6 +302,7 @@ public sealed class SyncService : ISyncLink
         _tick.Stop();
         Log.Info("sync: out");
         _hub.Tell();
+        Notice();
     }
 
     // MARK: Time
@@ -284,6 +310,7 @@ public sealed class SyncService : ISyncLink
     private void Tick()
     {
         _sync?.Follower.Tick();
+        Notice();
         if (_client is { State: HubConnectionState.Connected } client && HubClient.MonotonicMs - _pingedAt > 5_000) _ = PingAsync(client, _clock);
     }
 

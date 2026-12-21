@@ -21,7 +21,7 @@ public sealed partial class AppModel
         Streams.Elsewhere = _playedElsewhere.StreamAsync;
         KeptPages.Shared = new KeptPages(Path.Combine(Platform.Current.CacheDirectory, "pages"), id => Providers.FirstOrDefault(p => p.Id == id).KeptAccount())
         {
-            Packs = Hub.Packs, IsOn = () => !Private.IsOn,
+            Packs = Hub.Packs, IsOn = () => !IsPrivateNow,
         };
     }
 

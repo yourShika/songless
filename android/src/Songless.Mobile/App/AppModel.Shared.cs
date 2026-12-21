@@ -12,7 +12,7 @@ public sealed partial class AppModel
 
     private SharedRecordStore OpenShared()
     {
-        var store = new SharedRecordStore(IsDemo ? null : Path.Combine(Platform.Current.DataDirectory, "shared")) { IsPrivate = () => Private.IsOn };
+        var store = new SharedRecordStore(IsDemo ? null : Path.Combine(Platform.Current.DataDirectory, "shared")) { IsPrivate = () => IsPrivateNow };
         store.SaveError += Log.Info;
         store.ListenerFailed += (collection, e) => Log.Error("changes of " + collection, e);
         return store;

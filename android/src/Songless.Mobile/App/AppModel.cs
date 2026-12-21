@@ -121,6 +121,7 @@ public sealed partial class AppModel
         Private = new PrivateSession(demo ? null : Path.Combine(data, "private-session.json"));
         Player.IsPrivate = Private.IsOn;
         Private.Changed += () => Player.IsPrivate = Private.IsOn;
+        Private.Changed += () => PrivacyChanged?.Invoke();
         OpenLists(demo ? null : data);
         Lyrics = new LyricsCenter(this, demo ? Path.Combine(data, "lyrics-demo") : Path.Combine(data, "lyrics"));
         LiveLyrics = new LiveLyrics(this);

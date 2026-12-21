@@ -71,32 +71,52 @@ public sealed partial class AppModel
 
     public void Play(Mix mix, int? startAt = null, bool? shuffled = null) => Play(mix.Tracks, mix.Context, startAt, shuffled);
 
-    /// <summary>Plays a playlist from its loaded songs and brings the later ones after them.</summary>
-    public async void PlayPlaylist(PlaylistDetail detail, int? startAt = null, bool? shuffled = null)
+    /// <summary>Plays a playlist from its loaded songs and brings the later ones after them, while it is still what plays
+    /// (<see cref="PlaylistPlayback"/>, as on Windows); shuffled from the start, every page loads first. A song that can't
+    /// play leaves the queue as it was. When pages don't come, a note says so and Try Again brings the rest.</summary>
+    public Task PlayPlaylistAsync(PlaylistDetail detail, int? startAt = null, bool? shuffled = null)
     {
-        Play(detail.Tracks, PlaybackContext.ForPlaylist(detail.Playlist), startAt, shuffled);
-        await AppendPagesAsync(detail);
-    }
+        var tracks = detail.Tracks;
+        if (startAt is { } i && (i < 0 || i >= tracks.Count)) startAt = null;
+        if (startAt is { } at && !tracks[at].IsPlayable)
+        {
+            Show(L.F("%@ isn't available.", tracks[at].DisplayTitle), "nosign");
+            return Task.CompletedTask;
+        }
+        if (tracks.Count > 0 && NeedsConnection(tracks, startAt)) return Task.CompletedTask;
+        if (Provider(detail.Playlist.Provider) is not { } provider) return Task.CompletedTask;
+        var context = PlaybackContext.ForPlaylist(detail.Playlist);
+        var pager = new PlaylistPager(tracks, detail.Continuation, detail.Playlist.TrackCount);
+        Task<Page<Track>> Fetch(string token, CancellationToken ct) => provider.KeptTracksAsync(token, ct);
+        return RunAsync();
 
-    private async Task AppendPagesAsync(PlaylistDetail detail)
-    {
-        var (next, generation) = (detail.Continuation, Player.ListGeneration);
-        if (Provider(detail.Playlist.Provider) is not { } provider) return;
-        for (var page = 0; next is not null && page < 60; page++)
+        async Task RunAsync()
         {
             try
             {
-                var more = await provider.KeptTracksAsync(next);
-                if (!Player.Append(more.Items, generation, PlaybackContext.ForPlaylist(detail.Playlist))) return;
-                next = more.Continuation == next ? null : more.Continuation;
+                var result = await PlaylistPlayback.PlayAsync(Player, pager, Fetch, context, tracks, startAt, shuffled);
+                Partly(result);
             }
             catch (Exception e)
             {
-                Log.Error("playlist pages", e);
-                return;
+                Report(e);
             }
         }
+
+        // What's there plays; Try Again adds the rest to it.
+        void Partly(PlaylistPlayback.Outcome result)
+        {
+            if (result.Result != PlaylistPlayback.Result.Partial) return;
+            Log.Info($"playlist: {pager.Tracks.Count} of {pager.EntryTotal} songs loaded: {pager.Error}");
+            Show(new TrackList(pager.Tracks, context, true, pager.KnownTotal).Note, "exclamationmark.triangle", L.T("Try Again"), async () =>
+            {
+                try { Partly(await PlaylistPlayback.ContinueAsync(Player, pager, Fetch, context, result)); }
+                catch (Exception e) { Report(e); }
+            });
+        }
     }
+
+    public async void PlayPlaylist(PlaylistDetail detail, int? startAt = null, bool? shuffled = null) => await PlayPlaylistAsync(detail, startAt, shuffled);
 
     public async void Play(MediaItem item, bool shuffled = false)
     {
@@ -104,6 +124,15 @@ public sealed partial class AppModel
         var ticket = Player.BeginStart();
         try
         {
+            // A playlist plays whole, its later pages too (iPhone: allTracks(for:), Windows: PlayPlaylistAsync).
+            if (item is MediaItem.PlaylistItem { Playlist: var playlist })
+            {
+                var provider = Provider(item.Provider) ?? throw ProviderException.NotFound();
+                var detail = await CachedAsync("playlist:" + playlist.Id, () => provider.KeptPlaylistAsync(playlist.ProviderID));
+                if (!Player.IsLatestStart(ticket)) return;
+                await PlayPlaylistAsync(detail, shuffled: shuffled ? true : null);
+                return;
+            }
             var (tracks, context) = await TracksAsync(item);
             if (!Player.IsLatestStart(ticket)) return;
             Play(tracks, context, shuffled: shuffled ? true : null);
@@ -141,7 +170,14 @@ public sealed partial class AppModel
     {
         try
         {
-            var (tracks, _) = await TracksAsync(item);
+            // A playlist with all its pages; a part only when the listener takes it.
+            IReadOnlyList<Track> tracks;
+            if (item is MediaItem.PlaylistItem)
+            {
+                if (await AllTracksAsync(item) is not { } list || !await ConfirmedAsync(list)) return;
+                tracks = list.Tracks;
+            }
+            else (tracks, _) = await TracksAsync(item);
             if (tracks.Count == 0) return;
             var added = add(tracks);
             Show(L.T(said), symbol, () => Player.Unqueue(added));
@@ -369,33 +405,37 @@ public sealed partial class AppModel
         Settings.Save();
     }
 
-    /// <summary>Every service searched at once. The results take turns, so no service hides the others.</summary>
+    /// <summary>Every service searched at once. The results take turns, so no service hides the others. A service that
+    /// failed while nothing was found shows its error instead of "No Results" (iPhone: search(_:scope:)), and a result
+    /// with a failed service isn't kept: the same search asks it again.</summary>
     public async Task<SearchResults> SearchAsync(string query, SearchScope scope)
     {
         await ReadyAsync();
-        return await CachedAsync($"search:{scope}:{query.ToLowerInvariant()}", async () =>
+        var key = $"search:{scope}:{query.ToLowerInvariant()}";
+        if (Cached<SearchResults>(key) is { } hit) return hit;
+        var tasks = BrowseProviders(ProviderCapabilities.Search).Select(p => p.SearchAsync(query, scope)).ToList();
+        var all = new List<SearchResults>();
+        Exception? first = null;
+        foreach (var task in tasks)
         {
-            var tasks = BrowseProviders(ProviderCapabilities.Search).Select(p => p.SearchAsync(query, scope)).ToList();
-            var all = new List<SearchResults>();
-            Exception? first = null;
-            foreach (var task in tasks)
-            {
-                try { all.Add(await task); } catch (Exception e) { first ??= e; Log.Error("search", e); }
-            }
-            if (all.Count == 0 && first is not null) throw first;
-            return new SearchResults
-            {
-                Top = all.Select(r => r.Top).FirstOrDefault(t => t is not null),
-                Tracks = Turns(all.Select(r => r.Tracks)), Albums = Turns(all.Select(r => r.Albums)),
-                Artists = Turns(all.Select(r => r.Artists)), Playlists = Turns(all.Select(r => r.Playlists)),
-            };
-        });
+            try { all.Add(await task); } catch (Exception e) { first ??= e; Log.Error("search", e); }
+        }
+        if (all.Count == 0 && first is not null) throw first;
+        var merged = new SearchResults
+        {
+            Top = all.Select(r => r.Top).FirstOrDefault(t => t is not null),
+            Tracks = Turns(all.Select(r => r.Tracks)), Albums = Turns(all.Select(r => r.Albums)),
+            Artists = Turns(all.Select(r => r.Artists)), Playlists = Turns(all.Select(r => r.Playlists)),
+        };
+        if (first is not null && merged.Top is null && merged.Tracks.Count == 0 && merged.Albums.Count == 0 && merged.Artists.Count == 0 && merged.Playlists.Count == 0) throw first;
+        return first is null ? await CachedAsync(key, () => Task.FromResult(merged), force: true) : merged;
     }
 
     private static List<T> Turns<T>(IEnumerable<IReadOnlyList<T>> lists)
     {
         var all = lists.ToList();
         var found = new List<T>();
+        if (all.Count == 0) return found;
         for (var i = 0; i < all.Max(l => l.Count); i++)
             foreach (var list in all)
                 if (i < list.Count) found.Add(list[i]);

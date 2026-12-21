@@ -26,7 +26,7 @@ internal sealed class KaraokeLyrics : Panel
     public KaraokeLyrics(ShownLyrics shown, Color accent)
     {
         (_shown, _accent, _timing) = (shown, accent, KaraokeTiming.Lines(shown.Lyrics));
-        var stage = Ui.Column(30, _now, _next).Do(c => { c.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center; c.Margin = new Thickness(28, 44, 28, 24); });
+        var stage = Ui.Column(30, _now, _next).Do(c => { c.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center; c.Margin = new Thickness(28, 44, 66, 24); });  // right: the column of buttons, as the lyrics have it
         // It is taken out of what this phone plays.
         Children.Add(Ui.Column(0, Ui.Layers(stage).Grow(), AppModel.Current is { Mixer: null, IsDemo: false } ? null : new ReduceVocalsControl()));
         this.OnPlayer(Run, nameof(PlayerController.IsPlaying), nameof(PlayerController.State), nameof(PlayerController.CurrentTime));

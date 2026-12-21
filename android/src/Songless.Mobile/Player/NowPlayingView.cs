@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OpenMusic.Core;
 
 namespace Songless.Mobile.PlayerViews;
@@ -348,7 +349,7 @@ public sealed partial class NowPlayingView : Panel
         var artist = Ui.Text("", small, Quiet, FontWeight.Medium);
         var badge = Parts.DiscoveryBadge(Look.White(0.14), Look.White(0.85));
         var heart = HeartButton(24);
-        var artistPress = new Press { Child = Ui.Row(6, badge, artist), Shrink = 1, Dim = 0.6, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, OnTap = () => { if (_player.Current is { } t) _model.GoToArtist(t); } };
+        var artistPress = new Press { Child = Ui.Row(6, badge, artist), Shrink = 1, Dim = 0.6, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, OnTap = () => { if (_player.Current is { } t) _model.GoToArtist(t); } }.Reach(0, 13);
         // A stand-in from YouTube Music: which recording plays, and a tap chooses another (NowPlayingView.Version.cs).
         var version = VersionMark();
         version.Margin = new Thickness(8, 0, 0, 0);
@@ -398,6 +399,7 @@ public sealed partial class NowPlayingView : Panel
             var liked = _model.IsLiked(t);
             icon.Icon = liked ? "heart.fill" : "heart";
             icon.Foreground = liked ? Look.Solid(Color.Parse("#FF375F")) : Brushes.White;
+            press.Named(L.T(liked ? "Unlike" : "Like")).IsChecked = liked;
         }
         void Liked(string _) => Now();
         press.OnPlayer(() => { Now(); if (_player.Current is { } t) _ = _model.CheckLikedAsync(t); }, nameof(PlayerController.Current));
@@ -431,6 +433,7 @@ public sealed partial class NowPlayingView : Panel
         disc.OnPlayer(() =>
         {
             play.Icon = _player.IsPlaying ? "pause.fill" : "play.fill";
+            disc.Named(L.T(_player.IsPlaying ? "Pause" : "Play"));
             ring.IsVisible = _player.State is PlaybackState.Loading or PlaybackState.Buffering && _player.IsPlaying;
         }, nameof(PlayerController.State), nameof(PlayerController.IsPlaying));
 
@@ -456,6 +459,7 @@ public sealed partial class NowPlayingView : Panel
             icon.Icon = which;
             icon.Foreground = on ? Look.Accent : Look.White(0.75);
             dot.IsVisible = on;
+            press.IsChecked = on;
         });
     }
 
@@ -603,6 +607,7 @@ public sealed class Scrubber : Control
         Cursor = new Cursor(StandardCursorType.Hand);
         _grow = new Motion(this, _ => InvalidateVisual());
         this.OnPlayer(InvalidateVisual, nameof(PlayerController.CurrentTime), nameof(PlayerController.Duration), nameof(PlayerController.State));
+        this.OnPlayer(Clock, nameof(PlayerController.IsPlaying), nameof(PlayerController.State));
         this.OnPlayer(async () => { _palette = await ArtworkPalette.LoadAsync(player.Current?.Artwork); InvalidateVisual(); }, nameof(PlayerController.Current));
         PointerPressed += (_, e) => _finger.Press(e, this);
         PointerMoved += (_, e) =>
@@ -617,17 +622,46 @@ public sealed class Scrubber : Control
         PointerCaptureLost += (_, _) => Let(false);
     }
 
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new ScrubberPeer(this, () => Length, () => _player.ExactTime, seconds => _player.Seek(seconds));
+
+    /// <summary>The line moves on four times a second, but only while a song plays and the line is in sight: none in a
+    /// pause, none behind a closed Now Playing (no timers while paused).</summary>
+    private void Clock()
+    {
+        var runs = _player.IsPlaying && IsEffectivelyVisible && TopLevel.GetTopLevel(this) is not null;
+        if (!runs) { _tick?.Stop(); return; }
+        _tick ??= new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => { if (_drag is null) InvalidateVisual(); });
+        if (_tick.IsEnabled) return;
+        _tick.Start();
+        InvalidateVisual();
+    }
+
+    /// <summary>What it lies in: Now Playing hides by IsVisible when it closes.</summary>
+    private readonly List<Visual> _around = [];
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => { if (_player.IsPlaying && _drag is null) InvalidateVisual(); });
-        _tick.Start();
+        for (var at = this.GetVisualParent(); at is not null; at = at.GetVisualParent())
+        {
+            at.PropertyChanged += Seen;
+            _around.Add(at);
+        }
+        Clock();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        foreach (var at in _around) at.PropertyChanged -= Seen;
+        _around.Clear();
         _tick?.Stop();
+    }
+
+    private void Seen(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty) Clock();
     }
 
     private double Length => _player.Duration ?? _player.Current?.Duration ?? 0;

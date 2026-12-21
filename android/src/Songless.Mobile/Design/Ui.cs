@@ -121,6 +121,25 @@ public class Press : Decorator
     }
 
     public double DisabledOpacity { get; set; } = 0.4;
+
+    private bool? _checked;
+    /// <summary>On or off, for a button that switches something (Shuffle, the heart); null for one that only does something.
+    /// TalkBack says it.</summary>
+    public bool? IsChecked
+    {
+        get => _checked;
+        set
+        {
+            if (_checked == value) return;
+            var was = _checked;
+            _checked = value;
+            if (Avalonia.Automation.Peers.ControlAutomationPeer.FromElement(this) is { } peer)
+                peer.RaisePropertyChangedEvent(Avalonia.Automation.TogglePatternIdentifiers.ToggleStateProperty, was == true ? Avalonia.Automation.Provider.ToggleState.On : Avalonia.Automation.Provider.ToggleState.Off,
+                    value == true ? Avalonia.Automation.Provider.ToggleState.On : Avalonia.Automation.Provider.ToggleState.Off);
+        }
+    }
+
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new PressPeer(this);
     public static readonly StyledProperty<IBrush?> BackgroundProperty = Border.BackgroundProperty.AddOwner<Press>();
     public IBrush? Background { get => GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
 
@@ -310,6 +329,17 @@ public static class Ui
 
     public static T Do<T>(this T control, Action<T> with) { with(control); return control; }
 
+    /// <summary>A finger's room around a small button (48 dp, Android's least): it takes taps that far out but looks and sits
+    /// as before. <paramref name="x"/> and <paramref name="y"/> are what it gains on each side.</summary>
+    public static T Reach<T>(this T press, double x, double y) where T : Press
+    {
+        press.Padding = new Thickness(press.Padding.Left + x, press.Padding.Top + y, press.Padding.Right + x, press.Padding.Bottom + y);
+        press.Margin = new Thickness(press.Margin.Left - x, press.Margin.Top - y, press.Margin.Right - x, press.Margin.Bottom - y);
+        if (!double.IsNaN(press.Width)) press.Width += 2 * x;
+        if (!double.IsNaN(press.Height)) press.Height += 2 * y;
+        return press;
+    }
+
     /// <summary>For screen readers.</summary>
     public static T Named<T>(this T control, string name) where T : Control
     {
@@ -338,5 +368,34 @@ public static class Ui
         if (!double.IsFinite(seconds) || seconds < 0) return "0:00";
         var s = (long)Math.Floor(seconds);
         return s >= 3600 ? $"{s / 3600}:{s % 3600 / 60:00}:{s % 60:00}" : $"{s / 60}:{s % 60:00}";
+    }
+}
+
+/// <summary>A line that gets smaller to fit, down to <see cref="Least"/> of its size, instead of breaking a word (the
+/// iPhone's minimumScaleFactor); past that it ends in "…".</summary>
+public sealed class Fit : Decorator
+{
+    public double Least { get; init; } = 0.7;
+    private double _scale = 1;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        if (Child is null) return default;
+        Child.Measure(new Size(double.PositiveInfinity, available.Height));
+        var whole = Child.DesiredSize;
+        _scale = double.IsInfinity(available.Width) || whole.Width <= available.Width || whole.Width <= 0 ? 1 : Math.Max(Least, available.Width / whole.Width);
+        if (_scale < 1) Child.Measure(new Size(available.Width / _scale, available.Height));
+        // The height stays: what follows doesn't move up when a title is long.
+        return new Size(Math.Min(Child.DesiredSize.Width * _scale, double.IsInfinity(available.Width) ? double.MaxValue : available.Width), Child.DesiredSize.Height);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        if (Child is null) return final;
+        // Smaller about its left middle: it keeps its place in the line.
+        Child.RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative);
+        Child.RenderTransform = _scale < 1 ? new ScaleTransform(_scale, _scale) : null;
+        Child.Arrange(new Rect(0, 0, final.Width / _scale, final.Height));
+        return final;
     }
 }

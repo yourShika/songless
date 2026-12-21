@@ -1,0 +1,85 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Songless.Mobile.PlayerViews;
+
+namespace Songless.Mobile.Design;
+
+/// <summary>What TalkBack hears of a <see cref="Press"/>: a button with its name, which double-tapping sets off; with a
+/// state of on or off where it switches something (<see cref="Press.IsChecked"/>). Its name is the one given
+/// (<see cref="Ui.Named"/>), else the words on it. What is inside it reads as part of it, except other buttons (a row's
+/// "…"), which stay buttons of their own.</summary>
+public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvokeProvider, IToggleProvider
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Button;
+    protected override bool IsControlElementCore() => owner.OnTap is not null || owner.OnHold is not null;
+    protected override bool IsContentElementCore() => IsControlElementCore();
+
+    protected override string? GetNameCore()
+    {
+        var given = base.GetNameCore();
+        if (!string.IsNullOrEmpty(given)) return given;
+        var words = new List<string>();
+        Words(owner, words);
+        return words.Count == 0 ? null : string.Join(", ", words.Take(3));
+    }
+
+    private static void Words(Visual at, List<string> words)
+    {
+        foreach (var child in at.GetVisualChildren())
+        {
+            if (child is Press || child is Control { IsVisible: false }) continue;
+            if (child is TextBlock { Text: { Length: > 0 } text }) words.Add(text);
+            else Words(child, words);
+        }
+    }
+
+    protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
+    {
+        var inner = new List<AutomationPeer>();
+        Inner(owner, inner);
+        return inner;
+    }
+
+    /// <summary>Buttons and other controls of their own inside it; its words are in its name.</summary>
+    private static void Inner(Visual at, List<AutomationPeer> peers)
+    {
+        foreach (var child in at.GetVisualChildren())
+        {
+            if (child is not Control { IsVisible: true } control) continue;
+            if (control is Press or Scrubber or TextBox) peers.Add(CreatePeerForElement(control));
+            else Inner(control, peers);
+        }
+    }
+
+    protected override object? GetProviderCore(Type providerType) =>
+        providerType == typeof(IToggleProvider) && owner.IsChecked is null ? null : base.GetProviderCore(providerType);
+
+    public void Invoke()
+    {
+        if (owner.IsEffectivelyEnabled) owner.OnTap?.Invoke();
+    }
+
+    public ToggleState ToggleState => owner.IsChecked == true ? ToggleState.On : ToggleState.Off;
+    public void Toggle() => Invoke();
+}
+
+/// <summary>The song's position for TalkBack: "Position", how far in, and swiping up or down moves 10 seconds.</summary>
+public sealed class ScrubberPeer(Scrubber owner, Func<double> length, Func<double> now, Action<double> seek) : ControlAutomationPeer(owner), IRangeValueProvider
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+    protected override bool IsControlElementCore() => true;
+    protected override string? GetNameCore() => base.GetNameCore() is { Length: > 0 } given ? given : L.T("Position");
+    protected override string? GetHelpTextCore() => L.F("%@ of %@", Ui.Clock(now()), Ui.Clock(length()));
+
+    public bool IsReadOnly => length() <= 0;
+    public double Minimum => 0;
+    public double Maximum => Math.Max(0, length());
+    public double Value => Math.Clamp(now(), 0, Maximum);
+    public double LargeChange => 30;
+    public double SmallChange => 10;
+    public void SetValue(double value) { if (!IsReadOnly) seek(Math.Clamp(value, 0, Maximum)); }
+}

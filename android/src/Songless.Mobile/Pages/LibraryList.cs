@@ -76,6 +76,14 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
 
     private List<ProviderId> Services => [.. _items.Select(i => i.Provider).Distinct()];
     private string Key => "library:" + kind;
+    private Loader<Loaded>? _loader;
+
+    /// <summary>Pulled down: the list as the services have it now (changed on another device).</summary>
+    protected override Func<Task>? Refresher => () =>
+    {
+        Model.Forget(Key);
+        return _loader?.RefreshAsync() ?? Task.CompletedTask;
+    };
 
     private sealed record Loaded(List<MediaItem> Items, Dictionary<ProviderId, string> Next, List<ProviderId> Failed, int Edits);
 
@@ -98,7 +106,7 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
     protected override void Build()
     {
         (_host, _find) = (null, "");
-        Body.Children.Add(Parts.Loading(() => Model.CachedAsync(Key, LoadAsync), loaded =>
+        Body.Children.Add(_loader = Parts.Loading(() => Model.CachedAsync(Key, LoadAsync), loaded =>
         {
             _items.Clear(); _next.Clear(); _pages.Clear(); _cutShort.Clear(); _failed.Clear();
             _items.AddRange(loaded.Items.DistinctBy(i => i.Id));
@@ -320,7 +328,7 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
         var tags = services.Count > 1 && _only is null;
         _count = Ui.Text("", Style.Subheadline, Look.Secondary, FontWeight.SemiBold);
         _loadingLine = Ui.Row(6, new Spinner { Width = 13, Height = 13 }, Ui.Text(L.T("Loading the whole list…"), Style.Footnote, Look.Secondary));
-        var header = Ui.Row(16, Parts.ColorTile(kind.Symbol(), kind.Color(), 72), Ui.Column(4, Ui.Text(kind.Name(), Style.LargeTitle, weight: FontWeight.Bold, lines: 2),
+        var header = Ui.Row(16, Parts.ColorTile(kind.Symbol(), kind.Color(), 72), Ui.Column(4, new Fit { Child = Ui.Text(kind.Name(), Style.LargeTitle, weight: FontWeight.Bold) },
             Ui.Row(6, [.. (_only is { } only ? [only] : services).Select(s => Parts.ServiceMark(s)), _count]), _loadingLine).Grow()).Pad(Ui.Gutter, 8, Ui.Gutter, 18);
         Control? buttons = null;
         if (HasSongs)
@@ -335,8 +343,15 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
         else
             _list = new Lazy(_shown.Count, i => _shown[i] is MediaItem.AlbumItem { Album: var album } ? Parts.ReleaseCard(album, album.ArtistLine) : Parts.MediaCard(_shown[i]))
             { MinCell = 150, Below = 48, Spacing = 16, LineSpacing = 22, NearEnd = More, Margin = new Thickness(Ui.Gutter, 0) };
-        return Ui.Column(0, header, buttons, _list);
+        // Found nothing: said as in the big search, once the whole list has been looked through.
+        _nothing = _find.Length > 0 && _shown.Count == 0
+            ? Ui.Column(6, Ui.Text(L.F("No Results for “%@”", _find), Style.Title3, weight: FontWeight.SemiBold, lines: 2).Do(t => t.TextAlignment = TextAlignment.Center),
+                Ui.Text(L.T("Check the spelling or try a new search."), Style.Subheadline, Look.Secondary, lines: 3).Do(t => t.TextAlignment = TextAlignment.Center)).Pad(Ui.Gutter * 2, 30, Ui.Gutter * 2, 0)
+            : null;
+        return Ui.Column(0, header, buttons, _nothing, _list);
     }
+
+    private Control? _nothing;
 
     /// <summary>The header's two lines that change while pages come.</summary>
     private void Tell()
@@ -348,6 +363,7 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
             LibraryKind.Albums => "%lld albums", LibraryKind.Artists => "%lld artists", LibraryKind.Playlists => "%lld playlists", _ => "%lld songs",
         }, _shown.Count);
         _loadingLine!.IsVisible = _loadingAll;
+        if (_nothing is not null) _nothing.IsVisible = !_loadingAll;
     }
 
     // MARK: Playing and selecting
@@ -365,8 +381,10 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
             if (!Model.Player.IsLatestStart(ticket)) return;
         }
         var list = Songs;
+        var before = Model.Player.ListGeneration;
         Model.Play(list, Context, from is null ? null : Math.Max(0, list.FindIndex(t => t.Id == from.Id)), shuffled ? true : null);
-        if (shuffled || IsRearranged) return;
+        // A song that can't play, or no connection: what played before plays on and gets none of this list.
+        if (shuffled || IsRearranged || Model.Player.ListGeneration == before) return;
         // The rest of the list follows what plays, also when this page is gone.
         var (generation, context, only) = (Model.Player.ListGeneration, Context, _only);
         var sent = list.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);

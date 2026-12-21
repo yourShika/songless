@@ -20,11 +20,11 @@ public sealed class OwnLoads
         _model = model;
         _hold = Held;
         Platform.Current.WatchConditions(Look);
-        model.Private.Changed += Look;
+        model.PrivacyChanged += Look;
     }
 
     /// <summary>Why not now; null: go ahead.</summary>
-    public Hold? Held => _model.Private.IsOn ? Hold.Private : !Platform.Current.IsOnline ? Hold.Offline
+    public Hold? Held => _model.IsPrivateNow ? Hold.Private : !Platform.Current.IsOnline ? Hold.Offline
         : Platform.Current.IsMetered ? Hold.Metered : Platform.Current.SavesEnergy ? Hold.EnergySaver : null;
 
     public bool MayLoad => Held is null;

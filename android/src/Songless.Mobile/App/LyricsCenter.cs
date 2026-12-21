@@ -38,9 +38,9 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
             foreach (var id in change.Ids)
                 if (id.IndexOf(':') is > 0 and var colon) Changed?.Invoke(id[(colon + 1)..]);
         };
-        model.Private.Changed += () =>
+        model.PrivacyChanged += () =>
         {
-            if (model.Private.IsOn) return;
+            if (model.IsPrivateNow) return;
             var ids = _unsaved.Keys.ToList();
             _unsaved.Clear();
             _made.Clear();
@@ -49,7 +49,7 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
         return records;
     }
 
-    private LyricsRecord? Record(Track track) => model.Private.IsOn && _unsaved.TryGetValue(track.Id, out var unsaved) ? unsaved : Records.Get(track.Id);
+    private LyricsRecord? Record(Track track) => model.IsPrivateNow && _unsaved.TryGetValue(track.Id, out var unsaved) ? unsaved : Records.Get(track.Id);
 
     public LyricsChoice? Choice(Track track) => LyricsChoice.Parse(Record(track)?.Choice);
 
@@ -75,7 +75,7 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
 
     private bool Set(Track track, LyricsRecord record)
     {
-        if (model.Private.IsOn)
+        if (model.IsPrivateNow)
         {
             _unsaved[track.Id] = record;
             Changed?.Invoke(track.Id);
@@ -110,7 +110,7 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
 
     private async Task<Lyrics?> FindAsync(Track track, string key)
     {
-        var renews = !model.Private.IsOn;
+        var renews = !model.IsPrivateNow;
         Task<LyricsLookup.Answer> Found() => LyricsLookup.FoundAsync(track.Id, Library, async () =>
         {
             if (model.Provider(track.Provider) is not { } provider || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
@@ -136,7 +136,7 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
     /// <param name="at">When they were found, when another device did.</param>
     private Lyrics Keep(Track track, Lyrics lyrics, string? choice, DateTimeOffset? at = null)
     {
-        if (model.Settings.KeepLyrics && !model.Private.IsOn && !model.IsDemo && lyrics.Lines.Count > 0) _ = Library.KeepAsync(track, lyrics, choice, at);
+        if (model.Settings.KeepLyrics && !model.IsPrivateNow && !model.IsDemo && lyrics.Lines.Count > 0) _ = Library.KeepAsync(track, lyrics, choice, at);
         return lyrics;
     }
 

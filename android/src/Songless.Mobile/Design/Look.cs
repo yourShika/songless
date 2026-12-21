@@ -131,6 +131,15 @@ public static class Look
         _ => Color.FromRgb(245, 92, 13),
     };
 
+    /// <summary>The service's name in its color, readable on the tag's own tint (4.5:1): lighter on dark, darker on light.</summary>
+    public static Color TagInk(ProviderId id)
+    {
+        var c = Tag(id);
+        var (to, by) = IsDark ? (255, 0.42) : (0, 0.5);
+        byte Mix(byte v) => (byte)Math.Round(v + (to - v) * by);
+        return Color.FromRgb(Mix(c.R), Mix(c.G), Mix(c.B));
+    }
+
     public static string TagName(ProviderId id) => id switch { ProviderId.YouTubeMusic => "YouTube", ProviderId.Spotify => "Spotify", _ => "SoundCloud" };
     public static string MarkSymbol(ProviderId id) => id switch { ProviderId.YouTubeMusic => "play.fill", ProviderId.Spotify => "waveform", _ => "cloud.fill" };
 

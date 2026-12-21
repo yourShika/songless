@@ -71,6 +71,8 @@ public sealed partial class SettingsSheet
         List();
         into.While(() =>
         {
+            // The demo and its screenshots look at no real network: they would show the computers found there.
+            if (AppModel.Current.IsDemo) return;
             look = CancellationTokenSource.CreateLinkedTokenSource(pair.Stop.Token);
             _ = HubService.BrowseAsync(found => { pair.Hubs = found; List(); }, look.Token);
         }, () => look?.Cancel());

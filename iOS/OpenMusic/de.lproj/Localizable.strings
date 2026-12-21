@@ -38,7 +38,7 @@
 "How long the end of one song overlaps the start of the next." = "Wie lange das Ende eines Songs in den Anfang des nächsten übergeht.";
 "Style" = "Stil";
 "Fade on Play & Pause" = "Weich starten & pausieren";
-"Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time." = "Zeigt ein paar Sekunden aus dem Musikvideo des Songs als Schleife hinter „Jetzt läuft“. Jeder Clip bleibt auf dem iPhone gespeichert und erscheint beim nächsten Mal sofort.";
+"Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time." = "Zeigt ein paar Sekunden aus dem Musikvideo des Songs als Schleife hinter „Jetzt läuft“. Jeder Clip bleibt auf dem Handy gespeichert und erscheint beim nächsten Mal sofort.";
 "Keep Screen On" = "Bildschirm anlassen";
 "1 Hour" = "1 Stunde";
 "While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off. With Now Playing open it stays on." = "Während Musik läuft, bleibt der Bildschirm nach der letzten Berührung so lange an, wird dann abgedunkelt und eine Minute später von der automatischen Sperre ausgeschaltet. Ist „Jetzt läuft“ offen, bleibt er an.";
@@ -46,7 +46,7 @@
 "Follows your iPhone's language." = "Folgt der Sprache deines iPhones.";
 "Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless." = "Mancher Text ändert sich erst nach einem Neustart von Songless. Du kannst die Sprache auch in der App „Einstellungen“ unter „Apps“ › „Songless“ wählen.";
 "Version %@" = "Version %@";
-"YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself." = "YouTube Music, Spotify und SoundCloud in einem Player, mit eigenen Playlists über alle Dienste hinweg. Kein Konto bei uns, kein Server von uns: Alles bleibt auf deinem iPhone oder auf einem Server, den du selbst betreibst.";
+"YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself." = "YouTube Music, Spotify und SoundCloud in einem Player, mit eigenen Playlists über alle Dienste hinweg. Kein Konto bei uns, kein Server von uns: Alles bleibt auf deinem Handy oder auf einem Server, den du selbst betreibst.";
 "Source Code" = "Quellcode";
 "Open source under the MIT License. Songless began as a fork of OpenMusic (© 2026 The OpenMusic Authors, MIT). Lyrics come from the services or LRCLIB." = "Open Source unter der MIT-Lizenz. Songless ist als Fork von OpenMusic entstanden (© 2026 The OpenMusic Authors, MIT). Songtexte stammen von den Diensten oder von LRCLIB.";
 "About" = "Info";

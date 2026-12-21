@@ -124,6 +124,7 @@ public sealed partial class BottomBar
             title.Text = HubTracks.DisplayTitle(remote.Track);
             artist.Text = HubTracks.ArtistLine(remote.Track);
             play.Icon = remote.State.IsPlaying ? "pause.fill" : "play.fill";
+            toggle.Named(L.T(remote.State.IsPlaying ? "Pause" : "Play"));
         };
         _remoteRow = new Press
         {

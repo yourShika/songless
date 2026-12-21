@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OpenMusic.Core;
 
 namespace Songless.Mobile.Views;
@@ -31,7 +32,7 @@ public static partial class Parts
             Ui.Row(5, Ui.Text(title, Style.Title2, weight: FontWeight.Bold, lines: 2),
                 opens is null ? null : Ui.Icon("chevron.right", 17, Look.Secondary).Pad(0, 3, 0, 0)));
         var row = Ui.Row(8, words.Grow(), trailing).PadX(Ui.Gutter);
-        return opens is null ? row : new Press { Child = row, OnTap = opens, Shrink = 1 };
+        return opens is null ? row : new Press { Child = row, OnTap = opens, Shrink = 1 }.Reach(0, 10);
     }
 
     // MARK: Sideways rows
@@ -121,13 +122,13 @@ public static partial class Parts
             Shrink = 0.95, IsEnabled = !loading, DisabledOpacity = 1, OnTap = () => { Haptics.Selection(); tapped(); },
             Child = Ui.Rounded(Ui.Row(7, loading ? new Spinner { Width = 18, Height = 18, Margin = new Thickness(1), Foreground = Look.Secondary } : service is { } s ? ServiceMark(s, 20) : Ui.Icon("square.stack.fill", 15, ink).Pad(3, 0, 0, 0),
                 Ui.Text(title, Style.Subheadline, ink, FontWeight.SemiBold)), selected ? tint.Accent : Look.Fill, 16, new Thickness(7, 6, 12, 6)),
-        }.Named(title);
+        }.Reach(0, 7).Named(title);
     }
 
     public static Control ServiceTag(ProviderId id) => new Border
     {
         Background = Look.Solid(Look.Tag(id).Fade(0.16)), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 1), VerticalAlignment = VerticalAlignment.Center,
-        Child = new TextBlock { Text = Look.TagName(id), FontSize = 10, LineHeight = 13, FontWeight = FontWeight.SemiBold, Foreground = Look.Solid(Look.Tag(id)) },
+        Child = new TextBlock { Text = Look.TagName(id), FontSize = 10, LineHeight = 13, FontWeight = FontWeight.SemiBold, Foreground = Look.Solid(Look.TagInk(id)) },
     };
 
     public static Control ExplicitBadge() => new Border
@@ -208,9 +209,14 @@ public static partial class Parts
             Children.Add(_row);
         }
 
+        /// <summary>The width that shows the word too.</summary>
+        public double Wanted { get; private set; }
+
         protected override Size MeasureOverride(Size available)
         {
             _word.IsVisible = true;
+            _row.Measure(Size.Infinity);
+            Wanted = _row.DesiredSize.Width + 12;
             _row.Measure(Size.Infinity);
             if (_row.DesiredSize.Width <= available.Width - 12) return _row.DesiredSize;
             _word.IsVisible = false;
@@ -225,8 +231,54 @@ public static partial class Parts
         }
     }
 
+    /// <summary>Play, Shuffle and a round button in one line. Half each, unless Play's word then doesn't fit: Play gets what
+    /// it needs first, as long as Shuffle keeps room for its symbol.</summary>
+    private sealed class ThreeButtons : Panel
+    {
+        private const double Gap = 10;
+        private readonly Control _play, _shuffle, _round;
+
+        public ThreeButtons(Control play, Control shuffle, Control round)
+        {
+            (_play, _shuffle, _round) = (play, shuffle, round);
+            Children.Add(play);
+            Children.Add(shuffle);
+            Children.Add(round);
+        }
+
+        private double PlayWidth(double room)
+        {
+            var half = room / 2;
+            _play.Measure(Size.Infinity);
+            // What the button adds around its word, and what the word needs.
+            var wanted = _play.GetVisualDescendants().OfType<IconAndWord>().FirstOrDefault() is { } inner ? inner.Wanted + _play.DesiredSize.Width - inner.DesiredSize.Width : 0;
+            return Math.Clamp(wanted, half, Math.Max(half, room - 60));
+        }
+
+        protected override Size MeasureOverride(Size available)
+        {
+            _round.Measure(available);
+            var room = Math.Max(0, available.Width - _round.DesiredSize.Width - 2 * Gap);
+            var play = PlayWidth(room);
+            _play.Measure(new Size(play, available.Height));
+            _shuffle.Measure(new Size(room - play, available.Height));
+            return new Size(available.Width, Math.Max(_play.DesiredSize.Height, _round.DesiredSize.Height));
+        }
+
+        protected override Size ArrangeOverride(Size size)
+        {
+            var room = Math.Max(0, size.Width - _round.DesiredSize.Width - 2 * Gap);
+            var play = PlayWidth(room);
+            _play.Arrange(new Rect(0, 0, play, size.Height));
+            _shuffle.Arrange(new Rect(play + Gap, 0, room - play, size.Height));
+            _round.Arrange(new Rect(size.Width - _round.DesiredSize.Width, (size.Height - _round.DesiredSize.Height) / 2, _round.DesiredSize.Width, _round.DesiredSize.Height));
+            return size;
+        }
+    }
+
     /// <summary>Play filled with the page's color, Shuffle beside it on glass.</summary>
-    public static Control PlayButtons(PageTint tint, Func<bool> isCurrent, Action play, Action shuffle, bool enabled = true)
+    /// <param name="beside">A round button after them (an album's Download).</param>
+    public static Control PlayButtons(PageTint tint, Func<bool> isCurrent, Action play, Action shuffle, bool enabled = true, Control? beside = null)
     {
         var icon = Ui.Icon("play.fill", 18, tint.OnAccent);
         var word = Ui.Text(L.T("Play"), Style.Headline, tint.OnAccent);
@@ -247,7 +299,8 @@ public static partial class Parts
             Shrink = 0.96, Dim = 0.85, OnTap = shuffle, IsEnabled = enabled,
             Child = Ui.Rounded(new IconAndWord(Ui.Icon("shuffle", 18, tint.Accent), Ui.Text(L.T("Shuffle"), Style.Headline, tint.Accent)), Look.Fill, 25).Frame(height: 50),
         };
-        return Ui.Row(12, left.Grow(), right.Grow()).PadX(Ui.Gutter);
+        if (beside is null) return Ui.Row(12, left.Grow(), right.Grow()).PadX(Ui.Gutter);
+        return new ThreeButtons(left, right, beside).PadX(Ui.Gutter);
     }
 
     /// <summary>A filled capsule button.</summary>
@@ -259,7 +312,7 @@ public static partial class Parts
     };
 
     public static Control TextButton(string text, Action tapped, IBrush? color = null) =>
-        new Press { Child = Ui.Text(text, Style.Body, color ?? Look.Accent, FontWeight.SemiBold), OnTap = tapped, Shrink = 1, Dim = 0.5 };
+        new Press { Child = Ui.Text(text, Style.Body, color ?? Look.Accent, FontWeight.SemiBold), OnTap = tapped, Shrink = 1, Dim = 0.5 }.Reach(4, 13);
 
     // MARK: Tiles
 
@@ -285,44 +338,102 @@ public static partial class Parts
     }
 
     /// <summary>Content that has to be loaded: a spinner, then the page; a fault says so and tries again on a tap.</summary>
-    public static Control Loading<T>(Func<Task<T>> load, Func<T, Control> show, T? ready = null, Action<T>? loaded = null) where T : class
+    public static Loader<T> Loading<T>(Func<Task<T>> load, Func<T, Control> show, T? ready = null, Action<T>? loaded = null) where T : class =>
+        new(load, show, ready, loaded);
+}
+
+/// <summary>What <see cref="Parts.Loading"/> makes: it knows whether its last try failed, can try again, and can load
+/// anew while what it shows stays (Home pulled down, back online).</summary>
+public sealed class Loader<T> : Panel where T : class
+{
+    private readonly Func<Task<T>> _load;
+    private readonly Func<T, Control> _show;
+    private readonly Action<T>? _loaded;
+    private int _try;
+
+    public Loader(Func<Task<T>> load, Func<T, Control> show, T? ready, Action<T>? loaded)
     {
-        var host = new Panel();
-        async void Start()
-        {
-            host.Children.Clear();
-            host.Children.Add(new Spinner { Width = 30, Height = 30, Margin = new Thickness(0, 180, 0, 0) }.At(HorizontalAlignment.Center, VerticalAlignment.Top));
-            try
-            {
-                var value = await load();
-                loaded?.Invoke(value);
-                Put(show(value), fade: true);
-            }
-            catch (Exception e)
-            {
-                if (e is not OperationCanceledException) Log.Error("page", e);
-                var offline = e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException;
-                if (Model.IsOffline) { Put(Offline(Start), fade: false); return; }
-                Put(Unavailable(L.T(offline ? "You're Offline" : "Couldn't Load This"), offline ? "wifi.slash" : "exclamationmark.triangle.fill", AppModel.Describe(e), Look.Tint("orange"),
-                    Button(L.T("Try Again"), Start)), fade: false);
-            }
-        }
-        void Put(Control view, bool fade)
-        {
-            host.Children.Clear();
-            host.Children.Add(view);
-            if (!fade) return;
-            var motion = new Motion(host, v => view.Opacity = v);
-            motion.Set(0);
-            Dispatcher.UIThread.Post(() => motion.Ease(1, 0.25));
-        }
+        (_load, _show, _loaded) = (load, show, loaded);
         if (ready is not null)
         {
             loaded?.Invoke(ready);
-            host.Children.Add(show(ready));
+            Children.Add(show(ready));
         }
-        else Start();
-        return host;
+        else Again();
+    }
+
+    /// <summary>The last try ended in the fault's page.</summary>
+    public bool Failed { get; private set; }
+    public bool IsLoading { get; private set; }
+
+    /// <summary>From the start: the spinner, then the content or the fault.</summary>
+    public async void Again()
+    {
+        var mine = ++_try;
+        Put(new Spinner { Width = 30, Height = 30, Margin = new Thickness(0, 180, 0, 0) }.At(HorizontalAlignment.Center, VerticalAlignment.Top), fade: false);
+        (IsLoading, Failed) = (true, false);
+        try
+        {
+            var value = await _load();
+            if (mine != _try) return;
+            _loaded?.Invoke(value);
+            Put(_show(value), fade: true);
+        }
+        catch (Exception e)
+        {
+            if (mine != _try) return;
+            Fault(e);
+        }
+        finally
+        {
+            if (mine == _try) IsLoading = false;
+        }
+    }
+
+    /// <summary>Loads anew while the content stays, and swaps it when the new one is there. A fault while content is
+    /// shown is only told (or, <paramref name="quiet"/>, only logged); without content it shows the fault's page.</summary>
+    public async Task RefreshAsync(Func<Task<T>>? fresh = null, bool quiet = false)
+    {
+        if (Failed || Children.Count == 0) { Again(); return; }
+        var mine = ++_try;
+        IsLoading = true;
+        try
+        {
+            var value = await (fresh ?? _load)();
+            if (mine != _try) return;
+            _loaded?.Invoke(value);
+            Put(_show(value), fade: false);
+        }
+        catch (Exception e)
+        {
+            if (mine != _try || e is OperationCanceledException) return;
+            if (quiet) Log.Error("page", e);
+            else AppModel.Current.Report(e);
+        }
+        finally
+        {
+            if (mine == _try) IsLoading = false;
+        }
+    }
+
+    private void Fault(Exception e)
+    {
+        Failed = true;
+        if (e is not OperationCanceledException) Log.Error("page", e);
+        var offline = e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException;
+        if (AppModel.Current.IsOffline) { Put(Parts.Offline(Again), fade: false); return; }
+        Put(Parts.Unavailable(L.T(offline ? "You're Offline" : "Couldn't Load This"), offline ? "wifi.slash" : "exclamationmark.triangle.fill", AppModel.Describe(e), Look.Tint("orange"),
+            Parts.Button(L.T("Try Again"), Again)), fade: false);
+    }
+
+    private void Put(Control view, bool fade)
+    {
+        Children.Clear();
+        Children.Add(view);
+        if (!fade) return;
+        var motion = new Motion(this, v => view.Opacity = v);
+        motion.Set(0);
+        Dispatcher.UIThread.Post(() => motion.Ease(1, 0.25));
     }
 }
 

@@ -38,6 +38,8 @@ public sealed class Lazy : Panel
     public double LineSpacing { get; init; }
     /// <summary>The end is near: time to load more.</summary>
     public Action? NearEnd { get; set; }
+    /// <summary>A cell that stays while it is out of sight: the one a finger drags along while the list scrolls.</summary>
+    public int Holding { get; set; } = -1;
 
     /// <summary>More items at the end; those shown stay.</summary>
     public int Count
@@ -99,7 +101,7 @@ public sealed class Lazy : Panel
             if (_seen == default) (_first, _last) = (0, Math.Min(_count - 1, 14));
             else Find();
         }
-        foreach (var (index, view) in _live.Where(p => p.Key < _first || p.Key > _last).ToList())
+        foreach (var (index, view) in _live.Where(p => (p.Key < _first || p.Key > _last) && p.Key != Holding).ToList())
         {
             _live.Remove(index);
             Children.Remove(view);

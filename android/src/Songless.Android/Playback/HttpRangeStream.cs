@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using OpenMusic.Core.Support;
+using OpenMusic.Providers.YouTube.Playback;
 
 namespace Songless.Droid.Playback;
 
@@ -11,17 +12,24 @@ namespace Songless.Droid.Playback;
 /// <para>Reads go through one open response while they are sequential; a seek opens a new range there. Ranges are asked
 /// for in <see cref="ChunkSize"/> pieces, as YouTube throttles open-ended requests. A read that gets nothing for 15 s
 /// (<see cref="StallLimit"/>) counts as a dropped connection.</para>
+/// <para>For a file it doesn't have at hand, YouTube's server may point to another one for a moment, and that one can be
+/// out of reach: <see cref="StreamServers"/> then asks the first one again (as on Windows since 1.174.02). A request that
+/// got no answer at all is tried again after a short pause.</para>
 /// </summary>
 public sealed class HttpRangeStream : Stream
 {
     public const long ChunkSize = 4 * 1024 * 1024;
 
-    private static readonly HttpClient Http = new(new SocketsHttpHandler
+    private static readonly TimeSpan ConnectLimit = TimeSpan.FromSeconds(5);
+    /// <summary>How long to wait before each further try of a request that got no answer.</summary>
+    private static readonly TimeSpan[] Pauses = [TimeSpan.FromSeconds(0.3), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
+
+    private static readonly HttpClient Http = new(StreamServers.Over(() => new SocketsHttpHandler
     {
         AutomaticDecompression = DecompressionMethods.None,
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        ConnectTimeout = TimeSpan.FromSeconds(15),
-    })
+        ConnectTimeout = ConnectLimit,
+    }))
     { Timeout = Timeout.InfiniteTimeSpan };
 
     private readonly Uri _url;
@@ -50,13 +58,35 @@ public sealed class HttpRangeStream : Stream
     /// <summary>Opens the URL with a first range, which gives the length, and keeps that response for the first reads.</summary>
     public static async Task<HttpRangeStream> OpenAsync(Uri url, IReadOnlyDictionary<string, string> headers, CancellationToken ct)
     {
-        var (response, start, end, total) = await RequestAsync(url, headers, 0, ct).ConfigureAwait(false);
+        var (response, start, end, total) = await AgainAsync(url, () => RequestAsync(url, headers, 0, ct), ct).ConfigureAwait(false);
         var stream = new HttpRangeStream(url, headers, total, response.Content.Headers.ContentType?.MediaType);
         stream._response = response;
         stream._body = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         stream._bodyPosition = start;
         stream._bodyEnd = end;
         return stream;
+    }
+
+    /// <summary>Runs <paramref name="request"/>, and again when it got no answer (not when the server refused it).</summary>
+    private static async Task<T> AgainAsync<T>(Uri url, Func<Task<T>> request, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await request().ConfigureAwait(false);
+            }
+            catch (Exception e) when (attempt < Pauses.Length && e is IOException or HttpRequestException { StatusCode: null } and not UnreachableServerException && !ct.IsCancellationRequested)
+            {
+                await PauseAsync(url, attempt, e, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static Task PauseAsync(Uri url, int attempt, Exception e, CancellationToken ct)
+    {
+        StreamServers.Log?.Invoke($"stream: no answer by way of {url.Host} ({e.Message}), try {attempt + 2}");
+        return Task.Delay(Pauses[attempt], ct);
     }
 
     private static async Task<(HttpResponseMessage Response, long Start, long End, long Total)> RequestAsync(
@@ -121,10 +151,12 @@ public sealed class HttpRangeStream : Stream
                     _position += read;
                     return read;
                 }
-                catch (Exception e) when (attempt < 2 && e is IOException or HttpRequestException && !cancellationToken.IsCancellationRequested)
+                catch (Exception e) when (attempt < Pauses.Length && e is IOException or HttpRequestException and not UnreachableServerException && !cancellationToken.IsCancellationRequested)
                 {
-                    // A dropped connection: open the range again where we are.
+                    // A dropped connection: open the range again where we are. The first time at once: a connection that
+                    // waited unused (the next song, opened early) is usually closed by then.
                     CloseBody();
+                    if (attempt > 0) await PauseAsync(_url, attempt, e, cancellationToken).ConfigureAwait(false);
                 }
             }
         }

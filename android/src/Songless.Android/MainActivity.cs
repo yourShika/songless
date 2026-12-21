@@ -22,6 +22,8 @@ public sealed class SonglessApplication(IntPtr handle, JniHandleOwnership owners
         AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => { Android.Util.Log.Error("Songless", e.Exception.ToString()); Log.Error("crash", e.Exception); Diagnostics.Flush(); };
         TaskScheduler.UnobservedTaskException += (_, e) => { Log.Error("unobserved", e.Exception); e.SetObserved(); };
         Platform.Current = new AndroidPlatform(this);
+        // YouTube's file servers out of reach, and which one answered after all (HttpRangeStream).
+        OpenMusic.Providers.YouTube.Playback.StreamServers.Log = text => Log.Info(text);
         // Made-up music and no network: build with -p:Demo=true.
 #if DEMO
         SonglessApp.Demo = true;
@@ -52,7 +54,9 @@ public sealed partial class MainActivity : AvaloniaMainActivity
         Songless.Mobile.Design.Ui.TextScale = Math.Clamp(Resources?.Configuration?.FontScale ?? 1f, 0.85, 1.3);
         base.OnCreate(savedInstanceState);
         CanvasScreen.Prepare(FindViewById<Android.Views.ViewGroup>(Android.Resource.Id.Content)!);
-        Take(Intent);
+        // Brought back after Android ended the app (from the recent apps, or restored with its state): the intent is the
+        // one it was once started with, and its shortcut or link was done then. Only the last queue comes back.
+        if (savedInstanceState is null && Intent is { } intent && !intent.Flags.HasFlag(ActivityFlags.LaunchedFromHistory)) Take(intent);
     }
 
     protected override void OnNewIntent(Intent? intent)

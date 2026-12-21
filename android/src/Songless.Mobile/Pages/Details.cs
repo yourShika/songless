@@ -12,7 +12,8 @@ namespace Songless.Mobile.Pages;
 /// and falls behind when it scrolls (CoverHeader, CoverColors).</summary>
 public abstract class CoverPage : Page
 {
-    private const double Side = 270;
+    /// <summary>The cover's side: 180 on a short phone, as the iPhone has it (DetailPages.swift), so songs are in sight.</summary>
+    protected virtual double Side => Shell.Current is { Bounds.Height: > 0 and < 740 } ? 180 : 270;
     private readonly PaletteWash _wash = new();
     private Control? _cover;
     private Artwork? _colored;
@@ -52,7 +53,8 @@ public abstract class CoverPage : Page
         if (!string.IsNullOrEmpty(artist))
         {
             var name = Ui.Text(artist, Style.Title3, Tint.Accent, FontWeight.SemiBold, 2).Centered();
-            link = openArtist is null ? name : new Press { Child = Ui.Row(4, name, Ui.Icon("chevron.right", 13, Tint.Accent)).Center(), OnTap = openArtist, Shrink = 1, Dim = 0.6 }.Center();
+            // 48 high to tap, as the rest (UX-10); the line itself stays where it was.
+            link = openArtist is null ? name : new Press { Child = Ui.Row(4, name, Ui.Icon("chevron.right", 13, Tint.Accent)).Center(), OnTap = openArtist, Shrink = 1, Dim = 0.6 }.Reach(0, 12).Center();
         }
         return Ui.Column(6, _cover.Pad(0, 0, 0, 18), Ui.Text(title, Style.Title2, weight: FontWeight.Bold, lines: 3).Centered(), link,
             string.IsNullOrEmpty(meta) && marks is null ? null : Ui.Row(6, marks, Ui.Text(meta, Style.Footnote, Look.Secondary, FontWeight.SemiBold)).Center()).Pad(Ui.Gutter, 12, Ui.Gutter, 18);
@@ -83,8 +85,17 @@ public abstract class CoverPage : Page
         return new Press { Child = words, Shrink = 1, OnTap = () => words.MaxLines = words.MaxLines == 3 ? 0 : 3 }.Pad(Ui.Gutter, 0, Ui.Gutter, 16);
     }
 
-    protected Control More(Func<MediaItem> item) =>
-        Glassy.Item("ellipsis", from => Menus.Show(from, item(), more: new(L.T("Refresh"), "arrow.clockwise", () => { IsRefreshing = true; Reload(); })), L.T("More"));
+    protected Control More(Func<MediaItem> item, Func<MenuLine?>? also = null) =>
+        Glassy.Item("ellipsis", from =>
+        {
+            var refresh = new MenuLine(L.T("Refresh"), "arrow.clockwise", () => { IsRefreshing = true; Reload(); });
+            if (also?.Invoke() is not { } line) { Menus.Show(from, item(), more: refresh); return; }
+            // Under Download, as on an own playlist (Menus.Downloads).
+            var lines = Menus.For(item()).ToList();
+            var at = lines.FindIndex(l => l.Symbol?.StartsWith("arrow.down.circle", StringComparison.Ordinal) == true);
+            lines.Insert(at < 0 ? lines.Count : at + 1, line);
+            Menus.Show(from, [.. lines, MenuLine.Gap, refresh], Menus.Header(item()));
+        }, L.T("More"));
 
     /// <summary>The listener wants the page as the service has it now, not as it was kept.</summary>
     protected bool IsRefreshing { get; private set; }
@@ -104,8 +115,13 @@ public sealed class AlbumPage(Album album) : CoverPage
     private AlbumDetail? _detail;
     private Action? _put;
 
+    private DownloadRow? _downloads;
+
     protected override string Title => _album.Title;
-    protected override IEnumerable<Control> Actions() { yield return More(() => MediaItem.Of(_album)); }
+    /// <summary>An album's page shows its songs at once (UX-08): a smaller cover, Download beside Play.</summary>
+    protected override double Side => 180;
+    // Keep Offline is in the menu, beside Refresh.
+    protected override IEnumerable<Control> Actions() { yield return More(() => MediaItem.Of(_album), () => _downloads?.KeepLine()); }
 
     protected override void Build()
     {
@@ -171,9 +187,10 @@ public sealed class AlbumPage(Album album) : CoverPage
             artist is null ? null : () => Model.Open(new ArtistPage(new Artist { ProviderID = artist.Id!, Provider = shown.Provider, Name = artist.Name })),
             string.Join(" · ", new[] { Parts.Kind(shown.Kind), shown.Year?.ToString(), SongsLine(tracks) }.OfType<string>())));
         if (_copies.Count > 0) column.Children.Add(Services());
-        column.Children.Add(Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == context, () => Model.Play(tracks, context), () => Model.Play(tracks, context, shuffled: true), tracks.Count > 0).Pad(0, 0, 0, 20));
-        column.Children.Add(new DownloadRow(() => tracks, KeptCollection.Of(shown), Tint));
-        if (!string.IsNullOrEmpty(detail.Summary)) column.Children.Add(Summary(detail.Summary));
+        // One row: Play, Shuffle, and Download as a round button; then the songs. What a download needs to say comes below.
+        _downloads = new DownloadRow(() => tracks, KeptCollection.Of(shown), Tint) { Compact = true };
+        column.Children.Add(Parts.PlayButtons(Tint, () => Model.Player.CurrentContext == context, () => Model.Play(tracks, context), () => Model.Play(tracks, context, shuffled: true), tracks.Count > 0, _downloads).Pad(0, 0, 0, 8));
+        column.Children.Add(_downloads.Notes);
         for (var i = 0; i < tracks.Count; i++)
         {
             var at = i;
@@ -186,6 +203,7 @@ public sealed class AlbumPage(Album album) : CoverPage
         }
         column.Children.Add(Ui.Column(3, Ui.Text(SongsLine(tracks), Style.Footnote, Look.Secondary),
             detail.Footnote is null ? null : Ui.Text(detail.Footnote, Style.Footnote, Look.Secondary, lines: 4)).Pad(Ui.Gutter, 18, Ui.Gutter, 18));
+        if (!string.IsNullOrEmpty(detail.Summary)) column.Children.Add(Summary(detail.Summary));
         if (detail.MoreByArtist.Count > 0)
             column.Children.Add(Ui.Column(14, Parts.SectionHeader(L.F("More by %@", shown.ArtistLine)), Parts.Carousel(detail.MoreByArtist.Count, 160, 160 + 48, i => Parts.ReleaseCard(detail.MoreByArtist[i]), 16)).Pad(0, 14, 0, 0));
         return column;
