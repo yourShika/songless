@@ -1,79 +1,5 @@
 import Foundation
 
-/// The decisions behind `AudioSessionController`, free of `AVAudioSession` so they're testable on every platform.
-///
-/// - Playback intent: Play sets it, an explicit Pause or Stop (in the app, lock screen, Siri, sleep timer, route
-///   loss) clears it. Pausing for an interruption doesn't count as either.
-/// - Auto-resume: an interruption that paused local playback arms it; the interruption ending with
-///   `.shouldResume` resumes only if it's still armed. Any explicit Pause, Stop or Play disarms it.
-/// - Session lifetime: active while local audio plays; released at once when what's playing is remote
-///   (Spotify Connect) or nothing; released after a short grace when local playback is idle in the background.
-struct AudioSessionPolicy: Equatable {
-    enum Command: Equatable { case play, pause, stop }
-
-    enum SessionAction: Equatable {
-        case activate
-        case deactivate
-        /// Release unless playback starts again within the grace period.
-        case deactivateAfterGrace
-        case none
-    }
-
-    /// What the listener last asked for: true after Play or playback starting, false after an explicit Pause or Stop.
-    private(set) var wantsPlayback = false
-    /// Between an interruption's `.began` and `.ended`.
-    private(set) var isInterrupted = false
-    /// An interruption paused playback and nothing since said otherwise.
-    private(set) var resumeAfterInterruption = false
-
-    /// An explicit transport command from the listener (not OpenMusic pausing for an interruption).
-    mutating func command(_ command: Command) {
-        wantsPlayback = command == .play
-        resumeAfterInterruption = false
-    }
-
-    /// The player reports it's playing (or loading to play).
-    mutating func playbackStarted() {
-        // During an interruption a late "playing" from before the pause says nothing about the listener.
-        guard !isInterrupted else { return }
-        wantsPlayback = true
-        resumeAfterInterruption = false
-    }
-
-    /// The session became active again. iOS doesn't promise an `.ended` for every `.began`, so this also ends one.
-    mutating func sessionActivated() {
-        isInterrupted = false
-    }
-
-    /// Returns true when playback should pause for this interruption.
-    mutating func interruptionBegan(isPlayingLocally: Bool, appWasSuspended: Bool) -> Bool {
-        // A "began" for a suspended app arrives late and describes the past; nothing is playing.
-        guard !appWasSuspended else { return false }
-        isInterrupted = true
-        guard isPlayingLocally else { return false }
-        resumeAfterInterruption = true
-        return true
-    }
-
-    /// Returns true when playback should resume.
-    mutating func interruptionEnded(shouldResume: Bool) -> Bool {
-        isInterrupted = false
-        defer { resumeAfterInterruption = false }
-        return resumeAfterInterruption && shouldResume
-    }
-
-    func sessionAction(isPlaying: Bool, isLocal: Bool, isActive: Bool, inBackground: Bool) -> SessionAction {
-        if isPlaying && isLocal { return isActive ? .none : .activate }
-        guard isActive, !isInterrupted else { return .none }
-        // Remote playback (or an empty queue) needs no session; holding one would stop the Spotify app's audio.
-        if !isLocal { return .deactivate }
-        return inBackground ? .deactivateAfterGrace : .none
-    }
-
-    /// After the media server restarted: play again only if the listener wanted playback and no interruption holds it.
-    var resumeAfterMediaReset: Bool { wantsPlayback && !isInterrupted }
-}
-
 #if os(iOS)
 import AVFoundation
 import UIKit
@@ -114,6 +40,12 @@ public final class AudioSessionController {
     private var waiting: AVAudioPlayer?
     /// Starts it when a song takes long to load (`SilentGap.patience`).
     private var waitingSoon: Task<Void, Never>?
+
+    /// The output went away (headphones unplugged): no call or Siri brings playback back afterwards, also when AVPlayer
+    /// had already paused by itself for it (`AudioSessionPolicy.outputLost`).
+    public func outputLost() {
+        policy.outputLost()
+    }
 
     public private(set) var isActive = false
     /// True while an interruption that paused playback may still resume it.
@@ -437,7 +369,10 @@ public final class AudioSessionController {
                 dropKeepAlive()
                 configure()
             }
-            if policy.interruptionBegan(isPlayingLocally: player.isPlaying && isLocal, appWasSuspended: reason == .appWasSuspended) {
+            // AVPlayer may have paused by itself for the interruption before this arrived (audit 2026-12-20, BUG-21).
+            let pausedItself = isLocal && (currentEngine as? AVPlaybackEngine)?.pausedByItself == true
+            if policy.interruptionBegan(isPlayingLocally: player.isPlaying && isLocal, pausedItself: pausedItself,
+                                        appWasSuspended: reason == .appWasSuspended) {
                 pausingForInterruption = true
                 player.pauseHere()
                 pausingForInterruption = false

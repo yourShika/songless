@@ -104,6 +104,10 @@ public final class PlaybackSystem {
     private func headphonesUnplugged() {
         // Only matters when playing through the built-in output (the default, not a chosen external device).
         guard player.outputDeviceUID == nil || player.outputDeviceUID == outputs.defaultDeviceUID else { return }
+        #if os(iOS)
+        // Also when AVPlayer already paused by itself: a call or Siri afterwards doesn't start it on the speaker.
+        audioSession.outputLost()
+        #endif
         if player.isPlaying { player.pauseHere() }
     }
 }
