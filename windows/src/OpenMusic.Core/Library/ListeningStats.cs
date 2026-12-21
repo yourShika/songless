@@ -96,16 +96,20 @@ public sealed class ListeningStats
         var weekdays = new int[7];
         var months = new int[12];
         var perDay = new Dictionary<DateTime, double>();
+        var monthSeconds = new double[12];
         foreach (var p in inRange)
         {
             var local = TimeZoneInfo.ConvertTime(p.At, zone).DateTime;
             hours[local.Hour]++;
             weekdays[((int)local.DayOfWeek - (int)first + 7) % 7]++;
             perDay[local.Date] = perDay.GetValueOrDefault(local.Date) + p.Seconds;
-            months[local.Month - 1] += (int)(p.Seconds / 60);
+            monthSeconds[local.Month - 1] += p.Seconds;
         }
         Hours = hours;
         Weekdays = weekdays;
+        // Seconds added up first, minutes at the end: cut per play, up to a minute of each went missing
+        // (audit 2026-12-20, BUG-28).
+        for (var m = 0; m < 12; m++) months[m] = (int)(monthSeconds[m] / 60);
         Months = months;
         if (perDay.Count > 0)
         {
@@ -164,8 +168,10 @@ public sealed class ListeningStats
         var end = LocalMidnight(today.AddDays(1), zone);
         var start = period switch
         {
-            StatsPeriod.Week => end.AddDays(-7),
-            StatsPeriod.Month => end.AddDays(-30),
+            // Calendar days, as on the iPhone: across a change of clocks the range still starts at midnight (audit
+            // 2026-12-20, BUG-28).
+            StatsPeriod.Week => LocalMidnight(today.AddDays(-6), zone),
+            StatsPeriod.Month => LocalMidnight(today.AddDays(-29), zone),
             StatsPeriod.Year => LocalMidnight(new DateTime(today.Year, 1, 1), zone),
             _ => DateTimeOffset.MinValue,
         };

@@ -97,6 +97,31 @@ public class ListeningStatsTests
     }
 
     [Fact]
+    public void MonthsAddUpTheirSecondsBeforeMinutes()
+    {
+        // 100 plays of 2:59 in March, 60 of 4:00 in April: March has more (audit 2026-12-20, BUG-28; LibraryTests.swift).
+        var log = Enumerable.Range(0, 100).Select(i => Play(A1, 2026, 3, 1 + i % 28, 8, 179))
+            .Concat(Enumerable.Range(0, 60).Select(i => Play(B1, 2026, 4, 1 + i % 28, 8, 240))).ToList();
+        var stats = ListeningStats.Year(2026, log, Utc);
+        Assert.Equal(298, stats.Months[2]);
+        Assert.Equal(240, stats.Months[3]);
+        Assert.Equal(2, ListeningStats.BestMonth(stats.Months));
+    }
+
+    [Theory]
+    [InlineData(2026, 10, 27, 2026, 10, 21, 2)] // the clocks went back on 25 October
+    [InlineData(2026, 3, 31, 2026, 3, 25, 1)] // and forward on 29 March
+    public void TheLastSevenDaysStartAtMidnightAcrossAChangeOfClocks(int y, int m, int d, int sy, int sm, int sd, int offset)
+    {
+        var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+        var now = TimeZoneInfo.ConvertTime(new DateTimeOffset(y, m, d, 11, 0, 0, TimeSpan.Zero), berlin);
+        var (start, _) = ListeningStats.Range(StatsPeriod.Week, now, berlin);
+        Assert.Equal(new DateTimeOffset(sy, sm, sd, 0, 0, 0, TimeSpan.FromHours(offset)), start);
+        Assert.Equal(TimeSpan.Zero, TimeZoneInfo.ConvertTime(start, berlin).TimeOfDay);
+        Assert.Equal(TimeSpan.Zero, TimeZoneInfo.ConvertTime(ListeningStats.Range(StatsPeriod.Month, now, berlin).Start, berlin).TimeOfDay);
+    }
+
+    [Fact]
     public void PeriodsEndWithTodayAndRecapNeedsTenPlays()
     {
         var now = new DateTimeOffset(2026, 12, 11, 15, 0, 0, TimeSpan.Zero);
