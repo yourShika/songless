@@ -2792,6 +2792,10 @@
     <value>Nichts tun</value>
     <comment>Do nothing</comment>
   </data>
+  <data name="T_418ACB8D" xml:space="preserve">
+    <value>{0} von {1} Songs zu {2} hinzugefügt. {3}</value>
+    <comment>Added {0} of {1} songs to {2}. {3}</comment>
+  </data>
   <data name="T_419E9C59" xml:space="preserve">
     <value>Mit einem Songless Hub sehen dieser PC und dein iPhone, was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.</value>
     <comment>With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.</comment>

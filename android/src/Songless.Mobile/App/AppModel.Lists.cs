@@ -144,12 +144,20 @@ public sealed partial class AppModel
         if (Provider(playlist.Provider) is not { } provider || tracks.Count == 0) return false;
         try
         {
-            await provider.AddAsync(Chosen(tracks), playlist.ProviderID);
+            // In batches; after a write that may have landed anyway the playlist is read again, so nothing goes in twice
+            // (audit 2026-12-20, BUG-11).
+            await PlaylistAdds.Shared.AddAsync(provider, Chosen(tracks), playlist.ProviderID, null);
             Suggestions.Added(tracks);
             LastPlaylist = "service:" + playlist.Id;
             Forget("playlist:" + playlist.Id);
             Show(tracks.Count == 1 ? L.F("Added to %@", playlist.Title) : L.F("Added %lld songs to %@", tracks.Count, playlist.Title), "text.badge.plus");
             return true;
+        }
+        catch (PlaylistAddException e)
+        {
+            Forget("playlist:" + playlist.Id);
+            Show(L.F("Added %lld of %lld songs to %@. %@", e.Added, e.Total, playlist.Title, e.Message), "exclamationmark.triangle");
+            return false;
         }
         catch (Exception e)
         {

@@ -1,4 +1,5 @@
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -455,10 +456,17 @@ public static partial class MediaMenus
         {
             var list = await tracks();
             if (list.Count == 0) return;
-            await P(playlist.Provider).AddAsync(list, playlist.ProviderID, account);
+            // In batches; after a write that may have landed anyway the playlist is read again, so nothing goes in twice
+            // (audit 2026-12-20, BUG-11).
+            await PlaylistAdds.Shared.AddAsync(P(playlist.Provider), list, playlist.ProviderID, account);
             S.Suggestions.Added(list);
             S.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
             Shell.ShowNotice(Strings.F("Added to {0}", playlist.Title), InfoBarSeverity.Success);
+        }
+        catch (PlaylistAddException e)
+        {
+            S.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
+            Shell.ShowNotice(Strings.F("Added {0} of {1} songs to {2}. {3}", e.Added, e.Total, playlist.Title, e.Message), InfoBarSeverity.Warning);
         }
         catch (PlaylistEditException e)
         {

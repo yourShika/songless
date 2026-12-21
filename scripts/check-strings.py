@@ -73,6 +73,7 @@ COUNT_WITHOUT_FORMS = {
     "%lld songs couldn't be downloaded": "1 has its own text",
     "%lld songs in the file can't be used and are left out.": "1 has its own text",
     "%lld playlists in the file can't be read and are left out.": "1 has its own text",
+    "Added %lld of %lld songs to %@. %@": "only when some, not all, went in: always 2 or more",
     "%lld transitions of its own": "1 has its own text",
     "%lld songs you heard to the end. Keep them?": "1 has its own text",
     "%lld songs are smart downloads and may be removed again": "1 has its own text",

@@ -2078,3 +2078,4 @@
 "The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it." = "The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.";
 "1 playlist in the file can't be read and is left out." = "1 playlist in the file can't be read and is left out.";
 "%lld playlists in the file can't be read and are left out." = "%lld playlists in the file can't be read and are left out.";
+"Added %lld of %lld songs to %@. %@" = "Added %lld of %lld songs to %@. %@";

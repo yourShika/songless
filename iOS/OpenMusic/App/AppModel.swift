@@ -1068,7 +1068,13 @@ final class AppModel {
     func add(_ tracks: [Track], toServicePlaylist playlist: Playlist) async -> Bool {
         guard let provider = provider(playlist.provider), !tracks.isEmpty else { return false }
         do {
-            try await provider.add(tracks, toPlaylist: playlist.providerID)
+            // In batches; after a write that may have landed anyway the playlist is read again, so nothing goes in twice
+            // (audit 2026-12-20, BUG-11).
+            try await PlaylistAdding.shared.add(tracks.map(\.id), to: playlist.id, send: { _, range in
+                try await provider.add(Array(tracks[range]), toPlaylist: playlist.providerID)
+            }, read: {
+                try await Self.entries(of: playlist.providerID, on: provider)
+            }, mayHaveLanded: Self.mayHaveLanded)
             lastPlaylist = .service(playlist.id)
             suggestions.added(tracks)
             forgetPage(playlist)
@@ -1076,9 +1082,39 @@ final class AppModel {
                                                : String(localized: "Added \(tracks.count) songs to \(playlist.title)", bundle: .app),
                        symbol: "text.badge.plus"))
             return true
+        } catch let stopped as PlaylistAdding.Stopped {
+            forgetPage(playlist)
+            show(Toast(text: String(localized: "Added \(stopped.added) of \(stopped.total) songs to \(playlist.title). \(stopped.reason.localizedDescription)", bundle: .app),
+                       symbol: "exclamationmark.triangle.fill"), seconds: 5)
+            return false
         } catch {
             report(error)
             return false
+        }
+    }
+
+    /// The ids of every entry of a playlist as the service has it now, read past any cache.
+    private static func entries(of id: String, on provider: any MusicProvider) async throws -> [String] {
+        let detail = try await provider.uncachedPlaylist(id: id)
+        var all = detail.tracks.map(\.id)
+        var next = detail.continuation
+        var pages = 0
+        while let token = next {
+            pages += 1
+            guard pages <= 200 else { throw ProviderError.decoding("the playlist doesn't end") }
+            let page = try await provider.uncachedPlaylistTracks(continuation: token)
+            all += page.items.map(\.id)
+            next = page.continuation
+        }
+        return all
+    }
+
+    /// The service may have taken a request that threw this, and only its answer went missing.
+    private nonisolated static func mayHaveLanded(_ error: any Error) -> Bool {
+        if let error = error as? URLError { return error.code != .cancelled }
+        switch error as? ProviderError {
+        case .network, .server: return true
+        default: return false
         }
     }
 
