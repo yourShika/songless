@@ -143,8 +143,13 @@ public sealed partial class HubService
     /// <summary>Sends a command and waits until the device ran it; false when it didn't (the listener was told why).</summary>
     public async Task<bool> AskAsync(string device, H.HubCommand command)
     {
-        // What it says next is a pause, whatever song it stands at.
-        if (command.Kind == H.CommandKinds.Pause) _remotePlaying.Pause(device);
+        if (command.Kind == H.CommandKinds.Pause)
+        {
+            // What it says next is a pause, whatever song it stands at. Shown at once: a device paused while it loads may say
+            // nothing new (an older app), and Play/Pause would show Pause and send Play.
+            _remotePlaying.Pause(device);
+            RaiseChanged();
+        }
         if (_pretended is not null) return PretendRun(device, command);
         if (_client is not { } client) return false;
         try
