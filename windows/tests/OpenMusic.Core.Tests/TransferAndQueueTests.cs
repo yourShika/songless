@@ -120,9 +120,23 @@ public class PlaylistMatchTests
     }
 }
 
-/// <summary>The downloads queue's edges, beyond ShellFeatureTests' basics.</summary>
-public class DownloadQueueTests
+/// <summary>The downloads queue's edges, beyond ShellFeatureTests' basics. A failure that names YouTube's bot check notes it
+/// in the shared YouTubeBotCheck, so these run in its collection, not beside the tests that read it.</summary>
+[Collection("YouTubeBotCheck")]
+public class DownloadQueueTests : IDisposable
 {
+    public DownloadQueueTests()
+    {
+        YouTubeBotCheck.Reset();
+        YouTubeRequests.Reset();
+    }
+
+    public void Dispose()
+    {
+        YouTubeBotCheck.Reset();
+        YouTubeRequests.Reset();
+    }
+
     private static Track Song(string id, ProviderId provider = ProviderId.YouTubeMusic, Dictionary<string, string>? extra = null) => new()
     {
         ProviderID = id, Provider = provider, Title = id, Artists = [], Extra = extra ?? new Dictionary<string, string>(),
