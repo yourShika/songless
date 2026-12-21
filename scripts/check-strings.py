@@ -72,6 +72,7 @@ COUNT_WITHOUT_FORMS = {
     "%lld songs you picked are from other services. A %@ playlist can't hold them, so they're left out; a Songless Playlist can mix services.": "1 has its own text",
     "%lld songs couldn't be downloaded": "1 has its own text",
     "%lld songs in the file can't be used and are left out.": "1 has its own text",
+    "%lld playlists in the file can't be read and are left out.": "1 has its own text",
     "%lld transitions of its own": "1 has its own text",
     "%lld songs you heard to the end. Keep them?": "1 has its own text",
     "%lld songs are smart downloads and may be removed again": "1 has its own text",

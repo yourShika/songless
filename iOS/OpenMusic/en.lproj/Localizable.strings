@@ -2076,3 +2076,5 @@
 "Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour." = "Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add the Songless action “Set Sleep Timer” with 30 minutes: the music stops after half an hour.";
 "Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button." = "Make a shortcut with the Songless action “Play Downloads”. Then choose it in the iPhone's Settings under Action Button.";
 "The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it." = "The Songless actions play with the iPhone locked, without opening the app. Auto Mode opens Songless, so the iPhone has to be unlocked for it.";
+"1 playlist in the file can't be read and is left out." = "1 playlist in the file can't be read and is left out.";
+"%lld playlists in the file can't be read and are left out." = "%lld playlists in the file can't be read and are left out.";

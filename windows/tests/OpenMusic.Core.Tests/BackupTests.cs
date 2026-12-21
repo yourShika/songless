@@ -29,7 +29,8 @@ public class BackupTests
         var mixes = new MixStore(null, () => backup.Created);
         var player = new PlayerController();
         var log = new PlayLog(null);
-        var state = new BackupState();
+        // Skip Silence on, as a Windows install from before 2026-12-20 has it: the backup decides.
+        var state = new BackupState { SkipSilence = true };
         var shared = new SharedRecordStore(null, now: () => backup.Created.ToUnixTimeMilliseconds());
         var folders = new PlaylistFolders(shared);
         mixes.Restore(backup.Playlists);
@@ -45,7 +46,7 @@ public class BackupTests
         // What Windows took.
         Assert.Equal(backup.History.Select(p => p.Track.Id), player.RecentlyPlayed.Select(p => p.Track.Id));
         Assert.False(state.Autoplay);
-        Assert.False(state.SkipSilence); // Windows' own default is on: the iPhone's off comes over
+        Assert.False(state.SkipSilence); // on here before: the iPhone's off comes over
         Assert.True(state.SoftNext);
         Assert.Equal("gentle", state.CrossfadeCurve);
         Assert.Equal(45, state.SleepTimerMinutes);
@@ -61,6 +62,12 @@ public class BackupTests
         Assert.Equal(4.5, state.Equalizer.Gains[0]);
         Assert.Equal("glow", state.LyricsStyle);
         Assert.True(state.SoundPicture);
+        Assert.True(state.LockScreenLyrics);
+        Assert.Equal("large", state.LyricsSize);
+        Assert.Equal("center", state.LyricsAlign);
+        Assert.Equal(["soundcloud"], state.ShownOnly);
+        Assert.Equal(2000, state.PlayedSongsLimit);
+        Assert.Equal(false, state.Carried["playback.keepScreenOnWithLyrics"]);
         Assert.False(state.LyricsKeep);
         Assert.True(state.LyricsTranslate);
         Assert.Equal("ja", state.LyricsTranslateTo);
@@ -110,6 +117,31 @@ public class BackupTests
         Assert.Equal(written, (again with { History = player.RecentlyPlayed, Plays = log.Plays, Settings = BackupSettings.Write(state) }).Encode());
         return Task.CompletedTask;
     });
+
+    /// <summary>A song this version can't read (a newer app's service, a damaged entry) costs only itself, wherever it is,
+    /// and is counted for the listener (audit 2026-12-20, BUG-27; BackupLeniencyTests.swift).</summary>
+    [Fact]
+    public void ASongThatCantBeReadCostsOnlyItself()
+    {
+        const string good = """{"artists":[{"name":"A"}],"isExplicit":false,"isPlayable":true,"provider":"youtubeMusic","providerID":"y1","title":"One"}""";
+        const string foreign = """{"artists":[{"name":"A"}],"isExplicit":false,"isPlayable":true,"provider":"later","providerID":"z1","title":"Two"}""";
+        var backup = SonglessBackup.Decode("""
+            {"version":2,"created":"2026-11-01T10:00:00Z",
+             "playlists":[{"created":"2026-11-01T10:00:00Z","id":"6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162","title":"Mine","updated":"2026-11-01T10:00:00Z","tracks":[GOOD,FOREIGN]},
+                          {"id":"not a uuid","title":"Broken","tracks":[]}],
+             "history":[{"playedAt":"2026-11-01T10:00:00Z","track":FOREIGN},{"playedAt":"2026-11-01T11:00:00Z","track":GOOD}],
+             "plays":[{"at":"2026-11-01T10:00:00Z","seconds":100,"track":FOREIGN},{"at":"2026-11-01T11:00:00Z","seconds":100,"track":GOOD}],
+             "settings":{"playback.autoplay":{"list":{"_0":[1]}},"playback.flow":{"bool":{"_0":true}}}}
+            """.Replace("GOOD", good).Replace("FOREIGN", foreign));
+        var mine = Assert.Single(backup.Playlists);
+        Assert.Equal(["y1"], mine.Tracks.Select(t => t.ProviderID));
+        Assert.Single(backup.History);
+        Assert.Single(backup.Plays);
+        Assert.Equal(3, backup.UnreadableSongs);
+        Assert.Equal(1, backup.UnreadablePlaylists);
+        Assert.Equal(true, backup.Settings["playback.flow"]);
+        Assert.False(backup.Settings.ContainsKey("playback.autoplay"));
+    }
 
     /// <summary>What a file says about collections this version doesn't know, or can't be read, is left out; a file from
     /// before there were any restores as before.</summary>

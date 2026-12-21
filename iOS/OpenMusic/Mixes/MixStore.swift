@@ -75,13 +75,13 @@ final class MixStore {
         if let problem = read.problem, problem.partlyRead, !problem.savesBlocked { save(notify: false) }
     }
 
-    /// The playlists in mixes.json; one that can't be read is left out and counted. Throws when it isn't a list at all.
+    /// The playlists in mixes.json; one that can't be read is left out and counted, and so is a song that can't be read
+    /// (its playlist stays). Throws when it isn't a list at all.
     private static func decode(_ data: Data) throws -> (value: [Mix], skipped: Int) {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let entries = try decoder.decode([LenientMix].self, from: data)
-        let list = entries.compactMap(\.mix)
-        return (list, entries.count - list.count)
+        let read = LenientMix.read(try decoder.decode([LenientMix].self, from: data))
+        return (read.mixes, read.unreadablePlaylists + read.unreadableSongs)
     }
 
     func mix(_ id: UUID) -> Mix? { mixes.first { $0.id == id } }
@@ -421,11 +421,3 @@ final class MixStore {
     }
 }
 
-/// A playlist in mixes.json, or nil when that entry can't be read (the others still load).
-private struct LenientMix: Decodable {
-    let mix: Mix?
-
-    init(from decoder: any Decoder) throws {
-        mix = try? Mix(from: decoder)
-    }
-}

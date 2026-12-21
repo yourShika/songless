@@ -72,7 +72,23 @@ public static class BackupParts
         ("suggest.releaseRadar", (m, s) => s.ReleaseRadar = m.Settings.ReleaseRadar, (m, s) => m.Settings.ReleaseRadar = s.ReleaseRadar),
         ("suggest.releaseNotices", (m, s) => s.ReleaseNotices = m.Settings.ReleaseNotices, (m, s) => m.Settings.ReleaseNotices = s.ReleaseNotices),
         ("mixes.removed", (m, s) => s.RemovedMixes = m.Mixes.Removed.ToDictionary(), (m, s) => m.Mixes.MergeRemoved(s.RemovedMixes)),
+        // Newer settings the backup carries (audit 2026-12-20, BUG-27).
+        ("nowPlaying.lockScreenLyrics", (m, s) => s.LockScreenLyrics = m.Settings.LiveLyrics, (m, s) => { m.Settings.LiveLyrics = s.LockScreenLyrics; m.LiveLyrics.Update(); }),
+        ("lyrics.size", (m, s) => s.LyricsSize = m.Settings.LyricsSize, (m, s) => m.Settings.LyricsSize = s.LyricsSize),
+        ("lyrics.align", (m, s) => s.LyricsAlign = m.Settings.LyricsAlign, (m, s) => m.Settings.LyricsAlign = s.LyricsAlign),
+        ("playback.keepScreenOnWithLyrics", (m, s) => s.Carried["playback.keepScreenOnWithLyrics"] = m.Settings.KeepScreenOnWithLyrics,
+            (m, s) => m.Settings.KeepScreenOnWithLyrics = s.Carried.GetValueOrDefault("playback.keepScreenOnWithLyrics") is not false),
+        ("playback.shownOnly", (m, s) => s.ShownOnly = [.. new[] { m.Settings.SpotifyPlayback == "youtube" ? "spotify" : null, m.Settings.SoundCloudAlwaysYouTube ? "soundcloud" : null }.OfType<string>()],
+            (m, s) => { m.Settings.SpotifyPlayback = s.ShownOnly.Contains("spotify") ? "youtube" : "connect"; m.Settings.SoundCloudAlwaysYouTube = s.ShownOnly.Contains("soundcloud"); }),
+        ("playback.playedSongsLimit", (m, s) => s.PlayedSongsLimit = m.Settings.PlayedSongsLimit,
+            (m, s) => { m.Settings.PlayedSongsLimit = s.PlayedSongsLimit; m.Played.Limit = s.PlayedSongsLimit * PlayedSongs.Megabyte; }),
+        // What the listener took out of History, so Spotify's recently played doesn't bring it back on the new phone (audit
+        // 2026-12-20, BUG-27). A copy: reading a backup adds to the state, the phone's own takes it only with the rest.
+        ("history.clearedAt", (m, s) => s.HistoryForgetting = Copy(m.Settings.HistoryForgetting), (m, s) => m.Settings.HistoryForgetting = Copy(s.HistoryForgetting)),
+        ("history.forgotten", (m, s) => s.HistoryForgetting = Copy(m.Settings.HistoryForgetting), (m, s) => m.Settings.HistoryForgetting = Copy(s.HistoryForgetting)),
     ];
+
+    private static HistoryForgetting Copy(HistoryForgetting h) => new() { ClearedAt = h.ClearedAt, Forgotten = [.. h.Forgotten] };
 
     private const string Cellular = "downloads.cellular";
     private static readonly HashSet<string> OwnKeys = [.. Own.Select(o => o.Key)];

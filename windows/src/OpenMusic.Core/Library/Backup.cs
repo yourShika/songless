@@ -34,6 +34,11 @@ public sealed record SonglessBackup
     /// <summary>Every other collection that is the same on every device (<see cref="SharedRecordStore.Backup"/>): the
     /// records' data (JSON objects) by id, by collection. Empty in a file from before there were any.</summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Shared { get; init; } = new Dictionary<string, IReadOnlyDictionary<string, string>>();
+    /// <summary>Read from a file: songs (in playlists, History and the plays) that couldn't be read and were left out,
+    /// for the listener to be told. Never written.</summary>
+    public int UnreadableSongs { get; init; }
+    /// <summary>Read from a file: entries of its playlists that aren't a playlist this app can read.</summary>
+    public int UnreadablePlaylists { get; init; }
 
     public string Encode()
     {
@@ -88,27 +93,45 @@ public sealed record SonglessBackup
     {
         if (JsonNode.Parse(json) is not JsonObject root || root["playlists"] is not JsonArray playlists)
             throw new JsonException("This file has no playlists.");
+        // Entry by entry: a song this app can't read (a newer app's service, a damaged entry) costs only itself, and is
+        // counted for the listener (audit 2026-12-20, BUG-27).
+        var unreadable = 0;
         var history = new List<PlayedTrack>();
         if (root["history"] is JsonArray h)
         {
-            foreach (var entry in h.OfType<JsonObject>())
+            foreach (var entry in h)
             {
-                if (entry["track"] is not { } t || OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.Track) is not { } track) continue;
-                var context = entry["context"] is { } c ? OpenMusicJson.Deserialize(c.ToJsonString(), OpenMusicJsonContext.Default.PlaybackContext) : null;
-                history.Add(new PlayedTrack(track, MixStore.ParseIso(entry["playedAt"]), context));
+                try
+                {
+                    if (entry is not JsonObject e || MixStore.TrackFrom(e["track"]) is not { } track) throw new JsonException("not a song");
+                    var context = e["context"] is { } c ? OpenMusicJson.Deserialize(c.ToJsonString(), OpenMusicJsonContext.Default.PlaybackContext) : null;
+                    history.Add(new PlayedTrack(track, MixStore.ParseIso(e["playedAt"]), context));
+                }
+                catch (Exception e) when (MixStore.Unreadable(e))
+                {
+                    unreadable++;
+                }
             }
         }
         var plays = new List<PlayLog.Play>();
         if (root["plays"] is JsonArray p)
         {
-            foreach (var entry in p.OfType<JsonObject>())
+            foreach (var entry in p)
             {
-                if (entry["track"] is not { } t || entry["at"] is null
-                    || OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.Track) is not { } track) continue;
-                var seconds = entry["seconds"] is JsonValue s && s.TryGetValue<double>(out var value) ? value : Math.Min(600, track.Duration ?? 180);
-                plays.Add(new PlayLog.Play { Track = track, At = MixStore.ParseIso(entry["at"]), Seconds = seconds });
+                try
+                {
+                    if (entry is not JsonObject e || e["at"] is null || MixStore.TrackFrom(e["track"]) is not { } track) throw new JsonException("not a play");
+                    var seconds = e["seconds"] is JsonValue s && s.TryGetValue<double>(out var value) ? value : Math.Min(600, track.Duration ?? 180);
+                    plays.Add(new PlayLog.Play { Track = track, At = MixStore.ParseIso(e["at"]), Seconds = seconds });
+                }
+                catch (Exception e) when (MixStore.Unreadable(e))
+                {
+                    unreadable++;
+                }
             }
         }
+        var mixes = MixStore.FromNodeLenient(playlists, out var badPlaylists, out var badSongs);
+        unreadable += badSongs;
         var settings = new Dictionary<string, object>();
         if (root["settings"] is JsonObject o)
         {
@@ -124,7 +147,9 @@ public sealed record SonglessBackup
         {
             Version = root["version"] is JsonValue v && v.TryGetValue<int>(out var version) ? version : 1,
             Created = MixStore.ParseIso(root["created"]),
-            Playlists = MixStore.FromNode(playlists),
+            Playlists = mixes,
+            UnreadablePlaylists = badPlaylists,
+            UnreadableSongs = unreadable,
             History = history,
             Plays = [.. plays.OrderBy(play => play.At)],
             PlayImports = root["playImports"] is JsonValue imports && imports.TryGetValue<string>(out var text) ? text : null,
@@ -185,6 +210,9 @@ public static class BackupKeys
         new("playback.youtubeStandIn", BackupValueKind.Bool),
         new("playback.soundCloudStandIn", BackupValueKind.Bool),
         new("playback.keepScreenOn", BackupValueKind.Number),
+        new("playback.keepScreenOnWithLyrics", BackupValueKind.Bool, BackupPlatform.IPhone),
+        new("playback.shownOnly", BackupValueKind.Strings),
+        new("playback.playedSongsLimit", BackupValueKind.Number),
         new("autoMode.opens", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("autoMode.resumes", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("autoMode.closes", BackupValueKind.Bool, BackupPlatform.IPhone),
@@ -204,9 +232,12 @@ public static class BackupKeys
         new("nowPlaying.cleanTitles", BackupValueKind.Bool),
         new("nowPlaying.lyricsStyle", BackupValueKind.Text),
         new("nowPlaying.soundPicture", BackupValueKind.Bool),
+        new("nowPlaying.lockScreenLyrics", BackupValueKind.Bool),
         new("lyrics.keep", BackupValueKind.Bool),
         new("lyrics.translate", BackupValueKind.Bool),
         new("lyrics.translateTo", BackupValueKind.Text),
+        new("lyrics.size", BackupValueKind.Text),
+        new("lyrics.align", BackupValueKind.Text),
         new("app.accent", BackupValueKind.Text),
         new("eq.on", BackupValueKind.Bool),
         new("eq.preset", BackupValueKind.Text),
@@ -249,7 +280,7 @@ public sealed class BackupState
     public string CrossfadeCurve { get; set; } = "smooth";
     public bool GaplessAlbums { get; set; } = true;
     public bool FadeOnPause { get; set; }
-    public bool SkipSilence { get; set; } = true;
+    public bool SkipSilence { get; set; }
     public bool SoftNext { get; set; }
     public int SleepTimerMinutes { get; set; } = 30;
     /// <summary>0…1.</summary>
@@ -270,6 +301,15 @@ public sealed class BackupState
     public bool CleanTitles { get; set; } = true;
     public string LyricsStyle { get; set; } = "classic";
     public bool SoundPicture { get; set; }
+    /// <summary>The sung line on the Lock Screen (iPhone, Android) or in Media Controls (Windows).</summary>
+    public bool LockScreenLyrics { get; set; }
+    /// <summary>The full lyrics: small, medium, large or huge, and left or center.</summary>
+    public string LyricsSize { get; set; } = "medium";
+    public string LyricsAlign { get; set; } = "left";
+    /// <summary>Services whose songs always play from YouTube Music ("spotify", "soundcloud"), sorted.</summary>
+    public List<string> ShownOnly { get; set; } = [];
+    /// <summary>What songs heard may take on the disk, in MB (<see cref="Library.PlayedSongs"/>).</summary>
+    public int PlayedSongsLimit { get; set; } = Library.PlayedSongs.DefaultLimit;
     public bool LyricsKeep { get; set; } = true;
     public bool LyricsTranslate { get; set; }
     public string LyricsTranslateTo { get; set; } = "";
@@ -310,6 +350,9 @@ public sealed class BackupState
 public static class BackupSettings
 {
     public static readonly string[] Languages = ["", "en", "de", "pl"];
+    private static readonly string[] LyricsSizes = ["small", "medium", "large", "huge"];
+    /// <summary>The services that can be set to only show songs (iOS <c>shownOnly</c>).</summary>
+    private static readonly string[] ShownOnlyServices = ["spotify", "soundcloud"];
 
     private static readonly JsonSerializerOptions Compact = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -344,6 +387,11 @@ public static class BackupSettings
             ["nowPlaying.cleanTitles"] = state.CleanTitles,
             ["nowPlaying.lyricsStyle"] = state.LyricsStyle,
             ["nowPlaying.soundPicture"] = state.SoundPicture,
+            ["nowPlaying.lockScreenLyrics"] = state.LockScreenLyrics,
+            ["lyrics.size"] = state.LyricsSize,
+            ["lyrics.align"] = state.LyricsAlign,
+            ["playback.shownOnly"] = Strings(state.ShownOnly.Order(StringComparer.Ordinal)),
+            ["playback.playedSongsLimit"] = (double)state.PlayedSongsLimit,
             ["lyrics.keep"] = state.LyricsKeep,
             ["lyrics.translate"] = state.LyricsTranslate,
             ["lyrics.translateTo"] = state.LyricsTranslateTo,
@@ -471,6 +519,14 @@ public static class BackupSettings
                 case "nowPlaying.songColoredProgress": ok = Bool(value, v => state.SongColoredProgress = v); break;
                 case "nowPlaying.cleanTitles": ok = Bool(value, v => state.CleanTitles = v); break;
                 case "nowPlaying.soundPicture": ok = Bool(value, v => state.SoundPicture = v); break;
+                case "nowPlaying.lockScreenLyrics": ok = Bool(value, v => state.LockScreenLyrics = v); break;
+                case "lyrics.size": ok = Text(value, v => state.LyricsSize = LyricsSizes.Contains(v) ? v : "medium"); break;
+                case "lyrics.align": ok = Text(value, v => state.LyricsAlign = v == "center" ? v : "left"); break;
+                case "playback.shownOnly":
+                    // The backup's list as it is: a service it leaves out plays from its own app again.
+                    ok = ParseStrings(value) is { } shown && Apply(() => state.ShownOnly = [.. shown.Where(ShownOnlyServices.Contains).Distinct().Order(StringComparer.Ordinal)]);
+                    break;
+                case "playback.playedSongsLimit": ok = Number(value, v => state.PlayedSongsLimit = (int)Math.Clamp(v, 0, 100_000)); break;
                 case "lyrics.keep": ok = Bool(value, v => state.LyricsKeep = v); break;
                 case "lyrics.translate": ok = Bool(value, v => state.LyricsTranslate = v); break;
                 case "lyrics.translateTo": ok = Text(value, v => state.LyricsTranslateTo = v); break;

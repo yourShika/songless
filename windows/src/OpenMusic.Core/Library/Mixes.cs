@@ -558,37 +558,79 @@ public sealed class MixStore
         return array;
     }
 
-    public static IReadOnlyList<Mix> FromNode(JsonArray array) => [.. array.OfType<JsonObject>().Select(MixFrom)];
+    public static IReadOnlyList<Mix> FromNode(JsonArray array) => [.. array.OfType<JsonObject>().Select(node =>
+        MixFrom(node, out var bad) is var mix && bad == 0 ? mix : throw new JsonException("a song in the playlist can't be read"))];
 
-    /// <summary><see cref="FromNode"/>, leaving out (and counting) entries that aren't a readable playlist.</summary>
+    /// <summary><see cref="FromNode"/>, leaving out (and counting) entries that aren't a readable playlist, and songs
+    /// that can't be read (a newer app's service, a damaged entry) from playlists that otherwise read.</summary>
     public static IReadOnlyList<Mix> FromNodeLenient(JsonArray array, out int skipped)
     {
+        var list = FromNodeLenient(array, out var playlists, out var songs);
+        skipped = playlists + songs;
+        return list;
+    }
+
+    /// <param name="skippedPlaylists">Entries that aren't a playlist at all.</param>
+    /// <param name="skippedSongs">Songs left out of the playlists that came (audit 2026-12-20, BUG-27): one such song no
+    /// longer costs its whole playlist.</param>
+    public static IReadOnlyList<Mix> FromNodeLenient(JsonArray array, out int skippedPlaylists, out int skippedSongs)
+    {
         var list = new List<Mix>();
-        skipped = 0;
+        skippedPlaylists = 0;
+        skippedSongs = 0;
         foreach (var entry in array)
         {
             try
             {
                 if (entry is not JsonObject node) throw new JsonException("not a playlist");
-                var mix = MixFrom(node);
-                // Swift refuses a song with a null where it needs a value; so does this, instead of failing later.
-                if (!mix.Tracks.All(t => QueueStore.IsWellFormed(t))) throw new JsonException("a song in the playlist is damaged");
+                var mix = MixFrom(node, out var bad);
+                skippedSongs += bad;
                 list.Add(mix);
             }
-            catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or NullReferenceException
-                                          or ArgumentException or OverflowException or KeyNotFoundException or NotSupportedException)
+            catch (Exception e) when (Unreadable(e))
             {
-                skipped++;
+                skippedPlaylists++;
             }
         }
         return list;
     }
 
-    private static Mix MixFrom(JsonObject node)
+    /// <summary>What reading a damaged or foreign entry throws.</summary>
+    internal static bool Unreadable(Exception e) => e is JsonException or FormatException or InvalidOperationException
+        or NullReferenceException or ArgumentException or OverflowException or KeyNotFoundException or NotSupportedException;
+
+    /// <summary>The songs of a list one by one: one that can't be read is left out and counted. Swift refuses a song with
+    /// a null where it needs a value; so does this, instead of failing later.</summary>
+    internal static List<Track> TracksFrom(JsonArray array, out int bad)
     {
-        var tracks = node["tracks"] is JsonArray t
-            ? OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.ListTrack) ?? []
-            : [];
+        var tracks = new List<Track>(array.Count);
+        bad = 0;
+        foreach (var node in array)
+        {
+            if (TrackFrom(node) is { } track) tracks.Add(track);
+            else bad++;
+        }
+        return tracks;
+    }
+
+    /// <summary>One song, or null when it can't be read.</summary>
+    internal static Track? TrackFrom(JsonNode? node)
+    {
+        if (node is not JsonObject) return null;
+        try
+        {
+            return OpenMusicJson.Deserialize(node.ToJsonString(), OpenMusicJsonContext.Default.Track) is { } track && QueueStore.IsWellFormed(track) ? track : null;
+        }
+        catch (Exception e) when (Unreadable(e))
+        {
+            return null;
+        }
+    }
+
+    private static Mix MixFrom(JsonObject node, out int badSongs)
+    {
+        badSongs = 0;
+        var tracks = node["tracks"] is JsonArray t ? TracksFrom(t, out badSongs) : [];
         return new Mix
         {
             Id = Guid.Parse(node["id"]!.GetValue<string>()),

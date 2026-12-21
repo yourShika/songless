@@ -1224,6 +1224,10 @@
     <value>{0} (Flow)</value>
     <comment>{0} (Flow)</comment>
   </data>
+  <data name="T_25DC6830" xml:space="preserve">
+    <value>1 playlist in the file can't be read and is left out.</value>
+    <comment>1 playlist in the file can't be read and is left out.</comment>
+  </data>
   <data name="T_265915F3" xml:space="preserve">
     <value>Dismiss</value>
     <comment>Dismiss</comment>
@@ -6895,6 +6899,10 @@
   <data name="T_E69CE202" xml:space="preserve">
     <value>Transition</value>
     <comment>Transition</comment>
+  </data>
+  <data name="T_E6A46BB8" xml:space="preserve">
+    <value>{0} playlists in the file can't be read and are left out.</value>
+    <comment>{0} playlists in the file can't be read and are left out.</comment>
   </data>
   <data name="T_E6A75319" xml:space="preserve">
     <value>Browse for this Spotify app</value>

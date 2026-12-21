@@ -561,14 +561,23 @@ public sealed partial class SettingsPage : Page
         var dialog = new ContentDialog
         {
             Title = T("Restore this backup?"),
-            Content = F("{0} playlists and {1} songs of history from {2}. Your playlists stay; a playlist that's in both is replaced by the file's copy.",
-                backup.Playlists.Count, backup.History.Count, backup.Created.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)),
+            Content = string.Join("\n\n", [F("{0} playlists and {1} songs of history from {2}. Your playlists stay; a playlist that's in both is replaced by the file's copy.",
+                backup.Playlists.Count, backup.History.Count, backup.Created.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)), .. LeftOut(backup)]),
             PrimaryButtonText = T("Restore"),
             CloseButtonText = T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
         RestoreBackup(backup);
+    }
+
+    /// What of the file can't be read and stays out (audit 2026-12-20, BUG-27): said, not skipped without a word.
+    private static IEnumerable<string> LeftOut(SonglessBackup backup)
+    {
+        if (backup.UnreadablePlaylists > 0)
+            yield return backup.UnreadablePlaylists == 1 ? T("1 playlist in the file can't be read and is left out.") : F("{0} playlists in the file can't be read and are left out.", backup.UnreadablePlaylists);
+        if (backup.UnreadableSongs > 0)
+            yield return backup.UnreadableSongs == 1 ? T("1 song in the file can't be used and is left out.") : F("{0} songs in the file can't be used and are left out.", backup.UnreadableSongs);
     }
 
     // MARK: Diagnostics Log

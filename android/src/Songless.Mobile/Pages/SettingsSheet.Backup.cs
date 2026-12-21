@@ -69,8 +69,8 @@ public sealed partial class SettingsSheet
     }
 
     public void AskRestore(SonglessBackup backup) => Ask.Show(L.T("Restore this backup?"),
-        L.F("From %@, with your settings. Playlists: %lld. Songs in History: %lld. Playlists that are in it and on this phone are replaced by the backup's.",
-            backup.Created.ToLocalTime().ToString("g", L.Culture), backup.Playlists.Count, backup.History.Count),
+        string.Join("\n\n", [L.F("From %@, with your settings. Playlists: %lld. Songs in History: %lld. Playlists that are in it and on this phone are replaced by the backup's.",
+            backup.Created.ToLocalTime().ToString("g", L.Culture), backup.Playlists.Count, backup.History.Count), .. LeftOut(backup)]),
         (L.T("Restore"), true, () =>
         {
             Model.Backups.Restore(backup);
@@ -78,6 +78,15 @@ public sealed partial class SettingsSheet
             _pages[^1] = (L.T("Backup"), Backup);
             Note(L.F("Restored %lld playlists, your history and your settings.", backup.Playlists.Count));
         }), (L.T("Cancel"), false, null));
+
+    /// What of the file can't be read and stays out (audit 2026-12-20, BUG-27): said, not skipped without a word.
+    private static IEnumerable<string> LeftOut(SonglessBackup backup)
+    {
+        if (backup.UnreadablePlaylists > 0)
+            yield return backup.UnreadablePlaylists == 1 ? L.T("1 playlist in the file can't be read and is left out.") : L.F("%lld playlists in the file can't be read and are left out.", backup.UnreadablePlaylists);
+        if (backup.UnreadableSongs > 0)
+            yield return backup.UnreadableSongs == 1 ? L.T("1 song in the file can't be used and is left out.") : L.F("%lld songs in the file can't be used and are left out.", backup.UnreadableSongs);
+    }
 
     // MARK: Every week
 

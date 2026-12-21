@@ -1596,6 +1596,10 @@
     <value>Kolory</value>
     <comment>Colors</comment>
   </data>
+  <data name="T_25DC6830" xml:space="preserve">
+    <value>Pominięto 1 playlistę z pliku, której nie można odczytać.</value>
+    <comment>1 playlist in the file can't be read and is left out.</comment>
+  </data>
   <data name="T_25F168A7" xml:space="preserve">
     <value>Nic nie zmieniono: konto {0} zmieniło się od otwarcia menu.</value>
     <comment>Nothing changed: the {0} account changed since the menu opened.</comment>
@@ -9455,6 +9459,10 @@
   <data name="T_E69CE202" xml:space="preserve">
     <value>Przejście</value>
     <comment>Transition</comment>
+  </data>
+  <data name="T_E6A46BB8" xml:space="preserve">
+    <value>Playlisty z pliku, których nie można odczytać (pominięte): {0}.</value>
+    <comment>{0} playlists in the file can't be read and are left out.</comment>
   </data>
   <data name="T_E6A75319" xml:space="preserve">
     <value>Przeglądanie dla tej aplikacji Spotify</value>

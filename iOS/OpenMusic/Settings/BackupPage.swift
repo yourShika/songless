@@ -63,8 +63,25 @@ struct BackupSettingsPage: View {
                             titleVisibility: .visible, presenting: pending) { backup in
             Button("Restore", role: .destructive) { restore(backup) }
         } message: { backup in
-            Text("From \(backup.created.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: model.locale))): \(backup.playlists.count) playlists, \(backup.history.count) songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.")
+            Text(verbatim: ([String(localized: "From \(backup.created.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: model.locale))): \(backup.playlists.count) playlists, \(backup.history.count) songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.", bundle: .app)]
+                + Self.leftOut(backup)).joined(separator: "\n\n"))
         }
+    }
+
+    /// What of the file can't be read and stays out (audit 2026-12-20, BUG-27): said, not skipped without a word.
+    private static func leftOut(_ backup: SonglessBackup) -> [String] {
+        var lines: [String] = []
+        switch backup.unreadablePlaylists {
+        case 0: break
+        case 1: lines.append(String(localized: "1 playlist in the file can't be read and is left out.", bundle: .app))
+        case let n: lines.append(String(localized: "\(n) playlists in the file can't be read and are left out.", bundle: .app))
+        }
+        switch backup.unreadableSongs {
+        case 0: break
+        case 1: lines.append(String(localized: "1 song in the file can't be used and is left out.", bundle: .app))
+        case let n: lines.append(String(localized: "\(n) songs in the file can't be used and are left out.", bundle: .app))
+        }
+        return lines
     }
 
     private func pick(folder: Bool) {
