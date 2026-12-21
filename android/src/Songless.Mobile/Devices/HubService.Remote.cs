@@ -84,7 +84,7 @@ public sealed partial class HubService
     {
         var now = DateTimeOffset.UtcNow;
         foreach (var id in Devices.Select(d => d.Id).Distinct())
-            if (StateOf(id) is { } state) _remotePlaying.See(id, state.IsPlaying, state.Track is { } song ? HubTracks.Original(song) : null, now);
+            if (StateOf(id) is { } state) _remotePlaying.See(id, state.IsPlaying, state.Track is { } song ? HubTracks.Original(song) : null, now, state.Loading);
         _loadEndTimer?.Stop();
         if (_remotePlaying.NextEnd(now) is not { } end) return;
         _loadEndTimer ??= Once(TimeSpan.FromSeconds(1), RaiseChanged);
@@ -389,7 +389,7 @@ public sealed partial class HubService
             songs.Add(track.Provider);
             songs.Add(track.Id);
         }
-        return $"{state.Track?.Provider}:{state.Track?.Id}|{state.Track?.DurationMs}|{state.IsPlaying}|{state.Rate}|{state.Volume:0.00}|{state.Shuffle}|{state.Repeat}|{state.Liked}|{state.Queue?.Index}|{state.Queue?.Start}|{state.Queue?.Total}|{songs.ToHashCode()}";
+        return $"{state.Track?.Provider}:{state.Track?.Id}|{state.Track?.DurationMs}|{state.IsPlaying}|{state.Loading}|{state.Rate}|{state.Volume:0.00}|{state.Shuffle}|{state.Repeat}|{state.Liked}|{state.Queue?.Index}|{state.Queue?.Start}|{state.Queue?.Total}|{songs.ToHashCode()}";
     }
 
     private H.PlaybackState? LocalState(HubClient client)
@@ -404,6 +404,8 @@ public sealed partial class HubService
             PositionMs = (long)Math.Round(_player.CurrentTime * 1000),
             PositionAt = client.ServerNow,
             IsPlaying = _player.Sounds,
+            // Loads the song to play it: the others show it as playing (RemotePlaying).
+            Loading = _player.LoadsToPlay,
             Rate = _player.Rate == 1 ? null : _player.Rate,
             Volume = Platform.Current.MediaVolume is { } volume ? Math.Round(volume, 2) : null,
             Shuffle = _player.Shuffle,

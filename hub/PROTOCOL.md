@@ -268,7 +268,8 @@ that isn't `http`/`https` is still refused.
 | `track` | `Track`? | Missing: nothing loaded (prefer `state.clear`) |
 | `positionMs` | int ≥ 0 | Position at `positionAt` |
 | `positionAt` | int? | Hub time at which `positionMs` was true. The client may set it (`hubNow` at the moment it read the position); the hub clamps it into `[now − 10 s, now]` and fills in `now` when missing. |
-| `isPlaying` | bool | `true` only while the song sounds (or waits for data in the middle of it). A device that still loads a song says `false`, even when it will play it: the others see the load by the song having changed while it played. |
+| `isPlaying` | bool | `true` only while the song sounds (or waits for data in the middle of it). A device that still loads a song says `false`, even when it will play it, and says `loading` instead. |
+| `loading` | bool? | `true`: the device loads the song to play it as soon as it can (since 2026-12-21). `false`: it doesn't, it plays or stands paused there, also at a song it moved on to without playing it (the sleep timer's "after this song"). Remotes show a device that loads as playing (`RemotePlaying`), for at most 15 s. Missing: an older app, or a state passed on by an older hub; then the others guess the load from the song having changed while the device played, which takes a stop after this song for a load too. A device that goes offline while loading gets `loading: false` from the hub, as `isPlaying`. |
 | `rate` | number 0.25…4? | How fast the position moves while playing, when the song plays at another tempo (Tempo & Pitch). Missing: 1. A device that doesn't know it is corrected by the next publish. |
 | `volume` | number 0…1? | |
 | `shuffle` | bool? | |
@@ -281,7 +282,7 @@ that isn't `http`/`https` is still refused.
 
 **Live position** while playing: `min(durationMs, positionMs + max(0, hubNow − positionAt) × rate)`; while paused,
 `positionMs`.
-Publish on changes (track, play/pause, seek, tempo, volume, queue), not as a stream of ticks; a playing device need not
+Publish on changes (track, play/pause, loading, seek, tempo, volume, queue), not as a stream of ticks; a playing device need not
 publish while nothing changes.
 
 ### `QueueSnapshot`
@@ -338,7 +339,7 @@ rename or remove any device, and make pairing codes: all devices are equal.
 | `ok` / `error` | reply data / `{ code, message?, reason?, retryAfterMs? }` | Replies |
 | `device.updated` | `{ device: DeviceView }` | A device paired, connected, went offline, was renamed, or updated its model |
 | `device.removed` | `{ deviceId }` | A device was removed (its token is gone) |
-| `state.changed` | `{ deviceId, state: PlaybackState \| null }` | Another device published or cleared its state, or went offline while playing (then `isPlaying` is `false`). Not sent back to the publisher. |
+| `state.changed` | `{ deviceId, state: PlaybackState \| null }` | Another device published or cleared its state, or went offline while playing or loading (then `isPlaying` is `false`, and `loading` too when it was there). Not sent back to the publisher. |
 | `active.changed` | `{ deviceId: string \| null }` | The active device changed (section 9). Sent to everyone. |
 | `command` | `{ commandId, from, command: HubCommand, expiresAt }` | Another device wants this one to do something |
 | `library.changed` | see 7a | Another device put records that are newer |

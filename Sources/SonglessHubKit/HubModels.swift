@@ -89,6 +89,9 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
     /// Hub time at which `positionMs` was true.
     public var positionAt: Int64?
     public var isPlaying: Bool
+    /// The device loads the song to play it as soon as it can (it doesn't say `isPlaying` until it sounds); false: it doesn't,
+    /// it stands paused there. Nil: an older app, whose load the others guess (`RemotePlaying`).
+    public var loading: Bool?
     /// How fast the position moves while playing (0.25…4), when the song plays at another tempo. Nil: 1.
     public var rate: Double?
     /// 0…1
@@ -107,13 +110,14 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
     /// Set by the hub.
     public var updatedAt: Int64?
 
-    public init(track: HubTrack?, positionMs: Int64, positionAt: Int64? = nil, isPlaying: Bool, rate: Double? = nil, volume: Double? = nil,
+    public init(track: HubTrack?, positionMs: Int64, positionAt: Int64? = nil, isPlaying: Bool, loading: Bool? = nil, rate: Double? = nil, volume: Double? = nil,
                 shuffle: Bool? = nil, repeat: String? = nil, queue: HubQueueSnapshot? = nil, liked: Bool? = nil,
                 offered: Bool? = nil, playedAt: Int64? = nil, updatedAt: Int64? = nil) {
         self.track = track
         self.positionMs = positionMs
         self.positionAt = positionAt
         self.isPlaying = isPlaying
+        self.loading = loading
         self.rate = rate
         self.volume = volume
         self.shuffle = shuffle
@@ -131,6 +135,7 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
         positionMs = try c.decodeIfPresent(Int64.self, forKey: .positionMs) ?? 0
         positionAt = try c.decodeIfPresent(Int64.self, forKey: .positionAt)
         isPlaying = try c.decodeIfPresent(Bool.self, forKey: .isPlaying) ?? false
+        loading = try c.decodeIfPresent(Bool.self, forKey: .loading)
         rate = try c.decodeIfPresent(Double.self, forKey: .rate)
         volume = try c.decodeIfPresent(Double.self, forKey: .volume)
         shuffle = try c.decodeIfPresent(Bool.self, forKey: .shuffle)

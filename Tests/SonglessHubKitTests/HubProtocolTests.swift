@@ -40,6 +40,16 @@ import Testing
         #expect(state.livePositionMs(at: 3000) == 4000)
     }
 
+    /// `loading` goes out as said, false too, and an older app's state has none.
+    @Test func loadingIsSaidAndMayBeMissing() throws {
+        let old = #"{"type":"state.changed","data":{"deviceId":"a","state":{"positionMs":0,"isPlaying":false}}}"#
+        #expect(try #require(try HubEnvelope.parse(old).data(as: StateChangedData.self)?.state).loading == nil)
+        let loads = #"{"type":"state.changed","data":{"deviceId":"a","state":{"positionMs":0,"isPlaying":false,"loading":true}}}"#
+        #expect(try #require(try HubEnvelope.parse(loads).data(as: StateChangedData.self)?.state).loading == true)
+        let paused = HubPlaybackState(track: nil, positionMs: 0, isPlaying: false, loading: false)
+        #expect(try HubEnvelope.encode(HubMessageType.statePublish, data: StatePublishData(state: paused)).contains(#""loading":false"#))
+    }
+
     @Test func nullStateAndActiveDeviceDecode() throws {
         let changed = try HubEnvelope.parse(#"{"type":"state.changed","data":{"deviceId":"9e41","state":null}}"#)
         let data = try #require(changed.data(as: StateChangedData.self))

@@ -79,4 +79,45 @@ struct RemotePlayingTests {
         #expect(remote.nextEnd(now: at(6)) == at(18))
         #expect(remote.nextEnd(now: at(19)) == at(20))
     }
+
+    /// A device of today says whether it loads (`loading`): one that stands paused at the next song (the sleep timer's
+    /// "after this song") doesn't, though it moved on from a song it played.
+    @Test func aDeviceThatSaysItDoesNotLoadStandsPaused() {
+        var remote = RemotePlaying()
+        remote.see("pc", plays: true, song: "a", loading: false, now: at(0))
+        remote.see("pc", plays: false, song: "b", loading: false, now: at(1))
+        #expect(!remote.plays("pc", says: false, now: at(2)))
+        #expect(remote.nextEnd(now: at(2)) == nil)
+        // From an older app (or through an older hub) it is still guessed.
+        remote.see("old", plays: true, song: "a", now: at(0))
+        remote.see("old", plays: false, song: "b", now: at(1))
+        #expect(remote.plays("old", says: false, now: at(2)))
+    }
+
+    @Test func aDeviceThatSaysItLoadsPlays() {
+        var remote = RemotePlaying()
+        remote.see("pc", plays: false, song: "a", loading: false, now: at(0))
+        // Play pressed there on a paused song that loads first: the song stays the same.
+        remote.see("pc", plays: false, song: "a", loading: true, now: at(1))
+        #expect(remote.plays("pc", says: false, now: at(2)))
+        // Said again: no new start; at most as long as a load may take.
+        remote.see("pc", plays: false, song: "a", loading: true, now: at(10))
+        #expect(remote.nextEnd(now: at(10)) == at(16))
+        #expect(!remote.plays("pc", says: false, now: at(16)))
+        remote.see("pc", plays: true, song: "a", loading: false, now: at(17))
+        remote.see("pc", plays: false, song: "b", loading: true, now: at(20))
+        #expect(remote.loads("pc", now: at(21)))
+        // Told to pause: what it said before it heard that (seen again) is no load, until it says something else.
+        remote.pause("pc")
+        remote.see("pc", plays: false, song: "b", loading: true, now: at(22))
+        #expect(!remote.plays("pc", says: false, now: at(22)))
+        #expect(remote.nextEnd(now: at(22)) == nil)
+        remote.see("pc", plays: false, song: "b", loading: false, now: at(23))
+        remote.see("pc", plays: false, song: "b", loading: true, now: at(24))
+        #expect(remote.plays("pc", says: false, now: at(25)))
+        // Moved on to another song to play it after the pause: that one loads.
+        remote.pause("pc")
+        remote.see("pc", plays: false, song: "c", loading: true, now: at(26))
+        #expect(remote.loads("pc", now: at(26)))
+    }
 }

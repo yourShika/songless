@@ -350,6 +350,15 @@ final class HubSession {
 
     func state(of id: String) -> HubPlaybackState? { client?.states[id] }
 
+    /// Whether the device plays: it says so, or it loads a song to play (`RemotePlaying`). The device lists go by this, as
+    /// on Windows and Android.
+    func plays(_ id: String) -> Bool {
+        // Read, so a load that is over is shown as such.
+        _ = loadsEnded
+        guard let state = client?.states[id] else { return false }
+        return remotePlaying.plays(id, says: state.isPlaying, now: Date())
+    }
+
     func name(of id: String) -> String { client?.device(id)?.name ?? String(localized: "The other device", bundle: .app) }
 
     /// The device shown and controlled from here: the active one while it plays, the one picked in Devices, or the one
@@ -382,7 +391,8 @@ final class HubSession {
         let now = Date()
         var seen = remotePlaying
         for (id, state) in client.states {
-            seen.see(id, plays: state.isPlaying, song: state.track.map { $0.extra?["substituteFor"] ?? "\($0.provider):\($0.id)" }, now: now)
+            seen.see(id, plays: state.isPlaying, song: state.track.map { $0.extra?["substituteFor"] ?? "\($0.provider):\($0.id)" },
+                     loading: state.loading, now: now)
         }
         if seen != remotePlaying { remotePlaying = seen }
         loadEndTask?.cancel()
@@ -576,13 +586,13 @@ final class HubSession {
         let window = player.queue[lower..<upper].map { HubTrack($0.track).withinLimits() }
         let state = HubPlaybackState(
             track: HubTrack(entry.track).withinLimits(), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
-            isPlaying: playing, rate: player.rate == 1 ? nil : player.rate,
+            isPlaying: playing, loading: player.loadsToPlay, rate: player.rate == 1 ? nil : player.rate,
             volume: Double(AVAudioSession.sharedInstance().outputVolume), shuffle: player.shuffle,
             repeat: Self.repeatName(player.repeatMode),
             queue: HubQueueSnapshot(tracks: window, index: index - lower, total: player.queue.count, start: lower),
             liked: model.canLike(entry.track) ? model.isLiked(entry.track) : nil,
             playedAt: player.isQueuePrivate ? nil : clock.playedAt)
-        if !force, let last = client.publishedState, last.track == state.track, last.isPlaying == state.isPlaying,
+        if !force, let last = client.publishedState, last.track == state.track, last.isPlaying == state.isPlaying, last.loading == state.loading,
            last.rate == state.rate, last.shuffle == state.shuffle, last.repeat == state.repeat, last.queue == state.queue,
            last.liked == state.liked, (last.playedAt == nil) == (state.playedAt == nil),
            abs(client.livePositionMs(last) - state.positionMs) < 1500 {

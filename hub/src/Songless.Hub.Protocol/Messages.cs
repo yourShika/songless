@@ -86,6 +86,9 @@ public sealed record PlaybackState
     /// <summary>Hub time (Unix ms) at which <see cref="PositionMs"/> was true. Set by the hub.</summary>
     public long? PositionAt { get; init; }
     public bool IsPlaying { get; init; }
+    /// <summary>The device loads the song to play it as soon as it can (it doesn't say <see cref="IsPlaying"/> until it
+    /// sounds); false: it doesn't, it stands paused there. Missing: an older app, whose load the others guess.</summary>
+    public bool? Loading { get; init; }
     /// <summary>How fast the position moves while playing (0.25…4), when the song plays at another tempo. Missing: 1.</summary>
     public double? Rate { get; init; }
     /// <summary>0…1.</summary>

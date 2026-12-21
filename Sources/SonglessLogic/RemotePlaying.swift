@@ -1,10 +1,12 @@
 import Foundation
 
-/// Whether another device plays, also while it loads its next song: until that one sounds, the device says it isn't playing,
-/// exactly as when somebody paused it. A pause leaves the song as it is; a device that moved on to another song in the same
-/// moment is still playing, for as long as loading may take. Whatever shows or controls another device's playback goes by
-/// `plays`: its label and Play/Pause button, the mini player, where a picked song plays. Windows and Android: `RemotePlaying`
-/// in the C# core, the same.
+/// Whether another device plays, also while it loads a song it will play: until that one sounds, the device says it isn't
+/// playing, exactly as when somebody paused it. A device of today says so (`loading`, hub/PROTOCOL.md), and only that counts:
+/// one that stands paused at the next song (the sleep timer's "after this song") doesn't load. From an older app or through an
+/// older hub it is guessed: a pause leaves the song as it is, so a device that moved on to another song in the same moment is
+/// still playing. Either way for as long as loading may take, at most. Whatever shows or controls another device's playback
+/// goes by `plays`: its label and Play/Pause button, the mini player, the device list, where a picked song plays. Windows and
+/// Android: `RemotePlaying` in the C# core, the same.
 public struct RemotePlaying: Equatable, Sendable {
     public static let longestLoad: TimeInterval = 15
 
@@ -12,26 +14,35 @@ public struct RemotePlaying: Equatable, Sendable {
         var plays: Bool
         var song: String?
         var loadsSince: Date?
+        /// Told to pause: a load it said before it heard that is over, until it says something else.
+        var paused = false
     }
 
     private var seen: [String: Seen] = [:]
 
     public init() {}
 
-    /// What a device says now; `song`: the one it stands at, nil for none.
-    public mutating func see(_ device: String, plays: Bool, song: String?, now: Date) {
+    /// What a device says now; `song`: the one it stands at, nil for none; `loading`: whether it loads that one to play it,
+    /// nil when it doesn't say (an older app or hub).
+    public mutating func see(_ device: String, plays: Bool, song: String?, loading: Bool? = nil, now: Date) {
         let last = seen[device]
         let moved = song != nil && song != last?.song
-        let loads: Date? = plays || song == nil ? nil
-            : moved && (last?.plays == true || Self.within(last?.loadsSince, now)) ? now
-            : last?.loadsSince
-        seen[device] = Seen(plays: plays, song: song, loadsSince: loads)
+        let paused = loading == true && last?.paused == true && !moved
+        let loads: Date?
+        if plays || song == nil {
+            loads = nil
+        } else if let says = loading {
+            loads = says && !paused ? (moved ? now : last?.loadsSince ?? now) : nil
+        } else {
+            loads = moved && (last?.plays == true || Self.within(last?.loadsSince, now)) ? now : last?.loadsSince
+        }
+        seen[device] = Seen(plays: plays, song: song, loadsSince: loads, paused: paused)
     }
 
     /// It was told to pause: what it says next is a pause, whatever song it stands at.
     public mutating func pause(_ device: String) {
         guard let last = seen[device] else { return }
-        seen[device] = Seen(plays: false, song: last.song, loadsSince: nil)
+        seen[device] = Seen(plays: false, song: last.song, loadsSince: nil, paused: true)
     }
 
     public func loads(_ device: String, now: Date) -> Bool { Self.within(seen[device]?.loadsSince, now) }

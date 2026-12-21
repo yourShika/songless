@@ -155,6 +155,25 @@ public class SessionTests
         Assert.Null((await pc.NextAsync(MessageTypes.ActiveChanged)).Data<ActiveChangedData>().DeviceId);
     }
 
+    /// <summary>A device that says it loads a song to play: the others hear it, and one that goes away meanwhile doesn't load
+    /// any more (it would show as playing elsewhere for as long as a load may take).</summary>
+    [Fact]
+    public async Task A_load_is_passed_on_and_ends_when_the_device_goes_away()
+    {
+        using var hub = new EngineHarness();
+        var phone = await hub.ConnectAsync("Phone");
+        var pc = await hub.ConnectAsync("PC", DeviceKinds.Pc);
+        phone.Send(MessageTypes.StatePublish, new StatePublishData { State = Samples.Playing(position: 0, playing: false) with { Loading = true } });
+        var loading = (await pc.NextAsync(MessageTypes.StateChanged)).Data<StateChangedData>().State!;
+        Assert.True(loading.Loading);
+        Assert.False(loading.IsPlaying);
+
+        phone.Disconnect();
+        var frozen = (await pc.NextAsync(MessageTypes.StateChanged)).Data<StateChangedData>().State!;
+        Assert.False(frozen.Loading);
+        Assert.False(frozen.IsPlaying);
+    }
+
     [Fact]
     public async Task Disconnecting_tells_the_others()
     {

@@ -207,7 +207,7 @@ public sealed partial class HubService
         if (_testRemote is { } test) ids = ids.Append(test.Device.Id);
 #endif
         foreach (var id in ids.Distinct())
-            if (StateOf(id) is { } state) _remotePlaying.See(id, state.IsPlaying, state.Track is { } song ? HubTracks.Original(song) : null, now);
+            if (StateOf(id) is { } state) _remotePlaying.See(id, state.IsPlaying, state.Track is { } song ? HubTracks.Original(song) : null, now, state.Loading);
         _loadEndTimer.Stop();
         if (_remotePlaying.NextEnd(now) is not { } end) return;
         _loadEndTimer.Interval = end - now + TimeSpan.FromMilliseconds(100);
@@ -266,9 +266,10 @@ public sealed partial class HubService
         };
         _player.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(PlayerController.Current) or nameof(PlayerController.State) or nameof(PlayerController.Volume)
-                or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue)
-                or nameof(PlayerController.Rate)) SchedulePublish();
+            // IsPlaying: also a pause while the song loads, which ends the load the others were told of.
+            if (e.PropertyName is nameof(PlayerController.Current) or nameof(PlayerController.State) or nameof(PlayerController.IsPlaying)
+                or nameof(PlayerController.Volume) or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode)
+                or nameof(PlayerController.Queue) or nameof(PlayerController.Rate)) SchedulePublish();
             else if (e.PropertyName == nameof(PlayerController.CurrentTime) && Jumped()) SchedulePublish();
             if (_player.IsPlaying != _wasPlaying)
             {
@@ -712,7 +713,7 @@ public sealed partial class HubService
         // Also while the hub is away: the client keeps it and sends it when it's back. Else it would send what played
         // before the break, and a PC paused meanwhile would count as the one that plays.
         var state = LocalState();
-        var key = state is null ? "" : $"{state.Track?.Provider}:{state.Track?.Id}|{state.IsPlaying}|{state.PositionMs / 1000}|{state.Volume:0.00}|{state.Repeat}|{state.Shuffle}|{state.Queue?.Total}|{state.Queue?.Index}{DetailsKey(state)}";
+        var key = state is null ? "" : $"{state.Track?.Provider}:{state.Track?.Id}|{state.IsPlaying}|{state.Loading}|{state.PositionMs / 1000}|{state.Volume:0.00}|{state.Repeat}|{state.Shuffle}|{state.Queue?.Total}|{state.Queue?.Index}{DetailsKey(state)}";
         if (key == _lastPublished && state is not null && !state.IsPlaying) return;
         _lastPublished = key;
         try
@@ -740,9 +741,10 @@ public sealed partial class HubService
         {
             Track = HubTracks.ToHub(current),
             PositionMs = (long)(_player.CurrentTime * 1000),
-            // Not while it still loads, as on the iPhone and Android: the others see the load by the song (RemotePlaying), and
-            // the hub takes a transfer here as done only once it sounds.
+            // Not while it still loads, as on the iPhone and Android: it says it loads instead (RemotePlaying), and the hub takes
+            // a transfer here as done only once it sounds.
             IsPlaying = _player.Sounds,
+            Loading = _player.LoadsToPlay,
             Rate = _player.Rate == 1 ? null : _player.Rate,
             Volume = Math.Round(_player.Volume, 2),
             Shuffle = _player.Shuffle,
