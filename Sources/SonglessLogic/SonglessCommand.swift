@@ -184,3 +184,16 @@ public enum SonglessCommand: Hashable, Sendable {
         ],
     ]
 }
+
+extension SonglessCommand {
+    /// Whether it ends with music playing. An action that runs it in the background (the iPhone's widget and Control
+    /// Center buttons) then waits until a song sounds: iOS puts the app to sleep again soon after the action returns, and a
+    /// song still loading then never starts. `wasPlaying`: whether music played before, since Play/Pause then pauses.
+    public func startsMusic(wasPlaying: Bool) -> Bool {
+        switch self {
+        case .control(let transport): transport == .toggle ? !wasPlaying : transport != .pause
+        case .playlist, .open, .liked, .downloads, .yourMix, .continueListening, .radio, .mix, .playSearch: true
+        case .like, .sleep, .shuffle, .repeating, .flow, .privateSession, .search, .autoMode: false
+        }
+    }
+}

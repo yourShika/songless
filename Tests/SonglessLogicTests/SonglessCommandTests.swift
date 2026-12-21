@@ -90,4 +90,22 @@ import Testing
             #expect(request.best(of: candidates) == pick.best, "\(pick.name)")
         }
     }
+
+    /// The iPhone's widget and Control Center buttons wait for a song to sound only when the command starts one.
+    @Test func buttonsWaitOnlyForMusicTheyStart() throws {
+        func starts(_ link: String, wasPlaying: Bool = false) throws -> Bool {
+            try #require(SonglessCommand.parse(URL(string: link)!)).startsMusic(wasPlaying: wasPlaying)
+        }
+        #expect(try starts("songless://toggle"))
+        #expect(try !starts("songless://toggle", wasPlaying: true))
+        #expect(try starts("songless://next", wasPlaying: true))
+        #expect(try starts("songless://previous"))
+        #expect(try !starts("songless://pause", wasPlaying: true))
+        #expect(try starts("songless://yourmix"))
+        #expect(try starts("songless://continue"))
+        #expect(try starts("songless://liked?shuffle=1"))
+        #expect(try !starts("songless://like", wasPlaying: true))
+        #expect(try !starts("songless://sleep"))
+        #expect(try !starts("songless://shuffle?on=1"))
+    }
 }

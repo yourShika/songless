@@ -62,7 +62,7 @@
    "mangledTypeNameByBundleIdentifier": {},
    "mangledTypeNameByBundleIdentifierV2": {},
    "mangledTypeNameV2": "9OpenMusic19ControlCenterIntentV",
-   "openAppWhenRun": true,
+   "openAppWhenRun": false,
    "outputFlags": 0,
    "parameters": [
     {
@@ -127,10 +127,22 @@
    ],
    "presentationStyle": 0,
    "requiredCapabilities": [],
-   "supportedModes": 2,
-   "systemProtocolMetadata": [],
-   "systemProtocolMetadataV2": [],
-   "systemProtocols": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
    "title": {
     "alternatives": [],
     "key": "Songless Command"

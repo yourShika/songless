@@ -1,9 +1,11 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
 /// The Home Screen and Lock Screen widget: the song that plays with its cover, Previous, Play/Pause and Next; with nothing
 /// loaded, Your Mix and Continue Listening. The app hands over what to show (`WidgetShelf`, written by
-/// `AppModel.followWidget`); the buttons are songless:// links, so a tap opens Songless, which does it.
+/// `AppModel.followWidget`). The buttons run their songless:// command in the app without opening it (`ControlCenterIntent`,
+/// an audio action); a tap anywhere else opens Songless.
 struct NowEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot?
@@ -41,6 +43,11 @@ private extension Color {
 }
 
 private func link(_ command: String) -> URL { URL(string: "songless://\(command)")! }
+
+/// A button that does `command` in the background: Songless stays closed.
+private func button<Label: View>(_ command: String, @ViewBuilder label: () -> Label) -> some View {
+    Button(intent: ControlCenterIntent(command: command), label: label).buttonStyle(.plain)
+}
 
 struct NowView: View {
     @Environment(\.widgetFamily) private var family
@@ -92,17 +99,17 @@ struct NowView: View {
 
     private var transport: some View {
         HStack(spacing: 0) {
-            Link(destination: link("previous")) { symbol("backward.fill", size: 20) }
+            button("previous") { symbol("backward.fill", size: 20) }
                 .accessibilityLabel(snapshot?.word("Previous") ?? "Previous")
             Spacer(minLength: 0)
-            Link(destination: link("toggle")) {
+            button("toggle") {
                 Image(systemName: snapshot?.playing == true ? "pause.fill" : "play.fill")
                     .font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.songlessBackground)
                     .frame(width: 46, height: 46).background(Circle().fill(Color.songlessAccent))
             }
             .accessibilityLabel(snapshot?.playing == true ? (snapshot?.word("Pause") ?? "Pause") : (snapshot?.word("Play") ?? "Play"))
             Spacer(minLength: 0)
-            Link(destination: link("next")) { symbol("forward.fill", size: 20) }
+            button("next") { symbol("forward.fill", size: 20) }
                 .accessibilityLabel(snapshot?.word("Next") ?? "Next")
         }
     }
@@ -110,8 +117,8 @@ struct NowView: View {
     /// Nothing loaded: start something.
     private var starts: some View {
         HStack(spacing: 8) {
-            Link(destination: link("yourmix")) { pill(snapshot?.word("Your Mix") ?? "Your Mix", filled: true) }
-            Link(destination: link("continue")) { pill(snapshot?.word("Continue Listening") ?? "Continue Listening", filled: false) }
+            button("yourmix") { pill(snapshot?.word("Your Mix") ?? "Your Mix", filled: true) }
+            button("continue") { pill(snapshot?.word("Continue Listening") ?? "Continue Listening", filled: false) }
         }
     }
 

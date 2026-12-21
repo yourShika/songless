@@ -70,6 +70,8 @@ final class AppModel {
     @ObservationIgnored var packs: PackExchange?
     @ObservationIgnored var keptPages: KeptPages?
     @ObservationIgnored var playedElsewhere: PlayedElsewhere?
+    /// How often a widget button wrote the widget's shelf itself (`showOnWidgetNow`), for `followWidget` to read it again.
+    @ObservationIgnored var widgetWrites = 0
     /// Low Power Mode is on.
     var savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// Everything small that is the same on every device (`AppModel+SharedRecords.swift`).
@@ -360,11 +362,10 @@ final class AppModel {
         }
         installStandIns()
         installDownloads()
-        // The Control Center buttons (ControlCenterIntent): their songless:// command, once the last queue is back.
+        // The widget's and the Control Center buttons (ControlCenterIntent): their songless:// command, in the background.
         ControlCenterCommands.run = { [weak self] command in
             guard let self, let link = URL(string: "songless://\(command)"), let parsed = SonglessCommand.parse(link) else { return }
-            await readyToPlay()
-            _ = handle(parsed)
+            await runFromButton(parsed)
         }
         installSharedRecords()
         installOwnLoads()
@@ -466,6 +467,7 @@ final class AppModel {
         log.merge(player.recentlyPlayed)
         await resumeSessions()
         playerIsReady()
+        QuickActions.offer()
         // All at once: one slow service doesn't hold up the others.
         let checks = providers.map { provider in Task { await provider.restoreSession() } }
         for check in checks { await check.value }
@@ -747,6 +749,13 @@ final class AppModel {
         // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, sleep?minutes=30 and the others
         // (`SonglessCommand`, AppModel+Commands.swift). They only need the player and the saved sign-ins.
         let command = SonglessCommand.parse(url)
+        // The Search action on the app's icon (QuickActions): the Search page at its start, at once, also during launch.
+        if command == nil, url.scheme?.lowercased() == "songless", url.host()?.lowercased() == "search" {
+            closeCovers()
+            tab = .search
+            paths[.search] = []
+            return
+        }
         guard isLaunched || (command != nil && isReadyToPlay) else {
             if pendingURLs.count < 8 { pendingURLs.append(url) }
             diag("links", "URL queued until launch finishes")
