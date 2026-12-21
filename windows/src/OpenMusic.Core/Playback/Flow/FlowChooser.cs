@@ -99,7 +99,12 @@ internal static class FlowChooser
     /// <param name="EntryB">Beat of B it comes in on (0 without a beat in B).</param>
     /// <param name="Depth">How far its filters close (<see cref="FlowPlan.Depth"/>).</param>
     /// <param name="EntryAt">Where in B it comes in (s), when that isn't its start and B has no beat to count by.</param>
-    internal readonly record struct Choice(FlowRecipe Recipe, int Start, int Beats, int Lead, int EntryB, int Points, double Depth = 1, double? EntryAt = null);
+    /// <param name="Why">What its points are made of, for the log.</param>
+    internal readonly record struct Choice(FlowRecipe Recipe, int Start, int Beats, int Lead, int EntryB, int Points, double Depth = 1, double? EntryAt = null, string? Why = null);
+
+    /// <summary>What a way's points are made of: the way itself for these songs, the two together (drums, voices), a hole
+    /// in the loudness, its length, where this song is left and where the next one comes in.</summary>
+    private record struct Parts(int Way, int Together, int Hole, int Length, int Leaving, int Entry, int Turn);
 
     /// <summary>For looking into a choice: every way weighed, with its points and the points off for a hole.</summary>
     [ThreadStatic] internal static Action<Choice, int>? Trace;
@@ -126,7 +131,10 @@ internal static class FlowChooser
     /// <param name="effects">Filters can be played (otherwise only ways that need none).</param>
     /// <param name="earliest">A's beat before which nothing may begin.</param>
     /// <returns>Null: nothing fits (too little of A is left, or was measured).</returns>
-    internal static Choice? Choose(FlowInfo a, FlowInfo b, BeatGrid gridA, BeatGrid? gridB, double aEnd, double? rate, double beatsOfB, int beats, bool effects, int? earliest)
+    /// <param name="recent">The ways Automatic played last, the latest last: one way doesn't come too often, and never three
+    /// times in a row.</param>
+    internal static Choice? Choose(FlowInfo a, FlowInfo b, BeatGrid gridA, BeatGrid? gridB, double aEnd, double? rate, double beatsOfB, int beats, bool effects, int? earliest,
+        IReadOnlyList<FlowRecipe>? recent = null)
     {
         var last = gridA.BeatAtOrBefore(aEnd - 0.05);
         // B's start as measured, also where its beat isn't sure: how loud it comes in counts all the same (its beats are
@@ -145,6 +153,7 @@ internal static class FlowChooser
         var bent = rate is { } r ? (int)Math.Round(Math.Abs(r - 1) * 1000, MidpointRounding.AwayFromZero) : 0;
         var shapes = new Dictionary<(FlowRecipe, int, int, double), Shape>();
         var mixed = new double[(16 + 1 + 32 + 8) * Steps];
+        var parts = default(Parts);
         Choice? best = null;
         foreach (var (recipe, lengths) in Ways)
         {
@@ -174,11 +183,13 @@ internal static class FlowChooser
                             var start = latest - bar * 4;
                             if (start - lead < 4 || earliest is { } from && start - lead < from) break;
                             // A filter closed all the way sounds as it is meant; less only where that loses too much.
-                            var points = Points(recipe, start, n, entry, shape) + (depth == 1 ? 1 : 0);
+                            var variety = Variety(recipe, recent);
+                            var points = Points(recipe, start, n, entry, shape) + (depth == 1 ? 1 : 0) + variety;
                             Trace?.Invoke(new Choice(recipe, start, n, lead, entry, points, depth), _lastHole);
                             // The later one when two are as good: more of the song.
                             if (best is null || points > best.Value.Points)
-                                best = new Choice(recipe, start, n, lead, entry, points, depth, gridB is null && entry > firstB ? heardB!.TimeOfBeat(entry) : null);
+                                best = new Choice(recipe, start, n, lead, entry, points, depth, gridB is null && entry > firstB ? heardB!.TimeOfBeat(entry) : null,
+                                    Explain(recipe, n, depth, start, entry, parts, variety, points));
                         }
                     }
                 }
@@ -268,21 +279,26 @@ internal static class FlowChooser
                     points += 2 + (quietA ? 5 : -2) + (n == 16 && !quietB ? -1 : 0);
                     break;
             }
+            var way = points;
             // Two drum tracks that aren't on one beat: a train wreck.
             if (!matched) points -= Math.Min(10, drums);
             points -= Math.Min(6, voices / 2);
+            var together = points - way;
 
             // The loudness, as the two would sound together through their filters, against how loud A is before it
             // begins: no hole (one song gone, or filtered away, before the other is there).
             var hole = Hole(Mixed(shape, start, songA, songB, InB, mixed), shape, songA, start, gridA.Period);
             if (Trace is not null) _lastHole = hole;
             points -= hole;
+            var length = points;
 
             // Seconds: long ones tire, hurried ones stumble.
             var seconds = n * gridA.Period;
             if (seconds > 20) points -= 6;
             else if (seconds > 16) points -= 1;
             if (n >= 8 && seconds < 3) points -= 2;
+            length = points - length;
+            var leaving = points;
 
             // Where A is left: at the end of a phrase, where its ending begins, not in the middle of a line, and not with
             // much of it still to come.
@@ -290,14 +306,43 @@ internal static class FlowChooser
             if (songA.Level(start - 8, start) - songA.Level(start, start + 8) >= 25) points += 2;
             if (songA.IsSung(end - 1) && songA.IsSung(end + 1)) points -= recipe is FlowRecipe.Cut or FlowRecipe.Lift or FlowRecipe.Dive ? 3 : 2;
             points -= (int)(songA.Loud(end, last) * gridA.Period / 5);
+            leaving = points - leaving;
+            var entering = points;
             // A line of B that would be skipped.
             if (songB is not null && songB.IsSungBefore(entry)) points -= 6;
-            // Its quiet start skipped.
-            if (recipe != FlowRecipe.Drop) points -= (entry - firstB + 8) / 16;
+            // Its start skipped: by how much of it would be heard (a start that is quiet, or empty, costs little).
+            if (recipe != FlowRecipe.Drop && songB is not null && entry > firstB) points -= 1 + (entry - firstB) * songB.Level(firstB, entry) / 200;
+            entering = points - entering;
 
-            return points * 2 + (turn >> ((int)recipe * 2) & 3);
+            var turned = turn >> ((int)recipe * 2) & 3;
+            parts = new Parts(way, together, hole, length, leaving, entering, turned);
+            return points * 2 + turned;
         }
     }
+
+    /// <summary>Points off for a way heard lately: the last one again, and a way that would have more than a third of the
+    /// last ones. Three times in a row only when there is nothing else.</summary>
+    internal static int Variety(FlowRecipe recipe, IReadOnlyList<FlowRecipe>? recent)
+    {
+        if (recent is not { Count: > 0 }) return 0;
+        var n = Math.Min(recent.Count, FlowVariety.Remembered);
+        if (n >= 2 && recent[^1] == recipe && recent[^2] == recipe) return -1000;
+        var points = recent[^1] == recipe ? -6 : 0;
+        if (n >= 5)
+        {
+            var count = 0;
+            for (var i = recent.Count - n; i < recent.Count; i++)
+                if (recent[i] == recipe) count++;
+            var share = (count + 1) * 100 / (n + 1);
+            if (share > 30) points -= (share - 30) / 2;
+        }
+        return points;
+    }
+
+    /// <summary>For the log: the way, and what its points are made of.</summary>
+    private static string Explain(FlowRecipe recipe, int n, double depth, int start, int entry, Parts p, int variety, int points) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{recipe.RawValue()} {n}{(depth < 1 ? $" (filter {depth:0.##})" : "")} at beat {start}, in at {entry}: way {p.Way:+0;-0;0}, together {p.Together:+0;-0;0}, hole {-p.Hole:+0;-0;0}, length {p.Length:+0;-0;0}, leaving {p.Leaving:+0;-0;0}, entry {p.Entry:+0;-0;0} (×2), turn {p.Turn}, variety {variety:+0;-0;0} = {points}");
 
     // MARK: Listening ahead: how the two would sound together
 
@@ -585,6 +630,7 @@ internal static class FlowChooser
 
         public int At(int beat) => beat < 0 || beat >= _level.Length ? 0 : _level[beat];
 
+
         /// <summary>The first bar at full strength after a start that is quieter by half, at most 16 bars in; null when it
         /// starts strong, or someone sings before.</summary>
         public int? Wake(int first)
@@ -592,6 +638,8 @@ internal static class FlowChooser
             for (var beat = first + 4; beat <= first + 64 && beat + 8 <= _level.Length; beat += 4)
             {
                 if (Level(beat, beat + 4) < 75 || Level(beat, beat + 8) < 75) continue;
+                // Offered only: what is skipped costs points by how much of it would be heard, a hole where it is kept
+                // costs more. So a start that is really quiet is skipped where it would be a hole, and heard elsewhere.
                 return Level(first, beat) < 55 && !IsSungBefore(beat) ? beat : null;
             }
             return null;

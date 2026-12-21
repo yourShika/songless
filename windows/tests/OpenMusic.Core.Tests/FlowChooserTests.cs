@@ -166,6 +166,41 @@ public class FlowChooserTests
         Assert.True(recipes.Values.Max() < 600 * 0.4, string.Join(", ", recipes));
     }
 
+    [Fact]
+    public void OneAfterAnotherTheWaysVary()
+    {
+        // UX-03: pairs played one after another, Automatic remembering its last ways.
+        var recent = new List<FlowRecipe>();
+        var count = new Dictionary<FlowRecipe, int>();
+        foreach (var (a, b) in Pairs(300))
+        {
+            var plan = FlowPlanner.Plan(a, b, 180, new TransitionChoice(), recent: recent)!;
+            var way = plan.Recipe!.Value;
+            Assert.False(recent.Count >= 2 && recent[^1] == way && recent[^2] == way, $"three times {way}");
+            count[way] = count.GetValueOrDefault(way) + 1;
+            recent.Add(way);
+            if (recent.Count > FlowVariety.Remembered) recent.RemoveAt(0);
+            // What its points were made of, for the log.
+            Assert.Contains(way.RawValue(), plan.Why);
+        }
+        Assert.True(count.Values.Max() <= 300 * 0.35, string.Join(", ", count));
+        // Only where nothing else goes: three times the same (without effects and a beat only a few ways are left).
+        Assert.Equal(-1000, FlowChooser.Variety(FlowRecipe.Dive, [FlowRecipe.Dive, FlowRecipe.Dive]));
+        Assert.Equal(0, FlowChooser.Variety(FlowRecipe.Dive, null));
+        Assert.True(FlowChooser.Variety(FlowRecipe.Lift, [.. Enumerable.Repeat(FlowRecipe.Lift, 6), FlowRecipe.Cut]) < FlowChooser.Variety(FlowRecipe.Lift, [FlowRecipe.Lift, FlowRecipe.Cut]));
+    }
+
+    [Fact]
+    public void ASavedOrPickedTransitionIsNotVaried()
+    {
+        var (a, b) = Pairs(1).First();
+        var picked = new TransitionChoice { Style = TransitionStyle.Filter };
+        var once = FlowPlanner.Plan(a, b, 180, picked)!;
+        Assert.Equal(once, FlowPlanner.Plan(a, b, 180, picked, recent: [.. Enumerable.Repeat(FlowRecipe.Lift, 20)]));
+        var auto = FlowPlanner.Plan(a, b, 180, new TransitionChoice())!;
+        Assert.NotEqual(auto.Recipe, FlowPlanner.Plan(a, b, 180, new TransitionChoice(), recent: [auto.Recipe!.Value, auto.Recipe.Value])!.Recipe);
+    }
+
     /// <summary>Made-up pairs of songs: tempos, keys, starts and endings of every kind.</summary>
     internal static IEnumerable<(FlowInfo A, FlowInfo B)> Pairs(int count)
     {
@@ -218,7 +253,8 @@ public class FlowChooserTests
 
     private static FlowPlan? Plan(JsonNode c) => FlowTempo.Plan(
         c["a"]!.Deserialize(FlowJsonContext.Default.FlowInfo)! with { Sung = Sung(c["sungA"]) }, c["b"]!.Deserialize(FlowJsonContext.Default.FlowInfo)! with { Sung = Sung(c["sungB"]) },
-        180, c["choice"]!.Deserialize(FlowJsonContext.Default.TransitionChoice)!, (bool)c["effects"]!, (double?)c["earliest"], (double)c["rateA"]!, 1);
+        180, c["choice"]!.Deserialize(FlowJsonContext.Default.TransitionChoice)!, (bool)c["effects"]!, (double?)c["earliest"], (double)c["rateA"]!, 1,
+        c["recent"] is JsonArray recent ? [.. recent.Select(r => FlowRecipes.All.First(w => w.RawValue() == (string)r!))] : null);
 
     [Fact]
     public void TheSharedCases()
@@ -236,6 +272,7 @@ public class FlowChooserTests
     {
         var cases = new JsonArray();
         var seen = new Dictionary<string, int>();
+        var played = new List<string>();
         var i = 0;
         foreach (var (pa, pb) in Pairs(900))
         {
@@ -256,10 +293,14 @@ public class FlowChooserTests
                 ["sungA"] = Lines(a.Sung), ["sungB"] = Lines(b.Sung), ["choice"] = JsonSerializer.SerializeToNode(choice, FlowJsonContext.Default.TransitionChoice),
                 ["effects"] = i % 13 != 0, ["earliest"] = i % 17 == 0 ? 168.0 : null, ["rateA"] = i % 19 == 0 ? 1.1 : 1.0,
             };
+            // Some with the ways played before (the last one twice: never a third time).
+            if (i % 4 == 2 && played.Count >= 6) c["recent"] = new JsonArray([.. played.TakeLast(i % 8 == 2 ? 6 : 2).Select(w => (JsonNode)w)]);
+            if (i % 8 == 6 && played.Count >= 1) c["recent"] = new JsonArray(played[^1], played[^1]);
             // The numbers as they are read, so both apps begin with the same.
             c = JsonNode.Parse(c.ToJsonString())!.AsObject();
             var expect = Expected(Plan(c));
             var kind = (string?)expect?["recipe"] ?? "none";
+            if (expect?["recipe"] is not null) played.Add(kind);
             if (seen.GetValueOrDefault(kind) >= 4) continue;
             seen[kind] = seen.GetValueOrDefault(kind) + 1;
             c["expect"] = expect;

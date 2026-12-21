@@ -175,6 +175,8 @@ public struct FlowPlan: Sendable, Equatable {
     /// How far the filters close, 1 all the way: Automatic closes them less where a song would lose too much of its
     /// sound (`TransitionMix.layers`).
     public var depth = 1.0
+    /// Automatic: what its points were made of, for the log (not part of the timing).
+    public var why: String?
 
     public var length: TimeInterval { outEnd - outStart }
     /// When A begins to change (its time): the filter's start, else `outStart`.
@@ -257,8 +259,9 @@ public enum FlowPlanner {
     /// `effects`: filters and echo can be applied to both songs (otherwise only volume and tempo).
     /// `earliest`: the transition starts no sooner (in A's time), on the first bar from there, shortened to what is left
     /// of A; for a start that was missed (a seek past it, a start that came too late). Nil when not even 4 beats are left.
+    /// `recent`: the ways Automatic played last (`FlowVariety`), for Automatic to vary.
     public static func plan(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool = true,
-                            earliest: TimeInterval? = nil) -> FlowPlan? {
+                            earliest: TimeInterval? = nil, recent: [FlowRecipe]? = nil) -> FlowPlan? {
         let gridA = a.tail.flatMap { $0.isTrusted ? $0 : nil }
         let gridB = b.intro.flatMap { $0.isTrusted ? $0 : nil }
         // B's tempo against A's, B counted in halves or doubles when that is closer.
@@ -273,7 +276,8 @@ public enum FlowPlanner {
         }
         var style = choice.style
         if style == .auto, choice.mix == nil, let gridA,
-           let chosen = chosen(a: a, b: b, gridA: gridA, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB, choice: choice, effects: effects, earliest: earliest) {
+           let chosen = chosen(a: a, b: b, gridA: gridA, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB, choice: choice, effects: effects, earliest: earliest,
+                                recent: recent) {
             return chosen
         }
         if style == .auto { style = rate != nil ? .blend : (gridA != nil ? .filter : .fade) }
@@ -354,10 +358,10 @@ public enum FlowPlanner {
 
     /// What Automatic does with these two songs (`FlowChooser`); nil: nothing fits.
     private static func chosen(a: FlowInfo, b: FlowInfo, gridA: BeatGrid, gridB: BeatGrid?, aEnd: TimeInterval, rate: Double?, beatsOfB: Double,
-                               choice: TransitionChoice, effects: Bool, earliest: TimeInterval?) -> FlowPlan? {
+                               choice: TransitionChoice, effects: Bool, earliest: TimeInterval?, recent: [FlowRecipe]?) -> FlowPlan? {
         guard let c = FlowChooser.choose(a: a, b: b, gridA: gridA, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB,
                                          beats: choice.isAutomaticLength ? 0 : max(4, choice.beats), effects: effects,
-                                         earliest: earliest.map { gridA.beat(atOrAfter: $0) }) else { return nil }
+                                         earliest: earliest.map { gridA.beat(atOrAfter: $0) }, recent: recent) else { return nil }
         // Moved in the editor: as far as the song (and what was measured of it) allows.
         let last = gridA.beat(atOrBefore: aEnd - 0.05)
         let start = choice.outShift == 0 ? c.start : max(0, min(last - max(c.beats, 1), c.start + choice.outShift))
@@ -370,6 +374,7 @@ public enum FlowPlanner {
         plan.recipe = c.recipe
         plan.leadBeats = effects ? c.lead : 0
         plan.depth = effects ? c.depth : 1
+        plan.why = c.why
         return plan
     }
 

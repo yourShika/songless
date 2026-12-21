@@ -256,7 +256,8 @@ public sealed record TransitionMix
             l.EffectA = new FlowFX
             {
                 EchoDelay = (float)(beat * 0.75),
-                EchoSend = early < 0 || lead <= 0 && sp < 1 ? 0.6f : 0,
+                // Closed a little before the beat: the attack of its first hit, cut off in the echo, would click.
+                EchoSend = early < -0.06 || lead <= 0 && sp < 0.94 ? 0.6f : 0,
                 EchoFeedback = (float)(0.5 * (1 - p * 0.6)),
                 Dry = (float)(1 - Clamp((lead > 0 ? sp : sp - 1) / 0.25)),
                 HighPass = (float)(400 * Clamp(lead > 0 ? early + 1 : sp)),

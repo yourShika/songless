@@ -26,6 +26,8 @@ struct FlowChooserTests {
         var effects: Bool
         var earliest: Double?
         var rateA: Double
+        /// The ways Automatic played before (`FlowVariety`).
+        var recent: [FlowRecipe]?
         var expect: Expected?
     }
 
@@ -42,7 +44,8 @@ struct FlowChooserTests {
             var (a, b) = (c.a, c.b)
             a.sung = lines(c.sungA)
             b.sung = lines(c.sungB)
-            let plan = FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: c.choice, effects: c.effects, earliest: c.earliest, rateA: c.rateA, rateB: 1)
+            let plan = FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: c.choice, effects: c.effects, earliest: c.earliest, rateA: c.rateA, rateB: 1,
+                                          recent: c.recent)
             guard let expected = c.expect else {
                 #expect(plan == nil, "case \(i)")
                 continue
@@ -52,6 +55,8 @@ struct FlowChooserTests {
                 continue
             }
             #expect(plan.recipe == expected.recipe, "case \(i)")
+            // What its points were made of, for the log.
+            if let recipe = expected.recipe { #expect(plan.why?.hasPrefix(recipe.rawValue + " ") == true, "case \(i)") }
             #expect(plan.style == expected.style, "case \(i)")
             #expect(plan.beats == expected.beats && plan.leadBeats == expected.lead, "case \(i)")
             #expect(abs(plan.outStart - expected.outStart) < 1e-5 && abs(plan.outEnd - expected.outEnd) < 1e-5, "case \(i)")
@@ -63,6 +68,20 @@ struct FlowChooserTests {
                 for (x, y) in zip(mine, sound.dropFirst()) { #expect(abs(Double(x) - y) <= max(0.002, abs(y) * 1e-4), "case \(i) at beat \(sound[0])") }
             }
         }
+    }
+
+    /// UX-03: a way heard lately costs points, three times in a row only where nothing else goes.
+    @Test func waysHeardLatelyCost() {
+        #expect(FlowChooser.variety(.dive, [.dive, .dive]) == -1000)
+        #expect(FlowChooser.variety(.dive, nil) == 0)
+        #expect(FlowChooser.variety(.dive, [.lift]) == 0)
+        #expect(FlowChooser.variety(.dive, [.lift, .dive]) == -6)
+        #expect(FlowChooser.variety(.lift, Array(repeating: .lift, count: 6) + [.cut]) < FlowChooser.variety(.lift, [.lift, .cut]))
+        let variety = FlowVariety()
+        for _ in 0..<25 { variety.played(.dive) }
+        #expect(variety.recent.count == FlowVariety.remembered)
+        variety.clear()
+        #expect(variety.recent.isEmpty)
     }
 
     @Test func theFilterBeginsBeforeTheNextSong() {

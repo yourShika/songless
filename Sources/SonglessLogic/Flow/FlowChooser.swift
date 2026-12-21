@@ -87,6 +87,14 @@ enum FlowChooser {
         var depth = 1.0
         /// Where in B it comes in (s), when that isn't its start and B has no beat to count by.
         var entryAt: TimeInterval?
+        /// What its points are made of, for the log.
+        var why: String?
+    }
+
+    /// What a way's points are made of: the way itself for these songs, the two together (drums, voices), a hole in the
+    /// loudness, its length, where this song is left and where the next one comes in.
+    private struct Parts {
+        var way = 0, together = 0, hole = 0, length = 0, leaving = 0, entry = 0, turn = 0
     }
 
     /// How far the filters of a way may close: all the way, or less where the song would lose too much.
@@ -109,9 +117,11 @@ enum FlowChooser {
     ///   - beats: a length someone picked; 0: any.
     ///   - effects: filters can be played (otherwise only ways that need none).
     ///   - earliest: A's beat before which nothing may begin.
+    ///   - recent: the ways Automatic played last, the latest last: one way doesn't come too often, and never three times in
+    ///     a row.
     /// - Returns: nil when nothing fits (too little of A is left, or was measured).
     static func choose(a: FlowInfo, b: FlowInfo, gridA: BeatGrid, gridB: BeatGrid?, aEnd: TimeInterval, rate: Double?, beatsOfB: Double, beats: Int,
-                       effects: Bool, earliest: Int?) -> Choice? {
+                       effects: Bool, earliest: Int?, recent: [FlowRecipe]? = nil) -> Choice? {
         let last = gridA.beat(atOrBefore: aEnd - 0.05)
         // B's start as measured, also where its beat isn't sure: how loud it comes in counts all the same (its beats are then
         // only a measure of time).
@@ -131,7 +141,7 @@ enum FlowChooser {
         var mixed = [Double](repeating: 0, count: (16 + 1 + 32 + 8) * steps)
         var shapes: [ShapeKey: Shape] = [:]
 
-        func points(_ recipe: FlowRecipe, _ start: Int, _ n: Int, _ entry: Int, _ shape: Shape) -> (points: Int, hole: Int) {
+        func points(_ recipe: FlowRecipe, _ start: Int, _ n: Int, _ entry: Int, _ shape: Shape) -> (points: Int, parts: Parts) {
             let end = start + n
             let matched = recipe.isMatched
             // B's beat while A is at beat i of the transition (side by side when they aren't matched).
@@ -201,20 +211,27 @@ enum FlowChooser {
             case .playOut:
                 points += 2 + (quietA ? 5 : -2) + (n == 16 && !quietB ? -1 : 0)
             }
+            var parts = Parts()
+            parts.way = points
             // Two drum tracks that aren't on one beat: a train wreck.
             if !matched { points -= min(10, drums) }
             points -= min(6, voices / 2)
+            parts.together = points - parts.way
 
             // The loudness, as the two would sound together through their filters, against how loud A is before it begins:
             // no hole (one song gone, or filtered away, before the other is there).
             Self.mix(shape, start: start, songA, songB, inB, into: &mixed)
             let hole = Self.hole(mixed, shape, songA, start: start, period: gridA.period)
             points -= hole
+            parts.hole = hole
+            var before = points
 
             // Seconds: long ones tire, hurried ones stumble.
             let seconds = Double(n) * gridA.period
             if seconds > 20 { points -= 6 } else if seconds > 16 { points -= 1 }
             if n >= 8, seconds < 3 { points -= 2 }
+            parts.length = points - before
+            before = points
 
             // Where A is left: at the end of a phrase, where its ending begins, not in the middle of a line, and not with much
             // of it still to come.
@@ -222,12 +239,16 @@ enum FlowChooser {
             if songA.level(start - 8, start) - songA.level(start, start + 8) >= 25 { points += 2 }
             if songA.isSung(end - 1), songA.isSung(end + 1) { points -= recipe == .cut || recipe == .lift || recipe == .dive ? 3 : 2 }
             points -= Int(Double(songA.loud(end, last)) * gridA.period / 5)
+            parts.leaving = points - before
+            before = points
             // A line of B that would be skipped.
             if let songB, songB.isSungBefore(entry) { points -= 6 }
-            // Its quiet start skipped.
-            if recipe != .drop { points -= (entry - firstB + 8) / 16 }
+            // Its start skipped: by how much of it would be heard (a start that is quiet, or empty, costs little).
+            if recipe != .drop, let songB, entry > firstB { points -= 1 + (entry - firstB) * songB.level(firstB, entry) / 200 }
+            parts.entry = points - before
 
-            return (points * 2 + ((turn >> (recipe.index * 2)) & 3), hole)
+            parts.turn = (turn >> (recipe.index * 2)) & 3
+            return (points * 2 + parts.turn, parts)
         }
 
         var best: Choice?
@@ -262,11 +283,13 @@ enum FlowChooser {
                             if let earliest, start - lead < earliest { break }
                             let weighed = points(recipe, start, n, entry, shape)
                             // A filter closed all the way sounds as it is meant; less only where that loses too much.
-                            let points = weighed.points + (depth == 1 ? 1 : 0)
+                            let variety = Self.variety(recipe, recent)
+                            let points = weighed.points + (depth == 1 ? 1 : 0) + variety
                             // The later one when two are as good: more of the song.
                             if best.map({ points > $0.points }) ?? true {
                                 best = Choice(recipe: recipe, start: start, beats: n, lead: lead, entryB: entry, points: points, depth: depth,
-                                              entryAt: gridB == nil && entry > firstB ? heardB?.time(ofBeat: entry) : nil)
+                                              entryAt: gridB == nil && entry > firstB ? heardB?.time(ofBeat: entry) : nil,
+                                              why: Self.explain(recipe, n, depth, start, entry, weighed.parts, variety, points))
                             }
                         }
                     }
@@ -274,6 +297,39 @@ enum FlowChooser {
             }
         }
         return best
+    }
+
+    /// Points off for a way heard lately: the last one again, and a way that would have more than a third of the last ones.
+    /// Three times in a row only when there is nothing else.
+    static func variety(_ recipe: FlowRecipe, _ recent: [FlowRecipe]?) -> Int {
+        guard let recent, !recent.isEmpty else { return 0 }
+        let n = min(recent.count, FlowVariety.remembered)
+        if n >= 2, recent[recent.count - 1] == recipe, recent[recent.count - 2] == recipe { return -1000 }
+        var points = recent[recent.count - 1] == recipe ? -6 : 0
+        if n >= 5 {
+            let count = recent[(recent.count - n)...].filter { $0 == recipe }.count
+            let share = (count + 1) * 100 / (n + 1)
+            if share > 30 { points -= (share - 30) / 2 }
+        }
+        return points
+    }
+
+    /// For the log: the way, and what its points are made of.
+    private static func explain(_ recipe: FlowRecipe, _ n: Int, _ depth: Double, _ start: Int, _ entry: Int, _ p: Parts, _ variety: Int, _ points: Int) -> String {
+        func signed(_ x: Int) -> String { x > 0 ? "+\(x)" : "\(x)" }
+        // As C#'s "0.##": at most two decimals, none that are zero.
+        var filter = ""
+        if depth < 1 {
+            var d = String(Int((depth * 100).rounded()))
+            while d.count < 3 { d = "0" + d }
+            var text = String(d.dropLast(2)) + "." + String(d.suffix(2))
+            while text.hasSuffix("0") { text.removeLast() }
+            if text.hasSuffix(".") { text.removeLast() }
+            filter = " (filter \(text))"
+        }
+        return "\(recipe.rawValue) \(n)\(filter) at beat \(start), in at \(entry): way \(signed(p.way)), together \(signed(p.together)), "
+            + "hole \(signed(-p.hole)), length \(signed(p.length)), leaving \(signed(p.leaving)), entry \(signed(p.entry)) (×2), turn \(p.turn), "
+            + "variety \(signed(variety)) = \(points)"
     }
 
     // MARK: Listening ahead: how the two would sound together

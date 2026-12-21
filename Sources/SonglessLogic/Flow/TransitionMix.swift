@@ -314,7 +314,8 @@ extension TransitionMix {
         if effect == .trail {
             // The beat before goes into the echo, thinner as it goes (its bass would lie under the next song's).
             l.effectA.echoDelay = Float(beat * 0.75)
-            l.effectA.echoSend = early < 0 || (lead <= 0 && sp < 1) ? 0.6 : 0
+            // Closed a little before the beat: the attack of its first hit, cut off in the echo, would click.
+            l.effectA.echoSend = early < -0.06 || (lead <= 0 && sp < 0.94) ? 0.6 : 0
             l.effectA.echoFeedback = Float(0.5 * (1 - p * 0.6))
             l.effectA.dry = Float(1 - clamp((lead > 0 ? sp : sp - 1) / 0.25))
             l.effectA.highPass = Float(400 * clamp(lead > 0 ? early + 1 : sp))

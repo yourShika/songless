@@ -67,10 +67,10 @@ extension FlowPlanner {
     /// in A's own time as ever, and so is the plan (B's `rate` is its player's, its own tempo included). At 1x on both
     /// sides it is the plain plan.
     public static func plan(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool = true,
-                            earliest: TimeInterval? = nil, rateA: Double, rateB: Double) -> FlowPlan? {
-        guard rateA != 1 || rateB != 1 else { return plan(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest) }
+                            earliest: TimeInterval? = nil, rateA: Double, rateB: Double, recent: [FlowRecipe]? = nil) -> FlowPlan? {
+        guard rateA != 1 || rateB != 1 else { return plan(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, recent: recent) }
         return plan(a: a.heard(at: rateA), b: b.heard(at: rateB), aEnd: aEnd / rateA, choice: choice, effects: effects,
-                    earliest: earliest.map { $0 / rateA })?.songTime(a: rateA, b: rateB)
+                    earliest: earliest.map { $0 / rateA }, recent: recent)?.songTime(a: rateA, b: rateB)
     }
 
     /// `fallbackFade` for songs that play at a tempo of their own.
