@@ -1170,6 +1170,15 @@ final class SonglessAppDelegate: NSObject, UIApplicationDelegate {
         DownloadCenter.backgroundCompletion = completionHandler
     }
 
+    /// The window's scene takes the actions on the app's icon (`QuickActions`); one chosen at a cold start comes along here.
+    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if let item = options.shortcutItem { _ = QuickActions.run(item) }
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        configuration.delegateClass = QuickActionScene.self
+        return configuration
+    }
+
     /// Portrait, except while Now Playing lets the phone turn (`PlayerOrientation`).
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         PlayerOrientation.allowed

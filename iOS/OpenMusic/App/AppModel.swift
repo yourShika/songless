@@ -457,6 +457,7 @@ final class AppModel {
         log.merge(player.recentlyPlayed)
         await resumeSessions()
         playerIsReady()
+        QuickActions.offer()
         // All at once: one slow service doesn't hold up the others.
         let checks = providers.map { provider in Task { await provider.restoreSession() } }
         for check in checks { await check.value }
@@ -738,6 +739,13 @@ final class AppModel {
         // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, sleep?minutes=30 and the others
         // (`SonglessCommand`, AppModel+Commands.swift). They only need the player and the saved sign-ins.
         let command = SonglessCommand.parse(url)
+        // The Search action on the app's icon (QuickActions): the Search page at its start, at once, also during launch.
+        if command == nil, url.scheme?.lowercased() == "songless", url.host()?.lowercased() == "search" {
+            closeCovers()
+            tab = .search
+            paths[.search] = []
+            return
+        }
         guard isLaunched || (command != nil && isReadyToPlay) else {
             if pendingURLs.count < 8 { pendingURLs.append(url) }
             diag("links", "URL queued until launch finishes")
