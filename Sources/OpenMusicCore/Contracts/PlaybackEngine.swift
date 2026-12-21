@@ -37,10 +37,15 @@ public protocol PlaybackEngine: AnyObject {
     func prepareNext(_ track: Track?)
     /// The last `.failed` was the connection's fault and not the song's. False for engines that can't tell; the default.
     var failedForConnection: Bool { get }
+    /// How fast the song's position moves now when that isn't the song's own tempo: a Flow transition plays the next song
+    /// bent towards the last one's beat. Nil at the song's own tempo, and for engines that never bend (the default). Read
+    /// by the controller with every event (`PlayerController.heardRate`).
+    var heardRate: Double? { get }
 }
 
 public extension PlaybackEngine {
     var failedForConnection: Bool { false }
+    var heardRate: Double? { nil }
 }
 
 /// Engines that know where the current song starts for the listener (Skip Silence leaves out a silent intro), for

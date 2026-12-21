@@ -270,7 +270,7 @@ that isn't `http`/`https` is still refused.
 | `positionAt` | int? | Hub time at which `positionMs` was true. The client may set it (`hubNow` at the moment it read the position); the hub clamps it into `[now − 10 s, now]` and fills in `now` when missing. |
 | `isPlaying` | bool | `true` only while the song sounds (or waits for data in the middle of it). A device that still loads a song says `false`, even when it will play it, and says `loading` instead. |
 | `loading` | bool? | `true`: the device loads the song to play it as soon as it can (since 2026-12-21). `false`: it doesn't, it plays or stands paused there, also at a song it moved on to without playing it (the sleep timer's "after this song"). Remotes show a device that loads as playing (`RemotePlaying`), for at most 15 s. Missing: an older app, or a state passed on by an older hub; then the others guess the load from the song having changed while the device played, which takes a stop after this song for a load too. A device that goes offline while loading gets `loading: false` from the hub, as `isPlaying`. |
-| `rate` | number 0.25…4? | How fast the position moves while playing, when the song plays at another tempo (Tempo & Pitch). Missing: 1. A device that doesn't know it is corrected by the next publish. |
+| `rate` | number 0.25…4? | How fast the position moves while playing, when the song plays at another tempo: the one set for it (Tempo & Pitch), or for the moment the one a Flow transition plays it at (a bend towards the last song's beat, which a song may keep until it ends). Missing: 1. A device that doesn't know it is corrected by the next publish. |
 | `volume` | number 0…1? | |
 | `shuffle` | bool? | |
 | `repeat` | `off` \| `all` \| `one`? | |
@@ -282,7 +282,7 @@ that isn't `http`/`https` is still refused.
 
 **Live position** while playing: `min(durationMs, positionMs + max(0, hubNow − positionAt) × rate)`; while paused,
 `positionMs`.
-Publish on changes (track, play/pause, loading, seek, tempo, volume, queue), not as a stream of ticks; a playing device need not
+Publish on changes (track, play/pause, loading, seek, tempo or `rate`, volume, queue), not as a stream of ticks; a playing device need not
 publish while nothing changes.
 
 ### `QueueSnapshot`

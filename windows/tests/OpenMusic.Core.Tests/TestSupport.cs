@@ -70,6 +70,8 @@ internal class FakeEngine : IDurationReportingEngine
     public double CurrentTime { get; set; }
     public double? Duration { get; set; }
     public double StartPosition { get; set; }
+    /// <summary>As a Flow transition's bend: the song is heard at this rate, not its own tempo.</summary>
+    public double? HeardRate { get; set; }
     /// <summary>Repeat One may hand it the playing song (as the real engines, which say themselves whether a transition
     /// goes into it).</summary>
     public bool PreparesItself { get; set; }

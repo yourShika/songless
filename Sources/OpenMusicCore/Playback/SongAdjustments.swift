@@ -91,7 +91,8 @@ extension PlayerController {
         return adjustment(of: track).tempo
     }
 
-    /// How fast the position moves while it plays, 1 at the song's own tempo.
+    /// The tempo set for the song playing now (Tempo & Pitch), 1 at its own: what the listener chose. How fast the position
+    /// really moves is `heardRate`.
     public var rate: Double { tempo.rate }
 
     /// The tempo is remembered for the song playing now.

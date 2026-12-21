@@ -269,7 +269,7 @@ public sealed partial class HubService
             // IsPlaying: also a pause while the song loads, which ends the load the others were told of.
             if (e.PropertyName is nameof(PlayerController.Current) or nameof(PlayerController.State) or nameof(PlayerController.IsPlaying)
                 or nameof(PlayerController.Volume) or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode)
-                or nameof(PlayerController.Queue) or nameof(PlayerController.Rate)) SchedulePublish();
+                or nameof(PlayerController.Queue) or nameof(PlayerController.HeardRate)) SchedulePublish();
             else if (e.PropertyName == nameof(PlayerController.CurrentTime) && Jumped()) SchedulePublish();
             if (_player.IsPlaying != _wasPlaying)
             {
@@ -645,7 +645,7 @@ public sealed partial class HubService
     private bool Jumped()
     {
         var now = DateTime.UtcNow;
-        var expected = _lastPosition + (_player.IsPlaying ? (now - _lastPositionAt).TotalSeconds * _player.Rate : 0);
+        var expected = _lastPosition + (_player.IsPlaying ? (now - _lastPositionAt).TotalSeconds * _player.HeardRate : 0);
         var jumped = Math.Abs(_player.CurrentTime - expected) > 2.5;
         _lastPosition = _player.CurrentTime;
         _lastPositionAt = now;
@@ -745,7 +745,8 @@ public sealed partial class HubService
             // a transfer here as done only once it sounds.
             IsPlaying = _player.Sounds,
             Loading = _player.LoadsToPlay,
-            Rate = _player.Rate == 1 ? null : _player.Rate,
+            // As fast as it is heard: a transition's bend too, or the others' position runs off (audit 2026-12-20, merge).
+            Rate = _player.HeardRate == 1 ? null : _player.HeardRate,
             Volume = Math.Round(_player.Volume, 2),
             Shuffle = _player.Shuffle,
             Repeat = _player.RepeatMode switch { RepeatMode.All => "all", RepeatMode.One => "one", _ => "off" },

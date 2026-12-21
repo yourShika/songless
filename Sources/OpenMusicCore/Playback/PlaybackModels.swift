@@ -137,7 +137,8 @@ public enum PlayerChange: Hashable, Sendable {
     case state
     /// Entries were added, removed or reordered, or shuffle/repeat changed.
     case queue
-    /// The position jumped (seek, restore) or the duration became known.
+    /// The position jumped (seek, restore), the duration became known, or how fast the position moves changed (the tempo,
+    /// a Flow transition's bend: `heardRate`).
     case timing
 }
 

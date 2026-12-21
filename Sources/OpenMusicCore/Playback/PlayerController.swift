@@ -26,8 +26,12 @@ public final class PlayerController {
     public var exactTime: TimeInterval {
         guard state == .playing, let timeSetAt else { return currentTime }
         let since = min(1, max(0, scheduler.now.timeIntervalSince(timeSetAt)))
-        return min(currentTime + since * rate, max(currentTime, duration ?? .infinity))
+        return min(currentTime + since * heardRate, max(currentTime, duration ?? .infinity))
     }
+    /// How fast the position moves while it plays, as it is heard: `rate`, or the tempo a Flow transition plays the song
+    /// at for now (`PlaybackEngine.heardRate`). Everything that carries the position on by the clock (the hub's state, the
+    /// lyrics) goes by this one. A change is told as `.timing`.
+    public private(set) var heardRate: Double = 1
     public private(set) var duration: TimeInterval?
     public private(set) var lastError: String?
     /// The current song can't be reached without a connection and nothing after it is on the device: it stays where it
@@ -300,7 +304,18 @@ public final class PlayerController {
     @ObservationIgnored public var onTrimsChanged: (@MainActor (SongRecords<SongTrim>) -> Void)?
     var settingsClock: Date { scheduler.now }
     var adjustingEngines: [any SongAdjustingEngine] { providers.values.compactMap { $0.playbackEngine as? any SongAdjustingEngine } }
-    func songSettingsChanged() { notify(.timing) }
+    func songSettingsChanged() {
+        followHeardRate()
+        notify(.timing)
+    }
+
+    /// Takes the rate the engine plays at now. True: it changed.
+    @discardableResult func followHeardRate() -> Bool {
+        let now = activeEngine?.heardRate ?? rate
+        guard now != heardRate else { return false }
+        heardRate = now
+        return true
+    }
 
     // Playing in sync (PlayerSync.swift, and the extension at the end of this file).
     private var syncGate: (any SyncGate)?
@@ -1101,6 +1116,7 @@ public final class PlayerController {
         syncGate?.stopped()
         activeEngine?.stop()
         activeEngine = nil
+        followHeardRate()
         resetQueueState()
         queueIsPrivate = snapshot.isPrivate == true
         restoreLongSpots(snapshot.longSpots)
@@ -1183,6 +1199,7 @@ public final class PlayerController {
                 playing.prepareNext(nil)
                 playing.stop()
                 activeEngine = nil
+                followHeardRate()
             }
             state = .loading
             notify(.track)
@@ -1203,6 +1220,7 @@ public final class PlayerController {
             previousEngine.prepareNext(nil)
             previousEngine.stop()
         }
+        followHeardRate()
         engine.volume = engineVolume
         applyAudioSettings(to: engine)
         state = .loading
@@ -1432,6 +1450,8 @@ public final class PlayerController {
         // Until the engine is asked for the new song its events are about the old one, and while a stand-in is looked
         // for or the player waits for the connection there is nothing it could tell.
         if pendingLoad != nil || searchesStandIn || (isWaitingForConnection && needsLoad) { return }
+        // Every event can come with another rate: a transition began or ended, a pause ended a bend.
+        if followHeardRate() { notify(.timing) }
         switch event {
         case .state(let s):
             // `.ended` is decided by the controller (repeat, autoplay, sleep timer), not the engine.
@@ -1451,10 +1471,10 @@ public final class PlayerController {
         case .time(let current, let total):
             let wall = lastTickWall.map { scheduler.now.timeIntervalSince($0) }
             // In seconds of listening, whatever the song's tempo.
-            listenedSeconds += Self.listenedDelta(position: (current - lastTickTime) / rate, wall: wall, playing: state == .playing)
+            listenedSeconds += Self.listenedDelta(position: (current - lastTickTime) / heardRate, wall: wall, playing: state == .playing)
             // The engine is elsewhere than was told: it started the song at its own start, or where its sound begins. The
             // lock screen counts on from the place it heard last.
-            var retime = state == .playing && abs(current - lastTickTime - (wall ?? 0) * rate) > Self.toldDrift
+            var retime = state == .playing && abs(current - lastTickTime - (wall ?? 0) * heardRate) > Self.toldDrift
             lastTickTime = current
             lastTickWall = scheduler.now
             currentTime = current

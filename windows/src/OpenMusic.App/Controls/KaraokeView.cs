@@ -132,7 +132,7 @@ internal sealed partial class KaraokeView : Grid
 
     /// <summary>The player's time moves in steps; between them, the clock carries it on (at most a second).</summary>
     private double Now => Player.IsPlaying
-        ? _anchorTime + Math.Min(1, Math.Max(0, _clock.Elapsed.TotalSeconds - _anchorAt)) * App.Services.Player.Rate
+        ? _anchorTime + Math.Min(1, Math.Max(0, _clock.Elapsed.TotalSeconds - _anchorAt)) * App.Services.Player.HeardRate
         : _anchorTime;
 
     /// <summary>Starts or stops the frames, and draws the moment now.</summary>

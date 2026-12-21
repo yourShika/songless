@@ -351,6 +351,15 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     public var duration: TimeInterval? { duration(of: active) }
 
+    /// The rate of the player that sounds, when it isn't the song's own: the next song's bend while a transition plays it,
+    /// and until the second player took over in the return to its own tempo (as the Windows and Android engines). Not in
+    /// sync, where the group's clock keeps the place; nil while it doesn't play.
+    public var heardRate: Double? {
+        let rate = Double(active.player.rate)
+        guard !inTime, rate > 0, abs(rate - active.tempo) > 0.0005 else { return nil }
+        return rate
+    }
+
     /// Throws `CancellationError` when the caller was cancelled or a later `load`/`stop` superseded it,
     /// so a stale load never starts audio. A cancelled caller doesn't bump the generation either, which
     /// would cancel the load that replaced it.

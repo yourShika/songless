@@ -44,6 +44,10 @@ public interface IPlaybackEngine
     double? Duration { get; }
     /// <summary>Where the current song begins when it starts over (Repeat One): its first sound with Skip Silence, else 0.</summary>
     double StartPosition => 0;
+    /// <summary>How fast the song's position moves now when that isn't the song's own tempo: a Flow transition plays the
+    /// next song bent towards the last one's beat, and the song may keep a small bend after it. Null at the song's own
+    /// tempo, and for engines that never bend. Read by the controller with every event (<see cref="PlayerController.HeardRate"/>).</summary>
+    double? HeardRate => null;
     /// <summary>Hint for gapless playback and preloading. Engines may ignore it.</summary>
     void PrepareNext(Track? track);
     /// <summary><see cref="PrepareNext(Track?)"/>, saying whether <paramref name="track"/> is the playing song again because

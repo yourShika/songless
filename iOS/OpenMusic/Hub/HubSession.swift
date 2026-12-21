@@ -586,7 +586,8 @@ final class HubSession {
         let window = player.queue[lower..<upper].map { HubTrack($0.track).withinLimits() }
         let state = HubPlaybackState(
             track: HubTrack(entry.track).withinLimits(), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
-            isPlaying: playing, loading: player.loadsToPlay, rate: player.rate == 1 ? nil : player.rate,
+            // As fast as it is heard: a transition's bend too, as on Windows and Android.
+            isPlaying: playing, loading: player.loadsToPlay, rate: player.heardRate == 1 ? nil : player.heardRate,
             volume: Double(AVAudioSession.sharedInstance().outputVolume), shuffle: player.shuffle,
             repeat: Self.repeatName(player.repeatMode),
             queue: HubQueueSnapshot(tracks: window, index: index - lower, total: player.queue.count, start: lower),

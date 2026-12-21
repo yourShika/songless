@@ -90,7 +90,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             if (_state != PlaybackState.Playing || _timeSetAt is not { } at) return _currentTime;
             var since = Math.Clamp((_scheduler.Now - at).TotalSeconds, 0, 1);
-            return Math.Min(_currentTime + since * Rate, Math.Max(_currentTime, _duration ?? double.PositiveInfinity));
+            return Math.Min(_currentTime + since * HeardRate, Math.Max(_currentTime, _duration ?? double.PositiveInfinity));
         }
     }
 
@@ -1355,6 +1355,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _sync?.Stopped();
         _activeEngine?.Stop();
         _activeEngine = null;
+        FollowHeardRate();
         ResetQueueState();
         _startTicket++;
         _queueIsPrivate = snapshot.IsPrivate == true;
@@ -1429,6 +1430,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                 playing.PrepareNext(null);
                 playing.Stop();
                 _activeEngine = null;
+                FollowHeardRate();
             }
             State = PlaybackState.Loading;
             if (!stillWaiting) Notify(PlayerChange.Track);
@@ -1451,6 +1453,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             previousEngine.PrepareNext(null);
             previousEngine.Stop();
         }
+        FollowHeardRate();
         engine.Volume = EngineVolume;
         ApplyAudioSettings(engine);
         State = PlaybackState.Loading;
@@ -1736,6 +1739,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         // What the engine still says about a song that failed.
         if (IsFindingStandIn || (IsWaitingForConnection && _needsLoad)) return;
+        // Every event can come with another rate: a transition began or ended, a pause ended a bend.
+        FollowHeardRate();
         switch (ev)
         {
             case PlaybackEvent.StateChanged { State: var s }:
@@ -1757,7 +1762,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                 break;
             case PlaybackEvent.Time { Current: var current, Duration: var total }:
                 // In seconds of listening, whatever the song's tempo.
-                var delta = (current - _lastTickTime) / Rate;
+                var delta = (current - _lastTickTime) / HeardRate;
                 if (delta > 0 && delta <= 2) _listenedSeconds += delta;
                 _lastTickTime = current;
                 CurrentTime = current;

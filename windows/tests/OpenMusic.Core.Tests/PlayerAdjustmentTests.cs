@@ -171,6 +171,60 @@ public class PlayerAdjustmentTests
         Assert.Equal(1, played);
     });
 
+    /// <summary>After a Flow transition the engine may play the song a little off its own tempo (a bend it keeps): the
+    /// position moves as it is heard, and whoever carries it on by the clock (the hub's state, the Canvas video) is told
+    /// when that changes, while the tempo set for the song stays what the listener chose (merge of audit 2026-12-20).</summary>
+    [Fact]
+    public void ABendIsHowFastThePositionMoves() => T.OnMain(async () =>
+    {
+        var (player, engine, clock) = Make();
+        var told = 0;
+        player.PropertyChanged += (_, e) => told += e.PropertyName == nameof(PlayerController.HeardRate) ? 1 : 0;
+        player.Play(T.MakeTracks(2));
+        await player.SettleAsync();
+        engine.Tick(10);
+        Assert.Equal(1, player.HeardRate);
+        Assert.Equal(0, told);
+        engine.HeardRate = 0.9917;
+        engine.Tick(11);
+        Assert.Equal(0.9917, player.HeardRate);
+        Assert.Equal(1, player.Rate);
+        Assert.Equal(SongTempo.Normal, player.Tempo);
+        Assert.Equal(1, told);
+        clock.Advance(0.5);
+        Assert.Equal(11 + 0.5 * 0.9917, player.ExactTime, 6);
+        // Ticks at the same rate say nothing new.
+        engine.Tick(12);
+        engine.Tick(13);
+        Assert.Equal(1, told);
+        // A pause gives the bend up: the next event says so.
+        engine.HeardRate = null;
+        engine.Pause();
+        Assert.Equal(1, player.HeardRate);
+        Assert.Equal(2, told);
+        // A tempo set for the song is how fast it moves, when nothing bends it.
+        player.SetTempo(new SongTempo(0.8));
+        Assert.Equal(0.8, player.HeardRate);
+        Assert.Equal(3, told);
+    });
+
+    /// <summary>The listening counted for a bent song is the time it was heard (<see cref="ListeningTimeIsTheListenersNotTheSongs"/>).</summary>
+    [Fact]
+    public void ABentSongCountsTheTimeItWasHeard() => T.OnMain(async () =>
+    {
+        var (player, engine, _) = Make();
+        var played = 0;
+        player.OnTrackPlayed = _ => played++;
+        player.Play(T.MakeTracks(2));
+        await player.SettleAsync();
+        engine.HeardRate = 2;
+        engine.Tick(0);
+        engine.PlayUntil(59);
+        Assert.Equal(0, played);
+        engine.PlayUntil(61);
+        Assert.Equal(1, played);
+    });
+
     [Fact]
     public void AShortPieceCountsFromHalfOfIt() => T.OnMain(async () =>
     {

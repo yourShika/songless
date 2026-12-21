@@ -321,7 +321,7 @@ public sealed partial class HubService
                 || Math.Abs(client.LivePositionMs(last) - _player.CurrentTime * 1000) < 2500) return;
         }
         else if (what is not (nameof(PlayerController.Current) or nameof(PlayerController.CurrentIndex) or nameof(PlayerController.State) or nameof(PlayerController.IsPlaying)
-            or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue) or nameof(PlayerController.Rate))) return;
+            or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue) or nameof(PlayerController.HeardRate))) return;
         if (what != nameof(PlayerController.CurrentTime)) Party.PlayerChanged();
         SchedulePublish();
     }
@@ -411,7 +411,8 @@ public sealed partial class HubService
             IsPlaying = _player.Sounds,
             // Loads the song to play it: the others show it as playing (RemotePlaying).
             Loading = _player.LoadsToPlay,
-            Rate = _player.Rate == 1 ? null : _player.Rate,
+            // As fast as it is heard: a transition's bend too, as on Windows and the iPhone.
+            Rate = _player.HeardRate == 1 ? null : _player.HeardRate,
             Volume = Platform.Current.MediaVolume is { } volume ? Math.Round(volume, 2) : null,
             Shuffle = _player.Shuffle,
             Repeat = _player.RepeatMode switch { RepeatMode.All => "all", RepeatMode.One => "one", _ => "off" },

@@ -45,7 +45,7 @@ struct SoundPictureLayer: View {
     var body: some View {
         ZStack {
             SoundPictureLights(picture: picture, colors: lights, runs: isPlaying && scenePhase == .active && !still, still: still,
-                               time: { [player = model.player] in (player.currentTime, player.rate) })
+                               time: { [player = model.player] in (player.currentTime, player.heardRate) })
             // As over a Canvas: the title and the controls stay readable.
             LinearGradient(stops: [
                 .init(color: .black.opacity(0.1), location: 0),
