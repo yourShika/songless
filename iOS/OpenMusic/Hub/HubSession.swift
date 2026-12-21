@@ -76,6 +76,8 @@ final class HubSession {
 
     /// What the other devices play, also while one loads its next song (`Remote.plays`).
     private(set) var remotePlaying = RemotePlaying()
+    /// Counts the loads that are no longer taken for one: the time alone changes nothing the views watch.
+    private var loadsEnded = 0
     @ObservationIgnored private var loadEndTask: Task<Void, Never>?
 
     /// Guests wish for songs (PartySession.swift).
@@ -361,6 +363,8 @@ final class HubSession {
     var remoteCandidate: Remote? {
         guard let client else { return nil }
         let connected = client.connectionState == .connected
+        // Read, so a load that is over is shown as such.
+        _ = loadsEnded
         for id in [client.activeDeviceId, selectedRemote, watched].compactMap({ $0 }) where id != client.deviceId {
             // An open player stays while its device pauses, and through a short break in the connection.
             let held = id == watched && !watchLost
@@ -386,7 +390,9 @@ final class HubSession {
         guard let end = remotePlaying.nextEnd(now: now) else { return }
         loadEndTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(Int(end.timeIntervalSince(now) * 1000) + 100))
-            if !Task.isCancelled { self?.seeStates() }
+            guard !Task.isCancelled, let self else { return }
+            loadsEnded += 1
+            seeStates()
         }
     }
 
