@@ -318,10 +318,21 @@ public sealed class FlowFXControl
         set => Volatile.Write(ref _mix, value);
     }
 
+    private FlowHearing? _hearing;
+
+    /// <summary>The transition's <see cref="FlowListener"/> for this song while it is mixed by place: the effect tells it
+    /// the sound, and turns the next song up by what it says. Null: nobody listens.</summary>
+    public FlowHearing? Hearing
+    {
+        get => Volatile.Read(ref _hearing);
+        set => Volatile.Write(ref _hearing, value);
+    }
+
     /// <summary>Back to nothing: no mix, no effects, no delay (another song, or the song was moved).</summary>
     public void Clear()
     {
         Mix = null;
+        Hearing = null;
         Set(FlowFX.Neutral);
         HoldBack(0);
     }
@@ -386,6 +397,10 @@ public sealed class FlowFXControl
         Dry = BitConverter.Int32BitsToSingle(Volatile.Read(ref _dry)),
     };
 }
+
+/// <summary>Who listens to a song of a transition (<see cref="FlowFXControl.Hearing"/>): the listener, and whether this is
+/// the next song (turned up by it) or the last one (only heard).</summary>
+public sealed record FlowHearing(FlowListener Listener, bool Incoming);
 
 /// <summary>
 /// Lets a song's sound come later than its player's position, by <see cref="FlowFXControl.Delay"/>. MediaPlayer starts
@@ -598,8 +613,44 @@ public sealed class FlowProcessor
         return true;
     }
 
-    /// <summary>Its filters or echo are still on, or going out: a neutral block still has to run through it.</summary>
-    public bool IsSwitching => _on > 0;
+    /// <summary>Its filters or echo are still on, or going out, or the song is still turned up by a listener (going back
+    /// to its own level): a neutral block still has to run through it.</summary>
+    public bool IsSwitching => _on > 0 || _lift != 1;
+
+    /// <summary>Tells the transition's listener (<see cref="FlowListener"/>) this song's sound at <paramref name="at"/>
+    /// (seconds of it, the block's start), after its effects; the next song (<paramref name="incoming"/>) is turned up by
+    /// what it says, in steps of 5 ms. Without a listener a song still turned up goes back to its own level as the
+    /// listener lets it go (3 dB a second). Returns false when the sound was left as it was.</summary>
+    public bool Listen(Span<float> samples, double at, FlowListener? listener, bool incoming)
+    {
+        if (listener is null && _lift == 1) return false;
+        var part = Math.Max(1, (int)(_rate * 0.005));
+        var frames = samples.Length / _channels;
+        var changed = false;
+        for (var from = 0; from < frames; from += part)
+        {
+            var count = Math.Min(part, frames - from);
+            var place = at + (from + count / 2) / _rate;
+            var piece = samples.Slice(from * _channels, count * _channels);
+            if (!incoming && listener is not null)
+            {
+                listener.HeardA(place, piece, _channels, _rate);
+                continue;
+            }
+            listener?.HeardB(place, piece, _channels, _rate);
+            var lift = listener?.LiftB(place) ?? Math.Max(1, _lift * LiftRelease);
+            if (_lift == 1 && lift == 1) continue;
+            var by = (lift - _lift) / count;
+            for (var f = 0; f < count; f++)
+            {
+                var gain = _lift + by * (f + 1);
+                for (var c = 0; c < _channels; c++) piece[f * _channels + c] *= gain;
+            }
+            _lift = lift;
+            changed = true;
+        }
+        return changed;
+    }
 
     /// <summary>One sample's step from <paramref name="value"/> to <paramref name="target"/>.</summary>
     private static float Toward(float value, float target, float step) =>
@@ -633,27 +684,12 @@ public sealed class FlowProcessor
                 }
                 _gain = fx.Gain;
             }
-            if (!incoming && listener is not null)
-            {
-                listener.HeardA(place, piece, _channels, _rate);
-                continue;
-            }
-            listener?.HeardB(place, piece, _channels, _rate);
-            // No one listening any more while it is still turned up: down to its own level over a third of a second.
-            var lift = listener?.LiftB(place) ?? Math.Max(1, _lift * LiftRelease);
-            if (_lift == 1 && lift == 1) continue;
-            var by = (lift - _lift) / count;
-            for (var f = 0; f < count; f++)
-            {
-                var gain = _lift + by * (f + 1);
-                for (var c = 0; c < _channels; c++) piece[f * _channels + c] *= gain;
-            }
-            _lift = lift;
+            Listen(piece, at + (double)from / _rate, listener, incoming);
         }
     }
 
     private float _lift = 1;
-    private static readonly float LiftRelease = (float)Math.Pow(10, -0.1 / 20);
+    private static readonly float LiftRelease = (float)Math.Pow(10, -0.015 / 20);
 
     /// <summary>The volume goes back to full (no mix any more).</summary>
     public void FullVolume() => _gain = 1;
@@ -662,6 +698,7 @@ public sealed class FlowProcessor
     public void Reset()
     {
         (_on, _send, _dry, _hpOn, _lpOn) = (0, 0, 1, 0, 0);
+        _lift = 1;
         for (var i = 0; i < _hp.Length; i++)
         {
             (_hp[i].Z1, _hp[i].Z2) = (0, 0);

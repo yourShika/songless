@@ -18,6 +18,7 @@ public sealed class FlowListener
     private static readonly float Up = (float)Math.Pow(10, 0.5 / 20), Down = (float)Math.Pow(10, -0.25 / 20), Release = (float)Math.Pow(10, -0.15 / 20);
 
     private readonly FlowPlan _plan;
+    private readonly double _rateA;
     private readonly double _from, _begin, _end;
     private readonly double[] _a, _b;
     private readonly int[] _aCount, _bCount;
@@ -27,9 +28,11 @@ public sealed class FlowListener
     private int _lastA = -1, _lastLift = -1;
     private Weighting? _weightA, _weightB;
 
-    public FlowListener(FlowPlan plan)
+    /// <param name="rateA">A's own tempo (<see cref="FlowPlan.AtB"/>): the plan is in the songs' own time.</param>
+    public FlowListener(FlowPlan plan, double rateA = 1)
     {
         _plan = plan;
+        _rateA = rateA;
         // A's loudness before is taken from the 6 s before anything happens to it.
         _begin = plan.LeadStart;
         _from = _begin - 6;
@@ -39,7 +42,7 @@ public sealed class FlowListener
     }
 
     /// <summary>Where B's <paramref name="seconds"/> are in A's time.</summary>
-    public double OfB(double seconds) => _plan.OutStart + (seconds - _plan.InStart) / _plan.Rate;
+    public double OfB(double seconds) => _plan.OutStart + (seconds - _plan.InStart) / _plan.Rate * _rateA;
 
     private int BinOf(double aTime) => (int)Math.Floor((aTime - _from) / Bin);
 

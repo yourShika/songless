@@ -80,6 +80,12 @@ struct FlowChooserTests {
         let variety = FlowVariety()
         for _ in 0..<25 { variety.played(.dive) }
         #expect(variety.recent.count == FlowVariety.remembered)
+        // The players vary only Automatic as it is: one moved, given a length or picked plays as the editor showed it.
+        #expect(variety.recent(for: TransitionChoice()) == variety.recent)
+        #expect(variety.recent(for: TransitionChoice(outShift: 2)) == nil)
+        #expect(variety.recent(for: TransitionChoice(inShift: -1)) == nil)
+        #expect(variety.recent(for: TransitionChoice(beats: 16)) == nil)
+        #expect(variety.recent(for: TransitionChoice(style: .filter)) == nil)
         variety.clear()
         #expect(variety.recent.isEmpty)
     }

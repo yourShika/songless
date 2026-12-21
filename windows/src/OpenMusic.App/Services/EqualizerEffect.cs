@@ -338,8 +338,13 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
                 pitch?.Process(samples, factor);
                 vocals?.Process(samples, amount);
                 eq.Process(samples, bits);
-                if (mix is not null) _flow?.Process(samples, at!.Value - control!.Delay, mix);
-                else if (fx is { } flowFx) _flow?.Process(samples, flowFx);
+                if (mix is not null) _flow?.Process(samples, at!.Value - control!.Delay, mix, control.Hearing?.Listener, control.Hearing?.Incoming ?? false);
+                else if (fx is { } flowFx)
+                {
+                    _flow?.Process(samples, flowFx);
+                    // Turned up by a transition's listener: back to its own level.
+                    _flow?.Listen(samples, 0, null, false);
+                }
                 meter?.Add(samples, input: false);
                 break;
             }
@@ -376,10 +381,15 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         changed |= eq.Process(samples, bits);
         if (mix is not null && _flow is { } mixer)
         {
-            mixer.Process(samples, at - _flowControl!.Delay, mix);
+            var hearing = _flowControl!.Hearing;
+            mixer.Process(samples, at - _flowControl.Delay, mix, hearing?.Listener, hearing?.Incoming ?? false);
             changed = true;
         }
-        else if (fx is { } flowFx && _flow is { } flow) changed |= flow.Process(samples, flowFx);
+        else if (fx is { } flowFx && _flow is { } flow)
+        {
+            changed |= flow.Process(samples, flowFx);
+            changed |= flow.Listen(samples, 0, null, false);
+        }
         meter?.Add(samples, input: false);
         if (!changed) return;
         for (var i = 0; i < count; i++)

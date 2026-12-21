@@ -244,7 +244,7 @@ public sealed partial class MediaPlaybackEngine
         {
             var infoA = FlowAnalyzer?.Cached(current);
             var infoB = FlowAnalyzer?.Cached(next);
-            Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s, {plan.Beats} beats, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s (A {FlowAnalyzer.Describe(infoA?.Tail)}, B {FlowAnalyzer.Describe(infoB?.Intro)}){(ready ? "" : ", next song still being measured")}"));
+            Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s, {plan.Beats} beats, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s (A {FlowAnalyzer.Describe(infoA?.Tail)}, B {FlowAnalyzer.Describe(infoB?.Intro)}){(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
         }
         (_flowPlan, _flowPlanReady) = (plan, ready);
         FlowMarker.Set(current.Id, next.Id, plan.OutStart, plan.OutEnd);
@@ -278,7 +278,9 @@ public sealed partial class MediaPlaybackEngine
         // Its beat couldn't be met twice: a fade.
         if (_flowRetries >= 2) return fallback is { } fade ? (fade, true) : null;
         var infoB = analyzer.Cached(next) is { } known ? (known with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : null;
-        var plan = FlowTempo.Plan(infoA, infoB ?? unmeasuredB, aEnd, choice, effects, _flowEarliest, rateA, rateB) ?? fallback;
+        // Automatic varies its ways by the ones it played last (UX-03); a transition someone moved or gave a length plays
+        // as the editor showed it.
+        var plan = FlowTempo.Plan(infoA, infoB ?? unmeasuredB, aEnd, choice, effects, _flowEarliest, rateA, rateB, FlowVariety.Shared.For(choice)) ?? fallback;
         if (plan is null) return null;
         // Measured, or known not to be measurable: it may start. Still being measured: where the transition leaves this
         // song is known already (the next song only decides how it comes in), so it is marked; too close to wait for
@@ -342,6 +344,11 @@ public sealed partial class MediaPlaybackEngine
                 // Until it is certain that the next song comes, this one goes on as it is.
                 controlA.Mix = at => at < plan.OutStart || run.Goes ? plan.AtA(at) : FlowFX.Neutral;
                 controlB.Mix = at => plan.AtB(at, rateA);
+                // Both songs are listened to as they come out of their effects: where the two would leave a hole, the next
+                // one is turned up a little (BUG-01).
+                var listener = new FlowListener(plan, rateA);
+                controlA.Hearing = new FlowHearing(listener, false);
+                controlB.Hearing = new FlowHearing(listener, true);
             }
             else
             {
@@ -595,6 +602,8 @@ public sealed partial class MediaPlaybackEngine
         run.AStillSince = run.Clock.Elapsed.TotalSeconds;
         // Repeat One's song came in again: the mark was for the stretch it leaves, at its end, and the song is at its start now.
         if (repeats) FlowMarker.Clear();
+        // What Automatic played, for it to vary the next ones (UX-03).
+        if (run.Plan.Recipe is { } way) FlowVariety.Shared.Played(way);
         Log.Info(FormattableString.Invariant($"flow: began {run.Plan.Recipe?.RawValue() ?? run.Plan.Style.RawValue()}, {PairTitles(finished, _track, repeats)}, at A {run.LastA:F3} s (planned {run.Plan.OutStart:F3}), B {bPos:F3} s (planned {run.Plan.InStart:F3}), off by {(run.Error ?? double.NaN) * 1000:+0;-0} ms"));
         // The controller moves on to the next song (and adopts it in LoadAsync).
         OnEvent?.Invoke(PlaybackEvent.Finished.Instance);
@@ -618,7 +627,7 @@ public sealed partial class MediaPlaybackEngine
         FlowHost.Control(run.SlotA).Clear();
         var controlB = FlowHost.Control(run.SlotB);
         controlB.Set(FlowFX.Neutral);
-        if (why is null) controlB.Mix = null;
+        if (why is null) (controlB.Mix, controlB.Hearing) = (null, null);
         if (transport)
         {
             // Cut short: the effect has mixed the next second already. Taken back with a seek in place.
@@ -701,6 +710,7 @@ public sealed partial class MediaPlaybackEngine
         FlowHost.Control(run.SlotB).Clear();
         // This song may lie behind its position itself (it came in with a transition not long ago): only its mix goes.
         FlowHost.Control(run.SlotA).Mix = null;
+        FlowHost.Control(run.SlotA).Hearing = null;
         FlowHost.Control(run.SlotA).Set(FlowFX.Neutral);
         var heard = Heard(run.SlotA);
         if (run.ByPlace && (run.Goes || run.Plan.LeadBeats > 0 && heard > run.Plan.LeadStart - 2))

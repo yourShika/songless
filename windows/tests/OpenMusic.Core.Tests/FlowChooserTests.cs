@@ -199,6 +199,14 @@ public class FlowChooserTests
         Assert.Equal(once, FlowPlanner.Plan(a, b, 180, picked, recent: [.. Enumerable.Repeat(FlowRecipe.Lift, 20)]));
         var auto = FlowPlanner.Plan(a, b, 180, new TransitionChoice())!;
         Assert.NotEqual(auto.Recipe, FlowPlanner.Plan(a, b, 180, new TransitionChoice(), recent: [auto.Recipe!.Value, auto.Recipe.Value])!.Recipe);
+        // The players vary only Automatic as it is: one moved, given a length or picked plays as the editor showed it.
+        var variety = new FlowVariety();
+        variety.Played(FlowRecipe.Dive);
+        Assert.Equal([FlowRecipe.Dive], variety.For(new TransitionChoice()));
+        Assert.Null(variety.For(new TransitionChoice { OutShift = 2 }));
+        Assert.Null(variety.For(new TransitionChoice { InShift = -1 }));
+        Assert.Null(variety.For(new TransitionChoice { Beats = 16 }));
+        Assert.Null(variety.For(picked));
     }
 
     /// <summary>Made-up pairs of songs: tempos, keys, starts and endings of every kind.</summary>

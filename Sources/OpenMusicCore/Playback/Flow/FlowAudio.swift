@@ -283,6 +283,14 @@ final class FlowFXControl: Sendable {
         var shaped = ShapedRange()
     }
     private let planned = Mutex(Planned())
+    private let listening = Mutex<FlowHearing?>(nil)
+
+    /// The transition's `FlowListener` for this song while it is mixed by place: the tap tells it the sound, and turns the
+    /// next song up by what it says. Nil: nobody listens.
+    var hearing: FlowHearing? {
+        get { listening.withLock { $0 } }
+        set { listening.withLock { $0 = newValue } }
+    }
 
     /// What to do to the sound by its place in the song (seconds), its volume too, instead of `set`'s settings (there the
     /// volume is the player's). AVPlayer hands the tap its sound ahead of time: set by the clock, a filter comes that much
@@ -307,6 +315,7 @@ final class FlowFXControl: Sendable {
     /// Back to nothing.
     func clear() {
         mix = nil
+        hearing = nil
         set(.neutral)
     }
 
@@ -374,6 +383,13 @@ final class FlowFXControl: Sendable {
     }
 }
 
+/// Who listens to a song of a transition (`FlowFXControl.hearing`): the listener, and whether this is the next song
+/// (turned up by it) or the last one (only heard).
+struct FlowHearing: Sendable {
+    let listener: FlowListener
+    let incoming: Bool
+}
+
 /// The audio thread's side: per channel two high-pass and two low-pass stages (24 dB/octave) and an echo line.
 final class FlowTapState {
     private let control: FlowFXControl
@@ -407,6 +423,8 @@ final class FlowTapState {
         ramp = GainRamp()
         eq.prepare(sampleRate: rate, channels: channels)
         booster.prepare(sampleRate: rate, gain: control.gain.value)
+        lift = 1
+        mono = [Float](repeating: 0, count: max(1, Int(rate * 0.006)))
     }
 
     func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, range: CMTimeRange) {
@@ -417,15 +435,18 @@ final class FlowTapState {
         if at.isFinite { control.reach(at + (span.isFinite ? span : 0)) }
         ramp.begin(at: at, duration: span)
         if at.isFinite, span.isFinite, span > 0, let mix = control.mixing(at: at) {
+            let hearing = control.hearing
             // Set anew about every 5 ms.
             let part = max(1, Int(rate * 0.005))
             var from = 0
             while from < frames {
                 let count = min(part, frames - from)
-                let fx = mix(at + span * (Double(from) + Double(count) / 2) / Double(frames))
+                let place = at + span * (Double(from) + Double(count) / 2) / Double(frames)
+                let fx = mix(place)
                 shape(buffers, from: from, frames: count, fx: fx)
                 let gain = ramp.next(fx.gain)
                 fade(buffers, from: from, frames: count, start: gain.from, end: gain.to)
+                listen(buffers, from: from, frames: count, at: place, hearing)
                 from += count
             }
         } else {
@@ -434,8 +455,62 @@ final class FlowTapState {
             if let back = ramp.release(frames: frames, over: Int(rate * 0.03)) {
                 fade(buffers, from: 0, frames: back.frames, start: back.from, end: back.to)
             }
+            // Turned up by a transition's listener: back to its own level.
+            if lift != 1 {
+                let part = max(1, Int(rate * 0.005))
+                var from = 0
+                while from < frames {
+                    let count = min(part, frames - from)
+                    listen(buffers, from: from, frames: count, at: 0, nil)
+                    from += count
+                }
+            }
         }
         booster.run(buffers, frames: frames, interleaved: interleaved, channels: channels, gain: control.gain.value)
+    }
+
+    /// How much a transition's listener has the song turned up.
+    private var lift: Float = 1
+    private var mono: [Float] = []
+    /// Back to its own level as the listener lets it go: 3 dB a second, per 5 ms.
+    private static let liftRelease = Float(pow(10, -0.015 / 20))
+
+    /// Tells the transition's listener (`FlowListener`) this piece of the song (at `seconds` of it), after its effects; the
+    /// next song is turned up by what it says. Without a listener a song still turned up goes back to its own level.
+    private func listen(_ buffers: UnsafeMutableAudioBufferListPointer, from: Int, frames: Int, at seconds: TimeInterval, _ hearing: FlowHearing?) {
+        guard frames > 0, hearing != nil || lift != 1 else { return }
+        let target: Float
+        if let hearing {
+            if mono.count < frames { mono = [Float](repeating: 0, count: frames) }
+            // One channel for it: their mean.
+            let scale = 1 / Float(channels)
+            if interleaved, let data = buffers.first?.mData?.assumingMemoryBound(to: Float.self) {
+                for f in 0..<frames {
+                    var sum: Float = 0
+                    for c in 0..<channels { sum += data[(from + f) * channels + c] }
+                    mono[f] = sum * scale
+                }
+            } else {
+                for f in 0..<frames { mono[f] = 0 }
+                for (c, buffer) in buffers.enumerated() where c < channels {
+                    guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
+                    for f in 0..<frames { mono[f] += data[from + f] * scale }
+                }
+            }
+            let rate = self.rate
+            mono.withUnsafeBufferPointer { all in
+                let piece = UnsafeBufferPointer(rebasing: all[0..<frames])
+                if hearing.incoming { hearing.listener.heardB(seconds, mono: piece, sampleRate: rate) }
+                else { hearing.listener.heardA(seconds, mono: piece, sampleRate: rate) }
+            }
+            guard hearing.incoming else { return }
+            target = hearing.listener.liftB(seconds)
+        } else {
+            target = max(1, lift * Self.liftRelease)
+        }
+        guard lift != 1 || target != 1 else { return }
+        fade(buffers, from: from, frames: frames, start: lift, end: target)
+        lift = target
     }
 
     /// The volume from `start` to `end`, in a straight line.

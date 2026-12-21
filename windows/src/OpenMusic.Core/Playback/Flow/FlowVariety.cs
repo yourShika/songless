@@ -21,6 +21,11 @@ public sealed class FlowVariety
         get { lock (_lock) return [.. _ways]; }
     }
 
+    /// <summary>What a transition with <paramref name="choice"/> is planned with: the ways played last for Automatic as it
+    /// is, nothing for one someone moved, gave a length or picked (it plays as the editor showed it).</summary>
+    public IReadOnlyList<FlowRecipe>? For(TransitionChoice choice) =>
+        choice is { Style: TransitionStyle.Auto, Mix: null, OutShift: 0, InShift: 0, IsAutomaticLength: true } ? Recent : null;
+
     /// <summary>A transition of Automatic began.</summary>
     public void Played(FlowRecipe recipe)
     {

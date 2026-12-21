@@ -21,6 +21,12 @@ public final class FlowVariety: @unchecked Sendable {
         return ways
     }
 
+    /// What a transition with `choice` is planned with: the ways played last for Automatic as it is, nothing for one someone
+    /// moved, gave a length or picked (it plays as the editor showed it).
+    public func recent(for choice: TransitionChoice) -> [FlowRecipe]? {
+        choice.style == .auto && choice.mix == nil && choice.outShift == 0 && choice.inShift == 0 && choice.isAutomaticLength ? recent : nil
+    }
+
     /// A transition of Automatic began.
     public func played(_ recipe: FlowRecipe) {
         lock.lock()

@@ -18,6 +18,7 @@ public final class FlowListener: @unchecked Sendable {
     private static let up = Float(pow(10, 0.5 / 20)), down = Float(pow(10, -0.25 / 20)), release = Float(pow(10, -0.15 / 20))
 
     private let plan: FlowPlan
+    private let rateA: Double
     private let from: TimeInterval, begin: TimeInterval, end: TimeInterval
     private var a: [Double], b: [Double]
     private var aCount: [Int], bCount: [Int]
@@ -27,8 +28,10 @@ public final class FlowListener: @unchecked Sendable {
     private var lastA = -1, lastLift = -1
     private var weightA: Weighting?, weightB: Weighting?
 
-    public init(plan: FlowPlan) {
+    /// `rateA`: A's own tempo (`FlowPlan.atB`): the plan is in the songs' own time.
+    public init(plan: FlowPlan, rateA: Double = 1) {
         self.plan = plan
+        self.rateA = rateA
         // A's loudness before is taken from the 6 s before anything happens to it.
         begin = plan.leadStart
         from = begin - 6
@@ -42,7 +45,7 @@ public final class FlowListener: @unchecked Sendable {
     }
 
     /// Where B's `seconds` are in A's time.
-    public func ofB(_ seconds: TimeInterval) -> TimeInterval { plan.outStart + (seconds - plan.inStart) / plan.rate }
+    public func ofB(_ seconds: TimeInterval) -> TimeInterval { plan.outStart + (seconds - plan.inStart) / plan.rate * rateA }
 
     private func binOf(_ aTime: TimeInterval) -> Int { Int(((aTime - from) / Self.bin).rounded(.down)) }
 

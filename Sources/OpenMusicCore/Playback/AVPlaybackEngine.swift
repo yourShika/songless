@@ -1504,8 +1504,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             FlowPlanner.fallbackFade(aEnd: aEnd, earliest: max(self.flowEarliest ?? 0, now + 0.3), inStart: plainIn, rateA: rateA, rateB: rateB)
         }
         let planned = { (infoB: FlowInfo) in
+            // Automatic varies its ways by the ones it played last (UX-03).
             FlowPlanner.plan(a: endingA, b: infoB, aEnd: aEnd, choice: choice, effects: effects, earliest: self.flowEarliest,
-                             rateA: rateA, rateB: rateB) ?? fallback()
+                             rateA: rateA, rateB: rateB, recent: FlowVariety.shared.recent(for: choice)) ?? fallback()
         }
         // Its beat couldn't be met twice: a fade.
         if flowRetries >= 2 { return fallback().map { (plan: $0, ready: true) } }
@@ -1628,7 +1629,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             || ready != flowPlanFinal {
             diag("flow", String(format: "%@ → %@: %@ at %.2f s, %d beats, tempo ×%.3f, in at %.2f s%@", a.title, incoming(next),
                                 plan.recipe?.rawValue ?? plan.style.rawValue, plan.outStart, plan.beats, plan.rate, plan.inStart,
-                                ready ? "" : " (next song still being measured)"))
+                                ready ? "" : " (next song still being measured)") + (plan.why.map { "; why: \($0)" } ?? ""))
         }
         if let cued = flowCuedAt, abs(cued - plan.inStart) > 0.01 { flowCuedAt = nil }
         flowPlan = plan
@@ -1735,6 +1736,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             b.fx?.set(plan.fx(at: 0).b)
             let rateA = a.tempo
             b.fx?.mix = { plan.atB($0, rateA: rateA) }
+            // Both songs are listened to as they come out of their effects: where the two would leave a hole, the next one is
+            // turned up a little (BUG-01).
+            let listener = FlowListener(plan: plan, rateA: rateA)
+            b.fx?.hearing = FlowHearing(listener: listener, incoming: true)
+            a.fx?.hearing = FlowHearing(listener: listener, incoming: false)
             self.applyVolumes()
             b.player.automaticallyWaitsToMinimizeStalling = false
             let at = b.player.currentTime().seconds
@@ -1843,6 +1849,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                                 fx.reached - a.player.currentTime().seconds, fx.shapes(a.player.currentTime().seconds) ? "yes" : "no",
                                 b.fx?.shapes(b.player.currentTime().seconds) == true ? "yes" : "no"))
         }
+        // What Automatic played, for it to vary the next ones (UX-03).
+        if let way = plan.recipe { FlowVariety.shared.played(way) }
         diag("flow", String(format: "began %@ into %@: last song at %.2f s (planned %.2f), next at %.2f s (planned %.2f), checked %.0f ms after",
                             plan.recipe?.rawValue ?? plan.style.rawValue, title, a.player.currentTime().seconds, plan.outStart, b.player.currentTime().seconds,
                             plan.inStart, late * 1000))

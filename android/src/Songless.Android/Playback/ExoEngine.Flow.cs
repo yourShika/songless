@@ -111,7 +111,7 @@ public sealed partial class ExoEngine
         }
         var (plan, ready) = chosen;
         if (_flowPlan?.SameTiming(plan) != true || ready != _flowPlanReady)
-            Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}"));
+            Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
         (_flowPlan, _flowPlanReady) = (plan, ready);
         FlowMarker.Set(current.Id, next.Id, plan.OutStart, plan.OutEnd);
         if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan.LeadingFrom(_flowLeads == plan.OutStart ? plan.LeadStart : now), current, next, rate);
@@ -182,7 +182,8 @@ public sealed partial class ExoEngine
         // Its beat couldn't be met twice: a fade.
         if (_flowRetries >= 2) return fallback is { } fade ? (fade, true) : null;
         var b = beats.Cached(next) is { } known ? (known with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : null;
-        var plan = FlowTempo.Plan(a, b ?? new FlowInfo { Lead = plainIn }, end, choice, true, _flowEarliest, rateA, rateB) ?? fallback;
+        // Automatic varies its ways by the ones it played last (UX-03).
+        var plan = FlowTempo.Plan(a, b ?? new FlowInfo { Lead = plainIn }, end, choice, true, _flowEarliest, rateA, rateB, FlowVariety.Shared.For(choice)) ?? fallback;
         if (plan is null) return null;
         return (plan, b is not null || beats.HasFailed(next) || (plan.OutStart - now) / rateA <= RunUp + 1);
     }
@@ -199,6 +200,11 @@ public sealed partial class ExoEngine
             a.Sound.Mix = at => at < plan.OutStart ? plan.Before(at - plan.OutStart) : plan.Fx(at - plan.OutStart).A;
             _flowLeads = null;
             b.Sound.Mix = at => plan.Fx(Math.Max(0, at - plan.InStart) / plan.Rate * rateA).B;
+            // Both songs are listened to as they come out of their effects: where the two would leave a hole, the next one
+            // is turned up a little (BUG-01).
+            var listener = new FlowListener(plan, rateA);
+            a.Sound.Hearing = new FlowHearing(listener, false);
+            b.Sound.Hearing = new FlowHearing(listener, true);
             b.Player.Volume = LevelOf(b);
             b.SetTempo(plan.Rate);
             b.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate);
@@ -247,6 +253,8 @@ public sealed partial class ExoEngine
                 return;
             }
             run.Begun = true;
+            // What Automatic played, for it to vary the next ones (UX-03).
+            if (run.Plan.Recipe is { } way) FlowVariety.Shared.Played(way);
             var repeats = _nextRepeats;
             TakeStandby();
             // Repeat One's song came in again: the mark was for the stretch it leaves, at its end, and the song is at its start now.
@@ -282,7 +290,7 @@ public sealed partial class ExoEngine
         Log.Info(FormattableString.Invariant($"flow: done{(why is null ? "" : $" ({why})")}, {(run.A.Seconds - run.Plan.OutStart) / run.RateA * 1000:F0} ms of the last song and {(run.B.Seconds - run.Plan.InStart) / run.Plan.Rate * 1000:F0} ms of the next"));
         run.A.Clear();
         ApplyTempo(run.A, null);
-        run.B.Sound.Mix = null;
+        (run.B.Sound.Mix, run.B.Sound.Hearing) = (null, null);
         // Cut short, the next song has been worked out ahead with the transition still in it (up to 0.75 s, thinner or
         // quieter): taken back with a jump in place, which the pause or the move hides.
         if (transport) run.B.SeekTo(run.B.Seconds);
@@ -318,8 +326,8 @@ public sealed partial class ExoEngine
         _flowRun = null;
         _flowTimer.Stop();
         run.B.Player.PlayWhenReady = false;
-        run.B.Sound.Mix = null;
-        run.A.Sound.Mix = null;
+        (run.B.Sound.Mix, run.B.Sound.Hearing) = (null, null);
+        (run.A.Sound.Mix, run.A.Sound.Hearing) = (null, null);
         // This song has been worked out ahead (up to 0.75 s) with the transition's start in it, quieter or filtered: only
         // when that much has been, it is taken back with a jump in place (which clears the echo too). Else it is left alone:
         // the jump would be heard for nothing.
