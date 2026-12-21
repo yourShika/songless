@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.182.00** · 2026-12-21 · New: Widget and Control Center buttons work without opening Songless, quick actions on the app icon, Flow transitions that listen and vary, a choice of which recording stands in, and many fixes
 - **1.181.03** · 2026-12-20 · Fix: Songs picked on the PC go on with the next one when the first can't play on the iPhone, and long sets picked there keep their place
 - **1.181.02** · 2026-12-20 · Fix: A song that jumps to its end right after it started, seen while the app was in the background, is opened again instead of being skipped, and Discord takes long lines of lyrics, also with Polish letters
 - **1.181.01** · 2026-12-20 · Fix: Flow transitions no longer stutter: the volume of both songs now moves inside their sound instead of being set from the app, which stood still for moments while the song changed or a list was scrolled
@@ -335,6 +336,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.175.00** · 2026-12-21 · New: The whole music video as Canvas, a search box in Settings, Flow transitions that listen and vary, a choice of which recording stands in, and many fixes
 - **1.174.02** · 2026-12-20 · Fix: Songs start quickly even when some of YouTube's servers can't be reached from your connection
 - **1.174.01** · 2026-12-20 · Fix: Songs that loaded forever while the Canvas already played start again
 - **1.174.00** · 2026-12-20 · New: Songs you pick on the PC while your iPhone plays start on the iPhone; pause it, and they play on the PC
@@ -635,6 +637,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.49.00** · 2026-12-21 · New: Flow transitions that listen and vary, a choice of which recording stands in, the queue reorders with a finger, TalkBack, and many fixes
 - **1.48.02** · 2026-12-20 · Fix: Songs picked on the PC go on with the next one when the first can't play on the phone, and long sets picked there keep their place
 - **1.48.01** · 2026-12-20 · Fix: Discord takes long lines of lyrics, also with Polish letters
 - **1.48.00** · 2026-12-18 · New: Lyrics in the Discord status (Settings › Discord), Continue Listening starts songs from the beginning, and Repeat One flows into the song's own start with Flow or a crossfade

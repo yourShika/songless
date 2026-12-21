@@ -5502,5 +5502,29 @@
   "kind": "fix",
   "commit": "",
   "text": "Songs start quickly even when some of YouTube's servers can't be reached from your connection"
+ },
+ {
+  "app": "ios",
+  "version": "1.182.00",
+  "date": "2026-12-21",
+  "kind": "feature",
+  "commit": "",
+  "text": "Widget and Control Center buttons work without opening Songless, quick actions on the app icon, Flow transitions that listen and vary, a choice of which recording stands in, and many fixes"
+ },
+ {
+  "app": "windows",
+  "version": "1.175.00",
+  "date": "2026-12-21",
+  "kind": "feature",
+  "commit": "",
+  "text": "The whole music video as Canvas, a search box in Settings, Flow transitions that listen and vary, a choice of which recording stands in, and many fixes"
+ },
+ {
+  "app": "android",
+  "version": "1.49.00",
+  "date": "2026-12-21",
+  "kind": "feature",
+  "commit": "",
+  "text": "Flow transitions that listen and vary, a choice of which recording stands in, the queue reorders with a finger, TalkBack, and many fixes"
  }
 ]
