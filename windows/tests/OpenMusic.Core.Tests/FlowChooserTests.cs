@@ -132,6 +132,37 @@ public class FlowChooserTests
     }
 
     [Fact]
+    public void AStartWithMusicInItIsHeard()
+    {
+        // FRAGE-01: B's first eight bars are music, only quieter than what follows: it starts from its start (by any way,
+        // the drop too), not 30 s in.
+        var intro = Song(124, 0.1, (32, 0.12, 0.12, 0.05), Full(60));
+        var plan = Auto(Ending(Song(122, 120, Full(120))), Starting(intro));
+        Assert.True(plan.InStart < intro.TimeOfBeat(8), $"{plan.Recipe} in at {plan.InStart:F1} s");
+        // Its first eight bars all but empty: come into it where it begins, or end in its drop (ABuildUpEndsInTheDrop).
+        var empty = Song(124, 0.1, Quiet(32), Full(60));
+        var into = Auto(Ending(Song(122, 120, Full(120))), Starting(empty));
+        Assert.True(into.Recipe == FlowRecipe.Drop || into.InStart >= empty.TimeOfBeat(24), $"{into.Recipe} in at {into.InStart:F1} s");
+    }
+
+    [Fact]
+    public void KeysNearOnTheCircleOfFifthsGoTogether()
+    {
+        Assert.Equal((0, false), FlowChooser.Key(C));
+        Assert.Equal((7, false), FlowChooser.Key(Moved(7)));
+        Assert.Null(FlowChooser.Key(null));
+        Assert.Null(FlowChooser.Key(new byte[12]));
+        Assert.Equal(0, FlowChooser.Camelot((0, false), (9, true)));
+        Assert.Equal(1, FlowChooser.Camelot((0, false), (7, false)));
+        Assert.Equal(1, FlowChooser.Camelot((0, false), (4, true)));
+        Assert.Equal(6, FlowChooser.Camelot((0, false), (6, false)));
+        // A minor, the relative of C: the notes alike, the keys too.
+        byte[] minor = [200, 20, 120, 20, 150, 120, 20, 160, 20, 255, 20, 140];
+        Assert.Equal((9, true), FlowChooser.Key(minor));
+        Assert.Equal(1, FlowChooser.Harmony(C, minor));
+    }
+
+    [Fact]
     public void AFilterClosesLessWhereTheSongWouldBeGone()
     {
         // Depth: how far the filters close. All the way: the corner of the sweep as before.

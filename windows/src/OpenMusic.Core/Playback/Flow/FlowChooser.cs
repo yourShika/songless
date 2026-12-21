@@ -302,7 +302,10 @@ internal static class FlowChooser
 
             // Where A is left: at the end of a phrase, where its ending begins, not in the middle of a line, and not with
             // much of it still to come.
-            if (songA.IsPhrase(recipe is FlowRecipe.Lift or FlowRecipe.Dive or FlowRecipe.Trail ? start : end)) points += 2;
+            var leaves = recipe is FlowRecipe.Lift or FlowRecipe.Dive or FlowRecipe.Trail ? start : end;
+            if (songA.IsPhrase(leaves)) points += 2;
+            // And the end of a phrase of eight bars, where one was heard.
+            if (songA.IsLongPhrase(leaves)) points += 1;
             if (songA.Level(start - 8, start) - songA.Level(start, start + 8) >= 25) points += 2;
             if (songA.IsSung(end - 1) && songA.IsSung(end + 1)) points -= recipe is FlowRecipe.Cut or FlowRecipe.Lift or FlowRecipe.Dive ? 3 : 2;
             points -= (int)(songA.Loud(end, last) * gridA.Period / 5);
@@ -310,8 +313,13 @@ internal static class FlowChooser
             var entering = points;
             // A line of B that would be skipped.
             if (songB is not null && songB.IsSungBefore(entry)) points -= 6;
-            // Its start skipped: by how much of it would be heard (a start that is quiet, or empty, costs little).
-            if (recipe != FlowRecipe.Drop && songB is not null && entry > firstB) points -= 1 + (entry - firstB) * songB.Level(firstB, entry) / 200;
+            // Its start skipped (FRAGE-01): by how much of it would be heard. An empty start (silence, a sound or two) costs
+            // little, one with music in it a lot: only a song that really begins later is come into later.
+            if (songB is not null && entry > firstB)
+            {
+                int skipped = entry - firstB, heard = songB.Level(firstB, entry);
+                points -= 1 + skipped * heard / 200 + (heard > Empty ? skipped * (heard - Empty) / 40 : 0);
+            }
             entering = points - entering;
 
             var turned = turn >> ((int)recipe * 2) & 3;
@@ -319,6 +327,9 @@ internal static class FlowChooser
             return points * 2 + turned;
         }
     }
+
+    /// <summary>How loud a start may be (percent of the song's loud part) and still count as empty.</summary>
+    private const int Empty = 25;
 
     /// <summary>Points off for a way heard lately: the last one again, and a way that would have more than a third of the
     /// last ones. Three times in a row only when there is nothing else.</summary>
@@ -478,8 +489,62 @@ internal static class FlowChooser
         return (int)((dip - 3) * 1.2) + (dip > 10 ? 8 : 0) + (dip > 16 ? 12 : 0);
     }
 
-    /// <summary>How well the notes of two songs go together: 1 well, -1 not, 0 in between or not known.</summary>
+    /// <summary>How well the notes of two songs go together: 1 well, -1 not, 0 in between or not known. The notes alike,
+    /// and their keys near on the circle of fifths (<see cref="Camelot"/>): where the notes don't say, the keys do; notes
+    /// alike in keys far apart aren't taken for well.</summary>
     internal static int Harmony(byte[]? a, byte[]? b)
+    {
+        var alike = Alike(a, b);
+        if (Key(a) is not { } ka || Key(b) is not { } kb) return alike;
+        var steps = Camelot(ka, kb);
+        if (alike == 0) return steps <= 1 ? 1 : steps >= 4 ? -1 : 0;
+        return alike == 1 && steps >= 3 ? 0 : alike;
+    }
+
+    // Krumhansl's key profiles: how much each note belongs to a major and a minor key on C.
+    private static readonly double[] MajorKey = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+    private static readonly double[] MinorKey = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+
+    /// <summary>The key the notes are most like: its root (0 = C) and whether it is minor; null without notes.</summary>
+    internal static (int Root, bool Minor)? Key(byte[]? chroma)
+    {
+        if (chroma is not { Length: 12 }) return null;
+        double mean = 0, spread = 0;
+        for (var i = 0; i < 12; i++) mean += chroma[i];
+        mean /= 12;
+        for (var i = 0; i < 12; i++) spread += (chroma[i] - mean) * (chroma[i] - mean);
+        if (!(spread > 0)) return null;
+        (int, bool)? key = null;
+        var best = double.NegativeInfinity;
+        foreach (var minor in new[] { false, true })
+        {
+            var profile = minor ? MinorKey : MajorKey;
+            double pm = 0, pp = 0;
+            for (var i = 0; i < 12; i++) pm += profile[i];
+            pm /= 12;
+            for (var i = 0; i < 12; i++) pp += (profile[i] - pm) * (profile[i] - pm);
+            for (var root = 0; root < 12; root++)
+            {
+                double cov = 0;
+                for (var i = 0; i < 12; i++) cov += (profile[(i - root + 12) % 12] - pm) * (chroma[i] - mean);
+                var r = cov / Math.Sqrt(pp * spread);
+                if (r > best) (best, key) = (r, (root, minor));
+            }
+        }
+        return key;
+    }
+
+    /// <summary>How far two keys are on the circle of fifths (a minor key where its relative major is): 0 the same, 1 a
+    /// neighbour (they go together), up to 6.</summary>
+    internal static int Camelot((int Root, bool Minor) a, (int Root, bool Minor) b)
+    {
+        static int Place((int Root, bool Minor) k) => (k.Minor ? (k.Root + 3) % 12 : k.Root) * 7 % 12;
+        var d = Math.Abs(Place(a) - Place(b));
+        return Math.Min(d, 12 - d);
+    }
+
+    /// <summary>How alike the notes of two songs are: 1, -1, 0 in between or not known.</summary>
+    private static int Alike(byte[]? a, byte[]? b)
     {
         if (a is not { Length: 12 } || b is not { Length: 12 }) return 0;
         long sa = 0, sb = 0, aa = 0, bb = 0, ab = 0;
@@ -523,7 +588,7 @@ internal static class FlowChooser
     {
         private readonly int[] _level, _bass;
         private readonly bool[] _sung;
-        private readonly int? _phrase;
+        private readonly int? _phrase, _longPhrase;
         private readonly int _firstSung;
 
         /// <summary>Per beat the power of its bass, middle and top as the ear weighs them, against the loud part of the
@@ -546,6 +611,7 @@ internal static class FlowChooser
                 for (var i = from; i <= to; i++) _sung[i] = true;
             }
             _phrase = Phrase(grid, count);
+            _longPhrase = LongPhrase(count);
         }
 
         /// <summary>Bass, middle and top of a song nothing is known of (power, weighed by the ear).</summary>
@@ -696,5 +762,21 @@ internal static class FlowChooser
         }
 
         public bool IsPhrase(int beat) => _phrase is { } phrase && ((beat - phrase) % 16 + 16) % 16 == 0;
+
+        /// <summary>The beat a phrase of eight bars starts on (0…31): of every second phrase of four bars, the half where
+        /// the music changes more, by a quarter at least; null when it isn't heard.</summary>
+        private int? LongPhrase(int count)
+        {
+            if (_phrase is not { } phrase) return null;
+            int even = 0, odd = 0;
+            for (var i = phrase % 16; i < count; i += 16)
+                if ((i - phrase % 16) / 16 % 2 == 0) even += Section(i);
+                else odd += Section(i);
+            if (even > 0 && even * 4 >= odd * 5) return phrase % 16;
+            if (odd > 0 && odd * 4 >= even * 5) return phrase % 16 + 16;
+            return null;
+        }
+
+        public bool IsLongPhrase(int beat) => _longPhrase is { } phrase && ((beat - phrase) % 32 + 32) % 32 == 0;
     }
 }

@@ -235,7 +235,10 @@ enum FlowChooser {
 
             // Where A is left: at the end of a phrase, where its ending begins, not in the middle of a line, and not with much
             // of it still to come.
-            if songA.isPhrase(recipe == .lift || recipe == .dive || recipe == .trail ? start : end) { points += 2 }
+            let leaves = recipe == .lift || recipe == .dive || recipe == .trail ? start : end
+            if songA.isPhrase(leaves) { points += 2 }
+            // And the end of a phrase of eight bars, where one was heard.
+            if songA.isLongPhrase(leaves) { points += 1 }
             if songA.level(start - 8, start) - songA.level(start, start + 8) >= 25 { points += 2 }
             if songA.isSung(end - 1), songA.isSung(end + 1) { points -= recipe == .cut || recipe == .lift || recipe == .dive ? 3 : 2 }
             points -= Int(Double(songA.loud(end, last)) * gridA.period / 5)
@@ -243,8 +246,12 @@ enum FlowChooser {
             before = points
             // A line of B that would be skipped.
             if let songB, songB.isSungBefore(entry) { points -= 6 }
-            // Its start skipped: by how much of it would be heard (a start that is quiet, or empty, costs little).
-            if recipe != .drop, let songB, entry > firstB { points -= 1 + (entry - firstB) * songB.level(firstB, entry) / 200 }
+            // Its start skipped (FRAGE-01): by how much of it would be heard. An empty start (silence, a sound or two) costs
+            // little, one with music in it a lot: only a song that really begins later is come into later.
+            if let songB, entry > firstB {
+                let skipped = entry - firstB, heard = songB.level(firstB, entry)
+                points -= 1 + skipped * heard / 200 + (heard > Self.empty ? skipped * (heard - Self.empty) / 40 : 0)
+            }
             parts.entry = points - before
 
             parts.turn = (turn >> (recipe.index * 2)) & 3
@@ -298,6 +305,9 @@ enum FlowChooser {
         }
         return best
     }
+
+    /// How loud a start may be (percent of the song's loud part) and still count as empty.
+    private static let empty = 25
 
     /// Points off for a way heard lately: the last one again, and a way that would have more than a third of the last ones.
     /// Three times in a row only when there is nothing else.
@@ -458,8 +468,58 @@ enum FlowChooser {
         return Int((dip - 3) * 1.2) + (dip > 10 ? 8 : 0) + (dip > 16 ? 12 : 0)
     }
 
-    /// How well the notes of two songs go together: 1 well, -1 not, 0 in between or not known.
+    /// How well the notes of two songs go together: 1 well, -1 not, 0 in between or not known. The notes alike, and their
+    /// keys near on the circle of fifths (`camelot`): where the notes don't say, the keys do; notes alike in keys far apart
+    /// aren't taken for well.
     static func harmony(_ a: Data?, _ b: Data?) -> Int {
+        let alike = Self.alike(a, b)
+        guard let ka = key(a), let kb = key(b) else { return alike }
+        let steps = camelot(ka, kb)
+        if alike == 0 { return steps <= 1 ? 1 : steps >= 4 ? -1 : 0 }
+        return alike == 1 && steps >= 3 ? 0 : alike
+    }
+
+    // Krumhansl's key profiles: how much each note belongs to a major and a minor key on C.
+    private static let majorKey = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
+    private static let minorKey = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
+
+    /// The key the notes are most like: its root (0 = C) and whether it is minor; nil without notes.
+    static func key(_ chroma: Data?) -> (root: Int, minor: Bool)? {
+        guard let chroma, chroma.count == 12 else { return nil }
+        let c = chroma.map { Double($0) }
+        var mean = 0.0, spread = 0.0
+        for i in 0..<12 { mean += c[i] }
+        mean /= 12
+        for i in 0..<12 { spread += (c[i] - mean) * (c[i] - mean) }
+        guard spread > 0 else { return nil }
+        var key: (root: Int, minor: Bool)?
+        var best = -Double.infinity
+        for minor in [false, true] {
+            let profile = minor ? minorKey : majorKey
+            var pm = 0.0, pp = 0.0
+            for i in 0..<12 { pm += profile[i] }
+            pm /= 12
+            for i in 0..<12 { pp += (profile[i] - pm) * (profile[i] - pm) }
+            for root in 0..<12 {
+                var cov = 0.0
+                for i in 0..<12 { cov += (profile[(i - root + 12) % 12] - pm) * (c[i] - mean) }
+                let r = cov / (pp * spread).squareRoot()
+                if r > best { (best, key) = (r, (root, minor)) }
+            }
+        }
+        return key
+    }
+
+    /// How far two keys are on the circle of fifths (a minor key where its relative major is): 0 the same, 1 a neighbour
+    /// (they go together), up to 6.
+    static func camelot(_ a: (root: Int, minor: Bool), _ b: (root: Int, minor: Bool)) -> Int {
+        func place(_ k: (root: Int, minor: Bool)) -> Int { (k.minor ? (k.root + 3) % 12 : k.root) * 7 % 12 }
+        let d = abs(place(a) - place(b))
+        return min(d, 12 - d)
+    }
+
+    /// How alike the notes of two songs are: 1, -1, 0 in between or not known.
+    private static func alike(_ a: Data?, _ b: Data?) -> Int {
         guard let a, let b, a.count == 12, b.count == 12 else { return 0 }
         var sa = 0, sb = 0, aa = 0, bb = 0, ab = 0
         for (x, y) in zip(a.map(Int.init), b.map(Int.init)) {
@@ -496,6 +556,7 @@ enum FlowChooser {
         private var sung: [Bool]
         private var firstSung = Int.max
         private var phrase: Int?
+        private var longPhrase: Int?
 
         /// Per beat the power of its bass, middle and top as the ear weighs them, against the loud part of the song (where
         /// both of its measured pieces count: a quiet start is quiet, not the measure).
@@ -524,6 +585,15 @@ enum FlowChooser {
             for i in 1..<4 where sums[i] > sums[best] { best = i }
             let all = sums.reduce(0, +)
             phrase = sums[best] * 10 >= all * 4 && all > 0 ? grid.barPhase + best * 4 : nil
+            // The beat a phrase of eight bars starts on (0...31): of every second phrase of four bars, the half where the
+            // music changes more, by a quarter at least; nil when it isn't heard.
+            if let phrase {
+                var even = 0, odd = 0
+                for i in stride(from: phrase % 16, to: count, by: 16) {
+                    if (i - phrase % 16) / 16 % 2 == 0 { even += section(i) } else { odd += section(i) }
+                }
+                if even > 0, even * 4 >= odd * 5 { longPhrase = phrase % 16 } else if odd > 0, odd * 4 >= even * 5 { longPhrase = phrase % 16 + 16 }
+            }
         }
 
         /// Bass, middle and top of a song nothing is known of (power, weighed by the ear).
@@ -650,6 +720,11 @@ enum FlowChooser {
         func isPhrase(_ beat: Int) -> Bool {
             guard let phrase else { return false }
             return ((beat - phrase) % 16 + 16) % 16 == 0
+        }
+
+        func isLongPhrase(_ beat: Int) -> Bool {
+            guard let longPhrase else { return false }
+            return ((beat - longPhrase) % 32 + 32) % 32 == 0
         }
     }
 }

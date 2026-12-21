@@ -90,6 +90,23 @@ struct FlowChooserTests {
         #expect(variety.recent.isEmpty)
     }
 
+    @Test func keysNearOnTheCircleOfFifthsGoTogether() {
+        let c = Data([255, 20, 160, 20, 220, 150, 20, 240, 20, 160, 20, 120])
+        let g = Data((0..<12).map { c[($0 - 7 + 12) % 12] })
+        #expect(FlowChooser.key(c).map { [$0.root, $0.minor ? 1 : 0] } == [0, 0])
+        #expect(FlowChooser.key(g).map { [$0.root, $0.minor ? 1 : 0] } == [7, 0])
+        #expect(FlowChooser.key(nil) == nil)
+        #expect(FlowChooser.key(Data(count: 12)) == nil)
+        #expect(FlowChooser.camelot((0, false), (9, true)) == 0)
+        #expect(FlowChooser.camelot((0, false), (7, false)) == 1)
+        #expect(FlowChooser.camelot((0, false), (4, true)) == 1)
+        #expect(FlowChooser.camelot((0, false), (6, false)) == 6)
+        let minor = Data([200, 20, 120, 20, 150, 120, 20, 160, 20, 255, 20, 140])
+        #expect(FlowChooser.key(minor).map { [$0.root, $0.minor ? 1 : 0] } == [9, 1])
+        #expect(FlowChooser.harmony(c, minor) == 1)
+        #expect(FlowChooser.harmony(c, g) == 1)
+    }
+
     @Test func theFilterBeginsBeforeTheNextSong() {
         var plan = FlowPlan(style: .filter, outStart: 100, outEnd: 102, inStart: 0, rate: 1, beat: 0.5, beats: 4, mix: FlowRecipe.lift.mix)
         plan.leadBeats = 8
