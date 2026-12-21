@@ -69,8 +69,10 @@ public sealed partial class AppSettings
         [JsonPropertyName("crossfadeCurve")] public string CrossfadeCurve { get; set; } = "smooth";
         [JsonPropertyName("gaplessAlbums")] public bool GaplessAlbums { get; set; } = true;
         [JsonPropertyName("fadeOnPause")] public bool FadeOnPause { get; set; }
-        /// <summary>Songs start where their sound starts and end where a long quiet ending starts.</summary>
-        [JsonPropertyName("skipSilence")] public bool SkipSilence { get; set; } = true;
+        /// <summary>Songs start where their sound starts and end where a long quiet ending starts. Off at first, as on the
+        /// iPhone and Android (audit 2026-12-20, FRAGE-04): the listener turns it on. Installs from before keep what their
+        /// settings file says (it holds every value, so an untouched "on" stays on).</summary>
+        [JsonPropertyName("skipSilence")] public bool SkipSilence { get; set; }
         /// <summary>The progress bar marks where Flow's transition into the next song starts and how long it lasts.</summary>
         [JsonPropertyName("flowMarker")] public bool FlowMarker { get; set; } = true;
         [JsonPropertyName("sleepTimerMinutes")] public int SleepTimerMinutes { get; set; } = 30;
