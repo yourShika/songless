@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.183.00** · 2026-12-22 · New: A song or list you pick on the iPhone starts on the device that plays, such as the PC, and the iPhone shows when that device is paused
 - **1.182.00** · 2026-12-21 · New: Widget and Control Center buttons work without opening Songless, quick actions on the app icon, Flow transitions that listen and vary, a choice of which recording stands in, and many fixes
 - **1.181.03** · 2026-12-20 · Fix: Songs picked on the PC go on with the next one when the first can't play on the iPhone, and long sets picked there keep their place
 - **1.181.02** · 2026-12-20 · Fix: A song that jumps to its end right after it started, seen while the app was in the background, is opened again instead of being skipped, and Discord takes long lines of lyrics, also with Polish letters
@@ -336,6 +337,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.175.01** · 2026-12-22 · Fix: A list started in order on another device turns Shuffle off there, and pausing while the song still loads there is no error any more
 - **1.175.00** · 2026-12-21 · New: The whole music video as Canvas, a search box in Settings, Flow transitions that listen and vary, a choice of which recording stands in, and many fixes
 - **1.174.02** · 2026-12-20 · Fix: Songs start quickly even when some of YouTube's servers can't be reached from your connection
 - **1.174.01** · 2026-12-20 · Fix: Songs that loaded forever while the Canvas already played start again
@@ -637,6 +639,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.50.00** · 2026-12-22 · New: A song or list you pick on the phone starts on the device that plays, such as the PC, and the phone shows when that device is paused
 - **1.49.00** · 2026-12-21 · New: Flow transitions that listen and vary, a choice of which recording stands in, the queue reorders with a finger, TalkBack, and many fixes
 - **1.48.02** · 2026-12-20 · Fix: Songs picked on the PC go on with the next one when the first can't play on the phone, and long sets picked there keep their place
 - **1.48.01** · 2026-12-20 · Fix: Discord takes long lines of lyrics, also with Polish letters

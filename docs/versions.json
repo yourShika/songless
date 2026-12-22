@@ -5526,5 +5526,29 @@
   "kind": "feature",
   "commit": "",
   "text": "Flow transitions that listen and vary, a choice of which recording stands in, the queue reorders with a finger, TalkBack, and many fixes"
+ },
+ {
+  "app": "ios",
+  "version": "1.183.00",
+  "date": "2026-12-22",
+  "kind": "feature",
+  "commit": "",
+  "text": "A song or list you pick on the iPhone starts on the device that plays, such as the PC, and the iPhone shows when that device is paused"
+ },
+ {
+  "app": "android",
+  "version": "1.50.00",
+  "date": "2026-12-22",
+  "kind": "feature",
+  "commit": "",
+  "text": "A song or list you pick on the phone starts on the device that plays, such as the PC, and the phone shows when that device is paused"
+ },
+ {
+  "app": "windows",
+  "version": "1.175.01",
+  "date": "2026-12-22",
+  "kind": "fix",
+  "commit": "",
+  "text": "A list started in order on another device turns Shuffle off there, and pausing while the song still loads there is no error any more"
  }
 ]
