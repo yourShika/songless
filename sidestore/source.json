@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.183.00",
+          "buildVersion": "208",
+          "date": "2026-12-22",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.183.00/Songless-1.183.00.ipa",
+          "size": 12369834,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Songs you pick on your iPhone start on the device that plays, and the iPhone shows when that device is paused. Goes with Songless for Windows 1.175.01 and Android 1.50.00.\n\n• When your PC or another device plays, a song, album, playlist or radio you pick on the iPhone starts there. If that device is paused, the iPhone plays it itself\n• The Lock Screen, headphones, CarPlay, Auto Mode, widgets, Control Center and Siri always play on the iPhone\n• The banner and Now Playing say “Paused on …” when the other device is paused",
+          "songlessNotes": {
+            "de": "Songs, die du am iPhone auswählst, starten auf dem Gerät, das gerade spielt, und das iPhone zeigt, wenn dieses Gerät pausiert ist. Passt zu Songless für Windows 1.175.01 und Android 1.50.00.\n\n• Spielt dein PC oder ein anderes Gerät, startet ein Song, Album, eine Playlist oder ein Radio, das du am iPhone auswählst, dort. Ist das Gerät pausiert, spielt das iPhone selbst\n• Sperrbildschirm, Kopfhörer, CarPlay, Auto-Modus, Widgets, Kontrollzentrum und Siri spielen immer am iPhone\n• Banner und „Jetzt läuft“ sagen „Auf … pausiert“, wenn das andere Gerät pausiert ist",
+            "pl": "Utwory wybrane na iPhonie startują na urządzeniu, które właśnie odtwarza, a iPhone pokazuje, kiedy to urządzenie jest wstrzymane. Pasuje do Songless dla Windows 1.175.01 i Androida 1.50.00.\n\n• Gdy odtwarza komputer lub inne urządzenie, utwór, album, playlista lub radio wybrane na iPhonie startuje właśnie tam. Gdy to urządzenie jest wstrzymane, odtwarza sam iPhone\n• Ekran blokady, słuchawki, CarPlay, tryb samochodowy, widżety, Centrum sterowania i Siri zawsze odtwarzają na iPhonie\n• Baner i „Teraz odtwarzane” pokazują, że odtwarzanie na drugim urządzeniu jest wstrzymane"
+          }
+        },
+        {
           "version": "1.182.00",
           "buildVersion": "207",
           "date": "2026-12-21",
