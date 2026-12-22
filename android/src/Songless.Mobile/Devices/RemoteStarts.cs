@@ -63,7 +63,7 @@ internal sealed class RemoteStarts(IRemoteStartsLink link, TimeSpan pause)
         _sending = FollowAsync(_sending, sent, device, _lists);
     }
 
-    /// <summary>Next, Previous or a song of its queue, asked for from here: a start that fails after it is no news.</summary>
+    /// <summary>Pause, Next, Previous or a song of its queue, asked for from here: a start that fails after it is no news.</summary>
     public void Moved() => _moves++;
 
     /// <summary>The hub is gone, or another one took its place.</summary>
@@ -78,7 +78,12 @@ internal sealed class RemoteStarts(IRemoteStartsLink link, TimeSpan pause)
     {
         var (list, mine, move, song) = (_lists, ++_starts, ++_moves, queue[index]);
         StartingOn = device.Id;
-        var failure = await link.RunAsync(device.Id, new H.HubCommand { Kind = H.CommandKinds.PlayTrack, Track = song, Queue = queue, Index = index, PositionMs = positionMs });
+        // In order: without the word a PC keeps its shuffle on. Shuffled, it takes the songs in the order they come, and
+        // shuffle is set afterwards.
+        var failure = await link.RunAsync(device.Id, new H.HubCommand
+        {
+            Kind = H.CommandKinds.PlayTrack, Track = song, Queue = queue, Index = index, PositionMs = positionMs, Shuffle = shuffled ? null : false,
+        });
         // A phone that can't play the song stops at the next one, as for music moved to it while another device plays on.
         // Nothing plays here: it goes on.
         if (move == _moves && failure?.Reason == H.CommandFailureReasons.PlaybackFailed
@@ -89,7 +94,7 @@ internal sealed class RemoteStarts(IRemoteStartsLink link, TimeSpan pause)
             if (failure is not null && move == _moves) _sentTo = null;
             else
             {
-                // It takes the songs in the order they come, with shuffle off, and older versions keep Repeat One.
+                // Older versions keep Repeat One.
                 if (shuffled && device.Runs(H.CommandKinds.SetShuffle))
                     await link.RunAsync(device.Id, new H.HubCommand { Kind = H.CommandKinds.SetShuffle, Shuffle = true });
                 if (list == _lists && link.StateOf(device.Id)?.Repeat == "one" && device.Runs(H.CommandKinds.SetRepeat))

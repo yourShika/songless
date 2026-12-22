@@ -29,9 +29,14 @@ public sealed partial class SearchPage
     /// <summary>Plays the song from that line, with its lyrics open. Lyrics without times start at the beginning.</summary>
     private static void Play(LyricsLibrary.Found found, string query)
     {
-        Model.Play([found.Track], new PlaybackContext(PlaybackContextKind.Search, query));
+        var context = new PlaybackContext(PlaybackContextKind.Search, query);
         // A breath before the line, at the times the listener set.
-        if (found.Time is { } time) Model.Player.Seek(Math.Max(0, time + Model.Lyrics.Offset(found.Track) / 1000.0 - 0.3));
+        double? line = found.Time is { } time ? Math.Max(0, time + Model.Lyrics.Offset(found.Track) / 1000.0 - 0.3) : null;
+        if (!Model.Hub.PlayThere([new QueueEntry(found.Track, context: context)], 0, line ?? 0))
+        {
+            Model.Play([found.Track], context);
+            if (line is { } at) Model.Player.Seek(at);
+        }
         Shell.Current.NowPlaying.Open(PlayerViews.PlayerMode.Lyrics);
     }
 }

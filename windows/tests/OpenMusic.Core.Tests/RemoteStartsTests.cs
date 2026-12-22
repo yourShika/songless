@@ -65,6 +65,8 @@ public class RemoteStartsTests
         Assert.Equal([H.CommandKinds.PlayTrack, H.CommandKinds.QueueAdd, H.CommandKinds.QueueAdd], device.Kinds);
         var first = device.Sent[0];
         Assert.Equal(("s60", 50, 5000L), (first.Track!.Id, first.Index, first.PositionMs));
+        // A PC would keep its shuffle.
+        Assert.False(first.Shuffle);
         Assert.Equal(Enumerable.Range(10, 451).Select(i => $"s{i}"), first.Queue!.Select(t => t.Id));
         Assert.Equal(Enumerable.Range(461, 539).Select(i => $"s{i}"), device.Sent.Skip(1).SelectMany(c => c.Tracks!).Select(t => t.Id));
         Assert.Null(starts.StartingOn);
@@ -133,12 +135,20 @@ public class RemoteStartsTests
         // The first one's failure is no news, and its later songs stay away.
         Assert.Equal([H.CommandKinds.PlayTrack, H.CommandKinds.PlayTrack], device.Kinds);
         Assert.Empty(device.Told);
-        // Next pressed before the song had started: no news either.
-        device.Refuse = _ => H.CommandFailureReasons.Failed;
-        starts.Play(Songs(1, "c"), 0, 0, false, Pc(All));
+        // Paused before the song had started: no news either, and its list is still set and followed.
+        var list = Songs(600, "c");
+        device.Refuse = command =>
+        {
+            if (command.Kind != H.CommandKinds.PlayTrack) return null;
+            device.State = Playing(list[0]) with { IsPlaying = false };
+            return H.CommandFailureReasons.PlaybackFailed;
+        };
+        device.Sent.Clear();
+        starts.Play(list, 0, 0, true, Pc(All));
         starts.Moved();
-        await Settle(() => starts.StartingOn is null);
+        await Settle(() => device.Sent.Count == 3);
         Assert.Empty(device.Told);
+        Assert.Equal([H.CommandKinds.PlayTrack, H.CommandKinds.SetShuffle, H.CommandKinds.QueueAdd], device.Kinds);
     });
 
     [Fact]
@@ -149,7 +159,8 @@ public class RemoteStartsTests
         await Settle(() => starts.StartingOn is null);
         device.State = Playing(Songs(1, "there")[0]);
         starts.More(Songs(2, "late"));
-        await Settle(() => true);
+        // It looks ten times whether the songs sent play after all.
+        await Task.Delay(600);
         Assert.Equal([H.CommandKinds.PlayTrack], device.Kinds);
         // A copy that plays for the song is the song.
         device.State = Playing(new H.Track { Id = "copy", Provider = "youtubeMusic", Title = "s 1", Extra = new() { ["substituteFor"] = "spotify:s1" } });

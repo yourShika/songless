@@ -337,6 +337,9 @@ public static class Transport
         var sending = Hub.RemoteAsync(device.Id, new H.HubCommand
         {
             Kind = H.CommandKinds.PlayTrack, Track = queue[index], Queue = queue, Index = index, PositionMs = (long)(position * 1000),
+            // In order: without the word another PC keeps its shuffle on. Shuffled, it takes the songs in the order they come,
+            // and shuffle is set afterwards.
+            Shuffle = shuffled ? null : false,
         });
         var moves = Hub.Moves;
         var worked = await sending;
@@ -350,7 +353,7 @@ public static class Transport
             if (!worked && moves == Hub.Moves) _sentTo = null;
             else
             {
-                // It takes the songs in the order they come, with shuffle off, and older versions keep Repeat One.
+                // Older versions keep Repeat One.
                 if (shuffled && Hub.Runs(device, H.CommandKinds.SetShuffle))
                     await Hub.RemoteAsync(device.Id, new H.HubCommand { Kind = H.CommandKinds.SetShuffle, Shuffle = true });
                 if (list == _lists) await LeaveRepeatOneAsync(device);
@@ -360,7 +363,7 @@ public static class Transport
         // A song picked after it took its place.
         if (mine != _starts) return;
         _startingOn = null;
-        // Next, or a song of its queue, came before it had started: its failure is no news.
+        // Pause, Next or a song of its queue came before it had started: its failure is no news.
         if (!worked && moves == Hub.Moves) Hub.ShowProblem();
     }
 

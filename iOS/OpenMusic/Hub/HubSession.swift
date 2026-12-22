@@ -458,7 +458,7 @@ final class HubSession {
         guard let client else { return false }
         // What it says next is a pause, whatever song it stands at.
         if command.kind == HubCommandKind.pause { remotePlaying.pause(target) }
-        if [HubCommandKind.next, HubCommandKind.previous, HubCommandKind.playIndex].contains(command.kind) { starts.moved() }
+        if [HubCommandKind.pause, HubCommandKind.next, HubCommandKind.previous, HubCommandKind.playIndex].contains(command.kind) { starts.moved() }
         do {
             try await client.send(command, to: target)
             return true
@@ -585,6 +585,7 @@ final class HubSession {
         guard let candidate = remoteCandidate, candidate.plays else { return }
         let target = candidate.device.id
         remotePlaying.pause(target)
+        starts.moved()
         Task { try? await client.send(.pause, to: target) }
     }
 

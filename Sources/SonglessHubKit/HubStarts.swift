@@ -73,7 +73,7 @@ public final class HubStarts {
         }
     }
 
-    /// Next, Previous or a song of its queue, asked for from here: a start that fails after it is no news.
+    /// Pause, Next, Previous or a song of its queue, asked for from here: a start that fails after it is no news.
     public func moved() { moves += 1 }
 
     /// The hub is gone, or another one took its place.
@@ -87,7 +87,10 @@ public final class HubStarts {
                        list: Int, start: Int, move: Int) async {
         guard let link else { return }
         let song = queue[index]
-        var failure = await run(HubCommand(kind: HubCommandKind.playTrack, positionMs: positionMs, track: song, queue: queue, index: index), on: device)
+        // In order: without the word a PC keeps its shuffle on. Shuffled, it takes the songs in the order they come, and
+        // shuffle is set afterwards.
+        var failure = await run(HubCommand(kind: HubCommandKind.playTrack, positionMs: positionMs, track: song, queue: queue, index: index,
+                                           shuffle: shuffled ? nil : false), on: device)
         // A phone that can't play the song stops at the next one, as for music moved to it while another device plays on.
         // Nothing plays here: it goes on.
         if move == moves, (failure as? HubError)?.reason == HubCommandFailure.playbackFailed,
@@ -98,7 +101,7 @@ public final class HubStarts {
             if failure != nil, move == moves {
                 sentTo = nil
             } else {
-                // It takes the songs in the order they come, with shuffle off, and older versions keep Repeat One.
+                // Older versions keep Repeat One.
                 if shuffled, device.runs(HubCommandKind.setShuffle) { _ = await run(.setShuffle(true), on: device) }
                 if list == lists, link.state(of: device.id)?.repeat == "one", device.runs(HubCommandKind.setRepeat) {
                     _ = await run(.setRepeat("off"), on: device)

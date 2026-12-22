@@ -169,7 +169,7 @@ public sealed partial class HubService
             _remotePlaying.Pause(device);
             RaiseChanged();
         }
-        if (command.Kind is H.CommandKinds.Next or H.CommandKinds.Previous or H.CommandKinds.PlayIndex) Starts.Moved();
+        if (command.Kind is H.CommandKinds.Pause or H.CommandKinds.Next or H.CommandKinds.Previous or H.CommandKinds.PlayIndex) Starts.Moved();
         if (_pretended is not null) return PretendRun(device, command);
         if (_client is not { } client) return false;
         try
@@ -360,6 +360,7 @@ public sealed partial class HubService
         }
         if (RemoteCandidate is not { Plays: true } candidate) return;
         _remotePlaying.Pause(candidate.Device.Id);
+        Starts.Moved();
         _ = Quietly(client.PauseAsync(candidate.Device.Id));
     }
 

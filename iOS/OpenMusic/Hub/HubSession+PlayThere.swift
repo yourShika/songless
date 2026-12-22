@@ -15,8 +15,8 @@ extension HubSession: HubStartsLink {
 
     /// The device that plays the songs picked here; nil when that is this iPhone.
     private var playTarget: Remote? {
-        // Auto Mode is on the car's screen, and the car plays this iPhone.
-        guard isConnected, model?.autoMode.isPresented != true, let remote, remote.device.online,
+        // In the car, the car plays this iPhone.
+        guard isConnected, let model, !model.autoMode.isPresented, model.autoMode.current != AutoMode.carPlay, let remote, remote.device.online,
               remote.plays || remote.device.id == starts.startingOn else { return nil }
         return remote
     }

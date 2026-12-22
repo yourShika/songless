@@ -9,6 +9,7 @@ using OpenMusic.Core;
 using OpenMusic.Core.Support;
 using Songless.Mobile.App;
 using Songless.Mobile.Design;
+using Songless.Mobile.Devices;
 using CarItem = Android.Media.Browse.MediaBrowser.MediaItem;
 using Track = OpenMusic.Core.Track;
 
@@ -125,9 +126,10 @@ public sealed class CarService : MediaBrowserService
         return new CarItem(about.Build()!, browsable ? MediaItemFlags.Browsable : MediaItemFlags.Playable);
     }
 
-    /// <summary>Plays what was picked on the car's screen.</summary>
+    /// <summary>Plays what was picked on the car's screen; also Play on a headset, the widget or the tile with nothing loaded.</summary>
     public static async void Play(AppModel model, string? mediaId)
     {
+        HubService.StartsHere();
         // A cold start (the car, the widget, a headset): the last queue is put back first, or it would replace this later.
         await model.ReadyAsync();
         switch (mediaId)
@@ -151,6 +153,7 @@ public sealed class CarService : MediaBrowserService
     /// <summary>"Play … on Songless": the words as Search would take them; no words, the music goes on.</summary>
     public static async void PlaySearch(AppModel model, string? query)
     {
+        HubService.StartsHere();
         await model.ReadyAsync();
         if (query is { Length: > 0 } words && words.Trim().Length > 0) model.Run(new SonglessCommand.PlaySearch(words.Trim()));
         else if (model.Player.Current is not null) model.Player.Resume();

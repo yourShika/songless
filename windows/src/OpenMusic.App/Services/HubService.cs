@@ -671,6 +671,7 @@ public sealed partial class HubService
         if (PlayingElsewhere() is not { } other) return;
         Log.Info("hub: playing here, so the other device pauses");
         _remotePlaying.Pause(other);
+        Moves++;
         _ = PauseQuietlyAsync(client, other);
     }
 
@@ -1099,7 +1100,7 @@ public sealed partial class HubService
 
     public Task<bool> RemoteAsync(string deviceId, H.HubCommand command)
     {
-        if (command.Kind is H.CommandKinds.PlayTrack or H.CommandKinds.PlayIndex or H.CommandKinds.Next or H.CommandKinds.Previous) Moves++;
+        if (command.Kind is H.CommandKinds.Pause or H.CommandKinds.PlayTrack or H.CommandKinds.PlayIndex or H.CommandKinds.Next or H.CommandKinds.Previous) Moves++;
         // What it says next is a pause, whatever song it stands at.
         if (command.Kind == H.CommandKinds.Pause) _remotePlaying.Pause(deviceId);
 #if DEBUG

@@ -14,10 +14,12 @@ extension AppModel {
 
     /// Plays the song from that line, with its lyrics open. Lyrics without times start at the beginning.
     func play(_ found: LyricsLibrary.Found, query: String) {
-        play([found.track], from: PlaybackContext(kind: .search, title: query))
-        if let time = found.time {
-            // A breath before the line, at the times the listener set.
-            player.seek(to: max(0, time + Double(lyricsOffset(found.track)) / 1000 - 0.3))
+        let context = PlaybackContext(kind: .search, title: query)
+        // A breath before the line, at the times the listener set.
+        let line = found.time.map { max(0, $0 + Double(lyricsOffset(found.track)) / 1000 - 0.3) }
+        if hub?.playThere([QueueEntry(track: found.track, context: context)], at: 0, position: line ?? 0) != true {
+            play([found.track], from: context)
+            if let line { player.seek(to: line) }
         }
         nowPlayingMode = .lyrics
         isNowPlayingPresented = true

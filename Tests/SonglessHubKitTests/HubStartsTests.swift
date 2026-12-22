@@ -59,6 +59,8 @@ import Testing
         #expect(first.track?.id == "s60")
         #expect(first.index == 50)
         #expect(first.positionMs == 5000)
+        // A PC would keep its shuffle.
+        #expect(first.shuffle == false)
         #expect(first.queue?.map(\.id) == (10...460).map { "s\($0)" })
         #expect(device.sent.dropFirst().flatMap { $0.tracks ?? [] }.map(\.id) == (461..<1000).map { "s\($0)" })
         #expect(starts.startingOn == nil)
@@ -110,25 +112,33 @@ import Testing
 
     @Test func theSongPickedLastCounts() async {
         let (starts, device) = make()
+        var answers = false
         device.meanwhile = { command in
-            guard command.track?.id == "a0" else { return }
-            try? await Task.sleep(for: .milliseconds(40))
+            while command.track?.id == "a0", !answers { try? await Task.sleep(for: .milliseconds(1)) }
         }
         device.refuse = { $0.track?.id == "a0" ? HubError(HubErrorCode.commandFailed, reason: HubCommandFailure.failed) : nil }
         starts.play(songs(600, "a"), at: 0, shuffled: false, on: pc())
         await settle { device.sent.count == 1 }
         starts.play(songs(2, "b"), at: 0, shuffled: false, on: pc())
         await settle { starts.startingOn == nil }
+        answers = true
         try? await Task.sleep(for: .milliseconds(80))
         // The first one's failure is no news, and its later songs stay away.
         #expect(device.kinds == ["playTrack", "playTrack"])
         #expect(device.told.isEmpty)
-        // Next pressed before the song had started: no news either.
-        device.refuse = { _ in HubError(HubErrorCode.commandFailed, reason: HubCommandFailure.failed) }
-        starts.play(songs(1, "c"), at: 0, shuffled: false, on: pc())
+        // Paused before the song had started: no news either, and its list is still set and followed.
+        let list = songs(600, "c")
+        device.refuse = { [unowned device] command in
+            guard command.kind == HubCommandKind.playTrack else { return nil }
+            device.state = HubPlaybackState(track: list[0], positionMs: 0, isPlaying: false)
+            return HubError(HubErrorCode.commandFailed, reason: HubCommandFailure.playbackFailed)
+        }
+        device.sent = []
+        starts.play(list, at: 0, shuffled: true, on: pc())
         starts.moved()
-        await settle { starts.startingOn == nil }
+        await settle { device.sent.count == 3 }
         #expect(device.told.isEmpty)
+        #expect(device.kinds == ["playTrack", "setShuffle", "queueAdd"])
     }
 
     @Test func somethingPickedThereGetsNoneOfTheseSongs() async {

@@ -20,12 +20,18 @@ public sealed partial class HubService : IRemoteStartsLink
         _player.MoreElsewhere = songs => Starts.More([.. songs.Select(Sendable)]);
     }
 
+    private static readonly AsyncLocal<bool> Here = new();
+
+    /// <summary>What the caller starts from now on, also after it waited, plays on this phone: it comes from the car, a
+    /// headset, the widget or the tile.</summary>
+    public static void StartsHere() => Here.Value = true;
+
     /// <summary>The device that plays the songs picked here; null when that is this phone.</summary>
     private RemotePlayback? PlayTarget
     {
         get
         {
-            if (!IsConnected || Remote is not { } there || !IsOnline(there.Device) || !there.Plays && there.Device.Id != Starts.StartingOn) return null;
+            if (Here.Value || !IsConnected || Remote is not { } there || !IsOnline(there.Device) || !there.Plays && there.Device.Id != Starts.StartingOn) return null;
             // In the car, the car plays this phone.
             return _model.Auto.IsShown || AutoMode.IsConnected(AutoOutput.Car) ? null : there;
         }
