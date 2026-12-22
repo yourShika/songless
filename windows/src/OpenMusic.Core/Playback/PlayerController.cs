@@ -553,12 +553,29 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     /// <summary>Counts the lists another device took: the later songs of one follow it only until the next.</summary>
     internal int ListsElsewhere { get; private set; }
+    private bool _lastListIsElsewhere;
 
     /// <summary>Another device took a list. Those still loading here, to be played, are out of date.</summary>
     public void ListTakenElsewhere()
     {
         BeginStart();
         ListsElsewhere++;
+        _lastListIsElsewhere = true;
+    }
+
+    /// <summary>The list started last, here or on another device (<see cref="Started"/>).</summary>
+    public readonly record struct StartedList(int Generation, int? Elsewhere);
+
+    /// <summary>For a list whose later pages follow it (<see cref="Append(IReadOnlyList{Track}, StartedList, PlaybackContext?)"/>).</summary>
+    public StartedList Started => new(ListGeneration, _lastListIsElsewhere ? ListsElsewhere : null);
+
+    /// <summary>The next songs of a started list, where it plays. False (nothing added) once something else took its place.</summary>
+    public bool Append(IReadOnlyList<Track> tracks, StartedList list, PlaybackContext? context = null)
+    {
+        if (list.Elsewhere is null) return Append(tracks, list.Generation, context);
+        if (list != Started) return false;
+        if (tracks.Where(t => t.IsPlayable).ToList() is { Count: > 0 } more) MoreElsewhere?.Invoke(more);
+        return true;
     }
 
     /// <summary>Replace the queue with <paramref name="tracks"/> and start playing.</summary>
@@ -600,6 +617,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (elsewhere(there, useShuffle ? 0 : start, useShuffle))
             {
                 ListsElsewhere++;
+                _lastListIsElsewhere = true;
                 return;
             }
         }
@@ -2065,6 +2083,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _loadToken++;
         _queueGeneration++;
         ListGeneration++;
+        _lastListIsElsewhere = false;
         CancelRadio();
         ClearWaits();
         ResetDiscovery();

@@ -381,12 +381,12 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
             if (!Model.Player.IsLatestStart(ticket)) return;
         }
         var list = Songs;
-        var before = Model.Player.ListGeneration;
+        var before = Model.Player.Started;
         Model.Play(list, Context, from is null ? null : Math.Max(0, list.FindIndex(t => t.Id == from.Id)), shuffled ? true : null);
         // A song that can't play, or no connection: what played before plays on and gets none of this list.
-        if (shuffled || IsRearranged || Model.Player.ListGeneration == before) return;
+        if (shuffled || IsRearranged || Model.Player.Started == before) return;
         // The rest of the list follows what plays, also when this page is gone.
-        var (generation, context, only) = (Model.Player.ListGeneration, Context, _only);
+        var (started, context, only) = (Model.Player.Started, Context, _only);
         var sent = list.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var service in _next.Keys.Where(s => only is null || s == only).ToList())
             for (var more = true; more;)
@@ -396,7 +396,7 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
                 if (_next.ContainsKey(service) && !await PageAsync(service)) break;
                 more = _next.ContainsKey(service);
                 List<Track> fresh = [.. _items.Where(i => i.Provider == service).OfType<MediaItem.TrackItem>().Select(t => t.Track).Where(t => sent.Add(t.Id))];
-                if (!Model.Player.Append(fresh, generation, context)) return;
+                if (!Model.Player.Append(fresh, started, context)) return;
             }
     }
 

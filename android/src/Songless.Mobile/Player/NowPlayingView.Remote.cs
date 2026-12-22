@@ -114,7 +114,7 @@ public sealed partial class NowPlayingView
         };
         return OnRemote(bar, remote =>
         {
-            kind.Text = L.T(Hub.IsConnected && Hub.IsOnline(remote.Device) ? "PLAYING ON" : "Connecting…");
+            kind.Text = L.T(!Hub.IsConnected || !Hub.IsOnline(remote.Device) ? "Connecting…" : remote.Plays ? "PLAYING ON" : "PAUSED ON");
             name.Text = remote.Device.Name;
             symbol.Icon = Pages.SettingsSheet.DeviceSymbol(remote.Device.Kind);
             busy.IsVisible = Hub.BusyDevice is { } moving && moving == Hub.DeviceId;

@@ -49,7 +49,7 @@ public sealed partial class BottomBar
 
         var offer = remote is null ? hub.Offer : null;
         var busy = hub.BusyDevice is { } moving && moving == hub.DeviceId;
-        var shows = remote is not null ? $"on {remote.Device.Id} {remote.Device.Name} {busy}" : offer is not null ? $"from {offer.Device.Id} {offer.Device.Name} {HubTracks.Key(offer.Track)} {busy}" : null;
+        var shows = remote is not null ? $"on {remote.Device.Id} {remote.Device.Name} {remote.Plays} {busy}" : offer is not null ? $"from {offer.Device.Id} {offer.Device.Name} {HubTracks.Key(offer.Track)} {busy}" : null;
         if (shows == _bannerShows) return;
         _bannerShows = shows;
         if (shows is null)
@@ -83,16 +83,17 @@ public sealed partial class BottomBar
     private Control Playing(RemotePlayback remote, bool busy)
     {
         var hub = _model.Hub;
+        var where = L.F(remote.Plays ? "Playing on %@" : "Paused on %@", remote.Device.Name);
         return new Press
         {
             Shrink = 0.98, Dim = 1, OnTap = () => _model.ShowSheet(Pages.SettingsSheet.Devices()),
             Child = new Border
             {
                 Background = Look.Accent, CornerRadius = new CornerRadius(Banner / 2),
-                Child = Shade.Under(Ui.Row(9, Ui.Icon(Pages.SettingsSheet.DeviceSymbol(remote.Device.Kind), 18, Look.OnAccent), Ui.Text(L.F("Playing on %@", remote.Device.Name), Style.Footnote, Look.OnAccent, FontWeight.SemiBold).Grow(),
+                Child = Shade.Under(Ui.Row(9, Ui.Icon(Pages.SettingsSheet.DeviceSymbol(remote.Device.Kind), 18, Look.OnAccent), Ui.Text(where, Style.Footnote, Look.OnAccent, FontWeight.SemiBold).Grow(),
                     Here(busy, Look.Solid(Look.OnAccent.Color.Fade(0.2)), Look.OnAccent, () => { if (hub.DeviceId is { } me) _ = hub.PlayOnAsync(me); })).Pad(15, 0, 6, 0), Banner / 2, (16, 5, Colors.Black.Fade(0.2))),
             },
-        }.Named(L.F("Playing on %@", remote.Device.Name));
+        }.Named(where);
     }
 
     private Control Offered(RemotePlayback offer, bool busy) => new Glass

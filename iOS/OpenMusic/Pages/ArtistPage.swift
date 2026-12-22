@@ -171,7 +171,7 @@ private struct ArtistContent: View {
                 isCurrentPlaying: isCurrent && model.player.isPlaying,
                 disabled: view.playable.isEmpty,
                 play: {
-                    if isCurrent { model.player.togglePlayPause() } else { model.play(view.playable, from: context) }
+                    if model.togglesHere(isCurrent) { model.player.togglePlayPause() } else { model.play(view.playable, from: context) }
                 },
                 shuffle: { model.play(view.playable, shuffled: true, from: context) }
             )

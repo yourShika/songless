@@ -92,7 +92,7 @@ public final class PartyWishes {
         let uid: UUID?
         if player.currentIndex == nil {
             // Nothing is loaded: the first wish starts the music.
-            player.play(wish.track)
+            player.playHere([wish.track])
             uid = player.currentEntry?.uid ?? player.queue.first?.uid
         } else {
             let over = player.state == .ended

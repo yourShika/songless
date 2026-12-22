@@ -369,7 +369,7 @@ extension AppModel {
     /// "Play something": goes on with the queue, else the liked songs, else the downloads, shuffled.
     func playAnything() async -> CommandAnswer? {
         if let track = player.current {
-            player.resume()
+            resumeQueue()
             return playing(track.displayTitle)
         }
         if !libraryProviders.isEmpty, downloads.isOnline, let answer = await playLiked(shuffled: true), answer.worked { return answer }

@@ -1,0 +1,26 @@
+namespace Songless.Mobile.App;
+
+/// <summary>This phone's queue and the earlier ones, played where the music plays now (HubSession+PlayThere.swift).</summary>
+public sealed partial class AppModel
+{
+    /// <summary>Plays a song of this phone's queue.</summary>
+    public void Jump(Guid uid)
+    {
+        var at = 0;
+        while (at < Player.Queue.Count && Player.Queue[at].Uid != uid) at++;
+        if (!Hub.PlayThere(Player.Queue, at)) Player.Jump(uid);
+    }
+
+    /// <summary>Goes on with this phone's queue.</summary>
+    public void ResumeQueue()
+    {
+        if (!Hub.PlayThere(Player.Queue, Player.CurrentIndex ?? -1, Player.CurrentTime)) Player.Resume();
+    }
+
+    /// <summary>Plays an earlier queue on from where it was left, or its song from the start.</summary>
+    public void PlayEarlierQueue(Guid id, bool fromStart = false)
+    {
+        if (Player.EarlierQueues.FirstOrDefault(q => q.Id == id) is { } kept && Hub.PlayThere(kept.Queue, kept.CurrentIndex, fromStart ? 0 : kept.Position)) return;
+        Player.RestoreEarlierQueue(id, fromStart: fromStart);
+    }
+}

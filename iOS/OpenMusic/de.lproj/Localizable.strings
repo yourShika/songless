@@ -548,6 +548,7 @@
 "Set Up Devices & Hub" = "Geräte & Hub einrichten";
 "Paused: %@" = "Pausiert: %@";
 "PLAYING ON" = "WIEDERGABE AUF";
+"PAUSED ON" = "PAUSIERT AUF";
 "%@ removed this iPhone. Pair again to use it." = "%@ hat dieses iPhone entfernt. Kopple es erneut, um es zu nutzen.";
 "Removed from %@" = "Aus %@ entfernt";
 "Nothing is playing" = "Gerade läuft nichts";

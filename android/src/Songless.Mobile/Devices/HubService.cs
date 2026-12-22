@@ -46,6 +46,7 @@ public sealed partial class HubService
         _session = new SessionKeeper(_player, Path.Combine(data, "session.txt"), t => HubTracks.Key(t), song => HubTracks.FromHub(song) is { } track && Unavailable(track) is null ? track : null);
         _holdTimer = Once(TimeSpan.FromMinutes(1), RaiseChanged);
         Changed += FollowSession;
+        RouteStarts();
         Party = new PartyService(model, this);
         Sync = new SyncService(model, this);
     }
@@ -159,6 +160,7 @@ public sealed partial class HubService
         if (_client is not { } client) return;
         if (client.Devices.Count > 0) (_knownDevices, _knownStates) = (client.Devices, new Dictionary<string, H.PlaybackState>());
         _client = null;
+        Starts.Forget();
         _library?.Close();
         _library = null;
         _libraryTimer.Stop();

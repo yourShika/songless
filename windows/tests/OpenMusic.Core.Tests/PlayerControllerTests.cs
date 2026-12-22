@@ -93,6 +93,38 @@ public class PlayerControllerMockProviderTests
     });
 
     [Fact]
+    public void LaterPagesFollowTheirListWhereItPlays() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        var takes = true;
+        List<string> more = [];
+        player.StartsElsewhere = (_, _, _) => takes;
+        player.MoreElsewhere = songs => more.AddRange(songs.Select(t => t.Id));
+        var before = player.Started;
+        player.Play(provider.SampleTracks(2));
+        var there = player.Started;
+        Assert.NotEqual(before, there);
+        var page = provider.SampleTracks(4).Skip(2).ToList();
+        Assert.True(player.Append(page, there));
+        Assert.Equal(page.Select(t => t.Id), more);
+        Assert.Empty(player.Queue);
+        // Another list there takes its place, and so does one here.
+        player.Play(provider.SampleTracks(1));
+        Assert.False(player.Append(page, there));
+        there = player.Started;
+        takes = false;
+        player.Play(provider.SampleTracks(1));
+        Assert.False(player.Append(page, there));
+        Assert.Equal(2, more.Count);
+        // This one's pages come here.
+        var here = player.Started;
+        Assert.True(player.Append(page, here));
+        Assert.Equal(3, player.Queue.Count);
+        await player.SettleAsync();
+        player.Pause();
+    });
+
+    [Fact]
     public void SongsForAnEmptyQueueStayHereWhileAnotherDevicePlays() => OnMain(async () =>
     {
         var (first, provider) = Make();

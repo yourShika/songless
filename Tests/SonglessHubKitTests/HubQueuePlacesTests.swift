@@ -30,6 +30,20 @@ import Testing
         #expect(HubQueuePlaces.pieces(count, next: next) == expected)
     }
 
+    // The same cases as the hub's AnnouncedCommandTests.
+    @Test(arguments: [
+        (10, 4, 0..<10),
+        (1000, 0, 0..<401),
+        (1000, 500, 450..<901),
+        (1000, 999, 949..<1000),
+        (1, 0, 0..<1),
+        (3, 9, 0..<3),
+        (0, 0, 0..<0),
+    ] as [(Int, Int, Range<Int>)])
+    func aQueueTravelsAroundItsSong(count: Int, index: Int, expected: Range<Int>) {
+        #expect(HubQueuePlaces.window(count, index: index, before: 50, after: 400) == expected)
+    }
+
     // The same steps as the hub's AnnouncedCommandTests.
     @Test func anEntryIsRemovedOnce() {
         func queue(_ songs: String) -> [String] { songs.split(separator: " ").map(String.init) }

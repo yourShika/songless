@@ -76,9 +76,13 @@ final class HubSession {
 
     /// What the other devices play, also while one loads its next song (`Remote.plays`).
     private(set) var remotePlaying = RemotePlaying()
-    /// Counts the loads that are no longer taken for one: the time alone changes nothing the views watch.
+    /// Counts the loads that are no longer taken for one, and the pauses no longer shown: the time alone changes nothing the
+    /// views watch.
     private var loadsEnded = 0
     @ObservationIgnored private var loadEndTask: Task<Void, Never>?
+    @ObservationIgnored private var pauseEndTask: Task<Void, Never>?
+    /// Songs picked here that start on another device (HubSession+PlayThere.swift).
+    @ObservationIgnored private(set) lazy var starts = HubStarts(link: self)
 
     /// Guests wish for songs (PartySession.swift).
     let party = PartySession()
@@ -127,6 +131,7 @@ final class HubSession {
         isForeground = UIApplication.shared.applicationState != .background
         isInBackground = UIApplication.shared.applicationState == .background
         changeHandler = model.player.addChangeHandler { [weak self] change in self?.playerChanged(change) }
+        routeStarts(of: model.player)
         model.extensions.urlHandlers.insert({ [weak self] url in self?.handle(url) ?? false }, at: 0)
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
@@ -215,6 +220,7 @@ final class HubSession {
     }
 
     private func attach(_ credentials: HubCredentials) {
+        starts.forget()
         // The hub keeps the name; hello only tells it what this device is.
         let client = HubClient(credentials: credentials,
                                device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: ThisDevice.model, appVersion: ThisDevice.appVersion,
@@ -310,6 +316,7 @@ final class HubSession {
         }
         client?.stop()
         client = nil
+        starts.forget()
         party.detach()
         sync.detach()
         selectedRemote = nil
@@ -319,6 +326,7 @@ final class HubSession {
     private func revoked(_ reason: String) {
         let name = client?.credentials.hubName ?? ""
         client = nil
+        starts.forget()
         party.detach()
         sync.detach()
         selectedRemote = nil
@@ -362,14 +370,30 @@ final class HubSession {
     func name(of id: String) -> String { client?.device(id)?.name ?? String(localized: "The other device", bundle: .app) }
 
     /// The device shown and controlled from here: the active one while it plays, the one picked in Devices, or the one
-    /// whose player is open. Nil while this iPhone plays itself.
+    /// whose player is open; also one paused a moment ago on the device itself (`pausedThere`). Nil while this iPhone plays
+    /// itself.
     var remote: Remote? {
         // In sync this iPhone plays the same: the player is its own.
         guard let model, !model.player.isPlaying, !sync.isActive else { return nil }
         return remoteCandidate
     }
 
-    var remoteCandidate: Remote? {
+    var remoteCandidate: Remote? { controlled ?? pausedThere }
+
+    /// The device that played last and was paused there a moment ago, while what it played hasn't gone on here
+    /// (`followSession`): "Continue on Every Device" is off, or this iPhone can't play the song. One that offers its music has
+    /// `offer`.
+    private var pausedThere: Remote? {
+        _ = loadsEnded
+        guard let client, client.connectionState == .connected, let id = client.activeDeviceId, id != client.deviceId,
+              let device = client.device(id), device.online, let state = client.states[id], let track = state.track,
+              state.offered != true, let playedAt = state.playedAt, playedAt > clock.playedAt ?? 0,
+              HubSessionFollow.holds(state, since: 0, now: hubNow) else { return nil }
+        return Remote(device: device, state: state, track: track, plays: false)
+    }
+
+    /// The device that plays, or that is controlled from here.
+    var controlled: Remote? {
         guard let client else { return nil }
         let connected = client.connectionState == .connected
         // Read, so a load that is over is shown as such.
@@ -395,6 +419,15 @@ final class HubSession {
                      loading: state.loading, now: now)
         }
         if seen != remotePlaying { remotePlaying = seen }
+        pauseEndTask?.cancel()
+        pauseEndTask = nil
+        if let playedAt = pausedThere?.state.playedAt {
+            let left = playedAt + HubSessionFollow.holdsMs - hubNow
+            pauseEndTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(max(0, left) + 500))
+                if !Task.isCancelled { self?.loadsEnded += 1 }
+            }
+        }
         loadEndTask?.cancel()
         loadEndTask = nil
         guard let end = remotePlaying.nextEnd(now: now) else { return }
@@ -425,6 +458,7 @@ final class HubSession {
         guard let client else { return false }
         // What it says next is a pause, whatever song it stands at.
         if command.kind == HubCommandKind.pause { remotePlaying.pause(target) }
+        if [HubCommandKind.next, HubCommandKind.previous, HubCommandKind.playIndex].contains(command.kind) { starts.moved() }
         do {
             try await client.send(command, to: target)
             return true
@@ -465,6 +499,7 @@ final class HubSession {
         }
         busyDevice = target
         defer { busyDevice = nil }
+        starts.moved()
         if let done = await sync.insteadOfTransfer(from: source, to: target) { return done }
         do {
             _ = try await client.transfer(from: source, to: target)

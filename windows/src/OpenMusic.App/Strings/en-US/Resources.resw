@@ -1480,6 +1480,10 @@
     <value>Centered</value>
     <comment>Centered</comment>
   </data>
+  <data name="T_2D02FC7C" xml:space="preserve">
+    <value>PAUSED ON</value>
+    <comment>PAUSED ON</comment>
+  </data>
   <data name="T_2D0F4ACA" xml:space="preserve">
     <value>More from {0}</value>
     <comment>More from {0}</comment>

@@ -49,7 +49,7 @@ public sealed partial class AppModel
     {
         if (Player.Current is { } now)
         {
-            Player.Resume();
+            ResumeQueue();
             return Plays(now.DisplayTitle);
         }
         if (!IsOffline && LibraryProviders.Any() && await PlayLikedAsync(true) is var answer && Player.Current is not null) return answer;

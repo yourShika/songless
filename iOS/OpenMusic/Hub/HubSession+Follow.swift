@@ -41,7 +41,7 @@ extension HubSession {
         noteUse()
         holdTask?.cancel()
         holdTask = nil
-        if let shown = remoteCandidate {
+        if let shown = controlled {
             guard !shown.plays, shown.device.id == selectedRemote else { return }
             let left = max(remoteSince, shown.state.playedAt ?? 0) + HubSessionFollow.holdsMs - hubNow
             if left > 0 {
@@ -53,7 +53,7 @@ extension HubSession {
             }
             selectedRemote = nil
             // Its player is open here.
-            if remoteCandidate != nil { return }
+            if controlled != nil { return }
         }
         guard let source = HubSessionFollow.source(isPlaying: false, playedAt: clock.playedAt, others: client.states),
               let state = client.states[source], take(state) else { return }

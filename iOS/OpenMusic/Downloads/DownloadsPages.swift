@@ -202,7 +202,7 @@ struct DownloadsPage: View {
                     tint: PageTint(palette: nil, scheme: scheme),
                     isCurrentPlaying: model.player.currentContext == context && model.player.isPlaying,
                     play: {
-                        if model.player.currentContext == context { model.player.togglePlayPause() } else { play(songs) }
+                        if model.togglesHere(model.player.currentContext == context) { model.player.togglePlayPause() } else { play(songs) }
                     },
                     shuffle: { play(songs, shuffled: true) }
                 )

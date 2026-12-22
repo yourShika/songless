@@ -40,6 +40,8 @@ public sealed partial class HubService
             H.CommandKinds.SetShuffle => state with { Shuffle = command.Shuffle },
             H.CommandKinds.SetRepeat => state with { Repeat = command.Repeat },
             H.CommandKinds.Like => state with { Liked = command.Liked },
+            H.CommandKinds.PlayTrack => state with { Track = command.Track, IsPlaying = true, PositionMs = command.PositionMs ?? 0, Shuffle = false,
+                Queue = command.Queue is { } queue ? new H.QueueSnapshot { Tracks = queue, Index = command.Index ?? 0, Start = 0, Total = queue.Count } : null },
             _ => state,
         };
         RaiseChanged();

@@ -65,7 +65,7 @@ struct MiniPlayer: View {
         .onTapGesture { model.presentNowPlaying() }
         .sensoryFeedback(.impact(weight: .light), trigger: playing)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Playing on \(remote.device.name)")
+        .accessibilityLabel(remote.plays ? Text("Playing on \(remote.device.name)") : Text("Paused on \(remote.device.name)"))
         .accessibilityAction(named: "Open Now Playing") { model.presentNowPlaying() }
     }
 

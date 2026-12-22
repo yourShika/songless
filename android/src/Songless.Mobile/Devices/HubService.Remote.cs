@@ -49,10 +49,22 @@ public sealed partial class HubService
     // MARK: The remote
 
     /// <summary>The device shown and controlled from here: the active one while it plays, the one picked in Devices, or the
-    /// one whose player is open. Null while this phone plays itself, or plays in sync: then the player is its own.</summary>
+    /// one whose player is open; also one paused a moment ago on the device itself (<see cref="PausedThere"/>). Null while this
+    /// phone plays itself, or plays in sync: then the player is its own.</summary>
     public RemotePlayback? Remote => _player.IsPlaying || Sync.IsActive ? null : RemoteCandidate;
 
-    private RemotePlayback? RemoteCandidate
+    private RemotePlayback? RemoteCandidate => Controlled ?? PausedThere;
+
+    /// <summary>The device that played last and was paused there a moment ago, while what it played hasn't gone on here
+    /// (<see cref="FollowSession"/>): "Continue on Every Device" is off, or this phone can't play the song. One that offers its
+    /// music has <see cref="Offer"/>.</summary>
+    private RemotePlayback? PausedThere =>
+        IsConnected && ActiveDeviceId is { } id && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } device
+        && StateOf(id) is { Track: { } track, PlayedAt: { } playedAt, IsPlaying: false } state && state.Offered != true
+        && playedAt > (_session.PlayedAt ?? 0) && H.SessionFollow.Holds(state, 0, HubNow) ? new RemotePlayback(device, state, track) : null;
+
+    /// <summary>The device that plays, or that is controlled from here.</summary>
+    private RemotePlayback? Controlled
     {
         get
         {
@@ -73,7 +85,7 @@ public sealed partial class HubService
 
     /// <summary>What the other devices play, also while one loads its next song (<see cref="RemotePlayback.Plays"/>).</summary>
     private readonly RemotePlaying _remotePlaying = new();
-    private DispatcherTimer? _loadEndTimer;
+    private DispatcherTimer? _loadEndTimer, _pauseEndTimer;
 
     /// <summary>Whether the device plays: it says so, or it loads its next song.</summary>
     public bool Plays(string device, H.PlaybackState state) => _remotePlaying.Plays(device, state.IsPlaying, DateTimeOffset.UtcNow);
@@ -85,6 +97,13 @@ public sealed partial class HubService
         var now = DateTimeOffset.UtcNow;
         foreach (var id in Devices.Select(d => d.Id).Distinct())
             if (StateOf(id) is { } state) _remotePlaying.See(id, state.IsPlaying, state.Track is { } song ? HubTracks.Original(song) : null, now, state.Loading);
+        _pauseEndTimer?.Stop();
+        if (PausedThere?.State.PlayedAt is { } paused)
+        {
+            _pauseEndTimer ??= Once(TimeSpan.FromMinutes(1), RaiseChanged);
+            _pauseEndTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(0, paused + H.SessionFollow.HoldsMs - HubNow) + 500);
+            _pauseEndTimer.Start();
+        }
         _loadEndTimer?.Stop();
         if (_remotePlaying.NextEnd(now) is not { } end) return;
         _loadEndTimer ??= Once(TimeSpan.FromSeconds(1), RaiseChanged);
@@ -150,6 +169,7 @@ public sealed partial class HubService
             _remotePlaying.Pause(device);
             RaiseChanged();
         }
+        if (command.Kind is H.CommandKinds.Next or H.CommandKinds.Previous or H.CommandKinds.PlayIndex) Starts.Moved();
         if (_pretended is not null) return PretendRun(device, command);
         if (_client is not { } client) return false;
         try
@@ -202,6 +222,7 @@ public sealed partial class HubService
             return true;
         }
         BusyDevice = target;
+        Starts.Moved();
         RaiseChanged();
         try
         {

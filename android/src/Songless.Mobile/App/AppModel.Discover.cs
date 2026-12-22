@@ -218,9 +218,9 @@ public sealed partial class AppModel
                 var at = Find(songs);
                 Play(songs, list, at ?? 0);
                 Say(at);
-                var generation = Player.ListGeneration;
+                var started = Player.Started;
                 for (var page = 0; page < pages && left.Count > 0; page++)
-                    if (!Player.Append(await More(), generation, list)) return;
+                    if (!Player.Append(await More(), started, list)) return;
             }
         }
         catch (Exception e)

@@ -31,6 +31,63 @@ struct PlayerControllerMockProviderTests {
         #expect(player.state == .playing)
     }
 
+    @Test func aListStartsOnTheDeviceThatPlays() async throws {
+        let (player, provider) = make()
+        let tracks = provider.sampleTracks(6)
+        var taken: [(songs: [String], index: Int, shuffled: Bool)] = [], more: [String] = []
+        player.startsElsewhere = { [unowned player] songs, index, shuffled in
+            taken.append((songs.map(\.track.id), index, shuffled))
+            player.listTakenElsewhere()
+            return true
+        }
+        player.shufflesElsewhere = { false }
+        player.moreElsewhere = { more += $0.map(\.id) }
+        player.shuffle = true
+        let picks = player.pickCount
+        player.play(Array(tracks[0..<3]), startAt: 1)
+        #expect(player.queue.isEmpty)
+        #expect(taken.first?.songs == tracks[0..<3].map(\.id))
+        #expect(taken.first?.index == 1)
+        // Shuffle as it is there, not here; and what still loads to be played is out of date.
+        #expect(taken.first?.shuffled == false)
+        #expect(player.pickCount == picks + 1)
+        // Its later pages go there too, until something else takes its place.
+        let list = player.startedList
+        #expect(player.append(Array(tracks[3...]), to: list))
+        #expect(more == tracks[3...].map(\.id))
+        player.play([tracks[5]])
+        #expect(!player.append([tracks[0]], to: list))
+        #expect(more.count == 3)
+        // Shuffled, the songs come in the order to play them in, the first one first.
+        player.play(tracks, startAt: 2, shuffled: true)
+        #expect(taken.last?.index == 0)
+        #expect(taken.last?.songs.first == tracks[2].id)
+        #expect(taken.last.map { Set($0.songs) } == Set(tracks.map(\.id)))
+    }
+
+    @Test func whatTheAppStartsItselfStaysHere() async throws {
+        let (player, provider) = make()
+        let song = provider.sampleTracks(1)
+        let ways: [(PlayerController) -> Void] = [{ $0.addToQueue(song) }, { $0.playNext(song) }, { $0.insert(song, at: 0) }, { $0.playNow(song[0]) },
+                                                  { $0.playHere(song) }]
+        for way in ways {
+            let (player, _) = make()
+            player.startsElsewhere = { _, _, _ in Issue.record("asked"); return true }
+            way(player)
+            #expect(player.current?.id == song[0].id)
+        }
+        // Not taken: it plays here, and its pages follow here.
+        player.startsElsewhere = { _, _, _ in false }
+        player.play(song)
+        #expect(player.current?.id == song[0].id)
+        let list = player.startedList
+        #expect(player.append(Array(provider.sampleTracks(3).dropFirst()), to: list))
+        #expect(player.queue.count == 3)
+        player.play(song)
+        #expect(!player.append(Array(provider.sampleTracks(3).dropFirst()), to: list))
+        #expect(player.queue.count == 1)
+    }
+
     @Test func playNextInsertsAfterCurrent() async throws {
         let (player, provider) = make()
         let tracks = provider.sampleTracks(3)

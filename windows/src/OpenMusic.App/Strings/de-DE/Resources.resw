@@ -1968,6 +1968,10 @@
     <value>Mittig</value>
     <comment>Centered</comment>
   </data>
+  <data name="T_2D02FC7C" xml:space="preserve">
+    <value>PAUSIERT AUF</value>
+    <comment>PAUSED ON</comment>
+  </data>
   <data name="T_2D06A07C" xml:space="preserve">
     <value>{0} konnte nicht geladen werden. {1}</value>
     <comment>Couldn't load {0}. {1}</comment>

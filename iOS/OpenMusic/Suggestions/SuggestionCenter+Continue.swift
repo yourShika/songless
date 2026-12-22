@@ -169,9 +169,9 @@ extension SuggestionCenter {
             if model.player.isPlaying { return model.presentNowPlaying() }
             guard let entry = model.player.currentEntry else { return model.player.resume() }
             model.player.forgetWhereLeft(entry.track)
-            model.player.jump(to: entry.uid)
+            model.jump(to: entry.uid)
         case .queue(let id):
-            model.player.restoreEarlierQueue(id, fromStart: true)
+            model.playEarlierQueue(id, fromStart: true)
         case .list(let list):
             Task { await goOn(with: list, at: place.song) }
         case .pinned(let id):
@@ -220,7 +220,7 @@ extension SuggestionCenter {
     func continueNewest() async -> AppModel.CommandAnswer {
         guard let model else { return .failed(String(localized: "Nothing to continue yet", bundle: .app)) }
         if let current = model.player.current {
-            model.player.resume()
+            model.resumeQueue()
             return .init(text: String(localized: "Playing \(current.displayTitle)", bundle: .app), symbol: "play.fill")
         }
         guard let newest = findPlaces(limit: 1).first else {

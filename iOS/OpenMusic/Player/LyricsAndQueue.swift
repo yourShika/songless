@@ -538,7 +538,7 @@ private struct PlayedBefore: View {
                         LazyVStack(spacing: 0) {
                             ForEach(entries, id: \.uid) { entry in
                                 Button {
-                                    model.player.jump(to: entry.uid)
+                                    model.jump(to: entry.uid)
                                 } label: {
                                     HStack(spacing: 12) {
                                         ArtworkView(artwork: entry.track.artwork, points: 36)
@@ -556,7 +556,7 @@ private struct PlayedBefore: View {
                                 .buttonStyle(.plain)
                                 .id(entry.uid)
                                 .contextMenu {
-                                    Button("Play Now", systemImage: "play") { model.player.jump(to: entry.uid) }
+                                    Button("Play Now", systemImage: "play") { model.jump(to: entry.uid) }
                                 }
                             }
                         }
@@ -603,9 +603,9 @@ private struct ReorderableQueue: View {
                         PlayedRow(entry: entry)
                             .frame(height: rowHeight)
                             .contentShape(.rect)
-                            .onTapGesture { player.jump(to: entry.uid) }
-                            .contextMenu { Button("Play Now", systemImage: "play") { player.jump(to: entry.uid) } }
-                            .accessibilityAction(named: "Play Now") { player.jump(to: entry.uid) }
+                            .onTapGesture { model.jump(to: entry.uid) }
+                            .contextMenu { Button("Play Now", systemImage: "play") { model.jump(to: entry.uid) } }
+                            .accessibilityAction(named: "Play Now") { model.jump(to: entry.uid) }
                     }
                     // An id of its own, not the song's: the song's uid also names its row above or below, and with both
                     // the list kept showing the song before as the one playing after a song was picked.
@@ -633,10 +633,10 @@ private struct ReorderableQueue: View {
                     .offset(y: lifted ? drag?.dy ?? 0 : shift(for: offset))
                     .zIndex(lifted ? 1 : 0)
                     .contentShape(.rect)
-                    .onTapGesture { player.jump(to: uid) }
+                    .onTapGesture { model.jump(to: uid) }
                     // Every action names the song by its id and finds it when it runs, never by a captured offset.
                     .contextMenu {
-                        Button("Play Now", systemImage: "play") { player.jump(to: uid) }
+                        Button("Play Now", systemImage: "play") { model.jump(to: uid) }
                         if offset > 0 {
                             Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
                                 player.moveUpNext(uid: uid, by: -entries.count)
@@ -646,7 +646,7 @@ private struct ReorderableQueue: View {
                         Divider()
                         Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(uid) }
                     }
-                    .accessibilityAction(named: "Play Now") { player.jump(to: uid) }
+                    .accessibilityAction(named: "Play Now") { model.jump(to: uid) }
                     .accessibilityAction(named: "Move Up") { player.moveUpNext(uid: uid, by: -1) }
                     .accessibilityAction(named: "Move Down") { player.moveUpNext(uid: uid, by: 1) }
                     .accessibilityAction(named: "Remove from Queue") { remove(uid) }

@@ -139,7 +139,7 @@ struct HubDevicesSheet: View {
 
 // MARK: - Playing elsewhere
 
-/// Above the mini player while another device plays: where, and a button to bring it here.
+/// Above the mini player while another device plays, or stands paused: where, and a button to bring it here.
 struct HubRemoteBanner: View {
     @Environment(AppModel.self) private var model
     @State private var isDevicesPresented = false
@@ -149,7 +149,7 @@ struct HubRemoteBanner: View {
             HStack(spacing: 10) {
                 Image(systemName: HubDeviceRow.symbol(remote.device.kind))
                     .font(.subheadline.weight(.semibold))
-                Text("Playing on \(remote.device.name)")
+                (remote.plays ? Text("Playing on \(remote.device.name)") : Text("Paused on \(remote.device.name)"))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 Spacer(minLength: 8)
@@ -308,7 +308,7 @@ struct RemoteNowPlayingView: View {
             .buttonStyle(PressScale())
             .accessibilityLabel("Close Now Playing")
             VStack(spacing: 2) {
-                (model.hub?.isReachable(remote.device) == false ? Text("Connecting…") : Text("PLAYING ON"))
+                (model.hub?.isReachable(remote.device) == false ? Text("Connecting…") : remote.plays ? Text("PLAYING ON") : Text("PAUSED ON"))
                     .font(.caption2.weight(.bold))
                     .tracking(1.4)
                     .foregroundStyle(.white.opacity(0.6))

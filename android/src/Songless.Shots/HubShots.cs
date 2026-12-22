@@ -35,6 +35,20 @@ static class HubShots
         foreach (var mode in Enum.GetValues<Songless.Mobile.PlayerViews.PlayerMode>())
             take("hub-remote-" + mode.ToString().ToLowerInvariant(), 1.4, () => shell.NowPlaying.ShowAtOnce(mode));
         shell.NowPlaying.Show(false); wait(1.2);
+
+        // A list started here plays there, and this phone stays as it is. Paused from here, it says so.
+        model.Player.Pause();
+        var before = model.Player.Current?.Id;
+        model.Play([.. songs.Skip(2).Take(4)], new PlaybackContext(PlaybackContextKind.Library, "Shots"), 1);
+        wait(0.5);
+        if (model.Hub.Remote is not { Device.Id: "pc", Plays: true } there || there.Track.Id != tracks[3].Id || model.Player.IsPlaying || model.Player.Current?.Id != before)
+            throw new InvalidOperationException("hub: the list didn't start on the device that plays");
+        model.Hub.Send(H.CommandKinds.Pause);
+        take("hub-banner-paused", 1.2, () => { });
+        take("hub-remote-paused", 1.4, () => shell.NowPlaying.ShowAtOnce(Songless.Mobile.PlayerViews.PlayerMode.Artwork));
+        shell.NowPlaying.Show(false); wait(1.2);
+        // Paused there, the phone plays by itself.
+        if (model.Hub.PlaysThere) throw new InvalidOperationException("hub: a paused device took a start");
         model.Hub.Pretend("me", devices, [new("mac", paused with { Offered = true })], null);
         take("hub-offer", 1.2, () => { });
 

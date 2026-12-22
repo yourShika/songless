@@ -285,7 +285,8 @@ public static partial class Parts
         var left = new Press
         {
             Shrink = 0.96, Dim = 0.85, IsEnabled = enabled,
-            OnTap = () => { if (isCurrent()) Model.Player.TogglePlayPause(); else play(); },
+            // While another device plays, the list starts there.
+            OnTap = () => { if (isCurrent() && !Model.Hub.PlaysThere) Model.Player.TogglePlayPause(); else play(); },
             Child = Ui.Rounded(new IconAndWord(icon, word), tint.Accent, 25).Frame(height: 50),
         };
         left.OnPlayer(() =>

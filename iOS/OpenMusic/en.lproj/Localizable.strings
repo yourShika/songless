@@ -548,6 +548,7 @@
 "Set Up Devices & Hub" = "Set Up Devices & Hub";
 "Paused: %@" = "Paused: %@";
 "PLAYING ON" = "PLAYING ON";
+"PAUSED ON" = "PAUSED ON";
 "%@ removed this iPhone. Pair again to use it." = "%@ removed this iPhone. Pair again to use it.";
 "Removed from %@" = "Removed from %@";
 "Nothing is playing" = "Nothing is playing";

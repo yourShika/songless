@@ -183,7 +183,7 @@ private struct AlbumContent: View {
                     isCurrentPlaying: isCurrent && model.player.isPlaying,
                     disabled: detail.tracks.isEmpty,
                     play: {
-                        if isCurrent { model.player.togglePlayPause() } else { model.play(detail.tracks, from: context) }
+                        if model.togglesHere(isCurrent) { model.player.togglePlayPause() } else { model.play(detail.tracks, from: context) }
                     },
                     shuffle: { model.play(detail.tracks, shuffled: true, from: context) }
                 )
@@ -368,7 +368,7 @@ private struct PlaylistContent: View {
                     isCurrentPlaying: isCurrent && model.player.isPlaying,
                     disabled: tracks.isEmpty,
                     play: {
-                        if isCurrent { model.player.togglePlayPause() } else {
+                        if model.togglesHere(isCurrent) { model.player.togglePlayPause() } else {
                             Task { await model.playPlaylist(tracks, continuation: continuation, playlist: playlist) }
                         }
                     },

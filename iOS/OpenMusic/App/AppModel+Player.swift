@@ -47,7 +47,7 @@ struct EarlierQueuesMenu: View {
             Menu("Earlier Queues", systemImage: "clock.arrow.circlepath") {
                 ForEach(kept) { queue in
                     Button {
-                        withAnimation { _ = model.player.restoreEarlierQueue(queue.id) }
+                        withAnimation { model.playEarlierQueue(queue.id) }
                     } label: {
                         Text(verbatim: Self.title(queue))
                         Text("\(queue.currentIndex + 1) of \(queue.queue.count)")

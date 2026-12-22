@@ -373,17 +373,73 @@ public final class PlayerController {
         changeHandlers[id] = nil
     }
 
+    // MARK: Another device plays
+
+    /// Asked before the listener's own list starts: true when another device plays it instead. Told the songs in the order
+    /// they would play in, the place to start at and whether they are shuffled; whoever takes them calls
+    /// `listTakenElsewhere`. Nil (the Mac app): everything plays here.
+    @ObservationIgnored public var startsElsewhere: (@MainActor ([QueueEntry], Int, Bool) -> Bool)?
+    /// Whether shuffle is on at the device that would play it; nil when that is this one.
+    @ObservationIgnored public var shufflesElsewhere: (@MainActor () -> Bool?)?
+    /// More songs of the list another device took.
+    @ObservationIgnored public var moreElsewhere: (@MainActor ([Track]) -> Void)?
+    @ObservationIgnored private var listsElsewhere = 0
+    @ObservationIgnored private var lastListIsElsewhere = false
+
+    /// Another device plays what was picked here: whatever still loads to be played, or to follow the last list, is out of
+    /// date. This queue stays as it is.
+    public func listTakenElsewhere() {
+        pickCount += 1
+        listsElsewhere += 1
+        lastListIsElsewhere = true
+    }
+
+    /// The list started last, here or on another device: for the pages of it that load later (`append(_:to:from:)`).
+    public struct StartedList: Equatable, Sendable {
+        let queue: Int
+        let elsewhere: Int?
+    }
+
+    public var startedList: StartedList { StartedList(queue: queueGeneration, elsewhere: lastListIsElsewhere ? listsElsewhere : nil) }
+
+    /// Whether that list is still the one that plays.
+    public func isStarted(_ list: StartedList) -> Bool {
+        list == startedList && (list.elsewhere != nil || currentIndex != nil)
+    }
+
+    /// The next songs of a started list, where it plays. False once something else took its place.
+    @discardableResult
+    public func append(_ tracks: [Track], to list: StartedList, from context: PlaybackContext? = nil) -> Bool {
+        guard isStarted(list) else { return false }
+        if list.elsewhere == nil {
+            appendToContext(tracks, from: context)
+        } else {
+            let playable = tracks.filter(\.isPlayable)
+            if !playable.isEmpty { moreElsewhere?(playable) }
+        }
+        return true
+    }
+
     // MARK: Queue commands
 
-    /// Replace the queue with `tracks` and start playing.
+    /// Replace the queue with `tracks` and start playing, on the device that plays now (`startsElsewhere`).
     /// - Parameters:
     ///   - index: the track to start with. nil starts at the first track, or a random one when shuffling.
     ///   - shuffled: true/false turns shuffle on/off; nil keeps the current shuffle setting.
     ///   - context: shown as "Playing from <title>".
     public func play(_ tracks: [Track], startAt index: Int? = nil, shuffled: Bool? = nil, from context: PlaybackContext? = nil) {
+        play(tracks, startAt: index, shuffled: shuffled, from: context, here: false)
+    }
+
+    /// The same on this device, whatever another one plays: what the app itself starts here (a party's wishes).
+    public func playHere(_ tracks: [Track], from context: PlaybackContext? = nil) {
+        play(tracks, startAt: nil, shuffled: nil, from: context, here: true)
+    }
+
+    private func play(_ tracks: [Track], startAt index: Int?, shuffled: Bool?, from context: PlaybackContext?, here: Bool) {
         let playable = tracks.indices.filter { tracks[$0].isPlayable }
         guard !playable.isEmpty else { return }
-        let useShuffle = shuffled ?? shuffleEnabled
+        let useShuffle = shuffled ?? (here ? nil : shufflesElsewhere?()) ?? shuffleEnabled
 
         // The first playable track at or after the requested index.
         let startSource: Int
@@ -402,19 +458,21 @@ public final class PlayerController {
             if i == startSource { start = entries.count }
             entries.append(QueueEntry(track: withKnownDuration(tracks[i]), context: context))
         }
+        let listed = entries
+        if useShuffle {
+            let first = entries.remove(at: start)
+            entries = [first] + smartShuffled(entries)
+            start = 0
+        }
+        if !here, startsElsewhere?(entries, start, useShuffle) == true { return }
 
-        keepEarlierQueue(replacedBy: entries)
+        keepEarlierQueue(replacedBy: listed)
         queueIsPrivate = isPrivate
         resetQueueState()
         countPick()
         shuffleEnabled = useShuffle
         if !useShuffle { discovers = false }
-        if useShuffle {
-            originalRank = Self.rankMap(entries)
-            let first = entries.remove(at: start)
-            entries = [first] + smartShuffled(entries)
-            start = 0
-        }
+        if useShuffle { originalRank = Self.rankMap(listed) }
         queue = entries
         currentIndex = nil
         notify(.queue)
@@ -533,7 +591,7 @@ public final class PlayerController {
     /// and Up Next carries on after it. Used for songs picked from History.
     public func playNow(_ track: Track, from context: PlaybackContext? = nil) {
         guard track.isPlayable else { return }
-        guard currentIndex != nil else { return play([track], from: context) }
+        guard currentIndex != nil else { return playHere([track], from: context) }
         countPick()
         let at = upNextStartIndex
         insertUserEntries([track], at: at, context: context)
@@ -544,14 +602,14 @@ public final class PlayerController {
     /// nothing was playing and the songs simply started.
     @discardableResult
     public func playNext(_ tracks: [Track], from context: PlaybackContext? = nil) -> [UUID] {
-        guard currentIndex != nil else { play(tracks, from: context); return [] }
+        guard currentIndex != nil else { playHere(tracks, from: context); return [] }
         return insertUserEntries(tracks, at: upNextStartIndex, context: context)
     }
 
     /// Add after everything the user and the context queued, before autoplay entries ("Play Later").
     @discardableResult
     public func addToQueue(_ tracks: [Track], from context: PlaybackContext? = nil) -> [UUID] {
-        guard currentIndex != nil else { play(tracks, from: context); return [] }
+        guard currentIndex != nil else { playHere(tracks, from: context); return [] }
         let firstAuto = queue.indices.dropFirst(upNextStartIndex).first { queue[$0].isAutoplay } ?? queue.count
         return insertUserEntries(tracks, at: firstAuto, context: context)
     }
@@ -585,7 +643,7 @@ public final class PlayerController {
 
     /// Insert at an absolute `queue` index. Indices at or before the current entry go to the start of Up Next.
     public func insert(_ tracks: [Track], at index: Int, from context: PlaybackContext? = nil) {
-        guard currentIndex != nil else { return play(tracks, from: context) }
+        guard currentIndex != nil else { return playHere(tracks, from: context) }
         insertUserEntries(tracks, at: max(upNextStartIndex, min(index, queue.count)), context: context)
     }
 
@@ -1747,6 +1805,7 @@ public final class PlayerController {
         endConnectionWait()
         forgetConnectionFailures()
         queueGeneration += 1
+        lastListIsElsewhere = false
         cancelRadio()
         resetDiscovery()
         originalRank = nil

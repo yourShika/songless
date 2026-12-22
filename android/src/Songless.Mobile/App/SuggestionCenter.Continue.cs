@@ -44,7 +44,7 @@ public sealed partial class SuggestionCenter
                     else
                     {
                         player.ForgetWhereLeft(now.Track);
-                        player.Jump(now.Uid);
+                        M.Jump(now.Uid);
                     }
                 })));
         }
@@ -60,7 +60,7 @@ public sealed partial class SuggestionCenter
             }
             if (end == ContinueListening.End.Finished || !Reachable(at.Track)) continue;
             places.Add((new(ContinueListening.Kind.Queue, ListOf(source), kept.SavedAt),
-                Show(source, at.Track, kept.CurrentIndex + 1, kept.Queue.Count, () => player.RestoreEarlierQueue(kept.Id, fromStart: true))));
+                Show(source, at.Track, kept.CurrentIndex + 1, kept.Queue.Count, () => M.PlayEarlierQueue(kept.Id, fromStart: true))));
         }
         foreach (var played in player.ListeningHistory)
             if (played.Context is { } list && CanOpen(list, offline, played.Track))
@@ -129,7 +129,7 @@ public sealed partial class SuggestionCenter
     /// <summary>What "Continue Listening" on the app's icon starts: the song in the player, else the newest place.</summary>
     public void ContinueNewest()
     {
-        if (M.Player.CurrentEntry is not null) M.Player.Resume();
+        if (M.Player.CurrentEntry is not null) M.ResumeQueue();
         else if (Places(1, withPinned: false).FirstOrDefault() is { } newest) newest.Run();
         else M.Show(L.T("Nothing to continue yet"), "play.slash");
     }

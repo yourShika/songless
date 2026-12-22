@@ -18,6 +18,14 @@ public enum HubQueuePlaces {
         let pieces = stride(from: 0, to: count, by: limit).map { $0..<min(count, $0 + limit) }
         return next ? pieces.reversed() : pieces
     }
+
+    /// The part of a queue of `count` songs around `index` that goes along with it: at most `before` songs before it and
+    /// `after` after it.
+    public static func window(_ count: Int, index: Int, before: Int, after: Int) -> Range<Int> {
+        guard count > 0 else { return 0..<0 }
+        let index = min(max(0, index), count - 1)
+        return max(0, index - before)..<min(count, index + after + 1)
+    }
 }
 
 /// The entries a `queueRemove` was sent for and that still show, until the other device's queue comes without them. A

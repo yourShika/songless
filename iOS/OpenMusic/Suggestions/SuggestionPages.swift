@@ -47,7 +47,7 @@ struct YourMixPage: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
                 TintedPlayButtons(tint: tint, isCurrentPlaying: isCurrent && model.player.isPlaying,
-                                  play: { if isCurrent { model.player.togglePlayPause() } else { suggestions.playMix() } },
+                                  play: { if model.togglesHere(isCurrent) { model.player.togglePlayPause() } else { suggestions.playMix() } },
                                   shuffle: { suggestions.playMix(shuffled: true) })
                 keepButton(mix).frame(maxWidth: .infinity).foregroundStyle(tint.accent)
             }

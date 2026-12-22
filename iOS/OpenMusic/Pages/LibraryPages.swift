@@ -425,7 +425,7 @@ struct LibraryListPage: View {
                     tint: PageTint(palette: nil, scheme: scheme),
                     isCurrentPlaying: model.player.currentContext == context && model.player.isPlaying,
                     play: {
-                        if model.player.currentContext == context { model.player.togglePlayPause() } else { playAll() }
+                        if model.togglesHere(model.player.currentContext == context) { model.player.togglePlayPause() } else { playAll() }
                     },
                     shuffle: { playAll(shuffled: true) }
                 )

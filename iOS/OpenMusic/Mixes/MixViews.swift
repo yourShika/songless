@@ -465,7 +465,7 @@ struct MixPage: View {
                     TintedPlayButtons(
                         tint: tint,
                         isCurrentPlaying: isCurrent && model.player.isPlaying,
-                        play: { if isCurrent { model.player.togglePlayPause() } else { model.play(mix) } },
+                        play: { if model.togglesHere(isCurrent) { model.player.togglePlayPause() } else { model.play(mix) } },
                         shuffle: { model.play(mix, shuffled: true) }
                     )
                     .padding(.bottom, 4)

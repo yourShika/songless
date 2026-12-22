@@ -86,7 +86,7 @@ public sealed partial class QueueView : Panel
             if (_before)
                 _column.Children.Add(new Lazy(earlier.Count, i => new RowPress
                 {
-                    OnTap = () => _player.Jump(earlier[i].Uid),
+                    OnTap = () => _model.Jump(earlier[i].Uid),
                     Child = Ui.Row(12, new ArtworkView(earlier[i].Track.Artwork) { CornerRadius = 5, Width = 36, Height = 36 }, Words(earlier[i])).PadX(24).Do(r => r.Opacity = 0.7),
                 }) { Extent = 48 });
         }
@@ -115,7 +115,7 @@ public sealed partial class QueueView : Panel
         if (earlier.Count > 0)
             _column.Children.Add(new Lazy(earlier.Count, i => new RowPress
             {
-                Height = RowHeight, OnTap = () => _player.Jump(earlier[i].Uid),
+                Height = RowHeight, OnTap = () => _model.Jump(earlier[i].Uid),
                 Child = Ui.Row(12, new ArtworkView(earlier[i].Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, Words(earlier[i])).PadX(24).Do(r => r.Opacity = 0.6),
             }) { Extent = RowHeight });
         var now = Ui.Rounded(Ui.Row(12, new ArtworkView(current.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 },
@@ -170,7 +170,7 @@ public sealed partial class QueueView : Panel
         if (_player.EarlierQueues.Count == 0) yield break;
         yield return new(L.T("Earlier Queues"), "clock.arrow.circlepath", More: () => Task.FromResult<IReadOnlyList<MenuLine>>(
         [
-            .. _player.EarlierQueues.Select(q => new MenuLine(Name(q), null, () => _player.RestoreEarlierQueue(q.Id))),
+            .. _player.EarlierQueues.Select(q => new MenuLine(Name(q), null, () => _model.PlayEarlierQueue(q.Id))),
             MenuLine.Gap,
             new(L.T("Clear Earlier Queues"), "trash", _player.ClearEarlierQueues, Destructive: true),
         ]));
@@ -216,7 +216,7 @@ public sealed partial class QueueView : Panel
             _bin = new Border { Background = Look.Solid(Color.Parse("#FF453A")), Child = Ui.Icon("trash", 22, Brushes.White).At(HorizontalAlignment.Right).Pad(0, 0, 28, 0), Opacity = 0 };
             _row = new RowPress
             {
-                OnTap = () => queue._player.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true, more: Menus.Transition(entry.Track)),
+                OnTap = () => queue._model.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true, more: Menus.Transition(entry.Track)),
                 Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, Words(entry), handle).Pad(24, 0, 12, 0),
             }.Named(entry.Track.DisplayTitle);
             Children.Add(_bin);

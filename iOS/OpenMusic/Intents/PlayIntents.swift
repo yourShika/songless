@@ -111,6 +111,8 @@ enum Siri {
         await model.readyToPlay()
         let answer = await start(model)
         guard answer?.worked != false else { return said(answer) }
+        // It sounds on another device.
+        if model.hub?.playsThere == true { return said(answer) }
         await waitForSound()
         // Chosen, but it doesn't play: why.
         if model.player.state == .failed || model.player.isWaitingForConnection, let error = model.player.lastError, !error.isEmpty {

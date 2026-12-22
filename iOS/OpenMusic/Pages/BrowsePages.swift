@@ -323,7 +323,7 @@ private struct ShelfContent: View {
                     TintedPlayButtons(
                         tint: tint,
                         isCurrentPlaying: isCurrent && model.player.isPlaying,
-                        play: { if isCurrent { model.player.togglePlayPause() } else { model.play(tracks, from: context) } },
+                        play: { if model.togglesHere(isCurrent) { model.player.togglePlayPause() } else { model.play(tracks, from: context) } },
                         shuffle: { model.play(tracks, shuffled: true, from: context) }
                     )
                     .padding(.horizontal, Metrics.gutter)

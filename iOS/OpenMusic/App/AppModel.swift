@@ -806,8 +806,9 @@ final class AppModel {
 
     // MARK: Playback
 
-    /// Plays `tracks`: from the song tapped (`index`), shuffled, or (a Play button) in order from the top. A tapped song
-    /// keeps Shuffle and Shuffle & Discover on: it plays first, the rest is shuffled (`PlayStart`).
+    /// Plays `tracks`, on the device that plays now: from the song tapped (`index`), shuffled, or (a Play button) in order
+    /// from the top. A tapped song keeps Shuffle and Shuffle & Discover on: it plays first, the rest is shuffled
+    /// (`PlayStart`).
     func play(_ tracks: [Track], startAt index: Int? = nil, shuffled: Bool? = nil, from context: PlaybackContext?) {
         guard !tracks.isEmpty else { return }
         playGeneration += 1
@@ -909,18 +910,18 @@ final class AppModel {
     func appendPlaylistPages(after loaded: [Track], continuation: String, playlist: Playlist) async {
         guard let provider = provider(playlist.provider) else { return }
         let context = PlaybackContext.playlist(playlist)
-        let generation = playGeneration, queue = player.queueGeneration
+        let generation = playGeneration, started = player.startedList
         var seen = Set(loaded.map(\.id))
         var token: String? = continuation
         var pages = 0
         while let t = token, pages < Self.maxPlaylistPages {
             let page = try? await Retry.run { try await keptTracks(t, from: provider) }
-            guard generation == playGeneration, queue == player.queueGeneration, player.currentIndex != nil else { return }
+            guard generation == playGeneration, player.isStarted(started) else { return }
             guard let page else {
                 return show(Toast(text: TrackList.note(loaded: seen.count, total: playlist.trackCount), symbol: "exclamationmark.triangle.fill"), seconds: 4)
             }
             let fresh = page.items.filter { seen.insert($0.id).inserted }
-            if !fresh.isEmpty { player.appendToContext(fresh, from: context) }
+            if !fresh.isEmpty { player.append(fresh, to: started, from: context) }
             token = page.continuation
             pages += 1
         }
@@ -943,7 +944,7 @@ final class AppModel {
     /// The later pages of a Library list whose loaded part just started (`playLibrary`).
     func appendLibraryPages(after loaded: [Track], kind: LibraryKind, context: PlaybackContext, continuations: [ProviderID: String],
                             pagesDone: [ProviderID: Int] = [:], only: ProviderID? = nil, maxPages: Int) async {
-        let generation = playGeneration, queue = player.queueGeneration
+        let generation = playGeneration, started = player.startedList
         var seen = Set(loaded.map(\.id))
         let order = ProviderID.allCases.filter { id in continuations[id] != nil && (only == nil || only == id) }
         for id in order {
@@ -958,12 +959,12 @@ final class AppModel {
                     if !(error is CancellationError) { diag("library", "\(kind) page of \(id.displayName) for the queue: \(error.localizedDescription)") }
                     break
                 }
-                guard generation == playGeneration, queue == player.queueGeneration, player.currentIndex != nil else { return }
+                guard generation == playGeneration, player.isStarted(started) else { return }
                 let fresh = page.items.compactMap { item -> Track? in
                     guard case .track(let track) = item else { return nil }
                     return seen.insert(track.id).inserted ? track : nil
                 }
-                if !fresh.isEmpty { player.appendToContext(fresh, from: context) }
+                if !fresh.isEmpty { player.append(fresh, to: started, from: context) }
                 // A token handed out twice ends this service's list.
                 token = page.continuation == t ? nil : page.continuation
                 pages += 1

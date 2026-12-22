@@ -35,7 +35,7 @@ public sealed partial class HubService
         if (!FollowsSession || _pretended is not null || _client is not { State: HubConnectionState.Connected } client || _player.IsPlaying
             || BusyDevice is not null || Sync.IsActive || Party.State is not null) return;
         _holdTimer.Stop();
-        if (RemoteCandidate is { } shown)
+        if (Controlled is { } shown)
         {
             // Later, unless it goes on there.
             if (shown.Plays) return;

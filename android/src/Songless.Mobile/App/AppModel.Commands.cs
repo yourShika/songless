@@ -221,10 +221,10 @@ public sealed partial class AppModel
         if (!songs.Any(t => t.IsPlayable)) return failure is not null ? new(Describe(failure), "exclamationmark.triangle.fill") : new(L.T("No Liked Songs"), "heart");
         var context = new PlaybackContext(PlaybackContextKind.LikedSongs, L.T("Liked Songs"));
         Play(songs, context, shuffled: shuffled);
-        Rest(Player.ListGeneration);
+        Rest(Player.Started);
         return Plays(context.Title);
 
-        async void Rest(int generation)
+        async void Rest(PlayerController.StartedList started)
         {
             try
             {
@@ -234,7 +234,7 @@ public sealed partial class AppModel
                     for (var page = 0; page < 50; page++)
                     {
                         var more = await service.LibraryAsync(LibraryKind.LikedSongs, next);
-                        if (!Player.Append([.. more.Items.OfType<MediaItem.TrackItem>().Select(t => t.Track)], generation, context)) return;
+                        if (!Player.Append([.. more.Items.OfType<MediaItem.TrackItem>().Select(t => t.Track)], started, context)) return;
                         if (more.Continuation is not { } further || further == next) break;
                         next = further;
                     }
@@ -253,7 +253,7 @@ public sealed partial class AppModel
             case MusicRequest.Kind.Downloads: return PlayDownloads(true);
             case MusicRequest.Kind.Anything:
                 if (Player.Current is not { } now) return await PlayLikedAsync(true);
-                Player.Resume();
+                ResumeQueue();
                 return Plays(now.DisplayTitle);
         }
         // An own playlist of exactly that name: nothing has to be searched.
