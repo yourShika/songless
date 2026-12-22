@@ -16,7 +16,7 @@ public sealed partial class HubService : IRemoteStartsLink
     private void RouteStarts()
     {
         _player.StartsElsewhere = (songs, index, shuffled) => PlayThere(songs, index, shuffled: shuffled);
-        _player.ShufflesElsewhere = () => PlayTarget is { } there ? Starts.Shuffles ?? there.State.Shuffle ?? false : null;
+        _player.ShufflesElsewhere = () => ShufflesThere;
         _player.MoreElsewhere = songs => Starts.More([.. songs.Select(Sendable)]);
     }
 
@@ -39,16 +39,19 @@ public sealed partial class HubService : IRemoteStartsLink
 
     public bool PlaysThere => PlayTarget is not null;
 
+    private bool? ShufflesThere => PlayTarget is { } there ? Starts.Shuffles ?? there.State.Shuffle ?? false : null;
+
     /// <summary>Plays <paramref name="songs"/> from <paramref name="index"/> on the device that plays now; false when that is
     /// this phone.</summary>
-    public bool PlayThere(IReadOnlyList<QueueEntry> songs, int index, double position = 0, bool shuffled = false)
+    /// <param name="shuffled">Null: shuffle stays as it is there (a single song).</param>
+    public bool PlayThere(IReadOnlyList<QueueEntry> songs, int index, double position = 0, bool? shuffled = false)
     {
         if (index < 0 || index >= songs.Count || PlayTarget is not { Device: var device }) return false;
         _player.ListTakenElsewhere();
         // It stays the one shown while it loads the song.
         SelectedRemote = device.Id;
         Log.Info($"hub: {songs.Count} picked song(s) start on {device.Name}");
-        Starts.Play([.. songs.Select(e => Sendable(e.Track))], index, (long)(Math.Max(0, position) * 1000), shuffled, device);
+        Starts.Play([.. songs.Select(e => Sendable(e.Track))], index, (long)(Math.Max(0, position) * 1000), shuffled ?? ShufflesThere ?? false, device);
         RaiseChanged();
         return true;
     }

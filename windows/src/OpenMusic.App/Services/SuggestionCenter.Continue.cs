@@ -149,7 +149,7 @@ public sealed partial class SuggestionCenter
         var player = S.Player;
         if (player.CurrentEntry is not null)
         {
-            if (!Transport.PlayThere(player.Queue, player.CurrentIndex ?? -1, player.CurrentTime)) player.Resume();
+            Transport.ResumeQueue();
             return true;
         }
         if (Places(1).FirstOrDefault() is not { } newest) return false;

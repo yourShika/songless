@@ -32,7 +32,7 @@ public sealed partial class SearchPage
         var context = new PlaybackContext(PlaybackContextKind.Search, query);
         // A breath before the line, at the times the listener set.
         double? line = found.Time is { } time ? Math.Max(0, time + Model.Lyrics.Offset(found.Track) / 1000.0 - 0.3) : null;
-        if (!Model.Hub.PlayThere([new QueueEntry(found.Track, context: context)], 0, line ?? 0))
+        if (!Model.Hub.PlayThere([new QueueEntry(found.Track, context: context)], 0, line ?? 0, shuffled: null))
         {
             Model.Play([found.Track], context);
             if (line is { } at) Model.Player.Seek(at);

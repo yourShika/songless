@@ -235,6 +235,14 @@ public static class Transport
         return true;
     }
 
+    /// <summary>Goes on with this PC's queue, where the music plays now. One that played to its end starts again, as
+    /// <see cref="PlayerController.Resume"/> does it.</summary>
+    public static void ResumeQueue()
+    {
+        var ended = Player.State == PlaybackState.Ended;
+        if (!PlayThere(Player.Queue, ended ? 0 : Player.CurrentIndex ?? -1, ended ? 0 : Player.CurrentTime)) Player.Resume();
+    }
+
     /// <summary>Songs that belong after the ones sent last: they go to the end of that device's queue, while it still plays
     /// those.</summary>
     public static void SendMore(IReadOnlyList<Track> songs)

@@ -17,7 +17,7 @@ extension AppModel {
         let context = PlaybackContext(kind: .search, title: query)
         // A breath before the line, at the times the listener set.
         let line = found.time.map { max(0, $0 + Double(lyricsOffset(found.track)) / 1000 - 0.3) }
-        if hub?.playThere([QueueEntry(track: found.track, context: context)], at: 0, position: line ?? 0) != true {
+        if hub?.playThere([QueueEntry(track: found.track, context: context)], at: 0, position: line ?? 0, shuffled: nil) != true {
             play([found.track], from: context)
             if let line { player.seek(to: line) }
         }

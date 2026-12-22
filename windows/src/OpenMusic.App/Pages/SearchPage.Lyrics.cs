@@ -78,7 +78,7 @@ public sealed partial class SearchPage
         var context = new PlaybackContext(PlaybackContextKind.Search, query);
         // A breath before the line, at the times the listener set.
         double? from = hit.Time is { } time ? Math.Max(0, time + services.Lyrics.Offset(hit.Track) / 1000.0 - 0.3) : null;
-        if (Transport.PlayThere([new QueueEntry(hit.Track, context: context)], 0, from ?? 0)) return;
+        if (Transport.PlayThere([new QueueEntry(hit.Track, context: context)], 0, from ?? 0, shuffled: Transport.ShufflesThere ?? false)) return;
         services.Player.Play([hit.Track], context: context);
         if (from is { } line) services.Player.Seek(line);
         ShellPage.Current.ShowLyrics(true);

@@ -2,9 +2,16 @@ import Foundation
 import OpenMusicCore
 import SonglessHubKit
 
+/// Set around what Siri, Shortcuts, the widget and Control Center start, with every task that begins there: it plays on
+/// this iPhone, whatever plays elsewhere. (With the app closed the hub isn't connected and it would anyway; and a Shortcuts
+/// automation for the car means the car.)
+enum StartsHere {
+    @TaskLocal static var isOn = false
+}
+
 /// Songs picked on this iPhone while another device plays start there (Windows: Transport; Android: HubService.PlayThere).
-/// Paused there, or without a connection to the hub, this iPhone plays them. Play on the Lock Screen, a headset's button
-/// and commands from other devices always mean this iPhone.
+/// Paused there, or without a connection to the hub, this iPhone plays them. Play on the Lock Screen, a headset's button,
+/// `StartsHere` and commands from other devices always mean this iPhone.
 extension HubSession: HubStartsLink {
     /// The player asks here before it starts something the listener picked.
     func routeStarts(of player: PlayerController) {
@@ -16,7 +23,7 @@ extension HubSession: HubStartsLink {
     /// The device that plays the songs picked here; nil when that is this iPhone.
     private var playTarget: Remote? {
         // In the car, the car plays this iPhone.
-        guard isConnected, let model, !model.autoMode.isPresented, model.autoMode.current != AutoMode.carPlay, let remote, remote.device.online,
+        guard !StartsHere.isOn, isConnected, let model, !model.autoMode.isPresented, model.autoMode.current != AutoMode.carPlay, let remote, remote.device.online,
               remote.plays || remote.device.id == starts.startingOn else { return nil }
         return remote
     }
@@ -25,10 +32,12 @@ extension HubSession: HubStartsLink {
 
     private var shufflesThere: Bool? { playTarget.map { starts.shuffles ?? $0.state.shuffle ?? false } }
 
-    /// Plays `songs` from `index` on the device that plays now; false when that is this iPhone.
+    /// Plays `songs` from `index` on the device that plays now; false when that is this iPhone. `shuffled` nil: shuffle stays
+    /// as it is there (a single song).
     @discardableResult
-    func playThere(_ songs: [QueueEntry], at index: Int?, position: TimeInterval = 0, shuffled: Bool = false) -> Bool {
+    func playThere(_ songs: [QueueEntry], at index: Int?, position: TimeInterval = 0, shuffled: Bool? = false) -> Bool {
         guard let index, songs.indices.contains(index), let model, let device = playTarget?.device else { return false }
+        let shuffled = shuffled ?? shufflesThere ?? false
         model.player.listTakenElsewhere()
         // It stays the one shown while it loads the song.
         selectedRemote = device.id
@@ -62,7 +71,9 @@ extension AppModel {
 
     /// Goes on with this iPhone's queue, where the music plays now.
     func resumeQueue() {
-        if hub?.playThere(player.queue, at: player.currentIndex, position: player.currentTime) != true { player.resume() }
+        // One that played to its end starts again, as `resume` does it.
+        let ended = player.state == .ended
+        if hub?.playThere(player.queue, at: ended ? 0 : player.currentIndex, position: ended ? 0 : player.currentTime) != true { player.resume() }
     }
 
     /// Plays an earlier queue on from where it was left, or its song from the start, where the music plays now.

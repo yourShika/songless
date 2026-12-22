@@ -102,17 +102,15 @@ enum Siri {
     /// Runs a songless:// command and says what it did.
     static func run(_ command: SonglessCommand) async -> IntentDialog {
         await AppModel.shared.readyToPlay()
-        return said(await AppModel.shared.run(command))
+        return said(await StartsHere.$isOn.withValue(true) { await AppModel.shared.run(command) })
     }
 
     /// Starts music, waits until it sounds (iOS would put the app to sleep before that) and says what plays.
     static func play(_ start: (AppModel) async -> AppModel.CommandAnswer?) async -> IntentDialog {
         let model = AppModel.shared
         await model.readyToPlay()
-        let answer = await start(model)
+        let answer = await StartsHere.$isOn.withValue(true) { await start(model) }
         guard answer?.worked != false else { return said(answer) }
-        // It sounds on another device.
-        if model.hub?.playsThere == true { return said(answer) }
         await waitForSound()
         // Chosen, but it doesn't play: why.
         if model.player.state == .failed || model.player.isWaitingForConnection, let error = model.player.lastError, !error.isEmpty {

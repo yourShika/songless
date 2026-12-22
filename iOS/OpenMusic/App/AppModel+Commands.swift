@@ -75,6 +75,10 @@ extension AppModel {
     /// it starts sounds, and a Like once the service has it. What changed is on the widget by then: WidgetKit draws it anew
     /// as the action ends, and a Pause that still showed Play would be tapped again.
     func runFromButton(_ command: SonglessCommand) async {
+        await StartsHere.$isOn.withValue(true) { await runButton(command) }
+    }
+
+    private func runButton(_ command: SonglessCommand) async {
         await readyToPlay()
         let wasPlaying = player.isPlaying
         switch command {
