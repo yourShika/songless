@@ -831,7 +831,7 @@ struct TransitionEditor: View {
         let whole = infoA.length ?? a.duration ?? 0
         guard whole > 0 else { return nil }
         // (Skip Silence: where its long quiet ending starts, as in playback.)
-        let quiet = model.playback.settings.skipSilence ? SilenceAnalyzer.shared.own(a)?.endTime(duration: whole) : nil
+        let quiet = model.playback.settings.skipSilence ? SilenceAnalyzer.shared.cached(for: a, audioID: FlowLab.shared.audioID(of: a))?.endTime(duration: whole) : nil
         let end = model.player.trim(of: a).fitted(to: whole).end ?? min(whole, quiet ?? whole)
         let gently = version == .experimental, lab = FlowLab.shared
         // Left to Flow as it is: only then it varies its ways (`FlowVariety`).

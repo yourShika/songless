@@ -546,7 +546,7 @@ internal static class DownloadChecks
         }
     }
 
-    private sealed class Quick : IStreamResolver
+    internal sealed class Quick : IStreamResolver
     {
         private readonly string _file = Path.Combine(Path.GetTempPath(), "songless-checks.m4a");
         public TimeSpan Takes { get; set; }

@@ -105,6 +105,12 @@ public final class SilenceAnalyzer: @unchecked Sendable {
         return lock.withLock { hooks }?.others(FlowAnalyzer.key(for: track, stream: stream))
     }
 
+    /// The same without a stream at hand: `audioID` is the recording that plays for the song (`FlowAnalyzer.key`), which may
+    /// be another service's copy.
+    public func cached(for track: Track, audioID: String) -> SilenceInfo? {
+        cached(DownloadStore.shared.song(playing: track).map { "file:" + $0.file } ?? audioID) ?? lock.withLock { hooks }?.others(audioID)
+    }
+
     /// What was measured on this device itself.
     public func own(_ track: Track) -> SilenceInfo? {
         cached(DownloadStore.shared.song(playing: track).map { "file:" + $0.file } ?? track.id)
