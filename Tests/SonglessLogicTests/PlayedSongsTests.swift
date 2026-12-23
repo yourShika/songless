@@ -37,6 +37,19 @@ import Testing
         #expect(songs.song(song("b")) == nil)
     }
 
+    /// An edited index: clearing the songs would delete what it leads to.
+    @Test func aSongWhoseFileIsElsewhereIsNotTaken() throws {
+        let own = folder.appendingPathComponent("own"), kept = own.appendingPathComponent("kept")
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        for file in ["..", ".", "../own", ""] {
+            try Data(#"[{"id":"youtubeMusic:a","file":"\#(file)","bytes":5,"used":0}]"#.utf8).write(to: kept.appendingPathComponent("played.json"))
+            let songs = PlayedSongs(folder: kept, limit: 1000)
+            #expect(songs.totalBytes == 0, "\(file)")
+            songs.clear()
+            #expect(FileManager.default.fileExists(atPath: kept.path), "\(file)")
+        }
+    }
+
     @Test func theLongestUnheardMakesRoom() async {
         let songs = open()
         for id in ["a", "b", "c"] {

@@ -80,6 +80,122 @@
    "beats": 0,
    "outShift": 0,
    "inShift": 0
+  },
+  {
+   "name": "no length at all",
+   "json": "{\"style\":\"cut\",\"outShift\":2}",
+   "style": "cut",
+   "beats": 0,
+   "outShift": 2,
+   "inShift": 0
+  },
+  {
+   "name": "a length of nothing",
+   "json": "{\"style\":\"cut\",\"beats\":null,\"outShift\":2}",
+   "style": "cut",
+   "beats": 0,
+   "outShift": 2,
+   "inShift": 0
+  }
+ ],
+ "curves": [
+  {
+   "name": "as the editor writes it",
+   "json": "{\"style\":\"cut\",\"beats\":8,\"mix\":{\"volume\":\"linear\",\"customVolume\":{\"a\":{\"points\":[{\"x\":0,\"y\":0.25},{\"x\":1,\"y\":0.75}]},\"b\":{\"points\":[{\"x\":0,\"y\":0.25},{\"x\":1,\"y\":0.75}]}}}}",
+   "a": [
+    0.25,
+    0.5,
+    0.75
+   ],
+   "b": [
+    0.25,
+    0.5,
+    0.75
+   ]
+  },
+  {
+   "name": "far louder than the song",
+   "json": "{\"style\":\"cut\",\"beats\":8,\"mix\":{\"volume\":\"linear\",\"customVolume\":{\"a\":{\"points\":[{\"x\":0,\"y\":1000},{\"x\":1,\"y\":-5}]},\"b\":{\"points\":[{\"x\":-9,\"y\":-1e300},{\"x\":1e300,\"y\":1e300}]}}}}",
+   "a": [
+    1,
+    0.5,
+    0
+   ],
+   "b": [
+    0,
+    0.5,
+    1
+   ]
+  },
+  {
+   "name": "only one song's",
+   "json": "{\"style\":\"cut\",\"beats\":8,\"mix\":{\"volume\":\"linear\",\"customVolume\":{\"a\":{\"points\":[{\"x\":0,\"y\":0.25},{\"x\":1,\"y\":0.75}]}}}}",
+   "a": [
+    1,
+    0.5,
+    0
+   ],
+   "b": [
+    0,
+    0.5,
+    1
+   ]
+  },
+  {
+   "name": "nothing in it",
+   "json": "{\"style\":\"cut\",\"beats\":8,\"mix\":{\"volume\":\"linear\",\"customVolume\":{}}}",
+   "a": [
+    1,
+    0.5,
+    0
+   ],
+   "b": [
+    0,
+    0.5,
+    1
+   ]
+  },
+  {
+   "name": "without points",
+   "json": "{\"style\":\"cut\",\"beats\":8,\"mix\":{\"volume\":\"linear\",\"customVolume\":{\"a\":{},\"b\":{\"points\":[{\"x\":0,\"y\":0.25},{\"x\":1,\"y\":0.75}]}}}}",
+   "a": [
+    1,
+    0.5,
+    0
+   ],
+   "b": [
+    0,
+    0.5,
+    1
+   ]
+  },
+  {
+   "name": "an empty list of points",
+   "json": "{\"style\":\"cut\",\"beats\":8,\"mix\":{\"volume\":\"linear\",\"customVolume\":{\"a\":{\"points\":[{\"x\":0,\"y\":0.25},{\"x\":1,\"y\":0.75}]},\"b\":{\"points\":[]}}}}",
+   "a": [
+    0.25,
+    0.5,
+    0.75
+   ],
+   "b": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "name": "a point that is none",
+   "json": "{\"style\":\"cut\",\"beats\":8,\"mix\":{\"volume\":\"linear\",\"customVolume\":{\"a\":{\"points\":[{\"x\":0,\"y\":0.25},{\"x\":1,\"y\":0.75}]},\"b\":{\"points\":[null]}}}}",
+   "a": [
+    1,
+    0.5,
+    0
+   ],
+   "b": [
+    0,
+    0.5,
+    1
+   ]
   }
  ],
  "tastes": [

@@ -11,6 +11,7 @@ import Testing
             var style: TransitionStyle
             var beats: Int, outShift: Int, inShift: Int
         }
+        struct Curve: Decodable { var name: String, json: String, a: [Double], b: [Double] }
         struct Taste: Decodable {
             var name: String, json: String
             var intensity: Int
@@ -18,6 +19,7 @@ import Testing
         }
         struct Files: Decodable { var plain: [String], leadingOut: [String] }
         var choices: [Choice]
+        var curves: [Curve]
         var tastes: [Taste]
         var files: Files
     }
@@ -66,6 +68,17 @@ import Testing
             #expect(SharedPlaylist.clean(TransitionChoice(style: .cut, beats: 4, inShift: far)) == nil)
         }
         #expect(SharedPlaylist.clean(TransitionChoice(style: .cut, beats: 4, outShift: -64, inShift: 64)) != nil)
+    }
+
+    /// A level drawn by hand is never above the song's own, and half a pair of them is none.
+    @Test func aDrawnCurveIsHeldToWhatCanBeDrawn() throws {
+        for c in cases.curves {
+            let mix = try #require(try JSONDecoder().decode(TransitionChoice.self, from: Data(c.json.utf8)).mix)
+            for i in 0..<3 {
+                let l = mix.layers(beatsIn: Double(4 * i), of: 8, beat: 0.5)
+                #expect(abs(Double(l.volumeA) - c.a[i]) < 1e-6 && abs(Double(l.volumeB) - c.b[i]) < 1e-6, "\(c.name), \(i): \(l.volumeA), \(l.volumeB)")
+            }
+        }
     }
 
     @Test func oneValueOfFlowsTasteDoesNotTakeTheOthers() throws {

@@ -283,7 +283,10 @@ final class DownloadCenter {
         let store = store, file = store.folder.appendingPathComponent("jobs.json")
         // Song by song: one that can't be read costs only itself. A list that can't be read at all is set aside.
         let read = SafeJSONFile.read(file) { data in
-            (try JSONDecoder().decode([LenientEntry<Job>].self, from: data).compactMap(\.value), 0)
+            let entries = try JSONDecoder().decode([LenientEntry<Job>].self, from: data)
+            let jobs = entries.compactMap(\.value)
+            if jobs.count < entries.count { diag("downloads", "\(entries.count - jobs.count) waiting downloads couldn't be read") }
+            return (jobs, 0)
         }
         // It couldn't be opened or set aside: left as it is until the next launch.
         let isBlocked = read.problem?.savesBlocked == true
