@@ -55,10 +55,11 @@ public sealed class MainServiceTests
     {
         foreach (var test in Read("main-service").GetProperty("rows").EnumerateArray())
         {
-            var elsewhere = test.GetProperty("copies").EnumerateArray().ToDictionary(c => Service(c[0]), c => c[2].GetBoolean());
+            var copies = test.GetProperty("copies").EnumerateArray().ToDictionary(c => Service(c[0]), c => (Elsewhere: c[2].GetBoolean(), Here: c.GetArrayLength() > 3 && c[3].GetBoolean()));
+            var offline = test.TryGetProperty("offline", out var o) && o.GetBoolean();
             var songs = test.GetProperty("copies").EnumerateArray().Select(c => Song(Service(c[0]), "1") with { IsPlayable = c[1].GetBoolean() }).ToList();
-            var row = Assert.Single(SameSongs.OneRow(songs, t => Main(test, only: false).Worth(t, elsewhere[t.Provider])));
-            Assert.Equal(test.GetProperty("row").GetString(), row.Provider.RawValue());
+            var row = Assert.Single(SameSongs.OneRow(songs, t => Main(test, only: false).RowWorth(t, copies[t.Provider].Elsewhere, copies[t.Provider].Here, offline)));
+            Assert.True(test.GetProperty("row").GetString() == row.Provider.RawValue(), test.ToString());
         }
     }
 

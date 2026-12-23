@@ -778,19 +778,57 @@ public sealed partial class LibraryViewModel : PageViewModel
         Apply();
     }
 
-    /// <summary>The items as shown: found, from the chosen service, in the chosen order.</summary>
-    private void Apply()
+    /// <summary>The connection the rows were chosen for (<see cref="RowWorth"/>). Null: they don't depend on it.</summary>
+    private bool? _rowsOffline;
+
+    /// <summary>The connection came or went: another copy of a song may be its row now. Looked up off the UI thread, since the
+    /// list can be thousands of songs; when no row changes, they stay as they are, with what is selected.</summary>
+    public async void ConnectionChanged()
+    {
+        if (_rowsOffline is not { } before || before != DownloadCenter.Shared.IsOnline || _items.Count == 0) return;
+        var (items, shown) = (_items, Songs);
+        var rows = await Task.Run(() => OpenMusic.Core.Library.SameSongs.OneRow(TracksOf(Listed(items)), RowWorth));
+        if (!ReferenceEquals(shown, Songs) || before != DownloadCenter.Shared.IsOnline)
+        {
+            // The list was shown anew meanwhile, or the connection is as it was.
+            ConnectionChanged();
+            return;
+        }
+        _rowsOffline = !before;
+        if (rows.Select(t => t.Id).SequenceEqual(shown.Select(r => r.Track.Id))) return;
+        // The page keeps its place.
+        IsSameList = true;
+        ShowSongs(rows, tags: true);
+        IsSameList = false;
+    }
+
+    /// <summary>What is found and from the chosen service, in the chosen order.</summary>
+    private List<MediaItem> Listed(List<MediaItem> items)
     {
         var words = Filter;
-        var list = _items.Where(i => (OnlyService is null || i.Provider == OnlyService)
+        var list = items.Where(i => (OnlyService is null || i.Provider == OnlyService)
             && (words.Length == 0 || Contains(i.Title, words) || Contains(i.DisplayTitle, words) || Contains(i.Subtitle ?? "", words))).ToList();
         var compare = StringComparer.Create(System.Globalization.CultureInfo.CurrentUICulture, System.Globalization.CompareOptions.IgnoreCase);
-        list = Sort switch
+        return Sort switch
         {
             LibrarySort.Title => list.OrderBy(i => i.DisplayTitle, compare).ToList(),
             LibrarySort.Artist => list.OrderBy(i => i.Subtitle ?? "", compare).ToList(),
             _ => list,
         };
+    }
+
+    private static List<Track> TracksOf(List<MediaItem> list) => list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
+
+    private void ShowSongs(List<Track> tracks, bool tags)
+    {
+        Songs = tracks.Select((t, i) => new TrackRow(t, i) { Service = tags ? t.Provider : null, HidesLiked = _kind == LibraryKind.LikedSongs }).ToList();
+        Summary = Format.Songs(tracks.Count, tracks.Sum(t => t.Duration ?? 0));
+    }
+
+    /// <summary>The items as shown (<see cref="Listed"/>).</summary>
+    private void Apply()
+    {
+        var list = Listed(_items);
         var services = OnlyService is { } one ? [one] : AllServices;
         var tags = services.Count > 1;
         ShownServices = services;
@@ -801,17 +839,23 @@ public sealed partial class LibraryViewModel : PageViewModel
         }
         else
         {
-            var tracks = list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
-            // A song liked on several services is one row: the Main Service's, or one that its service plays itself.
+            var tracks = TracksOf(list);
+            // A song liked on several services is one row: the Main Service's, or one that its service plays itself; without a
+            // connection the downloaded one.
+            _rowsOffline = null;
             if (tags && OnlyService is null && _kind is LibraryKind.LikedSongs or LibraryKind.Songs)
-                tracks = OpenMusic.Core.Library.SameSongs.OneRow(tracks, Worth);
-            Songs = tracks.Select((t, i) => new TrackRow(t, i) { Service = tags ? t.Provider : null, HidesLiked = _kind == LibraryKind.LikedSongs }).ToList();
-            Summary = Format.Songs(tracks.Count, tracks.Sum(t => t.Duration ?? 0));
+            {
+                _rowsOffline = !DownloadCenter.Shared.IsOnline;
+                tracks = OpenMusic.Core.Library.SameSongs.OneRow(tracks, RowWorth);
+            }
+            ShowSongs(tracks, tags);
         }
         OnPropertyChanged(nameof(IsNarrowed));
     }
 
-    private static int Worth(Track track) => App.Services.MainService.Worth(track, App.Services.Player.PlaysElsewhere?.Invoke(track) == true);
+    /// <summary>Which copy of a song liked on several services is its row, and plays (<see cref="OpenMusic.Core.Library.MainService.RowWorth"/>).</summary>
+    internal static int RowWorth(Track track) => App.Services.MainService.RowWorth(track, App.Services.Player.PlaysElsewhere?.Invoke(track) == true,
+        DownloadCenter.Shared.IsDownloaded(track), !DownloadCenter.Shared.IsOnline);
 
     private static bool Contains(string text, string words) =>
         System.Globalization.CultureInfo.CurrentUICulture.CompareInfo.IndexOf(text, words, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
@@ -864,7 +908,7 @@ public sealed partial class LibraryViewModel : PageViewModel
         if (all.Count == 0 && failure is not null) throw failure;
         // A song liked on several services plays once (as the Liked Songs page shows it).
         var kept = keeping is null ? null : SongKey.Of(keeping);
-        return asks.Count > 1 ? OpenMusic.Core.Library.SameSongs.OneRow(all, t => (t.Id == kept ? 16 : 0) + Worth(t)) : all;
+        return asks.Count > 1 ? OpenMusic.Core.Library.SameSongs.OneRow(all, t => (t.Id == kept ? 32 : 0) + RowWorth(t)) : all;
     }
 
     /// <summary>A service's list without asking for much: all of it when it was loaded anyway, else its first pages until

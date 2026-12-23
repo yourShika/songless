@@ -235,7 +235,7 @@ public sealed partial class AppModel
                     for (var page = 0; page < 50; page++)
                     {
                         var more = await service.LibraryAsync(LibraryKind.LikedSongs, next);
-                        var fresh = await Task.Run(() => SameSongs.WithoutCopies([.. more.Items.OfType<MediaItem.TrackItem>().Select(t => t.Track)], songs));
+                        var fresh = await Task.Run(() => SameSongs.WithoutCopies([.. more.Items.OfType<MediaItem.TrackItem>().Select(t => t.Track)], songs, IsHere));
                         if (!Player.Append(fresh, started, context)) return;
                         songs.AddRange(fresh);
                         if (more.Continuation is not { } further || further == next) break;
@@ -247,14 +247,14 @@ public sealed partial class AppModel
         }
     }
 
-    /// <summary>The liked songs of several services with each song once, as Liked Songs shows them. <paramref name="keeping"/>,
-    /// where the list goes on, stays the copy it is.</summary>
+    /// <summary>The liked songs of several services with each song once, as Liked Songs shows them: without a connection the
+    /// downloaded copy goes first. <paramref name="keeping"/>, where the list goes on, stays the copy it is.</summary>
     private async Task<List<Track>> OnceEachAsync(List<Track> songs, Track? keeping = null)
     {
         if (songs.Select(t => t.Provider).Distinct().Count() < 2) return songs;
-        var (main, kept) = (MainService, keeping is null ? null : SongKey.Of(keeping));
+        var (main, offline, kept) = (MainService, IsOffline, keeping is null ? null : SongKey.Of(keeping));
         var elsewhere = songs.Where(PlaysElsewhere).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-        return await Task.Run(() => SameSongs.OneRow(songs, t => (t.Id == kept ? 16 : 0) + main.Worth(t, elsewhere.Contains(t.Id))));
+        return await Task.Run(() => SameSongs.OneRow(songs, t => (t.Id == kept ? 32 : 0) + main.RowWorth(t, elsewhere.Contains(t.Id), Downloads.IsDownloaded(t), offline)));
     }
 
     /// <summary>Plays what fits the words best: a Songless playlist of that name, or the best the services find.</summary>

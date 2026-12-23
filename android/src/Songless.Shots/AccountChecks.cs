@@ -1,9 +1,11 @@
+using Avalonia.VisualTree;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Mock;
 using Songless.Mobile.App;
 using Songless.Mobile.Pages;
 using Songless.Mobile.PlayerViews;
+using Songless.Mobile.Views;
 
 /// <summary>
 /// <c>songless-shots &lt;folder&gt; --checks</c>: what the app keeps when an account changes during a request, with the demo's
@@ -24,7 +26,8 @@ internal static class AccountChecks
             ("silence-by-audio", () => SilenceByAudio(wait)),
             ("damaged-settings", DamagedSettings),
             ("liked-once", () => LikedOnce(model, wait)),
-            ("liked-rows", () => LikedRows(model, pump)) }.Concat(DownloadChecks.All(model, shell, pump)))
+            ("liked-rows", () => LikedRows(model, pump)),
+            ("liked-offline", () => LikedOffline(model, shell, pump, wait)) }.Concat(DownloadChecks.All(model, shell, pump)))
         {
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");
@@ -225,32 +228,93 @@ internal static class AccountChecks
     }
 
     /// <summary>A song liked on two services, SoundCloud's shown but played from YouTube Music: YouTube Music's is the row, and
-    /// SoundCloud's once its own audio is on this phone. The same rule as on Windows and iPhone.</summary>
+    /// SoundCloud's as soon as its own audio is on this phone. The same rule as on Windows and iPhone.</summary>
     private static string? LikedRows(AppModel model, Action<double> pump)
     {
         var always = model.Settings.SoundCloudAlwaysYouTube;
         var song = new Track { ProviderID = "row", Provider = ProviderId.SoundCloud, Title = "One Row", Artists = [new ArtistRef(null, "Demo Band")], Duration = 200 };
         List<MediaItem> liked = [MediaItem.Of(song), MediaItem.Of(song with { ProviderID = "row2", Provider = ProviderId.YouTubeMusic })];
-        var downloads = model.Downloads;
         model.Settings.SoundCloudAlwaysYouTube = true;
         try
         {
             if (Row() is var listed && listed != ProviderId.YouTubeMusic) return $"played from YouTube Music, the row was {listed}'s";
-            // Saved as the app does it: it keeps its own list of what is there.
-            model.Streams.ForAll(new DownloadChecks.Quick());
-            downloads.Download([song]);
-            for (var i = 0; i < 100 && downloads.PendingCount > 0; i++) pump(0.05);
-            if (downloads.Get(song.Id) is not { Source: null }) return "its own audio wasn't saved";
+            if (!Download(model, song, pump)) return "it wasn't downloaded";
             return Row() is var kept && kept != ProviderId.SoundCloud ? $"downloaded, the row was {kept}'s" : null;
         }
         finally
         {
-            downloads.Remove(song);
-            downloads.Flush();
+            model.Downloads.RemoveAll();
             model.Settings.SoundCloudAlwaysYouTube = always;
         }
 
         ProviderId? Row() => LibraryListPage.OneRowEach(liked) is [var one] ? one.Provider : null;
+    }
+
+    /// <summary>Main Service Spotify, and YouTube Music's copy of a song liked on both is downloaded: Spotify's is the row, and
+    /// YouTube Music's while there is no connection, on the open page and in what plays.</summary>
+    private static string? LikedOffline(AppModel model, Shell shell, Action<double> pump, Action<Task> wait)
+    {
+        var you = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic);
+        var spotify = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.Spotify);
+        var there = you.SearchAsync("love", SearchScope.Songs);
+        var here = spotify.SearchAsync("love", SearchScope.Songs);
+        wait(Task.WhenAll(there, here));
+        var one = here.Result.Tracks.First(t => there.Result.Tracks.Any(y => y.Title == t.Title));
+        var other = there.Result.Tracks.First(t => t.Title == one.Title);
+        var (wasLiked, wasOther, playback) = (spotify.IsLiked(one), you.IsLiked(other), model.Settings.SpotifyPlayback);
+        try
+        {
+            (model.Settings.MainService, model.Settings.SpotifyPlayback) = (ProviderId.Spotify.RawValue(), "connect");
+            model.UseMainService();
+            wait(Task.WhenAll(spotify.SetLikedAsync(one, true), you.SetLikedAsync(other, true)));
+            model.Forget("library:");
+            var page = new LibraryListPage(LibraryKind.LikedSongs);
+            model.Open(page);
+            pump(1.5);
+            var list = page.GetVisualDescendants().OfType<Lazy>().First();
+            model.Downloads.ForceOffline(true);
+            pump(0.5);
+            model.Downloads.ForceOffline(null);
+            pump(0.5);
+            if (page.GetVisualDescendants().OfType<Lazy>().First() != list) return "nothing was downloaded, and the list was made anew";
+            if (!Download(model, other, pump)) return "it wasn't downloaded";
+            string? Rows(string when, ProviderId wanted)
+            {
+                List<ProviderId> rows = [.. page.Songs.Where(t => t.Id == one.Id || t.Id == other.Id).Select(t => t.Provider)];
+                if (!rows.SequenceEqual([wanted])) return $"{when}, the rows were {string.Join(", ", rows)}";
+                wait(model.PlayLikedAsync(false));
+                List<ProviderId> played = [.. model.Player.Queue.Where(e => SongKey.Of(e.Track) is var id && (id == one.Id || id == other.Id)).Select(e => e.Track.Provider)];
+                return played.SequenceEqual([wanted]) ? null : $"{when}, {string.Join(", ", played)} played";
+            }
+            if (Rows("online", ProviderId.Spotify) is { } online) return online;
+            model.Downloads.ForceOffline(true);
+            pump(0.5);
+            if (Rows("offline", ProviderId.YouTubeMusic) is { } offline) return offline;
+            model.Downloads.ForceOffline(null);
+            pump(0.5);
+            return Rows("online again", ProviderId.Spotify);
+        }
+        finally
+        {
+            model.Downloads.ForceOffline(null);
+            shell.Stack.Pop();
+            pump(0.8);
+            model.Player.Pause();
+            model.Downloads.RemoveAll();
+            (model.Settings.MainService, model.Settings.SpotifyPlayback) = ("", playback);
+            model.UseMainService();
+            wait(Task.WhenAll(spotify.SetLikedAsync(one, wasLiked), you.SetLikedAsync(other, wasOther)));
+            model.Forget("library:");
+        }
+    }
+
+    /// <summary>As the app does it, from a file. False when it isn't there at the end.</summary>
+    private static bool Download(AppModel model, Track song, Action<double> pump)
+    {
+        model.Streams.ForAll(new DownloadChecks.Quick());
+        model.Downloads.Download([song]);
+        for (var i = 0; i < 200 && model.Downloads.PendingCount > 0; i++) pump(0.05);
+        return model.Downloads.IsDownloaded(song);
     }
 
     /// <summary>Signed out of Spotify while a search asks it (audit 2026-12-20, BUG-32): neither what comes nor what is kept

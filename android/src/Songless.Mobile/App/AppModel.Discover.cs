@@ -224,7 +224,7 @@ public sealed partial class AppModel
                 for (var page = 0; page < pages && left.Count > 0; page++)
                 {
                     var more = await More();
-                    var fresh = await Task.Run(() => SameSongs.WithoutCopies(more, songs));
+                    var fresh = await Task.Run(() => SameSongs.WithoutCopies(more, songs, IsHere));
                     if (!Player.Append(fresh, started, list)) return;
                     songs.AddRange(fresh);
                 }

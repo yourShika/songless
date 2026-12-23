@@ -105,13 +105,18 @@ public enum SameSongs {
 
     /// The later songs of a list that began as `oneRow` (its next pages): without those whose copy on another service is in
     /// `have`, or before them, and plays. Copies on the same service stay, as they stay rows. C#: `SameSongs.WithoutCopies`.
-    public static func withoutCopies(_ more: [Track], of have: [Track]) -> [Track] {
+    /// - Parameter here: given without a connection: the ids of the songs on this device. One that is goes only for a copy that
+    ///   is too.
+    public static func withoutCopies(_ more: [Track], of have: [Track], here: Set<String> = []) -> [Track] {
         let all = have + more
         guard let service = more.first?.provider, all.contains(where: { $0.provider != service }) else { return more }
         var gone = Set<Int>()
         for group in recordings(all) where group.count > 1 {
             for (i, place) in group.enumerated() where place >= have.count {
-                let isThere = group[..<i].contains { !gone.contains($0) && all[$0].isPlayable && all[$0].provider != all[place].provider }
+                let isHere = here.contains(all[place].id)
+                let isThere = group[..<i].contains {
+                    !gone.contains($0) && all[$0].isPlayable && all[$0].provider != all[place].provider && (!isHere || here.contains(all[$0].id))
+                }
                 if isThere { gone.insert(place) }
             }
         }

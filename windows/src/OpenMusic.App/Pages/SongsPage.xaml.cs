@@ -39,6 +39,12 @@ public sealed partial class SongsPage : Page, IRefreshable, IFindable
             if (ViewModel.IsSameList) SongsList.Replace(ViewModel.Songs);
             else SongsList.Rows = ViewModel.Songs;
         };
+        Loaded += (_, _) =>
+        {
+            DownloadCenter.Shared.OnlineChanged += ViewModel.ConnectionChanged;
+            ViewModel.ConnectionChanged(); // it may have changed while another page was shown
+        };
+        Unloaded += (_, _) => DownloadCenter.Shared.OnlineChanged -= ViewModel.ConnectionChanged;
     }
 
     public Task RefreshAsync() => _tools.Refresh.RunAsync();

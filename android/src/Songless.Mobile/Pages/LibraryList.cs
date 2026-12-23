@@ -91,13 +91,16 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
     {
         base.OnAttachedToVisualTree(e);
         Model.LibraryEdited += Edited;
+        Model.Downloads.OnlineChanged += ConnectionChanged;
         Edited();
+        ConnectionChanged();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         Model.LibraryEdited -= Edited;
+        Model.Downloads.OnlineChanged -= ConnectionChanged;
         _typing?.Stop();
     }
 
@@ -301,11 +304,23 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
 
     private void Arrange()
     {
+        _rowsOffline = null;
+        Show(OneRows(Listed(_items)));
+    }
+
+    /// <summary>What is found and from the chosen service, in the chosen order.</summary>
+    private List<MediaItem> Listed(List<MediaItem> items)
+    {
         var words = YourMusicResults.Fold(_find);
         bool Has(string? text) => YourMusicResults.Fold(text ?? "").Contains(words, StringComparison.Ordinal);
-        var list = _items.Where(i => (_only is null || i.Provider == _only) && (words.Length == 0 || Has(i.Title) || Has(i.DisplayTitle) || Has(i.Subtitle)));
+        var list = items.Where(i => (_only is null || i.Provider == _only) && (words.Length == 0 || Has(i.Title) || Has(i.DisplayTitle) || Has(i.Subtitle)));
         var compare = StringComparer.Create(L.Culture, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace);
-        _shown = OneRows([.. _sort switch { 1 => list.OrderBy(i => i.DisplayTitle, compare), 2 => list.OrderBy(i => i.Subtitle ?? "", compare), _ => list }]);
+        return [.. _sort switch { 1 => list.OrderBy(i => i.DisplayTitle, compare), 2 => list.OrderBy(i => i.Subtitle ?? "", compare), _ => list }];
+    }
+
+    private void Show(List<MediaItem> rows)
+    {
+        _shown = rows;
         if (_host is null) return;
         _host.Children.Clear();
         _host.Children.Add(Write());
@@ -313,17 +328,45 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
     }
 
     /// <summary>A song liked on several services is one row, the Main Service's or else one that its service plays itself (the
-    /// others' marks beside it).</summary>
+    /// others' marks beside it); without a connection the downloaded one.</summary>
     private List<MediaItem> OneRows(List<MediaItem> list)
     {
-        return _only is not null || kind is not (LibraryKind.LikedSongs or LibraryKind.Songs) || Services.Count < 2 ? list : OneRowEach(list);
+        if (_only is not null || kind is not (LibraryKind.LikedSongs or LibraryKind.Songs) || Services.Count < 2)
+        {
+            _rowsOffline = null;
+            return list;
+        }
+        // A later page leaves it: the rows before it were chosen for the connection there was then.
+        _rowsOffline ??= Model.IsOffline;
+        return OneRowEach(list);
+    }
+
+    /// <summary>The connection the rows were chosen for. Null: they don't depend on it.</summary>
+    private bool? _rowsOffline;
+
+    /// <summary>Another copy of a song may be its row now. Looked up off the UI thread, since the list can be thousands of songs;
+    /// when no row changes, it stays as it is.</summary>
+    private async void ConnectionChanged()
+    {
+        if (_rowsOffline is not { } before || before == Model.IsOffline || _host is null) return;
+        var (items, shown) = (_items.ToList(), _shown);
+        var rows = await Task.Run(() => OneRowEach(Listed(items)));
+        if (shown != _shown || before == Model.IsOffline)
+        {
+            // A page came, or the list was arranged anew meanwhile.
+            ConnectionChanged();
+            return;
+        }
+        _rowsOffline = !before;
+        if (!rows.Select(i => i.Id).SequenceEqual(shown.Select(i => i.Id))) Show(rows);
     }
 
     internal static List<MediaItem> OneRowEach(List<MediaItem> list)
     {
         var tracks = list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
         if (tracks.Count != list.Count) return list;
-        return [.. SameSongs.OneRow(tracks, t => Model.MainService.Worth(t, Model.Player.PlaysElsewhere?.Invoke(t) == true)).Select(MediaItem.Of)];
+        var (main, offline) = (Model.MainService, Model.IsOffline);
+        return [.. SameSongs.OneRow(tracks, t => main.RowWorth(t, Model.Player.PlaysElsewhere?.Invoke(t) == true, Model.Downloads.IsDownloaded(t), offline)).Select(MediaItem.Of)];
     }
 
     private Control Write()
@@ -374,7 +417,7 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
 
     private PlaybackContext Context => new(kind == LibraryKind.LikedSongs ? PlaybackContextKind.LikedSongs : PlaybackContextKind.Library, kind.Name());
 
-    private List<Track> Songs => [.. _shown.OfType<MediaItem.TrackItem>().Select(t => t.Track)];
+    internal List<Track> Songs => [.. _shown.OfType<MediaItem.TrackItem>().Select(t => t.Track)];
 
     private async void PlayAll(Track? from, bool shuffled = false)
     {
@@ -401,7 +444,7 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
                 more = _next.ContainsKey(service);
                 List<Track> added = [.. _items.Where(i => i.Provider == service).OfType<MediaItem.TrackItem>().Select(t => t.Track).Where(t => sent.Add(t.Id))];
                 // A song that is there from another service already plays once, as the list shows it.
-                var fresh = await Task.Run(() => SameSongs.WithoutCopies(added, list));
+                var fresh = await Task.Run(() => SameSongs.WithoutCopies(added, list, Model.IsHere));
                 if (!Model.Player.Append(fresh, started, context)) return;
                 list.AddRange(fresh);
             }

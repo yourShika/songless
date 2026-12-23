@@ -131,7 +131,7 @@ public sealed class AddSongsDialog
     {
         var each = Unique(tracks);
         if (each.All(t => t.Provider == each[0].Provider)) return each;
-        return SameSongs.OneRow(each, t => S.MainService.Worth(t, S.Player.PlaysElsewhere?.Invoke(t) == true));
+        return SameSongs.OneRow(each, LibraryViewModel.RowWorth);
     }
 
     private void Draw()
