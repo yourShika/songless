@@ -156,7 +156,19 @@ internal static class CanvasVideos
             profile.Video.Height = encoding.Height;
         }
         profile.Audio = null;
-        var result = await composition.RenderToFileAsync(output, MediaTrimmingPreference.Precise, profile).AsTask(ct);
+        var result = Windows.Media.Transcoding.TranscodeFailureReason.Unknown;
+        if (!AppGraphics.OnProcessor) result = await composition.RenderToFileAsync(output, MediaTrimmingPreference.Precise, profile).AsTask(ct);
+        else
+        {
+            // A MediaComposition doesn't render without a graphics card (0xC00D6D60); the transcoder does.
+            var transcoder = new Windows.Media.Transcoding.MediaTranscoder
+            {
+                HardwareAccelerationEnabled = false, AlwaysReencode = true, TrimStartTime = clip.TrimTimeFromStart, TrimStopTime = end < total ? end : total,
+            };
+            var ready = await transcoder.PrepareFileTranscodeAsync(file, output, profile).AsTask(ct);
+            if (ready.CanTranscode) await ready.TranscodeAsync().AsTask(ct);
+            result = ready.FailureReason;
+        }
         if (result != Windows.Media.Transcoding.TranscodeFailureReason.None) throw new IOException($"render: {result}");
     }
 

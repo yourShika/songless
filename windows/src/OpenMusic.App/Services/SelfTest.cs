@@ -137,6 +137,8 @@ public static class SelfTest
                 if ((ofMini ? window.MiniPlayer?.Content : window.Content) is FrameworkElement root)
                     await Snapshotter.Save(root, Path.GetFullPath(arg), (int)root.ActualWidth, (int)root.ActualHeight, root.ActualTheme);
                 break;
+            // "graphics [pick]": what draws it from the next start ("" as Windows decides, a card's ids).
+            case "graphics": Log.Info($"selftest: graphics written {AppGraphics.Set(arg)}, pick {AppGraphics.Pick}, started with {AppGraphics.Started}, cards {string.Join(", ", AppGraphics.Cards())}"); break;
             case "volume": services.Player.Volume = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture); break;
             case "output":
                 // "output 2": the second device in the list (0: Windows' default); "output gone": one that isn't there.

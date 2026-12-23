@@ -139,7 +139,7 @@ internal sealed class CanvasLayer
     }
 
     /// <summary>For the self-test: whether a clip is there, and whether it moves.</summary>
-    internal string DebugState => $"clip {(_media is null ? "none" : "ready")}, watch {(_watch.IsEnabled ? "running" : "off")}, {_media?.PlaybackSession.PlaybackState} at {_media?.PlaybackSession.Position.TotalSeconds:0.00}" +
+    internal string DebugState => $"clip {(_media is null ? "none" : "ready")}, watch {(_watch.IsEnabled ? "running" : "off")}, {_media?.PlaybackSession.PlaybackState} at {_media?.PlaybackSession.Position.TotalSeconds:0.00}, video {_video.W}x{_video.H} ({_media?.PlaybackSession.NaturalVideoWidth}), zoom {_element?.Scale.X:0.00}, bars {_bars}" +
         (_full is { } full && _sync is { } sync
             ? FormattableString.Invariant($"; whole video {(_fullShown ? "shown" : "loading")}, {full.PlaybackSession.PlaybackState} at {full.PlaybackSession.Position.TotalSeconds:0.00} for song {App.Services.Player.ExactTime:0.00} (offset {sync.Offset:0.00}, off by {full.PlaybackSession.Position.TotalSeconds - sync.Target(App.Services.Player.ExactTime):0.00}, lead {sync.Lead:0.00}, rate {full.PlaybackSession.PlaybackRate:0.00})")
             : $"; whole video none ({_videoNote ?? "-"})");
@@ -780,17 +780,24 @@ internal sealed class CanvasLayer
     {
         _waiting = _measuring;
         if (_waiting) return;
+        if (_video.W <= 0) Place();
         FadeIn();
         SetPhase(_fullShown ? Phase.Video : Phase.Showing);
         PrepareNext();
         StartFull();
     }
 
+    private static (double W, double H) SizeOf(MediaPlayer? media) =>
+        media?.PlaybackSession is { } session ? (session.NaturalVideoWidth, session.NaturalVideoHeight) : default;
+
     /// <summary>Zooms the picture past its black bars and moves a chosen slice into view (on top of filling the view).</summary>
     private void Place()
     {
         if ((_element ?? _fullElement) is not { } element) return;
         double w = _host.ActualWidth, h = _host.ActualHeight;
+        // Drawn by the processor, a video's size comes without NaturalVideoSizeChanged telling.
+        if (_video.W <= 0) _video = SizeOf(_media);
+        if (_fullSize.W <= 0) _fullSize = SizeOf(_full);
         var placement = CanvasLetterbox.Place(_bars, _video.W, _video.H, w, h, _pan);
         if (_element is not null) Put(element);
         if (_next is { } next) Put(next.Element);

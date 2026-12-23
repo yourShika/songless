@@ -14,7 +14,7 @@ namespace OpenMusic.App.Pages;
 /// <summary>Settings › General: the tray, song notifications and system-wide hotkeys (Windows only).</summary>
 public sealed partial class SettingsPage
 {
-    private static string GeneralSummary() => $"{T("Close to Tray")}, {T("Song Notifications")}, {T("Overlay at a Song Change")}, {T("Start with Windows")}, {T("Global Hotkeys")}";
+    private static string GeneralSummary() => $"{T("Close to Tray")}, {T("Song Notifications")}, {T("Overlay at a Song Change")}, {T("Start with Windows")}, {T("Graphics")}, {T("Global Hotkeys")}";
 
     private void BuildGeneralPage()
     {
@@ -34,6 +34,7 @@ public sealed partial class SettingsPage
         BuildOverlaySection();
         BuildGameModeSection();
         BuildAutostart(values);
+        BuildGraphicsSection();
 
         Body.Children.Add(Header(T("Keyboard")));
         var list = new StackPanel { Spacing = 4 };
