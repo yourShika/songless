@@ -12,7 +12,7 @@ internal static class AccountChecks
     {
         var failed = 0;
         foreach (var (name, check) in new (string, Func<string?>)[] { ("search-sign-out", () => SearchSignOut(model, pump, wait)),
-            ("main-service", () => MainService(model, pump, wait)) })
+            ("main-service", () => MainService(model, pump, wait)), ("flow-editor", () => FlowChecks.Editor(model, pump, wait)), ("flow-queue-line", FlowChecks.QueueLine) })
         {
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");

@@ -289,6 +289,11 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
     /// <summary>For the screenshots.</summary>
     internal void ShowWhy() { _whyOpen = true; Why(); }
     internal void ScrollTo(double y) => _scroll.Offset = new Vector(0, y);
+    internal void ShowLines()
+    {
+        UpdateLayout();
+        ScrollTo((_about.TranslatePoint(default, (Visual)_scroll.Content!)?.Y ?? 0) - 12);
+    }
 
     private void Presets()
     {

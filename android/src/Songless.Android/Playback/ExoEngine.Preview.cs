@@ -46,7 +46,7 @@ public sealed partial class ExoEngine
             var token = both.Token;
             (_a, _b) = engine._previewDecks ??= (new Deck(engine, engine._context), new Deck(engine, engine._context));
             var (from, to) = (_a, _b);
-            // The leaving song at the tempo the listener gave it, as playback has it.
+            // Both songs at the tempo and in the pitch the listener gave them, as playback has them.
             var tempo = engine.AdjustmentOf(a).Tempo;
             _rateA = tempo.Rate;
             var begin = Math.Max(0, plan.OutStart - around * _rateA);
@@ -82,7 +82,7 @@ public sealed partial class ExoEngine
             from.Player.Volume = engine.LevelOf(from);
             to.Player.Volume = engine.LevelOf(to);
             from.SetTempo(_rateA, tempo.KeepPitch);
-            to.SetTempo(plan.Rate);
+            to.SetTempo(plan.Rate, engine.AdjustmentOf(b).Tempo.KeepPitch);
             from.Player.PlayWhenReady = true;
             for (var waited = 0; waited < 3000 && !from.IsPlaying; waited += 15) await Task.Delay(15, token);
             double Left() => (plan.OutStart - from.Seconds) / _rateA;

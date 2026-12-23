@@ -14,6 +14,7 @@
     <Using Include="Xunit" />
     <Compile Include="..\..\src\Shared\*.cs" LinkBase="Shared" />
     <!-- The Android app has no tests of its own. -->
+    <Compile Include="..\..\..\android\src\Songless.Mobile\Player\TransitionPair.cs" Link="Android\TransitionPair.cs" />
     <Compile Include="..\..\..\android\src\Songless.Mobile\Devices\RemoteStarts.cs;..\..\..\android\src\Songless.Mobile\Devices\HubTracks.cs" LinkBase="Android" />
     <ProjectReference Include="..\..\src\OpenMusic.Core\OpenMusic.Core.csproj" />
     <ProjectReference Include="..\..\src\OpenMusic.LocalApi\OpenMusic.LocalApi.csproj" />

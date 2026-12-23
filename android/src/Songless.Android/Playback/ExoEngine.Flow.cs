@@ -33,8 +33,12 @@ public sealed partial class ExoEngine
     private double? _flowEarliest;
     private int _flowRetries;
     private FlowRun? _flowRun;
-    /// <summary>Repeat One's song goes into itself the same way each time round.</summary>
+    /// <summary>A song goes into itself the same way each time round.</summary>
     private readonly RepeatPlan _repeatPlan = new();
+    /// <summary>The next song is the one that plays, whyever: Repeat One, Repeat All with one song, or twice in the queue. Its
+    /// transition is always the same one and varies nothing (on every app). What else Repeat One does is
+    /// <see cref="_nextRepeats"/>'s.</summary>
+    private bool NextIsItself => _track is { } current && _next is { } next && RepeatTransition.IsRepeat(current.Id, next.Id);
 
     private sealed class FlowRun(FlowPlan plan, Deck a, Deck b, Track from, Track to, double rateA)
     {
@@ -203,10 +207,11 @@ public sealed partial class ExoEngine
         var b = beats.Cached(next) is { } known ? (known with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : null;
         var taste = Taste?.Invoke(choice);
         // Automatic varies its ways by the ones it played last (UX-03); a song into itself doesn't.
+        var repeats = RepeatTransition.IsRepeat(current.Id, next.Id);
         FlowPlan? Make() => FlowTempo.Plan(a, b ?? new FlowInfo { Lead = plainIn }, end, choice, true, _flowEarliest, rateA, rateB,
-            FlowVariety.Shared.For(choice, _nextRepeats), taste, FlowVariety.Shared.BlendsFor(choice, _nextRepeats));
+            FlowVariety.Shared.For(choice, repeats), taste, FlowVariety.Shared.BlendsFor(choice, repeats));
         // Planned once at the song's own tempo, and the same every round.
-        var plan = (!_nextRepeats ? Make() : _repeatPlan.Plan(new RepeatPlan.Basis(FlowId(current), choice, taste, true, rateA, ownIn, OwnEnd(Duration)),
+        var plan = (!repeats ? Make() : _repeatPlan.Plan(new RepeatPlan.Basis(FlowId(current), choice, taste, true, rateA, ownIn, OwnEnd(Duration)),
             beats.Cached(current) ?? new FlowInfo(), end, _flowEarliest is null && _flowRetries == 0, Make)) ?? fallback;
         if (plan is null) return null;
         return (plan, b is not null || beats.HasFailed(next) || (plan.OutStart - now) / rateA <= RunUp + 1);
@@ -231,7 +236,7 @@ public sealed partial class ExoEngine
             b.Sound.Hearing = new FlowHearing(listener, true);
             a.Sound.HoldsUnderFull = b.Sound.HoldsUnderFull = plan.Score is not null;
             b.Player.Volume = LevelOf(b);
-            b.SetTempo(plan.Rate);
+            b.SetTempo(plan.Rate, AdjustmentOf(to).Tempo.KeepPitch);
             b.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate);
             b.Player.PlayWhenReady = true;
             run.Started = true;
@@ -280,7 +285,7 @@ public sealed partial class ExoEngine
             run.Begun = true;
             var repeats = _nextRepeats;
             // What Automatic played, for it to vary the next ones (UX-03). A song into itself varies nothing.
-            if (!repeats) FlowVariety.Shared.Played(run.Plan);
+            if (!NextIsItself) FlowVariety.Shared.Played(run.Plan);
             // First: whoever hears of the new song sees the transition at its start, not at the end of the last one (or, with
             // Repeat One, at the end of the same one).
             FlowMarker.Mark = FlowMark.Of(run.Plan, run.From.Id, run.To.Id, run.RateA) with { Begun = true };

@@ -48,6 +48,7 @@ internal static class FlowLookShots
         FlowMarker.Mark = mark;
         take("fx-queue", 1.4, () => { player.Seek(length * 0.4); shell.NowPlaying.ShowAtOnce(PlayerMode.Queue); });
         take("fx-queue-classic", 1, () => { FlowMarker.Mark = classic; shell.NowPlaying.ShowAtOnce(PlayerMode.Queue); });
+        take("fx-queue-cut", 1, () => { FlowMarker.Mark = classic with { Recipe = FlowRecipe.Cut, Length = 0.03 }; shell.NowPlaying.ShowAtOnce(PlayerMode.Queue); });
         // A finger: on the queue's line, and on the first song's handle (one place down: past its own, taller row).
         Point Middle(string begins) => shell.NowPlaying.GetVisualDescendants().OfType<Press>().First(p => p.IsEffectivelyVisible && AutomationProperties.GetName(p)?.StartsWith(begins) == true) is var press
             ? press.TranslatePoint(new Point(press.Bounds.Width / 2, press.Bounds.Height / 2), window)!.Value : default;
@@ -97,11 +98,19 @@ internal static class FlowLookShots
             if (version == FlowVersion.Experimental)
             {
                 take("fx-editor-variant", 0.8, editor.Work.NextVariant);
+                // The three lines, and under them what is said of width and room: of a way that has them.
+                take("fx-editor-lines", 0.8, () => { Until(editor.Work, s => s.Room == 0 && s.Narrow == 0); editor.ShowLines(); });
+                take("fx-editor-room", 0.8, () => { Until(editor.Work, s => s.Room > 0); editor.ShowLines(); });
                 take("fx-editor-why", 0.8, () => { editor.ShowWhy(); wait(0.3); editor.ScrollTo(5000); });
             }
             shell.CloseOverlays(); wait(0.5);
         }
         flow.Version = FlowVersion.Classic;
         shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork); wait(0.5);
+
+        static void Until(TransitionWork work, Func<FlowScore, bool> way)
+        {
+            for (var i = 0; i < work.Variants.Count && !(work.Plan?.Score is { } score && way(score)); i++) work.NextVariant();
+        }
     }
 }

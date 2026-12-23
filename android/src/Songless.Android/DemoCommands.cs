@@ -69,6 +69,11 @@ internal static class DemoCommands
                     model.TransitionMode = on ? TransitionMode.Flow : TransitionMode.None;
                     if (on && TransitionStyles.Parse(Word(1)) is { } style) { model.Flow.FlowDefault = new TransitionChoice { Style = style, Beats = (int)Number(2) }; model.Flow.Changed?.Invoke(); }
                     break;
+                case "version": model.Flow.Version = Word(1) == "experimental" ? FlowVersion.Experimental : FlowVersion.Classic; model.Flow.Changed?.Invoke(); break;
+                case "repeat": player.RepeatMode = Word(1) switch { "one" => RepeatMode.One, "all" => RepeatMode.All, _ => RepeatMode.Off }; break;
+                // The song that plays once more after itself; "alone": nothing else in the queue.
+                case "twice": if (player.Current is { } again) player.PlayNext([again]); break;
+                case "alone": if (player.Current is { } only) player.Play([only]); break;
                 case "fade": s.Crossfade = Number(1); model.Flow.Flow = false; model.ApplySound(); break;
                 case "eq": s.Equalizer.IsOn = on; if (EqualizerPresets.Parse(Word(1)) is { } preset) s.Equalizer.Apply(preset); model.ApplySound(); break;
                 case "vocals": model.Karaoke = Number(1) > 0; model.ReduceVocals = Number(1); break;

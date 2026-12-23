@@ -6,17 +6,20 @@ using OpenMusic.Core.Support;
 
 namespace Songless.Mobile.PlayerViews;
 
-/// <summary>Under the two songs of the transition editor: who has the bass, and how much of each one's top is heard, from
-/// the transition's start to its end. Read off the plan itself, so it is what plays.</summary>
+/// <summary>Under the two songs of the transition editor: who has the bass, and how much of each one's middle and top is
+/// heard, from the transition's start to its end; below, what else happens to the ending song. Read off the plan itself, so
+/// it is what plays.</summary>
 internal sealed class FlowCurves : Panel
 {
+    private readonly TransitionWork _work;
     private readonly Lane[] _lanes;
+    private readonly TextBlock _extras = Ui.Text("", Style.Footnote, Look.White(0.6), lines: 6);
 
     public FlowCurves(TransitionWork work)
     {
-        IsHitTestVisible = false;
-        _lanes = [new(work, true), new(work, false)];
-        Children.Add(Ui.Column(14, Named("Bass Handover", _lanes[0]), Named("Highs", _lanes[1])));
+        (_work, IsHitTestVisible) = (work, false);
+        _lanes = [new(work, FlowHeard.Bass), new(work, FlowHeard.Middle), new(work, FlowHeard.Highs)];
+        Children.Add(Ui.Column(14, Named("Bass Handover", _lanes[0]), Named("Middle", _lanes[1]), Named("Highs", _lanes[2]), _extras));
     }
 
     private static Stack Named(string title, Lane lane) => Ui.Column(6, Ui.Text(L.T(title), Style.Footnote, Look.White(0.6), FontWeight.Medium), lane);
@@ -24,6 +27,8 @@ internal sealed class FlowCurves : Panel
     public void Again()
     {
         foreach (var lane in _lanes) lane.InvalidateVisual();
+        _extras.Text = _work.Plan is { } plan ? string.Join(" ", FlowHeard.Extras(plan).Select(L.T)) : "";
+        _extras.IsVisible = _extras.Text.Length > 0;
     }
 
     private sealed class Lane : Control
@@ -33,17 +38,14 @@ internal sealed class FlowCurves : Panel
         private const double Rim = 5;
 
         private readonly TransitionWork _work;
-        private readonly bool _bass;
+        private readonly Func<FlowFX, double> _level;
 
-        public Lane(TransitionWork work, bool bass) => (_work, _bass, Height) = (work, bass, 48);
+        public Lane(TransitionWork work, Func<FlowFX, double> level) => (_work, _level, Height) = (work, level, 48);
 
-        /// <summary>How much of a song's bass (or top) is heard, 0…1: what its filter lets through, at its volume.</summary>
         private double Level(FlowPlan plan, double part, int song)
         {
             var (a, b) = plan.Fx(part * plan.Length);
-            var fx = song == 0 ? a : b;
-            var open = _bass ? new FlowFX { HighPass = fx.HighPass } : new FlowFX { LowPass = fx.LowPass };
-            return Math.Clamp(FlowLayers.Level(open) * (_bass ? fx.Tone.Bass : fx.Tone.Air) * fx.Gain * fx.Dry * fx.Body, 0, 1);
+            return _level(song == 0 ? a : b);
         }
 
         public override void Render(DrawingContext context)
