@@ -2608,8 +2608,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         slot.lastGoodTime = last.position
         // The player had paused by itself just before: nobody asked for silence.
         if pausedItself, !pausing { wantsToPlay = true }
-        recover(reason: "Jumped to its end", countsAsFailure: false,
-                again: slot.jumps == 1 && !Self.isExpired(slot.stream) ? slot.stream : nil)
+        let fresh = EndJump.needsFreshStream(jumps: slot.jumps)
+        if fresh, let track = slot.track, let url = slot.stream?.url, PlayedSongs.shared.drop(track, url) {
+            diag("player", "\(track.title): its kept file jumped to its end again and is gone")
+        }
+        recover(reason: "Jumped to its end", countsAsFailure: false, again: fresh || Self.isExpired(slot.stream) ? nil : slot.stream)
         return true
     }
 
