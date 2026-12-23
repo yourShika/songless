@@ -488,6 +488,8 @@ public class FlowExperimentalTests
         foreach (var c in cases)
             Assert.Equal(c!["expect"]?.ToJsonString() ?? "none", Expected(Plan(c))?.ToJsonString() ?? "none");
         Assert.Equal(FlowBlends.All.Length, cases.Select(c => (string?)c!["expect"]?["blend"]).Distinct().Count());
+        // "Only one plays the bass" isn't said of a way that only mixes the volumes.
+        Assert.DoesNotContain(cases, c => c!["expect"] is { } e && ((string?)e["blend"] == "invisible" || !(bool)c["effects"]!) && e["reasons"]!.AsArray().Any(r => (string?)r == "bothBass"));
     }
 
     private static void Write(string path)

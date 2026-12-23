@@ -657,7 +657,10 @@ enum FlowComposer {
             }
             if harmony > 0 { reasons.append(.keysFit) }
             if harmony < 0 { reasons.append(.keysClash) }
-            if knownA, let songB, Self.drums(songA, c.start, end) >= 40, Self.drums(songB, c.entry, c.entry + c.beats) >= 40 { reasons.append(.bothBass) }
+            // Said only where the bass is handed over: a plain mix of the volumes doesn't.
+            if effects, c.blend != .invisible, knownA, let songB, Self.drums(songA, c.start, end) >= 40, Self.drums(songB, c.entry, c.entry + c.beats) >= 40 {
+                reasons.append(.bothBass)
+            }
             if let songB, songB.level(c.entry, c.entry + 8) < 55 { reasons.append(.quietStart) }
             if c.blend == .silk || c.blend == .invisible, harmony >= 0, knownA, songB != nil { reasons.append(.alike) }
             return Array(reasons.prefix(4))

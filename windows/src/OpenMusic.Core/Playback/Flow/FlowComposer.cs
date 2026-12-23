@@ -590,7 +590,8 @@ internal static class FlowComposer
             else if (_knownA && _songB is not null && !_calm) reasons.Add(FlowReason.NoBeat);
             if (_harmony > 0) reasons.Add(FlowReason.KeysFit);
             if (_harmony < 0) reasons.Add(FlowReason.KeysClash);
-            if (_knownA && _songB is not null && Drums(_songA, c.Start, c.Start + c.Beats) >= 40 && Drums(_songB, c.Entry, c.Entry + c.Beats) >= 40) reasons.Add(FlowReason.BothBass);
+            // Said only where the bass is handed over: a plain mix of the volumes doesn't.
+            if (_effects && c.Blend != FlowBlend.Invisible && _knownA && _songB is not null && Drums(_songA, c.Start, c.Start + c.Beats) >= 40 && Drums(_songB, c.Entry, c.Entry + c.Beats) >= 40) reasons.Add(FlowReason.BothBass);
             if (_songB is not null && _songB.Level(c.Entry, c.Entry + 8) < 55) reasons.Add(FlowReason.QuietStart);
             if (c.Blend is FlowBlend.Silk or FlowBlend.Invisible && _harmony >= 0 && _knownA && _songB is not null) reasons.Add(FlowReason.Alike);
             return [.. reasons.Take(4)];
