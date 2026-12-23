@@ -270,8 +270,8 @@ internal sealed class TransitionWork(Track a, Track b)
     public string LengthTitle(int beats) => beats <= TransitionChoice.AutomaticBeats ? L.T("Automatic")
         : NoBeat && InfoA is not null ? L.F("%@ s", (beats * 0.5).ToString("0.0", L.Culture)) : L.F("%lld beats", beats);
 
-    /// <summary>Over the box: how long it is.</summary>
-    public string Over => Plan is not { } plan ? "" : Heard.ToString("0.0", L.Culture) is var seconds && NoBeat ? L.F("%@ s", seconds) : L.F("%lld beats · %@ s", plan.Beats, seconds);
+    /// <summary>In the box: how many beats it takes. The seconds stand beside its way.</summary>
+    public string Beats => Plan is { Style: not TransitionStyle.Cut } plan && !NoBeat ? L.F("%lld beats", plan.Beats) : "";
 
     public string TempoLine() => Plan is { } plan && _pair is not null && _pair.Bend(plan) is var bend && Math.Abs(bend - 1) > 0.0005 ? L.F("Matched, next song %@", ((bend - 1) * 100).ToString("+0.0;−0.0", L.Culture) + " %")
         : L.T(TemposTooFar ? "Too far apart to match" : "Same tempo");

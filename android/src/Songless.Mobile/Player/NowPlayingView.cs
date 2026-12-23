@@ -391,7 +391,7 @@ public sealed partial class NowPlayingView : Panel
     {
         var icon = Ui.Icon("heart", size, Brushes.White);
         var press = new Press { Shrink = 0.78, Width = 46, Height = 46, Child = icon.Center(), OnTap = () => { if (_player.Current is { } t) { Haptics.Impact(); _model.ToggleLike(t); } } };
-        press.Named(L.T("Like"));
+        press.Named(L.T("Like")).IsChecked = false;
         void Now()
         {
             if (_player.Current is not { } t) return;

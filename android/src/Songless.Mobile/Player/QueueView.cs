@@ -225,7 +225,7 @@ public sealed partial class QueueView : Panel
             var words = Words(entry);
             if (at == 0)
             {
-                _flow = new FlowQueueLine(entry.Track.Id);
+                _flow = new FlowQueueLine(entry.Track.Id, entry.Track.DisplayTitle);
                 _flow.Resized = () => Height = RowHeight + _flow.Tall;
                 Height = RowHeight + _flow.Tall;
                 words = Ui.Column(2, words.Grow(0), _flow).Grow();

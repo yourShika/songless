@@ -8,6 +8,16 @@ using Songless.Mobile.PlayerViews;
 
 namespace Songless.Mobile.Design;
 
+internal static class Spoken
+{
+    /// <summary>The name, state or value of <paramref name="control"/> changed. Avalonia's Android side only looks again at
+    /// something whose name is said to be new, and TalkBack goes on reading what was there before.</summary>
+    public static void Changed(Control control)
+    {
+        if (ControlAutomationPeer.FromElement(control) is { } peer) peer.RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, null, peer.GetName());
+    }
+}
+
 /// <summary>What TalkBack hears of a <see cref="Press"/>: a button with its name, which double-tapping sets off; with a
 /// state of on or off where it switches something (<see cref="Press.IsChecked"/>). Its name is the one given
 /// (<see cref="Ui.Named"/>), else the words on it. What is inside it reads as part of it, except other buttons (a row's
@@ -44,6 +54,9 @@ public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvo
         return inner;
     }
 
+    /// <summary>A button in it came or went: Avalonia itself only looks again when its own child changes.</summary>
+    public void Refresh() => InvalidateChildren();
+
     /// <summary>Buttons and other controls of their own inside it; its words are in its name.</summary>
     private static void Inner(Visual at, List<AutomationPeer> peers)
     {
@@ -55,8 +68,9 @@ public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvo
         }
     }
 
+    /// <summary>One of the two, never both: a double tap goes to each one there is, and would switch it on and off again.</summary>
     protected override object? GetProviderCore(Type providerType) =>
-        providerType == typeof(IToggleProvider) && owner.IsChecked is null ? null : base.GetProviderCore(providerType);
+        providerType == (owner.IsChecked is null ? typeof(IToggleProvider) : typeof(IInvokeProvider)) ? null : base.GetProviderCore(providerType);
 
     public void Invoke()
     {
@@ -65,6 +79,21 @@ public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvo
 
     public ToggleState ToggleState => owner.IsChecked == true ? ToggleState.On : ToggleState.Off;
     public void Toggle() => Invoke();
+}
+
+/// <summary>A slider for TalkBack: its name and value. (Avalonia's Android side reads a range but doesn't move it.)</summary>
+public sealed class SliderPeer(Views.Slider owner) : ControlAutomationPeer(owner), IRangeValueProvider
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+    protected override bool IsControlElementCore() => true;
+
+    public bool IsReadOnly => !owner.IsEffectivelyEnabled;
+    public double Minimum => owner.From;
+    public double Maximum => owner.To;
+    public double Value => owner.Value;
+    public double SmallChange => owner.Step > 0 ? owner.Step : (owner.To - owner.From) / 100;
+    public double LargeChange => SmallChange * 5;
+    public void SetValue(double value) { if (!IsReadOnly) owner.Take(value); }
 }
 
 /// <summary>The song's position for TalkBack: "Position", how far in, and swiping up or down moves 10 seconds.</summary>

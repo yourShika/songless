@@ -136,6 +136,7 @@ public class Press : Decorator
             if (Avalonia.Automation.Peers.ControlAutomationPeer.FromElement(this) is { } peer)
                 peer.RaisePropertyChangedEvent(Avalonia.Automation.TogglePatternIdentifiers.ToggleStateProperty, was == true ? Avalonia.Automation.Provider.ToggleState.On : Avalonia.Automation.Provider.ToggleState.Off,
                     value == true ? Avalonia.Automation.Provider.ToggleState.On : Avalonia.Automation.Provider.ToggleState.Off);
+            Spoken.Changed(this);
         }
     }
 
@@ -147,6 +148,7 @@ public class Press : Decorator
     {
         base.OnPropertyChanged(change);
         if (change.Property == IsEffectivelyEnabledProperty) Opacity = IsEffectivelyEnabled ? 1 : DisabledOpacity;
+        if (change.Property == Avalonia.Automation.AutomationProperties.NameProperty) Spoken.Changed(this);
     }
 
     public override void Render(DrawingContext context)
