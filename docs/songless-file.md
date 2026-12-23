@@ -20,7 +20,7 @@ UTF-8 JSON, one object:
 | `cover` | Optional: the chosen cover, JPEG or PNG in Base64. |
 | `flow` | `true` when the playlist plays with Flow. |
 | `tracks` | The songs, in the same form as in a backup (`docs/backup.md`). |
-| `transitions` | `{"<song id>><song id>": transition}` for pairs of its songs. A transition set for one song only is written for the pair it forms with the next song, so it changes nothing for that song in other playlists. |
+| `transitions` | `{"<song id>><song id>": transition}` for pairs of its songs. A transition set for one song only is written for the pair it forms with the next song, so it changes nothing for that song in other playlists. In the form of a backup, with the places (`outAt`, `inAt`), the `exactBeats` and the `recipe` a pair may have. |
 
 File type: extension `.songless`, MIME type `application/x-songless-playlist`, on iPhone the type
 `dev.openmusic.songless-playlist` (`iOS/project.yml`), on Windows the ProgID `Songless.Playlist` for the signed-in user
@@ -32,7 +32,7 @@ File type: extension `.songless`, MIME type `application/x-songless-playlist`, o
 - Songs of an unknown service, without a name or with an id that isn't one are left out and counted; the rest is used.
 - Cover addresses are kept only when they lead to the music services, and of a song's extra values only its web page.
 - Transitions are kept only for songs that are in the file and with numbers the editor allows, at most 5,000: first the
-  ones between neighbours. Adding them never pushes out one of the receiver's own.
+  ones between neighbours. A place, exact length or way that can't be is left out, the rest of the transition stays. Adding them never pushes out one of the receiver's own.
 - Both apps show the playlist first. One with the same id is never replaced without asking; the replaced version stays in
   Earlier Versions for 30 days. The receiver's own transitions for the same two songs stay, unless the playlist is replaced.
 - The cover is drawn anew, so only its pixels are kept.

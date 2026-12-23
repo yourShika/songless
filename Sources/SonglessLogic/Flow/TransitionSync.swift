@@ -6,6 +6,8 @@ import Foundation
 /// port is `TransitionLedger` in windows/src/OpenMusic.Core/Library/TransitionSync.cs (same rules, same tests,
 /// Fixtures/transition-sync.json).
 ///
+/// (What an app updated from one that didn't know places has to read once more: `PlacesCatchUp`.)
+///
 /// The ledger doesn't hold the transitions (PlaybackSettings does). It compares what it saw last with what is there
 /// now (`observe`), so every way a transition changes counts (the menu, the editor, a restored backup), and a record
 /// from another device is taken as seen before it reaches the settings (`receive`), so it never goes back out as a
@@ -215,5 +217,36 @@ public struct TransitionLedger: Sendable, Equatable {
             records.append(Record(id: id, updatedAt: at, choice: nil))
         }
         return records.sorted { $0.updatedAt != $1.updatedAt ? $0.updatedAt < $1.updatedAt : $0.id < $1.id }
+    }
+}
+
+/// Whether what is known of a hub was read whole by an app that knows a transition's places, its exact length and its way.
+/// One that doesn't takes the record without them and goes on past its revision, so after its update they would never come:
+/// everything is read once more then. Kept (`isKnown`) only once such a pass is through; one that broke off is made again.
+/// Port: `LibrarySync` in windows/src/OpenMusic.Core/Library/LibrarySync.Shared.cs.
+public struct PlacesCatchUp: Sendable, Equatable {
+    /// To be saved for the hub.
+    public private(set) var isKnown: Bool
+    /// This catch-up reads the hub's library from the start; up to where it has.
+    private var readsAll = false
+    private var readUpTo: Int64 = 0
+
+    public init(isKnown: Bool) { self.isKnown = isKnown }
+
+    /// A page came: asked for what is newer than `since`, it goes up to `revision`.
+    public mutating func read(since: Int64, upTo revision: Int64) {
+        // From the start, or on from a page that was read from the start. (Lower than asked: the hub began anew and sent all.)
+        readsAll = since == 0 || revision < since || (readsAll && since == readUpTo)
+        readUpTo = revision
+    }
+
+    /// Everything has to be fetched once more. `revision`: what is seen of the hub.
+    public func needsEverything(seen revision: Int64) -> Bool { !isKnown && !readsAll && revision != 0 }
+
+    /// A catch-up is through. Returns whether `isKnown` is to be saved now.
+    public mutating func caughtUp() -> Bool {
+        guard readsAll, !isKnown else { return false }
+        isKnown = true
+        return true
     }
 }

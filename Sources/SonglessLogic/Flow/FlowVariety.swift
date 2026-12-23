@@ -31,7 +31,7 @@ public final class FlowVariety: @unchecked Sendable {
 
     private static func varies(_ choice: TransitionChoice, _ repeating: Bool) -> Bool {
         !repeating && choice.style == .auto && choice.mix == nil && choice.outShift == 0 && choice.inShift == 0 && choice.isAutomaticLength
-            && choice.blend == nil && choice.version == nil
+            && choice.blend == nil && choice.version == nil && !choice.hasPlace
     }
 
     /// What a transition with `choice` is planned with: the ways played last for Automatic as it is, nothing for one someone

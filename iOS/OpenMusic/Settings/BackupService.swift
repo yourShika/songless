@@ -417,8 +417,9 @@ enum BackupService {
                 guard let choices = CanvasChoices.read(json) else { return false }
                 applied.canvases = choices
             } else if key.name == "playback.flowDefault" {
-                guard (try? JSONDecoder().decode(TransitionChoice.self, from: data)) != nil else { return false }
-                defaults.set(data, forKey: key.name)
+                // (one with a place, or a length Settings doesn't offer, is read without them)
+                guard let choice = try? JSONDecoder().decode(TransitionChoice.self, from: data) else { return false }
+                defaults.set(try? JSONEncoder().encode(choice.asDefault()), forKey: key.name)
             } else {
                 guard let incoming = try? JSONDecoder().decode([String: TransitionChoice].self, from: data) else { return false }
                 mergeTransitions(incoming, into: key.name, defaults: defaults)
@@ -513,7 +514,9 @@ enum BackupService {
             guard let part = object[field], JSONSerialization.isValidJSONObject(part),
                   let data = try? JSONSerialization.data(withJSONObject: part) else { continue }
             if field == "flowDefault" {
-                if (try? JSONDecoder().decode(TransitionChoice.self, from: data)) != nil { defaults.set(data, forKey: key) }
+                if let choice = try? JSONDecoder().decode(TransitionChoice.self, from: data) {
+                    defaults.set(try? JSONEncoder().encode(choice.asDefault()), forKey: key)
+                }
             } else if let incoming = try? JSONDecoder().decode([String: TransitionChoice].self, from: data) {
                 mergeTransitions(incoming, into: key, defaults: defaults)
             }

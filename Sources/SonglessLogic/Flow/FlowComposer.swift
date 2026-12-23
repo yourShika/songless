@@ -79,8 +79,8 @@ enum FlowComposer {
     // MARK: The plan
 
     static func compose(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool, earliest: TimeInterval?, taste: FlowTaste,
-                        recent: [FlowBlend]?) -> FlowPlan? {
-        let ranked = ranked(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, taste: taste)
+                        recent: [FlowBlend]?, pin: FlowPin? = nil) -> FlowPlan? {
+        let ranked = ranked(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, taste: taste, pin: pin)
         guard !ranked.plans.isEmpty else { return nil }
         return ranked.plans[pick(ranked.points, ranked.plans, margin(taste.character), choice.blend == nil ? recent : nil)]
     }
@@ -109,6 +109,8 @@ enum FlowComposer {
         var earliest: Int?
         var taste: FlowTaste
         var sungA: [SungLine]?, sungB: [SungLine]?
+        var pin: FlowPin?
+        var placeA: BeatGrid?, placeB: BeatGrid?
     }
 
     /// The engine plans again on every tick until the start: the same question gets the same answer without the work.
@@ -128,12 +130,14 @@ enum FlowComposer {
     private static let answers = Answers()
 
     /// The best plan of each way that is possible, the best way first.
-    static func ranked(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool, earliest: TimeInterval?, taste: FlowTaste) -> Ranked {
+    static func ranked(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool, earliest: TimeInterval?, taste: FlowTaste,
+                       pin: FlowPin? = nil) -> Ranked {
         // (the time that is left runs on with each tick: its beat is what counts)
         let asked = Asked(tail: a.tail, intro: b.intro, introA: a.intro, tailB: b.tail, lead: b.lead, end: aEnd, choice: choice, effects: effects,
-                          earliest: earliest.map { Work.count(a, aEnd).beat(atOrAfter: $0) }, taste: taste, sungA: a.sung, sungB: b.sung)
+                          earliest: earliest.map { Work.count(a, aEnd, pin).beat(atOrAfter: $0) }, taste: taste, sungA: a.sung, sungB: b.sung,
+                          pin: pin, placeA: a.place, placeB: b.place)
         if let known = answers.find(asked) { return known }
-        var work = Work(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, taste: taste)
+        var work = Work(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, taste: taste, pin: pin)
         let ranked = work.run()
         answers.keep(asked, ranked)
         return ranked
@@ -273,18 +277,28 @@ enum FlowComposer {
         private let beatsOfB: Double
         /// The one's end and the other's start are calm. Whether they are where the songs meet: `isCalm`.
         private let calm: Bool
+        private let pin: FlowPin?
+        /// This song's beat at the place chosen in it.
+        private let leave: Int?
+        /// The next song's place is chosen: `firstB` is the beat there.
+        private let enters: Bool
         private var kept: FlowBlend?
 
-        init(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool, earliest: TimeInterval?, taste: FlowTaste) {
-            (self.a, self.b, self.aEnd, self.choice, self.effects, self.taste) = (a, b, aEnd, choice, effects, taste)
+        init(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool, earliest: TimeInterval?, taste: FlowTaste, pin: FlowPin?) {
+            (self.a, self.b, self.aEnd, self.choice, self.effects, self.taste, self.pin) = (a, b, aEnd, choice, effects, taste, pin)
             kept = choice.blend
-            let knownA = Self.isMeasured(a, aEnd), gridA = Self.count(a, aEnd)
-            let gridB = b.intro.flatMap { $0.isTrusted ? $0 : nil }
-            let heardB = gridB ?? b.intro.flatMap { $0.energy.count >= 8 ? $0 : nil }
-            let firstB: Int = if let gridB { gridB.barStart(atOrAfter: max(0, gridB.beat(atOrAfter: b.lead - 0.02))) }
+            enters = pin?.into != nil
+            let knownA = Self.isMeasured(a, aEnd, pin), gridA = Self.count(a, aEnd, pin)
+            let leave = pin?.out.map { FlowPin.nearest(gridA, $0) }
+            self.leave = leave
+            let startB = pin?.into != nil ? b.place : b.intro
+            let gridB = startB.flatMap { $0.isTrusted ? $0 : nil }
+            let heardB = gridB ?? startB.flatMap { $0.energy.count >= 8 ? $0 : nil }
+            let firstB: Int = if let into = pin?.into { heardB.map { FlowPin.nearest($0, into) } ?? 0 }
+                else if let gridB { gridB.barStart(atOrAfter: max(0, gridB.beat(atOrAfter: b.lead - 0.02))) }
                 else if let heardB { max(0, heardB.beat(atOrAfter: b.lead - 0.02)) } else { 0 }
-            let songA = FlowChooser.Side(gridA, sung: a.sung, other: a.intro)
-            let songB = heardB.map { FlowChooser.Side($0, sung: b.sung, other: b.tail) }
+            let songA = FlowChooser.Side(gridA, sung: a.sung, other: a.intro, goesOn: leave != nil)
+            let songB = heardB.map { FlowChooser.Side($0, sung: b.sung, other: b.tail, goesOn: pin?.into != nil) }
             let last = gridA.beat(atOrBefore: aEnd - 0.05)
             barsA = knownA && gridA.isTrusted
             harmony = taste.harmony ? FlowChooser.harmony(knownA ? gridA.chroma : nil, heardB?.chroma) : 0
@@ -298,21 +312,31 @@ enum FlowComposer {
                 if abs(best - 1) <= FlowPlanner.maxBend { rate = best }
             }
             bent = rate.map { Int((abs($0 - 1) * 1000).rounded()) } ?? 0
-            calm = knownA && songB.map { Self.drums(songA, last - 32, last) < FlowComposer.calmDrums && Self.drums($0, firstB, firstB + 32) < FlowComposer.calmDrums } ?? false
+            calm = knownA && songB.map {
+                Self.drumsA(songA, leave, last) < FlowComposer.calmDrums && Self.drums($0, firstB, firstB + 32) < FlowComposer.calmDrums
+            } ?? false
             self.earliest = earliest.map { gridA.beat(atOrAfter: $0) }
             (self.knownA, self.gridA, self.gridB, self.heardB, self.firstB, self.songA, self.songB, self.last) = (knownA, gridA, gridB, heardB, firstB, songA, songB, last)
             (self.rate, self.beatsOfB) = (rate, beatsOfB)
         }
 
-        private static func isMeasured(_ a: FlowInfo, _ aEnd: TimeInterval) -> Bool {
+        private static func isMeasured(_ a: FlowInfo, _ aEnd: TimeInterval, _ pin: FlowPin?) -> Bool {
+            if pin?.out != nil { return (a.place?.energy.count ?? 0) >= 16 }
             guard let grid = a.tail, grid.energy.count >= 16 else { return false }
             return grid.time(ofBeat: grid.energy.count) > aEnd - 12
         }
 
-        /// What this song's beats are counted by. Not measured: half seconds.
-        static func count(_ a: FlowInfo, _ aEnd: TimeInterval) -> BeatGrid {
-            if let tail = a.tail, isMeasured(a, aEnd) { return tail }
+        /// What this song's beats are counted by, at its end or at the place chosen in it. Not measured: half seconds.
+        static func count(_ a: FlowInfo, _ aEnd: TimeInterval, _ pin: FlowPin?) -> BeatGrid {
+            if let grid = pin?.out == nil ? a.tail : a.place, isMeasured(a, aEnd, pin) { return grid }
+            if let out = pin?.out { return FlowPin.halfSeconds(out) }
             return BeatGrid(bpm: 120, firstBeat: max(0, aEnd - 60), barPhase: 0, confidence: 0, energy: [])
+        }
+
+        /// Drums where this song is left: in its last 32 beats, or the 32 from the place on.
+        private static func drumsA(_ songA: FlowChooser.Side, _ leave: Int?, _ last: Int) -> Int {
+            if let leave { return drums(songA, leave, leave + 32) }
+            return drums(songA, last - 32, last)
         }
 
         /// The next song's beats for one of this one's.
@@ -373,11 +397,16 @@ enum FlowComposer {
                 weigh(kept, strict: true, &best)
                 if best.isEmpty { weigh(kept, strict: false, &best) }
                 if best.isEmpty { weigh(kept, strict: false, &best, asked: true) }
+                if best.isEmpty, leave != nil { weigh(kept, strict: false, &best, asked: true, shorter: true) }
                 // Not possible with these songs (no line to change hands around, too little time left): Flow picks.
                 if best.isEmpty { self.kept = nil }
             }
             for round in 0..<2 where best.isEmpty {
                 for blend in FlowBlend.allCases { weigh(blend, strict: round == 0, &best) }
+            }
+            // Too little is left from the place for any way as long as it wants to be: as much as there is.
+            if best.isEmpty, leave != nil {
+                for blend in FlowBlend.allCases { weigh(blend, strict: false, &best, shorter: true) }
             }
             // As good as each other: in the order of the ways.
             let ranked = FlowBlend.allCases.compactMap { best[$0] }.enumerated()
@@ -385,14 +414,14 @@ enum FlowComposer {
             return (ranked.map(plan), ranked.map(\.points.total))
         }
 
-        private func weigh(_ blend: FlowBlend, strict: Bool, _ best: inout [FlowBlend: Candidate], asked: Bool = false) {
+        private func weigh(_ blend: FlowBlend, strict: Bool, _ best: inout [FlowBlend: Candidate], asked: Bool = false, shorter: Bool = false) {
             let (least, most, bend) = FlowComposer.range(blend)
             let matched = rate != nil && songB != nil && bent <= bend
             if !asked {
                 switch blend {
                 case .harmonic: if !(matched && harmony > 0) { return }
                 case .rhythm:
-                    guard matched, let songB, Self.drums(songA, last - 32, last) >= 40, Self.drums(songB, firstB, firstB + 32) >= 40 else { return }
+                    guard matched, let songB, Self.drumsA(songA, leave, last) >= 40, Self.drums(songB, firstB, firstB + 32) >= 40 else { return }
                 case .layered: if !(matched || calm) { return }
                 case .ambient: if !calm { return }
                 case .vocal: if a.sung == nil, b.sung == nil { return }
@@ -414,21 +443,29 @@ enum FlowComposer {
             }
             let entries = entries()
             let pace = pace(matched)
-            for n in choice.isAutomaticLength ? FlowComposer.lengths : [choice.beats] {
+            for n in counts(matched, all: shorter) {
                 let seconds = Double(n) * gridA.period
-                if choice.isAutomaticLength, seconds < least || seconds > most || seconds < wantLeast || seconds > wantMost { continue }
+                if choice.isAutomaticLength, !shorter, seconds < least || seconds > most || seconds < wantLeast || seconds > wantMost { continue }
                 var shapes: [Int: Shape] = [:]
-                let latest = barsA ? gridA.barStart(atOrBefore: last - n) : last - n
-                for bar in 0...FlowComposer.earlierBars {
+                let latest = leave ?? (barsA ? gridA.barStart(atOrBefore: last - n) : last - n)
+                for bar in 0...(leave == nil ? FlowComposer.earlierBars : 0) {
                     let start = latest - bar * 4
-                    if start < FlowComposer.before { break }
-                    if let earliest, start < earliest { break }
-                    guard let pivot = blend == .vocal ? pivot(start, n) : 0 else { continue }
+                    if leave == nil {
+                        if start < FlowComposer.before { break }
+                        if let earliest, start < earliest { break }
+                    }
+                    var turns = blend == .vocal ? pivot(start, n) : 0
+                    // Kept for songs with a place it goes the same way where the lyrics aren't loaded.
+                    if turns == nil, pin != nil, kept == .vocal { turns = n / 2 }
+                    guard let pivot = turns else { continue }
                     for (entry, early) in entries {
                         // An entry that is meant to arrive as this song leaves.
                         var into = early ? entry - Int(Double(n) * pace) : entry
                         if early, let gridB { into = gridB.barStart(atOrAfter: into) }
                         if into < firstB { continue }
+                        // Coming in later, the next song would run out in the transition.
+                        if into > firstB, let runsOut = pin?.lastB, let heardB,
+                           heardB.time(ofBeat: into) + seconds * (matched ? rate ?? 1 : 1) > runsOut { continue }
                         if !asked, blend == .ambient || (blend == .layered && !matched), !isCalm(start, n, into, matched) { continue }
                         func inB(_ i: Double) -> Int { into + Int((i * pace).rounded(.down)) }
                         let end = inB(Double(n))
@@ -454,11 +491,21 @@ enum FlowComposer {
             }
         }
 
+        /// The lengths to weigh: with a place, only what fits there.
+        private func counts(_ matched: Bool, all: Bool) -> [Int] {
+            let room = pin?.room(aEnd: aEnd, period: gridA.period, rate: matched ? rate ?? 1 : 1, inAt: heardB?.time(ofBeat: firstB) ?? b.lead) ?? .max
+            if all { return [min(room, choice.isAutomaticLength ? FlowComposer.lengths.last ?? 0 : choice.beats)] }
+            if choice.isAutomaticLength { return FlowComposer.lengths.filter { $0 <= room } }
+            // At its end, one that isn't among the lengths of old takes what was measured.
+            let most = leave != nil || choice.knownBeats == choice.beats ? choice.beats : max(1, last - FlowComposer.before - 4)
+            return [min(choice.beats, most, room)]
+        }
+
         /// Where the next song may come in: its start, and where it gets going after a quiet one, at once or as this song
         /// leaves.
         private func entries() -> [(entry: Int, early: Bool)] {
             var entries = [(entry: firstB, early: false)]
-            guard let songB else { return entries }
+            guard let songB, !enters else { return entries }
             let wake = songB.wake(firstB)
             if let wake {
                 entries.append((wake, true))
@@ -516,7 +563,7 @@ enum FlowComposer {
             var loud = [Double](repeating: 0, count: shape.count)
             for k in 0..<shape.count {
                 let beat = (Double(k) + 0.5) / Double(FlowComposer.steps) - Double(FlowComposer.before)
-                let i = start + Int(beat.rounded(.down)), j = beat < 0 ? -1 : inB(beat)
+                let i = start + Int(beat.rounded(.down)), j = beat < 0 ? -1 : enters ? max(0, inB(beat)) : inB(beat)
                 let inA = (shape.a[k * 3], shape.a[k * 3 + 1], shape.a[k * 3 + 2]), ofB = (shape.b[k * 3], shape.b[k * 3 + 1], shape.b[k * 3 + 2])
                 let a0 = toneA(i, 0) * inA.0, a1 = toneA(i, 1) * inA.1, a2 = toneA(i, 2) * inA.2
                 let b0 = j < 0 ? 0 : toneB(j, 0) * ofB.0, b1 = j < 0 ? 0 : toneB(j, 1) * ofB.1, b2 = j < 0 ? 0 : toneB(j, 2) * ofB.2
@@ -578,7 +625,9 @@ enum FlowComposer {
                 if songA.isLongPhrase(end) || songA.isLongPhrase(handed) { p.leaving += 1 }
             }
             if a.sung != nil, songA.isSung(end - 1), songA.isSung(end + 1) { p.leaving -= r(4 * protect) }
-            if knownA {
+            if leave != nil {
+                // The listener wants to leave it at the place: what is left of it isn't lost.
+            } else if knownA {
                 p.leaving -= r(Double(songA.loud(end, last)) * period / 4) + r(max(0, Double(last - end) * period) / (taste.naturalOutros ? 9 : 16))
             } else {
                 p.leaving -= r(Double(last - end) * period / 3)
@@ -587,7 +636,7 @@ enum FlowComposer {
                 let skipped = entry - firstB, heard = songB.level(firstB, entry)
                 p.coming -= 1 + skipped * heard / 160 + (heard > 25 ? skipped * (heard - 25) / 40 : 0)
             }
-            if let songB, songB.isSungBefore(entry) { p.coming -= 8 }
+            if let songB, !enters, songB.isSungBefore(entry) { p.coming -= 8 }
 
             // How sure what this rests on is.
             if matched, let gridB {
@@ -644,13 +693,17 @@ enum FlowComposer {
             // Moved in the editor: as far as the song (and what was measured of it) allows.
             let start = choice.outShift == 0 ? c.start : max(0, min(last - c.beats, c.start + choice.outShift))
             let shift = Double(choice.inShift)
-            let inStart: TimeInterval = if let heardB {
+            let inStart: TimeInterval = if let into = pin?.into {
+                into
+            } else if let heardB {
                 c.entry == firstB && gridB == nil ? b.lead + shift * heardB.period : heardB.time(ofBeat: max(0, c.entry + choice.inShift))
             } else {
                 b.lead + shift * gridA.period
             }
+            let outStart = pin?.out ?? gridA.time(ofBeat: start)
+            let outEnd = leave == nil ? gridA.time(ofBeat: start + c.beats) : outStart + Double(c.beats) * gridA.period
             // (what the parts of the editor show for a way that isn't made of them: an even fade)
-            var plan = FlowPlan(style: c.matched ? .blend : .fade, outStart: gridA.time(ofBeat: start), outEnd: min(gridA.time(ofBeat: start + c.beats), aEnd),
+            var plan = FlowPlan(style: c.matched ? .blend : .fade, outStart: outStart, outEnd: min(outEnd, aEnd),
                                 inStart: max(0, inStart), rate: c.matched ? rate ?? 1 : 1, beat: gridA.period, beats: c.beats, mix: TransitionMix(volume: .even))
             plan.score = c.score
             plan.why = explain(c)

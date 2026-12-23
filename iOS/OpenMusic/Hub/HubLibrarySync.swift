@@ -52,9 +52,11 @@ final class HubLibrarySync {
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "revision")
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "mixes")
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "transitions")
+            UserDefaults.standard.removeObject(forKey: defaultsPrefix + "transitionPlaces")
         } else if let data = try? Data(contentsOf: memoryURL), let saved = try? JSONDecoder().decode(Memory.self, from: data) {
             memory = saved
         }
+        places = PlacesCatchUp(isKnown: UserDefaults.standard.bool(forKey: defaultsPrefix + "transitionPlaces"))
         // Playlists that are as the hub has them, from before this was kept (or after the file was lost).
         let known = self.known
         for mix in model.mixes.mixes where known[mix.id.uuidString] == mix.version && memory.bases[mix.id.uuidString]?.version != mix.version {
@@ -119,6 +121,9 @@ final class HubLibrarySync {
     /// The hub's library was started again: what came from it since, until the catch-up is through (`caughtUp`).
     private var restart: HubRestart?
 
+    /// Whether this iPhone's transitions from the hub came with their places (a version from before took them without).
+    private var places = PlacesCatchUp(isKnown: false)
+
     /// The version (seconds) of each playlist the hub has from here or sent here: a playlist newer than that is sent.
     private var known: [String: Int64] {
         get { (UserDefaults.standard.dictionary(forKey: defaultsPrefix + "mixes") as? [String: NSNumber])?.mapValues(\.int64Value) ?? [:] }
@@ -160,13 +165,16 @@ final class HubLibrarySync {
                         continue
                     }
                     apply(page.records, me: client.deviceId)
+                    places.read(since: since, upTo: page.revision)
                     since = page.revision
                     // While everything is fetched once more, what was seen before stays seen.
                     if !everything || page.more != true { revision = since }
                     if page.more == true { continue }
                     // A large playlist came without all of its parts (they were seen before Songless was closed, their
-                    // playlist only now): everything once more, then it is whole.
-                    guard !inbox.incomplete.isEmpty, !everything else { break }
+                    // playlist only now), or the transitions came without their places: everything once more, then it is whole.
+                    let missesPlaces = transitions != nil && places.needsEverything(seen: revision)
+                    guard !inbox.incomplete.isEmpty || missesPlaces, !everything else { break }
+                    if missesPlaces { diag("hub", "library: reading it once more for the places of transitions") }
                     everything = true
                     since = 0
                 }
@@ -191,6 +199,7 @@ final class HubLibrarySync {
     /// Everything the hub has is here. After its library was started again, the playlists, plays and transitions that
     /// didn't come from it are sent once more; it drops what it has already, so nothing is there twice.
     private func caughtUp() {
+        if transitions != nil, places.caughtUp() { UserDefaults.standard.set(true, forKey: defaultsPrefix + "transitionPlaces") }
         guard let restart else { return }
         self.restart = nil
         diag("hub", "library: the hub started over; sending what it doesn't have")

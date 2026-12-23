@@ -190,11 +190,12 @@ public final class PlaybackSettings {
     }
 
     /// The transition from `a` into `b`: the one edited for the pair, the one picked for `a`, else the default when
-    /// Flow is on (everywhere, or for the playlist that plays); Flow Experimental has none to pick, it is left to it.
+    /// Flow is on (everywhere, or for the playlist that plays); Flow Experimental has none to pick, it is left to it. Only a
+    /// pair has places.
     public func resolvedTransition(from a: String, to b: String?, in context: PlaybackContext?) -> TransitionChoice? {
         if let b, let pair = transition(from: a, to: b) { return pair }
-        if let own = transition(after: a) { return own }
-        return flow || isFlowOn(context) ? FlowTaste.defaultChoice(version: flowVersion, classic: flowDefault) : nil
+        if let own = transition(after: a) { return own.withoutPlaces() }
+        return flow || isFlowOn(context) ? FlowTaste.defaultChoice(version: flowVersion, classic: flowDefault).withoutPlaces() : nil
     }
 
     /// Player volume, 0...1.
@@ -332,7 +333,7 @@ public final class PlaybackSettings {
             softNext = defaults.object(forKey: Key.softNext) as? Bool ?? false
             flowMarker = defaults.object(forKey: Key.flowMarker) as? Bool ?? true
             flow = defaults.object(forKey: Key.flow) as? Bool ?? false
-            flowDefault = defaults.data(forKey: Key.flowDefault).flatMap { try? JSONDecoder().decode(TransitionChoice.self, from: $0) } ?? TransitionChoice()
+            flowDefault = defaults.data(forKey: Key.flowDefault).flatMap { try? JSONDecoder().decode(TransitionChoice.self, from: $0) }?.asDefault() ?? TransitionChoice()
             // A word of a newer version (a backup's) is the first one, never an error.
             flowVersion = defaults.string(forKey: Key.flowVersion).flatMap(FlowVersion.init(rawValue:)) ?? .classic
             func on(_ key: String) -> Bool { defaults.object(forKey: key) as? Bool ?? true }

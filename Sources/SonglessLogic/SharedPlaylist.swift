@@ -65,7 +65,7 @@ public struct SharedPlaylist: Sendable, Equatable {
         let tracks = mix.tracks.prefix(Self.maxSongs).compactMap(Self.clean)
         var between: [String: TransitionChoice] = [:]
         for (a, b) in zip(tracks, tracks.dropFirst()) {
-            if let choice = songs[a.id] { between[Self.pairKey(a.id, b.id)] = choice }
+            if let choice = songs[a.id] { between[Self.pairKey(a.id, b.id)] = choice.withoutPlaces() }
         }
         let ids = Set(tracks.map(\.id))
         for (key, choice) in pairs where Self.pair(key).map({ ids.contains($0.0) && ids.contains($0.1) }) == true { between[key] = choice }
@@ -215,7 +215,7 @@ public struct SharedPlaylist: Sendable, Equatable {
     /// The editor's range: a transition moved further than this came from somewhere else.
     static func clean(_ choice: TransitionChoice) -> TransitionChoice? {
         // (no abs: the smallest number has none, and the app would stop)
-        guard TransitionChoice.lengthOptions.contains(choice.beats), (-64...64).contains(choice.outShift), (-64...64).contains(choice.inShift) else { return nil }
+        guard choice.isAutomaticLength || choice.beats <= TransitionChoice.mostBeats, (-64...64).contains(choice.outShift), (-64...64).contains(choice.inShift) else { return nil }
         return choice
     }
 
