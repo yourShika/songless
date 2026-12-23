@@ -93,6 +93,28 @@ public sealed class PlayedSongsTests : IDisposable
         Assert.Equal(3, seen.Count);
     }
 
+    /// <summary>Also the last one, when nothing else is left to look at.</summary>
+    [Fact]
+    public async Task ASongThatIsBeingLookedAtIsWaitedFor()
+    {
+        var songs = Open();
+        Assert.True(await Keep(songs, "a", 200));
+        using var looking = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var settled = songs.Settle(_ =>
+        {
+            looking.Set();
+            go.Wait(TimeSpan.FromSeconds(10));
+            return false;
+        });
+        Assert.True(looking.Wait(TimeSpan.FromSeconds(10)));
+        var asked = Task.Run(() => songs.StreamOf(Song("a")));
+        Assert.NotSame(asked, await Task.WhenAny(asked, Task.Delay(300)));
+        go.Set();
+        Assert.Null(await asked);
+        await settled;
+    }
+
     [Fact]
     public async Task TheLongestUnheardMakesRoom()
     {

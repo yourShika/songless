@@ -127,17 +127,17 @@ public sealed class PlayedSongs
     private HashSet<string> _unsettled = [];
     private readonly Lock _settling = new();
 
-    /// <summary>One file at a time: who asks for a song that is being looked at waits for it.</summary>
+    /// <summary>One file at a time. A song stays unsettled until it was looked at, so who asks for it meanwhile waits.</summary>
     private void SettleOne(string id)
     {
-        lock (_lock) if (_unsettled.Count == 0) return;
+        lock (_lock) if (!_unsettled.Contains(id)) return;
         lock (_settling)
         {
-            Entry? entry;
-            lock (_lock) if (!_unsettled.Remove(id) || !_songs.TryGetValue(id, out entry)) return;
-            var path = Path.Combine(Folder, entry.File);
             try
             {
+                Entry? entry;
+                lock (_lock) if (!_unsettled.Contains(id) || !_songs.TryGetValue(id, out entry)) return;
+                var path = Path.Combine(Folder, entry.File);
                 var plays = _settle!(path);
                 lock (_lock)
                 {
@@ -154,6 +154,10 @@ public sealed class PlayedSongs
                 if (plays) return;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+            finally
+            {
+                lock (_lock) _unsettled.Remove(id);
+            }
         }
         Log?.Invoke("played songs: one couldn't be played and is gone");
         Changed?.Invoke();
