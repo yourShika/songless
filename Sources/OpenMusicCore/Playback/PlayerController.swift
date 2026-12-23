@@ -351,6 +351,15 @@ public final class PlayerController {
         return true
     }
 
+    /// The music while the transition editor is open (PlayerEditing.swift).
+    @ObservationIgnored var editorPause = EditorPause()
+    /// What starts in this turn was chosen before the editor opened (`picksWaitForEditor`).
+    @ObservationIgnored var waitsForEditor = false
+    /// Told when the editor's preview has to end: the listener plays or pauses the music.
+    @ObservationIgnored public var endsPreview: (@MainActor () -> Void)?
+    /// Asked before the music goes on after the editor: true when a call has the sound, and it plays after that instead.
+    @ObservationIgnored var playsAfterInterruption: (@MainActor () -> Bool)?
+
     // Playing in sync (PlayerSync.swift, and the extension at the end of this file).
     private var syncGate: (any SyncGate)?
     /// The player moves by the group's order: nobody is told.
@@ -521,6 +530,7 @@ public final class PlayerController {
     /// ready, so a caller can seek to a fresher position and then `resume()`. Used by cross-device handoff.
     public func load(_ entries: [QueueEntry], at index: Int, position: TimeInterval, shuffle: Bool, repeatMode: RepeatMode, autoplay: Bool) {
         guard entries.indices.contains(index) else { return }
+        if !autoplay { musicUnwanted() }
         // Asked for paused while a call holds the sound: it stays paused after it. (The load alone doesn't say who wants that.)
         if !autoplay, !isPlaying { (activeEngine as? any TimedPlaybackEngine)?.pause() }
         learnCatalogDurations(entries.map(\.track))
@@ -543,10 +553,10 @@ public final class PlayerController {
 
     /// What was heard last on another device goes on here: `entries` take the queue's place (which is kept as an earlier
     /// one), paused at `position`. Nothing is loaded until Play, as after `restore`. With `entries` nil only the place in
-    /// this queue changes. Not while something plays here.
+    /// this queue changes. Not while something plays here, or is only paused for the transition editor.
     @discardableResult
     public func cue(_ entries: [QueueEntry]?, at index: Int, position: TimeInterval, repeatMode: RepeatMode) -> Bool {
-        guard !isPlaying, syncGate == nil, (entries ?? queue).indices.contains(index) else { return false }
+        guard !isPlaying, !editorPause.givesBack, syncGate == nil, (entries ?? queue).indices.contains(index) else { return false }
         if let entries {
             learnCatalogDurations(entries.map(\.track))
             keepEarlierQueue(replacedBy: entries, offers: false)
@@ -627,12 +637,15 @@ public final class PlayerController {
     public func playRadio(seed: Track) async {
         guard providers[seed.provider] != nil else { return fail(String(localized: "\(seed.provider.displayName) isn't available.", bundle: .app)) }
         let context = PlaybackContext.radio(title: seed.title, seedID: seed.providerID, provider: seed.provider)
+        let editor = editorPause.editor
         do {
             let tracks = try await station(for: seed)
+            if editor != editorPause.editor { picksWaitForEditor() }
             learnCatalogDurations(tracks)
             var seen: Set<String> = [seed.id]
             play([seed] + tracks.filter { seen.insert($0.id).inserted && !blocks($0) }, startAt: 0, shuffled: false, from: context)
         } catch {
+            if editor != editorPause.editor { picksWaitForEditor() }
             play([seed], from: context)
         }
     }
@@ -640,8 +653,10 @@ public final class PlayerController {
     /// Start a radio from an artist/playlist seed (`ArtistDetail.radioSeed`, a playlist id).
     public func playRadio(seedID: String, provider id: ProviderID, title: String) async {
         guard let provider = providers[id] else { return fail(String(localized: "\(id.displayName) isn't available.", bundle: .app)) }
+        let editor = editorPause.editor
         do {
             let tracks = try await provider.radio(seedID: seedID)
+            if editor != editorPause.editor { picksWaitForEditor() }
             let station = Self.dedupe(tracks), wanted = station.filter { !blocks($0) }
             play(wanted.isEmpty ? station : wanted, startAt: 0, shuffled: false, from: .radio(title: title, seedID: seedID, provider: id))
         } catch {
@@ -938,6 +953,7 @@ public final class PlayerController {
 
     /// Stop and empty the queue.
     public func clearQueue() {
+        musicUnwanted()
         syncGate?.stopped()
         activeEngine?.stop()
         resetQueueState()
@@ -965,6 +981,12 @@ public final class PlayerController {
     }
 
     public func pause() {
+        musicUnwanted()
+        pauseNow()
+    }
+
+    /// Pauses for whoever asks, the listener or the transition editor.
+    func pauseNow() {
         if let syncGate { return syncPause(syncGate) }
         if isWaitingForConnection {
             // Paused: the song stays where it is, also once the network is back.
@@ -994,6 +1016,11 @@ public final class PlayerController {
 
     /// Play from the current position. Loads the current entry first if needed (after restore, stop, end or failure).
     public func resume() {
+        musicWanted()
+        resumeNow()
+    }
+
+    func resumeNow() {
         guard let i = currentIndex, queue.indices.contains(i) else {
             if !queue.isEmpty { startEntry(at: 0) }
             return
@@ -1040,6 +1067,7 @@ public final class PlayerController {
 
     /// Stop playback but keep the queue. Play resumes the current entry from the start.
     public func stop() {
+        musicUnwanted()
         syncGate?.stopped()
         activeEngine?.stop()
         cancelLoad()
@@ -1283,6 +1311,12 @@ public final class PlayerController {
 
     private func startEntry(at index: Int, startAt: TimeInterval = 0, autoplay: Bool = true, reason: LoadReason = .turn) {
         guard queue.indices.contains(index) else { return }
+        // Another song chosen while the transition editor is open plays; one chosen before, and here only now, waits for its
+        // end. (One whose turn came by itself says nothing.)
+        var autoplay = autoplay
+        if autoplay, reason == .turn, !syncAtEnd {
+            if waitsForEditor, editorPause.wouldGoOn() { autoplay = false } else { musicWanted() }
+        }
         // The same song again where it stood isn't a new start (`LongSets.swift`).
         let startAt = reason == .again ? startAt : longSetStart(queue[index].track, startAt)
         endConnectionWait()
@@ -1698,6 +1732,7 @@ public final class PlayerController {
         songPlays()
         if stopsAfterThisSong {
             sleepTimer = .off
+            musicUnwanted()
             if repeatMode == .one, let again = currentIndex {
                 // Repeat One: Play goes on with this song, not the next one.
                 startEntry(at: again, autoplay: false)
@@ -1713,6 +1748,9 @@ public final class PlayerController {
         // loop with a song the player jumped to the end of): the next one plays instead.
         let endedAtOnce = RepeatTransition.endedAtOnce(repeatedAt: repeatedAt, now: scheduler.now)
         repeatedAt = nil
+        // It ended while the transition editor's pause still faded it out: what follows waits, paused.
+        let plays = !editorPause.isQuiet
+        if repeatMode == .one, !endedAtOnce, !plays, let again = currentIndex { return startEntry(at: again, autoplay: false) }
         if repeatMode == .one, !endedAtOnce {
             repeatedAt = scheduler.now
             listenedSeconds = 0
@@ -1738,7 +1776,7 @@ public final class PlayerController {
         // Gone into its own start by itself (a crossfade or Flow): that copy stops before the next song.
         if endedAtOnce { (activeEngine as? any RestartingEngine)?.dropRepeat() }
         currentFinished = true
-        advance(autoplay: true)
+        advance(autoplay: plays)
     }
 
     /// When Repeat One last started the song over (how soon after that its end means it can't be played:
@@ -2423,6 +2461,8 @@ extension PlayerController {
     /// From now on songs start and stop with the other devices. What makes a song different here (own tempo, own start
     /// and end, crossfade, Flow, Skip Silence) rests meanwhile.
     public func startSync(_ gate: any SyncGate) {
+        // From here on the group says what plays.
+        musicWanted()
         syncGate = gate
         for engine in timedEngines { engine.inTime = true }
         adjustmentsDidChange()
@@ -2573,6 +2613,7 @@ extension PlayerController {
     /// Without a group the same as `pause()`.
     public func pauseHere() {
         guard syncGate != nil else { return pause() }
+        musicUnwanted()
         syncHeld = true
         syncWaits = false
         loadAutoplays = false
@@ -2584,8 +2625,10 @@ extension PlayerController {
     public var isGroupPaused: Bool { syncGate?.plays == false }
 
     /// What `pauseHere` was for is over (the call ended): back in where the others are. A group that was paused meanwhile
-    /// stays so, only Play starts it for everybody. Without a group the same as `resume()`.
+    /// stays so, only Play starts it for everybody. Without a group the same as `resume()`, but while the transition editor
+    /// is open only after it.
     public func resumeHere() {
+        if editorPause.wouldGoOn() { return }
         guard let syncGate else { return resume() }
         syncHeld = false
         if syncGate.plays { syncGate.resumes() }

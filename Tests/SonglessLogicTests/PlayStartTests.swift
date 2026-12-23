@@ -26,5 +26,9 @@ import Testing
         let other = tickets.take(picks: 3)
         #expect(!tickets.isCurrent(album, picks: 3))
         #expect(tickets.isCurrent(other, picks: 3))
+        // The transition editor opens now, and one more is tapped after that.
+        let opened = tickets.newest
+        let later = tickets.take(picks: 3)
+        #expect(PlayTickets.isTaken(other, by: opened) && !PlayTickets.isTaken(later, by: opened))
     }
 }

@@ -47,6 +47,15 @@ public final class AudioSessionController {
         policy.outputLost()
     }
 
+    /// The transition editor's preview plays, on players of its own: the session stays with it, also in the background.
+    public var isPreviewing = false {
+        didSet {
+            guard isPreviewing != oldValue else { return }
+            if isPreviewing { activate() }
+            update()
+        }
+    }
+
     public private(set) var isActive = false
     /// True while an interruption that paused playback may still resume it.
     public var pausedByInterruption: Bool { policy.resumeAfterInterruption }
@@ -101,10 +110,22 @@ public final class AudioSessionController {
             default: break
             }
         }
+        player.playsAfterInterruption = { [weak self] in self?.playsAfterInterruption() ?? false }
         playerChanged()
     }
 
+    /// The music goes on now, unless a call still has the sound: then once that is over. (Asked of iOS, which doesn't tell
+    /// the end of every interruption.)
+    private func playsAfterInterruption() -> Bool {
+        guard isLocal, policy.isInterrupted else { return false }
+        activate()
+        guard policy.isInterrupted else { return false }
+        policy.playAfterInterruption()
+        return true
+    }
+
     public func stop() {
+        player?.playsAfterInterruption = nil
         if let handlerID { player?.removeChangeHandler(handlerID) }
         handlerID = nil
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
@@ -200,12 +221,17 @@ public final class AudioSessionController {
         guard let player else { return }
         if updateKeepAlive() { return stopWaiting() }
         updateWaiting()
-        switch policy.sessionAction(isPlaying: player.isPlaying, isLocal: isLocal, isActive: isActive, inBackground: inBackground) {
+        switch sessionAction(player) {
         case .activate: activate()
         case .deactivate: deactivate()
         case .deactivateAfterGrace: scheduleDeactivation()
         case .none: cancelDeactivation()
         }
+    }
+
+    private func sessionAction(_ player: PlayerController) -> AudioSessionPolicy.SessionAction {
+        let previews = isPreviewing && !policy.isInterrupted
+        return policy.sessionAction(isPlaying: player.isPlaying || previews, isLocal: isLocal || previews, isActive: isActive, inBackground: inBackground)
     }
 
     /// One-shot: release the session after `idleGrace` unless playback starts again. A background task keeps the
@@ -228,7 +254,7 @@ public final class AudioSessionController {
     private func idleGraceEnded() {
         deactivationTask = nil
         if let player {
-            switch policy.sessionAction(isPlaying: player.isPlaying, isLocal: isLocal, isActive: isActive, inBackground: inBackground) {
+            switch sessionAction(player) {
             case .deactivate, .deactivateAfterGrace: deactivate()
             case .activate, .none: break
             }

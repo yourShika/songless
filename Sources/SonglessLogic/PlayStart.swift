@@ -21,7 +21,8 @@ public struct PlayTickets: Sendable {
         let picks: Int
     }
 
-    private var newest = 0
+    /// The number of the last one taken.
+    public private(set) var newest = 0
 
     public init() {}
 
@@ -33,4 +34,7 @@ public struct PlayTickets: Sendable {
     public func isCurrent(_ ticket: Ticket, picks: Int) -> Bool {
         ticket.number == newest && ticket.picks == picks
     }
+
+    /// Whether it was taken by the time the last one had this number.
+    public static func isTaken(_ ticket: Ticket, by number: Int) -> Bool { ticket.number <= number }
 }
