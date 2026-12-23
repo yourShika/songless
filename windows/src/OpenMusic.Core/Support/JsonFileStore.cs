@@ -225,7 +225,7 @@ public sealed class JsonFileStore<T> where T : class
             stream.Write(bytes);
             stream.Flush(flushToDisk: true);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception)
         {
             // The disk is full: the part that fitted gives its space back, so a smaller file still does.
             try
