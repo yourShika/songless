@@ -45,7 +45,7 @@
     <comment>From SoundCloud. Not available on YouTube.</comment>
   </data>
   <data name="T_019617CB" xml:space="preserve">
-    <value>Songs whose keys clash are together only briefly.</value>
+    <value>Songs whose keys clash play together for less time.</value>
     <comment>Songs whose keys clash are together only briefly.</comment>
   </data>
   <data name="T_01E2162D" xml:space="preserve">
@@ -821,7 +821,7 @@
     <comment>From another day. Today's comes when you're online.</comment>
   </data>
   <data name="T_1755C73E" xml:space="preserve">
-    <value>This song gets narrower as it leaves.</value>
+    <value>This song's stereo width narrows as it fades out.</value>
     <comment>This song gets narrower as it leaves.</comment>
   </data>
   <data name="T_176FCF6C" xml:space="preserve">
@@ -1017,7 +1017,7 @@
     <comment>Play by Name</comment>
   </data>
   <data name="T_1E314CB5" xml:space="preserve">
-    <value>Their keys clash, so they are together only briefly.</value>
+    <value>Their keys clash.</value>
     <comment>Their keys clash, so they are together only briefly.</comment>
   </data>
   <data name="T_1E4AAFA3" xml:space="preserve">
@@ -2033,7 +2033,7 @@
     <comment>SoundCloud can't play this song.</comment>
   </data>
   <data name="T_3CB88AD5" xml:space="preserve">
-    <value>A gentler way to mix: top, middle and bass change over at their own pace, without loud effects. Still being worked on. A change applies from the next transition.</value>
+    <value>A gentler way to mix: highs, middle and bass change over at their own pace, without loud effects. Still being worked on. A change applies from the next transition.</value>
     <comment>A gentler way to mix: top, middle and bass change over at their own pace, without loud effects. Still being worked on. A change applies from the next transition.</comment>
   </data>
   <data name="T_3CDC4A08" xml:space="preserve">
@@ -2905,7 +2905,7 @@
     <comment>Couldn't Download</comment>
   </data>
   <data name="T_5AB27CBD" xml:space="preserve">
-    <value>A short, plain crossfade. These songs need no more.</value>
+    <value>A short, plain crossfade.</value>
     <comment>A short, plain crossfade. These songs need no more.</comment>
   </data>
   <data name="T_5AC070F6" xml:space="preserve">
@@ -3581,7 +3581,7 @@
     <comment>Address</comment>
   </data>
   <data name="T_70201806" xml:space="preserve">
-    <value>A song that several services have shows as this one's.</value>
+    <value>When several services have a song, the one from your Main Service is shown.</value>
     <comment>A song that several services have shows as this one's.</comment>
   </data>
   <data name="T_704B8EED" xml:space="preserve">
@@ -3653,7 +3653,7 @@
     <comment>Orange</comment>
   </data>
   <data name="T_72AF588A" xml:space="preserve">
-    <value>Between unnoticed and mixed.</value>
+    <value>Smooth, with a mix you can hear now and then.</value>
     <comment>Between unnoticed and mixed.</comment>
   </data>
   <data name="T_72B0558C" xml:space="preserve">
@@ -4117,7 +4117,7 @@
     <comment>one more time</comment>
   </data>
   <data name="T_816DB5B3" xml:space="preserve">
-    <value>These songs don't go together: this one leaves, a breath, then the next one comes.</value>
+    <value>These songs don't go together: this one leaves quickly, it gets quieter for a moment, and the next one is there.</value>
     <comment>These songs don't go together: this one leaves, a breath, then the next one comes.</comment>
   </data>
   <data name="T_819559CD" xml:space="preserve">
@@ -4977,7 +4977,7 @@
     <comment>Too far apart to match</comment>
   </data>
   <data name="T_9F9D7CFE" xml:space="preserve">
-    <value>This song leaves into a short room.</value>
+    <value>This song fades out with a short reverb.</value>
     <comment>This song leaves into a short room.</comment>
   </data>
   <data name="T_9FA25CEF" xml:space="preserve">
@@ -5213,7 +5213,7 @@
     <comment>Copy Link</comment>
   </data>
   <data name="T_A6A0592E" xml:space="preserve">
-    <value>Looks for places where the music goes on without a dip or a jump.</value>
+    <value>Turns both songs down a little where they would be too loud together.</value>
     <comment>Looks for places where the music goes on without a dip or a jump.</comment>
   </data>
   <data name="T_A6A3BDF1" xml:space="preserve">
@@ -5309,7 +5309,7 @@
     <comment>Unlike</comment>
   </data>
   <data name="T_A973D9E3" xml:space="preserve">
-    <value>Songs from other services play from here when it has them, otherwise from their own service.</value>
+    <value>Songs from other services play from this one when it has them, otherwise as before.</value>
     <comment>Songs from other services play from here when it has them, otherwise from their own service.</comment>
   </data>
   <data name="T_A9786E83" xml:space="preserve">
@@ -6013,7 +6013,7 @@
     <comment>Add to Playlist</comment>
   </data>
   <data name="T_BDBD925A" xml:space="preserve">
-    <value>Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.</value>
+    <value>Songs play as before, those from Spotify from YouTube Music.</value>
     <comment>Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.</comment>
   </data>
   <data name="T_BDC632B6" xml:space="preserve">
@@ -7249,7 +7249,7 @@
     <comment>Sort By</comment>
   </data>
   <data name="T_E60DCA2F" xml:space="preserve">
-    <value>First the top, then the middle, then the bass goes to the next song.</value>
+    <value>First the highs, then the middle, then the bass goes to the next song.</value>
     <comment>First the top, then the middle, then the bass goes to the next song.</comment>
   </data>
   <data name="T_E66B3AC8" xml:space="preserve">
@@ -7485,7 +7485,7 @@
     <comment>{0}, one of them new to you.</comment>
   </data>
   <data name="T_EDA94A23" xml:space="preserve">
-    <value>How far apart top, middle and bass change over, and how much room a song leaves in. At 0 % only the volumes move.</value>
+    <value>How far apart highs, middle and bass change over, and how much reverb a song fades out with. At 0% only the volumes move.</value>
     <comment>How far apart top, middle and bass change over, and how much room a song leaves in. At 0 % only the volumes move.</comment>
   </data>
   <data name="T_EDD93471" xml:space="preserve">
@@ -7497,7 +7497,7 @@
     <comment>Only a Songless Playlist can hold this song</comment>
   </data>
   <data name="T_EE165592" xml:space="preserve">
-    <value>Doesn't cut lines off or let two voices sing at once. Needs synced lyrics.</value>
+    <value>Avoids cutting lines off and two voices at once. Works best with synced lyrics.</value>
     <comment>Doesn't cut lines off or let two voices sing at once. Needs synced lyrics.</comment>
   </data>
   <data name="T_EE46E613" xml:space="preserve">
@@ -7589,7 +7589,7 @@
     <comment>Perhaps the same song:</comment>
   </data>
   <data name="T_F145885D" xml:space="preserve">
-    <value>Only one song has the bass at a time.</value>
+    <value>Keeps the time both basses play together short.</value>
     <comment>Only one song has the bass at a time.</comment>
   </data>
   <data name="T_F175CB1E" xml:space="preserve">

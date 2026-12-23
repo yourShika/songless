@@ -701,11 +701,11 @@
 /* Settings › Playback: the Main Service */
 "Main Service" = "Main Service";
 "Only This Service" = "Only This Service";
-"A song that several services have shows as this one's." = "A song that several services have shows as this one's.";
+"A song that several services have shows as this one's." = "When several services have a song, the one from your Main Service is shown.";
 "Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay." = "Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.";
-"Songs from other services play from here when it has them, otherwise from their own service." = "Songs from other services play from here when it has them, otherwise from their own service.";
+"Songs from other services play from here when it has them, otherwise from their own service." = "Songs from other services play from this one when it has them, otherwise as before.";
 "Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it." = "Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.";
-"Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service." = "Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.";
+"Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service." = "Songs play as before, those from Spotify from YouTube Music.";
 
 /* Settings › Playback: when a song can't play */
 "When a Song Can't Play" = "When a Song Can't Play";
@@ -1021,28 +1021,28 @@
 "Flow Version" = "Flow Version";
 "Flow Classic" = "Flow Classic";
 "Flow Experimental (Beta)" = "Flow Experimental (Beta)";
-"A gentler way to mix: top, middle and bass change over at their own pace, without loud effects. Still being worked on. A change applies from the next transition." = "A gentler way to mix: top, middle and bass change over at their own pace, without loud effects. Still being worked on. A change applies from the next transition.";
+"A gentler way to mix: top, middle and bass change over at their own pace, without loud effects. Still being worked on. A change applies from the next transition." = "A gentler way to mix: highs, middle and bass change over at their own pace, without loud effects. Still being worked on. A change applies from the next transition.";
 "The mix as you know it. A change applies from the next transition." = "The mix as you know it. A change applies from the next transition.";
 "Character" = "Character";
 "Natural" = "Natural";
 "Balanced" = "Balanced";
 "Creative" = "Creative";
 "As unnoticed as possible." = "As unnoticed as possible.";
-"Between unnoticed and mixed." = "Between unnoticed and mixed.";
+"Between unnoticed and mixed." = "Smooth, with a mix you can hear now and then.";
 "Mixes more audibly and with more variety." = "Mixes more audibly and with more variety.";
 "Short (up to 4 s)" = "Short (up to 4 s)";
 "Medium (4 to 10 s)" = "Medium (4 to 10 s)";
 "Long (9 s and more)" = "Long (9 s and more)";
 "Effect Intensity" = "Effect Intensity";
-"How far apart top, middle and bass change over, and how much room a song leaves in. At 0 % only the volumes move." = "How far apart top, middle and bass change over, and how much room a song leaves in. At 0 % only the volumes move.";
+"How far apart top, middle and bass change over, and how much room a song leaves in. At 0 % only the volumes move." = "How far apart highs, middle and bass change over, and how much reverb a song fades out with. At 0% only the volumes move.";
 "Smart Bass Handover" = "Smart Bass Handover";
-"Only one song has the bass at a time." = "Only one song has the bass at a time.";
+"Only one song has the bass at a time." = "Keeps the time both basses play together short.";
 "Protect Vocals" = "Protect Vocals";
-"Doesn't cut lines off or let two voices sing at once. Needs synced lyrics." = "Doesn't cut lines off or let two voices sing at once. Needs synced lyrics.";
+"Doesn't cut lines off or let two voices sing at once. Needs synced lyrics." = "Avoids cutting lines off and two voices at once. Works best with synced lyrics.";
 "Mind the Harmony" = "Mind the Harmony";
-"Songs whose keys clash are together only briefly." = "Songs whose keys clash are together only briefly.";
+"Songs whose keys clash are together only briefly." = "Songs whose keys clash play together for less time.";
 "Even Out Loudness" = "Even Out Loudness";
-"Looks for places where the music goes on without a dip or a jump." = "Looks for places where the music goes on without a dip or a jump.";
+"Looks for places where the music goes on without a dip or a jump." = "Turns both songs down a little where they would be too loud together.";
 "Prefer Natural Endings" = "Prefer Natural Endings";
 "An ending that dies away is heard almost to its end." = "An ending that dies away is heard almost to its end.";
 "Silk Blend" = "Silk Blend";
@@ -1061,13 +1061,13 @@
 "Beats and keys fit, so both play together for a long time, the next one first softly underneath." = "Beats and keys fit, so both play together for a long time, the next one first softly underneath.";
 "The next song comes in without its bass, then takes it over on a bar." = "The next song comes in without its bass, then takes it over on a bar.";
 "This song dies away while the next one rises from the background." = "This song dies away while the next one rises from the background.";
-"First the top, then the middle, then the bass goes to the next song." = "First the top, then the middle, then the bass goes to the next song.";
+"First the top, then the middle, then the bass goes to the next song." = "First the highs, then the middle, then the bass goes to the next song.";
 "The voices change over where nobody sings." = "The voices change over where nobody sings.";
 "The ending is heard almost to its end, with the next song coming in under it." = "The ending is heard almost to its end, with the next song coming in under it.";
-"A short, plain crossfade. These songs need no more." = "A short, plain crossfade. These songs need no more.";
+"A short, plain crossfade. These songs need no more." = "A short, plain crossfade.";
 "One song is much louder than the other, so their levels meet first." = "One song is much louder than the other, so their levels meet first.";
 "On one beat and brief: the drums change over within a beat." = "On one beat and brief: the drums change over within a beat.";
-"These songs don't go together: this one leaves, a breath, then the next one comes." = "These songs don't go together: this one leaves, a breath, then the next one comes.";
+"These songs don't go together: this one leaves, a breath, then the next one comes." = "These songs don't go together: this one leaves quickly, it gets quieter for a moment, and the next one is there.";
 "Calm music without a beat: very long and very slow." = "Calm music without a beat: very long and very slow.";
 "Why This Transition" = "Why This Transition";
 "You kept this way for these two songs." = "You kept this way for these two songs.";
@@ -1075,7 +1075,7 @@
 "Their tempos are too far apart to match." = "Their tempos are too far apart to match.";
 "At least one song has no steady beat." = "At least one song has no steady beat.";
 "Their keys go together." = "Their keys go together.";
-"Their keys clash, so they are together only briefly." = "Their keys clash, so they are together only briefly.";
+"Their keys clash, so they are together only briefly." = "Their keys clash.";
 "Both have strong bass, so only one plays it at a time." = "Both have strong bass, so only one plays it at a time.";
 "The voices keep out of each other's way." = "The voices keep out of each other's way.";
 "This song has a quiet ending." = "This song has a quiet ending.";
@@ -1091,8 +1091,8 @@
 "Bass Handover" = "Bass Handover";
 "Highs" = "Highs";
 "Middle" = "Middle";
-"This song gets narrower as it leaves." = "This song gets narrower as it leaves.";
-"This song leaves into a short room." = "This song leaves into a short room.";
+"This song gets narrower as it leaves." = "This song's stereo width narrows as it fades out.";
+"This song leaves into a short room." = "This song fades out with a short reverb.";
 /* Flow on show: the way it takes, the countdown */
 "Drop In" = "Drop In";
 "Quick Mix" = "Quick Mix";

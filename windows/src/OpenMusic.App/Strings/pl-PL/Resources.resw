@@ -53,7 +53,7 @@
     <comment>From SoundCloud. Not available on YouTube.</comment>
   </data>
   <data name="T_019617CB" xml:space="preserve">
-    <value>Utwory o gryzących się tonacjach grają razem tylko chwilę.</value>
+    <value>Utwory o gryzących się tonacjach grają razem krócej.</value>
     <comment>Songs whose keys clash are together only briefly.</comment>
   </data>
   <data name="T_01B69016" xml:space="preserve">
@@ -201,7 +201,7 @@
     <comment>Another app uses these keys.</comment>
   </data>
   <data name="T_0590ED7D" xml:space="preserve">
-    <value>Łagodna zmiana basu</value>
+    <value>Łagodne przekazanie basu</value>
     <comment>Smooth Bass Transfer</comment>
   </data>
   <data name="T_05AAB762" xml:space="preserve">
@@ -1053,7 +1053,7 @@
     <comment>From another day. Today's comes when you're online.</comment>
   </data>
   <data name="T_1755C73E" xml:space="preserve">
-    <value>Ten utwór zwęża się, odchodząc.</value>
+    <value>Obraz stereo tego utworu zwęża się, gdy cichnie.</value>
     <comment>This song gets narrower as it leaves.</comment>
   </data>
   <data name="T_176A3128" xml:space="preserve">
@@ -1317,7 +1317,7 @@
     <comment>Play by Name</comment>
   </data>
   <data name="T_1E314CB5" xml:space="preserve">
-    <value>Ich tonacje się gryzą, więc grają razem tylko chwilę.</value>
+    <value>Ich tonacje się gryzą.</value>
     <comment>Their keys clash, so they are together only briefly.</comment>
   </data>
   <data name="T_1E4AAFA3" xml:space="preserve">
@@ -1873,7 +1873,7 @@
     <comment>The next downloads start when the game is over.</comment>
   </data>
   <data name="T_29E347E4" xml:space="preserve">
-    <value>Inteligentna zmiana basu</value>
+    <value>Inteligentne przekazanie basu</value>
     <comment>Smart Bass Handover</comment>
   </data>
   <data name="T_2A2BD37F" xml:space="preserve">
@@ -2473,7 +2473,7 @@
     <comment>Back to the Original Order</comment>
   </data>
   <data name="T_3719F0E0" xml:space="preserve">
-    <value>Oba utwory grają w jednym bicie.</value>
+    <value>Oba utwory grają na wspólnym bicie.</value>
     <comment>Both songs run on one beat.</comment>
   </data>
   <data name="T_372C17C5" xml:space="preserve">
@@ -2709,7 +2709,7 @@
     <comment>SoundCloud can't play this song.</comment>
   </data>
   <data name="T_3CB88AD5" xml:space="preserve">
-    <value>Miksuje łagodniej: góra, środek i bas zmieniają się we własnym tempie, bez głośnych efektów. Wciąż w przygotowaniu. Zmiana działa od następnego przejścia.</value>
+    <value>Miksuje łagodniej: wysokie tony, środek i bas przechodzą do następnego utworu każde w swoim tempie, bez głośnych efektów. Wciąż w przygotowaniu. Zmiana działa od następnego przejścia.</value>
     <comment>A gentler way to mix: top, middle and bass change over at their own pace, without loud effects. Still being worked on. A change applies from the next transition.</comment>
   </data>
   <data name="T_3CDC4A08" xml:space="preserve">
@@ -3949,7 +3949,7 @@
     <comment>Couldn't Download</comment>
   </data>
   <data name="T_5AB27CBD" xml:space="preserve">
-    <value>Krótkie, proste przenikanie. Te utwory nie potrzebują niczego więcej.</value>
+    <value>Krótkie, proste przenikanie.</value>
     <comment>A short, plain crossfade. These songs need no more.</comment>
   </data>
   <data name="T_5ABC0D05" xml:space="preserve">
@@ -4013,7 +4013,7 @@
     <comment>Add Rule</comment>
   </data>
   <data name="T_5C306ED7" xml:space="preserve">
-    <value>Najpierw wokal</value>
+    <value>Z ochroną wokalu</value>
     <comment>Vocal Safe</comment>
   </data>
   <data name="T_5C427CCA" xml:space="preserve">
@@ -4889,7 +4889,7 @@
     <comment>Address</comment>
   </data>
   <data name="T_70201806" xml:space="preserve">
-    <value>Utwór dostępny w kilku serwisach pokazuje się z tego.</value>
+    <value>Gdy utwór jest w kilku serwisach, pokazuje się ten z głównego serwisu.</value>
     <comment>A song that several services have shows as this one's.</comment>
   </data>
   <data name="T_704B8EED" xml:space="preserve">
@@ -4969,7 +4969,7 @@
     <comment>Orange</comment>
   </data>
   <data name="T_72AF588A" xml:space="preserve">
-    <value>Pomiędzy niezauważalnym a zmiksowanym.</value>
+    <value>Dyskretnie, ale czasem słychać miks.</value>
     <comment>Between unnoticed and mixed.</comment>
   </data>
   <data name="T_72B0558C" xml:space="preserve">
@@ -5609,7 +5609,7 @@
     <comment>one more time</comment>
   </data>
   <data name="T_816DB5B3" xml:space="preserve">
-    <value>Te utwory do siebie nie pasują: ten odchodzi, oddech, potem wchodzi następny.</value>
+    <value>Te utwory do siebie nie pasują: ten szybko odchodzi, na chwilę robi się ciszej i wchodzi następny.</value>
     <comment>These songs don't go together: this one leaves, a breath, then the next one comes.</comment>
   </data>
   <data name="T_819559CD" xml:space="preserve">
@@ -6805,7 +6805,7 @@
     <comment>Downloading “{0}”</comment>
   </data>
   <data name="T_9F9D7CFE" xml:space="preserve">
-    <value>Ten utwór wybrzmiewa w krótkim pogłosie.</value>
+    <value>Ten utwór wybrzmiewa z krótkim pogłosem.</value>
     <comment>This song leaves into a short room.</comment>
   </data>
   <data name="T_9FA25CEF" xml:space="preserve">
@@ -7129,7 +7129,7 @@
     <comment>Copy Link</comment>
   </data>
   <data name="T_A6A0592E" xml:space="preserve">
-    <value>Szuka miejsc, w których muzyka płynie dalej bez dziury i bez skoku.</value>
+    <value>Lekko ścisza oba utwory tam, gdzie razem byłyby za głośne.</value>
     <comment>Looks for places where the music goes on without a dip or a jump.</comment>
   </data>
   <data name="T_A6A3BDF1" xml:space="preserve">
@@ -7257,7 +7257,7 @@
     <comment>Spotify Connect or YouTube Music: Settings › Playback</comment>
   </data>
   <data name="T_A973D9E3" xml:space="preserve">
-    <value>Utwory z innych serwisów grają stąd, jeśli tu są, a jeśli nie, ze swojego serwisu.</value>
+    <value>Utwory z innych serwisów grają z tego serwisu, jeśli je ma, a jeśli nie, tak jak dotąd.</value>
     <comment>Songs from other services play from here when it has them, otherwise from their own service.</comment>
   </data>
   <data name="T_A9786E83" xml:space="preserve">
@@ -8253,7 +8253,7 @@
     <comment>Cookie</comment>
   </data>
   <data name="T_BDBD925A" xml:space="preserve">
-    <value>Każdy utwór gra stamtąd, skąd dotąd: te ze Spotify z YouTube Music, pozostałe ze swojego serwisu.</value>
+    <value>Utwory grają tak jak dotąd, te ze Spotify z YouTube Music.</value>
     <comment>Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.</comment>
   </data>
   <data name="T_BDC632B6" xml:space="preserve">
@@ -9857,7 +9857,7 @@
     <comment>Leave It as It Is</comment>
   </data>
   <data name="T_E52C19B1" xml:space="preserve">
-    <value>Zmiana basu</value>
+    <value>Przekazanie basu</value>
     <comment>Bass Handover</comment>
   </data>
   <data name="T_E5443C18" xml:space="preserve">
@@ -9909,7 +9909,7 @@
     <comment>Restart Songless to switch the language.</comment>
   </data>
   <data name="T_E60DCA2F" xml:space="preserve">
-    <value>Najpierw góra, potem środek, na końcu bas przechodzą do następnego utworu.</value>
+    <value>Do następnego utworu przechodzą najpierw wysokie tony, potem środek, a na końcu bas.</value>
     <comment>First the top, then the middle, then the bass goes to the next song.</comment>
   </data>
   <data name="T_E660EB94" xml:space="preserve">
@@ -10233,7 +10233,7 @@
     <comment>Couldn't load stations</comment>
   </data>
   <data name="T_EDA94A23" xml:space="preserve">
-    <value>Jak bardzo góra, środek i bas zmieniają się osobno i ile przestrzeni dostaje cichnący utwór. Przy 0 % zmienia się tylko głośność.</value>
+    <value>Jak bardzo osobno przechodzą wysokie tony, środek i bas oraz z jakim pogłosem cichnie utwór. Przy 0% zmienia się tylko głośność.</value>
     <comment>How far apart top, middle and bass change over, and how much room a song leaves in. At 0 % only the volumes move.</comment>
   </data>
   <data name="T_EDCBB6CE" xml:space="preserve">
@@ -10253,7 +10253,7 @@
     <comment>In Song Lists</comment>
   </data>
   <data name="T_EE165592" xml:space="preserve">
-    <value>Nie ucina wersów i nie pozwala śpiewać dwóm głosom naraz. Wymaga zsynchronizowanego tekstu.</value>
+    <value>Unika ucinania wersów i dwóch głosów naraz. Najlepiej działa ze zsynchronizowanym tekstem.</value>
     <comment>Doesn't cut lines off or let two voices sing at once. Needs synced lyrics.</comment>
   </data>
   <data name="T_EE46E613" xml:space="preserve">
@@ -10377,7 +10377,7 @@
     <comment>Allow Songless in your browser. This page updates when you're back.</comment>
   </data>
   <data name="T_F145885D" xml:space="preserve">
-    <value>Bas gra zawsze tylko w jednym utworze.</value>
+    <value>Skraca czas, w którym oba basy grają razem.</value>
     <comment>Only one song has the bass at a time.</comment>
   </data>
   <data name="T_F175CB1E" xml:space="preserve">
