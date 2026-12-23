@@ -63,6 +63,33 @@ public class PaceMeterTests
     }
 
     [Fact]
+    public void OnlyARateThatStaysOffIsToldAgain()
+    {
+        // Held up once by 12 ms: off at first, and right again in the seconds after.
+        var meter = new PaceMeter();
+        Feed(meter, 0, 2.25, 10, 1, 1);
+        Feed(meter, 2.5, 1.75, 12.488, 1, 1);
+        Assert.True(meter.IsOff());
+        Assert.False(meter.StaysOff());
+        Assert.Null(meter.Rate);
+        Feed(meter, 4.5, 4, 14.488, 1, 1);
+        Assert.False(meter.IsOff());
+        Assert.False(meter.StaysOff());
+        // Really another rate: the second time.
+        Feed(meter, 9, 4, 18.988, 1.004, 1);
+        Assert.False(meter.StaysOff());
+        Feed(meter, 13.25, 4, 23.255, 1.004, 1);
+        Assert.True(meter.StaysOff());
+        // Another song in between: from the start.
+        meter = new PaceMeter();
+        Feed(meter, 0, 4, 10, 1.004, 1);
+        Assert.False(meter.StaysOff());
+        meter.Clear();
+        Feed(meter, 5, 4, 30, 1.004, 1);
+        Assert.False(meter.StaysOff());
+    }
+
+    [Fact]
     public void OnlyTheLastSecondsCount()
     {
         // ×1.004 at first, then the rate it was told: after the window only the right one is left.

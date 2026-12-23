@@ -13,11 +13,13 @@ public sealed class PaceMeter
 
     private readonly List<(double Clock, double Position)> _samples = [];
     private double _told = double.NaN;
+    private bool _wasOff;
 
     /// <summary>Where the player is (<paramref name="position"/>, s of the song) at <paramref name="clock"/> (s), told
     /// to play at <paramref name="told"/>.</summary>
     public void Add(double clock, double position, double told)
     {
+        if (told != _told && !double.IsNaN(_told)) _wasOff = false;
         if (_samples.Count > 0)
         {
             var (c, p) = _samples[^1];
@@ -34,6 +36,7 @@ public sealed class PaceMeter
     {
         _samples.Clear();
         _told = double.NaN;
+        _wasOff = false;
     }
 
     /// <summary>The rate it really plays at (song seconds per second); null until it has played long enough.</summary>
@@ -60,4 +63,20 @@ public sealed class PaceMeter
 
     /// <summary>It plays off the rate it was told by more than <paramref name="tolerance"/> (a share of it).</summary>
     public bool IsOff(double tolerance = 0.0015) => Rate is { } rate && !double.IsNaN(_told) && Math.Abs(rate / _told - 1) > tolerance;
+
+    /// <summary>It is off, and was the last time this was asked too. A player held up once by a few milliseconds reads as
+    /// 0.15 % slow for some seconds, and telling it its rate again costs a gap that is heard. The first time, what was
+    /// measured is forgotten, so the second answer comes from other seconds.</summary>
+    public bool StaysOff()
+    {
+        var off = IsOff();
+        if (off && _wasOff)
+        {
+            _wasOff = false;
+            return true;
+        }
+        _wasOff = off;
+        if (off) _samples.Clear();
+        return false;
+    }
 }
