@@ -110,7 +110,7 @@ internal static class DemoCommands
                     else Shell.Current.CloseOverlays();
                     break;
                 case "state":
-                    Log.Info(string.Create(CultureInfo.InvariantCulture, $"do: “{player.Current?.Title}” at {player.CurrentTime:F2} of {player.Duration:F2}, {player.State}, next “{player.UpNext.FirstOrDefault()?.Track.Title}”, tempo {player.Rate}, trim {player.CurrentTrim}"));
+                    Log.Info(string.Create(CultureInfo.InvariantCulture, $"do: “{player.Current?.Title}” at {player.CurrentTime:F2} of {player.Duration:F2}, {player.State}, next “{player.UpNext.FirstOrDefault()?.Track.Title}”, tempo {player.Rate}, trim {player.CurrentTrim}, mark {(Songless.Mobile.Audio.FlowMarker.Mark is { } mark ? $"{mark.Start:F1}–{mark.End:F1} into {mark.NextId}" : "none")}"));
                     break;
             }
         }

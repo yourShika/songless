@@ -120,46 +120,4 @@ public class AndroidTransitionTests
         var plan = new TransitionPair(a, b, End, 1, 1, repeats: false).Plan(Automatic, Taste)!;
         Assert.Equal(new TransitionChoice { Version = FlowVersion.Experimental, Blend = plan.Score!.Blend }, TransitionPair.Kept(Automatic, plan, FlowVersion.Experimental));
     }
-
-    [Fact]
-    public void TheLinesShowWhatIsHeard()
-    {
-        foreach (var level in new Func<FlowFX, double>[] { FlowHeard.Bass, FlowHeard.Middle, FlowHeard.Highs })
-        {
-            Assert.Equal(1, level(FlowFX.Neutral), 1e-6);
-            Assert.Equal(0.5, level(new FlowFX { Gain = 0.5f }), 1e-6);
-            Assert.Equal(0, level(new FlowFX { Gain = 0 }));
-        }
-        // Flow Classic's filters: a high-pass for the bass leaves nearly all of the middle, a closing low-pass takes it.
-        Assert.InRange(FlowHeard.Middle(new FlowFX { HighPass = 220 }), 0.8, 0.9);
-        Assert.InRange(FlowHeard.Middle(new FlowFX { LowPass = 550 }), 0.45, 0.55);
-        Assert.Equal(1, FlowHeard.Middle(new FlowFX { LowPass = 5000 }), 1e-6);
-        Assert.Equal(0, FlowHeard.Middle(new FlowFX { LowPass = 60 }));
-        // Layered: the top goes first, then the middle, the bass last.
-        var layered = FlowComposer.Make(FlowBlend.Layered, 16, 8, 0.5, 0, Taste with { Intensity = 100 }, true);
-        var a = layered.Fx(0.5).A;
-        Assert.True(FlowHeard.Highs(a) < FlowHeard.Middle(a) && FlowHeard.Middle(a) < FlowHeard.Bass(a));
-    }
-
-    [Fact]
-    public void WidthAndRoomAreSaidOnlyWhereTheyAreUsed()
-    {
-        int none = 0, both = 0;
-        foreach (var (a, b) in FlowChooserTests.Pairs(40))
-        {
-            var pair = new TransitionPair(a, b, End, 1, 1, repeats: false);
-            Assert.Empty(FlowHeard.Extras(pair.Plan(Automatic, null)!));
-            Assert.All(pair.Variants(Automatic, Taste with { Intensity = 0 }), p => Assert.Empty(FlowHeard.Extras(p)));
-            foreach (var plan in pair.Variants(Automatic, Taste))
-            {
-                var fx = Enumerable.Range(0, 200).Select(i => plan.Fx(plan.Length * i / 200).A).ToList();
-                var said = FlowHeard.Extras(plan).ToList();
-                Assert.Equal(fx.Any(f => f.Width < 1), said.Contains("This song gets narrower as it leaves."));
-                Assert.Equal(fx.Any(f => f.Room > 0), said.Contains("This song leaves into a short room."));
-                if (said.Count == 0) none++;
-                if (said.Count == 2) both++;
-            }
-        }
-        Assert.True(none > 20 && both > 20, $"{none}, {both}");
-    }
 }

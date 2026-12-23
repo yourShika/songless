@@ -267,6 +267,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         StopFlowForTransport();
         Active.SeekTo(seconds);
         Raise(new PlaybackEvent.Time(seconds, Duration));
+        ShowPlanInPause();
     }
 
     // MARK: The next song
@@ -287,6 +288,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         }
         _next = track;
         _standbyRetry = default;
+        ShowPlanInPause();
         // Measured ahead, so it starts at its first sound.
         if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
         // Sound Check: a SoundCloud song says nothing of its loudness, so it is measured ahead (with Flow's pieces).

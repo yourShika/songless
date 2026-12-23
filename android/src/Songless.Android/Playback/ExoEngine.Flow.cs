@@ -67,12 +67,23 @@ public sealed partial class ExoEngine
     public void FlowChanged()
     {
         if (FlowWanted?.Invoke() != true) CancelFlowStart();
+        ShowPlanInPause();
+    }
+
+    /// <summary>What is shown of the next transition while the song is paused, for all it rests on: Flow, the next song, the
+    /// place in this one, its tempo, start and end. Planned as the next tick would.</summary>
+    private void ShowPlanInPause()
+    {
         if (_wants || !_opened || _flowRun is not null) return;
         FlowMark? mark = null;
         if (!InTime && _track is { } current && _next is { } next && Duration is { } length && FlowTransition(current, next, _nextRepeats) is { } choice)
         {
             PlanFor(current, next);
-            if (PlanFlow(current, next, choice, EndOf(length), CurrentTime) is { } made) mark = FlowMark.Of(made.Plan, current.Id, next.Id, RateOf(current));
+            // A start this plan would have missed counts for nothing: what is picked next in the pause may begin later, and
+            // Play plans from there anyway.
+            var before = (_flowEarliest, _flowRetries);
+            if (PlanFromHere(current, next, choice, EndOf(length), CurrentTime) is { } made) mark = FlowMark.Of(made.Plan, current.Id, next.Id, RateOf(current));
+            (_flowEarliest, _flowRetries) = before;
         }
         FlowMarker.Mark = mark;
     }
@@ -113,15 +124,7 @@ public sealed partial class ExoEngine
         MeasureForFlow(next);
         var now = CurrentTime;
         var rate = RateOf(current);
-        // The run-up belongs to the transition: what begins sooner than that can't be met any more.
-        var made = PlanFlow(current, next, choice, end, now);
-        if (made is { } missed && (missed.Plan.OutStart - now) / rate < 0.4)
-        {
-            if (!StandbyIs(next)) _flowRetries = Math.Max(_flowRetries + 1, 2);
-            else _flowRetries++;
-            _flowEarliest = _flowRetries > 3 ? end : now + (RunUp + 0.5) * rate;
-            made = PlanFlow(current, next, choice, end, now);
-        }
+        var made = PlanFromHere(current, next, choice, end, now);
         var lead = Math.Max(75, CrossfadeDuration + 10);
         if (made is { } early) lead = Math.Max(lead, (end - early.Plan.OutStart) / rate + 15);
         OpenStandbyIfDue(next, left, OpenLead(lead));
@@ -143,6 +146,19 @@ public sealed partial class ExoEngine
             Lead(plan, now);
             CueEntry(plan, ready && StandbyIs(next));
         }
+    }
+
+    /// <summary><see cref="PlanFlow"/>, planned anew when its start can't be made any more from here.</summary>
+    private (FlowPlan Plan, bool Ready)? PlanFromHere(Track current, Track next, TransitionChoice choice, double end, double now)
+    {
+        var rate = RateOf(current);
+        // The run-up belongs to the transition: what begins sooner than that can't be met any more.
+        var made = PlanFlow(current, next, choice, end, now);
+        if (made is not { } missed || (missed.Plan.OutStart - now) / rate >= 0.4) return made;
+        if (!StandbyIs(next)) _flowRetries = Math.Max(_flowRetries + 1, 2);
+        else _flowRetries++;
+        _flowEarliest = _flowRetries > 3 ? end : now + (RunUp + 0.5) * rate;
+        return PlanFlow(current, next, choice, end, now);
     }
 
     /// <summary>The place the next song comes in at (<see cref="FlowPlan.InStart"/>) the next song was sent to ahead.</summary>

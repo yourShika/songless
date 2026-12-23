@@ -69,34 +69,3 @@ internal sealed class TransitionPair(FlowInfo a, FlowInfo b, double end, double 
     public static bool TemposTooFar(double? bpmA, double? bpmB, double rateA, double rateB) =>
         bpmA * rateA is { } x && bpmB * rateB is { } y && new[] { 0.5, 1, 2 }.All(m => Math.Abs(x / (y * m) - 1) > FlowPlanner.MaxBend);
 }
-
-/// <summary>How much of a song's bass, middle and top is heard at a moment of a transition, 0…1: what its filters let
-/// through, at its volume. Asked of the plan itself, for the editor's lines.</summary>
-internal static class FlowHeard
-{
-    /// <summary>Where the middle lies (Hz), as it is measured (<see cref="BeatGrid"/>).</summary>
-    private const double Low = 150, High = 2000;
-
-    private static double Volume(FlowFX fx) => fx.Gain * fx.Dry * fx.Body;
-
-    public static double Bass(FlowFX fx) => Math.Clamp(FlowLayers.Level(new FlowFX { HighPass = fx.HighPass }) * fx.Tone.Bass * Volume(fx), 0, 1);
-
-    public static double Highs(FlowFX fx) => Math.Clamp(FlowLayers.Level(new FlowFX { LowPass = fx.LowPass }) * fx.Tone.Air * Volume(fx), 0, 1);
-
-    /// <summary>The lower middle and the middle together (as the planner weighs them), and what of it lies between Flow
-    /// Classic's filters.</summary>
-    public static double Middle(FlowFX fx)
-    {
-        double from = Math.Max(Low, fx.HighPass), to = fx.LowPass >= 20 ? Math.Min(High, fx.LowPass) : High;
-        var open = Math.Clamp(Math.Log(Math.Max(to, 1) / from) / Math.Log(High / Low), 0, 1);
-        return Math.Clamp(open * Math.Sqrt(0.45 * fx.Tone.LowMid * fx.Tone.LowMid + 0.55 * fx.Tone.Mid * fx.Tone.Mid) * Volume(fx), 0, 1);
-    }
-
-    /// <summary>What a plan does to the ending song besides its bands, as the texts say it.</summary>
-    public static IEnumerable<string> Extras(FlowPlan plan)
-    {
-        if (plan.Score is not { } score) yield break;
-        if (score.Narrow > 0) yield return "This song gets narrower as it leaves.";
-        if (score.Room > 0) yield return "This song leaves into a short room.";
-    }
-}

@@ -77,7 +77,8 @@ internal static class FlowChecks
     public static string? QueueLine()
     {
         var mark = new FlowMark { TrackId = "a", NextId = "b", Start = 238, End = 249, Length = 11, Blend = FlowBlend.Harmonic };
-        if (FlowSongs.Words(mark) is not { Length: 3 } words || words[0] == words[1]) return "no seconds for eleven of them";
+        // Narrow, the way's name goes first.
+        if (FlowSongs.Words(mark) is not { Length: 3 } words || !words.Take(2).All(w => w.EndsWith(L.F("%lld s", 11))) || words[1].Contains(L.T("Harmonic Blend"))) return "no seconds for eleven of them";
         var cut = FlowSongs.Words(mark with { Style = TransitionStyle.Cut, Blend = null, Length = 0.03 });
         return cut.Length == 2 && !cut[0].Contains(L.F("%lld s", 0)) ? null : $"a cut says \"{cut[0]}\"";
     }
