@@ -198,6 +198,7 @@ private struct AutoModeHost: ViewModifier {
         content
             .fullScreenCover(isPresented: $auto.isPresented, onDismiss: { model.coverDismissed() }) {
                 AutoModeView()
+                    .ignoresSafeArea(.keyboard, edges: .bottom) // as in Now Playing
                     .overlay(alignment: .top) { ToastView() }
                     .environment(\.locale, model.locale)
             }
