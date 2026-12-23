@@ -304,11 +304,23 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
 
     private void Arrange()
     {
+        _rowsOffline = null;
+        Show(OneRows(Listed(_items)));
+    }
+
+    /// <summary>What is found and from the chosen service, in the chosen order.</summary>
+    private List<MediaItem> Listed(List<MediaItem> items)
+    {
         var words = YourMusicResults.Fold(_find);
         bool Has(string? text) => YourMusicResults.Fold(text ?? "").Contains(words, StringComparison.Ordinal);
-        var list = _items.Where(i => (_only is null || i.Provider == _only) && (words.Length == 0 || Has(i.Title) || Has(i.DisplayTitle) || Has(i.Subtitle)));
+        var list = items.Where(i => (_only is null || i.Provider == _only) && (words.Length == 0 || Has(i.Title) || Has(i.DisplayTitle) || Has(i.Subtitle)));
         var compare = StringComparer.Create(L.Culture, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace);
-        _shown = OneRows([.. _sort switch { 1 => list.OrderBy(i => i.DisplayTitle, compare), 2 => list.OrderBy(i => i.Subtitle ?? "", compare), _ => list }]);
+        return [.. _sort switch { 1 => list.OrderBy(i => i.DisplayTitle, compare), 2 => list.OrderBy(i => i.Subtitle ?? "", compare), _ => list }];
+    }
+
+    private void Show(List<MediaItem> rows)
+    {
+        _shown = rows;
         if (_host is null) return;
         _host.Children.Clear();
         _host.Children.Add(Write());
@@ -324,23 +336,37 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
             _rowsOffline = null;
             return list;
         }
-        _rowsOffline = Model.IsOffline;
+        // A later page leaves it: the rows before it were chosen for the connection there was then.
+        _rowsOffline ??= Model.IsOffline;
         return OneRowEach(list);
     }
 
     /// <summary>The connection the rows were chosen for. Null: they don't depend on it.</summary>
     private bool? _rowsOffline;
 
-    private void ConnectionChanged()
+    /// <summary>Another copy of a song may be its row now. Looked up off the UI thread, since the list can be thousands of songs;
+    /// when no row changes, it stays as it is.</summary>
+    private async void ConnectionChanged()
     {
-        if (_rowsOffline is { } offline && offline != Model.IsOffline && _host is not null) Arrange();
+        if (_rowsOffline is not { } before || before == Model.IsOffline || _host is null) return;
+        var (items, shown) = (_items.ToList(), _shown);
+        var rows = await Task.Run(() => OneRowEach(Listed(items)));
+        if (shown != _shown || before == Model.IsOffline)
+        {
+            // A page came, or the list was arranged anew meanwhile.
+            ConnectionChanged();
+            return;
+        }
+        _rowsOffline = !before;
+        if (!rows.Select(i => i.Id).SequenceEqual(shown.Select(i => i.Id))) Show(rows);
     }
 
     internal static List<MediaItem> OneRowEach(List<MediaItem> list)
     {
         var tracks = list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
         if (tracks.Count != list.Count) return list;
-        return [.. SameSongs.OneRow(tracks, t => Model.MainService.RowWorth(t, Model.Player.PlaysElsewhere?.Invoke(t) == true, Model.Downloads.IsDownloaded(t), Model.IsOffline)).Select(MediaItem.Of)];
+        var (main, offline) = (Model.MainService, Model.IsOffline);
+        return [.. SameSongs.OneRow(tracks, t => main.RowWorth(t, Model.Player.PlaysElsewhere?.Invoke(t) == true, Model.Downloads.IsDownloaded(t), offline)).Select(MediaItem.Of)];
     }
 
     private Control Write()

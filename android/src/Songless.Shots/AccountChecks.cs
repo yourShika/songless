@@ -1,9 +1,11 @@
+using Avalonia.VisualTree;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Mock;
 using Songless.Mobile.App;
 using Songless.Mobile.Pages;
 using Songless.Mobile.PlayerViews;
+using Songless.Mobile.Views;
 
 /// <summary>
 /// <c>songless-shots &lt;folder&gt; --checks</c>: what the app keeps when an account changes during a request, with the demo's
@@ -266,10 +268,16 @@ internal static class AccountChecks
             model.UseMainService();
             wait(Task.WhenAll(spotify.SetLikedAsync(one, true), you.SetLikedAsync(other, true)));
             model.Forget("library:");
-            if (!Download(model, other, pump)) return "it wasn't downloaded";
             var page = new LibraryListPage(LibraryKind.LikedSongs);
             model.Open(page);
             pump(1.5);
+            var list = page.GetVisualDescendants().OfType<Lazy>().First();
+            model.Downloads.ForceOffline(true);
+            pump(0.5);
+            model.Downloads.ForceOffline(null);
+            pump(0.5);
+            if (page.GetVisualDescendants().OfType<Lazy>().First() != list) return "nothing was downloaded, and the list was made anew";
+            if (!Download(model, other, pump)) return "it wasn't downloaded";
             string? Rows(string when, ProviderId wanted)
             {
                 List<ProviderId> rows = [.. page.Songs.Where(t => t.Id == one.Id || t.Id == other.Id).Select(t => t.Provider)];
