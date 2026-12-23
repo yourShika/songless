@@ -299,11 +299,12 @@ public sealed partial class TransitionEditor
 
     private async Task MeasureAsync()
     {
+        var recent = FlowPair.LastPlayed(_a, _b);
         var analyzer = S.FlowAnalyzer;
         var a = analyzer.InfoAsync(_a, detailed: true);
         var b = analyzer.InfoAsync(_b, detailed: true);
         var (infoA, infoB) = (await a, await b);
-        _songs = infoA is null || infoB is null ? null : S.Engine.PairFor(_a, _b, infoA, infoB);
+        _songs = infoA is null || infoB is null ? null : S.Engine.PairFor(_a, _b, infoA, infoB) with { Recent = recent };
         _measured = true;
         Replan();
         Refresh();

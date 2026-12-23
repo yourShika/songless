@@ -185,7 +185,12 @@ public sealed partial class MediaPlaybackEngine
         if (InTime || _track is not { } current || _next is not { } next || Duration is not { } length || _nextRepeats && !IntoItself(current)
             || FlowTransition(current, next, _nextRepeats) is not { } choice || _flowFailedFor == FlowSettings.PairKey(current.Id, next.Id)) return null;
         PlanFor(current, next);
-        return PlanFromHere(current, next, choice, EndOf(length), CurrentTime) is { Plan: var plan } ? FlowMark.Of(plan, current.Id, next.Id, PlayingRate(current)) : null;
+        // A start this plan would have missed counts for nothing: what is picked next in the pause may begin later, and Play
+        // plans from there anyway.
+        var before = (_flowEarliest, _flowRetries);
+        var made = PlanFromHere(current, next, choice, EndOf(length), CurrentTime);
+        (_flowEarliest, _flowRetries) = before;
+        return made is { Plan: var plan } ? FlowMark.Of(plan, current.Id, next.Id, PlayingRate(current)) : null;
     }
 
     /// <summary>Another pair than the last one planned: nothing of that one's plan counts for it.</summary>
