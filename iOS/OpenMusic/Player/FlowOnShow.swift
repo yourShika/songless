@@ -60,7 +60,8 @@ extension AppModel {
 
 /// Where the transition lies on a bar `width` wide.
 nonisolated struct FlowPiece: Equatable {
-    static let minWidth: CGFloat = 10
+    /// Twice the capsule's height: a short transition or a cut is still a piece of the bar, not a second knob.
+    static let minWidth: CGFloat = 16
     /// What is left free on both sides of it.
     static let gap: CGFloat = 1.5
 
@@ -137,7 +138,8 @@ struct FlowCapsule: View {
     private func colors(_ mark: FlowMark) -> [Color] {
         guard model.songColoredProgress, let other = otherSong(mark),
               let color = ArtworkPalette.cached(other.artwork)?.accent ?? (sampled?.song == other.id ? sampled?.color : nil) else {
-            return [.white.opacity(0.9), .white.opacity(0.45)]
+            // (Not much fainter at its end: what hasn't played is drawn at about half of it, and has to stand out from the line.)
+            return [.white.opacity(0.9), .white.opacity(0.8)]
         }
         return mark.begun ? [color, accent] : [accent, color]
     }
@@ -155,8 +157,9 @@ struct FlowCapsule: View {
 
 // MARK: The line between the times
 
-/// Between the times under the progress bar: "Flow in 0:12" shortly before the transition, "Flow into <song> · <way>" while
-/// both songs play, nothing otherwise. It lies over free room, so nothing makes way for it. A tap opens the editor.
+/// Between the times under the progress bar: "Flow in 0:12" shortly before the transition, "Flow · <way>" while both songs
+/// play (the player already shows the next one's title), nothing otherwise. It lies over free room, so nothing makes way for
+/// it. A tap opens the editor.
 private struct FlowLine: View {
     /// How far it is from the times to the buttons below them: the touch area reaches down to those.
     let gap: CGFloat
@@ -172,7 +175,7 @@ private struct FlowLine: View {
                 if let now {
                     Button { model.editFlow(now.mark) } label: { label(now) }
                         .buttonStyle(PressScale())
-                        .accessibilityLabel(now.isRunning ? running(now.mark, named: true) : countdown(now))
+                        .accessibilityLabel(now.isRunning ? spoken(now.mark) : countdown(now))
                         .accessibilityHint(Text("Edit Transition"))
                         .accessibilityAddTraits(.updatesFrequently)
                         .id(now.isRunning)
@@ -194,9 +197,9 @@ private struct FlowLine: View {
 
     private func label(_ now: FlowNow) -> some View {
         ViewThatFits(in: .horizontal) {
-            if now.isRunning { row(running(now.mark, named: true)) }
-            // The last one is cut off at its end, which is the song's title.
-            row(now.isRunning ? running(now.mark, named: false) : countdown(now))
+            row(now.isRunning ? Text("\(Text("Flow")) · \(Text(now.mark.title))") : countdown(now))
+            // The largest text on a small phone: the time alone, it is what counts.
+            if !now.isRunning { row(Text(verbatim: left(now))) }
         }
         .font(.caption.weight(.semibold).monospacedDigit())
         .foregroundStyle(.white.opacity(0.9))
@@ -208,15 +211,19 @@ private struct FlowLine: View {
     private func row(_ text: Text) -> some View {
         HStack(spacing: 4) {
             Image(systemName: flowSymbol).imageScale(.small)
-            text.lineLimit(1)
+            // (Where nothing fits, the last one is drawn smaller before it is cut off.)
+            text.lineLimit(1).minimumScaleFactor(0.6)
         }
     }
 
-    private func countdown(_ now: FlowNow) -> Text { Text("Flow in \(Scrubber.format(now.seconds.rounded(.up)))") }
+    private func left(_ now: FlowNow) -> String { Scrubber.format(now.seconds.rounded(.up)) }
 
-    private func running(_ mark: FlowMark, named: Bool) -> Text {
+    private func countdown(_ now: FlowNow) -> Text { Text("Flow in \(left(now))") }
+
+    /// VoiceOver reads it on its own, away from the song's title: with the song.
+    private func spoken(_ mark: FlowMark) -> Text {
         let into = Text("Flow into \(model.flowSong(mark.nextID)?.displayTitle ?? "")")
-        return named ? Text("\(into) · \(Text(mark.title))") : into
+        return Text("\(into) · \(Text(mark.title))")
     }
 }
 
@@ -237,7 +244,10 @@ struct FlowQueueLine: View {
             }
             .font(.caption2.weight(.medium))
             .foregroundStyle(.white.opacity(0.6))
+            // Taller to touch than to see: a tap just beside it would play the song.
+            .padding(.vertical, 8)
             .contentShape(.rect)
+            .padding(.vertical, -8)
             // (Not a button: VoiceOver reads the row as one, and a tap on it plays the song. The row's menu has the editor too.)
             .onTapGesture { model.editFlow(mark) }
         }

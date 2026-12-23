@@ -10,7 +10,10 @@ import Foundation
 public final class FlowPreview {
     /// Seconds from the transition's start (negative before it), while it plays.
     public private(set) var position: TimeInterval?
-    public var isPlaying: Bool { position != nil || isStarting }
+    /// (Not from `position`: that changes 60 times a second, and whoever asks this would be drawn as often.)
+    public var isPlaying: Bool { isRunning || isStarting }
+    /// Both players were told to go.
+    private var isRunning = false
     public private(set) var isStarting = false
     /// The last one never began: a song didn't load.
     public private(set) var hasFailed = false
@@ -74,6 +77,7 @@ public final class FlowPreview {
             let bStart = CMTimeAdd(start, CMTime(seconds: (plan.outStart - startA) / rateA, preferredTimescale: 1_000_000_000))
             pa.setRate(Float(rateA), time: CMTime(seconds: startA, preferredTimescale: 600), atHostTime: start)
             pb.setRate(Float(plan.rate), time: CMTime(seconds: plan.inStart, preferredTimescale: 600), atHostTime: bStart)
+            self.isRunning = true
             self.isStarting = false
             self.volume = volume
             self.step()
@@ -98,7 +102,8 @@ public final class FlowPreview {
         a?.replaceCurrentItem(with: nil); b?.replaceCurrentItem(with: nil)
         a = nil; b = nil; fxA = nil; fxB = nil
         position = nil
-        isStarting = false
+        if isRunning { isRunning = false }
+        if isStarting { isStarting = false }
     }
 
     private func step() {
