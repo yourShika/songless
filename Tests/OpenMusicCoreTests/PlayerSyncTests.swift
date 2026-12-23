@@ -82,6 +82,18 @@ import Testing
         #expect(engine.bends == [1.01])
     }
 
+    @Test func musicMovedHerePausedIsAPauseAlsoDuringACall() async {
+        let (player, engine, _, tracks) = await playing()
+        player.endSync(pause: false)
+        player.pauseHere()
+        let pauses = engine.pauses
+        // The engine is told, or the call's end would start it.
+        player.load(tracks.map { QueueEntry(track: $0) }, at: 1, position: 30, shuffle: false, repeatMode: .off, autoplay: false)
+        #expect(engine.pauses == pauses + 1)
+        await settle()
+        #expect(player.state == .paused && engine.lastLoad == .init(trackID: tracks[1].id, startAt: 30, autoplay: false))
+    }
+
     @Test func pauseSeekAndPlayGoToTheGroup() async {
         let (player, engine, gate, _) = await playing()
         player.seek(to: 60)
