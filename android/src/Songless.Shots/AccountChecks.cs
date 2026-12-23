@@ -24,7 +24,7 @@ internal static class AccountChecks
             ("silence-by-audio", () => SilenceByAudio(wait)),
             ("damaged-settings", DamagedSettings),
             ("liked-once", () => LikedOnce(model, wait)),
-            ("liked-rows", () => LikedRows(model)) }.Concat(DownloadChecks.All(model, shell, pump)))
+            ("liked-rows", () => LikedRows(model, pump)) }.Concat(DownloadChecks.All(model, shell, pump)))
         {
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");
@@ -224,28 +224,30 @@ internal static class AccountChecks
         public void Dispose() { }
     }
 
-    /// <summary>A song liked on two services, Spotify's shown but played from YouTube Music: YouTube Music's is the row, and
-    /// Spotify's once its own audio is on this phone. The same rule as on Windows and iPhone.</summary>
-    private static string? LikedRows(AppModel model)
+    /// <summary>A song liked on two services, SoundCloud's shown but played from YouTube Music: YouTube Music's is the row, and
+    /// SoundCloud's once its own audio is on this phone. The same rule as on Windows and iPhone.</summary>
+    private static string? LikedRows(AppModel model, Action<double> pump)
     {
-        var playback = model.Settings.SpotifyPlayback;
-        var song = new Track { ProviderID = "row", Provider = ProviderId.Spotify, Title = "One Row", Artists = [new ArtistRef(null, "Demo Band")], Duration = 200 };
+        var always = model.Settings.SoundCloudAlwaysYouTube;
+        var song = new Track { ProviderID = "row", Provider = ProviderId.SoundCloud, Title = "One Row", Artists = [new ArtistRef(null, "Demo Band")], Duration = 200 };
         List<MediaItem> liked = [MediaItem.Of(song), MediaItem.Of(song with { ProviderID = "row2", Provider = ProviderId.YouTubeMusic })];
-        var store = model.Downloads.Store;
-        model.Settings.SpotifyPlayback = "youtube";
+        var downloads = model.Downloads;
+        model.Settings.SoundCloudAlwaysYouTube = true;
         try
         {
             if (Row() is var listed && listed != ProviderId.YouTubeMusic) return $"played from YouTube Music, the row was {listed}'s";
-            Directory.CreateDirectory(store.Folder);
-            var file = DownloadStore.FileName(song.Id, "m4a");
-            File.WriteAllBytes(Path.Combine(store.Folder, file), [0]);
-            store.Save(new DownloadedSong { Track = song, File = file, Bytes = 1 });
-            return Row() is var kept && kept != ProviderId.Spotify ? $"downloaded, the row was {kept}'s" : null;
+            // Saved as the app does it: it keeps its own list of what is there.
+            model.Streams.ForAll(new DownloadChecks.Quick());
+            downloads.Download([song]);
+            for (var i = 0; i < 100 && downloads.PendingCount > 0; i++) pump(0.05);
+            if (downloads.Get(song.Id) is not { Source: null }) return "its own audio wasn't saved";
+            return Row() is var kept && kept != ProviderId.SoundCloud ? $"downloaded, the row was {kept}'s" : null;
         }
         finally
         {
-            store.Remove(song.Id);
-            model.Settings.SpotifyPlayback = playback;
+            downloads.Remove(song);
+            downloads.Flush();
+            model.Settings.SoundCloudAlwaysYouTube = always;
         }
 
         ProviderId? Row() => LibraryListPage.OneRowEach(liked) is [var one] ? one.Provider : null;

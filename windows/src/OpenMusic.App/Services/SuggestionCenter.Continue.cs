@@ -131,7 +131,7 @@ public sealed partial class SuggestionCenter
         }
         if (list.Kind == PlaybackContextKind.LikedSongs)
         {
-            await MediaMenus.GoOnAsync(Strings.T("Liked Songs"), async () => (await LibraryViewModel.LikedSongsAsync(), list), song);
+            await MediaMenus.GoOnAsync(Strings.T("Liked Songs"), async () => (await LibraryViewModel.LikedSongsAsync(song), list), song);
             return;
         }
         if (list is { Provider: { } service, Id: { } id }) await MediaMenus.GoOnAsync(list, service, id, song);

@@ -848,7 +848,10 @@ public sealed partial class LibraryViewModel : PageViewModel
 
     /// <summary>Every liked song of every library service, from the lists kept when there are some. A service that fails
     /// is left out; when none answers, its error is thrown.</summary>
-    internal static async Task<List<Track>> LikedSongsAsync()
+    internal static Task<List<Track>> LikedSongsAsync() => LikedSongsAsync(keeping: null);
+
+    /// <param name="keeping">Where the list goes on: it stays the copy it is.</param>
+    internal static async Task<List<Track>> LikedSongsAsync(Track? keeping)
     {
         var asks = ServiceSets.Library.Select(p => LoadAll(p, LibraryKind.LikedSongs)).ToList();
         var all = new List<Track>();
@@ -860,7 +863,8 @@ public sealed partial class LibraryViewModel : PageViewModel
         }
         if (all.Count == 0 && failure is not null) throw failure;
         // A song liked on several services plays once (as the Liked Songs page shows it).
-        return asks.Count > 1 ? OpenMusic.Core.Library.SameSongs.OneRow(all, Worth) : all;
+        var kept = keeping is null ? null : SongKey.Of(keeping);
+        return asks.Count > 1 ? OpenMusic.Core.Library.SameSongs.OneRow(all, t => (t.Id == kept ? 16 : 0) + Worth(t)) : all;
     }
 
     /// <summary>A service's list without asking for much: all of it when it was loaded anyway, else its first pages until
