@@ -139,7 +139,8 @@ public sealed partial class ExoEngine
         if (_flowPlan?.SameTiming(plan) != true || ready != _flowPlanReady)
             Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Score?.Blend.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
         (_flowPlan, _flowPlanReady) = (plan, ready);
-        FlowMarker.Mark = FlowMark.Of(plan, current.Id, next.Id, rate);
+        // The next song isn't open and the run-up should be on: it can't begin there, and a mark would only move along ahead.
+        FlowMarker.Mark = StandbyIs(next) || (plan.OutStart - now) / rate > RunUp ? FlowMark.Of(plan, current.Id, next.Id, rate) : null;
         if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan.LeadingFrom(_flowLeads == plan.OutStart ? plan.LeadStart : now), current, next, rate);
         else
         {

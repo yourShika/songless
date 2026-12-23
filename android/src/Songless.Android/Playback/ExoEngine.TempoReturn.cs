@@ -54,6 +54,8 @@ public sealed partial class ExoEngine
             await fresh.OpenAsync(stream, track, deck.Seconds + TempoMeet * bent, token);
             if (!Current()) return;
             fresh.SetTempo(own, AdjustmentOf(track).Tempo.KeepPitch);
+            // As loud as it is heard now: a song measured since it was opened would step to its new level with the player.
+            fresh.LoudnessDb = deck.LoudnessDb;
             fresh.Player.Volume = LevelOf(deck);
             // A place a little ahead: the playing song reaches it in `left` s; the second one is heard from there on.
             var meet = deck.Seconds + Math.Max(1.5, TempoMeet - 0.5) * bent;

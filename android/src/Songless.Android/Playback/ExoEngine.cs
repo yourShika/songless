@@ -668,7 +668,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         }
 
         public IExoPlayer Player { get; }
-        public double? LoudnessDb { get; private set; }
+        public double? LoudnessDb { get; set; }
         public PlayableStream? Stream { get; private set; }
         /// <summary>The song that is open, and whose recording it plays; null after <see cref="Clear"/>.</summary>
         public string? SongId { get; private set; }
@@ -736,7 +736,11 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             if (wanted == _rate && pitch == _pitch) return;
             (_rate, _pitch) = (wanted, pitch);
             using var parameters = new PlaybackParameters(wanted, pitch);
+            // With silence put before the song, ExoPlayer would stand from here until the song has caught up with it, and
+            // count by the song from then on: the place would stand, then lag by that much. A jump in place ends it.
+            double? at = _ahead > 0 ? Seconds : null;
             Player.PlaybackParameters = parameters;
+            if (at is { } place) SeekTo(place);
         }
 
         /// <summary>Waits until it could play from where it was sent.</summary>

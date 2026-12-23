@@ -340,6 +340,8 @@ public sealed partial class HubService
             // Only a jump: between the states the others carry the place on themselves.
             if (_published is not { } last || _client is not { State: HubConnectionState.Connected } client
                 || Math.Abs(client.LivePositionMs(last) - _player.CurrentTime * 1000) < 2500) return;
+            // On its way already: the time comes more often than the wait lasts, and would put it off for as long as it plays.
+            if (_publishTimer.IsEnabled) return;
         }
         else if (what is not (nameof(PlayerController.Current) or nameof(PlayerController.CurrentIndex) or nameof(PlayerController.State) or nameof(PlayerController.IsPlaying)
             or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue) or nameof(PlayerController.HeardRate))) return;
