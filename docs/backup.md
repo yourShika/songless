@@ -89,6 +89,11 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `playback.transitions` | data | | Transitions picked for single songs, by song id. Joins the device's; the backup's wins for the same song. |
 | `playback.pairTransitions` | data | | Transitions made in the editor, by `"<song id>><song id>"`. Joins the device's; the backup's wins for the same pair. |
 | `playback.flowPlaylists` | strings | | Playlists played in Flow, `"<service>\|<id>"`. Joins the device's. |
+| `playback.flowVersion` | text | | Which Flow plays: `classic` or `experimental`. |
+| `playback.flowCharacter` | text | | Flow Experimental: `natural`, `balanced` or `creative`. |
+| `playback.flowLength` | text | | Flow Experimental's length: `automatic`, `short`, `medium` or `long`. |
+| `playback.flowIntensity` | number | | Flow Experimental's effects, 0 to 100 (40 by default). |
+| `playback.flowBassHandover`, `playback.flowProtectVocals`, `playback.flowHarmony`, `playback.flowEvenLoudness`, `playback.flowNaturalOutros` | bool | | What Flow Experimental minds. On by default. |
 | `nowPlaying.songColoredProgress` | bool | | |
 | `nowPlaying.cleanTitles` | bool | | Clean Up Song Titles: hides tags such as (Official Video) in shown titles. |
 | `nowPlaying.lyricsStyle` | text | | `classic`, `glow`, `focus`, `bounce` or `wave`. |

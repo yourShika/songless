@@ -228,6 +228,15 @@ public static class BackupKeys
         new("playback.transitions", BackupValueKind.Data),
         new("playback.pairTransitions", BackupValueKind.Data),
         new("playback.flowPlaylists", BackupValueKind.Strings),
+        new("playback.flowVersion", BackupValueKind.Text),
+        new("playback.flowCharacter", BackupValueKind.Text),
+        new("playback.flowLength", BackupValueKind.Text),
+        new("playback.flowIntensity", BackupValueKind.Number),
+        new("playback.flowBassHandover", BackupValueKind.Bool),
+        new("playback.flowProtectVocals", BackupValueKind.Bool),
+        new("playback.flowHarmony", BackupValueKind.Bool),
+        new("playback.flowEvenLoudness", BackupValueKind.Bool),
+        new("playback.flowNaturalOutros", BackupValueKind.Bool),
         new("nowPlaying.songColoredProgress", BackupValueKind.Bool),
         new("nowPlaying.cleanTitles", BackupValueKind.Bool),
         new("nowPlaying.lyricsStyle", BackupValueKind.Text),
@@ -383,6 +392,15 @@ public static class BackupSettings
             ["playback.transitions"] = JsonSerializer.Serialize(flow.Transitions, FlowJsonContext.Relaxed.DictionaryStringTransitionChoice),
             ["playback.pairTransitions"] = JsonSerializer.Serialize(flow.PairTransitions, FlowJsonContext.Relaxed.DictionaryStringTransitionChoice),
             ["playback.flowPlaylists"] = Strings(flow.FlowPlaylists),
+            ["playback.flowVersion"] = LenientEnumConverter<FlowVersion>.Raw(flow.Version),
+            ["playback.flowCharacter"] = LenientEnumConverter<FlowCharacter>.Raw(flow.Taste.Character),
+            ["playback.flowLength"] = LenientEnumConverter<FlowLength>.Raw(flow.Taste.Length),
+            ["playback.flowIntensity"] = (double)flow.Taste.Intensity,
+            ["playback.flowBassHandover"] = flow.Taste.BassHandover,
+            ["playback.flowProtectVocals"] = flow.Taste.ProtectVocals,
+            ["playback.flowHarmony"] = flow.Taste.Harmony,
+            ["playback.flowEvenLoudness"] = flow.Taste.EvenLoudness,
+            ["playback.flowNaturalOutros"] = flow.Taste.NaturalOutros,
             ["nowPlaying.songColoredProgress"] = state.SongColoredProgress,
             ["nowPlaying.cleanTitles"] = state.CleanTitles,
             ["nowPlaying.lyricsStyle"] = state.LyricsStyle,
@@ -461,6 +479,7 @@ public static class BackupSettings
             else skipped.Add(BackupKeys.LegacyWindowsFlow);
         }
 
+        void Taste(Func<FlowTaste, FlowTaste> change) => state.Flow.Taste = change(state.Flow.Taste);
         double[]? gains = null;
         string? preset = null;
         foreach (var key in BackupKeys.All)
@@ -505,7 +524,7 @@ public static class BackupSettings
                 case "playback.flowMarker": ok = Bool(value, v => state.FlowMarker = v); break;
                 case "playback.flowDefault":
                     ok = value is string a && TryParse(a, FlowJsonContext.Default.TransitionChoice) is { } choice
-                        && Apply(() => state.Flow.FlowDefault = TransitionChoice.BeatOptions.Contains(choice.Beats) ? choice : choice with { Beats = 16 });
+                        && Apply(() => state.Flow.FlowDefault = TransitionChoice.LengthOptions.Contains(choice.Beats) ? choice : choice with { Beats = TransitionChoice.AutomaticBeats });
                     break;
                 case "playback.transitions":
                     ok = value is string t && TryParse(t, FlowJsonContext.Default.DictionaryStringTransitionChoice) is { } transitions
@@ -516,6 +535,15 @@ public static class BackupSettings
                         && Apply(() => MergeTransitions(state.Flow.PairTransitions, pairs));
                     break;
                 case "playback.flowPlaylists": ok = ParseStrings(value) is { } lists && Apply(() => MergePlaylists(state.Flow.FlowPlaylists, lists)); break;
+                case "playback.flowVersion": ok = Text(value, v => state.Flow.Version = LenientEnumConverter<FlowVersion>.Parse(v) ?? default); break;
+                case "playback.flowCharacter": ok = Text(value, v => Taste(t => t with { Character = LenientEnumConverter<FlowCharacter>.Parse(v) ?? default })); break;
+                case "playback.flowLength": ok = Text(value, v => Taste(t => t with { Length = LenientEnumConverter<FlowLength>.Parse(v) ?? default })); break;
+                case "playback.flowIntensity": ok = Number(value, v => Taste(t => t with { Intensity = (int)Math.Clamp(v, 0, 100) })); break;
+                case "playback.flowBassHandover": ok = Bool(value, v => Taste(t => t with { BassHandover = v })); break;
+                case "playback.flowProtectVocals": ok = Bool(value, v => Taste(t => t with { ProtectVocals = v })); break;
+                case "playback.flowHarmony": ok = Bool(value, v => Taste(t => t with { Harmony = v })); break;
+                case "playback.flowEvenLoudness": ok = Bool(value, v => Taste(t => t with { EvenLoudness = v })); break;
+                case "playback.flowNaturalOutros": ok = Bool(value, v => Taste(t => t with { NaturalOutros = v })); break;
                 case "nowPlaying.songColoredProgress": ok = Bool(value, v => state.SongColoredProgress = v); break;
                 case "nowPlaying.cleanTitles": ok = Bool(value, v => state.CleanTitles = v); break;
                 case "nowPlaying.soundPicture": ok = Bool(value, v => state.SoundPicture = v); break;

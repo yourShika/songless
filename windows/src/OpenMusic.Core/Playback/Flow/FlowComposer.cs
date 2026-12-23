@@ -37,7 +37,7 @@ public enum FlowReason
 internal static class FlowComposer
 {
     /// <summary>Steps a beat, and the beats followed before and after a transition.</summary>
-    private const int Steps = 2, Before = 2, After = 8;
+    private const int Steps = 2, Before = 4, After = 8;
     /// <summary>Bars this song may be left earlier than its last one.</summary>
     private const int EarlierBars = 16;
     private static readonly int[] Lengths = [2, 4, 8, 12, 16, 24, 32, 40, 48];
@@ -50,15 +50,15 @@ internal static class FlowComposer
     /// <summary>How long a way may take (s), the furthest a tempo is bent for it (‰, 0: never on one beat).</summary>
     private static (double Least, double Most, int Bend) Range(FlowBlend blend) => blend switch
     {
-        FlowBlend.Silk => (3.5, 11, 30),
-        FlowBlend.Harmonic => (8, 20, 50),
-        FlowBlend.Bass => (4, 12, 50),
+        FlowBlend.Silk => (3.5, 11, 50),
+        FlowBlend.Harmonic => (8, 20, 60),
+        FlowBlend.Bass => (4, 12, 60),
         FlowBlend.Floating => (3.5, 12, 0),
         FlowBlend.Layered => (7, 16, 50),
-        FlowBlend.Vocal => (3, 11, 40),
+        FlowBlend.Vocal => (3, 11, 50),
         FlowBlend.Outro => (4, 16, 0),
-        FlowBlend.Invisible => (1.4, 5, 10),
-        FlowBlend.Bridge => (4.5, 12, 30),
+        FlowBlend.Invisible => (1.4, 5, 30),
+        FlowBlend.Bridge => (4.5, 12, 50),
         FlowBlend.Rhythm => (3, 9, 60),
         FlowBlend.Separation => (0.9, 3.4, 0),
         _ => (9, 20, 0),
@@ -149,7 +149,7 @@ internal static class FlowComposer
             FlowBlend.Outro => new(blend, T(0.55, 0.3), T(0.55, 0.32), T(0.55, 0.34), T(0.52, 0.34), T(0.5, 0.34)) { Gap = 0.24 },
             FlowBlend.Invisible => new(blend, T(0.5, 0.5), T(0.5, 0.5), T(0.5, 0.5), T(0.5, 0.5), T(0.5, 0.5)),
             FlowBlend.Bridge => new(blend, T(0.6, 0.16), T(0.58, 0.28), T(0.55, 0.34), T(0.52, 0.36), T(0.5, 0.38)),
-            FlowBlend.Rhythm => new(blend, T(0.5, 0.05), T(0.5, 0.12), T(0.48, 0.24), T(0.34, 0.28), T(0.28, 0.28)) { Gap = 0.06 },
+            FlowBlend.Rhythm => new(blend, T(0.5, 0.05), T(0.5, 0.12), T(0.48, 0.24), T(0.34, 0.28), T(0.28, 0.28)),
             FlowBlend.Separation => new(blend, T(0.46, 0.24), T(0.48, 0.28), T(0.5, 0.3), T(0.5, 0.3), T(0.5, 0.3)) { Gap = -0.16, Room = 0.6 },
             _ => new(blend, T(0.52, 0.36), T(0.5, 0.42), T(0.5, 0.46), T(0.46, 0.44), T(0.42, 0.42)) { Room = 0.3, Narrow = 0.2 },
         };
@@ -200,10 +200,11 @@ internal static class FlowComposer
         private readonly double? _rate;
         private readonly double _beatsOfB = 1;
         private readonly bool _calm;
+        private FlowBlend? _kept;
 
         public Work(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double? earliest, FlowTaste taste)
         {
-            (_a, _b, _aEnd, _choice, _effects, _taste) = (a, b, aEnd, choice, effects, taste);
+            (_a, _b, _aEnd, _choice, _effects, _taste, _kept) = (a, b, aEnd, choice, effects, taste, choice.Blend);
             _knownA = IsMeasured(a, aEnd);
             _gridA = Count(a, aEnd);
             _barsA = _knownA && _gridA.IsTrusted;
@@ -255,24 +256,43 @@ internal static class FlowComposer
             return sum / Math.Max(1, to - from);
         }
 
+        /// <summary>How loud a song is around there when it plays on (dB): its louder stretches, not a break or its last bars.</summary>
+        private static double Usual(Func<int, int, double> tone, int from, int to)
+        {
+            var levels = new List<double>();
+            for (var i = Math.Max(0, from); i + 4 <= to; i += 4) levels.Add(Db(Power(tone, i, i + 4)));
+            if (levels.Count == 0) return Db(Power(tone, from, to));
+            levels.Sort();
+            return levels[(int)(levels.Count * 0.7)];
+        }
+
         private static double Db(double power) => 10 * Math.Log10(Math.Max(1e-5, power));
 
         public (List<FlowPlan>, List<int>) Run()
         {
             var best = new Dictionary<FlowBlend, Candidate>();
             // A length the listener asked for that no way can have here gives way.
+            if (_kept is { } kept)
+            {
+                // As it was weighed among the others first, so that it plays as the editor showed it; then with any length,
+                // then also where Flow wouldn't have thought of it.
+                Weigh(kept, true, best);
+                if (best.Count == 0) Weigh(kept, false, best);
+                if (best.Count == 0) Weigh(kept, false, best, asked: true);
+                // Not possible with these songs (no line to change hands around, too little time left): Flow picks.
+                if (best.Count == 0) _kept = null;
+            }
             for (var round = 0; round < 2 && best.Count == 0; round++)
-                foreach (var blend in _choice.Blend is { } kept ? [kept] : FlowBlends.All) Weigh(blend, round == 0, best);
+                foreach (var blend in FlowBlends.All) Weigh(blend, round == 0, best);
             var ranked = best.Values.OrderByDescending(c => c.Points).ThenBy(c => c.Blend).ToList();
             return ([.. ranked.Select(PlanOf)], [.. ranked.Select(c => c.Points)]);
         }
 
-        private void Weigh(FlowBlend blend, bool strict, Dictionary<FlowBlend, Candidate> best)
+        private void Weigh(FlowBlend blend, bool strict, Dictionary<FlowBlend, Candidate> best, bool asked = false)
         {
-            var kept = _choice.Blend is not null;
             var (least, most, bend) = Range(blend);
             var matched = _rate is not null && _songB is not null && _bent <= bend;
-            if (!kept)
+            if (!asked)
             {
                 if (blend is FlowBlend.Harmonic && !(matched && _harmony > 0)) return;
                 if (blend is FlowBlend.Rhythm && !(matched && Drums(_songA, _last - 32, _last) >= 40 && Drums(_songB!, _firstB, _firstB + 32) >= 40)) return;
@@ -308,7 +328,7 @@ internal static class FlowComposer
                         int InB(double i) => into + (int)Math.Floor(i * (matched ? _beatsOfB : _heardB is null ? 1 : _gridA.Period / _heardB.Period));
                         double levelA = Db(Power(ToneA, start - 8, start)), levelB = Db(Power(ToneB, InB(n), InB(n) + 8));
                         var apart = levelA - levelB;
-                        if (blend == FlowBlend.Bridge && Math.Abs(apart) < 4 && !kept) continue;
+                        if (blend == FlowBlend.Bridge && Math.Abs(apart) < 4 && !asked) continue;
                         var key = (at, blend == FlowBlend.Bridge ? (int)Math.Round(Math.Clamp(apart, -10, 10), MidpointRounding.AwayFromZero) : 0);
                         if (!shapes.TryGetValue(key, out var shape)) shapes[key] = shape = new Shape(Make(blend, n, seconds, (double)at / n, key.Item2, _taste, _effects), n);
                         var (points, ease, why) = Points(blend, start, n, into, matched, shape, InB, levelA, levelB);
@@ -441,10 +461,11 @@ internal static class FlowComposer
             var singing = -R(voices * 3.2 * protect) - R(swallowed * 1.4 * protect);
 
             // The loudness runs from this song's to the next one's: no hole, no swell, no jump.
-            var (hole, swell, jump, low) = Course(loud, n, period, levelA, levelB);
+            double usualA = Math.Max(levelA, Usual(ToneA, start - 32, start)), usualB = Math.Max(levelB, Usual(ToneB, inB(n), inB(n) + 16));
+            var (hole, swell, jump, low) = Course(loud, n, period, usualA, usualB);
             var ease = _taste.EvenLoudness && swell > 0.5 ? 1 - Math.Pow(10, -Math.Min(3, swell) / 20) : 0;
             if (ease > 0) swell = Math.Max(0, swell - 3);
-            var loudness = -R(Math.Max(0, hole - 2) * 1.5) - R(Math.Max(0, swell - 1.5) * 2) - R(Math.Max(0, jump - 8) * 0.7) - R(Math.Max(0, -15 - low) * 0.5)
+            var loudness = -R(Math.Max(0, hole - 2) * 1.5) - R(Math.Max(0, swell - 1.5) * 2) - R(Math.Max(0, jump - 8) * 0.7) - R(Math.Clamp(Math.Min(usualA, usualB) - 5 - low, 0, 12) * 1.2)
                 - R(Math.Clamp(levelA - levelB - 7, 0, 10) * 0.7);
 
             // As long as the songs carry it.
@@ -482,6 +503,8 @@ internal static class FlowComposer
             var trust = 0;
             if (matched)
             {
+                // One beat for both is what makes two songs one.
+                trust += _bent <= 20 ? 4 : 3;
                 trust -= R(_bent / 14.0);
                 trust -= R(Math.Max(0, 0.6 - Math.Min(_gridA.Confidence, _gridB!.Confidence)) * 10);
                 if (blend is FlowBlend.Rhythm or FlowBlend.Layered && Math.Min(_gridA.BarSure ?? 0.5, _gridB.BarSure ?? 0.5) < 0.5) trust -= 2;
@@ -489,7 +512,7 @@ internal static class FlowComposer
             if ((!_knownA || _songB is null) && seconds > 6) trust -= 3;
 
             var points = way + together + singing + loudness + length + leaving + coming + trust;
-            return (points, ease, Trace is null && _choice.Blend is null && points < -40 ? "" : string.Create(CultureInfo.InvariantCulture,
+            return (points, ease, Trace is null && _kept is null && points < -40 ? "" : string.Create(CultureInfo.InvariantCulture,
                 $"{blend.RawValue()} {n} ({seconds:0.0} s){(matched ? $" on beat x{_rate:0.000}" : "")} at beat {start}, in at {entry}: way {way:+0;-0;0}, together {together:+0;-0;0}, voices {singing:+0;-0;0}, loudness {loudness:+0;-0;0}, length {length:+0;-0;0}, leaving {leaving:+0;-0;0}, entry {coming:+0;-0;0}, sure {trust:+0;-0;0} = {points}"));
         }
 
@@ -546,7 +569,7 @@ internal static class FlowComposer
             double outStart = _gridA.TimeOfBeat(start), outEnd = Math.Min(_gridA.TimeOfBeat(start + c.Beats), _aEnd);
             return new FlowPlan(c.Matched ? TransitionStyle.Blend : TransitionStyle.Fade, outStart, outEnd, Math.Max(0, inStart), c.Matched ? _rate ?? 1 : 1, _gridA.Period, c.Beats)
             {
-                Mix = Drawn, Score = c.Score, Why = c.Why, Reasons = Reasons(c),
+                Mix = Drawn, Score = c.Score, Why = c.Why.Length > 0 ? c.Why : null, Reasons = Reasons(c),
             };
         }
 
@@ -556,7 +579,7 @@ internal static class FlowComposer
         private List<FlowReason> Reasons(Candidate c)
         {
             var reasons = new List<FlowReason>();
-            if (_choice.Blend is not null) reasons.Add(FlowReason.Kept);
+            if (_kept is not null) reasons.Add(FlowReason.Kept);
             if (!_knownA || _songB is null) reasons.Add(FlowReason.NotMeasured);
             if (_calm) reasons.Add(FlowReason.Calm);
             if (_knownA && _songA.Level(c.Start, c.Start + c.Beats) < 50) reasons.Add(FlowReason.QuietEnding);

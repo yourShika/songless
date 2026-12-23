@@ -1,0 +1,71 @@
+using OpenMusic.Core;
+
+namespace OpenMusic.Core.Tests;
+
+public class FlowMarkTests
+{
+    private static FlowMark Mark(bool begun = false, string next = "b") => new()
+    {
+        TrackId = "a", NextId = next, Start = 180, End = 190, NextStart = 4, NextEnd = 14, Length = 10, Style = TransitionStyle.Auto, Recipe = FlowRecipe.Blend, Begun = begun,
+    };
+
+    [Theory]
+    [InlineData("a", 100, FlowMoment.Planned, 80, 0)]
+    [InlineData("a", 165, FlowMoment.Soon, 15, 0)]
+    [InlineData("a", 164.9, FlowMoment.Planned, 15.1, 0)]
+    [InlineData("a", 180.2, FlowMoment.Soon, 0, 0)]
+    [InlineData("a", 190, FlowMoment.None, 0, 0)]
+    [InlineData("b", 100, FlowMoment.None, 0, 0)]
+    [InlineData(null, 100, FlowMoment.None, 0, 0)]
+    [InlineData("a", double.NaN, FlowMoment.None, 0, 0)]
+    public void BeforeItBegins(string? current, double position, FlowMoment moment, double seconds, double progress) =>
+        Same((moment, seconds, progress), Mark().At(current, position));
+
+    [Theory]
+    [InlineData("b", 4, FlowMoment.Running, 10, 0)]
+    [InlineData("b", 9, FlowMoment.Running, 5, 0.5)]
+    [InlineData("b", 3.5, FlowMoment.Running, 10.5, 0)]
+    [InlineData("b", 14, FlowMoment.None, 0, 0)]
+    [InlineData("b", 0, FlowMoment.None, 0, 0)]
+    [InlineData("a", 185, FlowMoment.None, 0, 0)]
+    public void WhileBothPlay(string current, double position, FlowMoment moment, double seconds, double progress) =>
+        Same((moment, seconds, progress), Mark(begun: true).At(current, position));
+
+    private static void Same((FlowMoment Moment, double Seconds, double Progress) expected, (FlowMoment Moment, double Seconds, double Progress) actual)
+    {
+        Assert.Equal(expected.Moment, actual.Moment);
+        Assert.Equal(expected.Seconds, actual.Seconds, 6);
+        Assert.Equal(expected.Progress, actual.Progress, 6);
+    }
+
+    [Fact]
+    public void ASongThatRepeatsIsMarkedAtItsEndAndThenAtItsStart()
+    {
+        Assert.Equal((180, 190), Mark(next: "a").Range("a"));
+        Assert.Equal((4, 14), Mark(begun: true, next: "a").Range("a"));
+    }
+
+    [Fact]
+    public void ATempoCounts()
+    {
+        // Counted as it is heard: a song at double speed gets there in half the time.
+        Assert.Equal(40, Mark().At("a", 100, 2).Seconds, 6);
+        var plan = new FlowPlan(TransitionStyle.Blend, 180, 190, 4, 1.05, 0.5, 20);
+        var mark = FlowMark.Of(plan, "a", "b", 1.25);
+        Assert.Equal(8, mark.Length, 6);
+        // The next song is untouched exactly where the plan leaves it.
+        Assert.Equal(1, plan.AtB(mark.NextEnd, 1.25).Gain);
+        Assert.NotEqual(FlowMoment.None, (mark with { Begun = true }).At("b", mark.NextEnd - 0.05).Moment);
+        Assert.Equal(12.4, mark.NextEnd, 6);
+    }
+
+    [Fact]
+    public void TremblingPlacesLookTheSame()
+    {
+        Assert.True(Mark().LooksLike(Mark() with { Start = 180.004 }));
+        Assert.False(Mark().LooksLike(Mark() with { Start = 180.2 }));
+        Assert.False(Mark().LooksLike(Mark(begun: true)));
+        Assert.False(Mark().LooksLike(Mark() with { Recipe = null, Blend = FlowBlend.Silk }));
+        Assert.False(Mark().LooksLike(null));
+    }
+}

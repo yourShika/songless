@@ -51,6 +51,16 @@ public static class FlowTempo
             ? FlowPlanner.Plan(a, b, aEnd, choice, effects, earliest, recent, taste, recentBlends)
             : FlowPlanner.Plan(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, earliest / rateA, recent, taste, recentBlends)?.SongTime(rateA, rateB);
 
+    /// <summary>For the editor: every way Flow Experimental could bring these songs together, the best first, each as it
+    /// would play. What to keep for the songs is <see cref="FlowPlan.Kept"/>.</summary>
+    public static IReadOnlyList<FlowPlan> Variants(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double rateA, double rateB, FlowTaste taste)
+    {
+        choice = choice with { Blend = null };
+        if (choice is not { Style: TransitionStyle.Auto, Mix: null }) return [];
+        if (rateA == 1 && rateB == 1) return FlowComposer.Ranked(a, b, aEnd, choice, effects, null, taste).Plans;
+        return [.. FlowComposer.Ranked(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, null, taste).Plans.Select(p => p.SongTime(rateA, rateB))];
+    }
+
     /// <summary><see cref="FlowPlanner.FallbackFade"/> for songs that play at a tempo of their own.</summary>
     public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB) =>
         rateA == 1 && rateB == 1

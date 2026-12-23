@@ -13,6 +13,18 @@ public class BackupTests
     /// <summary>An iPhone backup (version 2: every key, as the iPhone writes its settings with their defaults) →
     /// restored into Windows' stores → Windows' backup: the same playlists, history, plays and settings, plus only
     /// Windows' own volume.</summary>
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(8, 8)]
+    [InlineData(5, 0)]
+    public void AnAutomaticLengthStaysAutomatic(int beats, int read)
+    {
+        // It came back as 16 beats.
+        var state = new BackupState();
+        Assert.Empty(BackupSettings.Read(new Dictionary<string, object> { ["playback.flowDefault"] = $$"""{"style":"blend","beats":{{beats}}}""" }, state));
+        Assert.Equal((TransitionStyle.Blend, read), (state.Flow.FlowDefault.Style, state.Flow.FlowDefault.Beats));
+    }
+
     [Fact]
     public void AnIPhoneBackupComesBackTheSame() => OnMain(() =>
     {
@@ -54,6 +66,8 @@ public class BackupTests
         Assert.True(state.Flow.Flow);
         Assert.Equal(TransitionStyle.Blend, state.Flow.FlowDefault.Style);
         Assert.Equal(8, state.Flow.FlowDefault.Beats);
+        Assert.Equal(FlowVersion.Experimental, state.Flow.Version);
+        Assert.Equal(new FlowTaste { Character = FlowCharacter.Creative, Length = FlowLength.Long, Intensity = 65, BassHandover = false, ProtectVocals = false, Harmony = false, EvenLoudness = false, NaturalOutros = false }, state.Flow.Taste);
         Assert.Equal(-2, state.Flow.Transitions["youtubeMusic:yt1"].OutShift);
         Assert.Equal(MixEQ.SwapEnd, state.Flow.PairTransitions["youtubeMusic:yt1>soundcloud:sc1"].Mix!.EQ);
         Assert.Contains("youtubeMusic|PL123", state.Flow.FlowPlaylists);

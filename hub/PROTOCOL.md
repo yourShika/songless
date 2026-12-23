@@ -444,7 +444,8 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   `pair:youtubeMusic:a>spotify:b`). `data` is the transition in the one JSON form both apps already write in settings
   and backups ([docs/backup.md](../docs/backup.md), Swift's `TransitionChoice`, C#'s `TransitionChoice`): `{ style:
   "auto"|"blend"|"filter"|"echo"|"cut"|"fade", beats: 4|8|16|32, outShift?, inShift?, mix? }` (the shifts only when not
-  0, `mix` only when it was picked part by part in the editor), e.g. `{"style":"echo","beats":4,"outShift":-2}`.
+  0, `mix` only when it was picked part by part in the editor; `flow: "classic"|"experimental"` and `blend` only when
+  the pair was kept with that Flow and way, an app that doesn't know them ignores them), e.g. `{"style":"echo","beats":4,"outShift":-2}`.
   `updatedAt` is when the transition last changed on the device that sends it. A transition set back to the default
   (no transition of its own) is a removal (`deleted: true`), so the other devices reset it too.
   - Each app keeps, per transition, when it last changed there and which ones were reset (the iPhone in UserDefaults

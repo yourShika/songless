@@ -11,7 +11,7 @@ public sealed class LenientEnumConverter<T> : JsonConverter<T> where T : struct,
 {
     private static readonly Dictionary<string, T> Values = Enum.GetValues<T>().ToDictionary(Raw);
 
-    private static string Raw(T value) => char.ToLowerInvariant(value.ToString()[0]) + value.ToString()[1..];
+    public static string Raw(T value) => char.ToLowerInvariant(value.ToString()[0]) + value.ToString()[1..];
 
     public static T? Parse(string? raw) => raw is not null && Values.TryGetValue(raw, out var value) ? value : null;
 
@@ -58,16 +58,18 @@ public sealed record FlowTaste
 {
     public const int DefaultIntensity = 40;
 
-    [JsonPropertyName("character")] public FlowCharacter Character { get; init; } = FlowCharacter.Natural;
-    [JsonPropertyName("length")] public FlowLength Length { get; init; } = FlowLength.Automatic;
-    /// <summary>0…100: how far the bands are handed over apart from each other, and how much room there is. 0: volume only.</summary>
-    [JsonPropertyName("intensity")] public int Intensity { get; init; } = DefaultIntensity;
-    /// <summary>One bass at a time.</summary>
-    [JsonPropertyName("bassHandover")] public bool BassHandover { get; init; } = true;
-    [JsonPropertyName("protectVocals")] public bool ProtectVocals { get; init; } = true;
-    [JsonPropertyName("harmony")] public bool Harmony { get; init; } = true;
-    [JsonPropertyName("evenLoudness")] public bool EvenLoudness { get; init; } = true;
-    [JsonPropertyName("naturalOutros")] public bool NaturalOutros { get; init; } = true;
+    // (set, not init: read by a source-generated context, a field that is missing would lose its default otherwise)
 
-    public FlowTaste Normalized => Intensity is >= 0 and <= 100 ? this : this with { Intensity = Math.Clamp(Intensity, 0, 100) };
+    [JsonPropertyName("character")] public FlowCharacter Character { get; set; } = FlowCharacter.Natural;
+    [JsonPropertyName("length")] public FlowLength Length { get; set; } = FlowLength.Automatic;
+    /// <summary>0…100: how far the bands are handed over apart from each other, and how much room there is. 0: volume only.</summary>
+    [JsonPropertyName("intensity")] public int Intensity { get; set; } = DefaultIntensity;
+    /// <summary>One bass at a time.</summary>
+    [JsonPropertyName("bassHandover")] public bool BassHandover { get; set; } = true;
+    [JsonPropertyName("protectVocals")] public bool ProtectVocals { get; set; } = true;
+    [JsonPropertyName("harmony")] public bool Harmony { get; set; } = true;
+    [JsonPropertyName("evenLoudness")] public bool EvenLoudness { get; set; } = true;
+    [JsonPropertyName("naturalOutros")] public bool NaturalOutros { get; set; } = true;
+
+    [JsonIgnore] public FlowTaste Normalized => Intensity is >= 0 and <= 100 ? this : this with { Intensity = Math.Clamp(Intensity, 0, 100) };
 }

@@ -24,8 +24,8 @@ public sealed class FlowSettings
     /// <summary>What Flow Experimental is to do.</summary>
     [JsonPropertyName("flowTaste")] public FlowTaste Taste { get; set; } = new();
 
-    /// <summary>What the planner is given (<see cref="FlowPlanner.Plan"/>): null for Flow Classic.</summary>
-    [JsonIgnore] public FlowTaste? ActiveTaste => Version == FlowVersion.Experimental ? Taste : null;
+    /// <summary>What the planner is given for a transition (<see cref="FlowPlanner.Plan"/>): null for Flow Classic.</summary>
+    public FlowTaste? TasteFor(TransitionChoice choice) => (choice.Version ?? Version) == FlowVersion.Experimental ? Taste : null;
 
     [JsonPropertyName("transitions")] public Dictionary<string, TransitionChoice> Transitions { get; set; } = [];
 
@@ -85,12 +85,13 @@ public sealed class FlowSettings
     }
 
     /// <summary>The transition from <paramref name="a"/> into <paramref name="b"/>: the one edited for the pair, the one
-    /// picked for <paramref name="a"/>, else the default when Flow is on (everywhere, or for the playlist that plays).</summary>
+    /// picked for <paramref name="a"/>, else the default when Flow is on (everywhere, or for the playlist that plays).
+    /// Flow Experimental has no default of its own to pick: what isn't kept for a song or a pair is left to it.</summary>
     public TransitionChoice? ResolvedTransition(string a, string? b, PlaybackContext? context)
     {
         if (b is not null && TransitionBetween(a, b) is { } pair) return pair;
         if (TransitionAfter(a) is { } own) return own;
-        return Flow || IsFlowOn(context) ? FlowDefault : null;
+        return !Flow && !IsFlowOn(context) ? null : Version == FlowVersion.Experimental ? new TransitionChoice() : FlowDefault;
     }
 
     /// <summary>Whether any song may get a Flow transition now (songs are then measured): Flow on, a song with its own

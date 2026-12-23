@@ -65,6 +65,8 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     [JsonPropertyName("inShift")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int InShift { get; init; }
     /// <summary>The way of Flow Experimental kept for these songs; null: it picks one. Flow Classic doesn't look at it.</summary>
     [JsonPropertyName("blend")] [JsonConverter(typeof(FlowBlendConverter))] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FlowBlend? Blend { get; init; }
+    /// <summary>The Flow these songs were kept with in the editor, whichever one is on; null: the one in Settings.</summary>
+    [JsonPropertyName("flow")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FlowVersion? Version { get; init; }
     /// <summary>Picked part by part in the editor (volume, EQ, filter, effect); null: what the style does.</summary>
     [JsonPropertyName("mix")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TransitionMix? Mix { get; init; }
 
@@ -88,7 +90,7 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     public static readonly int[] LengthOptions = [AutomaticBeats, .. BeatOptions];
 
     /// <summary>The old default's shape (Automatic, 16 beats, nothing moved or picked part by part).</summary>
-    private bool IsOldDefault => Style == TransitionStyle.Auto && _beats == 16 && OutShift == 0 && InShift == 0 && Mix is null && Blend is null;
+    private bool IsOldDefault => Style == TransitionStyle.Auto && _beats == 16 && OutShift == 0 && InShift == 0 && Mix is null && Blend is null && Version is null;
 
     void IJsonOnDeserialized.OnDeserialized()
     {
@@ -210,6 +212,11 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
 
     /// <summary>Flow Experimental: what the transition does, in place of <see cref="Parts"/>. Null: Flow Classic.</summary>
     public FlowScore? Score { get; init; }
+
+    /// <summary>What to keep for two songs so that they go together this way again (<paramref name="choice"/>: what is
+    /// picked for them now).</summary>
+    public TransitionChoice Kept(TransitionChoice choice) =>
+        choice with { Version = Score is null ? FlowVersion.Classic : FlowVersion.Experimental, Blend = Score?.Blend };
 
     /// <summary>Flow Experimental: what spoke for this way, the most important first (the apps have words for them).</summary>
     public IReadOnlyList<FlowReason> Reasons { get; init; } = [];
