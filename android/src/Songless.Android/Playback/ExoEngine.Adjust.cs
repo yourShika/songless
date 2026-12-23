@@ -60,6 +60,7 @@ public sealed partial class ExoEngine
             if (_flowRun is null) ApplyTempo(Active, track);
         }
         CueStandby();
+        ShowPlanInPause();
     }
 
     /// <summary>The song opened early waits at its start, at its tempo.</summary>

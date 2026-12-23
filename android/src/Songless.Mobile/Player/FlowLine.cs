@@ -28,11 +28,12 @@ internal static class FlowSongs
         AppModel.Current.ShowSheet(new TransitionEditor(a, b));
     }
 
-    /// <summary>"Transition at 3:58 · Harmonic Blend · 11 s", and shorter for where that doesn't fit.</summary>
+    /// <summary>"Transition at 3:58 · Harmonic Blend · 11 s" (a cut has no length), and shorter for where that doesn't
+    /// fit: the way's name goes first, when and how long stay (as on Windows).</summary>
     public static string[] Words(FlowMark mark)
     {
         var (at, way) = (L.F("Transition at %@", Ui.Clock(mark.Start)), FlowText.Way(mark));
-        return [$"{at} · {way} · {FlowText.Seconds(mark.Length)}", $"{at} · {way}", at];
+        return mark.Length >= 0.5 && FlowText.Seconds(mark.Length) is var length ? [$"{at} · {way} · {length}", $"{at} · {length}", at] : [$"{at} · {way}", at];
     }
 }
 

@@ -267,6 +267,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         StopFlowForTransport();
         Active.SeekTo(seconds);
         Raise(new PlaybackEvent.Time(seconds, Duration));
+        ShowPlanInPause();
     }
 
     // MARK: The next song
@@ -287,6 +288,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         }
         _next = track;
         _standbyRetry = default;
+        ShowPlanInPause();
         // Measured ahead, so it starts at its first sound.
         if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
         // Sound Check: a SoundCloud song says nothing of its loudness, so it is measured ahead (with Flow's pieces).
@@ -416,7 +418,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     {
         _active = 1 - _active;
         _handedOffItself = _nextRepeats;
-        if (!_nextRepeats) _repeatPlan.Clear();
+        if (!NextIsItself) _repeatPlan.Clear();
         _track = _next ?? _standby;
         _handedOff = _track!.Id;
         _next = null;
@@ -622,7 +624,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 #if DEMO
     /// <summary>Both players for a test: where each song is, how much of it is on its way out, its tempo and volume.</summary>
     public string Probe() => string.Join(" | ", _decks.Select(d => FormattableString.Invariant(
-        $"{(d == Active ? "*" : " ")}{d.Seconds:F3} s, {(d.Sound.Position - d.Seconds) * 1000,4:F0} ms ahead, ×{d.Rate:F3}, vol {d.Player.Volume:F2}{(d.IsPlaying ? "" : " still")}")));
+        $"{(d == Active ? "*" : " ")}{d.Seconds:F3} s, {(d.Sound.Position - d.Seconds) * 1000,4:F0} ms ahead, ×{d.Rate:F3}, pitch {d.Pitch:F3}, vol {d.Player.Volume:F2}{(d.IsPlaying ? "" : " still")}")));
 #endif
 
     /// <summary>One player and the song on it.</summary>
@@ -726,6 +728,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
         private float _rate = 1, _pitch = 1;
         public double Rate => _rate;
+        public double Pitch => _pitch;
 
         public void SetTempo(double rate, bool keepPitch = true)
         {
