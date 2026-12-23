@@ -31,6 +31,28 @@ internal static class DemoCommands
         Log.Info($"do: widget \"{Text(Resource.Id.widget_title)}\" / \"{Text(Resource.Id.widget_subtitle)}\", button {toggle.ContentDescription}, next {(view.FindViewById(Resource.Id.widget_next)!.Enabled ? "on" : "off")}, in {file}");
     }
 
+    /// <summary>Waits up to a minute for <paramref name="so"/>.</summary>
+    private static async Task<bool> Until(Func<bool> so)
+    {
+        // Often: a hard cut runs for a few hundredths only.
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (waited.Elapsed.TotalSeconds < 60)
+        {
+            if (so()) return true;
+            await Task.Delay(10);
+        }
+        Log.Info("do: waited a minute for nothing");
+        return false;
+    }
+
+    /// <summary>With a test's hub on this machine. The demo keeps the pairing only in memory.</summary>
+    private static async Task Pair(string link)
+    {
+        if (Songless.Mobile.Devices.HubService.ParseLink(link) is not { } pairing) { Log.Info("do: no pairing link"); return; }
+        try { await AppModel.Current.Hub.PairAsync(pairing.HubUrl, pairing.Code, pairing.Fingerprint, "Demo phone", shareLibrary: false); }
+        catch (Exception e) { Log.Error("do: pair", e); }
+    }
+
     public static async void Run(string said)
     {
         var model = AppModel.Current;
@@ -41,7 +63,11 @@ internal static class DemoCommands
             string Word(int i) => words.Length > i ? words[i] : "";
             double Number(int i) => double.TryParse(Word(i), CultureInfo.InvariantCulture, out var n) ? n : 0;
             var on = Word(1) != "off";
+            var sound = model.Engine as ExoEngine;
+            // A song kept from an earlier play would come from the phone, whatever the source does.
+            void KeepsPlayed() => model.Played.Limit = DemoAudio.Late > 0 || DemoAudio.Fails || DemoAudio.Offline ? 0 : model.Settings.PlayedSongsLimit * OpenMusic.Core.Library.PlayedSongs.Megabyte;
             Log.Info("do: " + line);
+            if (words[0] is not ("wait" or "begun" or "runup" or "verdict" or "state" or "probe")) sound?.Expect();
             switch (words[0])
             {
                 case "mix": model.Play(model.Mixes.All[(int)Number(1)], 0, false); break;
@@ -94,6 +120,41 @@ internal static class DemoCommands
                         Log.Info(string.Create(CultureInfo.InvariantCulture, $"do: {started.Elapsed.TotalSeconds:F3} s, song at {engine.PreciseTime:F3}, should be {Math.Max(Number(1), Number(1) + started.Elapsed.TotalSeconds - Number(2)):F3}"));
                     }
                     break;
+                // Scenarios (ExoEngine.Scenes.cs): "scene name" starts the watching afresh, "verdict" ends it.
+                case "scene": sound?.Watch(true); Log.Info("scene: " + string.Join(' ', words.Skip(1))); break;
+                case "verdict": if (sound is not null) Log.Info("verdict: " + await sound.VerdictAsync()); sound?.Watch(false); break;
+                // To n seconds before the transition that is planned, once it is.
+                case "near": if (await Until(() => FlowMarker.Mark is { Begun: false } && sound?.IsSettled == true)) { sound?.Expect(); player.Seek(FlowMarker.Mark!.Start - Number(1)); } break;
+                // Until the next song runs up, or until both play; and n seconds more.
+                case "runup": if (await Until(() => sound?.RunsUp == true)) await Task.Delay((int)(Number(1) * 1000)); break;
+                case "begun": if (await Until(() => FlowMarker.Mark is { Begun: true })) await Task.Delay((int)(Number(1) * 1000)); break;
+                // YouTube Music's songs of all the playlists, n of them from the m-th on: none that needs its copy looked for.
+                case "songs":
+                    var songs = model.Mixes.All.SelectMany(m => m.Tracks).Where(t => t.Provider == ProviderId.YouTubeMusic).DistinctBy(t => t.Id).Skip((int)Number(2)).Take(Math.Max(1, (int)Number(1))).ToList();
+                    Log.Info($"do: {songs.Count} songs");
+                    player.Play(songs, 0, false);
+                    break;
+                case "by": player.Skip(Number(1)); break;
+                case "end": player.Seek(player.Duration ?? 0); break;
+                case "previous": player.Previous(); break;
+                case "drop": player.RemoveUpNext([0]); break;
+                case "swap": player.MoveUpNext([0], 3); break;
+                case "insert": player.PlayNext([model.Mixes.All.SelectMany(m => m.Tracks).Last(t => t.Provider == ProviderId.YouTubeMusic)]); break;
+                case "clear": player.ClearUpNext(null, includingAutoplay: true); break;
+                case "late": DemoAudio.Late = Number(1); KeepsPlayed(); break;
+                case "fails": DemoAudio.Fails = on; KeepsPlayed(); break;
+                case "nobeats": DemoAudio.NoBeats = on; break;
+                // The connection gone: the app is told, and no stream comes ("saved": all the songs are on the phone).
+                case "offline": DemoAudio.Offline = on && Word(1) != "saved"; KeepsPlayed(); player.PlaysOffline = track => Word(1) == "saved" || model.Downloads.PlaysOffline(track) || model.Played.Has(track); model.Downloads.ForceOffline(on ? true : null); break;
+                case "lyrics":
+                    foreach (var sung in new[] { player.Current, player.UpNext.FirstOrDefault()?.Track }.OfType<Track>())
+                    {
+                        await model.Lyrics.LoadAsync(sung);
+                        Log.Info($"do: {SungLine.Of(model.Lyrics.Cached(sung), model.Lyrics.Offset(sung))?.Count ?? 0} timed lines of {sung.Title}");
+                    }
+                    break;
+                case "nolyrics": if (model.Mixer is { } mixer) mixer.Sung = on ? _ => null : track => SungLine.Of(model.Lyrics.Cached(track), model.Lyrics.Offset(track)); break;
+                case "pair": await Pair(string.Join(' ', words.Skip(1))); break;
                 case "nudge": model.Mixer?.Nudge(Number(1)); break;
                 case "together": if (model.Mixer is { } e) e.InTime = on; break;
                 case "probe":
