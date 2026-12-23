@@ -130,6 +130,10 @@ internal static class SelfTestHub
                 lock (seen) Log.Info("selftest: the iPhone saw this PC: " + string.Join("; ", seen));
                 return true;
             }
+            case "hub-take":
+                // The iPhone takes over what plays here, as Devices' Move does.
+                Log.Info($"selftest: moved to the iPhone: {await services.Hub.TransferAsync(services.Hub.DeviceId!, _phone!.DeviceId)}, here {services.Player.State}");
+                return true;
             case "hub-here":
                 Log.Info($"selftest: here {services.Player.Current?.Title} at {services.Player.CurrentTime:0}, {services.Player.State}, {services.Player.Queue.Count} songs; the iPhone sees " +
                          string.Join(", ", _phone!.States.Values.Select(s => $"{s.Track?.Title} at {s.PositionMs / 1000}, playing {s.IsPlaying}, playedAt {s.PlayedAt is not null}")));

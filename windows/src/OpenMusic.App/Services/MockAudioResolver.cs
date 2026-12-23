@@ -13,6 +13,7 @@ namespace OpenMusic.App.Services;
 public sealed class MockAudioResolver(Uri? overrideUrl = null) : IStreamResolver
 {
     private const int SampleRate = 22050;
+    private static readonly SemaphoreSlim Writing = new(1, 1);
     private static readonly string Folder = Path.Combine(AppPaths.Root, "mock-audio");
 
     /// <summary>Self-test: the loudness the songs report, and whether every stream fails as without a network.</summary>
@@ -30,7 +31,13 @@ public sealed class MockAudioResolver(Uri? overrideUrl = null) : IStreamResolver
         if (Refusal is { } why) throw ProviderException.Unplayable(why);
         if (overrideUrl is not null) return new PlayableStream(overrideUrl);
         var (path, seconds) = PathFor(track);
-        if (!File.Exists(path)) await Task.Run(() => Write(path, track.Id, seconds), ct).ConfigureAwait(false);
+        if (!File.Exists(path))
+        {
+            // One at a time: the player and Flow's measuring may ask for the same song at once.
+            await Writing.WaitAsync(ct).ConfigureAwait(false);
+            try { if (!File.Exists(path)) await Task.Run(() => Write(path, track.Id, seconds), ct).ConfigureAwait(false); }
+            finally { Writing.Release(); }
+        }
         return new PlayableStream(new Uri(path)) { Duration = seconds, MimeType = "audio/wav", LoudnessDb = LoudnessDb };
     }
 

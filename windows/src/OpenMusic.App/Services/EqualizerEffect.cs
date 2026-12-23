@@ -327,6 +327,10 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         var delayed = control is { Delay: > 0 };
         if (_delayed && !delayed) _delay?.Reset();
         _delayed = delayed;
+#if DEBUG
+        var probe = at is null ? null : FlowProbe.Current;
+        if (probe is null)
+#endif
         if (meter is null && !eq.WouldProcess(bits) && fx is null && vocals is null && pitch is null && !delayed && mix is null) return;
         using var buffer = context.InputFrame.LockBuffer(AudioBufferAccessMode.ReadWrite);
         using var reference = buffer.CreateReference();
@@ -338,6 +342,9 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
             {
                 var samples = new Span<float>(data, bytes / 4);
                 meter?.Add(samples, input: true);
+#if DEBUG
+                probe?.Add(_slot, 0, at!.Value, samples, eq.Channels, _sampleRate);
+#endif
                 if (delayed) _delay?.Process(samples, control!);
                 pitch?.Process(samples, factor);
                 vocals?.Process(samples, amount);
@@ -350,6 +357,9 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
                     _flow?.Listen(samples, 0, null, false);
                 }
                 meter?.Add(samples, input: false);
+#if DEBUG
+                probe?.Add(_slot, 1, at!.Value, samples, eq.Channels, _sampleRate);
+#endif
                 break;
             }
             default:
@@ -381,6 +391,9 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
                 _ => (float)(((int*)data)[i] / 2147483648.0),
             };
         meter?.Add(samples, input: true);
+#if DEBUG
+        FlowProbe.Current?.Add(_slot, 0, at, samples, eq.Channels, _sampleRate);
+#endif
         var changed = delayed && _delay is { } delay && delay.Process(samples, _flowControl!);
         changed |= pitch?.Process(samples, factor) ?? false;
         changed |= vocals?.Process(samples, amount) ?? false;
@@ -399,6 +412,9 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
             changed |= flow.Listen(samples, 0, null, false);
         }
         meter?.Add(samples, input: false);
+#if DEBUG
+        FlowProbe.Current?.Add(_slot, 1, at, samples, eq.Channels, _sampleRate);
+#endif
         if (!changed) return;
         for (var i = 0; i < count; i++)
         {
