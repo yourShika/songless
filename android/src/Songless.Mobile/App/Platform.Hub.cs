@@ -17,6 +17,8 @@ public partial class Platform
     /// <summary>What was paused stays paused, also once the call that paused it is over (a song another device sent, that
     /// plays on there).</summary>
     public virtual void StayPaused() { }
+    /// <summary>What is to play now waits for a call that has the sound, and plays once it is over. False: no call has it.</summary>
+    public virtual bool PlayAfterCall() => false;
 
     /// <summary>Opens the phone's own camera app, which reads the hub's QR code and opens its link here.</summary>
     public virtual bool OpenCamera() => false;
