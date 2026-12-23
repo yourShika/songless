@@ -1052,6 +1052,10 @@
     <value>Z innego dnia. Dzisiejszy pojawi się po połączeniu z internetem.</value>
     <comment>From another day. Today's comes when you're online.</comment>
   </data>
+  <data name="T_1755C73E" xml:space="preserve">
+    <value>Ten utwór zwęża się, odchodząc.</value>
+    <comment>This song gets narrower as it leaves.</comment>
+  </data>
   <data name="T_176A3128" xml:space="preserve">
     <value>Nie udało się uruchomić korektora na tym komputerze.</value>
     <comment>The equalizer couldn't start on this PC.</comment>
@@ -6449,7 +6453,7 @@
     <comment>Discord Status via Overtone</comment>
   </data>
   <data name="T_97C81F2A" xml:space="preserve">
-    <value>Góra</value>
+    <value>Wysokie tony</value>
     <comment>Highs</comment>
   </data>
   <data name="T_981D0950" xml:space="preserve">
@@ -6541,7 +6545,7 @@
     <comment>Faster</comment>
   </data>
   <data name="T_99FF8207" xml:space="preserve">
-    <value>Przynajmniej jeden utwór nie ma stałego bitu.</value>
+    <value>Przynajmniej jeden utwór nie ma stałego rytmu.</value>
     <comment>At least one song has no steady beat.</comment>
   </data>
   <data name="T_9A01E260" xml:space="preserve">
@@ -6799,6 +6803,10 @@
   <data name="T_9F9C282E" xml:space="preserve">
     <value>Pobieranie „{0}”</value>
     <comment>Downloading “{0}”</comment>
+  </data>
+  <data name="T_9F9D7CFE" xml:space="preserve">
+    <value>Ten utwór wybrzmiewa w krótkim pogłosie.</value>
+    <comment>This song leaves into a short room.</comment>
   </data>
   <data name="T_9FA25CEF" xml:space="preserve">
     <value>Radio, „Losowo i odkrywaj”, „Twój miks”, Znaleziska i Radar premier je pomijają. Twoje playlisty odtwarzają je jak zawsze.</value>
@@ -10725,7 +10733,7 @@
     <comment>Singles &amp; EPs</comment>
   </data>
   <data name="T_FB1E75D3" xml:space="preserve">
-    <value>Wybrzmienie</value>
+    <value>Do końca</value>
     <comment>Play Out</comment>
   </data>
   <data name="T_FB4388E0" xml:space="preserve">

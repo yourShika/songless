@@ -443,7 +443,7 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   apps keep it), where a song id is `<provider>:<trackId>` (`song:youtubeMusic:dQw4w9WgXcQ`,
   `pair:youtubeMusic:a>spotify:b`). `data` is the transition in the one JSON form both apps already write in settings
   and backups ([docs/backup.md](../docs/backup.md), Swift's `TransitionChoice`, C#'s `TransitionChoice`): `{ style:
-  "auto"|"blend"|"filter"|"echo"|"cut"|"fade", beats: 4|8|16|32, outShift?, inShift?, mix? }` (the shifts only when not
+  "auto"|"blend"|"filter"|"echo"|"cut"|"fade", beats: 0|4|8|16|32, outShift?, inShift?, mix? }` (0 beats: Flow picks the length; the shifts only when not
   0, `mix` only when it was picked part by part in the editor; `flow: "classic"|"experimental"` and `blend` only when
   the pair was kept with that Flow and way, an app that doesn't know them ignores them), e.g. `{"style":"echo","beats":4,"outShift":-2}`.
   `updatedAt` is when the transition last changed on the device that sends it. A transition set back to the default

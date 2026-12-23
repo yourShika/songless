@@ -1090,6 +1090,9 @@
 "Variant %lld of %lld" = "Variant %1$lld of %2$lld";
 "Bass Handover" = "Bass Handover";
 "Highs" = "Highs";
+"Middle" = "Middle";
+"This song gets narrower as it leaves." = "This song gets narrower as it leaves.";
+"This song leaves into a short room." = "This song leaves into a short room.";
 /* Flow on show: the way it takes, the countdown */
 "Drop In" = "Drop In";
 "Quick Mix" = "Quick Mix";

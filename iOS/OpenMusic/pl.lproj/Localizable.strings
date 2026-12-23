@@ -1073,7 +1073,7 @@
 "You kept this way for these two songs." = "Zapisano ten sposób dla tych dwóch utworów.";
 "Both songs run on one beat." = "Oba utwory grają w jednym bicie.";
 "Their tempos are too far apart to match." = "Ich tempa są zbyt odległe, by je dopasować.";
-"At least one song has no steady beat." = "Przynajmniej jeden utwór nie ma stałego bitu.";
+"At least one song has no steady beat." = "Przynajmniej jeden utwór nie ma stałego rytmu.";
 "Their keys go together." = "Ich tonacje do siebie pasują.";
 "Their keys clash, so they are together only briefly." = "Ich tonacje się gryzą, więc grają razem tylko chwilę.";
 "Both have strong bass, so only one plays it at a time." = "Oba mają mocny bas, więc gra go zawsze tylko jeden.";
@@ -1089,7 +1089,10 @@
 "Flow found no other way that suits these songs." = "Flow nie zna innego sposobu pasującego do tych utworów.";
 "Variant %lld of %lld" = "Wariant %1$lld z %2$lld";
 "Bass Handover" = "Zmiana basu";
-"Highs" = "Góra";
+"Highs" = "Wysokie tony";
+"Middle" = "Środek";
+"This song gets narrower as it leaves." = "Ten utwór zwęża się, odchodząc.";
+"This song leaves into a short room." = "Ten utwór wybrzmiewa w krótkim pogłosie.";
 /* Flow on show: the way it takes, the countdown */
 "Drop In" = "Z dropem";
 "Quick Mix" = "Krótki miks";
@@ -1098,7 +1101,7 @@
 "Lift" = "Uniesienie";
 "Dive" = "Zanurzenie";
 "Sink Away" = "Opadanie";
-"Play Out" = "Wybrzmienie";
+"Play Out" = "Do końca";
 "Flow in %@" = "Flow za %@";
 "Flow into %@" = "Flow do: %@";
 "Transition at %@" = "Przejście w %@";
