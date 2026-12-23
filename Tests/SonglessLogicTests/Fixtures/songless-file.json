@@ -665,6 +665,74 @@
       }
     },
     {
+      "name": "transitions moved as far as a number goes",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "youtubeMusic",
+            "title": "B",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": {
+          "youtubeMusic:a>youtubeMusic:b": {
+            "style": "cut",
+            "beats": 4,
+            "outShift": -9223372036854775808
+          },
+          "youtubeMusic:b>youtubeMusic:a": {
+            "style": "cut",
+            "beats": 4,
+            "inShift": -9223372036854775808
+          },
+          "youtubeMusic:a>youtubeMusic:a": {
+            "style": "cut",
+            "beats": 4,
+            "inShift": -64
+          }
+        }
+      },
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [
+          "youtubeMusic:a>youtubeMusic:a"
+        ],
+        "cover": false
+      }
+    },
+    {
       "name": "transitions for other songs and out of range",
       "file": {
         "songless": "playlist",

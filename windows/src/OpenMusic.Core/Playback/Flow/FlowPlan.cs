@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace OpenMusic.Core;
@@ -42,6 +43,22 @@ public static class TransitionStyles
     public static TransitionStyle? Parse(string? raw) => raw is null ? null : All.Cast<TransitionStyle?>().FirstOrDefault(s => s!.Value.RawValue() == raw);
 }
 
+/// <summary>A number of beats in a saved transition, held within what no song reaches: a number past it (a damaged or edited
+/// backup) would overflow where the planner adds to it, or take the other transitions of the file with it.</summary>
+public sealed class SavedBeatsConverter : JsonConverter<int>
+{
+    private const int Farthest = 4096;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch
+    {
+        JsonTokenType.Number => (int)Math.Clamp(Math.Round(reader.GetDouble(), MidpointRounding.AwayFromZero), -Farthest, Farthest),
+        JsonTokenType.Null => 0,
+        _ => throw new JsonException("not a number of beats"),
+    };
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
 /// <summary>
 /// A transition someone picked: its style and how many beats it takes (4, 8, 16 or 32, or <see cref="AutomaticBeats"/>:
 /// Flow picks the length for each pair of songs, see <see cref="FlowPlanner.AutoBeats"/>), and, from the editor, how far
@@ -60,9 +77,9 @@ public sealed record TransitionChoice : IJsonOnDeserialized
 
     [JsonPropertyName("style")] public TransitionStyle Style { get; init; } = TransitionStyle.Auto;
     /// <summary>4, 8, 16 or 32; <see cref="AutomaticBeats"/> (0): Flow picks (<see cref="IsAutomaticLength"/>).</summary>
-    [JsonPropertyName("beats")] public int Beats { get => _beats; init => _beats = value; }
-    [JsonPropertyName("outShift")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int OutShift { get; init; }
-    [JsonPropertyName("inShift")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int InShift { get; init; }
+    [JsonPropertyName("beats")] [JsonConverter(typeof(SavedBeatsConverter))] public int Beats { get => _beats; init => _beats = value; }
+    [JsonPropertyName("outShift")] [JsonConverter(typeof(SavedBeatsConverter))] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int OutShift { get; init; }
+    [JsonPropertyName("inShift")] [JsonConverter(typeof(SavedBeatsConverter))] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int InShift { get; init; }
     /// <summary>The way of Flow Experimental kept for these songs; null: it picks one. Flow Classic doesn't look at it.</summary>
     [JsonPropertyName("blend")] [JsonConverter(typeof(FlowBlendConverter))] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FlowBlend? Blend { get; init; }
     /// <summary>The Flow these songs were kept with in the editor, whichever one is on; null: the one in Settings.</summary>
@@ -94,6 +111,7 @@ public sealed record TransitionChoice : IJsonOnDeserialized
 
     void IJsonOnDeserialized.OnDeserialized()
     {
+        if (Array.IndexOf(LengthOptions, _beats) < 0) _beats = AutomaticBeats;
         // Written before lengths could be automatic: the old default becomes an automatic length.
         if (IsOldDefault && !_fixedRead) _beats = AutomaticBeats;
         _fixedRead = false;

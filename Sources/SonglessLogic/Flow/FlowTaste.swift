@@ -55,7 +55,9 @@ public struct FlowTaste: Codable, Sendable, Hashable {
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func value<T: Decodable>(_ key: CodingKeys, _ missing: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? missing }
-        self.init(character: value(.character, .natural), length: value(.length, .automatic), intensity: value(.intensity, Self.defaultIntensity),
+        // Another number is the nearest one (held first: a huge one is no Int).
+        let intensity = Int(max(0, min(100, value(.intensity, Double(Self.defaultIntensity)).rounded())))
+        self.init(character: value(.character, .natural), length: value(.length, .automatic), intensity: intensity,
                   bassHandover: value(.bassHandover, true), protectVocals: value(.protectVocals, true), harmony: value(.harmony, true),
                   evenLoudness: value(.evenLoudness, true), naturalOutros: value(.naturalOutros, true))
     }

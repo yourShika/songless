@@ -69,12 +69,17 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
 
     private enum CodingKeys: String, CodingKey { case style, beats, outShift, inShift, blend, version = "flow", mix, fixedLength }
 
+    /// Further than any song goes. A number past it (a damaged or edited backup) would overflow where the planner adds to it.
+    private static let farthest = 4096.0
+
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        func whole(_ number: Double) -> Int { Int(max(-Self.farthest, min(Self.farthest, number.rounded()))) }
         style = try c.decode(TransitionStyle.self, forKey: .style)
-        beats = try c.decode(Int.self, forKey: .beats)
-        outShift = try c.decodeIfPresent(Int.self, forKey: .outShift) ?? 0
-        inShift = try c.decodeIfPresent(Int.self, forKey: .inShift) ?? 0
+        beats = whole(try c.decode(Double.self, forKey: .beats))
+        if !Self.lengthOptions.contains(beats) { beats = Self.automaticBeats }
+        outShift = whole(try c.decodeIfPresent(Double.self, forKey: .outShift) ?? 0)
+        inShift = whole(try c.decodeIfPresent(Double.self, forKey: .inShift) ?? 0)
         mix = try? c.decodeIfPresent(TransitionMix.self, forKey: .mix)
         blend = try? c.decodeIfPresent(FlowBlend.self, forKey: .blend)
         version = try? c.decodeIfPresent(FlowVersion.self, forKey: .version)

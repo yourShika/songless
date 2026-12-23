@@ -149,7 +149,7 @@ public final class DownloadStore: @unchecked Sendable {
 
     /// Takes in songs that were saved but missed the index, when their files are there in full.
     public func adopt(_ missed: [DownloadedSong]) {
-        let whole = missed.filter { $0.isWhole(in: folder) }
+        let whole = missed.compactMap(\.checked).filter { $0.isWhole(in: folder) }
         lock.withLock {
             let new = whole.filter { songs[$0.id] == nil }
             guard !new.isEmpty else { return }
@@ -172,6 +172,6 @@ private struct LenientSong: Decodable {
     let song: DownloadedSong?
 
     init(from decoder: any Decoder) throws {
-        song = try? DownloadedSong(from: decoder)
+        song = (try? DownloadedSong(from: decoder))?.checked
     }
 }

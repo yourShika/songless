@@ -66,6 +66,8 @@ public sealed partial class MobileSettings
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
             Log.Error("settings", e);
+            // The next change would write the defaults over it.
+            if (e is JsonException) OpenMusic.Core.Support.JsonFileStore<MobileSettings>.SetAside(path!, keepOriginal: false, DateTimeOffset.Now);
         }
         found ??= new MobileSettings();
         found._path = path;

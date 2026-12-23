@@ -386,9 +386,14 @@ public sealed class DownloadStore
         return list;
     }
 
+    /// <summary>Anything else would lead out of the Downloads folder, and removing the song would delete what is there. (On
+    /// Android only two characters are invalid: the others are named.)</summary>
+    private static bool IsPlainName(string name) =>
+        name is not ("" or "." or "..") && name.IndexOfAny(['/', '\\', ':', '\0']) < 0 && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
     private static DownloadedSong? SongFrom(JsonObject node)
     {
-        if (node["track"] is not JsonObject t || node["file"]?.GetValue<string>() is not { Length: > 0 } file) return null;
+        if (node["track"] is not JsonObject t || node["file"]?.GetValue<string>() is not { } file || !IsPlainName(file)) return null;
         var track = OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.Track);
         if (track is null) return null;
         var source = node["source"] is JsonObject s ? OpenMusicJson.Deserialize(s.ToJsonString(), OpenMusicJsonContext.Default.Track) : null;
@@ -400,7 +405,7 @@ public sealed class DownloadStore
             Bytes = node["bytes"]?.GetValue<long>() ?? 0,
             Date = MixStore.ParseIso(node["date"]),
             Duration = node["duration"]?.GetValue<double>(),
-            CanvasFile = node["canvasFile"]?.GetValue<string>(),
+            CanvasFile = node["canvasFile"]?.GetValue<string>() is { } canvas && IsPlainName(canvas) ? canvas : null,
             LoudnessDb = node["loudnessDB"]?.GetValue<double>(),
             FromDevice = node["fromDevice"]?.GetValue<string>(),
         };

@@ -35,4 +35,20 @@ struct DownloadStoreTests {
         store.flush()
         #expect(DownloadStore(folder: folder).count == 0)
     }
+
+    /// An edited index or list of downloads: removing the song would delete the file it leads to.
+    @Test func aSongWhoseFileIsElsewhereIsNotTaken() throws {
+        let own = folder.deletingLastPathComponent().appending(path: "own-\(UUID().uuidString).json")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data([1]).write(to: own)
+        defer { try? FileManager.default.removeItem(at: own) }
+        var stray = try song(1)
+        stray.file = "../" + own.lastPathComponent
+        try JSONEncoder().encode([stray, try song(2)]).write(to: folder.appending(path: "index.json"))
+        let store = DownloadStore(folder: folder)
+        store.adopt([stray])
+        #expect(store.all.map(\.track.providerID) == ["2"])
+        store.removeAll()
+        #expect(FileManager.default.fileExists(atPath: own.path))
+    }
 }
