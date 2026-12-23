@@ -39,7 +39,7 @@ public sealed class SongSound
     private Func<double, FlowFX>? _mix;
     private FlowHearing? _hearing;
     private long _silence, _silent, _armed, _blocks;
-    private bool _bands;
+    private bool _bands, _plain;
     private LetGone? _letGone;
 
     /// <summary>The effects at a place (s) of the song; null: none. Its <see cref="FlowFX.Gain"/> is applied here.</summary>
@@ -53,6 +53,8 @@ public sealed class SongSound
     public bool HoldsUnderFull { get => Volatile.Read(ref _bands); set => Volatile.Write(ref _bands, value); }
     /// <summary>Counts on while sound comes through.</summary>
     public long Blocks => Interlocked.Read(ref _blocks);
+    /// <summary>The last block went through untouched: no filter, no volume of a transition, no equalizer.</summary>
+    public bool IsPlain => Volatile.Read(ref _plain);
     /// <summary>Where in the song the next sample is.</summary>
     public double Position => Volatile.Read(ref _position);
     public int Rate => _rate;
@@ -239,9 +241,11 @@ public sealed class SongSound
         {
             input.CopyTo(output);
             _limits = false;
+            Volatile.Write(ref _plain, true);
             Volatile.Write(ref _position, _position + frames / (double)Math.Max(1, _rate));
             return;
         }
+        Volatile.Write(ref _plain, false);
         if (mix is not null) (_gliding, _limits) = (false, holds);
         // Taken away with the song still filtered or thinner: back to itself, not in one step. A mere volume (a crossfade)
         // comes back by itself below.

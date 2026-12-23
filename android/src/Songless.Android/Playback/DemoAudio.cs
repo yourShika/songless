@@ -7,12 +7,27 @@ namespace Songless.Droid.Playback;
 
 /// <summary>For the demo: every song is a soft, generated arpeggio over a beat of its own, as long as the song, so real sound goes through the
 /// player without any network (the Windows app's MockAudioResolver).</summary>
-public sealed class DemoAudio(string folder) : IStreamResolver
+/// <param name="measures">It feeds the measuring of beats and silence, not the player.</param>
+public sealed class DemoAudio(string folder, bool measures = false) : IStreamResolver
 {
     private const int Rate = 11025;
 
+    // For the tests (DemoCommands): a stream that comes late (s), one that doesn't come, the connection gone, and songs whose
+    // beat can't be measured.
+    public static double Late { get; set; }
+    public static bool Fails { get; set; }
+    public static bool Offline { get; set; }
+    public static bool NoBeats { get; set; }
+
     public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
     {
+        if (measures && NoBeats) throw ProviderException.Unplayable("demo: not to be measured");
+        if (!measures)
+        {
+            if (Late > 0) await Task.Delay(TimeSpan.FromSeconds(Late), ct);
+            if (Offline) throw ProviderException.Network("demo: offline");
+            if (Fails) throw ProviderException.Unplayable("demo: this stream fails");
+        }
         var seconds = Math.Clamp(track.Duration ?? 200, 5, 900);
         var path = Path.Combine(folder, $"{SeededRandom.Fnv1a(track.Id):x16}-{(int)seconds}-beat.wav");
         if (!File.Exists(path)) await Task.Run(() => Write(path, track.Id, seconds), ct);
@@ -53,7 +68,9 @@ public sealed class DemoAudio(string folder) : IStreamResolver
             v *= fade;
             BinaryPrimitives.WriteInt16LittleEndian(span[(44 + i * 2)..], (short)(v * short.MaxValue));
         }
-        File.WriteAllBytes(path + ".tmp", data);
-        File.Move(path + ".tmp", path, true);
+        // The player and the measuring may both make it at once.
+        var making = $"{path}.{(measures ? "m" : "p")}.tmp";
+        File.WriteAllBytes(making, data);
+        File.Move(making, path, true);
     }
 }
