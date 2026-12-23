@@ -234,6 +234,23 @@ public class StandInTests
     });
 
     [Fact]
+    public void ASongThatPlaysFromItsOwnServiceAfterAllHasItsStation() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        // Only the other service doesn't answer: the song plays, so the music has to go on after it.
+        PlayFromYouTube(player, _ => Task.FromException<Track?>(ProviderException.Network("down")));
+        player.Substitute = (_, _) => Task.FromResult<Track?>(null);
+        player.Autoplay = true;
+        spotify.RadioResult = MakeTracks(3, prefix: "x", provider: ProviderId.Spotify);
+        player.Play(MakeTracks(1, prefix: "s", provider: ProviderId.Spotify));
+        await player.SettleAsync();
+        Assert.Equal("spotify:s0", player.Current?.Id);
+        player.Next();
+        Assert.True(await WaitUntil(() => player.Current?.Id == "spotify:x0"));
+        Assert.Empty(youtube.RadioCalls);
+    });
+
+    [Fact]
     public void DiscoverAsksForASongsStationOnce() => OnMain(async () =>
     {
         var (player, youtube, _) = Make();

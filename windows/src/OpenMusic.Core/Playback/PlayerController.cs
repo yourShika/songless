@@ -745,7 +745,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         return [.. (await other.RadioAsync(copy, ct)).Where(t => t.Id != copy.Id)];
     }
 
-    private bool PlaysFromACopy(Track track) => !track.Extra.ContainsKey("substituteFor") && PlaysElsewhere?.Invoke(track) == true;
+    /// <summary>Not a song that plays from its own service after all: its copy can't be found or played now.</summary>
+    private bool PlaysFromACopy(Track track) => !track.Extra.ContainsKey("substituteFor") && PlaysElsewhere?.Invoke(track) == true
+        && !_queue.Any(e => e.Track.Id == track.Id && _playsItself.Contains(e.Uid));
 
     /// <summary>Start a radio station seeded by <paramref name="seed"/>. The seed plays first. Something else started while
     /// the radio loads stays.</summary>
@@ -2383,10 +2385,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (_discoveryTask is not null || _discoveryTries >= 3) return;
         var from = Math.Max(0, place - 1);
         var seeds = _queue.Skip(from).Concat(_queue.Take(from)).Where(e => !e.IsDiscovery
-            && _providers.TryGetValue(e.Track.Provider, out var p) && p.Capabilities.HasFlag(ProviderCapabilities.Radio)).Select(e => e.Track);
+            && _providers.TryGetValue(e.Track.Provider, out var p) && p.Capabilities.HasFlag(ProviderCapabilities.Radio));
         // The others need their copy looked for first (StationAsync).
-        seeds = seeds.Where(t => !PlaysFromACopy(t)).Concat(seeds.Where(PlaysFromACopy));
-        if (_discovery.NextSeed(seeds) is not { } seed) return;
+        seeds = seeds.Where(e => !IsFromElsewhere(e)).Concat(seeds.Where(IsFromElsewhere));
+        if (_discovery.NextSeed(seeds.Select(e => e.Track)) is not { } seed) return;
         _discoveryTries++;
         var cts = new CancellationTokenSource();
         _discoveryCts = cts;

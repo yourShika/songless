@@ -609,8 +609,10 @@ public final class PlayerController {
         return try await provider.radio(seed: seed)
     }
 
+    /// Not a song that plays from its own service after all: its copy can't be found or played now.
     private func playsFromACopy(_ track: Track) -> Bool {
         track.extra["substituteFor"] == nil && playsElsewhere?(track) == true
+            && !queue.contains { $0.track.id == track.id && playingItself.contains($0.uid) }
     }
 
     /// Start a radio station seeded by `seed`. The seed plays first.
@@ -2066,9 +2068,8 @@ public final class PlayerController {
             !entry.isDiscovery && providers[entry.track.provider]?.capabilities.contains(.radio) == true
         }
         // The others need their copy looked for first (`station(for:)`).
-        let songs = seeds.lazy.map(\.track)
-        let ordered = [songs.filter { !self.playsFromACopy($0) }, songs.filter { self.playsFromACopy($0) }].joined()
-        guard let seed = discovery.nextSeed(ordered) else { return }
+        let ordered = [seeds.lazy.filter { !self.isFromElsewhere($0) }, seeds.lazy.filter { self.isFromElsewhere($0) }].joined()
+        guard let seed = discovery.nextSeed(ordered.lazy.map(\.track)) else { return }
         discoveryTries += 1
         let generation = queueGeneration
         discoveryTask = Task { [weak self] in
