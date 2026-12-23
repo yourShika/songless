@@ -9,15 +9,27 @@ public sealed partial class DownloadCenter
 {
     private readonly DownloadQueueFile _line, _autoLine;
     private DispatcherTimer? _lineSoon;
-    private Task _lineWrite = Task.CompletedTask;
+    /// <summary>What is written to the disk, one after the other: a song is in the store's list before the line on the disk
+    /// lets go of it, so it is fetched again rather than lost when Android ends the app in between.</summary>
+    private Task _disk = Task.CompletedTask;
+    /// <summary>Songs that are being removed: one of them may be downloaded again, under the same file name.</summary>
+    private Task _removing = Task.CompletedTask;
+
+    /// <summary>Off this thread: the store writes the whole list of songs for each change.</summary>
+    private Task OnDisk(Action write) => _disk = _disk.ContinueWith(_ =>
+    {
+        try { write(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("downloads", e); }
+    }, TaskScheduler.Default);
 
     private void ResumeLine()
     {
         var (own, auto) = (_line.Load(), _autoLine.Load());
-        _queue.Enqueue(own.Songs, Store.IsDownloaded);
+        _queue.Enqueue(own.Songs, IsDownloaded);
         foreach (var track in auto.Songs)
-            if (!_queue.IsQueued(track.Id) && !Store.IsDownloaded(track)) _auto.Add(track.Id);
-        _queue.Enqueue(auto.Songs, Store.IsDownloaded);
+            if (!InLine.Contains(track.Id) && !IsDownloaded(track)) _auto.Add(track.Id);
+        _queue.Enqueue(auto.Songs, IsDownloaded);
+        _inLine = null;
         if (_queue.Waiting.Count == 0) return;
         if ((own.PausedUntil ?? auto.PausedUntil) is { } until) _queue.PauseUntil(until);
         Log.Info($"downloads: {_queue.Waiting.Count} songs were still waiting and go on");
@@ -42,23 +54,19 @@ public sealed partial class DownloadCenter
         // Running ones first: they had begun.
         var songs = _queue.Running.Concat(_queue.Waiting).Where(j => !j.Smart).Select(j => j.Track).ToLookup(t => _auto.Contains(SongId(t)));
         var (own, auto) = (songs[false].ToList(), songs[true].ToList());
-        _lineWrite = _lineWrite.ContinueWith(_ =>
+        OnDisk(() =>
         {
-            try
-            {
-                Directory.CreateDirectory(Path.Combine(Store.Folder, "auto"));
-                _line.Save(own, pause);
-                _autoLine.Save(auto, pause);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("waiting downloads", e); }
-        }, TaskScheduler.Default);
+            Directory.CreateDirectory(Path.Combine(Store.Folder, "auto"));
+            _line.Save(own, pause);
+            _autoLine.Save(auto, pause);
+        });
     }
 
     /// <summary>The app goes to the background, or ends.</summary>
     public void Flush()
     {
         if (_lineSoon is { IsEnabled: true }) WriteLine();
-        _lineWrite.Wait(TimeSpan.FromSeconds(2));
+        _disk.Wait(TimeSpan.FromSeconds(2));
     }
 
     // MARK: What goes with a song
@@ -83,7 +91,7 @@ public sealed partial class DownloadCenter
                     File.WriteAllBytes(path + SongFetch.PartEnding, picture);
                     File.Move(path + SongFetch.PartEnding, path, true);
                 });
-                if (Store.Get(song.Id) is null) DeleteCover(song);
+                if (Get(song.Id) is null) DeleteCover(song);
                 _covers = null;
             }
             if (!_model.Settings.KeepLyrics || _model.IsPrivateNow) return;
@@ -94,9 +102,11 @@ public sealed partial class DownloadCenter
         catch (Exception e) { Log.Error("what goes with a download", e); }
     }
 
-    private void DeleteCover(DownloadedSong song)
+    private void DeleteCover(DownloadedSong song) => Delete(CoverPath(song));
+
+    private static void Delete(string path)
     {
-        try { File.Delete(CoverPath(song)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>The kept cover for one of its URLs, for when the network doesn't bring it. Any thread.</summary>

@@ -153,10 +153,11 @@ final class SmartDownloader {
         save()
     }
 
-    /// The listener removed a download or stopped this one: not again by itself.
-    func decline(_ id: String) {
-        guard runs || record.songs.contains(id) else { return }
-        record.decline(id)
+    /// The listener removed these downloads or stopped this one: not again by themselves.
+    func decline(_ ids: [String]) {
+        let ids = runs ? ids : ids.filter(Set(record.songs).contains)
+        guard !ids.isEmpty else { return }
+        for id in ids { record.decline(id) }
         quiet.until = 0
         save()
     }

@@ -62,6 +62,18 @@ public sealed class Lazy : Panel
         Count = count;
     }
 
+    /// <summary>Items came, went or moved: those on screen stay, at the place <paramref name="now"/> says for the one they had.
+    /// -1: it is gone, or is made anew.</summary>
+    public void Move(int count, Func<int, int> now)
+    {
+        var live = _live.ToList();
+        _live.Clear();
+        foreach (var (index, view) in live)
+            if (now(index) is >= 0 and var at) _live[at] = view;
+            else Children.Remove(view);
+        Count = count;
+    }
+
     private bool Find()
     {
         int first, last;

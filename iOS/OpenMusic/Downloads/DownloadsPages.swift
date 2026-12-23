@@ -24,13 +24,14 @@ struct DownloadsRow: View {
 
     static func label(_ model: AppModel) -> some View {
         let downloads = model.downloads
+        let waiting = downloads.waiting.count
         return HStack(spacing: 14) {
             ColorTile(symbol: "arrow.down.circle.fill", color: .green)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Downloads").font(.title3.weight(.medium))
-                if !downloads.songs.isEmpty || !downloads.waiting.isEmpty {
-                    Text(downloads.waiting.isEmpty ? DownloadsFormat.summary(downloads.songs.count, downloads.totalBytes)
-                                                   : String(localized: "\(downloads.waiting.count) downloading", bundle: .app))
+                if !downloads.songs.isEmpty || waiting > 0 {
+                    Text(waiting == 0 ? DownloadsFormat.summary(downloads.songs.count, downloads.totalBytes)
+                                                   : String(localized: "\(waiting) downloading", bundle: .app))
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
                 }
@@ -55,6 +56,7 @@ struct DownloadsPage: View {
     var body: some View {
         let downloads = model.downloads
         let songs = downloads.songs
+        let waiting = downloads.waiting
         List {
             header(songs)
                 .listRowBackground(Color.clear)
@@ -67,9 +69,9 @@ struct DownloadsPage: View {
                     .listRowBackground(Color.clear)
             }
             SmartDownloadsRow()
-            if !downloads.waiting.isEmpty {
+            if !waiting.isEmpty {
                 Section {
-                    ForEach(downloads.waiting) { track in
+                    ForEach(waiting) { track in
                         WaitingRow(track: track)
                             .listRowBackground(Color.clear)
                             .swipeActions {
@@ -80,7 +82,7 @@ struct DownloadsPage: View {
                     HStack {
                         Text("Downloading")
                         Spacer()
-                        if downloads.waiting.count > 1 {
+                        if waiting.count > 1 {
                             Button("Cancel All") {
                                 let again = downloads.queueAgain
                                 if again.kept.isEmpty, !again.liked { cancelAll() } else { askCancelAll = true }
@@ -112,7 +114,7 @@ struct DownloadsPage: View {
                     }
                 }
             }
-            if songs.isEmpty && downloads.waiting.isEmpty && downloads.failures.isEmpty {
+            if songs.isEmpty && waiting.isEmpty && downloads.failures.isEmpty {
                 TileUnavailableView(title: "No Downloads", symbol: "arrow.down.circle.fill", color: .green,
                                     message: Text("Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection."))
                 .frame(minHeight: 320)

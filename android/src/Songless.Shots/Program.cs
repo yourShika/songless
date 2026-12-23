@@ -36,7 +36,7 @@ Wait(2.5);
 await_(model.ReadyAsync());
 var you = model.Provider(ProviderId.YouTubeMusic)!;
 // songless-shots <folder> --checks: no pictures, only what AccountChecks checks.
-if (args.Contains("--checks")) Environment.Exit(AccountChecks.Run(model, Wait, await_));
+if (args.Contains("--checks")) Environment.Exit(AccountChecks.Run(model, shell, Wait, await_));
 
 void Wait(double seconds)
 {

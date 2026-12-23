@@ -21,7 +21,7 @@ public sealed partial class DownloadCenter
     /// isn't the song's.</summary>
     public (DownloadedSong Song, string Path, Track? Audio)? Giving(string id)
     {
-        var song = Store.Get(id) ?? Store.All.FirstOrDefault(s => s.Source?.Id == id);
+        var song = Get(id) ?? _songs.FirstOrDefault(s => s.Source?.Id == id);
         if (song is null || _damaged.Contains(song.Id)) return null;
         var path = Store.PathOf(song);
         var audio = song.Source ?? song.Track;
@@ -136,7 +136,11 @@ public sealed partial class DownloadCenter
         async Task AskAsync(Active active)
         {
             DownloadedSong? song = null;
-            try { song = await FromDeviceAsync(active, active.Cts.Token); }
+            try
+            {
+                await _removing;
+                song = await FromDeviceAsync(active, active.Cts.Token);
+            }
             catch (OperationCanceledException) { return; }
             // Cancelled meanwhile (and maybe asked for again): nothing of this one is left.
             if (_active.GetValueOrDefault(active.Job.Id) != active) return;
@@ -150,7 +154,7 @@ public sealed partial class DownloadCenter
             }
             SaveLine();
             Pump();
-            Raise();
+            RaiseSoon();
         }
     }
 }

@@ -315,7 +315,7 @@ struct CollectionDownloadRow: View {
             .confirmationDialog("Remove these downloads?", isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button("Remove Downloads", role: .destructive) {
                     if let collection { downloads.stopKeeping(collection) }
-                    for track in playable where downloads.isDownloaded(track) { downloads.remove(track) }
+                    downloads.remove(playable.filter(downloads.isDownloaded))
                 }
             } message: {
                 Text("The songs stay in the album or playlist and play online.")

@@ -113,7 +113,7 @@ public sealed partial class AppModel
 
     private CommandAnswer PlayDownloads(bool shuffled)
     {
-        var saved = Downloads.Store.All.Where(s => Downloads.IsDownloaded(s.Track)).Select(s => s.Track).ToList();
+        var saved = Downloads.SavedSongs.Where(s => Downloads.IsDownloaded(s.Track)).Select(s => s.Track).ToList();
         if (saved.Count == 0) return new(L.T("No Downloads"), "arrow.down.circle");
         Play(saved, Pages.DownloadsPage.Context, null, shuffled);
         return Plays(L.T("Downloads"));

@@ -7,7 +7,9 @@ public final class DownloadStore: @unchecked Sendable {
     public static let shared = DownloadStore()
 
     public let folder: URL
-    private let indexFile: URL
+    /// The index holds every song, its lyrics too: written once for songs that come close together, away from whoever saves.
+    /// `flush` before the app may end.
+    private let index: LateFile<[String: DownloadedSong]>
     private let lock = NSLock()
     private var songs: [String: DownloadedSong] = [:]
     /// What went wrong reading the index at launch (damaged and set aside, partly read, taken from index.json.bak), for
@@ -16,7 +18,7 @@ public final class DownloadStore: @unchecked Sendable {
 
     init(folder: URL = DownloadStore.defaultFolder) {
         self.folder = folder
-        indexFile = folder.appendingPathComponent("index.json")
+        let indexFile = folder.appendingPathComponent("index.json")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // Saved music can be downloaded again: keep it out of iCloud backups.
         var url = folder
@@ -25,14 +27,24 @@ public final class DownloadStore: @unchecked Sendable {
         try? url.setResourceValues(values)
         // An entry that can't be read is left out and the rest kept; a damaged index is set aside and the last good
         // version (index.json.bak) read instead. Nothing is written over unseen (SafeJSONFile).
-        let read = SafeJSONFile.read(folder.appendingPathComponent("index.json")) { data in try DownloadStore.decodeIndex(data) }
+        let read = SafeJSONFile.read(indexFile) { data in try DownloadStore.decodeIndex(data) }
         loadProblem = read.problem
+        // An index that couldn't be opened at launch is left as it is until the next one.
+        let isBlocked = read.problem?.savesBlocked == true
+        index = LateFile { songs in
+            guard !isBlocked else { return }
+            // Atomic, keeping the version it replaces as index.json.bak.
+            try SafeJSONFile.write(try JSONEncoder().encode(Array(songs.values)), to: indexFile)
+        }
         for song in read.value ?? [] where FileManager.default.fileExists(atPath: folder.appendingPathComponent(song.file).path) {
             songs[song.id] = song
         }
         // Partly read: what was read is written back at once (the index as it was is kept aside), so the next launch
         // reads a clean file instead of copying it aside and telling again.
-        if let problem = loadProblem, problem.partlyRead, !problem.savesBlocked { writeLocked() }
+        if read.problem?.partlyRead == true {
+            index.set(songs)
+            index.flush()
+        }
     }
 
     private static func decodeIndex(_ data: Data) throws -> (value: [DownloadedSong], skipped: Int) {
@@ -49,8 +61,8 @@ public final class DownloadStore: @unchecked Sendable {
 
     /// Newest first.
     public var all: [DownloadedSong] {
-        lock.lock(); defer { lock.unlock() }
-        return songs.values.sorted { $0.date > $1.date }
+        // Sorted without the lock: the player asks for its songs meanwhile.
+        lock.withLock { songs }.values.sorted { $0.date > $1.date }
     }
 
     public var totalBytes: Int64 {
@@ -87,44 +99,44 @@ public final class DownloadStore: @unchecked Sendable {
     }
 
     public func save(_ song: DownloadedSong) {
-        lock.lock()
-        defer { lock.unlock() }
-        songs[song.id] = song
-        writeLocked()
+        lock.withLock {
+            songs[song.id] = song
+            index.set(songs)
+        }
     }
 
     /// Deletes a download's files and entry.
-    public func remove(_ id: String) {
-        lock.lock()
-        let song = songs.removeValue(forKey: id)
-        if song != nil { writeLocked() }
-        lock.unlock()
-        guard let song else { return }
-        try? FileManager.default.removeItem(at: fileURL(song.file))
-        if let canvas = song.canvasFile { try? FileManager.default.removeItem(at: fileURL(canvas)) }
-        SilenceAnalyzer.shared.forget("file:" + song.file)
+    public func remove(_ id: String) { remove([id]) }
+
+    /// The files go at once and the index follows: should the app end in between, an entry without its file is left out at the
+    /// next launch, so a removed song doesn't come back.
+    public func remove(_ ids: [String]) {
+        delete(lock.withLock {
+            let gone = ids.compactMap { songs.removeValue(forKey: $0) }
+            if !gone.isEmpty { index.set(songs) }
+            return gone
+        })
     }
 
     public func removeAll() {
-        lock.lock()
-        let all = Array(songs.values)
-        songs = [:]
-        writeLocked()
-        lock.unlock()
-        for song in all {
+        delete(lock.withLock {
+            defer {
+                songs = [:]
+                index.set(songs)
+            }
+            return Array(songs.values)
+        })
+    }
+
+    /// Everything saved and removed so far is in the index on the disk. False when it couldn't be written.
+    @discardableResult public func flush() -> Bool { index.flush() }
+
+    private func delete(_ gone: [DownloadedSong]) {
+        for song in gone {
             try? FileManager.default.removeItem(at: fileURL(song.file))
             if let canvas = song.canvasFile { try? FileManager.default.removeItem(at: fileURL(canvas)) }
             SilenceAnalyzer.shared.forget("file:" + song.file)
         }
-    }
-
-    /// Writes the index; call with `lock` held, so two downloads finishing together write one after the other and the
-    /// last write holds both (as Windows' DownloadStore.WriteLocked).
-    private func writeLocked() {
-        // An index that couldn't be opened at launch is left as it is until the next one.
-        guard loadProblem?.savesBlocked != true, let data = try? JSONEncoder().encode(Array(songs.values)) else { return }
-        // Atomic, keeping the version it replaces as index.json.bak.
-        try? SafeJSONFile.write(data, to: indexFile)
     }
 }
 

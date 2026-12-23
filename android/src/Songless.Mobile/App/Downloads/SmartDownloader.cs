@@ -122,7 +122,10 @@ public sealed class SmartDownloader
 
     public bool IsSmart(Track track) => _record.Songs.Contains(DownloadStore.SongId(track));
 
-    private IEnumerable<DownloadedSong> Saved => _record.Songs.Select(_center.Store.Get).OfType<DownloadedSong>();
+    /// <summary>The ids of all of them, for whoever asks about a whole list of songs.</summary>
+    public HashSet<string> Ids => _record.Songs.ToHashSet(StringComparer.Ordinal);
+
+    private IEnumerable<DownloadedSong> Saved => _record.Songs.Select(_center.Get).OfType<DownloadedSong>();
     public int Count => Saved.Count();
     public long Bytes => Saved.Sum(s => s.Bytes);
 
@@ -148,11 +151,13 @@ public sealed class SmartDownloader
         _model.Show(L.F("“%@” stays downloaded", tracks.Count == 1 ? tracks[0].DisplayTitle : L.F("%lld songs", tracks.Count)), "arrow.down.circle.fill");
     }
 
-    /// <summary>The listener removed a download or stopped this one: not again by itself.</summary>
-    internal void Decline(Track track)
+    /// <summary>The listener removed these downloads or stopped this one: not again by themselves.</summary>
+    internal void Decline(IReadOnlyList<Track> tracks)
     {
-        if (!IsOn && !IsSmart(track)) return;
-        _record.Decline(DownloadStore.SongId(track));
+        var ours = Ids;
+        var gone = tracks.Select(DownloadStore.SongId).Where(id => IsOn || ours.Contains(id)).ToList();
+        if (gone.Count == 0) return;
+        foreach (var id in gone) _record.Decline(id);
         _quiet.Until = 0;
         Save();
     }
@@ -179,7 +184,7 @@ public sealed class SmartDownloader
     public void RemoveAll()
     {
         IsOn = false;
-        foreach (var song in Saved.ToList()) _center.Drop(song.Id);
+        _center.Drop([.. _record.Songs]);
         _record.Songs.Clear();
         Save();
         _center.Raise();
@@ -222,7 +227,7 @@ public sealed class SmartDownloader
         _started = true;
         // Songs that went another way aren't remembered, unless the list of downloads couldn't be read in full: theirs may be
         // back at the next start.
-        if (_center.Store.Problem is null && _record.Songs.RemoveAll(id => _center.Store.Get(id) is null) > 0) Save();
+        if (_center.Store.Problem is null && _record.Songs.RemoveAll(id => _center.Get(id) is null) > 0) Save();
         Watch();
     }
 
@@ -324,8 +329,8 @@ public sealed class SmartDownloader
             Say(State.Nothing);
             return;
         }
-        var ours = _record.Songs.ToHashSet(StringComparer.Ordinal);
-        var manual = _center.Store.All.Select(s => s.Id).Where(id => !ours.Contains(id)).ToHashSet(StringComparer.Ordinal);
+        var ours = Ids;
+        var manual = _center.SavedSongs.Select(s => s.Id).Where(id => !ours.Contains(id)).ToHashSet(StringComparer.Ordinal);
         var plan = SmartDownloads.Decide(order, Sizes, manual, Held(), LimitBytes, FreeBytes);
         if (plan.IsFull && _record.NextAt(isFull: true) is var later && later > Now)
         {
@@ -365,11 +370,8 @@ public sealed class SmartDownloader
     private void Remove(IReadOnlyList<string> ids, string why)
     {
         if (ids.Count == 0) return;
-        foreach (var id in ids)
-        {
-            _record.Dropped(id);
-            _center.Drop(id);
-        }
+        foreach (var id in ids) _record.Dropped(id);
+        _center.Drop(ids);
         Save();
         Log.Info($"smart downloads: {ids.Count} songs removed for {why}");
     }
@@ -532,6 +534,7 @@ public sealed partial class DownloadCenter
     internal void StartSmart(Track track)
     {
         if (!_queue.EnqueueSmart(track)) return;
+        _inLine = null;
         Pump();
         Raise();
     }
