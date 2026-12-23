@@ -39,7 +39,7 @@ public sealed class PlayedSongsTests : IDisposable
     {
         var songs = Open();
         foreach (var id in new[] { "flat", "pieces", "broken", "busy" }) Assert.True(await Keep(songs, id, 200));
-        songs.Settle(path => Path.GetFileNameWithoutExtension(path) switch
+        await songs.Settle(path => Path.GetFileNameWithoutExtension(path) switch
         {
             "pieces" => Shorten(path),
             "broken" => false,
@@ -57,6 +57,40 @@ public sealed class PlayedSongsTests : IDisposable
             File.WriteAllBytes(path, new byte[150]);
             return true;
         }
+    }
+
+    /// <summary>The song of the last session opens while the others are still looked at.</summary>
+    [Fact]
+    public async Task ASongAskedForBeforeItsTurnIsMadePlayableFirst()
+    {
+        var songs = Open();
+        foreach (var id in new[] { "a", "b", "c" }) Assert.True(await Keep(songs, id, 200));
+        using var others = new ManualResetEventSlim();
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        using var first = new ManualResetEventSlim();
+        var settled = songs.Settle(path =>
+        {
+            var id = Path.GetFileNameWithoutExtension(path);
+            seen.Enqueue(id);
+            if (seen.Count == 1)
+            {
+                first.Set();
+                others.Wait(TimeSpan.FromSeconds(10));
+            }
+            return id != "c";
+        });
+        Assert.True(first.Wait(TimeSpan.FromSeconds(10)));
+        var asked = Task.Run(() => (songs.StreamOf(Song("b")), songs.StreamOf(Song("c"))));
+        others.Set();
+        var (b, c) = await asked;
+        Assert.NotNull(b);
+        // Refused: it isn't handed out, and its service is asked.
+        Assert.Null(c);
+        await settled;
+        Assert.Equal(["a", "b", "c"], seen.Order());
+        Assert.Equal(2, songs.Count);
+        Assert.NotNull(songs.StreamOf(Song("b")));
+        Assert.Equal(3, seen.Count);
     }
 
     [Fact]
@@ -115,6 +149,22 @@ public sealed class PlayedSongsTests : IDisposable
         Assert.Null(songs.StreamOf(Song("a")));
         Assert.NotNull(songs.StreamOf(Song("b")));
         Assert.False(songs.Wants(Song("a"))); // not fetched again at once
+    }
+
+    /// <summary>A song plays on from a file that made room for others meanwhile: when it breaks then, the song still streams.</summary>
+    [Fact]
+    public async Task AFileThatWentWhileItWasOpenIsStillOneOfTheirs()
+    {
+        var songs = Open();
+        await Keep(songs, "a");
+        await Keep(songs, "b");
+        var open = songs.StreamOf(Song("a"))!.Url;
+        songs.Clear();
+        await Keep(songs, "b");
+        Assert.True(songs.Drop(Song("a"), open));
+        Assert.False(songs.Drop(Song("a"), songs.StreamOf(Song("b"))!.Url));
+        Assert.False(songs.Drop(Song("a"), new Uri(Path.Combine(Path.GetTempPath(), "a.m4a"))));
+        Assert.Equal(1, songs.Count);
     }
 
     [Fact]

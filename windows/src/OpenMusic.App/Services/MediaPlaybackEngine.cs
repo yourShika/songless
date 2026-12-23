@@ -347,6 +347,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
+                // Another song (or this one again) was loaded meanwhile: nobody waits for this one.
+                if (gen != _generation) throw new OperationCanceledException();
                 Log.Error($"engine: couldn't open the stream for {track.Title}", e);
                 throw;
             }
@@ -1000,9 +1002,16 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
 
     private void Ended(object? from)
     {
-        // The next song, still silent, is at its end already: its file can't be played.
+        // The next song, still silent, is at its end already: its file can't be played. (Unless it is so short that it got
+        // there: then only this start is over.)
         if (_standby is { Ready: true, FromFile: true } waiting && ReferenceEquals(from, waiting.Item))
         {
+            var silent = _flowRun is { Started: true } started && ReferenceEquals(started.Standby.Item, from) ? started : null;
+            if (silent is not null && !EndJump.Jumped(silent.StartedAt, waiting.Duration ?? 0, silent.Clock.Elapsed.TotalSeconds))
+            {
+                AbandonFlowStart(silent, "the next song was over before the mix");
+                return;
+            }
             Log.Info("engine: the next song jumped to its end before it was heard, a failure");
             Failed(from, "The song ended before it began.", damaged: true);
             return;
@@ -1013,8 +1022,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         // The player jumped to the end without playing there: a file it can't read on (a song from another device in 1.158.01)
         // or a stream that broke. A failure, not the song's end: Repeat One started such a song over and over, without a pause.
         var ran = (Environment.TickCount64 - _ranAt) / 1000.0;
-        if (session.Position.TotalSeconds - _ranFrom > ran * 4 + 10)
+        if (EndJump.Jumped(_ranFrom, session.Position.TotalSeconds, ran))
         {
+            // It goes on from where it was heard, not from the end (a tick may have seen that already).
+            if (EndJump.Jumped(_ranFrom, CurrentTime, ran)) CurrentTime = _ranFrom + ran;
             Log.Info(FormattableString.Invariant($"engine: jumped from {_ranFrom:F1}s to the end in {ran:F1}s, a failure"));
             Failed(from, "The song ended where it couldn't have got to.", damaged: true);
             return;
@@ -1176,6 +1187,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             Log.Info(FormattableString.Invariant($"engine: silent start, from {skip:F2}s"));
             Active.PlaybackSession.Position = TimeSpan.FromSeconds(skip);
             CurrentTime = skip;
+            Ran(skip);
             EmitTime();
         }
     }
