@@ -60,7 +60,7 @@ public sealed class PreviewPlayer
         if (!_pausedMain) return;
         _pausedMain = false;
         Watch(false);
-        if (!S.Player.IsPlaying) S.Player.Resume();
+        if (!S.Player.IsPlaying) S.Player.GoOn();
     }
 
     private async Task PlayAsync(Track track)
@@ -140,7 +140,7 @@ public sealed class PreviewPlayer
         if (mine != _resume || Active is not null || !_pausedMain) return;
         _pausedMain = false;
         Watch(false);
-        if (!S.Player.IsPlaying) S.Player.Resume();
+        if (!S.Player.IsPlaying) S.Player.GoOn();
     }
 
     /// <summary>Follows the main player while a preview plays or the music waits for its end.</summary>

@@ -564,13 +564,21 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// it only while <see cref="IsLatestStart"/>: what was chosen meanwhile stays.</summary>
     public int BeginStart()
     {
+        if (!_choseBeforeRest || !Rests()) Commanded();
+        _choseBeforeRest = false;
         // What the listener starts is tried, also when Windows says there is no connection.
         _offlineAt = null;
         LeaveRepeatOne();
         return ++_startTicket;
     }
 
-    public bool IsLatestStart(int ticket) => ticket == _startTicket;
+    public bool IsLatestStart(int ticket)
+    {
+        if (ticket != _startTicket) return false;
+        // A choice made during a rest would have ended it.
+        if (Rest is not null) StartsFromBeforeRest();
+        return true;
+    }
 
     /// <summary>The ticket of what was started last: for a caller whose start took it itself (<see cref="PlayRadioAsync(Track)"/>).</summary>
     public int LatestStart => _startTicket;
@@ -651,6 +659,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (useShuffle) ShuffleFrom(there, start);
             if (elsewhere(there, useShuffle ? 0 : start, useShuffle))
             {
+                Commanded();
                 ListsElsewhere++;
                 _lastListIsElsewhere = true;
                 return;
@@ -1136,6 +1145,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Stop and empty the queue.</summary>
     public void ClearQueue()
     {
+        Commanded();
         _sync?.Stopped();
         _activeEngine?.Stop();
         ResetQueueState();
@@ -1168,6 +1178,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     public void Pause()
     {
+        Commanded();
         _syncWaits = false;
         _sync?.Paused();
         if (IsWaitingForConnection)
@@ -1187,6 +1198,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
         if (_needsLoad) return;
         if (_state == PlaybackState.Loading) LoadAutoplays = false;
+        if (_isLoading) _pausedLoad = _loadToken;
         if (IsFindingStandIn)
         {
             Notify(PlayerChange.State);
@@ -1200,6 +1212,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Play from the current position. Loads the current entry first if needed (after restore, stop, end or failure).</summary>
     public void Resume()
     {
+        Commanded();
+        _pausedLoad = null;
         if (_currentIndex is not { } i || i < 0 || i >= _queue.Count)
         {
             if (_queue.Count > 0) StartEntry(0);
@@ -1238,6 +1252,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Stop playback but keep the queue. Play resumes the current entry from the start.</summary>
     public void Stop()
     {
+        Commanded();
         _sync?.Stopped();
         _activeEngine?.Stop();
         CancelLoad();
@@ -1253,6 +1268,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Another song plays, also after a pause: the listener moved on. Repeat One ends with that song.</summary>
     public void Next()
     {
+        Commanded();
         _networkFailedAt = null;
         LeaveRepeatOne();
         BlendIntoNext();
@@ -1275,6 +1291,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         else if (_currentTime > OwnStart + 3 || i == 0) Seek(OwnStart);
         else
         {
+            Commanded();
             LeaveRepeatOne();
             Go(i - 1, true);
         }
@@ -1427,6 +1444,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// stays instant and offline-safe.</summary>
     public void Restore(PlayerSnapshot snapshot)
     {
+        Commanded();
         _sync?.Stopped();
         _activeEngine?.Stop();
         _activeEngine = null;
@@ -1476,6 +1494,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     private void StartEntry(int index, double startAt = 0, bool autoplay = true, bool stillWaiting = false)
     {
         if (index < 0 || index >= _queue.Count) return;
+        if (autoplay && Rests()) autoplay = false;
         var track = _queue[index].Track;
         startAt = LongSetStart(track, startAt);
         CurrentIndex = index;
@@ -1544,12 +1563,17 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _loadTask = RunLoad(engine, track, startAt, autoplay && _sync is null, token, cts.Token);
     }
 
+    /// <summary>The load that was paused since it began.</summary>
+    private int? _pausedLoad;
+
     private async Task RunLoad(IPlaybackEngine engine, Track track, double startAt, bool autoplay, int token, CancellationToken ct)
     {
         // Run on a later turn, as Swift's Task does. A newer command may have replaced this load before it got to run
         // (and already stopped this engine if it switched providers); starting it now would play over the new track.
         await Task.Yield();
         if (ct.IsCancellationRequested || token != _loadToken) return;
+        // Nor does it play once it was paused before the engine was asked.
+        if (_pausedLoad == token) autoplay = false;
         // A jump from before the engine was asked is simply where the song starts.
         if (_seekWhileLoading is { } moved) startAt = moved;
         try
@@ -1948,7 +1972,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             _sentTo = (from, _scheduler.Now);
             _lastTickTime = from;
             _activeEngine?.Seek(from);
-            _activeEngine?.Play();
+            if (!Rests()) _activeEngine?.Play();
             CurrentTime = from;
             Notify(PlayerChange.Timing);
             return;
