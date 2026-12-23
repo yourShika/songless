@@ -229,9 +229,10 @@ struct FlowExperimentalTests {
         #expect(variety.blends(for: TransitionChoice(), repeating: true) == nil && variety.recent(for: TransitionChoice(), repeating: true) == nil)
         #expect(variety.blends(for: TransitionChoice(blend: .bass)) == nil && variety.recent(for: TransitionChoice(version: .classic)) == nil)
         // A plan counts for the Flow that made it.
-        let plan = try #require(Self.plan(try #require(try Self.cases().first)))
+        let songs = try #require(try Self.cases().first)
+        let plan = try #require(Self.plan(songs)), score = try #require(plan.score)
         variety.played(plan)
-        #expect(variety.recentBlends == [.silk, try #require(plan.score).blend] && variety.recent == [.dive])
+        #expect(variety.recentBlends == [.silk, score.blend] && variety.recent == [.dive])
         variety.clear()
         #expect(variety.recentBlends.isEmpty)
     }

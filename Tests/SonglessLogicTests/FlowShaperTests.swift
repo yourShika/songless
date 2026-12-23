@@ -235,7 +235,8 @@ struct FlowShaperTests {
 
     /// Ended early (a seek, a skip): the next song goes back to itself within the glide, without a click.
     @Test func endingEarlyDoesNotClick() throws {
-        let plan = try #require(FlowExperimentalTests.plan(try #require(try FlowExperimentalTests.cases().first), FlowTaste(intensity: 100)))
+        let songs = try #require(try FlowExperimentalTests.cases().first)
+        let plan = try #require(FlowExperimentalTests.plan(songs, FlowTaste(intensity: 100)))
         let x = Self.sine(220, 2), from = plan.inStart, cut = from + min(0.5, plan.length / 2) * plan.rate
         let held = plan.atB(cut)
         let out = Self.played(x, from: from, pace: plan.rate) { $0 < cut ? plan.atB($0) : held.glide(toNeutral: ($0 - cut) / 0.08) }
