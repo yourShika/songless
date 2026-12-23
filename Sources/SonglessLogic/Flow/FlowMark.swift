@@ -68,6 +68,8 @@ public struct FlowMark: Sendable, Equatable {
         return trackID == other.trackID && nextID == other.nextID && begun == other.begun
             && style == other.style && recipe == other.recipe && blend == other.blend
             && abs(start - other.start) < 0.01 && abs(end - other.end) < 0.01 && abs(nextStart - other.nextStart) < 0.01
+            // At another tempo the places stay and the time changes.
+            && abs(nextEnd - other.nextEnd) < 0.01 && abs(length - other.length) < 0.05
     }
 
     /// The stretch to mark on `currentID`'s progress bar: where it goes into the next song, or (while both play) where it

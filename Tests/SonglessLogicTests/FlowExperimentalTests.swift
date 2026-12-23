@@ -140,6 +140,48 @@ struct FlowExperimentalTests {
         #expect(calm > 10, "\(calm)")
     }
 
+    @Test func noWayIsPickedForAHandoverThatIsOff() throws {
+        // The bass moves with the rest: no Smooth Bass Transfer; no band has its own time: no Layered Blend either.
+        var picked = Set<FlowBlend>()
+        for c in try Self.cases() {
+            func ways(_ taste: FlowTaste) -> Set<FlowBlend> {
+                Set(FlowComposer.ranked(a: c.a, b: c.b, aEnd: 180, choice: TransitionChoice(), effects: true, earliest: nil, taste: taste).plans.compactMap { $0.score?.blend })
+            }
+            picked.formUnion(ways(Self.taste))
+            #expect(!ways(FlowTaste(bassHandover: false)).contains(.bass))
+            #expect(ways(FlowTaste(intensity: 0)).isDisjoint(with: [.bass, .layered]))
+            // Kept by the listener it plays all the same, and doesn't say what isn't so.
+            let kept = try #require(Self.plan(c, FlowTaste(bassHandover: false), choice: TransitionChoice(blend: .bass)))
+            if kept.reasons.contains(.kept) { #expect(kept.score?.blend == .bass) }
+            #expect(!kept.reasons.contains(.bothBass))
+        }
+        #expect(picked.contains(.bass) && picked.contains(.layered))
+    }
+
+    @Test func theReasonsAreTrue() throws {
+        var bass = 0, alike = 0, not = 0
+        for taste in [Self.taste, FlowTaste(bassHandover: false), FlowTaste(intensity: 19), FlowTaste(intensity: 20)] {
+            for c in try Self.cases() {
+                for plan in FlowComposer.ranked(a: c.a, b: c.b, aEnd: 180, choice: TransitionChoice(), effects: true, earliest: nil, taste: taste).plans {
+                    let blend = try #require(plan.score?.blend)
+                    if plan.reasons.contains(.bothBass) {
+                        bass += 1
+                        #expect(taste.bassHandover && taste.intensity >= 20)
+                        #expect([.bass, .harmonic, .layered, .vocal, .rhythm].contains(blend))
+                    }
+                    guard blend == .silk || blend == .invisible else { continue }
+                    guard plan.reasons.contains(.alike) else {
+                        not += 1
+                        continue
+                    }
+                    alike += 1
+                    #expect(!plan.reasons.contains(.temposApart) && !plan.reasons.contains(.keysClash))
+                }
+            }
+        }
+        #expect(bass > 5 && alike > 5 && not > 5, "\(bass) \(alike) \(not)")
+    }
+
     @Test func itTakesAsLongAsTheSettingSays() throws {
         for c in try Self.cases() {
             func length(_ length: FlowLength) throws -> Double { try #require(Self.plan(c, FlowTaste(length: length))).length }

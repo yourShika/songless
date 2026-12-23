@@ -67,6 +67,15 @@ enum FlowComposer {
         }
     }
 
+    /// Only one song has the bass at a time: the way gives it over within a few beats, and the listener lets it.
+    private static func handsBassOver(_ blend: FlowBlend, _ taste: FlowTaste) -> Bool {
+        guard taste.bassHandover, taste.intensity >= 20 else { return false }
+        return switch blend {
+        case .bass, .harmonic, .layered, .vocal, .rhythm: true
+        default: false
+        }
+    }
+
     // MARK: The plan
 
     static func compose(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool, earliest: TimeInterval?, taste: FlowTaste,
@@ -201,6 +210,8 @@ enum FlowComposer {
     /// What a way's points are made of.
     private struct Points {
         var way = 0, together = 0, singing = 0, loudness = 0, length = 0, leaving = 0, coming = 0, trust = 0
+        /// The songs sound alike where they meet.
+        var alike = false
         var total: Int { way + together + singing + loudness + length + leaving + coming + trust }
     }
 
@@ -389,6 +400,9 @@ enum FlowComposer {
                 }
                 // Nothing to hand over apart from each other.
                 if !effects, blend == .bass || blend == .layered || blend == .vocal { return }
+                // Nor when the listener wants the bands together, or the bass with them.
+                if taste.intensity <= 0, blend == .bass || blend == .layered { return }
+                if !taste.bassHandover, blend == .bass { return }
             }
             let (wantLeast, wantMost): (Double, Double) = if !strict { (0, 60) } else {
                 switch taste.length {
@@ -478,6 +492,7 @@ enum FlowComposer {
             let bright = songB == nil || !knownA ? 0
                 : abs(Self.brightness(toneA, start - 8, start) - Self.brightness(toneB, endB, endB + 8))
             let alike = knownA && songB != nil && apart < 3.5 && bright < 0.12 && harmony >= 0
+            p.alike = alike
 
             // Does the way suit the two?
             let way = switch blend {
@@ -671,12 +686,12 @@ enum FlowComposer {
             }
             if harmony > 0 { reasons.append(.keysFit) }
             if harmony < 0 { reasons.append(.keysClash) }
-            // Said only where the bass is handed over: a plain mix of the volumes doesn't.
-            if effects, c.blend != .invisible, knownA, let songB, Self.drums(songA, c.start, end) >= 40, Self.drums(songB, c.entry, c.entry + c.beats) >= 40 {
+            // Said only where the bass is handed over.
+            if effects, FlowComposer.handsBassOver(c.blend, taste), knownA, let songB, Self.drums(songA, c.start, end) >= 40, Self.drums(songB, c.entry, c.entry + c.beats) >= 40 {
                 reasons.append(.bothBass)
             }
             if let songB, songB.level(c.entry, c.entry + 8) < 55 { reasons.append(.quietStart) }
-            if c.blend == .silk || c.blend == .invisible, harmony >= 0, knownA, songB != nil { reasons.append(.alike) }
+            if c.blend == .silk || c.blend == .invisible, c.points.alike, !reasons.contains(.temposApart) { reasons.append(.alike) }
             return Array(reasons.prefix(4))
         }
     }
