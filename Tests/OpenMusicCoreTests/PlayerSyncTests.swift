@@ -67,6 +67,33 @@ import Testing
         return (player, engine, gate, tracks)
     }
 
+    @Test func theTransitionEditorPausesTheGroupOnlyForItsPreview() async {
+        let (player, engine, gate, _) = await playing()
+        let editor = UUID()
+        player.editorOpened(editor)
+        #expect(player.state == .playing && gate.log.isEmpty && engine.pauses == 0)
+        player.previewAsked()
+        player.previewStarts()
+        #expect(gate.log == ["paused"])
+        player.previewEnded()
+        #expect(gate.log == ["paused", "resumes"])
+        player.editorClosed(editor)
+        #expect(gate.log == ["paused", "resumes"])
+    }
+
+    @Test func aGroupThatBeginsWhileTheTransitionEditorIsOpenDecides() async {
+        let player = PlayerController(scheduler: ManualScheduler()), engine = TimedEngine(), editor = UUID()
+        player.register(FakeProvider(engine: engine))
+        player.play(makeTracks(2))
+        await settle()
+        player.editorOpened(editor)
+        #expect(player.state == .paused)
+        let gate = Gate()
+        player.startSync(gate)
+        player.editorClosed(editor)
+        #expect(gate.log.isEmpty)
+    }
+
     @Test func aSongIsMadeReadyAndStartsWhenToldTo() async {
         let (player, engine, gate, _) = await playing()
         #expect(engine.inTime && player.isInSync)

@@ -75,6 +75,14 @@ public struct AudioSessionPolicy: Equatable, Sendable {
         return true
     }
 
+    /// The music would go on now, but the interruption still has the sound (the transition editor closed during a call): it
+    /// goes on after it, as if the call had paused it.
+    public mutating func playAfterInterruption() {
+        guard isInterrupted else { return }
+        wantsPlayback = true
+        resumeAfterInterruption = true
+    }
+
     /// Returns true when playback should resume.
     public mutating func interruptionEnded(shouldResume: Bool) -> Bool {
         isInterrupted = false
