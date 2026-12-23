@@ -486,7 +486,7 @@ public sealed partial class HubService
                 SelectedRemote = null;
                 _player.Resume();
                 break;
-            case H.CommandKinds.Pause: _player.Pause(); break;
+            case H.CommandKinds.Pause: _model.Pause(); break;
             case H.CommandKinds.Next: _player.Next(); break;
             case H.CommandKinds.Previous: _player.Previous(); break;
             case H.CommandKinds.Seek: _player.Seek(Math.Max(0, command.PositionMs ?? 0) / 1000.0); break;

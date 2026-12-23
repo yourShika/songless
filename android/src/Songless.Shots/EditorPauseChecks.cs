@@ -1,0 +1,305 @@
+using OpenMusic.Core;
+using OpenMusic.Core.Mock;
+using Songless.Mobile.App;
+using Songless.Mobile.Audio;
+using Songless.Mobile.PlayerViews;
+using Songless.Mobile.Views;
+
+/// <summary>The music while the transition editor is open (<see cref="EditorPause"/>): by itself on a player of its own, and
+/// with the real sheet, preview and Back.</summary>
+internal static class EditorPauseChecks
+{
+    public static IEnumerable<(string, Func<string?>)> All(AppModel model, Shell shell, Action<double> pump) =>
+    [
+        ("editor-pause", () => Logic(pump)),
+        ("editor-pause-loading", () => Loading(pump)),
+        ("editor-pause-group", () => Group(pump)),
+        ("editor-pause-sheet", () => InSheet(model, shell, pump)),
+    ];
+
+    /// <summary>A player with songs, its engine's sounds counted, and the editor's piece over it.</summary>
+    private sealed class Desk
+    {
+        public readonly Engine Engine = new();
+        public readonly PlayerController Player = new();
+        public readonly EditorPause Pause;
+        public readonly IReadOnlyList<Track> Songs;
+        public bool There, Call;
+        public int Stops;
+
+        public Desk(Action<double> pump, bool plays = true)
+        {
+            var provider = new MockProvider(ProviderId.YouTubeMusic, engine: Engine);
+            Player.Register(provider);
+            Player.Autoplay = false;
+            Songs = provider.SampleTracks(4);
+            Pause = new EditorPause(Player) { PlaysThere = () => There, PlaysAfterCall = () => Call };
+            Pause.PreviewStops += () => { Stops++; Pause.PreviewEnds(); };
+            Player.Play(Songs);
+            pump(0.1);
+            Player.Seek(40);
+            if (!plays) Player.Pause();
+        }
+    }
+
+    private sealed class Engine : IPlaybackEngine
+    {
+        public TaskCompletionSource? Gate;
+        private bool _wants;
+        public Action<PlaybackEvent>? OnEvent { get; set; }
+        public float Volume { get; set; } = 1;
+        public double CurrentTime { get; private set; }
+        public double? Duration { get; private set; }
+
+        public async Task LoadAsync(Track track, double startAt, bool autoplay, CancellationToken ct)
+        {
+            (_wants, CurrentTime, Duration) = (autoplay, startAt, track.Duration);
+            if (Gate is { } gate) await gate.Task.WaitAsync(ct);
+            OnEvent?.Invoke(new PlaybackEvent.StateChanged(_wants ? PlaybackState.Playing : PlaybackState.Paused));
+        }
+
+        public void Play() => Set(true);
+        public void Pause() => Set(false);
+        private void Set(bool plays)
+        {
+            _wants = plays;
+            if (Gate is null or { Task.IsCompleted: true }) OnEvent?.Invoke(new PlaybackEvent.StateChanged(plays ? PlaybackState.Playing : PlaybackState.Paused));
+        }
+        public void Stop() => OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Idle));
+        public void Seek(double seconds) => OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime = seconds, Duration));
+        public void PrepareNext(Track? track) { }
+    }
+
+    private static string? Logic(Action<double> pump)
+    {
+        // Each: what happens between opening and closing, and whether the music plays afterwards.
+        foreach (var (name, played, meanwhile, after) in new (string, bool, Action<Desk>, bool)[]
+        {
+            ("nothing", true, _ => { }, true),
+            ("nothing, paused before", false, _ => { }, false),
+            ("a preview", true, d => { d.Pause.PreviewStarts(); d.Pause.PreviewEnds(); Quiet(d); d.Pause.PreviewStarts(); d.Pause.PreviewEnds(); Quiet(d); }, true),
+            ("a preview, paused before", false, d => { d.Pause.PreviewStarts(); d.Pause.PreviewEnds(); Quiet(d); }, false),
+            ("a second editor", true, d => { d.Pause.Open(); d.Pause.Close(); Quiet(d); }, true),
+            ("Play", true, d => { d.Pause.PreviewStarts(); d.Player.Resume(); Heard(d); }, true),
+            ("Play, paused before", false, d => { d.Pause.PreviewStarts(); d.Player.Resume(); Heard(d); }, true),
+            ("Play, Pause", true, d => { d.Player.Resume(); d.Pause.Paused(); d.Player.Pause(); }, false),
+            ("Play, another preview", true, d => { d.Player.Resume(); d.Pause.PreviewStarts(); Quiet(d); d.Pause.PreviewEnds(); Quiet(d); }, true),
+            ("Pause", true, d => { d.Pause.PreviewStarts(); d.Pause.Paused(); d.Player.Pause(); if (d.Stops != 1) throw new Wrong("the preview plays on after Pause"); }, false),
+            ("a jump", true, d => d.Player.Seek(90), true),
+            ("Next", true, d => { d.Player.Next(); if (!d.Player.IsPlaying) throw new Wrong("the next song doesn't play"); }, true),
+            ("other songs, paused", true, d => { d.Player.Load([new QueueEntry(d.Songs[2])], 0, 5, false, RepeatMode.Off, autoplay: false); pump(0.1); }, false),
+            ("a session from elsewhere", true, d => d.Player.Cue(null, 2, 12, RepeatMode.Off), false),
+            ("the queue emptied", true, d => d.Player.ClearQueue(), false),
+            ("the music on another device", true, d => d.There = true, false),
+            ("the sleep timer", true, d => { d.Player.SetSleepTimer(0.05 / 60); pump(0.3); }, false),
+            ("a sleep timer switched off", true, d => { d.Player.SetSleepTimer(10); d.Player.CancelSleepTimer(); }, true),
+            ("a call", true, d => { d.Pause.PreviewStarts(); d.Pause.SoundTaken(); if (d.Stops != 1) throw new Wrong("the preview plays over a call"); Quiet(d); }, true),
+            ("a call that goes on", true, d => { d.Pause.SoundTaken(); d.Call = true; }, false),
+            ("the end of a call from before", false, d => { if (!d.Pause.PlaysLater()) d.Player.Resume(); Quiet(d); }, true),
+            ("Play, a call and its end", true, d => { d.Player.Resume(); d.Player.Pause(); if (!d.Pause.PlaysLater()) d.Player.Resume(); }, true),
+        })
+        {
+            var desk = new Desk(pump, played);
+            if (desk.Player.IsPlaying != played) return $"{name}: the player isn't as the check needs it";
+            var at = desk.Player.CurrentTime;
+            desk.Pause.Open();
+            try
+            {
+                Quiet(desk);
+                meanwhile(desk);
+            }
+            catch (Wrong e) { return $"{name}: {e.Message}"; }
+            desk.Pause.Close();
+            if (desk.Player.IsPlaying != after) return $"{name}: closed, the music {(after ? "stays paused" : "plays")}";
+            if (name == "nothing" && desk.Player.CurrentTime != at) return $"it goes on at {desk.Player.CurrentTime} s, not at {at}";
+            // Closed, the piece has no say any more.
+            desk.Player.Pause();
+            desk.Player.Resume();
+            if (desk.Pause.IsOwed || desk.Pause.PlaysLater()) return $"{name}: something is left over";
+            desk.Player.Stop();
+        }
+        return null;
+
+        static void Quiet(Desk desk)
+        {
+            if (desk.Player.IsPlaying) throw new Wrong("the music plays while the editor is open");
+        }
+        static void Heard(Desk desk)
+        {
+            if (desk.Stops != 1 || !desk.Player.IsPlaying) throw new Wrong($"Play ended {desk.Stops} previews, the music {(desk.Player.IsPlaying ? "plays" : "is paused")}");
+        }
+    }
+
+    private sealed class Wrong(string what) : Exception(what);
+
+    /// <summary>A song that still loads when the editor opens gets ready quietly; closed before that, it plays when it is
+    /// ready.</summary>
+    private static string? Loading(Action<double> pump)
+    {
+        foreach (var readyFirst in new[] { true, false })
+        {
+            var desk = new Desk(pump);
+            var gate = desk.Engine.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            desk.Player.Next();
+            pump(0.1);
+            if (!desk.Player.LoadsToPlay) return "nothing loads";
+            desk.Pause.Open();
+            if (readyFirst)
+            {
+                gate.SetResult();
+                pump(0.1);
+                if (desk.Player.State != PlaybackState.Paused || desk.Stops != 0) return $"ready, the song is {desk.Player.State}";
+            }
+            desk.Pause.Close();
+            if (!readyFirst)
+            {
+                gate.SetResult();
+                pump(0.1);
+            }
+            if (desk.Player.State != PlaybackState.Playing || desk.Player.CurrentIndex != 1) return $"closed, the song is {desk.Player.State}";
+            desk.Player.Stop();
+        }
+        return null;
+    }
+
+    /// <summary>In a group the editor pauses nobody; only the preview does, and gives back right after it.</summary>
+    private static string? Group(Action<double> pump)
+    {
+        var desk = new Desk(pump);
+        var gate = new Gate();
+        desk.Player.StartSync(gate);
+        desk.Pause.Open();
+        if (gate.Pauses != 0 || !desk.Player.IsPlaying) return "opening paused everybody";
+        desk.Pause.PreviewStarts();
+        if (gate.Pauses != 1) return $"the preview paused {gate.Pauses} times";
+        desk.Pause.PreviewEnds();
+        if (gate.Plays != 1) return $"after the preview Play was sent {gate.Plays} times";
+        desk.Pause.Close();
+        if ((gate.Pauses, gate.Plays) != (1, 1)) return "closing did something more";
+        desk.Player.EndSync(pause: true);
+
+        // Joined while the editor held the music: closing it doesn't start everybody's.
+        desk = new Desk(pump);
+        desk.Pause.Open();
+        desk.Player.StartSync(gate = new Gate());
+        desk.Pause.Close();
+        return gate.Plays == 0 ? null : "closing started the music of a group joined meanwhile";
+    }
+
+    private sealed class Gate : ISyncGate
+    {
+        public int Pauses, Plays;
+        public bool Extends => false;
+        public bool IsPrivate => false;
+        public void Starts(int index, double position, bool plays, bool atEnd) { }
+        public void Loaded() { }
+        public void Failed(Exception? error) { }
+        public void Resumes() => Plays++;
+        public void Paused() => Pauses++;
+        public void Seeks(double position) { }
+        public void QueueEnded(bool stops) { }
+        public void Stopped() { }
+    }
+
+    private sealed class Preview(bool fails) : ITransitionPreview
+    {
+        public double? Position { get; private set; }
+        public bool IsOver { get; set; }
+        public bool IsGone { get; private set; }
+        public Task StartAsync(Track a, Track b, CancellationToken ct)
+        {
+            if (fails) throw ProviderException.NotFound();
+            Position = 0;
+            return Task.CompletedTask;
+        }
+        public void Dispose() => (IsOver, IsGone) = (true, true);
+    }
+
+    /// <summary>The real sheet: opened over playing music, a preview that ends, one that fails, one the listener's Play ends;
+    /// closed by Cancel and by Back.</summary>
+    private static string? InSheet(AppModel model, Shell shell, Action<double> pump)
+    {
+        var player = model.Player;
+        // Songs with a sound of their own here: the demo's Spotify songs have no copy to preview.
+        var tracks = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic).SampleTracks(5);
+        var (a, b) = (tracks[0], tracks[1]);
+        Preview? preview = null;
+        var fails = false;
+        try
+        {
+            FlowLab.Sample(a, FlowShots.Song(124, 220));
+            FlowLab.Sample(b, FlowShots.Song(122, 330));
+            FlowLab.Pretended = () => preview = new Preview(fails);
+            model.Play(tracks, new PlaybackContext(PlaybackContextKind.Playlist, "Late Night Drive"), 0);
+            pump(0.5);
+            if (!player.IsPlaying) return "no music to begin with";
+
+            var editor = Open();
+            if (player.IsPlaying) return "open, the music plays";
+            if (!Until(() => editor.Work.Plan is not null)) return "no transition to preview";
+            Play();
+            if (!FlowLab.IsPreviewing || player.IsPlaying) return "the preview isn't heard alone";
+            preview!.IsOver = true;
+            if (!Until(() => !FlowLab.IsPreviewing)) return "the preview is over and nobody notices";
+            pump(0.3);
+            if (player.IsPlaying) return "after the preview the music plays";
+            fails = true;
+            Play();
+            if (!Until(() => !FlowLab.IsPreviewing)) return "a preview that failed goes on";
+            pump(0.3);
+            if (player.IsPlaying) return "after a preview that failed the music plays";
+            fails = false;
+            Sheet.CloseFrom(editor);
+            if (!Until(() => player.IsPlaying)) return "closed, the music stays paused";
+
+            // The app's screen goes (Android ended the activity) and comes back: nothing starts to play by itself.
+            editor = Open();
+            var window = (Avalonia.Controls.Window)shell.Parent!;
+            window.Content = null;
+            pump(0.3);
+            if (player.IsPlaying) return "with the screen gone the music started";
+            window.Content = shell;
+            pump(0.3);
+            if (player.IsPlaying) return "with the screen back the music started";
+            shell.Back();
+            if (!Until(() => player.IsPlaying)) return "after Back the music stays paused";
+
+            editor = Open();
+            if (!Until(() => editor.Work.Plan is not null)) return "opened again there is no transition";
+            Play();
+            var heard = preview;
+            player.TogglePlayPause();
+            pump(0.1);
+            if (!heard!.IsGone || FlowLab.IsPreviewing || !player.IsPlaying) return "the listener's Play doesn't end the preview";
+            Play();
+            if (player.IsPlaying) return "another preview plays over the music";
+            model.Pause();
+            if (FlowLab.IsPreviewing) return "Pause leaves the preview";
+            shell.CloseOverlays();
+            if (!Until(() => shell.IsQuiet)) return "the editor doesn't close";
+            pump(0.3);
+            return player.IsPlaying ? "paused by the listener, it plays after closing" : null;
+
+            TransitionEditor Open()
+            {
+                var opened = new TransitionEditor(a, b);
+                model.ShowSheet(opened);
+                return opened;
+            }
+            void Play() => editor.Preview();
+            // A busy PC takes its time.
+            bool Until(Func<bool> done)
+            {
+                for (var i = 0; i < 100 && !done(); i++) pump(0.05);
+                return done();
+            }
+        }
+        finally
+        {
+            FlowLab.Pretended = null;
+            shell.CloseOverlays();
+            pump(0.4);
+            player.Pause();
+        }
+    }
+}

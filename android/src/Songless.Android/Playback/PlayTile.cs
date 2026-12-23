@@ -93,7 +93,7 @@ public sealed class MediaButtons : BroadcastReceiver
                         break;
                     case Keycode.MediaPlay: player.Resume(); break;
                     case Keycode.MediaPlayPause or Keycode.Headsethook: player.TogglePlayPause(); break;
-                    case Keycode.MediaPause or Keycode.MediaStop: player.Pause(); break;
+                    case Keycode.MediaPause or Keycode.MediaStop: model.Pause(); break;
                     case Keycode.MediaNext when player.Current is not null: player.Next(); break;
                     case Keycode.MediaPrevious when player.Current is not null: player.Previous(); break;
                 }
