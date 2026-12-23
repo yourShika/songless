@@ -14,6 +14,7 @@ public sealed class FlowVariety
 
     private readonly object _lock = new();
     private readonly List<FlowRecipe> _ways = [];
+    private readonly List<FlowBlend> _blends = [];
 
     /// <summary>The latest last.</summary>
     public IReadOnlyList<FlowRecipe> Recent
@@ -21,10 +22,38 @@ public sealed class FlowVariety
         get { lock (_lock) return [.. _ways]; }
     }
 
+    /// <summary>The ways of Flow Experimental, the latest last.</summary>
+    public IReadOnlyList<FlowBlend> RecentBlends
+    {
+        get { lock (_lock) return [.. _blends]; }
+    }
+
+    private static bool Varies(TransitionChoice choice, bool repeating) =>
+        !repeating && choice is { Style: TransitionStyle.Auto, Mix: null, OutShift: 0, InShift: 0, IsAutomaticLength: true, Blend: null };
+
     /// <summary>What a transition with <paramref name="choice"/> is planned with: the ways played last for Automatic as it
     /// is, nothing for one someone moved, gave a length or picked (it plays as the editor showed it).</summary>
-    public IReadOnlyList<FlowRecipe>? For(TransitionChoice choice) =>
-        choice is { Style: TransitionStyle.Auto, Mix: null, OutShift: 0, InShift: 0, IsAutomaticLength: true } ? Recent : null;
+    /// <param name="repeating">The song goes into itself: always the best way, not another one each time round.</param>
+    public IReadOnlyList<FlowRecipe>? For(TransitionChoice choice, bool repeating = false) => Varies(choice, repeating) ? Recent : null;
+
+    /// <summary>The same for Flow Experimental.</summary>
+    public IReadOnlyList<FlowBlend>? BlendsFor(TransitionChoice choice, bool repeating = false) => Varies(choice, repeating) ? RecentBlends : null;
+
+    /// <summary>A transition began: what it played as, whichever Flow made it.</summary>
+    public void Played(FlowPlan plan)
+    {
+        if (plan.Recipe is { } recipe) Played(recipe);
+        if (plan.Score is { } score) Played(score.Blend);
+    }
+
+    public void Played(FlowBlend blend)
+    {
+        lock (_lock)
+        {
+            _blends.Add(blend);
+            if (_blends.Count > Remembered) _blends.RemoveAt(0);
+        }
+    }
 
     /// <summary>A transition of Automatic began.</summary>
     public void Played(FlowRecipe recipe)
@@ -38,6 +67,10 @@ public sealed class FlowVariety
 
     public void Clear()
     {
-        lock (_lock) _ways.Clear();
+        lock (_lock)
+        {
+            _ways.Clear();
+            _blends.Clear();
+        }
     }
 }

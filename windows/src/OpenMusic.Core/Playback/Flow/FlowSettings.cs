@@ -18,6 +18,15 @@ public sealed class FlowSettings
     /// <summary>The transition Flow uses unless a song has its own.</summary>
     [JsonPropertyName("flowDefault")] public TransitionChoice FlowDefault { get; set; } = new();
 
+    /// <summary>Flow Classic or Flow Experimental. Each keeps its own settings: <see cref="FlowDefault"/> is Classic's.</summary>
+    [JsonPropertyName("flowVersion")] public FlowVersion Version { get; set; }
+
+    /// <summary>What Flow Experimental is to do.</summary>
+    [JsonPropertyName("flowTaste")] public FlowTaste Taste { get; set; } = new();
+
+    /// <summary>What the planner is given (<see cref="FlowPlanner.Plan"/>): null for Flow Classic.</summary>
+    [JsonIgnore] public FlowTaste? ActiveTaste => Version == FlowVersion.Experimental ? Taste : null;
+
     [JsonPropertyName("transitions")] public Dictionary<string, TransitionChoice> Transitions { get; set; } = [];
 
     [JsonPropertyName("pairTransitions")] public Dictionary<string, TransitionChoice> PairTransitions { get; set; } = [];
@@ -101,6 +110,7 @@ public sealed class FlowSettings
     public FlowSettings Normalize()
     {
         FlowDefault ??= new TransitionChoice();
+        Taste = (Taste ?? new FlowTaste()).Normalized;
         Transitions ??= [];
         PairTransitions ??= [];
         FlowPlaylists ??= [];

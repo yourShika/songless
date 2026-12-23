@@ -63,6 +63,8 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     [JsonPropertyName("beats")] public int Beats { get => _beats; init => _beats = value; }
     [JsonPropertyName("outShift")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int OutShift { get; init; }
     [JsonPropertyName("inShift")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int InShift { get; init; }
+    /// <summary>The way of Flow Experimental kept for these songs; null: it picks one. Flow Classic doesn't look at it.</summary>
+    [JsonPropertyName("blend")] [JsonConverter(typeof(FlowBlendConverter))] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FlowBlend? Blend { get; init; }
     /// <summary>Picked part by part in the editor (volume, EQ, filter, effect); null: what the style does.</summary>
     [JsonPropertyName("mix")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TransitionMix? Mix { get; init; }
 
@@ -86,7 +88,7 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     public static readonly int[] LengthOptions = [AutomaticBeats, .. BeatOptions];
 
     /// <summary>The old default's shape (Automatic, 16 beats, nothing moved or picked part by part).</summary>
-    private bool IsOldDefault => Style == TransitionStyle.Auto && _beats == 16 && OutShift == 0 && InShift == 0 && Mix is null;
+    private bool IsOldDefault => Style == TransitionStyle.Auto && _beats == 16 && OutShift == 0 && InShift == 0 && Mix is null && Blend is null;
 
     void IJsonOnDeserialized.OnDeserialized()
     {
@@ -171,6 +173,17 @@ public record struct FlowFX
     /// <summary>The repeat time (one beat), seconds.</summary>
     public float EchoDelay { get; set; }
 
+    // Flow Experimental's (FlowShaper); Classic leaves them as they are.
+
+    /// <summary>How much of each band is heard.</summary>
+    public FlowTone Tone { get; set; } = FlowTone.Flat;
+    /// <summary>The stereo width, 1 as it is, 0 mono.</summary>
+    public float Width { get; set; } = 1;
+    /// <summary>How much of the song goes into a short room, 0…1.</summary>
+    public float Room { get; set; }
+    /// <summary>The song itself without its room, 0…1 (the room rings on after it).</summary>
+    public float Body { get; set; } = 1;
+
     public static FlowFX Neutral => new();
 }
 
@@ -195,6 +208,12 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
     /// <summary>Automatic: what its points were made of, for the log (not part of the timing).</summary>
     public string? Why { get; init; }
 
+    /// <summary>Flow Experimental: what the transition does, in place of <see cref="Parts"/>. Null: Flow Classic.</summary>
+    public FlowScore? Score { get; init; }
+
+    /// <summary>Flow Experimental: what spoke for this way, the most important first (the apps have words for them).</summary>
+    public IReadOnlyList<FlowReason> Reasons { get; init; } = [];
+
     /// <summary>When A begins to change (its time): the filter's start, else <see cref="OutStart"/>.</summary>
     public double LeadStart => OutStart - LeadBeats * Beat;
 
@@ -206,11 +225,12 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
     public bool SameTiming(FlowPlan? other) =>
         other is not null && other.Style == Style && Math.Abs(other.OutStart - OutStart) < 0.001 && Math.Abs(other.OutEnd - OutEnd) < 0.001
         && Math.Abs(other.InStart - InStart) < 0.001 && Math.Abs(other.Rate - Rate) < 1e-6 && other.Beats == Beats && other.Recipe == Recipe
-        && other.Depth == Depth && other.Parts.Filter == Parts.Filter;
+        && other.Depth == Depth && other.Parts.Filter == Parts.Filter && other.Score == Score;
 
     /// <summary>Both songs' effects <paramref name="t"/> seconds after <see cref="OutStart"/> (in A's time).</summary>
     public (FlowFX A, FlowFX B) Fx(double t)
     {
+        if (Score is { } score) return score.Fx(t / Math.Max(0.01, Length));
         if (Style == TransitionStyle.Cut) return (new FlowFX { Gain = 0 }, new FlowFX { Gain = 1 });
         return Layers(t).Fx;
     }
@@ -247,6 +267,14 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
     /// <summary>Each part of the transition <paramref name="t"/> seconds after <see cref="OutStart"/>.</summary>
     public FlowLayers Layers(double t)
     {
+        if (Score is { } score)
+        {
+            // For drawing: the volumes, and the bass and the top as the filters that would do about the same.
+            var (a, b) = score.Fx(t / Math.Max(0.01, Length));
+            static FlowFX Bass(FlowFX fx) => new() { HighPass = FlowLayers.HighPassForBass(fx.Tone.Bass) };
+            static FlowFX Top(FlowFX fx) => new() { LowPass = FlowLayers.LowPassForOpen(fx.Tone.Air) };
+            return new FlowLayers { VolumeA = a.Gain * a.Body, VolumeB = b.Gain * b.Body, EqA = Bass(a), EqB = Bass(b), FilterA = Top(a), FilterB = Top(b) };
+        }
         double n = Math.Max(1, Beats);
         var sp = Math.Max(0, Math.Min(n, t / Math.Max(0.01, Beat))); // beats into the transition
         return Parts.Layers(sp, n, Beat, LeadBeats, Depth);
@@ -269,9 +297,14 @@ public static class FlowPlanner
     /// (a seek past it, a start that came too late). Null when not even 4 beats are left.
     /// </summary>
     /// <param name="recent">The ways Automatic played last (<see cref="FlowVariety"/>), for Automatic to vary.</param>
+    /// <param name="taste">Flow Experimental, as the listener wants it. Null: Flow Classic.</param>
+    /// <param name="recentBlends">The ways Flow Experimental played last.</param>
     public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects = true, double? earliest = null,
-        IReadOnlyList<FlowRecipe>? recent = null)
+        IReadOnlyList<FlowRecipe>? recent = null, FlowTaste? taste = null, IReadOnlyList<FlowBlend>? recentBlends = null)
     {
+        // Flow Experimental plans what is left to Flow; a style someone picked plays as it always did.
+        if (taste is not null && choice is { Style: TransitionStyle.Auto, Mix: null })
+            return FlowComposer.Compose(a, b, aEnd, choice, effects, earliest, taste, recentBlends);
         var gridA = a.Tail is { IsTrusted: true } ta ? ta : null;
         var gridB = b.Intro is { IsTrusted: true } ib ? ib : null;
         // B's tempo against A's, B counted in halves or doubles when that is closer.

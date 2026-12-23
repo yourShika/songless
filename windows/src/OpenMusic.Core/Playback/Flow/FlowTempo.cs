@@ -46,10 +46,10 @@ public static class FlowTempo
     /// heard, <paramref name="aEnd"/> and <paramref name="earliest"/> are in A's own time as ever, and so is the plan (B's
     /// rate is its player's, its own tempo included). At 1x on both sides it is the plain plan.</summary>
     public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double? earliest, double rateA, double rateB,
-        IReadOnlyList<FlowRecipe>? recent = null) =>
+        IReadOnlyList<FlowRecipe>? recent = null, FlowTaste? taste = null, IReadOnlyList<FlowBlend>? recentBlends = null) =>
         rateA == 1 && rateB == 1
-            ? FlowPlanner.Plan(a, b, aEnd, choice, effects, earliest, recent)
-            : FlowPlanner.Plan(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, earliest / rateA, recent)?.SongTime(rateA, rateB);
+            ? FlowPlanner.Plan(a, b, aEnd, choice, effects, earliest, recent, taste, recentBlends)
+            : FlowPlanner.Plan(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, earliest / rateA, recent, taste, recentBlends)?.SongTime(rateA, rateB);
 
     /// <summary><see cref="FlowPlanner.FallbackFade"/> for songs that play at a tempo of their own.</summary>
     public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB) =>

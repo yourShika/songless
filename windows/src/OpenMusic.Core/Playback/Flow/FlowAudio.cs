@@ -484,11 +484,13 @@ public sealed class FlowProcessor
     private float _tunedHp, _tunedLp;
     private readonly float[][] _delay;
     private int _writeIndex;
+    private readonly FlowShaper _shaper;
 
     public FlowProcessor(double sampleRate, int channels)
     {
         _rate = sampleRate > 0 ? sampleRate : 44100;
         _channels = Math.Max(1, channels);
+        _shaper = new FlowShaper(_rate, _channels);
         _hp = new Biquad[_channels * 2];
         _lp = new Biquad[_channels * 2];
         Array.Fill(_hp, Biquad.Identity);
@@ -499,6 +501,10 @@ public sealed class FlowProcessor
 
     /// <summary>Settings that leave the sound as it is.</summary>
     public static bool IsNeutral(FlowFX fx) =>
+        fx.HighPass < 20 && (fx.LowPass < 20 || fx.LowPass > 19000) && !(fx.EchoSend > 0 || fx.EchoFeedback > 0.01f) && fx.Dry >= 0.999f && FlowShaper.IsFlat(fx);
+
+    /// <summary>The filters, the echo and the dry part (Flow Classic's) leave the sound as it is.</summary>
+    private static bool IsPlain(FlowFX fx) =>
         fx.HighPass < 20 && (fx.LowPass < 20 || fx.LowPass > 19000) && !(fx.EchoSend > 0 || fx.EchoFeedback > 0.01f) && fx.Dry >= 0.999f;
 
     // Filters and echo come in and go out over 15 ms (the filtered sound against the song as it is), and the echo's send
@@ -511,7 +517,14 @@ public sealed class FlowProcessor
     /// <summary>Runs the effects on <paramref name="samples"/> in place. Returns false when it left them untouched.</summary>
     public bool Process(Span<float> samples, FlowFX fx)
     {
-        var neutral = IsNeutral(fx);
+        // Flow Experimental's bands, width and room first; flat (Flow Classic), nothing happens here.
+        var shaped = _shaper.Process(samples, fx);
+        return Filter(samples, fx) || shaped;
+    }
+
+    private bool Filter(Span<float> samples, FlowFX fx)
+    {
+        var neutral = IsPlain(fx);
         if (neutral && _on <= 0)
         {
             // Untouched; the filters' memory is cleared so the next sweep starts clean.
@@ -615,7 +628,7 @@ public sealed class FlowProcessor
 
     /// <summary>Its filters or echo are still on, or going out, or the song is still turned up by a listener (going back
     /// to its own level): a neutral block still has to run through it.</summary>
-    public bool IsSwitching => _on > 0 || _lift != 1;
+    public bool IsSwitching => _on > 0 || _lift != 1 || _shaper.IsRinging;
 
     /// <summary>Tells the transition's listener (<see cref="FlowListener"/>) this song's sound at <paramref name="at"/>
     /// (seconds of it, the block's start), after its effects; the next song (<paramref name="incoming"/>) is turned up by
@@ -699,6 +712,7 @@ public sealed class FlowProcessor
     {
         (_on, _send, _dry, _hpOn, _lpOn) = (0, 0, 1, 0, 0);
         _lift = 1;
+        _shaper.Reset();
         for (var i = 0; i < _hp.Length; i++)
         {
             (_hp[i].Z1, _hp[i].Z2) = (0, 0);

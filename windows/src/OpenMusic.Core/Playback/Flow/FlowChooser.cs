@@ -378,7 +378,7 @@ internal static class FlowChooser
 
     /// <summary>How much the ear makes of the power of bass, middle and top: fitted to how loud (K weighted, as loudness
     /// is measured) real songs are through Flow's filters.</summary>
-    private static readonly double[] Ear = [0.55, 1, 3.1];
+    internal static readonly double[] Ear = [0.55, 1, 3.1];
 
     /// <summary>What a way does to the two songs, step by step from <see cref="From"/> beats before it begins to some
     /// beats after it: their volumes, how much of their bass, middle and top passes their filters, and A's echo.</summary>
@@ -600,7 +600,7 @@ internal static class FlowChooser
     }
 
     /// <summary>One song's measured piece, as percentages of how loud it usually is.</summary>
-    private sealed class Side
+    internal sealed class Side
     {
         private readonly int[] _level, _bass;
         private readonly bool[] _sung;
