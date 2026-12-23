@@ -76,7 +76,7 @@ public sealed partial class SettingsPage : Page
         yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = ["Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Global Hotkeys"] };
         yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = ["YouTube Music", "Spotify", "SoundCloud"] };
         yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Spotify Songs", "SoundCloud Previews", "Output Device", "When Someone Speaks"] };
-        yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = ["Crossfade", "Flow", "Curve", "Gapless Albums", "Fade on Play & Pause", "Skip Silence", "Soft Next", "Show Transitions on the Progress Bar"] };
+        yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = ["Crossfade", "Flow", "Curve", "Gapless Albums", "Fade on Play & Pause", "Skip Silence", "Soft Next", "Show Transitions on the Progress Bar", "Flow Version", "Character", "Effect Intensity"] };
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()) { Also = ["Same Equalizer on All Devices"] }; // win-eq
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = ["Clean Up Song Titles", "Sound Picture"] };
         yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary()) { Also = ["Notify About New Releases", "Not Suggested"] };
@@ -99,7 +99,7 @@ public sealed partial class SettingsPage : Page
         var values = S.Settings.Values;
         return TransitionMode switch
         {
-            TransitionMode.Flow => $"{T("Flow")} · {FlowText.Title(S.Flow.FlowDefault.Style)}",
+            TransitionMode.Flow => $"{T("Flow")} · {(S.Flow.Version == FlowVersion.Experimental ? T("Experimental") : FlowText.Title(S.Flow.FlowDefault.Style))}",
             TransitionMode.Crossfade => F("Crossfade · {0} s", (int)Math.Round(values.CrossfadeSeconds)) + " · " + CurveTitle(CrossfadeCurves.Parse(values.CrossfadeCurve)),
             _ => T("Off"),
         };

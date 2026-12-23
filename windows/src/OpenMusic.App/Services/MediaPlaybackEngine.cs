@@ -600,7 +600,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         Ran(seconds);
         EndKeptBend("moved");
         // A transition start missed before the seek may be on time again (seeking back); one seeked past is planned anew.
-        _flowEarliest = null;
+        (_flowRetries, _flowEarliest) = (0, null);
         CurrentTime = seconds;
         NoteOwnEnd(seconds);
         if (!_opened)
@@ -612,8 +612,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         _ended = false;
         _heardPlaying = false;
         if (_fade?.Outgoing is not null) EndFade();
+        // (a transition cut short here lets the new song glide back to itself, FlowFXControl.Glide)
+        var cut = _flowRun is { Begun: true };
         StopFlowForTransport();
-        FlowHost.Control(_active).Clear();
+        if (!cut) FlowHost.Control(_active).Clear();
         if (Active.Source is not null) Active.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, seconds));
     }
 

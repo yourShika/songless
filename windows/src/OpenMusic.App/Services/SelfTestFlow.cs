@@ -10,7 +10,7 @@ namespace OpenMusic.App.Services;
 /// <c>flow-audio &lt;bpm&gt; &lt;bpm&gt; …</c> (drum tracks at those tempos for the first songs of the test playlist, written
 /// where the mock resolver looks), <c>flow-play [index]</c> (plays the test playlist), <c>flow-playlist on|off</c>,
 /// <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page),
-/// <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
+/// <c>flow-version classic|experimental</c>, <c>flow-tip on|off</c>, <c>flow-line</c>, <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
 /// bar's transition mark).
 /// </summary>
 internal static class SelfTestFlow
@@ -32,6 +32,19 @@ internal static class SelfTestFlow
                 flow.Flow = arg != "off";
                 flow.Changed?.Invoke();
                 Log.Info($"selftest: flow {(flow.Flow ? "on" : "off")}");
+                return true;
+            case "flow-version":
+                flow.Version = Enum.Parse<FlowVersion>(arg, ignoreCase: true);
+                flow.Changed?.Invoke();
+                Log.Info($"selftest: flow-version {flow.Version}");
+                return true;
+            case "flow-tip":
+                // The progress bar's tooltip, as when the pointer rests on the capsule.
+                FlowMarkerOverlay.TestTip(arg != "off");
+                return true;
+            case "flow-line":
+                // As a click on the player's or the queue's line.
+                FlowMarker.Edit();
                 return true;
             case "flow-default":
                 flow.FlowDefault = new TransitionChoice { Style = TransitionStyles.Parse(words[0]) ?? TransitionStyle.Auto, Beats = words.Length > 1 ? Length(words[1]) : 16 };
@@ -164,8 +177,8 @@ internal static class SelfTestFlow
             }
             case "flow-marker":
                 // Where the progress bar marks the transition now (its song and the next), or that nothing is marked.
-                Log.Info(FlowMarker.TrackId is { } marked
-                    ? FormattableString.Invariant($"selftest: flow-marker {marked} > {FlowMarker.NextId}: {FlowMarker.Start:F2}–{FlowMarker.End:F2} s (now {services.Player.CurrentTime:F2} s, current {services.Player.Current?.Id})")
+                Log.Info(FlowMarker.Mark is { } marked
+                    ? FormattableString.Invariant($"selftest: flow-marker {marked.TrackId} > {marked.NextId}{(marked.Begun ? " begun" : "")}: {marked.Start:F2}–{marked.End:F2} s, in at {marked.NextStart:F2}–{marked.NextEnd:F2} s, \"{FlowText.Line(marked)}\", {FlowMarker.Now.Moment} {FlowMarker.Now.Seconds:F1} s (now {services.Player.CurrentTime:F2} s, current {services.Player.Current?.Id})")
                     : FormattableString.Invariant($"selftest: flow-marker none (now {services.Player.CurrentTime:F2} s, current {services.Player.Current?.Id})"));
                 return true;
             case "flow-editor":

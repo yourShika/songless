@@ -231,6 +231,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
     private EqualizerProcessor? _eq;
     private FlowProcessor? _flow;
     private FlowDelay? _delay;
+    private FlowLimiter? _limiter;
     /// <summary>Karaoke's Reduce Vocals, before the equalizer (as on the iPhone): the engine's players only, stereo only.</summary>
     private VocalReductionProcessor? _vocals;
     /// <summary>"Pitch follows the tempo" (<see cref="PitchHost"/>), before everything else.</summary>
@@ -286,6 +287,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         _flow = _format == SampleFormat.None ? null : new FlowProcessor(properties.SampleRate, (int)properties.ChannelCount);
         _delay = _format == SampleFormat.None ? null : new FlowDelay(properties.SampleRate, (int)properties.ChannelCount);
         _vocals = _format == SampleFormat.None || properties.ChannelCount != 2 ? null : new VocalReductionProcessor(properties.SampleRate, 2);
+        _limiter = _format is SampleFormat.None or SampleFormat.Float32 ? null : new FlowLimiter(properties.SampleRate, (int)properties.ChannelCount);
         _pitch = null;
         _sampleRate = properties.SampleRate;
         _meter = EqualizerHost.Metering ? new Meter(properties.SampleRate * Math.Max(1, properties.ChannelCount), _slot) : null;
@@ -315,6 +317,8 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
             fx ??= FlowFX.Neutral;
         }
         _mixed = mix is not null;
+        if (_fresh && mix is not null) _flow?.StartAt(mix(at!.Value - control!.Delay));
+        _fresh = false;
         var amount = VocalReduction.Amount;
         var vocals = _slot is 0 or 1 && _vocals is { } v && v.WouldProcess(amount) ? v : null;
         var factor = PitchHost.Factor(_slot);
@@ -358,6 +362,8 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
     /// <summary>Flow's effects ran on the last block (so a neutral block after them still resets the filters).</summary>
     private bool _flowBusy;
     private bool _delayed, _mixed;
+    /// <summary>Nothing was heard before the next block (a seek).</summary>
+    private bool _fresh = true;
 
     /// <summary>Integer PCM: through float and back, clipped to the format's range.</summary>
     private unsafe void RunInteger(EqualizerProcessor eq, ulong bits, FlowFX? fx, VocalReductionProcessor? vocals, float amount, Meter? meter, byte* data, int bytes,
@@ -383,6 +389,8 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         {
             var hearing = _flowControl!.Hearing;
             mixer.Process(samples, at - _flowControl.Delay, mix, hearing?.Listener, hearing?.Incoming ?? false);
+            // Float goes on to the mixer with room above full scale; this format would cut the peaks off.
+            if (hearing is { Limits: true }) _limiter?.Process(samples);
             changed = true;
         }
         else if (fx is { } flowFx && _flow is { } flow)
@@ -418,6 +426,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         _eq = null;
         _flow = null;
         _delay = null;
+        _limiter = null;
         _vocals = null;
         _pitch = null;
         _meter = null;
@@ -429,8 +438,10 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         _eq?.Reset();
         _flow?.Reset();
         _delay?.Reset();
+        _limiter?.Reset();
         _vocals?.Reset();
         _pitch?.Reset();
+        _fresh = true;
     }
 
     public void SetProperties(IPropertySet configuration)

@@ -40,13 +40,14 @@ public sealed partial class SettingsPage
             place.Children.Clear();
             var values = S.Settings.Values;
             var mode = TransitionMode;
-            if (mode == TransitionMode.Flow) BuildFlowSection(place);
+            // Gapless Albums: with Flow Experimental it stands with that one's own settings.
+            var gapless = new Border();
+            if (mode == TransitionMode.Flow) BuildFlowSection(place, version => gapless.Child = version == FlowVersion.Experimental ? null : GaplessCard());
             if (mode == TransitionMode.Crossfade) BuildCrossfadeSection(place);
             place.Children.Add(Header(T("Options")));
             // Nothing overlaps without a transition.
-            if (mode != TransitionMode.None)
-                place.Children.Add(Card("\uE93C", T("Gapless Albums"), T("Songs from the same album follow each other without a crossfade."),
-                    Toggle(values.GaplessAlbums, on => { values.GaplessAlbums = on; S.Settings.Save(); }, "GaplessSwitch")));
+            if (mode == TransitionMode.Crossfade) gapless.Child = GaplessCard();
+            if (mode != TransitionMode.None) place.Children.Add(gapless);
             place.Children.Add(Card("\uE769", T("Fade on Play & Pause"), T("Play and pause fade in and out over a moment instead of cutting."),
                 Toggle(values.FadeOnPause, on => { values.FadeOnPause = on; S.Settings.Save(); }, "FadeOnPauseSwitch")));
             place.Children.Add(Card("\uE74F", T("Skip Silence"), T("Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts."),
@@ -57,6 +58,10 @@ public sealed partial class SettingsPage
                 Toggle(values.SoftNext, on => { values.SoftNext = on; S.Settings.Save(); }, "SoftNextSwitch")));
         }
     }
+
+    private static Grid GaplessCard() =>
+        Card("\uE93C", T("Gapless Albums"), T("Songs from the same album follow each other without a crossfade."),
+            Toggle(S.Settings.Values.GaplessAlbums, on => { S.Settings.Values.GaplessAlbums = on; S.Settings.Save(); }, "GaplessSwitch"));
 
     private static string TransitionTitle(TransitionMode mode) => mode switch
     {

@@ -115,7 +115,9 @@ internal static class SelfTestData
                     var shot = child is Microsoft.UI.Xaml.Controls.ContentDialog dialog
                         && FindPart(dialog, "BackgroundElement") is { } box ? box
                         // A flyout's own frame can't be drawn, what is in it can.
-                        : child is Microsoft.UI.Xaml.Controls.FlyoutPresenter { Content: Microsoft.UI.Xaml.FrameworkElement inner } ? inner : child;
+                        : child is Microsoft.UI.Xaml.Controls.FlyoutPresenter { Content: Microsoft.UI.Xaml.FrameworkElement inner } ? inner
+                        : child is Microsoft.UI.Xaml.Controls.ToolTip && Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(child) > 0
+                            && Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(child, 0) is Microsoft.UI.Xaml.FrameworkElement tip ? tip : child;
                     var file = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arg))!, $"{Path.GetFileNameWithoutExtension(arg)}-{++n}.png");
                     await Snapshotter.Save(shot, file, (int)shot.ActualWidth, (int)shot.ActualHeight, shell.ActualTheme);
                     Log.Info($"selftest: popup {n} {child.GetType().Name} {shot.ActualWidth}x{shot.ActualHeight}");

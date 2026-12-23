@@ -84,8 +84,9 @@
                         <FontIcon Glyph="&#xE712;" FontSize="20" />
                     </Button>
                 </Grid>
-                <!-- Which service plays it, and from where. -->
-                <Grid Margin="0,8,0,0">
+                <!-- Which service plays it, and from where; a transition coming up or running takes the second's place
+                     (Controls/FlowLine.cs). -->
+                <Grid x:Name="SourceRow" Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />

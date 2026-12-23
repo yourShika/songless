@@ -171,7 +171,7 @@ public sealed partial class MainWindow : Window
     public void SetTheme(ElementTheme theme)
     {
         Shell.RequestedTheme = theme;
-        if (_mini?.Content is FrameworkElement mini) mini.RequestedTheme = theme;
+        // Not the mini player: it is dark in both themes, everything there lies on the dimmed cover.
         UpdateCaptionColors();
     }
 
@@ -199,7 +199,6 @@ public sealed partial class MainWindow : Window
         {
             _mini = new MiniPlayerWindow();
             _mini.Closed += (_, _) => _mini = null;
-            if (_mini.Content is FrameworkElement root) root.RequestedTheme = Shell.RequestedTheme;
         }
         if (activate) _mini.Activate();
         else _mini.AppWindow.Show(activateWindow: false);

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 
@@ -28,6 +29,9 @@ public sealed partial class MediaPlaybackEngine
 
     /// <summary>The transition from one song into the next (null: none, the crossfade setting as before).</summary>
     public Func<string, string?, TransitionChoice?>? Transition { get; set; }
+
+    /// <summary>What Flow Experimental goes by for a transition, null where Flow Classic plays it.</summary>
+    public Func<TransitionChoice, FlowTaste?>? Taste { get; set; }
 
     /// <summary>Whether any song may get a Flow transition now (songs are then measured).</summary>
     public Func<bool>? FlowWanted { get; set; }
@@ -58,6 +62,8 @@ public sealed partial class MediaPlaybackEngine
     /// <summary>Starts of this pair called off for timing (the next song started late, or not playing at the beat):
     /// after two, the transition is a plain fade.</summary>
     private int _flowRetries;
+    /// <summary>Repeat One's song goes into itself the same way each round.</summary>
+    private readonly RepeatPlan _repeatPlan = new();
     /// <summary>When the next song may be opened again after it failed to open.</summary>
     private DateTime _standbyRetryAt;
     private static readonly TimeSpan StandbyRetry = TimeSpan.FromSeconds(10);
@@ -199,6 +205,7 @@ public sealed partial class MediaPlaybackEngine
         if (_flowPlanFor != pair)
         {
             (_flowPlanFor, _flowPlan, _flowPlanReady, _flowEarliest, _flowRetries) = (pair, null, false, null, 0);
+            if (current.Id != next.Id) _repeatPlan.Clear();
         }
         MeasureForFlow(current);
         MeasureForFlow(next);
@@ -225,7 +232,7 @@ public sealed partial class MediaPlaybackEngine
             }
             made = MakeFlowPlan(current, next, choice, aEnd, now);
             Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: the start at {missed.OutStart:F2} s was missed (now {now:F2} s): ")
-                     + (made is { Plan: var later } ? FormattableString.Invariant($"{later.Style.RawValue()} at {later.OutStart:F2} s instead") : "no time left, no transition"));
+                     + (made is { Plan: var later } ? FormattableString.Invariant($"{WayOf(later)} at {later.OutStart:F2} s instead") : "no time left, no transition"));
         }
         // The next song opens on the other player in time for the transition (75 s ahead, more for an early one).
         var openLead = Math.Max(75, CrossfadeDuration + 10);
@@ -244,10 +251,10 @@ public sealed partial class MediaPlaybackEngine
         {
             var infoA = FlowAnalyzer?.Cached(current);
             var infoB = FlowAnalyzer?.Cached(next);
-            Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s, {plan.Beats} beats, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s (A {FlowAnalyzer.Describe(infoA?.Tail)}, B {FlowAnalyzer.Describe(infoB?.Intro)}){(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
+            Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {WayOf(plan)} at {plan.OutStart:F2} s, {plan.Beats} beats, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s (A {FlowAnalyzer.Describe(infoA?.Tail)}, B {FlowAnalyzer.Describe(infoB?.Intro)}){(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
         }
         (_flowPlan, _flowPlanReady) = (plan, ready);
-        FlowMarker.Set(current.Id, next.Id, plan.OutStart, plan.OutEnd);
+        FlowMarker.Set(FlowMark.Of(plan, current.Id, next.Id, rate));
         if (!ready || _standby is not { Ready: true } standby || standby.TrackId != next.Id) return;
         var lead = (plan.OutStart - now) / rate;
         // A filter may close over some bars before the next song comes in.
@@ -279,8 +286,22 @@ public sealed partial class MediaPlaybackEngine
         if (_flowRetries >= 2) return fallback is { } fade ? (fade, true) : null;
         var infoB = analyzer.Cached(next) is { } known ? (known with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : null;
         // Automatic varies its ways by the ones it played last (UX-03); a transition someone moved or gave a length plays
-        // as the editor showed it.
-        var plan = FlowTempo.Plan(infoA, infoB ?? unmeasuredB, aEnd, choice, effects, _flowEarliest, rateA, rateB, FlowVariety.Shared.For(choice)) ?? fallback;
+        // as the editor showed it, and a song that repeats goes the same way each time round.
+        var taste = Taste?.Invoke(choice);
+        var repeats = current.Id == next.Id;
+        FlowPlan? Make(double rate) => FlowTempo.Plan(infoA, infoB ?? unmeasuredB, aEnd, choice, effects, _flowEarliest, rate, rateB,
+            FlowVariety.Shared.For(choice, repeats), taste, FlowVariety.Shared.BlendsFor(choice, repeats));
+        FlowPlan? plan;
+        if (repeats)
+        {
+            // Planned at the song's own tempo: the one a round came in at is a hair off it, and only moves the next one's.
+            var own = RateOf(current);
+            plan = _repeatPlan.Plan(new RepeatPlan.Basis(current.Id, choice, taste, effects, own, ownIn, OwnEnd(Duration)), infoA, aEnd,
+                _flowEarliest is null && _flowRetries == 0, () => Make(own));
+            if (plan is not null && own > 0 && rateA != own) plan = plan with { Rate = plan.Rate * (rateA / own) };
+        }
+        else plan = Make(rateA);
+        plan ??= fallback;
         if (plan is null) return null;
         // Measured, or known not to be measurable: it may start. Still being measured: where the transition leaves this
         // song is known already (the next song only decides how it comes in), so it is marked; too close to wait for
@@ -288,6 +309,24 @@ public sealed partial class MediaPlaybackEngine
         var ready = infoB is not null || analyzer.HasFailed(next) || (plan.OutStart - now) / rateA <= 3.5 + Math.Max(MaxRunUp, RunUp);
         return (plan, ready);
     }
+
+    /// <summary>Two songs as a transition between them is planned here, for the editor.</summary>
+    internal FlowPair PairFor(Track a, Track b, FlowInfo infoA, FlowInfo infoB)
+    {
+        var length = (_track?.Id == a.Id ? Duration : null) ?? infoA.Length ?? a.Duration;
+        var ownEnd = AdjustmentOf(a).Trim.FittedTo(length).End ?? LoopedUploads.Shared.Pass(a.Id);
+        var end = ownEnd ?? length ?? 0;
+        if (ownEnd is null && Style.SkipSilence && Silence?.Cached(a)?.EndTime(length) is { } quiet) end = Math.Min(end, quiet);
+        var ownIn = OwnStart(b, infoB.Length ?? b.Duration);
+        return new FlowPair((infoA with { Sung = Sung?.Invoke(a) }).EndingAt(ownEnd), (infoB with { Sung = Sung?.Invoke(b) }).StartingAt(ownIn), end,
+            ownIn ?? (Style.SkipSilence ? Silence?.Cached(b)?.IntroSkip ?? 0 : 0), AdjustmentOf(a).Tempo, AdjustmentOf(b).Tempo, a.Id == b.Id);
+    }
+
+    /// <summary>How loud the editor's preview plays a song: as here.</summary>
+    internal double PreviewLevel(Track track, PlayableStream stream) => Loudness.PlayerVolume(_volume, LoudnessOf(track, stream), _normalizationEnabled, 1);
+
+    /// <summary>A plan's way for the log.</summary>
+    internal static string WayOf(FlowPlan plan) => plan.Score?.Blend.RawValue() ?? plan.Recipe?.RawValue() ?? plan.Style.RawValue();
 
     /// <summary>Opens the next song on the other player once it is due (<paramref name="lead"/> seconds before the end).
     /// One try per song; after a failure another after <see cref="StandbyRetry"/>. Not while a crossfade or a transition
@@ -331,6 +370,8 @@ public sealed partial class MediaPlaybackEngine
         var runUp = Math.Min(MaxRunUp, plan.InStart / plan.Rate);
         var byPlace = FlowHost.EffectsAvailable && (plan.OutStart - Heard(_active)) / rateA > RunUp + 0.1;
         var early = byPlace ? Math.Max(StartEarly, RunUp - runUp) : 0;
+        // By the clock only the volumes can be moved.
+        if (!byPlace && plan.Score is { } score) plan = plan with { Score = score.VolumeOnly };
         var run = new FlowRun(plan, a, b, _active, 1 - _active, standby, from) { RateA = rateA, Early = early, SetRight = !byPlace, ByPlace = byPlace };
         _flowRun = run;
         var token = run.Cancel.Token;
@@ -347,8 +388,9 @@ public sealed partial class MediaPlaybackEngine
                 // Both songs are listened to as they come out of their effects: where the two would leave a hole, the next
                 // one is turned up a little (BUG-01).
                 var listener = new FlowListener(plan, rateA);
-                controlA.Hearing = new FlowHearing(listener, false);
-                controlB.Hearing = new FlowHearing(listener, true);
+                var limits = plan.Score is not null;
+                controlA.Hearing = new FlowHearing(listener, false, limits);
+                controlB.Hearing = new FlowHearing(listener, true, limits);
             }
             else
             {
@@ -408,13 +450,14 @@ public sealed partial class MediaPlaybackEngine
     }
 
     /// <summary>The round of Repeat One's song whose transition into itself failed to start is over (it ended, or went
-    /// into its start anyway): the next round tries again.</summary>
+    /// into its start anyway): the next round tries again, and starts missed in this one don't count.</summary>
     private void ForgetRepeatFlowFailure()
     {
+        (_flowRetries, _flowEarliest) = (0, null);
         if (_flowFailedRepeats) (_flowFailedFor, _flowFailedRepeats) = (null, false);
     }
 
-    private static async Task SeekAsync(MediaPlayer player, double seconds, CancellationToken ct)
+    internal static async Task SeekAsync(MediaPlayer player, double seconds, CancellationToken ct)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnSeek(MediaPlaybackSession s, object e) => done.TrySetResult();
@@ -600,11 +643,11 @@ public sealed partial class MediaPlaybackEngine
         _pastOwnEnd = false;
         run.LastA = Heard(run.SlotA);
         run.AStillSince = run.Clock.Elapsed.TotalSeconds;
-        // Repeat One's song came in again: the mark was for the stretch it leaves, at its end, and the song is at its start now.
-        if (repeats) FlowMarker.Clear();
-        // What Automatic played, for it to vary the next ones (UX-03).
-        if (run.Plan.Recipe is { } way) FlowVariety.Shared.Played(way);
-        Log.Info(FormattableString.Invariant($"flow: began {run.Plan.Recipe?.RawValue() ?? run.Plan.Style.RawValue()}, {PairTitles(finished, _track, repeats)}, at A {run.LastA:F3} s (planned {run.Plan.OutStart:F3}), B {bPos:F3} s (planned {run.Plan.InStart:F3}), off by {(run.Error ?? double.NaN) * 1000:+0;-0} ms"));
+        // The new song is the current one: the mark is where it comes in now.
+        if (_track is { } came) FlowMarker.Set(FlowMark.Of(run.Plan, run.From.Id, came.Id, run.RateA) with { Begun = true });
+        // What Automatic played, for it to vary the next ones (UX-03); a song that repeats always goes the same way.
+        if (run.From.Id != _track?.Id) FlowVariety.Shared.Played(run.Plan);
+        Log.Info(FormattableString.Invariant($"flow: began {WayOf(run.Plan)}, {PairTitles(finished, _track, repeats)}, at A {run.LastA:F3} s (planned {run.Plan.OutStart:F3}), B {bPos:F3} s (planned {run.Plan.InStart:F3}), off by {(run.Error ?? double.NaN) * 1000:+0;-0} ms"));
         // The controller moves on to the next song (and adopts it in LoadAsync).
         OnEvent?.Invoke(PlaybackEvent.Finished.Instance);
     }
@@ -626,16 +669,21 @@ public sealed partial class MediaPlaybackEngine
         if (run.OutgoingSource is { } source) Dispose(source);
         FlowHost.Control(run.SlotA).Clear();
         var controlB = FlowHost.Control(run.SlotB);
+        var lift = controlB.Hearing?.Listener;
         controlB.Set(FlowFX.Neutral);
         if (why is null) (controlB.Mix, controlB.Hearing) = (null, null);
         if (transport)
         {
-            // Cut short: the effect has mixed the next second already. Taken back with a seek in place.
+            // Cut short: the effect has mixed the next second already. Taken back with a seek in place, and the song goes
+            // from how it sounded there to as it is.
             var here = Heard(run.SlotB);
-            controlB.Clear();
+            var now = run.Plan.AtB(here, run.RateA);
+            if (run.ByPlace) controlB.Glide(now with { Gain = now.Gain * (lift?.LiftB(here) ?? 1) });
+            else controlB.Clear();
             if (run.ByPlace) run.B.PlaybackSession.Position = TimeSpan.FromSeconds(here);
         }
-        run.B.Volume = Level(run.SlotB);
+        if (transport && !run.ByPlace) GlideVolume(run.SlotB, run.Plan.AtB(Heard(run.SlotB), run.RateA).Gain);
+        else run.B.Volume = Level(run.SlotB);
         var heard = run.HeardSamples > 0 ? run.HeardSum / run.HeardSamples : double.NaN;
         Log.Info(FormattableString.Invariant($"flow: transition done{(why is null ? "" : $" ({why})")}: volume {run.B.Volume:F2}, rate ×{run.B.PlaybackSession.PlaybackRate:F4}; beat offset at the start {(run.ErrorAtStart ?? double.NaN) * 1000:+0;-0} ms, while heard mean {heard * 1000:F1} ms, max {run.MaxHeardError * 1000:F1} ms"));
         // Back to its own tempo (and pitch: the listener may have changed either while both songs played). Changed on the
@@ -662,6 +710,19 @@ public sealed partial class MediaPlaybackEngine
         controlB.LetDelayFall();
         WatchSoundAfterFlow(run.SlotB);
         CheckPace(run.SlotB, run.Standby.Track);
+    }
+
+    /// <summary>Cut short while the volumes were moved by the clock: up to its own over about 80 ms.</summary>
+    private async void GlideVolume(int slot, double from)
+    {
+        var item = _item;
+        for (var i = 1; i <= 5; i++)
+        {
+            _players[slot].Volume = Level(slot, (float)(from + (1 - from) * i / 5));
+            if (i == 5) return;
+            await Task.Delay(16);
+            if (_active != slot || !ReferenceEquals(_item, item) || _fade is not null || _flowRun is not null) return;
+        }
     }
 
     /// <summary>A pause or a seek: a running transition ends (the new song goes on alone, at its own tempo); one that
