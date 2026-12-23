@@ -100,10 +100,10 @@ internal sealed class TransitionWork(Track a, Track b)
         // As in playback: up to the first song's own end, from the next one's own start.
         var player = AppModel.Current.Player;
         var length = first.Result?.Length ?? a.Duration;
-        var ownEnd = player.TrimOf(a).FittedTo(length).End ?? LoopedUploads.Shared.Pass(a.Id);
+        var ownEnd = player.TrimOf(a).FittedTo(length).End ?? LoopedUploads.Shared.Pass(FlowLab.AudioOf(a));
         var end = ownEnd ?? length ?? 0;
         // (Skip Silence: where its long quiet ending starts.)
-        if (ownEnd is null && AppModel.Current.Mixer is { Style.SkipSilence: true, Silence: { } silence } && silence.Cached(a)?.EndTime(length) is { } quiet) end = Math.Min(end, quiet);
+        if (ownEnd is null && AppModel.Current.Mixer is { Style.SkipSilence: true, Silence: { } silence } && silence.Cached(FlowLab.AudioOf(a))?.EndTime(length) is { } quiet) end = Math.Min(end, quiet);
         var lyrics = AppModel.Current.Lyrics;
         InfoA = first.Result is { } infoA ? (infoA with { Sung = SungLine.Of(lyrics.Cached(a), lyrics.Offset(a)) }).EndingAt(ownEnd) : null;
         InfoB = second.Result is { } infoB ? (infoB with { Sung = SungLine.Of(lyrics.Cached(b), lyrics.Offset(b)) }).StartingAt(player.TrimOf(b).FittedTo(infoB.Length ?? b.Duration).Start) : null;

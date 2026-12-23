@@ -36,6 +36,15 @@ public static class FlowLab
         return beats.Shown(played);
     }
 
+    /// <summary>The id of the audio that plays for a song as listed, as far as it is known (after <see cref="MeasureAsync"/> for
+    /// a transition).</summary>
+    internal static string AudioOf(Track track)
+    {
+        var played = Model.AsPlayed(track);
+        if (played.Id == track.Id && Model.PlaysACopy(track) && Copies.TryGetValue(track.Id, out var copy)) return copy;
+        return Model.Beats?.Key(played) ?? played.Id;
+    }
+
     public static bool IsMeasuring(Track track) => Measuring.Contains(track.Id);
 
     /// <summary>The song's tempo: the beat at its end, else at its start (only beats Flow trusts).</summary>
@@ -85,7 +94,9 @@ public static class FlowLab
     {
         if (Sampled.TryGetValue(track.Id, out var sample)) return sample;
         if (Model.Beats is not { } beats) return null;
-        return await PlayableAsync(track, asPlayed: detailed) is { } playable ? await beats.InfoAsync(playable, detailed) : beats.Cached(track);
+        if (await PlayableAsync(track, asPlayed: detailed) is { } playable) return await beats.InfoAsync(playable, detailed);
+        // The copy couldn't be asked for: a transition isn't laid out with the song's own audio, which won't play.
+        return detailed && Model.PlaysACopy(track) ? null : beats.Cached(track);
     }
 
     private static readonly Dictionary<string, FlowWaveforms> Samples = [];

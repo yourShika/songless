@@ -113,6 +113,19 @@ public sealed class DownloadedStandInTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_folder, "spotify_sp1.webm")));
     }
 
+    /// <summary>The listener's download wasn't found, so Smart Downloads saved the song once more: it stays the listener's, and
+    /// doesn't go when they need the space.</summary>
+    [Fact]
+    public void TheListenersOwnIsntSmartDownloadsNow()
+    {
+        WriteIndex(Made(StandIn, "spotify_sp1.m4a", 1), Made(Original, "spotify_sp1.m4a", 2, StandIn), Made(Original with { ProviderID = "sp2" }, "spotify_sp2.m4a", 3, StandIn));
+        var record = new SmartDownloads.Record { Songs = ["spotify:sp1", "spotify:sp2"] };
+        Assert.True(record.Claim(new DownloadStore(_folder).Repaired));
+        Assert.Equal(["spotify:sp2"], record.Songs);
+        // Once: from then on the index is right.
+        Assert.Empty(new DownloadStore(_folder).Repaired);
+    }
+
     /// <summary>The waiting list named it as saved, under the wrong id.</summary>
     [Fact]
     public void WhatTheIndexLackedIsRepairedToo()

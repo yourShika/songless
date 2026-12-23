@@ -99,6 +99,11 @@ public sealed class DownloadStore
     /// <summary>Why the index couldn't be read in full, for the log.</summary>
     public string? LoadError => Problem?.Error;
 
+    /// <summary>The songs the index named under their copy's id until now: downloaded by the listener, also where Smart
+    /// Downloads didn't find them and saved them again.</summary>
+    public IReadOnlyList<string> Repaired => _repaired;
+    private readonly List<string> _repaired = [];
+
     private readonly JsonFileStore<List<DownloadedSong>> _file;
 
     /// <summary>How long changes to the index are gathered before it is written; null: each is written at once.</summary>
@@ -123,12 +128,11 @@ public sealed class DownloadStore
             var songs = DecodeLenient(System.Text.Encoding.UTF8.GetString(bytes), out var skipped);
             return ([.. songs], skipped);
         });
-        var moved = false;
         foreach (var read in _file.Load() ?? [])
         {
             if (!System.IO.File.Exists(Path.Combine(folder, read.File))) continue;
             var song = read.UnderItsSong();
-            moved |= !ReferenceEquals(song, read);
+            if (!ReferenceEquals(song, read)) _repaired.Add(song.Id);
             // Saved under both ids: the later one, which may have written over the other's file.
             if (_songs.GetValueOrDefault(song.Id) is { } other && other.Date > song.Date) continue;
             _songs[song.Id] = song;
@@ -136,7 +140,7 @@ public sealed class DownloadStore
         _listed.Wrote(_songs.Values);
         // Partly read: what was read is written back at once (the index as it was is kept aside), so the next start reads
         // a clean file instead of copying it aside and telling again. Songs under another id are written back, too.
-        if (Problem is { PartlyRead: true, SavesBlocked: false } || moved && Problem is not { SavesBlocked: true })
+        if (Problem is { PartlyRead: true, SavesBlocked: false } || _repaired.Count > 0 && Problem is not { SavesBlocked: true })
         {
             try
             {

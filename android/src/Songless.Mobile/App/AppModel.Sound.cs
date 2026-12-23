@@ -12,7 +12,7 @@ public sealed partial class AppModel
     public IMixingEngine? Mixer => Engine as IMixingEngine;
     public FlowSettings Flow => Settings.Flow;
     /// <summary>The beats measured for Flow; null where nothing can be decoded.</summary>
-    public FlowAnalyzer? Beats { get; private set; }
+    public FlowAnalyzer? Beats { get; internal set; }
     /// <summary>A transition, Flow or a song's measurement changed.</summary>
     public event Action? FlowChanged;
     /// <summary>Karaoke in the lyrics. Without it nothing of the voice is taken out, and it starts again from nothing.</summary>

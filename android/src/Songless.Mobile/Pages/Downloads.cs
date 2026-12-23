@@ -188,7 +188,8 @@ public sealed class DownloadsPage : Page
         }
         // Rows of songs that still failed for the same reason stay, below the header.
         var rows = _failures.Children;
-        var now = failures.ToDictionary(f => f.Track.Id, f => f.Message);
+        // By the listed song: two of them may play as the same copy.
+        var now = failures.ToDictionary(f => DownloadCenter.SongId(f.Track), f => f.Message);
         foreach (var (id, (message, row)) in _failedRows.ToList())
         {
             if (now.GetValueOrDefault(id) == message) continue;
@@ -198,7 +199,8 @@ public sealed class DownloadsPage : Page
         for (var i = 0; i < failures.Count; i++)
         {
             var (track, message) = failures[i];
-            if (!_failedRows.TryGetValue(track.Id, out var kept)) _failedRows[track.Id] = kept = (message, FailedRow(track, message));
+            var id = DownloadCenter.SongId(track);
+            if (!_failedRows.TryGetValue(id, out var kept)) _failedRows[id] = kept = (message, FailedRow(track, message));
             if (rows.Count > i + 1 && rows[i + 1] == kept.Row) continue;
             rows.Remove(kept.Row);
             rows.Insert(i + 1, kept.Row);

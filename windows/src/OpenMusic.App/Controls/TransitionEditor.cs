@@ -311,8 +311,9 @@ public sealed partial class TransitionEditor
         _measured = true;
         Replan();
         Refresh();
-        var wa = analyzer.WaveformsAsync(_a);
-        var wb = analyzer.WaveformsAsync(_b);
+        // Nor is the wrong recording drawn.
+        var wa = foundA is null ? Task.FromResult<FlowWaveforms?>(null) : analyzer.WaveformsAsync(_a);
+        var wb = foundB is null ? Task.FromResult<FlowWaveforms?>(null) : analyzer.WaveformsAsync(_b);
         _wavesA = await wa;
         _wavesB = await wb;
         DrawLanes();
