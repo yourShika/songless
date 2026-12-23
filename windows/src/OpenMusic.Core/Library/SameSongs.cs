@@ -132,6 +132,38 @@ public static class SameSongs
     public static List<Track> NotAmong(IReadOnlyList<Track> have, IReadOnlyList<Track> more) =>
         [.. Recordings([.. have.Concat(more).Select(t => t.Chosen())]).Where(g => g[0] >= have.Count).Select(g => more[g[0] - have.Count])];
 
+    /// <summary>The later songs of a list that began as <see cref="OneRow"/> (its next pages): without those whose copy on
+    /// another service is in <paramref name="have"/>, or before them, and plays. Copies on the same service stay, as they stay
+    /// rows. Swift: <c>SameSongs.withoutCopies</c>.</summary>
+    public static List<Track> WithoutCopies(IReadOnlyList<Track> more, IReadOnlyList<Track> have)
+    {
+        List<Track> all = [.. have, .. more];
+        if (more.Count == 0 || all.All(t => t.Provider == more[0].Provider)) return [.. more];
+        var gone = new HashSet<int>();
+        foreach (var group in Recordings(all))
+            for (var i = 1; i < group.Count; i++)
+            {
+                var place = group[i];
+                if (place >= have.Count && group.Take(i).Any(p => !gone.Contains(p) && all[p].IsPlayable && all[p].Provider != all[place].Provider)) gone.Add(place);
+            }
+        return [.. more.Where((_, i) => !gone.Contains(have.Count + i))];
+    }
+
+    /// <summary>The ids of the songs <see cref="OneRow"/> leaves out, for what isn't shown as rows (downloads): nothing is
+    /// noted for <see cref="Copies"/>. Swift: <c>SameSongs.leftOut</c>.</summary>
+    public static HashSet<string> LeftOut(IReadOnlyList<Track> tracks, Func<Track, int> worth)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        if (tracks.Count == 0 || tracks.All(t => t.Provider == tracks[0].Provider)) return ids;
+        foreach (var group in Recordings(tracks))
+        {
+            if (group.Count < 2) continue;
+            var kept = tracks[Best(group, p => worth(tracks[p]))];
+            ids.UnionWith(group.Where(p => tracks[p].Provider != kept.Provider).Select(p => tracks[p].Id));
+        }
+        return ids;
+    }
+
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<Track>> CopyBook = new(StringComparer.Ordinal);
 
     /// <summary>The songs on other services a row of <see cref="OneRow"/> stands for (by the kept song's id), as last

@@ -217,6 +217,7 @@ public sealed partial class AppModel
             }
             catch (Exception e) { failure ??= e; }
         }
+        songs = await OnceEachAsync(songs);
         if (!Player.IsLatestStart(ticket)) return null;
         if (!songs.Any(t => t.IsPlayable)) return failure is not null ? new(Describe(failure), "exclamationmark.triangle.fill") : new(L.T("No Liked Songs"), "heart");
         var context = new PlaybackContext(PlaybackContextKind.LikedSongs, L.T("Liked Songs"));
@@ -234,7 +235,9 @@ public sealed partial class AppModel
                     for (var page = 0; page < 50; page++)
                     {
                         var more = await service.LibraryAsync(LibraryKind.LikedSongs, next);
-                        if (!Player.Append([.. more.Items.OfType<MediaItem.TrackItem>().Select(t => t.Track)], started, context)) return;
+                        var fresh = await Task.Run(() => SameSongs.WithoutCopies([.. more.Items.OfType<MediaItem.TrackItem>().Select(t => t.Track)], songs));
+                        if (!Player.Append(fresh, started, context)) return;
+                        songs.AddRange(fresh);
                         if (more.Continuation is not { } further || further == next) break;
                         next = further;
                     }
@@ -242,6 +245,16 @@ public sealed partial class AppModel
             }
             catch (Exception e) { Log.Error("liked songs", e); }
         }
+    }
+
+    /// <summary>The liked songs of several services with each song once, as Liked Songs shows them. <paramref name="keeping"/>,
+    /// where the list goes on, stays the copy it is.</summary>
+    private async Task<List<Track>> OnceEachAsync(List<Track> songs, Track? keeping = null)
+    {
+        if (songs.Select(t => t.Provider).Distinct().Count() < 2) return songs;
+        var (main, kept) = (MainService, keeping is null ? null : SongKey.Of(keeping));
+        var listed = songs.Where(ShownOnly).Select(t => t.Provider).ToHashSet();
+        return await Task.Run(() => SameSongs.OneRow(songs, t => (t.Id == kept ? 16 : 0) + main.Worth(t, listed.Contains(t.Provider))));
     }
 
     /// <summary>Plays what fits the words best: a Songless playlist of that name, or the best the services find.</summary>

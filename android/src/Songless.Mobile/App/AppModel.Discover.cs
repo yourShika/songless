@@ -215,13 +215,19 @@ public sealed partial class AppModel
                     return [.. page.Items.OfType<MediaItem.TrackItem>().Select(t => t.Track)];
                 }
                 for (var page = 0; page < pages && Find(songs) is null && left.Count > 0; page++) songs.AddRange(await More());
+                songs = await OnceEachAsync(songs, song);
                 if (!Player.IsLatestStart(ticket)) return;
                 var at = Find(songs);
                 Play(songs, list, at ?? 0);
                 Say(at);
                 var started = Player.Started;
                 for (var page = 0; page < pages && left.Count > 0; page++)
-                    if (!Player.Append(await More(), started, list)) return;
+                {
+                    var more = await More();
+                    var fresh = await Task.Run(() => SameSongs.WithoutCopies(more, songs));
+                    if (!Player.Append(fresh, started, list)) return;
+                    songs.AddRange(fresh);
+                }
             }
         }
         catch (Exception e)

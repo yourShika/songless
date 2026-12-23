@@ -386,6 +386,9 @@ final class DownloadCenter {
         show()
     }
 
+    /// Liked songs that failed lately wait before the next try.
+    func isResting(_ track: Track) -> Bool { failureMemory.isResting(Self.songID(track)) }
+
     /// What has become of a song, for an album's or playlist's row.
     func standing(_ track: Track) -> CollectionDownloads.Song {
         if isDownloaded(track) { return .saved }

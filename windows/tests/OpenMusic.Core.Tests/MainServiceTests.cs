@@ -63,6 +63,18 @@ public sealed class MainServiceTests
     }
 
     [Fact]
+    public void WhichCopyIsSaved()
+    {
+        foreach (var test in Read("main-service").GetProperty("saved").EnumerateArray())
+        {
+            var copies = test.GetProperty("copies").EnumerateArray().ToDictionary(c => Service(c[0]), c => (Elsewhere: c[1].GetBoolean(), Saved: c[2].GetBoolean(), Declined: c[3].GetBoolean()));
+            List<Track> songs = [.. copies.Keys.Select(service => Song(service, "1"))];
+            var left = SameSongs.LeftOut(songs, t => Main(test, only: false).Worth(t, copies[t.Provider].Elsewhere, copies[t.Provider].Saved, copies[t.Provider].Declined));
+            Assert.Equal(test.GetProperty("saves").GetString(), Assert.Single(songs, s => !left.Contains(s.Id)).Provider.RawValue());
+        }
+    }
+
+    [Fact]
     public void YourMixTakesTheMainServicesCopy()
     {
         var now = new DateTimeOffset(2026, 3, 14, 18, 0, 0, TimeSpan.Zero);

@@ -103,6 +103,33 @@ public enum SameSongs {
         recordings((have + more).map(\.chosen)).filter { $0[0] >= have.count }.map { more[$0[0] - have.count] }
     }
 
+    /// The later songs of a list that began as `oneRow` (its next pages): without those whose copy on another service is in
+    /// `have`, or before them, and plays. Copies on the same service stay, as they stay rows. C#: `SameSongs.WithoutCopies`.
+    public static func withoutCopies(_ more: [Track], of have: [Track]) -> [Track] {
+        let all = have + more
+        guard let service = more.first?.provider, all.contains(where: { $0.provider != service }) else { return more }
+        var gone = Set<Int>()
+        for group in recordings(all) where group.count > 1 {
+            for (i, place) in group.enumerated() where place >= have.count {
+                let isThere = group[..<i].contains { !gone.contains($0) && all[$0].isPlayable && all[$0].provider != all[place].provider }
+                if isThere { gone.insert(place) }
+            }
+        }
+        return more.indices.filter { !gone.contains(have.count + $0) }.map { more[$0] }
+    }
+
+    /// The ids of the songs `oneRow` leaves out, for what isn't shown as rows (downloads): nothing is noted for `copies(of:)`.
+    /// C#: `SameSongs.LeftOut`.
+    public static func leftOut(_ tracks: [Track], worth: (Track) -> Int) -> Set<String> {
+        var ids = Set<String>()
+        guard let service = tracks.first?.provider, tracks.contains(where: { $0.provider != service }) else { return ids }
+        for group in recordings(tracks) where group.count > 1 {
+            let kept = tracks[SameSongs.best(group) { worth(tracks[$0]) }]
+            for place in group where tracks[place].provider != kept.provider { ids.insert(tracks[place].id) }
+        }
+        return ids
+    }
+
     /// The songs on other services a row of `oneRow` stands for (by the kept song's id), as last shown: taking the row
     /// out of Liked Songs takes them out too, or it would be back on the next load, from another service.
     public static func copies(of track: Track) -> [Track] { CopyBook.shared.get(track.id) }

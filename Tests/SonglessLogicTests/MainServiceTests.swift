@@ -19,6 +19,17 @@ import Testing
             }
         }
         struct Rows: Decodable { var main: String, copies: [Copy], row: ProviderID }
+        struct Kept: Decodable {
+            var service: ProviderID, elsewhere: Bool, saved: Bool, declined: Bool
+            init(from decoder: any Decoder) throws {
+                var c = try decoder.unkeyedContainer()
+                service = try c.decode(ProviderID.self)
+                elsewhere = try c.decode(Bool.self)
+                saved = try c.decode(Bool.self)
+                declined = try c.decode(Bool.self)
+            }
+        }
+        struct Saved: Decodable { var main: String, copies: [Kept], saves: ProviderID }
         struct Heard: Decodable {
             var service: ProviderID, days: Double
             init(from decoder: any Decoder) throws {
@@ -28,7 +39,7 @@ import Testing
             }
         }
         struct Mix: Decodable { var main: String, heard: [Heard], liked: [ProviderID], takes: ProviderID }
-        var of: [Of], shown: [Shown], plays: [Plays], rows: [Rows], mix: [Mix]
+        var of: [Of], shown: [Shown], plays: [Plays], rows: [Rows], saved: [Saved], mix: [Mix]
     }
 
     private func choices() throws -> Choices { try JSONDecoder().decode(Choices.self, from: fixture("main-service")) }
@@ -66,6 +77,17 @@ import Testing
                 main(test.main, only: false).worth(track, playsElsewhere: test.copies.first { $0.service == track.provider }!.elsewhere)
             }
             #expect(rows.map(\.provider) == [test.row])
+        }
+    }
+
+    @Test func whichCopyIsSaved() throws {
+        for test in try choices().saved {
+            let songs = test.copies.map { song("Song", "Band", duration: 200, provider: $0.service, id: "1") }
+            let left = SameSongs.leftOut(songs) { track in
+                let copy = test.copies.first { $0.service == track.provider }!
+                return main(test.main, only: false).worth(track, playsElsewhere: copy.elsewhere, isDownloaded: copy.saved, isDeclined: copy.declined)
+            }
+            #expect(songs.filter { !left.contains($0.id) }.map(\.provider) == [test.saves], "\(test)")
         }
     }
 

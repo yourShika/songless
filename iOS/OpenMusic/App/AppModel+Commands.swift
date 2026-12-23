@@ -216,6 +216,7 @@ extension AppModel {
                 }
             }
         }
+        songs = await onceEach(songs)
         guard isCurrent(ticket) else { return nil }
         guard songs.contains(where: \.isPlayable) else {
             if let failure { return .failed(failure.localizedDescription) }
@@ -235,14 +236,27 @@ extension AppModel {
         return playing(title)
     }
 
+    /// The liked songs of several services with each song once, as Liked Songs shows them; offline the downloaded copy goes
+    /// first. `song`, where the list goes on, stays the copy it is.
+    func onceEach(_ songs: [Track], keeping song: Track? = nil) async -> [Track] {
+        guard let service = songs.first?.provider, songs.contains(where: { $0.provider != service }) else { return songs }
+        let main = mainService, shownOnly = shownOnly, kept = song?.settingsID
+        let saved = downloads.isOffline ? downloads.downloadedIDs : []
+        return await Task.detached(priority: .userInitiated) {
+            SameSongs.oneRow(songs) {
+                ($0.id == kept ? 16 : saved.contains($0.id) ? 8 : 0) + main.worth($0, playsElsewhere: shownOnly.contains($0.provider))
+            }
+        }.value
+    }
+
     /// Songs like this one. As `startRadio`, but it returns once they play and says whether it worked.
     private func playRadio(from track: Track) async -> CommandAnswer? {
-        guard let provider = provider(track.provider) else {
+        guard provider(track.provider) != nil else {
             return .failed(String(localized: "\(track.provider.displayName) isn't set up.", bundle: .app))
         }
         let ticket = takePlayTicket()
         do {
-            let tracks = try await withLoadingHint(ticket) { try await provider.radio(seed: track) }
+            let tracks = try await withLoadingHint(ticket) { try await player.station(for: track) }
             guard isCurrent(ticket) else { return nil }
             let blocks = suggestions.blocks
             play([track] + tracks.filter { $0.id != track.id && !blocks.blocks($0) }, from: .radio(title: track.title, seedID: track.providerID, provider: track.provider))

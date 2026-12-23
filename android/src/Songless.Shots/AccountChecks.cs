@@ -12,7 +12,7 @@ internal static class AccountChecks
     {
         var failed = 0;
         foreach (var (name, check) in new (string, Func<string?>)[] { ("search-sign-out", () => SearchSignOut(model, pump, wait)),
-            ("main-service", () => MainService(model, pump, wait)) }.Concat(DownloadChecks.All(model, shell, pump)))
+            ("main-service", () => MainService(model, pump, wait)), ("liked-once", () => LikedOnce(model, wait)) }.Concat(DownloadChecks.All(model, shell, pump)))
         {
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");
@@ -70,6 +70,34 @@ internal static class AccountChecks
             model.Player.Play(song, new PlaybackContext(PlaybackContextKind.Search, "love"));
             pump(1);
             return model.Player.Current?.Provider;
+        }
+    }
+
+    /// <summary>A song liked on YouTube Music and on Spotify plays once in Liked Songs, and is saved once.</summary>
+    private static string? LikedOnce(AppModel model, Action<Task> wait)
+    {
+        var you = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic);
+        var spotify = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.Spotify);
+        var there = you.SearchAsync("love", SearchScope.Songs);
+        var here = spotify.SearchAsync("love", SearchScope.Songs);
+        wait(Task.WhenAll(there, here));
+        var one = here.Result.Tracks.First(t => there.Result.Tracks.Any(y => y.Title == t.Title));
+        var other = there.Result.Tracks.First(t => t.Title == one.Title);
+        var (wasLiked, wasOther) = (spotify.IsLiked(one), you.IsLiked(other));
+        try
+        {
+            wait(Task.WhenAll(spotify.SetLikedAsync(one, true), you.SetLikedAsync(other, true)));
+            wait(model.PlayLikedAsync(false));
+            var played = model.Player.Queue.Count(e => e.Track.Id == one.Id || e.Track.Id == other.Id);
+            if (played != 1) return $"the song liked on both services is in the queue {played} times";
+            var copies = model.Downloads.CopiesAsync([one, other]);
+            wait(copies);
+            return copies.Result.Count == 1 ? null : $"{copies.Result.Count} of its 2 copies are left out of Download Liked Songs";
+        }
+        finally
+        {
+            wait(Task.WhenAll(spotify.SetLikedAsync(one, wasLiked), you.SetLikedAsync(other, wasOther)));
+            model.Player.Pause();
         }
     }
 

@@ -37,6 +37,11 @@ public readonly record struct MainService(ProviderId? Main, bool Only)
     public int Worth(Track track, bool playsElsewhere) =>
         (track.IsPlayable ? 4 : 0) + (track.Provider == Main ? 2 : 0) + (playsElsewhere ? 0 : 1);
 
+    /// <summary>The same for what is saved by itself (<see cref="SameSongs.LeftOut"/>): before all a copy that is on this
+    /// device, then one the listener took off it, so that no other one is saved for it.</summary>
+    public int Worth(Track track, bool playsElsewhere, bool isDownloaded, bool isDeclined = false) =>
+        (isDownloaded ? 16 : isDeclined ? 8 : 0) + Worth(track, playsElsewhere);
+
     /// <summary>The service a song's copy is looked for on at once, without asking its own: null, it plays from its own.
     /// Songs are matched into YouTube Music and SoundCloud only, so Spotify as the main service changes nothing here.</summary>
     /// <param name="listed">Its service only shows songs here (Always YouTube Music), whatever the main one is.</param>

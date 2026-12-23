@@ -395,8 +395,11 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
                 while (_loading) await Task.Delay(120);
                 if (_next.ContainsKey(service) && !await PageAsync(service)) break;
                 more = _next.ContainsKey(service);
-                List<Track> fresh = [.. _items.Where(i => i.Provider == service).OfType<MediaItem.TrackItem>().Select(t => t.Track).Where(t => sent.Add(t.Id))];
+                List<Track> added = [.. _items.Where(i => i.Provider == service).OfType<MediaItem.TrackItem>().Select(t => t.Track).Where(t => sent.Add(t.Id))];
+                // A song that is there from another service already plays once, as the list shows it.
+                var fresh = await Task.Run(() => SameSongs.WithoutCopies(added, list));
                 if (!Model.Player.Append(fresh, started, context)) return;
+                list.AddRange(fresh);
             }
     }
 

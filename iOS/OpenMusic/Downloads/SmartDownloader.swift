@@ -368,12 +368,14 @@ final class SmartDownloader {
         let chosen = sources.contains(.playlists) ? playlists.compactMap { songs(of: $0, model) } : []
         let kept = keptSmart.compactMap { model.mixes.mix($0)?.tracks }
         return await Self.order(next: next, plays: plays, mix: mix, liked: liked, kept: kept, playlists: chosen, sources: sources, record: record,
-                                services: Set(model.providers.map(\.id)), now: Self.now)
+                                services: Set(model.providers.map(\.id)), saved: model.downloads.downloadedIDs, main: model.mainService,
+                                shownOnly: model.shownOnly, now: Self.now)
     }
 
     @concurrent private nonisolated static func order(next: [Track], plays: [PlayRecord], mix: [Track], liked: [[Track]], kept: [[Track]], playlists: [[Track]],
                                                       sources: [SmartDownloads.Source], record: SmartDownloads.Record,
-                                                      services: Set<ProviderID>, now: Double) async -> Wanted {
+                                                      services: Set<ProviderID>, saved: Set<String>, main: MainService,
+                                                      shownOnly: Set<ProviderID>, now: Double) async -> Wanted {
         var wanted = Wanted()
         let leftOut = Set(record.declined + record.failed.filter { $0.value > now }.keys)
         func ids(_ tracks: some Sequence<Track>) -> [String] {
@@ -391,10 +393,15 @@ final class SmartDownloader {
         let allowed = Set(ids(recent.map(\.song)))
         let heard = SmartDownloads.heard(recent.filter { allowed.contains($0.song.id) }.map { (id: $0.song.id, at: $0.at) }, now: now)
         let lovedIDs = Set(loved.joined())
+        // A song liked on several services is saved once. A copy that can't be saved now doesn't stand for the others.
+        let declined = Set(record.declined)
+        let copies = !sources.contains(.liked) ? [] : SameSongs.leftOut(liked.flatMap { $0.prefix(1000) }.filter { wanted.songs[$0.id] != nil || declined.contains($0.id) }) {
+            main.worth($0, playsElsewhere: shownOnly.contains($0.provider), isDownloaded: saved.contains($0.id), isDeclined: declined.contains($0.id))
+        }
         let chosen = SmartDownloads.turns(playlists.map { SmartDownloads.playlist(ids($0), heard: heard, liked: lovedIDs) })
         let rest = SmartDownloads.turns([sources.contains(.played) ? heard : [],
                                          ids(mix.map(\.chosen)),
-                                         sources.contains(.liked) ? Array(SmartDownloads.turns(loved).prefix(200)) : [],
+                                         sources.contains(.liked) ? Array(SmartDownloads.turns(loved.map { $0.filter { !copies.contains($0) } }).prefix(200)) : [],
                                          chosen])
         // What is kept downloaded goes first, after what plays next.
         wanted.order = SmartDownloads.turns([first + SmartDownloads.turns(kept.map { ids($0) }) + rest]).map {

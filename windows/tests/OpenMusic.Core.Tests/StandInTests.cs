@@ -110,6 +110,124 @@ public class StandInTests
         Assert.Empty(spotify.Engine.Loads);
     });
 
+    /// <summary>Only This Service is YouTube Music, the copies as the apps look for them.</summary>
+    private static void PlayFromYouTube(PlayerController player, Func<Track, Task<Track?>> copy)
+    {
+        player.PlaysElsewhere = track => track.Provider == ProviderId.Spotify;
+        player.PlaysItself = _ => true;
+        player.Substitute = (track, _) => copy(track);
+        player.StandInAhead = (next, _) => copy(next);
+    }
+
+    [Fact]
+    public void AutoplayAsksTheServiceTheLastSongPlaysFrom() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        PlayFromYouTube(player, track => Task.FromResult<Track?>(StandIn(track)));
+        player.Autoplay = true;
+        var last = MakeTracks(1, prefix: "s", provider: ProviderId.Spotify)[0];
+        // The copy leads its own radio, called and timed as YouTube has it: not once more after the song it plays for.
+        youtube.RadioResult = [StandIn(last) with { Title = "Official Upload", Duration = 240, Extra = new Dictionary<string, string>() }, .. MakeTracks(3, prefix: "r")];
+        spotify.RadioResult = MakeTracks(3, prefix: "x", provider: ProviderId.Spotify);
+        player.Play([.. MakeTracks(1), last]);
+        await player.SettleAsync();
+        Assert.Equal(["youtubeMusic:yt-s0"], youtube.RadioCalls);
+        Assert.Empty(spotify.RadioCalls);
+        Assert.Equal(["youtubeMusic:r0", "youtubeMusic:r1", "youtubeMusic:r2"], player.Queue.Where(e => e.IsAutoplay).Select(e => e.Track.Id));
+    });
+
+    [Fact]
+    public void AutoplayWaitsForTheCopyThatIsPrepared() => OnMain(async () =>
+    {
+        var (player, youtube, _) = Make();
+        var asked = new List<string>();
+        var search = new TaskCompletionSource<Track?>();
+        PlayFromYouTube(player, track =>
+        {
+            asked.Add(track.Id);
+            return search.Task;
+        });
+        player.Autoplay = true;
+        var last = MakeTracks(1, prefix: "s", provider: ProviderId.Spotify)[0];
+        youtube.RadioResult = MakeTracks(3, prefix: "r");
+        player.Play([.. MakeTracks(1), last]);
+        Assert.True(await WaitUntil(() => player.State == PlaybackState.Playing && asked.Count > 0));
+        await Task.Delay(50);
+        Assert.Empty(youtube.RadioCalls);
+        search.SetResult(StandIn(last));
+        Assert.True(await WaitUntil(() => player.Queue.Any(e => e.IsAutoplay)));
+        Assert.Equal([last.Id], asked);
+        Assert.Equal(["youtubeMusic:yt-s0"], youtube.RadioCalls);
+    });
+
+    [Fact]
+    public void ASongWithoutACopyHasItsOwnServicesRadio() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var asked = 0;
+        // None the first time, then the other service fails: its own answers both times.
+        PlayFromYouTube(player, _ => asked++ == 0 ? Task.FromResult<Track?>(null) : Task.FromException<Track?>(ProviderException.Unplayable("no")));
+        var seed = MakeTracks(1, prefix: "s", provider: ProviderId.Spotify)[0];
+        spotify.RadioResult = MakeTracks(2, prefix: "x", provider: ProviderId.Spotify);
+        for (var time = 1; time <= 2; time++)
+        {
+            await player.PlayRadioAsync(seed);
+            Assert.Equal(time, spotify.RadioCalls.Count(id => id == seed.Id));
+            Assert.Equal(3, player.Queue.Count);
+        }
+        Assert.Empty(youtube.RadioCalls);
+    });
+
+    [Fact]
+    public void WithoutAConnectionTheOtherServiceIsAskedAgain() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var isDown = true;
+        PlayFromYouTube(player, track => isDown ? Task.FromException<Track?>(ProviderException.Network("down")) : Task.FromResult<Track?>(StandIn(track)));
+        player.Autoplay = true;
+        youtube.RadioResult = MakeTracks(3, prefix: "r");
+        player.Play([.. MakeTracks(1), .. MakeTracks(1, prefix: "s", provider: ProviderId.Spotify)]);
+        await player.SettleAsync();
+        Assert.Empty(youtube.RadioCalls);
+        Assert.Empty(spotify.RadioCalls);
+        isDown = false;
+        player.Next();
+        Assert.True(await WaitUntil(() => player.Queue.Count(e => e.IsAutoplay) == 3));
+        Assert.Equal(["youtubeMusic:yt-s0"], youtube.RadioCalls);
+        Assert.Empty(spotify.RadioCalls);
+    });
+
+    [Fact]
+    public void StartRadioKeepsTheSongAndTakesItsCopysStation() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        PlayFromYouTube(player, track => Task.FromResult<Track?>(StandIn(track)));
+        var seed = MakeTracks(1, prefix: "s", provider: ProviderId.Spotify)[0];
+        youtube.RadioResult = [StandIn(seed) with { Extra = new Dictionary<string, string>() }, .. MakeTracks(3, prefix: "r")];
+        await player.PlayRadioAsync(seed);
+        // The song that was picked, for Now Playing and what goes by the station's name.
+        Assert.Equal([seed.Id, "youtubeMusic:r0", "youtubeMusic:r1", "youtubeMusic:r2"], player.Queue.Select(e => SongKey.Of(e.Track)));
+        Assert.Equal(PlaybackContext.Radio(seed.Title, seed.ProviderID, seed.Provider), player.CurrentContext);
+        Assert.Equal(["youtubeMusic:yt-s0"], youtube.RadioCalls);
+        Assert.Empty(spotify.RadioCalls);
+    });
+
+    [Fact]
+    public void DiscoverAsksTheSongsThatPlayFromTheirOwnServiceFirst() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var own = MakeTracks(1, prefix: "y")[0];
+        player.Play([.. MakeTracks(20, prefix: "s", provider: ProviderId.Spotify), own], startAt: 0, shuffled: true);
+        await player.SettleAsync();
+        PlayFromYouTube(player, track => Task.FromResult<Track?>(StandIn(track)));
+        player.ShuffleMode = ShuffleMode.Discover;
+        Assert.True(await WaitUntil(() => youtube.RadioCalls.Count > 1));
+        // Then the others, by their copies.
+        Assert.Equal(own.Id, youtube.RadioCalls[0]);
+        Assert.StartsWith("youtubeMusic:yt-s", youtube.RadioCalls[1]);
+        Assert.Empty(spotify.RadioCalls);
+    });
+
     /// <summary>The Main Service (MainService): what it doesn't have plays from its own service, never skipped.</summary>
     [Fact]
     public void ASongTheMainServiceDoesntHavePlaysFromItsOwn() => OnMain(async () =>
@@ -248,6 +366,8 @@ public class StandInTests
         };
         player.PlaysElsewhere = track => track.Provider == ProviderId.Spotify;
         player.PlaysItself = _ => true;
+        // It would look for the last song's copy too.
+        player.Autoplay = false;
         player.Play(tracks);
         Assert.True(await WaitUntil(() => ahead == 1 && player.State == PlaybackState.Playing));
         player.Next();

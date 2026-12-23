@@ -38,5 +38,21 @@
       "songs": [["youtubeMusic", "3", "Get Lucky (Official Audio)", "Daft Punk", 249], ["youtubeMusic", "4", "Get Lucky (Remix)", "Daft Punk", 249],
                 ["youtubeMusic", "5", "Aerodynamic", "Daft Punk", 212], ["youtubeMusic", "6", "Aerodynamic (Official Video)", "Daft Punk", 213]],
       "fresh": ["4", "5"] }
+  ],
+  "aboutLater": "The next pages of a list that began as one row a song (SameSongs.withoutCopies): the ids that follow. A have with \"gone\" can't be played.",
+  "later": [
+    { "name": "Another service's copy doesn't come again, the same service's other release and a remix do",
+      "have": [["spotify", "1", "Get Lucky", "Daft Punk", 248], ["youtubeMusic", "2", "Voyager", "Daft Punk", 227]],
+      "songs": [["youtubeMusic", "3", "Get Lucky", "Daft Punk", 249], ["youtubeMusic", "4", "Get Lucky (Remix)", "Daft Punk", 249],
+                ["youtubeMusic", "5", "Voyager", "Daft Punk", 227], ["spotify", "6", "Get Lucky", "Daft Punk", 248], ["spotify", "7", "Voyager", "Daft Punk", 227]],
+      "follow": ["4", "5", "6"] },
+    { "name": "Also not when both come later, and one that can't be played stands for nothing",
+      "have": [["spotify", "1", "One More Time", "Daft Punk", 320, "gone"]],
+      "songs": [["youtubeMusic", "2", "One More Time", "Daft Punk", 320], ["soundcloud", "3", "One More Time", "Daft Punk", 321], ["youtubeMusic", "4", "Aerodynamic", "Daft Punk", 212]],
+      "follow": ["2", "4"] },
+    { "name": "One service alone: everything follows",
+      "have": [["spotify", "1", "Get Lucky", "Daft Punk", 248]],
+      "songs": [["spotify", "2", "Get Lucky", "Daft Punk", 248]],
+      "follow": ["2"] }
   ]
 }
