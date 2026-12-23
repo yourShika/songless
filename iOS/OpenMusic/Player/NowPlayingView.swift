@@ -58,6 +58,7 @@ struct NowPlayingView: View {
         .onChange(of: model.hub?.remote == nil, initial: true) { _, local in PlayerOrientation.allowLandscape(local) }
         .onDisappear { PlayerOrientation.allowLandscape(false) }
         .tempoSheet()
+        .flowEditorSheet()
     }
 
     /// For the log, should the player ever leave a part of the screen empty again.
@@ -972,7 +973,7 @@ private struct Controls: View {
     var body: some View {
         VStack(spacing: 14) {
             TracklistRow()
-            Scrubber(accent: accent).songAdjustments(gap: 14).tracklistMarks()
+            Scrubber(accent: accent).songAdjustments(gap: 14).tracklistMarks().flowLine(gap: 14)
             Transport(accent: accent)
             BottomBar()
         }
@@ -996,30 +997,25 @@ struct Scrubber: View {
         VStack(spacing: 6) {
             GeometryReader { geo in
                 let dragging = drag != nil
+                let line: CGFloat = dragging ? 6 : 4
+                // Where Flow goes into the next song, or came in from the last one: a piece of the bar of its own.
+                let flow = model.playback.settings.flowMarker
+                    ? FlowPiece(FlowMarker.shared.mark, on: player.current?.id, duration: duration, width: geo.size.width) : nil
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.25))
-                    Capsule().fill(accent)
-                        .frame(width: max(0, geo.size.width * fraction))
-                    // Where Flow blends into the next song: a band over the overlap, a tick where it starts.
-                    if model.playback.settings.flowMarker, duration > 0,
-                       let overlap = FlowMarker.shared.range(for: player.current?.id) {
-                        let x0 = geo.size.width * min(1, max(0, overlap.lowerBound / duration))
-                        let x1 = geo.size.width * min(1, max(0, overlap.upperBound / duration))
-                        Capsule().fill(Color.white.opacity(0.45))
-                            .frame(width: max(3, x1 - x0))
-                            .offset(x: x0)
-                        Capsule().fill(Color.white)
-                            .frame(width: 2.5, height: 12)
-                            .offset(x: x0 - 1.25)
-                            .accessibilityHidden(true)
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.25))
+                        Capsule().fill(accent)
+                            .frame(width: max(0, geo.size.width * fraction))
                     }
+                    .clipShape(FlowGap(piece: flow, line: line), style: FillStyle(eoFill: true))
+                    FlowCapsule(piece: flow, line: line, played: geo.size.width * fraction, accent: accent)
                     // The knob, a little larger while dragging.
                     Circle().fill(accent)
                         .frame(width: dragging ? 16 : 12, height: dragging ? 16 : 12)
                         .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
                         .offset(x: max(0, geo.size.width * fraction - (dragging ? 8 : 6)))
                 }
-                .frame(height: dragging ? 6 : 4)
+                .frame(height: line)
                 .scrubbing($drag, from: played, width: geo.size.width, enabled: duration > 0) { player.seek(to: $0 * duration) }
             }
             .scrubBarHeight()
@@ -1372,7 +1368,7 @@ private struct LandscapePlayer: View {
                             .offset(x: 4, y: -4)
                         }
                     TitleRow(track: track, large: false)
-                    Scrubber(accent: progress).songAdjustments(gap: 8).tracklistMarks()
+                    Scrubber(accent: progress).songAdjustments(gap: 8).tracklistMarks().flowLine(gap: 8)
                     Transport(accent: progress)
                 }
                 .frame(width: column)

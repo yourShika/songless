@@ -183,7 +183,7 @@ extension SettingsView {
         return switch settings.transitionMode {
         case .none: Text("Off")
         case .crossfade: Text("Crossfade · \(Int(settings.crossfadeSeconds)) s")
-        case .flow: Text("Flow")
+        case .flow: settings.flowVersion == .experimental ? Text("\(Text("Flow")) · \(Text("Experimental"))") : Text("Flow")
         }
     }
 }

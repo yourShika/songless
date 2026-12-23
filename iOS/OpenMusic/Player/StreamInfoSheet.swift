@@ -111,6 +111,7 @@ extension AppModel {
 
 /// `transitionLine` as a string, to be copied too.
 private func transitionName(_ choice: TransitionChoice) -> String {
+    if choice.version == .experimental, let blend = choice.blend { return blend.name }
     let name = choice.style.name
     if choice.style == .cut { return name }
     if choice.isAutomaticLength { return choice.style == .auto ? name : String(localized: "\(name) · Automatic Length", bundle: .app) }
@@ -127,6 +128,26 @@ private extension TransitionStyle {
         case .echo: String(localized: "Echo Out", bundle: .app)
         case .cut: String(localized: "Cut on the Beat", bundle: .app)
         case .fade: String(localized: "Crossfade", bundle: .app)
+        }
+    }
+}
+
+private extension FlowBlend {
+    /// `title` as a string.
+    var name: String {
+        switch self {
+        case .silk: String(localized: "Silk Blend", bundle: .app)
+        case .harmonic: String(localized: "Harmonic Blend", bundle: .app)
+        case .bass: String(localized: "Smooth Bass Transfer", bundle: .app)
+        case .floating: String(localized: "Floating", bundle: .app)
+        case .layered: String(localized: "Layered Blend", bundle: .app)
+        case .vocal: String(localized: "Vocal Safe", bundle: .app)
+        case .outro: String(localized: "Natural Outro", bundle: .app)
+        case .invisible: String(localized: "Invisible", bundle: .app)
+        case .bridge: String(localized: "Energy Bridge", bundle: .app)
+        case .rhythm: String(localized: "Rhythm Blend", bundle: .app)
+        case .separation: String(localized: "Soft Separation", bundle: .app)
+        case .ambient: String(localized: "Ambient Blend", bundle: .app)
         }
     }
 }

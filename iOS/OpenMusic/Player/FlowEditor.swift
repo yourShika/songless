@@ -24,6 +24,11 @@ final class FlowLab {
     @ObservationIgnored private var queue: [Track] = []
     @ObservationIgnored private var running = 0
     @ObservationIgnored private var resumeAfterPreview = false
+    /// The editor's two songs as they were found, by song: playing the preview again, with another Flow or another way,
+    /// asks no service again. Gone when the editor closes (`forgetStreams`).
+    @ObservationIgnored private var streams: [String: PlayableStream] = [:]
+    /// Songs whose stream can't have filters (HLS): only their volume moves, in playback too.
+    private(set) var untappable: Set<String> = []
 
     func info(_ track: Track) -> FlowInfo? {
         if let known = infos[track.id] { return known }
@@ -108,8 +113,9 @@ final class FlowLab {
 
     /// The waveforms of the song's start and end, for the editor.
     func waveforms(_ track: Track, model: AppModel) async -> FlowWaveforms? {
-        guard let found = await model.flowPlayable(track),
-              let stream = await Self.backgroundStream(found), FlowAnalyzer.canMeasure(stream) else { return nil }
+        guard let found = await model.flowPlayable(track), let stream = await Self.backgroundStream(found) else { return nil }
+        keep(stream, for: track)
+        guard FlowAnalyzer.canMeasure(stream) else { return nil }
         return await FlowAnalyzer.shared.waveforms(for: found.track, stream: stream)
     }
 
@@ -141,16 +147,32 @@ final class FlowLab {
             }
             // Only what the deck shows: from where the first song comes into view to where the next one leaves it.
             let shown = TransitionDeck.margin(plan)
-            preview.play(plan, a: streams.a, b: streams.b, before: shown, after: shown)
+            preview.play(plan, a: streams.a, b: streams.b, before: shown, after: shown,
+                         tempoA: model.player.tempo(of: a), tempoB: model.player.tempo(of: b))
         }
     }
 
     private func previewStreams(_ a: Track, _ b: Track, model: AppModel) async -> (a: PlayableStream, b: PlayableStream)? {
-        guard let fa = await model.flowPlayable(a), !Task.isCancelled, let fb = await model.flowPlayable(b), !Task.isCancelled,
-              let sa = try? await fa.engine.flowStream(for: fa.track), !Task.isCancelled,
-              let sb = try? await fb.engine.flowStream(for: fb.track) else { return nil }
+        guard let sa = await previewStream(a, model: model), !Task.isCancelled,
+              let sb = await previewStream(b, model: model) else { return nil }
         return (sa, sb)
     }
+
+    private func previewStream(_ track: Track, model: AppModel) async -> PlayableStream? {
+        if let known = streams[track.id], (known.expiresAt?.timeIntervalSinceNow ?? .infinity) > 60 { return known }
+        guard let found = await model.flowPlayable(track), !Task.isCancelled,
+              let stream = try? await found.engine.flowStream(for: found.track) else { return nil }
+        keep(stream, for: track)
+        return stream
+    }
+
+    private func keep(_ stream: PlayableStream, for track: Track) {
+        streams[track.id] = stream
+        if VocalReduction.canTap(stream) { untappable.remove(track.id) } else { untappable.insert(track.id) }
+    }
+
+    /// The editor closed, or a song of its preview didn't load: looked up anew the next time.
+    func forgetStreams() { streams = [:] }
 
     func stopPreview(model: AppModel) {
         previewTask?.cancel()
@@ -219,7 +241,7 @@ struct FlowSongLine: View {
                 Spacer(minLength: 0)
                 Button { editing = true } label: {
                     let edited = settings.transition(from: track.id, to: next.id) != nil
-                    let choice = settings.transition(from: track.id, to: next.id) ?? settings.transition(after: track.id) ?? settings.flowDefault
+                    let choice = settings.transition(from: track.id, to: next.id) ?? settings.transition(after: track.id) ?? settings.defaultTransition
                     HStack(spacing: 4) {
                         Image(systemName: edited ? "slider.horizontal.3" : choice.style.symbol)
                         transitionLine(choice)
@@ -247,13 +269,27 @@ struct FlowSongLine: View {
 /// Edits the transition from one song into the next, laid out like a DJ deck: the ending song's waveform above, the
 /// next one's below, the stretch they play together as a box with the volume and EQ curves in it and the preview
 /// button in its middle. Drag a song to move it, the box's right edge to change the length.
+///
+/// Flow Classic and Flow Experimental are both here, whichever is on: it opens with the one these songs would play with now,
+/// each keeps what was changed in it while the editor is open, and what is saved plays as it was heard here.
 struct TransitionEditor: View {
     let a: Track
     let b: Track
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// The Flow that is shown, and what is picked for each of the two.
+    @State private var version = FlowVersion.classic
     @State private var choice = TransitionChoice()
+    @State private var gentle = TransitionChoice()
+    /// Flow Experimental's way, once one is picked (Another Variant, a song moved); nil: the one it would play.
+    @State private var way: FlowBlend?
+    /// What is kept for the two songs, and how the editor opened.
     @State private var saved: TransitionChoice?
+    @State private var opened: Picked?
+    /// The ways Flow Experimental played last when the editor opened: it shows what would play now.
+    @State private var recent: [FlowBlend]?
+    @State private var planned = PlanMemory()
+    @State private var showsWhy = false
     @State private var infoA: FlowInfo?
     @State private var infoB: FlowInfo?
     @State private var wavesA: FlowWaveforms?
@@ -276,13 +312,17 @@ struct TransitionEditor: View {
             topBar
             ScrollView {
                 VStack(spacing: 0) {
+                    versionPicker
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 8)
                     SongHeader(track: a, bpm: FlowLab.shared.bpm(a), unmatched: tempoUnmatched)
                         .padding(.horizontal, 18)
                         .padding(.top, 8)
                     Group {
                         if let plan {
                             TransitionDeck(plan: plan, wavesA: wavesA, wavesB: wavesB, infoA: infoA, infoB: infoB,
-                                           choice: $choice, layer: page ?? .volume, editing: editing, preview: FlowLab.shared.preview)
+                                           choice: version == .classic ? $choice : movedGently, layer: version == .classic ? page ?? .volume : .volume,
+                                           editing: editing, preview: FlowLab.shared.preview, rateA: rates.a, picksLength: version == .classic)
                         } else if loading {
                             VStack(spacing: 10) {
                                 ProgressView()
@@ -300,9 +340,18 @@ struct TransitionEditor: View {
                     if previewFailed {
                         Text("Couldn't load the songs for the preview.").font(.caption).foregroundStyle(.red).padding(.top, 8)
                     }
-                    presets.padding(.top, 26)
-                    pages(plan).padding(.top, 22).padding(.bottom, 30)
+                    if let plan {
+                        actions(plan).padding(.top, 20)
+                        WayCard(plan: plan, a: a, b: b, rateA: rates.a).padding(.horizontal, 18).padding(.top, 20)
+                        if !plan.reasons.isEmpty { why(plan.reasons).padding(.horizontal, 18).padding(.top, 14) }
+                    }
+                    // Lengths in beats and the parts to pick by hand are Flow Classic's.
+                    if version == .classic {
+                        presets.padding(.top, 26)
+                        pages(plan).padding(.top, 22)
+                    }
                 }
+                .padding(.bottom, 30)
             }
             .scrollBounceBehavior(.basedOnSize)
             // Drawing curves: the finger moves the points, not the page.
@@ -311,7 +360,7 @@ struct TransitionEditor: View {
         .background(Color(white: 0.07).ignoresSafeArea())
         .preferredColorScheme(.dark)
         // Swiping it away would lose the changes too.
-        .interactiveDismissDisabled(changed)
+        .interactiveDismissDisabled(edited)
         .confirmationDialog("Discard your changes to this transition?", isPresented: $askDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { dismiss() }
         }
@@ -319,17 +368,101 @@ struct TransitionEditor: View {
         .onDisappear {
             restart?.cancel()
             FlowLab.shared.stopPreview(model: model)
+            FlowLab.shared.forgetStreams()
         }
         // A changed transition plays again from its start, as it now is.
-        .onChange(of: choice) { restartPreview() }
+        .onChange(of: picked) { restartPreview() }
+        .onChange(of: FlowLab.shared.preview.hasFailed) { _, failed in
+            // Found, but it didn't load: the next try looks the songs up anew, and the music it paused plays on.
+            guard failed else { return }
+            previewFailed = true
+            FlowLab.shared.forgetStreams()
+            FlowLab.shared.stopPreview(model: model)
+        }
     }
 
     // MARK: Parts
 
+    private var versionPicker: some View {
+        Picker("Flow Version", selection: Binding(get: { version }, set: { version = $0; editing = nil })) {
+            Text("Classic").tag(FlowVersion.classic)
+            Text("Experimental").tag(FlowVersion.experimental)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityLabel(Text("Flow Version"))
+    }
+
+    /// Under the songs: the preview once more, and Flow Experimental's other ways. Under each other where the text is large.
+    private func actions(_ plan: FlowPlan) -> some View {
+        let ways = version == .experimental ? variants : []
+        return VStack(spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { buttons(plan, ways) }
+                VStack(spacing: 10) { buttons(plan, ways) }
+            }
+            if version == .experimental {
+                Group {
+                    if ways.count < 2 {
+                        Text("Flow found no other way that suits these songs.")
+                    } else if let i = ways.firstIndex(where: { $0.score?.blend == plan.score?.blend }) {
+                        Text("Variant \(i + 1) of \(ways.count)").monospacedDigit()
+                    }
+                }
+                .font(.footnote).foregroundStyle(.secondaryText).multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 18)
+    }
+
+    @ViewBuilder
+    private func buttons(_ plan: FlowPlan, _ ways: [FlowPlan]) -> some View {
+        action("Play Again", "arrow.counterclockwise") { playAgain(plan) }
+        if version == .experimental {
+            action("Another Variant", "shuffle") { nextVariant(after: plan, of: ways) }
+                .disabled(ways.count < 2)
+                .opacity(ways.count < 2 ? 0.45 : 1)
+        }
+    }
+
+    private func action(_ title: LocalizedStringKey, _ symbol: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Label(title, systemImage: symbol).font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(Color.white.opacity(0.1), in: .capsule)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func why(_ reasons: [FlowReason]) -> some View {
+        DisclosureGroup(isExpanded: $showsWhy) {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(reasons, id: \.self) { reason in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(verbatim: "·").accessibilityHidden(true)
+                        Text(reason.text)
+                    }
+                }
+            }
+            .font(.footnote).foregroundStyle(.secondaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 10)
+        } label: {
+            Text("Why This Transition").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+        }
+        .tint(.white)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .background(Color.white.opacity(0.075), in: .rect(cornerRadius: 22))
+    }
+
     private var topBar: some View {
         let settings = model.playback.settings
         return HStack(spacing: 12) {
-            Button { if changed { askDiscard = true } else { dismiss() } } label: {
+            Button { if edited { askDiscard = true } else { dismiss() } } label: {
                 Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
@@ -356,14 +489,16 @@ struct TransitionEditor: View {
             }
             Menu {
                 Button("Reset Positions", systemImage: "arrow.uturn.backward") {
-                    withAnimation(.snappy) { choice.outShift = 0; choice.inShift = 0 }
+                    withAnimation(.snappy) {
+                        if version == .classic { choice.outShift = 0; choice.inShift = 0 } else { gentle.outShift = 0; gentle.inShift = 0 }
+                    }
                 }
-                .disabled(choice.outShift == 0 && choice.inShift == 0)
+                .disabled(current.outShift == 0 && current.inShift == 0)
                 Button("Back to Automatic", systemImage: "wand.and.stars", role: .destructive) {
-                    settings.setTransition(nil, from: a.id, to: b.id)
+                    settings.setTransition(nil, from: songA, to: songB)
                     dismiss()
                 }
-                .disabled(settings.transition(from: a.id, to: b.id) == nil)
+                .disabled(settings.transition(from: songA, to: songB) == nil)
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44)
                     .background(Color.white.opacity(0.08), in: .circle)
@@ -371,7 +506,7 @@ struct TransitionEditor: View {
             .buttonStyle(.plain)
             .accessibilityLabel("More Options")
             Button {
-                settings.setTransition(choice, from: a.id, to: b.id)
+                settings.setTransition(kept, from: songA, to: songB)
                 dismiss()
             } label: {
                 Text("Save").font(.body.weight(.semibold)).padding(.horizontal, 22).frame(height: 44)
@@ -432,15 +567,9 @@ struct TransitionEditor: View {
                 }
                 .padding(.horizontal, 18)
             }
-            (choice.mix == nil ? presetDetail : Text("Your own mix of volume, EQ, filter and effect.")).font(.footnote).foregroundStyle(.secondaryText)
+            (choice.mix == nil ? Text(choice.style.detail) : Text("Your own mix of volume, EQ, filter and effect.")).font(.footnote).foregroundStyle(.secondaryText)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18)
         }
-    }
-
-    /// The preset's text; Automatic also says what it does with these two songs.
-    private var presetDetail: Text {
-        guard choice.style == .auto, let recipe = currentPlan?.recipe else { return Text(choice.style.detail) }
-        return Text(choice.style.detail) + Text(verbatim: "\n") + Text("Here: \(Text(recipe.detail))")
     }
 
     /// The parts of the transition as pages to swipe through, each a list of ways to do it.
@@ -553,15 +682,15 @@ struct TransitionEditor: View {
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            Self.lengthLine(choice, plan: plan, noBeat: infoA?.tail?.isTrusted != true)
+                            Self.lengthLine(choice, plan: plan, noBeat: infoA?.tail?.isTrusted != true, rateA: rates.a)
                             Image(systemName: "chevron.down").font(.caption.weight(.semibold))
                         }
                     }
                     .disabled(choice.style == .cut)
                 }
                 DetailRow(color: .songless, title: Text("Tempo")) {
-                    if let plan, abs(plan.rate - 1) > 0.0005 {
-                        Text("Matched, next song \(String(format: "%+.1f %%", (plan.rate - 1) * 100))")
+                    if let plan, abs(plan.rate / rates.b - 1) > 0.0005 {
+                        Text("Matched, next song \(String(format: "%+.1f %%", (plan.rate / rates.b - 1) * 100))")
                     } else if tempoUnmatched {
                         Text("Too far apart to match")
                     } else {
@@ -588,31 +717,141 @@ struct TransitionEditor: View {
 
     // MARK: State
 
-    private var changed: Bool { saved != choice }
+    /// What was picked in the editor, for both Flows.
+    private struct Picked: Equatable {
+        var version: FlowVersion
+        var choice: TransitionChoice
+        var gentle: TransitionChoice
+        var way: FlowBlend?
+    }
+
+    private var picked: Picked { Picked(version: version, choice: choice, gentle: gentle, way: way) }
+    /// Something was changed since the editor opened: asked before it goes.
+    private var edited: Bool { opened.map { $0 != picked } ?? false }
+    /// There is something to save: what would be kept isn't kept yet.
+    private var changed: Bool { saved != kept }
+
+    private var current: TransitionChoice { version == .classic ? choice : gentle }
+
+    /// What Save keeps: these songs go together this way again, whichever Flow is on.
+    private var kept: TransitionChoice {
+        var kept = currentPlan?.kept(current) ?? current
+        // (A plain fade where nothing could be timed says nothing about whose it is.)
+        kept.version = version
+        if version == .experimental, kept.blend == nil { kept.blend = way }
+        return kept
+    }
+
+    /// The songs as their transitions are kept: a stand-in counts as the song it stands for, as in playback.
+    private var songA: String { DownloadCenter.songID(a) }
+    private var songB: String { DownloadCenter.songID(b) }
+
+    /// The tempos the two songs play at here.
+    private var rates: (a: Double, b: Double) { (model.player.tempo(of: a).rate, model.player.tempo(of: b).rate) }
+
+    /// A song moved with Flow Experimental: the way that is shown stays the one that is shown.
+    private var movedGently: Binding<TransitionChoice> {
+        Binding(get: { gentle }, set: { moved in
+            if way == nil { way = currentPlan?.score?.blend }
+            gentle = moved
+        })
+    }
 
     private var tempoUnmatched: Bool {
         guard let x = FlowLab.shared.bpm(a), let y = FlowLab.shared.bpm(b) else { return false }
-        let ratios = [0.5, 1, 2].map { x / (y * $0) }
+        let ratios = [0.5, 1, 2].map { x * rates.a / (y * rates.b * $0) }
         return ratios.allSatisfy { abs($0 - 1) > FlowPlanner.maxBend }
     }
 
-    private var currentPlan: FlowPlan? {
+    /// The plans for what is picked, kept while nothing they are made from changes: the deck is drawn 60 times a second while
+    /// the preview plays.
+    private final class PlanMemory {
+        struct Asked: Equatable {
+            var a: FlowInfo, b: FlowInfo
+            var end: TimeInterval
+            var choice: TransitionChoice
+            var way: FlowBlend?, saved: FlowBlend?
+            /// Nil: Flow Classic.
+            var taste: FlowTaste?
+            var recent: [FlowBlend]?
+            var effects: Bool
+            var rateA: Double, rateB: Double
+        }
+
+        private var asked: Asked?
+        private var answer: (plan: FlowPlan?, variants: [FlowPlan]) = (nil, [])
+
+        func plans(_ new: Asked) -> (plan: FlowPlan?, variants: [FlowPlan]) {
+            if new != asked {
+                answer = Self.make(new)
+                asked = new
+            }
+            return answer
+        }
+
+        private static func make(_ q: Asked) -> (plan: FlowPlan?, variants: [FlowPlan]) {
+            var choice = q.choice
+            choice.blend = q.way
+            let variants = q.taste.map {
+                FlowPlanner.variants(a: q.a, b: q.b, aEnd: q.end, choice: choice, effects: q.effects, rateA: q.rateA, rateB: q.rateB, taste: $0)
+            } ?? []
+            // A way just picked is its variant; the one that is kept, or none, is asked for as playback asks.
+            if let way = q.way, way != q.saved, let variant = variants.first(where: { $0.score?.blend == way }) { return (variant, variants) }
+            let plan = FlowPlanner.plan(a: q.a, b: q.b, aEnd: q.end, choice: choice, effects: q.effects, rateA: q.rateA, rateB: q.rateB,
+                                        taste: q.taste, recentBlends: q.recent)
+                // No beat to time it by: a plain fade over the last seconds, as in playback.
+                ?? FlowPlanner.fallbackFade(aEnd: q.end, earliest: 0, inStart: q.b.lead, rateA: q.rateA, rateB: q.rateB)
+            return (plan, variants)
+        }
+    }
+
+    private var currentPlan: FlowPlan? { plans?.plan }
+    private var variants: [FlowPlan] { plans?.variants ?? [] }
+
+    private var plans: (plan: FlowPlan?, variants: [FlowPlan])? {
         guard let infoA, let infoB else { return nil }
         let whole = infoA.length ?? a.duration ?? 0
         guard whole > 0 else { return nil }
         let end = model.player.trim(of: a).fitted(to: whole).end ?? whole
-        if let plan = FlowPlanner.plan(a: infoA, b: infoB, aEnd: end, choice: choice) { return plan }
-        // No beat to time it by: a plain fade over the last seconds, as in playback.
-        let length = min(6, max(1, end / 4))
-        return FlowPlan(style: .fade, outStart: end - length, outEnd: end, inStart: infoB.lead, rate: 1, beat: 0.5,
-                        beats: max(1, Int(length / 0.5)))
+        let gently = version == .experimental, lab = FlowLab.shared
+        // (With Reduce Vocals, or a stream that can't have filters, only the volumes move, as in playback. Flow Classic's
+        // parts are drawn as they are picked, as ever.)
+        let effects = !gently || (VocalReduction.shared.amount == 0 && !lab.untappable.contains(a.id) && !lab.untappable.contains(b.id))
+        return planned.plans(PlanMemory.Asked(a: infoA, b: infoB, end: end, choice: current, way: gently ? way : nil, saved: gently ? saved?.blend : nil,
+                                              taste: gently ? model.playback.settings.flowTaste : nil, recent: gently && gentle.outShift == 0 && gentle.inShift == 0 ? recent : nil,
+                                              effects: effects, rateA: rates.a, rateB: rates.b))
+    }
+
+    /// Opens with what the two songs would play with now.
+    private func open() {
+        let settings = model.playback.settings
+        let own = settings.transition(from: songA, to: songB)
+        let pickedBefore = own ?? settings.transition(after: songA)
+        let start = pickedBefore ?? settings.defaultTransition
+        // (A style or parts someone picked play as Flow Classic has them, whichever Flow is on.)
+        let gently = settings.taste(for: start) != nil && start.style == .auto && start.mix == nil
+        version = gently ? .experimental : .classic
+        way = gently ? start.blend : nil
+        gentle = gently ? start : TransitionChoice()
+        choice = gently && (pickedBefore == nil || start.version == .experimental) ? settings.flowDefault : start
+        // (Which Flow, and which way, stand on their own here.)
+        gentle.version = nil; gentle.blend = nil
+        choice.version = nil; choice.blend = nil
+        // What was kept before there were two plays as the one that is on.
+        saved = own.map { own in
+            var own = own
+            own.version = version
+            if version == .classic { own.blend = nil }
+            return own
+        }
+        opened = picked
+        recent = FlowVariety.shared.blends(for: start, repeating: a.id == b.id)
+        // It is playing right now: what it was picked from, not what comes after it.
+        if let mark = FlowMarker.shared.mark, mark.begun, mark.blend != nil, mark.trackID == a.id, mark.nextID == b.id { recent = recent?.dropLast() }
     }
 
     private func load() async {
-        let settings = model.playback.settings
-        let own = settings.transition(from: a.id, to: b.id)
-        choice = own ?? settings.transition(after: a.id) ?? settings.flowDefault
-        saved = own
+        open()
         let lab = FlowLab.shared
         async let ia = lab.measure(a, model: model)
         async let ib = lab.measure(b, model: model)
@@ -635,8 +874,21 @@ struct TransitionEditor: View {
         let lab = FlowLab.shared
         restart?.cancel()
         if lab.isPreviewing { lab.stopPreview(model: model); return }
+        playAgain(plan)
+    }
+
+    /// From the start of the preview, with the songs already found.
+    private func playAgain(_ plan: FlowPlan) {
+        restart?.cancel()
         previewFailed = false
-        lab.startPreview(plan, a: a, b: b, model: model) { previewFailed = true }
+        FlowLab.shared.startPreview(plan, a: a, b: b, model: model) { previewFailed = true }
+    }
+
+    /// The next best way after the one that is shown; after the last one the best again.
+    private func nextVariant(after plan: FlowPlan, of ways: [FlowPlan]) {
+        guard ways.count > 1 else { return }
+        let shown = ways.firstIndex { $0.score?.blend == plan.score?.blend } ?? -1
+        withAnimation(.snappy) { way = ways[(shown + 1) % ways.count].score?.blend }
     }
 
     /// While the preview plays, a change starts it over (once the change has settled, so dragging a point doesn't
@@ -647,8 +899,144 @@ struct TransitionEditor: View {
         restart = Task {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled, FlowLab.shared.isPreviewing, let plan = currentPlan else { return }
-            previewFailed = false
-            FlowLab.shared.startPreview(plan, a: a, b: b, model: model) { previewFailed = true }
+            playAgain(plan)
+        }
+    }
+}
+
+/// Under the deck: what the way is called, what it does, how long it takes, and what is heard of each song meanwhile: both
+/// volumes, and who has the bass and the highs. All of it asked of the plan itself (`atA`, `atB`), as playback does.
+private struct WayCard: View {
+    let plan: FlowPlan
+    let a: Track
+    let b: Track
+    let rateA: Double
+
+    // The deck's colors; the first one lighter, since these are lines on a dark card.
+    private static let colorA = Color(red: 0.47, green: 0.58, blue: 1), colorB = TransitionDeck.colorsB.full
+    private static let steps = 100
+
+    /// What is heard of a song at one moment, each 0...1.
+    private struct Heard { var volume = 0.0, bass = 0.0, highs = 0.0 }
+
+    var body: some View {
+        // From a little before to a little after it.
+        let edge = 0.08
+        let moments = (0...Self.steps).map { i in
+            let t = (Double(i) / Double(Self.steps) * (1 + 2 * edge) - edge) * plan.length
+            return (a: Self.heard(plan.atA(plan.outStart + t)), b: Self.heard(plan.atB(plan.inStart + t / rateA * plan.rate, rateA: rateA)))
+        }
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(plan.title).font(.title3.weight(.bold))
+                    Spacer(minLength: 0)
+                    if plan.style != .cut {
+                        Text("\(Int((plan.length / rateA).rounded())) s").font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText)
+                            .fixedSize()
+                    }
+                }
+                // (A style someone picked is described at its preset.)
+                if plan.score != nil || plan.recipe != nil {
+                    Text(plan.detail).font(.footnote).foregroundStyle(.secondaryText)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            if plan.style != .cut {
+                VStack(alignment: .leading, spacing: 4) {
+                    legend(a, Self.colorA)
+                    legend(b, Self.colorB)
+                }
+                .accessibilityHidden(true)
+                part(Text("Volume")) {
+                    Canvas { context, size in
+                        Self.drawSpan(in: &context, size: size, edge: edge)
+                        Self.drawLine(moments.map(\.a.volume), color: Self.colorA, in: &context, size: size)
+                        Self.drawLine(moments.map(\.b.volume), color: Self.colorB, in: &context, size: size)
+                    }
+                    .frame(height: 64)
+                }
+                .accessibilityHidden(true)
+                part(Text("Bass Handover")) {
+                    Canvas { context, size in
+                        Self.drawSpan(in: &context, size: size, edge: edge)
+                        Self.drawShares(moments.map { ($0.a.bass, $0.b.bass) }, in: &context, size: size)
+                    }
+                    .frame(height: 22)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Bass Handover"))
+                .accessibilityValue(handover(moments.map { ($0.a.bass, $0.b.bass) }, edge: edge))
+                part(Text("Highs")) {
+                    Canvas { context, size in
+                        Self.drawSpan(in: &context, size: size, edge: edge)
+                        Self.drawShares(moments.map { ($0.a.highs, $0.b.highs) }, in: &context, size: size)
+                    }
+                    .frame(height: 22)
+                }
+                .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .background(Color.white.opacity(0.075), in: .rect(cornerRadius: 22))
+    }
+
+    private func legend(_ track: Track, _ color: Color) -> some View {
+        HStack(spacing: 8) {
+            Capsule().fill(color).frame(width: 14, height: 4)
+            Text(track.displayTitle).font(.caption).foregroundStyle(.secondaryText).lineLimit(1)
+        }
+    }
+
+    private func part(_ title: Text, @ViewBuilder _ drawing: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            title.font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
+            drawing()
+        }
+    }
+
+    /// When the next song has more of the bass than this one, counted from the transition's start.
+    private func handover(_ bass: [(a: Double, b: Double)], edge: Double) -> Text {
+        guard let i = bass.firstIndex(where: { $0.b > $0.a }) else { return Text(verbatim: "") }
+        let p = max(0, Double(i) / Double(Self.steps) * (1 + 2 * edge) - edge)
+        return Text("\(String(format: "%.1f", p * plan.length / rateA)) s")
+    }
+
+    private static func heard(_ fx: FlowFX) -> Heard {
+        let volume = Double(fx.gain * fx.body * fx.dry.squareRoot())
+        var low = FlowFX(), high = FlowFX()
+        low.highPass = fx.highPass
+        high.lowPass = fx.lowPass
+        return Heard(volume: volume, bass: volume * Double(fx.tone.bass * TransitionDeck.eqLevel(low)),
+                     highs: volume * Double(fx.tone.air * TransitionDeck.eqLevel(high)))
+    }
+
+    /// Where the two play together, behind the lines.
+    private static func drawSpan(in context: inout GraphicsContext, size: CGSize, edge: Double) {
+        let left = size.width * edge / (1 + 2 * edge)
+        context.fill(Path(roundedRect: CGRect(x: left, y: 0, width: size.width - 2 * left, height: size.height), cornerRadius: 5),
+                     with: .color(.white.opacity(0.06)))
+    }
+
+    private static func drawLine(_ values: [Double], color: Color, in context: inout GraphicsContext, size: CGSize) {
+        var path = Path()
+        for (i, v) in values.enumerated() {
+            let at = CGPoint(x: size.width * CGFloat(i) / CGFloat(steps), y: 2 + (size.height - 4) * CGFloat(1 - max(0, min(1, v))))
+            if i == 0 { path.move(to: at) } else { path.addLine(to: at) }
+        }
+        context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+    }
+
+    /// Who has it: this song's part from the top, the next one's from the bottom, paler where little of it is left.
+    private static func drawShares(_ values: [(a: Double, b: Double)], in context: inout GraphicsContext, size: CGSize) {
+        let width = size.width / CGFloat(values.count)
+        for (i, v) in values.enumerated() {
+            let all = v.a * v.a + v.b * v.b
+            guard all > 0.0001 else { continue }
+            let x = width * CGFloat(i), split = size.height * CGFloat(v.a * v.a / all)
+            context.fill(Path(CGRect(x: x, y: 0, width: width + 0.5, height: split)), with: .color(colorA.opacity(min(1, v.a))))
+            context.fill(Path(CGRect(x: x, y: split, width: width + 0.5, height: size.height - split)), with: .color(colorB.opacity(min(1, v.b))))
         }
     }
 }
@@ -707,8 +1095,8 @@ extension TransitionEditor {
     /// The length as the timing page shows it: "16 beats · 7.5 s", with an automatic length the one Flow picked
     /// ("Automatic · 8 beats · 3.8 s"). Without a trusted beat at A's end (`noBeat`, as Windows' `NoBeat`) the songs
     /// just crossfade and its plan counts half seconds, so only the seconds: "8.0 s", "Automatic · 8.0 s".
-    static func lengthLine(_ choice: TransitionChoice, plan: FlowPlan?, noBeat: Bool) -> Text {
-        let seconds = plan.map { String(format: "%.1f", $0.length) }
+    static func lengthLine(_ choice: TransitionChoice, plan: FlowPlan?, noBeat: Bool, rateA: Double = 1) -> Text {
+        let seconds = plan.map { String(format: "%.1f", $0.length / rateA) }
         if choice.isAutomaticLength {
             guard let plan, let seconds, choice.style != .cut else { return Text("Automatic") }
             return noBeat ? Text("Automatic · \(seconds) s") : Text("Automatic · \(plan.beats) beats · \(seconds) s")
@@ -736,6 +1124,10 @@ struct TransitionDeck: View {
     /// The part whose curve points can be dragged (Customize).
     let editing: TransitionPage?
     let preview: FlowPreview
+    /// The tempo the first song plays at (the plan is in its own time).
+    var rateA = 1.0
+    /// The length can be picked, in beats (Flow Classic).
+    var picksLength = true
     @State private var drag: Drag?
     /// The curve point under the finger while customizing: which song's curve (0 the first, 1 the next) and which
     /// point; song -1 when the drag started away from every point.
@@ -744,6 +1136,9 @@ struct TransitionDeck: View {
     @State private var slide: (a: CGFloat, b: CGFloat) = (0, 0)
     /// The beats the dragged song has moved by so far.
     @State private var snapped = 0
+
+    /// How far the next song gets while the first one plays a second of its own.
+    private var pace: Double { plan.rate / rateA }
 
     static let volumeColor = Color(red: 0.25, green: 0.71, blue: 0.91)
     static let eqColor = Color(red: 0.95, green: 0.76, blue: 0.19)
@@ -800,15 +1195,15 @@ struct TransitionDeck: View {
                     let range = (-pad)...(w + pad)
                     if let grid = infoB?.intro {
                         drawBeatLines(grid, in: &context, lane: laneB, range: range,
-                                      x: { x(plan.outStart + (grid.time(ofBeat: $0) - plan.inStart) / plan.rate) })
+                                      x: { x(plan.outStart + (grid.time(ofBeat: $0) - plan.inStart) / pace) })
                     }
                     if let wave = wavesB?.intro {
                         drawWave(wave, in: &context, lane: laneB, colors: Self.colorsB, range: range,
-                                 time: { px in plan.inStart + Double((px - boxLeft) / scale) * plan.rate },
+                                 time: { px in plan.inStart + Double((px - boxLeft) / scale) * pace },
                                  faint: { $0 < boxLeft })
                     } else if let grid = infoB?.intro {
                         drawBeats(grid, in: &context, lane: laneB, color: Self.colorsB.full,
-                                  x: { x(plan.outStart + (grid.time(ofBeat: $0) - plan.inStart) / plan.rate) }, range: range, faint: { $0 < boxLeft })
+                                  x: { x(plan.outStart + (grid.time(ofBeat: $0) - plan.inStart) / pace) }, range: range, faint: { $0 < boxLeft })
                     }
                 }
                 .frame(width: w + 2 * pad, height: h)
@@ -824,9 +1219,11 @@ struct TransitionDeck: View {
                 }
                 .allowsHitTesting(false)
                 // Length handle on the box's right edge.
-                Capsule().fill(Color.white.opacity(drag?.kind == .length ? 0.9 : 0.35))
-                    .frame(width: 5, height: 44)
-                    .offset(x: box.maxX - 2.5, y: h / 2 - 22)
+                if picksLength {
+                    Capsule().fill(Color.white.opacity(drag?.kind == .length ? 0.9 : 0.35))
+                        .frame(width: 5, height: 44)
+                        .offset(x: box.maxX - 2.5, y: h / 2 - 22)
+                }
                 // Over the box: how long it is, the length Flow picked when it picks (the wand).
                 if plan.style != .cut {
                     let labelWidth = max(box.width, 160)
@@ -850,7 +1247,7 @@ struct TransitionDeck: View {
                         }
                         if drag == nil {
                             let p = value.startLocation
-                            let kind: Drag.Kind = abs(p.x - box.maxX) < 26 ? .length : (p.y < h / 2 ? .a : .b)
+                            let kind: Drag.Kind = picksLength && abs(p.x - box.maxX) < 26 ? .length : (p.y < h / 2 ? .a : .b)
                             drag = Drag(kind: kind, choice: choice, scale: scale, length: plan.length)
                         }
                         guard let drag else { return }
@@ -912,8 +1309,8 @@ struct TransitionDeck: View {
     /// The length over the box: "16 beats · 7.5 s", after the wand when Flow picked it; only the seconds when the
     /// songs just crossfade without a beat (its plan counts half seconds then, as on Windows).
     private var lengthLabel: some View {
-        let seconds = String(format: "%.1f", plan.length)
-        let noBeat = infoA?.tail?.isTrusted != true
+        let seconds = String(format: "%.1f", plan.length / rateA)
+        let noBeat = infoA?.tail?.isTrusted != true || !picksLength
         return HStack(spacing: 4) {
             if choice.isAutomaticLength { Image(systemName: "wand.and.stars") }
             (noBeat ? Text("\(seconds) s") : Text("\(plan.beats) beats · \(seconds) s")).monospacedDigit()
@@ -932,7 +1329,7 @@ struct TransitionDeck: View {
         if kind == .a { return max(2, CGFloat(plan.beat) * scale) }
         // The next song's own beat (as the planner counts its shifts), drawn at its bent tempo.
         let period = infoB?.intro.flatMap { $0.isTrusted ? $0.period : nil } ?? plan.beat
-        return max(2, CGFloat(period / plan.rate) * scale)
+        return max(2, CGFloat(period / pace) * scale)
     }
 
     /// Seconds of each song shown beside the box: the preview plays them, no more.

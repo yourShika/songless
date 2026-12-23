@@ -616,7 +616,7 @@ private struct ReorderableQueue: View {
                 ForEach(Array(entries.enumerated()), id: \.element.uid) { offset, entry in
                     let lifted = drag?.uid == entry.uid
                     let uid = entry.uid
-                    QueueRow(entry: entry, lifted: lifted, divider: offset < entries.count - 1 && !lifted) {
+                    QueueRow(entry: entry, isNext: offset == 0, lifted: lifted, divider: offset < entries.count - 1 && !lifted) {
                         handle(entry, at: offset)
                     }
                     // Swipe left to remove, as in a list; the row slides out of the way and Undo brings it back.
@@ -643,6 +643,7 @@ private struct ReorderableQueue: View {
                             }
                         }
                         TransitionMenu(track: entry.track)
+                        if offset == 0 { FlowEditorButton() }
                         Divider()
                         Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(uid) }
                     }
@@ -650,6 +651,7 @@ private struct ReorderableQueue: View {
                     .accessibilityAction(named: "Move Up") { player.moveUpNext(uid: uid, by: -1) }
                     .accessibilityAction(named: "Move Down") { player.moveUpNext(uid: uid, by: 1) }
                     .accessibilityAction(named: "Remove from Queue") { remove(uid) }
+                    .accessibilityActions { if offset == 0 { FlowEditorButton() } }
                 }
             }
             .padding(.bottom, 24)
@@ -832,6 +834,8 @@ private struct PlayedRow: View {
 
 private struct QueueRow<Handle: Gesture>: View {
     let entry: QueueEntry
+    /// The song that comes next: Flow's way into it stands under its artist.
+    var isNext = false
     var lifted = false
     var divider = true
     let handle: () -> Handle
@@ -849,6 +853,7 @@ private struct QueueRow<Handle: Gesture>: View {
                     WishBadge(entry: entry.uid)
                     Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 }
+                if isNext { FlowQueueLine(next: entry.track) }
             }
             Spacer(minLength: 0)
             if entry.isAutoplay {

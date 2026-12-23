@@ -12,6 +12,8 @@ public final class FlowPreview {
     public private(set) var position: TimeInterval?
     public var isPlaying: Bool { position != nil || isStarting }
     public private(set) var isStarting = false
+    /// The last one never began: a song didn't load.
+    public private(set) var hasFailed = false
 
     @ObservationIgnored private var a: AVPlayer?
     @ObservationIgnored private var b: AVPlayer?
@@ -30,6 +32,7 @@ public final class FlowPreview {
                      after: TimeInterval = 8, volume: Float = 1, tempoA: SongTempo = .normal, tempoB: SongTempo = .normal) {
         stop()
         isStarting = true
+        hasFailed = false
         self.plan = plan
         self.after = after
         let rateA = tempoA.rate
@@ -56,7 +59,10 @@ public final class FlowPreview {
             let bothReady = await Self.ready(itemB) && ready
             // Stopped meanwhile, or started over: the newer preview isn't this one's to stop.
             guard !Task.isCancelled else { return }
-            guard bothReady else { return self.stop() }
+            guard bothReady else {
+                self.hasFailed = true
+                return self.stop()
+            }
             let startA = max(0, plan.outStart - before)
             await pa.seek(to: CMTime(seconds: startA, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
             await pb.seek(to: CMTime(seconds: plan.inStart, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
