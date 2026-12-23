@@ -898,6 +898,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             Active.PlaybackSession.Position = TimeSpan.FromSeconds(skip);
             CurrentTime = skip;
         }
+        // From here on a jump to its end is told from the end (Ended).
+        Ran(CurrentTime);
     }
 
     private void Ramp(double from, double to, double seconds, Action? done)
@@ -998,6 +1000,13 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
 
     private void Ended(object? from)
     {
+        // The next song, still silent, is at its end already: its file can't be played.
+        if (_standby is { Ready: true, FromFile: true } waiting && ReferenceEquals(from, waiting.Item))
+        {
+            Log.Info("engine: the next song jumped to its end before it was heard, a failure");
+            Failed(from, "The song ended before it began.", damaged: true);
+            return;
+        }
         if (!IsCurrent(from) || _ended) return;
         var session = Active.PlaybackSession;
         Log.Info($"engine: ended at {session.Position.TotalSeconds:F1}s of {session.NaturalDuration.TotalSeconds:F1}s");
@@ -1031,6 +1040,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
                 return;
             }
             DropStandby();
+            // A damaged file on this PC: the next tick opens the song as a stream.
+            if (damaged && standby.FromFile && standby.Item.Source.Uri is { IsFile: true } broken && DownloadBroken?.Invoke(standby.Track, broken) == true) return;
             // Died after it opened: opened again at once, but not over and over.
             if (_standbyDied == standby.TrackId) _standbyRetryAt = DateTime.UtcNow + StandbyRetry;
             _standbyDied = standby.TrackId;

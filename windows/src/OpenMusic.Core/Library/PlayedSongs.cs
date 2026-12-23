@@ -104,6 +104,41 @@ public sealed class PlayedSongs
         return new PlayableStream(new Uri(path)) { Duration = entry.Duration, LoudnessDb = entry.LoudnessDb, MimeType = MimeOf(entry.File) };
     }
 
+    /// <summary>Has every kept file looked at once (<paramref name="settle"/> makes it playable in its place, or says no): one it
+    /// refuses goes, and the song is fetched again. A file in use, or one that can't be read now, is left for the next
+    /// time. Blocks; any thread.</summary>
+    public void Settle(Func<string, bool> settle)
+    {
+        List<Entry> all;
+        lock (_lock) all = [.. _songs.Values];
+        var gone = 0;
+        foreach (var entry in all)
+        {
+            var path = Path.Combine(Folder, entry.File);
+            try
+            {
+                var plays = settle(path);
+                lock (_lock)
+                {
+                    if (!_songs.TryGetValue(entry.Id, out var now) || now.File != entry.File) continue;
+                    if (!plays)
+                    {
+                        _songs.Remove(entry.Id);
+                        TryDelete(path);
+                        gone++;
+                    }
+                    else if (new FileInfo(path).Length is var bytes && bytes != now.Bytes) _songs[entry.Id] = now with { Bytes = bytes };
+                    else continue;
+                    Write();
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        if (gone == 0) return;
+        Log?.Invoke($"played songs: {gone} couldn't be played and are gone");
+        Changed?.Invoke();
+    }
+
     /// <summary>A kept song's file for another device, by the song's id. It doesn't count as heard.</summary>
     public (string Path, Entry Entry)? Giving(string id)
     {

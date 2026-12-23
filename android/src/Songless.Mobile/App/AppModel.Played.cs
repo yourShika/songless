@@ -1,5 +1,6 @@
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using OpenMusic.Providers.YouTube.Playback;
 
 namespace Songless.Mobile.App;
 
@@ -11,6 +12,8 @@ public sealed partial class AppModel
     private void SetUpPlayed()
     {
         Played = new PlayedSongs(Path.Combine(Platform.Current.CacheDirectory, IsDemo ? "played-demo" : "played"), Settings.PlayedSongsLimit * PlayedSongs.Megabyte) { Log = Log.Info };
+        // Songs from an iPhone were kept in fragments up to 1.50.00: the player can't jump in them.
+        _ = Task.Run(() => Played.Settle(FragmentedMp4File.Settle));
         Streams.Played = (track, again) =>
         {
             if (Played.StreamOf(track) is not { } stream) return null;

@@ -104,6 +104,39 @@ public class FragmentedMp4Tests
         }
     }
 
+    /// <summary>A song file from another device before it is played: fragments are written flat in its place.</summary>
+    [Fact]
+    public void AFileIsSettledInItsPlace()
+    {
+        var fixture = Fixture();
+        var (head, fragments) = Parse(fixture);
+        var flat = Flatten(fixture, FragmentedMp4.Build(head, fragments));
+        var folder = Directory.CreateTempSubdirectory("songless-fmp4-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "song.m4a");
+            void Settles(byte[] file, bool plays, byte[] kept, bool fragmented)
+            {
+                File.WriteAllBytes(path, file);
+                Assert.Equal(fragmented, FragmentedMp4File.IsFragmented(path));
+                Assert.Equal(plays, FragmentedMp4File.Settle(path));
+                Assert.Equal(kept, File.ReadAllBytes(path));
+                Assert.Single(Directory.GetFiles(folder.FullName));
+            }
+            Settles(fixture, true, flat, true);
+            Settles(flat, true, flat, false);
+            Settles("ID3 not an MP4 at all"u8.ToArray(), true, "ID3 not an MP4 at all"u8.ToArray(), false);
+            Settles([], true, [], false);
+            // Cut off in the middle of its fragments: nothing plays that to its end.
+            var half = fixture[..(fixture.Length / 2)];
+            Settles(half, false, half, true);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void AFileThatWouldLoseSamplesStaysAsItIs()
     {

@@ -35,6 +35,31 @@ public sealed class PlayedSongsTests : IDisposable
     }
 
     [Fact]
+    public async Task KeptFilesAreMadePlayableOrGo()
+    {
+        var songs = Open();
+        foreach (var id in new[] { "flat", "pieces", "broken", "busy" }) Assert.True(await Keep(songs, id, 200));
+        songs.Settle(path => Path.GetFileNameWithoutExtension(path) switch
+        {
+            "pieces" => Shorten(path),
+            "broken" => false,
+            "busy" => throw new IOException("in use"),
+            _ => true,
+        });
+        Assert.Equal((3, 550L), (songs.Count, songs.TotalBytes));
+        Assert.False(File.Exists(Path.Combine(_folder, "broken.m4a")));
+        // Not a failure to rest from: it is fetched again when it is played.
+        Assert.True(songs.Wants(Song("broken")));
+        Assert.Equal((3, 550L), (Open().Count, Open().TotalBytes));
+
+        static bool Shorten(string path)
+        {
+            File.WriteAllBytes(path, new byte[150]);
+            return true;
+        }
+    }
+
+    [Fact]
     public async Task TheLongestUnheardMakesRoom()
     {
         var songs = Open();

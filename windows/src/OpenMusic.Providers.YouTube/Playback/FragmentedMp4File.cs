@@ -42,6 +42,50 @@ public static class FragmentedMp4File
         return true;
     }
 
+    /// <summary>Makes the file at <paramref name="path"/> one every player here plays to its end: fragments are written flat, in its
+    /// place. Any other file stays as it is. False when it is in fragments and can't be written flat: Media Foundation
+    /// would jump to its end at once.</summary>
+    public static bool Settle(string path)
+    {
+        if (!IsFragmented(path)) return true;
+        var flat = path + ".flat";
+        try
+        {
+            if (!Flatten(path, flat)) return false;
+            File.Move(flat, path, overwrite: true);
+            return true;
+        }
+        finally
+        {
+            File.Delete(flat);
+        }
+    }
+
+    /// <summary>Whether a fragment (<c>moof</c>) comes among the file's boxes. Reads their headers only, up to the first one.</summary>
+    public static bool IsFragmented(string path)
+    {
+        using var input = File.OpenRead(path);
+        var header = new byte[16];
+        for (long at = 0; at + 8 <= input.Length;)
+        {
+            input.Position = at;
+            input.ReadExactly(header, 0, 8);
+            long size = BinaryPrimitives.ReadUInt32BigEndian(header);
+            // Not an MP4 at all (an MP3, say).
+            if (at == 0 && Encoding.ASCII.GetString(header, 4, 4) != "ftyp") return false;
+            if (Encoding.ASCII.GetString(header, 4, 4) == "moof") return true;
+            if (size == 1)
+            {
+                if (at + 16 > input.Length) return false;
+                input.ReadExactly(header, 8, 8);
+                size = (long)BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(8));
+            }
+            if (size < 8 || size > input.Length - at) return false;
+            at += size;
+        }
+        return false;
+    }
+
     private static FragmentedMp4.Layout? Read(Stream input)
     {
         byte[]? ftyp = null, moov = null;
