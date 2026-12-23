@@ -27,7 +27,7 @@ internal static class AccountChecks
             ("damaged-settings", DamagedSettings),
             ("liked-once", () => LikedOnce(model, wait)),
             ("liked-rows", () => LikedRows(model, pump)),
-            ("liked-offline", () => LikedOffline(model, shell, pump, wait)) }.Concat(DownloadChecks.All(model, shell, pump)))
+            ("liked-offline", () => LikedOffline(model, shell, pump, wait)) }.Concat(LyricsChecks.All(model, shell, pump)).Concat(DownloadChecks.All(model, shell, pump)))
         {
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");
