@@ -59,7 +59,7 @@ public sealed class Slider : Control
     public double Value
     {
         get => _value;
-        set { if (_value != value) { _value = value; InvalidateVisual(); } }
+        set { if (_value != value) { _value = value; InvalidateVisual(); Spoken.Changed(this); } }
     }
 
     private const double KnobLength = 34, KnobWidth = 22;
@@ -80,6 +80,7 @@ public sealed class Slider : Control
         _value = value;
         if (_step > 0) Haptics.Selection();
         InvalidateVisual();
+        Spoken.Changed(this);
         Changed?.Invoke(value);
     }
 

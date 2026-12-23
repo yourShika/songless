@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
@@ -87,7 +88,10 @@ internal static class FlowChecks
         var segments = new Segments(["One", "Two"], 0, at => taken = at);
         var parts = segments.GetVisualDescendants().OfType<Press>().Select(ControlAutomationPeer.CreatePeerForElement).ToList();
         if (States(parts) != "On Off") return $"at first the two halves are {States(parts)}";
-        ((IInvokeProvider)parts[1]).Invoke();
+        var told = 0;
+        foreach (var part in parts) part.PropertyChanged += (_, e) => told += e.Property == AutomationElementIdentifiers.NameProperty ? 1 : 0;
+        DoubleTap(parts[1]);
+        if (told != 2) return $"Android hears of {told} changed halves, not of both";
         if (taken != 1 || States(parts) != "Off On") return $"after a tap on the second half they are {States(parts)}";
 
         var flow = model.Flow;
@@ -111,13 +115,20 @@ internal static class FlowChecks
             string Button(int percent) => $"{L.T("Effect Intensity")}, {percent} %";
             var (less, more) = (Named(Button(90)), Named(Button(100)));
             if (less is null || more is null) return "no buttons for 90 and 100 %";
-            ((IInvokeProvider)more).Invoke();
+            told = 0;
+            range.PropertyChanged += (_, e) => told += e.Property == AutomationElementIdentifiers.NameProperty ? 1 : 0;
+            less.PropertyChanged += (_, e) => told += e.Property == AutomationElementIdentifiers.NameProperty ? 1 : 0;
+            DoubleTap(more);
+            if (told != 2) return $"Android hears {told} times of the new intensity, not of the slider and of minus";
             if (flow.Taste.Intensity != 100 || less.GetName() != Button(95)) return $"plus made {flow.Taste.Intensity} %, minus is then \"{less.GetName()}\"";
-            ((IInvokeProvider)more).Invoke();
-            ((IInvokeProvider)less).Invoke();
+            DoubleTap(more);
+            DoubleTap(less);
             if (flow.Taste.Intensity != 95) return $"100 %, plus, minus made {flow.Taste.Intensity} %";
             value.SetValue(42);
-            return flow.Taste.Intensity == 40 ? null : $"set to 42 it is {flow.Taste.Intensity} %, not 40";
+            if (flow.Taste.Intensity != 40) return $"set to 42 it is {flow.Taste.Intensity} %, not 40";
+            // A row that switches: once for a double tap, not on and off again.
+            DoubleTap(Named(L.T("Advanced"))!);
+            return Named(L.T("Advanced"))!.GetProvider<IToggleProvider>()?.ToggleState == ToggleState.On ? null : "Advanced doesn't open";
 
             AutomationPeer? Named(string begins) => page.GetVisualDescendants().OfType<Press>().Select(ControlAutomationPeer.CreatePeerForElement).FirstOrDefault(p => p.GetName()?.StartsWith(begins) == true);
         }
@@ -128,6 +139,13 @@ internal static class FlowChecks
             (model.TransitionMode, flow.Version, flow.Taste) = (mode, version, taste);
         }
 
+        // As Avalonia's Android side does it: each provider there is.
+        static void DoubleTap(AutomationPeer peer)
+        {
+            var (invoke, toggle) = (peer.GetProvider<IInvokeProvider>(), peer.GetProvider<IToggleProvider>());
+            invoke?.Invoke();
+            toggle?.Toggle();
+        }
         static string States(IEnumerable<AutomationPeer> parts) => string.Join(" ", parts.Select(p => p.GetProvider<IToggleProvider>()?.ToggleState.ToString() ?? "none"));
     }
 

@@ -8,6 +8,16 @@ using Songless.Mobile.PlayerViews;
 
 namespace Songless.Mobile.Design;
 
+internal static class Spoken
+{
+    /// <summary>The name, state or value of <paramref name="control"/> changed. Avalonia's Android side only looks again at
+    /// something whose name is said to be new, and TalkBack goes on reading what was there before.</summary>
+    public static void Changed(Control control)
+    {
+        if (ControlAutomationPeer.FromElement(control) is { } peer) peer.RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, null, peer.GetName());
+    }
+}
+
 /// <summary>What TalkBack hears of a <see cref="Press"/>: a button with its name, which double-tapping sets off; with a
 /// state of on or off where it switches something (<see cref="Press.IsChecked"/>). Its name is the one given
 /// (<see cref="Ui.Named"/>), else the words on it. What is inside it reads as part of it, except other buttons (a row's
@@ -58,8 +68,9 @@ public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvo
         }
     }
 
+    /// <summary>One of the two, never both: a double tap goes to each one there is, and would switch it on and off again.</summary>
     protected override object? GetProviderCore(Type providerType) =>
-        providerType == typeof(IToggleProvider) && owner.IsChecked is null ? null : base.GetProviderCore(providerType);
+        providerType == (owner.IsChecked is null ? typeof(IToggleProvider) : typeof(IInvokeProvider)) ? null : base.GetProviderCore(providerType);
 
     public void Invoke()
     {
