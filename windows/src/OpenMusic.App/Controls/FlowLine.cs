@@ -21,7 +21,7 @@ internal sealed partial class FlowLine : Grid
     private readonly TextBlock _text;
     private readonly UIElement _aside;
     private Storyboard? _fade;
-    private string? _said;
+    private string? _said, _line;
     private bool _shows;
 
     /// <param name="aside">Steps aside while there is something to say.</param>
@@ -102,11 +102,14 @@ internal sealed partial class FlowLine : Grid
         }
         // While both play, the next song is the large title right above.
         var said = moment == FlowMoment.Soon ? F("Flow in {0}", ViewModels.Format.Time(Math.Ceiling(seconds))) : $"{T("Flow")} · {FlowText.Way(mark)}";
-        if (said != _said)
+        // The tooltip on its own: the next transition can go the same way, and a plan can change while paused.
+        var line = FlowText.Line(mark);
+        if ((said, line) != (_said, _line))
         {
-            _text.Text = _said = said;
+            (_said, _line) = (said, line);
+            _text.Text = said;
             AutomationProperties.SetName(_button, said);
-            ToolTipService.SetToolTip(_button, FlowText.Line(mark));
+            ToolTipService.SetToolTip(_button, line);
         }
         Show(true);
     }
