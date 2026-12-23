@@ -75,9 +75,9 @@ actor InnerTubeClient {
     var lyricsIDs: [String: Task<String??, Never>] = [:]
     private let cacheTTL: TimeInterval = 300
     private let cacheLimit = 48
-    /// For the next page of a playlist, by its continuation token: how many songs came before it and how many the
-    /// playlist counts (`YouTubePageCheck`). The newest 50.
-    private var playlistProgress: [String: (loaded: Int, total: Int)] = [:]
+    /// For the next page of a playlist, by its continuation token: which page it is, how many songs came before it and
+    /// how many the playlist counts (`YouTubePageCheck`). The newest 50.
+    private var playlistProgress: [String: (page: Int, loaded: Int, total: Int)] = [:]
     private var playlistProgressOrder: [String] = []
     var hl = "en"
     var gl = "US"
@@ -346,14 +346,14 @@ actor InnerTubeClient {
     }
 
     /// A page of a playlist was read: remembers the count for the next one, or checks it at the end.
-    func notePlaylistPage(_ songs: Int, after loaded: Int, of total: Int, next: String?) {
-        guard let next else { return YouTubePageCheck.noteEnd(onPage: songs, loaded: loaded + songs, total: total) }
+    func notePlaylistPage(_ root: JSONObject, page: Int, songs: Int, after loaded: Int, of total: Int, next: String?) {
+        guard let next else { return YouTubePageCheck.noteEnd(page: page, onPage: songs, loaded: loaded + songs, total: total, answer: root) }
         if playlistProgress[next] == nil { playlistProgressOrder.append(next) }
-        playlistProgress[next] = (loaded + songs, total)
+        playlistProgress[next] = (page + 1, loaded + songs, total)
         while playlistProgressOrder.count > 50 { playlistProgress.removeValue(forKey: playlistProgressOrder.removeFirst()) }
     }
 
-    func playlistProgress(before token: String) -> (loaded: Int, total: Int)? { playlistProgress[token] }
+    func playlistProgress(before token: String) -> (page: Int, loaded: Int, total: Int)? { playlistProgress[token] }
 
     // MARK: Convenience
 

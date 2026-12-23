@@ -183,9 +183,66 @@ import Testing
         #expect(YouTubePageCheck.contents(of: wrapped).entries == 4)
     }
 
-    @Test(arguments: [(100, 100, 100, false), (100, 100, 130, false), (100, 100, 500, true), (100, 2900, 3000, false), (40, 340, 500, false)])
-    func aPlaylistThatStopsAfterAFullPageEndedEarly(onPage: Int, loaded: Int, total: Int, early: Bool) {
-        #expect(YouTubePageCheck.endedEarly(onPage: onPage, loaded: loaded, total: total) == early)
+    @Test(arguments: [
+        (1, 100, 100, 100, false),
+        (1, 100, 100, 130, false), // some removed or private videos
+        (1, 100, 100, 416, true), // the second page wasn't found
+        (2, 100, 200, 416, true), // nor the third
+        (2, 40, 140, 416, false), // a short last page is an end
+        (3, 97, 297, 416, false), // both kinds of page led on before: YouTube's own end
+        (3, 98, 298, 416, false),
+        (29, 100, 2900, 3000, false),
+    ])
+    func aPlaylistThatStopsAfterAFullPageEndedEarly(page: Int, onPage: Int, loaded: Int, total: Int, early: Bool) {
+        #expect(YouTubePageCheck.endedEarly(page: page, onPage: onPage, loaded: loaded, total: total) == early)
+    }
+
+    /// A page after the first: songs, then whatever leads on.
+    private func nextPage(_ last: [String: Any]...) -> [String: Any] {
+        ["onResponseReceivedActions": [["appendContinuationItemsAction": ["continuationItems": [["musicResponsiveListItemRenderer": song(0)]] + last]]]]
+    }
+
+    @Test func anEndNamesWhatLeadsOnButNeverItsToken() {
+        #expect(YouTubePageCheck.continuations(in: nextPage()).isEmpty)
+        #expect(YouTubePageCheck.continuations(in: [:]).isEmpty)
+        #expect(YouTubePageCheck.continuations(in: nextPage(["continuationItemRenderer": ["continuationEndpoint": ["browseNextCommand": ["token": "secret"]]]]))
+            == ["continuationItems.continuationItemRenderer.continuationEndpoint.browseNextCommand.token"])
+        // The token's name is new too.
+        #expect(YouTubePageCheck.continuations(in: nextPage(["continuationItemRenderer": ["cursor": "secret"]]))
+            == ["onResponseReceivedActions.appendContinuationItemsAction.continuationItems.continuationItemRenderer"])
+        // Beside the list, under a key that is an id.
+        var beside = nextPage()
+        beside["continuationContents"] = ["v1": ["continuations": [["nextContinuationData": ["continuation": "secret"]]]]]
+        #expect(YouTubePageCheck.continuations(in: beside) == ["continuationContents.?.continuations.nextContinuationData.continuation"])
+    }
+
+    @Test func anEndOnALaterPageIsOnlyLogged() {
+        YouTubePageCheck.reset()
+        let told = Count()
+        YouTubePageCheck.onChange = { told.value += 1 }
+        defer {
+            YouTubePageCheck.onChange = nil
+            YouTubePageCheck.reset()
+        }
+        #expect(YouTubePageCheck.endLine(page: 3, onPage: 97, loaded: 297, total: 416, answer: nextPage())
+            == "playlist: 297 of 416 songs came; ended on page 3 (97 songs), no continuation left")
+        #expect(YouTubePageCheck.endLine(page: 3, onPage: 98, loaded: 298, total: 416, answer: nextPage(["continuationItemRenderer": ["cursor": "secret"]]))
+            == "playlist: 298 of 416 songs came; ended on page 3 (98 songs), continuation not read: "
+            + "onResponseReceivedActions.appendContinuationItemsAction.continuationItems.continuationItemRenderer")
+        YouTubePageCheck.noteEnd(page: 3, onPage: 97, loaded: 297, total: 416, answer: nextPage())
+        #expect(told.value == 0)
+        YouTubePageCheck.noteEnd(page: 2, onPage: 100, loaded: 200, total: 416, answer: nextPage())
+        #expect(told.value == 1)
+    }
+
+    /// A last page with nothing but the entry for the next one, or with nothing at all, is no change.
+    @Test func aLastPageWithoutSongsIsEmpty() {
+        let next: [String: Any] = ["continuationItemRenderer": ["continuationEndpoint": ["continuationCommand": ["token": "t"]]]]
+        for items in [[], [next]] as [[[String: Any]]] {
+            let page: [String: Any] = ["onResponseReceivedActions": [["appendContinuationItemsAction": ["continuationItems": items]]]]
+            #expect(!YouTubePageCheck.isUnreadable(page, read: 0, page: "playlist, next page"))
+        }
+        #expect(!YouTubePageCheck.endedEarly(page: 2, onPage: 0, loaded: 100, total: 416))
     }
 
     @Test func tellsOncePerRun() {
@@ -196,10 +253,10 @@ import Testing
             YouTubePageCheck.onChange = nil
             YouTubePageCheck.reset()
         }
-        YouTubePageCheck.noteEnd(onPage: 40, loaded: 240, total: 250)
+        YouTubePageCheck.noteEnd(page: 3, onPage: 40, loaded: 240, total: 250, answer: [:])
         #expect(told.value == 0)
-        YouTubePageCheck.noteEnd(onPage: 100, loaded: 100, total: 500)
-        YouTubePageCheck.noteEnd(onPage: 100, loaded: 100, total: 600)
+        YouTubePageCheck.noteEnd(page: 1, onPage: 100, loaded: 100, total: 500, answer: [:])
+        YouTubePageCheck.noteEnd(page: 1, onPage: 100, loaded: 100, total: 600, answer: [:])
         YouTubePageCheck.tell()
         #expect(told.value == 1)
     }
