@@ -24,6 +24,8 @@ public sealed partial class SuggestionCenter
     private bool _tooLittle;
     /// <summary>Today's mix, which couldn't be kept yet.</summary>
     private (string Day, DailyMixRecord Mix)? _unkept;
+    /// <summary>Today's mix is made once more after a change of the Main Service.</summary>
+    private readonly DailyMixAgain _again = new();
     /// <summary>How many radios were asked for Your Mix since the start (for the self-test).</summary>
     internal int RadiosAsked { get; private set; }
 
@@ -42,7 +44,9 @@ public sealed partial class SuggestionCenter
     private static bool IsYourMix(string context) => context.StartsWith(DailyPrefix, StringComparison.Ordinal);
 
     /// <summary>Today's mix, or the last one while there is none yet (offline, or it is still being made).</summary>
-    public DayMix? Mix => _daily.All.Where(d => d.Value.Tracks.Count > 0 && DayText.Number(d.Key) is not null)
+    public DayMix? Mix => Latest(null);
+
+    private DayMix? Latest(string? but) => _daily.All.Where(d => d.Key != but && d.Value.Tracks.Count > 0 && DayText.Number(d.Key) is not null)
         .OrderByDescending(d => d.Key, StringComparer.Ordinal).Select(d => MixOf(d.Key, d.Value)).FirstOrDefault();
 
 #if DEBUG
@@ -65,6 +69,7 @@ public sealed partial class SuggestionCenter
 
     partial void StartParts()
     {
+        _chosen = Chosen;
         _daily = S.SharedRecords.Get(SuggestionSpecs.Daily);
         _daily.Changed += _ => OnUI(() => DailyChanged?.Invoke());
         StartFinds();
@@ -94,6 +99,19 @@ public sealed partial class SuggestionCenter
         _ = LookForReleasesAsync();
     }
 
+    /// <summary>The Main Service as it is saved, when it was looked at last: a backup may bring the same one.</summary>
+    private (string, bool) _chosen;
+
+    private (string, bool) Chosen => (S.Settings.Values.MainService, S.Settings.Values.OnlyMainService);
+
+    /// <summary>The Main Service or Only This Service changed.</summary>
+    public void MainServiceChanged()
+    {
+        if (_chosen != Chosen) LookAtMix();
+        _chosen = Chosen;
+        SettingsChanged();
+    }
+
     /// <summary>A switch in Settings changed, or a backup was restored.</summary>
     public void SettingsChanged()
     {
@@ -110,43 +128,53 @@ public sealed partial class SuggestionCenter
         if (_hour is not null) _ = MakeMixAsync(byHand: true);
     }
 
+    /// <summary>Another Main Service is in effect: today's mix is made once more when it has songs that isn't showing. The
+    /// old one stays until then.</summary>
+    private void LookAtMix()
+    {
+        var (day, main) = (DailyMix.Day(DateTimeOffset.Now), S.MainService);
+        if (_unkept is { } made && made.Mix.Tracks.Any(t => !main.Shows(t.Provider))) _unkept = null;
+        _again.Changed(main, day, _daily.ChangedAt(day), _daily.Get(day)?.Tracks ?? []);
+    }
+
+    /// <summary>Today's mix is there, and stays.</summary>
+    private bool HasMix(string day) => _daily.Contains(day) && !_again.IsWanted(day, _daily.ChangedAt(day));
+
     private async Task MakeMixAsync(bool byHand = false)
     {
         var day = DailyMix.Day(DateTimeOffset.Now);
-        if (_makingMix || !S.Settings.Values.DailyMix || _daily.Contains(day)) return;
+        if (_makingMix || !S.Settings.Values.DailyMix || HasMix(day)) return;
         if (S.IsPrivateNow) return;
-        if (_unkept is { } made && made.Day == day && Keep(day, made.Mix)) return;
+        if (_unkept is { } made && made.Day == day && Keep(day, made.Mix, S.MainService)) return;
         if (!MayMakeMix(byHand)) return;
         _makingMix = true;
         DailyChanged?.Invoke();
+        var main = S.MainService;
         try
         {
             using var quiet = YouTubeBotCheck.Background();
             var source = await SourceAsync();
             var playing = PlayingServices();
-            var main = S.MainService;
-            HashSet<ProviderId> services = [.. main.Shown(playing, id => id)];
-            HashSet<ProviderId> radioServices = [.. ServiceSets.Suggesting(ProviderCapabilities.Radio).Select(p => p.Id)];
-            var yesterday = Mix?.Tracks.Select(ShuffleDiscovery.Key).ToHashSet(StringComparer.Ordinal) ?? [];
+            HashSet<ProviderId> shown = [.. main.Shown(playing, id => id)];
+            var yesterday = Latest(but: day)?.Tracks.Select(ShuffleDiscovery.Key).ToHashSet(StringComparer.Ordinal) ?? [];
             var now = DateTimeOffset.Now;
             var blocks = Blocks;
-            Task<List<Track>> FamiliarAsync(IReadOnlySet<ProviderId> from) => Task.Run(() => DailyMix.Familiar(source, day, now, from, yesterday, blocks, main.Main));
             var known = await Task.Run(() =>
             {
                 var keys = source.Keys();
                 keys.UnionWith(yesterday);
                 return keys;
             });
-            var familiar = await FamiliarAsync(services);
-            // Too little is known of the one service that is shown: from all of them, rather than none.
-            if (familiar.Count < DailyMix.Minimum && services.Count < playing.Count)
-            {
-                services = playing;
-                familiar = await FamiliarAsync(services);
-                radioServices = [.. ServiceSets.Browse(ProviderCapabilities.Radio).Select(p => p.Id)];
-            }
+            var (familiar, services) = await Task.Run(() => DailyMix.Familiar(source, day, now, shown, playing, yesterday, blocks, main.Main));
+            HashSet<ProviderId> radioServices = [.. ServiceSets.Browse(ProviderCapabilities.Radio).Select(p => p.Id).Where(services.Contains)];
             _tooLittle = familiar.Count < DailyMix.Minimum;
             if (_tooLittle) return;
+            if (_daily.Contains(day) && !services.IsSubsetOf(shown))
+            {
+                // Nothing at all is known of the service shown now: another one from the others would be no better.
+                _again.Made(main, day, _daily.ChangedAt(day));
+                return;
+            }
             var radios = new List<IReadOnlyList<Track>>();
             foreach (var seed in DailyMix.Seeds(familiar, radioServices))
             {
@@ -168,7 +196,7 @@ public sealed partial class SuggestionCenter
                     Log.Info($"your mix: no radio from {seed.Provider.RawValue()}: {Log.Redact(e.Message)}");
                 }
             }
-            if (_daily.Contains(day)) return; // another device was quicker
+            if (HasMix(day)) return; // another device was quicker
             if (DailyMix.Arrange(familiar, radios, known, day, services, Blocks) is not { } mix) return;
             if (mix.Fresh.Count == 0)
             {
@@ -176,7 +204,7 @@ public sealed partial class SuggestionCenter
                 _withoutNew = _withoutNew.Day == day ? (day, _withoutNew.Times + 1) : (day, 1);
                 if (_withoutNew.Times < 3) return;
             }
-            if (Keep(day, new DailyMixRecord { Tracks = mix.Tracks, Fresh = mix.Fresh, At = Now }))
+            if (Keep(day, new DailyMixRecord { Tracks = mix.Tracks, Fresh = mix.Fresh, At = Now }, main))
                 Log.Info($"your mix: {mix.Tracks.Count} songs for {day}, {mix.Fresh.Count} of them new, from {radios.Count} radios");
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -187,6 +215,12 @@ public sealed partial class SuggestionCenter
         {
             _makingMix = false;
             DailyChanged?.Invoke();
+            // Another service was chosen meanwhile.
+            if (S.MainService != main)
+            {
+                LookAtMix();
+                NewDay();
+            }
         }
     }
 
@@ -194,10 +228,11 @@ public sealed partial class SuggestionCenter
 
     /// <summary>False: not now, a Private Session began with the last radio. The mix is kept in mind until that is over, so
     /// nobody is asked for it again.</summary>
-    private bool Keep(string day, DailyMixRecord mix)
+    private bool Keep(string day, DailyMixRecord mix, MainService main)
     {
         var kept = _daily.Set(day, mix);
         _unkept = kept is SharedWrite.Paused ? (day, mix) : null;
+        if (kept.IsDone()) _again.Made(main, day, _daily.ChangedAt(day));
         return kept.IsDone();
     }
 

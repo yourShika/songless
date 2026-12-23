@@ -191,8 +191,7 @@ public sealed class PartyService
                 try
                 {
                     var services = App.Services;
-                    var searchable = services.Providers.Where(p => p.Capabilities.HasFlag(ProviderCapabilities.Search)).ToList();
-                    var service = searchable.FirstOrDefault(p => p.Id == Pages.SearchPage.LastService) ?? searchable.FirstOrDefault(p => p.Id == services.Provider.Id) ?? searchable.First();
+                    var service = services.ProviderFor(Pages.SearchPage.DefaultService);
                     var found = await services.Cache.GetAsync($"search:{service.Id.RawValue()}:{SearchScope.Songs}:{query}", () => service.SearchAsync(query, SearchScope.Songs));
                     done.TrySetResult([.. found.Tracks.Where(t => t.IsPlayable).Select(HubTracks.ToHub)]);
                 }

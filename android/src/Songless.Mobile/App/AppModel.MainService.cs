@@ -25,7 +25,7 @@ public sealed partial class AppModel
         MainServiceVersion++;
         Player.SourcesChanged();
         MainServiceChanged?.Invoke();
-        Suggestions.SettingsChanged();
+        Suggestions.MainServiceChanged();
     }
 
     /// <summary>The service <paramref name="song"/> plays from instead of its own, if that one is there.</summary>

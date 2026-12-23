@@ -33,8 +33,9 @@ public sealed partial class SearchPage : Page, IRefreshable
     /// <summary>The service searches go to; it stays chosen for the next search.</summary>
     internal static ProviderId? LastService { get; set; }
 
-    /// <summary>The one a search asks when none was chosen: the Main Service.</summary>
-    internal static ProviderId DefaultService => LastService ?? App.Services.MainService.Main ?? App.Services.Provider.Id;
+    /// <summary>The one a search asks: the one chosen last (while it can be asked), else the Main Service.</summary>
+    internal static ProviderId DefaultService => LastService is { } last && App.Services.ProviderFor(last).Capabilities.HasFlag(ProviderCapabilities.Search)
+        ? last : App.Services.MainService.Main ?? App.Services.Provider.Id;
 
     private readonly StackPanel _services = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 8) };
 

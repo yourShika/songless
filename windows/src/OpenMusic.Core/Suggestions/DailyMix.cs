@@ -126,6 +126,21 @@ public static class DailyMix
         return picked.Concat(spare).Take(Size).ToList();
     }
 
+    /// <summary>The known songs when only some services are shown (Only This Service), and the services the new ones may come
+    /// from. Too few for a whole mix, the songs of the other services that play here fill it up, after the shown ones; the new
+    /// ones stay the shown services', unless nothing at all is known of those.</summary>
+    /// <param name="shown">The services whose music is suggested.</param>
+    /// <param name="playing">Every service that can play here now.</param>
+    public static (List<Track> Songs, IReadOnlySet<ProviderId> NewFrom) Familiar(Source source, string day, DateTimeOffset now, IReadOnlySet<ProviderId> shown,
+        IReadOnlySet<ProviderId> playing, IReadOnlySet<string>? avoid = null, SuggestionBlocks? blocks = null, ProviderId? main = null)
+    {
+        var songs = Familiar(source, day, now, shown, avoid, blocks, main);
+        if (songs.Count >= Size - NewSongs || playing.IsSubsetOf(shown)) return (songs, shown);
+        var keys = songs.Select(ShuffleDiscovery.Key).ToHashSet(StringComparer.Ordinal);
+        var others = Familiar(source, day, now, playing, avoid, blocks, main).Where(t => !keys.Contains(ShuffleDiscovery.Key(t))).ToList();
+        return ([.. songs.Concat(SameSongs.NotAmong(songs, others)).Take(Size)], songs.Count > 0 ? shown : playing);
+    }
+
     /// <summary>Whose radios bring the new songs: the most wanted known songs, one per artist, the services by turns.</summary>
     /// <param name="services">The services that can be asked now.</param>
     public static List<Track> Seeds(IReadOnlyList<Track> familiar, IReadOnlySet<ProviderId> services)
@@ -197,6 +212,32 @@ public static class DailyMix
         track.IsPlayable && !track.IsNameOnly && track.Duration is not (< 45 or > 720);
 
     private static string Artist(Track track) => SongMatching.Normalize(track.Artists.FirstOrDefault()?.Name ?? "");
+}
+
+/// <summary>Your Mix once more on its day: the listener changed the Main Service, and the day's mix has songs that isn't
+/// showing. Once for each change, and only in place of the mix that was there then: one that came from another device since
+/// stays, so two devices never replace each other's by turns. Port of Sources/SonglessLogic/DailyMix.swift.</summary>
+public sealed class DailyMixAgain
+{
+    private (string Day, long At)? _wanted;
+    private (string Day, long At, MainService Choice)? _made;
+
+    /// <summary>The listener chose <paramref name="choice"/>.</summary>
+    /// <param name="at">When the day's mix was written; null: there is none yet.</param>
+    /// <param name="mix">Its songs.</param>
+    public void Changed(MainService choice, string day, long? at, IEnumerable<Track> mix) =>
+        // One made here for the same choice couldn't do without the others' songs.
+        _wanted = at is { } written && _made != (day, written, choice) && mix.Any(t => !choice.Shows(t.Provider)) ? (day, written) : null;
+
+    /// <summary>The mix written at <paramref name="at"/> is to be replaced.</summary>
+    public bool IsWanted(string day, long? at) => at is { } written && _wanted == (day, written);
+
+    /// <summary>The day's mix was made here, for <paramref name="choice"/>.</summary>
+    public void Made(MainService choice, string day, long? at)
+    {
+        _wanted = null;
+        _made = at is { } written ? (day, written, choice) : null;
+    }
 }
 
 /// <summary>Chance that is the same for the same text on every device (SplitMix64).</summary>

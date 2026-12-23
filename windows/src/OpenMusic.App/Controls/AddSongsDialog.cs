@@ -124,6 +124,10 @@ public sealed class AddSongsDialog
     /// <summary>The chosen songs (never a stand-in), each once.</summary>
     private static List<Track> Unique(IEnumerable<Track> tracks) => [.. tracks.Select(t => t.Chosen()).Where(t => t.IsPlayable).DistinctBy(t => t.Id)];
 
+    /// <summary>The same with a song liked on several services once, as Liked Songs shows it.</summary>
+    private static List<Track> Liked(IReadOnlyList<Track> tracks) =>
+        SameSongs.OneRow(Unique(tracks), t => S.MainService.Worth(t, S.Player.PlaysElsewhere?.Invoke(t) == true));
+
     private void Draw()
     {
         _marks.Clear();
@@ -131,8 +135,8 @@ public sealed class AddSongsDialog
         var query = Query;
         if (query.Length == 0)
         {
-            var recent = Unique(S.Player.RecentlyPlayed.Take(60).Select(p => p.Track)).Take(15).ToList();
-            var liked = Unique(_liked).Take(60).ToList();
+            var recent = SameSongs.NotAmong([], Unique(S.Player.RecentlyPlayed.Take(60).Select(p => p.Track))).Take(15).ToList();
+            var liked = Liked(_liked).Take(60).ToList();
             Songs(T("Recently Played"), recent);
             Songs(T("Liked Songs"), liked);
             if (recent.Count == 0 && liked.Count == 0) Hint(T("Search for songs to add them to this playlist."));
@@ -173,20 +177,21 @@ public sealed class AddSongsDialog
         else foreach (var track in found) _list.Children.Add(Row(track));
     }
 
-    /// <summary>Asks the services the search page asks, all at once; one that fails is left out while another has songs.</summary>
+    /// <summary>Asks the services whose music is shown, all at once, and a song several have is one row (as on the phones); one
+    /// that fails is left out while another has songs.</summary>
     private async Task AskAsync()
     {
         var query = Query;
         if (query.Length == 0 || (query == _asked && _problem is null)) return;
         (_asked, _found, _problem) = (query, null, null);
         Draw();
-        var songs = new List<Track>();
+        var results = new List<SearchResults>();
         Exception? error = null;
-        var asks = ServiceSets.Browse(ProviderCapabilities.Search)
+        var asks = ServiceSets.Suggesting(ProviderCapabilities.Search)
             .Select(p => (p.Id, Ask: S.Cache.GetAsync($"search:{p.Id.RawValue()}:{SearchScope.Songs}:{query}", () => p.SearchAsync(query, SearchScope.Songs)))).ToList();
         foreach (var (service, ask) in asks)
         {
-            try { songs.AddRange((await ask).Tracks); }
+            try { results.Add(await ask); }
             catch (Exception e)
             {
                 error ??= PageViewModel.From(service, e);
@@ -195,7 +200,8 @@ public sealed class AddSongsDialog
             }
         }
         if (!_open || _asked != query) return;
-        (_found, _problem) = (Unique(songs), songs.Count == 0 && error is not null ? PageViewModel.Friendly(error) : null);
+        var songs = Unique(SearchMerge.Merge(results).Tracks);
+        (_found, _problem) = (songs, songs.Count == 0 && error is not null ? PageViewModel.Friendly(error) : null);
         if (Query == query) Draw();
     }
 

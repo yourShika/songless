@@ -60,7 +60,7 @@ internal static class SelfTestSuggest
                 _ = DayAsync(Math.Max(1, count));
                 return true;
             case "sg-state":
-                Log.Info($"selftest: suggestions {S.Suggestions.Mix?.Tracks.Count.ToString(CultureInfo.InvariantCulture) ?? "no"} in the mix, {S.Suggestions.Found.Count} finds, "
+                Log.Info($"selftest: suggestions {S.Suggestions.Mix?.Tracks.Count.ToString(CultureInfo.InvariantCulture) ?? "no"} in the mix ({string.Join(", ", (S.Suggestions.Mix?.Tracks ?? []).CountBy(t => t.Provider).Select(c => $"{c.Value} {c.Key}"))}), {S.Suggestions.Found.Count} finds, "
                     + $"{S.Suggestions.Releases.Count} releases, {S.Suggestions.BlockedSongs.Count} songs and {S.Suggestions.BlockedArtists.Count} artists blocked; places: "
                     + string.Join("; ", S.Suggestions.Places(withPinned: true).Select(p => $"{p.Title} ({p.Detail})")));
                 return true;

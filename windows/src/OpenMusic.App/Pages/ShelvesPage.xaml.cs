@@ -136,7 +136,7 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         BrowseExtras.Children.Clear();
         var tiles = new WrapGrid { ItemWidth = 240, Spacing = 8, Stretch = true };
         tiles.Children.Add(PageParts.Tile("\uE789", T("New Releases"), Windows.UI.Color.FromArgb(255, 0xB8, 0x8A, 0x1E), () => ShellPage.Current.Navigate("new")));
-        if (App.Services.Provider.Capabilities.HasFlag(OpenMusic.Core.ProviderCapabilities.Radio))
+        if (Services.ServiceSets.Suggesting(OpenMusic.Core.ProviderCapabilities.Home | OpenMusic.Core.ProviderCapabilities.Radio).Count > 0)
             tiles.Children.Add(PageParts.Tile("\uEC05", T("Radio"), Windows.UI.Color.FromArgb(255, 0x3F, 0x6B, 0x6F), () => ShellPage.Current.Navigate("radio")));
         BrowseExtras.Children.Add(tiles);
 

@@ -592,7 +592,7 @@ public static partial class MediaMenus
         try
         {
             await HintedAsync(S.Player.PlayRadioAsync(track));
-            S.Settings.AddStation(new AppSettings.RecentStation { Seed = track.ProviderID, Kind = "track", Name = track.Title, Detail = track.ArtistLine, Artwork = track.Artwork?.Url(300)?.AbsoluteUri });
+            S.Settings.AddStation(new AppSettings.RecentStation { Seed = track.ProviderID, Kind = "track", Name = track.Title, Detail = track.ArtistLine, Artwork = track.Artwork?.Url(300)?.AbsoluteUri, Provider = track.Provider.RawValue() });
         }
         catch (Exception e)
         {
@@ -614,7 +614,7 @@ public static partial class MediaMenus
                 return;
             }
             hint.Cancel();
-            await StartSeedRadioAsync(seed, $"{detail.Artist.Name}", (detail.Artist.Artwork ?? artist.Artwork)?.Url(300), "artist");
+            await StartSeedRadioAsync(seed, $"{detail.Artist.Name}", (detail.Artist.Artwork ?? artist.Artwork)?.Url(300), "artist", artist.Provider);
         }
         catch (Exception e)
         {
@@ -631,7 +631,7 @@ public static partial class MediaMenus
         try
         {
             await HintedAsync(S.Player.PlayRadioAsync(seed, provider ?? Provider.Id, title));
-            S.Settings.AddStation(new AppSettings.RecentStation { Seed = seed, Kind = kind, Name = title, Artwork = artwork?.AbsoluteUri });
+            S.Settings.AddStation(new AppSettings.RecentStation { Seed = seed, Kind = kind, Name = title, Artwork = artwork?.AbsoluteUri, Provider = (provider ?? Provider.Id).RawValue() });
         }
         catch (Exception e)
         {

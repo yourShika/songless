@@ -23,7 +23,7 @@ public sealed partial class AppServices
     {
         Pages.SearchPage.LastService = null;
         Player.SourcesChanged();
-        Suggestions.SettingsChanged();
+        Suggestions.MainServiceChanged();
     }
 
     /// <summary>The service <paramref name="song"/> plays from instead of its own, if that one is there.</summary>

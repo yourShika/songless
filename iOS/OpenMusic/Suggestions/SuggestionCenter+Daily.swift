@@ -33,13 +33,17 @@ extension SuggestionCenter {
     var mix: DayMix? {
         _ = daily.count
         if let knownMix, knownMix.version == daily.version { return knownMix.mix }
-        let newest = daily.all.filter { !$0.value.tracks.isEmpty && DayText.number($0.key) != nil }.max { $0.key < $1.key }
-        let mix = newest.flatMap { day, record -> DayMix? in
+        let mix = latest(but: nil)
+        knownMix = (daily.version, mix)
+        return mix
+    }
+
+    private func latest(but day: String?) -> DayMix? {
+        let newest = daily.all.filter { $0.key != day && !$0.value.tracks.isEmpty && DayText.number($0.key) != nil }.max { $0.key < $1.key }
+        return newest.flatMap { day, record -> DayMix? in
             let tracks = record.tracks.compactMap(Track.init(hub:))
             return tracks.isEmpty ? nil : DayMix(day: day, tracks: tracks, fresh: Set(record.fresh))
         }
-        knownMix = (daily.version, mix)
-        return mix
     }
 
     /// Too little was heard or liked so far to make one.
@@ -78,41 +82,56 @@ extension SuggestionCenter {
         if dayTask != nil { await makeMix(byHand: true) }
     }
 
+    /// The Main Service or Only This Service changed: today's mix is made once more when it has songs that isn't showing. The
+    /// old one stays until then.
+    func mainServiceChanged() {
+        guard let model else { return }
+        let day = DailyMix.day(Date()), main = model.mainService
+        func songs(_ record: DailyMixRecord?) -> [Track] { record?.tracks.compactMap(Track.init(hub:)) ?? [] }
+        if !songs(unkeptMix?.record).allSatisfy({ main.shows($0.provider) }) { unkeptMix = nil }
+        mixAgain.changed(to: main, day: day, at: daily.changedAt(day), mix: songs(daily.all[day]))
+        newDay()
+    }
+
+    /// Today's mix is there, and stays.
+    private func hasMix(_ day: String) -> Bool { daily.contains(day) && !mixAgain.isWanted(day: day, at: daily.changedAt(day)) }
+
     private func makeMix(byHand: Bool = false) async {
         guard let model else { return }
-        let day = DailyMix.day(Date())
-        guard !isMakingMix, makesMix, !daily.contains(day), !model.isPrivateNow else { return }
-        if let unkeptMix, unkeptMix.day == day { return keep(unkeptMix.record, of: day) }
+        let day = DailyMix.day(Date()), main = model.mainService
+        guard !isMakingMix, makesMix, !hasMix(day), !model.isPrivateNow else { return }
+        if let unkeptMix, unkeptMix.day == day { return keep(unkeptMix.record, of: day, for: main) }
         guard byHand ? model.ownLoads.mayLoadByHand : model.ownLoads.mayLoad else { return }
         isMakingMix = true
         defer { isMakingMix = false }
-        await YouTubeBotCheck.$background.withValue(true) { await makeMix(of: day, model, byHand: byHand) }
+        await YouTubeBotCheck.$background.withValue(true) { await makeMix(of: day, model, main, byHand: byHand) }
+        // Another service was chosen meanwhile.
+        if model.mainService != main { mainServiceChanged() }
     }
 
     /// The day's mix goes into the list of mixes. While a Private Session is on nothing is written there: it waits here then.
-    private func keep(_ record: DailyMixRecord, of day: String) {
+    private func keep(_ record: DailyMixRecord, of day: String, for main: MainService) {
         let kept = daily.set(record, for: day)
         unkeptMix = kept == .paused ? (day, record) : nil
+        if kept.isDone { mixAgain.made(for: main, day: day, at: daily.changedAt(day)) }
         diag("suggestions", "your mix: \(record.tracks.count) songs for \(day), \(record.fresh.count) of them new, \(kept.isDone ? "kept" : "not kept (\(kept))")")
     }
 
-    private func makeMix(of day: String, _ model: AppModel, byHand: Bool) async {
+    private func makeMix(of day: String, _ model: AppModel, _ main: MainService, byHand: Bool) async {
         let source = await source(model)
-        let yesterday = Set((mix?.tracks ?? []).map(ShuffleDiscovery.key))
-        let main = model.mainService
-        var services = shownServices
-        var (familiar, known) = await Self.familiar(source, day: day, avoid: yesterday, blocks: blocks, services: services, main: main.main)
-        var radioServices = model.suggestingProviders(.radio)
-        // Too little is known of the one service that is shown: from all of them, rather than none.
-        if familiar.count < DailyMix.minimum, services != playingServices {
-            services = playingServices
-            (familiar, known) = await Self.familiar(source, day: day, avoid: yesterday, blocks: blocks, services: services, main: main.main)
-            radioServices = model.browseProviders(.radio)
-        }
+        let yesterday = Set((latest(but: day)?.tracks ?? []).map(ShuffleDiscovery.key))
+        let playing = playingServices, shown = Set(main.shown(Array(playing)) { $0 })
+        let (familiar, services, known) = await Self.familiar(source, day: day, avoid: yesterday, blocks: blocks,
+                                                              shown: shown, playing: playing, main: main.main)
         foundTooLittle = familiar.count < DailyMix.minimum
         guard !foundTooLittle else { return }
+        if daily.contains(day), !services.isSubset(of: shown) {
+            // Nothing at all is known of the service shown now: another one from the others would be no better.
+            mixAgain.made(for: main, day: day, at: daily.changedAt(day))
+            return
+        }
         var radios: [[Track]] = []
-        for seed in DailyMix.seeds(from: familiar, services: Set(radioServices.map(\.id))) {
+        for seed in DailyMix.seeds(from: familiar, services: services.intersection(model.browseProviders(.radio).map(\.id))) {
             guard let provider = model.provider(seed.provider) else { continue }
             if seed.provider == .youtubeMusic, YouTubeBotCheck.isPaused { continue }
             if !radios.isEmpty { try? await Task.sleep(for: .milliseconds(model.options.mock ? 10 : Int.random(in: 1500...4000))) }
@@ -128,19 +147,21 @@ extension SuggestionCenter {
             }
         }
         // Another device was quicker.
-        guard !daily.contains(day) else { return }
+        guard !hasMix(day) else { return }
         guard let made = DailyMix.arrange(familiar, radios: radios, known: known, day: day, blocks: blocks, services: services) else { return }
         if made.fresh.isEmpty {
             // Nothing new to be had: tried twice more in the next half hour, then the mix goes without.
             withoutNew = (day, withoutNew.day == day ? withoutNew.times + 1 : 1)
             if withoutNew.times < 3 { return }
         }
-        keep(DailyMixRecord(tracks: made.tracks.map { HubTrack($0) }, fresh: made.fresh, at: Self.now), of: day)
+        keep(DailyMixRecord(tracks: made.tracks.map { HubTrack($0) }, fresh: made.fresh, at: Self.now), of: day, for: main)
     }
 
     @concurrent private nonisolated static func familiar(_ source: DailyMix.Source, day: String, avoid: Set<String>, blocks: SuggestionBlocks,
-                                                         services: Set<ProviderID>, main: ProviderID?) async -> (songs: [Track], known: Set<String>) {
-        (DailyMix.familiar(source, day: day, now: Date(), avoid: avoid, blocks: blocks, services: services, main: main), source.keys.union(avoid))
+                                                         shown: Set<ProviderID>, playing: Set<ProviderID>, main: ProviderID?) async
+        -> (songs: [Track], newFrom: Set<ProviderID>, known: Set<String>) {
+        let found = DailyMix.familiar(source, day: day, now: Date(), avoid: avoid, blocks: blocks, shown: shown, playing: playing, main: main)
+        return (found.songs, found.newFrom, source.keys.union(avoid))
     }
 
     /// The plays (imported ones too), the likes and the Songless playlists.

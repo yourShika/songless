@@ -80,6 +80,64 @@ import Testing
         }
     }
 
+    @Test func aMixTheShownServiceKnowsTooLittleForIsFilledFromTheOthers() throws {
+        let now = utc("2026-03-14T18:00:00Z"), day = "2026-03-14"
+        func songs(_ service: ProviderID, _ name: String, _ count: Int) -> [Track] {
+            (0..<count).map { song("\(name) \($0)", "\(name) Band \($0)", duration: 200, provider: service, id: "\(name)\($0)") }
+        }
+        func library(_ main: Int) -> DailyMix.Source { DailyMix.Source(liked: songs(.youtubeMusic, "Main", main) + songs(.spotify, "Other", 40)) }
+        let only: Set<ProviderID> = [.youtubeMusic], playing = Set(ProviderID.allCases)
+        func known(_ main: Int, _ shown: Set<ProviderID>) -> (songs: [Track], newFrom: Set<ProviderID>) {
+            DailyMix.familiar(library(main), day: day, now: now, shown: shown, playing: playing, main: .youtubeMusic)
+        }
+
+        let (found, newFrom) = known(5, only)
+        #expect(found.count == DailyMix.size)
+        #expect(found.prefix(5).allSatisfy { $0.provider == .youtubeMusic })
+        #expect(newFrom == only)
+        // A whole mix of it, with all the main service knows, and only its own songs are new.
+        let mix = try #require(DailyMix.arrange(found, radios: [songs(.youtubeMusic, "New", 20), songs(.spotify, "New", 20)], known: [], day: day, services: newFrom))
+        #expect(mix.tracks.count == DailyMix.size && mix.fresh.count == DailyMix.newSongs)
+        #expect(mix.tracks.filter { $0.title.hasPrefix("Main") }.count == 5)
+        #expect(mix.fresh.allSatisfy { $0.hasPrefix("youtubeMusic:") })
+
+        // Enough of its own: nothing else comes in. Nothing at all: everything is the others'.
+        #expect(known(27, only).songs.count == 27 && known(27, only).songs.allSatisfy { $0.provider == .youtubeMusic })
+        #expect(known(0, only).songs.count == 40 && known(0, only).newFrom == playing)
+        // Without Only This Service there is nothing to fill.
+        #expect(known(5, playing).songs == DailyMix.familiar(library(5), day: day, now: now, services: playing, main: .youtubeMusic))
+    }
+
+    @Test func aMixIsMadeAgainOnceForAChange() {
+        let day = "2026-03-14"
+        let all = MainService(), you = MainService(main: .youtubeMusic, only: true), cloud = MainService(main: .soundcloud, only: true)
+        let mixed = [song("Song", "Band", duration: 200, provider: .youtubeMusic, id: "1"), song("Song", "Band", duration: 200, provider: .spotify, id: "2")]
+        var again = DailyMixAgain()
+        #expect(!again.isWanted(day: day, at: 10))
+        again.changed(to: you, day: day, at: 10, mix: mixed)
+        #expect(again.isWanted(day: day, at: 10))
+        // Not a new day's, and not one another device made since.
+        #expect(!again.isWanted(day: "2026-03-15", at: 10) && !again.isWanted(day: day, at: 11) && !again.isWanted(day: day, at: nil))
+        // Made: it stays, also when it couldn't do without the others' songs and the switch goes off and on.
+        again.made(for: you, day: day, at: 20)
+        #expect(!again.isWanted(day: day, at: 10) && !again.isWanted(day: day, at: 20))
+        again.changed(to: all, day: day, at: 20, mix: mixed)
+        again.changed(to: you, day: day, at: 20, mix: mixed)
+        #expect(!again.isWanted(day: day, at: 20))
+        // Another choice, or another device's mix: once more.
+        again.changed(to: cloud, day: day, at: 20, mix: mixed)
+        #expect(again.isWanted(day: day, at: 20))
+        again.changed(to: you, day: day, at: 30, mix: mixed)
+        #expect(again.isWanted(day: day, at: 30))
+        // Taken back before it was made, only shown songs in it, or none there yet.
+        again.changed(to: all, day: day, at: 30, mix: mixed)
+        #expect(!again.isWanted(day: day, at: 30))
+        again.changed(to: you, day: day, at: 30, mix: [mixed[0]])
+        #expect(!again.isWanted(day: day, at: 30))
+        again.changed(to: you, day: day, at: nil, mix: [])
+        #expect(!again.isWanted(day: day, at: nil))
+    }
+
     // MARK: Pages
 
     private struct Pages: Decodable {

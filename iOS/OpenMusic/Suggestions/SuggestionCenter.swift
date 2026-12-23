@@ -79,6 +79,8 @@ final class SuggestionCenter {
     @ObservationIgnored var dayTask: Task<Void, Never>?
     /// Today's mix, made while a Private Session began: it is kept once that is over, without asking for it again.
     @ObservationIgnored var unkeptMix: (day: String, record: DailyMixRecord)?
+    /// Today's mix is made once more after a change of the Main Service.
+    @ObservationIgnored var mixAgain = DailyMixAgain()
 
     var radar = ReleaseRadar()
     @ObservationIgnored var radarURL: URL?

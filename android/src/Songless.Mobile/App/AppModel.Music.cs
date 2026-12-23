@@ -429,11 +429,12 @@ public sealed partial class AppModel
     /// with a failed service isn't kept: the same search asks it again. An account that changed while the services were
     /// asked (signed out, another one) had them answer for the old one: searched again for the new one, and only that is
     /// kept (BUG-32).</summary>
-    public Task<SearchResults> SearchAsync(string query, SearchScope scope) => SearchAsync(query, scope, tries: 3);
+    /// <param name="quiet">A guest's search: only the kind of a failure goes to the log, its text could hold the words.</param>
+    public Task<SearchResults> SearchAsync(string query, SearchScope scope, bool quiet = false) => SearchAsync(query, scope, tries: 3, quiet);
 
     /// <param name="tries">A sign-in changes the account twice (signing in, then signed in): asked again twice at most,
     /// then quiet, as <see cref="CachedAsync"/> is.</param>
-    private async Task<SearchResults> SearchAsync(string query, SearchScope scope, int tries)
+    private async Task<SearchResults> SearchAsync(string query, SearchScope scope, int tries, bool quiet)
     {
         await ReadyAsync();
         var key = $"search:{scope}:{query.ToLowerInvariant()}";
@@ -444,10 +445,16 @@ public sealed partial class AppModel
         Exception? first = null;
         foreach (var task in tasks)
         {
-            try { all.Add(await task); } catch (Exception e) { first ??= e; Log.Error("search", e); }
+            try { all.Add(await task); }
+            catch (Exception e)
+            {
+                first ??= e;
+                if (quiet) Log.Info($"search: {e.GetType().Name}");
+                else Log.Error("search", e);
+            }
         }
         if (!SameAccounts(generation))
-            return tries > 1 ? await SearchAsync(query, scope, tries - 1) : throw new OperationCanceledException("The account changed during the request.");
+            return tries > 1 ? await SearchAsync(query, scope, tries - 1, quiet) : throw new OperationCanceledException("The account changed during the request.");
         if (all.Count == 0 && first is not null) throw first;
         var merged = SearchMerge.Merge(all);
         if (first is not null && merged.Top is null && merged.Tracks.Count == 0 && merged.Albums.Count == 0 && merged.Artists.Count == 0 && merged.Playlists.Count == 0) throw first;
