@@ -23,6 +23,8 @@ public sealed partial class DownloadCenter
         public double Progress { get; set; }
         /// <summary>The kind of the listener's device it comes from.</summary>
         public string? Device { get; set; }
+        /// <summary>The copy the listener had chosen for the song when it began (<see cref="DownloadRestStore.VersionOf(Track)"/>).</summary>
+        public string? Version { get; set; }
     }
 
     private readonly AppModel _model;
@@ -47,6 +49,8 @@ public sealed partial class DownloadCenter
     private bool _started;
 
     public DownloadStore Store { get; }
+    /// <summary>Songs that can't be saved, and until when nothing here tries them of its own accord.</summary>
+    internal DownloadRestStore Rests { get; }
     public SmartDownloader Smart { get; }
 
     /// <summary>A song was saved, removed, queued, failed; the network or a pause changed.</summary>
@@ -64,6 +68,7 @@ public sealed partial class DownloadCenter
         var waiting = _line.Read();
         _songs = [.. Store.All];
         _saved = new(_songs.Select(s => KeyValuePair.Create(s.Id, s)), StringComparer.Ordinal);
+        Rests = new DownloadRestStore(folder, () => model.YouTube?.StandInChoices?.All() ?? new Dictionary<string, Track>(), log: Log.Info);
         Smart = new SmartDownloader(this, model);
         Store.Changed += () => _covers = null;
         (IsOnline, IsMetered) = (Platform.Current.IsOnline, Platform.Current.IsMetered);
@@ -192,8 +197,8 @@ public sealed partial class DownloadCenter
     // MARK: Commands
 
     /// <summary>Puts songs in line and says how many are new. <paramref name="auto"/>: a setting asked, not the listener; these
-    /// wait for Wi-Fi, go after the others, and aren't tried again by themselves once they failed. <paramref name="kept"/>:
-    /// the kept list they come from.</summary>
+    /// wait for Wi-Fi, go after the others, and aren't tried again by themselves once they failed, also after a restart while
+    /// they rest (<see cref="Rests"/>). <paramref name="kept"/>: the kept list they come from.</summary>
     public int Download(IEnumerable<Track> tracks, bool auto = false, string? kept = null)
     {
         var songs = new List<Track>();
@@ -203,7 +208,12 @@ public sealed partial class DownloadCenter
             if (track.IsPlayable || track.Extra.ContainsKey("substituteFor")) songs.Add(track);
         }
         Smart.Claim(songs);
-        if (auto) songs.RemoveAll(t => _queue.Failed.ContainsKey(SongId(t)));
+        if (auto)
+        {
+            LeaveResting(songs);
+            songs.RemoveAll(t => _queue.Failed.ContainsKey(SongId(t)));
+        }
+        else Rests.Forget(songs.Select(SongId));
         foreach (var song in songs)
         {
             var id = SongId(song);
@@ -225,6 +235,17 @@ public sealed partial class DownloadCenter
         Pump();
         Raise();
         return added;
+    }
+
+    /// <summary>Of songs a setting asks for, those that rest count as failed, as if they had been tried again. One that has
+    /// another copy now may go.</summary>
+    private void LeaveResting(IEnumerable<Track> tracks)
+    {
+        var (resting, changed) = Rests.Look(tracks.Where(t => !IsDownloaded(t)));
+        foreach (var track in changed) _queue.DismissFailure(SongId(track));
+        var fresh = resting.Count(r => !_queue.Failed.ContainsKey(SongId(r.Song)));
+        foreach (var (track, why) in resting) _queue.LeaveOut(SongId(track), why);
+        if (fresh > 0) Log.Info($"downloads: {fresh} songs couldn't be saved lately and rest");
     }
 
     public void Cancel(Track track)
@@ -510,7 +531,7 @@ public sealed partial class DownloadCenter
             CheckNetwork();
             // That may have put it back in line already.
             if (!IsCurrent()) return;
-            Failed(job, e);
+            Failed(active, e);
         }
         _active.Remove(job.Id);
         SaveLine();
@@ -523,6 +544,7 @@ public sealed partial class DownloadCenter
     {
         // Known as Smart Downloads' first: it counts for their limit, and goes when others need the space.
         if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
+        Rests.Forget([job.Id]);
         if (_saved.TryGetValue(song.Id, out var old)) _songs.RemoveAll(s => ReferenceEquals(s, old));
         _saved[song.Id] = song;
         _songs.Insert(_songs.FindIndex(s => s.Date <= song.Date) is >= 0 and var at ? at : _songs.Count, song);
@@ -539,6 +561,7 @@ public sealed partial class DownloadCenter
     private async Task<DownloadedSong> FromServiceAsync(Active active, CancellationToken ct)
     {
         var (job, track) = (active.Job, active.Job.Track);
+        active.Version = Rests.VersionOf(job.Asked);
         var (target, source) = await SourceAsync(job, ct);
         // Background work: a download never takes the one try a bot-check pause leaves the played song.
         using var background = YouTubeBotCheck.Background();
@@ -578,8 +601,9 @@ public sealed partial class DownloadCenter
         };
     }
 
-    private void Failed(DownloadQueue.Job job, Exception e)
+    private void Failed(Active active, Exception e)
     {
+        var job = active.Job;
         var provider = job.Track.Provider.RawValue();
         var disk = e is UnauthorizedAccessException || IsDiskFull(e);
         if (!IsOnline && !disk)
@@ -590,7 +614,9 @@ public sealed partial class DownloadCenter
         }
         var smart = _queue.IsSmart(job.Id);
         _inLine = null;
-        switch (_queue.Fail(job.Id, Why(e), DownloadQueue.IsNetworkFailure(e), DownloadQueue.IsAboutSong(e)))
+        var why = Why(e);
+        var lasting = !DownloadQueue.IsNetworkFailure(e) && DownloadRests.IsLasting(e) && why != L.T("The download came back empty.");
+        switch (_queue.Fail(job.Id, why, DownloadQueue.IsNetworkFailure(e), DownloadQueue.IsAboutSong(e)))
         {
             case DownloadQueue.Outcome.Paused:
                 Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause");
@@ -600,8 +626,9 @@ public sealed partial class DownloadCenter
                 Log.Info($"downloads: the network failed a {provider} song, it's tried again: {e.GetType().Name}");
                 break;
             default:
-                if (smart) Smart.Failed(job.Id, disk ? SmartDownloader.Failure.Disk : SmartDownloads.IsLasting(e) ? SmartDownloader.Failure.Lasting : SmartDownloader.Failure.Passing);
-                // What a setting asked for fails quietly, as on the iPhone, and is tried again after the next start.
+                if (lasting) Rests.Failed(job.Id, active.Version, why);
+                if (smart) Smart.Failed(job.Id, disk ? SmartDownloader.Failure.Disk : lasting ? SmartDownloader.Failure.Lasting : SmartDownloader.Failure.Passing);
+                // What a setting asked for fails quietly, as on the iPhone, and is tried again after the next start, or its rest.
                 else if (!_auto.Contains(job.Id)) _failedTracks[job.Id] = job.Asked;
                 Forget(job.Id);
                 if (!smart && DownloadQueue.IsAboutSong(e)) _ = SaveCopyAsync(job.Track);
@@ -640,7 +667,7 @@ public sealed partial class DownloadCenter
 
     private async Task<Track?> CopyAsync(Track track, CancellationToken ct)
     {
-        if (_model.YouTube is { } youtube) return await youtube.MatchSongAsync(track, ct, throwOffline: true) is { } found ? WebLinks.AsItself(found) : null;
+        if (_model.YouTube is { } youtube) return await youtube.MatchSongAsync(track, ct, throwFailed: true) is { } found ? WebLinks.AsItself(found) : null;
         var results = await _model.Provider(ProviderId.YouTubeMusic)!.SearchAsync($"{track.Artists.FirstOrDefault()?.Name} {track.Title}", SearchScope.Songs, ct);
         return SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
     }

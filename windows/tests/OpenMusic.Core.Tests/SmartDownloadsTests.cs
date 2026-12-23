@@ -99,10 +99,10 @@ public class SmartDownloadsTests
         record.Dropped("c");
         Assert.Empty(record.Songs);
         Assert.False(record.LeavesOut("c", now));
-        // A song that can't be saved is left out for three days; nothing else waits for it.
+        // A song that can't be saved rests elsewhere (DownloadRests); nothing else waits for it.
         record.Fail("g", lasting: true, now);
-        Assert.True(record.LeavesOut("g", now + 2 * 86_400));
-        Assert.False(record.LeavesOut("g", now + 3 * 86_400));
+        Assert.False(record.LeavesOut("g", now));
+        Assert.Null(record.Troubles);
         record.Rest(10, now);
         Assert.Equal(now + 500, record.RestUntil);
     }
@@ -128,17 +128,6 @@ public class SmartDownloadsTests
         record.RestUntil = null;
         record.Fail("e", lasting: false, now);
         Assert.Equal(now + 300, record.RestUntil);
-    }
-
-    [Fact]
-    public void WhichFailuresAreTheSongs()
-    {
-        Assert.True(SmartDownloads.IsLasting(ProviderException.Unplayable("Video unavailable")));
-        Assert.True(SmartDownloads.IsLasting(ProviderException.NotFound()));
-        Assert.False(SmartDownloads.IsLasting(ProviderException.Network("no answer")));
-        Assert.False(SmartDownloads.IsLasting(new HttpRequestException("reset")));
-        Assert.False(SmartDownloads.IsLasting(new HttpRequestException("expired", null, System.Net.HttpStatusCode.Forbidden)));
-        Assert.False(SmartDownloads.IsLasting(new TimeoutException()));
     }
 
     private static Track Song(string id) => new() { ProviderID = id, Provider = ProviderId.YouTubeMusic, Title = id };

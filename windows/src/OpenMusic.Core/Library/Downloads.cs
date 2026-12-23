@@ -660,6 +660,15 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
 
     public void DismissFailure(string songId) => _failed.Remove(songId);
 
+    /// <summary>A song that couldn't be saved lately isn't tried now (<see cref="DownloadRests"/>): it counts as failed all the
+    /// same. False when it is in line.</summary>
+    public bool LeaveOut(string songId, string message)
+    {
+        if (IsQueued(songId)) return false;
+        if (_failed.TryAdd(songId, message)) _unplayable.Add(songId);
+        return true;
+    }
+
     /// <summary>A running song failed with <paramref name="message"/>. <paramref name="network"/>: because of the
     /// connection (<see cref="IsNetworkFailure"/>). <paramref name="aboutSong"/>: because of the song
     /// (<see cref="IsAboutSong"/>).</summary>

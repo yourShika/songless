@@ -21,6 +21,12 @@ public sealed class StandInChoices(string path)
         lock (_gate) return Read()?.GetValueOrDefault(song);
     }
 
+    /// <summary>Every choice, read once: for whoever asks about many songs.</summary>
+    public IReadOnlyDictionary<string, Track> All()
+    {
+        lock (_gate) return Read() ?? [];
+    }
+
     /// <summary>Sets the song's copy, or with null forgets it (back to the one found by itself). False (and nothing
     /// changed) when the file can't be read or written now.</summary>
     public bool Set(Track? copy, string song)

@@ -111,6 +111,7 @@ public sealed partial class DownloadCenter
             _model.Settings.LikedSynced = DateTimeOffset.UtcNow;
             _model.Settings.Save();
         }
+        LeaveResting(all.Where(t => t.IsPlayable));
         var copies = await CopiesAsync([.. all.Where(t => t.IsPlayable && !_queue.Failed.ContainsKey(t.Id))]);
         if (cts.IsCancellationRequested || !DownloadLiked) return;
         _leftOut = [.. all.Where(t => copies.Contains(t.Id))];

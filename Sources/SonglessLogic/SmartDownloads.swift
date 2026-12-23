@@ -43,9 +43,8 @@ public enum SmartDownloads {
     public static let botRest: Double = 2 * 3600
     /// After Cancel All or Remove All.
     public static let stopRest: Double = 3600
-    /// How long a song is left out that can't be saved (no copy, removed, age-restricted), and one the connection or
-    /// the service failed.
-    public static let lastingRest: Double = 3 * 86_400, passingRest: Double = 3 * 3600
+    /// How long a song is left out that the connection or the service failed (one that can't be saved: `DownloadRests`).
+    public static let passingRest: Double = 3 * 3600
 
     /// After a failure that isn't the song's fault: 5 minutes, twice as long each time in a row, at most 2 hours.
     public static func troubleRest(_ times: Int) -> Double { min(300 * pow(2, Double(max(0, min(times, 10) - 1))), 7200) }
@@ -240,11 +239,11 @@ public enum SmartDownloads {
         /// Removed to make room: it may come back.
         public mutating func dropped(_ id: String) { songs.removeAll { $0 == id } }
 
-        /// It couldn't be saved. `lasting`: because of the song, which is left out for three days. Otherwise (the connection,
+        /// It couldn't be saved. `lasting`: because of the song, which `DownloadRests` leaves out. Otherwise (the connection,
         /// the service) everything rests a while, and the song is tried again the same day.
         public mutating func fail(_ id: String, lasting: Bool, now: Double) {
             failed = failed.filter { $0.value > now }
-            failed[id] = now + (lasting ? SmartDownloads.lastingRest : SmartDownloads.passingRest)
+            failed[id] = lasting ? nil : now + SmartDownloads.passingRest
             troubles = lasting ? nil : min(troubles ?? 0, 100) + 1
             if let troubles { rest(SmartDownloads.troubleRest(troubles), now: now) }
         }

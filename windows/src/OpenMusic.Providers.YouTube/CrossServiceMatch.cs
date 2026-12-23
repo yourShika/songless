@@ -111,13 +111,15 @@ public sealed partial class YouTubeMusicProvider
     /// original's id) and <c>Extra["substituteFrom"]</c> (its service), so Now Playing can say where it came from.
     /// </summary>
     /// <param name="throwOffline">Throws when nothing was found because the connection failed, instead of null.</param>
-    public async Task<Track?> MatchSongAsync(Track track, CancellationToken ct = default, bool throwOffline = false)
+    /// <param name="throwFailed">Also when YouTube answered with an error: that isn't "no copy" either (Swift:
+    /// <c>findSong</c>).</param>
+    public async Task<Track?> MatchSongAsync(Track track, CancellationToken ct = default, bool throwOffline = false, bool throwFailed = false)
     {
         // The copy the listener chose for this song (Now Playing's version picker): no search.
         if (StandInChoices?.Choice(track.Id) is { } chosen) return StandIns.StandIn(chosen, track);
         var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
         Track? found = null;
-        ProviderException? offline = null;
+        ProviderException? failure = null;
         try
         {
             var results = await Client.SearchAsync(query, SearchScope.Songs, ct).ConfigureAwait(false);
@@ -125,7 +127,7 @@ public sealed partial class YouTubeMusicProvider
         }
         catch (ProviderException e)
         {
-            if (e.Kind == ProviderErrorKind.Network) offline = e;
+            if (throwFailed || e.Kind == ProviderErrorKind.Network) failure = e;
         }
         if (found is null)
         {
@@ -137,10 +139,10 @@ public sealed partial class YouTubeMusicProvider
             }
             catch (ProviderException e)
             {
-                if (e.Kind == ProviderErrorKind.Network) offline = e;
+                if (throwFailed || e.Kind == ProviderErrorKind.Network) failure = e;
             }
         }
-        if (found is null) return throwOffline && offline is not null ? throw offline : null;
+        if (found is null) return (throwOffline || throwFailed) && failure is not null ? throw failure : null;
         return StandIns.StandIn(found, track);
     }
 

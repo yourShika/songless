@@ -368,16 +368,16 @@ final class SmartDownloader {
         let chosen = sources.contains(.playlists) ? playlists.compactMap { songs(of: $0, model) } : []
         let kept = keptSmart.compactMap { model.mixes.mix($0)?.tracks }
         return await Self.order(next: next, plays: plays, mix: mix, liked: liked, kept: kept, playlists: chosen, sources: sources, record: record,
-                                services: Set(model.providers.map(\.id)), saved: model.downloads.downloadedIDs, main: model.mainService,
+                                resting: model.downloads.restingIDs, services: Set(model.providers.map(\.id)), saved: model.downloads.downloadedIDs, main: model.mainService,
                                 elsewhere: model.playingElsewhere(liked.flatMap { $0.prefix(1000) }), now: Self.now)
     }
 
     @concurrent private nonisolated static func order(next: [Track], plays: [PlayRecord], mix: [Track], liked: [[Track]], kept: [[Track]], playlists: [[Track]],
                                                       sources: [SmartDownloads.Source], record: SmartDownloads.Record,
-                                                      services: Set<ProviderID>, saved: Set<String>, main: MainService,
+                                                      resting: Set<String>, services: Set<ProviderID>, saved: Set<String>, main: MainService,
                                                       elsewhere: Set<String>, now: Double) async -> Wanted {
         var wanted = Wanted()
-        let leftOut = Set(record.declined + record.failed.filter { $0.value > now }.keys)
+        let leftOut = resting.union(record.declined + record.failed.filter { $0.value > now }.keys)
         func ids(_ tracks: some Sequence<Track>) -> [String] {
             tracks.compactMap { track in
                 guard track.isPlayable, (track.duration ?? 0) <= SmartDownloads.longest, services.contains(track.provider),

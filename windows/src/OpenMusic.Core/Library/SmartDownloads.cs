@@ -39,9 +39,9 @@ public static class SmartDownloads
     public const double BotRest = 2 * 3600;
     /// <summary>After Cancel All or Remove All.</summary>
     public const double StopRest = 3600;
-    /// <summary>How long a song is left out that can't be saved (no copy, removed, age-restricted), and one the connection
-    /// or the service failed.</summary>
-    public const double LastingRest = 3 * 86_400, PassingRest = 3 * 3600;
+    /// <summary>How long a song is left out that the connection or the service failed (one that can't be saved:
+    /// <see cref="DownloadRests"/>).</summary>
+    public const double PassingRest = 3 * 3600;
 
     /// <summary>After a failure that isn't the song's fault: 5 minutes, twice as long each time in a row, at most 2 hours.</summary>
     public static double TroubleRest(int times) => Math.Min(300 * Math.Pow(2, Math.Max(0, Math.Min(times, 10) - 1)), 7200);
@@ -180,10 +180,6 @@ public static class SmartDownloads
     /// <summary>The battery allows it: charging, or neither low (under 30 %) nor saving power. Unknown: yes.</summary>
     public static bool BatteryAllows(double? level, bool charging, bool saving) => charging || (!saving && (level ?? 1) >= 0.3);
 
-    /// <summary>Whether a song failed for good (no copy, removed, age-restricted) rather than because of the connection or
-    /// the service.</summary>
-    public static bool IsLasting(Exception error) => error is ProviderException { Kind: ProviderErrorKind.Unplayable or ProviderErrorKind.NotFound };
-
     // MARK: What is remembered
 
     /// <summary>What automatic downloads remember on this PC (times in Unix seconds). Without it every saved song counts as
@@ -231,12 +227,13 @@ public static class SmartDownloads
         /// <summary>Removed to make room: it may come back.</summary>
         public void Dropped(string id) => Songs.Remove(id);
 
-        /// <summary>It couldn't be saved. <paramref name="lasting"/>: because of the song, which is left out for three days.
-        /// Otherwise (the connection, the service) everything rests a while, and the song is tried again the same day.</summary>
+        /// <summary>It couldn't be saved. <paramref name="lasting"/>: because of the song, which <see cref="DownloadRests"/> leaves
+        /// out. Otherwise (the connection, the service) everything rests a while, and the song is tried again the same day.</summary>
         public void Fail(string id, bool lasting, double now)
         {
             foreach (var over in Failed.Where(f => f.Value <= now).Select(f => f.Key).ToList()) Failed.Remove(over);
-            Failed[id] = now + (lasting ? LastingRest : PassingRest);
+            if (lasting) Failed.Remove(id);
+            else Failed[id] = now + PassingRest;
             Troubles = lasting ? null : Math.Min(Troubles ?? 0, 100) + 1;
             if (Troubles is { } times) Rest(TroubleRest(times), now);
         }

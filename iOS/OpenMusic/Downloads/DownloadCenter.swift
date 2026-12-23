@@ -102,7 +102,7 @@ final class DownloadCenter {
     @ObservationIgnored private var isLineNew = false
     @ObservationIgnored private var pace = RedrawPace()
     @ObservationIgnored private var showing: Task<Void, Never>?
-    @ObservationIgnored private var failureMemory = DownloadFailureMemory()
+    @ObservationIgnored private var rests = SavedDownloadRests()
     /// The network is there, and Saved Only is off: songs, lyrics and pictures may come from the internet.
     var isOnline: Bool { networkOnline && !savedOnly }
     /// What the network says, whatever Saved Only says.
@@ -232,7 +232,7 @@ final class DownloadCenter {
     /// Songs waiting or downloading, in the order they will be saved.
     var waiting: [Track] { line.map(\.track) }
     /// Songs asked for by hand that couldn't be downloaded, newest first, with why: Library › Downloads offers to
-    /// try again. Liked songs aren't listed; they are tried again by themselves later.
+    /// try again. Liked songs aren't listed; they are tried again by themselves later (`SavedDownloadRests`).
     /// `isAboutSong`: the song itself was the reason (`isAboutSong(_:)`), not the connection or the space on the iPhone.
     private(set) var failures: [(track: Track, message: String, isAboutSong: Bool)] = []
 
@@ -396,8 +396,8 @@ final class DownloadCenter {
         show()
     }
 
-    /// Liked songs that failed lately wait before the next try.
-    func isResting(_ track: Track) -> Bool { failureMemory.isResting(Self.songID(track)) }
+    /// Songs that can't be saved and aren't tried now, unless the listener asks for them.
+    var restingIDs: Set<String> { rests.ids }
 
     /// What has become of a song, for an album's or playlist's row.
     func standing(_ track: Track) -> CollectionDownloads.Song {
@@ -439,12 +439,13 @@ final class DownloadCenter {
         }
         // Asked for by hand: before the liked songs.
         var place = jobs.firstIndex { $0.liked && !running.contains($0.id) } ?? jobs.endIndex
+        let restingIDs = liked ? rests.ids : []
         for (song, source) in songs {
             guard !savedIDs.contains(song.id), !queued.contains(song.id) else { continue }
-            // Liked songs that failed lately wait before the next try; asked for by hand they always go.
-            if liked, failureMemory.isResting(song.id) { resting += 1; continue }
+            // Liked songs that can't be saved wait before the next try; asked for by hand they always go.
+            if liked, source.map({ rests.isResting(song.id, version: $0.id) }) ?? restingIDs.contains(song.id) { resting += 1; continue }
             if !liked {
-                failureMemory.forget(song.id)
+                rests.forget(song.id)
                 failures.removeAll { $0.track.id == song.id }
             }
             let job = Job(track: song, source: source, liked: liked, token: UUID().uuidString, kept: kept)
@@ -460,7 +461,7 @@ final class DownloadCenter {
             lastAdded = song.id
         }
         guard added > 0 else {
-            if resting > 0 { diag("downloads", "\(resting) liked song(s) failed lately, not trying again yet") }
+            if resting > 0 { diag("downloads", "\(resting) liked song(s) couldn't be saved lately, not trying again yet") }
             show()
             return
         }
@@ -737,6 +738,8 @@ final class DownloadCenter {
         }
         if job.plan == nil || Date().timeIntervalSince(job.planned ?? .distantPast) > Self.planLifetime {
             let token = job.token
+            // Another may be chosen meanwhile.
+            let version = job.source?.id ?? SavedDownloadRests.version(of: id)
             do {
                 let target = job.source ?? job.track
                 let (plan, matched) = try await hooks.plan(target)
@@ -752,7 +755,11 @@ final class DownloadCenter {
                 diag("downloads", "plan for \(job.track.title): \(plan.label), \(plan.parts.count) part(s)"
                      + (job.source.map { " from \($0.provider.displayName) \($0.providerID)" } ?? ""))
             } catch {
-                if isCurrent(id, token) { fail(id, error.localizedDescription, isAboutSong: isAboutSong(error)) }
+                guard isCurrent(id, token) else { return }
+                let refusal = (error as? CopyNotAsked)?.refusal ?? error
+                let isLasting = !(error is CopyNotAsked) && self.isLasting(refusal)
+                if isLasting { rests.failed(id, version: version) }
+                fail(id, refusal.localizedDescription, isAboutSong: isAboutSong(refusal), isLasting: isLasting)
                 return
             }
             // At once: its parts go on without Songless, and are known by this plan's token only.
@@ -926,6 +933,7 @@ final class DownloadCenter {
         // As it is now: the listener may have asked for it meanwhile.
         if jobs.contains(where: { $0.id == job.id && $0.smart == true }) { smart.finished(job.id) }
         song.fromDevice = job.fromDevice
+        rests.forget(job.id)
         putSaved(song)
         // Cancelled and put back meanwhile: that download isn't needed any more.
         if let again = jobs.first(where: { $0.id == job.id }), again.token != job.token {
@@ -953,7 +961,14 @@ final class DownloadCenter {
         }
     }
 
-    private func fail(_ id: String, _ message: String, isAboutSong: Bool = false) {
+    /// Whether the song still can't be saved tomorrow (`DownloadRests`).
+    private func isLasting(_ error: any Error) -> Bool {
+        guard isAboutSong(error) else { return false }
+        if case .unplayable(let why)? = error as? ProviderError { return DownloadRests.isLasting(why) }
+        return true
+    }
+
+    private func fail(_ id: String, _ message: String, isAboutSong: Bool = false, isLasting: Bool = false) {
         guard let job = jobs.first(where: { $0.id == id }) else { running.remove(id); return }
         if message.localizedCaseInsensitiveContains("not a bot") {
             // Not this song's fault: it stays queued, and all downloads pause.
@@ -978,11 +993,10 @@ final class DownloadCenter {
             return
         }
         if job.smart == true {
-            if isOnline { smart.failed(id, DownloadFailureMemory.isLasting(message) ? .lasting : .passing) }
+            if isOnline { smart.failed(id, isLasting ? .lasting : .passing) }
             diag("downloads", "smart: left out \(job.track.title): \(message)")
             return dropSmart()
         }
-        failureMemory.note(id, message)
         diag("downloads", "failed \(job.track.title): \(message)")
         cancelTasks([job.token])
         removeParts([job.token])
@@ -1387,44 +1401,49 @@ final class SonglessAppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
-/// Liked songs that couldn't be downloaded, so the next liked-songs sync doesn't try them again at once (each try
-/// is a search and a player request at YouTube). No copy, age-restricted or removed: 3 days; anything else: 6 hours.
-struct DownloadFailureMemory {
-    private static let key = "downloads.failures"
-    private struct Entry: Codable { var at: Date; var long: Bool }
-    private var entries: [String: Entry]
+/// The `DownloadRests` of this iPhone, kept across launches: songs that can't be saved, and until when nothing here tries
+/// them of its own accord.
+struct SavedDownloadRests {
+    private static let key = "downloads.rests"
+    private var rests: DownloadRests
 
     init() {
-        entries = (UserDefaults.standard.data(forKey: Self.key)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
-        let now = Date()
-        entries = entries.filter { now.timeIntervalSince($0.value.at) < 3 * 86_400 }
+        rests = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(DownloadRests.self, from: $0) } ?? DownloadRests()
+        // What was kept before.
+        UserDefaults.standard.removeObject(forKey: "downloads.failures")
     }
 
-    func isResting(_ id: String) -> Bool {
-        guard let entry = entries[id] else { return false }
-        return Date().timeIntervalSince(entry.at) < (entry.long ? 3 * 86_400 : 6 * 3_600)
+    private static var now: Double { Date().timeIntervalSince1970 }
+
+    /// The copy the listener chose for a song: another choice may work.
+    static func version(of song: String) -> String? { StandInChoices.choice(for: song)?.id }
+
+    /// The ids of all songs that rest now.
+    var ids: Set<String> {
+        guard !rests.songs.isEmpty else { return [] }
+        let choices = StandInChoices.everyChoice
+        return rests.restingIDs(version: { choices[$0]?.id }, now: Self.now)
     }
 
-    /// No copy, age-restricted or removed: trying again soon doesn't help.
-    static func isLasting(_ message: String) -> Bool {
-        ["confirm your age", "not available", "Keine Kopie", "No copy", "No YouTube Music copy", "Nie znaleziono", "unavailable"]
-            .contains { message.localizedCaseInsensitiveContains($0) }
-    }
+    func isResting(_ song: String, version: String) -> Bool { rests.resting(song, version: version, now: Self.now) != nil }
 
-    mutating func note(_ id: String, _ message: String) {
-        entries[id] = Entry(at: Date(), long: Self.isLasting(message))
+    mutating func failed(_ song: String, version: String?) {
+        rests.failed(song, version: version, now: Self.now)
         save()
     }
 
-    mutating func forget(_ id: String) {
-        guard entries.removeValue(forKey: id) != nil else { return }
-        save()
+    mutating func forget(_ song: String) {
+        if rests.forget(song) { save() }
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(entries) { UserDefaults.standard.set(data, forKey: Self.key) }
+        if let data = try? JSONEncoder().encode(rests) { UserDefaults.standard.set(data, forKey: Self.key) }
     }
 }
+
+/// YouTube refused the song, and SoundCloud couldn't be asked for a copy: it is told as the refusal, but the song is tried
+/// again as after a lost connection.
+struct CopyNotAsked: Error { var refusal: any Error }
 
 /// An album, playlist or Songless playlist kept on this iPhone: songs added to it later download too.
 nonisolated struct KeptCollection: Codable, Hashable, Sendable {

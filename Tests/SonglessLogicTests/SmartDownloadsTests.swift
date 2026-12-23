@@ -91,9 +91,9 @@ import Testing
         record.saved("c")
         record.dropped("c")
         #expect(record.songs.isEmpty && !record.leavesOut("c", now: now))
-        // A song that can't be saved is left out for three days; nothing else waits for it.
+        // A song that can't be saved rests elsewhere (`DownloadRests`); nothing else waits for it.
         record.fail("g", lasting: true, now: now)
-        #expect(record.leavesOut("g", now: now + 2 * 86_400) && !record.leavesOut("g", now: now + 3 * 86_400))
+        #expect(!record.leavesOut("g", now: now) && record.troubles == nil)
         record.rest(10, now: now)
         #expect(record.restUntil == now + 500)
     }

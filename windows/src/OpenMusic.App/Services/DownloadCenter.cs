@@ -37,6 +37,9 @@ public sealed partial class DownloadCenter
 
     public DownloadStore Store { get; }
 
+    /// <summary>Songs that can't be saved, and until when nothing here tries them of its own accord.</summary>
+    internal DownloadRestStore Rests { get; }
+
     /// <summary>Anything changed: a song saved, removed, queued, progressed or failed.</summary>
     public event Action? Changed;
 
@@ -69,6 +72,7 @@ public sealed partial class DownloadCenter
         Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"), gathers: TimeSpan.FromMilliseconds(500));
         Store.WriteFailed += DiskSaid;
         services.ReportFileProblem("Downloads", Store.Problem);
+        Rests = new DownloadRestStore(Store.Folder, services.StandInChoices.All, log: Log.Info);
         Smart = new SmartDownloader(this, services);
         _ = ReceivedSong.CleanUp(Store.Folder); // what a song from another device left when Songless was closed
         Store.Changed += () => services.Dispatcher.TryEnqueue(Raise);
@@ -167,13 +171,22 @@ public sealed partial class DownloadCenter
     public bool IsDownloaded(Track track) => Store.IsDownloaded(track) && !_damaged.ContainsKey(DownloadStore.SongId(track));
 
     /// <summary>Puts songs in line (ones already saved or waiting are skipped) and says how many. <paramref name="auto"/>
-    /// (Download Liked Songs, Keep Downloaded): songs that failed are left until tried again by hand.</summary>
+    /// (Download Liked Songs, Keep Downloaded): songs that failed are left until tried again by hand or, when it was because of
+    /// the song, until their rest is over (<see cref="Rests"/>).</summary>
     public int Download(IEnumerable<Track> tracks, string? what = null, bool auto = false)
     {
         var list = tracks.Where(t => t.IsPlayable).ToList();
         Smart.Claim(list);
-        if (auto) list = [.. list.Where(t => !_queue.Failed.ContainsKey(DownloadStore.SongId(t)))];
-        else foreach (var t in list) _failedTracks.Remove(DownloadStore.SongId(t));
+        if (auto)
+        {
+            LeaveResting(list);
+            list = [.. list.Where(t => !_queue.Failed.ContainsKey(DownloadStore.SongId(t)))];
+        }
+        else
+        {
+            Rests.Forget(list.Select(DownloadStore.SongId));
+            foreach (var t in list) _failedTracks.Remove(DownloadStore.SongId(t));
+        }
         var added = _queue.Enqueue(list, IsDownloaded);
         if (what is not null)
         {
@@ -186,6 +199,18 @@ public sealed partial class DownloadCenter
         Pump();
         Raise();
         return added;
+    }
+
+    /// <summary>Of songs a setting asks for, those that rest are shown as failed, as if they had been tried again. One that has
+    /// another copy now may go.</summary>
+    private void LeaveResting(IEnumerable<Track> tracks)
+    {
+        var (resting, changed) = Rests.Look(tracks.Where(t => !IsDownloaded(t)));
+        foreach (var track in changed) _queue.DismissFailure(DownloadStore.SongId(track));
+        var fresh = resting.Count(r => !_queue.Failed.ContainsKey(DownloadStore.SongId(r.Song)));
+        foreach (var (track, why) in resting)
+            if (_queue.LeaveOut(DownloadStore.SongId(track), why)) _failedTracks[DownloadStore.SongId(track)] = track;
+        if (fresh > 0) Log.Info($"downloads: {fresh} songs couldn't be saved lately and rest");
     }
 
     public void Cancel(Track track)
@@ -317,6 +342,8 @@ public sealed partial class DownloadCenter
     private async Task RunAsync(DownloadQueue.Job job, CancellationToken ct)
     {
         var track = job.Track;
+        // Whether a failure says all there is to say about the song, and which copy it is about.
+        var (isSure, version) = (true, Rests.VersionOf(job.Asked));
         try
         {
             var (target, source) = await SourceAsync(job, ct);
@@ -331,7 +358,10 @@ public sealed partial class DownloadCenter
             catch (Exception e) when (e is not OperationCanceledException && target.Provider == ProviderId.YouTubeMusic)
             {
                 // Age-restricted or removed on YouTube: the SoundCloud copy is saved (Play from SoundCloud Instead).
-                if (await _services.SoundCloudCopyAsync(target, e, forDownload: true) is not { } copy) throw;
+                Track? copy = null;
+                try { copy = await _services.SoundCloudCopyAsync(target, e, forDownload: true); }
+                catch (Exception unasked) when (unasked is ProviderException or HttpRequestException or OperationCanceledException) { isSure = false; }
+                if (copy is null) throw;
                 source = WebLinks.AsItself(copy);
                 stream = await _services.Streams.ResolveStreamAsync(source, forceRefresh: false, ct);
             }
@@ -387,7 +417,9 @@ public sealed partial class DownloadCenter
         {
             var message = e.Message;
             var smart = _queue.IsSmart(job.Id);
-            switch (_queue.Fail(job.Id, Why(e, track), DownloadQueue.IsNetworkFailure(e) || LostConnection(e), DownloadQueue.IsAboutSong(e)))
+            var (why, network) = (Why(e, track), DownloadQueue.IsNetworkFailure(e) || LostConnection(e));
+            var lasting = isSure && !network && DownloadRests.IsLasting(e) && why != Strings.T("The download came back empty.");
+            switch (_queue.Fail(job.Id, why, network, DownloadQueue.IsAboutSong(e)))
             {
                 case DownloadQueue.Outcome.Paused:
                     Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for an hour");
@@ -399,9 +431,10 @@ public sealed partial class DownloadCenter
                     Log.Info($"downloads: the network failed a {track.Provider.RawValue()} song, it's tried again: {Log.Redact(message)}");
                     break;
                 default:
+                    if (lasting) Rests.Failed(job.Id, version, why);
                     if (smart)
                         Smart.Failed(job.Id, e is IOException and not HttpIOException or UnauthorizedAccessException ? SmartDownloader.Failure.Disk
-                            : SmartDownloads.IsLasting(e) ? SmartDownloader.Failure.Lasting : SmartDownloader.Failure.Passing);
+                            : lasting ? SmartDownloader.Failure.Lasting : SmartDownloader.Failure.Passing);
                     else _failedTracks[job.Id] = job.Asked; // Retry saves the same copy
                     Log.Info($"downloads: couldn't save a {track.Provider.RawValue()} song: {Log.Redact(message)}");
                     if (!smart && DownloadQueue.IsAboutSong(e)) _ = SaveCopyAsync(track);
@@ -432,6 +465,7 @@ public sealed partial class DownloadCenter
     private void Saved(DownloadQueue.Job job, DownloadedSong song)
     {
         if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
+        Rests.Forget([job.Id]);
         Store.Save(song);
         _damaged.TryRemove(job.Id, out _);
         if (LacksLoudness(song)) MeasureLoudness();
@@ -456,7 +490,7 @@ public sealed partial class DownloadCenter
         // Spotify's own audio is DRM-protected and never saved: its YouTube Music copy is.
         if (track.Provider != ProviderId.Spotify) return (track, null);
         Track? match;
-        if (_services.YouTube is { } youtube) match = await youtube.MatchSongAsync(track, ct, throwOffline: true);
+        if (_services.YouTube is { } youtube) match = await youtube.MatchSongAsync(track, ct, throwFailed: true);
         else
         {
             var mock = _services.ProviderFor(ProviderId.YouTubeMusic);

@@ -375,6 +375,20 @@ public class StreamResolverFallbackTests : IDisposable
         Assert.Null(await provider.MatchSongAsync(song, throwOffline: true));
     }
 
+    /// <summary>YouTube answers the search with an error: that isn't "no copy" either, or the song would rest for days.</summary>
+    [Fact]
+    public async Task ASearchYouTubeRefusesIsNotAMissingCopy()
+    {
+        using var provider = new YouTubeMusicProvider(new YouTubeMusicProviderOptions
+        {
+            Handler = new FakeHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests)),
+        });
+        var song = new Track { Provider = ProviderId.Spotify, ProviderID = "s1", Title = "Song", Artists = [new ArtistRef(null, "Someone")] };
+        var e = await Assert.ThrowsAsync<ProviderException>(() => provider.MatchSongAsync(song, throwFailed: true));
+        Assert.False(OpenMusic.Core.Library.DownloadRests.IsLasting(e));
+        Assert.Null(await provider.MatchSongAsync(song, throwOffline: true)); // the player, as before
+    }
+
     static FakeYouTube.ClientAnswer BotCheck() => new() { Status = "LOGIN_REQUIRED", Reason = "Sign in to confirm you’re not a bot" };
 
     /// <summary>"Confirm you're not a bot" from the first client: the other clients aren't asked (the network is refused,
