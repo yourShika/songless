@@ -55,7 +55,16 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
         PitchHost.Set(slot, tempo);
         if (_keptBend?.Slot == slot) _keptBend = null;
         var session = _players[slot].PlaybackSession;
-        if (session.PlaybackRate != tempo.Rate) session.PlaybackRate = tempo.Rate;
+        if (session.PlaybackRate == tempo.Rate) return;
+        if (slot == _active && _opened && FlowHost.Control(slot).Delay > 0.3)
+        {
+            // It came in with a transition and lies far behind its player still: the new rate would drop what is held back
+            // and leave that much silence (as in CancelTempoReturn). It goes on from where it is heard.
+            var here = Heard(slot);
+            FlowHost.Control(slot).HoldBack(0);
+            session.Position = TimeSpan.FromSeconds(here);
+        }
+        session.PlaybackRate = tempo.Rate;
     }
 
     /// <summary>A song that came in with a transition less than 1 % off its own tempo keeps the tempo it came in at until

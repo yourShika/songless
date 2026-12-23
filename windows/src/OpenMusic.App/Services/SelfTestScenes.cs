@@ -19,6 +19,8 @@ namespace OpenMusic.App.Services;
 /// <c>fade-on-pause</c>, <c>gapless</c>, <c>keep-played</c>, <c>sleep-at-end</c>.
 /// <c>kill-next</c> lets the opened next song's stream die, <c>stall-last</c> stops the song that is going out,
 /// <c>outside-pause</c> pauses the players behind the engine's back, as Windows does when its device goes.
+/// <c>as-next-starts pause|resume|next …</c> does so in the moment between the start of the next song and the player taking it
+/// over; <c>back-fails on|off</c> gives the song no second player to go back to its own tempo on.
 /// <c>flow-sung none|all</c> is what the lyrics say, <c>flow-measure fail|work</c> lets no song be measured;
 /// <c>minimize</c> and <c>restore</c> the window.
 /// </summary>
@@ -84,6 +86,23 @@ internal static class SelfTestScenes
             case "keep-played": services.Played.Limit = arg == "off" ? 0 : 1000 * OpenMusic.Core.Library.PlayedSongs.Megabyte; return true;
             case "kill-next": engine.TestLoseNext(); return true;
             case "stall-last": engine.Players[1 - engine.ProbeState.Active].Pause(); return true;
+            case "as-next-starts":
+            {
+                var heard = engine.OnEvent;
+                engine.OnEvent = e =>
+                {
+                    heard?.Invoke(e);
+                    if (e is not PlaybackEvent.Finished) return;
+                    engine.OnEvent = heard;
+                    FlowProbe.Note($"as the next song starts: {arg}");
+                    foreach (var word in words)
+                        if (word == "pause") player.Pause();
+                        else if (word == "next") player.Next();
+                        else player.Resume();
+                };
+                return true;
+            }
+            case "back-fails": engine.TestNoWayBack = arg != "off"; return true;
             case "outside-pause":
                 foreach (var p in engine.Players) p.Pause();
                 return true;
