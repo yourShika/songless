@@ -208,7 +208,8 @@ public sealed partial class DownloadCenter
         Cancel(track);
         Smart.Decline(track);
         Store.Remove(DownloadStore.SongId(track));
-        if (_line?.NamesSaved == true || !_queueWrite.IsCompleted) WriteQueue(); // at once: it must not come back
+        // At once: it must not come back. Once for many songs removed together.
+        if (_line?.NamesSaved == true || !_queueWrite.IsCompleted || _queueSave is { IsRunning: true }) WriteQueueIn(TimeSpan.FromMilliseconds(1));
     }
 
     public void RemoveAll()

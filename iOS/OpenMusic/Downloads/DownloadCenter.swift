@@ -302,7 +302,8 @@ final class DownloadCenter {
             jobs = left.filter { !savedIDs.contains($0.id) && ($0.smart != true || $0.plan != nil) }.map(asOnDisk)
             for job in jobs { phases[job.id] = .queued }
             removeUnsaved()
-            if !missed.isEmpty { saveJobs() }
+            // Not `saveJobs`: there may be no UIApplication to ask yet.
+            if !missed.isEmpty { jobsFile.set(Line(jobs: jobs, itself: smart.record.songs)) }
         }
         store.watchWrites { [weak self] in Task { @MainActor in self?.diskSaid(DownloadStore.shared.writeFailure) } }
         jobsFile.watch { [weak self] in Task { @MainActor in self?.diskSaid(self?.jobsFile.failure) } }
