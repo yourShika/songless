@@ -5558,5 +5558,21 @@
   "kind": "fix",
   "commit": "",
   "text": "Many songs coming from another device no longer freeze the app: the Downloads page only adds the new ones instead of making its whole list again for each, and a long YouTube playlist that lists fewer songs than it counts no longer says that Songless needs an update"
+ },
+ {
+  "app": "ios",
+  "version": "1.184.00",
+  "date": "2026-12-23",
+  "kind": "feature",
+  "commit": "",
+  "text": "Flow Experimental, transitions shown better in both Flows, a Main Service without the same song twice, and a player that stays in place"
+ },
+ {
+  "app": "windows",
+  "version": "1.176.00",
+  "date": "2026-12-23",
+  "kind": "feature",
+  "commit": "",
+  "text": "Flow Experimental, transitions shown better in both Flows, a Main Service without the same song twice, and a choice of the graphics card"
  }
 ]
