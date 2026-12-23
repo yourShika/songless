@@ -6685,7 +6685,7 @@
     <comment>Another Program</comment>
   </data>
   <data name="T_9D92C238" xml:space="preserve">
-    <value>Pośrodku</value>
+    <value>Środek</value>
     <comment>Middle</comment>
   </data>
   <data name="T_9D9C12D2" xml:space="preserve">
@@ -10471,6 +10471,10 @@
   <data name="T_F3CD0E30" xml:space="preserve">
     <value>Kolory utworu</value>
     <comment>Song Colors</comment>
+  </data>
+  <data name="T_F3E50866" xml:space="preserve">
+    <value>Pośrodku</value>
+    <comment>In the Middle</comment>
   </data>
   <data name="T_F402557F" xml:space="preserve">
     <value>Sparuj z hubem</value>

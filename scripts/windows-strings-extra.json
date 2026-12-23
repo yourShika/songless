@@ -1,4 +1,7 @@
 {
+  "en": {
+    "In the Middle": "Middle"
+  },
   "de": {
     "Couldn't change your library. {0}": "Deine Mediathek konnte nicht geändert werden. {0}",
     "Couldn't move it. {0}": "Verschieben fehlgeschlagen. {0}",
@@ -605,7 +608,7 @@
     "Center": "Mitte",
     "Right": "Rechts",
     "Top": "Oben",
-    "Middle": "Mittig",
+    "In the Middle": "Mittig",
     "Bottom": "Unten",
     "Size": "Größe",
     "Progress Bar": "Fortschrittsbalken",
@@ -1340,7 +1343,7 @@
     "Center": "Do środka",
     "Right": "Do prawej",
     "Top": "U góry",
-    "Middle": "Pośrodku",
+    "In the Middle": "Pośrodku",
     "Bottom": "Na dole",
     "Size": "Rozmiar",
     "Progress Bar": "Pasek postępu",

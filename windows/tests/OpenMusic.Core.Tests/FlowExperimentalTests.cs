@@ -51,6 +51,60 @@ public class FlowExperimentalTests
     }
 
     [Fact]
+    public void TheEditorDrawsWhatPlays()
+    {
+        foreach (var taste in new[] { Taste, Taste with { Character = FlowCharacter.Creative, Intensity = 100 } })
+            foreach (var (a, b) in FlowChooserTests.Pairs(40))
+            {
+                var plan = Plan(a, b, taste)!;
+                var score = plan.Score!;
+                var levels = FlowLevels.Of(plan, 1.06, 100);
+                Assert.Equal((new FlowLevels(1, 1, 1, 1), new FlowLevels(0, 0, 0, 0)), levels[0]);
+                Assert.Equal((new FlowLevels(0, 0, 0, 0), new FlowLevels(1, 1, 1, 1)), Rounded(levels[^1]));
+                for (var i = 1; i < 100; i++)
+                {
+                    var (p, (left, came)) = (i / 100.0, levels[i]);
+                    // The bands' own levels, also of a song whose volume stays up for its room (until that closes).
+                    if (score.Room == 0 || p < 0.94) Same(left, score.LevelA(0, p), score.LevelA(2, p), score.LevelA(4, p));
+                    Same(came, score.LevelB(0, p), score.LevelB(2, p), score.LevelB(4, p));
+                }
+            }
+
+        static void Same(FlowLevels levels, double bass, double middle, double highs)
+        {
+            Assert.InRange(levels.Bass - bass, -0.002, 0.002);
+            Assert.InRange(levels.Middle - middle, -0.002, 0.002);
+            Assert.InRange(levels.Highs - highs, -0.002, 0.002);
+        }
+        static (FlowLevels, FlowLevels) Rounded((FlowLevels A, FlowLevels B) at) => (Round(at.A), Round(at.B));
+        static FlowLevels Round(FlowLevels l) => new(Math.Round(l.Volume, 6), Math.Round(l.Bass, 6), Math.Round(l.Middle, 6), Math.Round(l.Highs, 6));
+    }
+
+    [Fact]
+    public void TheMiddleTheWidthAndTheRoomAreShown()
+    {
+        Assert.Equal(1, new FlowFX().Middle);
+        Assert.Equal(0.25, new FlowFX { Tone = new FlowTone(0, 1, 0.25f, 1, 1) }.Middle);
+        // Flow Classic's filters: one that only takes the bass leaves the middle, one closing over the middle takes it.
+        Assert.Equal(1, new FlowFX { HighPass = 220, LowPass = 6000 }.Middle);
+        Assert.Equal(0.5, new FlowFX { LowPass = 1000 }.Middle, 6);
+        Assert.Equal(0, new FlowFX { LowPass = 300 }.Middle);
+
+        static FlowScore Score(FlowBlend blend, int intensity = 60, bool effects = true) => FlowComposer.Make(blend, 16, 8, 0.5, 0, new FlowTaste { Intensity = intensity }, effects);
+        FlowScore floating = Score(FlowBlend.Floating), harmonic = Score(FlowBlend.Harmonic), silk = Score(FlowBlend.Silk);
+        Assert.True(floating.Narrows && floating.LeavesIntoRoom && harmonic.Narrows && !harmonic.LeavesIntoRoom && !silk.Narrows && !silk.LeavesIntoRoom);
+        // Nothing is said of what isn't done: at 0 %, and where only the volumes can move.
+        foreach (var plain in new[] { Score(FlowBlend.Floating, 0), Score(FlowBlend.Floating, effects: false) }) Assert.False(plain.Narrows || plain.LeavesIntoRoom);
+        // Only what is said is heard.
+        foreach (var blend in FlowBlends.All)
+        {
+            var score = Score(blend);
+            var heard = Enumerable.Range(1, 99).Select(i => score.Fx(i / 100.0).A).ToList();
+            Assert.Equal((score.Narrows, score.LeavesIntoRoom), (heard.Any(fx => fx.Width < 0.999), heard.Any(fx => fx.Room > 0.001)));
+        }
+    }
+
+    [Fact]
     public void TheSameSongsGetTheSamePlan()
     {
         foreach (var (a, b) in FlowChooserTests.Pairs(20))

@@ -157,7 +157,8 @@ public sealed partial class SettingsPage
         more.Children.Add(Card("\uE706", T("Colors"), "", Choice("theme", "dark", T("Colors"), ("dark", T("Dark")), ("light", T("Light")))));
         var place = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         place.Children.Add(Choice("align", "left", T("Across"), ("left", T("Left")), ("center", T("Center")), ("right", T("Right"))));
-        place.Children.Add(Choice("position", "bottom", T("Up and Down"), ("top", T("Top")), ("middle", T("Middle")), ("bottom", T("Bottom"))));
+        // (its key isn't "Middle": that is the middle of a song's sound.)
+        place.Children.Add(Choice("position", "bottom", T("Up and Down"), ("top", T("Top")), ("middle", T("In the Middle")), ("bottom", T("Bottom"))));
         foreach (var box in place.Children.OfType<ComboBox>()) box.MinWidth = 110;
         more.Children.Add(Card("\uE8E3", T("Place"), T("Where it sits in the browser source."), place));
         more.Children.Add(Card("\uE8A3", T("Size"), "", Choice("scale", "1", T("Size"),

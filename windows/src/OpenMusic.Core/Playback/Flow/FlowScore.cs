@@ -177,6 +177,10 @@ public sealed record FlowScore(FlowBlend Blend, FlowTurn Bass, FlowTurn LowMid, 
         return (gain, new FlowTone((float)(bass / gain), (float)(lowMid / gain), (float)(mid / gain), (float)(presence / gain), (float)(air / gain)));
     }
 
+    /// <summary>This song audibly loses some of its width, or goes into a room, as it leaves (the editor says so).</summary>
+    public bool Narrows => Narrow >= 0.01;
+    public bool LeavesIntoRoom => Room >= 0.01;
+
     /// <summary>Only what the volume can do.</summary>
     public FlowScore VolumeOnly => this with { Bass = Mid, LowMid = Mid, Presence = Mid, Air = Mid, Under = 0, Room = 0, Narrow = 0 };
 }

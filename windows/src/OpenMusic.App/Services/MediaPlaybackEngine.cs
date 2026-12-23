@@ -620,6 +620,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         StopFlowForTransport();
         if (!cut) FlowHost.Control(_active).Clear();
         if (Active.Source is not null) Active.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        ShowPlanInPause();
     }
 
     /// <summary>The song after this one: its length is resolved early (the queue row shows it), and with a crossfade it
@@ -640,6 +641,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             DropStandby();
         }
         _next = track;
+        ShowPlanInPause();
         // Skip Silence: the next song measured ahead, so it starts at its first sound.
         if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
         // Sound Check: a SoundCloud song says nothing of its loudness, so it is measured ahead (with Flow's pieces).

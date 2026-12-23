@@ -264,6 +264,10 @@ public sealed partial class QueueRow : ObservableObject
     [NotifyPropertyChangedFor(nameof(FlowVisibility), nameof(Height))]
     public partial string FlowLine { get; set; } = "";
 
+    /// <summary>The same without the way's name, for a narrow pane.</summary>
+    [ObservableProperty]
+    public partial string FlowBrief { get; set; } = "";
+
     public Microsoft.UI.Xaml.Visibility FlowVisibility => FlowLine.Length > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 
     /// <summary>One line taller with <see cref="FlowLine"/>.</summary>
