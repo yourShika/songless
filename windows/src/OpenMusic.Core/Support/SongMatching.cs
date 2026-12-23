@@ -93,6 +93,8 @@ public static class SongMatching
         "hd", "hq", "4k", "free", "download", "dl", "the", "by", "album", "single", "main", "full", "lp", "studio", "standard", "explicit", "clean",
         "radio", "remaster", "remastered", "stereo", "mono", "feat", "ft", "live", "acoustic", "unplugged", "extended", "instrumental", "karaoke", "demo",
         "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch",
+        // The release it is on, not another recording ("Deluxe Version", "Bonus Track Version").
+        "deluxe", "super", "expanded", "anniversary", "bonus", "track", "special", "edition", "reissue",
     ];
 
     private static string Which(IEnumerable<List<string>> extras)
@@ -103,7 +105,12 @@ public static class SongMatching
             var part = words.FindIndex(PartWords.Contains);
             if (part >= 0 && part + 1 < words.Count) said.Add(words[part + 1]);
             else if (words.Contains("version") || Marks(Version.Remix).Any(m => Find(m, words) >= 0))
-                said.AddRange(words.Where(w => !PlainWords.Contains(w) && !(w.Length == 4 && w.All(char.IsAsciiDigit))));
+            {
+                // "25th Anniversary Version": which anniversary isn't which recording either.
+                var isAnniversary = words.Contains("anniversary");
+                said.AddRange(words.Where(w => !PlainWords.Contains(w) && !(w.Length == 4 && w.All(char.IsAsciiDigit))
+                    && !(isAnniversary && (char.IsAsciiDigit(w[0]) || w == "year"))));
+            }
         }
         return string.Join(' ', said);
     }

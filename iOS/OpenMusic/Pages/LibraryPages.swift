@@ -199,29 +199,26 @@ private struct RecentlyPlayedShelf: View {
     }
 
     private var recentItems: [MediaItem] {
-        var seen = Set<String>()
-        var out: [MediaItem] = []
-        func add(_ item: MediaItem) {
-            if out.count < 12, seen.insert(item.id).inserted { out.append(item) }
-        }
-        for played in model.player.listeningHistory {
+        let here = model.player.listeningHistory.map { played in
+            let tile: MediaItem
             if let context = played.context, let id = context.id, let provider = context.provider, context.kind == .album {
-                add(.album(Album(providerID: id, provider: provider, title: context.title, artists: played.track.artists, artwork: played.track.artwork)))
+                tile = .album(Album(providerID: id, provider: provider, title: context.title, artists: played.track.artists, artwork: played.track.artwork))
             } else if let context = played.context, let id = context.id, let provider = context.provider, context.kind == .playlist {
-                add(.playlist(Playlist(providerID: id, provider: provider, title: context.title, artwork: played.track.artwork)))
+                tile = .playlist(Playlist(providerID: id, provider: provider, title: context.title, artwork: played.track.artwork))
             } else {
-                add(.track(played.track))
+                tile = .track(played.track)
             }
+            return HeardOnce.Heard(song: played.track, tile: tile)
         }
-        for item in fromServices {
+        let remembered = fromServices.compactMap { item -> HeardOnce.Heard? in
+            guard case .track(let track) = item else { return nil }
             // A song the service remembers shows as its album when it names one, as Apple Music does.
-            if case .track(let track) = item, let ref = track.album, let id = ref.id {
-                add(.album(Album(providerID: id, provider: track.provider, title: ref.title, artists: track.artists, artwork: track.artwork)))
-            } else {
-                add(item)
-            }
+            guard let ref = track.album, let id = ref.id else { return HeardOnce.Heard(song: track, tile: item, isRemembered: true) }
+            return HeardOnce.Heard(song: track, tile: .album(Album(providerID: id, provider: track.provider, title: ref.title,
+                                                                   artists: track.artists, artwork: track.artwork)), isRemembered: true)
         }
-        return out
+        // What was heard on two services stands there once.
+        return HeardOnce.shelf(here + remembered, main: model.mainService.main, limit: 12)
     }
 }
 
@@ -345,8 +342,8 @@ struct LibraryListPage: View {
         guard onlyService == nil, kind == .likedSongs || kind == .songs, allServices.count > 1 else { return list }
         let tracks = list.compactMap { if case .track(let t) = $0 { t } else { nil } }
         guard tracks.count == list.count else { return list }
-        let shownOnly = model.shownOnly, main = model.mainService
-        return SameSongs.oneRow(tracks) { main.worth($0, playsElsewhere: shownOnly.contains($0.provider)) }.map { .track($0) }
+        let main = model.mainService
+        return SameSongs.oneRow(tracks) { main.worth($0, playsElsewhere: model.player.playsElsewhere?($0) == true) }.map { .track($0) }
     }
 
     private var tracks: [Track] { shown.compactMap { if case .track(let t) = $0 { t } else { nil } } }

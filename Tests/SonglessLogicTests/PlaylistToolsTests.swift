@@ -58,6 +58,15 @@ import Testing
         #expect(SameSongs.notAmong([standIn], [Self.song("spotify:1", "Song", "Band")]).isEmpty)
     }
 
+    @Test func aSongIsKnownByWhatItIsCalledNow() {
+        // Names are kept by id: another title or artist under the same id counts at once.
+        let kept = Self.song("spotify:kept", "Hello", "Adele"), other = Self.song("youtubeMusic:other", "Hello", "Adele")
+        #expect(SameSongs.recordings([kept, other]).count == 1)
+        #expect(SameSongs.recordings([Self.song("spotify:kept", "Goodbye", "Adele"), other]).count == 2)
+        #expect(SameSongs.recordings([Self.song("spotify:kept", "Hello", "Lionel Richie"), other]).count == 2)
+        #expect(SameSongs.recordings([kept, other]).count == 1)
+    }
+
     @Test func aCopyThatCantBePlayedIsWorthLess() {
         let gone = Self.song("spotify:1", playable: false), fine = Self.song("spotify:2")
         func worth(_ track: Track, downloaded: Bool = false, failed: Bool = false, liked: Bool = false) -> Int {

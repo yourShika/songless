@@ -1,7 +1,8 @@
 import OpenMusicCore
 import SwiftUI
 
-/// Everything played lately, from every service, newest first and grouped by day.
+/// Everything played lately, from every service, newest first and grouped by day; a recording heard on several services is
+/// one row a day (`HeardOnce`).
 struct HistoryTab: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
@@ -17,14 +18,15 @@ struct HistoryTab: View {
                                         message: Text("Songs you play show up here, from every service."))
                     .background { ColorWash(color: .teal) }
                 } else {
+                    let days = days
                     List {
                         ForEach(days, id: \.title) { day in
                             Section {
                                 ForEach(day.entries) { entry in
-                                    TrackRow(track: entry.track, service: entry.track.provider) { play(entry) }
+                                    TrackRow(track: entry.track, service: entry.track.provider) { play(entry, in: days) }
                                         .listRowBackground(Color.clear)
                                         .swipeActions {
-                                            Button("Remove", systemImage: "trash", role: .destructive) { remove([entry]) }
+                                            Button("Remove", systemImage: "trash", role: .destructive) { remove(entry.heard) }
                                         }
                                 }
                             } header: {
@@ -79,24 +81,43 @@ struct HistoryTab: View {
 
     private struct Day {
         let title: String
-        var symbol = "calendar"
-        var color: Color = .indigo
-        var entries: [PlayedTrack]
+        let symbol: String
+        let color: Color
+        var entries: [Entry]
+    }
+
+    /// A recording as it was heard on a day.
+    private struct Entry: Identifiable {
+        /// The Main Service's copy, else the one heard last.
+        let track: Track
+        /// Every copy heard, newest first.
+        let heard: [PlayedTrack]
+        var id: String { heard[0].id }
     }
 
     private var days: [Day] {
+        let main = model.mainService.main
+        return heardDays.map { day in
+            let entries = HeardOnce.rows(day.heard.map(\.track), main: main).map { row in
+                Entry(track: day.heard[row.shown].track, heard: row.places.map { day.heard[$0] })
+            }
+            return Day(title: day.title, symbol: day.symbol, color: day.color, entries: entries)
+        }
+    }
+
+    private var heardDays: [(title: String, symbol: String, color: Color, heard: [PlayedTrack])] {
         let calendar = Calendar.current
-        var result: [Day] = []
+        var result: [(title: String, symbol: String, color: Color, heard: [PlayedTrack])] = []
         for entry in model.player.recentlyPlayed {
             let title: String
             if calendar.isDateInToday(entry.playedAt) { title = String(localized: "Today", bundle: .app) }
             else if calendar.isDateInYesterday(entry.playedAt) { title = String(localized: "Yesterday", bundle: .app) }
             // In the language picked in Settings, not only the one Songless started in.
             else { title = entry.playedAt.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale)) }
-            if result.last?.title == title { result[result.count - 1].entries.append(entry) }
-            else if calendar.isDateInToday(entry.playedAt) { result.append(Day(title: title, symbol: "sun.max.fill", color: .orange, entries: [entry])) }
-            else if calendar.isDateInYesterday(entry.playedAt) { result.append(Day(title: title, symbol: "moon.fill", color: .purple, entries: [entry])) }
-            else { result.append(Day(title: title, entries: [entry])) }
+            if result.last?.title == title { result[result.count - 1].heard.append(entry) }
+            else if calendar.isDateInToday(entry.playedAt) { result.append((title, "sun.max.fill", .orange, [entry])) }
+            else if calendar.isDateInYesterday(entry.playedAt) { result.append((title, "moon.fill", .purple, [entry])) }
+            else { result.append((title, "calendar", .indigo, [entry])) }
         }
         return result
     }
@@ -125,8 +146,8 @@ struct HistoryTab: View {
     /// Plays from this song on in the order they were heard: the list shows the newest first, so what follows a
     /// song is what was heard after it, above it in the list. Through `AppModel.play`, which also stops a playlist
     /// that is still loading its pages from adding them to this queue.
-    private func play(_ entry: PlayedTrack) {
-        let heard = Array(model.player.recentlyPlayed.reversed())
+    private func play(_ entry: Entry, in days: [Day]) {
+        let heard = Array(days.flatMap(\.entries).reversed())
         let index = heard.firstIndex { $0.id == entry.id } ?? 0
         model.play(heard.map(\.track), startAt: index,
                    from: PlaybackContext(kind: .other, id: "history", title: String(localized: "History", bundle: .app)))

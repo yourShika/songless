@@ -55,7 +55,7 @@ public sealed class QueueStore
     /// "nothing saved" instead of a crash in <see cref="PlayerController.Restore"/>.</summary>
     internal static bool IsWellFormed(PlayerSnapshot s) =>
         s.Queue is not null && s.RecentlyPlayed is not null
-        && s.Queue.All(e => e is not null && IsWellFormed(e.Track))
+        && s.Queue.All(e => e is not null && IsWellFormed(e.Track) && (e.PlaysFor is null || IsWellFormed(e.PlaysFor)))
         && s.RecentlyPlayed.All(p => p is not null && IsWellFormed(p.Track));
 
     internal static bool IsWellFormed(Track? t) =>

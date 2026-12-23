@@ -46,7 +46,8 @@ public sealed partial class LibraryPage : Page
     {
         FollowLists();
         void Again() => Reload();
-        this.While(() => { Model.SessionChanged += Again; Model.Mixes.Changed += Again; }, () => { Model.SessionChanged -= Again; Model.Mixes.Changed -= Again; });
+        this.While(() => { Model.SessionChanged += Again; Model.Mixes.Changed += Again; Model.MainServiceChanged += Again; },
+            () => { Model.SessionChanged -= Again; Model.Mixes.Changed -= Again; Model.MainServiceChanged -= Again; });
     }
 
     private static Control Row(string symbol, Color color, string title, Action tapped) => new RowPress
@@ -84,18 +85,15 @@ public sealed partial class LibraryPage : Page
     /// <summary>Albums and playlists heard lately; every song is in History.</summary>
     private void Recent()
     {
-        var seen = new HashSet<string>();
-        var items = new List<MediaItem>();
-        foreach (var played in Model.Player.ListeningHistory)
+        var items = HeardOnce.Shelf([.. Model.Player.ListeningHistory.Select(played => new HeardOnce.Heard(played.Track, Tile(played)))], Model.MainService.Main, limit: 12);
+        static MediaItem Tile(PlayedTrack played)
         {
             var context = played.Context;
-            MediaItem item = context is { Id: { } id, Provider: { } service, Kind: PlaybackContextKind.Album }
+            return context is { Id: { } id, Provider: { } service, Kind: PlaybackContextKind.Album }
                 ? MediaItem.Of(new Album { ProviderID = id, Provider = service, Title = context.Title, Artists = played.Track.Artists, Artwork = played.Track.Artwork })
                 : context is { Id: { } list, Provider: { } of, Kind: PlaybackContextKind.Playlist }
                 ? MediaItem.Of(new Playlist { ProviderID = list, Provider = of, Title = context.Title, Artwork = played.Track.Artwork })
                 : MediaItem.Of(played.Track);
-            if (seen.Add(item.Id)) items.Add(item);
-            if (items.Count == 12) break;
         }
         if (items.Count == 0) return;
         Body.Children.Add(Ui.Column(12, Parts.SectionHeader(L.T("Recently Played"), trailing: Parts.TextButton(L.T("History"), () => Model.Tab = AppTab.History).Center()),
@@ -103,7 +101,7 @@ public sealed partial class LibraryPage : Page
     }
 }
 
-/// <summary>Every song heard on this phone, by day (HistoryTab.swift).</summary>
+/// <summary>Every song heard on this phone, by day, a recording heard on several services once a day (HistoryTab.swift).</summary>
 public sealed class HistoryPage : Page
 {
     private const int Most = 400;
@@ -131,7 +129,13 @@ public sealed class HistoryPage : Page
                 (L.T("History Only"), true, () => Model.Player.ClearHistory()), (L.T("History and Statistics"), true, Statistics), (L.T("Cancel"), false, null));
     }
 
-    public HistoryPage() => this.OnPlayer(() => Reload(), nameof(PlayerController.RecentlyPlayed));
+    public HistoryPage()
+    {
+        void Again() => Reload();
+        this.OnPlayer(Again, nameof(PlayerController.RecentlyPlayed));
+        // Its copies are the ones shown.
+        this.While(() => Model.MainServiceChanged += Again, () => Model.MainServiceChanged -= Again);
+    }
 
     protected override void Build()
     {
@@ -142,7 +146,15 @@ public sealed class HistoryPage : Page
             return;
         }
         var today = DateTime.Today;
-        foreach (var day in entries.GroupBy(e => e.PlayedAt.LocalDateTime.Date))
+        var main = Model.MainService.Main;
+        var days = entries.GroupBy(e => e.PlayedAt.LocalDateTime.Date).Select(day =>
+        {
+            var heard = day.ToList();
+            return (day.Key, Songs: HeardOnce.Rows([.. heard.Select(e => e.Track)], main)
+                .Select(row => (heard[row.Shown].Track, Ids: row.Places.Select(p => heard[p].Track.Id).ToList())).ToList());
+        }).ToList();
+        var shown = days.SelectMany(d => d.Songs).Select(s => s.Track).ToList();
+        foreach (var day in days)
         {
             var (title, symbol, color) = (today - day.Key).Days switch
             {
@@ -152,16 +164,16 @@ public sealed class HistoryPage : Page
                 _ => (day.Key.ToString(L.Culture.DateTimeFormat.MonthDayPattern, L.Culture), "calendar", "indigo"),
             };
             Body.Children.Add(Ui.Row(8, Parts.ColorTile(symbol, Look.Tint(color), 24), Ui.Text(title, Style.Headline)).Pad(Ui.Gutter, 14, Ui.Gutter, 4));
-            var songs = day.ToList();
-            Body.Children.Add(new Lazy(songs.Count, i => Parts.SongRow(songs[i].Track, () => Play(entries, songs[i]), subtitle: songs[i].Track.ArtistLine, service: songs[i].Track.Provider,
-                remove: () => Model.Player.RemoveFromHistory([songs[i].Track.Id]), removeText: "Remove from History")) { Extent = Parts.SongRowHeight });
+            var songs = day.Songs;
+            Body.Children.Add(new Lazy(songs.Count, i => Parts.SongRow(songs[i].Track, () => Play(shown, songs[i].Track), subtitle: songs[i].Track.ArtistLine, service: songs[i].Track.Provider,
+                remove: () => Model.Player.RemoveFromHistory(songs[i].Ids), removeText: "Remove from History")) { Extent = Parts.SongRowHeight });
         }
     }
 
     /// <summary>From that song on, in the order heard.</summary>
-    private static void Play(IReadOnlyList<PlayedTrack> entries, PlayedTrack from)
+    private static void Play(IReadOnlyList<Track> shown, Track from)
     {
-        var tracks = entries.Reverse().DistinctBy(e => e.Track.Id).Select(e => e.Track).ToList();
-        Model.Play(tracks, new PlaybackContext(PlaybackContextKind.Other, L.T("History")), Math.Max(0, tracks.FindIndex(t => t.Id == from.Track.Id)));
+        var tracks = shown.Reverse().DistinctBy(t => t.Id).ToList();
+        Model.Play(tracks, new PlaybackContext(PlaybackContextKind.Other, L.T("History")), Math.Max(0, tracks.FindIndex(t => t.Id == from.Id)));
     }
 }

@@ -33,7 +33,7 @@ public static class SameSongs
     {
         var recordings = Recordings(tracks);
         // The recordings again, by the song's name alone.
-        var names = recordings.Select(r => NameOf(tracks[r[0]])).ToList();
+        var names = recordings.Select(r => NameOf(tracks[r[0]], tracks[r[0]].Id)).ToList();
         var groups = new List<List<int>>();
         var byBase = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         for (var i = 0; i < names.Count; i++)
@@ -71,7 +71,7 @@ public static class SameSongs
                 groups[again].Add(i);
                 continue;
             }
-            var name = NameOf(track);
+            var name = NameOf(track, id);
             var length = track.Duration is > 0 and var d ? d : (double?)null;
             var same = -1;
             if (name.IsKnown && byKey.TryGetValue(name.Key, out var candidates))
@@ -155,6 +155,33 @@ public static class SameSongs
     private readonly record struct Name(string Base, string Key, HashSet<string> Artists)
     {
         public bool IsKnown => Base.Length > 0 && Artists.Count > 0;
+    }
+
+    /// <summary>Names by the song's id, as worked out last: that takes far longer than comparing them, and the same songs
+    /// are compared again and again (the queue for Autoplay, Liked Songs, Home).</summary>
+    private static readonly Dictionary<string, (string Title, IReadOnlyList<ArtistRef> Artists, Name Name)> Names = new(StringComparer.Ordinal);
+    private const int MostNames = 8000;
+
+    /// <summary>Works the songs' names out ahead of time, off the UI thread: <see cref="NotAmong"/> with them is quick
+    /// then. Swift: <c>SameSongs.learn</c>.</summary>
+    public static void Learn(IReadOnlyList<Track> songs)
+    {
+        foreach (var song in songs.Select(s => s.Chosen())) NameOf(song, song.Id);
+    }
+
+    private static Name NameOf(Track track, string id)
+    {
+        lock (Names)
+            if (Names.TryGetValue(id, out var known) && known.Title == track.Title
+                && (ReferenceEquals(known.Artists, track.Artists) || known.Artists.Select(a => a.Name).SequenceEqual(track.Artists.Select(a => a.Name))))
+                return known.Name;
+        var name = NameOf(track);
+        lock (Names)
+        {
+            if (Names.Count >= MostNames) Names.Clear();
+            Names[id] = (track.Title, track.Artists, name);
+        }
+        return name;
     }
 
     private static Name NameOf(Track track)

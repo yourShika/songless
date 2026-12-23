@@ -64,6 +64,9 @@ public struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
     public var isDiscovery: Bool
     /// The album/playlist/radio this entry came from.
     public var context: PlaybackContext?
+    /// The song `track` is a copy of, while it plays from there because of `PlayerController.playsElsewhere`: it comes back
+    /// when the copy can't play or another service is chosen.
+    public var playsFor: Track?
 
     public var id: UUID { uid }
 
@@ -77,7 +80,7 @@ public struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
         self.context = context
     }
 
-    private enum CodingKeys: String, CodingKey { case uid, track, isAutoplay, isUserQueued, isDiscovery, context }
+    private enum CodingKeys: String, CodingKey { case uid, track, isAutoplay, isUserQueued, isDiscovery, context, playsFor }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -87,9 +90,10 @@ public struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
         isUserQueued = try c.decodeIfPresent(Bool.self, forKey: .isUserQueued) ?? false
         isDiscovery = try c.decodeIfPresent(Bool.self, forKey: .isDiscovery) ?? false
         context = try c.decodeIfPresent(PlaybackContext.self, forKey: .context)
+        playsFor = try c.decodeIfPresent(Track.self, forKey: .playsFor)
     }
 
-    /// `isDiscovery` is written only when true: the JSON stays as other versions know it.
+    /// `isDiscovery` and `playsFor` are written only when there is something to say: the JSON stays as other versions know it.
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(uid, forKey: .uid)
@@ -98,6 +102,7 @@ public struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
         try c.encode(isUserQueued, forKey: .isUserQueued)
         if isDiscovery { try c.encode(true, forKey: .isDiscovery) }
         try c.encodeIfPresent(context, forKey: .context)
+        try c.encodeIfPresent(playsFor, forKey: .playsFor)
     }
 }
 

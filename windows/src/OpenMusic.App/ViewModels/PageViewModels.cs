@@ -158,7 +158,12 @@ public sealed partial class ShelvesViewModel : PageViewModel
         var page = kind == "new" ? "new" : "home";
         // From disk at once (off the UI thread: it's a few hundred kB of JSON per service).
         var cache = Services.DiskCache;
-        var saved = await Task.Run(() => services.Select((p, i) => cache.Load(page, p.Id, sessions[i])).ToList());
+        var saved = await Task.Run(() =>
+        {
+            var lists = services.Select((p, i) => cache.Load(page, p.Id, sessions[i])).ToList();
+            LearnSongs(lists);
+            return lists;
+        });
         if (request != _request) return;
         var stillCurrent = services.Select((p, i) => p.Session == sessions[i]).ToList();
         if (!shown && saved.Where((s, i) => s is not null && stillCurrent[i]).Any())
@@ -182,6 +187,7 @@ public sealed partial class ShelvesViewModel : PageViewModel
                     Log.Error($"shelves ({kind}, {services[i].Id.DisplayName()}): {e.GetType().Name}: {e.Message}");
                 }
             }
+            await Task.Run(() => LearnSongs(fresh));
             if (request != _request) return;
             // Not kept, so the next visit asks again, but not at once.
             if (failure is not null && !kept) Refresh.Missed(key);
@@ -241,6 +247,10 @@ public sealed partial class ShelvesViewModel : PageViewModel
     /// <summary>The services' shelves one after another, without empty ones and without what a service before shows.</summary>
     private static List<ShelfModel> Merge(IEnumerable<IReadOnlyList<Shelf>?> lists) =>
         ShelfMerge.Merge([.. lists.Select(l => l ?? [])]).Select(s => new ShelfModel(s.Shelf)).ToList();
+
+    /// <summary>Hundreds of names, which <see cref="Merge"/> compares: worked out before it, off the UI thread.</summary>
+    private static void LearnSongs(IEnumerable<IReadOnlyList<Shelf>?> lists) =>
+        OpenMusic.Core.Library.SameSongs.Learn([.. lists.SelectMany(l => l ?? []).SelectMany(s => s.Items).OfType<MediaItem.TrackItem>().Select(t => t.Track)]);
 
     private static bool SameShelves(IReadOnlyList<Shelf> a, IReadOnlyList<Shelf> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First.Title == p.Second.Title && p.First.Items.Count == p.Second.Items.Count

@@ -90,6 +90,8 @@ public enum SongMatching {
         "hd", "hq", "4k", "free", "download", "dl", "the", "by", "album", "single", "main", "full", "lp", "studio", "standard", "explicit", "clean",
         "radio", "remaster", "remastered", "stereo", "mono", "feat", "ft", "live", "acoustic", "unplugged", "extended", "instrumental", "karaoke", "demo",
         "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch",
+        // The release it is on, not another recording ("Deluxe Version", "Bonus Track Version").
+        "deluxe", "super", "expanded", "anniversary", "bonus", "track", "special", "edition", "reissue",
     ]
 
     private static func which(_ extras: [[String]]) -> String {
@@ -98,8 +100,11 @@ public enum SongMatching {
             if let part = words.firstIndex(where: partWords.contains), part + 1 < words.count {
                 said.append(words[part + 1])
             } else if words.contains("version") || Version.remix.marks.contains(where: { contains(words, $0) }) {
+                // "25th Anniversary Version": which anniversary isn't which recording either.
+                let isAnniversary = words.contains("anniversary")
                 said += words.filter { word in
                     !plainWords.contains(word) && !(word.count == 4 && word.utf8.allSatisfy { (48...57).contains($0) })
+                        && !(isAnniversary && (word == "year" || word.utf8.first.map { (48...57).contains($0) } == true))
                 }
             }
         }

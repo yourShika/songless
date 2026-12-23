@@ -51,6 +51,17 @@ public class PlaylistToolsTests
     }
 
     [Fact]
+    public void ASongIsKnownByWhatItIsCalledNow()
+    {
+        // Names are kept by id: another title or artist under the same id counts at once.
+        List<Track> songs = [Song("spotify", "kept", "Hello", "Adele"), Song("youtubeMusic", "other", "Hello", "Adele")];
+        Assert.Single(SameSongs.Recordings(songs));
+        Assert.Equal(2, SameSongs.Recordings([songs[0] with { Title = "Goodbye" }, songs[1]]).Count);
+        Assert.Equal(2, SameSongs.Recordings([songs[0] with { Artists = [new ArtistRef { Name = "Lionel Richie" }] }, songs[1]]).Count);
+        Assert.Single(SameSongs.Recordings(songs));
+    }
+
+    [Fact]
     public void ACopyThatCantBePlayedIsWorthLess()
     {
         var gone = Song("spotify", "1") with { IsPlayable = false };

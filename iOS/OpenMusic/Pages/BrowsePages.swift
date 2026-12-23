@@ -210,7 +210,9 @@ func loadShelves(_ model: AppModel, _ capability: ProviderCapabilities) async th
     }
     if answers.allSatisfy(\.isEmpty), let first = errors.first { throw first }
     YouTubePageCheck.tell(ifIn: errors)
-    return ShelfMerge.merge(answers).map(\.shelf)
+    // Hundreds of names: not on the main actor.
+    let shelves = answers
+    return await Task.detached(priority: .userInitiated) { ShelfMerge.merge(shelves).map(\.shelf) }.value
 }
 
 /// Home's shelves. When Home loads again because the sign-in changed, the shelves on screen keep their place and the new

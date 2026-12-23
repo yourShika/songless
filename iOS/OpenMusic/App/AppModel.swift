@@ -643,6 +643,8 @@ final class AppModel {
         homeBefore = []
         refreshTick += 1
         player.sourcesChanged()
+        // Your Mix may be made of what this one has, and Release Radar looks there.
+        suggestions.newDay()
     }
 
     static func worksSignedOut(_ id: ProviderID) -> Bool { id == .youtubeMusic || id == .soundcloud }

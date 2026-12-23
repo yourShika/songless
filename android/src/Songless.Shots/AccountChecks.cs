@@ -1,6 +1,8 @@
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Mock;
 using Songless.Mobile.App;
+using Songless.Mobile.Pages;
 
 /// <summary>
 /// <c>songless-shots &lt;folder&gt; --checks</c>: what the app keeps when an account changes during a request, with the demo's
@@ -12,7 +14,7 @@ internal static class AccountChecks
     {
         var failed = 0;
         foreach (var (name, check) in new (string, Func<string?>)[] { ("search-sign-out", () => SearchSignOut(model, pump, wait)),
-            ("main-service", () => MainService(model, pump, wait)) })
+            ("main-service", () => MainService(model, pump, wait)), ("liked-rows", () => LikedRows(model)) })
         {
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");
@@ -71,6 +73,33 @@ internal static class AccountChecks
             pump(1);
             return model.Player.Current?.Provider;
         }
+    }
+
+    /// <summary>A song liked on two services, Spotify's shown but played from YouTube Music: YouTube Music's is the row, and
+    /// Spotify's once its own audio is on this phone. The same rule as on Windows and iPhone.</summary>
+    private static string? LikedRows(AppModel model)
+    {
+        var playback = model.Settings.SpotifyPlayback;
+        var song = new Track { ProviderID = "row", Provider = ProviderId.Spotify, Title = "One Row", Artists = [new ArtistRef(null, "Demo Band")], Duration = 200 };
+        List<MediaItem> liked = [MediaItem.Of(song), MediaItem.Of(song with { ProviderID = "row2", Provider = ProviderId.YouTubeMusic })];
+        var store = model.Downloads.Store;
+        model.Settings.SpotifyPlayback = "youtube";
+        try
+        {
+            if (Row() is var listed && listed != ProviderId.YouTubeMusic) return $"played from YouTube Music, the row was {listed}'s";
+            Directory.CreateDirectory(store.Folder);
+            var file = DownloadStore.FileName(song.Id, "m4a");
+            File.WriteAllBytes(Path.Combine(store.Folder, file), [0]);
+            store.Save(new DownloadedSong { Track = song, File = file, Bytes = 1 });
+            return Row() is var kept && kept != ProviderId.Spotify ? $"downloaded, the row was {kept}'s" : null;
+        }
+        finally
+        {
+            store.Remove(song.Id);
+            model.Settings.SpotifyPlayback = playback;
+        }
+
+        ProviderId? Row() => LibraryListPage.OneRowEach(liked) is [var one] ? one.Provider : null;
     }
 
     /// <summary>Signed out of Spotify while a search asks it (audit 2026-12-20, BUG-32): neither what comes nor what is kept

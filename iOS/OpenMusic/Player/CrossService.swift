@@ -103,7 +103,12 @@ extension AppModel {
             guard elsewhere || (self.youtubeStandIn && next.provider == .spotify && current.extra["substituteFrom"] == ProviderID.spotify.rawValue)
             else { return nil }
             if let song = self.downloads.song(next), song.source != nil { return song.playableTrack }
-            guard !self.downloads.isOffline, let youtube = self.youtube else { return nil }
+            guard let youtube = self.youtube else { return nil }
+            if self.downloads.isOffline {
+                // Nobody could be asked: that isn't "no copy", and it is asked again.
+                if elsewhere { throw URLError(.notConnectedToInternet) }
+                return nil
+            }
             return elsewhere ? try await self.copyElsewhere(of: next) : await youtube.matchSong(next)
         }
         player.onLoadFailure = { [weak self] track, message in
