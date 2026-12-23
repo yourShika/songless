@@ -861,6 +861,31 @@ struct PlayerControllerTests {
         #expect(spotify.radioCalls.isEmpty)
     }
 
+    @Test func aSongThatPlaysFromItsOwnServiceAfterAllHasItsStation() async {
+        // Only the other service doesn't answer: the song plays, so the music has to go on after it.
+        let (player, youtube, spotify) = makeFromYouTube { _ in throw URLError(.timedOut) }
+        player.autoplay = true
+        spotify.radioResult = makeTracks(3, prefix: "x", provider: .spotify)
+        player.play(makeTracks(1, prefix: "s", provider: .spotify))
+        await player.settle()
+        #expect(player.current?.id == "spotify:s0")
+        player.next()
+        #expect(await waitUntil { player.current?.id == "spotify:x0" })
+        #expect(youtube.radioCalls.isEmpty)
+    }
+
+    @Test func discoverAsksForASongsStationOnce() async {
+        let (player, youtube, _) = makeFromYouTube {
+            // The first station is asked for while the song playing isn't its copy yet; the copy is the same song later.
+            try await Task.sleep(for: .milliseconds(30))
+            return self.standIn($0)
+        }
+        player.play(makeTracks(20, prefix: "s", provider: .spotify), startAt: 0, shuffled: true)
+        player.shuffleMode = .discover
+        #expect(await waitUntil { youtube.radioCalls.count > 2 })
+        #expect(Set(youtube.radioCalls).count == youtube.radioCalls.count)
+    }
+
     @Test func picksAndMovesAreCounted() async {
         let (player, _) = make()
         player.play(makeTracks(4))

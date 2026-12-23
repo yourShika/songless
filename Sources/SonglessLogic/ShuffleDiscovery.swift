@@ -74,10 +74,10 @@ public struct ShuffleDiscovery: Sendable {
     }
 
     /// The first of `seeds` whose radio wasn't asked yet, and remembers it as asked. Nil when all were; they may be
-    /// asked again after that.
+    /// asked again after that. A copy that came into the queue since is the song it plays for.
     public mutating func nextSeed(_ seeds: some Sequence<Track>) -> Track? {
-        if let seed = seeds.first(where: { !asked.contains($0.id) }) {
-            asked.insert(seed.id)
+        if let seed = seeds.first(where: { !asked.contains($0.settingsID) }) {
+            asked.insert(seed.settingsID)
             return seed
         }
         asked.removeAll()

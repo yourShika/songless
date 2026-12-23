@@ -113,6 +113,7 @@ public sealed partial class DownloadCenter
         }
         var copies = await CopiesAsync([.. all.Where(t => t.IsPlayable && !_queue.Failed.ContainsKey(t.Id))]);
         if (cts.IsCancellationRequested || !DownloadLiked) return;
+        _leftOut = [.. all.Where(t => copies.Contains(t.Id))];
         Log.Info($"downloads: {all.Count} liked songs, {Download([.. all.Where(t => !copies.Contains(t.Id))], auto: true)} queued");
     }
 
@@ -123,9 +124,24 @@ public sealed partial class DownloadCenter
     {
         if (liked.Select(t => t.Provider).Distinct().Count() < 2) return [];
         var main = _model.MainService;
-        var elsewhere = liked.Where(_model.ShownOnly).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        var elsewhere = liked.Where(t => _model.Player.PlaysElsewhere?.Invoke(t) == true).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         var saved = liked.Where(IsDownloaded).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         return await Task.Run(() => SameSongs.LeftOut(liked, t => main.Worth(t, elsewhere.Contains(t.Id), saved.Contains(t.Id), declined?.Contains(t.Id) == true)));
+    }
+
+    /// <summary>What <see cref="CopiesAsync"/> left out of Download Liked Songs last.</summary>
+    private List<Track> _leftOut = [];
+
+    /// <summary>A song that can't be saved doesn't stand for its copies: with Download Liked Songs, the one left out for it
+    /// is saved now.</summary>
+    private async Task SaveCopyAsync(Track failed)
+    {
+        var left = _leftOut;
+        if (!DownloadLiked || left.Count == 0) return;
+        List<Track> others = await Task.Run(() => SameSongs.Recordings([failed, .. left])[0].Where(p => p > 0).Select(p => left[p - 1]).ToList());
+        others.RemoveAll(t => t.Provider == failed.Provider || _queue.Failed.ContainsKey(t.Id));
+        var copies = await CopiesAsync(others);
+        if (DownloadLiked && others.Count > 0) Download(others.Where(t => !copies.Contains(t.Id)), auto: true);
     }
 
     // MARK: Keep Downloaded

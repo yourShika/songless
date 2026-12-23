@@ -59,5 +59,9 @@ import Testing
         #expect(d.nextSeed(seeds)?.title == "b")
         #expect(d.nextSeed(seeds) == nil)
         #expect(d.nextSeed(seeds)?.title == "a")
+        // Its copy plays for it by now: the same song.
+        var copy = song("a", "A", id: "copy")
+        copy.extra["substituteFor"] = seeds[0].id
+        #expect(d.nextSeed([copy, seeds[1]])?.title == "b")
     }
 }
