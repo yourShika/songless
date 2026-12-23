@@ -36,7 +36,10 @@ internal sealed partial class FullscreenLyrics : Grid
     /// <summary>The progress line, which seeks: 32 px to hit, with the line itself in the middle; its thumb shows under
     /// the pointer and the keyboard.</summary>
     private readonly Slider _seek = new() { Minimum = 0, StepFrequency = 1, SmallChange = 5, LargeChange = 15, Margin = new Thickness(0, 12, 0, -14) };
-    private readonly SolidColorBrush _thumb = new(Microsoft.UI.Colors.White) { Opacity = 0 };
+    private FrameworkElement? _thumb;
+    private bool _thumbShows;
+    private readonly FlowMarkerOverlay _flowMark;
+    private readonly FlowLine _flowLine;
     private bool _seeking, _settingSeek;
     private Guid? _sought;
     private readonly TextBlock _position = new() { FontSize = 13, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF)) };
@@ -107,10 +110,16 @@ internal sealed partial class FullscreenLyrics : Grid
 
         InitSeek();
         _side.Children.Add(_seek);
-        var times = new Grid { Margin = new Thickness(0, 6, 0, 0), IsHitTestVisible = false };
+        var times = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+        _position.IsHitTestVisible = _remaining.IsHitTestVisible = false;
         times.Children.Add(_position);
         times.Children.Add(_remaining);
+        // Flow's words between them, over free room: nothing makes way for them.
+        _flowLine = new FlowLine(null, _position.Foreground) { Active = false, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(56, 0, 56, 0) };
+        times.Children.Add(_flowLine);
         _side.Children.Add(times);
+        _flowMark = new FlowMarkerOverlay(_seek, () => App.Services.Player.Current?.Id, WindowSight.IsSeenNow, () => Microsoft.UI.Colors.Black, overPicture: true) { Active = false };
+        _flowMark.ShowThumb(false);
         TracklistMarks.Attach(_seek);
         _set.Toggled += SizeCover;
         _side.Children.Add(_set);
@@ -243,6 +252,7 @@ internal sealed partial class FullscreenLyrics : Grid
         ShowModes();
         ShowVolume();
         _canvas.SetVisible(true);
+        _flowMark.Active = _flowLine.Active = true;
         Wake();
         DispatcherQueue.TryEnqueue(() => _lyrics.ScrollTo(_player.CurrentLyricIndex, animate: false));
     }
@@ -258,6 +268,7 @@ internal sealed partial class FullscreenLyrics : Grid
     {
         Visibility = Visibility.Collapsed;
         _canvas.SetVisible(false);
+        _flowMark.Active = _flowLine.Active = false;
         Wake();
     }
 
@@ -271,17 +282,22 @@ internal sealed partial class FullscreenLyrics : Grid
         {
             _seek.Resources["SliderTrackFill" + state] = line;
             _seek.Resources["SliderTrackValueFill" + state] = played;
-            _seek.Resources["SliderThumbBackground" + state] = _thumb;
+            _seek.Resources["SliderThumbBackground" + state] = played;
         }
-        _seek.Resources["SliderOuterThumbBackground"] = _thumb;
+        _seek.Resources["SliderOuterThumbBackground"] = played;
         _seek.Resources["SliderThumbBorderBrush"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         _seek.ThumbToolTipValueConverter = (IValueConverter)Application.Current.Resources["Duration"];
         AutomationProperties.SetAutomationId(_seek, "FullscreenSeek");
         AutomationProperties.SetName(_seek, Strings.T("Position"));
-        _seek.PointerEntered += (_, _) => _thumb.Opacity = 1;
-        _seek.PointerExited += (_, _) => _thumb.Opacity = 0;
-        _seek.GotFocus += (_, _) => _thumb.Opacity = 1;
-        _seek.LostFocus += (_, _) => _thumb.Opacity = 0;
+        _seek.Loaded += (_, _) =>
+        {
+            _thumb = FlowCapsule.Find(_seek, "HorizontalThumb") as FrameworkElement;
+            if (_thumb is not null) _thumb.Opacity = _thumbShows ? 1 : 0;
+        };
+        _seek.PointerEntered += (_, _) => ShowThumb(true);
+        _seek.PointerExited += (_, _) => ShowThumb(false);
+        _seek.GotFocus += (_, _) => ShowThumb(true);
+        _seek.LostFocus += (_, _) => ShowThumb(false);
         // The slider handles the pointer itself; a drag seeks once, when it ends (as in the bar).
         _seek.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => (_seeking, _sought) = (true, App.Services.Player.CurrentEntry?.Uid)), true);
         _seek.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndSeek()), true);
@@ -292,6 +308,16 @@ internal sealed partial class FullscreenLyrics : Grid
             if (_seeking) _position.Text = Format.Time(e.NewValue);
             else _player.Seek(e.NewValue);
         };
+    }
+
+    /// <summary>The thumb fades in and out, and the transition's capsule opens and closes around it with that.</summary>
+    private void ShowThumb(bool show)
+    {
+        _thumbShows = show;
+        _flowMark.ShowThumb(show);
+        if (_thumb is null) return;
+        _thumb.OpacityTransition = GameMode.Active ? null : new ScalarTransition { Duration = TimeSpan.FromSeconds(OpenMusic.Core.FlowMarkMotion.CalmSeconds) };
+        _thumb.Opacity = show ? 1 : 0;
     }
 
     private void EndSeek()

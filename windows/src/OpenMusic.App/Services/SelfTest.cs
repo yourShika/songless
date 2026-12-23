@@ -260,6 +260,7 @@ public static class SelfTest
                 if (await SelfTestLists.Run(parts[0], arg)) break;
                 if (SelfTestSuggest.Run(parts[0], arg)) break;
                 if (await SelfTestFlow.Run(parts[0], arg)) break; // win-flow
+                if (await SelfTestFilm.Run(parts[0], arg, Find)) break;
                 if (await SelfTestScenes.Run(parts[0], arg)) break;
                 if (await SelfTestParity.Run(parts[0], arg)) break; // win-parity-links
                 if (await SelfTestLyrics.Run(parts[0], arg)) break; // win-par-lyrics

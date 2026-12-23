@@ -18,11 +18,19 @@ internal static class Motion
     /// <summary>Animations may run: Windows allows them, and Game Mode isn't resting them.</summary>
     public static bool Enabled => !Services.GameMode.Active && Allowed;
 
+#if DEBUG
+    /// <summary>For the self-test: as with Windows' animation effects off, which is for every program.</summary>
+    internal static bool TestCalm { get; set; }
+#endif
+
     /// <summary>Windows' Settings › Accessibility › Animation effects.</summary>
     public static bool Allowed
     {
         get
         {
+#if DEBUG
+            if (TestCalm) return false;
+#endif
             try { return Settings.AnimationsEnabled; }
             catch (Exception) { return true; }
         }

@@ -377,9 +377,10 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         var duration = _player.Duration ?? _player.Current?.Duration;
         DurationSeconds = duration is > 0 and var d ? d : 1;
-        Position = Math.Min(_player.CurrentTime, DurationSeconds);
         PositionText = Format.Time(_player.CurrentTime);
         DurationText = duration is null ? "" : Format.Remaining(_player.CurrentTime, duration);
+        // Last: full screen shows the texts when this changes.
+        Position = Math.Min(_player.CurrentTime, DurationSeconds);
         UpdateLyricIndex();
     }
 

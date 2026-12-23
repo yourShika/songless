@@ -10,7 +10,7 @@ namespace OpenMusic.App.Services;
 /// <c>flow-audio &lt;bpm&gt; &lt;bpm&gt; …</c> (drum tracks at those tempos for the first songs of the test playlist, written
 /// where the mock resolver looks), <c>flow-play [index] [twice]</c> (plays the test playlist, that song two times in a row), <c>flow-playlist on|off</c>,
 /// <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page),
-/// <c>flow-version classic|experimental</c>, <c>flow-tip on|off</c>, <c>flow-tempo &lt;rate&gt;</c>, <c>flow-line</c>, <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
+/// <c>flow-version classic|experimental</c>, <c>flow-tip on|off</c>, <c>flow-mark [begun] &lt;start&gt; &lt;end&gt;|off</c> (marked by hand), <c>flow-colored on|off</c>, <c>flow-contrast on|off</c>, <c>flow-calm on|off</c> (as with Windows' animation effects off), <c>flow-tempo &lt;rate&gt;</c>, <c>flow-line</c>, <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
 /// bar's transition mark).
 /// </summary>
 internal static class SelfTestFlow
@@ -41,6 +41,30 @@ internal static class SelfTestFlow
             case "flow-tip":
                 // The progress bar's tooltip, as when the pointer rests on the capsule.
                 FlowMarkerOverlay.TestTip(arg != "off");
+                return true;
+            case "flow-mark":
+                // "flow-mark <start> <end>": marked by hand on the song playing (paused, or the engine plans anew);
+                // "flow-mark begun <start> <end>": where it came in; "flow-mark off".
+                if (arg == "off") FlowMarker.Clear();
+                else
+                {
+                    var place = words.SkipWhile(w => w == "begun").Select(w => double.Parse(w, CultureInfo.InvariantCulture)).ToArray();
+                    var (mine, other) = (services.Player.Current!.Id, (services.Player.UpNext.FirstOrDefault()?.Track ?? services.Player.Current!).Id);
+                    FlowMarker.Set(words[0] == "begun"
+                        ? new FlowMark { TrackId = other, NextId = mine, NextStart = place[0], NextEnd = place[1], Length = place[1] - place[0], Begun = true }
+                        : new FlowMark { TrackId = mine, NextId = other, Start = place[0], End = place[1], Length = place[1] - place[0] });
+                }
+                return true;
+            case "flow-contrast":
+                FlowMarkerOverlay.TestContrast = arg != "off";
+                FlowMarkerOverlay.Latest?.Update(atOnce: true);
+                return true;
+            case "flow-calm":
+                Controls.Motion.TestCalm = arg != "off";
+                return true;
+            case "flow-colored":
+                services.Settings.Values.SongColoredProgress = arg != "off";
+                services.Settings.Save();
                 return true;
             case "flow-line":
                 // As a click on the player's or the queue's line.
@@ -185,6 +209,7 @@ internal static class SelfTestFlow
                 Log.Info(FlowMarker.Mark is { } marked
                     ? FormattableString.Invariant($"selftest: flow-marker {marked.TrackId} > {marked.NextId}{(marked.Begun ? " begun" : "")}: {marked.Start:F2}–{marked.End:F2} s, in at {marked.NextStart:F2}–{marked.NextEnd:F2} s, \"{FlowText.Line(marked)}\", {FlowMarker.Now.Moment} {FlowMarker.Now.Seconds:F1} s (now {services.Player.CurrentTime:F2} s, current {services.Player.Current?.Id})")
                     : FormattableString.Invariant($"selftest: flow-marker none (now {services.Player.CurrentTime:F2} s, current {services.Player.Current?.Id})"));
+                Log.Info($"selftest: flow-marker drawn: {FlowMarkerOverlay.Latest?.DebugState}");
                 return true;
             case "flow-editor":
                 // "flow-editor <style>|beats <n>|drag <a|b> <beats>|preview|save|reset": acts on the open editor.
