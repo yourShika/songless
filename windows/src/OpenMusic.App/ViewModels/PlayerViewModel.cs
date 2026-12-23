@@ -433,7 +433,10 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         var mark = FlowMarker.Mark is { Begun: false } planned && planned.TrackId == _player.Current?.Id && _player.RepeatMode != RepeatMode.One ? planned : null;
         for (var i = 0; i < UpNext.Count; i++)
-            UpNext[i].FlowLine = i == 0 && mark is not null && UpNext[i].Entry.Track.Id == mark.NextId ? FlowText.Line(mark) : "";
+        {
+            var shown = i == 0 && mark is not null && UpNext[i].Entry.Track.Id == mark.NextId ? mark : null;
+            (UpNext[i].FlowBrief, UpNext[i].FlowLine) = shown is null ? ("", "") : (FlowText.Line(shown, way: false), FlowText.Line(shown));
+        }
     }
 
     /// <summary>A party's wishes came, went or got another name: the rows that show one, and where the song comes from.</summary>

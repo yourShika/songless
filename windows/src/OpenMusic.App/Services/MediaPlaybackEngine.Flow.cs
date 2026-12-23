@@ -161,6 +161,45 @@ public sealed partial class MediaPlaybackEngine
     {
         (_flowFailedFor, _flowFailedRepeats) = (null, false);
         if (_flowRun is { Started: false } && FlowWanted?.Invoke() != true) CancelFlowStart();
+        ShowPlanInPause();
+    }
+
+    private bool _showsPlanSoon;
+
+    /// <summary>In a pause no tick comes: what is shown of the next transition (the progress bar's mark, the queue's line)
+    /// is planned here, as the next tick would. Once for all that changes together (a slider saves with every step).</summary>
+    private void ShowPlanInPause()
+    {
+        if (_wantsToPlay || !_opened || _showsPlanSoon) return;
+        _showsPlanSoon = _dispatcher.TryEnqueue(() =>
+        {
+            _showsPlanSoon = false;
+            if (_wantsToPlay || !_opened || _flowRun is not null) return;
+            if (PlanInPause() is { } mark) FlowMarker.Set(mark);
+            else FlowMarker.Clear();
+        });
+    }
+
+    private FlowMark? PlanInPause()
+    {
+        if (InTime || _track is not { } current || _next is not { } next || Duration is not { } length || _nextRepeats && !IntoItself(current)
+            || FlowTransition(current, next, _nextRepeats) is not { } choice || _flowFailedFor == FlowSettings.PairKey(current.Id, next.Id)) return null;
+        PlanFor(current, next);
+        // A start this plan would have missed counts for nothing: what is picked next in the pause may begin later, and Play
+        // plans from there anyway.
+        var before = (_flowEarliest, _flowRetries);
+        var made = PlanFromHere(current, next, choice, EndOf(length), CurrentTime);
+        (_flowEarliest, _flowRetries) = before;
+        return made is { Plan: var plan } ? FlowMark.Of(plan, current.Id, next.Id, PlayingRate(current)) : null;
+    }
+
+    /// <summary>Another pair than the last one planned: nothing of that one's plan counts for it.</summary>
+    private void PlanFor(Track current, Track next)
+    {
+        var pair = FlowSettings.PairKey(current.Id, next.Id);
+        if (_flowPlanFor == pair) return;
+        (_flowPlanFor, _flowPlan, _flowPlanReady, _flowEarliest, _flowRetries) = (pair, null, false, null, 0);
+        if (current.Id != next.Id) _repeatPlan.Clear();
     }
 
     /// <summary>The transition from <paramref name="current"/> into <paramref name="next"/>, when Flow is wanted and
@@ -199,38 +238,13 @@ public sealed partial class MediaPlaybackEngine
             FlowMarker.Clear();
             return;
         }
-        if (_flowPlanFor != pair)
-        {
-            (_flowPlanFor, _flowPlan, _flowPlanReady, _flowEarliest, _flowRetries) = (pair, null, false, null, 0);
-            if (current.Id != next.Id) _repeatPlan.Clear();
-        }
+        PlanFor(current, next);
         MeasureForFlow(current, AudioOf(current));
         MeasureForFlow(next, NextAudioOf(next));
         var now = CurrentTime;
         var aEnd = duration;
         var rate = PlayingRate(current);
-        var made = MakeFlowPlan(current, next, choice, aEnd, now);
-        // A plain fade can still be made by the clock at the last moment; everything else needs its run-up.
-        var tooLate = made is { Plan.Style: not TransitionStyle.Fade } && FlowHost.EffectsAvailable ? (RunUp + 0.15) * rate : -0.25;
-        if (made is { Plan: var missed } && missed.OutStart - now <= tooLate)
-        {
-            // Missed (a seek past it, the next song measured or opened too late, a start that came too late): a later
-            // bar from here, or a short fade over what is left, never a mark the song has already passed. A miss because
-            // the next song wasn't open and ready goes straight to the fade at the end (a later bar would likely be
-            // missed the same way, and the mark would hop along the bar); missed again for that, there is no transition.
-            if (_standby is { Ready: true } open && open.TrackId == next.Id)
-            {
-                _flowEarliest = now + Notice * rate;
-            }
-            else
-            {
-                _flowRetries = Math.Max(_flowRetries + 1, 2);
-                _flowEarliest = _flowRetries > 2 ? aEnd : now + Notice * rate;
-            }
-            made = MakeFlowPlan(current, next, choice, aEnd, now);
-            Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: the start at {missed.OutStart:F2} s was missed (now {now:F2} s): ")
-                     + (made is { Plan: var later } ? FormattableString.Invariant($"{WayOf(later)} at {later.OutStart:F2} s instead") : "no time left, no transition"));
-        }
+        var made = PlanFromHere(current, next, choice, aEnd, now);
         // The next song opens on the other player in time for the transition (75 s ahead, more for an early one).
         var openLead = Math.Max(75, CrossfadeDuration + 10);
         if (made is { Plan: var early }) openLead = Math.Max(openLead, (aEnd - early.OutStart) / rate + 15);
@@ -257,6 +271,33 @@ public sealed partial class MediaPlaybackEngine
         // A filter may close over some bars before the next song comes in.
         if (lead > Math.Max(3 + Math.Max(MaxRunUp, RunUp), (plan.OutStart - plan.LeadStart) / rate + 0.5)) return;
         StartFlow(plan.LeadingFrom(now), standby, current);
+    }
+
+    /// <summary><see cref="MakeFlowPlan"/>, planned anew when its start can't be made any more from here.</summary>
+    private (FlowPlan Plan, bool Ready)? PlanFromHere(Track current, Track next, TransitionChoice choice, double aEnd, double now)
+    {
+        var rate = PlayingRate(current);
+        var made = MakeFlowPlan(current, next, choice, aEnd, now);
+        // A plain fade can still be made by the clock at the last moment; everything else needs its run-up.
+        var tooLate = made is { Plan.Style: not TransitionStyle.Fade } && FlowHost.EffectsAvailable ? (RunUp + 0.15) * rate : -0.25;
+        if (made is not { Plan: var missed } || missed.OutStart - now > tooLate) return made;
+        // Missed (a seek past it, the next song measured or opened too late, a start that came too late): a later
+        // bar from here, or a short fade over what is left, never a mark the song has already passed. A miss because
+        // the next song wasn't open and ready goes straight to the fade at the end (a later bar would likely be
+        // missed the same way, and the mark would hop along the bar); missed again for that, there is no transition.
+        if (_standby is { Ready: true } open && open.TrackId == next.Id)
+        {
+            _flowEarliest = now + Notice * rate;
+        }
+        else
+        {
+            _flowRetries = Math.Max(_flowRetries + 1, 2);
+            _flowEarliest = _flowRetries > 2 ? aEnd : now + Notice * rate;
+        }
+        made = MakeFlowPlan(current, next, choice, aEnd, now);
+        Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: the start at {missed.OutStart:F2} s was missed (now {now:F2} s): ")
+                 + (made is { Plan: var later } ? FormattableString.Invariant($"{WayOf(later)} at {later.OutStart:F2} s instead") : "no time left, no transition"));
+        return made;
     }
 
     /// <summary>The transition as far as it can be known now, and whether it may start (the next song's beat known, or

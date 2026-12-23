@@ -8,9 +8,9 @@ namespace OpenMusic.App.Services;
 /// <summary>
 /// win-flow: the self-test's Flow commands (demo runs). <c>flow on|off</c>, <c>flow-default &lt;style&gt; &lt;beats|auto&gt;</c>,
 /// <c>flow-audio &lt;bpm&gt; &lt;bpm&gt; …</c> (drum tracks at those tempos for the first songs of the test playlist, written
-/// where the mock resolver looks), <c>flow-play [index]</c> (plays the test playlist), <c>flow-playlist on|off</c>,
+/// where the mock resolver looks), <c>flow-play [index] [twice]</c> (plays the test playlist, that song two times in a row), <c>flow-playlist on|off</c>,
 /// <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page),
-/// <c>flow-version classic|experimental</c>, <c>flow-tip on|off</c>, <c>flow-line</c>, <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
+/// <c>flow-version classic|experimental</c>, <c>flow-tip on|off</c>, <c>flow-tempo &lt;rate&gt;</c>, <c>flow-line</c>, <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
 /// bar's transition mark).
 /// </summary>
 internal static class SelfTestFlow
@@ -66,7 +66,8 @@ internal static class SelfTestFlow
             {
                 await PickPlaylistAsync(2);
                 var index = words.Length > 0 ? int.Parse(words[0], CultureInfo.InvariantCulture) : 0;
-                services.Player.Play(_tracks, startAt: index, context: PlaybackContext.ForPlaylist(_playlist!));
+                List<Track> songs = words.Length > 1 && words[1] == "twice" ? [.. _tracks.Take(index + 1), .. _tracks.Skip(index)] : _tracks;
+                services.Player.Play(songs, startAt: index, context: PlaybackContext.ForPlaylist(_playlist!));
                 return true;
             }
             case "flow-playlist":
@@ -125,6 +126,10 @@ internal static class SelfTestFlow
                 Log.Info($"selftest: flow-menu {sub.Text}: {string.Join(" | ", items)}");
                 return true;
             }
+            case "flow-tempo":
+                // The playing song's own tempo, as its menu sets it.
+                services.Player.SetTempo(new SongTempo(double.Parse(arg, CultureInfo.InvariantCulture)));
+                return true;
             case "flow-ratetest":
             {
                 // "flow-ratetest <rate> <rate> …": the current song's rate changed every 2 s; its position against the

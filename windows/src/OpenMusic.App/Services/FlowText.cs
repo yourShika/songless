@@ -125,10 +125,12 @@ public static class FlowText
     /// <summary>"11 s".</summary>
     public static string Seconds(double seconds) => F("{0} s", (int)Math.Round(seconds, MidpointRounding.AwayFromZero));
 
-    /// <summary>"Transition at 3:58 · Harmonic Blend · 11 s" (a cut has no length).</summary>
-    public static string Line(FlowMark mark)
+    /// <summary>"Transition at 3:58 · Harmonic Blend · 11 s" (a cut has no length). Without the <paramref name="way"/>:
+    /// "Transition at 3:58 · 11 s".</summary>
+    public static string Line(FlowMark mark, bool way = true)
     {
-        var line = $"{F("Transition at {0}", ViewModels.Format.Time(mark.Start))} · {Way(mark)}";
+        var line = F("Transition at {0}", ViewModels.Format.Time(mark.Start));
+        if (way) line += $" · {Way(mark)}";
         return mark.Length >= 0.5 ? $"{line} · {Seconds(mark.Length)}" : line;
     }
 

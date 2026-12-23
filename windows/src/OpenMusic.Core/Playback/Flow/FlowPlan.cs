@@ -207,6 +207,17 @@ public record struct FlowFX
     /// <summary>The song itself without its room, 0…1 (the room rings on after it).</summary>
     public float Body { get; set; } = 1;
 
+    /// <summary>How much of the song's middle (500 Hz to 2 kHz) is let through, 0…1, for the editor's picture: the band Flow
+    /// Experimental turns, and what Flow Classic's filters leave of it.</summary>
+    public readonly double Middle
+    {
+        get
+        {
+            static double Above(float corner) => Math.Clamp(Math.Log(corner / 500.0) / Math.Log(4), 0, 1);
+            return Tone.Mid * (HighPass > 0 ? 1 - Above(HighPass) : 1) * (LowPass > 0 ? Above(LowPass) : 1);
+        }
+    }
+
     public static FlowFX Neutral => new();
 
     /// <summary>On the way from here to a song as it is, <paramref name="done"/> 0…1 (a transition cut short).</summary>

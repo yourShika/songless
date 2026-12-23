@@ -15,12 +15,13 @@ namespace OpenMusic.App.Controls;
 
 /// <summary>
 /// The editor's Flow Experimental part: the way it chose, named and described, what it does to both songs drawn under
-/// the deck on the same time line (volume, bass, highs: read off the plan itself), why it chose it, and moving the songs
+/// the deck on the same time line (volume, bass, middle, highs: read off the plan itself), why it chose it, and moving the songs
 /// by buttons. And what both Flows share: the switch between them, Play Again.
 /// </summary>
 public sealed partial class TransitionEditor
 {
-    private const double StripHeight = 52;
+    private const int Strips = 4;
+    private const double StripHeight = 44;
 
     private readonly Button _again = new();
     private readonly Button _another = new();
@@ -28,8 +29,9 @@ public sealed partial class TransitionEditor
     private readonly TextBlock _way = new() { Style = Ui.Style("SubtitleTextBlockStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _wayLength = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3), Opacity = 0.75 };
     private readonly TextBlock _wayDetail = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
-    private readonly Canvas _strips = new() { Height = 3 * StripHeight + 10, IsHitTestVisible = false };
-    private readonly Rectangle _stripHead = new() { Width = 3, Height = 3 * StripHeight, Visibility = Visibility.Collapsed, RadiusX = 1.5, RadiusY = 1.5 };
+    private readonly Canvas _strips = new() { Height = Strips * StripHeight + 10, IsHitTestVisible = false };
+    private readonly Rectangle _stripHead = new() { Width = 3, Height = Strips * StripHeight, Visibility = Visibility.Collapsed, RadiusX = 1.5, RadiusY = 1.5 };
+    private readonly TextBlock _space = new() { Style = Ui.Style("CaptionTextBlockStyle"), Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -4, 0, 0) };
     private readonly Expander _why = new() { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly StackPanel _reasons = new() { Spacing = 6 };
     private readonly Expander _timing = new() { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -98,8 +100,10 @@ public sealed partial class TransitionEditor
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 20, 20, 22)),
             RequestedTheme = ElementTheme.Dark,
         };
-        AutomationProperties.SetName(frame, $"{T("Volume")}, {T("Bass Handover")}, {T("Highs")}");
+        AutomationProperties.SetName(frame, $"{T("Volume")}, {T("Bass Handover")}, {T("Middle")}, {T("Highs")}");
         _experimentalPart.Children.Add(frame);
+        AutomationProperties.SetAutomationId(_space, "TransitionSpace");
+        _experimentalPart.Children.Add(_space);
 
         _why.Header = T("Why This Transition");
         _why.Content = _reasons;
@@ -169,29 +173,29 @@ public sealed partial class TransitionEditor
     private static readonly Windows.UI.Color LineA = Rgb(0.45, 0.57, 1);
     private static readonly Windows.UI.Color LineB = Rgb(0.98, 0.68, 0.34);
 
-    /// <summary>How much of a song's bass and of its highs is heard.</summary>
-    private static double Bass(FlowFX fx) =>
-        fx.Gain * fx.Dry * fx.Tone.Bass * (fx.HighPass >= 20 ? Math.Clamp(1 - Math.Log(fx.HighPass / 20) / Math.Log(11), 0, 1) : 1);
-
-    private static double Highs(FlowFX fx) =>
-        fx.Gain * fx.Dry * (fx.Tone.Presence + fx.Tone.Air) / 2 * (fx.LowPass is >= 20 and <= 19000 ? Math.Clamp(Math.Log(fx.LowPass / 200) / Math.Log(90), 0, 1) : 1);
-
-    /// <summary>Volume, bass and highs of both songs over the transition, under the deck's box and as wide.</summary>
+    /// <summary>Volume, bass, middle and highs of both songs over the transition, under the deck's box and as wide. And in
+    /// words what has no curve: the width and the room, where it uses them.</summary>
     private void DrawStrips()
     {
         _strips.Children.Clear();
-        if (!Experimental || _plan is not { } plan) return;
+        if (!Experimental || _plan is not { } plan)
+        {
+            _space.Visibility = Visibility.Collapsed;
+            return;
+        }
+        List<string> space = [];
+        if (plan.Score is { Narrows: true }) space.Add(T("This song gets narrower as it leaves."));
+        if (plan.Score is { LeavesIntoRoom: true }) space.Add(T("This song leaves into a short room."));
+        _space.Text = string.Join(" ", space);
+        _space.Visibility = space.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var levels = FlowLevels.Of(plan, RateA);
         _strips.Width = _deckWidth;
         var box = Box;
         var ground = new Rectangle { Width = box.Width, Height = _strips.Height, Fill = Solid(Colors.White, 0.085) };
         Canvas.SetLeft(ground, box.Left);
         _strips.Children.Add(ground);
-        (string Name, Func<double, (double A, double B)> Level)[] strips =
-        [
-            (T("Volume"), t => { var l = plan.Layers(t); return (l.VolumeA, l.VolumeB); }),
-            (T("Bass Handover"), t => { var (a, b) = plan.Fx(t); return (Bass(a), Bass(b)); }),
-            (T("Highs"), t => { var (a, b) = plan.Fx(t); return (Highs(a), Highs(b)); }),
-        ];
+        (string Name, Func<FlowLevels, double> Level)[] strips =
+            [(T("Volume"), h => h.Volume), (T("Bass Handover"), h => h.Bass), (T("Middle"), h => h.Middle), (T("Highs"), h => h.Highs)];
         for (var i = 0; i < strips.Length; i++)
         {
             var (name, level) = strips[i];
@@ -201,14 +205,11 @@ public sealed partial class TransitionEditor
             Canvas.SetTop(label, top - 19);
             _strips.Children.Add(label);
             PointCollection a = [], b = [];
-            const int steps = 120;
-            for (var k = 0; k <= steps; k++)
+            for (var k = 0; k < levels.Length; k++)
             {
-                var p = (double)k / steps;
-                var (la, lb) = level(p * plan.Length);
-                var x = box.Left + p * box.Width;
-                a.Add(new Point(x, bottom - Math.Clamp(la, 0, 1) * (bottom - top)));
-                b.Add(new Point(x, bottom - Math.Clamp(lb, 0, 1) * (bottom - top)));
+                var x = box.Left + (double)k / (levels.Length - 1) * box.Width;
+                a.Add(new Point(x, bottom - Math.Clamp(level(levels[k].A), 0, 1) * (bottom - top)));
+                b.Add(new Point(x, bottom - Math.Clamp(level(levels[k].B), 0, 1) * (bottom - top)));
             }
             Area(a, LineA, bottom);
             Area(b, LineB, bottom);

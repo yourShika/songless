@@ -202,6 +202,7 @@ internal static class AccountChecks
         public float[] Decode(double from, double? to, CancellationToken ct) =>
             [.. Enumerable.Range(0, (int)(30 * FlowAnalyzer.Rate)).Select(i => i < silent * FlowAnalyzer.Rate ? 0f : 0.5f * MathF.Sin(i * 0.2f))];
         public void Dispose() { }
+    }
 
     /// <summary>A song liked on two services, Spotify's shown but played from YouTube Music: YouTube Music's is the row, and
     /// Spotify's once its own audio is on this phone. The same rule as on Windows and iPhone.</summary>

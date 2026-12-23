@@ -181,6 +181,7 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
             if (_flowRun is null) ApplyTempo(_active, track);
         }
         CueStandby();
+        ShowPlanInPause();
     }
 
     /// <summary>The song opened early waits at its start, at its tempo.</summary>
