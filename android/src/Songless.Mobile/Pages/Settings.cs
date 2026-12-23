@@ -95,13 +95,32 @@ public sealed partial class SettingsSheet : Panel, IPages
         into.Children.Add(new Border { Height = 28 });
     }
 
-    private static Control Tile(string title, string symbol, Color color, string? value, Action tapped) => new RowPress
+    /// <param name="brief">What the value says where all of it has no room.</param>
+    private static Control Tile(string title, string symbol, Color color, string? value, Action tapped, string? brief = null) => new RowPress
     {
         OnTap = tapped, Height = 54,
         Child = Ui.Row(12, Parts.ColorTile(symbol, color, 30), // A long value is what gets shorter, not the name.
-            value is null ? Ui.Text(title).Grow() : Ui.Text(title), value is null ? null : Ui.Text(value, Style.Body, Look.Secondary).Do(t => t.TextAlignment = TextAlignment.Right).Grow(),
+            value is null ? Ui.Text(title).Grow() : Ui.Text(title), value is null ? null : brief is not null ? new Shortened(value, brief).Grow() : Ui.Text(value, Style.Body, Look.Secondary).Do(t => t.TextAlignment = TextAlignment.Right).Grow(),
             Ui.Icon("chevron.right", 14, Look.Tertiary)).PadX(16),
     }.Named(title);
+
+    private sealed class Shortened : Panel
+    {
+        private readonly string _whole, _brief;
+        private readonly TextBlock _words = Ui.Text("", Style.Body, Look.Secondary).Do(t => t.TextAlignment = TextAlignment.Right);
+
+        public Shortened(string whole, string brief)
+        {
+            (_whole, _brief) = (whole, brief);
+            Children.Add(new Fit { Child = _words });
+        }
+
+        protected override Size MeasureOverride(Size available)
+        {
+            _words.Text = PlayerViews.Scrubber.WidthOf(_whole, _words.FontSize) <= available.Width ? _whole : _brief;
+            return base.MeasureOverride(available);
+        }
+    }
 
     private static Control Switch(string title, bool on, Action<bool> set)
     {
@@ -111,7 +130,7 @@ public sealed partial class SettingsSheet : Panel, IPages
 
     private Control Choice(string title, bool picked, Action tapped) => new RowPress
     {
-        OnTap = () => { Haptics.Selection(); tapped(); Write(); }, Height = 52,
+        OnTap = () => { Haptics.Selection(); tapped(); Write(); }, Height = 52, IsChecked = picked,
         Child = Ui.Row(12, Ui.Text(title).Grow(), picked ? Ui.Icon("checkmark", 18, Look.Accent) : null).PadX(16),
     }.Named(title);
 
@@ -135,7 +154,7 @@ public sealed partial class SettingsSheet : Panel, IPages
         var s = Model.Settings;
         Section(into, null, null,
             Tile(L.T("Playback"), "play.fill", Look.Tint("songless"), null, () => Open(L.T("Playback"), Playback)),
-            Tile(L.T("Transitions"), "arrow.triangle.merge", Look.Tint("purple"), TransitionsNow(), () => Open(L.T("Transitions"), Transitions)),
+            Tile(L.T("Transitions"), "arrow.triangle.merge", Look.Tint("purple"), TransitionsNow(), () => Open(L.T("Transitions"), Transitions), PlaysExperimental ? "Experimental" : null),
             Tile(L.T("Equalizer"), "slider.vertical.3", Look.Tint("indigo"), EqualizerNow(), () => Open(L.T("Equalizer"), EqualizerPage)),
             Tile(L.T("Now Playing"), "play.rectangle.fill", Look.Tint("pink"), null, () => Open(L.T("Now Playing"), NowPlaying)),
             AutoModeRow(),

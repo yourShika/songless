@@ -10,6 +10,7 @@ using Songless.Mobile.Audio;
 using Songless.Mobile.Design;
 using Songless.Mobile.Pages;
 using Songless.Mobile.PlayerViews;
+using Songless.Mobile.Views;
 
 /// <summary>How both Flows show a transition: the progress bar before, just before and while it runs, the queue, the
 /// settings and the editor. The demo has no engine that plans, so the marks are set by hand.</summary>
@@ -66,7 +67,7 @@ internal static class FlowLookShots
             player.MoveUpNext([1], 0);
         });
         take("fx-bar-repeat", 1.2, () => { shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork); FlowMarker.Mark = mark with { NextId = a.Id, Begun = true }; player.Seek(6); });
-        take("fx-bar-tapped", 1.6, () => Tap(Middle(L.F("Flow into %@", a.DisplayTitle))));
+        take("fx-bar-tapped", 1.6, () => Tap(Middle($"{L.T("Flow")} · {FlowText.Way(mark)}")));
         shell.CloseOverlays(); wait(0.5);
         take("fx-bar-running", 1.2, () =>
         {

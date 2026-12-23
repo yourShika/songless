@@ -19,8 +19,15 @@ internal sealed class FlowCurves : Panel
     {
         (_work, IsHitTestVisible) = (work, false);
         _lanes = [new(work, h => h.Bass), new(work, h => h.Middle), new(work, h => h.Highs)];
-        Children.Add(Ui.Column(14, Named("Bass Handover", _lanes[0]), Named("Middle", _lanes[1]), Named("Highs", _lanes[2]), _extras));
+        // Whose line is whose: each half holds a dot in the song's colour and its title.
+        var songs = new Avalonia.Controls.Primitives.UniformGrid { Rows = 1, ColumnSpacing = 14 };
+        songs.Children.Add(Song(work.A, Lane.A));
+        songs.Children.Add(Song(work.B, Lane.B));
+        Children.Add(Ui.Column(14, songs, Named("Bass Handover", _lanes[0]), Named("Middle", _lanes[1]), Named("Highs", _lanes[2]), _extras));
     }
+
+    private static Stack Song(Track track, Color ink) =>
+        Ui.Row(7, new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, Fill = Look.Solid(ink), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, Ui.Text(track.DisplayTitle, Style.Footnote, Look.White(0.6)).Grow());
 
     private static Stack Named(string title, Lane lane) => Ui.Column(6, Ui.Text(L.T(title), Style.Footnote, Look.White(0.6), FontWeight.Medium), lane);
 
@@ -37,7 +44,7 @@ internal sealed class FlowCurves : Panel
     private sealed class Lane : Control
     {
         /// <summary>The songs' colours above, light enough for a line on black.</summary>
-        private static readonly Color A = Color.FromRgb(118, 142, 255), B = Color.FromRgb(240, 168, 84);
+        public static readonly Color A = Color.FromRgb(118, 142, 255), B = Color.FromRgb(240, 168, 84);
         private const double Rim = 5;
 
         private readonly TransitionWork _work;

@@ -25,14 +25,15 @@ public sealed class Segments : Panel
             var mine = i;
             row.Children.Add(new Press
             {
-                Shrink = 1, OnTap = () =>
+                Shrink = 1, IsChecked = i == at, OnTap = () =>
                 {
                     if (_at == mine) return;
                     Haptics.Selection();
                     _slide.Spring(_at = mine, 0.3, 0.9);
+                    for (var n = 0; n < row.Children.Count; n++) ((Press)row.Children[n]).IsChecked = n == mine;
                     changed(mine);
                 },
-                Child = Ui.Text(names[i], Style.Subheadline, dark ? Brushes.White : null, FontWeight.SemiBold).Center(),
+                Child = new Fit { Child = Ui.Text(names[i], Style.Subheadline, dark ? Brushes.White : null, FontWeight.SemiBold) }.Center().PadX(10),
             }.Named(names[i]));
         }
         Children.Add(new Border { CornerRadius = new CornerRadius(18), Background = dark ? Look.White(0.12) : Look.Fill });

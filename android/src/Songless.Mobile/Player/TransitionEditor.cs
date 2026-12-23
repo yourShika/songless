@@ -224,7 +224,8 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         _shownVersion = _work.IsLoading ? null : _work.Version;
         var at = _work.IsLoading && AppModel.Current.Flow.Version == FlowVersion.Experimental ? 1 : (int)_work.Version;
         _versions.Children.Clear();
-        _versions.Children.Add(new Segments([L.T("Classic"), L.T("Experimental")], at, picked => _work.Use((_tapped = (FlowVersion)picked).Value), dark: true));
+        // Their names, as in Settings: not translated.
+        _versions.Children.Add(new Segments(["Classic", "Experimental"], at, picked => _work.Use((_tapped = (FlowVersion)picked).Value), dark: true));
     }
 
     private FlowVersion? _tapped;

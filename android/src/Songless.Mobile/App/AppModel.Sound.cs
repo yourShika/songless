@@ -47,7 +47,12 @@ public sealed partial class AppModel
         if (Platform.Current.MakeDecoder(streams) is { } decoder)
         {
             Beats = new FlowAnalyzer(File("flow-beats.json"), decoder, Log.Info);
-            Beats.Measured += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => FlowChanged?.Invoke());
+            Beats.Measured += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                // In a pause the engine plans only when told to.
+                Mixer?.FlowChanged();
+                FlowChanged?.Invoke();
+            });
             // Shuffle lets tempos follow each other where they are known (never measured for it).
             var beats = Beats;
             Player.ShuffleTempo = track => PlayerViews.FlowLab.Info(track)?.Tempo?.Start;

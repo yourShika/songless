@@ -44,6 +44,9 @@ public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvo
         return inner;
     }
 
+    /// <summary>A button in it came or went: Avalonia itself only looks again when its own child changes.</summary>
+    public void Refresh() => InvalidateChildren();
+
     /// <summary>Buttons and other controls of their own inside it; its words are in its name.</summary>
     private static void Inner(Visual at, List<AutomationPeer> peers)
     {
@@ -65,6 +68,21 @@ public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvo
 
     public ToggleState ToggleState => owner.IsChecked == true ? ToggleState.On : ToggleState.Off;
     public void Toggle() => Invoke();
+}
+
+/// <summary>A slider for TalkBack: its name and value. (Avalonia's Android side reads a range but doesn't move it.)</summary>
+public sealed class SliderPeer(Views.Slider owner) : ControlAutomationPeer(owner), IRangeValueProvider
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+    protected override bool IsControlElementCore() => true;
+
+    public bool IsReadOnly => !owner.IsEffectivelyEnabled;
+    public double Minimum => owner.From;
+    public double Maximum => owner.To;
+    public double Value => owner.Value;
+    public double SmallChange => owner.Step > 0 ? owner.Step : (owner.To - owner.From) / 100;
+    public double LargeChange => SmallChange * 5;
+    public void SetValue(double value) { if (!IsReadOnly) owner.Take(value); }
 }
 
 /// <summary>The song's position for TalkBack: "Position", how far in, and swiping up or down moves 10 seconds.</summary>

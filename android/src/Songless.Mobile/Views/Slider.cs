@@ -43,6 +43,19 @@ public sealed class Slider : Control
     /// <summary>The finger let go.</summary>
     public Action? Done { get; set; }
 
+    public double From => _from;
+    public double To => _to;
+    public double Step => _step;
+
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new SliderPeer(this);
+
+    /// <summary>Set without a finger: from TalkBack, or a button beside it.</summary>
+    public void Take(double value)
+    {
+        Move(value);
+        Done?.Invoke();
+    }
+
     public double Value
     {
         get => _value;
@@ -55,7 +68,12 @@ public sealed class Slider : Control
     {
         var p = e.GetPosition(this);
         var part = Upright ? 1 - (p.Y - KnobLength / 2) / Math.Max(1, Bounds.Height - KnobLength) : (p.X - KnobLength / 2) / Math.Max(1, Bounds.Width - KnobLength);
-        var value = _from + Math.Clamp(part, 0, 1) * (_to - _from);
+        Move(_from + Math.Clamp(part, 0, 1) * (_to - _from));
+    }
+
+    private void Move(double value)
+    {
+        value = Math.Clamp(value, _from, _to);
         if (_step > 0) value = Math.Clamp(_from + Math.Round((value - _from) / _step) * _step, _from, _to);
         value = Math.Round(value, 4);
         if (value == _value) return;

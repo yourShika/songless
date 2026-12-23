@@ -40,7 +40,8 @@ internal sealed class TransitionDeck : Panel
         _over = new Over(this);
         _slideA = new Motion(this, a.Slide);
         _slideB = new Motion(this, b.Slide);
-        _label = Ui.Row(4, _wand, _length).At(Avalonia.Layout.HorizontalAlignment.Center, Avalonia.Layout.VerticalAlignment.Top).Pad(0, 15, 0, 0);
+        // Between the songs, where no curve runs.
+        _label = Ui.Row(4, _wand, _length).At(Avalonia.Layout.HorizontalAlignment.Center, Avalonia.Layout.VerticalAlignment.Center);
         _label.IsHitTestVisible = false;
         Children.Add(new Under(this));
         Children.Add(a);
@@ -59,9 +60,9 @@ internal sealed class TransitionDeck : Panel
     {
         if (_drag is { Kind: Grip.A or Grip.B }) return;
         // (Flow Experimental says how long it takes below, beside its way)
-        _label.IsVisible = _work.Plan is { Style: not TransitionStyle.Cut } && _work.Version == FlowVersion.Classic;
+        _length.Text = _work.Beats;
+        _label.IsVisible = _length.Text.Length > 0 && _work.Version == FlowVersion.Classic;
         _wand.IsVisible = _work.Choice.IsAutomaticLength;
-        _length.Text = _work.Over;
         foreach (var view in Children) if (view != _head && view != _label) view.InvalidateVisual();
     }
 

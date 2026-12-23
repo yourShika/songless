@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using OpenMusic.Core;
 using OpenMusic.Core.Support;
 using Songless.Mobile.Audio;
@@ -29,11 +31,13 @@ internal static class FlowSongs
     }
 
     /// <summary>"Transition at 3:58 · Harmonic Blend · 11 s" (a cut has no length), and shorter for where that doesn't
-    /// fit: the way's name goes first, when and how long stay (as on Windows).</summary>
+    /// fit: the words before the time go first, which the wand says too, then the way's name; when and how long stay.</summary>
     public static string[] Words(FlowMark mark)
     {
-        var (at, way) = (L.F("Transition at %@", Ui.Clock(mark.Start)), FlowText.Way(mark));
-        return mark.Length >= 0.5 && FlowText.Seconds(mark.Length) is var length ? [$"{at} · {way} · {length}", $"{at} · {length}", at] : [$"{at} · {way}", at];
+        var (time, way) = (Ui.Clock(mark.Start), FlowText.Way(mark));
+        var at = L.F("Transition at %@", time);
+        return mark.Length >= 0.5 && FlowText.Seconds(mark.Length) is var length
+            ? [$"{at} · {way} · {length}", $"{time} · {way} · {length}", $"{at} · {length}", $"{time} · {way}", at] : [$"{at} · {way}", $"{time} · {way}", at];
     }
 }
 
@@ -41,8 +45,8 @@ internal static class FlowSongs
 /// in and out, and what stood there before fades away beside it.</summary>
 internal sealed class FlowCapsule
 {
-    /// <summary>Its room to the line on both sides, and its least width.</summary>
-    private const double Gap = 1.5, Least = 10;
+    /// <summary>Its room to the line on both sides, and its least width: twice its height, or it looks like a knob.</summary>
+    private const double Gap = 1.5, Least = 16;
 
     private sealed record Stretch(string Song, bool Begun, double Start, double End);
 
@@ -146,7 +150,7 @@ internal sealed class FlowCapsule
                 GradientStops =
                 {
                     new(plain ? Colors.White.Fade(0.9) : _from.Ink!.Value, 0),
-                    new(plain ? Colors.White.Fade(0.45) : _to.Ink!.Value, 1),
+                    new(plain ? Colors.White.Fade(0.8) : _to.Ink!.Value, 1),
                 },
             };
             var round = new RoundedRect(place, place.Height / 2);
@@ -170,8 +174,8 @@ internal sealed class FlowCapsule
     }
 }
 
-/// <summary>Between the two times under the progress bar: a countdown shortly before a transition, and into which song it
-/// goes while both play. Nothing else moves for it; a tap opens the two songs' transition.</summary>
+/// <summary>Between the two times under the progress bar: a countdown shortly before a transition, and which way it goes
+/// while both play. Nothing else moves for it; a tap opens the two songs' transition.</summary>
 internal sealed class FlowLine : Panel
 {
     private readonly TextBlock _words;
@@ -208,13 +212,9 @@ internal sealed class FlowLine : Panel
         var shown = allowed && now.Moment is FlowMoment.Soon or FlowMoment.Running;
         if (shown)
         {
-            var (lead, tail) = now.Moment == FlowMoment.Soon
-                ? (L.F("Flow in %@", Ui.Clock(Math.Ceiling(now.Seconds - 0.001))), "")
-                : (L.F("Flow into %@", FlowSongs.Of(mark!.NextId)?.DisplayTitle ?? ""), " · " + FlowText.Way(mark));
-            // The way's name only when all of it fits; a long title ends in "…".
-            var room = between();
-            var words = tail.Length > 0 && Scrubber.WidthOf(lead + tail) + _words.FontSize + 8 <= room ? lead + tail : lead;
-            MaxWidth = Math.Max(0, room);
+            // The next song is the one the player shows by then: its title stands right above.
+            var words = now.Moment == FlowMoment.Soon ? L.F("Flow in %@", Ui.Clock(Math.Ceiling(now.Seconds - 0.001))) : $"{L.T("Flow")} · {FlowText.Way(mark!)}";
+            MaxWidth = Math.Max(0, between());
             if (words != _words.Text)
             {
                 _words.Text = words;
@@ -233,13 +233,13 @@ internal sealed class FlowLine : Panel
 /// <summary>Under the next song's artist: where the transition into it lies, which way it goes and how long.</summary>
 internal sealed class FlowQueueLine : Panel
 {
-    private readonly string _song;
+    private readonly string _song, _title;
     private readonly TextBlock _words = Ui.Text("", Style.Caption, Look.White(0.55));
     private string[] _ways = [];
 
-    public FlowQueueLine(string song)
+    public FlowQueueLine(string song, string title)
     {
-        _song = song;
+        (_song, _title) = (song, title);
         Children.Add(new Press
         {
             Shrink = 0.97, HorizontalAlignment = HorizontalAlignment.Left, OnTap = () => FlowSongs.Edit(FlowMarker.Mark),
@@ -262,6 +262,12 @@ internal sealed class FlowQueueLine : Panel
             _ways = FlowSongs.Words(mark!);
             AutomationProperties.SetName(Children[0], _ways[0]);
             InvalidateMeasure();
+        }
+        // TalkBack: the row says it too, and has a button more or less in it.
+        if (this.FindAncestorOfType<Press>() is { } row)
+        {
+            AutomationProperties.SetName(row, IsVisible ? $"{_title}, {_ways[0]}" : _title);
+            if (was != IsVisible) (ControlAutomationPeer.FromElement(row) as PressPeer)?.Refresh();
         }
         if (was != IsVisible) Resized?.Invoke();
     }

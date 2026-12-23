@@ -14,10 +14,12 @@ public sealed partial class SettingsSheet
     public SettingsSheet ToTransitions() { Open(L.T("Transitions"), Transitions); return this; }
     public SettingsSheet ToEqualizer() { Open(L.T("Equalizer"), EqualizerPage); return this; }
 
-    /// <summary>What the tile on the first page says.</summary>
+    private static bool PlaysExperimental => Model.TransitionMode == TransitionMode.Flow && Model.Flow.Version == FlowVersion.Experimental;
+
+    /// <summary>What the tile on the first page says. The versions are names: not translated.</summary>
     private static string TransitionsNow() => Model.TransitionMode switch
     {
-        TransitionMode.Flow => Model.Flow.Version == FlowVersion.Experimental ? $"{L.T("Flow")} · {L.T("Experimental")}" : L.T("Flow"),
+        TransitionMode.Flow => PlaysExperimental ? $"{L.T("Flow")} · Experimental" : L.T("Flow"),
         TransitionMode.Crossfade => L.F("Crossfade · %lld s", (int)Model.Settings.Crossfade),
         _ => L.T("Off"),
     };
@@ -31,9 +33,9 @@ public sealed partial class SettingsSheet
     /// <summary>A choice with a line of explanation under its name, and something drawn before it.</summary>
     private Control Choice(string title, string detail, bool picked, Action tapped, Control? before = null) => new RowPress
     {
-        OnTap = () => { Haptics.Selection(); tapped(); Write(); },
+        OnTap = () => { Haptics.Selection(); tapped(); Write(); }, IsChecked = picked,
         Child = Ui.Row(14, before, Ui.Column(2, Ui.Text(title), Ui.Text(detail, Style.Footnote, Look.Secondary, lines: 3)).Grow(), picked ? Ui.Icon("checkmark", 18, Look.Accent) : null).Pad(16, 10, 16, 10),
-    }.Named(title);
+    }.Named($"{title}, {detail}");
 
     /// <summary>A row that shows what is picked and opens the choices as a menu.</summary>
     private static Control Pick(string title, string value, Func<IReadOnlyList<MenuLine>> lines)
@@ -129,11 +131,23 @@ public sealed partial class SettingsSheet
         var intensity = Ui.Text(Percent(flow.Taste.Intensity), Style.Body, Look.Secondary);
         // Saved when the finger lets go: nothing is planned anew on the way.
         var slider = new Views.Slider(flow.Taste.Intensity, 0, 100, 5) { Changed = v => intensity.Text = Percent(v) };
-        slider.Done = () => { if ((int)slider.Value != flow.Taste.Intensity) Taste(flow.Taste with { Intensity = (int)slider.Value }); };
+        // The buttons are for TalkBack above all, which can't move a slider: each is named by what it sets.
+        Press Step(string symbol, int by) => new() { Shrink = 0.86, Width = 44, Height = 44, Child = Ui.Icon(symbol, 20, Look.Accent).Center(), OnTap = () => slider.Take(slider.Value + by) };
+        var (less, more) = (Step("minus", -5), Step("plus", 5));
+        void Steps()
+        {
+            foreach (var (button, by) in new[] { (less, -5), (more, 5) }) button.Named($"{L.T("Effect Intensity")}, {Percent(Math.Clamp(slider.Value + by, slider.From, slider.To))}");
+        }
+        Steps();
+        slider.Done = () =>
+        {
+            Steps();
+            if ((int)slider.Value != flow.Taste.Intensity) Taste(flow.Taste with { Intensity = (int)slider.Value });
+        };
         Section(into, null, L.T("How far apart top, middle and bass change over, and how much room a song leaves in. At 0 % only the volumes move.").Replace("0 %", "0\u00a0%"),
             Pick(L.T("Length"), FlowText.Title(flow.Taste.Length), () => [.. Enum.GetValues<FlowLength>().Select(length => new MenuLine(FlowText.Title(length), null,
                 () => { Taste(flow.Taste with { Length = length }); Write(); }, Checked: flow.Taste.Length == length))]),
-            Ui.Column(6, Ui.Row(8, Ui.Text(L.T("Effect Intensity"), lines: 2).Grow(), intensity), slider.Named(L.T("Effect Intensity"))).Pad(16, 14, 16, 12));
+            Ui.Column(6, Ui.Row(8, Ui.Text(L.T("Effect Intensity"), lines: 2).Grow(), intensity), Ui.Row(4, less, slider.Named(L.T("Effect Intensity")).Grow(), more)).Pad(16, 14, 16, 12));
 
         var advanced = new RowPress
         {
