@@ -261,6 +261,23 @@ public class SyncPlayerTests
         AssertTogether(pc, other);
     });
 
+    /// <summary>The engine fades out before the group's seek and tells the old place meanwhile: the lyrics went there, back
+    /// and there again.</summary>
+    [Fact]
+    public void ASeekInAGroupNeverTellsTheOldPlaceAgain() => OnMain(async () =>
+    {
+        var (world, pc, other) = await Together();
+        pc.Engine.Emit(new PlaybackEvent.Time(12, null));
+        Assert.Equal(12, pc.Player.CurrentTime);
+        pc.Player.Seek(60);
+        pc.Engine.Emit(new PlaybackEvent.Time(12.3, null));
+        Assert.Equal(60, pc.Player.CurrentTime);
+        await world.Run(1.5);
+        AssertTogether(pc, other);
+        pc.Engine.Emit(new PlaybackEvent.Time(61, null));
+        Assert.Equal(61, pc.Player.CurrentTime);
+    });
+
     /// <summary>The song began at 0:00, and is wanted there again: nobody stays where it was, and nobody is silent.</summary>
     [Fact]
     public void TheSongFromItsStartAgain() => OnMain(async () =>

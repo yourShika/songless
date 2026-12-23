@@ -304,8 +304,9 @@ final class FakeRoute: SpotifyPlaybackRoute, @unchecked Sendable {
     }
 }
 
-/// Plays `spotify:track:abc` and goes on telling the place it was at, whatever it is asked.
+/// Plays `spotify:track:abc` and goes on telling one place, whatever it is asked.
 private struct LateRoute: SpotifyPlaybackRoute {
+    var position: TimeInterval = 3
     var pollInterval: TimeInterval { 5 }
     func start(uri: String, at seconds: TimeInterval) async throws {}
     func resume() async throws {}
@@ -313,7 +314,7 @@ private struct LateRoute: SpotifyPlaybackRoute {
     func seek(to seconds: TimeInterval) async throws {}
     func setVolume(_ percent: Int) async throws {}
     func sample() async throws -> RemoteSample {
-        RemoteSample(state: .playing, trackURI: "spotify:track:abc", position: 3, duration: 200, timestamp: ProcessInfo.processInfo.systemUptime)
+        RemoteSample(state: .playing, trackURI: "spotify:track:abc", position: position, duration: 200, timestamp: ProcessInfo.processInfo.systemUptime)
     }
 }
 
@@ -418,6 +419,20 @@ private struct LateRoute: SpotifyPlaybackRoute {
         try await Task.sleep(for: .seconds(1.5))
         #expect(log.places.count >= 3)
         #expect(log.places.allSatisfy { $0 >= 120 })
+        engine.stop()
+    }
+
+    /// The pause between the seek and Play isn't counted as played.
+    @Test func aSeekWhilePausedPlaysOnFromThere() async throws {
+        let (engine, _) = engine(LateRoute(position: 100))
+        try await engine.load(track, startAt: 0, autoplay: true)
+        engine.pause()
+        engine.seek(to: 100)
+        try await Task.sleep(for: .seconds(1.5))
+        engine.play()
+        // The first look comes after 0.6 s.
+        try await Task.sleep(for: .seconds(1))
+        #expect(engine.currentTime >= 100 && engine.currentTime < 101.5)
         engine.stop()
     }
 

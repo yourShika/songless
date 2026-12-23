@@ -87,8 +87,9 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     // Interpolation anchor
     @ObservationIgnored private var anchorPosition: TimeInterval = 0
     @ObservationIgnored private var anchorTime: TimeInterval = 0
-    /// After a seek Spotify first tells the old place once more, and Connect is asked again only five seconds later.
-    @ObservationIgnored private var asked = RemotePosition()
+    /// A seek Spotify hasn't shown yet: it first tells the old place once more, and Connect is asked again only five
+    /// seconds later.
+    @ObservationIgnored private var sought: (place: TimeInterval, at: TimeInterval)?
     @ObservationIgnored private var startedAt: TimeInterval = 0
     /// The last time Spotify's reported position moved forward. A device that says "playing" but never moves (Spotify
     /// asleep in the background on an iPhone) is caught by this.
@@ -196,7 +197,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         self.lastError = nil
         self.needsStart = true
         self.seekDuringStart = nil
-        self.asked.forget()
+        self.sought = nil
         // Autoplay means the listener wants sound from now on, so a Pause pressed while Spotify starts counts.
         self.isPlaying = autoplay
 
@@ -280,7 +281,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         onEvent?(.time(current: target, duration: duration))
         if needsStart, isPlaying { seekDuringStart = target }
         guard let route, !needsStart else { return }
-        asked.ask(target)
+        sought = (target, anchorTime)
         enqueue { [weak self] in
             do { try await route.seek(to: target) } catch { self?.lastError = error.localizedDescription }
         }
@@ -322,6 +323,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         guard let started, wants(generation, intent) else { return }
         if fresh {
             needsStart = false
+            sought = nil
             detector = EndOfTrackDetector(expectedURI: uri, expectedDuration: track.duration)
             startedAt = now()
             detector?.move(to: started, at: startedAt)
@@ -433,17 +435,17 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
                 fail(ProviderError.unplayable(Self.stallMessage))
                 return route.pollInterval
             }
-            let place = asked.time(reported: sample.position, isPlaying: true)
-            anchorPosition = place
-            anchorTime = place == sample.position ? sample.timestamp : now()
+            let position = place(of: sample)
+            anchorPosition = position
+            anchorTime = position == sample.position ? sample.timestamp : now()
             if let d = sample.duration { duration = d }
-            currentTime = place
+            currentTime = position
             onEvent?(.time(current: currentTime, duration: duration))
             return EndOfTrackDetector.nextPollInterval(position: sample.position, duration: duration, base: route.pollInterval)
         case .paused:
             // Paused from Spotify itself (or its own controls). Stop polling until the listener resumes in OpenMusic.
             isPlaying = false
-            currentTime = asked.time(reported: sample.position, isPlaying: false)
+            currentTime = place(of: sample)
             stopLoop()
             onEvent?(.time(current: currentTime, duration: duration))
             onEvent?(.state(.paused))
@@ -474,6 +476,18 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             onEvent?(.state(.paused))
             return route.pollInterval
         }
+    }
+
+    /// Where the song is by `sample`, or after a seek the place asked for, until Spotify is there. A little behind it is
+    /// there too: the seek went out late, or Spotify was paused meanwhile.
+    private func place(of sample: RemoteSample) -> TimeInterval {
+        guard let sought else { return sample.position }
+        let waited = now() - sought.at
+        guard waited < RemotePosition.patience, sample.position < sought.place - 1.2 || sample.position > sought.place + waited + 1.2 else {
+            self.sought = nil
+            return sample.position
+        }
+        return projectedTime()
     }
 
     private func projectedTime() -> TimeInterval {

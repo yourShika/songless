@@ -190,6 +190,7 @@ private struct SyncedLyrics: View {
             }
             .onAppear {
                 // Read once here, not in `body`: the clock owns the per-tick updates.
+                if let remote, let hub = model.hub { remote.look(at: hub) }
                 let start = LyricsClock.line(in: cues, at: remote?.currentTime ?? model.player.currentTime)
                 var instant = Transaction()
                 instant.disablesAnimations = true
@@ -233,11 +234,8 @@ extension SyncedLyrics {
             list.stop()
             withAnimation(.smooth(duration: 0.6)) { proxy.scrollTo(line, anchor: Self.anchor) }
             guard jumped || !isLaidOut else { return }
-            // A look once it rests: every line around it is laid out now. In its place already, nothing moves.
-            list.run {
-                try? await Task.sleep(for: .seconds(0.65))
-                if !Task.isCancelled { withAnimation(.smooth(duration: 0.25)) { proxy.scrollTo(line, anchor: Self.anchor) } }
-            }
+            // Every line around it is laid out by then.
+            list.run { await settle(at: line, with: proxy) }
         } else {
             list.run { await goOver(to: line, with: proxy) }
         }
@@ -252,6 +250,16 @@ extension SyncedLyrics {
         }
         await place(line, times: LyricsFollow.placings, with: proxy)
         if !Task.isCancelled, hidden { withAnimation(.easeOut(duration: LyricsFollow.fadeInSeconds)) { hidden = false } }
+        await settle(at: line, with: proxy)
+    }
+
+    /// Once everything rests (a glide from before the seek may still have run), the place is checked. Right already,
+    /// nothing moves.
+    private func settle(at line: Int, with proxy: ScrollViewProxy) async {
+        try? await Task.sleep(for: .seconds(0.65))
+        if Task.isCancelled { return }
+        if reduceMotion { return await place(line, times: 1, with: proxy) }
+        withAnimation(.smooth(duration: 0.25)) { proxy.scrollTo(line, anchor: Self.anchor) }
     }
 
     /// Puts `line` in its place without animation, `times` times with a layout between them.
@@ -328,7 +336,9 @@ private struct LyricsClock: View {
             .onChange(of: Place(time: time, line: Self.line(in: cues, at: time))) { old, new in
                 var next = step
                 next.line = new.line
-                if LyricsFollow.jumped(from: old.time, to: new.time) { next.jumps += 1 }
+                // Not when the list was put there already as it opened (`onAppear`).
+                let isThere = new.line == step.line && new.line != old.line
+                if !isThere, LyricsFollow.jumped(from: old.time, to: new.time) { next.jumps += 1 }
                 if next != step { step = next }
             }
     }

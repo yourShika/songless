@@ -1852,7 +1852,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                 if (s == PlaybackState.Paused) LoadAutoplays = false;
                 Notify(PlayerChange.State);
                 break;
-            case PlaybackEvent.Time { Current: var current, Duration: var total }:
+            case PlaybackEvent.Time { Current: var told, Duration: var total }:
+                // Until it starts everywhere it is where the group goes: fading out for a seek, the engine still tells
+                // the old place.
+                var current = _syncWaits ? CurrentTime : told;
                 // In seconds of listening, whatever the song's tempo.
                 var delta = (current - _lastTickTime) / HeardRate;
                 if (delta > 0 && delta <= 2) _listenedSeconds += delta;
