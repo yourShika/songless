@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Mock;
 using Songless.Mobile.App;
 using Songless.Mobile.Design;
 using Songless.Mobile.Pages;
@@ -29,6 +30,7 @@ internal static class DownloadChecks
         ("downloads-full-line-refused", () => FullLineRefused(model, pump)),
         ("downloads-smart-removal", () => SmartRemoval(model, pump)),
         ("downloads-any-thread", () => AnyThread(model, pump)),
+        ("downloads-liked-copy", () => LikedCopy(model, pump)),
     ];
 
     private static List<Track> Songs(string name, int count) =>
@@ -429,16 +431,61 @@ internal static class DownloadChecks
     }
 
     /// <summary>A small file for every song, after a moment.</summary>
+    /// <summary>Download Liked Songs saves one copy of a song liked on two services. When that one can't be saved, the other
+    /// one goes in line.</summary>
+    private static string? LikedCopy(AppModel model, Action<double> pump)
+    {
+        var downloads = model.Downloads;
+        var you = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic);
+        var spotify = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.Spotify);
+        T Of<T>(Task<T> task)
+        {
+            while (!task.IsCompleted) pump(0.05);
+            return task.Result;
+        }
+        var there = Of(you.SearchAsync("love", SearchScope.Songs)).Tracks;
+        var one = Of(spotify.SearchAsync("love", SearchScope.Songs)).Tracks.First(t => there.Any(y => y.Title == t.Title));
+        var other = there.First(t => t.Title == one.Title);
+        var (wasLiked, wasOther) = (spotify.IsLiked(one), you.IsLiked(other));
+        void Like(bool here, bool too)
+        {
+            Of(Task.WhenAll(spotify.SetLikedAsync(one, here).ContinueWith(_ => 0), you.SetLikedAsync(other, too).ContinueWith(_ => 0)));
+        }
+        try
+        {
+            Like(true, true);
+            model.Streams.ForAll(new Quick { Refuses = other.Id });
+            downloads.DownloadLiked = true;
+            for (var i = 0; i < 400 && downloads.StatusOf(other) != DownloadCenter.Status.Failed; i++)
+            {
+                pump(0.05);
+                if (downloads.StatusOf(one) != DownloadCenter.Status.None && downloads.StatusOf(other) != DownloadCenter.Status.Failed) return "both copies are saved";
+            }
+            if (downloads.StatusOf(other) != DownloadCenter.Status.Failed) return $"the first copy didn't fail ({downloads.StatusOf(other)})";
+            pump(0.5);
+            return downloads.StatusOf(one) == DownloadCenter.Status.None ? "the copy that can't be saved keeps the other one from being saved" : null;
+        }
+        finally
+        {
+            downloads.DownloadLiked = false;
+            downloads.RemoveAll();
+            Like(wasLiked, wasOther);
+        }
+    }
+
     private sealed class Quick : IStreamResolver
     {
         private readonly string _file = Path.Combine(Path.GetTempPath(), "songless-checks.m4a");
         public TimeSpan Takes { get; set; }
+        /// <summary>The song that can't be played.</summary>
+        public string? Refuses { get; init; }
 
         public Quick() => File.WriteAllBytes(_file, new byte[20_000]);
 
         public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
         {
             if (Takes > TimeSpan.Zero) await Task.Delay(Takes, ct);
+            if (track.Id == Refuses) throw ProviderException.Unplayable("Refused");
             return new PlayableStream(new Uri(_file)) { Duration = track.Duration, MimeType = "audio/mp4" };
         }
     }

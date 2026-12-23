@@ -240,13 +240,18 @@ extension AppModel {
     /// first. `song`, where the list goes on, stays the copy it is.
     func onceEach(_ songs: [Track], keeping song: Track? = nil) async -> [Track] {
         guard let service = songs.first?.provider, songs.contains(where: { $0.provider != service }) else { return songs }
-        let main = mainService, shownOnly = shownOnly, kept = song?.settingsID
+        let main = mainService, elsewhere = playingElsewhere(songs), kept = song?.settingsID
         let saved = downloads.isOffline ? downloads.downloadedIDs : []
         return await Task.detached(priority: .userInitiated) {
             SameSongs.oneRow(songs) {
-                ($0.id == kept ? 16 : saved.contains($0.id) ? 8 : 0) + main.worth($0, playsElsewhere: shownOnly.contains($0.provider))
+                ($0.id == kept ? 16 : saved.contains($0.id) ? 8 : 0) + main.worth($0, playsElsewhere: elsewhere.contains($0.id))
             }
         }.value
+    }
+
+    /// The ids of the songs another service's copy plays for here.
+    func playingElsewhere(_ songs: [Track]) -> Set<String> {
+        Set(songs.filter { player.playsElsewhere?($0) == true }.map(\.id))
     }
 
     /// Songs like this one. As `startRadio`, but it returns once they play and says whether it worked.

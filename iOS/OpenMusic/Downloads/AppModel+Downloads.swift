@@ -138,11 +138,11 @@ extension AppModel {
                 pages += 1
             } while continuation != nil && pages < 50
         }
-        let main = mainService, shownOnly = shownOnly, saved = downloads.downloadedIDs
         // A copy that failed doesn't stand for the others.
         let songs = all.filter { $0.isPlayable && !downloads.isResting($0) }
+        let main = mainService, elsewhere = playingElsewhere(songs), saved = downloads.downloadedIDs
         let copies = await Task.detached(priority: .utility) {
-            SameSongs.leftOut(songs) { main.worth($0, playsElsewhere: shownOnly.contains($0.provider), isDownloaded: saved.contains($0.id)) }
+            SameSongs.leftOut(songs) { main.worth($0, playsElsewhere: elsewhere.contains($0.id), isDownloaded: saved.contains($0.id)) }
         }.value
         return all.filter { !copies.contains($0.id) }
     }

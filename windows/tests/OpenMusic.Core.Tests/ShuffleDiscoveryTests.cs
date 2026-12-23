@@ -71,6 +71,9 @@ public sealed class ShuffleDiscoveryTests
         Assert.Equal("b", d.NextSeed(seeds)?.Title);
         Assert.Null(d.NextSeed(seeds));
         Assert.Equal("a", d.NextSeed(seeds)?.Title);
+        // Its copy plays for it by now: the same song.
+        var copy = Song("a", "A", id: "copy") with { Extra = new Dictionary<string, string> { ["substituteFor"] = seeds[0].Id } };
+        Assert.Equal("b", d.NextSeed([copy, seeds[1]])?.Title);
     }
 
     // MARK: In the player

@@ -253,8 +253,8 @@ public sealed partial class AppModel
     {
         if (songs.Select(t => t.Provider).Distinct().Count() < 2) return songs;
         var (main, kept) = (MainService, keeping is null ? null : SongKey.Of(keeping));
-        var listed = songs.Where(ShownOnly).Select(t => t.Provider).ToHashSet();
-        return await Task.Run(() => SameSongs.OneRow(songs, t => (t.Id == kept ? 16 : 0) + main.Worth(t, listed.Contains(t.Provider))));
+        var elsewhere = songs.Where(PlaysElsewhere).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        return await Task.Run(() => SameSongs.OneRow(songs, t => (t.Id == kept ? 16 : 0) + main.Worth(t, elsewhere.Contains(t.Id))));
     }
 
     /// <summary>Plays what fits the words best: a Songless playlist of that name, or the best the services find.</summary>

@@ -233,6 +233,22 @@ public class StandInTests
         Assert.Empty(spotify.RadioCalls);
     });
 
+    [Fact]
+    public void DiscoverAsksForASongsStationOnce() => OnMain(async () =>
+    {
+        var (player, youtube, _) = Make();
+        // The first station is asked for while the song playing isn't its copy yet; the copy is the same song later.
+        PlayFromYouTube(player, async track =>
+        {
+            await Task.Delay(30);
+            return StandIn(track);
+        });
+        player.Play(MakeTracks(20, prefix: "s", provider: ProviderId.Spotify), startAt: 0, shuffled: true);
+        player.ShuffleMode = ShuffleMode.Discover;
+        Assert.True(await WaitUntil(() => youtube.RadioCalls.Count > 2));
+        Assert.Equal(youtube.RadioCalls.Distinct(), youtube.RadioCalls);
+    });
+
     /// <summary>The Main Service (MainService): what it doesn't have plays from its own service, never skipped.</summary>
     [Fact]
     public void ASongTheMainServiceDoesntHavePlaysFromItsOwn() => OnMain(async () =>

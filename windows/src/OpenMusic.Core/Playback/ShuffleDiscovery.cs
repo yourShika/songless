@@ -85,11 +85,11 @@ public sealed class ShuffleDiscovery
     }
 
     /// <summary>The first of <paramref name="seeds"/> whose radio wasn't asked yet, and remembers it as asked. Null when
-    /// all were; they may be asked again after that.</summary>
+    /// all were; they may be asked again after that. A copy that came into the queue since is the song it plays for.</summary>
     public Track? NextSeed(IEnumerable<Track> seeds)
     {
         foreach (var seed in seeds)
-            if (_asked.Add(seed.Id))
+            if (_asked.Add(SongKey.Of(seed)))
                 return seed;
         _asked.Clear();
         return null;

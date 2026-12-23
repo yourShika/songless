@@ -861,6 +861,18 @@ struct PlayerControllerTests {
         #expect(spotify.radioCalls.isEmpty)
     }
 
+    @Test func discoverAsksForASongsStationOnce() async {
+        let (player, youtube, _) = makeFromYouTube {
+            // The first station is asked for while the song playing isn't its copy yet; the copy is the same song later.
+            try await Task.sleep(for: .milliseconds(30))
+            return self.standIn($0)
+        }
+        player.play(makeTracks(20, prefix: "s", provider: .spotify), startAt: 0, shuffled: true)
+        player.shuffleMode = .discover
+        #expect(await waitUntil { youtube.radioCalls.count > 2 })
+        #expect(Set(youtube.radioCalls).count == youtube.radioCalls.count)
+    }
+
     @Test func picksAndMovesAreCounted() async {
         let (player, _) = make()
         player.play(makeTracks(4))

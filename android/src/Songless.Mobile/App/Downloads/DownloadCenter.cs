@@ -603,6 +603,7 @@ public sealed partial class DownloadCenter
                 // What a setting asked for fails quietly, as on the iPhone, and is tried again after the next start.
                 else if (!_auto.Contains(job.Id)) _failedTracks[job.Id] = job.Track;
                 Forget(job.Id);
+                if (!smart && DownloadQueue.IsAboutSong(e)) _ = SaveCopyAsync(job.Track);
                 Log.Info($"downloads: couldn't save a {provider} song: {e.GetType().Name}: {e.Message}");
                 break;
         }
