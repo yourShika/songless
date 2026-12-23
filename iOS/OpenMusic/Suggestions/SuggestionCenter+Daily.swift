@@ -99,12 +99,20 @@ extension SuggestionCenter {
     private func makeMix(of day: String, _ model: AppModel, byHand: Bool) async {
         let source = await source(model)
         let yesterday = Set((mix?.tracks ?? []).map(ShuffleDiscovery.key))
-        let services = playingServices
-        let (familiar, known) = await Self.familiar(source, day: day, avoid: yesterday, blocks: blocks, services: services)
+        let main = model.mainService
+        var services = shownServices
+        var (familiar, known) = await Self.familiar(source, day: day, avoid: yesterday, blocks: blocks, services: services, main: main.main)
+        var radioServices = model.suggestingProviders(.radio)
+        // Too little is known of the one service that is shown: from all of them, rather than none.
+        if familiar.count < DailyMix.minimum, services != playingServices {
+            services = playingServices
+            (familiar, known) = await Self.familiar(source, day: day, avoid: yesterday, blocks: blocks, services: services, main: main.main)
+            radioServices = model.browseProviders(.radio)
+        }
         foundTooLittle = familiar.count < DailyMix.minimum
         guard !foundTooLittle else { return }
         var radios: [[Track]] = []
-        for seed in DailyMix.seeds(from: familiar, services: Set(model.browseProviders(.radio).map(\.id))) {
+        for seed in DailyMix.seeds(from: familiar, services: Set(radioServices.map(\.id))) {
             guard let provider = model.provider(seed.provider) else { continue }
             if seed.provider == .youtubeMusic, YouTubeBotCheck.isPaused { continue }
             if !radios.isEmpty { try? await Task.sleep(for: .milliseconds(model.options.mock ? 10 : Int.random(in: 1500...4000))) }
@@ -131,8 +139,8 @@ extension SuggestionCenter {
     }
 
     @concurrent private nonisolated static func familiar(_ source: DailyMix.Source, day: String, avoid: Set<String>, blocks: SuggestionBlocks,
-                                                         services: Set<ProviderID>) async -> (songs: [Track], known: Set<String>) {
-        (DailyMix.familiar(source, day: day, now: Date(), avoid: avoid, blocks: blocks, services: services), source.keys.union(avoid))
+                                                         services: Set<ProviderID>, main: ProviderID?) async -> (songs: [Track], known: Set<String>) {
+        (DailyMix.familiar(source, day: day, now: Date(), avoid: avoid, blocks: blocks, services: services, main: main), source.keys.union(avoid))
     }
 
     /// The plays (imported ones too), the likes and the Songless playlists.
@@ -152,6 +160,12 @@ extension SuggestionCenter {
     /// The services whose songs play here now.
     var playingServices: Set<ProviderID> {
         Set((model?.providers ?? []).filter { $0.isSignedIn || AppModel.worksSignedOut($0.id) }.map(\.id))
+    }
+
+    /// Those of them whose music is suggested (Main Service).
+    var shownServices: Set<ProviderID> {
+        let services = Array(playingServices)
+        return Set(model?.mainService.shown(services) { $0 } ?? services)
     }
 
     /// Plays Your Mix, from `song` on when there is one.

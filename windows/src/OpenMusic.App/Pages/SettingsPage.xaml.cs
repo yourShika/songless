@@ -75,7 +75,7 @@ public sealed partial class SettingsPage : Page
     {
         yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = ["Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Graphics", "Graphics Card or CPU", "Processor (CPU)", "Global Hotkeys"] };
         yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = ["YouTube Music", "Spotify", "SoundCloud"] };
-        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Spotify Songs", "SoundCloud Previews", "Output Device", "When Someone Speaks"] };
+        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Main Service", "Only This Service", "Spotify Songs", "SoundCloud Previews", "Output Device", "When Someone Speaks"] };
         yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = ["Crossfade", "Flow", "Curve", "Gapless Albums", "Fade on Play & Pause", "Skip Silence", "Soft Next", "Show Transitions on the Progress Bar", "Flow Version", "Character", "Effect Intensity"] };
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()) { Also = ["Same Equalizer on All Devices"] }; // win-eq
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = ["Clean Up Song Titles", "Sound Picture"] };
@@ -262,6 +262,7 @@ public sealed partial class SettingsPage : Page
         AutomationProperties.SetAutomationId(transitions, "PlaybackTransitions");
         Body.Children.Add(transitions);
 
+        foreach (var card in MainServiceCards()) Body.Children.Add(card);
         // One place for what happens when a service can't play a song (it was split between here and Settings › Spotify).
         Body.Children.Add(Header(T("When a Song Can't Play")));
         var spotify = Combo(

@@ -136,6 +136,25 @@ public sealed class SuggestionTests
         Assert.Empty(ContinueListening.Pick([], Now));
     }
 
+    /// <summary>Fixtures/continue-listening.json, the iPhone's cases.</summary>
+    [Fact]
+    public void ASongIsOnePlaceWhereverItWasLeft()
+    {
+        foreach (var test in System.Text.Json.JsonDocument.Parse(T.Fixture("swift/continue-listening")).RootElement.GetProperty("cases").EnumerateArray())
+        {
+            List<Place> places = [.. test.GetProperty("places").EnumerateArray().Select(p =>
+            {
+                var s = p[3];
+                var song = Song(s[2].GetString()!, s[3].GetString()!, s[1].GetString(), s[4].GetDouble(), ProviderIdExtensions.Parse(s[0].GetString()!)!.Value);
+                if (s.GetArrayLength() > 5) song = song with { Extra = new Dictionary<string, string> { ["substituteFor"] = s[5].GetString()! } };
+                return new Place(Enum.Parse<Kind>(p[0].GetString()!, ignoreCase: true), p[1].GetString(), Ago(p[2].GetDouble()), song);
+            })];
+            var limit = test.TryGetProperty("limit", out var most) ? most.GetInt32() : ContinueListening.Limit;
+            var shown = ContinueListening.Pick(places, Now, limit);
+            Assert.True(test.GetProperty("shown").EnumerateArray().Select(i => i.GetInt32()).SequenceEqual(shown), $"{test.GetProperty("name")}: {string.Join(",", shown)}");
+        }
+    }
+
     [Fact]
     public void PinnedPlaylistsFollowWhereThereIsRoom()
     {

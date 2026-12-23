@@ -110,6 +110,163 @@ public class StandInTests
         Assert.Empty(spotify.Engine.Loads);
     });
 
+    /// <summary>The Main Service (MainService): what it doesn't have plays from its own service, never skipped.</summary>
+    [Fact]
+    public void ASongTheMainServiceDoesntHavePlaysFromItsOwn() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var tracks = MakeTracks(3, provider: ProviderId.Spotify);
+        var asked = new List<(string Id, bool Elsewhere)>();
+        var failed = new List<string>();
+        player.Substitute = (track, error) =>
+        {
+            asked.Add((track.Id, error is PlaysElsewhereException));
+            return Task.FromResult<Track?>(track.Id == tracks[1].Id ? null : StandIn(track));
+        };
+        player.PlaysElsewhere = track => track.Provider == ProviderId.Spotify;
+        player.PlaysItself = _ => true;
+        player.OnLoadFailure = f => failed.Add(f.Track.Id);
+        player.Play(tracks);
+        Assert.True(await WaitUntil(() => player.Current?.Id == "youtubeMusic:yt-t0" && player.State == PlaybackState.Playing));
+        player.Next();
+        Assert.True(await WaitUntil(() => player.CurrentIndex == 1 && player.State == PlaybackState.Playing));
+        Assert.Equal(tracks[1].Id, player.Current?.Id);
+        Assert.Equal([tracks[1].Id], spotify.Engine.Loads.Select(l => l.TrackId));
+        Assert.Empty(failed);
+        // Back to it: it isn't looked for again.
+        player.Next();
+        Assert.True(await WaitUntil(() => player.CurrentIndex == 2 && player.State == PlaybackState.Playing));
+        player.Jump(player.Queue[1].Uid);
+        Assert.True(await WaitUntil(() => player.CurrentIndex == 1 && player.State == PlaybackState.Playing));
+        Assert.Equal([(tracks[0].Id, true), (tracks[1].Id, true), (tracks[2].Id, true)], asked);
+        // Until another service is chosen.
+        player.SourcesChanged();
+        player.Jump(player.Queue[1].Uid);
+        Assert.True(await WaitUntil(() => asked.Count == 4 && player.State == PlaybackState.Playing));
+    });
+
+    /// <summary>SoundCloud and YouTube Music play through one engine: a song set to play from the other one is matched ahead
+    /// all the same, or there would be no transition into it.</summary>
+    [Fact]
+    public void ACopyOnTheSameEngineIsPreparedAhead() => OnMain(async () =>
+    {
+        var player = new PlayerController();
+        var youtube = new FakeProvider();
+        var soundCloud = new FakeProvider(ProviderId.SoundCloud, youtube.Engine);
+        player.Register(youtube);
+        player.Register(soundCloud);
+        var songs = MakeTracks(4, provider: ProviderId.SoundCloud);
+        var ahead = new List<string>();
+        Task<Track?> Copy(Track track) => Task.FromResult<Track?>(track.Id == songs[2].Id ? null : StandIn(track));
+        player.Substitute = (track, _) => Copy(track);
+        player.PlaysElsewhere = track => track.Provider == ProviderId.SoundCloud;
+        player.PlaysItself = _ => true;
+        player.StandInAhead = (next, _) =>
+        {
+            ahead.Add(next.Id);
+            return Copy(next);
+        };
+        player.Play(songs);
+        Assert.True(await WaitUntil(() => youtube.Engine.LastPrepared.Id == "youtubeMusic:yt-t1"));
+        Assert.Equal("youtubeMusic:yt-t0", player.Current?.Id);
+        // The one without a copy is prepared as it is.
+        player.Next();
+        Assert.True(await WaitUntil(() => youtube.Engine.LastPrepared.Id == songs[2].Id));
+        player.Next();
+        Assert.True(await WaitUntil(() => youtube.Engine.LastPrepared.Id == "youtubeMusic:yt-t3"));
+        Assert.Equal(songs[2].Id, player.Current?.Id);
+        Assert.Equal([songs[1].Id, songs[2].Id, songs[3].Id], ahead);
+    });
+
+    [Fact]
+    public void AMainServicesCopyThatCantPlayGivesItsPlaceBack() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var tracks = MakeTracks(2, provider: ProviderId.Spotify);
+        youtube.Engine.FailingIds = ["youtubeMusic:yt-t0"];
+        var failed = new List<string>();
+        var asked = 0;
+        player.Substitute = (track, _) =>
+        {
+            asked++;
+            return Task.FromResult<Track?>(StandIn(track));
+        };
+        player.PlaysElsewhere = track => track.Provider == ProviderId.Spotify;
+        player.PlaysItself = _ => true;
+        player.OnLoadFailure = f => failed.Add(f.Track.Id);
+        player.Play(tracks);
+        Assert.True(await WaitUntil(() => player.Current?.Id == tracks[0].Id && player.State == PlaybackState.Playing));
+        Assert.Equal([tracks[0].Id], spotify.Engine.Loads.Select(l => l.TrackId));
+        Assert.Equal((0, 1), (player.CurrentIndex, asked));
+        Assert.Empty(failed);
+        // Neither plays: skipped, not back and forth.
+        spotify.Engine.FailingIds = [tracks[1].Id];
+        youtube.Engine.FailingIds = ["youtubeMusic:yt-t1"];
+        player.Next();
+        Assert.True(await WaitUntil(() => failed.Count == 1));
+        Assert.Equal(3, asked);
+    });
+
+    /// <summary>All Services again (or another main one): the songs that wait are their own again, what plays goes on.</summary>
+    [Fact]
+    public void AnotherChoiceGivesTheWaitingSongsBack() => OnMain(async () =>
+    {
+        var player = new PlayerController();
+        var youtube = new FakeProvider();
+        player.Register(youtube);
+        player.Register(new FakeProvider(ProviderId.SoundCloud, youtube.Engine));
+        var songs = MakeTracks(3, provider: ProviderId.SoundCloud);
+        var elsewhere = true;
+        player.Substitute = (track, _) => Task.FromResult<Track?>(StandIn(track));
+        player.StandInAhead = (next, _) => Task.FromResult<Track?>(StandIn(next));
+        player.PlaysElsewhere = track => elsewhere && track.Provider == ProviderId.SoundCloud;
+        player.PlaysItself = _ => true;
+        player.Play(songs);
+        Assert.True(await WaitUntil(() => youtube.Engine.LastPrepared.Id == "youtubeMusic:yt-t1"));
+        player.Next();
+        Assert.True(await WaitUntil(() => youtube.Engine.LastPrepared.Id == "youtubeMusic:yt-t2"));
+        elsewhere = false;
+        player.SourcesChanged();
+        Assert.Equal([songs[0].Id, "youtubeMusic:yt-t1", songs[2].Id], player.Queue.Select(e => e.Track.Id));
+        Assert.Equal(songs[2].Id, youtube.Engine.LastPrepared.Id);
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    /// <summary>The other service couldn't be asked ahead of time: that isn't "no copy", so the song is looked for again when
+    /// its turn comes.</summary>
+    [Fact]
+    public void AFailedLookAheadIsNotNoCopy() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var tracks = MakeTracks(2, provider: ProviderId.Spotify);
+        var ahead = 0;
+        player.Substitute = (track, _) => Task.FromResult<Track?>(StandIn(track));
+        player.StandInAhead = (_, _) =>
+        {
+            ahead++;
+            return Task.FromException<Track?>(new HttpRequestException("no answer"));
+        };
+        player.PlaysElsewhere = track => track.Provider == ProviderId.Spotify;
+        player.PlaysItself = _ => true;
+        player.Play(tracks);
+        Assert.True(await WaitUntil(() => ahead == 1 && player.State == PlaybackState.Playing));
+        player.Next();
+        Assert.True(await WaitUntil(() => player.Current?.Id == "youtubeMusic:yt-t1" && player.State == PlaybackState.Playing));
+        Assert.Empty(spotify.Engine.Loads);
+    });
+
+    [Fact]
+    public void AutoplayLeavesOutAnotherCopyOfASongInTheQueue() => OnMain(async () =>
+    {
+        var (player, youtube, _) = Make();
+        var tracks = MakeTracks(2, provider: ProviderId.Spotify);
+        youtube.RadioResult = [.. MakeTracks(4, prefix: "t").Select(t => t with { ProviderID = "r-" + t.ProviderID })];
+        player.Autoplay = true;
+        player.Play([tracks[0], .. MakeTracks(1, prefix: "seed")]);
+        Assert.True(await WaitUntil(() => player.Queue.Any(e => e.IsAutoplay)));
+        Assert.Equal(["r-t1", "r-t2", "r-t3"], player.Queue.Where(e => e.IsAutoplay).Select(e => e.Track.ProviderID));
+    });
+
     [Fact]
     public void NoStandInAheadLeavesTheEntryAlone() => OnMain(async () =>
     {

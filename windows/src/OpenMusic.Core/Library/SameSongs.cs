@@ -54,8 +54,8 @@ public static class SameSongs
             [.. groups.Where(g => g.Count > 1).Select(g => (IReadOnlyList<int>)[.. g.Select(i => recordings[i][0])])]);
     }
 
-    /// <summary>Every song of the list once, as the places where it is. A song whose name or artist says nothing is
-    /// alone.</summary>
+    /// <summary>Every song of the list once, as the places where it is. Two remixes, parts or versions by name are two
+    /// songs; one whose name or artist says nothing is alone.</summary>
     public static IReadOnlyList<IReadOnlyList<int>> Recordings(IReadOnlyList<Track> tracks)
     {
         var groups = new List<List<int>>();
@@ -127,6 +127,11 @@ public static class SameSongs
         return [.. Enumerable.Range(0, tracks.Count).Where(p => put.ContainsKey(p) || !gone.Contains(p)).Select(p => put.TryGetValue(p, out var t) ? t : tracks[p])];
     }
 
+    /// <summary>The songs of <paramref name="more"/> that aren't a recording <paramref name="have"/> holds already, each once
+    /// (Autoplay's next songs). A stand-in is the song it plays for. Swift: <c>SameSongs.notAmong</c>.</summary>
+    public static List<Track> NotAmong(IReadOnlyList<Track> have, IReadOnlyList<Track> more) =>
+        [.. Recordings([.. have.Concat(more).Select(t => t.Chosen())]).Where(g => g[0] >= have.Count).Select(g => more[g[0] - have.Count])];
+
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<Track>> CopyBook = new(StringComparer.Ordinal);
 
     /// <summary>The songs on other services a row of <see cref="OneRow"/> stands for (by the kept song's id), as last
@@ -158,6 +163,6 @@ public static class SameSongs
         var versions = string.Join(',', parts.Versions.Select(v => v.RawValue()).Order(StringComparer.Ordinal));
         var artists = track.Artists.SelectMany(a => SongMatching.Upload.Split(a.Name).Append(a.Name))
             .Select(n => SongMatching.Upload.Glued(SongMatching.Words(SongMatching.Fold(n)))).Where(n => n.Length > 0);
-        return new Name(parts.Base, parts.Base + "|" + versions, artists.ToHashSet(StringComparer.Ordinal));
+        return new Name(parts.Base, parts.Base + "|" + versions + "|" + parts.Which, artists.ToHashSet(StringComparer.Ordinal));
     }
 }

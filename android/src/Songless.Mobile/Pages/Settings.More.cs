@@ -69,6 +69,39 @@ public sealed partial class SettingsSheet
         Section(into, null, L.T("Stops the music after a while, or at the end of the song."), sleep.OnPlayer(sleep.Read, nameof(PlayerController.SleepTimer)));
     }
 
+    /// <summary>Main Service and Only This Service.</summary>
+    private static void MainServiceRows(Stack into)
+    {
+        var s = Model.Settings;
+        // The switch belongs to a chosen service: it comes and goes with it.
+        var more = new Stack();
+        Section(into, null, L.T("A song that several services have shows as this one's."),
+            Value(L.T("Main Service"), () => ProviderIdExtensions.Parse(s.MainService)?.DisplayName() ?? L.T("All Services"),
+                () => [Line("", L.T("All Services")), .. Model.Providers.Select(p => Line(p.Id.RawValue(), p.Id.DisplayName()))]));
+        into.Children.Add(more);
+        Only();
+
+        MenuLine Line(string id, string name) => new(name, null, () =>
+        {
+            if (s.MainService == id) return;
+            s.MainService = id;
+            Keep();
+            Model.UseMainService();
+            Only();
+        }, Checked: s.MainService == id);
+
+        void Only()
+        {
+            more.Children.Clear();
+            if (ProviderIdExtensions.Parse(s.MainService) is not { } main) return;
+            var plays = main != ProviderId.Spotify ? L.T("Songs from other services play from here when it has them, otherwise from their own service.")
+                : !Model.SpotifyPlaysItself ? L.T("Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.")
+                : L.T("Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.");
+            Section(more, null, L.T("Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.") + "\n" + plays,
+                Switch(L.T("Only This Service"), s.OnlyMainService, on => { s.OnlyMainService = on; Keep(); Model.UseMainService(); }));
+        }
+    }
+
     /// <summary>Keep Played Songs: how much of what was played stays on the phone, and emptying it.</summary>
     private static void PlayedSongsRows(Stack into)
     {

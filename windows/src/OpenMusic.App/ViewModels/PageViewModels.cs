@@ -102,9 +102,10 @@ public sealed partial class ShelvesViewModel : PageViewModel
 
     private int _request;
 
-    /// <summary>The services Home (or New) merges: every one that browses for the listener, signed in or working signed out.</summary>
+    /// <summary>The services Home (or New) merges: every one that browses for the listener, signed in or working signed out,
+    /// the Main Service first or it alone.</summary>
     public static IReadOnlyList<IMusicProvider> ServicesFor(string kind) =>
-        ServiceSets.Browse(kind == "home" ? ProviderCapabilities.Home : ProviderCapabilities.Explore);
+        ServiceSets.Suggesting(kind == "home" ? ProviderCapabilities.Home : ProviderCapabilities.Explore);
 
     /// <summary>The playlists on Home as it was shown last (nothing is asked for).</summary>
     internal static IReadOnlyList<Playlist> KnownHomePlaylists() =>
@@ -237,9 +238,9 @@ public sealed partial class ShelvesViewModel : PageViewModel
     /// all services answered last time.</summary>
     public bool IsDue(string kind) => !IsLoading && Refresh.IsDue(Key(kind), orMissing: true);
 
-    /// <summary>The services' shelves one after another, without empty ones.</summary>
+    /// <summary>The services' shelves one after another, without empty ones and without what a service before shows.</summary>
     private static List<ShelfModel> Merge(IEnumerable<IReadOnlyList<Shelf>?> lists) =>
-        lists.SelectMany(l => l ?? []).Where(s => s.Items.Count > 0).Select(s => new ShelfModel(s)).ToList();
+        ShelfMerge.Merge([.. lists.Select(l => l ?? [])]).Select(s => new ShelfModel(s.Shelf)).ToList();
 
     private static bool SameShelves(IReadOnlyList<Shelf> a, IReadOnlyList<Shelf> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First.Title == p.Second.Title && p.First.Items.Count == p.Second.Items.Count
@@ -509,8 +510,8 @@ public sealed partial class SearchViewModel : PageViewModel
     [ObservableProperty] public partial IReadOnlyList<ShelfModel> Shelves { get; set; } = [];
     [ObservableProperty] public partial bool IsEmpty { get; set; }
 
-    /// <summary>The service the search asks (the search page's service switch); the main one by default.</summary>
-    public ProviderId Service { get; set; } = App.Services.Provider.Id;
+    /// <summary>The service the search asks (the search page's service switch); the Main Service by default.</summary>
+    public ProviderId Service { get; set; } = Pages.SearchPage.DefaultService;
 
     private int _request;
 
@@ -610,8 +611,9 @@ public sealed partial class LibraryViewModel : PageViewModel
         _ => Strings.T("library"),
     };
 
-    /// <summary>Changes when the library services or any of their accounts do: the page loads again then.</summary>
-    public static string Signature => ServiceSets.Accounts(ServiceSets.Library);
+    /// <summary>Changes when the library services or any of their accounts do, or the Main Service: the page loads again
+    /// then.</summary>
+    public static string Signature => $"{ServiceSets.Accounts(ServiceSets.Library)}|{App.Services.MainService.Main?.RawValue()}";
 
     public Task LoadSongsAsync(LibraryKind kind) => Load(kind, cards: false, newestFirst: false);
 
@@ -787,14 +789,16 @@ public sealed partial class LibraryViewModel : PageViewModel
         else
         {
             var tracks = list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
-            // A song liked on several services is one row, played from the one that plays it itself.
+            // A song liked on several services is one row: the Main Service's, or one that its service plays itself.
             if (tags && OnlyService is null && _kind is LibraryKind.LikedSongs or LibraryKind.Songs)
-                tracks = OpenMusic.Core.Library.SameSongs.OneRow(tracks, t => (t.IsPlayable ? 2 : 0) + (App.Services.Player.PlaysElsewhere?.Invoke(t) == true ? 0 : 1));
+                tracks = OpenMusic.Core.Library.SameSongs.OneRow(tracks, Worth);
             Songs = tracks.Select((t, i) => new TrackRow(t, i) { Service = tags ? t.Provider : null, HidesLiked = _kind == LibraryKind.LikedSongs }).ToList();
             Summary = Format.Songs(tracks.Count, tracks.Sum(t => t.Duration ?? 0));
         }
         OnPropertyChanged(nameof(IsNarrowed));
     }
+
+    private static int Worth(Track track) => App.Services.MainService.Worth(track, App.Services.Player.PlaysElsewhere?.Invoke(track) == true);
 
     private static bool Contains(string text, string words) =>
         System.Globalization.CultureInfo.CurrentUICulture.CompareInfo.IndexOf(text, words, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
@@ -843,7 +847,7 @@ public sealed partial class LibraryViewModel : PageViewModel
         }
         if (all.Count == 0 && failure is not null) throw failure;
         // A song liked on several services plays once (as the Liked Songs page shows it).
-        return asks.Count > 1 ? OpenMusic.Core.Library.SameSongs.OneRow(all, t => (t.IsPlayable ? 2 : 0) + (App.Services.Player.PlaysElsewhere?.Invoke(t) == true ? 0 : 1)) : all;
+        return asks.Count > 1 ? OpenMusic.Core.Library.SameSongs.OneRow(all, Worth) : all;
     }
 
     /// <summary>A service's list without asking for much: all of it when it was loaded anyway, else its first pages until

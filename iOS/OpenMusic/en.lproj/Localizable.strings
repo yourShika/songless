@@ -698,6 +698,15 @@
 /* Song rows */
 "More for %@" = "More for %@";
 
+/* Settings › Playback: the Main Service */
+"Main Service" = "Main Service";
+"Only This Service" = "Only This Service";
+"A song that several services have shows as this one's." = "A song that several services have shows as this one's.";
+"Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay." = "Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.";
+"Songs from other services play from here when it has them, otherwise from their own service." = "Songs from other services play from here when it has them, otherwise from their own service.";
+"Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it." = "Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.";
+"Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service." = "Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.";
+
 /* Settings › Playback: when a song can't play */
 "When a Song Can't Play" = "When a Song Can't Play";
 "Play from YouTube Music Instead" = "Play from YouTube Music Instead";

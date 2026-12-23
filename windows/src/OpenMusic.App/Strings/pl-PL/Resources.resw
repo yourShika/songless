@@ -36,6 +36,10 @@
     <value>Redukcja sopranów</value>
     <comment>Treble Reducer</comment>
   </data>
+  <data name="T_0105A051" xml:space="preserve">
+    <value>Uruchom Songless ponownie, aby zmienić grafikę.</value>
+    <comment>Restart Songless to switch the graphics.</comment>
+  </data>
   <data name="T_012BA8CB" xml:space="preserve">
     <value>YouTube prosi o potwierdzenie, że to nie bot. Pobieranie poczeka godzinę.</value>
     <comment>YouTube asks to confirm this isn't a bot. Downloads wait an hour.</comment>
@@ -792,6 +796,10 @@
     <value>Import historii słuchania</value>
     <comment>Import Listening History</comment>
   </data>
+  <data name="T_12170BAB" xml:space="preserve">
+    <value>Główny serwis</value>
+    <comment>Main Service</comment>
+  </data>
   <data name="T_12363B3E" xml:space="preserve">
     <value>Ułóż pod Flow…</value>
     <comment>Sort for Flow…</comment>
@@ -1451,6 +1459,10 @@
   <data name="T_21A5901D" xml:space="preserve">
     <value>Usuń</value>
     <comment>Remove</comment>
+  </data>
+  <data name="T_21ADC234" xml:space="preserve">
+    <value>Automatycznie zostawia wybór systemowi Windows. Procesor rysuje bez karty graficznej, co z Canvas lub ruchomym tekstem może być wolniejsze. To to samo ustawienie co w Windows w sekcji Ekran, Grafika.</value>
+    <comment>Automatic leaves it to Windows. The processor draws without a graphics card, which can be slower with a Canvas or moving lyrics. It's the same setting as in Windows under Display, Graphics.</comment>
   </data>
   <data name="T_21AE77D7" xml:space="preserve">
     <value>{0} z {1} w secie</value>
@@ -3456,6 +3468,10 @@
     <value>Udostępnij</value>
     <comment>Share</comment>
   </data>
+  <data name="T_4F9064B5" xml:space="preserve">
+    <value>Karta, która nie jest podłączona</value>
+    <comment>A card that isn't connected</comment>
+  </data>
   <data name="T_4FBE5A5D" xml:space="preserve">
     <value>ukraiński</value>
     <comment>Ukrainian</comment>
@@ -3824,6 +3840,10 @@
     <value>Muzyka zatrzyma się za {0}.</value>
     <comment>Music stops in {0}.</comment>
   </data>
+  <data name="T_57F18066" xml:space="preserve">
+    <value>Tylko ten serwis</value>
+    <comment>Only This Service</comment>
+  </data>
   <data name="T_57F3CE03" xml:space="preserve">
     <value>Pokaż pliki</value>
     <comment>Show Files</comment>
@@ -3831,6 +3851,10 @@
   <data name="T_584CED17" xml:space="preserve">
     <value>Błąd serwera {0}: {1}</value>
     <comment>Server error {0}: {1}</comment>
+  </data>
+  <data name="T_587BD5EF" xml:space="preserve">
+    <value>Utwory z YouTube Music i SoundCloud nadal grają stamtąd. Spotify wymaga Premium, a Flow, płynne przejście i korektor tam nie działają.</value>
+    <comment>Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.</comment>
   </data>
   <data name="T_5889D0ED" xml:space="preserve">
     <value>Przeglądaj kategorie</value>
@@ -4468,6 +4492,10 @@
     <value>Usunąć teksty zachowane na tym iPhonie?</value>
     <comment>Delete the lyrics kept on this iPhone?</comment>
   </data>
+  <data name="T_6756BEE6" xml:space="preserve">
+    <value>Główna, Nowe, wyszukiwanie i propozycje pokazują tylko ten serwis. Twoje playlisty, biblioteka, historia i pobrane zostają.</value>
+    <comment>Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.</comment>
+  </data>
   <data name="T_675F4D83" xml:space="preserve">
     <value>Ułóż przypięte i foldery…</value>
     <comment>Arrange Pins and Folders…</comment>
@@ -4856,6 +4884,10 @@
     <value>Adres</value>
     <comment>Address</comment>
   </data>
+  <data name="T_70201806" xml:space="preserve">
+    <value>Utwór dostępny w kilku serwisach pokazuje się z tego.</value>
+    <comment>A song that several services have shows as this one's.</comment>
+  </data>
   <data name="T_704B8EED" xml:space="preserve">
     <value>Kontynuować mimo to z tymi utworami?</value>
     <comment>Continue with these anyway?</comment>
@@ -5239,6 +5271,10 @@
   <data name="T_7A1D581F" xml:space="preserve">
     <value>To, co teraz gra, jej nie ma.</value>
     <comment>The song playing now has none.</comment>
+  </data>
+  <data name="T_7A25279E" xml:space="preserve">
+    <value>Procesor (CPU)</value>
+    <comment>Processor (CPU)</comment>
   </data>
   <data name="T_7A255820" xml:space="preserve">
     <value>Stream Deck, OBS i własne programy na tym komputerze mogą widzieć, co gra, i sterować Songless. Nikt spoza tego komputera nie ma dostępu, a każdy program potrzebuje klucza.</value>
@@ -5963,6 +5999,10 @@
   <data name="T_8C795379" xml:space="preserve">
     <value>– BPM</value>
     <comment>– BPM</comment>
+  </data>
+  <data name="T_8C7A04C1" xml:space="preserve">
+    <value>Oszczędzanie energii (ustawione w Windows)</value>
+    <comment>Power Saving (Set in Windows)</comment>
   </data>
   <data name="T_8C8240C0" xml:space="preserve">
     <value>Odtwarzanie na {0}</value>
@@ -7168,6 +7208,10 @@
     <value>Tempo {0}</value>
     <comment>Tempo {0}</comment>
   </data>
+  <data name="T_A8FEEF3F" xml:space="preserve">
+    <value>Zamknij i otwórz Songless ponownie, aby zmienić grafikę.</value>
+    <comment>Close and open Songless again to switch the graphics.</comment>
+  </data>
   <data name="T_A9070428" xml:space="preserve">
     <value>Wszystko, co grało w Songless – YouTube Music, Spotify i SoundCloud razem.</value>
     <comment>Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.</comment>
@@ -7203,6 +7247,10 @@
   <data name="T_A96DD446" xml:space="preserve">
     <value>Spotify Connect lub YouTube Music: Ustawienia › Odtwarzanie</value>
     <comment>Spotify Connect or YouTube Music: Settings › Playback</comment>
+  </data>
+  <data name="T_A973D9E3" xml:space="preserve">
+    <value>Utwory z innych serwisów grają stąd, jeśli tu są, a jeśli nie, ze swojego serwisu.</value>
+    <comment>Songs from other services play from here when it has them, otherwise from their own service.</comment>
   </data>
   <data name="T_A9786E83" xml:space="preserve">
     <value>Otwórz tryb samochodowy</value>
@@ -7808,6 +7856,10 @@
     <value>Ostatnio dodane</value>
     <comment>Recently Added</comment>
   </data>
+  <data name="T_B62B9FA8" xml:space="preserve">
+    <value>Grafika</value>
+    <comment>Graphics</comment>
+  </data>
   <data name="T_B6386070" xml:space="preserve">
     <value>Pop</value>
     <comment>Pop</comment>
@@ -8192,6 +8244,10 @@
     <value>Cookie</value>
     <comment>Cookie</comment>
   </data>
+  <data name="T_BDBD925A" xml:space="preserve">
+    <value>Każdy utwór gra stamtąd, skąd dotąd: te ze Spotify z YouTube Music, pozostałe ze swojego serwisu.</value>
+    <comment>Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.</comment>
+  </data>
   <data name="T_BDC632B6" xml:space="preserve">
     <value>1 własne przejście</value>
     <comment>1 transition of its own</comment>
@@ -8383,6 +8439,10 @@
   <data name="T_C3612F60" xml:space="preserve">
     <value>Nieukończone</value>
     <comment>Not Finished</comment>
+  </data>
+  <data name="T_C3696CB4" xml:space="preserve">
+    <value>Wysoka wydajność (ustawione w Windows)</value>
+    <comment>High Performance (Set in Windows)</comment>
   </data>
   <data name="T_C36EA13D" xml:space="preserve">
     <value>Z kluczem sterowania program może sterować Songless. Z kluczem podglądu widzi tylko, co gra.</value>
@@ -8920,6 +8980,10 @@
     <value>Zaczynamy</value>
     <comment>Get Started</comment>
   </data>
+  <data name="T_D0F5453B" xml:space="preserve">
+    <value>System Windows nie zapisał tego ustawienia.</value>
+    <comment>Windows didn't save this setting.</comment>
+  </data>
   <data name="T_D1060082" xml:space="preserve">
     <value>Loudness</value>
     <comment>Loudness</comment>
@@ -9435,6 +9499,10 @@
   <data name="T_DC308435" xml:space="preserve">
     <value>{0} prosi o „{1}”</value>
     <comment>{0} wishes for “{1}”</comment>
+  </data>
+  <data name="T_DC45A4C1" xml:space="preserve">
+    <value>Karta graficzna lub CPU</value>
+    <comment>Graphics Card or CPU</comment>
   </data>
   <data name="T_DC4C1DFB" xml:space="preserve">
     <value>Przygotowuje utwór</value>

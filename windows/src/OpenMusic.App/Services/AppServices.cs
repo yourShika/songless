@@ -225,8 +225,9 @@ public sealed partial class AppServices
         foreach (var service in _providers) Player.Register(service);
         Player.Substitute = StandInAsync;
         Player.StandInAhead = StandInAheadAsync;
-        // A service that only shows songs (Settings › Playback): its songs play their YouTube Music match at once.
-        Player.PlaysElsewhere = ShownOnly;
+        // Another service is the Main Service, or its own only shows songs (Settings › Playback): the copy plays at once.
+        Player.PlaysElsewhere = PlaysElsewhere;
+        Player.PlaysItself = song => MainService.PlaysItself(song.Provider, ShownOnly(song));
         ReportPlaybackProblems();
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
@@ -484,9 +485,6 @@ public sealed partial class AppServices
         }
     }
 
-    /// <summary>The next song's stand-in ahead of time (<see cref="PlayerController.StandInAhead"/>): a Spotify song plays
-    /// from YouTube Music when "Always YouTube Music" is set, or while the current Spotify song already does (Spotify
-    /// couldn't play it). The engine then prepares and measures it, so Flow and the crossfade reach it.</summary>
     /// <summary>Its service only shows songs here: Spotify set to Always YouTube Music, or SoundCloud the same.</summary>
     private bool ShownOnly(Track track) => track.Provider switch
     {
@@ -495,15 +493,17 @@ public sealed partial class AppServices
         _ => false,
     };
 
+    /// <summary>The next song's stand-in ahead of time (<see cref="PlayerController.StandInAhead"/>): when another service is
+    /// set to play it, and for a Spotify song while the current one already plays from YouTube Music (Spotify couldn't play
+    /// it). The engine then prepares and measures it, so Flow and the crossfade reach it.</summary>
     private async Task<Track?> StandInAheadAsync(Track next, Track current)
     {
-        if (next.Provider != ProviderId.Spotify && !ShownOnly(next)) return null;
-        var values = Settings.Values;
-        var standingIn = values.SpotifyFallback && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue();
-        if (!ShownOnly(next) && !standingIn) return null;
+        var elsewhere = PlaysElsewhere(next);
+        var standingIn = next.Provider == ProviderId.Spotify && Settings.Values.SpotifyFallback && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue();
+        if (!elsewhere && !standingIn) return null;
         // Player.Substitute as set last (a downloaded copy first, see DownloadCenter).
         if (Player.Substitute is not { } substitute) return null;
-        var stand = await substitute(next, ProviderException.Unplayable("Spotify plays from YouTube Music here"));
+        var stand = await substitute(next, elsewhere ? new PlaysElsewhereException("another service plays it") : ProviderException.Unplayable("Spotify plays from YouTube Music here"));
         Log.Info(stand is null ? $"stand-in ahead: none for {next.Title}" : $"stand-in ahead: {next.Title} will play from {stand.Provider.RawValue()}");
         return stand;
     }
@@ -513,6 +513,13 @@ public sealed partial class AppServices
     /// <c>substitute</c>). Null leaves the player to skip it.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
+        // Asked for in the settings: no notice, the copy simply plays.
+        if (error is PlaysElsewhereException)
+        {
+            var copy = PlaysFrom(track) is { } from ? await CopyElsewhereAsync(track, from) : null;
+            Log.Info(copy is null ? $"no copy of a {track.Provider.RawValue()} song elsewhere" : $"playing a {track.Provider.RawValue()} song from {copy.Provider.DisplayName()}");
+            return copy;
+        }
         // YouTube refused it (age, removed, blocked, bot check): its SoundCloud copy (Play from SoundCloud Instead).
         if (track.Provider == ProviderId.YouTubeMusic) return await SoundCloudCopyAsync(track, error);
         var values = Settings.Values;
@@ -526,21 +533,23 @@ public sealed partial class AppServices
         };
         if (!allowed) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
-        Track? stand;
-        if (YouTube is { } youtube) stand = await youtube.MatchSongAsync(track, throwOffline: true);
-        else
-        {
-            // The demo: the mock catalog's best match, the same way.
-            var mock = ProviderFor(ProviderId.YouTubeMusic);
-            var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
-            var results = await mock.SearchAsync(query, SearchScope.Songs);
-            var hit = StandInChoices.Choice(track.Id) ?? OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
-            stand = hit is null ? null : OpenMusic.Core.Library.StandIns.StandIn(hit, track);
-        }
+        var stand = await YouTubeCopyAsync(track);
         Log.Info(stand is null
             ? $"no YouTube Music stand-in for a {track.Provider.RawValue()} song ({error.Message})"
             : $"playing a {track.Provider.RawValue()} song from YouTube Music instead ({error.Message})");
         return stand;
+    }
+
+    /// <summary>The YouTube Music copy of a song from another service; throws when YouTube Music couldn't be asked.</summary>
+    private async Task<Track?> YouTubeCopyAsync(Track track)
+    {
+        if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true);
+        // The demo: the mock catalog's best match, the same way.
+        var mock = ProviderFor(ProviderId.YouTubeMusic);
+        var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
+        var results = await mock.SearchAsync(query, SearchScope.Songs);
+        var hit = StandInChoices.Choice(track.Id) ?? OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
+        return hit is null ? null : OpenMusic.Core.Library.StandIns.StandIn(hit, track);
     }
 
     /// <summary>Crossfade length, curve, Gapless Albums and Fade on Play &amp; Pause from Settings, to the player and the

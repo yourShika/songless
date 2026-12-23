@@ -15,6 +15,11 @@ public static class ServiceSets
     public static IReadOnlyList<IMusicProvider> Browse(ProviderCapabilities capability) =>
         App.Services.Providers.Where(p => p.Capabilities.HasFlag(capability) && (p.IsSignedIn || WorksSignedOut(p.Id))).ToList();
 
+    /// <summary>Those of them whose music the listener wants suggested (Home, New, radios for Your Mix), the Main Service
+    /// first.</summary>
+    public static IReadOnlyList<IMusicProvider> Suggesting(ProviderCapabilities capability) =>
+        App.Services.MainService.Shown(Browse(capability), p => p.Id);
+
     /// <summary>Signed-in services with a library.</summary>
     public static IReadOnlyList<IMusicProvider> Library =>
         App.Services.Providers.Where(p => p.IsSignedIn && p.Capabilities.HasFlag(ProviderCapabilities.Library)).ToList();

@@ -698,6 +698,15 @@
 /* Song rows */
 "More for %@" = "Mehr zu „%@“";
 
+/* Settings › Playback: the Main Service */
+"Main Service" = "Hauptdienst";
+"Only This Service" = "Nur dieser Dienst";
+"A song that several services have shows as this one's." = "Gibt es einen Song bei mehreren Diensten, wird der von diesem gezeigt.";
+"Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay." = "Start, Neu, Suche und Vorschläge zeigen nur diesen Dienst. Deine Playlists, deine Mediathek, dein Verlauf und deine Downloads bleiben.";
+"Songs from other services play from here when it has them, otherwise from their own service." = "Songs anderer Dienste spielen von hier, wenn es sie hier gibt, sonst von ihrem eigenen Dienst.";
+"Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it." = "Songs von YouTube Music und SoundCloud spielen weiter von dort. Spotify braucht Premium, und Flow, Überblenden und Equalizer wirken dort nicht.";
+"Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service." = "Jeder Song spielt von dort wie bisher: die von Spotify über YouTube Music, die anderen von ihrem eigenen Dienst.";
+
 /* Settings › Playback: when a song can't play */
 "When a Song Can't Play" = "Wenn ein Song nicht spielt";
 "Play from YouTube Music Instead" = "Stattdessen von YouTube Music";

@@ -5,7 +5,7 @@ import YouTubeMusicKit
 // MARK: SoundCloud stand-ins for YouTube Music
 
 extension AppModel {
-    private var soundCloud: SoundCloudProvider? {
+    var soundCloud: SoundCloudProvider? {
         providers.first { $0.id == .soundcloud } as? SoundCloudProvider
     }
 

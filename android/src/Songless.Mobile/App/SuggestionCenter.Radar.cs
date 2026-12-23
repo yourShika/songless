@@ -37,7 +37,14 @@ public sealed partial class SuggestionCenter
     }
 
     /// <summary>What came out, newest first.</summary>
-    public IReadOnlyList<ReleaseRadar.Release> Releases => _radar.Shown(Today, Blocks);
+    public IReadOnlyList<ReleaseRadar.Release> Releases => Shown(_radar.Shown(Today, Blocks));
+
+    /// <summary>Without the other services' with Only This Service.</summary>
+    private List<ReleaseRadar.Release> Shown(IEnumerable<ReleaseRadar.Release> releases)
+    {
+        var main = M.MainService;
+        return [.. releases.Where(r => main.Shows(r.Item.Provider))];
+    }
 
     public static string Today => DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -139,10 +146,16 @@ public sealed partial class SuggestionCenter
         }
         var usable = PlayingServices();
         var blocks = Blocks;
-        var artists = await Task.Run(() => ReleaseRadar.Artists(plays, known.Artists, DateTimeOffset.UtcNow, blocks));
+        var main = M.MainService;
+        var all = await Task.Run(() => ReleaseRadar.Artists(plays, known.Artists, DateTimeOffset.UtcNow, blocks));
+        // Only This Service: as they are known there.
+        var artists = main is { Only: true, Main: { } one }
+            ? await Task.Run(() => ReleaseRadar.Artists([.. plays.Where(p => p.Track.Provider == one)], [.. known.Artists.Where(a => a.Provider == one)], DateTimeOffset.UtcNow, blocks))
+            : all;
         // What is known of an artist stays while a service didn't say whether they're followed.
-        if (known.IsWhole) _radar.ForgetOthers(artists);
-        return [.. artists.Where(a => usable.Contains(a.Provider))];
+        if (known.IsWhole) _radar.ForgetOthers([.. all, .. artists]);
+        var asked = main.Shown(usable, id => id);
+        return [.. artists.Where(a => asked.Contains(a.Provider))];
     }
 
     /// <summary>Once a day at most, when the day's artists were all asked; what was found before Songless was closed, at the
@@ -159,7 +172,7 @@ public sealed partial class SuggestionCenter
             return;
         }
         if (!first && !_radar.IsDone(Today)) return;
-        var found = _radar.Tell(Today, Blocks);
+        var found = Shown(_radar.Tell(Today, Blocks));
         SaveRadar();
         if (found.Count == 0) return;
         var what = $"{found[0].Item.DisplayTitle} · {found[0].Artist}";

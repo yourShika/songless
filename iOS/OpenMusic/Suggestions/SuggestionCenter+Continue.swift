@@ -89,7 +89,7 @@ extension SuggestionCenter {
             if now.isAutoplay, let list = Self.list(of: player.queue.last { !$0.isAutoplay }?.context) {
                 places.append((.init(kind: .over, list: list, at: Date()), ContinuePlace(start: .player, song: now.track)))
             }
-            places.append((.init(kind: .now, list: Self.list(of: context), at: Date()),
+            places.append((.init(kind: .now, list: Self.list(of: context), at: Date(), song: now.track),
                            Self.shown(.player, context, now.track, place: index + 1, count: player.queue.count)))
         }
         for kept in player.earlierQueues {
@@ -102,12 +102,12 @@ extension SuggestionCenter {
                 source = nil
             }
             guard end != .finished, isReachable(at.track) else { continue }
-            places.append((.init(kind: .queue, list: Self.list(of: source), at: kept.savedAt),
+            places.append((.init(kind: .queue, list: Self.list(of: source), at: kept.savedAt, song: at.track),
                            Self.shown(.queue(kept.id), source, at.track, place: kept.currentIndex + 1, count: kept.queue.count)))
         }
         for played in player.listeningHistory {
             guard let list = played.context, canOpen(list, at: played.track, offline: offline) else { continue }
-            places.append((.init(kind: .history, list: Self.list(of: list), at: played.playedAt),
+            places.append((.init(kind: .history, list: Self.list(of: list), at: played.playedAt, song: played.track),
                            ContinuePlace(start: .list(list), list: list, song: played.track)))
         }
         for mix in withPinned ? model.mixes.sorted.filter({ $0.pinned != nil }) : [] {

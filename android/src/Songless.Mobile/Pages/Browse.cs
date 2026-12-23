@@ -202,9 +202,19 @@ public sealed partial class HomePage : Page
         return _shelves?.RefreshAsync() ?? Task.CompletedTask;
     };
 
+    /// <summary>The Main Service the shelves were loaded for (<see cref="AppModel.MainServiceVersion"/>).</summary>
+    private int _version = AppModel.Current.MainServiceVersion;
+
     private void Freshen()
     {
-        if (_shelves is not { IsLoading: false } shelves || !IsEffectivelyVisible || Model.IsOffline) return;
+        if (_shelves is null || !IsEffectivelyVisible || Model.IsOffline) return;
+        if (_version != Model.MainServiceVersion)
+        {
+            _version = Model.MainServiceVersion;
+            _shelves.Again();
+            return;
+        }
+        if (_shelves is not { IsLoading: false } shelves) return;
         if (shelves.Failed) shelves.Again();
         else if (Model.Cached<IReadOnlyList<(ProviderId, Shelf)>>("home") is null && Scroll.Offset.Y < 4) _ = shelves.RefreshAsync(quiet: true);
     }
@@ -219,6 +229,7 @@ public sealed partial class HomePage : Page
         Model.Returned += Later;
         Model.TabChanged += TabShown;
         Model.TabAgain += TabShown;
+        Model.MainServiceChanged += Later;
         Later();
     }
 
@@ -229,6 +240,7 @@ public sealed partial class HomePage : Page
         Model.Returned -= Later;
         Model.TabChanged -= TabShown;
         Model.TabAgain -= TabShown;
+        Model.MainServiceChanged -= Later;
     }
 }
 
@@ -247,8 +259,9 @@ public sealed class NewPage : Page
     protected override void Build()
     {
         Body.Children.Add(Ui.Text(Title, Style.LargeTitle, weight: FontWeight.Bold).Pad(Ui.Gutter, 0, Ui.Gutter, 14));
-        Body.Children.Add(Parts.Loading(() => Model.CachedAsync("explore", () => Model.ShelvesAsync(ProviderCapabilities.Home | ProviderCapabilities.Search)), shelves => shelves.Count == 0
-            ? Parts.Unavailable(L.T("Nothing Here Yet"), "sparkles") : Shelves.Stacked(shelves), Model.Cached<IReadOnlyList<(ProviderId, Shelf)>>("explore")));
+        var shelves = Parts.Loading(() => Model.CachedAsync("explore", () => Model.ShelvesAsync(ProviderCapabilities.Home | ProviderCapabilities.Search)), shelves => shelves.Count == 0
+            ? Parts.Unavailable(L.T("Nothing Here Yet"), "sparkles") : Shelves.Stacked(shelves), Model.Cached<IReadOnlyList<(ProviderId, Shelf)>>("explore"));
+        Body.Children.Add(shelves.While(() => Model.MainServiceChanged += shelves.Again, () => Model.MainServiceChanged -= shelves.Again));
     }
 }
 

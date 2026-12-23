@@ -44,6 +44,7 @@ struct PlaybackSettingsPage: View {
             } footer: {
                 Text("Plays songs at a similar volume.")
             }
+            MainServiceSection()
             // Both switches answer the same question, so they sit together and say where the song comes from.
             Section {
                 Toggle("Play from YouTube Music Instead", isOn: $model.youtubeStandIn)
@@ -89,6 +90,39 @@ struct PlaybackSettingsPage: View {
         case .endOfTrack: Text("End of Song")
         case .endOfList: Text("End of Playlist or Album")
         case .at(let date): Text("Until \(date, style: .time)")
+        }
+    }
+}
+
+/// Main Service and Only This Service (`MainService`).
+private struct MainServiceSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Section {
+            Picker("Main Service", selection: $model.mainServiceSaved) {
+                Text("All Services").tag(MainService.allServices)
+                ForEach(model.providers.map(\.id)) { Text($0.displayName).tag($0.rawValue) }
+            }
+        } footer: {
+            Text("A song that several services have shows as this one's.")
+        }
+        if let chosen = ProviderID(rawValue: model.mainServiceSaved) {
+            Section {
+                Toggle("Only This Service", isOn: $model.onlyMainService)
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.")
+                    if chosen == .spotify, model.shownOnly.contains(.spotify) {
+                        Text("Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.")
+                    } else if chosen == .spotify {
+                        Text("Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.")
+                    } else {
+                        Text("Songs from other services play from here when it has them, otherwise from their own service.")
+                    }
+                }
+            }
         }
     }
 }

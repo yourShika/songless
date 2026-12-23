@@ -68,10 +68,38 @@ public final class PlayerController {
     /// Asked when a track fails to load: another service's copy to play in its place, or nil to skip as usual.
     /// The stand-in carries `extra["substituteFor"]`, so it is never asked about again.
     @ObservationIgnored public var substitute: (@MainActor (Track, any Error) async -> Track?)?
-    /// Asked before a song loads: true when its service only shows songs here (Settings › Playback), so the song plays
-    /// from `substitute`'s copy at once, without asking its own service. Without a copy it is skipped as any song that
-    /// can't play.
+    /// Asked before a song loads: true when its service only shows songs here, or another one is the Main Service
+    /// (Settings › Playback), so the song plays from `substitute`'s copy at once, without asking its own service. Without a
+    /// copy it is skipped as any song that can't play, unless `playsItself`.
     @ObservationIgnored public var playsElsewhere: (@MainActor (Track) -> Bool)?
+    /// Asked when a song that `playsElsewhere` has no copy there: true, it plays from its own service.
+    @ObservationIgnored public var playsItself: (@MainActor (Track) -> Bool)?
+    /// The entries that had no copy and play from their own service: not looked for again.
+    @ObservationIgnored private var playingItself: Set<UUID> = []
+    /// The songs copies play for because of `playsElsewhere`, by entry: a copy that can't play gives its place back.
+    @ObservationIgnored private var playingFor: [UUID: Track] = [:]
+    /// Counts `sourcesChanged()`.
+    @ObservationIgnored private var sources = 0
+
+    /// Another service was chosen to play from: entries that hold a copy because of `playsElsewhere` are their own songs
+    /// again, and all are looked for again, the next one now. What plays goes on as it is.
+    public func sourcesChanged() {
+        sources += 1
+        let back = queue.indices.filter { $0 != currentIndex && playingFor[queue[$0].uid] != nil }
+        for i in back {
+            if let own = playingFor.removeValue(forKey: queue[i].uid) { queue[i].track = own }
+        }
+        if !back.isEmpty { notify(.queue) }
+        playingItself.removeAll()
+        standInAsked.removeAll()
+        standInRetried.removeAll()
+        updatePrepareNext()
+    }
+
+    private func isFromElsewhere(_ entry: QueueEntry) -> Bool {
+        substitute != nil && entry.track.extra["substituteFor"] == nil && !playingItself.contains(entry.uid) && playsElsewhere?(entry.track) == true
+    }
+
     /// A song's tempo as far as it is known (Flow's measurement), so Shuffle can let tempos follow each other
     /// (`SmartShuffle`).
     @ObservationIgnored public var shuffleTempo: (@MainActor (Track) -> Double?)?
@@ -85,12 +113,12 @@ public final class PlayerController {
     /// that plays comes instead, and when none does the player waits for the connection. Nil, or `.play` with the same
     /// track: loads as usual.
     @ObservationIgnored public var beforeLoad: (@MainActor (Track) -> LoadDecision)?
-    /// Asked for the next song when it belongs to another engine than the one playing: the copy it will play from (a
-    /// Spotify song played from YouTube Music, as the current one is), or nil. Given the next song and the current one.
+    /// Asked for the next song when it belongs to another engine than the one playing, or `playsElsewhere`: the copy it will
+    /// play from (a Spotify song played from YouTube Music, as the current one is), or nil. Given the next song and the current one.
     /// The copy goes into its queue entry ahead of time, so the playing engine can prepare it and blend into it (Flow,
     /// crossfade) and hand it over as the song the controller then loads. Asked once per entry (once more a minute
-    /// after an answer of none).
-    @ObservationIgnored public var standInAhead: (@MainActor (_ next: Track, _ current: Track) async -> Track?)?
+    /// after an answer of none). Throws when the other service couldn't be asked: that isn't "no copy".
+    @ObservationIgnored public var standInAhead: (@MainActor (_ next: Track, _ current: Track) async throws -> Track?)?
     /// The entries `standInAhead` was asked about (in flight or answered).
     @ObservationIgnored private var standInAsked: Set<UUID> = []
     /// The entries whose answer was none once: asked once more after a while (a moment offline, a match that failed,
@@ -333,6 +361,7 @@ public final class PlayerController {
 
     public static let maxRecentlyPlayed = 100
     public static let maxRadioBatch = 25
+    private static let maxNamesCompared = 500
     public static let maxCrossfade: TimeInterval = 12
     static let maxConsecutiveFailures = 5
     /// Seconds the position may be off from what the others were told before they are told again.
@@ -1251,8 +1280,8 @@ public final class PlayerController {
         let token = loadToken
         syncStarts(at: index, position: startAt, plays: autoplay)
 
-        if substitute != nil, track.extra["substituteFor"] == nil, playsElsewhere?(track) == true {
-            // Its own service only shows songs: the song before goes quiet, and the copy is looked for at once.
+        if isFromElsewhere(queue[index]) {
+            // Not asked of its own service: the song before goes quiet, and the copy is looked for at once.
             if let playing = activeEngine {
                 playing.prepareNext(nil)
                 playing.stop()
@@ -1262,7 +1291,7 @@ public final class PlayerController {
             state = .loading
             notify(.track)
             let why = String(localized: "\(track.provider.displayName) only shows songs here.", bundle: .app)
-            return substituteOrSkip(why, error: ProviderError.unplayable(why), token: token)
+            return substituteOrSkip(why, error: ProviderError.unplayable(why), token: token, elsewhere: true)
         }
 
         guard let provider = providers[track.provider] else {
@@ -1575,7 +1604,8 @@ public final class PlayerController {
         ordered { startEntry(at: i, startAt: max(0, position), autoplay: plays) }
     }
 
-    private func substituteOrSkip(_ message: String, error: (any Error)?, token: Int) {
+    /// - Parameter elsewhere: its own service wasn't asked (`playsElsewhere`).
+    private func substituteOrSkip(_ message: String, error: (any Error)?, token: Int, elsewhere: Bool = false) {
         guard token == loadToken else { return }
         syncError = error
         if !online, syncGate == nil, let i = currentIndex {
@@ -1588,6 +1618,14 @@ public final class PlayerController {
         }
         let lost = error.map(ConnectionErrors.isConnection) == true || ConnectionErrors.explains(message)
             || (error == nil && activeEngine?.failedForConnection == true)
+        // The copy can't play either: the song itself, from its own service.
+        if !lost, let i = currentIndex, queue.indices.contains(i), queue[i].track.extra["substituteFor"] != nil,
+           let own = playingFor.removeValue(forKey: queue[i].uid), playsItself?(own) == true {
+            playingItself.insert(queue[i].uid)
+            queue[i].track = own
+            notify(.queue)
+            return ordered { startEntry(at: i, startAt: currentTime, autoplay: loadAutoplays) }
+        }
         guard let substitute, let i = currentIndex, queue.indices.contains(i), queue[i].track.extra["substituteFor"] == nil,
               !lost || connectionTries == 0 else {
             return handleLoadFailure(message, token: token, lost: lost)
@@ -1598,19 +1636,24 @@ public final class PlayerController {
         state = loadAutoplays ? .loading : .paused
         notify(.state)
         Task { [weak self] in
-            let stand = await substitute(entry.track, error ?? ProviderError.unplayable(message))
+            let stand = await substitute(entry.track, elsewhere ? PlaysElsewhereError(message: message) : error ?? ProviderError.unplayable(message))
             guard let self, token == self.loadToken else { return }
             self.standInSearch = nil
             // Read now: the listener may have paused, gone on or moved in the song meanwhile.
             let position = self.currentTime
             let autoplay = self.loadAutoplays
             if let stand, let at = self.queue.firstIndex(where: { $0.uid == entry.uid }), self.providers[stand.provider] != nil {
+                if elsewhere { self.playingFor[entry.uid] = entry.track }
                 self.queue[at].track = stand
                 self.notify(.queue)
                 self.ordered { self.startEntry(at: at, startAt: position, autoplay: autoplay) }
             } else {
                 // Without a network by now: as any song offline.
-                if !self.online, self.syncGate == nil { return self.substituteOrSkip(message, error: error, token: token) }
+                if !self.online, self.syncGate == nil { return self.substituteOrSkip(message, error: error, token: token, elsewhere: elsewhere) }
+                if elsewhere, self.playsItself?(entry.track) == true, let at = self.queue.firstIndex(where: { $0.uid == entry.uid }) {
+                    self.playingItself.insert(entry.uid)
+                    return self.ordered { self.startEntry(at: at, startAt: position, autoplay: autoplay) }
+                }
                 self.handleLoadFailure(message, token: token, lost: lost)
             }
         }
@@ -1736,6 +1779,7 @@ public final class PlayerController {
     private func updatePrepareNext() {
         guard let engine = activeEngine, !needsLoad else { return }
         var next: Track?
+        var elsewhere = false
         if repeatMode == .one {
             // Repeat One: the song itself, for an engine that can go into its own start with a crossfade or Flow
             // (`RepeatTransition`); it says itself whether one applies, else it starts the song over at its end.
@@ -1750,13 +1794,14 @@ public final class PlayerController {
             return
         } else if !stopsAfterThisSong, let n = nextIndex(wrapping: repeatMode == .all), n != currentIndex {
             next = queue[n].track
+            elsewhere = isFromElsewhere(queue[n])
         }
         // A long set left in the middle loads at its spot: prepared, the engine would go into its beginning first.
         if let n = next, startsWhereLeft(n) {
             engine.prepareNext(nil)
             return
         }
-        if let n = next, providers[n.provider]?.playbackEngine !== engine {
+        if let n = next, elsewhere || providers[n.provider]?.playbackEngine !== engine {
             engine.prepareNext(nil)
             // After it: a stand-in already known prepares at once (updatePrepareNext again).
             askStandInAhead(n, engine: engine)
@@ -1765,15 +1810,32 @@ public final class PlayerController {
         engine.prepareNext(next)
     }
 
-    /// The next entry plays on another engine: its stand-in, when there will be one, goes into the entry now (see
-    /// `standInAhead`), and the playing engine prepares it.
+    /// The next entry plays on another engine, or not from its own service: its stand-in, when there will be one, goes into
+    /// the entry now (see `standInAhead`), and the playing engine prepares it.
     private func askStandInAhead(_ next: Track, engine: any PlaybackEngine) {
         guard let ask = standInAhead, next.extra["substituteFor"] == nil, let current = currentEntry?.track,
               let n = nextIndex(wrapping: repeatMode == .all), queue.indices.contains(n) else { return }
         let uid = queue[n].uid
         guard standInAsked.insert(uid).inserted else { return }
+        let sources = sources
         Task { [weak self] in
-            guard let stand = await ask(next, current) else {
+            var stand: Track?
+            var isAnswered = false
+            do {
+                stand = try await ask(next, current)
+                isAnswered = true
+            } catch {
+                diag("player", "no answer about a copy of \(next.title): \(error.localizedDescription)")
+            }
+            // Asked again since, for another service.
+            guard sources == self?.sources else { return }
+            guard let stand else {
+                // There is no copy: it plays from its own service, which can prepare it now.
+                if isAnswered, let self, let same = self.queue.first(where: { $0.uid == uid }), self.isFromElsewhere(same), self.playsItself?(same.track) == true {
+                    self.playingItself.insert(uid)
+                    self.updatePrepareNext()
+                    return
+                }
                 // None for now: asked once more in a minute (if it is still the next entry then, see updatePrepareNext).
                 guard self?.standInRetried.insert(uid).inserted == true else { return }
                 try? await Task.sleep(for: .seconds(60))
@@ -1787,6 +1849,7 @@ public final class PlayerController {
             guard let at = self.queue.firstIndex(where: { $0.uid == uid }), at != self.currentIndex, self.queue[at].track.id == next.id,
                   self.providers[stand.provider]?.playbackEngine === engine, self.activeEngine === engine else { return }
             diag("player", "\(next.title) will play from \(stand.provider.displayName): prepared ahead")
+            if self.isFromElsewhere(self.queue[at]) { self.playingFor[uid] = self.queue[at].track }
             self.queue[at].track = stand
             self.notify(.queue)
             self.updatePrepareNext()
@@ -1799,6 +1862,8 @@ public final class PlayerController {
     }
 
     private func resetQueueState() {
+        playingItself.removeAll()
+        playingFor.removeAll()
         standInAsked.removeAll()
         standInRetried.removeAll()
         cancelLoad()
@@ -2102,7 +2167,9 @@ public final class PlayerController {
         // that arrived without one (artist top songs) gets it.
         learnCatalogDurations(tracks)
         var seen = Set(queue.map(\.track.id))
-        let fresh = tracks.filter { $0.isPlayable && seen.insert($0.id).inserted && !blocks($0) }.prefix(Self.maxRadioBatch)
+        // Nor another service's copy, or another upload, of a song that is there (the last ones: comparing names takes a while).
+        let fresh = SameSongs.notAmong(queue.suffix(Self.maxNamesCompared).map(\.track),
+                                       tracks.filter { $0.isPlayable && seen.insert($0.id).inserted && !blocks($0) }).prefix(Self.maxRadioBatch)
         if fresh.isEmpty {
             exhaustedRadioSeed = seed.id
         } else {

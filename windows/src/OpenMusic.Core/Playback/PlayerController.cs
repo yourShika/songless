@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 
 namespace OpenMusic.Core;
@@ -274,17 +275,54 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// (Swift: <c>substitute</c>). The stand-in carries <c>Extra["substituteFor"]</c>, so it is never asked about again.</summary>
     public Func<Track, Exception, Task<Track?>>? Substitute { get; set; }
 
-    /// <summary>Asked before a song loads: true when its service only shows songs here (Settings › Playback), so the
-    /// song plays from <see cref="Substitute"/>'s copy at once, without asking its own service (Swift: playsElsewhere).
-    /// Without a copy it is skipped as any song that can't play.</summary>
+    /// <summary>Asked before a song loads: true when its service only shows songs here, or another one is the Main Service
+    /// (Settings › Playback), so the song plays from <see cref="Substitute"/>'s copy at once, without asking its own service
+    /// (Swift: playsElsewhere). Without a copy it is skipped as any song that can't play, unless
+    /// <see cref="PlaysItself"/>.</summary>
     public Func<Track, bool>? PlaysElsewhere { get; set; }
+
+    /// <summary>Asked when a song that <see cref="PlaysElsewhere"/> has no copy there: true, it plays from its own service
+    /// (Swift: playsItself).</summary>
+    public Func<Track, bool>? PlaysItself { get; set; }
+    /// <summary>The entries that had no copy and play from their own service: not looked for again.</summary>
+    private readonly HashSet<Guid> _playsItself = [];
+    /// <summary>The songs copies play for because of <see cref="PlaysElsewhere"/>, by entry: a copy that can't play gives its
+    /// place back.</summary>
+    private readonly Dictionary<Guid, Track> _playsFor = [];
+    private int _sources;
+
+    /// <summary>Another service was chosen to play from: entries that hold a copy because of <see cref="PlaysElsewhere"/> are
+    /// their own songs again, and all are looked for again, the next one now. What plays goes on as it is (Swift:
+    /// sourcesChanged).</summary>
+    public void SourcesChanged()
+    {
+        _sources++;
+        var back = Enumerable.Range(0, _queue.Count).Where(i => i != _currentIndex && _playsFor.ContainsKey(_queue[i].Uid)).ToList();
+        if (back.Count > 0)
+        {
+            MutateQueue(q =>
+            {
+                foreach (var i in back)
+                    if (_playsFor.Remove(q[i].Uid, out var own)) q[i] = q[i] with { Track = own };
+            });
+            Notify(PlayerChange.Queue);
+        }
+        _playsItself.Clear();
+        _standInAsked.Clear();
+        _standInRetried.Clear();
+        UpdatePrepareNext();
+    }
+
+    private bool IsFromElsewhere(QueueEntry entry) => Substitute is not null && !entry.Track.Extra.ContainsKey("substituteFor")
+        && !_playsItself.Contains(entry.Uid) && PlaysElsewhere?.Invoke(entry.Track) == true;
 
     /// <summary>A song's tempo as far as it is known (Flow's measurement), so Shuffle can let tempos follow each other
     /// (<see cref="SmartShuffle"/>; Swift: shuffleTempo).</summary>
     public Func<Track, double?>? ShuffleTempo { get; set; }
 
-    /// <summary>Asked for the next song when it belongs to another engine than the one playing: the copy it will play
-    /// from (a Spotify song played from YouTube Music, as the current one is), or null. Given the next song and the
+    /// <summary>Asked for the next song when it belongs to another engine than the one playing, or
+    /// <see cref="PlaysElsewhere"/>: the copy it will play from (a Spotify song played from YouTube Music, as the current one
+    /// is), or null. Given the next song and the
     /// current one. The copy goes into its queue entry ahead of time, so the playing engine can prepare it and blend
     /// into it (Flow, crossfade) and hand it over as the song the controller then loads. Asked once per entry (once
     /// more a minute after an answer of none).</summary>
@@ -463,6 +501,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     public const int MaxRecentlyPlayed = 100;
     public const int MaxRadioBatch = 25;
+    private const int MaxNamesCompared = 500;
     public const double MaxCrossfade = 12;
     internal const int MaxConsecutiveFailures = 5;
     /// <summary>YouTube's bot check refuses this network, not the song, and each further try makes it worse.</summary>
@@ -1440,9 +1479,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         CancelLoad();
         SyncStarts(index, startAt, autoplay);
 
-        if (Substitute is not null && !track.Extra.ContainsKey("substituteFor") && PlaysElsewhere?.Invoke(track) == true)
+        if (IsFromElsewhere(_queue[index]))
         {
-            // Its own service only shows songs: the song before goes quiet, and the copy is looked for at once.
+            // Not asked of its own service: the song before goes quiet, and the copy is looked for at once.
             if (_activeEngine is { } playing)
             {
                 playing.PrepareNext(null);
@@ -1453,7 +1492,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             State = PlaybackState.Loading;
             if (!stillWaiting) Notify(PlayerChange.Track);
             var why = $"{track.Provider.DisplayName()} only shows songs here.";
-            SubstituteOrSkip(why, ProviderException.Unplayable(why), token, network: false);
+            SubstituteOrSkip(why, ProviderException.Unplayable(why), token, network: false, elsewhere: true);
             return;
         }
         if (!_providers.TryGetValue(track.Provider, out var provider))
@@ -1557,7 +1596,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>A track that can't play: first another service's copy of it (a Spotify song from YouTube Music when
     /// Spotify can't play), asked once per entry; else skip as usual. Pause, Play and a jump while the copy is looked for
     /// count for the copy.</summary>
-    private void SubstituteOrSkip(string message, Exception? error, int token, bool network)
+    /// <param name="elsewhere">Its own service wasn't asked (<see cref="PlaysElsewhere"/>).</param>
+    private void SubstituteOrSkip(string message, Exception? error, int token, bool network, bool elsewhere = false)
     {
         if (token != _loadToken || IsFindingStandIn) return;
         _isLoading = false;
@@ -1568,6 +1608,15 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (Substitute is not { } substitute || _currentIndex is not { } i || i < 0 || i >= _queue.Count
             || _queue[i].Track.Extra.ContainsKey("substituteFor"))
         {
+            // The copy can't play either: the song itself, from its own service.
+            if (!network && _currentIndex is { } copy && copy >= 0 && copy < _queue.Count && _playsFor.Remove(_queue[copy].Uid, out var own)
+                && PlaysItself?.Invoke(own) == true)
+            {
+                _playsItself.Add(_queue[copy].Uid);
+                SetTrack(copy, own);
+                Ordered(() => StartEntry(copy, _currentTime, LoadAutoplays));
+                return;
+            }
             HandleLoadFailure(message, token, error, network);
             return;
         }
@@ -1581,7 +1630,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             Track? stand = null;
             try
             {
-                stand = await substitute(entry.Track, error ?? ProviderException.Unplayable(message));
+                stand = await substitute(entry.Track, elsewhere ? new PlaysElsewhereException(message) : error ?? ProviderException.Unplayable(message));
             }
             catch (Exception e)
             {
@@ -1593,10 +1642,17 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             var at = _queue.FindIndex(e => e.Uid == entry.Uid);
             if (stand is not null && at >= 0 && _providers.ContainsKey(stand.Provider))
             {
+                if (elsewhere) _playsFor[entry.Uid] = entry.Track;
                 SetTrack(at, stand);
                 Ordered(() => StartEntry(at, _currentTime, LoadAutoplays));
             }
-            else if (!network || !WaitsOrSkipsOffline()) HandleLoadFailure(message, token, error, network);
+            else if (network && WaitsOrSkipsOffline()) return;
+            else if (elsewhere && at >= 0 && PlaysItself?.Invoke(entry.Track) == true)
+            {
+                _playsItself.Add(entry.Uid);
+                Ordered(() => StartEntry(at, _currentTime, LoadAutoplays));
+            }
+            else HandleLoadFailure(message, token, error, network);
         }
     }
 
@@ -1998,6 +2054,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (_activeEngine is not { } engine || _needsLoad) return;
         Track? next = null;
+        var elsewhere = false;
         if (_repeatMode == RepeatMode.One)
         {
             // Repeat One: the song itself, for an engine that can go into its own start with a crossfade or Flow
@@ -2013,6 +2070,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (!StopsAfterThisSong && NextIndex(_repeatMode == RepeatMode.All) is { } n && n != _currentIndex)
         {
             next = _queue[n].Track;
+            elsewhere = IsFromElsewhere(_queue[n]);
         }
         // A long set left in the middle loads at its spot: prepared, the engine would go into its beginning first.
         if (next is not null && StartsWhereLeft(next))
@@ -2020,7 +2078,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             engine.PrepareNext(null);
             return;
         }
-        if (next is not null && !ReferenceEquals(Provider(next.Provider)?.PlaybackEngine, engine))
+        if (next is not null && (elsewhere || !ReferenceEquals(Provider(next.Provider)?.PlaybackEngine, engine)))
         {
             engine.PrepareNext(null);
             // After it: a stand-in already known prepares at once (UpdatePrepareNext again).
@@ -2030,7 +2088,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         engine.PrepareNext(next);
     }
 
-    /// <summary>The next entry plays on another engine: its stand-in, when there will be one, goes into the entry now
+    /// <summary>The next entry plays on another engine, or not from its own service: its stand-in, when there will be one, goes into the entry now
     /// (see <see cref="StandInAhead"/>), and the playing engine prepares it.</summary>
     private void AskStandInAhead(Track next, IPlaybackEngine engine)
     {
@@ -2038,20 +2096,32 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (NextIndex(_repeatMode == RepeatMode.All) is not { } n || n < 0 || n >= _queue.Count) return;
         var entry = _queue[n];
         if (!_standInAsked.Add(entry.Uid)) return;
+        var sources = _sources;
         _ = Run();
         async Task Run()
         {
             Track? stand = null;
+            var answered = false;
             try
             {
                 stand = await ask(next, current);
+                answered = true;
             }
             catch (Exception)
             {
                 // None: the song plays (or fails and gets its stand-in) when its turn comes.
             }
+            // Asked again since, for another service.
+            if (sources != _sources) return;
             if (stand is null)
             {
+                // There is no copy: it plays from its own service, which can prepare it now.
+                if (answered && _queue.Find(e => e.Uid == entry.Uid) is { } same && IsFromElsewhere(same) && PlaysItself?.Invoke(same.Track) == true)
+                {
+                    _playsItself.Add(entry.Uid);
+                    UpdatePrepareNext();
+                    return;
+                }
                 // None for now: asked once more in a minute (if it is still the next entry then, see UpdatePrepareNext).
                 if (!_standInRetried.Add(entry.Uid)) return;
                 await Task.Delay(StandInRetryDelay);
@@ -2064,6 +2134,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (at < 0 || at == _currentIndex || _queue[at].Track.Id != next.Id
                 || !ReferenceEquals(Provider(stand.Provider)?.PlaybackEngine, engine) || !ReferenceEquals(_activeEngine, engine))
                 return;
+            if (IsFromElsewhere(_queue[at])) _playsFor[entry.Uid] = _queue[at].Track;
             SetTrack(at, stand);
             UpdatePrepareNext();
         }
@@ -2078,6 +2149,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     private void ResetQueueState()
     {
         CancelLoad();
+        _playsItself.Clear();
+        _playsFor.Clear();
         _standInAsked.Clear();
         _standInRetried.Clear();
         _loadToken++;
@@ -2398,7 +2471,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         // without one (artist top songs) gets it.
         LearnCatalogDurations(tracks);
         var seen = _queue.Select(e => e.Track.Id).ToHashSet();
-        var fresh = tracks.Where(t => t.IsPlayable && seen.Add(t.Id) && !Blocks(t)).Take(MaxRadioBatch).ToList();
+        // Nor another service's copy, or another upload, of a song that is there (the last ones: comparing names takes a while).
+        var fresh = SameSongs.NotAmong([.. _queue.TakeLast(MaxNamesCompared).Select(e => e.Track)], [.. tracks.Where(t => t.IsPlayable && seen.Add(t.Id) && !Blocks(t))])
+            .Take(MaxRadioBatch).ToList();
         if (fresh.Count == 0)
         {
             _exhaustedRadioSeed = seed.Id;

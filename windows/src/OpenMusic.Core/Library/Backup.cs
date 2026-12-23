@@ -267,6 +267,8 @@ public static class BackupKeys
         new("suggest.finds", BackupValueKind.Bool),
         new("suggest.releaseRadar", BackupValueKind.Bool),
         new("suggest.releaseNotices", BackupValueKind.Bool),
+        new("services.main", BackupValueKind.Text),
+        new("services.onlyMain", BackupValueKind.Bool),
         new("spotlight.on", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("history.clearedAt", BackupValueKind.Number),
         new("history.forgotten", BackupValueKind.Strings),
@@ -330,6 +332,10 @@ public sealed class BackupState
     public bool Finds { get; set; } = true;
     public bool ReleaseRadar { get; set; } = true;
     public bool ReleaseNotices { get; set; }
+
+    /// <summary>The Main Service (<see cref="Library.MainService"/>): a service's raw value, "" for all of them.</summary>
+    public string MainService { get; set; } = Library.MainService.AllServices;
+    public bool OnlyMainService { get; set; }
 
     /// <summary>Stats and the Recap on Home.</summary>
     public bool HomeStats { get; set; } = true;
@@ -421,6 +427,8 @@ public static class BackupSettings
             ["suggest.finds"] = state.Finds,
             ["suggest.releaseRadar"] = state.ReleaseRadar,
             ["suggest.releaseNotices"] = state.ReleaseNotices,
+            ["services.main"] = MainService.Valid(state.MainService),
+            ["services.onlyMain"] = state.OnlyMainService,
             ["downloads.smart"] = state.SmartDownloads,
             ["downloads.smartLimit"] = (double)state.SmartLimit,
             ["downloads.smartSources"] = Strings(state.SmartSources),
@@ -569,6 +577,8 @@ public static class BackupSettings
                 case "suggest.finds": ok = Bool(value, v => state.Finds = v); break;
                 case "suggest.releaseRadar": ok = Bool(value, v => state.ReleaseRadar = v); break;
                 case "suggest.releaseNotices": ok = Bool(value, v => state.ReleaseNotices = v); break;
+                case "services.main": ok = Text(value, v => state.MainService = MainService.Valid(v)); break;
+                case "services.onlyMain": ok = Bool(value, v => state.OnlyMainService = v); break;
                 case "downloads.liked": ok = Bool(value, v => state.DownloadLiked = v); break;
                 case "home.stats": ok = Bool(value, v => state.HomeStats = v); break;
                 case "downloads.fromDevices": ok = Bool(value, v => state.SongsFromDevices = v); break;

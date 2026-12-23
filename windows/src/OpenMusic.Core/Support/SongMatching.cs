@@ -80,7 +80,33 @@ public static class SongMatching
     private static bool NeedsExtras(Version v) => v is Version.Live or Version.Demo or Version.Cover or Version.Extended or Version.RadioEdit or Version.Slowed;
 
     /// <summary>A title split into the song's name and what kind of recording it is.</summary>
-    public sealed record TitleParts(string Base, HashSet<Version> Versions);
+    /// <param name="Which">Whose remix, which part, whose version ("Avicii Remix", "Part 2", "Taylor's Version"), as words;
+    /// empty when the title doesn't say. Two of one song that differ here are two recordings.</param>
+    public sealed record TitleParts(string Base, HashSet<Version> Versions, string Which);
+
+    private static readonly HashSet<string> PartWords = ["part", "parts", "pt", "pts", "teil", "vol", "volume", "chapter", "act"];
+
+    /// <summary>What a remix, a part or a version is called by, not whose or which it is.</summary>
+    private static readonly HashSet<string> PlainWords =
+    [
+        "remix", "rmx", "mix", "bootleg", "flip", "version", "edit", "official", "original", "audio", "video", "music", "lyric", "lyrics", "visualizer",
+        "hd", "hq", "4k", "free", "download", "dl", "the", "by", "album", "single", "main", "full", "lp", "studio", "standard", "explicit", "clean",
+        "radio", "remaster", "remastered", "stereo", "mono", "feat", "ft", "live", "acoustic", "unplugged", "extended", "instrumental", "karaoke", "demo",
+        "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch",
+    ];
+
+    private static string Which(IEnumerable<List<string>> extras)
+    {
+        var said = new List<string>();
+        foreach (var words in extras)
+        {
+            var part = words.FindIndex(PartWords.Contains);
+            if (part >= 0 && part + 1 < words.Count) said.Add(words[part + 1]);
+            else if (words.Contains("version") || Marks(Version.Remix).Any(m => Find(m, words) >= 0))
+                said.AddRange(words.Where(w => !PlainWords.Contains(w) && !(w.Length == 4 && w.All(char.IsAsciiDigit))));
+        }
+        return string.Join(' ', said);
+    }
 
     public static TitleParts Parts(string title)
     {
@@ -114,7 +140,7 @@ public static class SongMatching
                     mainWords.RemoveRange(i, mark.Length);
                 }
             }
-        return new TitleParts(string.Join(' ', mainWords), versions);
+        return new TitleParts(string.Join(' ', mainWords), versions, Which(extraWords));
     }
 
     internal static int Find(IReadOnlyList<string> mark, IReadOnlyList<string> words)

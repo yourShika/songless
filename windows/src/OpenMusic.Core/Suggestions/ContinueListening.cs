@@ -1,3 +1,4 @@
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 
 namespace OpenMusic.Core.Suggestions;
@@ -27,7 +28,8 @@ public static class ContinueListening
 
     /// <summary>Something that could be gone on with.</summary>
     /// <param name="List">The album or playlist it is in, as text; null when it is in none that can be opened again.</param>
-    public readonly record struct Place(Kind Kind, string? List, DateTimeOffset At);
+    /// <param name="Song">The song it goes on with: two places at the same recording are one.</param>
+    public readonly record struct Place(Kind Kind, string? List, DateTimeOffset At, Track? Song = null);
 
     /// <summary>Whether <paramref name="position"/> in a song is a place to come back to although it is the only song: a mix
     /// or a set that has begun and isn't over.</summary>
@@ -73,7 +75,7 @@ public static class ContinueListening
 
     /// <summary>Which of <paramref name="places"/> are shown, in order: the one in the player first, then the newest. Each
     /// album or playlist once: the player's and a kept queue know the exact place, the history only the song. A history entry
-    /// without a list is no place. Pinned playlists that aren't among those follow in the order given, where there is room up to
+    /// without a list is no place. Each song once as well, whichever service or list it was left in. Pinned playlists that aren't among those follow in the order given, where there is room up to
     /// <see cref="Limit"/>.</summary>
     public static List<int> Pick(IReadOnlyList<Place> places, DateTimeOffset now, int limit = Limit)
     {
@@ -89,11 +91,24 @@ public static class ContinueListening
             // What knows the exact place wins its list.
             .OrderBy(i => places[i].Kind).ThenByDescending(i => places[i].At)
             .Where(i => places[i].List is not { } list || lists.Add(list))
-            .ToList()
+            .ToList();
+        var again = SongsAgain(places, order);
+        order = order.Where(i => !again.Contains(i))
             .OrderBy(i => places[i].Kind == Kind.Now ? 0 : 1).ThenByDescending(i => places[i].At).ThenBy(i => i)
             .Take(limit).ToList();
         var shown = order.Select(i => places[i].List).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var pinned = Enumerable.Range(0, places.Count).Where(i => places[i].Kind == Kind.Pinned && (places[i].List is not { } list || !shown.Contains(list)));
         return [.. order, .. pinned.Take(Math.Max(0, Limit - order.Count))];
+    }
+
+    /// <summary>The places at a recording another one of <paramref name="order"/> is at already: the player's stays, then the
+    /// one in an album or playlist, then the newest.</summary>
+    private static HashSet<int> SongsAgain(IReadOnlyList<Place> places, IReadOnlyList<int> order)
+    {
+        var at = order.Where(i => places[i].Song is not null).ToList();
+        int Rank(int i) => places[i].Kind == Kind.Now ? 0 : places[i].List is not null ? 1 : 2;
+        // A stand-in is the song it plays for.
+        return [.. SameSongs.Recordings([.. at.Select(i => places[i].Song!.Chosen())]).Where(g => g.Count > 1)
+            .SelectMany(g => g.Select(p => at[p]).OrderBy(Rank).ThenByDescending(i => places[i].At).ThenBy(i => i).Skip(1))];
     }
 }

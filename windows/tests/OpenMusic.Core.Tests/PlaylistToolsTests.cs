@@ -37,6 +37,20 @@ public class PlaylistToolsTests
     }
 
     [Fact]
+    public void SongsWhoseRecordingIsThereAreNotNew()
+    {
+        foreach (var test in Read("same-songs").GetProperty("more").EnumerateArray())
+        {
+            List<Track> Songs(string key) => [.. test.GetProperty(key).EnumerateArray()
+                .Select(s => Song(s[0].GetString()!, s[1].GetString()!, s[2].GetString()!, s[3].GetString()!, Number(s[4])))];
+            Assert.Equal(test.GetProperty("fresh").EnumerateArray().Select(i => i.GetString()!), SameSongs.NotAmong(Songs("have"), Songs("songs")).Select(t => t.ProviderID));
+        }
+        // A stand-in in the queue is the song it plays for.
+        var standIn = StandIns.StandIn(Song("youtubeMusic", "9", "Some Upload", "A Channel", 230), Song("spotify", "1", "Song", "Band", 200));
+        Assert.Empty(SameSongs.NotAmong([standIn], [Song("spotify", "1", "Song", "Band", 200)]));
+    }
+
+    [Fact]
     public void ACopyThatCantBePlayedIsWorthLess()
     {
         var gone = Song("spotify", "1") with { IsPlayable = false };

@@ -640,6 +640,10 @@
     <value>Import Listening History</value>
     <comment>Import Listening History</comment>
   </data>
+  <data name="T_12170BAB" xml:space="preserve">
+    <value>Main Service</value>
+    <comment>Main Service</comment>
+  </data>
   <data name="T_12363B3E" xml:space="preserve">
     <value>Sort for Flow…</value>
     <comment>Sort for Flow…</comment>
@@ -2820,9 +2824,17 @@
     <value>Love</value>
     <comment>Love</comment>
   </data>
+  <data name="T_57F18066" xml:space="preserve">
+    <value>Only This Service</value>
+    <comment>Only This Service</comment>
+  </data>
   <data name="T_584CED17" xml:space="preserve">
     <value>Server error {0}: {1}</value>
     <comment>Server error {0}: {1}</comment>
+  </data>
+  <data name="T_587BD5EF" xml:space="preserve">
+    <value>Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.</value>
+    <comment>Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.</comment>
   </data>
   <data name="T_5889D0ED" xml:space="preserve">
     <value>Browse Categories</value>
@@ -3272,6 +3284,10 @@
     <value>Delete the lyrics kept on this iPhone?</value>
     <comment>Delete the lyrics kept on this iPhone?</comment>
   </data>
+  <data name="T_6756BEE6" xml:space="preserve">
+    <value>Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.</value>
+    <comment>Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.</comment>
+  </data>
   <data name="T_675F4D83" xml:space="preserve">
     <value>Arrange Pins and Folders…</value>
     <comment>Arrange Pins and Folders…</comment>
@@ -3559,6 +3575,10 @@
   <data name="T_700560F3" xml:space="preserve">
     <value>Address</value>
     <comment>Address</comment>
+  </data>
+  <data name="T_70201806" xml:space="preserve">
+    <value>A song that several services have shows as this one's.</value>
+    <comment>A song that several services have shows as this one's.</comment>
   </data>
   <data name="T_704B8EED" xml:space="preserve">
     <value>Continue with these anyway?</value>
@@ -5276,6 +5296,10 @@
     <value>Unlike</value>
     <comment>Unlike</comment>
   </data>
+  <data name="T_A973D9E3" xml:space="preserve">
+    <value>Songs from other services play from here when it has them, otherwise from their own service.</value>
+    <comment>Songs from other services play from here when it has them, otherwise from their own service.</comment>
+  </data>
   <data name="T_A9786E83" xml:space="preserve">
     <value>Open Auto Mode</value>
     <comment>Open Auto Mode</comment>
@@ -5975,6 +5999,10 @@
   <data name="T_BDB07419" xml:space="preserve">
     <value>Add to Playlist</value>
     <comment>Add to Playlist</comment>
+  </data>
+  <data name="T_BDBD925A" xml:space="preserve">
+    <value>Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.</value>
+    <comment>Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.</comment>
   </data>
   <data name="T_BDC632B6" xml:space="preserve">
     <value>1 transition of its own</value>

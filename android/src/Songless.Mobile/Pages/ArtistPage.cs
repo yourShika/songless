@@ -126,6 +126,8 @@ public sealed class ArtistPage : Page
             ShowsTags = true;
             var soundCloud = details.FirstOrDefault(d => d.Artist.Provider == ProviderId.SoundCloud);
             var others = details.Where(d => d.Artist.Provider != ProviderId.SoundCloud).ToList();
+            // The Main Service's copy of a song or release is the one shown.
+            details = new OpenMusic.Core.Library.MainService(AppModel.Current.MainService.Main, Only: false).Shown(details, d => d.Artist.Provider);
             Songs = [.. ArtistMerge.TopSongs(details.Select(d => (d.Artist.Provider, d.TopTracks))).Take(25)];
             Albums = ArtistMerge.Releases(details.Select(d => d.Albums));
             Singles = ArtistMerge.Releases(details.Select(d => d.Singles), Albums.Select(a => ArtistMerge.ReleaseKey(a.Album)).ToHashSet());

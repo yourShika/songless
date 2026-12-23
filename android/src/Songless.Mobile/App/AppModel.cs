@@ -100,11 +100,12 @@ public sealed partial class AppModel
         foreach (var provider in Providers) Player.Register(provider);
         Player.Substitute = StandInAsync;
         // Also while the Spotify song before already plays from there: Spotify can't play here now, and the next one is ready in time.
-        Player.StandInAhead = (next, current) => ShownOnly(next) || (next.Provider == ProviderId.Spotify
-            && Settings.YouTubeStandIn && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue())
+        Player.StandInAhead = (next, current) => PlaysElsewhere(next) ? StandInAsync(next, new PlaysElsewhereException("another service plays it"))
+            : next.Provider == ProviderId.Spotify && Settings.YouTubeStandIn && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue()
             ? StandInForAsync(next) : Task.FromResult<Track?>(null);
-        // A service that only shows songs (Settings › Playback): its songs play their YouTube Music match at once.
-        Player.PlaysElsewhere = ShownOnly;
+        // Another service is the Main Service, or its own only shows songs (Settings › Playback): the copy plays at once.
+        Player.PlaysElsewhere = PlaysElsewhere;
+        Player.PlaysItself = song => MainService.PlaysItself(song.Provider, ShownOnly(song));
         Player.OnLoadFailure = failure =>
         {
             Log.Info($"couldn't play a song from {failure.Track.Provider.RawValue()}: {failure.Message}");
@@ -214,6 +215,8 @@ public sealed partial class AppModel
     public bool Can(ProviderCapabilities what, ProviderId id) => Provider(id)?.Capabilities.HasFlag(what) ?? false;
     public static bool WorksSignedOut(ProviderId id) => id != ProviderId.Spotify;
     public IEnumerable<IMusicProvider> BrowseProviders(ProviderCapabilities what) => Providers.Where(p => p.Capabilities.HasFlag(what) && (p.IsSignedIn || WorksSignedOut(p.Id)));
+    /// <summary>Those of them whose music the listener wants suggested, the Main Service first.</summary>
+    public IReadOnlyList<IMusicProvider> SuggestingProviders(ProviderCapabilities what) => MainService.Shown(BrowseProviders(what), p => p.Id);
     public IEnumerable<IMusicProvider> LibraryProviders => Providers.Where(p => p.IsSignedIn && p.Capabilities.HasFlag(ProviderCapabilities.Library));
 
     // MARK: Navigation

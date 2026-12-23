@@ -312,14 +312,14 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
         Tell();
     }
 
-    /// <summary>A song liked on several services is one row, played from the one that plays it itself (the others' marks
-    /// beside it).</summary>
+    /// <summary>A song liked on several services is one row, the Main Service's or else one that its service plays itself (the
+    /// others' marks beside it).</summary>
     private List<MediaItem> OneRows(List<MediaItem> list)
     {
         if (_only is not null || kind is not (LibraryKind.LikedSongs or LibraryKind.Songs) || Services.Count < 2) return list;
         var tracks = list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
         if (tracks.Count != list.Count) return list;
-        return [.. SameSongs.OneRow(tracks, t => (t.IsPlayable ? 2 : 0) + (Model.ShownOnly(t) ? 0 : 1)).Select(MediaItem.Of)];
+        return [.. SameSongs.OneRow(tracks, t => Model.MainService.Worth(t, Model.ShownOnly(t))).Select(MediaItem.Of)];
     }
 
     private Control Write()
