@@ -139,7 +139,7 @@ public sealed partial class SettingsSheet : Panel, IPages
             Tile(L.T("Equalizer"), "slider.vertical.3", Look.Tint("indigo"), EqualizerNow(), () => Open(L.T("Equalizer"), EqualizerPage)),
             Tile(L.T("Now Playing"), "play.rectangle.fill", Look.Tint("pink"), null, () => Open(L.T("Now Playing"), NowPlaying)),
             AutoModeRow(),
-            Tile(L.T("Downloads"), "arrow.down.circle.fill", Look.Tint("green"), Center.Store.Count > 0 ? DownloadCenter.Size(Center.Store.TotalBytes) : null, () => Open(L.T("Downloads"), DownloadSettings)),
+            Tile(L.T("Downloads"), "arrow.down.circle.fill", Look.Tint("green"), Center.SavedSongs.Count > 0 ? DownloadCenter.Size(Center.TotalBytes) : null, () => Open(L.T("Downloads"), DownloadSettings)),
             Tile(L.T("Suggestions"), "wand.and.sparkles", Look.Tint("teal"), null, () => Open(L.T("Suggestions"), Suggested)));
         Section(into, null, L.T(DiscordPresence.IsAvailable ? "While it's on, songs you play don't go to History, Stats or your Discord status." : "While it's on, songs you play don't go to History or Stats."),
             PrivateRow());

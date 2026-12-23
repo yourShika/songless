@@ -38,6 +38,7 @@ struct OpenMusicMobileApp: App {
                         // Light or dark of its own: the window is there by now (also a window made anew).
                         AppAppearance.apply(model.appearance)
                         model.backfillSpotifyHistory()
+                        model.downloads.cameBack()
                         model.downloads.syncKept()
                         model.tellLaunchNotes()
                     }

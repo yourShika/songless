@@ -96,10 +96,10 @@ public sealed partial class AppModel
     }
 
     /// <summary>The id of the audio that plays for a song: a download's may come from another service, and Spotify has none
-    /// here.</summary>
+    /// here. Any thread.</summary>
     private string? AudioId(Track track)
     {
-        if (Downloads.Store.Get(DownloadStore.SongId(track))?.Source is { } source) return source.Id;
+        if (Downloads.Get(DownloadStore.SongId(track))?.Source is { } source) return source.Id;
         return track.Provider == ProviderId.Spotify ? null : track.Id;
     }
 }

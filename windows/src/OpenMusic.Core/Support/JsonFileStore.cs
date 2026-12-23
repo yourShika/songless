@@ -35,7 +35,7 @@ public sealed record JsonFileProblem
 /// One of the app's own JSON files (settings, playlists, the play log, the downloads index, the queue), read and written
 /// so that a damaged file is never silently replaced by defaults:
 /// <list type="bullet">
-/// <item>Saves write a temporary file, flush it to disk and swap it in (<see cref="File.Replace(string, string, string?, bool)"/>),
+/// <item>Saves write a temporary file, flush it to disk and swap it in,
 /// keeping the version it replaces as <c>&lt;name&gt;.bak</c>.</item>
 /// <item>A file that can't be decoded is renamed to <c>&lt;name&gt;.broken-&lt;yyyyMMdd-HHmmss&gt;.json</c> and kept; the
 /// store then starts from the <c>.bak</c> if that reads (and puts it back as the file), else from nothing.</item>
@@ -191,36 +191,95 @@ public sealed class JsonFileStore<T> where T : class
     public static string BackupPathOf(string path) => path + ".bak";
 
     /// <summary>Writes <paramref name="bytes"/> to <paramref name="path"/> atomically: a temporary file next to it, flushed
-    /// to disk, then swapped in, the old file kept as <c>&lt;name&gt;.bak</c>. Never leaves a half-written file.</summary>
+    /// to disk, then swapped in, the old file kept as <c>&lt;name&gt;.bak</c>. Never leaves a half-written file. Without room
+    /// for the <c>.bak</c> it is saved all the same, and one that couldn't be saved leaves nothing behind that takes space.</summary>
     public static void Write(string path, byte[] bytes)
     {
         var full = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         var temp = full + ".tmp";
         WriteTemp(temp, bytes);
-        if (!File.Exists(full))
+        if (File.Exists(full))
         {
-            File.Move(temp, full, overwrite: true);
-            return;
+            // Elsewhere it deletes the last .bak before it knows that a new one fits (Android allows no hard links).
+            if (OperatingSystem.IsWindows() && TryReplace(temp, full)) return;
+            KeepAsBackup(full);
         }
         try
         {
+            File.Move(temp, full, overwrite: true);
+        }
+        catch (Exception)
+        {
+            TryDelete(temp);
+            throw;
+        }
+    }
+
+    /// <summary>False where a plain move may still work (a scanner holding the old file a moment, some file systems). The old
+    /// file may be the .bak already then.</summary>
+    private static bool TryReplace(string temp, string full)
+    {
+        try
+        {
             File.Replace(temp, full, BackupPathOf(full), ignoreMetadataErrors: true);
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
-            // Replace can fail where a plain move works (a scanner holding the old file a moment, some file systems).
-            // It may also have moved the old file to the .bak already and stopped there.
-            if (File.Exists(full)) File.Copy(full, BackupPathOf(full), overwrite: true);
-            File.Move(temp, full, overwrite: true);
+            return false;
+        }
+    }
+
+    /// <summary>Copied beside it first, so the last .bak stays until the new one is complete. When that doesn't work there is
+    /// no new one this time, and the save itself goes on.</summary>
+    private static void KeepAsBackup(string full)
+    {
+        var copy = BackupPathOf(full) + ".tmp";
+        try
+        {
+            if (!File.Exists(full)) return;
+            File.Copy(full, copy, overwrite: true);
+            File.Move(copy, BackupPathOf(full), overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            TryDelete(copy);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
         }
     }
 
     private static void WriteTemp(string temp, byte[] bytes)
     {
-        using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
-        stream.Write(bytes);
-        stream.Flush(flushToDisk: true);
+        // Unbuffered: a refused write is over then, and isn't tried again while the file is closed.
+        using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 0);
+        try
+        {
+            stream.Write(bytes);
+            stream.Flush(flushToDisk: true);
+        }
+        catch (Exception)
+        {
+            // The disk is full: the part that fitted gives its space back, so a smaller file still does.
+            try
+            {
+                stream.SetLength(0);
+            }
+            catch (Exception)
+            {
+            }
+            throw;
+        }
     }
 
     /// <summary>Writes <paramref name="path"/> through a flushed temporary file, without keeping what it replaces.</summary>

@@ -113,7 +113,7 @@ public sealed class FlowOrderSheet(string title, IReadOnlyList<Track> tracks, Gu
         for (var i = 0; i < songs.Count && !_gone.IsCancellationRequested; i++)
         {
             _progress.Value = (double)i / songs.Count;
-            if (Model.Downloads.Store.Get(DownloadStore.SongId(songs[i])) is not { } saved) continue;
+            if (Model.Downloads.Get(DownloadStore.SongId(songs[i])) is not { } saved) continue;
             try { await beats.InfoAsync(saved.PlayableTrack); }
             catch (Exception e) { Log.Info($"flow: a downloaded song couldn't be measured ({e.GetType().Name})"); }
         }

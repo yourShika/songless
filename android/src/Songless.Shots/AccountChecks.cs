@@ -8,11 +8,11 @@ using Songless.Mobile.App;
 /// </summary>
 internal static class AccountChecks
 {
-    public static int Run(AppModel model, Action<double> pump, Action<Task> wait)
+    public static int Run(AppModel model, Shell shell, Action<double> pump, Action<Task> wait)
     {
         var failed = 0;
         foreach (var (name, check) in new (string, Func<string?>)[] { ("search-sign-out", () => SearchSignOut(model, pump, wait)),
-            ("main-service", () => MainService(model, pump, wait)) })
+            ("main-service", () => MainService(model, pump, wait)) }.Concat(DownloadChecks.All(model, shell, pump)))
         {
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");

@@ -141,6 +141,9 @@ public sealed class SmartDownloader
 
     public bool IsSmart(Track track) => _record.Songs.Contains(DownloadStore.SongId(track));
 
+    /// <summary>The ids of all of them.</summary>
+    internal IReadOnlyList<string> Ids => [.. _record.Songs];
+
     private IEnumerable<DownloadedSong> Saved => _record.Songs.Select(_center.Store.Get).OfType<DownloadedSong>();
     public int Count => Saved.Count();
     public long Bytes => Saved.Sum(s => s.Bytes);

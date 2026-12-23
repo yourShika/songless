@@ -1,0 +1,38 @@
+import Foundation
+import Testing
+@testable import OpenMusicCore
+
+/// The index is written a moment after the songs came, once for many: what the next launch reads must still be right.
+struct DownloadStoreTests {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "openmusic-tests/downloads-\(UUID().uuidString)")
+
+    private func song(_ number: Int) throws -> DownloadedSong {
+        let file = "song\(number).m4a"
+        try Data([1]).write(to: folder.appending(path: file))
+        return DownloadedSong(track: Track(providerID: "\(number)", provider: .youtubeMusic, title: "Song \(number)"), source: nil, file: file, bytes: 1)
+    }
+
+    @Test func manySongsAreAllThereAfterAFlush() throws {
+        let store = DownloadStore(folder: folder)
+        for number in 0..<300 { store.save(try song(number)) }
+        #expect(store.count == 300)
+        #expect(store.flush())
+        #expect(DownloadStore(folder: folder).count == 300)
+    }
+
+    @Test func aRemovedSongStaysRemovedWithoutAFlushToo() throws {
+        let store = DownloadStore(folder: folder)
+        let songs = try (0..<5).map(song)
+        for song in songs { store.save(song) }
+        store.flush()
+        store.remove([songs[0].id, songs[1].id])
+        // As after the app ended before the index was written: the files are gone.
+        #expect(DownloadStore(folder: folder).count == 3)
+        store.flush()
+        let next = DownloadStore(folder: folder)
+        #expect(Set(next.all.map(\.id)) == Set(songs[2...].map(\.id)))
+        store.removeAll()
+        store.flush()
+        #expect(DownloadStore(folder: folder).count == 0)
+    }
+}

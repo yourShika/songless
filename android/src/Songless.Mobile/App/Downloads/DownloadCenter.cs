@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Avalonia.Threading;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
@@ -9,7 +10,8 @@ namespace Songless.Mobile.App;
 /// <summary>Saves songs for listening without a connection (the iPhone's DownloadCenter, on the Windows app's queue): each
 /// song's audio is fetched the way the player streams it, a Spotify song's from its YouTube Music copy, into the app's own
 /// folder. Two at a time. What waits is on the disk, so it goes on at the next start. A saved song then plays from its file,
-/// online or not. Everything on the UI thread; only the fetching isn't.</summary>
+/// online or not. Everything on the UI thread; only the fetching and what is written to the disk aren't, and what says it
+/// answers any thread.</summary>
 public sealed partial class DownloadCenter
 {
     public enum Status { None, Queued, Downloading, Downloaded, Failed }
@@ -33,9 +35,16 @@ public sealed partial class DownloadCenter
     private readonly HashSet<string> _auto = [];
     /// <summary>The kept list a waiting song came from.</summary>
     private readonly Dictionary<string, string> _from = [];
-    private readonly HashSet<string> _damaged = [];
-    private readonly HashSet<string> _playedFromFile = [];
-    private DispatcherTimer? _resume;
+    private readonly ConcurrentDictionary<string, bool> _damaged = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, bool> _playedFromFile = new(StringComparer.Ordinal);
+    /// <summary>The saved songs, newest first, and by their id (that one is read by any thread: songs are measured and opened
+    /// away from this one). The store's own list is behind for as long as something is written (<see cref="OnDisk"/>).</summary>
+    private readonly List<DownloadedSong> _songs;
+    private readonly ConcurrentDictionary<string, DownloadedSong> _saved;
+    /// <summary>Every song running or waiting, made when it is asked for: a playlist's page asks for each of its songs.</summary>
+    private HashSet<string>? _inLine;
+    private readonly RedrawPace _pace = new();
+    private DispatcherTimer? _resume, _showSoon;
     private long _lastProgress;
     private bool _started;
 
@@ -50,15 +59,18 @@ public sealed partial class DownloadCenter
     public DownloadCenter(AppModel model, string folder)
     {
         _model = model;
-        Store = new DownloadStore(folder);
+        Store = new DownloadStore(folder, gathers: TimeSpan.FromSeconds(1));
+        Store.WriteFailed += DiskSaid;
         if (Store.LoadError is { } error) Log.Info("downloads: the list couldn't be read in full: " + error);
+        _line = new DownloadLine(Store, new DownloadQueueFile(folder), new DownloadQueueFile(Path.Combine(folder, "auto")));
+        var waiting = _line.Read();
+        _songs = [.. Store.All];
+        _saved = new(_songs.Select(s => KeyValuePair.Create(s.Id, s)), StringComparer.Ordinal);
         Smart = new SmartDownloader(this, model);
-        _line = new DownloadQueueFile(folder);
-        _autoLine = new DownloadQueueFile(Path.Combine(folder, "auto"));
-        Store.Changed += () => Dispatcher.UIThread.Post(() => { _covers = null; Raise(); });
+        Store.Changed += () => _covers = null;
         (IsOnline, IsMetered) = (Platform.Current.IsOnline, Platform.Current.IsMetered);
         Platform.Current.NetworkChanged += CheckNetwork;
-        ResumeLine();
+        ResumeLine(waiting[0], waiting[1]);
     }
 
     /// <summary>Once the services have their sign-ins back.</summary>
@@ -78,7 +90,16 @@ public sealed partial class DownloadCenter
 
     public static string SongId(Track track) => DownloadStore.SongId(track);
 
-    public bool IsDownloaded(Track track) => Store.IsDownloaded(track) && !_damaged.Contains(SongId(track));
+    /// <summary>The saved songs, newest first.</summary>
+    public IReadOnlyList<DownloadedSong> SavedSongs => _songs;
+    public long TotalBytes => _songs.Sum(s => s.Bytes);
+    /// <summary>Any thread.</summary>
+    public DownloadedSong? Get(string id) => _saved.GetValueOrDefault(id);
+
+    /// <summary>Any thread.</summary>
+    public bool IsDownloaded(Track track) => SongId(track) is var id && _saved.ContainsKey(id) && !_damaged.ContainsKey(id);
+
+    private HashSet<string> InLine => _inLine ??= _queue.Running.Concat(_queue.Waiting).Select(j => j.Id).ToHashSet(StringComparer.Ordinal);
 
     public Status StatusOf(Track track) => StatusOf(track, out _);
 
@@ -92,7 +113,7 @@ public sealed partial class DownloadCenter
             progress = active.Progress;
             return Status.Downloading;
         }
-        if (_queue.IsQueued(id)) return Status.Queued;
+        if (InLine.Contains(id)) return Status.Queued;
         return _queue.Failed.ContainsKey(id) ? Status.Failed : Status.None;
     }
 
@@ -121,42 +142,45 @@ public sealed partial class DownloadCenter
     }
 
     /// <summary>"12 songs · 84 MB".</summary>
-    public string Summary => Songs(Store.Count) + " · " + Size(Store.TotalBytes);
+    public string Summary => Songs(_songs.Count) + " · " + Size(TotalBytes);
     public static string Songs(int count) => count == 1 ? L.T("1 song") : L.F("%lld songs", count);
 
     // MARK: Playing
 
     /// <summary>The saved file for a song the player asks for. A copy from another service only stands in: it plays where it
     /// is one, and for the song itself while there is no connection. A file that was just handed out and is asked for
-    /// <paramref name="again"/> couldn't be played: the song streams, and can be downloaded again.</summary>
+    /// <paramref name="again"/> couldn't be played: the song streams, and can be downloaded again. Any thread.</summary>
     public PlayableStream? Local(Track track, bool again)
     {
         var id = SongId(track);
-        if (Store.Get(id) is not { } song || _damaged.Contains(id)) return null;
+        if (Get(id) is not { } song || _damaged.ContainsKey(id)) return null;
         if (song.Source is not null && track.Id == song.Id && IsOnline) return null;
         var path = Store.PathOf(song);
         if (!File.Exists(path)) return null;
-        if (again && _playedFromFile.Contains(id))
+        if (again && _playedFromFile.ContainsKey(id))
         {
             Damaged(song);
             return null;
         }
-        _playedFromFile.Add(id);
+        _playedFromFile[id] = true;
         return new PlayableStream(new Uri(path)) { Duration = song.Duration, MimeType = SongFetch.MimeOf(path), LoudnessDb = song.LoudnessDb };
     }
 
     private void Damaged(DownloadedSong song)
     {
-        _damaged.Add(song.Id);
+        if (!_damaged.TryAdd(song.Id, true)) return;
         Log.Info($"downloads: the file of a {song.Track.Provider.RawValue()} song can't be played, it streams instead");
-        _model.Show(L.F("The download of “%@” is damaged. Download it again.", song.Track.DisplayTitle), "exclamationmark.triangle");
-        Raise();
+        Dispatcher.UIThread.Post(() =>
+        {
+            _model.Show(L.F("The download of “%@” is damaged. Download it again.", song.Track.DisplayTitle), "exclamationmark.triangle");
+            Raise();
+        });
     }
 
-    public bool PlaysOffline(Track track) => IsDownloaded(track) && Store.PlayableFile(track) is not null;
+    public bool PlaysOffline(Track track) => IsDownloaded(track) && Get(SongId(track)) is { } song && File.Exists(Store.PathOf(song));
 
     /// <summary>The saved copy that plays a song its own service can't.</summary>
-    public Track? StandInFor(Track track) => Store.Get(SongId(track)) is { Source: not null } song && PlaysOffline(track) ? song.PlayableTrack : null;
+    public Track? StandInFor(Track track) => Get(SongId(track)) is { Source: not null } song && PlaysOffline(track) ? song.PlayableTrack : null;
 
     // MARK: Commands
 
@@ -183,13 +207,17 @@ public sealed partial class DownloadCenter
             if (kept is not null && !IsDownloaded(song)) _from[song.Id] = kept;
             if (auto)
             {
-                if (!_queue.IsQueued(song.Id) && !IsDownloaded(song)) _auto.Add(song.Id);
+                if (!InLine.Contains(song.Id) && !IsDownloaded(song)) _auto.Add(song.Id);
                 continue;
             }
             _auto.Remove(song.Id);
             _failedTracks.Remove(song.Id);
         }
+        // Most songs of a kept playlist are there already: only the others are looked for in the line.
+        var smart = _queue.Smart?.Id;
+        songs.RemoveAll(t => t.Id != smart && (InLine.Contains(t.Id) || IsDownloaded(t)));
         var added = _queue.Enqueue(songs, IsDownloaded);
+        _inLine = null;
         if (added > 0) WriteLine(); // at once: the app may be closed right after
         Pump();
         Raise();
@@ -199,7 +227,7 @@ public sealed partial class DownloadCenter
     public void Cancel(Track track)
     {
         var id = SongId(track);
-        if (_queue.IsSmart(id)) Smart.Decline(track);
+        if (_queue.IsSmart(id)) Smart.Decline([track]);
         Stop(id);
         WriteLine(); // at once: what was cancelled must not come back at the next start
         Pump();
@@ -210,6 +238,7 @@ public sealed partial class DownloadCenter
     {
         if (_active.Remove(id, out var active)) active.Cts.Cancel();
         _queue.Cancel(id);
+        _inLine = null;
         Forget(id);
     }
 
@@ -239,6 +268,7 @@ public sealed partial class DownloadCenter
         foreach (var active in _active.Values) active.Cts.Cancel();
         _active.Clear();
         _queue.CancelAll();
+        _inLine = null;
         _auto.Clear();
         _from.Clear();
         _sources.Clear();
@@ -254,36 +284,57 @@ public sealed partial class DownloadCenter
 
     public void Remove(Track track) => Remove([track]);
 
-    public void Remove(IEnumerable<Track> tracks)
+    public void Remove(IReadOnlyList<Track> tracks)
     {
-        foreach (var track in tracks)
-        {
-            Stop(SongId(track));
-            Smart.Decline(track);
-            Drop(SongId(track));
-        }
+        foreach (var track in tracks) Stop(SongId(track));
+        Smart.Decline(tracks);
+        Drop([.. tracks.Select(SongId)]);
         WriteLine();
         Pump();
         Raise();
     }
 
-    /// <summary>A saved song's files.</summary>
-    internal void Drop(string id)
+    /// <summary>Takes saved songs away, with their files.</summary>
+    internal void Drop(IReadOnlyList<string> ids)
     {
-        if (Store.Get(id) is { } song) DeleteCover(song);
-        Store.Remove(id);
-        _damaged.Remove(id);
-        _playedFromFile.Remove(id);
+        var gone = new List<DownloadedSong>();
+        foreach (var id in ids)
+        {
+            if (_saved.TryRemove(id, out var song)) gone.Add(song);
+            _damaged.TryRemove(id, out _);
+            _playedFromFile.TryRemove(id, out _);
+        }
+        if (gone.Count == 0) return;
+        var all = gone.ToHashSet(ReferenceEqualityComparer.Instance);
+        _songs.RemoveAll(all.Contains);
+        _removing = OnDisk(() =>
+        {
+            // The files first: a song without its file is gone at the next start, should Android end the app in between.
+            foreach (var song in gone)
+            {
+                Delete(Store.PathOf(song));
+                DeleteCover(song);
+            }
+            foreach (var song in gone) Store.Remove(song.Id);
+        });
     }
 
     public void RemoveAll()
     {
         CancelAll();
         Smart.Rest(removed: true);
-        foreach (var song in Store.All) DeleteCover(song);
-        Store.RemoveAll();
+        List<DownloadedSong> gone = [.. _songs];
+        _songs.Clear();
+        _saved.Clear();
         _damaged.Clear();
         _playedFromFile.Clear();
+        _removing = OnDisk(() =>
+        {
+            foreach (var song in gone) DeleteCover(song);
+            Store.RemoveAll();
+        });
+        WriteLine(); // the line may name saved songs
+        Raise();
     }
 
     public void DismissFailure(Track track)
@@ -339,7 +390,33 @@ public sealed partial class DownloadCenter
         }
     }
 
-    internal void Raise() => Changed?.Invoke();
+    /// <summary>The listener did something: shown at once.</summary>
+    internal void Raise()
+    {
+        _showSoon?.Stop();
+        _pace.Shown(Uptime);
+        Changed?.Invoke();
+    }
+
+    /// <summary>A song came or failed by itself: songs that come quickly are shown together.</summary>
+    private void RaiseSoon()
+    {
+        if (_pace.Changed(Uptime) is not { } wait) return;
+        if (wait <= TimeSpan.Zero)
+        {
+            Raise();
+            return;
+        }
+        if (_showSoon is null)
+        {
+            _showSoon = new DispatcherTimer();
+            _showSoon.Tick += (_, _) => Raise();
+        }
+        _showSoon.Interval = wait;
+        _showSoon.Start();
+    }
+
+    private static TimeSpan Uptime => TimeSpan.FromMilliseconds(Environment.TickCount64);
 
     // MARK: Running
 
@@ -415,11 +492,12 @@ public sealed partial class DownloadCenter
         bool IsCurrent() => _active.GetValueOrDefault(job.Id) == active;
         try
         {
+            await _removing;
             var song = await FromDeviceAsync(active, ct) ?? await FromServiceAsync(active, ct);
             if (!IsCurrent())
             {
                 // Cancelled as it finished.
-                if (Store.Get(job.Id) is null && !_active.ContainsKey(job.Id)) File.Delete(Path.Combine(Store.Folder, song.File));
+                if (Get(job.Id) is null && !_active.ContainsKey(job.Id)) File.Delete(Path.Combine(Store.Folder, song.File));
                 return;
             }
             Saved(job, song);
@@ -436,7 +514,7 @@ public sealed partial class DownloadCenter
         _active.Remove(job.Id);
         SaveLine();
         Pump();
-        Raise();
+        RaiseSoon();
         if (job.Smart) Smart.Step();
     }
 
@@ -444,10 +522,14 @@ public sealed partial class DownloadCenter
     {
         // Known as Smart Downloads' first: it counts for their limit, and goes when others need the space.
         if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
-        Store.Save(song);
-        _damaged.Remove(job.Id);
-        _playedFromFile.Remove(job.Id);
+        if (_saved.TryGetValue(song.Id, out var old)) _songs.RemoveAll(s => ReferenceEquals(s, old));
+        _saved[song.Id] = song;
+        _songs.Insert(_songs.FindIndex(s => s.Date <= song.Date) is >= 0 and var at ? at : _songs.Count, song);
+        OnDisk(() => Store.Save(song));
+        _damaged.TryRemove(job.Id, out _);
+        _playedFromFile.TryRemove(job.Id, out _);
         _queue.Complete(job.Id);
+        _inLine = null;
         Forget(job.Id);
         Log.Info($"downloads: saved a {song.Track.Provider.RawValue()} song, {song.Bytes / 1024} KB{(song.FromDevice is { } device ? $" from another device ({device})" : song.Source is null ? "" : " from its copy")}");
         _ = WithItAsync(song);
@@ -506,6 +588,7 @@ public sealed partial class DownloadCenter
             return;
         }
         var smart = _queue.IsSmart(job.Id);
+        _inLine = null;
         switch (_queue.Fail(job.Id, Why(e), DownloadQueue.IsNetworkFailure(e), DownloadQueue.IsAboutSong(e)))
         {
             case DownloadQueue.Outcome.Paused:

@@ -245,6 +245,7 @@ public sealed partial class DownloadCenter
     /// earliest (a PC's windows come and go all day, and a long playlist is many requests).</summary>
     public void CameToFront()
     {
+        if (_refused.CameBack()) WriteQueue();
         if (_keptSyncedAt is not { } last || DateTime.UtcNow - last >= TimeSpan.FromHours(1)) SyncKept();
     }
 

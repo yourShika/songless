@@ -42,8 +42,8 @@ public sealed partial class SettingsSheet
         Section(into, null, null, remove);
         used.OnDownloads(() =>
         {
-            (used.Text, count.Text) = (DownloadCenter.Size(Center.Store.TotalBytes), Center.Store.Count.ToString(L.Culture));
-            remove.IsEnabled = Center.Store.Count > 0 || Center.PendingCount > 0;
+            (used.Text, count.Text) = (DownloadCenter.Size(Center.TotalBytes), Center.SavedSongs.Count.ToString(L.Culture));
+            remove.IsEnabled = Center.SavedSongs.Count > 0 || Center.PendingCount > 0;
             remove.Opacity = remove.IsEnabled ? 1 : 0.4;
         });
     }

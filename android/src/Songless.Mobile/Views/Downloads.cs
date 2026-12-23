@@ -67,9 +67,9 @@ public static partial class Parts
     /// <summary>A page that couldn't load without a connection points to the downloads, which still play.</summary>
     internal static Control Offline(Action again)
     {
-        var tryAgain = Button(L.T("Try Again"), again, prominent: Model.Downloads.Store.Count == 0);
+        var tryAgain = Button(L.T("Try Again"), again, prominent: Model.Downloads.SavedSongs.Count == 0);
         return Unavailable(L.T("You're Offline"), "wifi.slash", L.T("Downloaded songs play without a connection."), Look.Tint("orange"),
-            Model.Downloads.Store.Count == 0 ? [tryAgain] : [Button(L.T("Show Downloads"), () => Model.Open(new Pages.DownloadsPage())), tryAgain]);
+            Model.Downloads.SavedSongs.Count == 0 ? [tryAgain] : [Button(L.T("Show Downloads"), () => Model.Open(new Pages.DownloadsPage())), tryAgain]);
     }
 }
 
@@ -127,6 +127,8 @@ public sealed class DownloadRow : Panel
     private readonly int? _total;
     private bool _loading;
     private string _shown = "";
+    /// <summary>What says how far it is.</summary>
+    private Control? _further;
 
     /// <param name="isPartial">Later pages of the list aren't loaded yet; null when <paramref name="tracks"/> are all.</param>
     /// <param name="all">Loads the pages left and returns every song.</param>
@@ -179,13 +181,21 @@ public sealed class DownloadRow : Panel
         IsVisible = playable.Count > 0;
         if (playable.Count == 0) return;
         var state = Center.StateOf(playable);
-        var smart = playable.Where(Center.Smart.IsSmart).ToList();
+        var ids = Center.Smart.Ids;
+        var smart = ids.Count == 0 ? [] : playable.Where(t => ids.Contains(DownloadCenter.SongId(t))).ToList();
         var failed = playable.Where(t => Center.StatusOf(t) == DownloadCenter.Status.Failed).ToList();
         var kept = Center.IsKept(_collection);
         // Written anew only when something it says changed, so the switch isn't taken away while it slides.
-        var now = $"{state}|{smart.Count}|{failed.Count}|{kept}|{_loading}|{IsPartial}|{L.Culture.Name}|{Look.IsDark}";
-        if (now == _shown && !anyway) return;
+        var further = L.F("Downloading: %lld of %lld", state.Done, state.Total);
+        var now = $"{(state.IsDownloading ? "" : state)}|{state.IsDownloading}|{smart.Count}|{failed.Count}|{kept}|{_loading}|{IsPartial}|{L.Culture.Name}|{Look.IsDark}";
+        if (now == _shown && !anyway)
+        {
+            // Song by song only the number changes: the spinner turns on, and nothing goes away under a finger.
+            if (_further is not null && state.IsDownloading) Say(further);
+            return;
+        }
         _shown = now;
+        _further = null;
 
         Control Small(string text, IBrush? color = null) => Ui.Text(text, Style.Subheadline, color, FontWeight.SemiBold);
         Control Action(string text, Action act, IBrush? color = null) =>
@@ -196,7 +206,7 @@ public sealed class DownloadRow : Panel
         if (_loading) first = Ui.Row(8, Turning(), Small(L.T("Loading the whole list…"), Look.Secondary));
         else if (state.IsComplete && !IsPartial)
             first = Ui.Row(8, Ui.Icon("arrow.down.circle.fill", 18, _tint.Accent), Small(L.T("Downloaded"), _tint.Accent).Grow(), Action(L.T("Remove Downloads"), AskRemove, Look.Red));
-        else if (state.IsDownloading) first = Ui.Row(8, Turning(), Small(L.F("Downloading: %lld of %lld", state.Done, state.Total), Look.Secondary).Grow());
+        else if (state.IsDownloading) first = Ui.Row(8, Turning(), (_further = Small(further, Look.Secondary)).Grow());
         else
         {
             var load = new Press
@@ -215,7 +225,7 @@ public sealed class DownloadRow : Panel
         if (Compact)
         {
             Children.Clear();
-            Children.Add(Round(state, IsPartial));
+            Children.Add(_further = Round(state, IsPartial));
             Notes.Children.Clear();
             if (smartNote is not null) Notes.Children.Add(smartNote);
             if (failedNote is not null) Notes.Children.Add(failedNote);
@@ -237,6 +247,12 @@ public sealed class DownloadRow : Panel
         Children.Clear();
         Children.Add(Ui.Column(2, first.Frame(height: 44), smartNote, failedNote,
             new Press { Shrink = 1, Dim = 1, Height = 44, OnTap = toggle.Flip, Child = Ui.Row(8, Ui.Icon("arrow.down.circle.dotted", 18, Look.Label), Ui.Text(keep, Style.Subheadline).Grow(), toggle) }.Named(keep)));
+    }
+
+    private void Say(string further)
+    {
+        if (_further is TextBlock text) text.Text = further;
+        else _further?.Named(further);
     }
 
     /// <summary>The round button: Download, how far it is, or Downloaded (a tap offers to remove them).</summary>

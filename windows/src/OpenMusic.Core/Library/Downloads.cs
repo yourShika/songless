@@ -77,6 +77,7 @@ public sealed class DownloadStore
     private readonly TimeSpan? _gathers;
     private readonly Lock _disk = new();
     private bool _unwritten, _writeDue;
+    private readonly ListedDownloads _listed = new();
 
     /// <summary>The gathered index couldn't be written. It is tried again with the next change and by <see cref="Flush"/>.</summary>
     public event Action<Exception>? WriteFailed;
@@ -96,6 +97,7 @@ public sealed class DownloadStore
         });
         foreach (var song in _file.Load() ?? [])
             if (System.IO.File.Exists(Path.Combine(folder, song.File))) _songs[song.Id] = song;
+        _listed.Wrote(_songs.Values);
         // Partly read: what was read is written back at once (the index as it was is kept aside), so the next start reads
         // a clean file instead of copying it aside and telling again.
         if (Problem is { PartlyRead: true, SavesBlocked: false })
@@ -181,6 +183,30 @@ public sealed class DownloadStore
         Changed?.Invoke();
     }
 
+    /// <summary>The saved songs the index on the disk lacks (it couldn't be written), oldest first, without
+    /// <paramref name="besides"/>.</summary>
+    public IReadOnlyList<DownloadedSong> Unlisted(IReadOnlySet<string> besides)
+    {
+        lock (_lock) return _listed.Missing(_songs.Values, besides);
+    }
+
+    /// <summary>Takes in songs that were saved but missed the index (<see cref="DownloadLine"/>), when their files are there in
+    /// full. Before anybody listens: <see cref="Changed"/> stays quiet.</summary>
+    public void Adopt(IEnumerable<DownloadedSong> songs)
+    {
+        lock (_lock)
+        {
+            var any = false;
+            foreach (var song in songs)
+            {
+                if (_songs.ContainsKey(song.Id) || new FileInfo(PathOf(song)) is not { Exists: true, Length: > 0 and var bytes } || bytes != song.Bytes) continue;
+                _songs[song.Id] = song;
+                any = true;
+            }
+            if (any) KeepLocked();
+        }
+    }
+
     /// <summary>How loud these songs were measured to be, for those that are still there and whose file is the one that was
     /// measured. Nothing that is shown changes, so <see cref="Changed"/> stays quiet.</summary>
     public void SetLoudness(IEnumerable<(DownloadedSong Song, double Db)> measured)
@@ -241,9 +267,13 @@ public sealed class DownloadStore
         }
     }
 
-    private void WriteLocked() => Write(_songs.Values);
+    private void WriteLocked()
+    {
+        if (Write(_songs.Values)) _listed.Wrote(_songs.Values);
+    }
 
-    private void Write(IEnumerable<DownloadedSong> songs) => _file.Save(System.Text.Encoding.UTF8.GetBytes(Encode(songs.OrderBy(s => s.Date))));
+    /// <summary>False when the file is left alone until the next start (<see cref="JsonFileStore{T}.SavesBlocked"/>).</summary>
+    private bool Write(IEnumerable<DownloadedSong> songs) => _file.Save(System.Text.Encoding.UTF8.GetBytes(Encode(songs.OrderBy(s => s.Date))));
 
     /// <summary>The index changed: written now, or with everything else that changes in the next moment.</summary>
     private void KeepLocked()
@@ -288,7 +318,8 @@ public sealed class DownloadStore
             }
             try
             {
-                Write(songs);
+                if (!Write(songs)) return;
+                lock (_lock) _listed.Wrote(songs);
             }
             catch (Exception)
             {
@@ -298,7 +329,9 @@ public sealed class DownloadStore
         }
     }
 
-    public static string Encode(IEnumerable<DownloadedSong> songs)
+    public static string Encode(IEnumerable<DownloadedSong> songs) => Nodes(songs).ToJsonString(MixStore.Indented);
+
+    internal static JsonArray Nodes(IEnumerable<DownloadedSong> songs)
     {
         var array = new JsonArray();
         foreach (var s in songs)
@@ -317,7 +350,7 @@ public sealed class DownloadStore
             if (s.FromDevice is { } device) node["fromDevice"] = device;
             array.Add((JsonNode)node);
         }
-        return array.ToJsonString(MixStore.Indented);
+        return array;
     }
 
     public static IReadOnlyList<DownloadedSong> Decode(string json)
@@ -331,9 +364,11 @@ public sealed class DownloadStore
 
     /// <summary><see cref="Decode"/>, but an entry that can't be read is left out and counted instead of failing the
     /// whole index. Throws when the file isn't a list at all.</summary>
-    public static IReadOnlyList<DownloadedSong> DecodeLenient(string json, out int skipped)
+    public static IReadOnlyList<DownloadedSong> DecodeLenient(string json, out int skipped) =>
+        FromNodes(JsonNode.Parse(json) as JsonArray ?? throw new JsonException("not a list of downloads"), out skipped);
+
+    internal static IReadOnlyList<DownloadedSong> FromNodes(JsonArray array, out int skipped)
     {
-        if (JsonNode.Parse(json) is not JsonArray array) throw new JsonException("not a list of downloads");
         var list = new List<DownloadedSong>();
         skipped = 0;
         foreach (var entry in array)
@@ -634,7 +669,8 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
 /// <summary>
 /// The songs waiting or downloading, in <c>downloads-queue.json</c> in the Downloads folder, so closing the app (or a
 /// power cut) in the middle of a big playlist doesn't lose the rest: they go back in line at the next start. A bot-check
-/// pause is kept with them: a restart doesn't ask YouTube any sooner. The file is gone when nothing waits. Not thread-safe.
+/// pause is kept with them: a restart doesn't ask YouTube any sooner. Saved songs the index lacks are named, too
+/// (<see cref="DownloadLine"/>). The file is gone when nothing waits. Not thread-safe.
 /// </summary>
 public sealed class DownloadQueueFile
 {
@@ -645,7 +681,11 @@ public sealed class DownloadQueueFile
 
     /// <param name="Songs">The songs that were still waiting, in order.</param>
     /// <param name="PausedUntil">Downloads wait for YouTube until then.</param>
-    public sealed record Saved(IReadOnlyList<Track> Songs, DateTimeOffset? PausedUntil = null);
+    public sealed record Saved(IReadOnlyList<Track> Songs, DateTimeOffset? PausedUntil = null)
+    {
+        /// <summary>The ones of <see cref="Songs"/> that were saved already, but not in the index yet.</summary>
+        public IReadOnlyList<DownloadedSong> Here { get; init; } = [];
+    }
 
     public DownloadQueueFile(string folder)
     {
@@ -666,7 +706,10 @@ public sealed class DownloadQueueFile
                 }
             }
             // A song that can't be read is only left out: it can be downloaded again by hand.
-            return (new Saved(songs, DateTimeOffset.TryParse(root["pausedUntil"]?.ToString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var until) ? until : null), 0);
+            return (new Saved(songs, DateTimeOffset.TryParse(root["pausedUntil"]?.ToString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var until) ? until : null)
+            {
+                Here = root["saved"] is JsonArray here ? DownloadStore.FromNodes(here, out _) : [],
+            }, 0);
         });
     }
 
@@ -684,17 +727,22 @@ public sealed class DownloadQueueFile
     }
 
     /// <summary>Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> when the disk refuses.</summary>
-    public void Save(IReadOnlyList<Track> songs, DateTimeOffset? pausedUntil = null)
+    /// <param name="here">Saved songs the index lacks. They are among the waiting ones, too, for when their files are gone.</param>
+    public void Save(IReadOnlyList<Track> songs, DateTimeOffset? pausedUntil = null, IReadOnlyList<DownloadedSong>? here = null)
     {
-        if (songs.Count == 0)
+        here ??= [];
+        if (songs.Count + here.Count == 0)
         {
+            // Nothing was ever downloaded.
+            if (!Directory.Exists(Path.GetDirectoryName(_path))) return;
             File.Delete(_path);
             File.Delete(JsonFileStore<Saved>.BackupPathOf(_path));
             return;
         }
         var array = new JsonArray();
-        foreach (var song in songs) array.Add(JsonNode.Parse(OpenMusicJson.Serialize(song, OpenMusicJsonContext.Default.Track)));
+        foreach (var song in here.Select(s => s.Track).Concat(songs)) array.Add(JsonNode.Parse(OpenMusicJson.Serialize(song, OpenMusicJsonContext.Default.Track)));
         var root = new JsonObject { ["songs"] = array };
+        if (here.Count > 0) root["saved"] = DownloadStore.Nodes(here);
         if (pausedUntil is { } until) root["pausedUntil"] = until.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         _file.Save(System.Text.Encoding.UTF8.GetBytes(root.ToJsonString()));
     }

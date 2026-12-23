@@ -92,6 +92,28 @@ public sealed class JsonFileStoreTests : IDisposable
         Assert.False(File.Exists(store.FilePath + ".tmp"));
     }
 
+    /// <summary>A nearly full disk has room for the new version, but not for the .bak as well (here: something is in its
+    /// place). It is saved all the same, as on the iPhone, and nothing is left that takes space.</summary>
+    [Fact]
+    public void SavesWithoutRoomForTheBak()
+    {
+        var store = Store();
+        store.Save(Json("one"));
+        Directory.CreateDirectory(store.BackupPath);
+        Assert.True(store.Save(Json("two")));
+        Assert.Equal(["two"], Store().Load());
+        Assert.Equal([store.FilePath], Directory.GetFiles(_folder));
+    }
+
+    [Fact]
+    public void ARefusedSaveLeavesNothingBehind()
+    {
+        var store = Store();
+        Directory.CreateDirectory(store.FilePath);
+        Assert.ThrowsAny<Exception>(() => store.Save(Json("one")));
+        Assert.Empty(Directory.GetFiles(_folder));
+    }
+
     [Fact]
     public void DamagedFileIsSetAsideAndNotOverwritten()
     {
