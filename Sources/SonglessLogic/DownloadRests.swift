@@ -54,11 +54,6 @@ public struct DownloadRests: Codable, Equatable, Sendable {
         return rest
     }
 
-    /// It failed with another copy than this one, and not with this one.
-    public func hasNewVersion(_ song: String, version: String?) -> Bool {
-        songs[Self.key(song, version)] == nil && songs.keys.contains { Self.song(of: $0) == song }
-    }
-
     /// The ids of all songs that rest now. `version`: the copy chosen for a song.
     public func restingIDs(version: (String) -> String?, now: Double) -> Set<String> {
         Set(songs.keys.map(Self.song(of:)).filter { resting($0, version: version($0), now: now) != nil })
@@ -66,9 +61,12 @@ public struct DownloadRests: Codable, Equatable, Sendable {
 
     /// Whether what a service said about a song that can't be played (`ProviderError.unplayable`) will still be so tomorrow.
     /// Songless's own reasons will (no copy, only a preview, only in pieces). YouTube's clients' answers ("IOS: …") only when
-    /// they refuse the song: the same failure also carries timeouts and servers in trouble.
+    /// they refuse the song: the same failure also carries timeouts and servers in trouble. The app's sentence before them
+    /// is in its language and doesn't count, or a song would rest in one language only.
     public static func isLasting(_ reason: String) -> Bool {
         if YouTubeBotCheck.isBotCheck(reason) || reason.localizedCaseInsensitiveContains("try again later") { return false }
-        return YouTubeRefusal(message: reason) != nil || reason.contains("in your country") || reason.range(of: "(^|[ (])[A-Z][A-Z_]+: ", options: .regularExpression) == nil
+        guard let clients = reason.range(of: "(^|[ (])[A-Z][A-Z_]+: ", options: .regularExpression) else { return true }
+        let said = String(reason[clients.lowerBound...])
+        return YouTubeRefusal(message: said) != nil || said.contains("in your country")
     }
 }

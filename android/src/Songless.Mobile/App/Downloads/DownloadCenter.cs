@@ -25,6 +25,8 @@ public sealed partial class DownloadCenter
         public string? Device { get; set; }
         /// <summary>The copy the listener had chosen for the song when it began (<see cref="DownloadRestStore.VersionOf(Track)"/>).</summary>
         public string? Version { get; set; }
+        /// <summary>Whether a failure says all there is to say about the song (<see cref="PlayableStream.MayComeAsFile"/>).</summary>
+        public bool IsSure { get; set; } = true;
     }
 
     private readonly AppModel _model;
@@ -237,12 +239,12 @@ public sealed partial class DownloadCenter
         return added;
     }
 
-    /// <summary>Of songs a setting asks for, those that rest count as failed, as if they had been tried again. One that has
-    /// another copy now may go.</summary>
+    /// <summary>Of songs a setting asks for, those that rest count as failed, as if they had been tried again. One whose rest is
+    /// over, or that has another copy now, may go.</summary>
     private void LeaveResting(IEnumerable<Track> tracks)
     {
-        var (resting, changed) = Rests.Look(tracks.Where(t => !IsDownloaded(t)));
-        foreach (var track in changed) _queue.DismissFailure(SongId(track));
+        var (resting, over) = Rests.Look(tracks.Where(t => !IsDownloaded(t)));
+        foreach (var track in over) _queue.DismissFailure(SongId(track));
         var fresh = resting.Count(r => !_queue.Failed.ContainsKey(SongId(r.Song)));
         foreach (var (track, why) in resting) _queue.LeaveOut(SongId(track), why);
         if (fresh > 0) Log.Info($"downloads: {fresh} songs couldn't be saved lately and rest");
@@ -575,6 +577,7 @@ public sealed partial class DownloadCenter
             (target, source) = (copy, copy);
             stream = await _model.Streams.ResolveOnlineAsync(copy, ct);
         }
+        active.IsSure = !stream.MayComeAsFile;
         var progress = new Progress<double>(p =>
         {
             if (_active.GetValueOrDefault(job.Id) != active) return;
@@ -615,7 +618,7 @@ public sealed partial class DownloadCenter
         var smart = _queue.IsSmart(job.Id);
         _inLine = null;
         var why = Why(e);
-        var lasting = !DownloadQueue.IsNetworkFailure(e) && DownloadRests.IsLasting(e) && why != L.T("The download came back empty.");
+        var lasting = active.IsSure && !DownloadQueue.IsNetworkFailure(e) && DownloadRests.IsLasting(e) && why != L.T("The download came back empty.");
         switch (_queue.Fail(job.Id, why, DownloadQueue.IsNetworkFailure(e), DownloadQueue.IsAboutSong(e)))
         {
             case DownloadQueue.Outcome.Paused:

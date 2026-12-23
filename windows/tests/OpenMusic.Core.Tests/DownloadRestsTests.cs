@@ -50,8 +50,7 @@ public sealed class DownloadRestsTests : IDisposable
                 {
                     case "fail": rests.Failed("spotify:a", version, "gone", now); break;
                     case "forget": Assert.True(rests.Forget("spotify:a"), name); break;
-                    case "rests": Assert.True(rests.Resting("spotify:a", version, now) is not null == step[3]!.GetValue<bool>(), name); break;
-                    default: Assert.True(rests.HasNewVersion("spotify:a", version) == step[3]!.GetValue<bool>(), name); break;
+                    default: Assert.True(rests.Resting("spotify:a", version, now) is not null == step[3]!.GetValue<bool>(), name); break;
                 }
             }
         }
@@ -91,21 +90,75 @@ public sealed class DownloadRestsTests : IDisposable
 
         now += TimeSpan.FromHours(20);
         var second = Start();
-        var (resting, changed) = second.Look(liked);
+        var (resting, over) = second.Look(liked);
         Assert.Equal([(liked[0], "No copy."), (liked[1], "Not available.")], resting);
-        Assert.Empty(changed);
+        Assert.Empty(over);
         var queue = new DownloadQueue();
         foreach (var (song, why) in resting) Assert.True(queue.LeaveOut(song.Id, why));
         Assert.Equal("No copy.", queue.Failed["spotify:a"]);
         Assert.Equal(2, queue.Unplayable.Count());
 
         Assert.True(choices.Set(Song("other", ProviderId.YouTubeMusic), "spotify:a"));
-        (resting, changed) = second.Look(liked);
+        (resting, over) = second.Look(liked);
         Assert.Equal([liked[1]], resting.Select(r => r.Song));
-        Assert.Equal([liked[0]], changed);
+        Assert.Equal([liked[0]], over);
+        Assert.Empty(second.Look(liked).Over); // one more try, not one each time
         Assert.Equal(["spotify:b"], second.RestingIds());
         second.Forget(["spotify:b", "spotify:c"]);
         Assert.Empty(Start().Look(liked).Resting);
+    }
+
+    /// <summary>An app that stays open for days: a rest that ends meanwhile gives the song one more try, whether it began in this
+    /// run or an earlier one. What the listener asked for since isn't told.</summary>
+    [Fact]
+    public void ARestEndsWhileTheAppRuns()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        List<Track> liked = [Song("a"), Song("b"), Song("c")];
+        new DownloadRestStore(_folder, clock: () => now).Failed("spotify:a", null, "No copy.");
+        var store = new DownloadRestStore(_folder, clock: () => now);
+        Assert.Equal([liked[0]], store.Look(liked).Resting.Select(r => r.Song));
+        store.Failed("spotify:b", null, "No copy.");
+        store.Failed("spotify:c", null, "No copy.");
+        store.Forget(["spotify:c"]);
+        Assert.Empty(store.Look(liked).Over);
+        now += TimeSpan.FromDays(1);
+        var (resting, over) = store.Look(liked);
+        Assert.Empty(resting);
+        Assert.Equal([liked[0], liked[1]], over);
+        Assert.Empty(store.Look(liked).Over);
+        // It fails again: three days, then once more.
+        store.Failed("spotify:a", null, "No copy.");
+        now += TimeSpan.FromDays(2);
+        Assert.Equal([liked[0]], store.Look(liked).Resting.Select(r => r.Song));
+        now += TimeSpan.FromDays(1);
+        Assert.Equal([liked[0]], store.Look(liked).Over);
+    }
+
+    /// <summary>A damaged file is set aside and the version before it counts; without one no song rests. Either way it goes on
+    /// from there.</summary>
+    [Fact]
+    public void ADamagedFile()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var path = Path.Combine(_folder, DownloadRestStore.FileName);
+        DownloadRestStore Start() => new(_folder, clock: () => now);
+        var store = Start();
+        store.Failed("spotify:a", null, "No copy.");
+        store.Failed("spotify:b", null, "No copy.");
+        File.WriteAllText(path, "{\"songs\":{\"spotify:a\":");
+        store = Start();
+        Assert.Equal(["spotify:a"], store.RestingIds());
+        Assert.Single(Directory.GetFiles(_folder, "download-rests.broken-*.json"));
+        store.Failed("spotify:c", null, "No copy.");
+        Assert.Equal(["spotify:a", "spotify:c"], Start().RestingIds().Order());
+
+        File.WriteAllText(path, "[]");
+        File.Delete(path + ".bak");
+        store = Start();
+        Assert.Empty(store.RestingIds());
+        store.Failed("spotify:b", null, "No copy.");
+        Assert.Equal(["spotify:b"], Start().RestingIds());
     }
 
     [Fact]

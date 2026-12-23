@@ -84,6 +84,10 @@ public sealed record PlayableStream(Uri Url)
     /// <summary>The <see cref="Track.Id"/> of the recording in it when that isn't the track's own: a download may hold another
     /// service's copy. What is measured is kept under this.</summary>
     public string? AudioId { get; init; }
+    /// <summary>In pieces (HLS) only because the song's file, or a client that may have one, couldn't be read now: the next
+    /// lookup may give the file, so this says nothing lasting about downloading it. (The iPhone's downloads ask for the file
+    /// themselves.)</summary>
+    public bool MayComeAsFile { get; init; }
 }
 
 /// <summary>Turns a track into a playable stream. Implemented by providers that use the MediaPlayer engine. Thread-safe.</summary>

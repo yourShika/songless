@@ -301,11 +301,13 @@ public sealed class YouTubeStreamResolver : IStreamResolver
                     return resolution;
                 }
                 answered = true;
+                asking.FileFailed |= HasFile(name, info);
                 failures.Add($"{name}: no playable audio");
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 failures.Add($"{name}: {e.Message}");
+                asking.FileFailed |= name != "IOS";
                 if (IsConnection(e)) lost ??= e;
                 else answered = true;
             }
@@ -314,11 +316,17 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         throw ProviderException.Unplayable(string.Join("; ", failures));
     }
 
-    /// <summary>Whether the player was asked again for this song already.</summary>
     sealed class Asking
     {
+        /// <summary>Whether the player was asked again for this song already.</summary>
         public bool Again;
+        /// <summary>A client before had the song as a file that couldn't be read, or gave no answer
+        /// (<see cref="PlayableStream.MayComeAsFile"/>).</summary>
+        public bool FileFailed;
     }
+
+    /// <summary>The client offers the song as a file. Not IOS: its files need a PO token.</summary>
+    static bool HasFile(string name, PlayerInfo info) => name != "IOS" && info.BestDirectAudio is { Url: not null };
 
     static bool IsConnection(Exception e) => e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException or IOException;
 
@@ -346,6 +354,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             {
                 HttpHeaders = headers, ExpiresAt = expires, LoudnessDb = audio.LoudnessDb ?? info.BestDirectAudio?.LoudnessDb ?? info.LoudnessDb,
                 MimeType = HlsMimeType, Bitrate = audio.Bitrate, Duration = duration,
+                MayComeAsFile = asking.FileFailed || HasFile(name, info),
             };
             return new StreamResolution(stream, name + " HLS", audio.Itag);
         }

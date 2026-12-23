@@ -9,6 +9,8 @@
   ["VISIONOS: Sign in to confirm your age; ANDROID_VR: Network error: no answer", true],
   ["Nicht auf YouTube verfügbar. (VISIONOS: Video unavailable; ANDROID_VR: Video unavailable)", true],
   ["VISIONOS: The uploader has not made this video available in your country; IOS: no playable audio", true],
+  ["Not available on YouTube. (VISIONOS: Something went wrong; ANDROID_VR: Something went wrong)", false],
+  ["Nicht auf YouTube verfügbar. (VISIONOS: Something went wrong; ANDROID_VR: Something went wrong)", false],
   ["VISIONOS: Sign in to confirm you’re not a bot", false],
   ["YouTube: Sign in to confirm you’re not a bot (not asked again for a few minutes)", false],
   ["VISIONOS: Video unavailable. This content isn’t available, try again later.", false],
@@ -34,8 +36,6 @@
   {"name": "another copy is another try, and the first one still rests", "steps": [
    ["fail", 0, null],
    ["rests", 10, "youtubeMusic:b", false],
-   ["changed", 10, "youtubeMusic:b", true],
-   ["changed", 10, null, false],
    ["fail", 20, "youtubeMusic:b"],
    ["rests", 30, "youtubeMusic:b", true],
    ["rests", 30, null, true],
@@ -49,7 +49,6 @@
    ["forget", 86410],
    ["rests", 86410, null, false],
    ["rests", 86410, "youtubeMusic:b", false],
-   ["changed", 86410, null, false],
    ["fail", 86410, null],
    ["rests", 172809, null, true],
    ["rests", 172810, null, false]

@@ -27,8 +27,7 @@ import Testing
                 case "forget":
                     let changed = rests.forget("spotify:a")
                     #expect(changed)
-                case "rests": #expect((rests.resting("spotify:a", version: version, now: now) != nil) == step[3] as? Bool, "\(item["name"]!), step \(index)")
-                default: #expect(rests.hasNewVersion("spotify:a", version: version) == step[3] as? Bool, "\(item["name"]!), step \(index)")
+                default: #expect((rests.resting("spotify:a", version: version, now: now) != nil) == step[3] as? Bool, "\(item["name"]!), step \(index)")
                 }
             }
         }

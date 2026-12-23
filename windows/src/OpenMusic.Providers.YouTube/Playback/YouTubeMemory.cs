@@ -56,6 +56,7 @@ internal sealed class YouTubeMemory
                 var stream = new PlayableStream(url)
                 {
                     HttpHeaders = s.Headers, ExpiresAt = s.Expires, LoudnessDb = s.Loudness, MimeType = s.Mime, Bitrate = s.Bitrate, Duration = s.Duration,
+                    MayComeAsFile = s.Mime == YouTubeStreamResolver.HlsMimeType, // why it was in pieces isn't kept
                 };
                 _resolver.Restore(s.Id, new StreamResolution(stream, s.Client, s.Itag));
             }

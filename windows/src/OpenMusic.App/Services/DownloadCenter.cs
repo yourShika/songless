@@ -201,12 +201,12 @@ public sealed partial class DownloadCenter
         return added;
     }
 
-    /// <summary>Of songs a setting asks for, those that rest are shown as failed, as if they had been tried again. One that has
-    /// another copy now may go.</summary>
+    /// <summary>Of songs a setting asks for, those that rest are shown as failed, as if they had been tried again. One whose
+    /// rest is over, or that has another copy now, may go.</summary>
     private void LeaveResting(IEnumerable<Track> tracks)
     {
-        var (resting, changed) = Rests.Look(tracks.Where(t => !IsDownloaded(t)));
-        foreach (var track in changed) _queue.DismissFailure(DownloadStore.SongId(track));
+        var (resting, over) = Rests.Look(tracks.Where(t => !IsDownloaded(t)));
+        foreach (var track in over) _queue.DismissFailure(DownloadStore.SongId(track));
         var fresh = resting.Count(r => !_queue.Failed.ContainsKey(DownloadStore.SongId(r.Song)));
         foreach (var (track, why) in resting)
             if (_queue.LeaveOut(DownloadStore.SongId(track), why)) _failedTracks[DownloadStore.SongId(track)] = track;
@@ -365,6 +365,7 @@ public sealed partial class DownloadCenter
                 source = WebLinks.AsItself(copy);
                 stream = await _services.Streams.ResolveStreamAsync(source, forceRefresh: false, ct);
             }
+            isSure = !stream.MayComeAsFile;
             var progress = new Progress<double>(p =>
             {
                 if (!_active.TryGetValue(job.Id, out var a)) return;

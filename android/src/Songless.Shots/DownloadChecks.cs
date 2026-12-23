@@ -34,6 +34,7 @@ internal static class DownloadChecks
         ("downloads-any-thread", () => AnyThread(model, pump)),
         ("downloads-liked-copy", () => LikedCopy(model, pump)),
         ("downloads-liked-rest", () => LikedRest(model, pump)),
+        ("downloads-pieces-rest", () => PiecesRest(model, pump)),
     ];
 
     private static List<Track> Songs(string name, int count) =>
@@ -600,6 +601,36 @@ internal static class DownloadChecks
             first.RemoveAll();
             Of(you.SetLikedAsync(song, wasLiked).ContinueWith(_ => 0));
         }
+    }
+
+    /// <summary>A YouTube song that only comes in pieces rests, but not when its file only couldn't be read now.</summary>
+    private static string? PiecesRest(AppModel model, Action<double> pump)
+    {
+        var downloads = model.Downloads;
+        string? Try(Track song, bool file, bool rests)
+        {
+            model.Streams.ForAll(new InPieces { MayComeAsFile = file });
+            downloads.Download([song]);
+            for (var i = 0; i < 1200 && downloads.StatusOf(song) != DownloadCenter.Status.Failed; i++) pump(0.05);
+            if (downloads.StatusOf(song) != DownloadCenter.Status.Failed) return $"{song.Id} didn't fail ({downloads.StatusOf(song)})";
+            return downloads.Rests.RestingIds().Contains(song.Id) == rests ? null : $"{song.Id} {(rests ? "doesn't rest" : "rests")}";
+        }
+        List<Track> songs = [.. Songs("pieces", 2).Select(t => t with { Provider = ProviderId.YouTubeMusic })];
+        try { return Try(songs[0], file: false, rests: true) ?? Try(songs[1], file: true, rests: false); }
+        finally
+        {
+            foreach (var song in songs) downloads.DismissFailure(song);
+            downloads.Rests.Forget(songs.Select(t => t.Id));
+            model.Streams.ForAll(new Quick());
+        }
+    }
+
+    private sealed class InPieces : IStreamResolver
+    {
+        public bool MayComeAsFile { get; init; }
+
+        public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) =>
+            Task.FromResult(new PlayableStream(new Uri("https://pieces.invalid/song.m3u8")) { MimeType = "application/vnd.apple.mpegurl", MayComeAsFile = MayComeAsFile });
     }
 
     internal sealed class Quick : IStreamResolver

@@ -62,16 +62,16 @@ public sealed partial class DownloadRests
     public Rest? Resting(string song, string? version, double now) =>
         Songs.GetValueOrDefault(Key(song, version)) is { } rest && rest.Until > now && rest.Until <= now + rest.Length ? rest : null;
 
-    /// <summary>It failed with another copy than this one, and not with this one.</summary>
-    public bool HasNewVersion(string song, string? version) => !Songs.ContainsKey(Key(song, version)) && Songs.Keys.Any(k => SongOf(k) == song);
-
     /// <summary>Whether what a service said about a song that can't be played (<c>ProviderError.unplayable</c>) will still be
     /// so tomorrow. Songless's own reasons will (no copy, only a preview, only in pieces). YouTube's clients' answers
-    /// ("IOS: …") only when they refuse the song: the same failure also carries timeouts and servers in trouble.</summary>
+    /// ("IOS: …") only when they refuse the song: the same failure also carries timeouts and servers in trouble. The app's
+    /// sentence before them (iPhone) is in its language and doesn't count, or a song would rest in one language only.</summary>
     public static bool IsLasting(string reason)
     {
         if (YouTubeBotCheck.IsBotCheck(reason) || reason.Contains("try again later", StringComparison.OrdinalIgnoreCase)) return false;
-        return YouTubeRefusals.From(reason) is not null || reason.Contains("in your country", StringComparison.Ordinal) || !ClientsAnswer().IsMatch(reason);
+        if (ClientsAnswer().Match(reason) is not { Success: true } clients) return true;
+        var said = reason[clients.Index..];
+        return YouTubeRefusals.From(said) is not null || said.Contains("in your country", StringComparison.Ordinal);
     }
 
     public static bool IsLasting(Exception error) =>
@@ -105,6 +105,8 @@ public sealed class DownloadRestStore
     private readonly Func<DateTimeOffset> _clock;
     private readonly Action<string>? _log;
     private readonly DownloadRests _rests;
+    /// <summary>Songs that count as failed here because they rest, or began to.</summary>
+    private readonly HashSet<string> _leftOut = new(StringComparer.Ordinal);
 
     /// <param name="choices">The copies the listener chose for songs, by the song's id (<see cref="StandInChoices.All"/>).</param>
     public DownloadRestStore(string folder, Func<IReadOnlyDictionary<string, Track>>? choices = null, Func<DateTimeOffset>? clock = null, Action<string>? log = null)
@@ -116,6 +118,7 @@ public sealed class DownloadRestStore
         DownloadRests? saved = null;
         try { saved = _file.Load(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.Invoke($"downloads: couldn't read which songs rest ({e.GetType().Name})"); }
+        if (_file.Problem is { } problem) log?.Invoke($"downloads: which songs rest was damaged or couldn't be opened ({(problem.FromBackup ? "the last version counts" : "none do now")})");
         _rests = saved ?? new DownloadRests();
     }
 
@@ -128,22 +131,26 @@ public sealed class DownloadRestStore
     private static string? VersionOf(Track asked, IReadOnlyDictionary<string, Track>? choices) =>
         DownloadedSong.Parts(asked).Source?.Id ?? choices?.GetValueOrDefault(DownloadStore.SongId(asked))?.Id;
 
-    /// <summary>Of songs a setting asks for, the ones that rest and why, and the ones that failed before but have another copy
-    /// now.</summary>
-    public (IReadOnlyList<(Track Song, string Why)> Resting, IReadOnlyList<Track> Changed) Look(IEnumerable<Track> asked)
+    /// <summary>Of songs a setting asks for, the ones that rest and why, and the ones that rested while the app ran and don't
+    /// any more (it is over, or they have another copy now): those are told once, for one more try.</summary>
+    public (IReadOnlyList<(Track Song, string Why)> Resting, IReadOnlyList<Track> Over) Look(IEnumerable<Track> asked)
     {
         if (_rests.Songs.Count == 0) return ([], []);
         var known = _rests.Songs.Keys.Select(DownloadRests.SongOf).ToHashSet(StringComparer.Ordinal);
         var songs = asked.Where(t => known.Contains(DownloadStore.SongId(t))).ToList();
         if (songs.Count == 0) return ([], []);
-        var (resting, changed, choices, now) = (new List<(Track, string)>(), new List<Track>(), _choices?.Invoke(), Now);
+        var (resting, over, choices, now) = (new List<(Track, string)>(), new List<Track>(), _choices?.Invoke(), Now);
         foreach (var song in songs)
         {
             var (id, version) = (DownloadStore.SongId(song), VersionOf(song, choices));
-            if (_rests.Resting(id, version, now) is { } rest) resting.Add((song, rest.Why ?? ""));
-            else if (_rests.HasNewVersion(id, version)) changed.Add(song);
+            if (_rests.Resting(id, version, now) is { } rest)
+            {
+                resting.Add((song, rest.Why ?? ""));
+                _leftOut.Add(id);
+            }
+            else if (_leftOut.Remove(id)) over.Add(song);
         }
-        return (resting, changed);
+        return (resting, over);
     }
 
     /// <summary>The ids of all songs that rest now.</summary>
@@ -158,6 +165,7 @@ public sealed class DownloadRestStore
     public void Failed(string song, string? version, string why)
     {
         _rests.Failed(song, version, why, Now);
+        _leftOut.Add(song);
         Save();
     }
 
@@ -166,7 +174,11 @@ public sealed class DownloadRestStore
         if (_rests.Songs.Count == 0) return;
         var changed = false;
         var known = _rests.Songs.Keys.Select(DownloadRests.SongOf).ToHashSet(StringComparer.Ordinal);
-        foreach (var song in songs.Where(known.Contains).ToList()) changed |= _rests.Forget(song);
+        foreach (var song in songs.Where(known.Contains).ToList())
+        {
+            _leftOut.Remove(song);
+            changed |= _rests.Forget(song);
+        }
         if (changed) Save();
     }
 

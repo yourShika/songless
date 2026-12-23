@@ -283,6 +283,41 @@ public class StreamResolverFallbackTests : IDisposable
         Assert.Equal(2, fake.PlayerCalls().Count);
     }
 
+    /// <summary>Whether a song in pieces may come as a file at the next lookup: then a download that can't take it says nothing
+    /// lasting about the song.</summary>
+    [Fact]
+    public async Task PiecesSayWhetherTheSongMayComeAsAFile()
+    {
+        async Task<PlayableStream> Pieces(Action<FakeYouTube> with)
+        {
+            var (resolver, fake, _) = Make();
+            foreach (var answer in fake.Answers.Values) answer.Hls = true;
+            with(fake);
+            var stream = (await resolver.ResolveAsync("vid1")).Stream;
+            Assert.Equal(YouTubeStreamResolver.HlsMimeType, stream.MimeType);
+            return stream;
+        }
+        // The file is there, but refused or out of reach now.
+        Assert.True((await Pieces(f => f.Answers["VISIONOS"].Probe = HttpStatusCode.Forbidden)).MayComeAsFile);
+        Assert.True((await Pieces(f => f.Unreachable.Add("rr1.googlevideo.com"))).MayComeAsFile);
+        // A client that may have it gave no answer; the last one never gives a file.
+        Assert.True((await Pieces(f => f.Unreachable.UnionWith(["VISIONOS", "ANDROID_VR"]))).MayComeAsFile);
+        Assert.True((await Pieces(f =>
+        {
+            f.Answers["VISIONOS"].Hls = false;
+            f.Answers["VISIONOS"].Probe = HttpStatusCode.Forbidden;
+            f.Answers["ANDROID_VR"].Status = "LOGIN_REQUIRED";
+        })).MayComeAsFile);
+        // Nobody has a file of it.
+        Assert.False((await Pieces(f => f.Answers["VISIONOS"].Direct = false)).MayComeAsFile);
+        Assert.False((await Pieces(f => f.Answers["VISIONOS"].Status = f.Answers["ANDROID_VR"].Status = "LOGIN_REQUIRED")).MayComeAsFile);
+        // The player had asked for pieces.
+        var (played, server, _) = Make();
+        server.Answers["VISIONOS"].Hls = true;
+        Assert.False((await played.ResolveAsync("vid1")).Stream.MayComeAsFile);
+        Assert.True((await played.ResolveAsync("vid1", forceRefresh: true)).Stream.MayComeAsFile);
+    }
+
     /// <summary>IOS's direct formats need a PO token: only its HLS is used, even when the direct URL would probe fine.</summary>
     [Fact]
     public async Task IosOnlyGivesHls()
