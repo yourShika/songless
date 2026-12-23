@@ -273,6 +273,28 @@ struct AVPlaybackEngineTests {
         engine.stop()
     }
 
+    /// In a pause no tick plans: a change of Flow is shown all the same, and starts nothing.
+    @Test func aChangeOfFlowInAPauseIsShownAtOnce() async throws {
+        let url = try AudioFixture.tone(seconds: 12)
+        let engine = AVPlaybackEngine(resolver: FakeResolver(urls: [url]))
+        // Near its end a song is planned without its beat: nothing is measured here.
+        try await engine.load(track, startAt: 6, autoplay: false)
+        engine.prepareNext(nextTrack)
+        #expect(await waitUntil { engine.standbyTrackID == nextTrack.id })
+        let (transition, wanted) = (AVPlaybackEngine.transition, AVPlaybackEngine.flowWantedCheck)
+        defer { (AVPlaybackEngine.transition, AVPlaybackEngine.flowWantedCheck) = (transition, wanted) }
+        AVPlaybackEngine.transition = { _, _ in TransitionChoice() }
+        AVPlaybackEngine.flowWantedCheck = { true }
+        engine.flowChanged()
+        let mark = FlowMarker.shared.mark
+        #expect(mark?.trackID == track.id && mark?.nextID == nextTrack.id && mark?.begun == false)
+        AVPlaybackEngine.flowWantedCheck = { false }
+        engine.flowChanged()
+        #expect(FlowMarker.shared.mark == nil)
+        #expect(!engine.isTimeObserverAttached && engine.activePlayer.rate == 0)
+        engine.stop()
+    }
+
     @Test func loudnessGain() {
         #expect(AVPlaybackEngine.gain(forLoudnessDB: nil) == 1)
         #expect(AVPlaybackEngine.gain(forLoudnessDB: 0) == 1)

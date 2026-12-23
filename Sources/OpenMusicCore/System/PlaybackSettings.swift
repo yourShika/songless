@@ -44,7 +44,7 @@ public final class PlaybackSettings {
 
     /// Songs of one album play gapless, without a crossfade.
     public var gaplessAlbums: Bool {
-        didSet { defaults.set(gaplessAlbums, forKey: Key.gaplessAlbums); changed() }
+        didSet { defaults.set(gaplessAlbums, forKey: Key.gaplessAlbums); changed(flow: true) }
     }
 
     /// Fade in and out on play and pause.
@@ -54,7 +54,7 @@ public final class PlaybackSettings {
 
     /// Skip silence at the start and a long quiet end of songs.
     public var skipSilence: Bool {
-        didSet { defaults.set(skipSilence, forKey: Key.skipSilence); changed() }
+        didSet { defaults.set(skipSilence, forKey: Key.skipSilence); changed(flow: true) }
     }
 
     /// Next blends into the next song when it is ready, instead of cutting to it.
@@ -68,7 +68,7 @@ public final class PlaybackSettings {
 
     /// Flow: songs blend into each other like a mix (beats matched, filters, echo) instead of a plain crossfade.
     public var flow: Bool {
-        didSet { defaults.set(flow, forKey: Key.flow); changed() }
+        didSet { defaults.set(flow, forKey: Key.flow); changed(flow: true) }
     }
 
     /// Marks on the progress bar where Flow's transition into the next song starts and ends.
@@ -78,12 +78,12 @@ public final class PlaybackSettings {
 
     /// The transition Flow uses unless a song has its own.
     public var flowDefault: TransitionChoice {
-        didSet { defaults.set(try? JSONEncoder().encode(flowDefault), forKey: Key.flowDefault); changed() }
+        didSet { defaults.set(try? JSONEncoder().encode(flowDefault), forKey: Key.flowDefault); changed(flow: true) }
     }
 
     /// Flow Classic or Flow Experimental. Each keeps its own settings: `flowDefault` is Classic's.
     public var flowVersion: FlowVersion {
-        didSet { defaults.set(flowVersion.rawValue, forKey: Key.flowVersion); changed() }
+        didSet { defaults.set(flowVersion.rawValue, forKey: Key.flowVersion); changed(flow: true) }
     }
 
     /// What Flow Experimental is to do (a key for each part, as the backup has them).
@@ -97,7 +97,7 @@ public final class PlaybackSettings {
             defaults.set(flowTaste.harmony, forKey: Key.flowHarmony)
             defaults.set(flowTaste.evenLoudness, forKey: Key.flowEvenLoudness)
             defaults.set(flowTaste.naturalOutros, forKey: Key.flowNaturalOutros)
-            changed()
+            changed(flow: true)
         }
     }
 
@@ -106,7 +106,7 @@ public final class PlaybackSettings {
 
     /// Transitions picked for single songs (how each one goes into whatever comes next), by song id.
     public private(set) var transitions: [String: TransitionChoice] {
-        didSet { defaults.set(try? JSONEncoder().encode(transitions), forKey: Key.transitions); changed() }
+        didSet { defaults.set(try? JSONEncoder().encode(transitions), forKey: Key.transitions); changed(flow: true) }
     }
 
     public func transition(after trackID: String) -> TransitionChoice? { transitions[trackID] }
@@ -122,7 +122,7 @@ public final class PlaybackSettings {
 
     /// Transitions made in the editor for one pair of songs (this one into that one), by "a>b".
     public private(set) var pairTransitions: [String: TransitionChoice] {
-        didSet { defaults.set(try? JSONEncoder().encode(pairTransitions), forKey: Key.pairTransitions); changed() }
+        didSet { defaults.set(try? JSONEncoder().encode(pairTransitions), forKey: Key.pairTransitions); changed(flow: true) }
     }
 
     public static func pairKey(_ a: String, _ b: String) -> String { a + ">" + b }
@@ -170,7 +170,7 @@ public final class PlaybackSettings {
 
     /// Playlists (and albums) played in Flow: their songs blend like a mix even with Flow off for everything else.
     public private(set) var flowPlaylists: Set<String> {
-        didSet { defaults.set(Array(flowPlaylists), forKey: Key.flowPlaylists); changed() }
+        didSet { defaults.set(Array(flowPlaylists), forKey: Key.flowPlaylists); changed(flow: true) }
     }
 
     /// The key a playlist is kept under: its service and id.
@@ -212,6 +212,8 @@ public final class PlaybackSettings {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
+    /// After `onChange`: what a transition is planned with changed (Flow, its version and settings, the transitions kept).
+    @ObservationIgnored var onFlowChange: (@MainActor () -> Void)?
     private var crossfadeStorage: Double
     private var volumeStorage: Float
 
@@ -345,5 +347,9 @@ public final class PlaybackSettings {
         }
     }
 
-    private func changed() { onChange?() }
+    /// `flow`: what Flow plans a transition with.
+    private func changed(flow: Bool = false) {
+        onChange?()
+        if flow { onFlowChange?() }
+    }
 }

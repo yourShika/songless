@@ -113,7 +113,8 @@ final class FlowLab {
 
     /// The waveforms of the song's start and end, for the editor.
     func waveforms(_ track: Track, model: AppModel) async -> FlowWaveforms? {
-        guard let found = await model.flowPlayable(track), let stream = await Self.backgroundStream(found) else { return nil }
+        // (The editor closed meanwhile: nothing is kept for it.)
+        guard let found = await model.flowPlayable(track), let stream = await Self.backgroundStream(found), !Task.isCancelled else { return nil }
         keep(stream, for: track)
         guard FlowAnalyzer.canMeasure(stream) else { return nil }
         return await FlowAnalyzer.shared.waveforms(for: found.track, stream: stream)
@@ -286,8 +287,8 @@ struct TransitionEditor: View {
     /// What is kept for the two songs, and how the editor opened.
     @State private var saved: TransitionChoice?
     @State private var opened: Picked?
-    /// The ways Flow Experimental played last when the editor opened: it shows what would play now.
-    @State private var recent: [FlowBlend]?
+    /// The ways each Flow played last when the editor opened: it shows what would play now.
+    @State private var recent: (blends: [FlowBlend]?, ways: [FlowRecipe]?)
     @State private var planned = PlanMemory()
     @State private var showsWhy = false
     @State private var infoA: FlowInfo?
@@ -773,7 +774,7 @@ struct TransitionEditor: View {
             var way: FlowBlend?, saved: FlowBlend?
             /// Nil: Flow Classic.
             var taste: FlowTaste?
-            var recent: [FlowBlend]?
+            var blends: [FlowBlend]?, ways: [FlowRecipe]?
             var effects: Bool
             var rateA: Double, rateB: Double
         }
@@ -798,7 +799,7 @@ struct TransitionEditor: View {
             // A way just picked is its variant; the one that is kept, or none, is asked for as playback asks.
             if let way = q.way, way != q.saved, let variant = variants.first(where: { $0.score?.blend == way }) { return (variant, variants) }
             let plan = FlowPlanner.plan(a: q.a, b: q.b, aEnd: q.end, choice: choice, effects: q.effects, rateA: q.rateA, rateB: q.rateB,
-                                        taste: q.taste, recentBlends: q.recent)
+                                        recent: q.ways, taste: q.taste, recentBlends: q.blends)
                 // No beat to time it by: a plain fade over the last seconds, as in playback.
                 ?? FlowPlanner.fallbackFade(aEnd: q.end, earliest: 0, inStart: q.b.lead, rateA: q.rateA, rateB: q.rateB)
             return (plan, variants)
@@ -814,11 +815,14 @@ struct TransitionEditor: View {
         guard whole > 0 else { return nil }
         let end = model.player.trim(of: a).fitted(to: whole).end ?? whole
         let gently = version == .experimental, lab = FlowLab.shared
+        // Left to Flow as it is: only then it varies its ways (`FlowVariety`).
+        let varies = current.style == .auto && current.mix == nil && current.outShift == 0 && current.inShift == 0 && current.isAutomaticLength
         // (With Reduce Vocals, or a stream that can't have filters, only the volumes move, as in playback. Flow Classic's
         // parts are drawn as they are picked, as ever.)
         let effects = !gently || (VocalReduction.shared.amount == 0 && !lab.untappable.contains(a.id) && !lab.untappable.contains(b.id))
         return planned.plans(PlanMemory.Asked(a: infoA, b: infoB, end: end, choice: current, way: gently ? way : nil, saved: gently ? saved?.blend : nil,
-                                              taste: gently ? model.playback.settings.flowTaste : nil, recent: gently && gentle.outShift == 0 && gentle.inShift == 0 ? recent : nil,
+                                              taste: gently ? model.playback.settings.flowTaste : nil, blends: gently && varies ? recent.blends : nil,
+                                              ways: !gently && varies ? recent.ways : nil,
                                               effects: effects, rateA: rates.a, rateB: rates.b))
     }
 
@@ -845,9 +849,12 @@ struct TransitionEditor: View {
             return own
         }
         opened = picked
-        recent = FlowVariety.shared.blends(for: start, repeating: a.id == b.id)
+        let repeating = RepeatTransition.isRepeat(a.id, b.id)
+        recent = (FlowVariety.shared.blends(for: start, repeating: repeating), FlowVariety.shared.recent(for: start, repeating: repeating))
         // It is playing right now: what it was picked from, not what comes after it.
-        if let mark = FlowMarker.shared.mark, mark.begun, mark.blend != nil, mark.trackID == a.id, mark.nextID == b.id { recent = recent?.dropLast() }
+        if let mark = FlowMarker.shared.mark, mark.begun, mark.trackID == a.id, mark.nextID == b.id {
+            if mark.blend != nil { recent.blends = recent.blends?.dropLast() } else if mark.recipe != nil { recent.ways = recent.ways?.dropLast() }
+        }
     }
 
     private func load() async {
@@ -905,7 +912,7 @@ struct TransitionEditor: View {
 }
 
 /// Under the deck: what the way is called, what it does, how long it takes, and what is heard of each song meanwhile: both
-/// volumes, and who has the bass and the highs. All of it asked of the plan itself (`atA`, `atB`), as playback does.
+/// volumes, and who has the bass, the middle and the highs. All of it asked of the plan itself (`atA`, `atB`), as playback does.
 private struct WayCard: View {
     let plan: FlowPlan
     let a: Track
@@ -917,7 +924,7 @@ private struct WayCard: View {
     private static let steps = 100
 
     /// What is heard of a song at one moment, each 0...1.
-    private struct Heard { var volume = 0.0, bass = 0.0, highs = 0.0 }
+    private struct Heard { var volume = 0.0, bass = 0.0, middle = 0.0, highs = 0.0 }
 
     var body: some View {
         // From a little before to a little after it.
@@ -957,24 +964,13 @@ private struct WayCard: View {
                     .frame(height: 64)
                 }
                 .accessibilityHidden(true)
-                part(Text("Bass Handover")) {
-                    Canvas { context, size in
-                        Self.drawSpan(in: &context, size: size, edge: edge)
-                        Self.drawShares(moments.map { ($0.a.bass, $0.b.bass) }, in: &context, size: size)
-                    }
-                    .frame(height: 22)
+                strip(Text("Bass Handover"), moments.map { ($0.a.bass, $0.b.bass) }, edge: edge)
+                strip(Text("Middle"), moments.map { ($0.a.middle, $0.b.middle) }, edge: edge)
+                strip(Text("Highs"), moments.map { ($0.a.highs, $0.b.highs) }, edge: edge)
+                // What no strip shows, where the plan does it.
+                if let score = plan.score, score.narrows || score.leavesIntoRoom {
+                    space(score).font(.footnote).foregroundStyle(.secondaryText).fixedSize(horizontal: false, vertical: true)
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Bass Handover"))
-                .accessibilityValue(handover(moments.map { ($0.a.bass, $0.b.bass) }, edge: edge))
-                part(Text("Highs")) {
-                    Canvas { context, size in
-                        Self.drawSpan(in: &context, size: size, edge: edge)
-                        Self.drawShares(moments.map { ($0.a.highs, $0.b.highs) }, in: &context, size: size)
-                    }
-                    .frame(height: 22)
-                }
-                .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -989,6 +985,27 @@ private struct WayCard: View {
         }
     }
 
+    /// Who has a band; VoiceOver hears when the next song takes it over.
+    private func strip(_ title: Text, _ shares: [(a: Double, b: Double)], edge: Double) -> some View {
+        part(title) {
+            Canvas { context, size in
+                Self.drawSpan(in: &context, size: size, edge: edge)
+                Self.drawShares(shares, in: &context, size: size)
+            }
+            .frame(height: 22)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(handover(shares, edge: edge))
+    }
+
+    /// Its width and its room, in one line.
+    private func space(_ score: FlowScore) -> Text {
+        let narrow = Text("This song gets narrower as it leaves."), room = Text("This song leaves into a short room.")
+        guard score.narrows, score.leavesIntoRoom else { return score.narrows ? narrow : room }
+        return Text("\(narrow) \(room)")
+    }
+
     private func part(_ title: Text, @ViewBuilder _ drawing: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             title.font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
@@ -996,9 +1013,9 @@ private struct WayCard: View {
         }
     }
 
-    /// When the next song has more of the bass than this one, counted from the transition's start.
-    private func handover(_ bass: [(a: Double, b: Double)], edge: Double) -> Text {
-        guard let i = bass.firstIndex(where: { $0.b > $0.a }) else { return Text(verbatim: "") }
+    /// When the next song has more of a band than this one, counted from the transition's start.
+    private func handover(_ shares: [(a: Double, b: Double)], edge: Double) -> Text {
+        guard let i = shares.firstIndex(where: { $0.b > $0.a }) else { return Text(verbatim: "") }
         let p = max(0, Double(i) / Double(Self.steps) * (1 + 2 * edge) - edge)
         return Text("\(String(format: "%.1f", p * plan.length / rateA)) s")
     }
@@ -1008,7 +1025,7 @@ private struct WayCard: View {
         var low = FlowFX(), high = FlowFX()
         low.highPass = fx.highPass
         high.lowPass = fx.lowPass
-        return Heard(volume: volume, bass: volume * Double(fx.tone.bass * TransitionDeck.eqLevel(low)),
+        return Heard(volume: volume, bass: volume * Double(fx.tone.bass * TransitionDeck.eqLevel(low)), middle: volume * fx.middle,
                      highs: volume * Double(fx.tone.air * TransitionDeck.eqLevel(high)))
     }
 

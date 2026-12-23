@@ -80,20 +80,21 @@ nonisolated struct FlowPiece: Equatable {
     var id: String { mark.trackID + ">" + mark.nextID + (mark.begun ? "|in" : "|out") }
 }
 
-/// The bar without the piece the transition's capsule takes, and a little more: what is behind the player shows through, so
-/// the capsule reads as a part of its own and not as a blot on the line. (Filled even-odd.)
-nonisolated struct FlowGap: Shape {
+/// The bar's line (all of it, or what has played, from the same left edge) without the piece the transition's capsule takes,
+/// and a little more: what is behind the player shows through, so the capsule reads as a part of its own and not as a blot
+/// on the line. Cut out of the line itself: a clip around it was a mask to draw on every tick, and most of the time there is
+/// no transition to make room for.
+nonisolated struct FlowBarLine: Shape {
     let piece: FlowPiece?
     let line: CGFloat
 
     func path(in rect: CGRect) -> Path {
-        var path = Path(rect.insetBy(dx: -20, dy: -20))
-        if let piece {
-            let height = line * 2 + 2 * FlowPiece.gap
-            let hole = CGRect(x: rect.minX + piece.x - FlowPiece.gap, y: rect.midY - height / 2, width: piece.width + 2 * FlowPiece.gap, height: height)
-            path.addRoundedRect(in: hole, cornerSize: CGSize(width: height / 2, height: height / 2))
-        }
-        return path
+        let whole = Capsule().path(in: rect)
+        guard let piece else { return whole }
+        let height = line * 2 + 2 * FlowPiece.gap
+        let hole = CGRect(x: rect.minX + piece.x - FlowPiece.gap, y: rect.midY - height / 2, width: piece.width + 2 * FlowPiece.gap, height: height)
+        guard rect.intersects(hole) else { return whole }
+        return whole.subtracting(Path(roundedRect: hole, cornerRadius: height / 2))
     }
 }
 
@@ -230,7 +231,7 @@ struct FlowQueueLine: View {
         if let mark = FlowMarker.shared.mark, !mark.begun, mark.nextID == next.id, mark.trackID == model.player.current?.id {
             HStack(spacing: 3) {
                 Image(systemName: flowSymbol).imageScale(.small).accessibilityHidden(true)
-                Text("\(Text("Transition at \(Scrubber.format(mark.start))")) · \(Text(mark.title)) · \(Text("\(Int(mark.length.rounded())) s"))")
+                line(mark)
                     .monospacedDigit()
                     .lineLimit(1)
             }
@@ -240,6 +241,12 @@ struct FlowQueueLine: View {
             // (Not a button: VoiceOver reads the row as one, and a tap on it plays the song. The row's menu has the editor too.)
             .onTapGesture { model.editFlow(mark) }
         }
+    }
+
+    /// (A cut has no length.)
+    private func line(_ mark: FlowMark) -> Text {
+        let way = Text("\(Text("Transition at \(Scrubber.format(mark.start))")) · \(Text(mark.title))")
+        return mark.shownSeconds.map { Text("\(way) · \(Text("\($0) s"))") } ?? way
     }
 }
 
