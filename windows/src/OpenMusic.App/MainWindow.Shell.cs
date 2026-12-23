@@ -147,7 +147,8 @@ public sealed partial class MainWindow
         void Run(SonglessCommand command) => ShellPage.Current?.RunCommand(command);
         if (services.Suggestions.Mix is not null) yield return new(Strings.T("Your Mix"), () => Run(new SonglessCommand.YourMix(false)));
         yield return new(Strings.T("Liked Songs"), () => Run(new SonglessCommand.Liked(false)));
-        var recent = services.Player.RecentlyPlayed.Take(8).Select(p => p.Track).ToList();
+        var played = services.Player.RecentlyPlayed;
+        var recent = OpenMusic.Core.Library.HeardOnce.Rows([.. played.Select(p => p.Track)], services.MainService.Main).Take(8).Select(r => played[r.Shown].Track).ToList();
         if (recent.Count == 0) yield break;
         var context = new PlaybackContext(PlaybackContextKind.Library, Strings.T("Recently Played"));
         yield return new(Strings.T("Recently Played"), () => { }, Children:

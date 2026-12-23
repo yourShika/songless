@@ -59,7 +59,8 @@ public sealed partial class AppModel
             try { answers.Add((id, await task)); }
             catch (Exception e) { first ??= e; Log.Error("shelves " + id.RawValue(), e); }
         }
-        var shelves = ShelfMerge.Merge([.. answers.Select(a => a.Shelves)]);
+        // Hundreds of names: not on the UI thread.
+        var shelves = await Task.Run(() => ShelfMerge.Merge([.. answers.Select(a => a.Shelves)]));
         if (shelves.Count == 0 && first is not null) throw first;
         return [.. shelves.Select(s => (answers[s.Service].Id, s.Shelf))];
     }

@@ -154,7 +154,13 @@ public enum SameSongs {
         return best
     }
 
-    private struct Name {
+    /// Works the songs' names out ahead of time, off the main actor: `notAmong` with them is quick then. C#:
+    /// `SameSongs.Learn`.
+    public static func learn(_ songs: [Track]) {
+        for song in songs { _ = name(song.chosen) }
+    }
+
+    fileprivate struct Name {
         var base: String
         /// The name and the kind of recording.
         var key: String
@@ -163,11 +169,40 @@ public enum SameSongs {
     }
 
     private static func name(_ track: Track) -> Name {
+        let id = track.id
+        if let known = NameBook.shared.name(id, of: track) { return known }
+        let name = folded(track)
+        NameBook.shared.set(id, track, name)
+        return name
+    }
+
+    private static func folded(_ track: Track) -> Name {
         let parts = SongMatching.parts(SongMatching.ownName(track.title, artists: track.artists))
         let versions = parts.versions.map(\.rawValue).sorted().joined(separator: ",")
         let artists = track.artists.flatMap { SongMatching.Upload.split($0.name) + [$0.name] }
             .map { SongMatching.Upload.glued(SongMatching.words(SongMatching.Upload.fold($0))) }.filter { !$0.isEmpty }
         return Name(base: parts.base, key: parts.base + "|" + versions + "|" + parts.which, artists: Set(artists))
+    }
+}
+
+/// Names by the song's id, as worked out last: that takes far longer than comparing them, and the same songs are compared
+/// again and again (the queue for Autoplay, Liked Songs, Home).
+private final class NameBook: @unchecked Sendable {
+    static let shared = NameBook()
+    private static let limit = 8000
+    private let lock = NSLock()
+    private var book: [String: (title: String, artists: [ArtistRef], name: SameSongs.Name)] = [:]
+
+    func name(_ id: String, of track: Track) -> SameSongs.Name? {
+        lock.lock(); defer { lock.unlock() }
+        guard let known = book[id], known.title == track.title, known.artists.elementsEqual(track.artists, by: { $0.name == $1.name }) else { return nil }
+        return known.name
+    }
+
+    func set(_ id: String, _ track: Track, _ name: SameSongs.Name) {
+        lock.lock(); defer { lock.unlock() }
+        if book.count >= Self.limit { book.removeAll() }
+        book[id] = (track.title, track.artists, name)
     }
 }
 

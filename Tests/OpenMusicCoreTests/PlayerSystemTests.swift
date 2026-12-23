@@ -369,6 +369,29 @@ struct PersistenceTests {
         #expect(player.recentlyPlayed.map(\.track.id) == [old[0].id])
     }
 
+    /// The saved queue keeps what a copy plays for: after a restart the song comes back as before it.
+    @Test func aCopyKnowsItsSongAfterARestart() async throws {
+        let scheduler = ManualScheduler()
+        let store = tempStore()
+        let songs = makeTracks(2)
+        var copies = makeTracks(2, prefix: "copy")
+        for i in copies.indices { copies[i].extra["substituteFor"] = songs[i].id }
+        var queue = copies.map { QueueEntry(track: $0) }
+        for i in queue.indices { queue[i].playsFor = songs[i] }
+        try await store.save(PlayerSnapshot(queue: queue, currentIndex: 0, position: 0, shuffle: false, repeatMode: .off, originalOrder: nil,
+                                            recentlyPlayed: [], savedAt: Date()))
+        let player = PlayerController(scheduler: scheduler)
+        player.register(FakeProvider())
+        #expect(await QueuePersistence(player: player, store: store, scheduler: scheduler).restore())
+        // Another service is chosen: what waits is itself again, the current one stays.
+        player.sourcesChanged()
+        #expect(player.queue.map(\.track.id) == [copies[0].id, songs[1].id])
+        #expect(player.queue.map(\.playsFor?.id) == [songs[0].id, nil])
+        // Written only where there is something to say.
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(player.queue)) as! [[String: Any]]
+        #expect(json.map { $0["playsFor"] != nil } == [true, false])
+    }
+
     @Test func queueEntryDecodesOlderPayloads() throws {
         let entry = QueueEntry(track: makeTracks(1)[0])
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(entry)) as! [String: Any]

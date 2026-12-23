@@ -355,6 +355,56 @@ public class StandInTests
         Assert.Equal(PlaybackState.Playing, player.State);
     });
 
+    /// <summary>The saved queue keeps what a copy plays for: after a restart the song comes back as before it.</summary>
+    [Fact]
+    public void ACopyKnowsItsSongAfterARestart() => OnMain(async () =>
+    {
+        var scheduler = new ManualScheduler();
+        var store = new QueueStore(Path.Combine(Path.GetTempPath(), "songless-tests", Guid.NewGuid().ToString("N"), "queue.json"));
+        var songs = MakeTracks(3, provider: ProviderId.SoundCloud);
+        PlayerController Start(FakeProvider youtube, Func<bool> elsewhere)
+        {
+            var player = new PlayerController(scheduler) { Autoplay = false };
+            player.Register(youtube);
+            player.Register(new FakeProvider(ProviderId.SoundCloud, youtube.Engine));
+            player.Substitute = (track, _) => Task.FromResult<Track?>(StandIn(track));
+            player.StandInAhead = (next, _) => Task.FromResult<Track?>(StandIn(next));
+            player.PlaysElsewhere = track => elsewhere() && track.Provider == ProviderId.SoundCloud;
+            player.PlaysItself = _ => true;
+            return player;
+        }
+        var before = new FakeProvider();
+        var player = Start(before, () => true);
+        player.Play(songs);
+        Assert.True(await WaitUntil(() => before.Engine.LastPrepared.Id == "youtubeMusic:yt-t1"));
+        Assert.Equal([songs[0].Id, songs[1].Id, null], player.Queue.Select(e => e.PlaysFor?.Id));
+        await new QueuePersistence(player, store, scheduler).FlushAsync();
+        // Only where there is something to say: other versions know the rest as it is.
+        var saved = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(store.Path)).RootElement.GetProperty("queue").EnumerateArray().ToList();
+        Assert.Equal([true, true, false], saved.Select(e => e.TryGetProperty("playsFor", out _)));
+
+        // All Services after the restart: what waits is itself again.
+        var on = true;
+        var again = Start(new FakeProvider(), () => on);
+        Assert.True(await new QueuePersistence(again, store, scheduler).RestoreAsync());
+        Assert.Equal(["youtubeMusic:yt-t0", "youtubeMusic:yt-t1", songs[2].Id], again.Queue.Select(e => e.Track.Id));
+        on = false;
+        again.SourcesChanged();
+        Assert.Equal(["youtubeMusic:yt-t0", songs[1].Id, songs[2].Id], again.Queue.Select(e => e.Track.Id));
+        Assert.Equal([songs[0].Id, null, null], again.Queue.Select(e => e.PlaysFor?.Id));
+
+        // A copy that can't play gives its place back instead of being skipped.
+        var youtube = new FakeProvider();
+        youtube.Engine.FailingIds = ["youtubeMusic:yt-t0"];
+        var third = Start(youtube, () => true);
+        var failed = 0;
+        third.OnLoadFailure = _ => failed++;
+        Assert.True(await new QueuePersistence(third, store, scheduler).RestoreAsync());
+        third.Resume();
+        Assert.True(await WaitUntil(() => third.State == PlaybackState.Playing));
+        Assert.Equal((0, songs[0].Id, 0), (third.CurrentIndex, third.Current?.Id, failed));
+    });
+
     /// <summary>The other service couldn't be asked ahead of time: that isn't "no copy", so the song is looked for again when
     /// its turn comes.</summary>
     [Fact]

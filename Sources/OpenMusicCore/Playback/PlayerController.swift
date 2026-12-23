@@ -76,8 +76,6 @@ public final class PlayerController {
     @ObservationIgnored public var playsItself: (@MainActor (Track) -> Bool)?
     /// The entries that had no copy and play from their own service: not looked for again.
     @ObservationIgnored private var playingItself: Set<UUID> = []
-    /// The songs copies play for because of `playsElsewhere`, by entry: a copy that can't play gives its place back.
-    @ObservationIgnored private var playingFor: [UUID: Track] = [:]
     /// Counts `sourcesChanged()`.
     @ObservationIgnored private var sources = 0
 
@@ -85,15 +83,23 @@ public final class PlayerController {
     /// again, and all are looked for again, the next one now. What plays goes on as it is.
     public func sourcesChanged() {
         sources += 1
-        let back = queue.indices.filter { $0 != currentIndex && playingFor[queue[$0].uid] != nil }
+        let back = queue.indices.filter { $0 != currentIndex && queue[$0].playsFor != nil }
         for i in back {
-            if let own = playingFor.removeValue(forKey: queue[i].uid) { queue[i].track = own }
+            if let own = queue[i].playsFor { setTrack(i, own, playsFor: nil) }
         }
         if !back.isEmpty { notify(.queue) }
         playingItself.removeAll()
         standInAsked.removeAll()
         standInRetried.removeAll()
         updatePrepareNext()
+    }
+
+    /// Puts another copy of the song into the entry at `index`, in one step (views follow the queue).
+    private func setTrack(_ index: Int, _ track: Track, playsFor own: Track?) {
+        var entry = queue[index]
+        entry.track = track
+        entry.playsFor = own
+        queue[index] = entry
     }
 
     private func isFromElsewhere(_ entry: QueueEntry) -> Bool {
@@ -1643,9 +1649,9 @@ public final class PlayerController {
             || (error == nil && activeEngine?.failedForConnection == true)
         // The copy can't play either: the song itself, from its own service.
         if !lost, let i = currentIndex, queue.indices.contains(i), queue[i].track.extra["substituteFor"] != nil,
-           let own = playingFor.removeValue(forKey: queue[i].uid), playsItself?(own) == true {
+           let own = queue[i].playsFor, playsItself?(own) == true {
             playingItself.insert(queue[i].uid)
-            queue[i].track = own
+            setTrack(i, own, playsFor: nil)
             notify(.queue)
             return ordered { startEntry(at: i, startAt: currentTime, autoplay: loadAutoplays) }
         }
@@ -1666,8 +1672,7 @@ public final class PlayerController {
             let position = self.currentTime
             let autoplay = self.loadAutoplays
             if let stand, let at = self.queue.firstIndex(where: { $0.uid == entry.uid }), self.providers[stand.provider] != nil {
-                if elsewhere { self.playingFor[entry.uid] = entry.track }
-                self.queue[at].track = stand
+                self.setTrack(at, stand, playsFor: elsewhere ? entry.track : nil)
                 self.notify(.queue)
                 self.ordered { self.startEntry(at: at, startAt: position, autoplay: autoplay) }
             } else {
@@ -1884,8 +1889,7 @@ public final class PlayerController {
             guard let at = self.queue.firstIndex(where: { $0.uid == uid }), at != self.currentIndex, self.queue[at].track.id == next.id,
                   self.providers[stand.provider]?.playbackEngine === engine, self.activeEngine === engine else { return }
             diag("player", "\(next.title) will play from \(stand.provider.displayName): prepared ahead")
-            if self.isFromElsewhere(self.queue[at]) { self.playingFor[uid] = self.queue[at].track }
-            self.queue[at].track = stand
+            self.setTrack(at, stand, playsFor: self.isFromElsewhere(self.queue[at]) ? self.queue[at].track : nil)
             self.notify(.queue)
             self.updatePrepareNext()
         }
@@ -1898,7 +1902,6 @@ public final class PlayerController {
 
     private func resetQueueState() {
         playingItself.removeAll()
-        playingFor.removeAll()
         standInAsked.removeAll()
         standInRetried.removeAll()
         cancelLoad()
@@ -2099,6 +2102,9 @@ public final class PlayerController {
         if !online, pendingRadioAdvance != nil { return waitForRadioConnection() }
         radioRetry?.cancel()
         radioRetry = nil
+        // While the service answers: `appendRadio` compares names with these.
+        let queued = queue.suffix(Self.maxNamesCompared).map(\.track)
+        Task.detached(priority: .utility) { SameSongs.learn(queued) }
         let generation = queueGeneration
         radioTask = Task { [weak self] in
             var tracks: [Track] = []
@@ -2205,7 +2211,7 @@ public final class PlayerController {
         // that arrived without one (artist top songs) gets it.
         learnCatalogDurations(tracks)
         var seen = Set(queue.map(\.track.id))
-        // Nor another service's copy, or another upload, of a song that is there (the last ones: comparing names takes a while).
+        // Nor another service's copy, or another upload, of a song that is there (the last ones).
         let fresh = SameSongs.notAmong(queue.suffix(Self.maxNamesCompared).map(\.track),
                                        tracks.filter { $0.isPlayable && seen.insert($0.id).inserted && !blocks($0) }).prefix(Self.maxRadioBatch)
         if fresh.isEmpty {

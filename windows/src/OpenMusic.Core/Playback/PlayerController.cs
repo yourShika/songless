@@ -286,9 +286,6 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     public Func<Track, bool>? PlaysItself { get; set; }
     /// <summary>The entries that had no copy and play from their own service: not looked for again.</summary>
     private readonly HashSet<Guid> _playsItself = [];
-    /// <summary>The songs copies play for because of <see cref="PlaysElsewhere"/>, by entry: a copy that can't play gives its
-    /// place back.</summary>
-    private readonly Dictionary<Guid, Track> _playsFor = [];
     private int _sources;
 
     /// <summary>Another service was chosen to play from: entries that hold a copy because of <see cref="PlaysElsewhere"/> are
@@ -297,13 +294,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     public void SourcesChanged()
     {
         _sources++;
-        var back = Enumerable.Range(0, _queue.Count).Where(i => i != _currentIndex && _playsFor.ContainsKey(_queue[i].Uid)).ToList();
+        var back = Enumerable.Range(0, _queue.Count).Where(i => i != _currentIndex && _queue[i].PlaysFor is not null).ToList();
         if (back.Count > 0)
         {
             MutateQueue(q =>
             {
-                foreach (var i in back)
-                    if (_playsFor.Remove(q[i].Uid, out var own)) q[i] = q[i] with { Track = own };
+                foreach (var i in back) q[i] = q[i] with { Track = q[i].PlaysFor!, PlaysFor = null };
             });
             Notify(PlayerChange.Queue);
         }
@@ -1629,11 +1625,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             || _queue[i].Track.Extra.ContainsKey("substituteFor"))
         {
             // The copy can't play either: the song itself, from its own service.
-            if (!network && _currentIndex is { } copy && copy >= 0 && copy < _queue.Count && _playsFor.Remove(_queue[copy].Uid, out var own)
+            if (!network && _currentIndex is { } copy && copy >= 0 && copy < _queue.Count && _queue[copy].PlaysFor is { } own
                 && PlaysItself?.Invoke(own) == true)
             {
                 _playsItself.Add(_queue[copy].Uid);
-                SetTrack(copy, own);
+                SetTrack(copy, own, playsFor: null);
                 Ordered(() => StartEntry(copy, _currentTime, LoadAutoplays));
                 return;
             }
@@ -1662,8 +1658,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             var at = _queue.FindIndex(e => e.Uid == entry.Uid);
             if (stand is not null && at >= 0 && _providers.ContainsKey(stand.Provider))
             {
-                if (elsewhere) _playsFor[entry.Uid] = entry.Track;
-                SetTrack(at, stand);
+                SetTrack(at, stand, playsFor: elsewhere ? entry.Track : null);
                 Ordered(() => StartEntry(at, _currentTime, LoadAutoplays));
             }
             else if (network && WaitsOrSkipsOffline()) return;
@@ -1682,14 +1677,15 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (_currentIndex is not { } i || i < 0 || i >= _queue.Count || !_providers.ContainsKey(track.Provider)) return;
         var plays = State is PlaybackState.Playing or PlaybackState.Loading or PlaybackState.Buffering;
-        SetTrack(i, track);
+        SetTrack(i, track, _queue[i].PlaysFor);
         Ordered(() => StartEntry(i, Math.Max(0, position), plays));
     }
 
     /// <summary>Puts another copy of the song into the entry at <paramref name="index"/>.</summary>
-    private void SetTrack(int index, Track track)
+    /// <param name="playsFor"><see cref="QueueEntry.PlaysFor"/>.</param>
+    private void SetTrack(int index, Track track, Track? playsFor)
     {
-        MutateQueue(q => q[index] = q[index] with { Track = track });
+        MutateQueue(q => q[index] = q[index] with { Track = track, PlaysFor = playsFor });
         Notify(PlayerChange.Queue);
     }
 
@@ -2166,8 +2162,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (at < 0 || at == _currentIndex || _queue[at].Track.Id != next.Id
                 || !ReferenceEquals(Provider(stand.Provider)?.PlaybackEngine, engine) || !ReferenceEquals(_activeEngine, engine))
                 return;
-            if (IsFromElsewhere(_queue[at])) _playsFor[entry.Uid] = _queue[at].Track;
-            SetTrack(at, stand);
+            SetTrack(at, stand, playsFor: IsFromElsewhere(_queue[at]) ? _queue[at].Track : null);
             UpdatePrepareNext();
         }
     }
@@ -2182,7 +2177,6 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         CancelLoad();
         _playsItself.Clear();
-        _playsFor.Clear();
         _standInAsked.Clear();
         _standInRetried.Clear();
         _loadToken++;
@@ -2434,6 +2428,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (_pendingRadioAdvance is not null) EndQueue();
             return;
         }
+        // While the service answers: AppendRadio compares names with these.
+        var queued = _queue.TakeLast(MaxNamesCompared).Select(e => e.Track).ToList();
+        _ = Task.Run(() => SameSongs.Learn(queued));
         var generation = _queueGeneration;
         var cts = new CancellationTokenSource();
         _radioCts = cts;
@@ -2505,7 +2502,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         // without one (artist top songs) gets it.
         LearnCatalogDurations(tracks);
         var seen = _queue.Select(e => e.Track.Id).ToHashSet();
-        // Nor another service's copy, or another upload, of a song that is there (the last ones: comparing names takes a while).
+        // Nor another service's copy, or another upload, of a song that is there (the last ones).
         var fresh = SameSongs.NotAmong([.. _queue.TakeLast(MaxNamesCompared).Select(e => e.Track)], [.. tracks.Where(t => t.IsPlayable && seen.Add(t.Id) && !Blocks(t))])
             .Take(MaxRadioBatch).ToList();
         if (fresh.Count == 0)

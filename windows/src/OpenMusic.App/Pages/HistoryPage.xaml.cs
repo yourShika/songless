@@ -14,9 +14,9 @@ namespace OpenMusic.App.Pages;
 
 /// <summary>
 /// History: the songs the listener heard, newest first, from every service (iOS HistoryTab), by day with the time each
-/// was played. A song counts after 30 s (or half its length). Double-click one to play the history from there; Remove
-/// from History (or Delete) takes songs out, Clear History all of them (and, if wanted, every play in Stats), each with
-/// Undo.
+/// was played; a recording heard on several services is one row a day. A song counts after 30 s (or half its length).
+/// Double-click one to play the history from there; Remove from History (or Delete) takes songs out, Clear History all of
+/// them (and, if wanted, every play in Stats), each with Undo.
 /// </summary>
 public sealed partial class HistoryPage : Page
 {
@@ -25,6 +25,8 @@ public sealed partial class HistoryPage : Page
     private readonly Button _clear = new();
     private readonly StackPanel _empty = new() { Spacing = 6, Margin = new Thickness(0, 24, 0, 0), Visibility = Visibility.Collapsed };
     private readonly StackPanel _days = new() { Spacing = 4 };
+    /// <summary>What each row stands for: the songs of the same recording, by the shown one's id (History has each id once).</summary>
+    private readonly Dictionary<string, List<string>> _heard = new(StringComparer.Ordinal);
     private readonly PlaybackContext _context = new(PlaybackContextKind.Playlist, Strings.Get("Tab_History", "History"), "history");
 
     public HistoryPage()
@@ -98,24 +100,34 @@ public sealed partial class HistoryPage : Page
         _empty.Visibility = played.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowClear();
         var today = DateTimeOffset.Now.Date;
-        var todayCount = played.Count(p => p.PlayedAt.ToLocalTime().Date == today);
-        _summary.Text = played.Count == 0 ? "" : $"{Songs(played.Count)} · {Strings.Format("History_Today", "{0} today", todayCount)}";
+        var main = App.Services.MainService.Main;
+        // The shown copy, and when the recording was heard last.
+        _heard.Clear();
+        var days = played.GroupBy(p => p.PlayedAt.ToLocalTime().Date).Select(day =>
+        {
+            var heard = day.ToList();
+            var rows = OpenMusic.Core.Library.HeardOnce.Rows([.. heard.Select(p => p.Track)], main);
+            foreach (var row in rows) _heard[heard[row.Shown].Track.Id] = [.. row.Places.Select(p => heard[p].Track.Id)];
+            return (Date: day.Key, Rows: rows.Select(r => (heard[r.Shown].Track, heard[r.Places[0]].PlayedAt)).ToList());
+        }).ToList();
+        var todayCount = days.Where(d => d.Date == today).Sum(d => d.Rows.Count);
+        _summary.Text = played.Count == 0 ? "" : $"{Songs(days.Sum(d => d.Rows.Count))} · {Strings.Format("History_Today", "{0} today", todayCount)}";
         _summary.Visibility = played.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         // One list per day; each plays the whole history from the row, as one list did.
-        var all = played.Select(p => p.Track).ToList();
+        var all = days.SelectMany(d => d.Rows).Select(r => r.Track).ToList();
         var index = 0;
-        foreach (var day in played.GroupBy(p => p.PlayedAt.ToLocalTime().Date))
+        foreach (var day in days)
         {
-            var heading = Section(DayName(day.Key));
+            var heading = Section(DayName(day.Date));
             heading.Margin = new Thickness(0, 20, 0, 4);
             _days.Children.Add(heading);
             var rows = new ObservableCollection<TrackRow>();
-            foreach (var p in day)
+            foreach (var (track, at) in day.Rows)
             {
-                var time = p.PlayedAt.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
-                var album = p.Track.Album?.Title;
-                rows.Add(new TrackRow(p.Track, index++) { ShowArtist = true, Album = string.IsNullOrEmpty(album) ? time : $"{time} · {album}" });
+                var time = at.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+                var album = track.Album?.Title;
+                rows.Add(new TrackRow(track, index++) { ShowArtist = true, Album = string.IsNullOrEmpty(album) ? time : $"{time} · {album}" });
             }
             var list = new TrackList
             {
@@ -144,7 +156,7 @@ public sealed partial class HistoryPage : Page
         var player = App.Services.Player;
         var log = App.Services.PlayLog;
         var before = player.RecentlyPlayed.ToList();
-        var ids = rows.Select(r => r.Track.Id).ToHashSet();
+        var ids = rows.SelectMany(r => _heard.TryGetValue(r.Track.Id, out var same) ? same : [r.Track.Id]).ToHashSet();
         player.RemoveFromHistory(ids);
         var plays = log.Forget(before.Where(p => ids.Contains(p.Track.Id)));
         App.Services.Undo.Register(Strings.T("Remove from History"), () =>

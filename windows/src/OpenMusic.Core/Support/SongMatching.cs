@@ -95,6 +95,9 @@ public static class SongMatching
         "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch",
     ];
 
+    /// <summary>The release it is on, not another recording ("Deluxe Version", "Bonus Track Version").</summary>
+    private static readonly HashSet<string> ReleaseWords = ["deluxe", "super", "expanded", "anniversary", "bonus", "track", "special", "edition", "reissue"];
+
     private static string Which(IEnumerable<List<string>> extras)
     {
         var said = new List<string>();
@@ -103,7 +106,15 @@ public static class SongMatching
             var part = words.FindIndex(PartWords.Contains);
             if (part >= 0 && part + 1 < words.Count) said.Add(words[part + 1]);
             else if (words.Contains("version") || Marks(Version.Remix).Any(m => Find(m, words) >= 0))
-                said.AddRange(words.Where(w => !PlainWords.Contains(w) && !(w.Length == 4 && w.All(char.IsAsciiDigit))));
+            {
+                var names = words.Where(w => !PlainWords.Contains(w) && !(w.Length == 4 && w.All(char.IsAsciiDigit))).ToList();
+                // "25th Anniversary Version": which anniversary isn't which recording either.
+                var isAnniversary = words.Contains("anniversary");
+                var own = names.Where(w => !ReleaseWords.Contains(w) && !(isAnniversary && (char.IsAsciiDigit(w[0]) || w is "year" or "years"))).ToList();
+                // But a "25th Anniversary Remix" isn't the remix, nor "Super Slowed" the slowed one: there they are its name.
+                var isAnotherMix = own.Count == 0 && new[] { Version.Remix, Version.SpedUp, Version.Slowed }.SelectMany(Marks).Any(m => Find(m, words) >= 0);
+                said.AddRange(isAnotherMix ? names : own);
+            }
         }
         return string.Join(' ', said);
     }

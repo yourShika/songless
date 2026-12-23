@@ -316,10 +316,14 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
     /// others' marks beside it).</summary>
     private List<MediaItem> OneRows(List<MediaItem> list)
     {
-        if (_only is not null || kind is not (LibraryKind.LikedSongs or LibraryKind.Songs) || Services.Count < 2) return list;
+        return _only is not null || kind is not (LibraryKind.LikedSongs or LibraryKind.Songs) || Services.Count < 2 ? list : OneRowEach(list);
+    }
+
+    internal static List<MediaItem> OneRowEach(List<MediaItem> list)
+    {
         var tracks = list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
         if (tracks.Count != list.Count) return list;
-        return [.. SameSongs.OneRow(tracks, t => Model.MainService.Worth(t, Model.ShownOnly(t))).Select(MediaItem.Of)];
+        return [.. SameSongs.OneRow(tracks, t => Model.MainService.Worth(t, Model.Player.PlaysElsewhere?.Invoke(t) == true)).Select(MediaItem.Of)];
     }
 
     private Control Write()
