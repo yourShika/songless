@@ -337,6 +337,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.175.02** · 2026-12-23 · Fix: Many songs coming from another device no longer freeze the app: the Downloads page only adds the new ones instead of making its whole list again for each, and a long YouTube playlist that lists fewer songs than it counts no longer says that Songless needs an update
 - **1.175.01** · 2026-12-22 · Fix: A list started in order on another device turns Shuffle off there, and pausing while the song still loads there is no error any more
 - **1.175.00** · 2026-12-21 · New: The whole music video as Canvas, a search box in Settings, Flow transitions that listen and vary, a choice of which recording stands in, and many fixes
 - **1.174.02** · 2026-12-20 · Fix: Songs start quickly even when some of YouTube's servers can't be reached from your connection

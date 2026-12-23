@@ -5550,5 +5550,13 @@
   "kind": "fix",
   "commit": "",
   "text": "A list started in order on another device turns Shuffle off there, and pausing while the song still loads there is no error any more"
+ },
+ {
+  "app": "windows",
+  "version": "1.175.02",
+  "date": "2026-12-23",
+  "kind": "fix",
+  "commit": "",
+  "text": "Many songs coming from another device no longer freeze the app: the Downloads page only adds the new ones instead of making its whole list again for each, and a long YouTube playlist that lists fewer songs than it counts no longer says that Songless needs an update"
  }
 ]
