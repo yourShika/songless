@@ -1002,10 +1002,7 @@ struct Scrubber: View {
                 let flow = model.playback.settings.flowMarker
                     ? FlowPiece(FlowMarker.shared.mark, on: player.current?.id, duration: duration, width: geo.size.width) : nil
                 ZStack(alignment: .leading) {
-                    FlowBarLine(piece: flow, line: line).fill(.white.opacity(0.25))
-                    FlowBarLine(piece: flow, line: line).fill(accent)
-                        .frame(width: max(0, geo.size.width * fraction))
-                    FlowCapsule(piece: flow, line: line, played: geo.size.width * fraction, accent: accent)
+                    FlowBar(piece: flow, song: player.current?.id, width: geo.size.width, played: geo.size.width * fraction, accent: accent)
                     // The knob, a little larger while dragging.
                     Circle().fill(accent)
                         .frame(width: dragging ? 16 : 12, height: dragging ? 16 : 12)
