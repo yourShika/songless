@@ -782,6 +782,85 @@ struct PlayerControllerTests {
         #expect(player.currentIndex == 3)
     }
 
+    // MARK: Stations of songs another service plays (the Main Service)
+
+    /// Only This Service is YouTube Music, the copies as the app looks for them.
+    private func makeFromYouTube(_ copy: @escaping @MainActor (Track) async throws -> Track?) -> (PlayerController, youtube: FakeProvider, spotify: FakeProvider) {
+        let player = PlayerController(), youtube = FakeProvider(), spotify = FakeProvider(id: .spotify)
+        player.register(youtube)
+        player.register(spotify)
+        player.autoplay = false
+        player.playsElsewhere = { $0.provider == .spotify }
+        player.playsItself = { _ in true }
+        player.substitute = { track, _ in (try? await copy(track)) ?? nil }
+        player.standInAhead = { next, _ in try await copy(next) }
+        return (player, youtube, spotify)
+    }
+
+    private func standIn(_ song: Track) -> Track {
+        var copy = Track(providerID: "yt-" + song.providerID, provider: .youtubeMusic, title: song.title, artists: song.artists, duration: song.duration)
+        copy.extra = ["substituteFor": song.id, "substituteFrom": song.provider.rawValue]
+        return copy
+    }
+
+    @Test func autoplayAsksTheServiceTheLastSongPlaysFrom() async {
+        let (player, youtube, spotify) = makeFromYouTube {
+            // A search takes a while: the last song isn't its copy yet when Autoplay asks.
+            try await Task.sleep(for: .milliseconds(30))
+            return self.standIn($0)
+        }
+        player.autoplay = true
+        let last = makeTracks(1, prefix: "s", provider: .spotify)[0]
+        // The copy leads its own radio, called and timed as YouTube has it: not once more after the song it plays for.
+        youtube.radioResult = [Track(providerID: "yt-s0", provider: .youtubeMusic, title: "Official Upload", artists: last.artists, duration: 240)] + makeTracks(3, prefix: "r")
+        spotify.radioResult = makeTracks(3, prefix: "x", provider: .spotify)
+        player.play(makeTracks(1) + [last])
+        #expect(await waitUntil { player.queue.contains(where: \.isAutoplay) })
+        #expect(youtube.radioCalls == ["youtubeMusic:yt-s0"])
+        #expect(spotify.radioCalls.isEmpty)
+        #expect(player.queue.filter(\.isAutoplay).map(\.track.id) == ["youtubeMusic:r0", "youtubeMusic:r1", "youtubeMusic:r2"])
+    }
+
+    @Test func aSongWithoutACopyHasItsOwnServicesRadio() async {
+        let (player, youtube, spotify) = makeFromYouTube { _ in nil }
+        let seed = makeTracks(1, prefix: "s", provider: .spotify)[0]
+        spotify.radioResult = makeTracks(2, prefix: "x", provider: .spotify)
+        await player.playRadio(seed: seed)
+        #expect(spotify.radioCalls.first == seed.id)
+        #expect(youtube.radioCalls.isEmpty)
+        #expect(player.queue.count == 3)
+    }
+
+    @Test func aStationKeepsTheSongAndTakesItsCopys() async throws {
+        let (player, youtube, spotify) = makeFromYouTube { self.standIn($0) }
+        let seed = makeTracks(1, prefix: "s", provider: .spotify)[0]
+        youtube.radioResult = [standIn(seed)] + makeTracks(3, prefix: "r")
+        #expect(try await player.station(for: seed).map(\.providerID) == ["r0", "r1", "r2"])
+        await player.playRadio(seed: seed)
+        #expect(player.queue.map(\.track.chosen.providerID) == ["s0", "r0", "r1", "r2"])
+        #expect(spotify.radioCalls.isEmpty)
+        // No connection is no answer: its own service isn't asked in its place.
+        player.standInAhead = { _, _ in throw URLError(.notConnectedToInternet) }
+        await #expect(throws: URLError.self) { try await player.station(for: seed) }
+        #expect(spotify.radioCalls.isEmpty)
+    }
+
+    @Test func discoverAsksTheSongsThatPlayFromTheirOwnServiceFirst() async {
+        let (player, youtube, spotify) = makeFromYouTube { self.standIn($0) }
+        let own = makeTracks(1, prefix: "y")[0]
+        // Nothing is looked for ahead yet.
+        let elsewhere = player.playsElsewhere
+        player.playsElsewhere = nil
+        player.play(makeTracks(20, prefix: "s", provider: .spotify) + [own], startAt: 0, shuffled: true)
+        await player.settle()
+        player.playsElsewhere = elsewhere
+        player.shuffleMode = .discover
+        #expect(await waitUntil { youtube.radioCalls.count > 1 })
+        #expect(youtube.radioCalls.first == own.id)
+        #expect(youtube.radioCalls.dropFirst().first?.hasPrefix("youtubeMusic:yt-s") == true)
+        #expect(spotify.radioCalls.isEmpty)
+    }
+
     @Test func picksAndMovesAreCounted() async {
         let (player, _) = make()
         player.play(makeTracks(4))

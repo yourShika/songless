@@ -44,6 +44,12 @@ public struct MainService: Hashable, Sendable {
         (track.isPlayable ? 4 : 0) + (track.provider == main ? 2 : 0) + (playsElsewhere ? 0 : 1)
     }
 
+    /// The same for what is saved by itself (`SameSongs.leftOut`): before all a copy that is on this device, then one the
+    /// listener took off it, so that no other one is saved for it.
+    public func worth(_ track: Track, playsElsewhere: Bool, isDownloaded: Bool, isDeclined: Bool = false) -> Int {
+        (isDownloaded ? 16 : isDeclined ? 8 : 0) + worth(track, playsElsewhere: playsElsewhere)
+    }
+
     /// The service a song's copy is looked for on at once, without asking its own: nil, it plays from its own. Songs are
     /// matched into YouTube Music and SoundCloud only, so Spotify as the main service changes nothing here.
     /// - Parameter listed: its service only shows songs here (Always YouTube Music), whatever the main one is.

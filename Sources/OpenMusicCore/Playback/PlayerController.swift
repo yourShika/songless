@@ -590,12 +590,35 @@ public final class PlayerController {
         return true
     }
 
+    /// The songs of `seed`'s radio, from the service it plays from here: with `playsElsewhere` its copy's, without the copy
+    /// itself, which the seed stands for in the queue. Its own service's when there is no copy (C#: `StationAsync`).
+    public func station(for seed: Track) async throws -> [Track] {
+        var copy: Track?
+        if let ask = standInAhead, playsFromACopy(seed) {
+            do {
+                copy = try await copyAhead(ask, seed, current ?? seed)
+            } catch where !ConnectionErrors.isConnection(error) {
+                // No connection is no answer, for its own service neither. Anything else: its own service is asked.
+            }
+            try Task.checkCancellation()
+        }
+        if let copy, let other = providers[copy.provider], other.capabilities.contains(.radio) {
+            return try await other.radio(seed: copy).filter { $0.id != copy.id }
+        }
+        guard let provider = providers[seed.provider] else { throw ProviderError.notSupported("radio") }
+        return try await provider.radio(seed: seed)
+    }
+
+    private func playsFromACopy(_ track: Track) -> Bool {
+        track.extra["substituteFor"] == nil && playsElsewhere?(track) == true
+    }
+
     /// Start a radio station seeded by `seed`. The seed plays first.
     public func playRadio(seed: Track) async {
-        guard let provider = providers[seed.provider] else { return fail(String(localized: "\(seed.provider.displayName) isn't available.", bundle: .app)) }
+        guard providers[seed.provider] != nil else { return fail(String(localized: "\(seed.provider.displayName) isn't available.", bundle: .app)) }
         let context = PlaybackContext.radio(title: seed.title, seedID: seed.providerID, provider: seed.provider)
         do {
-            let tracks = try await provider.radio(seed: seed)
+            let tracks = try await station(for: seed)
             learnCatalogDurations(tracks)
             var seen: Set<String> = [seed.id]
             play([seed] + tracks.filter { seen.insert($0.id).inserted && !blocks($0) }, startAt: 0, shuffled: false, from: context)
@@ -1810,6 +1833,18 @@ public final class PlayerController {
         engine.prepareNext(next)
     }
 
+    @ObservationIgnored private var askedAhead: (id: String, sources: Int, copy: Task<Track?, any Error>)?
+
+    /// Asks `standInAhead`, once while the answer isn't there yet: Autoplay wants the copy of the last song when that is
+    /// prepared.
+    private func copyAhead(_ ask: @escaping @MainActor (Track, Track) async throws -> Track?, _ next: Track, _ current: Track) async throws -> Track? {
+        if let asked = askedAhead, asked.id == next.id, asked.sources == sources { return try await asked.copy.value }
+        let copy = Task { try await ask(next, current) }
+        askedAhead = (next.id, sources, copy)
+        defer { if askedAhead?.copy == copy { askedAhead = nil } }
+        return try await copy.value
+    }
+
     /// The next entry plays on another engine, or not from its own service: its stand-in, when there will be one, goes into
     /// the entry now (see `standInAhead`), and the playing engine prepares it.
     private func askStandInAhead(_ next: Track, engine: any PlaybackEngine) {
@@ -1822,7 +1857,7 @@ public final class PlayerController {
             var stand: Track?
             var isAnswered = false
             do {
-                stand = try await ask(next, current)
+                stand = try await self?.copyAhead(ask, next, current)
                 isAnswered = true
             } catch {
                 diag("player", "no answer about a copy of \(next.title): \(error.localizedDescription)")
@@ -2030,11 +2065,14 @@ public final class PlayerController {
         let seeds = (queue[from...] + queue[..<from]).filter { entry in
             !entry.isDiscovery && providers[entry.track.provider]?.capabilities.contains(.radio) == true
         }
-        guard let seed = discovery.nextSeed(seeds.map(\.track)), let provider = providers[seed.provider] else { return }
+        // The others need their copy looked for first (`station(for:)`).
+        let songs = seeds.lazy.map(\.track)
+        let ordered = [songs.filter { !self.playsFromACopy($0) }, songs.filter { self.playsFromACopy($0) }].joined()
+        guard let seed = discovery.nextSeed(ordered) else { return }
         discoveryTries += 1
         let generation = queueGeneration
         discoveryTask = Task { [weak self] in
-            let tracks = (try? await provider.radio(seed: seed)) ?? []
+            let tracks = (try? await self?.station(for: seed)) ?? []
             guard let self, !Task.isCancelled, generation == self.queueGeneration else { return }
             self.discoveryTask = nil
             self.learnCatalogDurations(tracks)
@@ -2054,7 +2092,7 @@ public final class PlayerController {
     private func requestRadio() {
         guard radioTask == nil else { return } // a fetch is already running; it will honor pendingRadioAdvance
         guard autoplay, let seed = queue.last?.track, seed.id != exhaustedRadioSeed,
-              let provider = providers[seed.provider], provider.capabilities.contains(.radio) else {
+              providers[seed.provider]?.capabilities.contains(.radio) == true else {
             if pendingRadioAdvance != nil { clearRadioAdvance(); endQueue() }
             return
         }
@@ -2065,7 +2103,7 @@ public final class PlayerController {
         radioTask = Task { [weak self] in
             var tracks: [Track] = []
             var failure: (any Error)?
-            do { tracks = try await provider.radio(seed: seed) } catch { failure = error }
+            do { tracks = try await self?.station(for: seed) ?? [] } catch { failure = error }
             guard let self, !Task.isCancelled, generation == self.queueGeneration else { return }
             self.radioTask = nil
             if let failure, !Self.meansNoRadio(failure) {

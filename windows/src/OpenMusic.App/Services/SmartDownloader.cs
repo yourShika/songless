@@ -451,6 +451,10 @@ public sealed class SmartDownloader
         var now = Now;
         var leftOut = _record.Declined.Concat(_record.Failed.Where(f => f.Value > now).Select(f => f.Key)).ToHashSet(StringComparer.Ordinal);
         var services = _services.Providers.Select(p => p.Id).ToHashSet();
+        // A song liked on several services is saved once.
+        var declined = _record.Declined.ToHashSet(StringComparer.Ordinal);
+        var copies = !sources.Contains(SmartDownloads.Liked) ? [] : await _center.CopiesAsync([.. liked.SelectMany(l => l).Where(t => t.IsPlayable
+            && !(t.Duration > SmartDownloads.Longest) && services.Contains(t.Provider) && (!leftOut.Contains(t.Id) || declined.Contains(t.Id)))], declined);
         return await Task.Run(() =>
         {
             var songs = new Dictionary<string, Track>(StringComparer.Ordinal);
@@ -477,7 +481,7 @@ public sealed class SmartDownloader
             var order = SmartDownloads.Turns([[.. first, .. keptSongs, .. SmartDownloads.Turns([
                 sources.Contains(SmartDownloads.Played) ? heard : [],
                 Ids(mix.Select(SmartDownloads.Chosen)),
-                sources.Contains(SmartDownloads.Liked) ? [.. SmartDownloads.Turns(loved).Take(200)] : [],
+                sources.Contains(SmartDownloads.Liked) ? [.. SmartDownloads.Turns([.. loved.Select(l => l.Where(id => !copies.Contains(id)).ToList())]).Take(200)] : [],
                 chosen])]]);
             return (order.Select(id => new SmartDownloads.Song(id, SmartDownloads.Estimate(songs[id].Duration))).ToList(), songs);
         });

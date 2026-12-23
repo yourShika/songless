@@ -979,6 +979,7 @@ final class AppModel {
                             pagesDone: [ProviderID: Int] = [:], only: ProviderID? = nil, maxPages: Int) async {
         let generation = playGeneration, started = player.startedList
         var seen = Set(loaded.map(\.id))
+        var sent = loaded
         let order = ProviderID.allCases.filter { id in continuations[id] != nil && (only == nil || only == id) }
         for id in order {
             guard let provider = provider(id) else { continue }
@@ -992,11 +993,14 @@ final class AppModel {
                     if !(error is CancellationError) { diag("library", "\(kind) page of \(id.displayName) for the queue: \(error.localizedDescription)") }
                     break
                 }
-                guard generation == playGeneration, player.isStarted(started) else { return }
-                let fresh = page.items.compactMap { item -> Track? in
+                let new = page.items.compactMap { item -> Track? in
                     guard case .track(let track) = item else { return nil }
                     return seen.insert(track.id).inserted ? track : nil
                 }
+                // A song that is there from another service already plays once, as the page shows it.
+                let fresh = await Task.detached(priority: .userInitiated) { [sent] in SameSongs.withoutCopies(new, of: sent) }.value
+                guard generation == playGeneration, player.isStarted(started) else { return }
+                sent += fresh
                 if !fresh.isEmpty { player.append(fresh, to: started, from: context) }
                 // A token handed out twice ends this service's list.
                 token = page.continuation == t ? nil : page.continuation
@@ -1057,11 +1061,11 @@ final class AppModel {
     }
 
     func startRadio(_ track: Track) {
-        guard let provider = provider(track.provider) else { return }
+        guard provider(track.provider) != nil else { return }
         let ticket = takePlayTicket()
         Task {
             do {
-                let tracks = try await withLoadingHint(ticket) { try await provider.radio(seed: track) }
+                let tracks = try await withLoadingHint(ticket) { try await player.station(for: track) }
                 guard isCurrent(ticket) else { return }
                 let blocks = suggestions.blocks
                 play([track] + tracks.filter { $0.id != track.id && !blocks.blocks($0) },

@@ -111,7 +111,21 @@ public sealed partial class DownloadCenter
             _model.Settings.LikedSynced = DateTimeOffset.UtcNow;
             _model.Settings.Save();
         }
-        Log.Info($"downloads: {all.Count} liked songs, {Download(all, auto: true)} queued");
+        var copies = await CopiesAsync([.. all.Where(t => t.IsPlayable && !_queue.Failed.ContainsKey(t.Id))]);
+        if (cts.IsCancellationRequested || !DownloadLiked) return;
+        Log.Info($"downloads: {all.Count} liked songs, {Download([.. all.Where(t => !copies.Contains(t.Id))], auto: true)} queued");
+    }
+
+    /// <summary>The liked songs left out of what is saved by itself, since another service's copy of them is: the one that is
+    /// downloaded, else the one Liked Songs shows. <paramref name="liked"/>: only songs that can be saved (one that failed
+    /// doesn't stand for the others) or that the listener took off this phone (<paramref name="declined"/>).</summary>
+    internal async Task<HashSet<string>> CopiesAsync(IReadOnlyList<Track> liked, IReadOnlySet<string>? declined = null)
+    {
+        if (liked.Select(t => t.Provider).Distinct().Count() < 2) return [];
+        var main = _model.MainService;
+        var elsewhere = liked.Where(_model.ShownOnly).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        var saved = liked.Where(IsDownloaded).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        return await Task.Run(() => SameSongs.LeftOut(liked, t => main.Worth(t, elsewhere.Contains(t.Id), saved.Contains(t.Id), declined?.Contains(t.Id) == true)));
     }
 
     // MARK: Keep Downloaded

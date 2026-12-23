@@ -122,7 +122,8 @@ extension AppModel {
         return (try await youtube.streamResolver.downloadPlan(for: source), source)
     }
 
-    /// Every liked song of every signed-in service, page by page (at most 50 pages each).
+    /// Every liked song of every signed-in service, page by page (at most 50 pages each); one that several have once, the
+    /// downloaded copy before the one Liked Songs shows.
     func allLikedSongs() async -> [Track] {
         var all: [Track] = []
         for provider in libraryProviders where provider.capabilities.contains(.like) {
@@ -137,7 +138,13 @@ extension AppModel {
                 pages += 1
             } while continuation != nil && pages < 50
         }
-        return all
+        let main = mainService, shownOnly = shownOnly, saved = downloads.downloadedIDs
+        // A copy that failed doesn't stand for the others.
+        let songs = all.filter { $0.isPlayable && !downloads.isResting($0) }
+        let copies = await Task.detached(priority: .utility) {
+            SameSongs.leftOut(songs) { main.worth($0, playsElsewhere: shownOnly.contains($0.provider), isDownloaded: saved.contains($0.id)) }
+        }.value
+        return all.filter { !copies.contains($0.id) }
     }
 
     /// Every song of a kept collection as it is now (playlists loaded fresh, past the page cache).

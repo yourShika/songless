@@ -203,7 +203,12 @@ extension SuggestionCenter {
         }
         if list.kind == .likedSongs {
             let known = model.libraryProviders.flatMap { model.likedSongs.tracks($0.id) }.filter(\.isPlayable)
-            if ContinueListening.index(of: song, in: known) != nil { return play(known, nil) }
+            if ContinueListening.index(of: song, in: known) != nil {
+                let ticket = model.takePlayTicket()
+                let songs = await model.onceEach(known, keeping: song)
+                if model.isCurrent(ticket) { play(songs, nil) }
+                return
+            }
             guard let answer = await model.playLiked(shuffled: false) else { return }
             if answer.worked { sayMissing() } else { model.show(.init(text: answer.text, symbol: answer.symbol), seconds: 4) }
             return

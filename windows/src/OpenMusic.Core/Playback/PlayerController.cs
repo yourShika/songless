@@ -727,11 +727,31 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         return true;
     }
 
+    /// <summary>The songs of <paramref name="seed"/>'s radio, from the service it plays from here: with
+    /// <see cref="PlaysElsewhere"/> its copy's, without the copy itself, which the seed stands for in the queue. Its own
+    /// service's when there is no copy (Swift: <c>station(for:)</c>).</summary>
+    private async Task<IReadOnlyList<Track>> StationAsync(Track seed, CancellationToken ct = default)
+    {
+        Track? copy = null;
+        if (StandInAhead is { } ask && PlaysFromACopy(seed))
+        {
+            try { copy = await CopyAheadAsync(ask, seed, Current ?? seed); }
+            // No connection is no answer, for its own service neither.
+            catch (Exception e) when (!NetworkErrors.Is(e)) { }
+            ct.ThrowIfCancellationRequested();
+        }
+        if (copy is null || !_providers.TryGetValue(copy.Provider, out var other) || !other.Capabilities.HasFlag(ProviderCapabilities.Radio))
+            return await _providers[seed.Provider].RadioAsync(seed, ct);
+        return [.. (await other.RadioAsync(copy, ct)).Where(t => t.Id != copy.Id)];
+    }
+
+    private bool PlaysFromACopy(Track track) => !track.Extra.ContainsKey("substituteFor") && PlaysElsewhere?.Invoke(track) == true;
+
     /// <summary>Start a radio station seeded by <paramref name="seed"/>. The seed plays first. Something else started while
     /// the radio loads stays.</summary>
     public async Task PlayRadioAsync(Track seed)
     {
-        if (!_providers.TryGetValue(seed.Provider, out var provider))
+        if (!_providers.ContainsKey(seed.Provider))
         {
             Fail($"{seed.Provider.DisplayName()} isn't available.");
             return;
@@ -740,7 +760,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var ticket = BeginStart();
         try
         {
-            var tracks = await provider.RadioAsync(seed);
+            var tracks = await StationAsync(seed);
             if (!IsLatestStart(ticket)) return;
             LearnCatalogDurations(tracks);
             var seen = new HashSet<string> { seed.Id };
@@ -2088,6 +2108,18 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         engine.PrepareNext(next);
     }
 
+    private (string Id, int Sources, Task<Track?> Copy)? _askedAhead;
+
+    /// <summary>Asks <see cref="StandInAhead"/>, once while the answer isn't there yet: Autoplay wants the copy of the last
+    /// song when that is prepared.</summary>
+    private Task<Track?> CopyAheadAsync(Func<Track, Track, Task<Track?>> ask, Track next, Track current)
+    {
+        if (_askedAhead is { } asked && asked.Id == next.Id && asked.Sources == _sources && !asked.Copy.IsCompleted) return asked.Copy;
+        var copy = ask(next, current);
+        _askedAhead = (next.Id, _sources, copy);
+        return copy;
+    }
+
     /// <summary>The next entry plays on another engine, or not from its own service: its stand-in, when there will be one, goes into the entry now
     /// (see <see cref="StandInAhead"/>), and the playing engine prepares it.</summary>
     private void AskStandInAhead(Track next, IPlaybackEngine engine)
@@ -2104,7 +2136,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             var answered = false;
             try
             {
-                stand = await ask(next, current);
+                stand = await CopyAheadAsync(ask, next, current);
                 answered = true;
             }
             catch (Exception)
@@ -2352,20 +2384,22 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var from = Math.Max(0, place - 1);
         var seeds = _queue.Skip(from).Concat(_queue.Take(from)).Where(e => !e.IsDiscovery
             && _providers.TryGetValue(e.Track.Provider, out var p) && p.Capabilities.HasFlag(ProviderCapabilities.Radio)).Select(e => e.Track);
-        if (_discovery.NextSeed(seeds) is not { } seed || !_providers.TryGetValue(seed.Provider, out var provider)) return;
+        // The others need their copy looked for first (StationAsync).
+        seeds = seeds.Where(t => !PlaysFromACopy(t)).Concat(seeds.Where(PlaysFromACopy));
+        if (_discovery.NextSeed(seeds) is not { } seed) return;
         _discoveryTries++;
         var cts = new CancellationTokenSource();
         _discoveryCts = cts;
-        _discoveryTask = RunDiscovery(provider, seed, _queueGeneration, cts.Token);
+        _discoveryTask = RunDiscovery(seed, _queueGeneration, cts.Token);
     }
 
-    private async Task RunDiscovery(IMusicProvider provider, Track seed, int generation, CancellationToken ct)
+    private async Task RunDiscovery(Track seed, int generation, CancellationToken ct)
     {
         await Task.Yield();
         IReadOnlyList<Track> tracks;
         try
         {
-            tracks = await provider.RadioAsync(seed, ct);
+            tracks = await StationAsync(seed, ct);
         }
         catch (Exception)
         {
@@ -2403,17 +2437,17 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var generation = _queueGeneration;
         var cts = new CancellationTokenSource();
         _radioCts = cts;
-        _radioTask = RunRadio(provider, seed, generation, cts.Token);
+        _radioTask = RunRadio(seed, generation, cts.Token);
     }
 
-    private async Task RunRadio(IMusicProvider provider, Track seed, int generation, CancellationToken ct)
+    private async Task RunRadio(Track seed, int generation, CancellationToken ct)
     {
         await Task.Yield();
         IReadOnlyList<Track> tracks = [];
         Exception? failure = null;
         try
         {
-            tracks = await provider.RadioAsync(seed, ct);
+            tracks = await StationAsync(seed, ct);
         }
         catch (Exception e)
         {

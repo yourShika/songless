@@ -74,6 +74,21 @@ public class PlaylistToolsTests
         Assert.Equal([ProviderId.Spotify, ProviderId.SoundCloud], SameSongs.AlsoOn(rows[0]));
         Assert.Empty(SameSongs.AlsoOn(rows[1]));
         Assert.Equal(3, SameSongs.OneRow([.. list.Where(t => t.Provider == ProviderId.Spotify)], _ => 1).Count);
+        // Downloads leave the same ones out, without noting copies for a row that isn't shown.
+        Assert.Equal(["spotify:1", "spotify:6", "youtubeMusic:3", "youtubeMusic:7"], SameSongs.LeftOut(list, t => t.Provider == ProviderId.SoundCloud ? 2 : 1).Order());
+        Assert.Empty(SameSongs.Copies(list[3]));
+        Assert.Equal(list.Select(t => t.Id).Except(rows.Select(r => r.Id)).Order(), SameSongs.LeftOut(list, t => t.Provider == ProviderId.YouTubeMusic ? 2 : 1).Order());
+    }
+
+    [Fact]
+    public void TheNextPagesOfAListHaveEachSongOnce()
+    {
+        List<Track> Songs(JsonElement list) => [.. list.EnumerateArray().Select(s =>
+            Song(s[0].GetString()!, s[1].GetString()!, s[2].GetString()!, s[3].GetString()!, Number(s[4])) with { IsPlayable = s.GetArrayLength() == 5 })];
+        foreach (var test in Read("same-songs").GetProperty("later").EnumerateArray())
+            Assert.Equal(test.GetProperty("follow").EnumerateArray().Select(f => f.GetString()!),
+                SameSongs.WithoutCopies(Songs(test.GetProperty("songs")), Songs(test.GetProperty("have"))).Select(t => t.ProviderID));
+        Assert.Empty(SameSongs.WithoutCopies([], [Song("spotify", "1", "Hello")]));
     }
 
     [Fact]

@@ -75,7 +75,7 @@ public struct ShuffleDiscovery: Sendable {
 
     /// The first of `seeds` whose radio wasn't asked yet, and remembers it as asked. Nil when all were; they may be
     /// asked again after that.
-    public mutating func nextSeed(_ seeds: [Track]) -> Track? {
+    public mutating func nextSeed(_ seeds: some Sequence<Track>) -> Track? {
         if let seed = seeds.first(where: { !asked.contains($0.id) }) {
             asked.insert(seed.id)
             return seed

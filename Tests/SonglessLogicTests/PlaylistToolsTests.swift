@@ -58,6 +58,24 @@ import Testing
         #expect(SameSongs.notAmong([standIn], [Self.song("spotify:1", "Song", "Band")]).isEmpty)
     }
 
+    @Test func theNextPagesOfAListHaveEachSongOnce() throws {
+        struct File: Decodable { var later: [Case] }
+        struct Case: Decodable { var name: String, have: [Song], songs: [Song], follow: [String] }
+        struct Song: Decodable {
+            var track: Track
+            init(from decoder: any Decoder) throws {
+                var c = try decoder.unkeyedContainer()
+                let service = try c.decode(String.self), id = try c.decode(String.self)
+                let title = try c.decode(String.self), artists = try c.decode(String.self), seconds = try c.decodeIfPresent(Double.self)
+                track = PlaylistToolsTests.song(service + ":" + id, title, artists, seconds, playable: c.isAtEnd)
+            }
+        }
+        for test in try JSONDecoder().decode(File.self, from: fixture("same-songs")).later {
+            #expect(SameSongs.withoutCopies(test.songs.map(\.track), of: test.have.map(\.track)).map(\.providerID) == test.follow, "\(test.name)")
+        }
+        #expect(SameSongs.withoutCopies([], of: [Self.song("spotify:1")]).isEmpty)
+    }
+
     @Test func aCopyThatCantBePlayedIsWorthLess() {
         let gone = Self.song("spotify:1", playable: false), fine = Self.song("spotify:2")
         func worth(_ track: Track, downloaded: Bool = false, failed: Bool = false, liked: Bool = false) -> Int {
@@ -79,6 +97,11 @@ import Testing
         #expect(rows[0].extra["alsoOn"] == "spotify,soundcloud")
         #expect(rows[1].extra["alsoOn"] == nil)
         #expect(SameSongs.oneRow(list.filter { $0.provider == .spotify }) { _ in 1 }.count == 3)
+        // Downloads leave the same ones out, without noting copies for a row that isn't shown.
+        let saved = SameSongs.leftOut(list) { $0.provider == .soundcloud ? 2 : 1 }
+        #expect(saved == ["spotify:1", "youtubeMusic:3", "spotify:6", "youtubeMusic:7"])
+        #expect(SameSongs.copies(of: list[3]).isEmpty)
+        #expect(SameSongs.leftOut(list) { $0.provider == .youtubeMusic ? 2 : 1 } == Set(list.map(\.id)).subtracting(rows.map(\.id)))
     }
 
     @Test func theBestCopyIsTheFirstOfTheWorthiest() {

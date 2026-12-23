@@ -147,8 +147,22 @@ public sealed partial class DownloadCenter
             } while (continuation is not null && pages < 50 && !cts.IsCancellationRequested);
         }
         if (cts.IsCancellationRequested || !DownloadLiked) return;
-        var added = Download(all, auto: true);
+        var copies = await CopiesAsync([.. all.Where(t => t.IsPlayable && !_queue.Failed.ContainsKey(t.Id))]);
+        if (cts.IsCancellationRequested || !DownloadLiked) return;
+        var added = Download(all.Where(t => !copies.Contains(t.Id)), auto: true);
         Log.Info($"downloads: liked songs: {all.Count}, {added} queued");
+    }
+
+    /// <summary>The liked songs left out of what is saved by itself, since another service's copy of them is: the one that is
+    /// downloaded, else the one Liked Songs shows. <paramref name="liked"/>: only songs that can be saved (one that failed
+    /// doesn't stand for the others) or that the listener took off this PC (<paramref name="declined"/>).</summary>
+    internal async Task<HashSet<string>> CopiesAsync(IReadOnlyList<Track> liked, IReadOnlySet<string>? declined = null)
+    {
+        if (liked.Select(t => t.Provider).Distinct().Count() < 2) return [];
+        var main = _services.MainService;
+        var elsewhere = liked.Where(t => _services.Player.PlaysElsewhere?.Invoke(t) == true).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        var saved = liked.Where(IsDownloaded).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        return await Task.Run(() => SameSongs.LeftOut(liked, t => main.Worth(t, elsewhere.Contains(t.Id), saved.Contains(t.Id), declined?.Contains(t.Id) == true)));
     }
 
     // MARK: Keep Downloaded

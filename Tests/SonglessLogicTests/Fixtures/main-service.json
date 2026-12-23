@@ -37,6 +37,15 @@
     { "main": "spotify", "copies": [["youtubeMusic", true, false], ["spotify", true, true]], "row": "spotify" },
     { "main": "soundcloud", "copies": [["youtubeMusic", true, false], ["soundcloud", false, false]], "row": "youtubeMusic" }
   ],
+  "aboutSaved": "The copy that Download Liked Songs and Smart Downloads save: [service, plays elsewhere, downloaded, taken off the device by the listener].",
+  "saved": [
+    { "main": "spotify", "copies": [["youtubeMusic", false, false, false], ["spotify", true, false, false]], "saves": "spotify" },
+    { "main": "spotify", "copies": [["youtubeMusic", false, true, false], ["spotify", true, false, false]], "saves": "youtubeMusic" },
+    { "main": "spotify", "copies": [["youtubeMusic", false, true, false], ["spotify", true, true, false]], "saves": "spotify" },
+    { "main": "spotify", "copies": [["youtubeMusic", false, false, true], ["spotify", true, false, false]], "saves": "youtubeMusic" },
+    { "main": "youtubeMusic", "copies": [["youtubeMusic", false, false, true], ["spotify", true, true, false]], "saves": "spotify" },
+    { "main": "", "copies": [["spotify", true, false, false], ["soundcloud", false, false, false]], "saves": "soundcloud" }
+  ],
   "aboutMix": "Your Mix takes the main service's copy of a song heard, liked or listed on several. Heard: [service, days ago], newest last.",
   "mix": [
     { "main": "", "heard": [["youtubeMusic", 3], ["spotify", 1]], "liked": [], "takes": "spotify" },
