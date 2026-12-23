@@ -28,6 +28,12 @@ public struct FlowMarkStage: Sendable, Equatable {
         public let opacity: Double
         /// How far the glint has come (0...1), while it runs.
         public let glint: Double?
+
+        /// The others that are there more than this one. Where two lie on each other the line under them is as faint as the
+        /// stronger one makes it: a new one, still clear, doesn't bring the line back over the old one.
+        public func stronger(of pictures: [Picture]) -> [Picture] {
+            pictures.filter { ($0.opacity, $0.id) > (opacity, id) }
+        }
     }
 
     /// A smaller change (pt) than anyone sees isn't a movement: the engine plans again several times a second, and its places

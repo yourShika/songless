@@ -159,12 +159,13 @@ private struct AdjustBadge: View {
     /// How far it is from the times to the buttons below them.
     let gap: CGFloat
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // Makes way for Flow's line as that comes, and is back as it goes.
         let givesWay = model.player.rate != 1 && model.flowNow != nil
         ZStack { badge(givesWay: givesWay) }
-            .animation(.easeInOut(duration: FlowMarkMotion.wordsSeconds), value: givesWay)
+            .animation(.easeInOut(duration: reduceMotion ? FlowMarkMotion.calmSeconds : FlowMarkMotion.wordsSeconds), value: givesWay)
     }
 
     @ViewBuilder private func badge(givesWay: Bool) -> some View {

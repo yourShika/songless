@@ -107,8 +107,8 @@ struct FlowBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    /// The other song's color, once its cover was looked at.
-    @State private var sampled: (song: String, color: Color)?
+    /// The other song's color, once its cover was looked at; nil: it has none.
+    @State private var sampled: (song: String, color: Color?)?
     @State private var stage: FlowMarkStage
     /// Counts the movements: on its way to the next number, a frame is drawn for each step.
     @State private var moves = 0.0
@@ -125,7 +125,7 @@ struct FlowBar: View {
 
     var body: some View {
         // A capsule on its way out keeps the colors it had.
-        if let piece { paint.colors[FlowPaint.key(piece.song, piece.mark.begun)] = colors(piece.mark) }
+        if let piece { paint.colors[FlowPaint.key(piece.song, piece.mark.begun)] = colors(piece) }
         return FlowBarDrawing(at: moves, arrived: moves, stage: stage, paint: paint, width: width, played: played, accent: accent, colors: paint.colors)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -156,23 +156,28 @@ struct FlowBar: View {
     }
 
     /// From the song that leaves to the one that comes; white where a cover's color isn't known or isn't wanted.
-    private func colors(_ mark: FlowMark) -> [Color] {
-        guard model.songColoredProgress, let other = otherSong(mark),
-              let color = ArtworkPalette.cached(other.artwork)?.accent ?? (sampled?.song == other.id ? sampled?.color : nil) else {
-            // (Not much fainter at its end: what hasn't played is drawn at about half of it, and has to stand out from the line.)
-            return [.white.opacity(0.9), .white.opacity(0.8)]
+    private func colors(_ piece: FlowPiece) -> [Color] {
+        let mark = piece.mark
+        guard model.songColoredProgress, let other = otherSong(mark) else { return FlowPaint.plain }
+        let looked = sampled?.song == other.id
+        if let color = ArtworkPalette.cached(other.artwork)?.accent ?? (looked ? sampled?.color : nil) {
+            return mark.begun ? [color, accent] : [accent, color]
         }
-        return mark.begun ? [color, accent] : [accent, color]
+        // Another next song: the capsule that is there keeps its colors until that one's cover was looked at, not white in between.
+        if !looked, let had = paint.colors[FlowPaint.key(piece.song, mark.begun)],
+           stage.pictures(at: paint.clock.time).contains(where: { $0.song == piece.song && $0.begun == mark.begun }) { return had }
+        return FlowPaint.plain
     }
 
     /// The one of the two that isn't playing now (or no longer is).
     private func otherSong(_ mark: FlowMark) -> Track? { model.flowSong(mark.begun ? mark.trackID : mark.nextID) }
 
     private func sampleOther() async {
-        guard let mark = piece?.mark, model.songColoredProgress, let other = otherSong(mark), ArtworkPalette.cached(other.artwork) == nil,
-              let palette = await ArtworkPalette.load(other.artwork), !Task.isCancelled else { return }
-        ArtworkPalette.remember(palette, for: other.artwork)
-        sampled = (other.id, palette.accent)
+        guard let mark = piece?.mark, model.songColoredProgress, let other = otherSong(mark), ArtworkPalette.cached(other.artwork) == nil else { return }
+        let palette = await ArtworkPalette.load(other.artwork)
+        guard !Task.isCancelled else { return }
+        if let palette { ArtworkPalette.remember(palette, for: other.artwork) }
+        sampled = (other.id, palette?.accent)
     }
 }
 
@@ -180,6 +185,8 @@ struct FlowBar: View {
 private final class FlowPaint {
     var clock = FlowMarkClock()
     var colors: [String: [Color]] = [:]
+    /// (Not much fainter at its end: what hasn't played is drawn at about half of it, and has to stand out from the line.)
+    static let plain: [Color] = [.white.opacity(0.9), .white.opacity(0.8)]
     static func key(_ song: String, _ begun: Bool) -> String { (begun ? "in|" : "out|") + song }
 }
 
@@ -204,11 +211,16 @@ private struct FlowBarDrawing: View, Animatable {
         let pictures = shown()
         ZStack(alignment: .leading) {
             line(FlowBarLine(pieces: pictures.map(\.place)))
+            // The line gives way as a capsule comes: under one still clear it is all there. Below all of them: one that comes
+            // where another still stands would draw the line across that. (Nothing to work out under one at rest.)
             ForEach(pictures) { picture in
-                // The line gives way as the capsule comes: under one still clear it is all there.
-                line(FlowBarLine(pieces: [picture.place], fills: true)).opacity(1 - picture.opacity).transition(.identity)
+                line(FlowBarLine(pieces: picture.opacity < 1 ? [picture.place] : [], but: picture.stronger(of: pictures).map(\.place), fills: true))
+                    .opacity(1 - picture.opacity)
+                    .transition(.identity)
+            }
+            ForEach(pictures) { picture in
                 FlowCapsule(picture: picture, bar: width, played: played,
-                            colors: colors[FlowPaint.key(picture.song, picture.begun)] ?? [.white.opacity(0.9), .white.opacity(0.8)])
+                            colors: colors[FlowPaint.key(picture.song, picture.begun)] ?? FlowPaint.plain)
                     .opacity(picture.opacity)
                     .transition(.identity)
             }
@@ -235,20 +247,29 @@ private struct FlowBarDrawing: View, Animatable {
 /// no transition to make room for.
 nonisolated private struct FlowBarLine: Shape {
     let pieces: [FlowMarkMotion.Place]
+    /// Left out of what was cut out: the pieces of other capsules.
+    var but: [FlowMarkMotion.Place] = []
     /// What was cut out, instead of what is left.
     var fills = false
 
     func path(in rect: CGRect) -> Path {
         let whole = Capsule().path(in: rect)
-        let height = rect.height * 2 + 2 * FlowPiece.gap
-        var line = fills ? Path() : whole
-        for piece in pieces {
-            let hole = CGRect(x: rect.minX + piece.start - FlowPiece.gap, y: rect.midY - height / 2, width: piece.width + 2 * FlowPiece.gap, height: height)
-            guard rect.intersects(hole) else { continue }
-            let cut = Path(roundedRect: hole, cornerRadius: height / 2)
-            line = fills ? whole.intersection(cut) : line.subtracting(cut)
+        var line = whole
+        if fills {
+            guard let piece = pieces.first, let hole = cut(piece, in: rect) else { return Path() }
+            line = whole.intersection(hole)
+        }
+        for piece in fills ? but : pieces {
+            if let hole = cut(piece, in: rect) { line = line.subtracting(hole) }
         }
         return line
+    }
+
+    private func cut(_ piece: FlowMarkMotion.Place, in rect: CGRect) -> Path? {
+        let height = rect.height * 2 + 2 * FlowPiece.gap
+        let hole = CGRect(x: rect.minX + piece.start - FlowPiece.gap, y: rect.midY - height / 2, width: piece.width + 2 * FlowPiece.gap, height: height)
+        // (Folded into the line the capsule is narrower than the hole is high: the corners can't be rounder than half of either.)
+        return rect.intersects(hole) ? Path(roundedRect: hole, cornerRadius: min(hole.width, height) / 2) : nil
     }
 }
 
@@ -259,8 +280,9 @@ private struct FlowCapsule: View {
     let bar: CGFloat
     let played: CGFloat
     let colors: [Color]
-    /// How far the glint shines to each side, in widths of the capsule.
-    private static let glintReach = 0.35
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How far the glint shines to each side, in widths of the capsule (the same on Windows and Android).
+    private static let glintReach = 0.4
 
     var body: some View {
         let place = picture.place
@@ -277,7 +299,7 @@ private struct FlowCapsule: View {
                     .transition(.identity)
             }
         }
-        .animation(.linear(duration: FlowMarkMotion.colorSeconds), value: colors)
+        .animation(.linear(duration: reduceMotion ? FlowMarkMotion.calmSeconds : FlowMarkMotion.colorSeconds), value: colors)
     }
 
     private func point(_ x: Double) -> UnitPoint { UnitPoint(x: x / max(1, bar), y: 0.5) }

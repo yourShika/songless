@@ -154,6 +154,18 @@ struct FlowMarkStageTests {
         #expect(abs(stage.ends - 12.2) < 1e-9)
     }
 
+    /// Reduce Motion, a place a little further on: the new capsule lies on the old one, and the line doesn't show through.
+    @Test func theLineStaysAwayFromTheStrongerOne() throws {
+        var stage = Stage(target())
+        stage.show(target(310), song: "a", at: 10, calm: true)
+        func hidden(_ now: Double) -> [[Double]] {
+            let pictures = stage.pictures(at: now)
+            return pictures.map { $0.stronger(of: pictures).map(\.place.start) }
+        }
+        #expect(hidden(10) == [[], [300]] && hidden(10.05) == [[], [300]])
+        #expect(hidden(10.15) == [[310], []] && hidden(10.2) == [[]])
+    }
+
     /// The app stands still for a moment as the next song begins: the capsule still grows.
     @Test func aStallIsNoLeap() {
         var clock = FlowMarkClock()
