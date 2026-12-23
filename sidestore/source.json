@@ -25,6 +25,19 @@
       ],
       "versions": [
         {
+          "version": "1.184.00",
+          "buildVersion": "209",
+          "date": "2026-12-23",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.184.00/Songless-1.184.00.ipa",
+          "size": 12685018,
+          "minOSVersion": "26.0",
+          "localizedDescription": "Flow Experimental, a gentler way to mix two songs, a Main Service so a song shows up only once, and a player that no longer stays pushed up. Goes with Songless for Windows 1.176.00; Android follows.\n\n• Flow Experimental (Beta): top, middle and bass change over at their own pace, without loud effects. Choose it as the Flow Version in the transition settings; Flow Classic stays the default\n• A capsule on the progress bar, a countdown and Playing Next show where a transition comes, in both Flows. A tap opens the editor\n• The editor offers other variants and says why a transition was chosen\n• Main Service: a song that several services have shows once. Only This Service limits Home, New, search and suggestions to it\n• Now Playing no longer stays pushed up after a keyboard was open\n• A repeated song gets the same, best transition every time\n• Offline, a song liked on several services is the copy you downloaded\n• Songless stays usable while hundreds of songs come in\n• Damaged backups and shared playlists no longer crash the app",
+          "songlessNotes": {
+            "de": "Flow Experimental mischt zwei Songs sanfter, ein Hauptdienst zeigt jeden Song nur einmal, und „Jetzt läuft“ bleibt nicht mehr nach oben verschoben. Passt zu Songless für Windows 1.176.00, Android folgt.\n\n• Flow Experimental (Beta): Höhen, Mitten und Bass wechseln jeweils in ihrem eigenen Tempo, ohne laute Effekte. Du wählst es als Flow-Version in den Einstellungen für Übergänge, voreingestellt bleibt Flow Classic\n• Eine Kapsel auf dem Fortschrittsbalken, ein Countdown und die Warteschlange zeigen in beiden Versionen, wo ein Übergang kommt. Ein Tipp öffnet den Editor\n• Der Editor bietet andere Varianten an und sagt, warum ein Übergang gewählt wurde\n• Hauptdienst: Gibt es einen Song bei mehreren Diensten, erscheint er nur einmal. „Nur dieser Dienst“ beschränkt Start, Neu, Suche und Vorschläge darauf\n• „Jetzt läuft“ bleibt nach dem Schließen der Tastatur nicht mehr verschoben\n• Ein wiederholter Song bekommt jedes Mal denselben, besten Übergang\n• Offline spielt bei Songs, die du bei mehreren Diensten magst, die heruntergeladene Kopie\n• Songless bleibt bedienbar, während Hunderte Songs ankommen\n• Beschädigte Backups und geteilte Playlists bringen die App nicht mehr zum Absturz",
+            "pl": "Flow Experimental łagodniej miksuje dwa utwory, główny serwis pokazuje każdy utwór tylko raz, a ekran odtwarzania nie zostaje już przesunięty w górę. Pasuje do Songless dla Windows 1.176.00, Android pojawi się później.\n\n• Flow Experimental (Beta): wysokie tony, środek i bas zmieniają się we własnym tempie, bez głośnych efektów. Wybierzesz go jako wersję Flow w ustawieniach przejść, domyślnie pozostaje Flow Classic\n• Kapsułka na pasku postępu, odliczanie i kolejka pokazują w obu wersjach, gdzie będzie przejście. Dotknięcie otwiera edytor\n• Edytor proponuje inne warianty i mówi, dlaczego wybrano dane przejście\n• Główny serwis: utwór dostępny w kilku serwisach pojawia się tylko raz. Można też ograniczyć Start, Nowe, wyszukiwanie i propozycje do tego serwisu\n• Ekran odtwarzania nie zostaje już przesunięty po zamknięciu klawiatury\n• Powtarzany utwór za każdym razem dostaje to samo, najlepsze przejście\n• Offline utwór polubiony w kilku serwisach to pobrana kopia\n• Songless działa płynnie, gdy przychodzą setki utworów\n• Uszkodzone kopie zapasowe i udostępnione playlisty nie powodują już awarii aplikacji"
+          }
+        },
+        {
           "version": "1.183.00",
           "buildVersion": "208",
           "date": "2026-12-22",
