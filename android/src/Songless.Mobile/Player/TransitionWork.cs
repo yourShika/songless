@@ -82,6 +82,12 @@ internal sealed class TransitionWork(Track a, Track b)
         // What would play now: a style picked for the song is Flow Classic's, whichever Flow is on.
         Choice = _saved ?? (Flow.TransitionAfter(_ids.A) ?? FlowText.Default(Flow)) with { OutShift = 0, InShift = 0 };
         Version = Flow.TasteFor(Choice) is not null && Choice is { Style: TransitionStyle.Auto, Mix: null } ? FlowVersion.Experimental : FlowVersion.Classic;
+        // It stays so with the songs put back too (moved before there were two Flows: Flow Classic's).
+        if (Version == FlowVersion.Classic && Flow.Version == FlowVersion.Experimental)
+        {
+            Choice = Choice with { Version = FlowVersion.Classic };
+            if (_saved is not null) _saved = Choice;
+        }
         var (first, second) = (FlowLab.MeasureAsync(a, detailed: true), FlowLab.MeasureAsync(b, detailed: true));
         await Task.WhenAll(first, second);
         // As in playback: up to the first song's own end, from the next one's own start.
@@ -162,6 +168,8 @@ internal sealed class TransitionWork(Track a, Track b)
     public void Move(bool first, int steps)
     {
         var wanted = first ? Choice with { OutShift = Choice.OutShift + steps } : Choice with { InShift = Choice.InShift + steps };
+        // (without a word on which Flow, a moved one is Flow Classic's)
+        if (Version == FlowVersion.Experimental) wanted = wanted with { Version = FlowVersion.Experimental };
         if (steps == 0 || PlanOf(wanted) is not { } plan || _unmoved is not { } rest) { Changed?.Invoke(false); return; }
         wanted = wanted with { OutShift = (int)Math.Round((plan.OutStart - rest.OutStart) / OutUnit), InShift = (int)Math.Round((plan.InStart - rest.InStart) / InUnit) };
         if (wanted == Choice) Changed?.Invoke(false);

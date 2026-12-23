@@ -117,6 +117,38 @@ struct FlowExperimentalTests {
         #expect(ways.count >= 9)
     }
 
+    @Test func calmIsWhatIsCalmWhereTheSongsMeet() throws {
+        // How much of it has drums or a bass line.
+        func drums(_ grid: BeatGrid, _ other: BeatGrid?, _ from: Double, _ to: Double) -> Double {
+            let side = FlowChooser.Side(grid, sung: nil, other: other)
+            let first = Int(((from - grid.firstBeat) / grid.period).rounded()), last = Int(((to - grid.firstBeat) / grid.period).rounded())
+            return Double((first..<max(first + 1, last)).filter { side.hasDrums($0) }.count) / Double(max(1, last - first))
+        }
+        var calm = 0
+        for c in try Self.cases() {
+            guard let tail = c.a.tail, let intro = c.b.intro else { continue }
+            for taste in [Self.taste, FlowTaste(length: .long)] {
+                for plan in FlowComposer.ranked(a: c.a, b: c.b, aEnd: 180, choice: TransitionChoice(), effects: true, earliest: nil, taste: taste).plans
+                    where plan.score?.blend == .ambient || plan.reasons.contains(.calm) {
+                    calm += 1
+                    // A loud song with a quiet tail: what plays under its loud part isn't calm music.
+                    let out = drums(tail, c.a.intro, plan.outStart, plan.outEnd), into = drums(intro, c.b.tail, plan.inStart, plan.inStart + plan.length * plan.rate)
+                    #expect(out <= 0.25 && into <= 0.25, "\(plan.why ?? ""): drums in \(out) and \(into) of it")
+                }
+            }
+        }
+        #expect(calm > 10, "\(calm)")
+    }
+
+    @Test func itTakesAsLongAsTheSettingSays() throws {
+        for c in try Self.cases() {
+            func length(_ length: FlowLength) throws -> Double { try #require(Self.plan(c, FlowTaste(length: length))).length }
+            #expect(try length(.short) <= 4.0000001)
+            #expect((3.9999999...10.0000001).contains(try length(.medium)))
+            #expect(try length(.long) >= 8.9999999)
+        }
+    }
+
     @Test func aNearlyAsGoodWayTakesItsTurnButNeverAWorseOne() throws {
         for c in try Self.cases() {
             let (plans, points) = FlowComposer.ranked(a: c.a, b: c.b, aEnd: 180, choice: TransitionChoice(), effects: true, earliest: nil, taste: Self.taste)

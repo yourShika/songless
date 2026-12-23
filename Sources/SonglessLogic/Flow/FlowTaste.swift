@@ -61,9 +61,12 @@ public struct FlowTaste: Codable, Sendable, Hashable {
     }
 
     /// What the planner is given for a transition (`FlowPlanner.plan`): nil for Flow Classic. `version` is the one in
-    /// Settings; songs kept with the other Flow in the editor play as they were heard there.
+    /// Settings; songs kept with the other Flow in the editor play as they were heard there. One moved or given a length
+    /// without a word on which Flow is from before there were two: it was tuned by hand on Flow Classic's plan, and the
+    /// other one's begins elsewhere.
     public static func used(for choice: TransitionChoice, version: FlowVersion, taste: FlowTaste) -> FlowTaste? {
-        (choice.version ?? version) == .experimental ? taste : nil
+        let before = choice.blend == nil && (choice.outShift != 0 || choice.inShift != 0 || !choice.isAutomaticLength)
+        return (choice.version ?? (before ? .classic : version)) == .experimental ? taste : nil
     }
 
     /// The transition of songs nothing is kept for. Flow Experimental has no default of its own to pick: it is left to it,

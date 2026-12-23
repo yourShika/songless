@@ -81,6 +81,15 @@ public class FlowAutoBeatsTests
         Assert.Equal(read, JsonSerializer.Deserialize<TransitionChoice>(json));
         var written = JsonSerializer.Serialize(read, FlowJsonContext.Relaxed.TransitionChoice);
         if (c["written"] is { } expected) Assert.Equal((string)expected!, written);
+        // An app from before there were two Flows doesn't know "flow" and "blend": it has to see the same length.
+        var older = JsonNode.Parse(written)!.AsObject();
+        older.Remove("flow");
+        older.Remove("blend");
+        Assert.Equal(read.Beats, older.Deserialize(FlowJsonContext.Default.TransitionChoice)!.Beats);
+        // Which Flow plays it: with Flow Classic on, only one kept with the other one isn't Classic's.
+        Assert.Equal((string)c["plays"]!, Plays(FlowVersion.Experimental));
+        Assert.Equal(read.Version == FlowVersion.Experimental ? "experimental" : "classic", Plays(FlowVersion.Classic));
+        string Plays(FlowVersion on) => read is { Style: TransitionStyle.Auto, Mix: null } && new FlowSettings { Version = on }.TasteFor(read) is not null ? "experimental" : "classic";
         // What was written reads back as the same choice.
         Assert.Equal(read, JsonSerializer.Deserialize(written, FlowJsonContext.Default.TransitionChoice));
     }
