@@ -521,6 +521,8 @@ public final class PlayerController {
     /// ready, so a caller can seek to a fresher position and then `resume()`. Used by cross-device handoff.
     public func load(_ entries: [QueueEntry], at index: Int, position: TimeInterval, shuffle: Bool, repeatMode: RepeatMode, autoplay: Bool) {
         guard entries.indices.contains(index) else { return }
+        // Asked for paused while a call holds the sound: it stays paused after it. (The load alone doesn't say who wants that.)
+        if !autoplay, !isPlaying { (activeEngine as? any TimedPlaybackEngine)?.pause() }
         learnCatalogDurations(entries.map(\.track))
         keepEarlierQueue(replacedBy: entries)
         queueIsPrivate = isPrivate

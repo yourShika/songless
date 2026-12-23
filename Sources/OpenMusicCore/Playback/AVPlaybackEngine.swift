@@ -501,6 +501,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         } else if Self.isExpired(active.stream) {
             // Resuming after a long pause: the URL is stale, fetch a fresh one before AVPlayer hits a 403.
             recover(reason: "Stream expired", countsAsFailure: false)
+        } else if active.player.rate > 0, flowRunning != nil || tempoSlot != nil {
+            // Asked to play while it does, in a transition or on the way back from one: `play()` would set the song's own
+            // tempo at once, off the other song's beat.
+            return
         } else if ownStyle.fadeOnPause {
             pauseRamp?.cancel()
             if active.player.rate == 0 { active.fade = 0; applyVolumes() }
@@ -2654,6 +2658,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         if !wantsToPlay, !pausing, !inTime, !hasFailed, active.player.rate > 0, active.player.timeControlStatus == .playing {
             diag("player", String(format: "plays on after a pause from outside, at %.1f s", t))
             wantsToPlay = true
+            // That pause ended the transition it was in, when no rate could be set: not on at the transition's tempo.
+            let own = Float(active.tempo)
+            if active.player.rate != own { active.player.rate = own }
         }
         if !active.isSeeking {
             if undoJump(of: active, at: t) { return }
