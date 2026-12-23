@@ -45,6 +45,14 @@ public sealed partial class DownloadCenter
         if (_shared is not { } center) return;
         if (center._queueSave is { IsRunning: true }) center.WriteQueue();
         center._queueWrite.Wait(TimeSpan.FromSeconds(3));
+        try
+        {
+            center.Store.Flush();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Info($"downloads: couldn't save the list of songs ({e.GetType().Name})");
+        }
     }
 
     private void WriteQueue()
@@ -57,6 +65,8 @@ public sealed partial class DownloadCenter
         {
             try
             {
+                // First the list of saved songs: one that left the line must be in it, should the app be ended in between.
+                Store.Flush();
                 file.Save(songs, pause);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

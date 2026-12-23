@@ -19,7 +19,9 @@ namespace OpenMusic.App.Pages;
 /// </summary>
 public sealed partial class DownloadsPage : Page
 {
-    private readonly StackPanel _content = new() { Padding = new Thickness(36, 20, 36, 24) };
+    /// <summary>Everything above the songs. It is the list's header, so the list scrolls by itself and only makes the rows
+    /// that are on screen: hundreds of songs, and new ones every moment while another device sends its own.</summary>
+    private readonly StackPanel _content = new() { Padding = new Thickness(8, 20, 8, 0) };
     private readonly TextBlock _summary = Secondary("");
     private readonly StackPanel _actions = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
     private readonly InfoBar _paused = new() { Severity = InfoBarSeverity.Warning, IsClosable = false, Margin = new Thickness(0, 12, 0, 0) };
@@ -29,7 +31,7 @@ public sealed partial class DownloadsPage : Page
     private readonly TrackList _list;
     private readonly PlaybackContext _context = new(PlaybackContextKind.Playlist, Strings.T("Downloads"), "downloads");
     private readonly TextBlock _folder = Secondary("");
-    private string _shape = "";
+    private ObservableCollection<TrackRow>? _rows;
 
     private static DownloadCenter Center => DownloadCenter.Shared;
 
@@ -62,16 +64,16 @@ public sealed partial class DownloadsPage : Page
         _content.Children.Add(_savedHeading);
         _list = new TrackList
         {
-            Embedded = true,
+            Header = _content,
+            Footer = _folder,
+            Padding = new Thickness(28, 0, 28, 24),
             Context = _context,
-            PlayFrom = row => (Center.Store.All.Select(s => s.Track).ToList(), row.Index),
+            PlayFrom = PlayFrom,
             RemoveRows = (Strings.T("Remove Download"), Remove),
         };
-        _content.Children.Add(_list);
-        _folder.Margin = new Thickness(0, 20, 0, 0);
+        _folder.Margin = new Thickness(8, 20, 8, 0);
         _folder.IsTextSelectionEnabled = true;
-        _content.Children.Add(_folder);
-        Content = new ScrollViewer { Content = _content };
+        Content = _list;
         AutomationProperties.SetAutomationId(_content, "DownloadsPage");
         Loaded += (_, _) => Center.Changed += Redraw;
         Loaded += (_, _) => GameMode.Changed += Redraw;
@@ -81,11 +83,28 @@ public sealed partial class DownloadsPage : Page
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
-        _shape = "";
+        _rows = null;
         Draw();
     }
 
-    private void Redraw() => DispatcherQueue.TryEnqueue(Draw);
+    private bool _redraws;
+
+    /// <summary>Draws once for everything that changes until then.</summary>
+    private void Redraw()
+    {
+        if (_redraws) return;
+        _redraws = DispatcherQueue.TryEnqueue(() =>
+        {
+            _redraws = false;
+            Draw();
+        });
+    }
+
+    private static (IReadOnlyList<Track> Tracks, int Index) PlayFrom(TrackRow row)
+    {
+        var tracks = Center.Store.All.Select(s => s.Track).ToList();
+        return (tracks, Math.Max(0, tracks.FindIndex(t => t.Id == row.Track.Id)));
+    }
 
     private static Button ActionButton(string text, string glyph, string id, Action run, bool accent = false)
     {
@@ -127,23 +146,47 @@ public sealed partial class DownloadsPage : Page
         }
         DrawPending(pending, failed);
 
-        // The saved list only changes when a song was saved or removed: keep it (and its scroll and selection) otherwise.
-        var shape = string.Join('|', songs.Select(s => Center.Smart.IsSmart(s.Track) ? s.Id + "*" : s.Id));
-        if (shape == _shape) return;
-        _shape = shape;
-        var rows = new ObservableCollection<TrackRow>();
-        var index = 0;
-        foreach (var song in songs)
+        DrawSaved(songs);
+    }
+
+    /// <summary>So many changes at once and the list is made anew.</summary>
+    private const int ManyChanges = 60;
+
+    /// <summary>The saved songs, newest first. Only rows that came, went or say something else change: the others stay, with
+    /// the place in the list and the selection.</summary>
+    private void DrawSaved(IReadOnlyList<DownloadedSong> songs)
+    {
+        if (_rows is { } rows)
         {
-            var size = DownloadCenter.FormatBytes(song.Bytes);
-            var album = song.Track.Album?.Title;
-            var mark = Center.Smart.IsSmart(song.Track) ? " · " + Strings.T("Smart Download") : "";
-            var from = song.Source is null ? "" : " · " + Strings.F("from {0}", ProviderId.YouTubeMusic.DisplayName());
-            if (DownloadCenter.FromDevice(song.FromDevice) is { } device) from += " · " + device;
-            rows.Add(new TrackRow(song.Track, index++) { ShowArtist = true, HidesDownloaded = true, Album = size + mark + (string.IsNullOrEmpty(album) ? "" : $" · {album}") + from });
+            var wanted = songs.ToDictionary(s => s.Id, Line, StringComparer.Ordinal);
+            var gone = Enumerable.Range(0, rows.Count).Where(i => wanted.GetValueOrDefault(rows[i].Track.Id) != rows[i].Album).ToList();
+            if (gone.Count + songs.Count - (rows.Count - gone.Count) <= ManyChanges)
+            {
+                for (var i = gone.Count - 1; i >= 0; i--) rows.RemoveAt(gone[i]);
+                var isInOrder = true;
+                for (var i = 0; i < songs.Count && isInOrder; i++)
+                {
+                    if (i < rows.Count && rows[i].Track.Id == songs[i].Id) continue;
+                    // One that is further down got a new date: rare enough for a new list.
+                    isInOrder = rows.Count < songs.Count;
+                    if (isInOrder) rows.Insert(i, Row(songs[i]));
+                }
+                if (isInOrder && rows.Count == songs.Count) return;
+            }
         }
-        _list.Rows = rows;
-        _list.Visibility = songs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _list.Rows = _rows = new ObservableCollection<TrackRow>(songs.Select(Row));
+
+        TrackRow Row(DownloadedSong song) => new(song.Track, 0) { ShowArtist = true, HidesDownloaded = true, Album = Line(song) };
+    }
+
+    /// <summary>What a row says beside the song: size, album and where it came from.</summary>
+    private static string Line(DownloadedSong song)
+    {
+        var album = song.Track.Album?.Title;
+        var mark = Center.Smart.IsSmart(song.Track) ? " · " + Strings.T("Smart Download") : "";
+        var from = song.Source is null ? "" : " · " + Strings.F("from {0}", ProviderId.YouTubeMusic.DisplayName());
+        if (DownloadCenter.FromDevice(song.FromDevice) is { } device) from += " · " + device;
+        return DownloadCenter.FormatBytes(song.Bytes) + mark + (string.IsNullOrEmpty(album) ? "" : $" · {album}") + from;
     }
 
     private readonly TextBlock _pendingHeading = new() { Style = Style("SubtitleTextBlockStyle") };

@@ -106,6 +106,13 @@ public sealed partial class TrackList : UserControl
         }
     }
 
+    /// <summary>Content below the rows, scrolled with them.</summary>
+    public object? Footer
+    {
+        get => List.Footer;
+        set => List.Footer = value;
+    }
+
     /// <summary>A Filter box under the header narrows the rows to those whose title, artist or album has the text.</summary>
     public bool Filterable
     {
