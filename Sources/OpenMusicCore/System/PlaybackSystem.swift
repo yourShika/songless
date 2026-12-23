@@ -71,6 +71,7 @@ public final class PlaybackSystem {
         let settings = settings
         let player = player
         AVPlaybackEngine.transition = { a, b in settings.resolvedTransition(from: a, to: b, in: player.currentContext) }
+        AVPlaybackEngine.taste = { settings.taste(for: $0) }
         AVPlaybackEngine.flowWantedCheck = {
             if settings.flow || !settings.transitions.isEmpty || settings.isFlowOn(player.currentContext) { return true }
             // Pairs are kept under the songs as listed: a stand-in asks with its original's id.

@@ -416,6 +416,40 @@ struct PlaybackSettingsTests {
         #expect(PlaybackSettings(defaults: defaults).outputDeviceUID == nil)
     }
 
+    @Test func eachFlowKeepsItsOwnSettings() {
+        let suite = "openmusic-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let settings = PlaybackSettings(defaults: defaults)
+        #expect(settings.flowVersion == .classic && settings.flowTaste == FlowTaste())
+        #expect(settings.taste(for: TransitionChoice()) == nil)
+        #expect(settings.resolvedTransition(from: "a", to: "b", in: nil) == nil)
+        settings.flow = true
+        settings.flowDefault = TransitionChoice(style: .echo, beats: 8)
+        #expect(settings.resolvedTransition(from: "a", to: "b", in: nil) == TransitionChoice(style: .echo, beats: 8))
+
+        let taste = FlowTaste(character: .creative, length: .short, intensity: 70, bassHandover: false, naturalOutros: false)
+        settings.flowVersion = .experimental
+        settings.flowTaste = taste
+        // Classic's default isn't Flow Experimental's, and is still there afterwards.
+        #expect(settings.resolvedTransition(from: "a", to: "b", in: nil) == TransitionChoice())
+        #expect(settings.taste(for: TransitionChoice()) == taste)
+
+        let again = PlaybackSettings(defaults: defaults)
+        #expect(again.flowVersion == .experimental && again.flowTaste == taste)
+        again.flowVersion = .classic
+        #expect(again.resolvedTransition(from: "a", to: "b", in: nil) == TransitionChoice(style: .echo, beats: 8))
+
+        // A backup of a newer version: its words are the first ones, its number stays in range.
+        defaults.set("later", forKey: "playback.flowVersion")
+        defaults.set("wild", forKey: "playback.flowCharacter")
+        defaults.set(400, forKey: "playback.flowIntensity")
+        settings.reload()
+        #expect(settings.flowVersion == .classic && settings.flowTaste.character == .natural)
+        #expect(settings.flowTaste.intensity == 100 && settings.flowTaste.length == .short && !settings.flowTaste.bassHandover)
+    }
+
     @Test func controllerForwardsAudioSettingsToConfigurableEngines() async throws {
         let player = PlayerController(scheduler: ManualScheduler())
         let url = try AudioFixture.tone(seconds: 2)

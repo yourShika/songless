@@ -281,8 +281,9 @@ final class FlowFXControl: Sendable {
     private struct Planned: Sendable {
         var mix: (@Sendable (TimeInterval) -> FlowFX)?
         var shaped = ShapedRange()
-        /// `settle`'s glide is over once the tap works past here (seconds of the song).
-        var settledBy: TimeInterval?
+        /// `settle`'s glide (seconds of the song): over once the tap works past it, or somewhere before it (the song was put
+        /// there: it would hear the glide again).
+        var settling: ClosedRange<TimeInterval>?
     }
     private let planned = Mutex(Planned())
     private let listening = Mutex<FlowHearing?>(nil)
@@ -305,7 +306,7 @@ final class FlowFXControl: Sendable {
     /// For the tap, which works on the sound at `seconds` now.
     func mixing(at seconds: TimeInterval) -> (@Sendable (TimeInterval) -> FlowFX)? {
         planned.withLock {
-            if let end = $0.settledBy, seconds > end + 1 { $0 = Planned() }
+            if let glide = $0.settling, seconds > glide.upperBound + 1 || seconds < glide.lowerBound - 0.05 { $0 = Planned() }
             if $0.mix != nil { $0.shaped.reach(seconds) }
             return $0.mix
         }
@@ -330,7 +331,7 @@ final class FlowFXControl: Sendable {
         hearing = nil
         set(.neutral)
         let glide: @Sendable (TimeInterval) -> FlowFX = { at in at <= start ? .neutral : from.glide(toNeutral: (at - start) / seconds) }
-        planned.withLock { $0 = Planned(mix: glide, settledBy: start + seconds) }
+        planned.withLock { $0 = Planned(mix: glide, settling: start...(start + max(0, seconds))) }
     }
 
     /// The tap has worked up to here (seconds of the song).
@@ -418,8 +419,15 @@ final class FlowTapState {
     private var eq = EQState()
     private var booster = TapBooster()
     private var ramp = GainRamp()
+    /// Flow Experimental's bands, width and room, and where each channel's piece of sound is for it.
+    private var shaper: FlowShaper?
+    private var pieces: UnsafeMutablePointer<UnsafeMutablePointer<Float>>?
+    /// Where the next sound should begin (seconds of the song): elsewhere, the song was put there.
+    private var expected = TimeInterval.nan
 
     init(control: FlowFXControl) { self.control = control }
+
+    deinit { pieces?.deallocate() }
 
     func prepare(_ format: AudioStreamBasicDescription) {
         rate = format.mSampleRate
@@ -439,6 +447,10 @@ final class FlowTapState {
         booster.prepare(sampleRate: rate, gain: control.gain.value)
         lift = 1
         mono = [Float](repeating: 0, count: max(1, Int(rate * 0.006)))
+        shaper = FlowShaper(sampleRate: rate, channels: channels)
+        pieces?.deallocate()
+        pieces = .allocate(capacity: channels)
+        expected = .nan
     }
 
     func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, range: CMTimeRange) {
@@ -448,6 +460,9 @@ final class FlowTapState {
         let at = range.start.seconds, span = range.duration.seconds
         if at.isFinite { control.reach(at + (span.isFinite ? span : 0)) }
         ramp.begin(at: at, duration: span)
+        // A room or a band of the place before would be heard at this one.
+        if at.isFinite, abs(at - expected) > 0.01, shaper?.isRinging == true { shaper?.reset() }
+        expected = at + span
         if at.isFinite, span.isFinite, span > 0, let mix = control.mixing(at: at) {
             let hearing = control.hearing
             // Set anew about every 5 ms.
@@ -457,6 +472,7 @@ final class FlowTapState {
                 let count = min(part, frames - from)
                 let place = at + span * (Double(from) + Double(count) / 2) / Double(frames)
                 let fx = mix(place)
+                shapeBands(buffers, from: from, frames: count, fx: fx)
                 shape(buffers, from: from, frames: count, fx: fx)
                 let gain = ramp.next(fx.gain)
                 fade(buffers, from: from, frames: count, start: gain.from, end: gain.to)
@@ -464,6 +480,8 @@ final class FlowTapState {
                 from += count
             }
         } else {
+            // Its bands and its room still on their way back.
+            if shaper?.isRinging == true { shapeBands(buffers, from: 0, frames: frames, fx: .neutral) }
             shape(buffers, from: 0, frames: frames, fx: control.current)
             // Cut short: up to full over 30 ms instead of a jump.
             if let back = ramp.release(frames: frames, over: Int(rate * 0.03)) {
@@ -481,6 +499,23 @@ final class FlowTapState {
             }
         }
         booster.run(buffers, frames: frames, interleaved: interleaved, channels: channels, gain: control.gain.value)
+    }
+
+    /// Flow Experimental's part (`FlowShaper`), before the filters: one call per piece of sound. Flow Classic's settings are
+    /// flat there, and the sound isn't touched.
+    private func shapeBands(_ buffers: UnsafeMutableAudioBufferListPointer, from: Int, frames: Int, fx: FlowFX) {
+        guard let shaper, let pieces, !fx.isFlat || shaper.isRinging else { return }
+        if interleaved {
+            guard let data = buffers.first?.mData?.assumingMemoryBound(to: Float.self) else { return }
+            for c in 0..<channels { pieces[c] = data + from * channels + c }
+        } else {
+            guard buffers.count >= channels else { return }
+            for c in 0..<channels {
+                guard let data = buffers[c].mData?.assumingMemoryBound(to: Float.self) else { return }
+                pieces[c] = data + from
+            }
+        }
+        shaper.process(pieces, stride: interleaved ? channels : 1, frames: frames, fx: fx)
     }
 
     /// How much a transition's listener has the song turned up.

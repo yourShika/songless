@@ -255,6 +255,15 @@ enum BackupService {
             "playback.canvas": .bool(model.canvasEnabled),
             "playback.flow": .bool(playback.flow),
             "playback.flowMarker": .bool(playback.flowMarker),
+            "playback.flowVersion": .text(playback.flowVersion.rawValue),
+            "playback.flowCharacter": .text(playback.flowTaste.character.rawValue),
+            "playback.flowLength": .text(playback.flowTaste.length.rawValue),
+            "playback.flowIntensity": .number(Double(playback.flowTaste.intensity)),
+            "playback.flowBassHandover": .bool(playback.flowTaste.bassHandover),
+            "playback.flowProtectVocals": .bool(playback.flowTaste.protectVocals),
+            "playback.flowHarmony": .bool(playback.flowTaste.harmony),
+            "playback.flowEvenLoudness": .bool(playback.flowTaste.evenLoudness),
+            "playback.flowNaturalOutros": .bool(playback.flowTaste.naturalOutros),
             "nowPlaying.songColoredProgress": .bool(model.songColoredProgress),
             "nowPlaying.cleanTitles": .bool(model.cleanTitles),
             "nowPlaying.lyricsStyle": .text(model.lyricsStyle.rawValue),
@@ -387,6 +396,8 @@ enum BackupService {
         case (.number, .number(let n)) where n.isFinite:
             if key.name == "playback.playedSongsLimit" {
                 defaults.set(Int(min(100_000, max(0, n))), forKey: key.name)
+            } else if key.name == "playback.flowIntensity" {
+                defaults.set(Int(min(100, max(0, n))), forKey: key.name)
             } else if key.name == "history.clearedAt" {
                 defaults.set(max(defaults.double(forKey: key.name), n), forKey: key.name)
             } else {

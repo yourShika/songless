@@ -81,6 +81,29 @@ public final class PlaybackSettings {
         didSet { defaults.set(try? JSONEncoder().encode(flowDefault), forKey: Key.flowDefault); changed() }
     }
 
+    /// Flow Classic or Flow Experimental. Each keeps its own settings: `flowDefault` is Classic's.
+    public var flowVersion: FlowVersion {
+        didSet { defaults.set(flowVersion.rawValue, forKey: Key.flowVersion); changed() }
+    }
+
+    /// What Flow Experimental is to do (a key for each part, as the backup has them).
+    public var flowTaste: FlowTaste {
+        didSet {
+            defaults.set(flowTaste.character.rawValue, forKey: Key.flowCharacter)
+            defaults.set(flowTaste.length.rawValue, forKey: Key.flowLength)
+            defaults.set(flowTaste.intensity, forKey: Key.flowIntensity)
+            defaults.set(flowTaste.bassHandover, forKey: Key.flowBassHandover)
+            defaults.set(flowTaste.protectVocals, forKey: Key.flowProtectVocals)
+            defaults.set(flowTaste.harmony, forKey: Key.flowHarmony)
+            defaults.set(flowTaste.evenLoudness, forKey: Key.flowEvenLoudness)
+            defaults.set(flowTaste.naturalOutros, forKey: Key.flowNaturalOutros)
+            changed()
+        }
+    }
+
+    /// What the planner is given for a transition (`FlowPlanner.plan`): nil for Flow Classic.
+    public func taste(for choice: TransitionChoice) -> FlowTaste? { FlowTaste.used(for: choice, version: flowVersion, taste: flowTaste) }
+
     /// Transitions picked for single songs (how each one goes into whatever comes next), by song id.
     public private(set) var transitions: [String: TransitionChoice] {
         didSet { defaults.set(try? JSONEncoder().encode(transitions), forKey: Key.transitions); changed() }
@@ -167,11 +190,11 @@ public final class PlaybackSettings {
     }
 
     /// The transition from `a` into `b`: the one edited for the pair, the one picked for `a`, else the default when
-    /// Flow is on (everywhere, or for the playlist that plays).
+    /// Flow is on (everywhere, or for the playlist that plays); Flow Experimental has none to pick, it is left to it.
     public func resolvedTransition(from a: String, to b: String?, in context: PlaybackContext?) -> TransitionChoice? {
         if let b, let pair = transition(from: a, to: b) { return pair }
         if let own = transition(after: a) { return own }
-        return flow || isFlowOn(context) ? flowDefault : nil
+        return flow || isFlowOn(context) ? FlowTaste.defaultChoice(version: flowVersion, classic: flowDefault) : nil
     }
 
     /// Player volume, 0...1.
@@ -207,6 +230,15 @@ public final class PlaybackSettings {
         static let flowMarker = "playback.flowMarker"
         static let flow = "playback.flow"
         static let flowDefault = "playback.flowDefault"
+        static let flowVersion = "playback.flowVersion"
+        static let flowCharacter = "playback.flowCharacter"
+        static let flowLength = "playback.flowLength"
+        static let flowIntensity = "playback.flowIntensity"
+        static let flowBassHandover = "playback.flowBassHandover"
+        static let flowProtectVocals = "playback.flowProtectVocals"
+        static let flowHarmony = "playback.flowHarmony"
+        static let flowEvenLoudness = "playback.flowEvenLoudness"
+        static let flowNaturalOutros = "playback.flowNaturalOutros"
         static let transitions = "playback.transitions"
         static let pairTransitions = "playback.pairTransitions"
         static let flowPlaylists = "playback.flowPlaylists"
@@ -229,6 +261,8 @@ public final class PlaybackSettings {
         flowMarker = s.flowMarker
         flow = s.flow
         flowDefault = s.flowDefault
+        flowVersion = s.flowVersion
+        flowTaste = s.flowTaste
         transitions = s.transitions
         pairTransitions = s.pairTransitions
         flowPlaylists = s.flowPlaylists
@@ -252,6 +286,8 @@ public final class PlaybackSettings {
         if flowMarker != s.flowMarker { flowMarker = s.flowMarker }
         if flow != s.flow { flow = s.flow }
         if flowDefault != s.flowDefault { flowDefault = s.flowDefault }
+        if flowVersion != s.flowVersion { flowVersion = s.flowVersion }
+        if flowTaste != s.flowTaste { flowTaste = s.flowTaste }
         if transitions != s.transitions { transitions = s.transitions }
         if pairTransitions != s.pairTransitions { pairTransitions = s.pairTransitions }
         if flowPlaylists != s.flowPlaylists { flowPlaylists = s.flowPlaylists }
@@ -274,6 +310,8 @@ public final class PlaybackSettings {
         var flowMarker: Bool
         var flow: Bool
         var flowDefault: TransitionChoice
+        var flowVersion: FlowVersion
+        var flowTaste: FlowTaste
         var transitions: [String: TransitionChoice]
         var pairTransitions: [String: TransitionChoice]
         var flowPlaylists: Set<String>
@@ -293,6 +331,14 @@ public final class PlaybackSettings {
             flowMarker = defaults.object(forKey: Key.flowMarker) as? Bool ?? true
             flow = defaults.object(forKey: Key.flow) as? Bool ?? false
             flowDefault = defaults.data(forKey: Key.flowDefault).flatMap { try? JSONDecoder().decode(TransitionChoice.self, from: $0) } ?? TransitionChoice()
+            // A word of a newer version (a backup's) is the first one, never an error.
+            flowVersion = defaults.string(forKey: Key.flowVersion).flatMap(FlowVersion.init(rawValue:)) ?? .classic
+            func on(_ key: String) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
+            flowTaste = FlowTaste(character: defaults.string(forKey: Key.flowCharacter).flatMap(FlowCharacter.init(rawValue:)) ?? .natural,
+                                  length: defaults.string(forKey: Key.flowLength).flatMap(FlowLength.init(rawValue:)) ?? .automatic,
+                                  intensity: defaults.object(forKey: Key.flowIntensity) == nil ? FlowTaste.defaultIntensity : defaults.integer(forKey: Key.flowIntensity),
+                                  bassHandover: on(Key.flowBassHandover), protectVocals: on(Key.flowProtectVocals), harmony: on(Key.flowHarmony),
+                                  evenLoudness: on(Key.flowEvenLoudness), naturalOutros: on(Key.flowNaturalOutros))
             transitions = defaults.data(forKey: Key.transitions).flatMap { try? JSONDecoder().decode([String: TransitionChoice].self, from: $0) } ?? [:]
             pairTransitions = defaults.data(forKey: Key.pairTransitions).flatMap { try? JSONDecoder().decode([String: TransitionChoice].self, from: $0) } ?? [:]
             flowPlaylists = Set(defaults.stringArray(forKey: Key.flowPlaylists) ?? [])

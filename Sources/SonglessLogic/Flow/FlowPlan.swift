@@ -206,6 +206,9 @@ public struct FlowPlan: Sendable, Equatable {
     /// Flow Experimental: what spoke for this way, the most important first (the apps have words for them).
     public var reasons: [FlowReason] = []
 
+    /// Which way it goes, for the log.
+    public var way: String { recipe?.rawValue ?? score?.blend.rawValue ?? style.rawValue }
+
     /// What to keep for two songs so that they go together this way again (`choice`: what is picked for them now).
     public func kept(_ choice: TransitionChoice) -> TransitionChoice {
         var kept = choice
