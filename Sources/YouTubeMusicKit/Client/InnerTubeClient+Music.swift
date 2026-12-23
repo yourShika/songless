@@ -162,7 +162,7 @@ extension InnerTubeClient {
         // The header's own number; without one ("No songs") there is nothing to compare with.
         let total = PageParser.trackCount(detail.playlist.extra["stats"])
         if total ?? 0 > 0 || !detail.tracks.isEmpty { try Self.check(root, read: detail.tracks.count, page: "playlist") }
-        if let total { notePlaylistPage(detail.tracks.count, after: 0, of: total, next: detail.continuation) }
+        if let total { notePlaylistPage(root, page: 1, songs: detail.tracks.count, after: 0, of: total, next: detail.continuation) }
         return detail
     }
 
@@ -172,7 +172,7 @@ extension InnerTubeClient {
         try Self.check(root, read: items.count, page: "playlist, next page")
         let tracks = items.compactMap { if case .track(let t) = $0 { t } else { nil } }
         if let before = playlistProgress(before: continuation) {
-            notePlaylistPage(tracks.count, after: before.loaded, of: before.total, next: next)
+            notePlaylistPage(root, page: before.page, songs: tracks.count, after: before.loaded, of: before.total, next: next)
         }
         return Page(items: tracks, continuation: next)
     }
@@ -197,7 +197,7 @@ extension InnerTubeClient {
             let (items, next) = PageParser.continuationItems(root)
             try Self.check(root, read: items.count, page: "library, next page")
             if kind == .likedSongs, let before = playlistProgress(before: continuation) {
-                notePlaylistPage(items.count, after: before.loaded, of: before.total, next: next)
+                notePlaylistPage(root, page: before.page, songs: items.count, after: before.loaded, of: before.total, next: next)
             }
             return Page(items: items, continuation: next)
         }
