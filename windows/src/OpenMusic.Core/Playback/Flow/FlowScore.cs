@@ -178,5 +178,5 @@ public sealed record FlowScore(FlowBlend Blend, FlowTurn Bass, FlowTurn LowMid, 
     }
 
     /// <summary>Only what the volume can do.</summary>
-    internal FlowScore VolumeOnly => this with { Bass = Mid, LowMid = Mid, Presence = Mid, Air = Mid, Under = 0, Room = 0, Narrow = 0 };
+    public FlowScore VolumeOnly => this with { Bass = Mid, LowMid = Mid, Presence = Mid, Air = Mid, Under = 0, Room = 0, Narrow = 0 };
 }

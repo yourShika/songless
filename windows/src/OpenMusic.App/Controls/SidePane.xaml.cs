@@ -366,6 +366,8 @@ public sealed partial class SidePane : UserControl
         if (e.ClickedItem is QueueRow row) Player.Play(row);
     }
 
+    private void Flow_Click(object sender, RoutedEventArgs e) => FlowMarker.Edit();
+
     private void History_ItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is QueueRow row) Player.PlayFromHistory(row);

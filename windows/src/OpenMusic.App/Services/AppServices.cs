@@ -250,6 +250,7 @@ public sealed partial class AppServices
         Player.ShuffleTempo = track => FlowAnalyzer.Shown(track)?.Tempo?.Start;
         Engine.Silence = new SilenceAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "silence-demo.json" : "silence.json"), Streams);
         Engine.Transition = (a, b) => Flow.ResolvedTransition(a, b, Player.CurrentContext);
+        Engine.Taste = choice => Flow.TasteFor(choice);
         // Pairs are kept under the songs as listed: a stand-in asks with its original's id.
         Engine.FlowWanted = () => Flow.FlowWanted(Player.Current is { } playing ? MediaPlaybackEngine.FlowId(playing) : null, Player.CurrentContext);
         Engine.HasOwnTransition = Flow.HasOwnTransition;

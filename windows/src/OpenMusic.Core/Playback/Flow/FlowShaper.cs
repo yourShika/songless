@@ -188,6 +188,16 @@ public sealed class FlowShaper
         (_scale, _width, _body, _send, _left) = (1, 1, 1, 0, 0);
     }
 
+    /// <summary>The next block begins with these settings (after <see cref="Reset"/>).</summary>
+    public void StartAt(in FlowFX fx)
+    {
+        if (IsFlat(fx)) return;
+        Aim(fx.Tone, out _scale);
+        Array.Copy(_to, _now, _now.Length);
+        (_width, _body, _send) = (fx.Width, fx.Body, fx.Room);
+        _left = (int)(_rate * 0.1);
+    }
+
     /// <summary>A seek, or another song: nothing of before is left.</summary>
     public void Reset()
     {

@@ -337,6 +337,31 @@ public sealed class FlowFXControl
         HoldBack(0);
     }
 
+    /// <summary>How long a song whose transition is cut short takes to be as it is again (s).</summary>
+    public const double GlideTime = 0.08;
+
+    /// <summary>A transition cut short (a pause, a seek): like <see cref="Clear"/>, but the song goes from how it sounded
+    /// (<paramref name="from"/>) to as it is over <see cref="GlideTime"/>, wherever it plays on.</summary>
+    public void Glide(FlowFX from)
+    {
+        Clear();
+        if (from.Gain >= 0.999f && from.Gain <= 1.001f && FlowProcessor.IsNeutral(from)) return;
+        double start = double.NaN, last = double.NaN;
+        Func<double, FlowFX>? glide = null;
+        glide = at =>
+        {
+            // Anew after a jump: the effect may have been at a block from before it.
+            if (!(at >= last && at - last < 0.1)) start = at;
+            last = at;
+            var done = (at - start) / GlideTime;
+            if (done < 1) return from.TowardNeutral(done);
+            // It takes itself away; not at once, so that a block from before the jump can't use it up.
+            if (at - start > 0.6) Interlocked.CompareExchange(ref _mix, null, glide);
+            return FlowFX.Neutral;
+        };
+        Mix = glide;
+    }
+
     /// <summary>The effect has worked up to here (seconds of the song).</summary>
     public void Reached(double seconds) => Interlocked.Exchange(ref _reached, BitConverter.DoubleToInt64Bits(seconds));
 
@@ -400,7 +425,40 @@ public sealed class FlowFXControl
 
 /// <summary>Who listens to a song of a transition (<see cref="FlowFXControl.Hearing"/>): the listener, and whether this is
 /// the next song (turned up by it) or the last one (only heard).</summary>
-public sealed record FlowHearing(FlowListener Listener, bool Incoming);
+/// <param name="Limits">Flow Experimental: the song is kept under full scale where its format would clip it
+/// (<see cref="FlowLimiter"/>).</param>
+public sealed record FlowHearing(FlowListener Listener, bool Incoming, bool Limits = false);
+
+/// <summary>Keeps one song of a transition under full scale, for formats that would cut its peaks off (integer PCM): at
+/// once down to what fits, back over a tenth of a second. Sound that fits isn't touched. (On the audio thread.)</summary>
+public sealed class FlowLimiter(double sampleRate, int channels)
+{
+    private readonly int _channels = Math.Max(1, channels);
+    private readonly float _release = (float)(1 - Math.Exp(-1 / (0.1 * (sampleRate > 0 ? sampleRate : 44100))));
+    private float _gain = 1;
+
+    /// <summary>Returns false when the sound was left alone.</summary>
+    public bool Process(Span<float> samples)
+    {
+        var changed = false;
+        for (var at = 0; at + _channels <= samples.Length; at += _channels)
+        {
+            var frame = samples.Slice(at, _channels);
+            var peak = 0f;
+            foreach (var x in frame) peak = Math.Max(peak, Math.Abs(x));
+            _gain += (1 - _gain) * _release;
+            // (closer, the steps get too small for a float to take)
+            if (_gain > 0.9995f) _gain = 1;
+            if (peak * _gain > 1) _gain = 1 / peak;
+            if (_gain == 1) continue;
+            for (var c = 0; c < _channels; c++) frame[c] *= _gain;
+            changed = true;
+        }
+        return changed;
+    }
+
+    public void Reset() => _gain = 1;
+}
 
 /// <summary>
 /// Lets a song's sound come later than its player's position, by <see cref="FlowFXControl.Delay"/>. MediaPlayer starts
@@ -706,6 +764,14 @@ public sealed class FlowProcessor
 
     /// <summary>The volume goes back to full (no mix any more).</summary>
     public void FullVolume() => _gain = 1;
+
+    /// <summary>After a seek there is no sound before to move from: the first block begins with these settings, not with
+    /// 5 ms of the song as it is.</summary>
+    public void StartAt(FlowFX fx)
+    {
+        _gain = fx.Gain;
+        _shaper.StartAt(fx);
+    }
 
     /// <summary>A seek: the filters' memory and the echo are forgotten.</summary>
     public void Reset()

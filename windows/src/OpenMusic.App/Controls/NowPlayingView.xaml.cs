@@ -112,6 +112,9 @@ public sealed partial class NowPlayingView : UserControl
         UpdateServiceMark();
         CoverHost.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         SetHost.Child = _set;
+        var flow = new FlowLine(SourceText);
+        Grid.SetColumn(flow, 3);
+        SourceRow.Children.Add(flow);
         _set.Toggled += () => LayoutFor(new Windows.Foundation.Size(ActualWidth, ActualHeight));
         // Over the song's colors, under the Canvas' curtain with them.
         var lights = new SoundPictureView();

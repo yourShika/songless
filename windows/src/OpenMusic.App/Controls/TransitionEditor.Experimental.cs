@@ -1,0 +1,227 @@
+using System.Globalization;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using OpenMusic.App.Services;
+using OpenMusic.Core;
+using Windows.Foundation;
+using static OpenMusic.App.Services.Strings;
+
+namespace OpenMusic.App.Controls;
+
+/// <summary>
+/// The editor's Flow Experimental part: the way it chose, named and described, what it does to both songs drawn under
+/// the deck on the same time line (volume, bass, highs: read off the plan itself), why it chose it, and moving the songs
+/// by buttons. And what both Flows share: the switch between them, Play Again.
+/// </summary>
+public sealed partial class TransitionEditor
+{
+    private const double StripHeight = 52;
+
+    private readonly Button _again = new();
+    private readonly Button _another = new();
+    private readonly TextBlock _variant = new() { VerticalAlignment = VerticalAlignment.Center, Style = Ui.Style("CaptionTextBlockStyle"), Opacity = 0.75, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _way = new() { Style = Ui.Style("SubtitleTextBlockStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _wayLength = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3), Opacity = 0.75 };
+    private readonly TextBlock _wayDetail = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
+    private readonly Canvas _strips = new() { Height = 3 * StripHeight + 10, IsHitTestVisible = false };
+    private readonly Rectangle _stripHead = new() { Width = 3, Height = 3 * StripHeight, Visibility = Visibility.Collapsed, RadiusX = 1.5, RadiusY = 1.5 };
+    private readonly Expander _why = new() { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly StackPanel _reasons = new() { Spacing = 6 };
+    private readonly Expander _timing = new() { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly TextBlock _tempo = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _where = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.75 };
+    private Button? _unmove;
+
+    /// <summary>The Flow this transition is made with.</summary>
+    private FlowVersion Version => S.Flow.TasteFor(_choice) is null ? FlowVersion.Classic : FlowVersion.Experimental;
+    private bool Experimental => Version == FlowVersion.Experimental;
+
+    /// <summary>What Save keeps for the two songs: the way they go together now.</summary>
+    private TransitionChoice Kept => Experimental
+        // Nothing found but the plain fade: it looks again next time, still as Flow Experimental. Not measured (yet, or
+        // offline): a way kept before stays.
+        ? _plan is { Score: not null } plan ? plan.Kept(_choice)
+            : _choice with { Version = FlowVersion.Experimental, Blend = _plan is null ? _choice.Blend : null }
+        : _choice with { Version = FlowVersion.Classic, Blend = null };
+
+    /// <summary>The other Flow, with what was picked there before.</summary>
+    private void Switch(FlowVersion version)
+    {
+        if (version == Version) return;
+        _editing = null;
+        var choice = _other ?? (version == FlowVersion.Experimental ? new TransitionChoice()
+            : S.Flow.FlowDefault with { OutShift = 0, InShift = 0 }) with { Version = version, Blend = null };
+        _other = _choice;
+        foreach (var item in _versions.Items)
+            if (item.Tag is FlowVersion tag && tag == version && _versions.SelectedItem != item) _versions.SelectedItem = item;
+        Change(choice);
+    }
+
+    /// <summary>Under the deck for both Flows: Play Again, and Flow Experimental's next way.</summary>
+    private FlowPanel BuildAgain()
+    {
+        _again.Content = Labeled("\uE72C", T("Play Again"));
+        AutomationProperties.SetName(_again, T("Play Again"));
+        AutomationProperties.SetAutomationId(_again, "TransitionAgain");
+        _again.Click += (_, _) => _ = StartPreviewAsync();
+        _another.Content = Labeled("\uE8B1", T("Another Variant"));
+        AutomationProperties.SetName(_another, T("Another Variant"));
+        AutomationProperties.SetAutomationId(_another, "TransitionVariant");
+        _another.Click += (_, _) => NextVariant();
+        AutomationProperties.SetAutomationId(_variant, "TransitionVariantCount");
+        AutomationProperties.SetLiveSetting(_variant, AutomationLiveSetting.Polite);
+        return new FlowPanel { Spacing = 8, LineSpacing = 8, Children = { _again, _another, _variant } };
+    }
+
+    private void BuildExperimental()
+    {
+        var title = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 6, 0, 0) };
+        title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        title.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        AutomationProperties.SetAutomationId(_way, "TransitionWay");
+        AutomationProperties.SetHeadingLevel(_way, AutomationHeadingLevel.Level2);
+        title.Children.Add(_way);
+        Grid.SetColumn(_wayLength, 1);
+        title.Children.Add(_wayLength);
+        _experimentalPart.Children.Add(new StackPanel { Spacing = 2, Children = { title, _wayDetail } });
+
+        // Dark like the deck, whose time line it continues.
+        var frame = new Border
+        {
+            Child = _strips,
+            CornerRadius = new CornerRadius(10),
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 20, 20, 22)),
+            RequestedTheme = ElementTheme.Dark,
+        };
+        AutomationProperties.SetName(frame, $"{T("Volume")}, {T("Bass Handover")}, {T("Highs")}");
+        _experimentalPart.Children.Add(frame);
+
+        _why.Header = T("Why This Transition");
+        _why.Content = _reasons;
+        AutomationProperties.SetAutomationId(_why, "TransitionWhy");
+        _experimentalPart.Children.Add(_why);
+
+        var (nudges, reset) = Nudges("Experimental");
+        _unmove = reset;
+        _timing.Header = T("Timing");
+        _timing.Content = new StackPanel { Spacing = 8, Children = { _tempo, _where, nudges } };
+        AutomationProperties.SetAutomationId(_timing, "TransitionTiming");
+        _experimentalPart.Children.Add(_timing);
+    }
+
+    private IReadOnlyList<FlowPlan> Variants => _songs is { } songs && _plan is { Score: not null } ? songs.Variants(_choice) : [];
+
+    private static int IndexOf(IReadOnlyList<FlowPlan> variants, FlowPlan? plan)
+    {
+        for (var i = 0; i < variants.Count; i++)
+            if (variants[i].Score?.Blend == plan?.Score?.Blend) return i;
+        return -1;
+    }
+
+    private void NextVariant()
+    {
+        var variants = Variants;
+        if (!Experimental || variants.Count < 2) return;
+        Change(_choice with { Version = FlowVersion.Experimental, Blend = variants[(IndexOf(variants, _plan) + 1) % variants.Count].Score!.Blend });
+    }
+
+    private void RefreshExperimental()
+    {
+        var variants = Variants;
+        var at = IndexOf(variants, _plan);
+        _another.IsEnabled = variants.Count > 1;
+        _variant.Text = _plan is null ? ""
+            : variants.Count > 1 && at >= 0 ? F("Variant {0} of {1}", at + 1, variants.Count)
+            : T("Flow found no other way that suits these songs.");
+
+        _way.Text = _plan is { } plan ? FlowText.Way(plan) : "";
+        _wayLength.Text = _plan is { } p ? F("{0} s", Heard(p).ToString("0.0", CultureInfo.CurrentCulture)) : "";
+        _wayDetail.Text = _plan is { } q ? FlowText.Detail(q) : "";
+
+        // A way just picked here isn't one that was kept: then what speaks for it as Flow sees it.
+        var reasons = _choice.Blend is null || _choice.Blend == _keptBlend ? _plan?.Reasons : at >= 0 ? variants[at].Reasons : null;
+        _reasons.Children.Clear();
+        foreach (var reason in reasons ?? [])
+        {
+            var line = new Grid { ColumnSpacing = 10 };
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 12, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 0, 0), Opacity = 0.6 });
+            var text = new TextBlock { Text = FlowText.Why(reason), TextWrapping = TextWrapping.Wrap };
+            Grid.SetColumn(text, 1);
+            line.Children.Add(text);
+            _reasons.Children.Add(line);
+        }
+        _why.Visibility = _reasons.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        _timing.Visibility = _plan is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_plan is not null) (_tempo.Text, _where.Text) = (TempoText(), WhereText());
+        if (_unmove is not null) _unmove.IsEnabled = IsMoved;
+        DrawStrips();
+    }
+
+    // The two songs' lines: their waveforms' colors, light enough to read as thin lines on the dark ground.
+    private static readonly Windows.UI.Color LineA = Rgb(0.45, 0.57, 1);
+    private static readonly Windows.UI.Color LineB = Rgb(0.98, 0.68, 0.34);
+
+    /// <summary>How much of a song's bass and of its highs is heard.</summary>
+    private static double Bass(FlowFX fx) =>
+        fx.Gain * fx.Dry * fx.Tone.Bass * (fx.HighPass >= 20 ? Math.Clamp(1 - Math.Log(fx.HighPass / 20) / Math.Log(11), 0, 1) : 1);
+
+    private static double Highs(FlowFX fx) =>
+        fx.Gain * fx.Dry * (fx.Tone.Presence + fx.Tone.Air) / 2 * (fx.LowPass is >= 20 and <= 19000 ? Math.Clamp(Math.Log(fx.LowPass / 200) / Math.Log(90), 0, 1) : 1);
+
+    /// <summary>Volume, bass and highs of both songs over the transition, under the deck's box and as wide.</summary>
+    private void DrawStrips()
+    {
+        _strips.Children.Clear();
+        if (!Experimental || _plan is not { } plan) return;
+        _strips.Width = _deckWidth;
+        var box = Box;
+        var ground = new Rectangle { Width = box.Width, Height = _strips.Height, Fill = Solid(Colors.White, 0.085) };
+        Canvas.SetLeft(ground, box.Left);
+        _strips.Children.Add(ground);
+        (string Name, Func<double, (double A, double B)> Level)[] strips =
+        [
+            (T("Volume"), t => { var l = plan.Layers(t); return (l.VolumeA, l.VolumeB); }),
+            (T("Bass Handover"), t => { var (a, b) = plan.Fx(t); return (Bass(a), Bass(b)); }),
+            (T("Highs"), t => { var (a, b) = plan.Fx(t); return (Highs(a), Highs(b)); }),
+        ];
+        for (var i = 0; i < strips.Length; i++)
+        {
+            var (name, level) = strips[i];
+            double top = 5 + i * StripHeight + 19, bottom = 5 + (i + 1) * StripHeight - 5;
+            var label = new TextBlock { Text = name, FontSize = 12, Foreground = Solid(Colors.White, 0.75) };
+            Canvas.SetLeft(label, box.Left + 8);
+            Canvas.SetTop(label, top - 19);
+            _strips.Children.Add(label);
+            PointCollection a = [], b = [];
+            const int steps = 120;
+            for (var k = 0; k <= steps; k++)
+            {
+                var p = (double)k / steps;
+                var (la, lb) = level(p * plan.Length);
+                var x = box.Left + p * box.Width;
+                a.Add(new Point(x, bottom - Math.Clamp(la, 0, 1) * (bottom - top)));
+                b.Add(new Point(x, bottom - Math.Clamp(lb, 0, 1) * (bottom - top)));
+            }
+            Area(a, LineA, bottom);
+            Area(b, LineB, bottom);
+        }
+        _stripHead.Fill = Solid((Windows.UI.Color)Application.Current.Resources["SystemAccentColorLight1"]);
+        Canvas.SetTop(_stripHead, 5);
+        _strips.Children.Add(_stripHead);
+
+        void Area(PointCollection line, Windows.UI.Color color, double bottom)
+        {
+            PointCollection area = [new Point(line[0].X, bottom), .. line, new Point(line[^1].X, bottom)];
+            _strips.Children.Add(new Polygon { Points = area, Fill = Solid(color, 0.16) });
+            _strips.Children.Add(new Polyline { Points = line, Stroke = Solid(color), StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+        }
+    }
+}

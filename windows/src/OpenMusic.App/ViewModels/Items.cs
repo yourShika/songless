@@ -258,6 +258,17 @@ public sealed partial class QueueRow : ObservableObject
 
     public Microsoft.UI.Xaml.Visibility WishVisibility => Wish.Length > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 
+    /// <summary>The next song: when, how and for how long Flow brings it in ("Transition at 3:58 · Blend · 11 s"). Empty for
+    /// every other one, and while it isn't known.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FlowVisibility), nameof(Height))]
+    public partial string FlowLine { get; set; } = "";
+
+    public Microsoft.UI.Xaml.Visibility FlowVisibility => FlowLine.Length > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+    /// <summary>One line taller with <see cref="FlowLine"/>.</summary>
+    public double Height => FlowLine.Length > 0 ? 70 : 52;
+
     public override string ToString() => Wish.Length > 0 ? $"{Title}, {Artist}, {Wish}" : Artist.Length > 0 ? $"{Title}, {Artist}" : Title;
     public Uri? Artwork { get; }
     public string DurationText { get; }

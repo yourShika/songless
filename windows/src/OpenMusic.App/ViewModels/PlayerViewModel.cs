@@ -69,6 +69,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         _player.PropertyChanged += OnPlayerChanged;
         // Settings › Now Playing › Clean Up Song Titles: the bar, Now Playing and the queue show the other title at once.
         TitleNoise.EnabledChanged += OnTitleNoiseChanged;
+        FlowMarker.Changed += SyncFlowLine;
         SyncAll();
     }
 
@@ -305,6 +306,7 @@ public sealed partial class PlayerViewModel : ObservableObject
                 break;
             case nameof(PlayerController.RepeatMode):
                 SyncRepeat();
+                SyncFlowLine();
                 break;
             case nameof(PlayerController.Volume):
                 OnPropertyChanged(nameof(Volume));
@@ -410,6 +412,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (!ReferenceEquals(_shownFor, _player.CurrentContext)) (_shownFor, _upNextShown) = (_player.CurrentContext, QueueStep);
         var upNext = _player.UpNext;
         Sync(UpNext, [.. upNext.Take(_upNextShown)], (a, b) => a == b);
+        SyncFlowLine();
         UpNextHidden = Math.Max(0, upNext.Count - _upNextShown);
         Sync(History, [.. _player.ListeningHistory.Take(30).Select(p => new QueueEntry(p.Track, context: p.Context))], (a, b) => a.Track == b.Track && a.Context == b.Context);
         OneList = _player.CurrentEntry is not null;
@@ -422,6 +425,15 @@ public sealed partial class PlayerViewModel : ObservableObject
         UpNextHeader = next?.IsAutoplay == true ? Strings.T("Autoplay")
             : _player.CurrentContext is { Kind: not PlaybackContextKind.Autoplay } context ? $"{heading} · {ContextTitle(context)}"
             : heading;
+    }
+
+    /// <summary>The next song's row says how Flow brings it in, as far as it is planned. Not a song that repeats: it isn't in
+    /// the list.</summary>
+    private void SyncFlowLine()
+    {
+        var mark = FlowMarker.Mark is { Begun: false } planned && planned.TrackId == _player.Current?.Id && _player.RepeatMode != RepeatMode.One ? planned : null;
+        for (var i = 0; i < UpNext.Count; i++)
+            UpNext[i].FlowLine = i == 0 && mark is not null && UpNext[i].Entry.Track.Id == mark.NextId ? FlowText.Line(mark) : "";
     }
 
     /// <summary>A party's wishes came, went or got another name: the rows that show one, and where the song comes from.</summary>

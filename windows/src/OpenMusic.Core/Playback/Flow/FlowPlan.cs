@@ -187,6 +187,24 @@ public record struct FlowFX
     public float Body { get; set; } = 1;
 
     public static FlowFX Neutral => new();
+
+    /// <summary>On the way from here to a song as it is, <paramref name="done"/> 0…1 (a transition cut short).</summary>
+    public readonly FlowFX TowardNeutral(double done)
+    {
+        var p = (float)Math.Clamp(done, 0, 1);
+        p = p * p * (3 - 2 * p);
+        float To(float from, float to) => from + (to - from) * p;
+        // Corners move by octaves.
+        float Corner(float from, float to) => from * MathF.Pow(to / from, p);
+        return new FlowFX
+        {
+            Gain = To(Gain, 1), Dry = To(Dry, 1), EchoSend = To(EchoSend, 0), EchoFeedback = To(EchoFeedback, 0), EchoDelay = EchoDelay,
+            HighPass = HighPass >= 20 ? Corner(HighPass, 19.9f) : HighPass,
+            LowPass = LowPass is >= 20 and <= 19000 ? Corner(LowPass, 19001) : LowPass,
+            Tone = new FlowTone(To(Tone.Bass, 1), To(Tone.LowMid, 1), To(Tone.Mid, 1), To(Tone.Presence, 1), To(Tone.Air, 1)),
+            Width = To(Width, 1), Room = To(Room, 0), Body = To(Body, 1),
+        };
+    }
 }
 
 /// <summary>When and how the current song (A) hands over to the next (B): B starts at <see cref="InStart"/> in its own
