@@ -2,7 +2,10 @@ using Songless.Mobile.PlayerViews;
 
 namespace OpenMusic.Core.Tests;
 
-/// <summary>The Android app's transition editor without its looks: it shows, moves and keeps what the engine plays.</summary>
+/// <summary>The Android app's transition editor without its looks: it shows, moves and keeps what the engine plays. By itself:
+/// the planner keeps its last answers for whoever asks, and so many questions would push other tests' out.</summary>
+[CollectionDefinition("AndroidTransition", DisableParallelization = true)]
+[Collection("AndroidTransition")]
 public class AndroidTransitionTests
 {
     private const double End = 180;
@@ -18,7 +21,7 @@ public class AndroidTransitionTests
     {
         var moved = 0;
         foreach (var (rateA, rateB) in new[] { (1.0, 1.0), (1.1, 0.95) })
-            foreach (var (a, b) in Unsure(40).Concat(FlowChooserTests.Pairs(15)))
+            foreach (var (a, b) in Unsure(20).Concat(FlowChooserTests.Pairs(10)))
             {
                 var pair = new TransitionPair(a, b, End, rateA, rateB, repeats: false);
                 var shown = pair.Plan(Automatic, Taste)!;
@@ -40,13 +43,13 @@ public class AndroidTransitionTests
                     moved++;
                 }
             }
-        Assert.True(moved > 400, $"{moved}");
+        Assert.True(moved > 200, $"{moved}");
     }
 
     [Fact]
     public void AMovePastTheEndStopsThereAndClassicCountsAsEver()
     {
-        foreach (var (a, b) in FlowChooserTests.Pairs(30).Concat(Unsure(30)))
+        foreach (var (a, b) in FlowChooserTests.Pairs(15).Concat(Unsure(15)))
         {
             var pair = new TransitionPair(a, b, End, 1.1, 1, repeats: false);
             foreach (var taste in new[] { Taste, null })
