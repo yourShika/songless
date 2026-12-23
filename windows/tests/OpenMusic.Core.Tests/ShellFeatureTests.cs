@@ -288,6 +288,69 @@ public class DownloadTests : IDisposable
         Assert.Empty(Directory.GetFiles(_folder, "*.m4a"));
     }
 
+    /// <summary>Hundreds of songs from another device within a minute: the index is written for many of them together, and
+    /// it is whole once it is flushed.</summary>
+    [Fact]
+    public void ManySongsAreWrittenTogether()
+    {
+        var store = new DownloadStore(_folder, gathers: TimeSpan.FromMinutes(5));
+        var index = Path.Combine(_folder, DownloadStore.IndexFileName);
+        var changes = 0;
+        store.Changed += () => changes++;
+        for (var i = 0; i < 300; i++) Save(store, Song($"s{i}"), minutesAgo: i);
+        Assert.Equal((300, 300), (changes, store.Count));
+        Assert.False(File.Exists(index));
+        store.Flush();
+        Assert.Equal(300, new DownloadStore(_folder).Count);
+        // What went is gone after the next one too, and without a change nothing is written.
+        store.Remove("youtubeMusic:s7");
+        store.Flush();
+        Assert.False(new DownloadStore(_folder).IsDownloaded(Song("s7")));
+        File.Delete(index);
+        store.Flush();
+        Assert.False(File.Exists(index));
+    }
+
+    [Fact]
+    public async Task GatheredSongsAreWrittenByThemselves()
+    {
+        var store = new DownloadStore(_folder, gathers: TimeSpan.FromMilliseconds(20));
+        Save(store, Song("a"));
+        Save(store, Song("b"));
+        for (var i = 0; i < 250 && new DownloadStore(_folder).Count < 2; i++) await Task.Delay(20);
+        Assert.Equal(2, new DownloadStore(_folder).Count);
+        // And again for what comes later.
+        Save(store, Song("c"));
+        for (var i = 0; i < 250 && new DownloadStore(_folder).Count < 3; i++) await Task.Delay(20);
+        Assert.Equal(3, new DownloadStore(_folder).Count);
+    }
+
+    /// <summary>The disk refuses: the songs aren't forgotten, the next try writes them.</summary>
+    [Fact]
+    public void WhatCouldNotBeWrittenIsWrittenLater()
+    {
+        var store = new DownloadStore(_folder, gathers: TimeSpan.FromMinutes(5));
+        Save(store, Song("a"));
+        var blocker = Path.Combine(_folder, DownloadStore.IndexFileName + ".tmp");
+        Directory.CreateDirectory(blocker);
+        Assert.ThrowsAny<Exception>(store.Flush);
+        Directory.Delete(blocker);
+        store.Flush();
+        Assert.Equal(1, new DownloadStore(_folder).Count);
+    }
+
+    [Fact]
+    public void TheQueuedSongsAreTheRunningAndTheWaitingOnes()
+    {
+        var queue = new DownloadQueue();
+        queue.Enqueue([Song("a"), Song("b"), Song("c")]);
+        var running = queue.TakeNext()!;
+        Assert.Equal(["youtubeMusic:a", "youtubeMusic:b", "youtubeMusic:c"], queue.QueuedIds.Order());
+        Assert.All(queue.QueuedIds, id => Assert.True(queue.IsQueued(id)));
+        queue.Complete(running.Id);
+        Assert.Equal(["youtubeMusic:b", "youtubeMusic:c"], queue.QueuedIds.Order());
+    }
+
     [Fact]
     public void AMissingFileIsNotADownload()
     {

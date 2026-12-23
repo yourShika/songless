@@ -46,12 +46,21 @@ public sealed partial class HubService
         _settings.Values.SongsFromDevices && _client is { State: HubConnectionState.Connected, HasSongFiles: true } client && IsAtHome(client)
             ? [.. client.Devices.Where(d => d.Online && d.Id != client.DeviceId && d.Commands?.Contains(H.SongFiles.Gives) == true)] : [];
 
+#if DEBUG
+    /// <summary>Self-test: gives songs as another device would.</summary>
+    internal static Func<Track, string, Action<string, double>, Task<(FetchedSong File, Track? Source, string Device)?>>? DebugGiver { get; set; }
+    public bool HasGivers => DebugGiver is not null || Givers().Count > 0;
+#else
     public bool HasGivers => Givers().Count > 0;
+#endif
 
     /// <summary>Fetches the song's file from another device into <paramref name="path"/>. Null when none has it; the reason is
     /// in the log.</summary>
     public async Task<(FetchedSong File, Track? Source, string Device)?> FetchSongAsync(Track track, string path, Action<string, double> progress, CancellationToken ct)
     {
+#if DEBUG
+        if (DebugGiver is { } pretended) return await pretended(track, path, progress);
+#endif
         foreach (var device in Givers())
         {
             if (_client is not { } client) return null;

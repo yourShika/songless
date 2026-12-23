@@ -175,22 +175,64 @@ public static class YouTubePageCheck
     const int FullPage = 90;
     const int MissingMinimum = 50;
 
-    /// <summary>Whether a playlist that has no next page stopped too early: its last page was a full one, and a fifth of the
-    /// songs its header counts (at least 50) are missing. Fewer are normal: removed and private videos count too.</summary>
-    public static bool EndedEarly(int onPage, int loaded, int total)
+    /// <summary>The first page and the first one after it come in different forms. Once both led on, Songless reads both, and
+    /// a later page without a next one is the end YouTube gives.</summary>
+    const int LastUnprovenPage = 2;
+
+    /// <summary>Whether a playlist that has no next page stopped too early: it ended on page 1 or 2 (<paramref name="page"/>
+    /// counts from 1), that page was a full one, and a fifth of the songs its header counts (at least 50) are missing. Fewer
+    /// are normal: removed and private videos count too.</summary>
+    public static bool EndedEarly(int page, int onPage, int loaded, int total)
     {
         var missing = total - loaded;
-        return onPage >= FullPage && missing >= MissingMinimum && missing * 5 >= total;
+        return page <= LastUnprovenPage && onPage >= FullPage && missing >= MissingMinimum && missing * 5 >= total;
     }
 
-    /// <summary>A playlist's last page was read: logs songs that didn't come, and tells the listener
-    /// (<see cref="OnChange"/>) when the list ended early.</summary>
-    public static void NoteEnd(int onPage, int loaded, int total)
+    /// <summary>A playlist's last page (<paramref name="answer"/>) was read: logs songs that didn't come, and tells the
+    /// listener (<see cref="OnChange"/>) when the list ended early.</summary>
+    public static void NoteEnd(int page, int onPage, int loaded, int total, JsonObject answer)
     {
         if (loaded >= total) return;
-        LogOnce($"playlist: {loaded} of {total} songs came");
-        if (EndedEarly(onPage, loaded, total)) Tell();
+        var unread = Continuations(answer);
+        LogOnce($"playlist: {loaded} of {total} songs came; ended on page {page} ({onPage} songs), " +
+            (unread.Count == 0 ? "no continuation left" : $"continuation not read: {string.Join(", ", unread.Take(4))}"));
+        if (EndedEarly(page, onPage, loaded, total)) Tell();
     }
+
+    /// <summary>Where an answer holds something that leads on: the last five keys on the way there, never a value. A first
+    /// page always has the one for the suggestions below the list (sectionListRenderer.continuations).</summary>
+    internal static List<string> Continuations(JsonObject answer)
+    {
+        var found = new SortedSet<string>(StringComparer.Ordinal);
+        var path = new List<string>();
+        bool Visit(JsonNode? node)
+        {
+            var any = false;
+            if (node is JsonArray list)
+            {
+                foreach (var item in list) any |= Visit(item);
+            }
+            else if (node is JsonObject obj)
+            {
+                foreach (var (key, value) in obj)
+                {
+                    // A key that isn't a plain name could be an id.
+                    path.Add(key.All(char.IsAsciiLetter) ? key : "?");
+                    var held = Visit(value);
+                    // The entry for the next page counts even when its token has a name Songless doesn't know.
+                    var here = !held && (key == "continuationItemRenderer" || (IsTokenKey(key) && value is JsonValue v && v.TryGetValue<string>(out var text) && text.Length > 0));
+                    if (here) found.Add(string.Join(".", path.TakeLast(5)));
+                    any |= held || here;
+                    path.RemoveAt(path.Count - 1);
+                }
+            }
+            return any;
+        }
+        Visit(answer);
+        return [.. found];
+    }
+
+    static bool IsTokenKey(string key) => key == "token" || key.Contains("continuation", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Tells the listener (<see cref="OnChange"/>), once per run: something of YouTube's is missing where the page
     /// itself can't say so, because another service or another page filled it.</summary>

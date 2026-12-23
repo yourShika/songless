@@ -66,7 +66,8 @@ public sealed partial class DownloadCenter
     private DownloadCenter(AppServices services)
     {
         _services = services;
-        Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"));
+        Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"), gathers: TimeSpan.FromMilliseconds(500));
+        Store.WriteFailed += e => Log.Info($"downloads: couldn't save the list of songs ({e.GetType().Name})");
         services.ReportFileProblem("Downloads", Store.Problem);
         Smart = new SmartDownloader(this, services);
         _ = ReceivedSong.CleanUp(Store.Folder); // what a song from another device left when Songless was closed
@@ -223,7 +224,42 @@ public sealed partial class DownloadCenter
         Raise();
     }
 
-    internal void Raise() => Changed?.Invoke();
+    /// <summary>What is on screen follows the downloads at most this often: many songs may come from another device each
+    /// second, with several changes each, and drawing for every one left no time for clicks.</summary>
+    private static readonly TimeSpan BetweenChanges = TimeSpan.FromMilliseconds(400);
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _raiseLater;
+    private long _raisedAt = -1000;
+
+    /// <summary>Something changed (UI thread): told at once, or, shortly after the last time, a moment later for everything
+    /// since then.</summary>
+    internal void Raise()
+    {
+        var since = Environment.TickCount64 - _raisedAt;
+        if (since >= BetweenChanges.TotalMilliseconds)
+        {
+            _raiseLater?.Stop();
+            Tell();
+            return;
+        }
+        if (_raiseLater is null)
+        {
+            _raiseLater = _services.Dispatcher.CreateTimer();
+            _raiseLater.IsRepeating = false;
+            _raiseLater.Tick += (_, _) => Tell();
+        }
+        if (_raiseLater.IsRunning) return;
+        _raiseLater.Interval = BetweenChanges - TimeSpan.FromMilliseconds(since);
+        _raiseLater.Start();
+    }
+
+    private void Tell()
+    {
+        _raisedAt = Environment.TickCount64;
+        Changed?.Invoke();
+        // From its end on: however long drawing took, there is time for something else before the next one.
+        _raisedAt = Environment.TickCount64;
+    }
 
     private void Pump()
     {

@@ -492,6 +492,7 @@ public sealed partial class SettingsPage : Page
     {
         S.Settings.SaveNow();
         S.SharedRecords.Flush();
+        DownloadCenter.Flush();
         try
         {
             Microsoft.Windows.AppLifecycle.AppInstance.Restart("");

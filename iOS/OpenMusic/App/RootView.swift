@@ -115,6 +115,8 @@ struct RootView: View {
         .tabViewBottomAccessory {
             MiniPlayer(namespace: transition)
         }
+        // A search field that still has the keyboard gives it up before the player covers it.
+        .onChange(of: model.isNowPlayingPresented) { _, shown in if shown { closeKeyboard() } }
         .fullScreenCover(isPresented: $model.isNowPlayingPresented, onDismiss: { model.coverDismissed() }) {
             NowPlayingView()
                 .mixSheets(inNowPlaying: true)

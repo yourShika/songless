@@ -254,6 +254,7 @@ public static class SelfTest
                 if (await SelfTestA11y.Run(parts[0], arg)) break;
                 if (await SelfTestData.Run(parts[0], arg)) break; // win-n-data
                 if (await SelfTestMore.Run(parts[0], arg)) break;
+                if (await SelfTestFlood.Run(parts[0], arg)) break;
                 if (await SelfTestLists.Run(parts[0], arg)) break;
                 if (SelfTestSuggest.Run(parts[0], arg)) break;
                 if (await SelfTestFlow.Run(parts[0], arg)) break; // win-flow

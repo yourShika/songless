@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 
@@ -104,6 +105,13 @@ public sealed partial class TrackList : UserControl
             ComposeHeader();
             ScrollViewer.SetVerticalScrollMode(List, ScrollMode.Enabled);
         }
+    }
+
+    /// <summary>Content below the rows, scrolled with them.</summary>
+    public object? Footer
+    {
+        get => List.Footer;
+        set => List.Footer = value;
     }
 
     /// <summary>A Filter box under the header narrows the rows to those whose title, artist or album has the text.</summary>
@@ -279,6 +287,8 @@ public sealed partial class TrackList : UserControl
         }
         if (e.Key == VirtualKey.Delete && Selected is { Count: > 0 } selection)
         {
+            // On a button above the songs (Cancel, on the Downloads page) it isn't meant for the songs selected below.
+            if (RemoveRows is not null && IsInHeader(e.OriginalSource as DependencyObject)) return;
             e.Handled = RemoveSelected(selection);
             return;
         }
@@ -288,6 +298,13 @@ public sealed partial class TrackList : UserControl
         if (row is null) return;
         Play(row);
         e.Handled = true;
+    }
+
+    private bool IsInHeader(DependencyObject? element)
+    {
+        for (; element is not null; element = VisualTreeHelper.GetParent(element))
+            if (ReferenceEquals(element, List.Header)) return true;
+        return false;
     }
 
     /// <summary>Delete takes the selected songs out of the list they're in, where that's the listener's to change.</summary>
