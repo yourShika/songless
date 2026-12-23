@@ -403,8 +403,8 @@ public sealed partial class DownloadCenter
                         Smart.Failed(job.Id, e is IOException and not HttpIOException or UnauthorizedAccessException ? SmartDownloader.Failure.Disk
                             : SmartDownloads.IsLasting(e) ? SmartDownloader.Failure.Lasting : SmartDownloader.Failure.Passing);
                     else _failedTracks[job.Id] = job.Asked; // Retry saves the same copy
-                    if (!smart && DownloadQueue.IsAboutSong(e)) _ = SaveCopyAsync(track);
                     Log.Info($"downloads: couldn't save a {track.Provider.RawValue()} song: {Log.Redact(message)}");
+                    if (!smart && DownloadQueue.IsAboutSong(e)) _ = SaveCopyAsync(track);
                     break;
             }
         }
