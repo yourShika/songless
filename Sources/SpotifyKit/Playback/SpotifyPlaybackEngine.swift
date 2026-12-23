@@ -441,7 +441,9 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             if let d = sample.duration { duration = d }
             currentTime = position
             onEvent?(.time(current: currentTime, duration: duration))
-            return EndOfTrackDetector.nextPollInterval(position: sample.position, duration: duration, base: route.pollInterval)
+            // Not there yet: asked again soon.
+            let base = sought == nil ? route.pollInterval : min(1, route.pollInterval)
+            return EndOfTrackDetector.nextPollInterval(position: sample.position, duration: duration, base: base)
         case .paused:
             // Paused from Spotify itself (or its own controls). Stop polling until the listener resumes in OpenMusic.
             isPlaying = false
