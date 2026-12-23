@@ -133,6 +133,24 @@ import Testing
         #expect(try JSONDecoder().decode([String: TransitionChoice].self, from: Data(backup.utf8))["youtubeMusic:yt1"] == echo)
     }
 
+    /// What the editor keeps for a pair (the way, and which Flow) goes along, and a change of only that is a change.
+    @Test func aKeptWayOfFlowIsCarried() throws {
+        let kept = TransitionChoice(blend: .harmonic, version: .experimental)
+        let phone = Device()
+        phone.set(TransitionChoice(), pair: "spotify:a>spotify:b")
+        phone.now += 1
+        phone.set(kept, pair: "spotify:a>spotify:b")
+        #expect(phone.sent == 2)
+        let record = try #require(phone.pending().first)
+        #expect(record.updatedAt == Self.t0 + 1)
+        // As it travels.
+        let data = try JSONEncoder().encode(try #require(record.choice))
+        let there = Device()
+        #expect(there.receive([(id: record.id, at: record.updatedAt, choice: try JSONDecoder().decode(TransitionChoice.self, from: data))]) == 1)
+        #expect(there.pairs["spotify:a>spotify:b"] == kept)
+        #expect(there.sent == 0)
+    }
+
     @Test func recordIDsNameTheKind() {
         #expect(TransitionLedger.id(.song, "youtubeMusic:x") == "song:youtubeMusic:x")
         #expect(TransitionLedger.id(.pair, "youtubeMusic:x>spotify:y") == "pair:youtubeMusic:x>spotify:y")

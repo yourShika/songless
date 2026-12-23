@@ -397,22 +397,6 @@ final class FlowFXControl: Sendable {
     }
 }
 
-extension FlowFX {
-    /// Part of the way (0...1) from these settings back to untouched: volumes straight, filters by their corners (a low-pass
-    /// up to 20 kHz, a high-pass down to 20 Hz, then off), the echo's send down, what it has rings on.
-    func glide(toNeutral part: Double) -> FlowFX {
-        let p = Float(max(0, min(1, part)))
-        guard p < 1 else { return .neutral }
-        var fx = self
-        fx.gain = gain + (1 - gain) * p
-        fx.dry = dry + (1 - dry) * p
-        if highPass >= 20 { fx.highPass = highPass * powf(20 / highPass, p) }
-        if lowPass >= 20 { fx.lowPass = lowPass * powf(max(1, 20_000 / lowPass), p) }
-        fx.echoSend = echoSend * (1 - p)
-        return fx
-    }
-}
-
 /// Who listens to a song of a transition (`FlowFXControl.hearing`): the listener, and whether this is the next song
 /// (turned up by it) or the last one (only heard).
 struct FlowHearing: Sendable {

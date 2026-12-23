@@ -571,8 +571,8 @@ enum FlowChooser {
         return Int(x & 0x7FFF_FFFF)
     }
 
-    /// One song's measured piece, as percentages of how loud it usually is.
-    private struct Side {
+    /// One song's measured piece, as percentages of how loud it usually is (`FlowComposer` listens with it too).
+    struct Side {
         private let levels: [Int], bass: [Int]
         private var sung: [Bool]
         private var firstSung = Int.max

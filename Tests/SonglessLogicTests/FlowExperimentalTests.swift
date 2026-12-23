@@ -1,0 +1,356 @@
+import Foundation
+import Testing
+@testable import SonglessLogic
+
+/// Flow Experimental: its choices (`FlowComposer`), the cases shared with the Windows port in
+/// windows/tests/OpenMusic.Core.Tests/Fixtures/flow-composer.json (written and checked by FlowExperimentalTests.cs), and what
+/// its scores do moment by moment.
+struct FlowExperimentalTests {
+    struct Case: Decodable {
+        struct Expected: Decodable {
+            var blend: FlowBlend
+            var style: TransitionStyle
+            var beats: Int
+            var outStart: Double, outEnd: Double, inStart: Double, rate: Double
+            var reasons: [FlowReason]
+            var sounds: [[Double]]
+        }
+        var a: FlowInfo
+        var b: FlowInfo
+        var sungA: [[Double]], sungB: [[Double]]
+        var choice: TransitionChoice
+        var taste: FlowTaste
+        var effects: Bool
+        var earliest: Double?
+        var rateA: Double
+        var recent: [FlowBlend]?
+        var expect: Expected?
+    }
+
+    private struct Fixture: Decodable { var cases: [Case] }
+
+    private static let taste = FlowTaste()
+
+    static func cases() throws -> [Case] {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let file = root.appendingPathComponent("windows/tests/OpenMusic.Core.Tests/Fixtures/flow-composer.json")
+        func lines(_ sung: [[Double]]) -> [SungLine]? { sung.isEmpty ? nil : sung.map { SungLine(start: $0[0], end: $0[1]) } }
+        return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: file)).cases.map {
+            var c = $0
+            c.a.sung = lines(c.sungA)
+            c.b.sung = lines(c.sungB)
+            return c
+        }
+    }
+
+    static func plan(_ c: Case, _ taste: FlowTaste = FlowExperimentalTests.taste, choice: TransitionChoice = TransitionChoice(), effects: Bool = true,
+                     recent: [FlowBlend]? = nil) -> FlowPlan? {
+        FlowPlanner.plan(a: c.a, b: c.b, aEnd: 180, choice: choice, effects: effects, taste: taste, recentBlends: recent)
+    }
+
+    // MARK: Choosing
+
+    @Test func theSharedCases() throws {
+        let cases = try Self.cases()
+        #expect(cases.count >= 40)
+        for (i, c) in cases.enumerated() {
+            let plan = FlowPlanner.plan(a: c.a, b: c.b, aEnd: 180, choice: c.choice, effects: c.effects, earliest: c.earliest, rateA: c.rateA, rateB: 1,
+                                        taste: c.taste, recentBlends: c.recent)
+            guard let expected = c.expect else {
+                #expect(plan == nil, "case \(i)")
+                continue
+            }
+            guard let plan, let score = plan.score else {
+                Issue.record("case \(i): no plan")
+                continue
+            }
+            #expect(score.blend == expected.blend, "case \(i): \(plan.why ?? "")")
+            #expect(plan.why?.hasPrefix(expected.blend.rawValue + " ") == true, "case \(i)")
+            #expect(plan.style == expected.style && plan.beats == expected.beats, "case \(i)")
+            // As the file has them: six digits, the tempo nine.
+            #expect(abs(plan.outStart - expected.outStart) < 6e-7 && abs(plan.outEnd - expected.outEnd) < 6e-7, "case \(i)")
+            #expect(abs(plan.inStart - expected.inStart) < 6e-7 && abs(plan.rate - expected.rate) < 6e-10, "case \(i)")
+            #expect(plan.reasons == expected.reasons, "case \(i)")
+            for sound in expected.sounds {
+                let (a, b) = plan.fx(at: sound[0] * plan.length)
+                let mine = [a.gain, a.tone.bass, a.tone.lowMid, a.tone.mid, a.tone.presence, a.tone.air, a.width, a.room, a.body,
+                            b.gain, b.tone.bass, b.tone.lowMid, b.tone.mid, b.tone.presence, b.tone.air]
+                #expect(mine.count == sound.count - 1)
+                for (x, y) in zip(mine, sound.dropFirst()) { #expect(abs(Double(x) - y) <= 0.000501, "case \(i) at \(sound[0]): \(x), not \(y)") }
+            }
+        }
+        #expect(Set(cases.compactMap { $0.expect?.blend }).count == FlowBlend.allCases.count)
+    }
+
+    @Test func classicDoesNotNoticeIt() throws {
+        for c in try Self.cases() {
+            guard let classic = FlowPlanner.plan(a: c.a, b: c.b, aEnd: 180, choice: TransitionChoice()) else { continue }
+            #expect(classic.score == nil && classic.reasons.isEmpty)
+            // A way kept for Flow Experimental means nothing to it.
+            #expect(classic == FlowPlanner.plan(a: c.a, b: c.b, aEnd: 180, choice: TransitionChoice(blend: .harmonic)))
+            for t in stride(from: 0, to: classic.length, by: classic.beat / 2) {
+                #expect(classic.fx(at: t).a.isFlat && classic.fx(at: t).b.isFlat)
+            }
+        }
+    }
+
+    @Test func aPickedStylePlaysAsItAlwaysDid() throws {
+        for c in try Self.cases().prefix(20) {
+            for choice in [TransitionChoice(style: .filter, beats: 8), TransitionChoice(mix: TransitionMix(volume: .overlap))] {
+                #expect(Self.plan(c, choice: choice) == FlowPlanner.plan(a: c.a, b: c.b, aEnd: 180, choice: choice))
+            }
+        }
+    }
+
+    @Test func everyPlanCanBePlayed() throws {
+        var ways: Set<FlowBlend> = []
+        for taste in [Self.taste, FlowTaste(character: .creative, intensity: 100), FlowTaste(intensity: 0), FlowTaste(length: .short), FlowTaste(length: .long)] {
+            for c in try Self.cases() {
+                let plan = try #require(Self.plan(c, taste))
+                let blend = try #require(plan.score).blend
+                ways.insert(blend)
+                #expect(plan.outEnd <= 180.001 && plan.outStart > 60 && plan.length > 0.8 && plan.length < 21, "\(blend) \(plan.outStart)...\(plan.outEnd)")
+                #expect(plan.inStart >= 0 && abs(plan.rate - 1) <= FlowPlanner.maxBend)
+                if plan.style != .blend { #expect(plan.rate == 1) }
+            }
+        }
+        #expect(ways.count >= 9)
+    }
+
+    @Test func aNearlyAsGoodWayTakesItsTurnButNeverAWorseOne() throws {
+        for c in try Self.cases() {
+            let (plans, points) = FlowComposer.ranked(a: c.a, b: c.b, aEnd: 180, choice: TransitionChoice(), effects: true, earliest: nil, taste: Self.taste)
+            let first = try #require(plans.first?.score?.blend)
+            let played = try #require(Self.plan(c, recent: [first])?.score?.blend)
+            let at = try #require(plans.firstIndex { $0.score?.blend == played })
+            #expect(points[at] >= points[0] - 2)
+            if points.count > 1, points[1] >= points[0] - 2 { #expect(at != 0) }
+        }
+    }
+
+    @Test func aKeptWayIsPlayed() throws {
+        var kept = 0
+        for c in try Self.cases().prefix(20) {
+            for blend in FlowBlend.allCases {
+                let plan = try #require(Self.plan(c, choice: TransitionChoice(blend: blend)))
+                // One that isn't possible with these songs: Flow picks, and doesn't say it was kept.
+                if plan.reasons.contains(.kept) {
+                    #expect(plan.score?.blend == blend)
+                    kept += 1
+                } else {
+                    #expect(plan.score?.blend == Self.plan(c)?.score?.blend)
+                }
+            }
+        }
+        #expect(kept > 150, "\(kept)")
+    }
+
+    @Test func aVariantPlaysTheSameOnceItIsKept() throws {
+        for c in try Self.cases().prefix(30) {
+            func plan(_ choice: TransitionChoice) -> FlowPlan? {
+                FlowPlanner.plan(a: c.a, b: c.b, aEnd: 180, choice: choice, rateA: 1.05, rateB: 1,
+                                 taste: FlowTaste.used(for: choice, version: choice.version ?? .experimental, taste: Self.taste))
+            }
+            let variants = FlowPlanner.variants(a: c.a, b: c.b, aEnd: 180, choice: TransitionChoice(), rateA: 1.05, rateB: 1, taste: Self.taste)
+            #expect(Set(variants.compactMap { $0.score?.blend }).count == variants.count)
+            #expect(plan(TransitionChoice())?.outStart == variants.first?.outStart)
+            for variant in variants {
+                let kept = variant.kept(TransitionChoice())
+                #expect(kept.version == .experimental)
+                let again = try #require(plan(kept))
+                #expect(again.score == variant.score && again.outStart == variant.outStart && again.outEnd == variant.outEnd
+                    && again.inStart == variant.inStart && again.rate == variant.rate)
+            }
+            let classic = FlowPlanner.plan(a: c.a, b: c.b, aEnd: 180, choice: TransitionChoice())
+            if let classic { #expect(classic.kept(TransitionChoice(blend: .silk)) == TransitionChoice(version: .classic)) }
+        }
+        #expect(FlowPlanner.variants(a: FlowPlanner.unmeasured, b: FlowPlanner.unmeasured, aEnd: 180, choice: TransitionChoice(style: .echo),
+                                     rateA: 1, rateB: 1, taste: Self.taste).isEmpty)
+    }
+
+    @Test func withoutEffectsOnlyTheVolumeMoves() throws {
+        for c in try Self.cases() {
+            let plan = try #require(Self.plan(c, effects: false))
+            for t in stride(from: 0, through: plan.length, by: 0.1) {
+                let (a, b) = plan.fx(at: t)
+                #expect(a.isFlat && b.isFlat && a.room == 0 && a.width == 1 && a.body == 1)
+            }
+        }
+    }
+
+    @Test func unmeasuredSongsGetAPlainPlan() throws {
+        let plan = try #require(FlowPlanner.plan(a: FlowPlanner.unmeasured, b: FlowPlanner.unmeasured, aEnd: 180, choice: TransitionChoice(), taste: Self.taste))
+        #expect(plan.length >= 1 && plan.length <= 7 && plan.rate == 1)
+        #expect(plan.reasons.contains(.notMeasured))
+    }
+
+    // MARK: Repeat One
+
+    @Test func aRepeatedSongKeepsItsTransition() throws {
+        let c = try #require(try Self.cases().first)
+        var info = c.a
+        info.intro = c.b.intro
+        let basis = RepeatPlan.Basis(song: "s", choice: TransitionChoice(), taste: Self.taste, effects: true, rate: 1, start: nil, end: nil)
+        var repeats = RepeatPlan()
+        var made = 0
+        func round(_ of: RepeatPlan.Basis, end: Double = 180, first: Bool = true) -> String? {
+            repeats.plan(of, info: info, aEnd: end, isFirstTry: first) {
+                made += 1
+                var plan = FlowPlanner.plan(a: info, b: info, aEnd: 180, choice: TransitionChoice(), taste: Self.taste)
+                plan?.why = "\(made)"
+                return plan
+            }?.why
+        }
+        #expect(round(basis) == "1" && round(basis) == "1" && round(basis, end: 179.99) == "1")
+        // A missed start is for that round only.
+        #expect(round(basis, first: false) == "2" && round(basis) == "1")
+        // What it rests on changed.
+        var classic = basis
+        classic.taste = nil
+        #expect(round(classic) == "3" && round(basis) == "4")
+        repeats.clear()
+        #expect(round(basis) == "5")
+        // Not measured: nothing to keep.
+        var empty = RepeatPlan(), tries = 0
+        for _ in 0..<2 {
+            _ = empty.plan(basis, info: FlowPlanner.unmeasured, aEnd: 180, isFirstTry: true) {
+                tries += 1
+                return FlowPlanner.plan(a: info, b: info, aEnd: 180, choice: TransitionChoice(), taste: Self.taste)
+            }
+        }
+        #expect(tries == 2)
+    }
+
+    @Test func aRepeatIsNotVaried() throws {
+        let variety = FlowVariety()
+        variety.played(FlowBlend.silk)
+        variety.played(FlowRecipe.dive)
+        #expect(variety.blends(for: TransitionChoice()) == [.silk] && variety.recent(for: TransitionChoice()) == [.dive])
+        #expect(variety.blends(for: TransitionChoice(), repeating: true) == nil && variety.recent(for: TransitionChoice(), repeating: true) == nil)
+        #expect(variety.blends(for: TransitionChoice(blend: .bass)) == nil && variety.recent(for: TransitionChoice(version: .classic)) == nil)
+        // A plan counts for the Flow that made it.
+        let plan = try #require(Self.plan(try #require(try Self.cases().first)))
+        variety.played(plan)
+        #expect(variety.recentBlends == [.silk, try #require(plan.score).blend] && variety.recent == [.dive])
+        variety.clear()
+        #expect(variety.recentBlends.isEmpty)
+    }
+
+    // MARK: What is saved
+
+    @Test func eachVersionKeepsItsSettings() throws {
+        let picked = TransitionChoice(style: .filter), taste = FlowTaste(intensity: 7, bassHandover: false)
+        #expect(FlowTaste.used(for: picked, version: .classic, taste: taste) == nil)
+        // Kept with the other Flow in the editor: these songs play as they were heard there.
+        #expect(FlowTaste.used(for: TransitionChoice(version: .experimental), version: .classic, taste: taste) == taste)
+        #expect(FlowTaste.used(for: TransitionChoice(version: .classic), version: .experimental, taste: taste) == nil)
+        #expect(FlowTaste.used(for: TransitionChoice(), version: .experimental, taste: taste) == taste)
+        #expect(FlowTaste.defaultChoice(version: .classic, classic: picked) == picked)
+        #expect(FlowTaste.defaultChoice(version: .experimental, classic: picked) == TransitionChoice())
+        // A newer version's words, and a number out of range.
+        let read = try JSONDecoder().decode(FlowTaste.self, from: Data(#"{"character":"wild","intensity":400,"harmony":false}"#.utf8))
+        #expect(read == FlowTaste(intensity: 100, harmony: false))
+        #expect(try JSONDecoder().decode(FlowTaste.self, from: JSONEncoder().encode(taste)) == taste)
+    }
+
+    @Test func aKeptWayIsSavedAndReadLeniently() throws {
+        func read(_ json: String) throws -> TransitionChoice { try JSONDecoder().decode(TransitionChoice.self, from: Data(json.utf8)) }
+        func written(_ choice: TransitionChoice) throws -> String {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            return String(decoding: try encoder.encode(choice), as: UTF8.self)
+        }
+        #expect(try written(TransitionChoice()) == #"{"beats":0,"style":"auto"}"#)
+        #expect(try written(TransitionChoice(blend: .silk, version: .experimental)) == #"{"beats":0,"blend":"silk","flow":"experimental","style":"auto"}"#)
+        #expect(try read(#"{"style":"auto","beats":0,"blend":"silk","flow":"experimental"}"#) == TransitionChoice(blend: .silk, version: .experimental))
+        #expect(try read(#"{"style":"auto","beats":0,"blend":"newer","flow":"later"}"#) == TransitionChoice())
+        #expect(try read(#"{"style":"auto","beats":0,"blend":3,"flow":null}"#) == TransitionChoice())
+        // 16 beats picked with a way isn't the old default.
+        #expect(try read(#"{"style":"auto","beats":16,"blend":"silk"}"#).beats == 16)
+        #expect(try read(#"{"style":"auto","beats":16}"#).beats == 0)
+    }
+
+    // MARK: The score, moment by moment
+
+    private static func scores() -> [FlowScore] {
+        FlowBlend.allCases.flatMap { blend in
+            [0, 40, 100].flatMap { strength in
+                [4, 16].map { FlowComposer.make(blend, beats: $0, seconds: Double($0) * 0.5, pivot: 0.5, apart: 6, taste: FlowTaste(intensity: strength), effects: true) }
+            }
+        }
+    }
+
+    @Test func aScoreBeginsAndEndsWithTheSongsAsTheyAre() {
+        func least(_ fx: FlowFX) -> Double { (0..<5).map { Double(fx.tone[$0]) }.min()! * Double(fx.gain * fx.body) }
+        for score in Self.scores() {
+            #expect(score.fx(0).a == .neutral && score.fx(0).b.gain == 0 && score.fx(1).a.gain == 0 && score.fx(1).b == .neutral)
+            // And comes there without a step.
+            let (a0, b0) = score.fx(0.0005), (a1, b1) = score.fx(0.9995)
+            #expect((a0.gain * a0.body > 0.985 && a0.tone.isFlat) || least(a0) > 0.98, "\(score.blend) A begins at \(a0)")
+            #expect(b0.gain < 0.06 && a1.gain < 0.06, "\(score.blend)")
+            #expect(b1.gain > 0.985 && least(b1) > 0.98, "\(score.blend) B ends at \(b1)")
+        }
+    }
+
+    @Test func nothingJumpsAndNoBandIsLouderThanItsSongs() {
+        let steps = 400
+        for score in Self.scores() {
+            for band in 0..<5 {
+                var was = (a: score.levelA(band, 0), b: score.levelB(band, 0))
+                for i in 1...steps {
+                    let p = Double(i) / Double(steps), a = score.levelA(band, p), b = score.levelB(band, p)
+                    // Together they are as loud as one; where A leaves later than B comes, a little louder.
+                    #expect(a * a + b * b <= (score.gap > 0.1 ? 1.8 : 1.3))
+                    // The quickest there is: a bass within a beat.
+                    #expect(abs(a - was.a) < 0.12 && abs(b - was.b) < 0.12, "\(score.blend) band \(band) at \(p)")
+                    was = (a, b)
+                }
+            }
+        }
+    }
+
+    @Test func onlyOneBassAtATime() {
+        for blend in [FlowBlend.bass, .harmonic, .rhythm, .layered] {
+            let score = FlowComposer.make(blend, beats: 16, seconds: 8, pivot: 0.5, apart: 0, taste: Self.taste, effects: true)
+            #expect((0..<100).filter { min(score.levelA(0, Double($0) / 100), score.levelB(0, Double($0) / 100)) > 0.3 }.count <= 20, "\(blend)")
+            // On a bar.
+            #expect(abs((score.bass.at * 16).remainder(dividingBy: 4)) < 1e-6, "\(blend)")
+        }
+    }
+
+    @Test func whatIsDrawnIsWhatPlays() throws {
+        for c in try Self.cases().prefix(20) {
+            let plan = try #require(Self.plan(c))
+            for part in [0.0, 0.2, 0.5, 0.8, 1] {
+                let (a, b) = plan.fx(at: part * plan.length), l = plan.layers(at: part * plan.length)
+                #expect(l.volumeA == a.gain * a.body && l.volumeB == b.gain * b.body)
+                #expect((l.eqB.highPass > 0) == (b.tone.bass < 0.995) && (l.filterA.lowPass > 0) == (a.tone.air < 0.995))
+            }
+        }
+    }
+
+    /// An ended transition's settings go back to the song as it is without a step.
+    @Test func aCutShortTransitionGlidesBack() {
+        var fx = FlowFX()
+        fx.gain = 0.4
+        fx.highPass = 220
+        fx.lowPass = 900
+        fx.tone = FlowTone(bass: 0.1, lowMid: 0.5, mid: 1, presence: 0.8, air: 0.2)
+        fx.width = 0.5
+        fx.room = 0.3
+        fx.body = 0.6
+        #expect(fx.glide(toNeutral: 0) == fx && fx.glide(toNeutral: 1) == .neutral && fx.glide(toNeutral: 3) == .neutral)
+        var was = fx
+        for i in 1...100 {
+            let now = fx.glide(toNeutral: Double(i) / 100)
+            for band in 0..<5 { #expect(now.tone[band] >= was.tone[band] - 1e-6 && now.tone[band] - was.tone[band] < 0.02) }
+            #expect(now.gain >= was.gain && now.body >= was.body - 1e-6 && now.room <= was.room && now.width >= was.width - 1e-6)
+            #expect(abs(now.room - was.room) < 0.01 && abs(now.width - was.width) < 0.01)
+            was = now
+        }
+        // Flow Classic's has nothing of the new parts in it on the way.
+        var classic = FlowFX()
+        classic.highPass = 220
+        #expect(classic.glide(toNeutral: 0.5).isFlat)
+    }
+}
