@@ -24,8 +24,14 @@ public sealed class FlowSettings
     /// <summary>What Flow Experimental is to do.</summary>
     [JsonPropertyName("flowTaste")] public FlowTaste Taste { get; set; } = new();
 
-    /// <summary>What the planner is given for a transition (<see cref="FlowPlanner.Plan"/>): null for Flow Classic.</summary>
-    public FlowTaste? TasteFor(TransitionChoice choice) => (choice.Version ?? Version) == FlowVersion.Experimental ? Taste : null;
+    /// <summary>What the planner is given for a transition (<see cref="FlowPlanner.Plan"/>): null for Flow Classic. One
+    /// moved or given a length without a word on which Flow is from before there were two: it was tuned by hand on Flow
+    /// Classic's plan, and the other one's begins elsewhere.</summary>
+    public FlowTaste? TasteFor(TransitionChoice choice)
+    {
+        var before = choice is { Blend: null } and not { OutShift: 0, InShift: 0, IsAutomaticLength: true };
+        return (choice.Version ?? (before ? FlowVersion.Classic : Version)) == FlowVersion.Experimental ? Taste : null;
+    }
 
     [JsonPropertyName("transitions")] public Dictionary<string, TransitionChoice> Transitions { get; set; } = [];
 

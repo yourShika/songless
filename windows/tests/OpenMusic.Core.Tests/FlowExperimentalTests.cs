@@ -51,6 +51,52 @@ public class FlowExperimentalTests
     }
 
     [Fact]
+    public void CalmIsWhatIsCalmWhereTheSongsMeet()
+    {
+        var calm = 0;
+        void Check(FlowInfo a, FlowInfo b, FlowTaste taste)
+        {
+            foreach (var plan in FlowComposer.Ranked(a, b, 180, new TransitionChoice(), true, null, taste).Plans)
+            {
+                if (plan.Score!.Blend != FlowBlend.Ambient && !plan.Reasons.Contains(FlowReason.Calm)) continue;
+                calm++;
+                var outOf = Drums(a.Tail!, a.Intro, plan.OutStart, plan.OutEnd);
+                var into = Drums(b.Intro!, b.Tail, plan.InStart, plan.InStart + plan.Length * plan.Rate);
+                Assert.True(outOf <= 0.25 && into <= 0.25, $"{plan.Why}: drums in {outOf:P0} and {into:P0} of it");
+            }
+        }
+        foreach (var (a, b) in FlowChooserTests.Pairs(400))
+        {
+            Check(a, b, Taste);
+            Check(a, b, Taste with { Length = FlowLength.Long });
+        }
+        Assert.True(calm > 30, $"{calm}");
+        // A loud song with a quiet tail: what plays under its loud part isn't calm music, however quiet the tail is.
+        var (_, loud, quiet) = FlowCombinationTests.Pairs.Single(p => p.Name.StartsWith("A loud song"));
+        Check(loud, quiet, Taste with { Length = FlowLength.Long });
+        Check(loud, quiet, Taste);
+
+        // How much of it has drums or a bass line.
+        static double Drums(BeatGrid grid, BeatGrid? other, double from, double to)
+        {
+            var side = new FlowChooser.Side(grid, null, other);
+            int first = (int)Math.Round((from - grid.FirstBeat) / grid.Period), last = (int)Math.Round((to - grid.FirstBeat) / grid.Period);
+            return Enumerable.Range(first, Math.Max(1, last - first)).Count(side.HasDrums) / (double)Math.Max(1, last - first);
+        }
+    }
+
+    [Fact]
+    public void ItTakesAsLongAsTheSettingSays()
+    {
+        foreach (var (a, b) in FlowChooserTests.Pairs(400))
+        {
+            Assert.InRange(Plan(a, b, Taste with { Length = FlowLength.Short })!.Length, 0.5, 4.0000001);
+            Assert.InRange(Plan(a, b, Taste with { Length = FlowLength.Medium })!.Length, 3.9999999, 10.0000001);
+            Assert.InRange(Plan(a, b, Taste with { Length = FlowLength.Long })!.Length, 8.9999999, 21);
+        }
+    }
+
+    [Fact]
     public void TheSameSongsGetTheSamePlan()
     {
         foreach (var (a, b) in FlowChooserTests.Pairs(20))
@@ -434,6 +480,19 @@ public class FlowExperimentalTests
     }
 
     [Fact]
+    public void ItIsFarFasterThanTheMusic()
+    {
+        // Everything on at once takes about 2 ms for a second of music (release build, 2026-12-23). This only sees it
+        // getting hundreds of times slower, so a debug build on a busy machine passes.
+        var shaper = new FlowShaper(Rate, 2);
+        var block = Tone(300, 0.02);
+        var fx = new FlowFX { Tone = new FlowTone(0.3f, 0.6f, 1, 0.8f, 0.5f), Width = 0.6f, Room = 0.3f, Body = 0.8f };
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 150; i++) shaper.Process(block, fx);
+        Assert.True(clock.Elapsed.TotalSeconds < 3, $"3 s of music in {clock.Elapsed.TotalSeconds:F2} s");
+    }
+
+    [Fact]
     public void NothingIsAllocatedWhileItPlays()
     {
         var plan = FlowChooserTests.Pairs(30).Select(p => Plan(p.A, p.B, Taste with { Intensity = 100 })!).First(p => p.Score!.Room > 0);
@@ -487,6 +546,7 @@ public class FlowExperimentalTests
         Assert.True(cases.Count >= 40);
         foreach (var c in cases)
             Assert.Equal(c!["expect"]?.ToJsonString() ?? "none", Expected(Plan(c))?.ToJsonString() ?? "none");
+        Assert.Equal(FlowCombinationTests.Pairs.Select(p => p.Name), cases.Select(c => (string?)c!["name"]).OfType<string>());
         Assert.Equal(FlowBlends.All.Length, cases.Select(c => (string?)c!["expect"]?["blend"]).Distinct().Count());
         // "Only one plays the bass" isn't said of a way that only mixes the volumes.
         Assert.DoesNotContain(cases, c => c!["expect"] is { } e && ((string?)e["blend"] == "invisible" || !(bool)c["effects"]!) && e["reasons"]!.AsArray().Any(r => (string?)r == "bothBass"));
@@ -526,6 +586,20 @@ public class FlowExperimentalTests
             if (seen.GetValueOrDefault(way) >= 5) continue;
             seen[way] = seen.GetValueOrDefault(way) + 1;
             c["expect"] = expect;
+            cases.Add((JsonNode)c);
+        }
+        // The songs that come one after another, by name (FlowCombinationTests).
+        foreach (var (name, a, b) in FlowCombinationTests.Pairs)
+        {
+            var c = new JsonObject
+            {
+                ["name"] = name,
+                ["a"] = JsonSerializer.SerializeToNode(a, FlowJsonContext.Default.FlowInfo), ["b"] = JsonSerializer.SerializeToNode(b, FlowJsonContext.Default.FlowInfo),
+                ["sungA"] = Lines(a.Sung), ["sungB"] = Lines(b.Sung), ["choice"] = JsonSerializer.SerializeToNode(new TransitionChoice(), FlowJsonContext.Default.TransitionChoice),
+                ["taste"] = JsonSerializer.SerializeToNode(new FlowTaste(), FlowJsonContext.Default.FlowTaste), ["effects"] = true, ["earliest"] = null, ["rateA"] = 1.0,
+            };
+            c = JsonNode.Parse(c.ToJsonString())!.AsObject();
+            c["expect"] = Expected(Plan(c));
             cases.Add((JsonNode)c);
         }
         File.WriteAllText(path, new JsonObject

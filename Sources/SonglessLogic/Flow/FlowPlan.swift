@@ -26,7 +26,8 @@ public enum TransitionStyle: String, Codable, CaseIterable, Sendable, Hashable {
 /// automatic length (an older app reads it as 4). Before lengths could be automatic the default was Automatic with 16
 /// beats, so that exact shape (style auto, 16 beats, no shifts, no mix) is read as an automatic length; one picked
 /// that way on purpose is written with `"fixedLength":true` so it stays 16. `"flow"` (`version`) and `"blend"` only when
-/// set; a word there that isn't known (a newer version's) reads as not set.
+/// set; a word there that isn't known (a newer version's) reads as not set. An app that doesn't know those two sees the
+/// old default, so `"fixedLength"` is written with them too.
 public struct TransitionChoice: Codable, Sendable, Hashable {
     public var style: TransitionStyle
     /// 4, 8, 16 or 32; `automaticBeats` (0): Flow picks (`isAutomaticLength`).
@@ -62,10 +63,10 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
     /// The lengths for a picker: automatic first, then `beatOptions`.
     public static let lengthOptions = [automaticBeats] + beatOptions
 
-    /// The old default's shape (Automatic, 16 beats, nothing moved or picked part by part).
-    private var isOldDefault: Bool {
-        style == .auto && beats == 16 && outShift == 0 && inShift == 0 && mix == nil && blend == nil && version == nil
-    }
+    /// The old default's shape (Automatic, 16 beats, nothing moved or picked part by part) to an app from before there
+    /// were two Flows.
+    private var looksLikeOldDefault: Bool { style == .auto && beats == 16 && outShift == 0 && inShift == 0 && mix == nil }
+    private var isOldDefault: Bool { looksLikeOldDefault && blend == nil && version == nil }
 
     private enum CodingKeys: String, CodingKey { case style, beats, outShift, inShift, blend, version = "flow", mix, fixedLength }
 
@@ -92,7 +93,7 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         try c.encodeIfPresent(blend, forKey: .blend)
         try c.encodeIfPresent(version, forKey: .version)
         if let mix { try c.encode(mix, forKey: .mix) }
-        if isOldDefault { try c.encode(true, forKey: .fixedLength) }
+        if looksLikeOldDefault { try c.encode(true, forKey: .fixedLength) }
     }
 }
 

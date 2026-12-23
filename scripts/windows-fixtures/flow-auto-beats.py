@@ -79,26 +79,36 @@ cases = [
  ("too little of A measured for any length", a_tail(grid(120, 176, 8)), B, 180, {"style": "blend", "beats": 0}, None),
 ]
 
+# What was stored, the beats read, what is written again, and which Flow plays it while Flow Experimental is on (a style or
+# parts someone picked are Flow Classic's anyway).
 choices = [
- ({"style": "auto", "beats": 16}, 0, '{"style":"auto","beats":0}'),
- ({"style": "auto", "beats": 16, "fixedLength": True}, 16, '{"style":"auto","beats":16,"fixedLength":true}'),
- ({"style": "blend", "beats": 16}, 16, '{"style":"blend","beats":16}'),
- ({"style": "auto", "beats": 16, "outShift": -4}, 16, '{"style":"auto","beats":16,"outShift":-4}'),
- ({"style": "auto", "beats": 16, "mix": {"volume": "overlap", "eq": "swapEnd", "filter": "none", "effect": "none"}}, 16, None),
- ({"style": "auto", "beats": 8}, 8, '{"style":"auto","beats":8}'),
- ({"style": "auto", "beats": 0}, 0, '{"style":"auto","beats":0}'),
- ({"style": "echo", "beats": 0, "inShift": 2}, 0, '{"style":"echo","beats":0,"inShift":2}'),
- ({"style": "filter", "beats": 16, "fixedLength": False}, 16, '{"style":"filter","beats":16}'),
+ ({"style": "auto", "beats": 16}, 0, '{"style":"auto","beats":0}', "experimental"),
+ ({"style": "auto", "beats": 16, "fixedLength": True}, 16, '{"style":"auto","beats":16,"fixedLength":true}', "classic"),
+ ({"style": "blend", "beats": 16}, 16, '{"style":"blend","beats":16}', "classic"),
+ ({"style": "auto", "beats": 16, "outShift": -4}, 16, '{"style":"auto","beats":16,"outShift":-4}', "classic"),
+ ({"style": "auto", "beats": 16, "mix": {"volume": "overlap", "eq": "swapEnd", "filter": "none", "effect": "none"}}, 16, None, "classic"),
+ ({"style": "auto", "beats": 8}, 8, '{"style":"auto","beats":8}', "classic"),
+ ({"style": "auto", "beats": 0}, 0, '{"style":"auto","beats":0}', "experimental"),
+ ({"style": "echo", "beats": 0, "inShift": 2}, 0, '{"style":"echo","beats":0,"inShift":2}', "classic"),
+ ({"style": "filter", "beats": 16, "fixedLength": False}, 16, '{"style":"filter","beats":16}', "classic"),
+ ({"style": "auto", "beats": 0, "outShift": -4, "inShift": 4}, 0, '{"style":"auto","beats":0,"outShift":-4,"inShift":4}', "classic"),
+ # Which Flow is written since there are two. An app from before then sees the old default without "fixedLength".
+ ({"style": "auto", "beats": 16, "flow": "classic"}, 16, '{"style":"auto","beats":16,"flow":"classic","fixedLength":true}', "classic"),
+ ({"style": "auto", "beats": 16, "flow": "classic", "fixedLength": True}, 16, '{"style":"auto","beats":16,"flow":"classic","fixedLength":true}', "classic"),
+ ({"style": "auto", "beats": 16, "blend": "silk", "flow": "experimental"}, 16, '{"style":"auto","beats":16,"blend":"silk","flow":"experimental","fixedLength":true}', "experimental"),
+ ({"style": "auto", "beats": 0, "flow": "classic"}, 0, '{"style":"auto","beats":0,"flow":"classic"}', "classic"),
+ ({"style": "auto", "beats": 0, "outShift": -4, "blend": "silk", "flow": "experimental"}, 0, '{"style":"auto","beats":0,"outShift":-4,"blend":"silk","flow":"experimental"}', "experimental"),
 ]
 
 doc = {
  "about": "Flow's automatic length (TransitionChoice.beats 0) of a style someone picked. Both planners must give these plans: "
           "Sources/OpenMusicCore/Playback/Flow/FlowPlan.swift (Tests/OpenMusicCoreTests/FlowAutoBeatsTests.swift) and "
           "windows/src/OpenMusic.Core/Playback/Flow/FlowPlan.cs (FlowAutoBeatsTests.cs). 'expect' null: no plan. "
-          "'choices': stored choices, the beats read and the JSON written again (null: not compared). "
+          "'choices': stored choices, the beats read and the JSON written again (null: not compared), "
+          "'plays': the Flow that plays it while Flow Experimental is on. "
           "Written by scripts/windows-fixtures/flow-auto-beats.py; times in seconds.",
  "cases": [{"name": n, "a": a, "b": b, "aEnd": end, "choice": c, "effects": True, "expect": e} for n, a, b, end, c, e in cases],
- "choices": [{"json": j, "beats": n, "written": w} for j, n, w in choices],
+ "choices": [{"json": j, "beats": n, "written": w, "plays": p} for j, n, w, p in choices],
 }
 
 out = json.dumps(doc, ensure_ascii=False, indent=1)

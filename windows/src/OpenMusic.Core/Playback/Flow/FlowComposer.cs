@@ -40,6 +40,8 @@ internal static class FlowComposer
     private const int Steps = 2, Before = 4, After = 8;
     /// <summary>Bars this song may be left earlier than its last one.</summary>
     private const int EarlierBars = 16;
+    /// <summary>Music with drums or a bass line in fewer of its beats than this (percent) is calm.</summary>
+    private const int CalmDrums = 25;
     private static readonly int[] Lengths = [2, 4, 8, 12, 16, 24, 32, 40, 48];
 
     internal readonly record struct Candidate(FlowBlend Blend, int Start, int Beats, int Entry, bool Matched, FlowScore Score, int Points, string Why);
@@ -199,6 +201,7 @@ internal static class FlowComposer
         private readonly int? _earliest;
         private readonly double? _rate;
         private readonly double _beatsOfB = 1;
+        /// <summary>The one's end and the other's start are calm. Whether they are where the songs meet: <see cref="IsCalm"/>.</summary>
         private readonly bool _calm;
         private FlowBlend? _kept;
 
@@ -228,7 +231,7 @@ internal static class FlowComposer
                 if (Math.Abs(best - 1) <= FlowPlanner.MaxBend) _rate = best;
             }
             _bent = _rate is { } bend ? (int)Math.Round(Math.Abs(bend - 1) * 1000, MidpointRounding.AwayFromZero) : 0;
-            _calm = _knownA && _songB is not null && Drums(_songA, _last - 32, _last) < 25 && Drums(_songB, _firstB, _firstB + 32) < 25;
+            _calm = _knownA && _songB is not null && Drums(_songA, _last - 32, _last) < CalmDrums && Drums(_songB, _firstB, _firstB + 32) < CalmDrums;
         }
 
         private static bool IsMeasured(FlowInfo a, double aEnd) => a.Tail is { Energy.Length: >= 16 } grid && grid.TimeOfBeat(grid.Energy.Length) > aEnd - 12;
@@ -236,6 +239,14 @@ internal static class FlowComposer
         /// <summary>What this song's beats are counted by. Not measured: half seconds.</summary>
         internal static BeatGrid Count(FlowInfo a, double aEnd) =>
             IsMeasured(a, aEnd) ? a.Tail! : new BeatGrid { Bpm = 120, FirstBeat = Math.Max(0, aEnd - 60) };
+
+        /// <summary>The next song's beat <paramref name="i"/> beats of this one's after <paramref name="into"/>.</summary>
+        private int InB(int into, double i, bool matched) => into + (int)Math.Floor(i * (matched ? _beatsOfB : _heardB is null ? 1 : _gridA.Period / _heardB.Period));
+
+        /// <summary>Neither song has a beat to speak of while both play. A quiet ending alone doesn't make a song calm: a
+        /// long transition begins before it, over its drums.</summary>
+        private bool IsCalm(int start, int n, int into, bool matched) =>
+            _calm && Drums(_songA, start, start + n) < CalmDrums && Drums(_songB!, into, InB(into, n, matched)) < CalmDrums;
 
         /// <summary>In how many of these beats there are drums or a bass line, in percent.</summary>
         private static int Drums(FlowChooser.Side side, int from, int to)
@@ -304,7 +315,7 @@ internal static class FlowComposer
             }
             var (wantLeast, wantMost) = !strict ? (0, 60) : _taste.Length switch
             {
-                FlowLength.Short => (0, 4.6), FlowLength.Medium => (4, 10.5), FlowLength.Long => (9, 24), _ => (0.0, 60.0),
+                FlowLength.Short => (0, 4), FlowLength.Medium => (4, 10), FlowLength.Long => (9, 24), _ => (0.0, 60.0),
             };
             var entries = Entries();
             foreach (var n in _choice.IsAutomaticLength ? Lengths : [_choice.Beats])
@@ -325,13 +336,14 @@ internal static class FlowComposer
                         var into = early ? entry - (int)(n * (matched ? _beatsOfB : _heardB is null ? 1 : _gridA.Period / _heardB.Period)) : entry;
                         if (early && _gridB is not null) into = _gridB.BarStartAtOrAfter(into);
                         if (into < _firstB) continue;
-                        int InB(double i) => into + (int)Math.Floor(i * (matched ? _beatsOfB : _heardB is null ? 1 : _gridA.Period / _heardB.Period));
-                        double levelA = Db(Power(ToneA, start - 8, start)), levelB = Db(Power(ToneB, InB(n), InB(n) + 8));
+                        if (!asked && (blend == FlowBlend.Ambient || blend == FlowBlend.Layered && !matched) && !IsCalm(start, n, into, matched)) continue;
+                        var endB = InB(into, n, matched);
+                        double levelA = Db(Power(ToneA, start - 8, start)), levelB = Db(Power(ToneB, endB, endB + 8));
                         var apart = levelA - levelB;
                         if (blend == FlowBlend.Bridge && Math.Abs(apart) < 4 && !asked) continue;
                         var key = (at, blend == FlowBlend.Bridge ? (int)Math.Round(Math.Clamp(apart, -10, 10), MidpointRounding.AwayFromZero) : 0);
                         if (!shapes.TryGetValue(key, out var shape)) shapes[key] = shape = new Shape(Make(blend, n, seconds, (double)at / n, key.Item2, _taste, _effects), n);
-                        var (points, ease, why) = Points(blend, start, n, into, matched, shape, InB, levelA, levelB);
+                        var (points, ease, why) = Points(blend, start, n, into, matched, shape, i => InB(into, i, matched), levelA, levelB);
                         var candidate = new Candidate(blend, start, n, into, matched, ease > 0 ? shape.Score with { Ease = ease } : shape.Score, points, why);
                         Trace?.Invoke(candidate);
                         // The later one when two are as good: more of the song.
@@ -579,15 +591,16 @@ internal static class FlowComposer
         private List<FlowReason> Reasons(Candidate c)
         {
             var reasons = new List<FlowReason>();
+            var calm = IsCalm(c.Start, c.Beats, c.Entry, c.Matched);
             if (_kept is not null) reasons.Add(FlowReason.Kept);
             if (!_knownA || _songB is null) reasons.Add(FlowReason.NotMeasured);
-            if (_calm) reasons.Add(FlowReason.Calm);
+            if (calm) reasons.Add(FlowReason.Calm);
             if (_knownA && _songA.Level(c.Start, c.Start + c.Beats) < 50) reasons.Add(FlowReason.QuietEnding);
             if (c.Blend == FlowBlend.Vocal) reasons.Add(FlowReason.Voices);
             if (c.Blend == FlowBlend.Bridge) reasons.Add(FlowReason.LevelsApart);
             if (c.Matched) reasons.Add(FlowReason.SameBeat);
-            else if (_barsA && _gridB is not null && !_calm) { if (_rate is null) reasons.Add(FlowReason.TemposApart); }
-            else if (_knownA && _songB is not null && !_calm) reasons.Add(FlowReason.NoBeat);
+            else if (_barsA && _gridB is not null && !calm) { if (_rate is null) reasons.Add(FlowReason.TemposApart); }
+            else if (_knownA && _songB is not null && !calm) reasons.Add(FlowReason.NoBeat);
             if (_harmony > 0) reasons.Add(FlowReason.KeysFit);
             if (_harmony < 0) reasons.Add(FlowReason.KeysClash);
             // Said only where the bass is handed over: a plain mix of the volumes doesn't.

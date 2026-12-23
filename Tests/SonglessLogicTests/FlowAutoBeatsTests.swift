@@ -30,6 +30,7 @@ struct FlowAutoBeatsTests {
         var json: TransitionChoice
         var beats: Int
         var written: String?
+        var plays: FlowVersion
     }
 
     struct Fixture: Decodable {
@@ -73,6 +74,17 @@ struct FlowAutoBeatsTests {
             #expect(c.json.isAutomaticLength == (c.beats == 0))
             let data = try JSONEncoder().encode(c.json)
             #expect(try JSONDecoder().decode(TransitionChoice.self, from: data) == c.json)
+            // An app from before there were two Flows doesn't know "flow" and "blend": it has to see the same length.
+            var older = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            older["flow"] = nil
+            older["blend"] = nil
+            #expect(try JSONDecoder().decode(TransitionChoice.self, from: JSONSerialization.data(withJSONObject: older)).beats == c.beats)
+            // Which Flow plays it: with Flow Classic on, only one kept with the other one isn't Classic's.
+            func plays(_ on: FlowVersion) -> FlowVersion {
+                c.json.style == .auto && c.json.mix == nil && FlowTaste.used(for: c.json, version: on, taste: FlowTaste()) != nil ? .experimental : .classic
+            }
+            #expect(plays(.experimental) == c.plays, "\(c.json)")
+            #expect(plays(.classic) == (c.json.version == .experimental ? .experimental : .classic), "\(c.json)")
             if let written = c.written {
                 let mine = try JSONSerialization.jsonObject(with: data) as? NSDictionary
                 let theirs = try JSONSerialization.jsonObject(with: Data(written.utf8)) as? NSDictionary

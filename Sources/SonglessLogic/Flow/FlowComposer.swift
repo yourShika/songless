@@ -20,6 +20,8 @@ enum FlowComposer {
     private static let steps = 2, before = 4, after = 8
     /// Bars this song may be left earlier than its last one.
     private static let earlierBars = 16
+    /// Music with drums or a bass line in fewer of its beats than this (percent) is calm.
+    private static let calmDrums = 25
     private static let lengths = [2, 4, 8, 12, 16, 24, 32, 40, 48]
 
     /// How long a way may take (s), the furthest a tempo is bent for it (‰, 0: never on one beat).
@@ -258,6 +260,7 @@ enum FlowComposer {
         private let earliest: Int?
         private let rate: Double?
         private let beatsOfB: Double
+        /// The one's end and the other's start are calm. Whether they are where the songs meet: `isCalm`.
         private let calm: Bool
         private var kept: FlowBlend?
 
@@ -284,7 +287,7 @@ enum FlowComposer {
                 if abs(best - 1) <= FlowPlanner.maxBend { rate = best }
             }
             bent = rate.map { Int((abs($0 - 1) * 1000).rounded()) } ?? 0
-            calm = knownA && songB.map { Self.drums(songA, last - 32, last) < 25 && Self.drums($0, firstB, firstB + 32) < 25 } ?? false
+            calm = knownA && songB.map { Self.drums(songA, last - 32, last) < FlowComposer.calmDrums && Self.drums($0, firstB, firstB + 32) < FlowComposer.calmDrums } ?? false
             self.earliest = earliest.map { gridA.beat(atOrAfter: $0) }
             (self.knownA, self.gridA, self.gridB, self.heardB, self.firstB, self.songA, self.songB, self.last) = (knownA, gridA, gridB, heardB, firstB, songA, songB, last)
             (self.rate, self.beatsOfB) = (rate, beatsOfB)
@@ -299,6 +302,17 @@ enum FlowComposer {
         static func count(_ a: FlowInfo, _ aEnd: TimeInterval) -> BeatGrid {
             if let tail = a.tail, isMeasured(a, aEnd) { return tail }
             return BeatGrid(bpm: 120, firstBeat: max(0, aEnd - 60), barPhase: 0, confidence: 0, energy: [])
+        }
+
+        /// The next song's beats for one of this one's.
+        private func pace(_ matched: Bool) -> Double { matched ? beatsOfB : heardB.map { gridA.period / $0.period } ?? 1 }
+
+        /// Neither song has a beat to speak of while both play. A quiet ending alone doesn't make a song calm: a long
+        /// transition begins before it, over its drums.
+        private func isCalm(_ start: Int, _ n: Int, _ into: Int, _ matched: Bool) -> Bool {
+            guard calm, let songB else { return false }
+            let endB = into + Int((Double(n) * pace(matched)).rounded(.down))
+            return Self.drums(songA, start, start + n) < FlowComposer.calmDrums && Self.drums(songB, into, endB) < FlowComposer.calmDrums
         }
 
         /// In how many of these beats there are drums or a bass line, in percent.
@@ -378,15 +392,14 @@ enum FlowComposer {
             }
             let (wantLeast, wantMost): (Double, Double) = if !strict { (0, 60) } else {
                 switch taste.length {
-                case .short: (0, 4.6)
-                case .medium: (4, 10.5)
+                case .short: (0, 4)
+                case .medium: (4, 10)
                 case .long: (9, 24)
                 case .automatic: (0, 60)
                 }
             }
             let entries = entries()
-            // The next song's beats for one of this one's.
-            let pace = matched ? beatsOfB : heardB.map { gridA.period / $0.period } ?? 1
+            let pace = pace(matched)
             for n in choice.isAutomaticLength ? FlowComposer.lengths : [choice.beats] {
                 let seconds = Double(n) * gridA.period
                 if choice.isAutomaticLength, seconds < least || seconds > most || seconds < wantLeast || seconds > wantMost { continue }
@@ -402,6 +415,7 @@ enum FlowComposer {
                         var into = early ? entry - Int(Double(n) * pace) : entry
                         if early, let gridB { into = gridB.barStart(atOrAfter: into) }
                         if into < firstB { continue }
+                        if !asked, blend == .ambient || (blend == .layered && !matched), !isCalm(start, n, into, matched) { continue }
                         func inB(_ i: Double) -> Int { into + Int((i * pace).rounded(.down)) }
                         let end = inB(Double(n))
                         let levelA = Self.db(Self.power(toneA, start - 8, start)), levelB = Self.db(Self.power(toneB, end, end + 8))
@@ -641,7 +655,7 @@ enum FlowComposer {
 
         private func reasons(_ c: Candidate) -> [FlowReason] {
             var reasons: [FlowReason] = []
-            let end = c.start + c.beats
+            let end = c.start + c.beats, calm = isCalm(c.start, c.beats, c.entry, c.matched)
             if kept != nil { reasons.append(.kept) }
             if !knownA || songB == nil { reasons.append(.notMeasured) }
             if calm { reasons.append(.calm) }

@@ -93,8 +93,8 @@ public sealed partial class TransitionEditor
     {
         _a = a;
         _b = b;
-        // A style someone picked plays as Flow Classic, whichever is on.
-        if ((choice.Version ?? S.Flow.Version) == FlowVersion.Experimental && choice is not { Style: TransitionStyle.Auto, Mix: null })
+        // A style someone picked, and what was moved before there were two Flows, play as Flow Classic, whichever is on.
+        if (S.Flow.TasteFor(choice) is null ? S.Flow.Version == FlowVersion.Experimental : choice is not { Style: TransitionStyle.Auto, Mix: null })
             choice = choice with { Version = FlowVersion.Classic };
         _choice = choice;
         _keptBlend = choice.Blend;

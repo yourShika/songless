@@ -1,5 +1,5 @@
 {
- "about": "Flow's automatic length (TransitionChoice.beats 0) of a style someone picked. Both planners must give these plans: Sources/OpenMusicCore/Playback/Flow/FlowPlan.swift (Tests/OpenMusicCoreTests/FlowAutoBeatsTests.swift) and windows/src/OpenMusic.Core/Playback/Flow/FlowPlan.cs (FlowAutoBeatsTests.cs). 'expect' null: no plan. 'choices': stored choices, the beats read and the JSON written again (null: not compared). Written by scripts/windows-fixtures/flow-auto-beats.py; times in seconds.",
+ "about": "Flow's automatic length (TransitionChoice.beats 0) of a style someone picked. Both planners must give these plans: Sources/OpenMusicCore/Playback/Flow/FlowPlan.swift (Tests/OpenMusicCoreTests/FlowAutoBeatsTests.swift) and windows/src/OpenMusic.Core/Playback/Flow/FlowPlan.cs (FlowAutoBeatsTests.cs). 'expect' null: no plan. 'choices': stored choices, the beats read and the JSON written again (null: not compared), 'plays': the Flow that plays it while Flow Experimental is on. Written by scripts/windows-fixtures/flow-auto-beats.py; times in seconds.",
  "cases": [
   {
    "name": "full into full (drop into drop): 8 beats",
@@ -970,7 +970,8 @@
     "beats": 16
    },
    "beats": 0,
-   "written": "{\"style\":\"auto\",\"beats\":0}"
+   "written": "{\"style\":\"auto\",\"beats\":0}",
+   "plays": "experimental"
   },
   {
    "json": {
@@ -979,7 +980,8 @@
     "fixedLength": true
    },
    "beats": 16,
-   "written": "{\"style\":\"auto\",\"beats\":16,\"fixedLength\":true}"
+   "written": "{\"style\":\"auto\",\"beats\":16,\"fixedLength\":true}",
+   "plays": "classic"
   },
   {
    "json": {
@@ -987,7 +989,8 @@
     "beats": 16
    },
    "beats": 16,
-   "written": "{\"style\":\"blend\",\"beats\":16}"
+   "written": "{\"style\":\"blend\",\"beats\":16}",
+   "plays": "classic"
   },
   {
    "json": {
@@ -996,7 +999,8 @@
     "outShift": -4
    },
    "beats": 16,
-   "written": "{\"style\":\"auto\",\"beats\":16,\"outShift\":-4}"
+   "written": "{\"style\":\"auto\",\"beats\":16,\"outShift\":-4}",
+   "plays": "classic"
   },
   {
    "json": {
@@ -1010,7 +1014,8 @@
     }
    },
    "beats": 16,
-   "written": null
+   "written": null,
+   "plays": "classic"
   },
   {
    "json": {
@@ -1018,7 +1023,8 @@
     "beats": 8
    },
    "beats": 8,
-   "written": "{\"style\":\"auto\",\"beats\":8}"
+   "written": "{\"style\":\"auto\",\"beats\":8}",
+   "plays": "classic"
   },
   {
    "json": {
@@ -1026,7 +1032,8 @@
     "beats": 0
    },
    "beats": 0,
-   "written": "{\"style\":\"auto\",\"beats\":0}"
+   "written": "{\"style\":\"auto\",\"beats\":0}",
+   "plays": "experimental"
   },
   {
    "json": {
@@ -1035,7 +1042,8 @@
     "inShift": 2
    },
    "beats": 0,
-   "written": "{\"style\":\"echo\",\"beats\":0,\"inShift\":2}"
+   "written": "{\"style\":\"echo\",\"beats\":0,\"inShift\":2}",
+   "plays": "classic"
   },
   {
    "json": {
@@ -1044,7 +1052,73 @@
     "fixedLength": false
    },
    "beats": 16,
-   "written": "{\"style\":\"filter\",\"beats\":16}"
+   "written": "{\"style\":\"filter\",\"beats\":16}",
+   "plays": "classic"
+  },
+  {
+   "json": {
+    "style": "auto",
+    "beats": 0,
+    "outShift": -4,
+    "inShift": 4
+   },
+   "beats": 0,
+   "written": "{\"style\":\"auto\",\"beats\":0,\"outShift\":-4,\"inShift\":4}",
+   "plays": "classic"
+  },
+  {
+   "json": {
+    "style": "auto",
+    "beats": 16,
+    "flow": "classic"
+   },
+   "beats": 16,
+   "written": "{\"style\":\"auto\",\"beats\":16,\"flow\":\"classic\",\"fixedLength\":true}",
+   "plays": "classic"
+  },
+  {
+   "json": {
+    "style": "auto",
+    "beats": 16,
+    "flow": "classic",
+    "fixedLength": true
+   },
+   "beats": 16,
+   "written": "{\"style\":\"auto\",\"beats\":16,\"flow\":\"classic\",\"fixedLength\":true}",
+   "plays": "classic"
+  },
+  {
+   "json": {
+    "style": "auto",
+    "beats": 16,
+    "blend": "silk",
+    "flow": "experimental"
+   },
+   "beats": 16,
+   "written": "{\"style\":\"auto\",\"beats\":16,\"blend\":\"silk\",\"flow\":\"experimental\",\"fixedLength\":true}",
+   "plays": "experimental"
+  },
+  {
+   "json": {
+    "style": "auto",
+    "beats": 0,
+    "flow": "classic"
+   },
+   "beats": 0,
+   "written": "{\"style\":\"auto\",\"beats\":0,\"flow\":\"classic\"}",
+   "plays": "classic"
+  },
+  {
+   "json": {
+    "style": "auto",
+    "beats": 0,
+    "outShift": -4,
+    "blend": "silk",
+    "flow": "experimental"
+   },
+   "beats": 0,
+   "written": "{\"style\":\"auto\",\"beats\":0,\"outShift\":-4,\"blend\":\"silk\",\"flow\":\"experimental\"}",
+   "plays": "experimental"
   }
  ]
 }

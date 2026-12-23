@@ -50,7 +50,8 @@ public static class TransitionStyles
 /// the shifts only when not 0 (and 0 when missing); <c>"beats":0</c> is an automatic length (an older app reads it as 4).
 /// Before lengths could be automatic the default was Automatic with 16 beats, so that exact shape (style auto, 16 beats,
 /// no shifts, no mix) is read as an automatic length; one picked that way on purpose is written with
-/// <c>"fixedLength":true</c> so it stays 16.
+/// <c>"fixedLength":true</c> so it stays 16, also with a <c>"flow"</c> or a <c>"blend"</c>: an app that doesn't know those
+/// two sees the old default.
 /// </summary>
 public sealed record TransitionChoice : IJsonOnDeserialized
 {
@@ -76,7 +77,7 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     /// internal one would turn a 16 picked on purpose back into an automatic length after a restart.</summary>
     [JsonPropertyName("fixedLength")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public bool? FixedLength { get => IsOldDefault ? true : null; init => _fixedRead = value == true; }
+    public bool? FixedLength { get => LooksLikeOldDefault ? true : null; init => _fixedRead = value == true; }
 
     /// <summary><see cref="Beats"/> for "Flow picks the length" (what the plan then takes is its <see cref="FlowPlan.Beats"/>).</summary>
     public const int AutomaticBeats = 0;
@@ -89,8 +90,10 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     /// <summary>The lengths for a picker: automatic first, then <see cref="BeatOptions"/>.</summary>
     public static readonly int[] LengthOptions = [AutomaticBeats, .. BeatOptions];
 
-    /// <summary>The old default's shape (Automatic, 16 beats, nothing moved or picked part by part).</summary>
-    private bool IsOldDefault => Style == TransitionStyle.Auto && _beats == 16 && OutShift == 0 && InShift == 0 && Mix is null && Blend is null && Version is null;
+    /// <summary>The old default's shape (Automatic, 16 beats, nothing moved or picked part by part) to an app from before
+    /// there were two Flows.</summary>
+    private bool LooksLikeOldDefault => Style == TransitionStyle.Auto && _beats == 16 && OutShift == 0 && InShift == 0 && Mix is null;
+    private bool IsOldDefault => LooksLikeOldDefault && Blend is null && Version is null;
 
     void IJsonOnDeserialized.OnDeserialized()
     {
