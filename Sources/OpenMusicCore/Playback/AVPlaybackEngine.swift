@@ -164,7 +164,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// Starts of this pair called off for timing (ready too late, the playing song off its clock): after two, the
     /// transition is a plain fade (it needs no beat).
     private var flowRetries = 0
-    /// Repeat One: the transition the song goes into itself with, the same each time round.
+    /// A song followed by itself (Repeat One, or twice in the queue): the transition it goes into itself with, the same
+    /// each time round.
     private var repeatPlan = RepeatPlan()
     private var flowStarting: Task<Void, Never>?
     /// Bumped by every start and every call-off: a start task only cleans up after itself while it is still current.
@@ -679,7 +680,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private func handOff(to next: Track, after previous: Track?) {
         handedOffTrackID = next.id
         handedOffItself = nextRepeats && nextTrack?.id == next.id && (previous.map { RepeatTransition.isRepeat($0.id, next.id) } ?? false)
-        if !handedOffItself { repeatPlan.clear() }
+        repeatPlan.wentOn(from: previous?.id, to: next.id)
         nextTrack = nil
         nextRepeats = false
     }
@@ -1541,7 +1542,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let fallback = {
             FlowPlanner.fallbackFade(aEnd: aEnd, earliest: max(self.flowEarliest ?? 0, now + 0.3), inStart: plainIn, rateA: rateA, rateB: rateB)
         }
-        let repeating = isItself(next), taste = Self.taste(choice)
+        // (Also the same song twice in the queue, which for all else is a next song like any other: `isItself`.)
+        let repeating = RepeatTransition.isRepeat(a.id, next.id), taste = Self.taste(choice)
         let made = { (infoB: FlowInfo) in
             // Automatic varies its ways by the ones it played last (UX-03), not for a song that repeats.
             FlowPlanner.plan(a: endingA, b: infoB, aEnd: aEnd, choice: choice, effects: effects, earliest: self.flowEarliest,
@@ -1553,7 +1555,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         if flowRetries >= 2 { return fallback().map { (plan: $0, ready: true) } }
         switch flowBeat(of: next, slot: nextSlot, stream: nextStream) {
         case .known(let infoB) where repeating:
-            // Repeat One: planned once, then the same each time round.
+            // Planned once, then the same each time round.
             let basis = RepeatPlan.Basis(song: audioA == audioB ? audioA : audioA + ">" + audioB, choice: choice, taste: taste, effects: effects, rate: rateA, start: startB, end: ownEnd(of: active))
             let plan = repeatPlan.plan(basis, info: infoA, aEnd: aEnd, isFirstTry: flowEarliest == nil && flowRetries == 0) {
                 made(infoB.starting(at: startB))
@@ -1615,22 +1617,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         guard flowRunning == nil else { return }
         guard Self.flowWanted else { return dropFlowPlan() }
         guard fading == nil, flowStarting == nil else { return }
-        guard let a = active.track, let next = nextTrack, let choice = Self.transition(Self.flowID(a), Self.flowID(next)) else {
-            return dropFlowPlan()
-        }
-        // Same album: it runs on gapless, as the record was made, unless this song was given a transition or Flow is
-        // on for the playlist (or album) itself.
-        if Self.style.keepsTogether(a, next, inOrder: Self.albumInOrder(), repeating: isItself(next)),
-           !Self.hasOwnTransition(Self.flowID(a), Self.flowID(next)), !Self.flowOnForContext() {
-            if flowPlanFor != nil { diag("flow", "\(a.title) → \(incoming(next)): same album, gapless instead") }
-            return dropFlowPlan()
-        }
+        guard let (a, next, choice) = flowPair() else { return dropFlowPlan() }
         guard !isLoading, !isRecovering, let aEnd = effectiveEnd(of: active) else { return }
-        let pair = a.id + ">" + next.id
-        if flowPlanFor != pair {
-            dropFlowPlan()
-            flowPlanFor = pair
-        }
+        planFor(a, next)
         ensureFlowPrepared(active)
         let nextSlot = standby.flatMap { $0.track?.id == next.id ? $0 : nil }
         if let nextSlot { ensureFlowPrepared(nextSlot) }
@@ -1675,6 +1664,41 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             return
         }
         let plan = chosen.plan, ready = chosen.ready
+        take(plan, ready: ready, from: a, into: next)
+        leadIn(plan, now: now)
+        guard ready, wantsToPlay, let standby = nextSlot, standby.item?.status == .readyToPlay,
+              standby.player.status == .readyToPlay else { return }
+        cue(standby, at: plan.inStart)
+        let lead = (plan.outStart - now) / active.tempo
+        guard lead <= 3 else { return }
+        startFlow(flowLeads == plan.outStart ? plan : plan.leading(from: now), from: active, into: standby, next: next)
+    }
+
+    /// The two songs a transition is planned for now, and what is picked for them; nil: none goes from this song into the
+    /// next.
+    private func flowPair() -> (a: Track, next: Track, choice: TransitionChoice)? {
+        guard Self.flowWanted, let a = active.track, let next = nextTrack,
+              let choice = Self.transition(Self.flowID(a), Self.flowID(next)) else { return nil }
+        // Same album: it runs on gapless, as the record was made, unless this song was given a transition or Flow is
+        // on for the playlist (or album) itself.
+        if Self.style.keepsTogether(a, next, inOrder: Self.albumInOrder(), repeating: isItself(next)),
+           !Self.hasOwnTransition(Self.flowID(a), Self.flowID(next)), !Self.flowOnForContext() {
+            if flowPlanFor != nil { diag("flow", "\(a.title) → \(incoming(next)): same album, gapless instead") }
+            return nil
+        }
+        return (a, next, choice)
+    }
+
+    /// Another pair than the last one planned: nothing of that one's plan counts for it.
+    private func planFor(_ a: Track, _ next: Track) {
+        let pair = a.id + ">" + next.id
+        guard flowPlanFor != pair else { return }
+        dropFlowPlan()
+        flowPlanFor = pair
+    }
+
+    /// The transition as it is planned now, marked where it lies.
+    private func take(_ plan: FlowPlan, ready: Bool, from a: Track, into next: Track) {
         if flowPlan.map({ $0.way != plan.way || abs($0.outStart - plan.outStart) > 0.5 || abs($0.inStart - plan.inStart) > 0.01 }) ?? true
             || ready != flowPlanFinal {
             diag("flow", String(format: "%@ → %@: %@ at %.2f s, %d beats, tempo ×%.3f, in at %.2f s%@", a.title, incoming(next),
@@ -1685,13 +1709,29 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         flowPlan = plan
         flowPlanFinal = ready
         FlowMarker.shared.set(.of(plan, trackID: a.id, nextID: next.id, rateA: active.tempo))
-        leadIn(plan, now: now)
-        guard ready, wantsToPlay, let standby = nextSlot, standby.item?.status == .readyToPlay,
-              standby.player.status == .readyToPlay else { return }
-        cue(standby, at: plan.inStart)
-        let lead = (plan.outStart - now) / active.tempo
-        guard lead <= 3 else { return }
-        startFlow(flowLeads == plan.outStart ? plan : plan.leading(from: now), from: active, into: standby, next: next)
+    }
+
+    /// Something a plan rests on was changed (Flow, its version or settings, a transition kept for these songs). While music
+    /// plays the next tick plans with it. In a pause none comes, so what is shown is planned here: once, and nothing is
+    /// started, measured or asked of a service for it.
+    public func flowChanged() {
+        guard !wantsToPlay, !inTime, flowRunning == nil, fading == nil, flowStarting == nil else { return }
+        guard let (a, next, choice) = flowPair() else { return dropFlowPlan() }
+        guard !isLoading, !isRecovering, let aEnd = effectiveEnd(of: active) else { return }
+        planFor(a, next)
+        let nextSlot = standby.flatMap { $0.track?.id == next.id ? $0 : nil }
+        let nextStream = nextSlot?.stream ?? (preparedStream?.trackID == next.id ? preparedStream?.stream : nil)
+        guard nextSlot != nil || nextStream != nil || prepareTask != nil else { return clearFlowPlanKeepingPair() }
+        let now = currentTime
+        let make = { self.makeFlowPlan(into: next, nextSlot: nextSlot, nextStream: nextStream, choice: choice, aEnd: aEnd, now: now) }
+        var made = make()
+        if let passed = made?.plan, passed.outStart - now <= -0.25 {
+            // The song waits past where it would begin: a later bar, as the first tick of Play will have it.
+            flowEarliest = now + 1.5 * active.tempo
+            made = make()
+        }
+        guard let chosen = made else { return clearFlowPlanKeepingPair() }
+        take(chosen.plan, ready: chosen.ready, from: a, into: next)
     }
 
     /// A filter that closes over some beats before the next song comes in begins before the start does. It is given to
@@ -1910,6 +1950,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             var mark = FlowMark.of(plan, trackID: old.id, nextID: next.id, rateA: a.tempo)
             mark.begun = true
             FlowMarker.shared.set(mark)
+            // What Automatic played, for it to vary the next ones (UX-03); a song that repeats doesn't count.
+            FlowVariety.shared.played(plan, from: old.id, into: next.id)
         }
         flowLeads = nil
         flowLastA = -1
@@ -1919,8 +1961,6 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                                 fx.reached - a.player.currentTime().seconds, fx.shapes(a.player.currentTime().seconds) ? "yes" : "no",
                                 b.fx?.shapes(b.player.currentTime().seconds) == true ? "yes" : "no"))
         }
-        // What Automatic played, for it to vary the next ones (UX-03); a song that repeats doesn't count.
-        if !handedOffItself { FlowVariety.shared.played(plan) }
         diag("flow", String(format: "began %@ into %@: last song at %.2f s (planned %.2f), next at %.2f s (planned %.2f), checked %.0f ms after",
                             plan.way, title, a.player.currentTime().seconds, plan.outStart, b.player.currentTime().seconds,
                             plan.inStart, late * 1000))

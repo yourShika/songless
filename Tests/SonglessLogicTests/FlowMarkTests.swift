@@ -50,6 +50,16 @@ struct FlowMarkTests {
         #expect(mark.at("b", position: mark.nextEnd - 0.05).moment == .running)
     }
 
+    @Test func aCutHasNoSecondsToSay() {
+        func seconds(_ length: Double) -> Int? {
+            var mark = mark()
+            mark.length = length
+            return mark.shownSeconds
+        }
+        #expect(seconds(0.03) == nil && seconds(0.49) == nil)
+        #expect(seconds(0.5) == 1 && seconds(10.6) == 11)
+    }
+
     @Test func tremblingPlacesLookTheSame() {
         func changed(_ change: (inout FlowMark) -> Void) -> FlowMark {
             var mark = mark()

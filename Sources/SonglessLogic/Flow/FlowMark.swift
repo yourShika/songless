@@ -52,6 +52,9 @@ public struct FlowMark: Sendable, Equatable {
         self.begun = begun
     }
 
+    /// The length as it is said, in whole seconds; nil for a cut, which has none.
+    public var shownSeconds: Int? { length >= 0.5 ? Int(length.rounded()) : nil }
+
     /// `rateA`: the tempo the song it leaves plays at.
     public static func of(_ plan: FlowPlan, trackID: String, nextID: String, rateA: Double = 1) -> FlowMark {
         let length = max(0, plan.outEnd - plan.outStart) / max(0.01, rateA)

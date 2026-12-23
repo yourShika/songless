@@ -242,6 +242,13 @@ struct FlowExperimentalTests {
         #expect(round(classic) == "3" && round(basis) == "4")
         repeats.clear()
         #expect(round(basis) == "5")
+        // Gone into itself, by Repeat One or twice in the queue: kept. Another song: planned anew.
+        repeats.wentOn(from: "s", to: "s")
+        #expect(round(basis) == "5")
+        repeats.wentOn(from: "s", to: "t")
+        #expect(round(basis) == "6")
+        repeats.wentOn(from: nil, to: "s")
+        #expect(round(basis) == "7")
         // Not measured: nothing to keep.
         var empty = RepeatPlan(), tries = 0
         for _ in 0..<2 {
@@ -263,8 +270,11 @@ struct FlowExperimentalTests {
         // A plan counts for the Flow that made it.
         let songs = try #require(try Self.cases().first)
         let plan = try #require(Self.plan(songs)), score = try #require(plan.score)
-        variety.played(plan)
+        variety.played(plan, from: "a", into: "b")
         #expect(variety.recentBlends == [.silk, score.blend] && variety.recent == [.dive])
+        // A song into itself counts for nothing.
+        variety.played(plan, from: "a", into: "a")
+        #expect(variety.recentBlends == [.silk, score.blend])
         variety.clear()
         #expect(variety.recentBlends.isEmpty)
     }
@@ -348,6 +358,37 @@ struct FlowExperimentalTests {
             #expect((0..<100).filter { min(score.levelA(0, Double($0) / 100), score.levelB(0, Double($0) / 100)) > 0.3 }.count <= 20, "\(blend)")
             // On a bar.
             #expect(abs((score.bass.at * 16).remainder(dividingBy: 4)) < 1e-6, "\(blend)")
+        }
+    }
+
+    /// The editor's strip for the middle, and what it says of the width and the room.
+    @Test func theMiddleTheWidthAndTheRoomAreShown() throws {
+        var fx = FlowFX()
+        #expect(fx.middle == 1)
+        fx.tone.mid = 0.25
+        fx.tone.bass = 0
+        #expect(fx.middle == 0.25)
+        // Flow Classic's filters: one that only takes the bass leaves the middle, one closing over the middle takes it.
+        fx = FlowFX()
+        fx.highPass = 220
+        fx.lowPass = 6000
+        #expect(fx.middle == 1)
+        fx.lowPass = 1000
+        #expect(abs(fx.middle - 0.5) < 1e-6)
+        fx.lowPass = 300
+        #expect(fx.middle == 0)
+
+        func score(_ blend: FlowBlend, _ intensity: Int, effects: Bool = true) -> FlowScore {
+            FlowComposer.make(blend, beats: 16, seconds: 8, pivot: 0.5, apart: 0, taste: FlowTaste(intensity: intensity), effects: effects)
+        }
+        let floating = score(.floating, 60), harmonic = score(.harmonic, 60), silk = score(.silk, 60)
+        #expect(floating.narrows && floating.leavesIntoRoom && harmonic.narrows && !harmonic.leavesIntoRoom && !silk.narrows && !silk.leavesIntoRoom)
+        // Nothing is said of what isn't done: at 0 %, and where only the volumes can move.
+        for plain in [score(.floating, 0), score(.floating, 60, effects: false)] { #expect(!plain.narrows && !plain.leavesIntoRoom) }
+        // Only what is said is heard.
+        for blend in FlowBlend.allCases {
+            let score = score(blend, 60), heard = (1..<100).map { score.fx(Double($0) / 100).a }
+            #expect(score.narrows == heard.contains { $0.width < 0.999 } && score.leavesIntoRoom == heard.contains { $0.room > 0.001 }, "\(blend)")
         }
     }
 

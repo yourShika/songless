@@ -439,6 +439,33 @@ struct PlaybackSettingsTests {
         #expect(PlaybackSettings(defaults: defaults).outputDeviceUID == nil)
     }
 
+    /// What a transition is planned with is told apart (a paused engine plans anew for it), and only once the rest is applied.
+    @Test func tellsWhatFlowPlansWith() {
+        let suite = "openmusic-tests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let settings = PlaybackSettings(defaults: defaults)
+        var changes = 0, flow = 0
+        settings.onChange = { changes += 1 }
+        settings.onFlowChange = {
+            flow += 1
+            #expect(changes == flow)
+        }
+        settings.flow = true
+        settings.flowVersion = .experimental
+        settings.flowTaste.intensity = 70
+        settings.flowDefault = TransitionChoice(style: .echo)
+        settings.setTransition(TransitionChoice(style: .cut), from: "a", to: "b")
+        settings.setTransition(TransitionChoice(style: .cut), after: "a")
+        settings.setFlow(true, for: PlaybackContext(kind: .playlist, id: "p", title: "Mix"))
+        settings.gaplessAlbums = false
+        #expect(flow == 8)
+        settings.volume = 0.5
+        settings.normalizeVolume = false
+        #expect(flow == 8 && changes == 10)
+    }
+
     @Test func eachFlowKeepsItsOwnSettings() {
         let suite = "openmusic-tests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

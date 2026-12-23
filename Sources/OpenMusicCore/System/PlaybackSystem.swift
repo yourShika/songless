@@ -39,6 +39,7 @@ public final class PlaybackSystem {
         guard !started else { return }
         started = true
         settings.onChange = { [weak self] in self?.applySettings() }
+        settings.onFlowChange = { [weak self] in self?.player.flowChanged() }
         outputs.onDevicesRemoved = { [weak self] removed, previousDefault in
             self?.devicesRemoved(removed, previousDefaultUID: previousDefault)
         }

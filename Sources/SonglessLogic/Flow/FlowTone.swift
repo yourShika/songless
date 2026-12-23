@@ -45,6 +45,13 @@ extension FlowFX {
     /// Flow Experimental's part leaves the sound as it is (`FlowShaper` has nothing to do).
     public var isFlat: Bool { tone.isFlat && width >= 0.9995 && room <= 0 && body >= 0.9995 }
 
+    /// How much of the song's middle (500 Hz to 2 kHz) is let through, 0...1, for the editor's picture: the band Flow
+    /// Experimental turns, and what Flow Classic's filters leave of it.
+    public var middle: Double {
+        func above(_ corner: Float) -> Double { max(0, min(1, log(Double(corner) / 500) / log(4))) }
+        return Double(tone.mid) * (highPass > 0 ? 1 - above(highPass) : 1) * (lowPass > 0 ? above(lowPass) : 1)
+    }
+
     /// Part of the way (0...1) from these settings back to untouched: volumes and bands straight, filters by their corners (a
     /// low-pass up to 20 kHz, a high-pass down to 20 Hz, then off), what goes into the echo and the room down; what they
     /// have rings on.

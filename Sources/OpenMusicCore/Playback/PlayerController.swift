@@ -1803,6 +1803,9 @@ public final class PlayerController {
         syncGate?.queueEnded(sleeps: sleeps)
     }
 
+    /// What Flow plans a transition with was changed (`AVPlaybackEngine.flowChanged`). Only the engine that plays shows one.
+    func flowChanged() { (activeEngine as? AVPlaybackEngine)?.flowChanged() }
+
     /// Tell the engine what will play after the current entry so it can resolve and buffer it early.
     private func updatePrepareNext() {
         guard let engine = activeEngine, !needsLoad else { return }

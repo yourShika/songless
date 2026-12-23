@@ -48,6 +48,11 @@ public final class FlowVariety: @unchecked Sendable {
         if let score = plan.score { played(score.blend) }
     }
 
+    /// The same from `song` into `next`: a song that goes into itself varies nothing, and counts for nothing.
+    public func played(_ plan: FlowPlan, from song: String, into next: String) {
+        if !RepeatTransition.isRepeat(song, next) { played(plan) }
+    }
+
     public func played(_ blend: FlowBlend) {
         lock.lock()
         defer { lock.unlock() }

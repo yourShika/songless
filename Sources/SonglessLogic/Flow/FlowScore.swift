@@ -159,6 +159,10 @@ public struct FlowScore: Sendable, Equatable {
         return (gain, FlowTone(bass: Float(bass / gain), lowMid: Float(lowMid / gain), mid: Float(mid / gain), presence: Float(presence / gain), air: Float(air / gain)))
     }
 
+    /// This song audibly loses some of its width, or goes into a room, as it leaves (the editor says so).
+    public var narrows: Bool { narrow >= 0.01 }
+    public var leavesIntoRoom: Bool { room >= 0.01 }
+
     /// Only what the volume can do.
     var volumeOnly: FlowScore {
         var score = self

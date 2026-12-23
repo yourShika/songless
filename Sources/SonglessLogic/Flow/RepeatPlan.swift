@@ -1,6 +1,7 @@
 import Foundation
 
-/// Repeat One: the transition a song goes into itself with is planned once, and played the same each time round. Planned
+/// A song followed by itself (Repeat One, or the same song twice in the queue: `RepeatTransition.isRepeat`): the transition
+/// it goes into itself with is planned once, and played the same each time round. Planned
 /// again when the listener changes something it rests on (the transition, Flow's version or settings, the tempo, where the
 /// song starts or ends), and once when the song was only roughly measured the first time. One for each player; the next song
 /// clears it. Port: windows/src/OpenMusic.Core/Playback/Flow/RepeatPlan.cs.
@@ -46,6 +47,11 @@ public struct RepeatPlan: Sendable {
         // Not measured yet: something else may be better in a moment.
         if let plan, info.tail != nil, info.intro != nil { (kept, isDetailed, self.aEnd) = (plan, info.isDetailed, aEnd) }
         return plan
+    }
+
+    /// `song` went into `next`: into itself, its plan stays for the next round.
+    public mutating func wentOn(from song: String?, to next: String) {
+        if !(song.map { RepeatTransition.isRepeat($0, next) } ?? false) { clear() }
     }
 
     public mutating func clear() { (basis, kept) = (nil, nil) }
