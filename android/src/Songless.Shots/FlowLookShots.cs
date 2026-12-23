@@ -1,6 +1,13 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using OpenMusic.Core;
 using Songless.Mobile.App;
 using Songless.Mobile.Audio;
+using Songless.Mobile.Design;
 using Songless.Mobile.Pages;
 using Songless.Mobile.PlayerViews;
 
@@ -8,7 +15,7 @@ using Songless.Mobile.PlayerViews;
 /// settings and the editor. The demo has no engine that plans, so the marks are set by hand.</summary>
 internal static class FlowLookShots
 {
-    public static void Run(Action<string, double, Action> take, Action<double> wait, AppModel model, Shell shell, IReadOnlyList<Track> songs)
+    public static void Run(Action<string, double, Action> take, Action<double> wait, AppModel model, Shell shell, IReadOnlyList<Track> songs, Window window)
     {
         // Two songs with covers of their own, so that both colours show.
         var a = songs[0];
@@ -41,6 +48,25 @@ internal static class FlowLookShots
         FlowMarker.Mark = mark;
         take("fx-queue", 1.4, () => { player.Seek(length * 0.4); shell.NowPlaying.ShowAtOnce(PlayerMode.Queue); });
         take("fx-queue-classic", 1, () => { FlowMarker.Mark = classic; shell.NowPlaying.ShowAtOnce(PlayerMode.Queue); });
+        // A finger: on the queue's line, and on the first song's handle (one place down: past its own, taller row).
+        Point Middle(string begins) => shell.NowPlaying.GetVisualDescendants().OfType<Press>().First(p => p.IsEffectivelyVisible && AutomationProperties.GetName(p)?.StartsWith(begins) == true) is var press
+            ? press.TranslatePoint(new Point(press.Bounds.Width / 2, press.Bounds.Height / 2), window)!.Value : default;
+        void Tap(Point at) { window.MouseDown(at, MouseButton.Left); window.MouseUp(at, MouseButton.Left); }
+        take("fx-queue-tapped", 1.6, () => { FlowMarker.Mark = mark; shell.NowPlaying.ShowAtOnce(PlayerMode.Queue); wait(0.8); Tap(Middle(L.F("Transition at %@", Ui.Clock(mark.Start)))); });
+        shell.CloseOverlays(); wait(0.5);
+        take("fx-queue-moved", 1, () =>
+        {
+            shell.NowPlaying.ShowAtOnce(PlayerMode.Queue); wait(0.8);
+            var from = new Point(window.Width - 34, Middle(b.DisplayTitle).Y);
+            window.MouseDown(from, MouseButton.Left);
+            for (var i = 1; i <= 10; i++) window.MouseMove(from + new Point(0, 7.6 * i), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(from + new Point(0, 76), MouseButton.Left);
+            if (player.UpNext[1].Track.Id != b.Id) throw new InvalidOperationException($"The song went to place {player.UpNext.ToList().FindIndex(e => e.Track.Id == b.Id)}, not 1.");
+            player.MoveUpNext([1], 0);
+        });
+        take("fx-bar-repeat", 1.2, () => { shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork); FlowMarker.Mark = mark with { NextId = a.Id, Begun = true }; player.Seek(6); });
+        take("fx-bar-tapped", 1.6, () => Tap(Middle(L.F("Flow into %@", a.DisplayTitle))));
+        shell.CloseOverlays(); wait(0.5);
         take("fx-bar-running", 1.2, () =>
         {
             shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork);

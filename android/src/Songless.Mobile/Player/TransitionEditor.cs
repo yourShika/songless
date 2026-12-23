@@ -248,7 +248,9 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         }
         var count = _work.Variants.Count;
         var other = Pill("shuffle", L.T("Another Variant"), count > 1, () => { Haptics.Selection(); _work.NextVariant(); });
-        var row = new Avalonia.Controls.Primitives.UniformGrid { Rows = 1, ColumnSpacing = 10 };
+        // Beside each other, or with large text on a small phone below each other.
+        var wide = new[] { L.T("Play Again"), L.T("Another Variant") }.Max(w => Scrubber.WidthOf(w, Ui.SizeOf(Style.Subheadline))) + 43;
+        var row = new Avalonia.Controls.Primitives.UniformGrid { Columns = wide > ((Bounds.Width > 0 ? Bounds.Width : Shell.Current?.Bounds.Width ?? 360) - 46) / 2 ? 1 : 2, ColumnSpacing = 10, RowSpacing = 10 };
         if (play is not null) row.Children.Add(play);
         row.Children.Add(other);
         _again.Children.Add(Ui.Column(9, row, Ui.Text(count > 1 ? L.F("Variant %lld of %lld", _work.Variant + 1, count) : L.T("Flow found no other way that suits these songs."), Style.Footnote, Dim, lines: 2).Centered()));

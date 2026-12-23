@@ -241,7 +241,7 @@ shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 AdjustShots.Run(Take, Wait, model, shell, window);
 FlowShots.Run(Take, Wait, model, shell, window, only);
-if (Wanted("fx-") || only.Any(o => o.StartsWith("fx"))) FlowLookShots.Run(Take, Wait, model, shell, songs.Tracks);
+if (Wanted("fx-") || only.Any(o => o.StartsWith("fx"))) FlowLookShots.Run(Take, Wait, model, shell, songs.Tracks, window);
 AutoShots.Run(Take, Wait, model, shell, window, only);
 Songless.Mobile.Onboarding.FirstRunView.SetUpHub = () => { };
 var intro = new Songless.Mobile.Onboarding.FirstRunView(model);

@@ -28,8 +28,12 @@ internal static class FlowSongs
         AppModel.Current.ShowSheet(new TransitionEditor(a, b));
     }
 
-    /// <summary>"Transition at 3:58 · Harmonic Blend · 11 s".</summary>
-    public static string Words(FlowMark mark) => $"{L.F("Transition at %@", Ui.Clock(mark.Start))} · {FlowText.Way(mark)} · {FlowText.Seconds(mark.Length)}";
+    /// <summary>"Transition at 3:58 · Harmonic Blend · 11 s", and shorter for where that doesn't fit.</summary>
+    public static string[] Words(FlowMark mark)
+    {
+        var (at, way) = (L.F("Transition at %@", Ui.Clock(mark.Start)), FlowText.Way(mark));
+        return [$"{at} · {way} · {FlowText.Seconds(mark.Length)}", $"{at} · {way}", at];
+    }
 }
 
 /// <summary>The stretch of the progress bar where both songs play: a capsule from the one's colour to the other's. It fades
@@ -227,6 +231,7 @@ internal sealed class FlowQueueLine : Panel
 {
     private readonly string _song;
     private readonly TextBlock _words = Ui.Text("", Style.Caption, Look.White(0.55));
+    private string[] _ways = [];
 
     public FlowQueueLine(string song)
     {
@@ -250,9 +255,18 @@ internal sealed class FlowQueueLine : Panel
         IsVisible = mark is { Begun: false } && mark.NextId == _song && mark.TrackId == AppModel.Current.Player.Current?.Id;
         if (IsVisible)
         {
-            _words.Text = FlowSongs.Words(mark!);
-            AutomationProperties.SetName(Children[0], _words.Text);
+            _ways = FlowSongs.Words(mark!);
+            AutomationProperties.SetName(Children[0], _ways[0]);
+            InvalidateMeasure();
         }
         if (was != IsVisible) Resized?.Invoke();
+    }
+
+    /// <summary>With large text on a small phone it says less instead of breaking off.</summary>
+    protected override Size MeasureOverride(Size available)
+    {
+        var room = available.Width - 12 * Ui.TextScale - 6;
+        if (_ways.Length > 0) _words.Text = _ways.FirstOrDefault(w => Scrubber.WidthOf(w, _words.FontSize) <= room) ?? _ways[^1];
+        return base.MeasureOverride(available);
     }
 }

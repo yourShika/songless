@@ -641,14 +641,14 @@ public sealed class Scrubber : Control
     /// <summary>The two times grow with Android's font size, as far as the place under the line allows.</summary>
     public static double TimeSize => Math.Round(12 * Math.Clamp(Ui.TextScale, 1, 1.25), 1);
 
-    private static FormattedText Time(string words)
+    private static FormattedText Time(string words, double? size = null)
     {
-        var text = new FormattedText(words, L.Culture, FlowDirection.LeftToRight, new Typeface("fonts:Inter#Inter", weight: FontWeight.Medium), TimeSize, Look.White(0.6));
+        var text = new FormattedText(words, L.Culture, FlowDirection.LeftToRight, new Typeface("fonts:Inter#Inter", weight: FontWeight.Medium), size ?? TimeSize, Look.White(0.6));
         text.SetFontFeatures([FontFeature.Parse("tnum")]);
         return text;
     }
 
-    public static double WidthOf(string words) => Time(words).Width;
+    public static double WidthOf(string words, double? size = null) => Time(words, size).Width;
     /// <summary>What lies free between the two times.</summary>
     public double Between => Bounds.Width - 2 * (WidthOf("-" + Ui.Clock(Length)) + 8);
 
