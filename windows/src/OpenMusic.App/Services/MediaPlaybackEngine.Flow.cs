@@ -603,6 +603,13 @@ public sealed partial class MediaPlaybackEngine
             run.AStillSince = elapsed;
         }
         var aStopped = elapsed - run.AStillSince > 0.3;
+        // The new song too: both were paused from outside (the audio device went away). As with a pause here, the new song
+        // is taken out of the transition, at its own tempo.
+        if (aStopped && run.B.PlaybackSession.PlaybackState == MediaPlaybackState.Paused)
+        {
+            FinishFlow("paused from outside", transport: true);
+            return;
+        }
         if (t >= run.Plan.Length || aStopped) FinishFlow(aStopped ? "the last song stopped" : null);
     }
 

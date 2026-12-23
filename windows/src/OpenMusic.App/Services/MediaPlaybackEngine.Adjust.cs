@@ -128,7 +128,7 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
         var item = _players[slot].Source;
         try
         {
-            for (var attempt = 1; attempt <= 2; attempt++)
+            for (var attempt = 1; attempt <= 4; attempt++)
             {
                 await Task.Delay(TimeSpan.FromSeconds(PaceMeter.Least + 2), check.Token);
                 if (!ReferenceEquals(_players[slot].Source, item) || !_wantsToPlay || _flowRun is not null) return;
@@ -137,6 +137,7 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
                 var session = _players[slot].PlaybackSession;
                 Log.Info(FormattableString.Invariant($"flow: the player plays at ×{rate:F4}, told ×{session.PlaybackRate:F4}"));
                 if (!meter.IsOff()) return;
+                if (!meter.StaysOff()) continue;
                 // Told the same rate again it may do nothing: a rate a hair off it is written instead (0.001 %).
                 var wanted = _keptBend is { } kept && kept.Slot == slot ? kept.Rate : track is null ? 1 : AdjustmentOf(track).Tempo.Rate;
                 session.PlaybackRate = session.PlaybackRate == wanted ? wanted * 1.00001 : wanted;

@@ -256,6 +256,14 @@ public sealed partial class MediaPlaybackEngine
         if (run.Source is { } source) Dispose(source);
         if (!_opened) return;
         Active.Volume = Level(_active);
+        if (apply && FlowHost.Control(_active).Delay > 0)
+        {
+            // The new rate builds the audio graph anew, and what the effect held back is gone with it: the song would come
+            // back after that much silence (up to 2 s). So it goes on from where it is heard, with nothing held back.
+            var here = Heard(_active);
+            FlowHost.Control(_active).Clear();
+            Active.PlaybackSession.Position = TimeSpan.FromSeconds(here);
+        }
         if (apply) ApplyTempo(_active, _track);
         FlowHost.Control(_active).LetDelayFall();
     }

@@ -255,8 +255,13 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         {
             _handedOffTrackId = null;
             _track = track;
-            _wantsToPlay = autoplay || _wantsToPlay;
             OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, Duration));
+            if (!_wantsToPlay)
+            {
+                // Paused in the moment between the start and this: it stays paused.
+                OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
+                return;
+            }
             OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Playing));
             if (!autoplay) Pause();
             return;
@@ -716,7 +721,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             FlowTick(current, next, choice, duration, remaining);
             return;
         }
-        if (_flowRun is null) FlowMarker.Clear();
+        // Flow was turned off while the next song runs up silently: that start goes on. (A crossfade would take the same
+        // player, and the start called off then stopped it in the middle of its fade.)
+        if (_flowRun is not null) return;
+        FlowMarker.Clear();
         // Open the next song on the other player a while before it's needed (as the iPhone: 30 s, or the fade + 10 s), also
         // without a crossfade: it then starts the moment this one ends (HandOver).
         OpenStandbyIfDue(next, remaining, OpenLead(Math.Max(30, CrossfadeDuration + 10)));
@@ -1107,6 +1115,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         if (Active.PlaybackSession.PlaybackState != MediaPlaybackState.Paused) return;
         Log.Info("engine: paused from outside");
         _wantsToPlay = false;
+        // As in Pause: a transition, or the way back from one to the song's own tempo, would wait here for ever.
+        StopFlowForTransport();
+        EndKeptBend("paused");
         _ticker.Stop();
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
     }

@@ -16,8 +16,16 @@ namespace OpenMusic.App.Services;
 /// </summary>
 public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
 {
+#if DEBUG
+    /// <summary>Self-test: no song can be measured.</summary>
+    internal static bool TestFails { get; set; }
+#endif
+
     public async Task<FlowAudio?> DecodeAsync(Track track, CancellationToken ct)
     {
+#if DEBUG
+        if (TestFails) return null;
+#endif
         var stream = await resolver.ResolveStreamAsync(track, false, ct).ConfigureAwait(false);
         if (stream.Url.IsFile)
         {
