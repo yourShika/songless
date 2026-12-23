@@ -35,10 +35,11 @@ public sealed partial class TransitionEditor
 
     /// <summary>The deck's width: what the window leaves, 820 at most (<see cref="Fit"/>).</summary>
     private double _deckWidth = 820;
-    private const double DeckHeight = 300;
-    private const double LaneHeight = DeckHeight * 0.36;
-    private const double LaneTopA = 30;
-    private const double LaneTopB = DeckHeight - 30 - LaneHeight;
+    /// <summary>300, less in a low window: the way's name, the deck and the buttons under it are seen together.</summary>
+    private double _deckHeight = 300;
+    private double LaneHeight => _deckHeight * 0.36;
+    private double LaneTopA => _deckHeight * 0.1;
+    private double LaneTopB => _deckHeight * 0.9 - LaneHeight;
     /// <summary>Each song is drawn this much wider on both sides, so it can slide while dragged.</summary>
     private double Pad => _deckWidth * 0.6;
 
@@ -68,14 +69,14 @@ public sealed partial class TransitionEditor
     private readonly StackPanel _root = new() { Spacing = 10 };
     private readonly TextBlock _headerA = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _headerB = new() { TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly Grid _deck = new() { Height = DeckHeight, Background = new SolidColorBrush(Colors.Transparent) };
-    private readonly Canvas _back = new() { Height = DeckHeight, IsHitTestVisible = false };
-    private readonly Canvas _laneA = new() { Height = DeckHeight, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Canvas _laneB = new() { Height = DeckHeight, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Grid _deck = new() { Background = new SolidColorBrush(Colors.Transparent) };
+    private readonly Canvas _back = new() { IsHitTestVisible = false };
+    private readonly Canvas _laneA = new() { IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Canvas _laneB = new() { IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TranslateTransform _slideA = new();
     private readonly TranslateTransform _slideB = new();
-    private readonly Canvas _over = new() { Height = DeckHeight, IsHitTestVisible = false };
-    private readonly Rectangle _playhead = new() { Width = 3, Height = DeckHeight - 8, Visibility = Visibility.Collapsed, RadiusX = 1.5, RadiusY = 1.5 };
+    private readonly Canvas _over = new() { IsHitTestVisible = false };
+    private readonly Rectangle _playhead = new() { Width = 3, Visibility = Visibility.Collapsed, RadiusX = 1.5, RadiusY = 1.5 };
     private readonly TextBlock _status = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, TextAlignment = TextAlignment.Center };
     private readonly FlowPanel _presets = new() { Spacing = 8, LineSpacing = 8 };
     private readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, Style = Ui.Style("CaptionTextBlockStyle"), Opacity = 0.8 };
@@ -109,6 +110,10 @@ public sealed partial class TransitionEditor
         };
         _dialog.Resources["ContentDialogMaxWidth"] = 900.0;
         _dialog.Resources["ContentDialogMaxHeight"] = 1000.0;
+        // In a narrow window the button's text takes two lines, else its end is cut off.
+        _dialog.SecondaryButtonStyle = new Style(typeof(Button)) { BasedOn = Ui.Style("DefaultButtonStyle") };
+        _dialog.SecondaryButtonStyle.Setters.Add(new Setter(ContentControl.ContentTemplateProperty, Microsoft.UI.Xaml.Markup.XamlReader.Load(
+            """<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" /></DataTemplate>""")));
         AutomationProperties.SetAutomationId(_dialog, "TransitionEditor");
     }
 
@@ -127,7 +132,8 @@ public sealed partial class TransitionEditor
             editor.Build();
             ShellPage.Current.SizeChanged += editor.Shell_SizeChanged;
             var showing = Dialogs.ShowAsync(editor._dialog);
-            await editor.MeasureAsync();
+            // Not waited for: closed before the waveforms are there, the preview ends and Save counts at once.
+            _ = editor.MeasureAsync();
             var result = await showing;
             if (editor._forced is { } forced) result = forced;
             editor.StopPreview();
@@ -157,22 +163,27 @@ public sealed partial class TransitionEditor
 
     // MARK: Layout
 
-    /// <summary>As wide as the window allows: its edge, the dialog's own padding and the scroll bar taken off.</summary>
+    /// <summary>As wide and high as the window allows: its edge, the dialog's own padding and the scroll bar taken off.</summary>
     private void Fit()
     {
         _deckWidth = Math.Clamp(ShellPage.Current.ActualWidth - 100, 300, 820);
         _root.Width = _deck.Width = _back.Width = _over.Width = _deckWidth;
         _laneA.Width = _laneB.Width = _deckWidth + 2 * Pad;
+        _deckHeight = Math.Clamp(ShellPage.Current.ActualHeight - 440, 200, 300);
+        _deck.Height = _back.Height = _over.Height = _laneA.Height = _laneB.Height = _deckHeight;
+        _playhead.Height = _deckHeight - 8;
         _slideA.X = _slideB.X = -Pad;
-        _deck.Clip = new RectangleGeometry { Rect = new Rect(0, 0, _deckWidth, DeckHeight) };
+        _deck.Clip = new RectangleGeometry { Rect = new Rect(0, 0, _deckWidth, _deckHeight) };
+        // Where some ways' sentences take two lines all get them: Another Variant stays under the pointer.
+        _wayDetail.MinHeight = _deckWidth < 760 ? 38 : 0;
     }
 
     private void Shell_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var width = _deckWidth;
+        var size = (_deckWidth, _deckHeight);
         EndDrag();
         Fit();
-        if (width == _deckWidth) return;
+        if (size == (_deckWidth, _deckHeight)) return;
         DrawLanes();
         DrawOverlay();
         DrawStrips();
@@ -181,7 +192,7 @@ public sealed partial class TransitionEditor
     private void Build()
     {
         Fit();
-        foreach (var (version, text) in new[] { (FlowVersion.Classic, T("Classic")), (FlowVersion.Experimental, T("Experimental")) })
+        foreach (var (version, text) in new[] { (FlowVersion.Classic, "Classic"), (FlowVersion.Experimental, "Experimental") })
         {
             var item = new SelectorBarItem { Text = text, Tag = version };
             AutomationProperties.SetAutomationId(item, "TransitionFlow-" + version);
@@ -194,6 +205,8 @@ public sealed partial class TransitionEditor
             if (_versions.SelectedItem?.Tag is FlowVersion picked) Switch(picked);
         };
         _root.Children.Add(_versions);
+        // Above the deck: in a small window it and Another Variant can be seen together.
+        _root.Children.Add(BuildWay());
         // The first song, with the preview button on the right.
         var top = new Grid { ColumnSpacing = 10 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -299,23 +312,41 @@ public sealed partial class TransitionEditor
 
     private async Task MeasureAsync()
     {
+        try
+        {
+            await MeasureAsync(_closed.Token);
+        }
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested)
+        {
+        }
+        catch (Exception e)
+        {
+            Log.Error("flow: couldn't measure the songs for the editor", e);
+        }
+    }
+
+    private async Task MeasureAsync(CancellationToken closed)
+    {
         var recent = FlowPair.LastPlayed(_a, _b);
         var analyzer = S.FlowAnalyzer;
         var (playsA, playsB) = (S.AsPlayedAsync(_a), S.AsPlayedAsync(_b));
         var (foundA, foundB) = (await playsA, await playsB);
+        closed.ThrowIfCancellationRequested();
         (_a, _b) = (foundA ?? _a, foundB ?? _b);
         var a = foundA is null ? Task.FromResult<FlowInfo?>(null) : analyzer.InfoAsync(_a, detailed: true);
         var b = foundB is null ? Task.FromResult<FlowInfo?>(null) : analyzer.InfoAsync(_b, detailed: true);
         var (infoA, infoB) = (await a, await b);
+        closed.ThrowIfCancellationRequested();
         _songs = infoA is null || infoB is null ? null : S.Engine.PairFor(_a, _b, infoA, infoB) with { Recent = recent };
         _measured = true;
         Replan();
         Refresh();
         // Nor is the wrong recording drawn.
-        var wa = foundA is null ? Task.FromResult<FlowWaveforms?>(null) : analyzer.WaveformsAsync(_a);
-        var wb = foundB is null ? Task.FromResult<FlowWaveforms?>(null) : analyzer.WaveformsAsync(_b);
+        var wa = foundA is null ? Task.FromResult<FlowWaveforms?>(null) : analyzer.WaveformsAsync(_a, closed);
+        var wb = foundB is null ? Task.FromResult<FlowWaveforms?>(null) : analyzer.WaveformsAsync(_b, closed);
         _wavesA = await wa;
         _wavesB = await wb;
+        closed.ThrowIfCancellationRequested();
         DrawLanes();
     }
 
@@ -441,6 +472,7 @@ public sealed partial class TransitionEditor
         if (Tempo(InfoB?.Intro ?? InfoB?.Tail) is { } tb) _headerB.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "   " + tb, Foreground = Solid(Colors.Gray) });
         _previewButton.IsEnabled = _again.IsEnabled = _plan is not null;
         _classicPart.Visibility = Experimental ? Visibility.Collapsed : Visibility.Visible;
+        _wayPart.Visibility = Experimental && (_plan is not null || !_measured) ? Visibility.Visible : Visibility.Collapsed;
         _experimentalPart.Visibility = _another.Visibility = _variant.Visibility = Experimental ? Visibility.Visible : Visibility.Collapsed;
         if (Experimental)
         {
@@ -476,9 +508,13 @@ public sealed partial class TransitionEditor
             _presets.Children.Add(chip);
         }
         _detail.Text = _choice.Mix is not null ? T("Your own mix of volume, EQ, filter and effect.")
-            : _choice.Style == TransitionStyle.Auto && _plan?.Recipe is { } recipe ? $"{FlowText.Detail(_choice.Style)}\n{F("Here: {0}", FlowText.Detail(recipe))}"
+            : _choice.Style == TransitionStyle.Auto && _plan is { Recipe: { } recipe } plan ? $"{FlowText.Detail(_choice.Style)}\n{F("Here: {0}", $"{Named(plan, recipe)}. {FlowText.Detail(recipe)}")}"
             : FlowText.Detail(_choice.Style);
     }
+
+    /// <summary>"Dive · 2 s", as the queue and the player announce it (a cut has no length).</summary>
+    private string Named(FlowPlan plan, FlowRecipe recipe) =>
+        Heard(plan) >= 0.5 && recipe != FlowRecipe.Cut ? $"{FlowText.Title(recipe)} · {FlowText.Seconds(Heard(plan))}" : FlowText.Title(recipe);
 
     /// <summary>A preset: its style as it comes; the automatic one picks the length too (other styles keep it).</summary>
     private void PickPreset(TransitionStyle style)
@@ -786,7 +822,7 @@ public sealed partial class TransitionEditor
             var plan = _plan!;
             var left = X(plan.OutStart);
             var right = Math.Max(X(plan.OutEnd), left + 6);
-            return new Rect(left, 0, right - left, DeckHeight);
+            return new Rect(left, 0, right - left, _deckHeight);
         }
     }
 
@@ -947,7 +983,7 @@ public sealed partial class TransitionEditor
 
         var grip = new Rectangle { Width = 5, Height = 44, RadiusX = 2.5, RadiusY = 2.5, Fill = Solid(Colors.White, _drag?.Kind == DragKind.Length ? 0.9 : 0.35) };
         Canvas.SetLeft(grip, box.Right - 2.5);
-        Canvas.SetTop(grip, DeckHeight / 2 - 22);
+        Canvas.SetTop(grip, _deckHeight / 2 - 22);
         if (!Experimental) _over.Children.Add(grip);
 
         _playhead.Fill = Solid((Windows.UI.Color)Application.Current.Resources["SystemAccentColorLight1"]);
@@ -1065,7 +1101,7 @@ public sealed partial class TransitionEditor
         }
         else
         {
-            var kind = !Experimental && Math.Abs(p.X - box.Right) < 16 ? DragKind.Length : p.Y < DeckHeight / 2 ? DragKind.A : DragKind.B;
+            var kind = !Experimental && Math.Abs(p.X - box.Right) < 16 ? DragKind.Length : p.Y < _deckHeight / 2 ? DragKind.A : DragKind.B;
             _drag = new DragState(kind, p.X, _choice, Scale, plan.Length);
             _snapped = 0;
         }
@@ -1359,6 +1395,8 @@ public sealed partial class TransitionEditor
         var ct = run.Cancel.Token;
         try
         {
+            // An opening that failed after its preview was stopped: this one tries again.
+            if (_opened is { IsFaulted: true } or { IsCanceled: true }) _opened = null;
             var songs = await (_opened ??= OpenSongsAsync()).WaitAsync(ct);
             run.Songs = songs;
             if (ct.IsCancellationRequested) return;
@@ -1401,7 +1439,7 @@ public sealed partial class TransitionEditor
             run.Timer = timer;
             timer.Start();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
         }
         catch (Exception e)

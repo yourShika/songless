@@ -99,7 +99,7 @@ public sealed partial class SettingsPage : Page
         var values = S.Settings.Values;
         return TransitionMode switch
         {
-            TransitionMode.Flow => $"{T("Flow")} · {(S.Flow.Version == FlowVersion.Experimental ? T("Experimental") : FlowText.Title(S.Flow.FlowDefault.Style))}",
+            TransitionMode.Flow => $"{T("Flow")} · {(S.Flow.Version == FlowVersion.Experimental ? "Experimental" : FlowText.Title(S.Flow.FlowDefault.Style))}",
             TransitionMode.Crossfade => F("Crossfade · {0} s", (int)Math.Round(values.CrossfadeSeconds)) + " · " + CurveTitle(CrossfadeCurves.Parse(values.CrossfadeCurve)),
             _ => T("Off"),
         };

@@ -28,7 +28,10 @@ public sealed partial class TransitionEditor
     private readonly TextBlock _variant = new() { VerticalAlignment = VerticalAlignment.Center, Style = Ui.Style("CaptionTextBlockStyle"), Opacity = 0.75, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _way = new() { Style = Ui.Style("SubtitleTextBlockStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _wayLength = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 3), Opacity = 0.75 };
+    private readonly StackPanel _wayPart = new() { Spacing = 2 };
     private readonly TextBlock _wayDetail = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
+    private readonly TextBlock _legendA = new() { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _legendB = new() { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Canvas _strips = new() { Height = Strips * StripHeight + 10, IsHitTestVisible = false };
     private readonly Rectangle _stripHead = new() { Width = 3, Height = Strips * StripHeight, Visibility = Visibility.Collapsed, RadiusX = 1.5, RadiusY = 1.5 };
     private readonly TextBlock _space = new() { Style = Ui.Style("CaptionTextBlockStyle"), Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -4, 0, 0) };
@@ -80,9 +83,10 @@ public sealed partial class TransitionEditor
         return new FlowPanel { Spacing = 8, LineSpacing = 8, Children = { _again, _another, _variant } };
     }
 
-    private void BuildExperimental()
+    /// <summary>The way it chose: its name, how long it takes and what it does.</summary>
+    private StackPanel BuildWay()
     {
-        var title = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 6, 0, 0) };
+        var title = new Grid { ColumnSpacing = 10 };
         title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         title.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         AutomationProperties.SetAutomationId(_way, "TransitionWay");
@@ -90,12 +94,17 @@ public sealed partial class TransitionEditor
         title.Children.Add(_way);
         Grid.SetColumn(_wayLength, 1);
         title.Children.Add(_wayLength);
-        _experimentalPart.Children.Add(new StackPanel { Spacing = 2, Children = { title, _wayDetail } });
+        _wayPart.Children.Add(title);
+        _wayPart.Children.Add(_wayDetail);
+        return _wayPart;
+    }
 
+    private void BuildExperimental()
+    {
         // Dark like the deck, whose time line it continues.
         var frame = new Border
         {
-            Child = _strips,
+            Child = new StackPanel { Children = { Legend(), _strips } },
             CornerRadius = new CornerRadius(10),
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 20, 20, 22)),
             RequestedTheme = ElementTheme.Dark,
@@ -116,6 +125,24 @@ public sealed partial class TransitionEditor
         _timing.Content = new StackPanel { Spacing = 8, Children = { _tempo, _where, nudges } };
         AutomationProperties.SetAutomationId(_timing, "TransitionTiming");
         _experimentalPart.Children.Add(_timing);
+    }
+
+    /// <summary>Whose line is whose, over the curves: a dot in its color and the song's title.</summary>
+    private Grid Legend()
+    {
+        var legend = new Grid { ColumnSpacing = 16, Margin = new Thickness(12, 8, 12, 0) };
+        foreach (var (title, color, column) in new[] { (_legendA, LineA, 0), (_legendB, LineB, 1) })
+        {
+            legend.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var song = new Grid { ColumnSpacing = 7, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
+            song.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = Solid(color), VerticalAlignment = VerticalAlignment.Center });
+            title.Foreground = Solid(Colors.White, 0.85);
+            Grid.SetColumn(title, 1);
+            song.Children.Add(title);
+            Grid.SetColumn(song, column);
+            legend.Children.Add(song);
+        }
+        return legend;
     }
 
     private IReadOnlyList<FlowPlan> Variants => _songs is { } songs && _plan is { Score: not null } ? songs.Variants(_choice) : [];
@@ -143,6 +170,7 @@ public sealed partial class TransitionEditor
             : variants.Count > 1 && at >= 0 ? F("Variant {0} of {1}", at + 1, variants.Count)
             : T("Flow found no other way that suits these songs.");
 
+        (_legendA.Text, _legendB.Text) = (_a.DisplayTitle, _b.DisplayTitle);
         _way.Text = _plan is { } plan ? FlowText.Way(plan) : "";
         _wayLength.Text = _plan is { } p ? F("{0} s", Heard(p).ToString("0.0", CultureInfo.CurrentCulture)) : "";
         _wayDetail.Text = _plan is { } q ? FlowText.Detail(q) : "";

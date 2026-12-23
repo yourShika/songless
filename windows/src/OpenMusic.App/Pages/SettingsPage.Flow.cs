@@ -111,7 +111,7 @@ public sealed partial class SettingsPage
         Option(T("Prefer Natural Endings"), T("An ending that dies away is heard almost to its end."), t => t.NaturalOutros, (t, on) => t with { NaturalOutros = on }, "FlowOutrosSwitch");
         // The one switch there is for it; with Flow Classic it is under Options.
         Row(GaplessCard());
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { new FontIcon { Glyph = "\uE713", FontSize = 16 }, new TextBlock { Text = T("Advanced"), VerticalAlignment = VerticalAlignment.Center } } };
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children = { new FontIcon { Glyph = "\uE713", FontSize = 20 }, new TextBlock { Text = T("Advanced"), VerticalAlignment = VerticalAlignment.Center } } };
         var expander = new Expander
         {
             Header = header, Content = advanced, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 64,
