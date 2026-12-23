@@ -74,7 +74,7 @@ public final class PlayedSongs: @unchecked Sendable {
         free = freeSpace ?? Self.freeSpace
         if let data = try? Data(contentsOf: folder.appendingPathComponent(Self.indexName)),
            let entries = try? JSONDecoder().decode([Entry].self, from: data) {
-            for entry in entries where !entry.file.isEmpty && !entry.file.contains("/")
+            for entry in entries where DownloadedSong.isPlainName(entry.file)
                 && FileManager.default.fileExists(atPath: folder.appendingPathComponent(entry.file).path) {
                 songs[entry.id] = entry
             }

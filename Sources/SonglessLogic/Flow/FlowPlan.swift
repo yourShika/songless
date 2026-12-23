@@ -76,7 +76,7 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func whole(_ number: Double) -> Int { Int(max(-Self.farthest, min(Self.farthest, number.rounded()))) }
         style = try c.decode(TransitionStyle.self, forKey: .style)
-        beats = whole(try c.decode(Double.self, forKey: .beats))
+        beats = whole(try c.decodeIfPresent(Double.self, forKey: .beats) ?? Double(Self.automaticBeats))
         if !Self.lengthOptions.contains(beats) { beats = Self.automaticBeats }
         outShift = whole(try c.decodeIfPresent(Double.self, forKey: .outShift) ?? 0)
         inShift = whole(try c.decodeIfPresent(Double.self, forKey: .inShift) ?? 0)

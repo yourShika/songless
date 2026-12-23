@@ -64,7 +64,7 @@ extension DownloadedSong {
         return song
     }
 
-    private static func isPlainName(_ name: String) -> Bool {
+    static func isPlainName(_ name: String) -> Bool {
         !["", ".", ".."].contains(name) && !name.utf8.contains { [0, UInt8(ascii: "/"), UInt8(ascii: "\\"), UInt8(ascii: ":")].contains($0) }
     }
 

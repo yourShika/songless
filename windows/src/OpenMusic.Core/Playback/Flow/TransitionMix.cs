@@ -66,11 +66,17 @@ public enum MixEffect
 
 /// <summary>A level drawn by hand over a transition: points from its start (x 0) to its end (x 1), levels 0…1, joined by
 /// smooth S-shaped steps.</summary>
-public sealed record TransitionCurve
+public sealed record TransitionCurve : IJsonOnDeserialized
 {
     public sealed record Point([property: JsonPropertyName("x")] double X, [property: JsonPropertyName("y")] double Y);
 
-    [JsonPropertyName("points")] public IReadOnlyList<Point> Points { get; init; } = [];
+    private IReadOnlyList<Point> _points = [];
+
+    [JsonPropertyName("points")] public IReadOnlyList<Point> Points { get => _points; init => _points = value; }
+
+    /// <summary>A saved or received one: held to what can be drawn, or it would play a song many times too loud.</summary>
+    void IJsonOnDeserialized.OnDeserialized() => _points = _points is null || _points.Any(p => p is null) ? null!
+        : [.. _points.Select(p => new Point(Math.Clamp(p.X, 0, 1), Math.Clamp(p.Y, 0, 1)))];
 
     public TransitionCurve() { }
     public TransitionCurve(IEnumerable<Point> points) => Points = [.. points.OrderBy(p => p.X)];
@@ -99,7 +105,11 @@ public sealed record TransitionCurve
 }
 
 /// <summary>The two songs' curves: the one that ends (A) and the next one (B).</summary>
-public sealed record CurvePair([property: JsonPropertyName("a")] TransitionCurve A, [property: JsonPropertyName("b")] TransitionCurve B);
+public sealed record CurvePair([property: JsonPropertyName("a")] TransitionCurve A, [property: JsonPropertyName("b")] TransitionCurve B)
+{
+    /// <summary>Null when one of them is missing or can't be read (a damaged or edited file): the preset plays then.</summary>
+    internal static CurvePair? Whole(CurvePair? pair) => pair is { A.Points: not null, B.Points: not null } ? pair : null;
+}
 
 /// <summary>A transition taken apart, as the editor's pages show it. Every style is one of these (<see cref="Of"/>); a
 /// customized one is kept with the choice.</summary>
@@ -111,9 +121,9 @@ public sealed record TransitionMix
     [JsonPropertyName("effect")] public MixEffect Effect { get; init; } = MixEffect.None;
     /// <summary>Drawn by hand (Customize), in place of the preset: each song's volume, bass, and how open its sound is
     /// (a low-pass), 0…1 over the transition.</summary>
-    [JsonPropertyName("customVolume")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CurvePair? CustomVolume { get; init; }
-    [JsonPropertyName("customEQ")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CurvePair? CustomEQ { get; init; }
-    [JsonPropertyName("customFilter")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CurvePair? CustomFilter { get; init; }
+    [JsonPropertyName("customVolume")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CurvePair? CustomVolume { get; init => field = CurvePair.Whole(value); }
+    [JsonPropertyName("customEQ")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CurvePair? CustomEQ { get; init => field = CurvePair.Whole(value); }
+    [JsonPropertyName("customFilter")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CurvePair? CustomFilter { get; init => field = CurvePair.Whole(value); }
 
     /// <summary>What each style does.</summary>
     public static TransitionMix Of(TransitionStyle style) => style switch

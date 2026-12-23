@@ -55,6 +55,21 @@ public sealed class DamagedDataTests : IDisposable
         Assert.True(planned > 500);
     }
 
+    /// <summary>A level drawn by hand is never above the song's own, and half a pair of them is none.</summary>
+    [Fact]
+    public void ADrawnCurveIsHeldToWhatCanBeDrawn()
+    {
+        foreach (var c in Cases["curves"]!.AsArray())
+        {
+            var mix = JsonSerializer.Deserialize((string)c!["json"]!, FlowJsonContext.Default.TransitionChoice)!.Mix!;
+            for (var i = 0; i < 3; i++)
+            {
+                var l = mix.Layers(4 * i, 8, 0.5);
+                Assert.True(Math.Abs(l.VolumeA - (double)c["a"]![i]!) < 1e-6 && Math.Abs(l.VolumeB - (double)c["b"]![i]!) < 1e-6, $"{c["name"]}, {i}: {l.VolumeA}, {l.VolumeB}");
+            }
+        }
+    }
+
     [Fact]
     public void OneValueOfFlowsTasteDoesNotTakeTheOthers()
     {

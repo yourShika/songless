@@ -140,6 +140,12 @@ public struct TransitionCurve: Codable, Sendable, Hashable {
 
     public init(points: [Point]) { self.points = points.sorted { $0.x < $1.x } }
 
+    /// A saved or received one: held to what can be drawn, or it would play a song many times too loud.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        points = try c.decode([Point].self, forKey: .points).map { Point(x: max(0, min(1, $0.x)), y: max(0, min(1, $0.y))) }
+    }
+
     /// Five points (start, quarters, end) taken from a level over the transition.
     public static func sampled(_ level: (Double) -> Double) -> TransitionCurve {
         TransitionCurve(points: [0, 0.25, 0.5, 0.75, 1].map { Point(x: $0, y: max(0, min(1, level($0)))) })
