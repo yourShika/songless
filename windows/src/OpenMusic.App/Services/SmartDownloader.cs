@@ -59,6 +59,8 @@ public sealed class SmartDownloader
             Log.Info($"smart downloads: couldn't read what was saved ({e.GetType().Name})");
         }
         _record = saved ?? new SmartDownloads.Record();
+        // Before anything goes for the limit: these are the listener's own.
+        if (_record.Claim(center.Store.Repaired)) Save();
     }
 
     private static double Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;

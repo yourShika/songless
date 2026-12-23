@@ -184,7 +184,7 @@ public sealed partial class DownloadsPage : Page
     {
         var album = song.Track.Album?.Title;
         var mark = Center.Smart.IsSmart(song.Track) ? " · " + Strings.T("Smart Download") : "";
-        var from = song.Source is null ? "" : " · " + Strings.F("from {0}", ProviderId.YouTubeMusic.DisplayName());
+        var from = song.Source is not { } source ? "" : " · " + Strings.F("from {0}", source.Provider.DisplayName());
         if (DownloadCenter.FromDevice(song.FromDevice) is { } device) from += " · " + device;
         return DownloadCenter.FormatBytes(song.Bytes) + mark + (string.IsNullOrEmpty(album) ? "" : $" · {album}") + from;
     }

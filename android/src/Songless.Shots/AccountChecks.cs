@@ -1,6 +1,7 @@
 using OpenMusic.Core;
 using OpenMusic.Core.Mock;
 using Songless.Mobile.App;
+using Songless.Mobile.PlayerViews;
 
 /// <summary>
 /// <c>songless-shots &lt;folder&gt; --checks</c>: what the app keeps when an account changes during a request, with the demo's
@@ -79,10 +80,13 @@ internal static class AccountChecks
     private static string? EditorAsPlayed(AppModel model, Action<double> pump, Action<Task> wait)
     {
         var you = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic);
+        var beats = model.Beats;
         try
         {
             (model.Settings.MainService, model.Settings.OnlyMainService) = (ProviderId.YouTubeMusic.RawValue(), true);
             model.UseMainService();
+            var source = new Recording();
+            model.Beats = new FlowAnalyzer(null, new Songless.Mobile.Audio.SongDecoder(source, (_, _) => Task.FromResult<Songless.Mobile.Audio.ISongAudio?>(new Sound(1)))) { AudioOf = model.Downloads.AudioId };
             var copies = 0;
             // The demo's SoundCloud has no songs of its own.
             foreach (var song in you.SampleTracks(4).Select((t, i) => t with { Provider = ProviderId.SoundCloud, ProviderID = $"editor{i}" }))
@@ -93,12 +97,24 @@ internal static class AccountChecks
                 pump(1);
                 if (model.Player.Current is not { } plays || SongKey.Of(plays) != song.Id) continue;
                 if (asked.Result?.Id != plays.Id) return $"it measures {asked.Result?.Id}, {plays.Id} plays";
-                if (plays.Id != song.Id) copies++;
+                if (plays.Id == song.Id) continue;
+                copies++;
+                wait(FlowLab.MeasureAsync(song, detailed: true));
+                if (FlowLab.AudioOf(song) != plays.Id) return $"it takes {FlowLab.AudioOf(song)} for what plays, not {plays.Id}";
             }
-            return copies > 0 ? null : "no song of the demo plays from YouTube Music";
+            if (copies == 0) return "no song of the demo plays from YouTube Music";
+            // YouTube Music can't be asked: what was measured of the song's own audio isn't what will play.
+            var listed = you.SampleTracks(1)[0] with { Provider = ProviderId.SoundCloud, ProviderID = "editor-unasked" };
+            wait(model.Beats.InfoAsync(listed));
+            if (model.Beats.Cached(listed) is null) return "its own audio wasn't measured";
+            you.SearchFailure = ProviderException.Network("away");
+            var measured = FlowLab.MeasureAsync(listed, detailed: true);
+            wait(measured);
+            return measured.Result is null ? null : "it takes the song's own audio for the copy it couldn't ask for";
         }
         finally
         {
+            (model.Beats, you.SearchFailure) = (beats, null);
             (model.Settings.MainService, model.Settings.OnlyMainService) = ("", false);
             model.UseMainService();
             model.Player.Pause();

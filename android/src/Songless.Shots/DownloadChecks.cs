@@ -29,6 +29,7 @@ internal static class DownloadChecks
         ("downloads-full-line-refused", () => FullLineRefused(model, pump)),
         ("downloads-smart-removal", () => SmartRemoval(model, pump)),
         ("downloads-stand-in", () => StandIn(model, pump)),
+        ("downloads-failed-copies", () => FailedCopies(model, shell, pump)),
         ("downloads-any-thread", () => AnyThread(model, pump)),
     ];
 
@@ -458,6 +459,46 @@ internal static class DownloadChecks
             downloads.RemoveAll();
             downloads.Flush();
         }
+    }
+
+    /// <summary>Two songs that play as the same copy, which can't be saved: the page lists both.</summary>
+    private static string? FailedCopies(AppModel model, Shell shell, Action<double> pump)
+    {
+        var downloads = model.Downloads;
+        model.Streams.ForAll(new Refused());
+        var copy = Songs("gone", 1)[0];
+        List<Track> songs = [.. new[] { "sample1", "sample2" }.Select(id => copy with
+        {
+            Title = $"Listed {id}", Extra = new Dictionary<string, string>(copy.Extra) { ["substituteFor"] = "spotify:" + id, ["substituteFrom"] = "spotify" },
+        })];
+        try
+        {
+            downloads.Download(songs);
+            for (var i = 0; i < 100 && downloads.PendingCount > 0; i++) pump(0.05);
+            if (downloads.Failures.Count != 2) return $"{downloads.Failures.Count} songs failed";
+            model.Tab = AppTab.Library;
+            model.Open(new DownloadsPage());
+            pump(1);
+            var said = shell.Stack.Top.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+            shell.Stack.Pop();
+            pump(0.8);
+            return songs.All(s => said.Contains(s.Title)) ? null : "the page doesn't list both";
+        }
+        catch (ArgumentException e)
+        {
+            return $"the page can't be drawn: {e.Message}";
+        }
+        finally
+        {
+            foreach (var song in songs) downloads.DismissFailure(song);
+            downloads.RemoveAll();
+            downloads.Flush();
+        }
+    }
+
+    private sealed class Refused : IStreamResolver
+    {
+        public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) => throw ProviderException.Unplayable("gone");
     }
 
     /// <summary>A small file for every song, after a moment.</summary>
