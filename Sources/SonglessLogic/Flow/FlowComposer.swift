@@ -400,9 +400,9 @@ enum FlowComposer {
                 }
                 // Nothing to hand over apart from each other.
                 if !effects, blend == .bass || blend == .layered || blend == .vocal { return }
-                // Nor when the listener wants the bands together, or the bass with them.
-                if taste.intensity <= 0, blend == .bass || blend == .layered { return }
-                if !taste.bassHandover, blend == .bass { return }
+                // Nor when the listener wants the bands together, or the bass with them (a way they kept plays, as long as ever).
+                if kept == nil, taste.intensity <= 0, blend == .bass || blend == .layered { return }
+                if kept == nil, !taste.bassHandover, blend == .bass { return }
             }
             let (wantLeast, wantMost): (Double, Double) = if !strict { (0, 60) } else {
                 switch taste.length {

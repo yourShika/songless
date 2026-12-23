@@ -158,6 +158,25 @@ struct FlowExperimentalTests {
         #expect(picked.contains(.bass) && picked.contains(.layered))
     }
 
+    @Test func aKeptWayIsAsLongWithItsHandoverOff() throws {
+        var kept = 0
+        for c in try Self.cases() {
+            for (way, handover, intensity) in [(FlowBlend.bass, false, Self.taste.intensity), (.bass, true, 0), (.layered, true, 0)] {
+                for (length, range) in [(FlowLength.medium, 3.999999...10.000001), (.long, 8.999999...24.000001)] {
+                    func fits(_ taste: FlowTaste) throws -> Bool {
+                        let plan = try #require(Self.plan(c, taste, choice: TransitionChoice(blend: way)))
+                        // (off one beat Flow wouldn't have thought of it: any length)
+                        return plan.score?.blend == way && range.contains(plan.length) && (way != .layered || plan.style == .blend)
+                    }
+                    guard try fits(FlowTaste(length: length)) else { continue }
+                    kept += 1
+                    #expect(try fits(FlowTaste(length: length, intensity: intensity, bassHandover: handover)), "\(way) \(length)")
+                }
+            }
+        }
+        #expect(kept > 30, "\(kept)")
+    }
+
     @Test func theReasonsAreTrue() throws {
         var bass = 0, alike = 0, not = 0
         for taste in [Self.taste, FlowTaste(bassHandover: false), FlowTaste(intensity: 19), FlowTaste(intensity: 20)] {

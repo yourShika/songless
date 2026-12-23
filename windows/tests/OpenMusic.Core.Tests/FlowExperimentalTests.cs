@@ -106,6 +106,25 @@ public class FlowExperimentalTests
     }
 
     [Fact]
+    public void AKeptWayIsAsLongWithItsHandoverOff()
+    {
+        var kept = 0;
+        foreach (var (a, b) in FlowChooserTests.Pairs(120))
+            foreach (var (way, off) in new[] { (FlowBlend.Bass, Taste with { BassHandover = false }), (FlowBlend.Bass, Taste with { Intensity = 0 }), (FlowBlend.Layered, Taste with { Intensity = 0 }) })
+                foreach (var (length, least, most) in new[] { (FlowLength.Medium, 4, 10), (FlowLength.Long, 9, 24) })
+                {
+                    bool Fits(FlowTaste taste) => Plan(a, b, taste with { Length = length }, choice: new TransitionChoice { Blend = way })! is var plan
+                        && plan.Score!.Blend == way && plan.Length > least - 1e-6 && plan.Length < most + 1e-6
+                        // (off one beat Flow wouldn't have thought of it: any length)
+                        && (way != FlowBlend.Layered || plan.Style == TransitionStyle.Blend);
+                    if (!Fits(Taste)) continue;
+                    kept++;
+                    Assert.True(Fits(off), $"{way} {length}");
+                }
+        Assert.True(kept > 50, $"{kept}");
+    }
+
+    [Fact]
     public void TheReasonsAreTrue()
     {
         int bass = 0, alike = 0, not = 0;

@@ -316,8 +316,8 @@ internal static class FlowComposer
                 if (blend is FlowBlend.Vocal && _a.Sung is null && _b.Sung is null) return;
                 // Nothing to hand over apart from each other.
                 if (!_effects && blend is FlowBlend.Bass or FlowBlend.Layered or FlowBlend.Vocal) return;
-                // Nor when the listener wants the bands together, or the bass with them.
-                if (_taste.Intensity <= 0 && blend is FlowBlend.Bass or FlowBlend.Layered || !_taste.BassHandover && blend is FlowBlend.Bass) return;
+                // Nor when the listener wants the bands together, or the bass with them (a way they kept plays, as long as ever).
+                if (_kept is null && (_taste.Intensity <= 0 && blend is FlowBlend.Bass or FlowBlend.Layered || !_taste.BassHandover && blend is FlowBlend.Bass)) return;
             }
             var (wantLeast, wantMost) = !strict ? (0, 60) : _taste.Length switch
             {
