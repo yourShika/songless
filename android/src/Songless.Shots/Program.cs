@@ -308,6 +308,10 @@ Environment.Exit(0);
 /// <summary>Picks a made-up listening history, and leaves what is shared next to the screenshots.</summary>
 internal sealed class ShotPlatform(string folder) : Platform
 {
+    /// <summary>The checks put the app away.</summary>
+    public static bool IsAway { get; set; }
+    public override bool IsInForeground => !IsAway;
+
     public override Task<IReadOnlyList<string>> PickFileAsync(bool several, params string[] types)
     {
         var path = Path.Combine(Path.GetTempPath(), "songless-shots-history.json");

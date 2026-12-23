@@ -60,17 +60,17 @@ public sealed partial class DownloadCenter
     {
         _model = model;
         Store = new DownloadStore(folder, gathers: TimeSpan.FromSeconds(1));
-        Store.WriteFailed += IndexFailed;
+        Store.WriteFailed += DiskSaid;
         if (Store.LoadError is { } error) Log.Info("downloads: the list couldn't be read in full: " + error);
+        _line = new DownloadLine(Store, new DownloadQueueFile(folder), new DownloadQueueFile(Path.Combine(folder, "auto")));
+        var waiting = _line.Read();
         _songs = [.. Store.All];
         _saved = new(_songs.Select(s => KeyValuePair.Create(s.Id, s)), StringComparer.Ordinal);
         Smart = new SmartDownloader(this, model);
-        _line = new DownloadQueueFile(folder);
-        _autoLine = new DownloadQueueFile(Path.Combine(folder, "auto"));
         Store.Changed += () => _covers = null;
         (IsOnline, IsMetered) = (Platform.Current.IsOnline, Platform.Current.IsMetered);
         Platform.Current.NetworkChanged += CheckNetwork;
-        ResumeLine();
+        ResumeLine(waiting[0], waiting[1]);
     }
 
     /// <summary>Once the services have their sign-ins back.</summary>
@@ -333,6 +333,7 @@ public sealed partial class DownloadCenter
             foreach (var song in gone) DeleteCover(song);
             Store.RemoveAll();
         });
+        WriteLine(); // the line may name saved songs
         Raise();
     }
 

@@ -218,9 +218,25 @@ public sealed class JsonFileStore<T> where T : class
 
     private static void WriteTemp(string temp, byte[] bytes)
     {
-        using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
-        stream.Write(bytes);
-        stream.Flush(flushToDisk: true);
+        // Unbuffered: a refused write is over then, and isn't tried again while the file is closed.
+        using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 0);
+        try
+        {
+            stream.Write(bytes);
+            stream.Flush(flushToDisk: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The disk is full: the part that fitted gives its space back, so a smaller file still does.
+            try
+            {
+                stream.SetLength(0);
+            }
+            catch (Exception)
+            {
+            }
+            throw;
+        }
     }
 
     /// <summary>Writes <paramref name="path"/> through a flushed temporary file, without keeping what it replaces.</summary>

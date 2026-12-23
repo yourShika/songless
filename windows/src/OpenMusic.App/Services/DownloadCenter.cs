@@ -67,7 +67,7 @@ public sealed partial class DownloadCenter
     {
         _services = services;
         Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"), gathers: TimeSpan.FromMilliseconds(500));
-        Store.WriteFailed += e => Log.Info($"downloads: couldn't save the list of songs ({e.GetType().Name})");
+        Store.WriteFailed += DiskSaid;
         services.ReportFileProblem("Downloads", Store.Problem);
         Smart = new SmartDownloader(this, services);
         _ = ReceivedSong.CleanUp(Store.Folder); // what a song from another device left when Songless was closed
@@ -208,6 +208,7 @@ public sealed partial class DownloadCenter
         Cancel(track);
         Smart.Decline(track);
         Store.Remove(DownloadStore.SongId(track));
+        if (_line?.NamesSaved == true || !_queueWrite.IsCompleted) WriteQueue(); // at once: it must not come back
     }
 
     public void RemoveAll()
@@ -215,6 +216,7 @@ public sealed partial class DownloadCenter
         CancelAll();
         Smart.Rest(removed: true);
         Store.RemoveAll();
+        WriteQueue(); // the line may name saved songs
     }
 
     public void DismissFailure(Track track)

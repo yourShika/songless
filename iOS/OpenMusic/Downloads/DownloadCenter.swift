@@ -60,6 +60,9 @@ final class DownloadCenter {
         var fromDevice: String?
         /// Another device's file didn't play: from its service then.
         var askedDevices: Bool?
+        /// Only in the file: it is saved already, but the index couldn't be written. The next launch takes it in, or
+        /// downloads it again when its file isn't whole.
+        var saved: DownloadedSong?
 
         var id: String { track.id }
 
@@ -265,23 +268,44 @@ final class DownloadCenter {
     @ObservationIgnored private var askedInPause: Set<String> = []
 
     private var partsFolder: URL { store.folder.appendingPathComponent("parts", isDirectory: true) }
-    @ObservationIgnored private let jobsFile: LateFile<[Job]>
+    @ObservationIgnored private let jobsFile: LateFile<Line>
+    /// The index or the list of downloads couldn't be written.
+    @ObservationIgnored private var refused = RefusedWrites()
+
+    /// What `jobsFile` holds. `itself`: songs Smart Downloads saved by themselves; nobody asked for them, so they aren't kept
+    /// in line.
+    nonisolated private struct Line: Sendable {
+        var jobs: [Job]
+        var itself: [String]
+    }
 
     init() {
         let store = store, file = store.folder.appendingPathComponent("jobs.json")
-        jobsFile = LateFile { jobs in
+        jobsFile = LateFile { line in
             // A saved song is in the index before its download is off the list: whenever the app ends, it is in one of them.
-            guard store.flush() else { throw CocoaError(.fileWriteUnknown) }
-            try JSONEncoder().encode(jobs).write(to: file, options: .atomic)
+            // While the disk refuses the index, the list is written all the same, with the songs the index lacks, or songs
+            // queued since would be lost and cancelled ones come back.
+            store.flush()
+            let missed = store.unlisted(besides: Set(line.jobs.map(\.id) + line.itself))
+            let here = missed.map { Job(track: $0.track, source: $0.source, liked: false, token: UUID().uuidString, saved: $0) }
+            try JSONEncoder().encode(here + line.jobs).write(to: file, options: .atomic)
+            // Written again without them once the index works.
+            if let refusal = store.writeFailure { throw refusal }
         }
         refresh()
         try? FileManager.default.createDirectory(at: partsFolder, withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: file), let left = try? JSONDecoder().decode([Job].self, from: data) {
+            let missed = left.compactMap(\.saved)
+            store.adopt(missed)
+            if !missed.isEmpty { refresh() }
             // One that was saving itself only goes on when its audio was being fetched already.
             jobs = left.filter { !savedIDs.contains($0.id) && ($0.smart != true || $0.plan != nil) }.map(asOnDisk)
             for job in jobs { phases[job.id] = .queued }
             removeUnsaved()
+            if !missed.isEmpty { saveJobs() }
         }
+        store.watchWrites { [weak self] in Task { @MainActor in self?.diskSaid(DownloadStore.shared.writeFailure) } }
+        jobsFile.watch { [weak self] in Task { @MainActor in self?.diskSaid(self?.jobsFile.failure) } }
         // iOS may end Songless in the background without a word.
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -306,6 +330,7 @@ final class DownloadCenter {
     func start(hooks: Hooks) {
         self.hooks = hooks
         restored = true
+        cameBack()
         pump()
         syncLiked()
         syncKept()
@@ -488,6 +513,9 @@ final class DownloadCenter {
     private func drop(_ ids: [String]) {
         let gone = savedIDs.intersection(ids)
         guard !gone.isEmpty else { return }
+        // The list on the disk may name them: written without them at once, or they would come back.
+        let isNamed = jobsFile.failure != nil || !store.unlisted().isEmpty
+        defer { if isNamed { saveJobs(atOnce: true) } }
         store.remove(Array(gone))
         savedIDs.subtract(gone)
         saved.removeAll { gone.contains($0.id) }
@@ -1016,7 +1044,7 @@ final class DownloadCenter {
 
     /// Changes close together are one write, off the main thread; what the listener asked for or stopped isn't held back.
     private func saveJobs(atOnce: Bool = false) {
-        jobsFile.set(jobs, atOnce: atOnce)
+        jobsFile.set(Line(jobs: jobs, itself: smart.record.songs), atOnce: atOnce)
         // iOS may stop everything any moment there.
         if UIApplication.shared.applicationState == .background { flush() }
     }
@@ -1027,10 +1055,31 @@ final class DownloadCenter {
         jobsFile.flush()
     }
 
+    /// The disk refused the index or the list, or takes them again. The listener is told once, when somebody looks.
+    private func diskSaid(_ error: (any Error)?) {
+        guard let error else {
+            // The other one may still wait for its next try.
+            if jobsFile.failure == nil, store.writeFailure == nil { refused.wrote() }
+            return
+        }
+        diag("downloads", "the lists of songs couldn't be written: \(error.localizedDescription)")
+        guard refused.refused(isSeen: hooks != nil && UIApplication.shared.applicationState == .active) else { return }
+        hooks?.report(RefusedWrites.isDiskFull(error)
+                      ? String(localized: "There's not enough space on this iPhone. Downloads wait until there is.", bundle: .app)
+                      : error.localizedDescription)
+    }
+
+    /// The app is in front again: what the disk refused while nobody looked is tried once more, and told if it still doesn't
+    /// work.
+    func cameBack() {
+        if refused.cameBack() { saveJobs(atOnce: true) }
+    }
+
     /// Songless may have ended after a download's parts were joined and before the song was saved: what is gone is fetched
     /// again, instead of joining nothing.
     private func asOnDisk(_ job: Job) -> Job {
         var job = job
+        job.saved = nil
         job.done = job.done.filter { FileManager.default.fileExists(atPath: partURL(job.token, $0).path) }
         if job.done.isEmpty { job.forgetDevice() }
         return job

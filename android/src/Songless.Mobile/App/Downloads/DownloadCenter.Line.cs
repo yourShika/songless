@@ -7,12 +7,14 @@ namespace Songless.Mobile.App;
 /// setting asked for apart, since those wait for Wi-Fi. And what goes with a saved song: its cover and its lyrics.</summary>
 public sealed partial class DownloadCenter
 {
-    private readonly DownloadQueueFile _line, _autoLine;
+    private readonly DownloadLine _line;
     private DispatcherTimer? _lineSoon;
     /// <summary>What is written to the disk, one after the other.</summary>
     private Task _disk = Task.CompletedTask;
-    /// <summary>The list of saved songs couldn't be written (1): the listener was told, once until it works again.</summary>
-    private int _refused;
+    /// <summary>The list of saved songs or the line couldn't be written.</summary>
+    private readonly RefusedWrites _refused = new();
+    /// <summary>The checks don't wait a minute.</summary>
+    internal TimeSpan TriesAgainAfter { get; set; } = RefusedWrites.Again;
     /// <summary>Songs that are being removed: one of them may be downloaded again, under the same file name.</summary>
     private Task _removing = Task.CompletedTask;
 
@@ -23,9 +25,9 @@ public sealed partial class DownloadCenter
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("downloads", e); }
     }, TaskScheduler.Default);
 
-    private void ResumeLine()
+    private void ResumeLine(DownloadQueueFile.Saved own, DownloadQueueFile.Saved auto)
     {
-        var (own, auto) = (_line.Load(), _autoLine.Load());
+        if (_line.NamesSaved) SaveLine();
         _queue.Enqueue(own.Songs, IsDownloaded);
         foreach (var track in auto.Songs)
             if (!InLine.Contains(track.Id) && !IsDownloaded(track)) _auto.Add(track.Id);
@@ -59,50 +61,48 @@ public sealed partial class DownloadCenter
         var pause = Later(_queue.PausedUntil);
         // Running ones first: they had begun.
         var songs = _queue.Running.Concat(_queue.Waiting).Where(j => !j.Smart).Select(j => j.Track).ToLookup(t => _auto.Contains(SongId(t)));
-        var (own, auto) = (songs[false].ToList(), songs[true].ToList());
-        OnDisk(() =>
+        List<Track>[] lines = [[.. songs[false]], [.. songs[true]]];
+        var itself = Smart.Ids;
+        OnDisk(() => DiskSaid(_line.Write(lines, pause, itself)));
+    }
+
+    /// <summary>What the disk refused, null when everything is on it. Then it is tried again after a minute, with the next
+    /// change and when the app goes to the background, and the listener is told once. Any thread.</summary>
+    private void DiskSaid(Exception? refused)
+    {
+        if (refused is not null) Log.Error("the list of downloads", refused);
+        Dispatcher.UIThread.Post(() =>
         {
-            // A saved song is in the store's list before the line lets go of it: fetched again rather than lost, whenever
-            // Android ends the app. So without that list the line stays as it is, until the disk takes both.
-            if (!WriteIndex())
+            if (refused is null)
             {
-                Dispatcher.UIThread.Post(() => WriteLineIn(TimeSpan.FromMinutes(1)));
+                _refused.Wrote();
                 return;
             }
-            Directory.CreateDirectory(Path.Combine(Store.Folder, "auto"));
-            _line.Save(own, pause);
-            _autoLine.Save(auto, pause);
+            WriteLineIn(TriesAgainAfter);
+            if (_refused.Refused(isSeen: Platform.Current.IsInForeground))
+                _model.Show(IsDiskFull(refused) ? Why(refused) : AppModel.Describe(refused), "exclamationmark.triangle");
         });
     }
 
-    /// <summary>The list of saved songs is on the disk as it is now. False when the disk refuses: the store keeps it for the
-    /// next try.</summary>
-    private bool WriteIndex()
+    /// <summary>The app is on screen again: what the disk refused while nobody looked is tried once more, and told if it still
+    /// doesn't work.</summary>
+    public void CameBack()
     {
-        try { Store.Flush(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            IndexFailed(e);
-            return false;
-        }
-        Volatile.Write(ref _refused, 0);
-        return true;
-    }
-
-    /// <summary>Any thread.</summary>
-    private void IndexFailed(Exception e)
-    {
-        Log.Error("the list of downloads", e);
-        if (Interlocked.Exchange(ref _refused, 1) == 0) Dispatcher.UIThread.Post(() =>
-            _model.Show(IsDiskFull(e) ? Why(e) : AppModel.Describe(e), "exclamationmark.triangle"));
+        if (_refused.CameBack()) WriteLine();
     }
 
     /// <summary>The app goes to the background, or ends.</summary>
     public void Flush()
     {
         if (_lineSoon is { IsEnabled: true }) WriteLine();
-        else OnDisk(() => WriteIndex());
+        else OnDisk(WriteIndex);
         _disk.Wait(TimeSpan.FromSeconds(2));
+    }
+
+    private void WriteIndex()
+    {
+        try { Store.Flush(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { DiskSaid(e); }
     }
 
     // MARK: What goes with a song

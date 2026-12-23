@@ -24,6 +24,9 @@ internal static class DownloadChecks
         ("downloads-pour", () => Pour(model, shell, pump)),
         ("downloads-stay-gone", () => StayGone(model, pump)),
         ("downloads-disk-full", () => DiskFull(model, pump)),
+        ("downloads-full-queued-cancelled", () => FullQueuedCancelled(model, pump)),
+        ("downloads-full-missed-notice", () => FullMissedNotice(model, pump)),
+        ("downloads-full-line-refused", () => FullLineRefused(model, pump)),
         ("downloads-smart-removal", () => SmartRemoval(model, pump)),
         ("downloads-any-thread", () => AnyThread(model, pump)),
     ];
@@ -142,11 +145,7 @@ internal static class DownloadChecks
         for (var i = 0; i < 200 && downloads.PendingCount > 0; i++) pump(0.05);
         downloads.Flush();
         var folder = downloads.Store.Folder;
-        var temp = Path.Combine(folder, DownloadStore.IndexFileName + ".tmp");
-        var isLinux = OperatingSystem.IsLinux();
-        // There a full disk can be had; elsewhere the file just can't be written.
-        if (isLinux) File.CreateSymbolicLink(temp, "/dev/full");
-        else Directory.CreateDirectory(temp);
+        var full = new Full(folder, DownloadStore.IndexFileName);
         var told = new List<string>();
         void Tell(Toast toast) => told.Add(toast.Text);
         model.ToastShown += Tell;
@@ -167,13 +166,12 @@ internal static class DownloadChecks
             if (songs[2..].FirstOrDefault(t => !line.Contains(t.Id)) is { } lost) return $"{lost.Id} is in neither file: lost at the next start";
             if (!songs.All(downloads.IsDownloaded)) return "a saved song isn't shown as saved";
             if (told.Count != 1) return $"the listener was told {told.Count} times";
-            if (isLinux && told[0] != L.T("There isn't enough free space on this phone.")) return "he was told: " + told[0];
+            if (Full.IsReal && told[0] != L.T("There isn't enough free space on this phone.")) return "he was told: " + told[0];
         }
         finally
         {
             model.ToastShown -= Tell;
-            if (isLinux) File.Delete(temp);
-            else Directory.Delete(temp);
+            full.Dispose();
             downloads.Flush();
             (all, left) = (Listed(), Line());
             downloads.RemoveAll();
@@ -181,6 +179,192 @@ internal static class DownloadChecks
         }
         if (!songs.All(t => all.Contains(t.Id))) return $"with space again the list has {all.Count} songs instead of 6";
         return left.Count == 0 ? null : $"with space again {left.Count} saved songs still wait";
+    }
+
+    /// <summary>A file the disk refuses until this is disposed.</summary>
+    private sealed class Full : IDisposable
+    {
+        /// <summary>On Linux a full disk can be had; elsewhere the file just can't be written.</summary>
+        public static bool IsReal => OperatingSystem.IsLinux();
+        private readonly string _temp;
+
+        public Full(string folder, string file)
+        {
+            _temp = Path.Combine(folder, file + ".tmp");
+            if (IsReal) File.CreateSymbolicLink(_temp, "/dev/full");
+            else Directory.CreateDirectory(_temp);
+        }
+
+        public void Dispose()
+        {
+            if (IsReal) File.Delete(_temp);
+            else if (Directory.Exists(_temp)) Directory.Delete(_temp);
+        }
+    }
+
+    /// <summary>The dispatcher's own loop for a while: its timers run there, and hardly otherwise.</summary>
+    private static void Loop(double seconds)
+    {
+        using var over = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
+        Dispatcher.UIThread.MainLoop(over.Token);
+    }
+
+    /// <summary>The next start: the songs that are there, and those that are downloaded then.</summary>
+    private static (HashSet<string> Here, List<string> Waiting) NextStart(string folder)
+    {
+        var store = new DownloadStore(folder, gathers: TimeSpan.FromHours(1));
+        var queue = new DownloadQueue();
+        foreach (var list in new DownloadLine(store, new DownloadQueueFile(folder), new DownloadQueueFile(Path.Combine(folder, "auto"))).Read())
+            queue.Enqueue(list.Songs, store.IsDownloaded);
+        return ([.. store.All.Select(s => s.Id)], [.. queue.Waiting.Select(j => j.Id)]);
+    }
+
+    /// <summary>The list of saved songs can't be written, and the listener goes on: what he queues is there at the next start,
+    /// what he cancels or removes stays gone, and what is saved isn't downloaded again.</summary>
+    private static string? FullQueuedCancelled(AppModel model, Action<double> pump)
+    {
+        var downloads = model.Downloads;
+        var audio = new Quick();
+        model.Streams.ForAll(audio);
+        var songs = Songs("g", 9);
+        var folder = downloads.Store.Folder;
+        downloads.Download(songs[..2]);
+        for (var i = 0; i < 200 && downloads.PendingCount > 0; i++) pump(0.05);
+        // One of the two places is taken for as long as this runs.
+        audio.Takes = TimeSpan.FromSeconds(60);
+        downloads.Download([songs[6]]);
+        pump(0.2);
+        downloads.Flush();
+        using var full = new Full(folder, DownloadStore.IndexFileName);
+        try
+        {
+            audio.Takes = TimeSpan.Zero;
+            downloads.Download(songs[2..5]);
+            for (var i = 0; i < 200 && downloads.PendingCount > 1; i++) pump(0.05);
+            Loop(1.5);
+            audio.Takes = TimeSpan.FromSeconds(60);
+            downloads.Download([songs[5], songs[7], songs[8]]);
+            downloads.Cancel(songs[6]);
+            downloads.Remove(songs[4]);
+            downloads.Flush();
+            // Android ends the app here.
+            if (new DownloadStore(folder, gathers: TimeSpan.FromHours(1)).Count != 2) return "nothing was refused";
+            var (here, waiting) = NextStart(folder);
+            var wrong = new List<string>();
+            if (waiting.Contains(songs[6].Id)) wrong.Add("a cancelled song comes back");
+            if (here.Contains(songs[4].Id) || waiting.Contains(songs[4].Id)) wrong.Add("a removed song comes back");
+            if (new[] { 5, 7, 8 }.Count(i => !waiting.Contains(songs[i].Id)) is > 0 and var lost) wrong.Add($"{lost} songs queued since are lost");
+            if (songs[..4].Count(t => !here.Contains(t.Id)) is > 0 and var gone) wrong.Add($"{gone} saved songs aren't there, {songs[..4].Count(t => waiting.Contains(t.Id))} are downloaded a second time");
+            if (wrong.Count == 0 && waiting.Count != 3) wrong.Add($"{waiting.Count} songs wait instead of 3");
+            return wrong.Count == 0 ? null : string.Join("; ", wrong);
+        }
+        finally
+        {
+            full.Dispose();
+            downloads.RemoveAll();
+            downloads.Flush();
+            pump(0.1);
+        }
+    }
+
+    /// <summary>The disk refuses while the app is in the background: the listener hears of it when he comes back, once, and
+    /// only if it still doesn't work.</summary>
+    private static string? FullMissedNotice(AppModel model, Action<double> pump)
+    {
+        var downloads = model.Downloads;
+        model.Streams.ForAll(new Quick());
+        var songs = Songs("h", 2);
+        downloads.Flush();
+        pump(0.1);
+        var told = 0;
+        void Tell(Toast toast) => told++;
+        model.ToastShown += Tell;
+        var full = new Full(downloads.Store.Folder, DownloadStore.IndexFileName);
+        void Away(Track song)
+        {
+            ShotPlatform.IsAway = true;
+            model.Flush();
+            downloads.Download([song]);
+            for (var i = 0; i < 200 && downloads.PendingCount > 0; i++) pump(0.05);
+            Loop(2.5);
+        }
+        void Back()
+        {
+            ShotPlatform.IsAway = false;
+            model.CameBack();
+            Loop(0.5);
+        }
+        try
+        {
+            Away(songs[0]);
+            if (told > 0) return "told while nobody looks";
+            Back();
+            if (told != 1) return $"back in the app the listener was told {told} times";
+            Away(songs[1]);
+            Back();
+            if (told != 1) return "told again";
+            full.Dispose();
+            downloads.Flush();
+            pump(0.1);
+            full = new Full(downloads.Store.Folder, DownloadStore.IndexFileName);
+            ShotPlatform.IsAway = true;
+            downloads.Remove(songs[0]);
+            Loop(0.5);
+            full.Dispose();
+            Back();
+            return told == 1 ? null : "told although there is space again";
+        }
+        finally
+        {
+            ShotPlatform.IsAway = false;
+            model.ToastShown -= Tell;
+            full.Dispose();
+            downloads.RemoveAll();
+            downloads.Flush();
+            pump(0.1);
+        }
+    }
+
+    /// <summary>The line itself is refused: it is written by itself later, and when the app goes to the background.</summary>
+    private static string? FullLineRefused(AppModel model, Action<double> pump)
+    {
+        var downloads = model.Downloads;
+        model.Streams.ForAll(new Quick { Takes = TimeSpan.FromSeconds(60) });
+        var songs = Songs("i", 3);
+        var folder = downloads.Store.Folder;
+        downloads.Flush();
+        pump(0.1);
+        var told = 0;
+        void Tell(Toast toast) => told++;
+        model.ToastShown += Tell;
+        var full = new Full(folder, DownloadQueueFile.FileName);
+        try
+        {
+            downloads.TriesAgainAfter = TimeSpan.FromSeconds(1.5);
+            downloads.Download(songs);
+            pump(0.5);
+            if (NextStart(folder).Waiting.Count > 0) return "nothing was refused";
+            if (told != 1) return $"the listener was told {told} times";
+            full.Dispose();
+            Loop(2.5);
+            if (NextStart(folder).Waiting.Count is not 3 and var by) return $"with space again {by} of 3 songs are in the line: it isn't tried again by itself";
+            downloads.TriesAgainAfter = TimeSpan.FromMinutes(1);
+            full = new Full(folder, DownloadQueueFile.FileName);
+            downloads.Cancel(songs[2]);
+            pump(0.5);
+            full.Dispose();
+            downloads.Flush();
+            return NextStart(folder).Waiting.Count == 2 ? null : "going to the background doesn't try again";
+        }
+        finally
+        {
+            downloads.TriesAgainAfter = RefusedWrites.Again;
+            model.ToastShown -= Tell;
+            full.Dispose();
+            downloads.RemoveAll();
+            downloads.Flush();
+            pump(0.1);
+        }
     }
 
     /// <summary>Smart Downloads make room by themselves: what is on screen hears of it.</summary>

@@ -95,6 +95,7 @@ public sealed partial class AppModel
     {
         Shell.Current?.NowPlaying.Watch();
         OwnLoads.Look();
+        Downloads.CameBack();
         Suggestions.NewDay();
         BackfillHistory();
         Returned?.Invoke();

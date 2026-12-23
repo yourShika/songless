@@ -10,6 +10,7 @@ public final class DownloadStore: @unchecked Sendable {
     /// The index holds every song, its lyrics too: written once for songs that come close together, away from whoever saves.
     /// `flush` before the app may end.
     private let index: LateFile<[String: DownloadedSong]>
+    private let listed: ListedDownloads
     private let lock = NSLock()
     private var songs: [String: DownloadedSong] = [:]
     /// What went wrong reading the index at launch (damaged and set aside, partly read, taken from index.json.bak), for
@@ -31,14 +32,18 @@ public final class DownloadStore: @unchecked Sendable {
         loadProblem = read.problem
         // An index that couldn't be opened at launch is left as it is until the next one.
         let isBlocked = read.problem?.savesBlocked == true
+        let listed = ListedDownloads()
+        self.listed = listed
         index = LateFile { songs in
             guard !isBlocked else { return }
             // Atomic, keeping the version it replaces as index.json.bak.
             try SafeJSONFile.write(try JSONEncoder().encode(Array(songs.values)), to: indexFile)
+            listed.wrote(songs.values)
         }
         for song in read.value ?? [] where FileManager.default.fileExists(atPath: folder.appendingPathComponent(song.file).path) {
             songs[song.id] = song
         }
+        listed.wrote(songs.values)
         // Partly read: what was read is written back at once (the index as it was is kept aside), so the next launch
         // reads a clean file instead of copying it aside and telling again.
         if read.problem?.partlyRead == true {
@@ -130,6 +135,28 @@ public final class DownloadStore: @unchecked Sendable {
 
     /// Everything saved and removed so far is in the index on the disk. False when it couldn't be written.
     @discardableResult public func flush() -> Bool { index.flush() }
+
+    /// Why the index couldn't be written. It is tried again after a minute, with the next change and by `flush`.
+    public var writeFailure: (any Error)? { index.failure }
+
+    /// `told` is called when the index couldn't be written, and when it can be again. Any thread.
+    public func watchWrites(_ told: @escaping @Sendable () -> Void) { index.watch(told) }
+
+    /// The saved songs the index on the disk lacks, oldest first: whoever keeps the waiting downloads keeps these, too.
+    public func unlisted(besides: Set<String> = []) -> [DownloadedSong] {
+        listed.missing(from: lock.withLock { songs }.values, besides: besides)
+    }
+
+    /// Takes in songs that were saved but missed the index, when their files are there in full.
+    public func adopt(_ missed: [DownloadedSong]) {
+        let whole = missed.filter { $0.isWhole(in: folder) }
+        lock.withLock {
+            let new = whole.filter { songs[$0.id] == nil }
+            guard !new.isEmpty else { return }
+            for song in new { songs[song.id] = song }
+            index.set(songs)
+        }
+    }
 
     private func delete(_ gone: [DownloadedSong]) {
         for song in gone {

@@ -8,14 +8,19 @@ public final class LateFile<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private let queue = DispatchQueue(label: "songless.late-file", qos: .utility)
     private let delay: TimeInterval
+    private let retry: TimeInterval
     private let write: @Sendable (Value) throws -> Void
     private var unwritten: Value?
     private var isDue = false
+    private var refusal: (any Error)?
+    private var isRetryDue = false
+    private var watcher: (@Sendable () -> Void)?
 
-    /// `write` runs off the caller's thread, one after the other. A value it throws for is written with the next change, or by
-    /// `flush`.
-    public init(delay: TimeInterval = 2, write: @escaping @Sendable (Value) throws -> Void) {
+    /// `write` runs off the caller's thread, one after the other. A value it throws for is written with the next change, by
+    /// `flush`, or by itself after `retry` seconds.
+    public init(delay: TimeInterval = 2, retry: TimeInterval = 60, write: @escaping @Sendable (Value) throws -> Void) {
         self.delay = delay
+        self.retry = retry
         self.write = write
     }
 
@@ -42,6 +47,12 @@ public final class LateFile<Value: Sendable>: @unchecked Sendable {
         return lock.withLock { unwritten == nil }
     }
 
+    /// Why the last write failed. Nil when it worked.
+    public var failure: (any Error)? { lock.withLock { refusal } }
+
+    /// `told` is called when a write failed, and when one works again. Any thread; it doesn't wait for this file.
+    public func watch(_ told: @escaping @Sendable () -> Void) { lock.withLock { watcher = told } }
+
     private func writeNewest() {
         let value: Value? = lock.withLock {
             defer { unwritten = nil }
@@ -50,8 +61,25 @@ public final class LateFile<Value: Sendable>: @unchecked Sendable {
         guard let value else { return }
         do {
             try write(value)
+            let told = lock.withLock {
+                defer { refusal = nil }
+                return refusal == nil ? nil : watcher
+            }
+            told?()
         } catch {
-            lock.withLock { if unwritten == nil { unwritten = value } }
+            let (told, isFirst) = lock.withLock {
+                if unwritten == nil { unwritten = value }
+                refusal = error
+                defer { isRetryDue = true }
+                return (watcher, !isRetryDue)
+            }
+            told?()
+            guard isFirst else { return }
+            queue.asyncAfter(deadline: .now() + retry) { [weak self] in
+                guard let self else { return }
+                self.lock.withLock { self.isRetryDue = false }
+                self.writeNewest()
+            }
         }
     }
 }
