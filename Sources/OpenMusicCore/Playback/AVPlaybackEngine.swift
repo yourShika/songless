@@ -200,9 +200,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     public var onDurationResolved: (@MainActor (_ trackID: String, _ seconds: TimeInterval) -> Void)?
 
     /// A command a caller gave the engine, as opposed to AVPlayer pausing on its own (an interruption, a stall).
-    enum TransportCommand: Equatable { case play, pause, stop }
-    /// Called before the engine acts on `play()`, `pause()`, `stop()` and `load` (play or cue). `AudioSessionController`
-    /// uses it to activate the session before audio starts and to tell an explicit pause from an interruption.
+    enum TransportCommand: Equatable { case play, pause, stop, cue }
+    /// Called before the engine acts on `play()`, `pause()`, `stop()` and `load` (play or cue: put there paused).
+    /// `AudioSessionController` uses it to activate the session before audio starts and to tell an explicit pause from an
+    /// interruption.
     var onTransportCommand: (@MainActor (TransportCommand) -> Void)?
 
     /// 0...1
@@ -371,7 +372,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// would cancel the load that replaced it.
     public func load(_ track: Track, startAt: TimeInterval, autoplay: Bool) async throws {
         try Task.checkCancellation()
-        onTransportCommand?(autoplay ? .play : .pause)
+        onTransportCommand?(autoplay ? .play : .cue)
         loadGeneration += 1
         timedStart?.cancel()
         let generation = loadGeneration
@@ -1617,9 +1618,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// to a later bar, or becomes a short fade over what is left.
     private func maybeStartFlow() {
         // One that runs plays to its end as it was planned, whatever is switched meanwhile (and stays marked).
-        guard flowRunning == nil else { return }
+        // So does a start on its way when Flow is turned off meanwhile: dropping its plan would take this song's part of it
+        // out of the sound, and it would stay up after the next one came in.
+        guard flowRunning == nil, flowStarting == nil else { return }
         guard Self.flowWanted else { return dropFlowPlan() }
-        guard fading == nil, flowStarting == nil else { return }
+        guard fading == nil else { return }
         guard let (a, next, choice) = flowPair() else { return dropFlowPlan() }
         guard !isLoading, !isRecovering, let aEnd = effectiveEnd(of: active) else { return }
         planFor(a, next)

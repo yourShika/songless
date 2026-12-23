@@ -184,6 +184,8 @@ public final class AudioSessionController {
             policy.command(.pause)
         case .stop:
             policy.command(.stop)
+        case .cue:
+            policy.command(.cue)
         }
     }
 

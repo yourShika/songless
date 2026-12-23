@@ -12,7 +12,8 @@ import Foundation
 public struct AudioSessionPolicy: Equatable, Sendable {
     public init() {}
 
-    public enum Command: Equatable, Sendable { case play, pause, stop }
+    /// `cue`: a song was put there paused.
+    public enum Command: Equatable, Sendable { case play, pause, stop, cue }
 
     public enum SessionAction: Equatable, Sendable {
         case activate
@@ -31,6 +32,9 @@ public struct AudioSessionPolicy: Equatable, Sendable {
 
     /// An explicit transport command from the listener (not OpenMusic pausing for an interruption).
     public mutating func command(_ command: Command) {
+        // Paused because of the interruption (it came as the next song started, or the group went on to one): nobody asked
+        // for that, and the song goes on after it.
+        if command == .cue, resumeAfterInterruption { return }
         wantsPlayback = command == .play
         resumeAfterInterruption = false
     }

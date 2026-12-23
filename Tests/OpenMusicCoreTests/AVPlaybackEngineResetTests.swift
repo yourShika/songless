@@ -15,7 +15,7 @@ extension AVPlaybackEngineTests {
         engine.pause()
         try await engine.load(nextTrack, startAt: 0, autoplay: true)
         engine.stop()
-        #expect(commands == [.pause, .play, .pause, .play, .stop])
+        #expect(commands == [.cue, .play, .pause, .play, .stop])
     }
 
     @Test func playerPauseReachesTheEngineEvenWhenAlreadyPaused() async throws {

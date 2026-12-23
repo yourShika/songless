@@ -28,6 +28,35 @@ struct AudioSessionPolicyTests {
         #expect(!policy.wantsPlayback)
     }
 
+    @Test func aSongCuedDuringAnInterruptionStillResumes() {
+        // The call came in the moment between a song's end and the load of the next one, which is then put there paused.
+        var policy = AudioSessionPolicy()
+        policy.command(.play)
+        _ = policy.interruptionBegan(isPlayingLocally: true, appWasSuspended: false)
+        policy.command(.cue)
+        #expect(policy.wantsPlayback)
+        let resumes = policy.interruptionEnded(shouldResume: true)
+        #expect(resumes)
+        // Paused by the listener meanwhile: it stays paused.
+        _ = policy.interruptionBegan(isPlayingLocally: true, appWasSuspended: false)
+        policy.command(.pause)
+        policy.command(.cue)
+        let resumesPaused = policy.interruptionEnded(shouldResume: true)
+        #expect(!resumesPaused)
+    }
+
+    @Test func aCuedSongWaitsForPlay() {
+        // The sleep timer's "after this song": nothing plays on by itself, also not after a media-server reset or a call.
+        var policy = AudioSessionPolicy()
+        policy.command(.play)
+        policy.command(.cue)
+        #expect(!policy.wantsPlayback)
+        #expect(!policy.resumeAfterMediaReset)
+        _ = policy.interruptionBegan(isPlayingLocally: false, pausedItself: true, appWasSuspended: false)
+        let resumes = policy.interruptionEnded(shouldResume: true)
+        #expect(!resumes)
+    }
+
     @Test func explicitStopDuringInterruptionCancelsAutoResume() {
         var policy = AudioSessionPolicy()
         policy.command(.play)
