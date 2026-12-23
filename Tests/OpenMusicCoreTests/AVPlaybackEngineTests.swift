@@ -288,6 +288,9 @@ struct AVPlaybackEngineTests {
         engine.flowChanged()
         let mark = FlowMarker.shared.mark
         #expect(mark?.trackID == track.id && mark?.nextID == nextTrack.id && mark?.begun == false)
+        // Moved past it: planned from there, or none, never left behind the place.
+        engine.seek(to: 11)
+        #expect(await waitUntil { FlowMarker.shared.mark.map { $0.start > 10.7 } ?? true })
         AVPlaybackEngine.flowWantedCheck = { false }
         engine.flowChanged()
         #expect(FlowMarker.shared.mark == nil)
