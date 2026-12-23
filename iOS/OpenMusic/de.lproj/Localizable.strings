@@ -704,7 +704,7 @@
 "A song that several services have shows as this one's." = "Gibt es einen Song bei mehreren Diensten, wird der vom Hauptdienst gezeigt.";
 "Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay." = "Start, Neu, Suche und Vorschläge zeigen nur diesen Dienst. Deine Playlists, deine Mediathek, dein Verlauf und deine Downloads bleiben.";
 "Songs from other services play from here when it has them, otherwise from their own service." = "Songs anderer Dienste spielen über diesen Dienst, wenn er sie hat, sonst wie bisher.";
-"Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it." = "Songs von YouTube Music und SoundCloud spielen weiter von dort. Spotify braucht Premium, und Flow, Überblenden und Equalizer wirken dort nicht.";
+"Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it." = "Songs von YouTube Music und SoundCloud spielen weiter von ihrem Dienst. Spotify braucht Premium, und Flow, Überblenden und Equalizer wirken bei Spotify nicht.";
 "Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service." = "Songs spielen wie bisher, die von Spotify über YouTube Music.";
 
 /* Settings › Playback: when a song can't play */

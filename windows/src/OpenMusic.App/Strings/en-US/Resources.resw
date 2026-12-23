@@ -7664,6 +7664,10 @@
     <value>Song Colors</value>
     <comment>Song Colors</comment>
   </data>
+  <data name="T_F3E50866" xml:space="preserve">
+    <value>Middle</value>
+    <comment>In the Middle</comment>
+  </data>
   <data name="T_F402557F" xml:space="preserve">
     <value>Pair with a Hub</value>
     <comment>Pair with a Hub</comment>
