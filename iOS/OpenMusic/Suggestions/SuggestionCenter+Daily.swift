@@ -135,6 +135,9 @@ extension SuggestionCenter {
             guard let provider = model.provider(seed.provider) else { continue }
             if seed.provider == .youtubeMusic, YouTubeBotCheck.isPaused { continue }
             if !radios.isEmpty { try? await Task.sleep(for: .milliseconds(model.options.mock ? 10 : Int.random(in: 1500...4000))) }
+            // Another device was quicker, or a service this mix is made of was hidden meanwhile: no further one is asked.
+            let chosen = model.mainService
+            if hasMix(day) || (chosen != main && !services.allSatisfy(chosen.shows)) { return }
             // A Private Session began, or Wi-Fi went: no further one is asked.
             if let obstacle = model.ownLoads.obstacle, obstacle != .offline, obstacle == .privateSession || !byHand {
                 if radios.isEmpty { return }

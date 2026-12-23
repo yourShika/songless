@@ -137,6 +137,8 @@ public sealed partial class SuggestionCenter
             {
                 if (M.Provider(seed.Provider) is not { } provider || (seed.Provider == ProviderId.YouTubeMusic && YouTubeBotCheck.IsPaused)) continue;
                 if (radios.Count > 0) await Task.Delay(M.IsDemo ? 10 : Random.Shared.Next(1500, 4000));
+                // Another device was quicker, or a service this mix is made of was hidden meanwhile: no further one is asked.
+                if (HasMix(day) || (M.MainService is var chosen && chosen != main && services.Any(s => !chosen.Shows(s)))) return;
                 // A Private Session began meanwhile, or Wi-Fi went: no further one is asked.
                 if (!MayMakeMix(byHand))
                 {

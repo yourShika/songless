@@ -50,17 +50,20 @@ public sealed partial class RadioPage : Page
                 if (seen.Add(item.Id)) cards.Add(new CardItem(item, Strings.T("Artist Station")));
             foreach (var item in items.OfType<MediaItem.TrackItem>().Take(16))
                 if (seen.Add(item.Id)) cards.Add(new CardItem(item, $"{Strings.T("Song Station")} · {item.Track.ArtistLine}"));
-            foreach (var item in items.OfType<MediaItem.PlaylistItem>().Where(p => p.Playlist.Extra.GetValueOrDefault("moreToken") is null).Take(8))
+            // SoundCloud has no radio for a playlist: its number would be taken for a song's.
+            foreach (var item in items.OfType<MediaItem.PlaylistItem>().Where(p => p.Provider != ProviderId.SoundCloud && p.Playlist.Extra.GetValueOrDefault("moreToken") is null).Take(8))
                 if (seen.Add(item.Id)) cards.Add(new CardItem(item, Strings.T("Mix Station")));
             Stations.ItemsSource = cards;
         }
         catch (Exception ex)
         {
-            ShellPage.Current.ShowPageError(Strings.T("Couldn't load stations"), PageViewModel.Friendly(ex), Strings.T("Try Again"), () => { _version = -1; ShellPage.Current.Reload(); return Task.CompletedTask; });
+            if (_accounts != accounts) return;
+            _version = -1; // the stations of the services before may still be there: asked again at the next visit
+            ShellPage.Current.ShowPageError(Strings.T("Couldn't load stations"), PageViewModel.Friendly(ex), Strings.T("Try Again"), () => { ShellPage.Current.Reload(); return Task.CompletedTask; });
         }
         finally
         {
-            Loading.IsActive = false;
+            if (_accounts == accounts) Loading.IsActive = false;
         }
     }
 

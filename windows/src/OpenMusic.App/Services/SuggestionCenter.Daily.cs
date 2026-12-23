@@ -180,6 +180,8 @@ public sealed partial class SuggestionCenter
             {
                 if (seed.Provider == ProviderId.YouTubeMusic && YouTubeBotCheck.IsPaused) continue;
                 if (radios.Count > 0) await Task.Delay(S.Mock is not null ? 10 : Random.Shared.Next(1500, 4000));
+                // Another device was quicker, or a service this mix is made of was hidden meanwhile: no further one is asked.
+                if (HasMix(day) || (S.MainService is var chosen && chosen != main && services.Any(s => !chosen.Shows(s)))) return;
                 // A Private Session began meanwhile, or the connection is metered now: no further one is asked.
                 if (!MayMakeMix(byHand))
                 {

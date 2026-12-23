@@ -31,6 +31,8 @@ public sealed class AddSongsDialog
     private readonly HashSet<string> _added = new(StringComparer.Ordinal);
     private DispatcherTimerLite? _typed;
     private IReadOnlyList<Track> _liked = [];
+    /// <summary>The first of them as rows.</summary>
+    private List<Track> _likedRows = [];
     /// <summary>What the services were asked for last, and what they gave (null: still asking).</summary>
     private string _asked = "";
     private IReadOnlyList<Track>? _found;
@@ -109,7 +111,7 @@ public sealed class AddSongsDialog
             var liked = await S.Smart.LikedSongsAsync(read);
             if (!_open) return;
             if (liked.Count == _liked.Count) continue;
-            _liked = liked;
+            (_liked, _likedRows) = (liked, [.. Liked(liked).Take(60)]);
             Draw();
         }
     }
@@ -125,8 +127,12 @@ public sealed class AddSongsDialog
     private static List<Track> Unique(IEnumerable<Track> tracks) => [.. tracks.Select(t => t.Chosen()).Where(t => t.IsPlayable).DistinctBy(t => t.Id)];
 
     /// <summary>The same with a song liked on several services once, as Liked Songs shows it.</summary>
-    private static List<Track> Liked(IReadOnlyList<Track> tracks) =>
-        SameSongs.OneRow(Unique(tracks), t => S.MainService.Worth(t, S.Player.PlaysElsewhere?.Invoke(t) == true));
+    private static List<Track> Liked(IReadOnlyList<Track> tracks)
+    {
+        var each = Unique(tracks);
+        if (each.All(t => t.Provider == each[0].Provider)) return each;
+        return SameSongs.OneRow(each, t => S.MainService.Worth(t, S.Player.PlaysElsewhere?.Invoke(t) == true));
+    }
 
     private void Draw()
     {
@@ -136,10 +142,9 @@ public sealed class AddSongsDialog
         if (query.Length == 0)
         {
             var recent = SameSongs.NotAmong([], Unique(S.Player.RecentlyPlayed.Take(60).Select(p => p.Track))).Take(15).ToList();
-            var liked = Liked(_liked).Take(60).ToList();
             Songs(T("Recently Played"), recent);
-            Songs(T("Liked Songs"), liked);
-            if (recent.Count == 0 && liked.Count == 0) Hint(T("Search for songs to add them to this playlist."));
+            Songs(T("Liked Songs"), _likedRows);
+            if (recent.Count == 0 && _likedRows.Count == 0) Hint(T("Search for songs to add them to this playlist."));
         }
         else
         {
