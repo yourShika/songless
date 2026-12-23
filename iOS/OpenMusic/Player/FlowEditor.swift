@@ -400,8 +400,9 @@ struct TransitionEditor: View {
 
     private var versionPicker: some View {
         Picker("Flow Version", selection: Binding(get: { version }, set: { version = $0; editing = nil })) {
-            Text("Classic").tag(FlowVersion.classic)
-            Text("Experimental").tag(FlowVersion.experimental)
+            // Names, the same in every language, as in Settings.
+            Text(verbatim: "Classic").tag(FlowVersion.classic)
+            Text(verbatim: "Experimental").tag(FlowVersion.experimental)
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -443,9 +444,11 @@ struct TransitionEditor: View {
 
     private func action(_ title: LocalizedStringKey, _ symbol: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
+            // (May wrap: with the largest text one of them is wider than the page.)
             Label(title, systemImage: symbol).font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: true, vertical: false)
+                .multilineTextAlignment(.center)
                 .padding(.horizontal, 16)
+                .padding(.vertical, 8)
                 .frame(minHeight: 44)
                 .background(Color.white.opacity(0.1), in: .capsule)
         }
@@ -778,8 +781,8 @@ struct TransitionEditor: View {
         return ratios.allSatisfy { abs($0 - 1) > FlowPlanner.maxBend }
     }
 
-    /// The plans for what is picked, kept while nothing they are made from changes: the deck is drawn 60 times a second while
-    /// the preview plays.
+    /// The plans for what is picked, kept while nothing they are made from changes: the page asks for them several times each
+    /// time it is drawn.
     private final class PlanMemory {
         struct Asked: Equatable {
             var a: FlowInfo, b: FlowInfo
@@ -1243,12 +1246,10 @@ struct TransitionDeck: View {
                 Canvas { context, _ in
                     drawCurves(in: &context, box: box)
                     drawHandles(in: &context, box: box)
-                    if let position = preview.position {
-                        let px = x(plan.outStart + position)
-                        context.fill(Path(CGRect(x: px - 1.5, y: 4, width: 3, height: h - 8)), with: .color(.songless))
-                    }
                 }
                 .allowsHitTesting(false)
+                Playhead(preview: preview, start: boxLeft, scale: scale)
+                    .allowsHitTesting(false)
                 // Length handle on the box's right edge.
                 if picksLength {
                     Capsule().fill(Color.white.opacity(drag?.kind == .length ? 0.9 : 0.35))
@@ -1589,6 +1590,24 @@ struct TransitionDeck: View {
         if fx.highPass >= 20 { level = min(level, max(0, 1 - log(fx.highPass / 20) / log(11))) }
         if fx.lowPass >= 20, fx.lowPass <= 19000 { level = min(level, max(0, log(fx.lowPass / 200) / log(90))) }
         return level
+    }
+}
+
+/// Where the preview is. A view of its own: it moves 60 times a second, and only this line is drawn that often, not the
+/// songs behind it.
+private struct Playhead: View {
+    let preview: FlowPreview
+    /// Where the transition starts in the deck.
+    let start: CGFloat
+    /// Points per second.
+    let scale: CGFloat
+
+    var body: some View {
+        let position = preview.position
+        Canvas { context, size in
+            guard let position else { return }
+            context.fill(Path(CGRect(x: start + CGFloat(position) * scale - 1.5, y: 4, width: 3, height: size.height - 8)), with: .color(.songless))
+        }
     }
 }
 
