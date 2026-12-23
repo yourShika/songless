@@ -9,9 +9,9 @@ namespace OpenMusic.App.Services;
 /// <summary>
 /// The self-test's commands for what happens to a song while a transition runs (demo runs, always muted).
 /// <c>probe start &lt;file.csv&gt;|stop|note &lt;words&gt;</c> is <see cref="FlowProbe"/>.
-/// <c>until ready|due|silent|begun [&lt;s&gt;]|back|over|playing [&lt;timeout&gt;]</c> waits for the transition: planned and
+/// <c>until ready|due|silent|begun [&lt;s&gt;]|back|cross|over|playing [&lt;timeout&gt;]</c> waits for the transition: planned and
 /// the next song open; its start due; the next song running up silently; both playing for so many seconds; the song on its way
-/// back to its own tempo; there. <c>goto-mark &lt;s&gt;</c> goes to so many seconds before the planned transition,
+/// back to its own tempo; a crossfade; there. <c>goto-mark &lt;s&gt;</c> goes to so many seconds before the planned transition,
 /// <c>seek-by &lt;s&gt;</c> on or back from here.
 /// <c>next-is remove|move|insert &lt;i&gt;</c> changes the song that follows (away, swapped with the one after it, the demo's
 /// i-th song before it), <c>remove-current</c> takes away the one that plays, <c>play-song &lt;i&gt;</c> plays the demo's i-th
@@ -109,6 +109,7 @@ internal static class SelfTestScenes
                 // (a short transition is over sooner than that)
                 "begun" => now.Run == 3 && now.T >= Math.Min(amount, now.Length * 0.4),
                 "back" => now.Back > 0,
+                "cross" => now.Fade == "cross",
                 "over" => now is { Run: 0, Back: 0, Fade: "-" } && player.State == PlaybackState.Playing,
                 "playing" => player.State == PlaybackState.Playing,
                 _ => throw new ArgumentException(what),

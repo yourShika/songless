@@ -255,8 +255,13 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         {
             _handedOffTrackId = null;
             _track = track;
-            _wantsToPlay = autoplay || _wantsToPlay;
             OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, Duration));
+            if (!_wantsToPlay)
+            {
+                // Paused in the moment between the start and this: it stays paused.
+                OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
+                return;
+            }
             OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Playing));
             if (!autoplay) Pause();
             return;
