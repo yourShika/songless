@@ -50,10 +50,22 @@ struct NowPlayingView: View {
                 localBody
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { noteHeight($0) }
+        // Nothing is typed here: the keyboard of the page below, or of a sheet that just closed, takes no room. Left over,
+        // it pushed the whole player up by its height until the app was started anew.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         // The phone may turn while this song plays here: sideways shows its lyrics beside it.
         .onChange(of: model.hub?.remote == nil, initial: true) { _, local in PlayerOrientation.allowLandscape(local) }
         .onDisappear { PlayerOrientation.allowLandscape(false) }
         .tempoSheet()
+    }
+
+    /// For the log, should the player ever leave a part of the screen empty again.
+    private func noteHeight(_ height: CGFloat) {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        guard let window = windows.first else { return }
+        let missing = window.bounds.height - window.safeAreaInsets.top - window.safeAreaInsets.bottom - height
+        if missing > 100, height > 0 { diag("ui", "Now Playing is \(Int(missing)) pt too short, keyboard \(KeyboardWatch.shared.isUp ? "up" : "down")") }
     }
 
     private var landscape: Bool { verticalSizeClass == .compact }

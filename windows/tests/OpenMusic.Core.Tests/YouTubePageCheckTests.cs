@@ -138,13 +138,67 @@ public class YouTubePageCheckTests : IDisposable
     }
 
     [Theory]
-    [InlineData(100, 100, 100, false)]
-    [InlineData(100, 100, 130, false)] // some removed or private videos
-    [InlineData(100, 100, 500, true)] // the second page wasn't found
-    [InlineData(100, 2900, 3000, false)]
-    [InlineData(40, 340, 500, false)] // a short last page is an end
-    public void APlaylistThatStopsAfterAFullPageEndedEarly(int onPage, int loaded, int total, bool early) =>
-        Assert.Equal(early, YouTubePageCheck.EndedEarly(onPage, loaded, total));
+    [InlineData(1, 100, 100, 100, false)]
+    [InlineData(1, 100, 100, 130, false)] // some removed or private videos
+    [InlineData(1, 100, 100, 416, true)] // the second page wasn't found
+    [InlineData(2, 100, 200, 416, true)] // nor the third
+    [InlineData(2, 40, 140, 416, false)] // a short last page is an end
+    [InlineData(3, 97, 297, 416, false)] // both kinds of page led on before: YouTube's own end
+    [InlineData(3, 98, 298, 416, false)]
+    [InlineData(29, 100, 2900, 3000, false)]
+    public void APlaylistThatStopsAfterAFullPageEndedEarly(int page, int onPage, int loaded, int total, bool early) =>
+        Assert.Equal(early, YouTubePageCheck.EndedEarly(page, onPage, loaded, total));
+
+    /// <summary>A page after the first: songs, then whatever leads on.</summary>
+    private static JsonObject NextPage(params JsonObject[] last) => O("onResponseReceivedActions", new JsonArray(O("appendContinuationItemsAction",
+        O("continuationItems", new JsonArray([O("musicResponsiveListItemRenderer", Song(0)), .. last])))));
+
+    [Fact]
+    public void AnEndNamesWhatLeadsOnButNeverItsToken()
+    {
+        Assert.Empty(YouTubePageCheck.Continuations(NextPage()));
+        Assert.Empty(YouTubePageCheck.Continuations([]));
+        Assert.Equal(["continuationItems.continuationItemRenderer.continuationEndpoint.browseNextCommand.token"], YouTubePageCheck.Continuations(
+            NextPage(O("continuationItemRenderer", O("continuationEndpoint", O("browseNextCommand", O("token", "secret")))))));
+        // The token's name is new too.
+        Assert.Equal(["onResponseReceivedActions.appendContinuationItemsAction.continuationItems.continuationItemRenderer"], YouTubePageCheck.Continuations(
+            NextPage(O("continuationItemRenderer", O("cursor", "secret")))));
+        // Beside the list, under a key that is an id.
+        var beside = NextPage();
+        beside["continuationContents"] = O("v1", O("continuations", new JsonArray(O("nextContinuationData", O("continuation", "secret")))));
+        Assert.Equal(["continuationContents.?.continuations.nextContinuationData.continuation"], YouTubePageCheck.Continuations(beside));
+    }
+
+    [Fact]
+    public void AnEndOnALaterPageIsOnlyLogged()
+    {
+        YouTubePageCheck.NoteEnd(3, 97, 297, 416, NextPage());
+        YouTubePageCheck.NoteEnd(3, 98, 298, 416, NextPage(O("continuationItemRenderer", O("cursor", "secret"))));
+        Assert.Equal(0, _told);
+        Assert.Equal(
+        [
+            "youtube: playlist: 297 of 416 songs came; ended on page 3 (97 songs), no continuation left",
+            "youtube: playlist: 298 of 416 songs came; ended on page 3 (98 songs), continuation not read: " +
+            "onResponseReceivedActions.appendContinuationItemsAction.continuationItems.continuationItemRenderer",
+        ], _log);
+        YouTubePageCheck.NoteEnd(2, 100, 200, 416, NextPage());
+        Assert.Equal(1, _told);
+    }
+
+    /// <summary>A last page with nothing but the entry for the next one, or with nothing at all, is no change.</summary>
+    [Fact]
+    public void ALastPageWithoutSongsIsEmpty()
+    {
+        var next = O("continuationItemRenderer", O("continuationEndpoint", O("continuationCommand", O("token", "t"))));
+        foreach (var items in new[] { new JsonArray(), new JsonArray(next) })
+        {
+            var page = O("onResponseReceivedActions", new JsonArray(O("appendContinuationItemsAction", O("continuationItems", items))));
+            Assert.False(YouTubePageCheck.IsUnreadable(page, 0, "playlist, next page"));
+        }
+        Assert.Empty(_log);
+        YouTubePageCheck.NoteEnd(2, 0, 100, 416, []);
+        Assert.Equal(0, _told);
+    }
 
     [Fact]
     public void AMergedPageTellsOnlyAboutAChange()
@@ -159,13 +213,13 @@ public class YouTubePageCheckTests : IDisposable
     [Fact]
     public void TellsOncePerRun()
     {
-        YouTubePageCheck.NoteEnd(50, 250, 250);
+        YouTubePageCheck.NoteEnd(3, 50, 250, 250, []);
         Assert.Empty(_log);
-        YouTubePageCheck.NoteEnd(40, 240, 250);
-        Assert.Equal(["youtube: playlist: 240 of 250 songs came"], _log);
+        YouTubePageCheck.NoteEnd(3, 40, 240, 250, []);
+        Assert.Equal(["youtube: playlist: 240 of 250 songs came; ended on page 3 (40 songs), no continuation left"], _log);
         Assert.Equal(0, _told);
-        YouTubePageCheck.NoteEnd(100, 100, 500);
-        YouTubePageCheck.NoteEnd(100, 100, 600);
+        YouTubePageCheck.NoteEnd(1, 100, 100, 500, []);
+        YouTubePageCheck.NoteEnd(1, 100, 100, 600, []);
         YouTubePageCheck.TellIf(new YouTubeChangedException());
         Assert.Equal(1, _told);
         Assert.Equal(3, _log.Count);

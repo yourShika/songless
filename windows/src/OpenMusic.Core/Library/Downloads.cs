@@ -73,9 +73,21 @@ public sealed class DownloadStore
 
     private readonly JsonFileStore<List<DownloadedSong>> _file;
 
-    public DownloadStore(string folder)
+    /// <summary>How long changes to the index are gathered before it is written; null: each is written at once.</summary>
+    private readonly TimeSpan? _gathers;
+    private readonly Lock _disk = new();
+    private bool _unwritten, _writeDue;
+
+    /// <summary>The gathered index couldn't be written. It is tried again with the next change and by <see cref="Flush"/>.</summary>
+    public event Action<Exception>? WriteFailed;
+
+    /// <param name="gathers">Many songs may come at once, and the whole index is written each time: with this it is written
+    /// once for all changes of that time, off the caller's thread. Whoever sets it calls <see cref="Flush"/> before the app
+    /// closes.</param>
+    public DownloadStore(string folder, TimeSpan? gathers = null)
     {
         Folder = folder;
+        _gathers = gathers;
         _index = Path.Combine(folder, IndexFileName);
         _file = JsonFileStore<List<DownloadedSong>>.Lenient(_index, bytes =>
         {
@@ -164,7 +176,7 @@ public sealed class DownloadStore
         lock (_lock)
         {
             _songs[song.Id] = song;
-            WriteLocked();
+            KeepLocked();
         }
         Changed?.Invoke();
     }
@@ -182,7 +194,7 @@ public sealed class DownloadStore
                 _songs[here.Id] = here with { LoudnessDb = db };
                 any = true;
             }
-            if (any) WriteLocked();
+            if (any) KeepLocked();
         }
     }
 
@@ -193,7 +205,7 @@ public sealed class DownloadStore
         lock (_lock)
         {
             if (!_songs.Remove(songId, out song)) return false;
-            WriteLocked();
+            KeepLocked();
         }
         TryDelete(PathOf(song));
         if (song.CanvasFile is { } canvas) TryDelete(Path.Combine(Folder, canvas));
@@ -208,7 +220,7 @@ public sealed class DownloadStore
         {
             songs = [.. _songs.Values];
             _songs.Clear();
-            WriteLocked();
+            KeepLocked();
         }
         foreach (var song in songs)
         {
@@ -229,7 +241,62 @@ public sealed class DownloadStore
         }
     }
 
-    private void WriteLocked() => _file.Save(System.Text.Encoding.UTF8.GetBytes(Encode(_songs.Values.OrderBy(s => s.Date))));
+    private void WriteLocked() => Write(_songs.Values);
+
+    private void Write(IEnumerable<DownloadedSong> songs) => _file.Save(System.Text.Encoding.UTF8.GetBytes(Encode(songs.OrderBy(s => s.Date))));
+
+    /// <summary>The index changed: written now, or with everything else that changes in the next moment.</summary>
+    private void KeepLocked()
+    {
+        if (_gathers is not { } gathers)
+        {
+            WriteLocked();
+            return;
+        }
+        _unwritten = true;
+        if (_writeDue) return;
+        _writeDue = true;
+        _ = WriteLaterAsync(gathers);
+    }
+
+    private async Task WriteLaterAsync(TimeSpan gathers)
+    {
+        await Task.Delay(gathers).ConfigureAwait(false);
+        lock (_lock) _writeDue = false;
+        try
+        {
+            Flush();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            WriteFailed?.Invoke(e);
+        }
+    }
+
+    /// <summary>Writes what was gathered and isn't on the disk yet. Any thread. Throws <see cref="IOException"/> or
+    /// <see cref="UnauthorizedAccessException"/> when the disk refuses; it stays unwritten then.</summary>
+    public void Flush()
+    {
+        lock (_disk)
+        {
+            List<DownloadedSong> songs;
+            lock (_lock)
+            {
+                if (!_unwritten) return;
+                _unwritten = false;
+                songs = [.. _songs.Values];
+            }
+            try
+            {
+                Write(songs);
+            }
+            catch (Exception)
+            {
+                lock (_lock) _unwritten = true;
+                throw;
+            }
+        }
+    }
 
     public static string Encode(IEnumerable<DownloadedSong> songs)
     {
@@ -331,7 +398,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
 
     public sealed record Job(Track Track)
     {
-        public string Id => DownloadStore.SongId(Track);
+        public string Id { get; } = DownloadStore.SongId(Track);
 
         /// <summary>Asked for on its own, with nothing else waiting or running: only such a song gets its Canvas with
         /// the download (many at once would each cost a search and a player request).</summary>
@@ -368,6 +435,9 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     public IEnumerable<KeyValuePair<string, string>> Unplayable => _failed.Where(f => _unplayable.Contains(f.Key));
 
     public bool IsQueued(string songId) => _running.ContainsKey(songId) || _waiting.Any(j => j.Id == songId);
+
+    /// <summary>All songs running or waiting: for whoever asks about a whole list of songs.</summary>
+    public HashSet<string> QueuedIds => new(_running.Keys.Concat(_waiting.Select(j => j.Id)), StringComparer.Ordinal);
 
     /// <summary>Puts songs in line; ones already waiting, running, or for which <paramref name="skip"/> says so
     /// (downloaded) are left out. Returns how many were added.</summary>

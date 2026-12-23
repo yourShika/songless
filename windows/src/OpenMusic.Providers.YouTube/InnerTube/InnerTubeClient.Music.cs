@@ -197,39 +197,39 @@ public sealed partial class InnerTubeClient
         // The header's own number; without one ("No songs") there is nothing to compare with.
         var total = PageParser.TrackCount(detail.Playlist.Extra.GetValueOrDefault("stats"));
         if (total > 0 || detail.Tracks.Count > 0) Check(root, detail.Tracks.Count, "playlist");
-        if (total is { } count) NotePlaylistPage(detail.Tracks.Count, 0, count, detail.Continuation);
+        if (total is { } count) NotePlaylistPage(root, 1, detail.Tracks.Count, 0, count, detail.Continuation);
         return detail;
     }
 
-    /// <summary>For the next page of a playlist, by its continuation token: how many songs came before it and how many the
-    /// playlist counts. The newest 50. Under itself.</summary>
-    readonly Dictionary<string, (int Loaded, int Total)> _playlistProgress = new(StringComparer.Ordinal);
+    /// <summary>For the next page of a playlist, by its continuation token: which page it is, how many songs came before it
+    /// and how many the playlist counts. The newest 50. Under itself.</summary>
+    readonly Dictionary<string, (int Page, int Loaded, int Total)> _playlistProgress = new(StringComparer.Ordinal);
     readonly Queue<string> _playlistProgressOrder = new();
 
     /// <summary>A page of a playlist was read: remembers the count for the next one, or checks it at the end.</summary>
-    void NotePlaylistPage(int songs, int loaded, int total, string? next)
+    void NotePlaylistPage(JsonObject root, int page, int songs, int loaded, int total, string? next)
     {
         if (next == null)
         {
-            YouTubePageCheck.NoteEnd(songs, loaded + songs, total);
+            YouTubePageCheck.NoteEnd(page, songs, loaded + songs, total, root);
             return;
         }
         lock (_playlistProgress)
         {
             if (!_playlistProgress.ContainsKey(next)) _playlistProgressOrder.Enqueue(next);
-            _playlistProgress[next] = (loaded + songs, total);
+            _playlistProgress[next] = (page + 1, loaded + songs, total);
             while (_playlistProgressOrder.Count > 50) _playlistProgress.Remove(_playlistProgressOrder.Dequeue());
         }
     }
 
-    void NotePlaylistPageAfter(string continuation, int songs, string? next)
+    void NotePlaylistPageAfter(string continuation, JsonObject root, int songs, string? next)
     {
-        (int Loaded, int Total) before;
+        (int Page, int Loaded, int Total) before;
         lock (_playlistProgress)
         {
             if (!_playlistProgress.TryGetValue(continuation, out before)) return;
         }
-        NotePlaylistPage(songs, before.Loaded, before.Total, next);
+        NotePlaylistPage(root, before.Page, songs, before.Loaded, before.Total, next);
     }
 
     public async Task<Page<Track>> PlaylistTracksAsync(string continuation, bool uncached = false, CancellationToken ct = default)
@@ -238,7 +238,7 @@ public sealed partial class InnerTubeClient
         var (items, next) = PageParser.ContinuationItems(root);
         Check(root, items.Count, "playlist, next page");
         var tracks = items.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
-        NotePlaylistPageAfter(continuation, tracks.Count, next);
+        NotePlaylistPageAfter(continuation, root, tracks.Count, next);
         return new Page<Track>(tracks) { Continuation = next };
     }
 
@@ -263,7 +263,7 @@ public sealed partial class InnerTubeClient
             var croot = await BrowseContinuationAsync(continuation, cacheable: false, cancellationToken: ct).ConfigureAwait(false);
             var (items, next) = PageParser.ContinuationItems(croot);
             Check(croot, items.Count, "library, next page");
-            if (kind == LibraryKind.LikedSongs) NotePlaylistPageAfter(continuation, items.Count, next);
+            if (kind == LibraryKind.LikedSongs) NotePlaylistPageAfter(continuation, croot, items.Count, next);
             return new Page<MediaItem>(items) { Continuation = next };
         }
         var root = await BrowseAsync(LibraryBrowseId(kind), cacheable: false, cancellationToken: ct).ConfigureAwait(false);

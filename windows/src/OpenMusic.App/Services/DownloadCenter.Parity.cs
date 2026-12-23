@@ -332,8 +332,11 @@ public sealed partial class DownloadCenter
     // MARK: Collections
 
     /// <summary>How many of <paramref name="tracks"/> are saved, and how many are waiting or downloading.</summary>
-    public CollectionDownloads StateOf(IEnumerable<Track> tracks) =>
-        CollectionDownloads.Of(tracks, IsDownloaded, t => StatusOf(t, out _) is Status.Queued or Status.Downloading);
+    public CollectionDownloads StateOf(IEnumerable<Track> tracks)
+    {
+        var queued = _queue.QueuedIds;
+        return CollectionDownloads.Of(tracks, IsDownloaded, t => queued.Contains(DownloadStore.SongId(t)) && !IsDownloaded(t));
+    }
 
     /// <summary>Remove Downloads for an album or playlist: its saved songs go (they stay in it and play online), and it
     /// isn't kept downloaded any more. Asks first.</summary>

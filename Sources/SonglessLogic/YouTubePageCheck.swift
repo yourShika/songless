@@ -126,21 +126,60 @@ public enum YouTubePageCheck {
     /// Playlists come about 100 entries a page.
     static let fullPage = 90
     static let missingMinimum = 50
+    /// The first page and the first one after it come in different forms. Once both led on, Songless reads both, and a
+    /// later page without a next one is the end YouTube gives.
+    static let lastUnprovenPage = 2
 
-    /// Whether a playlist that has no next page stopped too early: its last page was a full one, and a fifth of the
-    /// songs its header counts (at least 50) are missing. Fewer are normal: removed and private videos count too.
-    public static func endedEarly(onPage: Int, loaded: Int, total: Int) -> Bool {
+    /// Whether a playlist that has no next page stopped too early: it ended on page 1 or 2 (`page` counts from 1), that
+    /// page was a full one, and a fifth of the songs its header counts (at least 50) are missing. Fewer are normal:
+    /// removed and private videos count too.
+    public static func endedEarly(page: Int, onPage: Int, loaded: Int, total: Int) -> Bool {
         let missing = total - loaded
-        return onPage >= fullPage && missing >= missingMinimum && missing * 5 >= total
+        return page <= lastUnprovenPage && onPage >= fullPage && missing >= missingMinimum && missing * 5 >= total
     }
 
-    /// A playlist's last page was read: logs songs that didn't come, and tells the listener (`onChange`) when the
-    /// list ended early.
-    public static func noteEnd(onPage: Int, loaded: Int, total: Int) {
+    /// A playlist's last page (`answer`) was read: logs songs that didn't come, and tells the listener (`onChange`)
+    /// when the list ended early.
+    public static func noteEnd(page: Int, onPage: Int, loaded: Int, total: Int, answer: [String: Any]) {
         guard loaded < total else { return }
-        logOnce("playlist: \(loaded) of \(total) songs came")
-        if endedEarly(onPage: onPage, loaded: loaded, total: total) { tell() }
+        logOnce(endLine(page: page, onPage: onPage, loaded: loaded, total: total, answer: answer))
+        if endedEarly(page: page, onPage: onPage, loaded: loaded, total: total) { tell() }
     }
+
+    static func endLine(page: Int, onPage: Int, loaded: Int, total: Int, answer: [String: Any]) -> String {
+        let unread = continuations(in: answer)
+        return "playlist: \(loaded) of \(total) songs came; ended on page \(page) (\(onPage) songs), "
+            + (unread.isEmpty ? "no continuation left" : "continuation not read: \(unread.prefix(4).joined(separator: ", "))")
+    }
+
+    /// Where an answer holds something that leads on: the last five keys on the way there, never a value. A first page
+    /// always has the one for the suggestions below the list (sectionListRenderer.continuations).
+    static func continuations(in answer: [String: Any]) -> [String] {
+        var found: Set<String> = []
+        var path: [String] = []
+        func visit(_ node: Any) -> Bool {
+            var any = false
+            if let list = node as? [Any] {
+                for item in list where visit(item) { any = true }
+            } else if let object = node as? [String: Any] {
+                for (key, value) in object {
+                    // A key that isn't a plain name could be an id.
+                    path.append(key.allSatisfy { $0.isASCII && $0.isLetter } ? key : "?")
+                    let held = visit(value)
+                    // The entry for the next page counts even when its token has a name Songless doesn't know.
+                    let here = !held && (key == "continuationItemRenderer" || (isTokenKey(key) && (value as? String)?.isEmpty == false))
+                    if here { found.insert(path.suffix(5).joined(separator: ".")) }
+                    if held || here { any = true }
+                    path.removeLast()
+                }
+            }
+            return any
+        }
+        _ = visit(answer)
+        return found.sorted()
+    }
+
+    private static func isTokenKey(_ key: String) -> Bool { key == "token" || key.lowercased().contains("continuation") }
 
     // MARK: Telling
 

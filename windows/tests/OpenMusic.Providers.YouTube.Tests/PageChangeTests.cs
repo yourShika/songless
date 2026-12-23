@@ -167,6 +167,56 @@ public class PageChangeTests
         Assert.NotEmpty((await playlist.PlaylistAsync("PLx")).Tracks);
     }
 
+    /// <summary>A playlist whose header counts 416 songs, and whose page <paramref name="last"/> doesn't lead on.</summary>
+    static InnerTubeClient Ending(int last)
+    {
+        var first = Fixture.Json("live_playlist.json");
+        JsonWalk.FirstObject("musicResponsiveHeaderRenderer", first)!["secondSubtitle"] = new JsonObject { ["runs"] = new JsonArray(new JsonObject { ["text"] = "416 songs" }) };
+        var asked = 0;
+        string Page()
+        {
+            var number = Interlocked.Increment(ref asked);
+            var root = number == 1 ? first : Fixture.Json("live_playlist_continuation.json");
+            var item = JsonWalk.FirstObject("continuationItemRenderer", root)!;
+            if (number < last) JsonWalk.FirstObject("continuationCommand", item)!["token"] = $"page{number + 1}";
+            else ((JsonArray)item.Parent!.Parent!).Remove(item.Parent);
+            return root.ToJsonString();
+        }
+        return new InnerTubeClient(Make.Creds(), new FakeHandler(r => r.Url.AbsolutePath == "/sw.js_data" ? FakeHandler.ServiceWorker() : FakeHandler.Json(Page())));
+    }
+
+    /// <summary>Once a page after the first led on, a later end is YouTube's own.</summary>
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(3, 0)]
+    public async Task OnlyAnEndOnTheFirstTwoPagesIsTold(int last, int expected)
+    {
+        foreach (var liked in new[] { false, true })
+        {
+            var told = 0;
+            var lines = new ConcurrentQueue<string>();
+            YouTubePageCheck.Reset();
+            YouTubePageCheck.Log = lines.Enqueue;
+            YouTubePageCheck.OnChange = () => Interlocked.Increment(ref told);
+            try
+            {
+                using var client = Ending(last);
+                var next = liked ? (await client.LibraryAsync(LibraryKind.LikedSongs, null)).Continuation : (await client.PlaylistAsync("PLx")).Continuation;
+                while (next != null)
+                    next = liked ? (await client.LibraryAsync(LibraryKind.LikedSongs, next)).Continuation : (await client.PlaylistTracksAsync(next)).Continuation;
+                Assert.Equal(expected, told);
+                Assert.Contains($"{last * 100} of 416 songs came; ended on page {last} (100 songs)", Assert.Single(lines));
+            }
+            finally
+            {
+                YouTubePageCheck.Log = null;
+                YouTubePageCheck.OnChange = null;
+                YouTubePageCheck.Reset();
+            }
+        }
+    }
+
     /// <summary>What the parsers skip on the recorded pages: nothing with songs, albums or playlists in it.</summary>
     [Theory]
     [InlineData("home.json")]
