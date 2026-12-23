@@ -174,7 +174,7 @@ public sealed partial class DownloadsPage : Page
                 if (isInOrder && rows.Count == songs.Count) return;
             }
         }
-        _list.Rows = _rows = new ObservableCollection<TrackRow>(songs.Select(Row));
+        _list.Replace(_rows = new ObservableCollection<TrackRow>(songs.Select(Row)));
 
         TrackRow Row(DownloadedSong song) => new(song.Track, 0) { ShowArtist = true, HidesDownloaded = true, Album = Line(song) };
     }

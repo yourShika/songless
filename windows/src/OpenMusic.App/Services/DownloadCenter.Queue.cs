@@ -45,14 +45,7 @@ public sealed partial class DownloadCenter
         if (_shared is not { } center) return;
         if (center._queueSave is { IsRunning: true }) center.WriteQueue();
         center._queueWrite.Wait(TimeSpan.FromSeconds(3));
-        try
-        {
-            center.Store.Flush();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Log.Info($"downloads: couldn't save the list of songs ({e.GetType().Name})");
-        }
+        center.FlushStore();
     }
 
     private void WriteQueue()
@@ -63,10 +56,10 @@ public sealed partial class DownloadCenter
         List<Track> songs = [.. _queue.Running.Concat(_queue.Waiting).Where(j => !j.Smart).Select(j => j.Track)];
         _queueWrite = _queueWrite.ContinueWith(_ =>
         {
+            // First the list of saved songs: one that left the line must be in it, should the app be ended in between.
+            FlushStore();
             try
             {
-                // First the list of saved songs: one that left the line must be in it, should the app be ended in between.
-                Store.Flush();
                 file.Save(songs, pause);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -74,6 +67,19 @@ public sealed partial class DownloadCenter
                 Log.Info($"downloads: couldn't save the waiting songs ({e.GetType().Name})");
             }
         }, TaskScheduler.Default);
+    }
+
+    /// <summary>What couldn't be written stays noted: the next change writes it.</summary>
+    private void FlushStore()
+    {
+        try
+        {
+            Store.Flush();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Info($"downloads: couldn't save the list of songs ({e.GetType().Name})");
+        }
     }
 
     /// <summary>The PC is offline, so that's why the song failed, whatever the error says (Windows may know it only
