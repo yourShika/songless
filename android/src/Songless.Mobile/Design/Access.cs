@@ -62,7 +62,8 @@ public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvo
     {
         foreach (var child in at.GetVisualChildren())
         {
-            if (child is not Control { IsVisible: true } control) continue;
+            // (What can't be touched is no button: one just fading away.)
+            if (child is not Control { IsVisible: true, IsHitTestVisible: true } control) continue;
             if (control is Press or Scrubber or TextBox) peers.Add(CreatePeerForElement(control));
             else Inner(control, peers);
         }

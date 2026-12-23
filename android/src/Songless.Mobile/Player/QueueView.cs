@@ -208,6 +208,7 @@ public sealed partial class QueueView : Panel
         private readonly Control _row;
         private readonly Border _bin;
         private readonly FlowQueueLine? _flow;
+        private readonly TranslateTransform? _beside, _below;
         private bool _down, _swiping, _dragging;
         private Point _start;
         /// <summary>How far the list scrolled under the finger while dragging, and how fast it scrolls at an edge.</summary>
@@ -225,17 +226,19 @@ public sealed partial class QueueView : Panel
             var words = Words(entry);
             if (at == 0)
             {
+                (_beside, _below) = (new(), new());
                 _flow = new FlowQueueLine(entry.Track.Id, entry.Track.DisplayTitle);
                 _flow.Resized = () => Height = RowHeight + _flow.Tall;
+                _flow.Opened = Open;
                 Height = RowHeight + _flow.Tall;
                 words = Ui.Column(2, words.Grow(0), _flow).Grow();
             }
-            var handle = new Border { Width = 44, Background = Brushes.Transparent, Child = Ui.Icon("line.3.horizontal", 20, Look.White(0.4)).Center() };
+            var handle = new Border { Width = 44, Background = Brushes.Transparent, Child = Ui.Icon("line.3.horizontal", 20, Look.White(0.4)).Center(), RenderTransform = _beside };
             _bin = new Border { Background = Look.Solid(Color.Parse("#FF453A")), Child = Ui.Icon("trash", 22, Brushes.White).At(HorizontalAlignment.Right).Pad(0, 0, 28, 0), Opacity = 0 };
             _row = new RowPress
             {
                 OnTap = () => queue._model.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true, more: Menus.Transition(entry.Track)),
-                Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, words, handle).Pad(24, 0, 12, 0),
+                Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44, RenderTransform = _beside }, words, handle).Pad(24, 0, 12, 0),
             }.Named(entry.Track.DisplayTitle);
             Children.Add(_bin);
             Children.Add(_row);
@@ -281,6 +284,16 @@ public sealed partial class QueueView : Panel
             };
             handle.PointerReleased += (_, _) => Drop();
             handle.PointerCaptureLost += (_, _) => Drop();
+        }
+
+        /// <summary>The transition's line comes or goes: the row has its new height already, and what was moved by that slides
+        /// there, the cover and the handle (in the row's middle) half as far as the rows below.</summary>
+        private void Open(double open)
+        {
+            var closed = (1 - open) * _flow!.Tall;
+            (_beside!.Y, _below!.Y) = (-closed / 2, -closed);
+            if (Parent is not Panel column) return;
+            for (var i = column.Children.IndexOf(this) + 1; i < column.Children.Count; i++) column.Children[i].RenderTransform = closed > 0 ? _below : null;
         }
 
         private void Let()

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenMusic.Core;
@@ -604,7 +605,7 @@ public sealed class Scrubber : Control
     public Scrubber(PlayerController player)
     {
         _player = player;
-        _flow = new FlowCapsule(this, InvalidateVisual);
+        _flow = new FlowCapsule(this, InvalidateVisual, () => IsSeen);
         Height = 46;
         Cursor = new Cursor(StandardCursorType.Hand);
         _grow = new Motion(this, _ => InvalidateVisual());
@@ -627,6 +628,13 @@ public sealed class Scrubber : Control
     protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
         new ScrubberPeer(this, () => Length, () => _player.ExactTime, seconds => _player.Seek(seconds));
 
+    /// <summary>Somebody may be looking at it: Now Playing is open, and the app in front.</summary>
+    public bool IsSeen => IsEffectivelyVisible && TopLevel.GetTopLevel(this) is not null && Platform.Current.IsInForeground;
+    internal FlowCapsule Flow => _flow;
+
+    /// <summary>Nobody sees it any more.</summary>
+    public Action? Hidden { get; set; }
+
     /// <summary>The position shown moved on.</summary>
     public Action? Moved { get; set; }
 
@@ -643,10 +651,14 @@ public sealed class Scrubber : Control
 
     private static FormattedText Time(string words, double? size = null)
     {
-        var text = new FormattedText(words, L.Culture, FlowDirection.LeftToRight, new Typeface("fonts:Inter#Inter", weight: FontWeight.Medium), size ?? TimeSize, Look.White(0.6));
-        text.SetFontFeatures([FontFeature.Parse("tnum")]);
+        var text = new FormattedText(words, L.Culture, FlowDirection.LeftToRight, Face, size ?? TimeSize, Look.White(0.6));
+        text.SetFontFeatures(Digits);
         return text;
     }
+
+    private static readonly Typeface Face = new("fonts:Inter#Inter", weight: FontWeight.Medium);
+    /// <summary>All of one width.</summary>
+    private static readonly FontFeatureCollection Digits = [FontFeature.Parse("tnum")];
 
     public static double WidthOf(string words, double? size = null) => Time(words, size).Width;
     /// <summary>What lies free between the two times.</summary>
@@ -688,7 +700,9 @@ public sealed class Scrubber : Control
 
     private void Seen(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == IsVisibleProperty) Clock();
+        if (e.Property != IsVisibleProperty) return;
+        if (!IsSeen) { _flow.Settle(); Hidden?.Invoke(); }
+        Clock();
     }
 
     private double Length => _player.Duration ?? _player.Current?.Duration ?? 0;
@@ -718,7 +732,7 @@ public sealed class Scrubber : Control
         // Where the next song comes in, and how long both play together, is a part of its own in it.
         _flow.Draw(context, line, length, part, () =>
         {
-            context.DrawRectangle(Look.White(0.24), null, new RoundedRect(line, tall / 2));
+            context.DrawRectangle(Rest, null, new RoundedRect(line, tall / 2));
             context.DrawRectangle(ink, null, new RoundedRect(line.WithWidth(Math.Max(tall, Bounds.Width * part)), tall / 2));
             TracklistMarks.Draw(context, _player, Bounds.Width, length, y);
         });
@@ -727,14 +741,25 @@ public sealed class Scrubber : Control
                 if (end is { } mark) context.DrawRectangle(Brushes.White, null, new RoundedRect(new Rect(Bounds.Width * mark / length - 1.25, y - 7, 2.5, 14), 1.25));
         var knob = 12 + 4 * _grow.Value;
         context.DrawEllipse(Brushes.White, null, new Point(Math.Max(knob / 2, Math.Min(Bounds.Width * part, Bounds.Width - knob / 2)), y), knob / 2, knob / 2);
-        Draw(Ui.Clock(seconds), false);
-        Draw(length > 0 ? "-" + Ui.Clock(Math.Max(0, length - seconds)) : "--:--", true);
+        Written(ref _gone, seconds, false).Draw(context, new Point(0, 27));
+        var left = Written(ref _left, length > 0 ? Math.Max(0, length - seconds) : null, true);
+        left.Draw(context, new Point(Bounds.Width - left.Width, 27));
+    }
 
-        void Draw(string words, bool right)
-        {
-            var text = Time(words);
-            context.DrawText(text, new Point(right ? Bounds.Width - text.Width : 0, 27));
-        }
+    private static readonly IBrush Rest = Look.White(0.24);
+    /// <summary>The two times as they were written last, and for which second.</summary>
+    private (long At, TextLayout? Text) _gone, _left;
+
+    /// <summary>A time is laid out once a second, not for every frame of what moves on the line (a FormattedText does it anew
+    /// each time it is drawn).</summary>
+    private static TextLayout Written(ref (long At, TextLayout? Text) last, double? seconds, bool left)
+    {
+        var at = seconds is { } s ? double.IsFinite(s) ? (long)Math.Floor(s) : 0 : -1;
+        if (last.Text is { } known && last.At == at) return known;
+        last.Text?.Dispose();
+        var text = new TextLayout(seconds is { } now ? (left ? "-" : "") + Ui.Clock(now) : "--:--", Face, TimeSize, Look.White(0.6), fontFeatures: Digits);
+        last = (at, text);
+        return text;
     }
 }
 

@@ -10,6 +10,13 @@ public sealed class Motion(Visual owner, Action<double> apply)
 {
     /// <summary>The phone's "remove animations": everything jumps.</summary>
     public static bool Reduced { get; set; }
+    /// <summary>For what fades instead of moving then: the app's own switch, or the phone's.</summary>
+    public static bool Calm => Reduced || Platform.Current.RemovesAnimations;
+    /// <summary>The checks' own time, for every step taken while it is set.</summary>
+    internal static TimeSpan? Now { get; set; }
+
+    /// <summary>A fade, which stays one when everything else jumps.</summary>
+    public bool Fades { get; init; }
 
     private double _value, _goal, _speed, _response, _damping;
     private double _from, _seconds;
@@ -64,10 +71,17 @@ public sealed class Motion(Visual owner, Action<double> apply)
         _even = _running;
     }
 
+    /// <summary>From 0 to 1 at an even pace, also from the start again on the way: a clock for what has curves of its own.</summary>
+    public void Clock(double seconds, Action? done = null)
+    {
+        _value = 0;
+        Even(1, seconds, done);
+    }
+
     private void Run()
     {
         var top = TopLevel.GetTopLevel(owner);
-        if (Reduced || top is null)
+        if ((Reduced && !Fades) || top is null)
         {
             var done = _done;
             Set(_goal);
@@ -83,6 +97,7 @@ public sealed class Motion(Visual owner, Action<double> apply)
     private void Step(TimeSpan now)
     {
         if (!_running) return;
+        now = Now ?? now;
         bool arrived;
         if (_spring)
         {
