@@ -367,12 +367,13 @@ public sealed class SmartDownloader
     /// <summary>Unknown: only the limit counts.</summary>
     private static long FreeBytes => Platform.Current.FreeBytes ?? long.MaxValue / 4;
 
-    private void Remove(IReadOnlyList<string> ids, string why)
+    internal void Remove(IReadOnlyList<string> ids, string why)
     {
         if (ids.Count == 0) return;
         foreach (var id in ids) _record.Dropped(id);
         _center.Drop(ids);
         Save();
+        _center.Raise();
         Log.Info($"smart downloads: {ids.Count} songs removed for {why}");
     }
 

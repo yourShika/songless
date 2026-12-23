@@ -9,13 +9,14 @@ public sealed partial class DownloadCenter
 {
     private readonly DownloadQueueFile _line, _autoLine;
     private DispatcherTimer? _lineSoon;
-    /// <summary>What is written to the disk, one after the other: a song is in the store's list before the line on the disk
-    /// lets go of it, so it is fetched again rather than lost when Android ends the app in between.</summary>
+    /// <summary>What is written to the disk, one after the other.</summary>
     private Task _disk = Task.CompletedTask;
+    /// <summary>The list of saved songs couldn't be written (1): the listener was told, once until it works again.</summary>
+    private int _refused;
     /// <summary>Songs that are being removed: one of them may be downloaded again, under the same file name.</summary>
     private Task _removing = Task.CompletedTask;
 
-    /// <summary>Off this thread: the store writes the whole list of songs for each change.</summary>
+    /// <summary>Off this thread: a list may hold thousands of songs, and removing them deletes as many files.</summary>
     private Task OnDisk(Action write) => _disk = _disk.ContinueWith(_ =>
     {
         try { write(); }
@@ -36,15 +37,20 @@ public sealed partial class DownloadCenter
     }
 
     /// <summary>A moment after a change: a long playlist changes it song by song.</summary>
-    private void SaveLine()
+    private void SaveLine() => WriteLineIn(TimeSpan.FromSeconds(1));
+
+    private void WriteLineIn(TimeSpan wait)
     {
         if (_lineSoon is null)
         {
-            _lineSoon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _lineSoon = new DispatcherTimer();
             _lineSoon.Tick += (_, _) => WriteLine();
         }
         // Not put off while one is due, so songs finishing quickly still get saved.
-        if (!_lineSoon.IsEnabled) _lineSoon.Start();
+        if (_lineSoon.IsEnabled && _lineSoon.Interval <= wait) return;
+        _lineSoon.Stop();
+        _lineSoon.Interval = wait;
+        _lineSoon.Start();
     }
 
     private void WriteLine()
@@ -56,16 +62,46 @@ public sealed partial class DownloadCenter
         var (own, auto) = (songs[false].ToList(), songs[true].ToList());
         OnDisk(() =>
         {
+            // A saved song is in the store's list before the line lets go of it: fetched again rather than lost, whenever
+            // Android ends the app. So without that list the line stays as it is, until the disk takes both.
+            if (!WriteIndex())
+            {
+                Dispatcher.UIThread.Post(() => WriteLineIn(TimeSpan.FromMinutes(1)));
+                return;
+            }
             Directory.CreateDirectory(Path.Combine(Store.Folder, "auto"));
             _line.Save(own, pause);
             _autoLine.Save(auto, pause);
         });
     }
 
+    /// <summary>The list of saved songs is on the disk as it is now. False when the disk refuses: the store keeps it for the
+    /// next try.</summary>
+    private bool WriteIndex()
+    {
+        try { Store.Flush(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            IndexFailed(e);
+            return false;
+        }
+        Volatile.Write(ref _refused, 0);
+        return true;
+    }
+
+    /// <summary>Any thread.</summary>
+    private void IndexFailed(Exception e)
+    {
+        Log.Error("the list of downloads", e);
+        if (Interlocked.Exchange(ref _refused, 1) == 0) Dispatcher.UIThread.Post(() =>
+            _model.Show(IsDiskFull(e) ? Why(e) : AppModel.Describe(e), "exclamationmark.triangle"));
+    }
+
     /// <summary>The app goes to the background, or ends.</summary>
     public void Flush()
     {
         if (_lineSoon is { IsEnabled: true }) WriteLine();
+        else OnDisk(() => WriteIndex());
         _disk.Wait(TimeSpan.FromSeconds(2));
     }
 

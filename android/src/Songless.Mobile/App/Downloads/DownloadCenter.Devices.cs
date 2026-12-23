@@ -22,7 +22,7 @@ public sealed partial class DownloadCenter
     public (DownloadedSong Song, string Path, Track? Audio)? Giving(string id)
     {
         var song = Get(id) ?? _songs.FirstOrDefault(s => s.Source?.Id == id);
-        if (song is null || _damaged.Contains(song.Id)) return null;
+        if (song is null || _damaged.ContainsKey(song.Id)) return null;
         var path = Store.PathOf(song);
         var audio = song.Source ?? song.Track;
         return File.Exists(path) ? (song, path, audio.Id == id ? null : audio) : null;
@@ -51,7 +51,7 @@ public sealed partial class DownloadCenter
     {
         var job = active.Job;
         // Its file here doesn't play: not the same one again, its service has another.
-        if (!_model.Hub.HasGivers || _damaged.Contains(job.Id)) return null;
+        if (!_model.Hub.HasGivers || _damaged.ContainsKey(job.Id)) return null;
         var folder = Store.Folder;
         var part = Path.Combine(folder, Guid.NewGuid().ToString("N") + SongFetch.PartEnding);
         var flat = Path.Combine(folder, Guid.NewGuid().ToString("N") + SongFetch.PartEnding);
