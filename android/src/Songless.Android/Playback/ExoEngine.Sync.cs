@@ -25,7 +25,7 @@ public sealed partial class ExoEngine
             if (!value) return;
             StopFlowForTransport();
             if (_fade is { Outgoing: true }) EndFade();
-            FlowMarker.Clear();
+            FlowMarker.Mark = null;
             _silence = null;
         }
     }

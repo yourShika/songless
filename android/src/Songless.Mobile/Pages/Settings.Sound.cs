@@ -17,7 +17,7 @@ public sealed partial class SettingsSheet
     /// <summary>What the tile on the first page says.</summary>
     private static string TransitionsNow() => Model.TransitionMode switch
     {
-        TransitionMode.Flow => L.T("Flow"),
+        TransitionMode.Flow => Model.Flow.Version == FlowVersion.Experimental ? $"{L.T("Flow")} · {L.T("Experimental")}" : L.T("Flow"),
         TransitionMode.Crossfade => L.F("Crossfade · %lld s", (int)Model.Settings.Crossfade),
         _ => L.T("Off"),
     };
@@ -76,7 +76,8 @@ public sealed partial class SettingsSheet
                 return Choice(L.T(title), L.T(detail), CrossfadeCurves.Parse(s.CrossfadeCurve) == curve, () => { s.CrossfadeCurve = curve.RawValue(); Sound(); }, new CurvePreview(curve) { Width = 44, Height = 28 });
             })]);
         }
-        if (mode != TransitionMode.None)
+        // Flow Experimental has it among its own switches.
+        if (mode != TransitionMode.None && !(mode == TransitionMode.Flow && Model.Flow.Version == FlowVersion.Experimental))
             Section(into, null, L.T("An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app."),
                 Switch(L.T("Don't Crossfade Within Albums"), s.GaplessAlbums, on => { s.GaplessAlbums = on; Sound(); }));
         Section(into, null, L.T("Softens starting and stopping."), Switch(L.T("Fade on Play & Pause"), s.FadeOnPause, on => { s.FadeOnPause = on; Sound(); }));
@@ -94,6 +95,69 @@ public sealed partial class SettingsSheet
     }
 
     private void FlowSection(Stack into)
+    {
+        var flow = Model.Flow;
+        Control Version(FlowVersion which) => Choice(FlowText.Title(which), flow.Version == which, () =>
+        {
+            if (flow.Version == which) return;
+            flow.Version = which;
+            flow.Changed?.Invoke();
+        });
+        Section(into, L.T("Flow Version"), FlowText.Detail(flow.Version), Version(FlowVersion.Classic), Version(FlowVersion.Experimental));
+        if (flow.Version == FlowVersion.Experimental) ExperimentalFlow(into);
+        else ClassicFlow(into);
+    }
+
+    private bool _advancedFlow;
+
+    /// <summary>For the screenshots.</summary>
+    internal SettingsSheet WithAdvancedFlow() { _advancedFlow = true; Write(); return this; }
+    internal void ScrollTo(double y) => _scroll.Offset = new Vector(0, y);
+
+    private void ExperimentalFlow(Stack into)
+    {
+        var flow = Model.Flow;
+        void Taste(FlowTaste taste)
+        {
+            flow.Taste = taste;
+            flow.Changed?.Invoke();
+        }
+        Section(into, L.T("Character"), null, [.. Enum.GetValues<FlowCharacter>().Select(c =>
+            Choice(FlowText.Title(c), FlowText.Detail(c), flow.Taste.Character == c, () => Taste(flow.Taste with { Character = c })))]);
+
+        static string Percent(double value) => $"{(int)value} %";
+        var intensity = Ui.Text(Percent(flow.Taste.Intensity), Style.Body, Look.Secondary);
+        // Saved when the finger lets go: nothing is planned anew on the way.
+        var slider = new Views.Slider(flow.Taste.Intensity, 0, 100, 5) { Changed = v => intensity.Text = Percent(v) };
+        slider.Done = () => { if ((int)slider.Value != flow.Taste.Intensity) Taste(flow.Taste with { Intensity = (int)slider.Value }); };
+        Section(into, null, L.T("How far apart top, middle and bass change over, and how much room a song leaves in. At 0 % only the volumes move.").Replace("0 %", "0\u00a0%"),
+            Pick(L.T("Length"), FlowText.Title(flow.Taste.Length), () => [.. Enum.GetValues<FlowLength>().Select(length => new MenuLine(FlowText.Title(length), null,
+                () => { Taste(flow.Taste with { Length = length }); Write(); }, Checked: flow.Taste.Length == length))]),
+            Ui.Column(6, Ui.Row(8, Ui.Text(L.T("Effect Intensity"), lines: 2).Grow(), intensity), slider.Named(L.T("Effect Intensity"))).Pad(16, 14, 16, 12));
+
+        var advanced = new RowPress
+        {
+            MinHeight = 54, OnTap = () => { _advancedFlow = !_advancedFlow; Write(); }, IsChecked = _advancedFlow,
+            Child = Ui.Row(12, Ui.Text(L.T("Advanced")).Grow(), Ui.Icon(_advancedFlow ? "chevron.up" : "chevron.down", 15, Look.Tertiary)).PadX(16),
+        }.Named(L.T("Advanced"));
+        var s = Model.Settings;
+        Section(into, null, null, !_advancedFlow ? [advanced] :
+        [
+            advanced,
+            Switch(L.T("Smart Bass Handover"), L.T("Only one song has the bass at a time."), flow.Taste.BassHandover, on => Taste(flow.Taste with { BassHandover = on })),
+            Switch(L.T("Protect Vocals"), L.T("Doesn't cut lines off or let two voices sing at once. Needs synced lyrics."), flow.Taste.ProtectVocals, on => Taste(flow.Taste with { ProtectVocals = on })),
+            Switch(L.T("Mind the Harmony"), L.T("Songs whose keys clash are together only briefly."), flow.Taste.Harmony, on => Taste(flow.Taste with { Harmony = on })),
+            Switch(L.T("Even Out Loudness"), L.T("Looks for places where the music goes on without a dip or a jump."), flow.Taste.EvenLoudness, on => Taste(flow.Taste with { EvenLoudness = on })),
+            Switch(L.T("Prefer Natural Endings"), L.T("An ending that dies away is heard almost to its end."), flow.Taste.NaturalOutros, on => Taste(flow.Taste with { NaturalOutros = on })),
+            Switch(L.T("Don't Crossfade Within Albums"), L.T("An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app."),
+                s.GaplessAlbums, on => { s.GaplessAlbums = on; Sound(); }),
+        ]);
+        Section(into, null, s.FlowMarker ? L.T("The progress bar marks where the next song comes in and how long both play together.") : null, MarkerSwitch());
+    }
+
+    private Control MarkerSwitch() => Switch(L.T("Show Transitions on the Progress Bar"), Model.Settings.FlowMarker, on => { Model.Settings.FlowMarker = on; Keep(); Write(); });
+
+    private void ClassicFlow(Stack into)
     {
         var flow = Model.Flow;
         var picked = flow.FlowDefault;
@@ -116,7 +180,7 @@ public sealed partial class SettingsSheet
                 () => Take(picked with { Style = style, Beats = style == TransitionStyle.Auto ? TransitionChoice.AutomaticBeats : picked.Beats }), Checked: picked.Style == style))]),
             picked.Style == TransitionStyle.Cut ? null : Pick(L.T("Length"), FlowText.Length(picked.Beats), () => [.. TransitionChoice.LengthOptions.Select(beats => new MenuLine(FlowText.Length(beats), null,
                 () => Take(picked with { Beats = beats }), Checked: beats == TransitionChoice.AutomaticBeats ? picked.IsAutomaticLength : picked.Beats == beats))]),
-            Switch(L.T("Show Transitions on the Progress Bar"), Model.Settings.FlowMarker, on => { Model.Settings.FlowMarker = on; Keep(); Write(); }));
+            MarkerSwitch());
     }
 
     // MARK: Equalizer

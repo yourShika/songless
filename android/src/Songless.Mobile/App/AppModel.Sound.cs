@@ -56,6 +56,7 @@ public sealed partial class AppModel
         if (Mixer is { } engine)
         {
             engine.Transition = (a, b) => Flow.ResolvedTransition(a, b, Player.CurrentContext);
+            engine.Taste = Flow.TasteFor;
             // Pairs are kept under the songs as listed: a stand-in asks with its original's id.
             engine.FlowWanted = () => Flow.FlowWanted(Player.Current is { } playing ? FlowId(playing) : null, Player.CurrentContext);
             engine.HasOwnTransition = Flow.HasOwnTransition;

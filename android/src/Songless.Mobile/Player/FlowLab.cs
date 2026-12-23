@@ -114,7 +114,9 @@ public static class FlowLab
     /// <summary>Its songs are being fetched, nothing is heard yet.</summary>
     public static bool IsStarting => IsPreviewing && Position is null;
     public static double? Position => _preview?.Position;
-    public static bool CanPreview => Model.Mixer is not null;
+    public static bool CanPreview => Model.Mixer is not null || Pretends;
+    /// <summary>For the screenshots, which have no player to preview with.</summary>
+    internal static bool Pretends { get; set; }
 
     /// <summary>Plays the transition as laid out; the player pauses meanwhile and goes on after it.</summary>
     /// <returns>False when the songs couldn't be loaded.</returns>
@@ -158,6 +160,13 @@ public static class FlowLab
         (_preview, IsPreviewing) = (null, false);
         if (_resume) Model.Player.Resume();
         _resume = false;
+    }
+
+    /// <summary>The editor closed: the two songs are let go too.</summary>
+    public static void Close()
+    {
+        Stop();
+        Model.Mixer?.ClosePreviews();
     }
 }
 
@@ -229,7 +238,7 @@ internal sealed class FlowSongLine : Panel
         {
             var (a, b) = (AppModel.FlowId(_track), AppModel.FlowId(_next));
             var own = flow.TransitionBetween(a, b);
-            var choice = own ?? flow.TransitionAfter(a) ?? flow.FlowDefault;
+            var choice = own ?? flow.TransitionAfter(a) ?? FlowText.Default(flow);
             (line, symbol) = (FlowText.Line(choice), own is null ? FlowText.Symbol(choice.Style) : "slider.horizontal.3");
         }
         // The measurements of a whole page come one by one: only what changed is drawn again.

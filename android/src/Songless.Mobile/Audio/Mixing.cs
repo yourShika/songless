@@ -14,6 +14,9 @@ public interface IMixingEngine : IConfigurableAudioEngine, ISongAdjustingEngine,
     SilenceMeter? Silence { get; set; }
     /// <summary>The transition from one song into the next (null: none, the crossfade setting as ever).</summary>
     Func<string, string?, TransitionChoice?>? Transition { get; set; }
+    /// <summary>What Flow Experimental is to do with a transition; null for Flow Classic
+    /// (<see cref="FlowSettings.TasteFor"/>).</summary>
+    Func<TransitionChoice, FlowTaste?>? Taste { get; set; }
     /// <summary>Any song may get a Flow transition now (songs are then measured).</summary>
     Func<bool>? FlowWanted { get; set; }
     /// <summary>The song has a transition of its own (which plays even within an album).</summary>
@@ -24,9 +27,12 @@ public interface IMixingEngine : IConfigurableAudioEngine, ISongAdjustingEngine,
     Func<bool>? AlbumInOrder { get; set; }
     /// <summary>A transition or Flow itself was changed.</summary>
     void FlowChanged();
-    /// <summary>Plays two songs around the transition between them, beside the player (the editor's preview).</summary>
+    /// <summary>Plays two songs around the transition between them, beside the player (the editor's preview), as playback
+    /// would play it: at their own tempos, with its listener. The two songs stay open for the next one of the same two
+    /// (Play Again, another way): <see cref="ClosePreviews"/> lets them go.</summary>
     /// <param name="around">How long each is heard alone before and after it (s).</param>
     ITransitionPreview MakePreview(FlowPlan plan, double around);
+    void ClosePreviews();
 }
 
 /// <summary>A transition being heard on its own. Disposing it stops it.</summary>
@@ -39,31 +45,26 @@ public interface ITransitionPreview : IDisposable
     bool IsOver { get; }
 }
 
-/// <summary>Where the planned (or running) transition lies on the progress bar of the song playing now.</summary>
+/// <summary>The transition out of the song playing now, planned or running, for everything that shows it: the progress bar,
+/// the player's line, the queue. The engine sets it with each plan.</summary>
 public static class FlowMarker
 {
-    public static string? TrackId { get; private set; }
-    public static string? NextId { get; private set; }
-    public static double Start { get; private set; }
-    public static double End { get; private set; }
+    private static FlowMark? _mark;
+
+    /// <summary>Null: none. Told (<see cref="Changed"/>) only when there is something else to see.</summary>
+    public static FlowMark? Mark
+    {
+        get => _mark;
+        set
+        {
+            var same = value is null ? _mark is null : value.LooksLike(_mark);
+            // The newest places all the same: what is drawn next is drawn by them.
+            _mark = value;
+            if (!same) Changed?.Invoke();
+        }
+    }
 
     public static event Action? Changed;
-
-    public static void Set(string track, string next, double start, double end)
-    {
-        if (TrackId == track && NextId == next && Math.Abs(Start - start) < 0.01 && Math.Abs(End - end) < 0.01) return;
-        (TrackId, NextId, Start, End) = (track, next, start, end);
-        Changed?.Invoke();
-    }
-
-    public static void Clear()
-    {
-        if (TrackId is null) return;
-        (TrackId, NextId) = (null, null);
-        Changed?.Invoke();
-    }
-
-    public static (double Start, double End)? Range(string? track) => track is not null && track == TrackId && End > Start ? (Start, End) : null;
 }
 
 /// <summary>A song's file or stream, open for decoding pieces of it.</summary>

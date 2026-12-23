@@ -71,6 +71,8 @@ public sealed class SongBar : Panel
     private readonly Scrubber _bar;
     private readonly TrimHandle _start, _end;
     private readonly Panel _badge = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
+    private readonly FlowLine _flow;
+    private readonly Motion _aside;
 
     public SongBar(PlayerController player)
     {
@@ -79,11 +81,16 @@ public sealed class SongBar : Panel
         _bar = new Scrubber(player);
         _start = new TrimHandle(this, true);
         _end = new TrimHandle(this, false);
+        _aside = new Motion(this, v => _badge.Opacity = v);
+        _aside.Set(1);
+        _flow = new FlowLine(Aside);
         Children.Add(_bar);
         Children.Add(_badge);
+        Children.Add(_flow);
         Children.Add(_start);
         Children.Add(_end);
-        this.While(() => { TrimEditing.Changed += Now; FlowMarker.Changed += _bar.InvalidateVisual; Now(); }, () => { TrimEditing.Changed -= Now; FlowMarker.Changed -= _bar.InvalidateVisual; });
+        this.While(() => { TrimEditing.Changed += Now; FlowMarker.Changed += _bar.Refresh; Now(); }, () => { TrimEditing.Changed -= Now; FlowMarker.Changed -= _bar.Refresh; });
+        _bar.Moved = Flow;
         // The bar begins so close to the screen's edge that a finger there would go back instead of dragging.
         EffectiveViewportChanged += (_, _) => Guard();
         this.While(() => { if (Shell.Current is { } shell) shell.NowPlaying.CoveringChanged += Guard; Guard(); }, () =>
@@ -93,6 +100,16 @@ public sealed class SongBar : Panel
         });
         this.OnPlayer(() => { if (TrimEditing.Is(player.Current)) return; TrimEditing.Set(null); Now(); }, nameof(PlayerController.Current));
         this.OnPlayer(Now, nameof(PlayerController.CurrentTrim), nameof(PlayerController.Rate), nameof(PlayerController.Duration));
+    }
+
+    /// <summary>The transition's line under the bar: only where it is coming up or runs, and never beside the handles.</summary>
+    private void Flow() => _flow.Update(FlowMarker.Mark, _player.Current?.Id, _player.ExactTime, _player.Rate, !_bar.HidesTrim, _bar.Between);
+
+    /// <summary>The tempo's chip stands in the same place: it steps aside while the line is there.</summary>
+    private void Aside()
+    {
+        _badge.IsHitTestVisible = !_flow.Shows;
+        _aside.Ease(_flow.Shows ? 0 : 1, 0.2);
     }
 
     private PixelRect? _guarded;
@@ -124,7 +141,7 @@ public sealed class SongBar : Panel
     {
         var editing = TrimEditing.Is(_player.Current) && _player.CanSetTrim && Length > SongTrim.MinLength;
         _start.IsVisible = _end.IsVisible = _bar.HidesTrim = editing;
-        _bar.InvalidateVisual();
+        _bar.Refresh();
         InvalidateArrange();
         var chip = editing ? L.T("Done") : _player.Rate != 1 ? FlowText.Tempo(_player.Rate) : null;
         if (_badge.Children.Count > 0 && (string?)_badge.Tag == chip) return;
@@ -151,6 +168,8 @@ public sealed class SongBar : Panel
         _bar.Arrange(new Rect(0, 0, final.Width, _bar.DesiredSize.Height));
         var badge = _badge.DesiredSize;
         _badge.Arrange(new Rect((final.Width - badge.Width) / 2, 25, badge.Width, badge.Height));
+        var flow = _flow.DesiredSize;
+        _flow.Arrange(new Rect((final.Width - flow.Width) / 2, 16 + Scrubber.TimeSize * 0.6, flow.Width, flow.Height));
         // A handle's line stands on the place itself; its touch area lies to the outer side, so close ends don't cover each
         // other.
         var y = Scrubber.LineAt + 8 - TrimHandle.Side;

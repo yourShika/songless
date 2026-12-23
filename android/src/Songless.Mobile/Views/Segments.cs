@@ -12,9 +12,10 @@ public sealed class Segments : Panel
     private readonly int _count;
     private int _at;
 
-    public Segments(IReadOnlyList<string> names, int at, Action<int> changed)
+    public Segments(IReadOnlyList<string> names, int at, Action<int> changed, bool dark = false)
     {
         (_count, _at) = (names.Count, at);
+        if (dark) _thumb.Background = Look.Solid(Color.Parse("#636366"));
         Height = 36;
         _slide = new Motion(this, v => _thumb.RenderTransform = new TranslateTransform(v * Bounds.Width / _count, 0));
         _slide.Set(at);
@@ -31,10 +32,10 @@ public sealed class Segments : Panel
                     _slide.Spring(_at = mine, 0.3, 0.9);
                     changed(mine);
                 },
-                Child = Ui.Text(names[i], Style.Subheadline, weight: FontWeight.SemiBold).Center(),
+                Child = Ui.Text(names[i], Style.Subheadline, dark ? Brushes.White : null, FontWeight.SemiBold).Center(),
             }.Named(names[i]));
         }
-        Children.Add(new Border { CornerRadius = new CornerRadius(18), Background = Look.Fill });
+        Children.Add(new Border { CornerRadius = new CornerRadius(18), Background = dark ? Look.White(0.12) : Look.Fill });
         Children.Add(_thumb);
         Children.Add(row);
     }

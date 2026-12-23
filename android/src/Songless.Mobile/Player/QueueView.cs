@@ -101,7 +101,15 @@ public sealed partial class QueueView : Panel
             _column.Children.Add(Ui.Text(L.T(_player.Autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next."), Style.Subheadline, Look.White(0.6), lines: 3).Pad(24, 8, 24, 8));
             return;
         }
-        _column.Children.Add(new Lazy(next.Count, i => new QueueRow(this, next[i], i, next.Count)) { Extent = RowHeight });
+        Coming(next);
+    }
+
+    /// <summary>The songs to come. The first one has a row of its own: it is taller while it says how the transition into it
+    /// goes, and the list's rows are all of one height.</summary>
+    private void Coming(IReadOnlyList<QueueEntry> next)
+    {
+        _column.Children.Add(new QueueRow(this, next[0], 0));
+        if (next.Count > 1) _column.Children.Add(new Lazy(next.Count - 1, i => new QueueRow(this, next[i + 1], i + 1)) { Extent = RowHeight });
     }
 
     private void OneList(IReadOnlyList<QueueEntry> earlier, QueueEntry current)
@@ -122,7 +130,7 @@ public sealed partial class QueueView : Panel
             Ui.Column(1, Ui.Text(current.Track.DisplayTitle, Style.Body, Brushes.White, weight: FontWeight.SemiBold), Ui.Text(current.Track.ArtistLine, Style.Subheadline, Look.White(0.7))).Grow(),
             Ui.Icon("speaker.wave.2.fill", 17, Look.White(0.85)).Named(L.T("Now Playing"))), Look.White(0.1), 12, new Thickness(10, 7)).PadX(14);
         _column.Children.Add(now);
-        if (next.Count > 0) _column.Children.Add(new Lazy(next.Count, i => new QueueRow(this, next[i], i, next.Count)) { Extent = RowHeight });
+        if (next.Count > 0) Coming(next);
         else _column.Children.Add(Ui.Text(L.T(_player.Autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next."), Style.Subheadline, Look.White(0.6), lines: 3).Pad(24, 8, 24, 8));
         // The current song near the top, a few before it above in view and the rest in reach by scrolling back.
         // A song already in sight from the top stays there: the heading with its menu stays in view.
@@ -199,6 +207,7 @@ public sealed partial class QueueView : Panel
         private readonly Motion _side, _lift;
         private readonly Control _row;
         private readonly Border _bin;
+        private readonly FlowQueueLine? _flow;
         private bool _down, _swiping, _dragging;
         private Point _start;
         /// <summary>How far the list scrolled under the finger while dragging, and how fast it scrolls at an edge.</summary>
@@ -208,16 +217,25 @@ public sealed partial class QueueView : Panel
         private double _owed;
         private bool _framing;
 
-        public QueueRow(QueueView queue, QueueEntry entry, int at, int count)
+        public QueueRow(QueueView queue, QueueEntry entry, int at)
         {
             (_queue, _entry, _at) = (queue, entry, at);
             ClipToBounds = false;
+            Height = RowHeight;
+            var words = Words(entry);
+            if (at == 0)
+            {
+                _flow = new FlowQueueLine(entry.Track.Id);
+                _flow.Resized = () => Height = RowHeight + _flow.Tall;
+                Height = RowHeight + _flow.Tall;
+                words = Ui.Column(2, words.Grow(0), _flow).Grow();
+            }
             var handle = new Border { Width = 44, Background = Brushes.Transparent, Child = Ui.Icon("line.3.horizontal", 20, Look.White(0.4)).Center() };
             _bin = new Border { Background = Look.Solid(Color.Parse("#FF453A")), Child = Ui.Icon("trash", 22, Brushes.White).At(HorizontalAlignment.Right).Pad(0, 0, 28, 0), Opacity = 0 };
             _row = new RowPress
             {
                 OnTap = () => queue._model.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true, more: Menus.Transition(entry.Track)),
-                Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, Words(entry), handle).Pad(24, 0, 12, 0),
+                Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 }, words, handle).Pad(24, 0, 12, 0),
             }.Named(entry.Track.DisplayTitle);
             Children.Add(_bin);
             Children.Add(_row);
@@ -246,7 +264,7 @@ public sealed partial class QueueView : Panel
                 (_start, _scrolled) = (e.GetPosition(_queue), 0);
                 ZIndex = 5;
                 (Parent as Control)?.SetValue(ZIndexProperty, 5);
-                if (Parent is Lazy list) list.Holding = _at;
+                if (Parent is Lazy list) list.Holding = _at - 1;
                 Haptics.Impact();
                 // The list must not take a finger on the handle for a scroll (as in Edit Playlist, DragList).
                 e.PreventGestureRecognition();
@@ -332,7 +350,9 @@ public sealed partial class QueueView : Panel
             if (Parent is Lazy list) list.Holding = -1;
             ZIndex = 0;
             _row.Opacity = 1;
-            var by = (int)Math.Round(_lift.Value / RowHeight);
+            // The first row is taller by its transition's line: that much of the way down is its own.
+            var lift = _lift.Value > 0 ? Math.Max(0, _lift.Value - (_flow?.Tall ?? 0)) : _lift.Value;
+            var by = (int)Math.Round(lift / RowHeight);
             _lift.Set(0);
             // The song by its place now: another may have started meanwhile, and the queue moved up by one.
             var next = _queue._player.UpNext;

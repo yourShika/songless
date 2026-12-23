@@ -17,21 +17,25 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
     private readonly TransitionWork _work;
     private readonly TransitionDeck _deck;
     private readonly Panel _stage = new() { Height = TransitionDeck.Tall };
-    private readonly Panel _play = new(), _save = new(), _headA = new(), _headB = new(), _presets = new();
+    private readonly Panel _play = new(), _save = new(), _headA = new(), _headB = new(), _presets = new(), _versions = new(), _about = new(), _again = new(), _why = new();
     private readonly TextBlock _failed = Ui.Text(L.T("Couldn't load the songs for the preview."), Style.Caption, Look.Red, lines: 2).Centered();
     private readonly ScrollViewer _scroll, _pager;
     private readonly List<Card> _cards = [];
     private readonly List<Border> _dots = [];
     private readonly DispatcherTimer _clock, _restart;
     private readonly Motion _turn;
+    private readonly Control _dotRow;
+    private readonly FlowCurves _curves;
     private ScrollViewer? _chips;
-    private bool _wasStarting;
+    private FlowVersion? _shownVersion;
+    private bool _wasStarting, _whyOpen;
 
     public TransitionEditor(Track a, Track b)
     {
         _work = new TransitionWork(a, b);
         Background = Look.Solid(Color.FromRgb(18, 18, 18));
         _deck = new TransitionDeck(_work);
+        _curves = new FlowCurves(_work);
         _failed.IsVisible = false;
 
         var more = Round("ellipsis", 20, L.T("More"), from => Menus.Show(from, Lines(), dark: true));
@@ -59,8 +63,9 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         _scroll = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            Content = Ui.Column(0, _headA.Pad(18, 8, 18, 0), _stage.Pad(0, 14, 0, 14), _headB.PadX(18), _failed.Pad(18, 8, 18, 0),
-                _presets.Pad(0, 26, 0, 0), _pager.Pad(0, 22, 0, 0), dots.Center().Pad(0, 8, 0, 30 + (Shell.Current?.Safe.Bottom ?? 0))),
+            Content = Ui.Column(0, _versions.Pad(18, 8, 18, 10), _headA.Pad(18, 8, 18, 0), _stage.Pad(0, 14, 0, 14), _headB.PadX(18), _failed.Pad(18, 8, 18, 0),
+                _again.Pad(18, 20, 18, 0), _about.Pad(18, 22, 18, 0), _curves.Pad(18, 16, 18, 0), _why.Pad(18, 12, 18, 0),
+                _presets.Pad(0, 26, 0, 0), _pager.Pad(0, 22, 0, 0), _dotRow = dots.Center().Pad(0, 8, 0, 0), new Border { Height = 30 + (Shell.Current?.Safe.Bottom ?? 0) }),
         };
         Children.Add(Ui.Column(0, bar, _scroll.Grow()));
 
@@ -95,7 +100,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         _work.Changed -= Write;
         _clock.Stop();
         _restart.Stop();
-        FlowLab.Stop();
+        FlowLab.Close();
     }
 
     protected override Size MeasureOverride(Size available)
@@ -161,7 +166,13 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         _deck.Again();
         Head(_headA, _work.A);
         Head(_headB, _work.B);
-        Presets();
+        Versions();
+        Again();
+        About();
+        Why();
+        // The presets, beats and parts are Flow Classic's; the other one picks everything itself.
+        _presets.IsVisible = _pager.IsVisible = _dotRow.IsVisible = _work.Version == FlowVersion.Classic;
+        if (_presets.IsVisible) Presets();
         Saving();
         foreach (var card in _cards) card.Write();
         Dots();
@@ -203,6 +214,80 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         }.Named(L.T("Save")));
     }
 
+    private void Versions()
+    {
+        if (_work.IsLoading) { _versions.IsHitTestVisible = false; if (_shownVersion is not null) return; }
+        else _versions.IsHitTestVisible = true;
+        if (_shownVersion == _work.Version) return;
+        // Tapped, it slid there by itself.
+        if (_shownVersion is not null && _versions.Children.Count > 0 && _tapped == _work.Version) { _shownVersion = _work.Version; return; }
+        _shownVersion = _work.IsLoading ? null : _work.Version;
+        var at = _work.IsLoading && AppModel.Current.Flow.Version == FlowVersion.Experimental ? 1 : (int)_work.Version;
+        _versions.Children.Clear();
+        _versions.Children.Add(new Segments([L.T("Classic"), L.T("Experimental")], at, picked => _work.Use((_tapped = (FlowVersion)picked).Value), dark: true));
+    }
+
+    private FlowVersion? _tapped;
+
+    private static Press Pill(string icon, string text, bool on, Action tapped) => new Press
+    {
+        Shrink = 0.96, Height = 46, IsEnabled = on, OnTap = tapped,
+        Child = Ui.Rounded(Ui.Row(7, Ui.Icon(icon, 16, Brushes.White), new Fit { Child = Ui.Text(text, Style.Subheadline, Brushes.White, FontWeight.Medium) }.Grow()).Center(), Look.White(0.1), 14, new Thickness(10, 0)),
+    }.Named(text);
+
+    /// <summary>Hearing it once more, and the other ways there are for these songs.</summary>
+    private void Again()
+    {
+        _again.Children.Clear();
+        if (_work.Plan is null) return;
+        var play = FlowLab.CanPreview ? Pill("play.fill", L.T("Play Again"), true, () => { Haptics.Selection(); _restart.Stop(); Preview(); }) : null;
+        if (_work.Version == FlowVersion.Classic)
+        {
+            if (play is not null) _again.Children.Add(play);
+            return;
+        }
+        var count = _work.Variants.Count;
+        var other = Pill("shuffle", L.T("Another Variant"), count > 1, () => { Haptics.Selection(); _work.NextVariant(); });
+        var row = new Avalonia.Controls.Primitives.UniformGrid { Rows = 1, ColumnSpacing = 10 };
+        if (play is not null) row.Children.Add(play);
+        row.Children.Add(other);
+        _again.Children.Add(Ui.Column(9, row, Ui.Text(count > 1 ? L.F("Variant %lld of %lld", _work.Variant + 1, count) : L.T("Flow found no other way that suits these songs."), Style.Footnote, Dim, lines: 2).Centered()));
+    }
+
+    /// <summary>The way it goes, in words.</summary>
+    private void About()
+    {
+        _about.Children.Clear();
+        _curves.IsVisible = _work.Plan is { Style: not TransitionStyle.Cut };
+        _curves.Again();
+        if (_work.Plan is not { } plan) return;
+        var way = _work.Choice.Mix is not null ? L.T("Custom") : FlowText.Way(plan);
+        _about.Children.Add(Ui.Column(4,
+            Ui.Row(12, Ui.Text(way, Style.Title3, Brushes.White, FontWeight.SemiBold, lines: 2).Grow(), plan.Style == TransitionStyle.Cut ? null : Ui.Text(FlowText.Seconds(_work.Heard), Style.Body, Dim)),
+            Ui.Text(_work.Choice.Mix is not null ? L.T("Your own mix of volume, EQ, filter and effect.") : FlowText.WayDetail(plan), Style.Subheadline, Dim, lines: 5)));
+    }
+
+    /// <summary>What spoke for it, for whoever wants to know.</summary>
+    private void Why()
+    {
+        _why.Children.Clear();
+        var reasons = _work.Reasons;
+        if (reasons.Count == 0) return;
+        var column = Ui.Column(0, new Press
+        {
+            Shrink = 1, Dim = 0.6, Height = 46, IsChecked = _whyOpen, OnTap = () => { Haptics.Selection(); _whyOpen = !_whyOpen; Why(); },
+            Child = Ui.Row(8, Ui.Text(L.T("Why This Transition"), Style.Subheadline, Brushes.White, FontWeight.Medium).Grow(), Ui.Icon(_whyOpen ? "chevron.up" : "chevron.down", 14, Dim)),
+        }.Named(L.T("Why This Transition")));
+        if (_whyOpen)
+            foreach (var reason in reasons)
+                column.Children.Add(Ui.Row(10, new Border { Width = 4, Height = 4, CornerRadius = new CornerRadius(2), Background = Look.White(0.4) }.At(Avalonia.Layout.HorizontalAlignment.Left, Avalonia.Layout.VerticalAlignment.Top).Pad(0, 8 * Ui.TextScale, 0, 0), Ui.Text(FlowText.Reason(reason), Style.Subheadline, Dim, lines: 4).Grow()).Pad(2, 0, 0, 10));
+        _why.Children.Add(column);
+    }
+
+    /// <summary>For the screenshots.</summary>
+    internal void ShowWhy() { _whyOpen = true; Why(); }
+    internal void ScrollTo(double y) => _scroll.Offset = new Vector(0, y);
+
     private void Presets()
     {
         var offset = _chips?.Offset ?? default;
@@ -225,7 +310,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         _presets.Children.Clear();
         _presets.Children.Add(Ui.Column(12, Ui.Row(12, Rule(), Ui.Text(L.T("Presets"), Style.Subheadline, Dim), Rule()).PadX(18), _chips,
             Ui.Text(choice.Mix is not null ? L.T("Your own mix of volume, EQ, filter and effect.")
-                : choice.Style == TransitionStyle.Auto && _work.Plan?.Recipe is { } recipe ? $"{FlowText.Detail(choice.Style)}\n{L.F("Here: %@", FlowText.Detail(recipe))}" : FlowText.Detail(choice.Style), Style.Footnote, Dim, lines: 6).PadX(18)));
+                : FlowText.Detail(choice.Style), Style.Footnote, Dim, lines: 6).PadX(18)));
     }
 
     // MARK: Preview

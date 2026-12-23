@@ -11,7 +11,7 @@ using Songless.Mobile.PlayerViews;
 internal static class FlowShots
 {
     /// <summary>A minute and a half of drums, bass and a chord, quieter towards both ends.</summary>
-    private static float[] Song(double bpm, double note)
+    internal static float[] Song(double bpm, double note)
     {
         const double length = 90;
         var rate = FlowAnalyzer.Rate;

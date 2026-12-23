@@ -89,20 +89,22 @@ public sealed partial class SettingsSheet : Panel, IPages
             column.Children.Add(row);
         }
         into.Children.Add(new Border { Background = Look.IsDark ? Look.Solid(Color.Parse("#2C2C2E")) : Look.Card, CornerRadius = new CornerRadius(26), ClipToBounds = true, Child = column });
-        if (footer is not null) into.Children.Add(Ui.Text(footer, Style.Footnote, Look.Secondary, lines: 10).Pad(16, 8, 16, 0));
+        if (footer is not null) into.Children.Add(Ui.Text(footer, Style.Footnote, Look.Secondary, lines: 16).Pad(16, 8, 16, 0));
         into.Children.Add(new Border { Height = 28 });
     }
 
     private static Control Tile(string title, string symbol, Color color, string? value, Action tapped) => new RowPress
     {
         OnTap = tapped, Height = 54,
-        Child = Ui.Row(12, Parts.ColorTile(symbol, color, 30), Ui.Text(title).Grow(), value is null ? null : Ui.Text(value, Style.Body, Look.Secondary), Ui.Icon("chevron.right", 14, Look.Tertiary)).PadX(16),
+        Child = Ui.Row(12, Parts.ColorTile(symbol, color, 30), // A long value is what gets shorter, not the name.
+            value is null ? Ui.Text(title).Grow() : Ui.Text(title), value is null ? null : Ui.Text(value, Style.Body, Look.Secondary).Do(t => t.TextAlignment = TextAlignment.Right).Grow(),
+            Ui.Icon("chevron.right", 14, Look.Tertiary)).PadX(16),
     }.Named(title);
 
     private static Control Switch(string title, bool on, Action<bool> set)
     {
         var toggle = new Toggle(on) { Changed = set };
-        return new Press { Shrink = 1, Dim = 1, Height = 54, OnTap = toggle.Flip, Child = Ui.Row(12, Ui.Text(title, lines: 2).Grow(), toggle).PadX(16) }.Named(title);
+        return new Press { Shrink = 1, Dim = 1, MinHeight = 54, OnTap = toggle.Flip, Child = Ui.Row(12, Ui.Text(title, lines: 3).Grow(), toggle).Pad(16, 5, 16, 5) }.Named(title);
     }
 
     private Control Choice(string title, bool picked, Action tapped) => new RowPress
