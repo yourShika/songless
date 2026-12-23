@@ -63,6 +63,9 @@ public sealed partial class MediaPlaybackEngine
                 return;
             }
             run.Source = source;
+#if DEBUG
+            if (TestNoWayBack) throw new InvalidOperationException("self-test");
+#endif
             run.Item = new MediaPlaybackItem(source);
             _loudness[slot] = _loudness[_active];
             _streams[slot] = playing;

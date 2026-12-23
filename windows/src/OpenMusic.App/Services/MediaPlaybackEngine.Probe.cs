@@ -24,6 +24,8 @@ public sealed partial class MediaPlaybackEngine
     internal bool ProbeReady => _standby is { Ready: true } && _flowPlan is not null;
     /// <summary>The next song's stream dies while it waits.</summary>
     internal void TestLoseNext() => Failed(_standby?.Item, "self-test", damaged: false);
+    /// <summary>The way back to a song's own tempo finds no second player.</summary>
+    internal bool TestNoWayBack { get; set; }
     /// <summary>Where the planned transition begins (s of the song).</summary>
     internal double? ProbePlanned => _flowPlan?.OutStart;
 }
