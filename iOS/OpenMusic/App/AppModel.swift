@@ -638,6 +638,8 @@ final class AppModel {
     /// Home, New and search load again from the services they show now, and the next song from where it plays.
     private func mainServiceChanged() {
         for page in ["home", "new", "search"] { cache.invalidate(prefix: page) }
+        // What was asked for before isn't kept any more.
+        cacheGeneration += 1
         homeBefore = []
         refreshTick += 1
         player.sourcesChanged()
@@ -1451,12 +1453,16 @@ final class AppModel {
         }
     }
 
+    /// Counts the changes of the Main Service: a page asked for before one holds other services' music.
+    @ObservationIgnored private var cacheGeneration = 0
+
     /// Reads through the page cache: a hit returns at once (no spinner for cached pages).
     func cached<T: Sendable>(_ key: String, force: Bool = false, _ load: () async throws -> T) async throws -> T {
         if !force, let hit: (value: T, date: Date) = cache.value(for: key) { return hit.value }
+        let generation = cacheGeneration
         let value = try await load()
         // Not all of it came (a search a service didn't answer): shown, but asked again next time.
-        if incompleteLoads.remove(key) == nil { cache.set(value, for: key) }
+        if incompleteLoads.remove(key) == nil, generation == cacheGeneration { cache.set(value, for: key) }
         return value
     }
 

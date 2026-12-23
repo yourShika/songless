@@ -81,10 +81,15 @@ public final class PlayerController {
     /// Counts `sourcesChanged()`.
     @ObservationIgnored private var sources = 0
 
-    /// Another service was chosen to play from: entries without a copy are looked for again, the next one now. What plays
-    /// goes on as it is.
+    /// Another service was chosen to play from: entries that hold a copy because of `playsElsewhere` are their own songs
+    /// again, and all are looked for again, the next one now. What plays goes on as it is.
     public func sourcesChanged() {
         sources += 1
+        let back = queue.indices.filter { $0 != currentIndex && playingFor[queue[$0].uid] != nil }
+        for i in back {
+            if let own = playingFor.removeValue(forKey: queue[i].uid) { queue[i].track = own }
+        }
+        if !back.isEmpty { notify(.queue) }
         playingItself.removeAll()
         standInAsked.removeAll()
         standInRetried.removeAll()
@@ -112,8 +117,8 @@ public final class PlayerController {
     /// play from (a Spotify song played from YouTube Music, as the current one is), or nil. Given the next song and the current one.
     /// The copy goes into its queue entry ahead of time, so the playing engine can prepare it and blend into it (Flow,
     /// crossfade) and hand it over as the song the controller then loads. Asked once per entry (once more a minute
-    /// after an answer of none).
-    @ObservationIgnored public var standInAhead: (@MainActor (_ next: Track, _ current: Track) async -> Track?)?
+    /// after an answer of none). Throws when the other service couldn't be asked: that isn't "no copy".
+    @ObservationIgnored public var standInAhead: (@MainActor (_ next: Track, _ current: Track) async throws -> Track?)?
     /// The entries `standInAhead` was asked about (in flight or answered).
     @ObservationIgnored private var standInAsked: Set<UUID> = []
     /// The entries whose answer was none once: asked once more after a while (a moment offline, a match that failed,
@@ -1814,12 +1819,19 @@ public final class PlayerController {
         guard standInAsked.insert(uid).inserted else { return }
         let sources = sources
         Task { [weak self] in
-            let stand = await ask(next, current)
+            var stand: Track?
+            var isAnswered = false
+            do {
+                stand = try await ask(next, current)
+                isAnswered = true
+            } catch {
+                diag("player", "no answer about a copy of \(next.title): \(error.localizedDescription)")
+            }
             // Asked again since, for another service.
             guard sources == self?.sources else { return }
             guard let stand else {
                 // There is no copy: it plays from its own service, which can prepare it now.
-                if let self, let same = self.queue.first(where: { $0.uid == uid }), self.isFromElsewhere(same), self.playsItself?(same.track) == true {
+                if isAnswered, let self, let same = self.queue.first(where: { $0.uid == uid }), self.isFromElsewhere(same), self.playsItself?(same.track) == true {
                     self.playingItself.insert(uid)
                     self.updatePrepareNext()
                     return

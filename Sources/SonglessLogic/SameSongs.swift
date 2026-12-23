@@ -37,7 +37,8 @@ public enum SameSongs {
         return found
     }
 
-    /// Every song of the list once, as the places where it is. A song whose name or artist says nothing is alone.
+    /// Every song of the list once, as the places where it is. Two remixes, parts or versions by name are two songs;
+    /// one whose name or artist says nothing is alone.
     public static func recordings(_ tracks: [Track]) -> [[Int]] {
         var groups: [[Int]] = []
         var firsts: [(artists: Set<String>, duration: TimeInterval?)] = []
@@ -139,7 +140,7 @@ public enum SameSongs {
         let versions = parts.versions.map(\.rawValue).sorted().joined(separator: ",")
         let artists = track.artists.flatMap { SongMatching.Upload.split($0.name) + [$0.name] }
             .map { SongMatching.Upload.glued(SongMatching.words(SongMatching.Upload.fold($0))) }.filter { !$0.isEmpty }
-        return Name(base: parts.base, key: parts.base + "|" + versions, artists: Set(artists))
+        return Name(base: parts.base, key: parts.base + "|" + versions + "|" + parts.which, artists: Set(artists))
     }
 }
 

@@ -192,6 +192,20 @@ public class ParityTests
         Assert.Equal(searches, soundcloud.Searches);
     });
 
+    [Fact]
+    public void AFailedSoundCloudSearchIsNotNoCopy() => T.OnMain(async () =>
+    {
+        var silent = new FakeProvider(ProviderId.SoundCloud) { RefuseSearches = 100 };
+        var song = Song("Midnight City", "M83", 244, id: "v1");
+        var memory = new SoundCloudStandIn.Memory(null);
+        Assert.Null(await SoundCloudStandIn.FindAsync(silent, song, memory));
+        await Assert.ThrowsAsync<ProviderException>(() => SoundCloudStandIn.FindAsync(silent, song, memory, throwFailed: true));
+        Assert.Null(memory.Remembered(song.Id));
+        silent.RefuseSearches = 0;
+        Assert.Null(await SoundCloudStandIn.FindAsync(silent, song, memory, throwFailed: true));
+        Assert.NotNull(memory.Remembered(song.Id));
+    });
+
     [Theory]
     [InlineData("Sign in to confirm you're not a bot", YouTubeRefusal.BotCheck)]
     [InlineData("Sign in to confirm your age. This video may be inappropriate for some users.", YouTubeRefusal.AgeRestricted)]

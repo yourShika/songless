@@ -26,6 +26,8 @@ public sealed partial class AppServices
         StandInChoices.Set(copy, song);
         Track? next;
         if (copy is not null) next = OpenMusic.Core.Library.StandIns.StandIn(copy, playing);
+        // Where the setting has it play from (SoundCloud as the Main Service).
+        else if (PlaysFrom(playing.Chosen()) is { } from) next = await CopyOrNoneAsync(playing.Chosen(), from);
         else if (YouTube is { } youtube) next = await youtube.MatchSongAsync(playing.Chosen());
         else next = (await StandInVersionsAsync(playing)).FirstOrDefault() is { } first ? OpenMusic.Core.Library.StandIns.StandIn(first, playing) : null;
         if (next is null || next.ProviderID == playing.ProviderID || Player.Current?.Id != playing.Id) return;

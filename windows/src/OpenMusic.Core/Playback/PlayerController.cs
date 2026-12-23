@@ -291,11 +291,22 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     private readonly Dictionary<Guid, Track> _playsFor = [];
     private int _sources;
 
-    /// <summary>Another service was chosen to play from: entries without a copy are looked for again, the next one now. What
-    /// plays goes on as it is (Swift: sourcesChanged).</summary>
+    /// <summary>Another service was chosen to play from: entries that hold a copy because of <see cref="PlaysElsewhere"/> are
+    /// their own songs again, and all are looked for again, the next one now. What plays goes on as it is (Swift:
+    /// sourcesChanged).</summary>
     public void SourcesChanged()
     {
         _sources++;
+        var back = Enumerable.Range(0, _queue.Count).Where(i => i != _currentIndex && _playsFor.ContainsKey(_queue[i].Uid)).ToList();
+        if (back.Count > 0)
+        {
+            MutateQueue(q =>
+            {
+                foreach (var i in back)
+                    if (_playsFor.Remove(q[i].Uid, out var own)) q[i] = q[i] with { Track = own };
+            });
+            Notify(PlayerChange.Queue);
+        }
         _playsItself.Clear();
         _standInAsked.Clear();
         _standInRetried.Clear();

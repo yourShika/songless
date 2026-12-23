@@ -25,6 +25,8 @@ public sealed partial class AppModel
         if (!playing.Extra.TryGetValue("substituteFor", out var song)) return;
         YouTube?.StandInChoices?.Set(copy, song);
         Track? next = copy is not null ? StandIns.StandIn(copy, playing)
+            // Where the setting has it play from (SoundCloud as the Main Service).
+            : PlaysFrom(playing.Chosen()) is { } from ? await CopyOrNoneAsync(playing.Chosen(), from)
             : YouTube is { } youtube ? await youtube.MatchSongAsync(playing.Chosen()) : null;
         if (next is null || next.ProviderID == playing.ProviderID || Player.Current?.Id != playing.Id) return;
         var sameCut = Math.Abs((next.Duration ?? 0) - (playing.Duration ?? 0)) <= 3;

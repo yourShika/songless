@@ -207,6 +207,54 @@ public class StandInTests
         Assert.Equal(3, asked);
     });
 
+    /// <summary>All Services again (or another main one): the songs that wait are their own again, what plays goes on.</summary>
+    [Fact]
+    public void AnotherChoiceGivesTheWaitingSongsBack() => OnMain(async () =>
+    {
+        var player = new PlayerController();
+        var youtube = new FakeProvider();
+        player.Register(youtube);
+        player.Register(new FakeProvider(ProviderId.SoundCloud, youtube.Engine));
+        var songs = MakeTracks(3, provider: ProviderId.SoundCloud);
+        var elsewhere = true;
+        player.Substitute = (track, _) => Task.FromResult<Track?>(StandIn(track));
+        player.StandInAhead = (next, _) => Task.FromResult<Track?>(StandIn(next));
+        player.PlaysElsewhere = track => elsewhere && track.Provider == ProviderId.SoundCloud;
+        player.PlaysItself = _ => true;
+        player.Play(songs);
+        Assert.True(await WaitUntil(() => youtube.Engine.LastPrepared.Id == "youtubeMusic:yt-t1"));
+        player.Next();
+        Assert.True(await WaitUntil(() => youtube.Engine.LastPrepared.Id == "youtubeMusic:yt-t2"));
+        elsewhere = false;
+        player.SourcesChanged();
+        Assert.Equal([songs[0].Id, "youtubeMusic:yt-t1", songs[2].Id], player.Queue.Select(e => e.Track.Id));
+        Assert.Equal(songs[2].Id, youtube.Engine.LastPrepared.Id);
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    /// <summary>The other service couldn't be asked ahead of time: that isn't "no copy", so the song is looked for again when
+    /// its turn comes.</summary>
+    [Fact]
+    public void AFailedLookAheadIsNotNoCopy() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var tracks = MakeTracks(2, provider: ProviderId.Spotify);
+        var ahead = 0;
+        player.Substitute = (track, _) => Task.FromResult<Track?>(StandIn(track));
+        player.StandInAhead = (_, _) =>
+        {
+            ahead++;
+            return Task.FromException<Track?>(new HttpRequestException("no answer"));
+        };
+        player.PlaysElsewhere = track => track.Provider == ProviderId.Spotify;
+        player.PlaysItself = _ => true;
+        player.Play(tracks);
+        Assert.True(await WaitUntil(() => ahead == 1 && player.State == PlaybackState.Playing));
+        player.Next();
+        Assert.True(await WaitUntil(() => player.Current?.Id == "youtubeMusic:yt-t1" && player.State == PlaybackState.Playing));
+        Assert.Empty(spotify.Engine.Loads);
+    });
+
     [Fact]
     public void AutoplayLeavesOutAnotherCopyOfASongInTheQueue() => OnMain(async () =>
     {

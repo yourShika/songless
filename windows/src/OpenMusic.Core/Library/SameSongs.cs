@@ -54,8 +54,8 @@ public static class SameSongs
             [.. groups.Where(g => g.Count > 1).Select(g => (IReadOnlyList<int>)[.. g.Select(i => recordings[i][0])])]);
     }
 
-    /// <summary>Every song of the list once, as the places where it is. A song whose name or artist says nothing is
-    /// alone.</summary>
+    /// <summary>Every song of the list once, as the places where it is. Two remixes, parts or versions by name are two
+    /// songs; one whose name or artist says nothing is alone.</summary>
     public static IReadOnlyList<IReadOnlyList<int>> Recordings(IReadOnlyList<Track> tracks)
     {
         var groups = new List<List<int>>();
@@ -163,6 +163,6 @@ public static class SameSongs
         var versions = string.Join(',', parts.Versions.Select(v => v.RawValue()).Order(StringComparer.Ordinal));
         var artists = track.Artists.SelectMany(a => SongMatching.Upload.Split(a.Name).Append(a.Name))
             .Select(n => SongMatching.Upload.Glued(SongMatching.Words(SongMatching.Fold(n)))).Where(n => n.Length > 0);
-        return new Name(parts.Base, parts.Base + "|" + versions, artists.ToHashSet(StringComparer.Ordinal));
+        return new Name(parts.Base, parts.Base + "|" + versions + "|" + parts.Which, artists.ToHashSet(StringComparer.Ordinal));
     }
 }

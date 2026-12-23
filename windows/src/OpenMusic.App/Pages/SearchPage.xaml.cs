@@ -38,10 +38,11 @@ public sealed partial class SearchPage : Page, IRefreshable
 
     private readonly StackPanel _services = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 8) };
 
-    /// <summary>One pill per service that searches (YouTube Music, SoundCloud, Spotify), like the iPhone's service switch.</summary>
+    /// <summary>One pill per service that searches (YouTube Music, SoundCloud, Spotify), like the iPhone's service switch.
+    /// None with Only This Service: the search shows that one.</summary>
     private void BuildServices()
     {
-        var searchable = App.Services.Providers.Where(p => p.Capabilities.HasFlag(ProviderCapabilities.Search)).ToList();
+        var searchable = App.Services.Providers.Where(p => p.Capabilities.HasFlag(ProviderCapabilities.Search) && App.Services.MainService.Shows(p.Id)).ToList();
         if (searchable.Count < 2) return;
         var chosen = DefaultService is var known && searchable.Any(p => p.Id == known) ? known : App.Services.Provider.Id;
         ViewModel.Service = chosen;
@@ -97,9 +98,9 @@ public sealed partial class SearchPage : Page, IRefreshable
 
     private void Restore(Place place)
     {
-        ViewModel.Service = place.Service;
+        if (App.Services.MainService.Shows(place.Service)) ViewModel.Service = place.Service;
         foreach (var pill in _services.Children.OfType<Microsoft.UI.Xaml.Controls.Primitives.ToggleButton>())
-            pill.IsChecked = Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(pill) == $"SearchService-{place.Service.RawValue()}";
+            pill.IsChecked = Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(pill) == $"SearchService-{ViewModel.Service.RawValue()}";
         if (Scopes.Items.FirstOrDefault(i => i.Tag as string == place.Scope) is not { IsSelected: false } scope) return;
         _loading = true;
         if (IsYours) LeaveYours();

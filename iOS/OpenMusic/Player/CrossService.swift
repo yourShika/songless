@@ -35,6 +35,9 @@ extension AppModel {
         let next: Track?
         if let copy {
             next = StandInMatch.standIn(copy, for: playing)
+        } else if playsFrom(playing.chosen) != nil {
+            // Where the setting has it play from (SoundCloud as the Main Service).
+            next = (try? await copyElsewhere(of: playing.chosen)) ?? nil
         } else if let youtube {
             next = await youtube.matchSong(playing.chosen)
         } else {
@@ -80,7 +83,7 @@ extension AppModel {
                 return song.playableTrack
             }
             // Asked for in the settings: no note, the copy simply plays.
-            if error is PlaysElsewhereError { return await self?.copyElsewhere(of: track) }
+            if error is PlaysElsewhereError { return (try? await self?.copyElsewhere(of: track)) ?? nil }
             // A YouTube Music song YouTube refused: its SoundCloud copy (SoundCloudFallback.swift).
             if track.provider == .youtubeMusic { return await self?.soundCloudCopy(of: track, error: error) }
             if let self, self.shownOnly.contains(track.provider), let youtube = self.youtube { return await youtube.matchSong(track) }
@@ -101,7 +104,7 @@ extension AppModel {
             else { return nil }
             if let song = self.downloads.song(next), song.source != nil { return song.playableTrack }
             guard !self.downloads.isOffline, let youtube = self.youtube else { return nil }
-            return elsewhere ? await self.copyElsewhere(of: next) : await youtube.matchSong(next)
+            return elsewhere ? try await self.copyElsewhere(of: next) : await youtube.matchSong(next)
         }
         player.onLoadFailure = { [weak self] track, message in
             guard let self else { return }
@@ -136,17 +139,17 @@ extension AppModel {
         }
     }
 
-    /// The copy there; nil when it has none.
-    private func copyElsewhere(of song: Track) async -> Track? {
+    /// The copy there; nil when it has none. Throws when the service couldn't be asked.
+    private func copyElsewhere(of song: Track) async throws -> Track? {
         guard let service = playsFrom(song) else { return nil }
         if service == .soundcloud {
             // The copy the listener chose for this song comes first.
             if let chosen = StandInChoices.choice(for: song.id) { return StandInMatch.standIn(chosen, for: song) }
+            guard shownOnly.contains(song.provider), song.provider != .youtubeMusic else { return try await soundCloud?.findStandIn(for: song) }
             if let copy = await soundCloud?.standIn(for: song) { return copy }
             // SoundCloud has none, and its own service only shows songs here.
-            guard shownOnly.contains(song.provider), song.provider != .youtubeMusic else { return nil }
         }
-        return await youtube?.matchSong(song)
+        return try await youtube?.findSong(song)
     }
 
     /// A SoundCloud song that failed because SoundCloud only has a 30-second Go+ preview of it. Other SoundCloud

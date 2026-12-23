@@ -370,7 +370,7 @@ internal static class TracklistFlyout
             state.Children.Add(new ProgressBar { IsIndeterminate = true });
             try
             {
-                var service = App.Services.ProviderFor(Pages.SearchPage.LastService ?? App.Services.Provider.Id);
+                var service = App.Services.ProviderFor(Pages.SearchPage.DefaultService);
                 var found = (await service.SearchAsync(entry.SearchText ?? entry.Text, SearchScope.Songs)).Tracks;
                 state.Children.Clear();
                 if (found.Count == 0)

@@ -77,6 +77,33 @@ public enum SongMatching {
         /// Normalized name without extras and version words.
         public var base: String
         public var versions: Set<Version>
+        /// Whose remix, which part, whose version ("Avicii Remix", "Part 2", "Taylor's Version"), as words; empty when the
+        /// title doesn't say. Two of one song that differ here are two recordings.
+        public var which = ""
+    }
+
+    private static let partWords: Set<String> = ["part", "parts", "pt", "pts", "teil", "vol", "volume", "chapter", "act"]
+
+    /// What a remix, a part or a version is called by, not whose or which it is.
+    private static let plainWords: Set<String> = [
+        "remix", "rmx", "mix", "bootleg", "flip", "version", "edit", "official", "original", "audio", "video", "music", "lyric", "lyrics", "visualizer",
+        "hd", "hq", "4k", "free", "download", "dl", "the", "by", "album", "single", "main", "full", "lp", "studio", "standard", "explicit", "clean",
+        "radio", "remaster", "remastered", "stereo", "mono", "feat", "ft", "live", "acoustic", "unplugged", "extended", "instrumental", "karaoke", "demo",
+        "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch",
+    ]
+
+    private static func which(_ extras: [[String]]) -> String {
+        var said: [String] = []
+        for words in extras {
+            if let part = words.firstIndex(where: partWords.contains), part + 1 < words.count {
+                said.append(words[part + 1])
+            } else if words.contains("version") || Version.remix.marks.contains(where: { contains(words, $0) }) {
+                said += words.filter { word in
+                    !plainWords.contains(word) && !(word.count == 4 && word.utf8.allSatisfy { (48...57).contains($0) })
+                }
+            }
+        }
+        return said.joined(separator: " ")
     }
 
     public static func parts(_ title: String) -> TitleParts {
@@ -112,7 +139,7 @@ public enum SongMatching {
                 }
             }
         }
-        return TitleParts(base: mainWords.joined(separator: " "), versions: versions)
+        return TitleParts(base: mainWords.joined(separator: " "), versions: versions, which: which(extraWords))
     }
 
     private static func contains(_ words: [String], _ mark: [String]) -> Bool { find(mark, in: words) != nil }

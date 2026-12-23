@@ -188,12 +188,18 @@ extension SoundCloudProvider {
     /// SoundCloud's copy of `song` (from another service), marked as standing in for it; nil when SoundCloud has none
     /// that plays in full, or the search failed. A found copy and "none" are remembered a week (a failed search isn't).
     public func standIn(for song: Track) async -> Track? {
+        (try? await findStandIn(for: song)) ?? nil
+    }
+
+    /// As `standIn(for:)`, but throws when nothing was found because SoundCloud couldn't be asked: that isn't "no copy"
+    /// (Windows: `throwFailed`).
+    public func findStandIn(for song: Track) async throws -> Track? {
         if let known = SoundCloudStandIn.remembered(song.id) {
             diag("soundcloud", "stand-in for \(song.title) – \(song.artistLine): \(known.map { "remembered \($0.providerID)" } ?? "none, remembered")")
             return known.map { SoundCloudStandIn.mark($0, for: song) }
         }
         // Search by search until one finds it: with the artist first, then without (uploads often name another one).
-        var failed = false
+        var failure: (any Error)?
         var seen = 0
         let queries = SoundCloudStandIn.queries(for: song)
         for query in queries {
@@ -202,7 +208,7 @@ extension SoundCloudProvider {
                 results = try await search(query, scope: .songs).tracks
             } catch {
                 diag("soundcloud", "stand-in search for \(query) failed: \(error.localizedDescription)")
-                failed = true
+                failure = failure ?? error
                 continue
             }
             seen += results.count
@@ -213,8 +219,9 @@ extension SoundCloudProvider {
             }
         }
         // "None" is remembered only when every search went through.
-        if !failed { SoundCloudStandIn.remember(nil, for: song.id) }
+        if failure == nil { SoundCloudStandIn.remember(nil, for: song.id) }
         diag("soundcloud", "no stand-in for \(song.title) – \(song.artistLine) after \(queries.count) searches (\(queries.joined(separator: " / "))), \(seen) results")
+        if let failure { throw failure }
         return nil
     }
 }

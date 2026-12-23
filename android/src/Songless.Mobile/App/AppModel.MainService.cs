@@ -34,17 +34,25 @@ public sealed partial class AppModel
     /// <summary>Not when its own audio is on this phone.</summary>
     private bool PlaysElsewhere(Track song) => PlaysFrom(song) is not null && !(Downloads.PlaysOffline(song) && Downloads.StandInFor(song) is null);
 
-    /// <summary>The copy of <paramref name="song"/> on <paramref name="service"/>, or null.</summary>
+    /// <summary>The copy of <paramref name="song"/> on <paramref name="service"/>, or null; throws when the service
+    /// couldn't be asked.</summary>
     private async Task<Track?> CopyElsewhereAsync(Track song, ProviderId service)
     {
         if (service == ProviderId.SoundCloud)
         {
             // The copy the listener chose for this song comes first.
             if (YouTube?.StandInChoices?.Choice(song.Id) is { } chosen) return StandIns.StandIn(chosen, song);
-            if (await SoundCloudStandIn.FindAsync(Provider(service)!, song, SoundCloudStandIns, Log.Info) is { } copy) return copy;
+            if (await SoundCloudStandIn.FindAsync(Provider(service)!, song, SoundCloudStandIns, Log.Info, throwFailed: !ShownOnly(song)) is { } copy) return copy;
             // SoundCloud has none, and its own service only shows songs here.
             if (!ShownOnly(song)) return null;
         }
         return await YouTubeCopyAsync(song);
+    }
+
+    /// <summary>The same, null too when the service couldn't be asked.</summary>
+    private async Task<Track?> CopyOrNoneAsync(Track song, ProviderId service)
+    {
+        try { return await CopyElsewhereAsync(song, service); }
+        catch (Exception e) when (e is ProviderException or HttpRequestException or OperationCanceledException) { return null; }
     }
 }

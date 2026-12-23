@@ -145,14 +145,14 @@ public static partial class SoundCloudStandIn
 
     /// <summary>SoundCloud's copy of <paramref name="song"/>, marked as standing in for it; null when SoundCloud has none
     /// that plays in full, or the search failed. A copy and "none" are remembered a week (a failed search isn't).</summary>
-    public static async Task<Track?> FindAsync(IMusicProvider soundCloud, Track song, Memory memory, Action<string>? log = null, CancellationToken ct = default)
+    public static async Task<Track?> FindAsync(IMusicProvider soundCloud, Track song, Memory memory, Action<string>? log = null, CancellationToken ct = default, bool throwFailed = false)
     {
         if (memory.Remembered(song.Id) is { } known)
         {
             log?.Invoke($"soundcloud: stand-in {(known.Track is null ? "none, remembered" : "remembered")}");
             return known.Track is { } t ? Mark(t, song) : null;
         }
-        var failed = false;
+        Exception? failure = null;
         var seen = 0;
         var queries = Queries(song);
         foreach (var query in queries)
@@ -165,7 +165,7 @@ public static partial class SoundCloudStandIn
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 log?.Invoke($"soundcloud: stand-in search failed: {e.Message}");
-                failed = true;
+                failure ??= e;
                 continue;
             }
             seen += results.Count;
@@ -176,8 +176,9 @@ public static partial class SoundCloudStandIn
                 return Mark(match.Track, song);
             }
         }
-        if (!failed) memory.Remember(null, song.Id);
+        if (failure is null) memory.Remember(null, song.Id);
         log?.Invoke($"soundcloud: no stand-in after {queries.Count} searches, {seen} results");
+        if (throwFailed && failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
         return null;
     }
 
