@@ -12,7 +12,7 @@ using static OpenMusic.App.Services.Strings;
 
 namespace OpenMusic.App.Controls;
 
-/// <summary>Now Playing's word on Flow: "Flow in 0:12" shortly before a transition, "Flow into …" while both songs play,
+/// <summary>Now Playing's word on Flow: "Flow in 0:12" shortly before a transition, "Flow · Silk Blend" while both songs play,
 /// else nothing. It takes the place of the line it is given (where the song plays from) and moves nothing. A click opens
 /// the transition editor for the two songs. It follows the time the player shows anyway (no timer of its own).</summary>
 internal sealed partial class FlowLine : Grid
@@ -21,7 +21,7 @@ internal sealed partial class FlowLine : Grid
     private readonly TextBlock _text;
     private readonly UIElement _aside;
     private Storyboard? _fade;
-    private string? _short, _full;
+    private string? _said;
     private bool _shows;
 
     /// <param name="aside">Steps aside while there is something to say.</param>
@@ -46,7 +46,6 @@ internal sealed partial class FlowLine : Grid
         AutomationProperties.SetAutomationId(_button, "NowPlayingFlow");
         _button.Click += (_, _) => FlowMarker.Edit();
         Children.Add(_button);
-        SizeChanged += (_, _) => Fit();
         Loaded += (_, _) =>
         {
             Listen(true);
@@ -101,32 +100,15 @@ internal sealed partial class FlowLine : Grid
             Show(false);
             return;
         }
-        string brief, full;
-        if (moment == FlowMoment.Soon) brief = full = F("Flow in {0}", ViewModels.Format.Time(Math.Ceiling(seconds)));
-        else
+        // While both play, the next song is the large title right above.
+        var said = moment == FlowMoment.Soon ? F("Flow in {0}", ViewModels.Format.Time(Math.Ceiling(seconds))) : $"{T("Flow")} · {FlowText.Way(mark)}";
+        if (said != _said)
         {
-            brief = F("Flow into {0}", FlowMarker.Song(mark.NextId)?.DisplayTitle ?? App.Services.PlayerViewModel.Title);
-            full = $"{brief} · {FlowText.Way(mark)}";
-        }
-        if (full != _full)
-        {
-            (_short, _full) = (brief, full);
-            AutomationProperties.SetName(_button, full);
+            _text.Text = _said = said;
+            AutomationProperties.SetName(_button, said);
             ToolTipService.SetToolTip(_button, FlowText.Line(mark));
-            Fit();
         }
         Show(true);
-    }
-
-    /// <summary>The way's name only where there is room for it.</summary>
-    private void Fit()
-    {
-        if (_full is null) return;
-        _text.Text = _full;
-        if (_full == _short || ActualWidth <= 0) return;
-        _text.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-        if (_text.DesiredSize.Width > ActualWidth - 12 - 6 - 6) _text.Text = _short!;
-        _text.InvalidateMeasure();
     }
 
     private void Show(bool on)

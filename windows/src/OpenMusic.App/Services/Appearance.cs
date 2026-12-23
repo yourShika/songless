@@ -185,11 +185,12 @@ public static class Appearance
     public static Brush ThemeBrush(string key) => ThemeBrush(key, App.MainWindow?.Shell.ActualTheme ?? ElementTheme.Light);
 
     public static Brush ThemeBrush(string key, ElementTheme theme) =>
-        (Contrast.HighContrast ? null : Lookup(theme == ElementTheme.Dark ? "Dark" : "Light", key) as Brush)
+        (HighContrast ? null : Lookup(theme == ElementTheme.Dark ? "Dark" : "Light", key) as Brush)
         ?? (Application.Current.Resources.TryGetValue(key, out var b) ? b as Brush : null) ?? new SolidColorBrush(Colors.Gray);
 
     /// <summary>High Contrast has the system's colors in every theme.</summary>
     private static readonly Windows.UI.ViewManagement.AccessibilitySettings Contrast = new();
+    internal static bool HighContrast => Contrast.HighContrast;
 
     private static object? Lookup(string theme, string key)
     {

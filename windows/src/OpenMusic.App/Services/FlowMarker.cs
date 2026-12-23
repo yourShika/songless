@@ -69,9 +69,10 @@ public sealed class FlowMarkerOverlay
 {
     // WinUI's horizontal slider: the thumb's center runs from half its width to the width less that.
     private const double ThumbWidth = 18;
-    private const double Thickness = 8, Gap = 1.5, Shortest = 10;
-    /// <summary>How strong the part still to come is.</summary>
-    private const double Rest = 0.75;
+    private const double Thickness = 8, Gap = 1.5;
+    /// <summary>Twice its height: always a stretch of the song, never a second thumb.</summary>
+    private const double Shortest = 2 * Thickness;
+    private static readonly Windows.UI.ViewManagement.UISettings SystemColors = new();
     private static readonly TimeSpan TipDelay = TimeSpan.FromMilliseconds(450);
 
     private readonly Slider _slider;
@@ -197,28 +198,33 @@ public sealed class FlowMarkerOverlay
         if (mark.Begun) end = Math.Min(Math.Max(end, start + ThumbWidth + 2 * Gap + Shortest), width - ThumbWidth / 2);
         _at = (start, end);
         var dark = _slider.ActualTheme == ElementTheme.Dark;
-        var ground = _ground?.Invoke() ?? ((SolidColorBrush)Appearance.ThemeBrush("SolidBackgroundFillColorBaseBrush", _slider.ActualTheme)).Color;
-        var (from, to) = Colors(mark, dark, ground);
-        Color At(double x, double strength) => ArtworkPalette.Mix(ground, ArtworkPalette.Mix(from, to, (x - start) / (end - start)), strength);
+        // High Contrast has the system's colors, whatever the theme and the covers.
+        var contrast = Appearance.HighContrast;
+        var ground = contrast ? SystemColors.UIElementColor(Windows.UI.ViewManagement.UIElementType.Window)
+            : _ground?.Invoke() ?? ((SolidColorBrush)Appearance.ThemeBrush("SolidBackgroundFillColorBaseBrush", _slider.ActualTheme)).Color;
+        var (from, to) = contrast ? (SystemColors.UIElementColor(Windows.UI.ViewManagement.UIElementType.Highlight), SystemColors.UIElementColor(Windows.UI.ViewManagement.UIElementType.WindowText))
+            : Colors(mark, dark, ground);
+        // As strong before the thumb as after it: fainter, it would be the grey of the slider's own line.
+        Color At(double x) => ArtworkPalette.Mix(from, to, (x - start) / (end - start));
         // The thumb stays whole, with the same air around it.
         var thumb = X(_slider.Value);
         const double around = ThumbWidth / 2 + Gap;
         var top = (height - Thickness) / 2;
         var ends = Math.Min(end, thumb - around);
-        _played.Place(start, ends, top, Gap, end <= thumb - around ? Gap : 0, ground, At(start, 1), At(ends, 1));
+        _played.Place(start, ends, top, Gap, end <= thumb - around ? Gap : 0, ground, At(start), At(ends));
         var begins = Math.Max(start, thumb + around);
-        _rest.Place(begins, end, top, start >= thumb + around ? Gap : 0, Gap, ground, At(begins, Rest), At(end, Rest));
+        _rest.Place(begins, end, top, start >= thumb + around ? Gap : 0, Gap, ground, At(begins), At(end));
         Show(true);
     }
 
     /// <summary>This song's color and the next one's, as the bar shows them (Settings › Now Playing); white (on light,
-    /// black) growing fainter where one isn't known.</summary>
+    /// black) growing a little fainter where one isn't known.</summary>
     private (Color From, Color To) Colors(FlowMark mark, bool dark, Color ground)
     {
         var ink = dark ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(255, 0, 0, 0);
         if (App.Services.Settings.Values.SongColoredProgress && Palette(mark.TrackId) is { } from && Palette(mark.NextId) is { } to)
             return (NowPlayingBar.TintFor(from, dark, true), NowPlayingBar.TintFor(to, dark, true));
-        return (ArtworkPalette.Mix(ground, ink, 0.9), ArtworkPalette.Mix(ground, ink, 0.45));
+        return (ink, ArtworkPalette.Mix(ground, ink, 0.8));
 
         ArtworkPalette? Palette(string id)
         {
