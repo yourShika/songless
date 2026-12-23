@@ -66,7 +66,7 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     /// <summary>The way of Flow Experimental kept for these songs; null: it picks one. Flow Classic doesn't look at it.</summary>
     [JsonPropertyName("blend")] [JsonConverter(typeof(FlowBlendConverter))] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FlowBlend? Blend { get; init; }
     /// <summary>The Flow these songs were kept with in the editor, whichever one is on; null: the one in Settings.</summary>
-    [JsonPropertyName("flow")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FlowVersion? Version { get; init; }
+    [JsonPropertyName("flow")] [JsonConverter(typeof(LenientNullableEnumConverter<FlowVersion>))] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FlowVersion? Version { get; init; }
     /// <summary>Picked part by part in the editor (volume, EQ, filter, effect); null: what the style does.</summary>
     [JsonPropertyName("mix")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TransitionMix? Mix { get; init; }
 
