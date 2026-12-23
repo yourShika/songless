@@ -722,7 +722,17 @@
     "The video didn't keep up with the song, so the loop plays.": "Das Video kam beim Song nicht mit, darum läuft die Schleife.",
     "The whole video isn't loaded on a metered connection.": "Über eine getaktete Verbindung wird das ganze Video nicht geladen.",
     "There's no whole video for this song now.": "Für diesen Song gibt es gerade kein ganzes Video.",
-    "The video doesn't line up with this song for sure, so the loop plays.": "Das Video passt nicht sicher zu diesem Song, darum läuft die Schleife."
+    "The video doesn't line up with this song for sure, so the loop plays.": "Das Video passt nicht sicher zu diesem Song, darum läuft die Schleife.",
+    "Graphics": "Grafik",
+    "Graphics Card or CPU": "Grafikkarte oder CPU",
+    "Processor (CPU)": "Prozessor (CPU)",
+    "Power Saving (Set in Windows)": "Energie sparen (in Windows eingestellt)",
+    "High Performance (Set in Windows)": "Hohe Leistung (in Windows eingestellt)",
+    "A card that isn't connected": "Eine Karte, die nicht angeschlossen ist",
+    "Restart Songless to switch the graphics.": "Starte Songless neu, um die Grafik umzustellen.",
+    "Close and open Songless again to switch the graphics.": "Schließe und öffne Songless erneut, um die Grafik umzustellen.",
+    "Windows didn't save this setting.": "Windows hat diese Einstellung nicht gespeichert.",
+    "Automatic leaves it to Windows. The processor draws without a graphics card, which can be slower with a Canvas or moving lyrics. It's the same setting as in Windows under Display, Graphics.": "Automatisch überlässt es Windows. Der Prozessor zeichnet ohne Grafikkarte, das kann mit Canvas oder bewegtem Songtext langsamer sein. Es ist dieselbe Einstellung wie in Windows unter Bildschirm, Grafik."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1448,6 +1458,16 @@
     "The video didn't keep up with the song, so the loop plays.": "Teledysk nie nadążał za utworem, więc odtwarzana jest pętla.",
     "The whole video isn't loaded on a metered connection.": "Przy połączeniu taryfowym cały teledysk nie jest wczytywany.",
     "There's no whole video for this song now.": "Teraz nie ma całego teledysku do tego utworu.",
-    "The video doesn't line up with this song for sure, so the loop plays.": "Teledysk nie pasuje na pewno do tego utworu, więc odtwarzana jest pętla."
+    "The video doesn't line up with this song for sure, so the loop plays.": "Teledysk nie pasuje na pewno do tego utworu, więc odtwarzana jest pętla.",
+    "Graphics": "Grafika",
+    "Graphics Card or CPU": "Karta graficzna lub CPU",
+    "Processor (CPU)": "Procesor (CPU)",
+    "Power Saving (Set in Windows)": "Oszczędzanie energii (ustawione w Windows)",
+    "High Performance (Set in Windows)": "Wysoka wydajność (ustawione w Windows)",
+    "A card that isn't connected": "Karta, która nie jest podłączona",
+    "Restart Songless to switch the graphics.": "Uruchom Songless ponownie, aby zmienić grafikę.",
+    "Close and open Songless again to switch the graphics.": "Zamknij i otwórz Songless ponownie, aby zmienić grafikę.",
+    "Windows didn't save this setting.": "System Windows nie zapisał tego ustawienia.",
+    "Automatic leaves it to Windows. The processor draws without a graphics card, which can be slower with a Canvas or moving lyrics. It's the same setting as in Windows under Display, Graphics.": "Automatycznie zostawia wybór systemowi Windows. Procesor rysuje bez karty graficznej, co z Canvas lub ruchomym tekstem może być wolniejsze. To to samo ustawienie co w Windows w sekcji Ekran, Grafika."
   }
 }

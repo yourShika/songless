@@ -22,6 +22,7 @@ public static class Program
             AutostartRegistry.RemoveForUninstall();
             return 0;
         }
+        AppGraphics.Remember();
         WinRT.ComWrappersSupport.InitializeComWrappers();
         var isolated = args.Any(a => a is "--demo" or "--snapshot");
         if (!isolated)

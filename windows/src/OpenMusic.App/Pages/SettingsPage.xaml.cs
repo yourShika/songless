@@ -73,7 +73,7 @@ public sealed partial class SettingsPage : Page
 
     private static IEnumerable<Category> Categories()
     {
-        yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = ["Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Global Hotkeys"] };
+        yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = ["Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Graphics", "Graphics Card or CPU", "Processor (CPU)", "Global Hotkeys"] };
         yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = ["YouTube Music", "Spotify", "SoundCloud"] };
         yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Spotify Songs", "SoundCloud Previews", "Output Device", "When Someone Speaks"] };
         yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = ["Crossfade", "Flow", "Curve", "Gapless Albums", "Fade on Play & Pause", "Skip Silence", "Soft Next", "Show Transitions on the Progress Bar"] };
@@ -470,7 +470,7 @@ public sealed partial class SettingsPage : Page
             IsOpen = Strings.Resolve(values.Language) != Strings.Current,
             ActionButton = new Button { Content = T("Restart Now") },
         };
-        ((Button)restart.ActionButton).Click += (_, _) => Restart();
+        ((Button)restart.ActionButton).Click += (_, _) => Restart(T("Close and open Songless again to switch the language."));
         var group = new StackPanel { Spacing = 4 };
         foreach (var (tag, name) in new[] { ("", T("System")), ("en", "English"), ("de", "Deutsch"), ("pl", "Polski") })
         {
@@ -488,7 +488,8 @@ public sealed partial class SettingsPage : Page
         Body.Children.Add(restart);
     }
 
-    private static void Restart()
+    /// <param name="byHand">What to say when it can't.</param>
+    private static void Restart(string byHand)
     {
         S.Settings.SaveNow();
         S.SharedRecords.Flush();
@@ -500,7 +501,7 @@ public sealed partial class SettingsPage : Page
         catch (Exception e)
         {
             Log.Error("restart", e);
-            ShellPage.Current.ShowNotice(T("Close and open Songless again to switch the language."), InfoBarSeverity.Informational);
+            ShellPage.Current.ShowNotice(byHand, InfoBarSeverity.Informational);
         }
     }
 
@@ -563,7 +564,7 @@ public sealed partial class SettingsPage : Page
         Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {shared} shared records, {backup.Settings.Count} settings (version {backup.Version})");
         var restored = F("Restored {0} playlists, your history and your settings.", backup.Playlists.Count);
         // One toast: a second one would replace the first at once. A new language needs a restart, offered there.
-        if (languageChanged) ShellPage.Current?.ShowNotice(restored + " " + T("Restart Songless to switch the language."), InfoBarSeverity.Success, T("Restart Now"), Restart);
+        if (languageChanged) ShellPage.Current?.ShowNotice(restored + " " + T("Restart Songless to switch the language."), InfoBarSeverity.Success, T("Restart Now"), () => Restart(T("Close and open Songless again to switch the language.")));
         else ShellPage.Current?.ShowNotice(restored, InfoBarSeverity.Success);
     }
 
