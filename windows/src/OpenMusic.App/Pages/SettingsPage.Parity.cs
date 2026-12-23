@@ -184,6 +184,38 @@ public sealed partial class SettingsPage
             Toggle(values.SoundCloudAlwaysYouTube, on => { values.SoundCloudAlwaysYouTube = on; S.Settings.Save(); }, "SoundCloudAlwaysYouTubeSwitch"));
     }
 
+    /// <summary>Main Service and Only This Service (iOS the same; <see cref="OpenMusic.Core.Library.MainService"/>).</summary>
+    private static List<FrameworkElement> MainServiceCards()
+    {
+        var values = S.Settings.Values;
+        var caption = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = Ui.Style("OpenMusicSecondaryCaptionStyle") };
+        var only = Card("\uE71C", T("Only This Service"), caption, Toggle(values.OnlyMainService, on =>
+        {
+            values.OnlyMainService = on;
+            S.Settings.Save();
+            S.MainServiceChanged();
+        }, "OnlyMainServiceSwitch"));
+        void Describe()
+        {
+            only.Visibility = values.MainService.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            caption.Text = T("Home, New, search and suggestions show only this service. Your playlists, library, history and downloads stay.") + "\n"
+                + (values.MainService == ProviderId.Spotify.RawValue()
+                    ? values.SpotifyPlayback == "youtube" ? T("Every song plays from where it does now: Spotify's from YouTube Music, the others from their own service.") : T("Songs from YouTube Music and SoundCloud still play from there. Spotify needs Premium, and Flow, Crossfade and the equalizer don't reach it.")
+                    : T("Songs from other services play from here when it has them, otherwise from their own service."));
+        }
+        Describe();
+        List<(string, string)> services = [(OpenMusic.Core.Library.MainService.AllServices, T("All Services")), .. S.Providers.Select(p => (p.Id.RawValue(), p.Id.DisplayName()))];
+        var main = Combo(services, OpenMusic.Core.Library.MainService.Valid(values.MainService), tag =>
+        {
+            if (values.MainService == tag) return;
+            values.MainService = tag;
+            S.Settings.Save();
+            Describe();
+            S.MainServiceChanged();
+        }, "MainServiceBox");
+        return [Card("\uE8D6", T("Main Service"), T("A song that several services have shows as this one's."), main), only];
+    }
+
     /// <summary>Keep Played Songs (iOS the same): how much of what was played stays on this PC, and emptying it.</summary>
     private static FrameworkElement PlayedSongsCard()
     {
@@ -342,6 +374,8 @@ public sealed partial class SettingsPage
             Finds = v.Finds,
             ReleaseRadar = v.ReleaseRadar,
             ReleaseNotices = v.ReleaseNotices,
+            MainService = OpenMusic.Core.Library.MainService.Valid(v.MainService),
+            OnlyMainService = v.OnlyMainService,
             SameEqualizer = v.SameEqualizer,
             SongsFromDevices = v.SongsFromDevices,
             DownloadLiked = v.DownloadLiked,
@@ -394,6 +428,8 @@ public sealed partial class SettingsPage
         if (state.ShownOnly.Contains("spotify")) v.SpotifyPlayback = "youtube";
         else if (v.SpotifyPlayback == "youtube") v.SpotifyPlayback = "connect";
         v.SoundCloudAlwaysYouTube = state.ShownOnly.Contains("soundcloud");
+        v.MainService = state.MainService;
+        v.OnlyMainService = state.OnlyMainService;
         v.PlayedSongsLimit = state.PlayedSongsLimit;
         S.Played.Limit = state.PlayedSongsLimit * PlayedSongs.Megabyte;
         v.Accent = state.Accent;
@@ -420,7 +456,7 @@ public sealed partial class SettingsPage
         S.LiveLyrics.Update();
         S.Lyrics.SetTranslates(v.LyricsTranslate);
         AccentColor.Apply();
-        S.Suggestions.SettingsChanged();
+        S.MainServiceChanged();
     }
 
     private static object? CarriedValue(JsonElement element) => element.ValueKind switch

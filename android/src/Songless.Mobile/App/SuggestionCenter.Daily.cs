@@ -87,20 +87,32 @@ public sealed partial class SuggestionCenter
         {
             using var quiet = YouTubeBotCheck.Background();
             var source = await SourceAsync();
-            var services = PlayingServices();
+            var playing = PlayingServices();
+            var main = M.MainService;
+            HashSet<ProviderId> services = [.. main.Shown(playing, id => id)];
+            HashSet<ProviderId> radioServices = [.. M.SuggestingProviders(ProviderCapabilities.Radio).Select(p => p.Id)];
             var yesterday = Mix?.Tracks.Select(ShuffleDiscovery.Key).ToHashSet(StringComparer.Ordinal) ?? [];
             var now = DateTimeOffset.Now;
             var blocks = Blocks;
-            var (familiar, known) = await Task.Run(() =>
+            Task<List<Track>> FamiliarAsync(IReadOnlySet<ProviderId> from) => Task.Run(() => DailyMix.Familiar(source, day, now, from, yesterday, blocks, main.Main));
+            var known = await Task.Run(() =>
             {
                 var keys = source.Keys();
                 keys.UnionWith(yesterday);
-                return (DailyMix.Familiar(source, day, now, services, yesterday, blocks), keys);
+                return keys;
             });
+            var familiar = await FamiliarAsync(services);
+            // Too little is known of the one service that is shown: from all of them, rather than none.
+            if (familiar.Count < DailyMix.Minimum && services.Count < playing.Count)
+            {
+                services = playing;
+                familiar = await FamiliarAsync(services);
+                radioServices = [.. M.BrowseProviders(ProviderCapabilities.Radio).Select(p => p.Id)];
+            }
             _tooLittle = familiar.Count < DailyMix.Minimum;
             if (_tooLittle) return;
             var radios = new List<IReadOnlyList<Track>>();
-            foreach (var seed in DailyMix.Seeds(familiar, M.BrowseProviders(ProviderCapabilities.Radio).Select(p => p.Id).ToHashSet()))
+            foreach (var seed in DailyMix.Seeds(familiar, radioServices))
             {
                 if (M.Provider(seed.Provider) is not { } provider || (seed.Provider == ProviderId.YouTubeMusic && YouTubeBotCheck.IsPaused)) continue;
                 if (radios.Count > 0) await Task.Delay(M.IsDemo ? 10 : Random.Shared.Next(1500, 4000));

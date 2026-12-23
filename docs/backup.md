@@ -124,6 +124,8 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `suggest.finds` | bool | | Finds on Home. Off, nothing new is kept. |
 | `suggest.releaseRadar` | bool | | Release Radar on Home. Off, no artist is looked up. |
 | `suggest.releaseNotices` | bool | | A notification when Release Radar found something. Off by default. |
+| `services.main` | text | | Main Service: `youtubeMusic`, `spotify` or `soundcloud`; `""` (the default) is All Services, also for a value an app doesn't know. |
+| `services.onlyMain` | bool | | Only This Service: Home, New, Search and suggestions show only the main one. Off by default. |
 | `spotlight.on` | bool | iPhone | Playlists, downloaded albums and the artists played most in the iPhone's search. On by default. |
 | `history.clearedAt` | number | | Unix seconds of the last Clear History (the later one wins). |
 | `history.forgotten` | strings | | Songs removed from History, `"<song id>@<unix seconds of the entry's play>"`, so Spotify's recently played doesn't bring them back: plays of the song up to then and 10 minutes after stay out, a later one comes in (both apps). Joins the device's (the last 300). |

@@ -15,7 +15,13 @@ extension SuggestionCenter {
     }
 
     /// What came out, newest first.
-    var releases: [ReleaseRadar.Release] { radar.shown(day: Self.today, blocks: blocks) }
+    var releases: [ReleaseRadar.Release] { shown(radar.shown(day: Self.today, blocks: blocks)) }
+
+    /// Without the other services' with Only This Service.
+    private func shown(_ releases: [ReleaseRadar.Release]) -> [ReleaseRadar.Release] {
+        guard let main = model?.mainService else { return releases }
+        return releases.filter { main.shows($0.item.provider) }
+    }
 
     static var today: String {
         let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
@@ -72,9 +78,8 @@ extension SuggestionCenter {
             radar.keepQuiet()
         } else {
             guard isFirst || radar.isDone(day: Self.today) else { return }
-            let new = radar.tell(day: Self.today, blocks: blocks)
-            guard !new.isEmpty else { return }
-            notices.tell(new, model)
+            let new = shown(radar.tell(day: Self.today, blocks: blocks))
+            if !new.isEmpty { notices.tell(new, model) }
         }
         saveRadar()
     }
@@ -148,9 +153,15 @@ extension SuggestionCenter {
             isLearning = true
         }
         if isLearning { saveRadar() }
-        let artists = await Self.artists(await plays(model), followed: radar.followed(on: services.map(\.id)), blocks: blocks)
-        if services.allSatisfy({ radar.knowsFollowed(on: $0.id, day: day) }) { radar.forgetOthers(than: artists) }
-        let usable = playingServices
+        let plays = await plays(model), main = model.mainService
+        let all = await Self.artists(plays, followed: radar.followed(on: services.map(\.id)), blocks: blocks)
+        var artists = all
+        // Only This Service: as they are known there.
+        if main.only, let id = main.main {
+            artists = await Self.artists(plays.filter { $0.track.provider == id }, followed: radar.followed(on: [id]), blocks: blocks)
+        }
+        if services.allSatisfy({ radar.knowsFollowed(on: $0.id, day: day) }) { radar.forgetOthers(than: all + artists) }
+        let usable = shownServices
         return artists.filter { usable.contains($0.provider) }
     }
 

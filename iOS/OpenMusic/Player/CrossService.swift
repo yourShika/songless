@@ -57,25 +57,32 @@ extension AppModel {
             spotify.engine.wakeSpotify = { uri in await waker.wake(playing: uri) }
         }
         YouTubeBotCheck.standInsPlay = soundCloudStandIn
-        // A service that only shows songs (Settings › Playback): its songs play from YouTube Music at once.
         // Shuffle lets tempos follow each other where they are known (never measured for it).
         player.shuffleTempo = { track in
             let info = FlowAnalyzer.shared.cached(track)
             return (info?.intro.flatMap { $0.isTrusted ? $0 : nil } ?? info?.tail.flatMap { $0.isTrusted ? $0 : nil })?.bpm
         }
+        // Another service is the Main Service, or its own only shows songs (Settings › Playback): the copy plays at once.
         player.playsElsewhere = { [weak self] track in
-            guard let self, self.shownOnly.contains(track.provider), track.provider != .youtubeMusic else { return false }
-            return self.youtube != nil
+            guard let self, self.playsFrom(track) != nil else { return false }
+            // Its own audio is on this iPhone.
+            return self.downloads.song(track).map { $0.source != nil } ?? true
+        }
+        player.playsItself = { [weak self] track in
+            guard let self else { return true }
+            return self.mainService.playsItself(track.provider, listed: self.shownOnly.contains(track.provider))
         }
         player.substitute = { [weak self] track, error in
             // A downloaded YouTube Music copy plays at once, without a search (and offline).
             if let song = self?.downloads.song(track), let source = song.source, track.extra["substituteFor"] == nil {
+                if error is PlaysElsewhereError { return song.playableTrack }
                 self?.show(Toast(text: DownloadedSong.sourceLabel(source), symbol: "arrow.down.circle.fill"), seconds: 3)
                 return song.playableTrack
             }
+            // Asked for in the settings: no note, the copy simply plays.
+            if error is PlaysElsewhereError { return await self?.copyElsewhere(of: track) }
             // A YouTube Music song YouTube refused: its SoundCloud copy (SoundCloudFallback.swift).
             if track.provider == .youtubeMusic { return await self?.soundCloudCopy(of: track, error: error) }
-            // Asked for: no note, the copy simply plays.
             if let self, self.shownOnly.contains(track.provider), let youtube = self.youtube { return await youtube.matchSong(track) }
             guard let self, self.youtubeStandIn, track.provider == .spotify || Self.soundCloudNeedsStandIn(track, error),
                   let youtube = self.youtube, let stand = await youtube.matchSong(track) else { return nil }
@@ -89,12 +96,12 @@ extension AppModel {
         // trying Spotify first.
         player.standInAhead = { [weak self] next, current in
             guard let self else { return nil }
-            let shown = self.shownOnly.contains(next.provider) && next.provider != .youtubeMusic
-            guard shown || (self.youtubeStandIn && next.provider == .spotify && current.extra["substituteFrom"] == ProviderID.spotify.rawValue)
+            let elsewhere = self.player.playsElsewhere?(next) == true
+            guard elsewhere || (self.youtubeStandIn && next.provider == .spotify && current.extra["substituteFrom"] == ProviderID.spotify.rawValue)
             else { return nil }
             if let song = self.downloads.song(next), song.source != nil { return song.playableTrack }
             guard !self.downloads.isOffline, let youtube = self.youtube else { return nil }
-            return await youtube.matchSong(next)
+            return elsewhere ? await self.copyElsewhere(of: next) : await youtube.matchSong(next)
         }
         player.onLoadFailure = { [weak self] track, message in
             guard let self else { return }
@@ -118,6 +125,28 @@ extension AppModel {
                 : String(localized: "Skipped \(track.displayTitle): \(reason)", bundle: .app)
             self.show(Toast(text: told, symbol: "exclamationmark.triangle.fill"))
         }
+    }
+
+    /// The service `song` plays from instead of its own (`MainService`), if that one is there.
+    private func playsFrom(_ song: Track) -> ProviderID? {
+        switch mainService.playsFrom(song.provider, listed: shownOnly.contains(song.provider)) {
+        case .youtubeMusic?: youtube == nil ? nil : .youtubeMusic
+        case .soundcloud?: soundCloud == nil ? nil : .soundcloud
+        default: nil
+        }
+    }
+
+    /// The copy there; nil when it has none.
+    private func copyElsewhere(of song: Track) async -> Track? {
+        guard let service = playsFrom(song) else { return nil }
+        if service == .soundcloud {
+            // The copy the listener chose for this song comes first.
+            if let chosen = StandInChoices.choice(for: song.id) { return StandInMatch.standIn(chosen, for: song) }
+            if let copy = await soundCloud?.standIn(for: song) { return copy }
+            // SoundCloud has none, and its own service only shows songs here.
+            guard shownOnly.contains(song.provider), song.provider != .youtubeMusic else { return nil }
+        }
+        return await youtube?.matchSong(song)
     }
 
     /// A SoundCloud song that failed because SoundCloud only has a 30-second Go+ preview of it. Other SoundCloud

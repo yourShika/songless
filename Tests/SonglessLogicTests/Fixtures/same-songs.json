@@ -24,5 +24,13 @@
     { "name": "The same song twice by its id",
       "songs": [["spotify", "1", "A", "B", 100], ["spotify", "2", "C", "B", 100], ["spotify", "1", "A", "B", 100]],
       "duplicates": [[0, 2]], "versions": [] }
+  ],
+  "aboutMore": "Songs to add to a queue (SameSongs.notAmong): the ids of those whose recording isn't there yet, each once.",
+  "more": [
+    { "name": "Another service's copy and another upload aren't new, a remix is",
+      "have": [["spotify", "1", "Get Lucky", "Daft Punk", 248], ["youtubeMusic", "2", "Voyager", "Daft Punk", 227]],
+      "songs": [["youtubeMusic", "3", "Get Lucky (Official Audio)", "Daft Punk", 249], ["youtubeMusic", "4", "Get Lucky (Remix)", "Daft Punk", 249],
+                ["youtubeMusic", "5", "Aerodynamic", "Daft Punk", 212], ["youtubeMusic", "6", "Aerodynamic (Official Video)", "Daft Punk", 213]],
+      "fresh": ["4", "5"] }
   ]
 }

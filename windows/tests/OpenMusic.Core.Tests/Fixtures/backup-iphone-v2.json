@@ -100,6 +100,8 @@
     "suggest.finds" : { "bool" : { "_0" : false } },
     "suggest.releaseRadar" : { "bool" : { "_0" : false } },
     "suggest.releaseNotices" : { "bool" : { "_0" : true } },
+    "services.main" : { "text" : { "_0" : "youtubeMusic" } },
+    "services.onlyMain" : { "bool" : { "_0" : true } },
     "spotlight.on" : { "bool" : { "_0" : false } },
     "autoMode.opens" : { "bool" : { "_0" : true } },
     "autoMode.resumes" : { "bool" : { "_0" : true } },

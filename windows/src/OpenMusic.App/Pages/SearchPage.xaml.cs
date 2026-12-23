@@ -33,6 +33,9 @@ public sealed partial class SearchPage : Page, IRefreshable
     /// <summary>The service searches go to; it stays chosen for the next search.</summary>
     internal static ProviderId? LastService { get; set; }
 
+    /// <summary>The one a search asks when none was chosen: the Main Service.</summary>
+    internal static ProviderId DefaultService => LastService ?? App.Services.MainService.Main ?? App.Services.Provider.Id;
+
     private readonly StackPanel _services = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 8) };
 
     /// <summary>One pill per service that searches (YouTube Music, SoundCloud, Spotify), like the iPhone's service switch.</summary>
@@ -40,7 +43,7 @@ public sealed partial class SearchPage : Page, IRefreshable
     {
         var searchable = App.Services.Providers.Where(p => p.Capabilities.HasFlag(ProviderCapabilities.Search)).ToList();
         if (searchable.Count < 2) return;
-        var chosen = LastService is { } last && searchable.Any(p => p.Id == last) ? last : App.Services.Provider.Id;
+        var chosen = DefaultService is var known && searchable.Any(p => p.Id == known) ? known : App.Services.Provider.Id;
         ViewModel.Service = chosen;
         foreach (var service in searchable)
         {

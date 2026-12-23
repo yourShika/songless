@@ -11,13 +11,66 @@ internal static class AccountChecks
     public static int Run(AppModel model, Action<double> pump, Action<Task> wait)
     {
         var failed = 0;
-        foreach (var (name, check) in new (string, Func<string?>)[] { ("search-sign-out", () => SearchSignOut(model, pump, wait)) })
+        foreach (var (name, check) in new (string, Func<string?>)[] { ("search-sign-out", () => SearchSignOut(model, pump, wait)),
+            ("main-service", () => MainService(model, pump, wait)) })
         {
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");
             if (problem is not null) failed++;
         }
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>Main Service YouTube Music: a Spotify song it has too plays from there with Only This Service, one it hasn't
+    /// from Spotify, and Home shows no other service. Set back, all is as before.</summary>
+    private static string? MainService(AppModel model, Action<double> pump, Action<Task> wait)
+    {
+        var you = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic);
+        var spotify = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.Spotify);
+        var playback = model.Settings.SpotifyPlayback;
+        // Spotify plays its songs itself, or they'd come from YouTube Music without the setting.
+        model.Settings.SpotifyPlayback = "connect";
+        try
+        {
+            var there = you.SearchAsync("love", SearchScope.Songs);
+            var here = spotify.SearchAsync("love", SearchScope.Songs);
+            wait(Task.WhenAll(there, here));
+            var both = here.Result.Tracks.First(t => there.Result.Tracks.Any(y => y.Title == t.Title));
+            var alone = here.Result.Tracks.First(t => there.Result.Tracks.All(y => y.Title != t.Title));
+
+            if (From(both) is var before && before != ProviderId.Spotify) return $"All Services: the Spotify song played from {before}";
+            Use("youtubeMusic", only: true);
+            if (From(both) is var copy && copy != ProviderId.YouTubeMusic) return $"the song YouTube Music has too played from {copy}";
+            if (From(alone) is var own && own != ProviderId.Spotify) return $"the song only Spotify has played from {own}";
+            var home = model.ShelvesAsync(ProviderCapabilities.Home);
+            wait(home);
+            if (home.Result.Count == 0 || home.Result.Any(s => s.Service != ProviderId.YouTubeMusic)) return "Home shows another service";
+            Use("youtubeMusic", only: false);
+            home = model.ShelvesAsync(ProviderCapabilities.Home);
+            wait(home);
+            if (home.Result.All(s => s.Service != ProviderId.Spotify)) return "without Only This Service, Home hides Spotify";
+            Use("", only: false);
+            return From(both) is var after && after != ProviderId.Spotify ? $"set back, the Spotify song played from {after}" : null;
+        }
+        finally
+        {
+            model.Settings.SpotifyPlayback = playback;
+            Use("", only: false);
+            model.Player.Pause();
+        }
+
+        void Use(string service, bool only)
+        {
+            (model.Settings.MainService, model.Settings.OnlyMainService) = (service, only);
+            model.UseMainService();
+        }
+
+        ProviderId? From(Track song)
+        {
+            model.Player.Play(song, new PlaybackContext(PlaybackContextKind.Search, "love"));
+            pump(1);
+            return model.Player.Current?.Provider;
+        }
     }
 
     /// <summary>Signed out of Spotify while a search asks it (audit 2026-12-20, BUG-32): neither what comes nor what is kept

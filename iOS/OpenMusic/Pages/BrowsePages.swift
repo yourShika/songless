@@ -195,21 +195,22 @@ struct ColorGlow: View {
 
 // MARK: Home / New
 
-/// Loads shelves from every service that can browse, in parallel.
+/// Loads shelves from every service that can browse (the Main Service first, or it alone), in parallel; what a service
+/// before shows isn't shown again (`ShelfMerge`).
 @MainActor
 func loadShelves(_ model: AppModel, _ capability: ProviderCapabilities) async throws -> [Shelf] {
     await model.resumeSessions()
-    let tasks = model.browseProviders(capability).map { provider in
+    let tasks = model.suggestingProviders(capability).map { provider in
         Task { capability == .home ? try await provider.home() : try await provider.explore() }
     }
-    var shelves: [Shelf] = []
+    var answers: [[Shelf]] = []
     var errors: [any Error] = []
     for task in tasks {
-        do { shelves += try await task.value } catch { errors.append(error) }
+        do { answers.append(try await task.value) } catch { errors.append(error) }
     }
-    if shelves.isEmpty, let first = errors.first { throw first }
+    if answers.allSatisfy(\.isEmpty), let first = errors.first { throw first }
     YouTubePageCheck.tell(ifIn: errors)
-    return shelves.filter { !$0.items.isEmpty }
+    return ShelfMerge.merge(answers).map(\.shelf)
 }
 
 /// Home's shelves. When Home loads again because the sign-in changed, the shelves on screen keep their place and the new

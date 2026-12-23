@@ -37,6 +37,27 @@ import Testing
         }
     }
 
+    @Test func songsWhoseRecordingIsThereAreNotNew() throws {
+        struct File: Decodable { var more: [Case] }
+        struct Case: Decodable { var name: String, have: [Song], songs: [Song], fresh: [String] }
+        struct Song: Decodable {
+            var track: Track
+            init(from decoder: any Decoder) throws {
+                var c = try decoder.unkeyedContainer()
+                let service = try c.decode(String.self), id = try c.decode(String.self)
+                let title = try c.decode(String.self), artists = try c.decode(String.self)
+                track = PlaylistToolsTests.song(service + ":" + id, title, artists, try c.decodeIfPresent(Double.self))
+            }
+        }
+        for test in try JSONDecoder().decode(File.self, from: fixture("same-songs")).more {
+            #expect(SameSongs.notAmong(test.have.map(\.track), test.songs.map(\.track)).map(\.providerID) == test.fresh, "\(test.name)")
+        }
+        // A stand-in in the queue is the song it plays for.
+        var standIn = Self.song("youtubeMusic:9", "Some Upload", "A Channel", 230)
+        standIn.extra = ["substituteFor": "spotify:1"]
+        #expect(SameSongs.notAmong([standIn], [Self.song("spotify:1", "Song", "Band")]).isEmpty)
+    }
+
     @Test func aCopyThatCantBePlayedIsWorthLess() {
         let gone = Self.song("spotify:1", playable: false), fine = Self.song("spotify:2")
         func worth(_ track: Track, downloaded: Bool = false, failed: Bool = false, liked: Bool = false) -> Int {

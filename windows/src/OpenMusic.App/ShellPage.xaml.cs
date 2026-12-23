@@ -1261,7 +1261,7 @@ public sealed partial class ShellPage : Page
         SearchSuggestions suggestions;
         try
         {
-            suggestions = await App.Services.ProviderFor(Pages.SearchPage.LastService ?? App.Services.Provider.Id).RichSearchSuggestionsAsync(text);
+            suggestions = await App.Services.ProviderFor(Pages.SearchPage.DefaultService).RichSearchSuggestionsAsync(text);
         }
         catch (Exception)
         {

@@ -81,6 +81,29 @@ public sealed partial class SearchPage : Page
         Showing();
     }
 
+    private int _version = AppModel.Current.MainServiceVersion;
+
+    /// <summary>Another Main Service: the results and categories are other ones now.</summary>
+    private void Again()
+    {
+        if (_version == Model.MainServiceVersion) return;
+        _version = Model.MainServiceVersion;
+        Showing();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Model.MainServiceChanged += Again;
+        Again();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Model.MainServiceChanged -= Again;
+    }
+
     private static void Detach(Control control) => (control.Parent as Panel)?.Children.Remove(control);
 
     private void Put(Control view)
@@ -202,7 +225,7 @@ public sealed partial class SearchPage : Page
     private Control Top(SearchResults r)
     {
         var column = new Stack { Spacing = 28, Margin = new Thickness(0, 18, 0, 0) };
-        var mixed = r.Tracks.Select(t => t.Provider).Distinct().Count() > 1;
+        var mixed = Mixed(r);
         if (r.Top is { } top) column.Children.Add(Ui.Column(12, Parts.SectionHeader(L.T("Top Result")), TopCard(top)));
         if (r.Tracks.Count > 0)
         {
@@ -216,6 +239,9 @@ public sealed partial class SearchPage : Page
         if (r.Playlists.Count > 0) column.Children.Add(Ui.Column(14, Parts.SectionHeader(L.T("Playlists")), Parts.Carousel(r.Playlists.Count, 160, 160 + Parts.CardText, i => Parts.MediaCard(MediaItem.Of(r.Playlists[i])))));
         return column;
     }
+
+    /// <summary>Songs of more than one service, or one that several have: rows say where they are from.</summary>
+    private static bool Mixed(SearchResults r) => r.Tracks.Select(t => t.Provider).Distinct().Count() > 1 || r.Tracks.Any(t => OpenMusic.Core.Library.SameSongs.AlsoOn(t).Count > 0);
 
     /// <summary>The best match on a wash of its own colors.</summary>
     private Control TopCard(MediaItem item)
@@ -242,7 +268,7 @@ public sealed partial class SearchPage : Page
 
     private Control Scoped(SearchResults r, SearchScope scope)
     {
-        var mixed = r.Tracks.Select(t => t.Provider).Distinct().Count() > 1;
+        var mixed = Mixed(r);
         var (count, make) = scope switch
         {
             SearchScope.Songs => (r.Tracks.Count, i => Parts.SongRow(r.Tracks[i], () => Play(r.Tracks[i]), subtitle: r.Tracks[i].ArtistLine, service: mixed ? r.Tracks[i].Provider : null, duration: true)),

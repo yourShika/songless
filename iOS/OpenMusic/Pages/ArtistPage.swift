@@ -55,7 +55,7 @@ private struct ArtistContent: View {
     private var heroHeight: CGFloat { isShortScreen ? 330 : 470 }
 
     var body: some View {
-        let view = ArtistView(hub: hub, source: effectiveSource)
+        let view = ArtistView(hub: hub, source: effectiveSource, main: model.mainService.main)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 hero(view)
@@ -399,7 +399,8 @@ private struct ArtistView {
     var playable: [Track] { songs.map(\.track).filter(\.isPlayable) }
     var isEmpty: Bool { songs.isEmpty && albums.isEmpty && singles.isEmpty && playlists.isEmpty && related.isEmpty && bio == nil }
 
-    init(hub: ArtistHub, source: ArtistSource) {
+    /// - Parameter main: the Main Service, whose copy of a song or release is the one shown.
+    init(hub: ArtistHub, source: ArtistSource, main: ProviderID?) {
         let origin = hub.originDetail?.artist ?? hub.origin
         name = origin.name.isEmpty ? hub.origin.name : origin.name
         switch source {
@@ -431,11 +432,12 @@ private struct ArtistView {
         showsTags = true
         let soundCloud = details.first { $0.artist.provider == .soundcloud }
         let others = details.filter { $0.artist.provider != .soundcloud }
-        songs = Array(ArtistMerge.topSongs(details.map { ($0.artist.provider, $0.topTracks) }).prefix(25))
-        albums = ArtistMerge.releases(details.map(\.albums))
-        singles = ArtistMerge.releases(details.map(\.singles), excluding: Set(albums.map { ArtistMerge.releaseKey($0.album) }))
-        appearsOn = ArtistMerge.releases(details.map(\.appearsOn))
-        related = Array(ArtistMerge.related(details.map(\.related), excludingName: name).prefix(24))
+        let ordered = MainService(main: main).shown(details) { $0.artist.provider }
+        songs = Array(ArtistMerge.topSongs(ordered.map { ($0.artist.provider, $0.topTracks) }).prefix(25))
+        albums = ArtistMerge.releases(ordered.map(\.albums))
+        singles = ArtistMerge.releases(ordered.map(\.singles), excluding: Set(albums.map { ArtistMerge.releaseKey($0.album) }))
+        appearsOn = ArtistMerge.releases(ordered.map(\.appearsOn))
+        related = Array(ArtistMerge.related(ordered.map(\.related), excludingName: name).prefix(24))
         playlists = ArtistMerge.playlists(others.map(\.playlists))
         if let soundCloud, !others.isEmpty {
             // SoundCloud's own: uploads no other service has (and Top Songs didn't take), and its playlists.

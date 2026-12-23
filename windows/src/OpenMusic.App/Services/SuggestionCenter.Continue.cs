@@ -34,7 +34,7 @@ public sealed partial class SuggestionCenter
             var context = now.Context is { Kind: not PlaybackContextKind.Autoplay } c ? c : null;
             // Autoplay goes on after the album or playlist: that one is over.
             if (now.IsAutoplay) places.Add((new(ContinueListening.Kind.Over, ListOf(player.Queue.LastOrDefault(e => !e.IsAutoplay)?.Context), DateTimeOffset.UtcNow), NoPlace));
-            places.Add((new(ContinueListening.Kind.Now, ListOf(context), DateTimeOffset.UtcNow),
+            places.Add((new(ContinueListening.Kind.Now, ListOf(context), DateTimeOffset.UtcNow, now.Track),
                 Show(context, now.Track, (player.CurrentIndex ?? 0) + 1, player.Queue.Count, () =>
                 {
                     if (player.IsPlaying) ShellPage.Current.ShowNowPlaying(true);
@@ -56,7 +56,7 @@ public sealed partial class SuggestionCenter
                 source = null;
             }
             if (end == ContinueListening.End.Finished || !Reachable(at.Track)) continue;
-            places.Add((new(ContinueListening.Kind.Queue, ListOf(source), kept.SavedAt),
+            places.Add((new(ContinueListening.Kind.Queue, ListOf(source), kept.SavedAt, at.Track),
                 Show(source, at.Track, kept.CurrentIndex + 1, kept.Queue.Count, () =>
                 {
                     if (!Transport.PlayThere(kept.Queue, kept.CurrentIndex)) player.RestoreEarlierQueue(kept.Id, fromStart: true);
@@ -64,7 +64,7 @@ public sealed partial class SuggestionCenter
         }
         foreach (var played in player.ListeningHistory)
             if (played.Context is { } list && CanOpen(list, offline, played.Track))
-                places.Add((new(ContinueListening.Kind.History, ListOf(list), played.PlayedAt),
+                places.Add((new(ContinueListening.Kind.History, ListOf(list), played.PlayedAt, played.Track),
                     Show(list, played.Track, 0, 0, () => _ = GoOnAsync(list, played.Track))));
 
         foreach (var mix in withPinned ? S.Mixes.Sorted.Where(m => m.Pinned is not null) : [])

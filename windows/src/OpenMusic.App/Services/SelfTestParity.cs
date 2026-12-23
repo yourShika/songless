@@ -123,6 +123,13 @@ internal static class SelfTestParity
                 }
                 Log.Info($"selftest: screen kept on {ScreenKeeper.IsActive}");
                 return true;
+            // "main-service spotify only": the Main Service, and Only This Service; "main-service all".
+            case "main-service":
+                services.Settings.Values.MainService = OpenMusic.Core.Library.MainService.Valid(arg.Split(' ')[0]);
+                services.Settings.Values.OnlyMainService = arg.EndsWith(" only", StringComparison.Ordinal);
+                services.Settings.Save();
+                services.MainServiceChanged();
+                return true;
             case "backup-restore":
                 // "backup-restore <file>": restores a backup without the file picker or the question.
                 Pages.SettingsPage.RestoreBackup(SonglessBackup.Decode(await File.ReadAllTextAsync(arg)));

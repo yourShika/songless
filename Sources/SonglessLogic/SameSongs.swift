@@ -96,6 +96,12 @@ public enum SameSongs {
         return tracks.indices.compactMap { put[$0] ?? (gone.contains($0) ? nil : tracks[$0]) }
     }
 
+    /// The songs of `more` that aren't a recording `have` holds already, each once (Autoplay's next songs). A stand-in is
+    /// the song it plays for. C#: `SameSongs.NotAmong`.
+    public static func notAmong(_ have: [Track], _ more: [Track]) -> [Track] {
+        recordings((have + more).map(\.chosen)).filter { $0[0] >= have.count }.map { more[$0[0] - have.count] }
+    }
+
     /// The songs on other services a row of `oneRow` stands for (by the kept song's id), as last shown: taking the row
     /// out of Liked Songs takes them out too, or it would be back on the next load, from another service.
     public static func copies(of track: Track) -> [Track] { CopyBook.shared.get(track.id) }

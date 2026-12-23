@@ -28,6 +28,10 @@ public sealed partial class MobileSettings
     public bool YouTubeStandIn { get; set; } = true;
     /// <summary>SoundCloud only shows songs here: each plays its YouTube Music match at once (as SpotifyPlayback "youtube").</summary>
     public bool SoundCloudAlwaysYouTube { get; set; }
+    /// <summary>The Main Service (<see cref="OpenMusic.Core.Library.MainService"/>): a service's raw value, or "" for All
+    /// Services; and Only This Service.</summary>
+    public string MainService { get; set; } = OpenMusic.Core.Library.MainService.AllServices;
+    public bool OnlyMainService { get; set; }
     /// <summary>"youtube" plays Spotify songs from YouTube Music; "connect" asks the Spotify app.</summary>
     public string SpotifyPlayback { get; set; } = "youtube";
     /// <summary>The Connect device Spotify songs play on, and its name; null: whichever is active, else this phone.</summary>

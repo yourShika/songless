@@ -49,6 +49,10 @@ public sealed class ProviderException : Exception
     public override int GetHashCode() => HashCode.Combine(Kind, Detail, StatusCode);
 }
 
+/// <summary>Why <c>PlayerController.Substitute</c> is asked for a song nobody tried to play yet: it is set to play from
+/// another service (<c>PlaysElsewhere</c>). Swift: <c>PlaysElsewhereError</c>.</summary>
+public sealed class PlaysElsewhereException(string message) : Exception(message);
+
 /// <summary>YouTube answered with songs, albums or playlists in a form Songless can't read
 /// (<see cref="YouTubePageCheck"/>): not an empty page, and nothing the listener can fix.</summary>
 public sealed class YouTubeChangedException() : Exception("YouTube changed something. Songless needs an update.");

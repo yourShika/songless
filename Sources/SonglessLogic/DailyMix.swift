@@ -61,8 +61,9 @@ public enum DailyMix {
     /// - Parameters:
     ///   - avoid: keys of yesterday's songs; they only come back when there is too little else.
     ///   - services: the services that can play here now.
+    ///   - main: the service whose copy of a song is taken when it is known on several (Main Service).
     public static func familiar(_ source: Source, day: String, now: Date, avoid: Set<String> = [], blocks: SuggestionBlocks = SuggestionBlocks(),
-                                services: Set<ProviderID>) -> [Track] {
+                                services: Set<ProviderID>, main: ProviderID? = nil) -> [Track] {
         struct Song {
             var track: Track
             var last: Date?
@@ -75,13 +76,17 @@ public enum DailyMix {
             // Not the copy that played for it, unless only that one can play here now.
             let chosen = listed.chosen, track = services.contains(chosen.provider) ? chosen : listed
             guard fits(track), services.contains(track.provider), !blocks.blocks(track) else { return }
-            change(&songs[ShuffleDiscovery.key(track), default: Song(track: track)], track)
+            let key = ShuffleDiscovery.key(track)
+            var song = songs[key] ?? Song(track: track)
+            if track.provider == main, song.track.provider != main { song.track = track }
+            change(&song, track)
+            songs[key] = song
         }
         for play in source.heard {
             take(play.track) { song, track in
-                // As it was heard last.
+                // As it was heard last, the main service's copy before the others.
                 if song.last.map({ play.at > $0 }) ?? true {
-                    song.track = track
+                    if track.provider == main || song.track.provider != main { song.track = track }
                     song.last = play.at
                 }
                 if now.timeIntervalSince(play.at) < 30 * 86400 { song.plays += 1 }

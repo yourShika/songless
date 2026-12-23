@@ -71,6 +71,8 @@ public static class BackupParts
         ("suggest.finds", (m, s) => s.Finds = m.Settings.Finds, (m, s) => m.Settings.Finds = s.Finds),
         ("suggest.releaseRadar", (m, s) => s.ReleaseRadar = m.Settings.ReleaseRadar, (m, s) => m.Settings.ReleaseRadar = s.ReleaseRadar),
         ("suggest.releaseNotices", (m, s) => s.ReleaseNotices = m.Settings.ReleaseNotices, (m, s) => m.Settings.ReleaseNotices = s.ReleaseNotices),
+        ("services.main", (m, s) => s.MainService = MainService.Valid(m.Settings.MainService), (m, s) => m.Settings.MainService = s.MainService),
+        ("services.onlyMain", (m, s) => s.OnlyMainService = m.Settings.OnlyMainService, (m, s) => m.Settings.OnlyMainService = s.OnlyMainService),
         ("mixes.removed", (m, s) => s.RemovedMixes = m.Mixes.Removed.ToDictionary(), (m, s) => m.Mixes.MergeRemoved(s.RemovedMixes)),
         // Newer settings the backup carries (audit 2026-12-20, BUG-27).
         ("nowPlaying.lockScreenLyrics", (m, s) => s.LockScreenLyrics = m.Settings.LiveLyrics, (m, s) => { m.Settings.LiveLyrics = s.LockScreenLyrics; m.LiveLyrics.Update(); }),
@@ -108,7 +110,9 @@ public static class BackupParts
     {
         var state = State(model);
         foreach (var key in BackupSettings.Read(settings, state)) Log.Info($"backup: {key} unreadable, kept");
+        var main = (model.Settings.MainService, model.Settings.OnlyMainService);
         foreach (var part in Own) part.Take(model, state);
+        if (main != (model.Settings.MainService, model.Settings.OnlyMainService)) model.UseMainService();
         // What joins (Flow's transitions, forgotten history) has joined what an earlier backup left.
         var windows = BackupKeys.All.Where(k => k.Only == BackupPlatform.Windows).Select(k => k.Name).ToHashSet();
         var carried = new Dictionary<string, JsonElement>();

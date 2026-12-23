@@ -157,6 +157,24 @@ final class AppModel {
     var shownOnly: Set<ProviderID> = Set((UserDefaults.standard.stringArray(forKey: "playback.shownOnly") ?? []).compactMap(ProviderID.init(rawValue:))) {
         didSet { UserDefaults.standard.set(shownOnly.map(\.rawValue).sorted(), forKey: "playback.shownOnly") }
     }
+    /// The Main Service (`MainService`) as it is saved: a service, or "" for All Services.
+    var mainServiceSaved = MainService.valid(UserDefaults.standard.string(forKey: MainService.mainKey)) {
+        didSet {
+            UserDefaults.standard.set(mainServiceSaved, forKey: MainService.mainKey)
+            if mainServiceSaved != oldValue { mainServiceChanged() }
+        }
+    }
+    /// Only This Service: the pages that suggest music show nothing else.
+    var onlyMainService = UserDefaults.standard.bool(forKey: MainService.onlyKey) {
+        didSet {
+            UserDefaults.standard.set(onlyMainService, forKey: MainService.onlyKey)
+            if onlyMainService != oldValue { mainServiceChanged() }
+        }
+    }
+    /// The choice in effect.
+    var mainService: MainService {
+        .of(mainServiceSaved, only: onlyMainService) { id in provider(id).map { $0.isSignedIn || Self.worksSignedOut(id) } ?? false }
+    }
     /// A YouTube Music song YouTube refuses (age-restricted, removed, the bot check) plays from SoundCloud instead.
     var soundCloudStandIn = UserDefaults.standard.object(forKey: "playback.soundCloudStandIn") as? Bool ?? true {
         didSet {
@@ -610,6 +628,19 @@ final class AppModel {
     /// account.
     func browseProviders(_ capability: ProviderCapabilities) -> [any MusicProvider] {
         providers.filter { $0.capabilities.contains(capability) && ($0.isSignedIn || Self.worksSignedOut($0.id)) }
+    }
+
+    /// Those of them whose music the listener wants suggested, the Main Service first.
+    func suggestingProviders(_ capability: ProviderCapabilities) -> [any MusicProvider] {
+        mainService.shown(browseProviders(capability)) { $0.id }
+    }
+
+    /// Home, New and search load again from the services they show now, and the next song from where it plays.
+    private func mainServiceChanged() {
+        for page in ["home", "new", "search"] { cache.invalidate(prefix: page) }
+        homeBefore = []
+        refreshTick += 1
+        player.sourcesChanged()
     }
 
     static func worksSignedOut(_ id: ProviderID) -> Bool { id == .youtubeMusic || id == .soundcloud }
@@ -1721,7 +1752,7 @@ final class AppModel {
     /// search isn't kept in the page cache, so the same search later asks again.
     func search(_ query: String, scope: SearchScope) async throws -> SearchResults {
         let key = searchKey(query, scope: scope)
-        let providers = browseProviders(.search)
+        let providers = suggestingProviders(.search)
         let tasks = providers.map { provider in Task { try await provider.search(query, scope: scope) } }
         return try await withTaskCancellationHandler {
             var answers: [SearchResults] = []
@@ -1748,7 +1779,7 @@ final class AppModel {
     }
 
     func suggestions(_ query: String) async -> SearchSuggestions {
-        guard let provider = browseProviders(.search).first else { return SearchSuggestions() }
+        guard let provider = (mainService.only ? suggestingProviders(.search) : browseProviders(.search)).first else { return SearchSuggestions() }
         return (try? await provider.richSearchSuggestions(query)) ?? SearchSuggestions()
     }
 

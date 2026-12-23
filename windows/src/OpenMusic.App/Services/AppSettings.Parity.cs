@@ -14,6 +14,12 @@ public sealed partial class AppSettings
         /// copy (iOS <c>playback.soundCloudStandIn</c>, on by default).</summary>
         [JsonPropertyName("soundCloudStandIn")] public bool SoundCloudStandIn { get; set; } = true;
 
+        /// <summary>The Main Service (iOS <c>services.main</c>; <see cref="Core.Library.MainService"/>): a service's raw value,
+        /// or "" for All Services.</summary>
+        [JsonPropertyName("mainService")] public string MainService { get; set; } = Core.Library.MainService.AllServices;
+        /// <summary>Only This Service (iOS <c>services.onlyMain</c>).</summary>
+        [JsonPropertyName("onlyMainService")] public bool OnlyMainService { get; set; }
+
         /// <summary>Keep Played Songs (iOS <c>playback.playedSongsLimit</c>): megabytes of audio of songs that were played,
         /// 0 for none (<see cref="PlayedSongs"/>).</summary>
         [JsonPropertyName("playedSongsLimit")] public int PlayedSongsLimit { get; set; } = PlayedSongs.DefaultLimit;

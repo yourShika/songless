@@ -66,8 +66,9 @@ public static class DailyMix
     /// are others.</summary>
     /// <param name="services">The services that can play here now.</param>
     /// <param name="avoid">Keys of yesterday's songs; they only come back when there is too little else.</param>
+    /// <param name="main">The service whose copy of a song is taken when it is known on several (Main Service).</param>
     public static List<Track> Familiar(Source source, string day, DateTimeOffset now, IReadOnlySet<ProviderId> services,
-        IReadOnlySet<string>? avoid = null, SuggestionBlocks? blocks = null)
+        IReadOnlySet<string>? avoid = null, SuggestionBlocks? blocks = null, ProviderId? main = null)
     {
         blocks ??= SuggestionBlocks.None;
         var songs = new Dictionary<string, Song>(StringComparer.Ordinal);
@@ -78,15 +79,16 @@ public static class DailyMix
             if (!Fits(track) || !services.Contains(track.Provider) || blocks.Blocks(track)) return null;
             var key = ShuffleDiscovery.Key(track);
             if (!songs.TryGetValue(key, out var song)) songs[key] = song = new Song(track);
+            else if (track.Provider == main && song.Track.Provider != main) song.Track = track;
             return song;
         }
         foreach (var (heard, at) in source.Heard)
         {
             if (Take(heard, out var track) is not { } song) continue;
-            // As it was heard last.
+            // As it was heard last, the main service's copy before the others.
             if (song.Last is not { } last || at > last)
             {
-                song.Track = track;
+                if (track.Provider == main || song.Track.Provider != main) song.Track = track;
                 song.Last = at;
             }
             if (now - at < TimeSpan.FromDays(30)) song.Plays++;

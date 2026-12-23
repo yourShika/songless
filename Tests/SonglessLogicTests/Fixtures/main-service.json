@@ -1,0 +1,47 @@
+{
+  "about": "Settings > Playback > Main Service (MainService), for both apps. \"main\" is what is saved, \"\" is All Services.",
+  "of": [
+    { "saved": "", "only": true, "usable": ["youtubeMusic", "spotify", "soundcloud"], "main": "" },
+    { "saved": "spotify", "only": true, "usable": ["youtubeMusic", "spotify", "soundcloud"], "main": "spotify" },
+    { "saved": "spotify", "only": true, "usable": ["youtubeMusic", "soundcloud"], "main": "" },
+    { "saved": "tidal", "only": true, "usable": ["youtubeMusic", "spotify", "soundcloud"], "main": "" }
+  ],
+  "shown": [
+    { "main": "", "only": true, "services": ["youtubeMusic", "spotify", "soundcloud"], "shown": ["youtubeMusic", "spotify", "soundcloud"] },
+    { "main": "soundcloud", "only": false, "services": ["youtubeMusic", "spotify", "soundcloud"], "shown": ["soundcloud", "youtubeMusic", "spotify"] },
+    { "main": "spotify", "only": true, "services": ["youtubeMusic", "spotify", "soundcloud"], "shown": ["spotify"] },
+    { "main": "spotify", "only": true, "services": ["youtubeMusic", "soundcloud"], "shown": ["youtubeMusic", "soundcloud"] }
+  ],
+  "aboutPlays": "Where a song plays from. \"listed\": its service only shows songs here (Always YouTube Music). \"itself\": without a copy there it plays from its own service.",
+  "plays": [
+    { "main": "", "only": true, "song": "spotify", "listed": false, "from": null, "itself": true },
+    { "main": "", "only": false, "song": "spotify", "listed": true, "from": "youtubeMusic", "itself": false },
+    { "main": "youtubeMusic", "only": false, "song": "soundcloud", "listed": false, "from": null, "itself": true },
+    { "main": "youtubeMusic", "only": false, "song": "soundcloud", "listed": true, "from": "youtubeMusic", "itself": false },
+    { "main": "youtubeMusic", "only": true, "song": "youtubeMusic", "listed": false, "from": null, "itself": true },
+    { "main": "youtubeMusic", "only": true, "song": "spotify", "listed": false, "from": "youtubeMusic", "itself": true },
+    { "main": "youtubeMusic", "only": true, "song": "soundcloud", "listed": false, "from": "youtubeMusic", "itself": true },
+    { "main": "youtubeMusic", "only": true, "song": "spotify", "listed": true, "from": "youtubeMusic", "itself": false },
+    { "main": "soundcloud", "only": true, "song": "youtubeMusic", "listed": false, "from": "soundcloud", "itself": true },
+    { "main": "soundcloud", "only": true, "song": "spotify", "listed": false, "from": "soundcloud", "itself": true },
+    { "main": "soundcloud", "only": true, "song": "spotify", "listed": true, "from": "soundcloud", "itself": false },
+    { "main": "soundcloud", "only": true, "song": "soundcloud", "listed": true, "from": null, "itself": true },
+    { "main": "spotify", "only": true, "song": "youtubeMusic", "listed": false, "from": null, "itself": true },
+    { "main": "spotify", "only": true, "song": "soundcloud", "listed": true, "from": "youtubeMusic", "itself": false },
+    { "main": "spotify", "only": true, "song": "spotify", "listed": true, "from": "youtubeMusic", "itself": false }
+  ],
+  "aboutRows": "The copy that is the row for a song on several services: [service, playable, plays elsewhere].",
+  "rows": [
+    { "main": "", "copies": [["spotify", true, true], ["youtubeMusic", true, false], ["soundcloud", true, false]], "row": "youtubeMusic" },
+    { "main": "soundcloud", "copies": [["spotify", true, false], ["youtubeMusic", true, false], ["soundcloud", true, false]], "row": "soundcloud" },
+    { "main": "spotify", "copies": [["youtubeMusic", true, false], ["spotify", true, true]], "row": "spotify" },
+    { "main": "soundcloud", "copies": [["youtubeMusic", true, false], ["soundcloud", false, false]], "row": "youtubeMusic" }
+  ],
+  "aboutMix": "Your Mix takes the main service's copy of a song heard, liked or listed on several. Heard: [service, days ago], newest last.",
+  "mix": [
+    { "main": "", "heard": [["youtubeMusic", 3], ["spotify", 1]], "liked": [], "takes": "spotify" },
+    { "main": "youtubeMusic", "heard": [["youtubeMusic", 3], ["spotify", 1]], "liked": [], "takes": "youtubeMusic" },
+    { "main": "soundcloud", "heard": [["youtubeMusic", 3], ["spotify", 1]], "liked": ["soundcloud"], "takes": "soundcloud" },
+    { "main": "soundcloud", "heard": [["youtubeMusic", 3], ["spotify", 1]], "liked": ["youtubeMusic"], "takes": "spotify" }
+  ]
+}

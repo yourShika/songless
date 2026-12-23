@@ -38,6 +38,15 @@ extension YouTubePageCheck {
     }
 }
 
+/// Why `PlayerController.substitute` is asked for a song nobody tried to play yet: it is set to play from another service
+/// (`playsElsewhere`). C#: `PlaysElsewhereException`.
+public struct PlaysElsewhereError: LocalizedError {
+    public var message: String
+    public var errorDescription: String? { message }
+
+    public init(message: String) { self.message = message }
+}
+
 public enum ProviderError: LocalizedError, Sendable, Equatable {
     case notSignedIn
     case notSupported(String)

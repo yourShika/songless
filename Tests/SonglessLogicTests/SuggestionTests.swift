@@ -102,6 +102,31 @@ import Testing
         #expect(ContinueListening.pick([], now: now).isEmpty)
     }
 
+    /// Fixtures/continue-listening.json, the Windows app's cases.
+    @Test func aSongIsOnePlaceWhereverItWasLeft() throws {
+        struct File: Decodable { var cases: [Case] }
+        struct Case: Decodable { var name: String, limit: Int?, places: [Entry], shown: [Int] }
+        struct Entry: Decodable {
+            var kind: String, list: String?, days: Double, song: Track
+            init(from decoder: any Decoder) throws {
+                var c = try decoder.unkeyedContainer()
+                kind = try c.decode(String.self)
+                list = try c.decodeIfPresent(String.self)
+                days = try c.decode(Double.self)
+                var s = try c.nestedUnkeyedContainer()
+                let service = try s.decode(ProviderID.self), id = try s.decode(String.self), title = try s.decode(String.self)
+                let artist = try s.decode(String.self), seconds = try s.decode(Double.self)
+                song = Track(providerID: id, provider: service, title: title, artists: [ArtistRef(name: artist)], duration: seconds)
+                if !s.isAtEnd { song.extra["substituteFor"] = try s.decode(String.self) }
+            }
+        }
+        let kinds: [String: ContinueListening.Place.Kind] = ["now": .now, "queue": .queue, "history": .history, "over": .over, "pinned": .pinned]
+        for test in try JSONDecoder().decode(File.self, from: fixture("continue-listening")).cases {
+            let places = test.places.map { ContinueListening.Place(kind: kinds[$0.kind]!, list: $0.list, at: ago($0.days), song: $0.song) }
+            #expect(ContinueListening.pick(places, now: now, limit: test.limit ?? ContinueListening.limit) == test.shown, "\(test.name)")
+        }
+    }
+
     @Test func pinnedPlaylistsFollowWhereThereIsRoom() {
         let pins: [ContinueListening.Place] = [
             .init(kind: .pinned, list: "playlist x", at: ago(0)), .init(kind: .pinned, list: "playlist b", at: ago(0)), .init(kind: .pinned, list: "playlist y", at: ago(0)),

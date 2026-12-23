@@ -25,11 +25,14 @@ public enum ContinueListening {
         /// The album or playlist it is in, as text; nil when it is in none that can be opened again.
         public var list: String?
         public var at: Date
+        /// The song it goes on with: two places at the same recording are one.
+        public var song: Track?
 
-        public init(kind: Kind, list: String? = nil, at: Date) {
+        public init(kind: Kind, list: String? = nil, at: Date, song: Track? = nil) {
             self.kind = kind
             self.list = list
             self.at = at
+            self.song = song
         }
     }
 
@@ -73,7 +76,7 @@ public enum ContinueListening {
 
     /// Which of `places` are shown, in order: the one in the player first, then the newest. Each album or playlist once: the
     /// player's and a kept queue know the exact place, the history only the song. A history entry without a list is no
-    /// place. Pinned playlists that aren't among those follow in the order given, where there is room up to `Self.limit`.
+    /// place. Each song once as well, whichever service or list it was left in. Pinned playlists that aren't among those follow in the order given, where there is room up to `Self.limit`.
     public static func pick(_ places: [Place], now: Date, limit: Int = limit) -> [Int] {
         let over = places.filter { $0.kind == .over }
         var order = places.indices.filter { i in
@@ -91,6 +94,8 @@ public enum ContinueListening {
         order.sort { (rank(places[$0].kind), -places[$0].at.timeIntervalSince1970, $0) < (rank(places[$1].kind), -places[$1].at.timeIntervalSince1970, $1) }
         var lists: Set<String> = []
         order = order.filter { i in places[i].list.map { lists.insert($0).inserted } ?? true }
+        let again = songsAgain(places, order)
+        order = order.filter { !again.contains($0) }
         order.sort { a, b in
             if (places[a].kind == .now) != (places[b].kind == .now) { return places[a].kind == .now }
             return places[a].at != places[b].at ? places[a].at > places[b].at : a < b
@@ -99,5 +104,21 @@ public enum ContinueListening {
         let shown = Set(order.compactMap { places[$0].list })
         let pinned = places.indices.filter { i in places[i].kind == .pinned && places[i].list.map(shown.contains) != true }
         return order + pinned.prefix(max(0, Self.limit - order.count))
+    }
+
+    /// The places at a recording another one of `order` is at already: the player's stays, then the one in an album or
+    /// playlist, then the newest.
+    private static func songsAgain(_ places: [Place], _ order: [Int]) -> Set<Int> {
+        let at = order.filter { places[$0].song != nil }
+        func rank(_ i: Int) -> Int { places[i].kind == .now ? 0 : places[i].list != nil ? 1 : 2 }
+        var again: Set<Int> = []
+        // A stand-in is the song it plays for.
+        for group in SameSongs.recordings(at.compactMap { places[$0].song?.chosen }) where group.count > 1 {
+            let best = group.map { at[$0] }.sorted {
+                (rank($0), -places[$0].at.timeIntervalSince1970, $0) < (rank($1), -places[$1].at.timeIntervalSince1970, $1)
+            }
+            again.formUnion(best.dropFirst())
+        }
+        return again
     }
 }

@@ -1,0 +1,27 @@
+{
+  "about": "Home and New from several services (ShelfMerge), for both apps. \"services\": [service, its shelves], a shelf: [title, items], an item: [\"song\", id, title, artist, seconds], [\"album\" or \"single\", id, title, artist] or [\"playlist\", id, title]. \"shelves\": what is shown, as the place of the service, the shelf's title and the items' ids. \"releases\": albums found by a search, [service, id, kind, title, artist], and the ids that are shown.",
+  "cases": [
+    { "name": "A song the service before shows isn't shown again, one service's own shelves stay as they are",
+      "services": [["youtubeMusic", [["Listen Again", [["song", "1", "Song", "Band", 200], ["song", "2", "Second", "Band", 180]]], ["Charts", [["song", "1", "Song", "Band", 200]]]]],
+                   ["spotify", [["Recently Played", [["song", "3", "Song", "Band", 201], ["song", "4", "Third", "Band", 190]]]]]],
+      "shelves": [[0, "Listen Again", ["1", "2"]], [0, "Charts", ["1"]], [1, "Recently Played", ["4"]]] },
+    { "name": "Another recording stays, a shelf left empty goes",
+      "services": [["youtubeMusic", [["Quick Picks", [["song", "1", "Song", "Band", 200]]]]],
+                   ["spotify", [["Live", [["song", "2", "Song (Live)", "Band", 200]]], ["Again", [["song", "3", "Song", "Band", null]]]]],
+                   ["soundcloud", [["Trending", [["song", "4", "Other Song", "Band", 200], ["song", "5", "Song", "Other Band", 200]]]]]],
+      "shelves": [[0, "Quick Picks", ["1"]], [1, "Live", ["2"]], [2, "Trending", ["4", "5"]]] },
+    { "name": "Albums the same way, a single of that name and a deluxe edition are others, playlists are left alone",
+      "services": [["youtubeMusic", [["New Releases", [["album", "1", "Record", "Band"], ["playlist", "p", "Today's Hits"]]]]],
+                   ["spotify", [["New Releases", [["album", "2", "Record", "Band"], ["single", "3", "Record", "Band"], ["album", "4", "Record (Deluxe)", "Band"], ["playlist", "q", "Today's Hits"]]]]]],
+      "shelves": [[0, "New Releases", ["1", "p"]], [1, "New Releases", ["3", "4", "q"]]] },
+    { "name": "An empty shelf isn't shown, nor is a service with nothing",
+      "services": [["youtubeMusic", []], ["spotify", [["Empty", []], ["Full", [["song", "1", "Song", "Band", 200]]]]]],
+      "shelves": [[1, "Full", ["1"]]] }
+  ],
+  "releases": [
+    { "name": "A release several services have is one card, the first one's",
+      "albums": [["youtubeMusic", "1", "album", "Record", "Band"], ["spotify", "2", "album", "RECORD", "Band"], ["soundcloud", "3", "ep", "Record", "Band"], ["spotify", "4", "single", "Record", "Band"],
+                 ["spotify", "5", "album", "Record", "Other Band"], ["youtubeMusic", "6", "album", "Record", "Band"], ["spotify", "7", "album", "Record", ""]],
+      "shown": ["1", "3", "5", "6", "7"] }
+  ]
+}

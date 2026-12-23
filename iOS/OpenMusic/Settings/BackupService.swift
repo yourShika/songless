@@ -181,6 +181,8 @@ enum BackupService {
         .init("suggest.finds", .bool),
         .init("suggest.releaseRadar", .bool),
         .init("suggest.releaseNotices", .bool),
+        .init("services.main", .text),
+        .init("services.onlyMain", .bool),
         .init("spotlight.on", .bool, only: .iPhone),
         .init("history.clearedAt", .number),
         .init("history.forgotten", .strings),
@@ -280,6 +282,8 @@ enum BackupService {
             "suggest.finds": .bool(model.suggestions.keepsFinds),
             "suggest.releaseRadar": .bool(model.suggestions.watchesReleases),
             "suggest.releaseNotices": .bool(model.suggestions.tellsReleases),
+            "services.main": .text(model.mainServiceSaved),
+            "services.onlyMain": .bool(model.onlyMainService),
             "spotlight.on": .bool(model.systemSearch.isOn),
         ]
         settings["playback.flowDefault"] = encoded(playback.flowDefault)
@@ -534,6 +538,9 @@ extension AppModel {
         if keepScreenOnWithLyrics != withLyrics { keepScreenOnWithLyrics = withLyrics }
         let shown = Set((defaults.stringArray(forKey: "playback.shownOnly") ?? []).compactMap(ProviderID.init(rawValue:)))
         if shownOnly != shown { shownOnly = shown }
+        let mainService = MainService.valid(defaults.string(forKey: MainService.mainKey)), onlyMain = defaults.bool(forKey: MainService.onlyKey)
+        if mainServiceSaved != mainService { mainServiceSaved = mainService }
+        if onlyMainService != onlyMain { onlyMainService = onlyMain }
         // Its setter hands the limit to the store of played songs.
         let playedLimit = PlayedSongs.savedLimit
         PlayedSongs.savedLimit = playedLimit

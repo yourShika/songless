@@ -46,20 +46,22 @@ public sealed partial class AppModel
         if (prefix.StartsWith("playlist:", StringComparison.Ordinal)) KeptPages.Shared?.Forget(prefix);
     }
 
-    /// <summary>The services' shelves one after another; one service failing leaves the others'.</summary>
+    /// <summary>The services' shelves one after another (the Main Service's first, or it alone), without what a service before
+    /// shows (<see cref="ShelfMerge"/>); one service failing leaves the others'.</summary>
     public async Task<IReadOnlyList<(ProviderId Service, Shelf Shelf)>> ShelvesAsync(ProviderCapabilities what)
     {
         await ReadyAsync();
-        var tasks = BrowseProviders(what).Select(p => (p.Id, Task: what == ProviderCapabilities.Home ? p.HomeAsync() : p.ExploreAsync())).ToList();
-        var shelves = new List<(ProviderId, Shelf)>();
+        var tasks = SuggestingProviders(what).Select(p => (p.Id, Task: what == ProviderCapabilities.Home ? p.HomeAsync() : p.ExploreAsync())).ToList();
+        var answers = new List<(ProviderId Id, IReadOnlyList<Shelf> Shelves)>();
         Exception? first = null;
         foreach (var (id, task) in tasks)
         {
-            try { shelves.AddRange((await task).Where(s => s.Items.Count > 0).Select(s => (id, s))); }
+            try { answers.Add((id, await task)); }
             catch (Exception e) { first ??= e; Log.Error("shelves " + id.RawValue(), e); }
         }
+        var shelves = ShelfMerge.Merge([.. answers.Select(a => a.Shelves)]);
         if (shelves.Count == 0 && first is not null) throw first;
-        return shelves;
+        return [.. shelves.Select(s => (answers[s.Service].Id, s.Shelf))];
     }
 
     // MARK: Playing
@@ -246,11 +248,19 @@ public sealed partial class AppModel
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
         if (Downloads.StandInFor(track) is { } saved) return saved;
+        // Asked for in the settings: no note, the copy simply plays.
+        if (error is PlaysElsewhereException) return PlaysFrom(track) is { } from ? await CopyElsewhereAsync(track, from) : null;
         if (track.Provider == ProviderId.YouTubeMusic) return await SoundCloudCopyAsync(track, error);
         // Where Spotify songs always come from YouTube Music there is nothing to fall back from.
         if (!Settings.YouTubeStandIn && !ShownOnly(track)) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
         if (track.Provider == ProviderId.Spotify) TellWhy(error);
+        return await YouTubeCopyAsync(track);
+    }
+
+    /// <summary>The YouTube Music copy of a song from another service; throws when YouTube Music couldn't be asked.</summary>
+    private async Task<Track?> YouTubeCopyAsync(Track track)
+    {
         if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true);
         var results = await Provider(ProviderId.YouTubeMusic)!.SearchAsync($"{track.Artists.FirstOrDefault()?.Name} {track.Title}", SearchScope.Songs);
         return SongMatcher.Best(results.Tracks, track, 10, minimum: 4) is not { } hit ? null : hit with
@@ -413,7 +423,8 @@ public sealed partial class AppModel
         Settings.Save();
     }
 
-    /// <summary>Every service searched at once. The results take turns, so no service hides the others. A service that
+    /// <summary>Every service searched at once (or the Main Service alone). The results take turns, so no service hides the
+    /// others, and a song several have is one row (<see cref="SearchMerge"/>). A service that
     /// failed while nothing was found shows its error instead of "No Results" (iPhone: search(_:scope:)), and a result
     /// with a failed service isn't kept: the same search asks it again. An account that changed while the services were
     /// asked (signed out, another one) had them answer for the old one: searched again for the new one, and only that is
@@ -428,7 +439,7 @@ public sealed partial class AppModel
         var key = $"search:{scope}:{query.ToLowerInvariant()}";
         if (Cached<SearchResults>(key) is { } hit) return hit;
         var generation = _cacheGeneration;
-        var tasks = BrowseProviders(ProviderCapabilities.Search).Select(p => p.SearchAsync(query, scope)).ToList();
+        var tasks = SuggestingProviders(ProviderCapabilities.Search).Select(p => p.SearchAsync(query, scope)).ToList();
         var all = new List<SearchResults>();
         Exception? first = null;
         foreach (var task in tasks)
@@ -438,32 +449,16 @@ public sealed partial class AppModel
         if (!SameAccounts(generation))
             return tries > 1 ? await SearchAsync(query, scope, tries - 1) : throw new OperationCanceledException("The account changed during the request.");
         if (all.Count == 0 && first is not null) throw first;
-        var merged = new SearchResults
-        {
-            Top = all.Select(r => r.Top).FirstOrDefault(t => t is not null),
-            Tracks = Turns(all.Select(r => r.Tracks)), Albums = Turns(all.Select(r => r.Albums)),
-            Artists = Turns(all.Select(r => r.Artists)), Playlists = Turns(all.Select(r => r.Playlists)),
-        };
+        var merged = SearchMerge.Merge(all);
         if (first is not null && merged.Top is null && merged.Tracks.Count == 0 && merged.Albums.Count == 0 && merged.Artists.Count == 0 && merged.Playlists.Count == 0) throw first;
         return first is null ? Keep(key, merged, generation) : merged;
-    }
-
-    private static List<T> Turns<T>(IEnumerable<IReadOnlyList<T>> lists)
-    {
-        var all = lists.ToList();
-        var found = new List<T>();
-        if (all.Count == 0) return found;
-        for (var i = 0; i < all.Max(l => l.Count); i++)
-            foreach (var list in all)
-                if (i < list.Count) found.Add(list[i]);
-        return found;
     }
 
     public async Task<SearchSuggestions> SuggestionsAsync(string query)
     {
         try
         {
-            return await BrowseProviders(ProviderCapabilities.Search).First().RichSearchSuggestionsAsync(query);
+            return await (MainService.Only ? SuggestingProviders(ProviderCapabilities.Search) : BrowseProviders(ProviderCapabilities.Search)).First().RichSearchSuggestionsAsync(query);
         }
         catch (Exception e) when (e is ProviderException or HttpRequestException or OperationCanceledException)
         {

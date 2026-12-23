@@ -1,4 +1,5 @@
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml.Controls;
 
@@ -11,6 +12,40 @@ public sealed partial class AppServices
 
     /// <summary>Found copies and "none" are kept a week (<c>soundcloud-standins-2.json</c>: the first file also had copies only SoundCloud's own apps play; in memory for demo runs).</summary>
     private SoundCloudStandIn.Memory StandIns => _standIns ??= new SoundCloudStandIn.Memory(IsDemo ? null : Path.Combine(DataDirectory, "soundcloud-standins-2.json"));
+
+    /// <summary>The Main Service in effect (Settings › Playback).</summary>
+    public MainService MainService => MainService.Of(Settings.Values.MainService, Settings.Values.OnlyMainService,
+        id => Providers.Any(p => p.Id == id && (p.IsSignedIn || ServiceSets.WorksSignedOut(id))));
+
+    /// <summary>It was changed, or came with a backup: the next song plays from where it does now, and the pages load again
+    /// when they are opened (their services are in their keys).</summary>
+    public void MainServiceChanged()
+    {
+        Pages.SearchPage.LastService = null;
+        Player.SourcesChanged();
+        Suggestions.SettingsChanged();
+    }
+
+    /// <summary>The service <paramref name="song"/> plays from instead of its own, if that one is there.</summary>
+    private ProviderId? PlaysFrom(Track song) => MainService.PlaysFrom(song.Provider, ShownOnly(song)) is { } from && Has(from) ? from : null;
+
+    /// <summary><see cref="PlayerController.PlaysElsewhere"/>: not when its own audio is on this PC.</summary>
+    private bool PlaysElsewhere(Track song) => PlaysFrom(song) is not null
+        && !(DownloadCenter.Shared.IsDownloaded(song) && DownloadCenter.Shared.Store.Get(DownloadStore.SongId(song)) is { Source: null });
+
+    /// <summary>The copy of <paramref name="song"/> on <paramref name="service"/>, or null.</summary>
+    private async Task<Track?> CopyElsewhereAsync(Track song, ProviderId service)
+    {
+        if (service == ProviderId.SoundCloud)
+        {
+            // The copy the listener chose for this song comes first.
+            if (StandInChoices.Choice(song.Id) is { } chosen) return OpenMusic.Core.Library.StandIns.StandIn(chosen, song);
+            if (await SoundCloudStandIn.FindAsync(ProviderFor(ProviderId.SoundCloud), song, StandIns, text => Log.Info(text)) is { } copy) return copy;
+            // SoundCloud has none, and its own service only shows songs here.
+            if (!ShownOnly(song)) return null;
+        }
+        return await YouTubeCopyAsync(song);
+    }
 
     /// <summary>The SoundCloud copy of a YouTube Music song YouTube refused (age-restricted, removed or blocked here, or
     /// the bot check on this network), with a notice saying why. Null when Play from SoundCloud Instead is off, the

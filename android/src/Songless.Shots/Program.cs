@@ -92,6 +92,34 @@ void SpotifyShots()
     shell.CloseOverlays(); Wait(0.4);
     model.Settings.SpotifyPlayback = "youtube";
 }
+// Settings > Playback > Main Service, and what Home, New and search show with it.
+void MainServiceShots()
+{
+    if (only.Count > 0 && !only.Any(n => n.StartsWith("main-"))) return;
+    foreach (var (name, service, alone, playback) in new[] { ("all", "", false, "youtube"), ("youtube", "youtubeMusic", false, "youtube"), ("soundcloud", ProviderId.SoundCloud.RawValue(), true, "youtube"),
+        ("spotify", "spotify", true, "youtube"), ("spotify-app", "spotify", true, "connect") })
+    {
+        (model.Settings.MainService, model.Settings.OnlyMainService, model.Settings.SpotifyPlayback) = (service, alone, playback);
+        model.UseMainService();
+        Take($"main-settings-{name}", 1.2, () => { model.ShowSheet(new SettingsSheet().ToPlayback()); Wait(0.8); ScrollTo(L.T("Main Service")); });
+        shell.CloseOverlays(); Wait(0.4);
+        if (name is "soundcloud" or "spotify-app") continue;
+        Take($"main-home-{name}", 2, () => { model.Tab = AppTab.Home; Down(0); });
+        Take($"main-home-more-{name}", 1, () => { Wait(0.5); Down(900); });
+        Down(0);
+        Take($"main-new-{name}", 2, () => model.Open(new NewPage()));
+        shell.Stack.Pop(); Wait(0.8);
+        Take($"main-results-{name}", 2, () => { model.Tab = AppTab.Search; ((SearchPage)shell.Stack.Top).Submit("love"); });
+    }
+    (model.Settings.MainService, model.Settings.OnlyMainService, model.Settings.SpotifyPlayback) = ("", false, "youtube");
+    model.UseMainService();
+}
+// The row with these words a little below the top of what scrolls.
+void ScrollTo(string words)
+{
+    if (window.GetVisualDescendants().OfType<TextBlock>().LastOrDefault(t => t.Text == words) is not { } row || row.FindAncestorOfType<ScrollViewer>() is not { } scroll) return;
+    scroll.Offset = new Vector(0, scroll.Offset.Y + (row.TranslatePoint(default, scroll)?.Y ?? 0) - 160);
+}
 // Downloads, smart downloads, and the app without a connection.
 void DownloadShots(SearchResults songs)
 {
@@ -198,6 +226,7 @@ Take("artist-end", 1.2, () => Down(4000));
 if (songs.Playlists.Count > 0) Take("playlist", 2, () => model.Open(MediaItem.Of(songs.Playlists[0])));
 DownloadShots(songs);
 SpotifyShots();
+MainServiceShots();
 BackupShots();
 Take("settings", 1.2, () => model.ShowSheet(new SettingsSheet()));
 shell.CloseOverlays(); Wait(0.5);
