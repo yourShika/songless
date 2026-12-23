@@ -9,7 +9,7 @@ namespace OpenMusic.App.Services;
 
 /// <summary>
 /// win-par-lyrics: the self-test's lyrics and Canvas commands. <c>lyrics-style &lt;id&gt;</c>, <c>karaoke on|off</c>,
-/// <c>vocals &lt;0…1&gt;</c>, <c>lyrics-state</c> (logs the karaoke switch and amount), <c>wait &lt;ms&gt;</c>, <c>fullscreen-lyrics on|off</c>, <c>menu-items</c> (logs an open menu, which <c>grab</c> can't see: it's its own window), <c>toggle &lt;AutomationId&gt;</c>, and <c>grab &lt;png&gt;</c>: the window
+/// <c>vocals &lt;0…1&gt;</c>, <c>lyrics-state</c> (logs the karaoke switch and amount), <c>wait &lt;ms&gt;</c>, <c>fullscreen-lyrics on|off</c>, <c>menu-items</c> (logs an open menu, which <c>grab</c> can't see: it's its own window), <c>toggle &lt;AutomationId&gt;</c>, <c>lyrics-long</c>, <c>lyrics-jump</c>, <c>lyrics-hand</c> and <c>lyrics-trace</c> (what a seek does to the lines, frame by frame), and <c>grab &lt;png&gt;</c>: the window
 /// as Windows draws it (PrintWindow with the full content), so composition effects, shadows, video and open dialogs show,
 /// which <c>snap</c>'s RenderTargetBitmap leaves out.
 /// </summary>
@@ -105,6 +105,31 @@ internal static class SelfTestLyrics
             case "fullscreen-lyrics":
                 ShellPage.Current.ShowFullscreenLyrics(arg != "off");
                 return true;
+            case "lyrics-long":
+                // "lyrics-long [lines]": made-up lines of very different heights, with breaks, spread over the song.
+                App.Services.Lyrics.Fake(App.Services.Player.Current!, LongLyrics(int.TryParse(arg, out var many) ? many : 96, App.Services.Player.Duration ?? App.Services.Player.Current!.Duration ?? 200));
+                App.Services.PlayerViewModel.LyricsFailed = true;
+                App.Services.PlayerViewModel.RetryLyrics();
+                return true;
+            case "lyrics-trace":
+                // "lyrics-trace <file>", then "lyrics-trace off": every frame's lines between the two.
+                if (arg == "off") LyricsView.TraceStop();
+                else LyricsView.TraceStart(Path.GetFullPath(arg));
+                return true;
+            case "lyrics-hand":
+                // "lyrics-hand <px>": the traced lines scrolled by hand.
+                LyricsView.ScrollByHand(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            case "lyrics-jump":
+                // "lyrics-jump <line>[,<line>…] [ms]": seeks to where the line starts, one after another so many ms apart.
+                var jumps = arg.Split(' ');
+                foreach (var to in jumps[0].Split(',').Select(int.Parse))
+                {
+                    LyricsView.TraceNote($"seek {to}");
+                    App.Services.PlayerViewModel.Seek(App.Services.PlayerViewModel.LyricLines[to].Line.Time ?? 0);
+                    if (jumps.Length > 1) await Task.Delay(int.Parse(jumps[1], System.Globalization.CultureInfo.InvariantCulture));
+                }
+                return true;
             case "lyrics-debug":
                 foreach (var line in All<LyricLineView>(ShellPage.Current.XamlRoot.Content).Take(int.TryParse(arg, out var n) ? n : 12))
                     Log.Info($"selftest: line {line.DebugState}");
@@ -134,6 +159,18 @@ internal static class SelfTestLyrics
             default:
                 return await SelfTestCanvas.Run(command, arg);
         }
+    }
+
+    private static Lyrics LongLyrics(int count, double length)
+    {
+        string[] texts =
+        [
+            "Sample line", "A second made-up line of middling length", "Oh", "This is a rather long made-up line that surely needs two rows, even in a wide window, before it ends",
+            "", "Short again", "A test line that goes on and on, past one row and past the next one, only to see how high a line can get in these lyrics when nobody stops it in time",
+            "Plain words", "Nothing here is from a song", "One more test line",
+        ];
+        var step = (length - 12) / count;
+        return new() { Lines = [.. Enumerable.Range(0, count).Select(i => new LyricLine(4 + i * step, texts[(i * 7 + i / 10) % texts.Length] is { Length: > 0 } text ? $"{i} {text}" : ""))], Source = "LRCLIB" };
     }
 
     private static IEnumerable<T> All<T>(Microsoft.UI.Xaml.DependencyObject root) where T : Microsoft.UI.Xaml.DependencyObject

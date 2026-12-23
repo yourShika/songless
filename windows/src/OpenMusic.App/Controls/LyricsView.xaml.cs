@@ -1,5 +1,6 @@
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
+using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -210,7 +211,11 @@ public sealed partial class LyricsView : UserControl
         Unwatch();
         for (var node = VisualTreeHelper.GetParent(this); node is not null; node = VisualTreeHelper.GetParent(node))
             if (node is UIElement)
-                _watched.Add((node, node.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => EndKaraokeIfHidden())));
+                _watched.Add((node, node.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+                {
+                    EndKaraokeIfHidden();
+                    DispatcherQueue.TryEnqueue(() => { if (IsShown) ScrollTo(ViewModel.CurrentLyricIndex, animate: false); });
+                })));
     }
 
     private void Unwatch()
@@ -263,7 +268,8 @@ public sealed partial class LyricsView : UserControl
 
     private void OnLyricIndexChanged(int index)
     {
-        if (Visibility == Visibility.Visible && Lines.Visibility == Visibility.Visible) ScrollTo(index, animate: true);
+        // Unseen lines are put in place when they come up again (WatchAncestors).
+        if (Lines.Visibility == Visibility.Visible && IsShown) ScrollTo(index, animate: true);
     }
 
     /// <summary>Scrolls so line <paramref name="index"/> sits at <see cref="Anchor"/> of the view.</summary>
@@ -274,73 +280,83 @@ public sealed partial class LyricsView : UserControl
         // never have a line, and stay where they were scrolled to.
         if (index < 0 && ViewModel.CurrentLyrics is not { IsSynced: true }) return;
         FindLines();
-        if (_scroller is null || _scroller.ViewportHeight <= 0) return;
-        if (index < 0)
+        if (_scroller is not { ViewportHeight: > 0 }) return;
+        var forward = index > _aim;
+        _aim = Math.Max(-1, index);
+        // A song's lines that have just come: they fade in where they belong.
+        var softly = animate && Motion.Enabled && ViewModel.HasLyrics && WindowSight.IsSeenNow();
+        if (!softly)
         {
-            MoveTo(0, animate);
-            return;
+            if (Place() is null)
+            {
+                BringIn();
+                Lines.UpdateLayout();
+            }
+            if (Place() is { } place) _scroller.ChangeView(null, place, null, true);
         }
-        if (Lines.ContainerFromIndex(index) is not UIElement container)
-        {
-            Lines.ScrollIntoView(ViewModel.LyricLines[index], ScrollIntoViewAlignment.Leading);
-            Lines.UpdateLayout();
-            if (Lines.ContainerFromIndex(index) is not UIElement retry) return;
-            container = retry;
-        }
-        var top = container.TransformToVisual((UIElement)_scroller.Content).TransformPoint(default).Y;
-        var target = Math.Max(0, top - _scroller.ViewportHeight * Anchor);
-        MoveTo(Math.Min(target, _scroller.ScrollableHeight), animate);
-    }
-
-    private void MoveTo(double target, bool animate)
-    {
-        if (animate && Motion.Enabled && WindowSight.IsSeenNow()) Glide(target);
-        else
-        {
-            StopGlide();
-            _scroller!.ChangeView(null, target, null, true);
-        }
+        _follow.Go(Look(), forward, softly);
+        ShowFollow();
         FadeEdges();
     }
 
-    // MARK: Gliding to the next line
+    // MARK: Moving to a line
 
-    private const double GlideTime = 0.6;
-    private double _glideFrom, _glideTo;
-    private long _glideStart;
-    private bool _gliding;
+    private readonly LineFollow _follow = new();
+    /// <summary>The line the view is at or on its way to; −1: the top.</summary>
+    private int _aim = -1;
+    private bool _steps;
+    private long _stepped;
+
+    /// <summary>Where the scroller has to be for the line; null while the line has no row.</summary>
+    private double? Place()
+    {
+        if (_aim < 0) return 0;
+        if (_scroller is not { } scroller || Lines.ContainerFromIndex(_aim) is not UIElement row) return null;
+        var top = row.TransformToVisual((UIElement)scroller.Content).TransformPoint(default).Y;
+        return Math.Clamp(top - scroller.ViewportHeight * Anchor, 0, scroller.ScrollableHeight);
+    }
+
+    /// <summary>Has the list make the line's row; it is there after the next layout.</summary>
+    private void BringIn() => Lines.ScrollIntoView(ViewModel.LyricLines[_aim], ScrollIntoViewAlignment.Leading);
+
+    private LineFollow.View Look() => new(_scroller!.VerticalOffset, Place(), _scroller.ViewportHeight, _scroller.ScrollableHeight);
 
     /// <summary>Moves the lines as long as their light changes, setting off and arriving softly. The scroller's own
     /// animation is over in a sixth of a second: it reads as a jerk.</summary>
-    private void Glide(double target)
+    private void Step(object? sender, object e)
     {
-        if (Math.Abs(target - _scroller!.VerticalOffset) < 1)
+        if (_scroller is not { ViewportHeight: > 0 } scroller || _aim >= ViewModel.LyricLines.Count)
         {
             StopGlide();
             return;
         }
-        if (_gliding && Math.Abs(target - _glideTo) < 1) return;
-        _glideFrom = _scroller.VerticalOffset;
-        _glideTo = target;
-        _glideStart = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (_gliding) return;
-        _gliding = true;
-        CompositionTarget.Rendering += GlideStep;
-    }
-
-    private void GlideStep(object? sender, object e)
-    {
-        var t = Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(_glideStart).TotalSeconds / GlideTime);
-        var eased = t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
-        _scroller?.ChangeView(null, _glideFrom + (_glideTo - _glideFrom) * eased, null, true);
-        if (t >= 1) StopGlide();
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var frame = _follow.Step(Look(), System.Diagnostics.Stopwatch.GetElapsedTime(_stepped, now).TotalSeconds);
+        _stepped = now;
+        if (frame.NeedsRow) BringIn();
+        if (frame.Offset is { } offset)
+        {
+            scroller.ChangeView(null, offset, null, true);
+            FadeEdges();
+        }
+        ShowFollow();
     }
 
     private void StopGlide()
     {
-        if (!_gliding) return;
-        _gliding = false;
-        CompositionTarget.Rendering -= GlideStep;
+        _follow.Stop();
+        ShowFollow();
+    }
+
+    /// <summary>The lines as strong as they are on their way, and a step every frame while there is one.</summary>
+    private void ShowFollow()
+    {
+        if (Lines.Opacity != _follow.Opacity) Lines.Opacity = _follow.Opacity;
+        if (_steps == _follow.Moves) return;
+        _steps = _follow.Moves;
+        _stepped = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (_steps) CompositionTarget.Rendering += Step;
+        else CompositionTarget.Rendering -= Step;
     }
 
     private static ScrollViewer? FindScroller(DependencyObject root)

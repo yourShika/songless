@@ -226,6 +226,9 @@ public sealed class LyricsService
     public static string OffsetLabel(int ms) => Strings.F("{0} s", LyricsOffset.Text(ms, CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator));
 
 #if DEBUG
+    /// <summary>Debug self-test: these are the song's lyrics from now on.</summary>
+    internal void Fake(Track track, Lyrics lyrics) => _cache[Key(track)] = lyrics;
+
     /// <summary>Debug self-test: a translation as an iPhone would have made it, in neutral words.</summary>
     internal void FakeTranslation(Track track, Lyrics lyrics) => _translations.Set(TranslationRecord.Id(Target, track.Id), new TranslationRecord
     {

@@ -307,7 +307,8 @@ internal sealed partial class KaraokeView : Grid
         {
             o.Tag = "leaving";
             o.StartAnimation(Move(c, Vector3.Zero, new Vector3(0, offset, 0)));
-            o.StartAnimation(Fade(c, 1, 0));
+            // From what it shows now: a line that was still coming (several jumps in a row) must not flash up first.
+            o.StartAnimation(Fade(c, null, 0));
             var timer = host.DispatcherQueue.CreateTimer();
             timer.Interval = TimeSpan.FromMilliseconds(380);
             timer.IsRepeating = false;
@@ -328,11 +329,11 @@ internal sealed partial class KaraokeView : Grid
         return a;
     }
 
-    private static Microsoft.UI.Composition.ScalarKeyFrameAnimation Fade(Microsoft.UI.Composition.Compositor c, float from, float to)
+    private static Microsoft.UI.Composition.ScalarKeyFrameAnimation Fade(Microsoft.UI.Composition.Compositor c, float? from, float to)
     {
         var a = c.CreateScalarKeyFrameAnimation();
         a.Target = "Opacity";
-        a.InsertKeyFrame(0, from);
+        if (from is { } start) a.InsertKeyFrame(0, start);
         a.InsertKeyFrame(1, to);
         a.Duration = TimeSpan.FromMilliseconds(350);
         return a;
