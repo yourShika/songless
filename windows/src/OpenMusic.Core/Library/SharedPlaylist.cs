@@ -224,8 +224,9 @@ public sealed record SharedPlaylist
     {
         try
         {
-            if (node is not JsonObject o || o["style"] is null || o["beats"] is null) return null;
-            return o.Deserialize(FlowJsonContext.Default.TransitionChoice) is { } c && TransitionChoice.LengthOptions.Contains(c.Beats)
+            // (the length as it stands in the file: read as a choice, one nobody can pick becomes an automatic one)
+            if (node is not JsonObject o || o["style"] is null || o["beats"] is not JsonValue v || !v.TryGetValue<int>(out var beats)) return null;
+            return o.Deserialize(FlowJsonContext.Default.TransitionChoice) is { } c && TransitionChoice.LengthOptions.Contains(beats)
                 && Math.Abs((long)c.OutShift) <= 64 && Math.Abs((long)c.InShift) <= 64 ? c : null;
         }
         catch (Exception e) when (IsDamage(e))

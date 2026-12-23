@@ -42,6 +42,33 @@ public sealed class LenientNullableEnumConverter<T> : JsonConverter<T?> where T 
     }
 }
 
+/// <summary>0…100. Another number is the nearest one, anything else the default: as <see cref="LenientEnumConverter{T}"/>.</summary>
+public sealed class LenientIntensityConverter : JsonConverter<int>
+{
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.GetDouble() is var number && double.IsFinite(number))
+            return (int)Math.Clamp(Math.Round(number, MidpointRounding.AwayFromZero), 0, 100);
+        reader.Skip();
+        return FlowTaste.DefaultIntensity;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
+/// <summary>For a switch that is on by default: anything but true or false is on.</summary>
+public sealed class LenientSwitchConverter : JsonConverter<bool>
+{
+    public override bool Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var isOn = reader.TokenType != JsonTokenType.False;
+        reader.Skip();
+        return isOn;
+    }
+
+    public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) => writer.WriteBooleanValue(value);
+}
+
 /// <summary>Which Flow plans the transitions.</summary>
 [JsonConverter(typeof(LenientEnumConverter<FlowVersion>))]
 public enum FlowVersion
@@ -80,13 +107,13 @@ public sealed record FlowTaste
     [JsonPropertyName("character")] public FlowCharacter Character { get; set; } = FlowCharacter.Natural;
     [JsonPropertyName("length")] public FlowLength Length { get; set; } = FlowLength.Automatic;
     /// <summary>0…100: how far the bands are handed over apart from each other, and how much room there is. 0: volume only.</summary>
-    [JsonPropertyName("intensity")] public int Intensity { get; set; } = DefaultIntensity;
+    [JsonPropertyName("intensity")] [JsonConverter(typeof(LenientIntensityConverter))] public int Intensity { get; set; } = DefaultIntensity;
     /// <summary>One bass at a time.</summary>
-    [JsonPropertyName("bassHandover")] public bool BassHandover { get; set; } = true;
-    [JsonPropertyName("protectVocals")] public bool ProtectVocals { get; set; } = true;
-    [JsonPropertyName("harmony")] public bool Harmony { get; set; } = true;
-    [JsonPropertyName("evenLoudness")] public bool EvenLoudness { get; set; } = true;
-    [JsonPropertyName("naturalOutros")] public bool NaturalOutros { get; set; } = true;
+    [JsonPropertyName("bassHandover")] [JsonConverter(typeof(LenientSwitchConverter))] public bool BassHandover { get; set; } = true;
+    [JsonPropertyName("protectVocals")] [JsonConverter(typeof(LenientSwitchConverter))] public bool ProtectVocals { get; set; } = true;
+    [JsonPropertyName("harmony")] [JsonConverter(typeof(LenientSwitchConverter))] public bool Harmony { get; set; } = true;
+    [JsonPropertyName("evenLoudness")] [JsonConverter(typeof(LenientSwitchConverter))] public bool EvenLoudness { get; set; } = true;
+    [JsonPropertyName("naturalOutros")] [JsonConverter(typeof(LenientSwitchConverter))] public bool NaturalOutros { get; set; } = true;
 
     [JsonIgnore] public FlowTaste Normalized => Intensity is >= 0 and <= 100 ? this : this with { Intensity = Math.Clamp(Intensity, 0, 100) };
 }

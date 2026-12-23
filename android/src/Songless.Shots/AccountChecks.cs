@@ -13,13 +13,38 @@ internal static class AccountChecks
         var failed = 0;
         foreach (var (name, check) in new (string, Func<string?>)[] { ("search-sign-out", () => SearchSignOut(model, pump, wait)),
             ("main-service", () => MainService(model, pump, wait)),
-            ("editor-as-played", () => EditorAsPlayed(model, pump, wait)), ("silence-by-audio", () => SilenceByAudio(wait)) }.Concat(DownloadChecks.All(model, shell, pump)))
+            ("editor-as-played", () => EditorAsPlayed(model, pump, wait)),
+            ("silence-by-audio", () => SilenceByAudio(wait)),
+            ("damaged-settings", DamagedSettings) }.Concat(DownloadChecks.All(model, shell, pump)))
         {
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");
             if (problem is not null) failed++;
         }
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>One value that can't be read costs only itself, and a file that can't be read is still there after the defaults
+    /// were written.</summary>
+    private static string? DamagedSettings()
+    {
+        var folder = Directory.CreateTempSubdirectory("songless-settings-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "settings.json");
+            File.WriteAllText(path, """{"Theme":"dark","Flow":{"flowTaste":{"intensity":40.5,"harmony":"yes","bassHandover":false}}}""");
+            var read = MobileSettings.Load(path);
+            if (read.Theme != "dark" || read.Flow.Taste != new FlowTaste { Intensity = 41, BassHandover = false }) return "one value took the others with it";
+            const string damaged = """{"Theme":"dark","Crossfade":""";
+            File.WriteAllText(path, damaged);
+            MobileSettings.Load(path).Flush();
+            if (!File.Exists(path)) return "the defaults weren't written";
+            return Directory.GetFiles(folder, "settings.broken-*.json") is [var kept] && File.ReadAllText(kept) == damaged ? null : "the damaged file is gone";
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     /// <summary>Main Service YouTube Music: a Spotify song it has too plays from there with Only This Service, one it hasn't

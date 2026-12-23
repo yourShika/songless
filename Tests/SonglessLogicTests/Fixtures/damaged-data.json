@@ -1,0 +1,164 @@
+{
+ "about": "Values no app writes, from an edited or damaged file. Read by DamagedDataTests.swift and DamagedDataTests.cs.",
+ "choices": [
+  {
+   "name": "as the editor writes it",
+   "json": "{\"style\":\"cut\",\"beats\":8,\"outShift\":-3,\"inShift\":64}",
+   "style": "cut",
+   "beats": 8,
+   "outShift": -3,
+   "inShift": 64
+  },
+  {
+   "name": "the largest Int32",
+   "json": "{\"style\":\"blend\",\"beats\":16,\"outShift\":2147483647,\"inShift\":2147483647}",
+   "style": "blend",
+   "beats": 16,
+   "outShift": 4096,
+   "inShift": 4096
+  },
+  {
+   "name": "the smallest Int32",
+   "json": "{\"style\":\"filter\",\"beats\":16,\"outShift\":-2147483648,\"inShift\":-2147483648}",
+   "style": "filter",
+   "beats": 16,
+   "outShift": -4096,
+   "inShift": -4096
+  },
+  {
+   "name": "the largest Int64",
+   "json": "{\"style\":\"blend\",\"beats\":16,\"flow\":\"experimental\",\"outShift\":9223372036854775807,\"inShift\":9223372036854775807}",
+   "style": "blend",
+   "beats": 16,
+   "outShift": 4096,
+   "inShift": 4096
+  },
+  {
+   "name": "the smallest Int64",
+   "json": "{\"style\":\"auto\",\"beats\":0,\"outShift\":-9223372036854775808,\"inShift\":-9223372036854775808}",
+   "style": "auto",
+   "beats": 0,
+   "outShift": -4096,
+   "inShift": -4096
+  },
+  {
+   "name": "past every whole number",
+   "json": "{\"style\":\"echo\",\"beats\":4,\"outShift\":1e30,\"inShift\":-1e30}",
+   "style": "echo",
+   "beats": 4,
+   "outShift": 4096,
+   "inShift": -4096
+  },
+  {
+   "name": "parts of a beat",
+   "json": "{\"style\":\"fade\",\"beats\":4,\"outShift\":2.5,\"inShift\":-2.5}",
+   "style": "fade",
+   "beats": 4,
+   "outShift": 3,
+   "inShift": -3
+  },
+  {
+   "name": "the longest there is",
+   "json": "{\"style\":\"blend\",\"beats\":9223372036854775807}",
+   "style": "blend",
+   "beats": 0,
+   "outShift": 0,
+   "inShift": 0
+  },
+  {
+   "name": "a length nobody can pick",
+   "json": "{\"style\":\"filter\",\"beats\":7,\"inShift\":1}",
+   "style": "filter",
+   "beats": 0,
+   "outShift": 0,
+   "inShift": 1
+  },
+  {
+   "name": "a length below none",
+   "json": "{\"style\":\"cut\",\"beats\":-9223372036854775808}",
+   "style": "cut",
+   "beats": 0,
+   "outShift": 0,
+   "inShift": 0
+  }
+ ],
+ "tastes": [
+  {
+   "name": "as it is written",
+   "json": "{\"character\":\"natural\",\"length\":\"automatic\",\"intensity\":70,\"bassHandover\":false,\"harmony\":false}",
+   "intensity": 70,
+   "bassHandover": false,
+   "harmony": false
+  },
+  {
+   "name": "nothing",
+   "json": "{}",
+   "intensity": 40,
+   "bassHandover": true,
+   "harmony": true
+  },
+  {
+   "name": "not whole",
+   "json": "{\"intensity\":40.5,\"bassHandover\":false}",
+   "intensity": 41,
+   "bassHandover": false,
+   "harmony": true
+  },
+  {
+   "name": "out of range",
+   "json": "{\"intensity\":-1e30}",
+   "intensity": 0,
+   "bassHandover": true,
+   "harmony": true
+  },
+  {
+   "name": "far out of range",
+   "json": "{\"intensity\":1e30}",
+   "intensity": 100,
+   "bassHandover": true,
+   "harmony": true
+  },
+  {
+   "name": "other kinds",
+   "json": "{\"intensity\":\"high\",\"bassHandover\":\"no\",\"harmony\":0}",
+   "intensity": 40,
+   "bassHandover": true,
+   "harmony": true
+  },
+  {
+   "name": "lists and objects",
+   "json": "{\"intensity\":{\"a\":[1]},\"bassHandover\":[false],\"harmony\":{\"on\":false}}",
+   "intensity": 40,
+   "bassHandover": true,
+   "harmony": true
+  },
+  {
+   "name": "null",
+   "json": "{\"intensity\":null,\"bassHandover\":null,\"harmony\":false}",
+   "intensity": 40,
+   "bassHandover": true,
+   "harmony": false
+  }
+ ],
+ "files": {
+  "plain": [
+   "youtubeMusic_a1.m4a",
+   "youtubeMusic-yt2-canvas-1797700000.mp4",
+   "a..b.mp3",
+   "zażółć.m4a"
+  ],
+  "leadingOut": [
+   "",
+   ".",
+   "..",
+   "../x.json",
+   "..\\..\\x.json",
+   "/x.json",
+   "C:\\x.json",
+   "C:x.json",
+   "sub/a.m4a",
+   "a\u0000.m4a",
+   "\u0000"
+  ]
+ }
+}

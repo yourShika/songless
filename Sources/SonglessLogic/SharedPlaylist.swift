@@ -107,6 +107,19 @@ public struct SharedPlaylist: Sendable, Equatable {
         init(from decoder: any Decoder) { value = try? Value(from: decoder) }
     }
 
+    /// Read on its own, a length nobody can pick becomes an automatic one. In somebody else's file it isn't ours to guess.
+    private struct ReceivedChoice: Decodable {
+        var choice: TransitionChoice
+        private enum CodingKeys: String, CodingKey { case beats }
+
+        init(from decoder: any Decoder) throws {
+            choice = try TransitionChoice(from: decoder)
+            guard TransitionChoice.lengthOptions.contains(try decoder.container(keyedBy: CodingKeys.self).decode(Int.self, forKey: .beats)) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "not a length"))
+            }
+        }
+    }
+
     private struct Received: Decodable {
         var songless: Lenient<String>?
         var version: Lenient<Int>?
@@ -116,7 +129,7 @@ public struct SharedPlaylist: Sendable, Equatable {
         var cover: Lenient<String>?
         var flow: Lenient<Bool>?
         var tracks: Lenient<[Lenient<Track>]>?
-        var transitions: Lenient<[String: Lenient<TransitionChoice>]>?
+        var transitions: Lenient<[String: Lenient<ReceivedChoice>]>?
     }
 
     public static func read(_ data: Data) throws(ReadError) -> SharedPlaylist {
@@ -129,7 +142,7 @@ public struct SharedPlaylist: Sendable, Equatable {
         let ids = Set(tracks.map(\.id))
         var transitions: [String: TransitionChoice] = [:]
         for (key, choice) in file.transitions?.value ?? [:] {
-            guard let choice = choice.value.flatMap(clean), let (a, b) = pair(key), ids.contains(a), ids.contains(b) else { continue }
+            guard let choice = choice.value.flatMap({ clean($0.choice) }), let (a, b) = pair(key), ids.contains(a), ids.contains(b) else { continue }
             transitions[key] = choice
         }
         if transitions.count > maxTransitions {
@@ -201,7 +214,8 @@ public struct SharedPlaylist: Sendable, Equatable {
 
     /// The editor's range: a transition moved further than this came from somewhere else.
     static func clean(_ choice: TransitionChoice) -> TransitionChoice? {
-        guard TransitionChoice.lengthOptions.contains(choice.beats), abs(choice.outShift) <= 64, abs(choice.inShift) <= 64 else { return nil }
+        // (no abs: the smallest number has none, and the app would stop)
+        guard TransitionChoice.lengthOptions.contains(choice.beats), (-64...64).contains(choice.outShift), (-64...64).contains(choice.inShift) else { return nil }
         return choice
     }
 

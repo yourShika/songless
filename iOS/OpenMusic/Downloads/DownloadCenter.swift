@@ -281,6 +281,13 @@ final class DownloadCenter {
 
     init() {
         let store = store, file = store.folder.appendingPathComponent("jobs.json")
+        // Song by song: one that can't be read costs only itself. A list that can't be read at all is set aside.
+        let read = SafeJSONFile.read(file) { data in
+            (try JSONDecoder().decode([LenientEntry<Job>].self, from: data).compactMap(\.value), 0)
+        }
+        // It couldn't be opened or set aside: left as it is until the next launch.
+        let isBlocked = read.problem?.savesBlocked == true
+        if let problem = read.problem { diag("downloads", "the waiting downloads couldn't be read: \(problem.error)") }
         jobsFile = LateFile { line in
             // A saved song is in the index before its download is off the list: whenever the app ends, it is in one of them.
             // While the disk refuses the index, the list is written all the same, with the songs the index lacks, or songs
@@ -288,13 +295,13 @@ final class DownloadCenter {
             store.flush()
             let missed = store.unlisted(besides: Set(line.jobs.map(\.id) + line.itself))
             let here = missed.map { Job(track: $0.track, source: $0.source, liked: false, token: UUID().uuidString, saved: $0) }
-            try JSONEncoder().encode(here + line.jobs).write(to: file, options: .atomic)
+            if !isBlocked { try JSONEncoder().encode(here + line.jobs).write(to: file, options: .atomic) }
             // Written again without them once the index works.
             if let refusal = store.writeFailure { throw refusal }
         }
         refresh()
         try? FileManager.default.createDirectory(at: partsFolder, withIntermediateDirectories: true)
-        if let data = try? Data(contentsOf: file), let left = try? JSONDecoder().decode([Job].self, from: data) {
+        if let left = read.value {
             let missed = left.compactMap(\.saved)
             store.adopt(missed)
             if !missed.isEmpty { refresh() }
@@ -1456,5 +1463,20 @@ extension KeptCollection {
         case .album: self = .item(.album(Album(providerID: kept.providerID, provider: kept.provider!, title: kept.title)))
         case .playlist: self = .item(.playlist(Playlist(providerID: kept.providerID, provider: kept.provider!, title: kept.title)))
         }
+    }
+}
+
+extension DownloadCenter.Job {
+    /// `saved` on its own: a record that can't be read costs the file, not the song. It is downloaded again.
+    nonisolated init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(track: try c.decode(Track.self, forKey: .track), source: try c.decodeIfPresent(Track.self, forKey: .source),
+                  liked: try c.decode(Bool.self, forKey: .liked), plan: try c.decodeIfPresent(DownloadPlan.self, forKey: .plan),
+                  planned: try c.decodeIfPresent(Date.self, forKey: .planned), token: try c.decode(String.self, forKey: .token),
+                  done: try c.decode(Set<Int>.self, forKey: .done), attempts: try c.decode(Int.self, forKey: .attempts),
+                  single: try c.decodeIfPresent(Bool.self, forKey: .single), kept: try c.decodeIfPresent(String.self, forKey: .kept),
+                  smart: try c.decodeIfPresent(Bool.self, forKey: .smart), fromDevice: try c.decodeIfPresent(String.self, forKey: .fromDevice),
+                  askedDevices: try c.decodeIfPresent(Bool.self, forKey: .askedDevices),
+                  saved: try? c.decodeIfPresent(DownloadedSong.self, forKey: .saved))
     }
 }

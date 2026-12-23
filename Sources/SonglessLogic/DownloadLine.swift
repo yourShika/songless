@@ -55,6 +55,19 @@ public struct RefusedWrites: Sendable {
 }
 
 extension DownloadedSong {
+    /// The song as a file on the disk names it. Nil when its `file` isn't a plain name: it would lead out of the Downloads folder,
+    /// and removing the song would delete what is there. A Canvas named like that is only left out.
+    public var checked: DownloadedSong? {
+        guard Self.isPlainName(file) else { return nil }
+        var song = self
+        if let canvas = canvasFile, !Self.isPlainName(canvas) { song.canvasFile = nil }
+        return song
+    }
+
+    private static func isPlainName(_ name: String) -> Bool {
+        !["", ".", ".."].contains(name) && !name.utf8.contains { [0, UInt8(ascii: "/"), UInt8(ascii: "\\"), UInt8(ascii: ":")].contains($0) }
+    }
+
     /// Its file is in `folder` in full, by its size.
     public func isWhole(in folder: URL) -> Bool {
         let size = try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(file).path)[.size] as? NSNumber
