@@ -9,11 +9,14 @@ using Songless.Mobile.Design;
 using Songless.Mobile.Pages;
 using Songless.Mobile.PlayerViews;
 
-// songless-shots <folder> [only these shots…]   --light  --lang de  --size 412x915   (--checks: AccountChecks)
+// songless-shots <folder> [only these shots…, or fx-* for all that begin so]   --light  --lang de  --size 412x915  --text 1.3   (--checks: AccountChecks)
 var folder = args.FirstOrDefault(a => !a.StartsWith('-')) ?? "shots";
 string? Option(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? args[i + 1] : null;
 var size = (Option("--size") ?? "412x915").Split('x').Select(double.Parse).ToArray();
-var only = args.Skip(1).Where(a => !a.StartsWith('-') && a != Option("--lang") && a != Option("--size")).ToHashSet();
+var only = args.Skip(1).Where(a => !a.StartsWith('-') && a != Option("--lang") && a != Option("--size") && a != Option("--text")).ToHashSet();
+bool Wanted(string name) => only.Count == 0 || only.Contains(name) || only.Any(o => o.EndsWith('*') && name.StartsWith(o[..^1]));
+// Android's font size (0.85 to 1.3): before anything is written.
+if (Option("--text") is { } text) Ui.TextScale = double.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
 Directory.CreateDirectory(folder);
 Platform.Current = new ShotPlatform(folder);
 
@@ -61,7 +64,7 @@ T Get<T>(Task<T> task) { await_(task); return task.Result; }
 void await_(Task task) { while (!task.IsCompleted) Wait(0.02); task.GetAwaiter().GetResult(); }
 void Shot(string name)
 {
-    if (only.Count > 0 && !only.Contains(name)) return;
+    if (!Wanted(name)) return;
     Wait(0.1);
     var path = Path.Combine(folder, name + ".png");
     using var frame = window.CaptureRenderedFrame();
@@ -133,7 +136,7 @@ void DownloadShots(SearchResults songs)
 }
 void Take(string name, double wait, Action set)
 {
-    if (only.Count > 0 && !only.Contains(name)) return;
+    if (!Wanted(name)) return;
     set();
     Wait(wait);
     Shot(name);
@@ -238,6 +241,7 @@ shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 AdjustShots.Run(Take, Wait, model, shell, window);
 FlowShots.Run(Take, Wait, model, shell, window, only);
+if (Wanted("fx-") || only.Any(o => o.StartsWith("fx"))) FlowLookShots.Run(Take, Wait, model, shell, songs.Tracks, window);
 AutoShots.Run(Take, Wait, model, shell, window, only);
 Songless.Mobile.Onboarding.FirstRunView.SetUpHub = () => { };
 var intro = new Songless.Mobile.Onboarding.FirstRunView(model);

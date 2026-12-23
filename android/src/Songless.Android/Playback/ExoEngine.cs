@@ -114,6 +114,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         _timed?.Cancel();
         EndFade();
         AbortFlow();
+        if (_track?.Id != track.Id) _repeatPlan.Clear();
         (_opened, _wants, _ended, _pendingSeek, _track, _pastOwnEnd) = (false, autoplay, false, null, track, false);
         _ticker.Stop();
         Active.Player.PlayWhenReady = false;
@@ -230,6 +231,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         EndFade();
         AbortFlow();
         DropStandby();
+        _repeatPlan.Clear();
         _ticker.Stop();
         Active.Clear();
         Raise(new PlaybackEvent.StateChanged(PlaybackState.Idle));
@@ -256,7 +258,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     public void Seek(double seconds)
     {
         seconds = Math.Max(0, seconds);
-        _flowEarliest = null;
+        // Somewhere else in the song (or at its start again without a handover): what was missed before counts no more.
+        (_flowEarliest, _flowRetries) = (null, 0);
         if (!_opened) { _pendingSeek = seconds; return; }
         _ended = false;
         NoteOwnEnd(seconds);
@@ -279,7 +282,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         {
             CancelFlowStart();
             _flowPlanFor = null;
-            if (_flowRun is null) FlowMarker.Clear();
+            if (_flowRun is null) FlowMarker.Mark = null;
             DropStandby();
         }
         _next = track;
@@ -309,7 +312,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         }
         if (_next is not { } next)
         {
-            if (_flowRun is null) FlowMarker.Clear();
+            if (_flowRun is null) FlowMarker.Mark = null;
             return;
         }
         // In seconds of listening.
@@ -322,7 +325,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             // opened for a transition turned off since is let go (it would wait on the other player for nothing).
             if (_flowRun is null)
             {
-                FlowMarker.Clear();
+                FlowMarker.Mark = null;
                 if (_fade is not { Outgoing: true } && _standbyWanted is not null) DropStandby();
             }
             return;
@@ -338,7 +341,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             FlowTick(current, next, choice, end, left);
             return;
         }
-        if (_flowRun is null) FlowMarker.Clear();
+        if (_flowRun is null) FlowMarker.Mark = null;
         OpenStandbyIfDue(next, left, OpenLead(Math.Max(30, CrossfadeDuration + 10)));
         if (left <= CrossfadeDuration && _fade is null && StandbyIs(next) && Style.Blends(current, next, CrossfadeDuration, (end - (OwnStart(current, length) ?? 0)) / rate, AlbumInOrder?.Invoke() == true, _nextRepeats))
             TakeOver(Math.Max(0.5, left));
@@ -413,6 +416,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     {
         _active = 1 - _active;
         _handedOffItself = _nextRepeats;
+        if (!_nextRepeats) _repeatPlan.Clear();
         _track = _next ?? _standby;
         _handedOff = _track!.Id;
         _next = null;
@@ -543,8 +547,13 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         if (fade.Outgoing)
         {
             Other.Clear();
-            Active.Sound.Mix = null;
-            if (cut && fade.ByPlace is not null && _opened) Active.SeekTo(Active.Seconds);
+            var heard = Active.Seconds;
+            if (cut && fade.ByPlace is not null && _opened)
+            {
+                Active.Sound.LetGo(heard);
+                Active.SeekTo(heard);
+            }
+            else Active.Sound.Mix = null;
         }
         fade.Done?.Invoke();
         Level();
@@ -775,7 +784,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Player.ClearMediaItems();
             _stream?.Dispose();
             _stream = null;
-            (Sound.Mix, Sound.Hearing) = (null, null);
+            Sound.Forget();
             (Length, LoudnessDb, _ahead, _lastRaw, _from) = (null, null, 0, 0, 0);
         }
     }

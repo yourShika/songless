@@ -34,14 +34,54 @@ internal sealed class TransitionWork(Track a, Track b)
     public event Action<bool>? Changed;
 
     public bool IsChanged => _saved != Choice;
+
+    // MARK: Which Flow
+
+    /// <summary>The Flow this transition is made with. The two keep what was picked in them apart.</summary>
+    public FlowVersion Version { get; private set; }
+    private TransitionChoice? _other;
+    /// <summary>The songs' own tempos, as playback has them.</summary>
+    private double _rateA = 1, _rateB = 1;
+    public double RateA => _rateA;
+
+    /// <summary>Flow Experimental's ways for these songs, the best first; empty for Flow Classic.</summary>
+    public IReadOnlyList<FlowPlan> Variants { get; private set; } = [];
+    /// <summary>What spoke for the way it goes now. One only looked at here isn't kept yet.</summary>
+    public IReadOnlyList<FlowReason> Reasons => Plan is not { } plan ? [] : IsChanged ? [.. plan.Reasons.Where(r => r != FlowReason.Kept)] : plan.Reasons;
+    public int Variant => Plan?.Score is { } score ? Math.Max(0, Variants.TakeWhile(p => p.Score?.Blend != score.Blend).Count()) : 0;
+
+    /// <summary>What a pair without a transition of its own gets in this Flow.</summary>
+    private TransitionChoice Fresh(FlowVersion version) => version == FlowVersion.Experimental ? new TransitionChoice()
+        : (Flow.TransitionAfter(_ids.A) ?? Flow.FlowDefault) with { OutShift = 0, InShift = 0 };
+
+    public void Use(FlowVersion version)
+    {
+        if (version == Version || IsLoading) return;
+        var next = _other ?? Fresh(version) with { Version = version, Blend = null };
+        (_other, Version, Editing) = (Choice, version, null);
+        Choice = next;
+        Replan();
+        Changed?.Invoke(true);
+    }
+
+    /// <summary>The next way these songs could go together; after the last one the first again.</summary>
+    public void NextVariant()
+    {
+        if (Variants.Count < 2) return;
+        Set(Choice with { Version = FlowVersion.Experimental, Blend = Variants[(Variant + 1) % Variants.Count].Score?.Blend });
+    }
+
     public bool HasOwn => Flow.TransitionBetween(_ids.A, _ids.B) is not null;
-    public void Save() => Flow.SetTransition(Choice, _ids.A, _ids.B);
+    /// <summary>Kept as it is heard here, whichever Flow is on later.</summary>
+    public void Save() => Flow.SetTransition(Plan?.Kept(Choice) ?? Choice, _ids.A, _ids.B);
     public void Forget() => Flow.SetTransition(null, _ids.A, _ids.B);
 
     public async Task LoadAsync()
     {
         _saved = Flow.TransitionBetween(_ids.A, _ids.B);
-        Choice = _saved ?? (Flow.TransitionAfter(_ids.A) ?? Flow.FlowDefault) with { OutShift = 0, InShift = 0 };
+        // What would play now: a style picked for the song is Flow Classic's, whichever Flow is on.
+        Choice = _saved ?? (Flow.TransitionAfter(_ids.A) ?? FlowText.Default(Flow)) with { OutShift = 0, InShift = 0 };
+        Version = Flow.TasteFor(Choice) is not null && Choice is { Style: TransitionStyle.Auto, Mix: null } ? FlowVersion.Experimental : FlowVersion.Classic;
         var (first, second) = (FlowLab.MeasureAsync(a, detailed: true), FlowLab.MeasureAsync(b, detailed: true));
         await Task.WhenAll(first, second);
         // As in playback: up to the first song's own end, from the next one's own start.
@@ -52,6 +92,8 @@ internal sealed class TransitionWork(Track a, Track b)
         var lyrics = AppModel.Current.Lyrics;
         InfoA = first.Result is { } infoA ? (infoA with { Sung = SungLine.Of(lyrics.Cached(a), lyrics.Offset(a)) }).EndingAt(ownEnd) : null;
         InfoB = second.Result is { } infoB ? (infoB with { Sung = SungLine.Of(lyrics.Cached(b), lyrics.Offset(b)) }).StartingAt(player.TrimOf(b).FittedTo(infoB.Length ?? b.Duration).Start) : null;
+        (_rateA, _rateB) = (Rate(a), Rate(b));
+        static double Rate(Track track) => AppModel.Current.Mixer?.Adjustment?.Invoke(track).Tempo.Rate ?? 1;
         IsLoading = false;
         Replan();
         Changed?.Invoke(false);
@@ -67,7 +109,7 @@ internal sealed class TransitionWork(Track a, Track b)
     private double OutUnit => InfoA?.Tail is { IsTrusted: true } tail ? tail.Period : 0.5;
     private double InUnit => InfoB?.Intro is { IsTrusted: true } intro ? intro.Period : OutUnit;
     /// <summary>One step of a song being moved, in seconds of the ending song.</summary>
-    public double Step(bool first) => first ? OutUnit : InUnit / (Plan?.Rate ?? 1);
+    public double Step(bool first) => first ? OutUnit : InUnit / (Plan?.Rate ?? 1) * _rateA;
 
     public bool TemposTooFar => FlowLab.Bpm(a) is { } x && FlowLab.Bpm(b) is { } y && new[] { 0.5, 1, 2 }.All(m => Math.Abs(x / (y * m) - 1) > FlowPlanner.MaxBend);
 
@@ -79,16 +121,23 @@ internal sealed class TransitionWork(Track a, Track b)
     private FlowPlan? PlanOf(TransitionChoice choice)
     {
         if (InfoA is null || InfoB is null || _end <= 0) return null;
-        if (FlowPlanner.Plan(InfoA, InfoB, _end, choice) is { } plan) return plan;
+        // As playback plans it: at the songs' own tempos, with what was picked for Flow Experimental.
+        if (FlowTempo.Plan(InfoA, InfoB, _end, choice, true, null, _rateA, _rateB, null, Flow.TasteFor(choice)) is { } plan) return plan;
         // No beat to time it by: a plain fade over the last seconds, as in playback.
-        var length = Math.Min(6, Math.Max(1, _end / 4));
-        return new FlowPlan(TransitionStyle.Fade, _end - length, _end, InfoB.Lead, 1, 0.5, Math.Max(1, (int)(length / 0.5)));
+        return FlowTempo.FallbackFade(_end, 0.5, InfoB.Lead, _rateA, _rateB);
     }
 
-    private void Replan() => (Plan, _unmoved) = (PlanOf(Choice), PlanOf(Choice with { OutShift = 0, InShift = 0 }));
+    private void Replan()
+    {
+        (Plan, _unmoved) = (PlanOf(Choice), PlanOf(Choice with { OutShift = 0, InShift = 0 }));
+        Variants = Plan?.Score is not null && InfoA is { } from && InfoB is { } to && Flow.TasteFor(Choice) is { } taste
+            ? FlowTempo.Variants(from, to, _end, Choice, true, _rateA, _rateB, taste) : [];
+    }
 
     public void Set(TransitionChoice choice)
     {
+        // Edited in Flow Classic it stays there, though the other one is on.
+        if (Version == FlowVersion.Classic && Flow.TasteFor(choice) is not null) choice = choice with { Version = FlowVersion.Classic };
         if (choice == Choice) return;
         Choice = choice;
         Replan();
@@ -200,13 +249,16 @@ internal sealed class TransitionWork(Track a, Track b)
 
     // MARK: In words
 
+    /// <summary>How long both are heard together (s), at this song's own tempo.</summary>
+    public double Heard => (Plan?.Length ?? 0) / _rateA;
+
     /// <summary>"16 beats · 7.5 s", with an automatic length the one Flow picked ("Automatic · 8 beats · 3.8 s"). Without a
     /// beat to count, only the seconds.</summary>
     public string LengthLine()
     {
         var automatic = Choice.IsAutomaticLength;
         if (Plan is not { } plan || Choice.Style == TransitionStyle.Cut) return automatic ? L.T("Automatic") : L.F("%lld beats", Choice.Beats);
-        var seconds = plan.Length.ToString("0.0", L.Culture);
+        var seconds = Heard.ToString("0.0", L.Culture);
         if (NoBeat) return automatic ? L.F("Automatic · %@ s", seconds) : L.F("%@ s", seconds);
         return automatic ? L.F("Automatic · %lld beats · %@ s", plan.Beats, seconds) : L.F("%lld beats · %@ s", Choice.Beats, seconds);
     }
@@ -215,7 +267,7 @@ internal sealed class TransitionWork(Track a, Track b)
         : NoBeat && InfoA is not null ? L.F("%@ s", (beats * 0.5).ToString("0.0", L.Culture)) : L.F("%lld beats", beats);
 
     /// <summary>Over the box: how long it is.</summary>
-    public string Over => Plan is not { } plan ? "" : plan.Length.ToString("0.0", L.Culture) is var seconds && NoBeat ? L.F("%@ s", seconds) : L.F("%lld beats · %@ s", plan.Beats, seconds);
+    public string Over => Plan is not { } plan ? "" : Heard.ToString("0.0", L.Culture) is var seconds && NoBeat ? L.F("%@ s", seconds) : L.F("%lld beats · %@ s", plan.Beats, seconds);
 
     public string TempoLine() => Plan is { } plan && Math.Abs(plan.Rate - 1) > 0.0005 ? L.F("Matched, next song %@", ((plan.Rate - 1) * 100).ToString("+0.0;−0.0", L.Culture) + " %")
         : L.T(TemposTooFar ? "Too far apart to match" : "Same tempo");

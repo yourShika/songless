@@ -43,7 +43,7 @@ public sealed partial class SettingsSheet
     }.Named($"{L.T(title)}, {line}");
 
     private static Control Explained(string title, string detail) =>
-        Ui.Column(2, Ui.Text(title, lines: 2), Ui.Text(detail, Style.Footnote, Look.Secondary, lines: 4)).Pad(0, 11, 0, 11).Grow();
+        Ui.Column(2, Ui.Text(title, lines: 2), Ui.Text(detail, Style.Footnote, Look.Secondary, lines: 8)).Pad(0, 11, 0, 11).Grow();
 
     private static Control Switch(string title, string detail, bool on, Action<bool> set)
     {

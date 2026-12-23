@@ -13,14 +13,27 @@ public sealed partial class ExoEngine
 
     /// <summary>One player that is gone for good is dear to make again: the last preview's two wait for the next.</summary>
     private (Deck A, Deck B)? _previewDecks;
+    /// <summary>The songs open on them, for hearing them again without asking their services again.</summary>
+    private (string A, string B)? _previewOpen;
     private Preview? _previewing;
+
+    public void ClosePreviews()
+    {
+        _previewing?.Dispose();
+        _previewOpen = null;
+        if (_previewDecks is not { } decks) return;
+        decks.A.Clear();
+        decks.B.Clear();
+    }
 
     private sealed class Preview(ExoEngine engine, FlowPlan plan, double around) : ITransitionPreview
     {
+        private const int Idle = 1; // Player.STATE_IDLE: nothing open, or it broke off
         private readonly CancellationTokenSource _stop = new();
         private DispatcherTimer? _step;
         private Deck? _a, _b;
         private bool _heard;
+        private double _rateA = 1;
 
         public double? Position { get; private set; }
         public bool IsOver { get; private set; }
@@ -33,27 +46,46 @@ public sealed partial class ExoEngine
             var token = both.Token;
             (_a, _b) = engine._previewDecks ??= (new Deck(engine, engine._context), new Deck(engine, engine._context));
             var (from, to) = (_a, _b);
-            async Task Open(Deck deck, Track track, double at)
+            // The leaving song at the tempo the listener gave it, as playback has it.
+            var tempo = engine.AdjustmentOf(a).Tempo;
+            _rateA = tempo.Rate;
+            var begin = Math.Max(0, plan.OutStart - around * _rateA);
+            async Task Open(Deck deck, Track track, double at, bool isOpen)
             {
+                if (isOpen && deck.Player.PlaybackState != Idle)
+                {
+                    deck.SeekTo(at);
+                    await deck.ReadyAsync(TimeSpan.FromSeconds(5));
+                    token.ThrowIfCancellationRequested();
+                    if (deck.Player.PlaybackState == Ready) return;
+                }
                 for (var fresh = false; ; fresh = true)
                 {
                     var stream = await engine._resolver.ResolveStreamAsync(track, fresh, token);
+                    // Stopped meanwhile: the next preview has this player by now, and opening would empty it.
+                    token.ThrowIfCancellationRequested();
                     try { await deck.OpenAsync(stream, track, at, token); return; }
                     catch (Exception e) when (!fresh && !token.IsCancellationRequested && Refused(stream, e)) { }
                 }
             }
-            await Task.WhenAll(Open(from, a, Math.Max(0, plan.OutStart - around)), Open(to, b, plan.InStart));
+            var open = engine._previewOpen;
+            engine._previewOpen = null;
+            await Task.WhenAll(Open(from, a, begin, open?.A == a.Id), Open(to, b, plan.InStart, open?.B == b.Id));
             token.ThrowIfCancellationRequested();
+            engine._previewOpen = (a.Id, b.Id);
 
             from.Sound.Mix = at => at < plan.OutStart ? plan.Before(at - plan.OutStart) : plan.Fx(at - plan.OutStart).A;
-            to.Sound.Mix = at => Math.Max(0, at - plan.InStart) / plan.Rate is var t && t >= plan.Length ? FlowFX.Neutral : plan.Fx(t).B;
+            to.Sound.Mix = at => Math.Max(0, at - plan.InStart) / plan.Rate * _rateA is var t && t >= plan.Length ? FlowFX.Neutral : plan.Fx(t).B;
+            var listener = new FlowListener(plan, _rateA);
+            (from.Sound.Hearing, to.Sound.Hearing) = (new FlowHearing(listener, false), new FlowHearing(listener, true));
+            from.Sound.HoldsUnderFull = to.Sound.HoldsUnderFull = plan.Score is not null;
             from.Player.Volume = engine.LevelOf(from);
             to.Player.Volume = engine.LevelOf(to);
-            from.SetTempo(1);
+            from.SetTempo(_rateA, tempo.KeepPitch);
             to.SetTempo(plan.Rate);
             from.Player.PlayWhenReady = true;
             for (var waited = 0; waited < 3000 && !from.IsPlaying; waited += 15) await Task.Delay(15, token);
-            double Left() => plan.OutStart - from.Seconds;
+            double Left() => (plan.OutStart - from.Seconds) / _rateA;
             to.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate);
             to.Player.PlayWhenReady = true;
             _heard = true;
@@ -68,10 +100,10 @@ public sealed partial class ExoEngine
             if (!_heard || _a is not { } a || _b is not { } b) return;
             var left = a.Seconds - plan.OutStart;
             if (left >= plan.Length && a.Player.PlayWhenReady) a.Player.PlayWhenReady = false;
-            // Once this one is gone, the next one tells the place.
-            var t = a.Player.PlayWhenReady && a.Player.PlaybackState != Ended ? left : Math.Max(Position ?? 0, (b.Seconds - plan.InStart) / plan.Rate);
+            // Once this one is gone, the next one tells the place (in this one's seconds, as the plan counts).
+            var t = a.Player.PlayWhenReady && a.Player.PlaybackState != Ended ? left : Math.Max(Position ?? 0, (b.Seconds - plan.InStart) / plan.Rate * _rateA);
             Position = t;
-            if (t < plan.Length + around && b.Player.PlaybackState != Ended) return;
+            if (t < plan.Length + around * _rateA && b.Player.PlaybackState != Ended) return;
             Dispose();
         }
 
@@ -84,8 +116,15 @@ public sealed partial class ExoEngine
             if (engine._previewing == this) engine._previewing = null;
             // Another preview has them by now.
             if (engine._previewing is not null) return;
-            _a?.Clear();
-            _b?.Clear();
+            // Open for the next one of these two; what didn't get that far is let go.
+            var keeps = engine._previewOpen is not null;
+            foreach (var deck in new[] { _a, _b })
+            {
+                if (deck is null) continue;
+                if (!keeps) { deck.Clear(); continue; }
+                deck.Player.PlayWhenReady = false;
+                (deck.Sound.Mix, deck.Sound.Hearing, deck.Sound.HoldsUnderFull) = (null, null, false);
+            }
         }
     }
 }

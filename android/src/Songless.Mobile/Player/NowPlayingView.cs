@@ -599,16 +599,18 @@ public sealed class Scrubber : Control
     private double? _drag;
     private DispatcherTimer? _tick;
     private ArtworkPalette? _palette;
+    private readonly FlowCapsule _flow;
 
     public Scrubber(PlayerController player)
     {
         _player = player;
+        _flow = new FlowCapsule(this, InvalidateVisual);
         Height = 46;
         Cursor = new Cursor(StandardCursorType.Hand);
         _grow = new Motion(this, _ => InvalidateVisual());
-        this.OnPlayer(InvalidateVisual, nameof(PlayerController.CurrentTime), nameof(PlayerController.Duration), nameof(PlayerController.State));
+        this.OnPlayer(Refresh, nameof(PlayerController.CurrentTime), nameof(PlayerController.Duration), nameof(PlayerController.State));
         this.OnPlayer(Clock, nameof(PlayerController.IsPlaying), nameof(PlayerController.State));
-        this.OnPlayer(async () => { _palette = await ArtworkPalette.LoadAsync(player.Current?.Artwork); InvalidateVisual(); }, nameof(PlayerController.Current));
+        this.OnPlayer(async () => { Refresh(); _palette = await ArtworkPalette.LoadAsync(player.Current?.Artwork); InvalidateVisual(); }, nameof(PlayerController.Current));
         PointerPressed += (_, e) => _finger.Press(e, this);
         PointerMoved += (_, e) =>
         {
@@ -625,16 +627,41 @@ public sealed class Scrubber : Control
     protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
         new ScrubberPeer(this, () => Length, () => _player.ExactTime, seconds => _player.Seek(seconds));
 
+    /// <summary>The position shown moved on.</summary>
+    public Action? Moved { get; set; }
+
+    /// <summary>The place, the transition's capsule and what goes by them, as they are now.</summary>
+    public void Refresh()
+    {
+        _flow.Update(Audio.FlowMarker.Mark, _player.Current?.Id, _player.ExactTime);
+        Moved?.Invoke();
+        InvalidateVisual();
+    }
+
+    /// <summary>The two times grow with Android's font size, as far as the place under the line allows.</summary>
+    public static double TimeSize => Math.Round(12 * Math.Clamp(Ui.TextScale, 1, 1.25), 1);
+
+    private static FormattedText Time(string words, double? size = null)
+    {
+        var text = new FormattedText(words, L.Culture, FlowDirection.LeftToRight, new Typeface("fonts:Inter#Inter", weight: FontWeight.Medium), size ?? TimeSize, Look.White(0.6));
+        text.SetFontFeatures([FontFeature.Parse("tnum")]);
+        return text;
+    }
+
+    public static double WidthOf(string words, double? size = null) => Time(words, size).Width;
+    /// <summary>What lies free between the two times.</summary>
+    public double Between => Bounds.Width - 2 * (WidthOf("-" + Ui.Clock(Length)) + 8);
+
     /// <summary>The line moves on four times a second, but only while a song plays and the line is in sight: none in a
     /// pause, none behind a closed Now Playing (no timers while paused).</summary>
     private void Clock()
     {
         var runs = _player.IsPlaying && IsEffectivelyVisible && TopLevel.GetTopLevel(this) is not null;
         if (!runs) { _tick?.Stop(); return; }
-        _tick ??= new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => { if (_drag is null) InvalidateVisual(); });
+        _tick ??= new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => { if (_drag is null) Refresh(); });
         if (_tick.IsEnabled) return;
         _tick.Start();
-        InvalidateVisual();
+        Refresh();
     }
 
     /// <summary>What it lies in: Now Playing hides by IsVisible when it closes.</summary>
@@ -687,21 +714,17 @@ public sealed class Scrubber : Control
         var tall = 4 + 2 * _grow.Value;
         var y = LineAt;
         var line = new Rect(0, y - tall / 2, Bounds.Width, tall);
-        context.DrawRectangle(Look.White(0.24), null, new RoundedRect(line, tall / 2));
-        IBrush ink = AppModel.Current.Settings.SongColoredProgress && _palette is { IsColorful: true } p ? Look.Solid(p.Accent.Mix(Colors.White, 0.25)) : Brushes.White;
-        context.DrawRectangle(ink, null, new RoundedRect(line.WithWidth(Math.Max(tall, Bounds.Width * part)), tall / 2));
-        TracklistMarks.Draw(context, _player, Bounds.Width, length, y);
-        if (length > 0 && AppModel.Current.Settings.FlowMarker && Audio.FlowMarker.Range(_player.Current?.Id) is { } flow)
+        IBrush ink = AppModel.Current.Settings.SongColoredProgress && FlowCapsule.Ink(_palette) is { } own ? Look.Solid(own) : Brushes.White;
+        // Where the next song comes in, and how long both play together, is a part of its own in it.
+        _flow.Draw(context, line, length, part, () =>
         {
-            // Where the next song comes in, and how long both play together.
-            var from = Bounds.Width * Math.Clamp(flow.Start / length, 0, 1);
-            var wide = Math.Max(3, Bounds.Width * Math.Clamp(flow.End / length, 0, 1) - from);
-            context.DrawRectangle(Look.White(0.45), null, new RoundedRect(new Rect(from, y - tall / 2, wide, tall), tall / 2));
-            context.DrawRectangle(Brushes.White, null, new RoundedRect(new Rect(from - 1.25, y - 6, 2.5, 12), 1.25));
-        }
+            context.DrawRectangle(Look.White(0.24), null, new RoundedRect(line, tall / 2));
+            context.DrawRectangle(ink, null, new RoundedRect(line.WithWidth(Math.Max(tall, Bounds.Width * part)), tall / 2));
+            TracklistMarks.Draw(context, _player, Bounds.Width, length, y);
+        });
         if (!HidesTrim && length > SongTrim.MinLength && _player.CurrentTrim is { IsEmpty: false } trim)
-            foreach (var own in new[] { trim.Start, trim.End })
-                if (own is { } mark) context.DrawRectangle(Brushes.White, null, new RoundedRect(new Rect(Bounds.Width * mark / length - 1.25, y - 7, 2.5, 14), 1.25));
+            foreach (var end in new[] { trim.Start, trim.End })
+                if (end is { } mark) context.DrawRectangle(Brushes.White, null, new RoundedRect(new Rect(Bounds.Width * mark / length - 1.25, y - 7, 2.5, 14), 1.25));
         var knob = 12 + 4 * _grow.Value;
         context.DrawEllipse(Brushes.White, null, new Point(Math.Max(knob / 2, Math.Min(Bounds.Width * part, Bounds.Width - knob / 2)), y), knob / 2, knob / 2);
         Draw(Ui.Clock(seconds), false);
@@ -709,8 +732,7 @@ public sealed class Scrubber : Control
 
         void Draw(string words, bool right)
         {
-            var text = new FormattedText(words, L.Culture, FlowDirection.LeftToRight, new Typeface("fonts:Inter#Inter", weight: FontWeight.Medium), 12, Look.White(0.6));
-            text.SetFontFeatures([FontFeature.Parse("tnum")]);
+            var text = Time(words);
             context.DrawText(text, new Point(right ? Bounds.Width - text.Width : 0, 27));
         }
     }

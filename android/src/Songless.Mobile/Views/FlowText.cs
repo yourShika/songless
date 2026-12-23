@@ -42,6 +42,104 @@ public static class FlowText
         _ => Detail(TransitionStyle.Blend),
     };
 
+    /// <summary>Automatic's ways by name (Flow Classic).</summary>
+    public static string Title(FlowRecipe recipe) => L.T(recipe switch
+    {
+        FlowRecipe.Drop => "Drop In",
+        FlowRecipe.Quick => "Quick Mix",
+        FlowRecipe.Handover => "Handover",
+        FlowRecipe.Wash => "Wash Out",
+        FlowRecipe.Lift => "Lift",
+        FlowRecipe.Dive => "Dive",
+        FlowRecipe.Trail => "Trail Off",
+        FlowRecipe.Sink => "Sink Away",
+        FlowRecipe.Cut => "Cut on the Beat",
+        FlowRecipe.PlayOut => "Play Out",
+        _ => "Blend",
+    });
+
+    /// <summary>Flow Experimental's.</summary>
+    public static string Title(FlowBlend blend) => L.T(blend switch
+    {
+        FlowBlend.Silk => "Silk Blend",
+        FlowBlend.Harmonic => "Harmonic Blend",
+        FlowBlend.Bass => "Smooth Bass Transfer",
+        FlowBlend.Floating => "Floating",
+        FlowBlend.Layered => "Layered Blend",
+        FlowBlend.Vocal => "Vocal Safe",
+        FlowBlend.Outro => "Natural Outro",
+        FlowBlend.Invisible => "Invisible",
+        FlowBlend.Bridge => "Energy Bridge",
+        FlowBlend.Rhythm => "Rhythm Blend",
+        FlowBlend.Separation => "Soft Separation",
+        _ => "Ambient Blend",
+    });
+
+    public static string Detail(FlowBlend blend) => L.T(blend switch
+    {
+        FlowBlend.Silk => "The two songs melt into each other, all of the sound almost together.",
+        FlowBlend.Harmonic => "Beats and keys fit, so both play together for a long time, the next one first softly underneath.",
+        FlowBlend.Bass => "The next song comes in without its bass, then takes it over on a bar.",
+        FlowBlend.Floating => "This song dies away while the next one rises from the background.",
+        FlowBlend.Layered => "First the top, then the middle, then the bass goes to the next song.",
+        FlowBlend.Vocal => "The voices change over where nobody sings.",
+        FlowBlend.Outro => "The ending is heard almost to its end, with the next song coming in under it.",
+        FlowBlend.Invisible => "A short, plain crossfade. These songs need no more.",
+        FlowBlend.Bridge => "One song is much louder than the other, so their levels meet first.",
+        FlowBlend.Rhythm => "On one beat and brief: the drums change over within a beat.",
+        FlowBlend.Separation => "These songs don't go together: this one leaves, a breath, then the next one comes.",
+        _ => "Calm music without a beat: very long and very slow.",
+    });
+
+    /// <summary>What spoke for a way.</summary>
+    public static string Reason(FlowReason reason) => L.T(reason switch
+    {
+        FlowReason.Kept => "You kept this way for these two songs.",
+        FlowReason.SameBeat => "Both songs run on one beat.",
+        FlowReason.TemposApart => "Their tempos are too far apart to match.",
+        FlowReason.NoBeat => "At least one song has no steady beat.",
+        FlowReason.KeysFit => "Their keys go together.",
+        FlowReason.KeysClash => "Their keys clash, so they are together only briefly.",
+        FlowReason.BothBass => "Both have strong bass, so only one plays it at a time.",
+        FlowReason.Voices => "The voices keep out of each other's way.",
+        FlowReason.QuietEnding => "This song has a quiet ending.",
+        FlowReason.QuietStart => "The next song starts quietly.",
+        FlowReason.LevelsApart => "One song is much louder than the other.",
+        FlowReason.Calm => "Both songs are calm there.",
+        FlowReason.Alike => "The songs already go together well.",
+        _ => "Not everything could be measured, so it stays simple.",
+    });
+
+    /// <summary>The name of the way a transition goes, whichever Flow made it.</summary>
+    public static string Way(FlowMark mark) => mark.Blend is { } blend ? Title(blend) : mark.Recipe is { } recipe ? Title(recipe) : Title(mark.Style);
+    public static string Way(FlowPlan plan) => plan.Score is { } score ? Title(score.Blend) : plan.Recipe is { } recipe ? Title(recipe) : Title(plan.Style);
+    public static string WayDetail(FlowPlan plan) => plan.Score is { } score ? Detail(score.Blend) : plan.Recipe is { } recipe ? Detail(recipe) : Detail(plan.Style);
+
+    /// <summary>"11 s", as long as both songs are heard together.</summary>
+    public static string Seconds(double seconds) => L.F("%lld s", (int)Math.Round(seconds, MidpointRounding.AwayFromZero));
+
+    public static string Title(FlowVersion version) => L.T(version == FlowVersion.Experimental ? "Flow Experimental (Beta)" : "Flow Classic");
+    public static string Detail(FlowVersion version) => L.T(version == FlowVersion.Experimental
+        ? "A gentler way to mix: top, middle and bass change over at their own pace, without loud effects. Still being worked on. A change applies from the next transition."
+        : "The mix as you know it. A change applies from the next transition.");
+    public static string Title(FlowCharacter character) => L.T(character switch { FlowCharacter.Balanced => "Balanced", FlowCharacter.Creative => "Creative", _ => "Natural" });
+    public static string Detail(FlowCharacter character) => L.T(character switch
+    {
+        FlowCharacter.Balanced => "Between unnoticed and mixed.",
+        FlowCharacter.Creative => "Mixes more audibly and with more variety.",
+        _ => "As unnoticed as possible.",
+    });
+    public static string Title(FlowLength length) => L.T(length switch
+    {
+        FlowLength.Short => "Short (up to 4 s)",
+        FlowLength.Medium => "Medium (4 to 10 s)",
+        FlowLength.Long => "Long (9 s and more)",
+        _ => "Automatic",
+    });
+
+    /// <summary>What two songs without a transition of their own get: Flow Experimental picks everything itself.</summary>
+    public static TransitionChoice Default(FlowSettings flow) => flow.Version == FlowVersion.Experimental ? new TransitionChoice() : flow.FlowDefault;
+
     public static string Symbol(TransitionStyle style) => style switch
     {
         TransitionStyle.Auto => "wand.and.stars",
@@ -56,6 +154,8 @@ public static class FlowText
     public static string Line(TransitionChoice choice)
     {
         if (choice.Style == TransitionStyle.Cut) return Title(choice.Style);
+        // A way of Flow Experimental kept for the two songs.
+        if (choice is { Style: TransitionStyle.Auto, Mix: null, Blend: { } blend } && AppModel.Current.Flow.TasteFor(choice) is not null) return Title(blend);
         if (choice.IsAutomaticLength) return choice.Style == TransitionStyle.Auto ? Title(choice.Style) : L.F("%@ · Automatic Length", Title(choice.Style));
         return L.F("%@ · %lld beats", Title(choice.Style), choice.Beats);
     }
@@ -131,7 +231,7 @@ public static partial class Menus
     {
         var flow = Model.Flow;
         var id = AppModel.FlowId(track);
-        var shown = flow.TransitionAfter(id) ?? (flow.Flow ? flow.FlowDefault : null);
+        var shown = flow.TransitionAfter(id) ?? (flow.Flow ? FlowText.Default(flow) : null);
         return new MenuLine(shown is null ? L.T("Transition") : FlowText.Line(shown), shown is null ? "arrow.triangle.merge" : FlowText.Symbol(shown.Style),
             More: () => Task.FromResult(Transitions(track)));
     }

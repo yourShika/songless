@@ -58,7 +58,8 @@ internal sealed class TransitionDeck : Panel
     public void Again()
     {
         if (_drag is { Kind: Grip.A or Grip.B }) return;
-        _label.IsVisible = _work.Plan is { Style: not TransitionStyle.Cut };
+        // (Flow Experimental says how long it takes below, beside its way)
+        _label.IsVisible = _work.Plan is { Style: not TransitionStyle.Cut } && _work.Version == FlowVersion.Classic;
         _wand.IsVisible = _work.Choice.IsAutomaticLength;
         _length.Text = _work.Over;
         foreach (var view in Children) if (view != _head && view != _label) view.InvalidateVisual();
@@ -138,7 +139,7 @@ internal sealed class TransitionDeck : Panel
             if (Math.Abs(d.X) < 6 || Math.Abs(d.X) <= Math.Abs(d.Y)) return;
             e.PreventGestureRecognition();
             e.Pointer.Capture(this);
-            _drag = new Drag(Math.Abs(down.X - Box.Right) < 26 ? Grip.Length : down.Y < Tall / 2 ? Grip.A : Grip.B, p, Scale, plan.Length);
+            _drag = new Drag(_work.Version == FlowVersion.Classic && Math.Abs(down.X - Box.Right) < 26 ? Grip.Length : down.Y < Tall / 2 ? Grip.A : Grip.B, p, Scale, plan.Length);
             _over.InvalidateVisual();
         }
         e.Handled = true;
@@ -256,8 +257,8 @@ internal sealed class TransitionDeck : Panel
             var box = _deck.Box;
             var scale = _deck.Scale;
             var grid = _first ? work.InfoA!.Tail : work.InfoB!.Intro;
-            double Place(double t) => _first ? _deck.X(t) : box.X + (t - plan.InStart) / plan.Rate * scale;
-            double Time(double x) => _first ? plan.OutStart + (x - box.X) / scale : plan.InStart + (x - box.X) / scale * plan.Rate;
+            double Place(double t) => _first ? _deck.X(t) : box.X + (t - plan.InStart) / plan.Rate * work.RateA * scale;
+            double Time(double x) => _first ? plan.OutStart + (x - box.X) / scale : plan.InStart + (x - box.X) / scale * plan.Rate / work.RateA;
             // Not heard there any more, or not yet.
             bool Faint(double x) => _first ? x > box.Right : x < box.X;
             var (full, low) = _first ? (Color.FromRgb(43, 74, 242), Color.FromRgb(140, 84, 41)) : (Color.FromRgb(227, 148, 61), Color.FromRgb(140, 84, 33));
@@ -339,7 +340,8 @@ internal sealed class TransitionDeck : Panel
             var work = _deck._work;
             if (work.Plan is not { } plan) return;
             var box = _deck.Box;
-            var part = work.Part;
+            // Flow Experimental has no parts to turn to: how loud both are, the rest is drawn below the songs.
+            var part = work.Version == FlowVersion.Experimental ? TransitionPart.Volume : work.Part;
             var color = ColorOf(part);
             if (box.Width > 8 && plan.Style != TransitionStyle.Cut)
             {
@@ -353,7 +355,7 @@ internal sealed class TransitionDeck : Panel
                         var r = _deck._drag is { Kind: Grip.Point } drag && drag.Song == song && drag.Index == i ? 10 : 7.5;
                         context.DrawEllipse(Brushes.White, new Pen(Look.Solid(color), 3), At(points[i].X, points[i].Y, song, box), r, r);
                     }
-            if (plan.Style != TransitionStyle.Cut && work.Editing is null)
+            if (plan.Style != TransitionStyle.Cut && work.Editing is null && work.Version == FlowVersion.Classic)
                 context.DrawRectangle(Look.White(_deck._drag?.Kind == Grip.Length ? 0.9 : 0.35), null, new RoundedRect(new Rect(box.Right - 2.5, Tall / 2 - 22, 5, 44), 2.5));
 
             // The first song's from the top down, the next one's from the bottom up; the echo is the first song's too.
