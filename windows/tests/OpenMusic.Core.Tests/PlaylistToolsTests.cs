@@ -97,8 +97,11 @@ public class PlaylistToolsTests
         List<Track> Songs(JsonElement list) => [.. list.EnumerateArray().Select(s =>
             Song(s[0].GetString()!, s[1].GetString()!, s[2].GetString()!, s[3].GetString()!, Number(s[4])) with { IsPlayable = s.GetArrayLength() == 5 })];
         foreach (var test in Read("same-songs").GetProperty("later").EnumerateArray())
+        {
+            var here = test.TryGetProperty("here", out var ids) ? ids.EnumerateArray().Select(i => i.GetString()!).ToHashSet() : null;
             Assert.Equal(test.GetProperty("follow").EnumerateArray().Select(f => f.GetString()!),
-                SameSongs.WithoutCopies(Songs(test.GetProperty("songs")), Songs(test.GetProperty("have"))).Select(t => t.ProviderID));
+                SameSongs.WithoutCopies(Songs(test.GetProperty("songs")), Songs(test.GetProperty("have")), here is null ? null : t => here.Contains(t.ProviderID)).Select(t => t.ProviderID));
+        }
         Assert.Empty(SameSongs.WithoutCopies([], [Song("spotify", "1", "Hello")]));
     }
 

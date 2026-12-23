@@ -37,6 +37,11 @@ public readonly record struct MainService(ProviderId? Main, bool Only)
     public int Worth(Track track, bool playsElsewhere) =>
         (track.IsPlayable ? 4 : 0) + (track.Provider == Main ? 2 : 0) + (playsElsewhere ? 0 : 1);
 
+    /// <summary>The same for the rows as shown and played: without a connection a copy that is on this device goes before all,
+    /// since no other one plays. Online the main service's stays, as the listener asked for.</summary>
+    public int RowWorth(Track track, bool playsElsewhere, bool isDownloaded, bool isOffline) =>
+        Worth(track, playsElsewhere, isDownloaded && isOffline);
+
     /// <summary>The same for what is saved by itself (<see cref="SameSongs.LeftOut"/>): before all a copy that is on this
     /// device, then one the listener took off it, so that no other one is saved for it.</summary>
     public int Worth(Track track, bool playsElsewhere, bool isDownloaded, bool isDeclined = false) =>

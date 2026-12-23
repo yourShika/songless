@@ -241,10 +241,11 @@ extension AppModel {
     func onceEach(_ songs: [Track], keeping song: Track? = nil) async -> [Track] {
         guard let service = songs.first?.provider, songs.contains(where: { $0.provider != service }) else { return songs }
         let main = mainService, elsewhere = playingElsewhere(songs), kept = song?.settingsID
-        let saved = downloads.isOffline ? downloads.downloadedIDs : []
+        let offline = downloads.isOffline, saved = offline ? downloads.downloadedIDs : []
         return await Task.detached(priority: .userInitiated) {
             SameSongs.oneRow(songs) {
-                ($0.id == kept ? 16 : saved.contains($0.id) ? 8 : 0) + main.worth($0, playsElsewhere: elsewhere.contains($0.id))
+                ($0.id == kept ? 32 : 0)
+                    + main.rowWorth($0, playsElsewhere: elsewhere.contains($0.id), isDownloaded: saved.contains($0.id), isOffline: offline)
             }
         }.value
     }

@@ -30,12 +30,17 @@
     { "main": "spotify", "only": true, "song": "soundcloud", "listed": true, "from": "youtubeMusic", "itself": false },
     { "main": "spotify", "only": true, "song": "spotify", "listed": true, "from": "youtubeMusic", "itself": false }
   ],
-  "aboutRows": "The copy that is the row for a song on several services: [service, playable, plays elsewhere].",
+  "aboutRows": "The copy that is the row for a song on several services: [service, playable, plays elsewhere, downloaded (default no)]. \"offline\": without a connection.",
   "rows": [
     { "main": "", "copies": [["spotify", true, true], ["youtubeMusic", true, false], ["soundcloud", true, false]], "row": "youtubeMusic" },
     { "main": "soundcloud", "copies": [["spotify", true, false], ["youtubeMusic", true, false], ["soundcloud", true, false]], "row": "soundcloud" },
     { "main": "spotify", "copies": [["youtubeMusic", true, false], ["spotify", true, true]], "row": "spotify" },
-    { "main": "soundcloud", "copies": [["youtubeMusic", true, false], ["soundcloud", false, false]], "row": "youtubeMusic" }
+    { "main": "soundcloud", "copies": [["youtubeMusic", true, false], ["soundcloud", false, false]], "row": "youtubeMusic" },
+    { "main": "soundcloud", "copies": [["youtubeMusic", true, false, true], ["soundcloud", true, false]], "row": "soundcloud" },
+    { "main": "soundcloud", "offline": true, "copies": [["youtubeMusic", true, false, true], ["soundcloud", true, false]], "row": "youtubeMusic" },
+    { "main": "soundcloud", "offline": true, "copies": [["youtubeMusic", true, true, true], ["soundcloud", true, false]], "row": "youtubeMusic" },
+    { "main": "soundcloud", "offline": true, "copies": [["youtubeMusic", true, false, true], ["soundcloud", true, false, true]], "row": "soundcloud" },
+    { "main": "soundcloud", "offline": true, "copies": [["youtubeMusic", true, false], ["soundcloud", true, false]], "row": "soundcloud" }
   ],
   "aboutSaved": "The copy that Download Liked Songs and Smart Downloads save: [service, plays elsewhere, downloaded, taken off the device by the listener].",
   "saved": [

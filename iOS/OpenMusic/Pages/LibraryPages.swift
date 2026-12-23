@@ -337,13 +337,16 @@ struct LibraryListPage: View {
     }
 
     /// A song liked on several services is one row, the Main Service's or else one that its service plays itself (the
-    /// others' marks beside it).
+    /// others' marks beside it); without a connection the downloaded one.
     private func oneRows(_ list: [MediaItem]) -> [MediaItem] {
         guard onlyService == nil, kind == .likedSongs || kind == .songs, allServices.count > 1 else { return list }
         let tracks = list.compactMap { if case .track(let t) = $0 { t } else { nil } }
         guard tracks.count == list.count else { return list }
-        let main = model.mainService
-        return SameSongs.oneRow(tracks) { main.worth($0, playsElsewhere: model.player.playsElsewhere?($0) == true) }.map { .track($0) }
+        let main = model.mainService, offline = model.downloads.isOffline
+        let saved = offline ? model.downloads.downloadedIDs : []
+        return SameSongs.oneRow(tracks) {
+            main.rowWorth($0, playsElsewhere: model.player.playsElsewhere?($0) == true, isDownloaded: saved.contains($0.id), isOffline: offline)
+        }.map { .track($0) }
     }
 
     private var tracks: [Track] { shown.compactMap { if case .track(let t) = $0 { t } else { nil } } }

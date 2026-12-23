@@ -44,6 +44,12 @@ public struct MainService: Hashable, Sendable {
         (track.isPlayable ? 4 : 0) + (track.provider == main ? 2 : 0) + (playsElsewhere ? 0 : 1)
     }
 
+    /// The same for the rows as shown and played: without a connection a copy that is on this device goes before all, since no
+    /// other one plays. Online the main service's stays, as the listener asked for.
+    public func rowWorth(_ track: Track, playsElsewhere: Bool, isDownloaded: Bool, isOffline: Bool) -> Int {
+        worth(track, playsElsewhere: playsElsewhere, isDownloaded: isDownloaded && isOffline)
+    }
+
     /// The same for what is saved by itself (`SameSongs.leftOut`): before all a copy that is on this device, then one the
     /// listener took off it, so that no other one is saved for it.
     public func worth(_ track: Track, playsElsewhere: Bool, isDownloaded: Bool, isDeclined: Bool = false) -> Int {

@@ -135,7 +135,9 @@ public static class SameSongs
     /// <summary>The later songs of a list that began as <see cref="OneRow"/> (its next pages): without those whose copy on
     /// another service is in <paramref name="have"/>, or before them, and plays. Copies on the same service stay, as they stay
     /// rows. Swift: <c>SameSongs.withoutCopies</c>.</summary>
-    public static List<Track> WithoutCopies(IReadOnlyList<Track> more, IReadOnlyList<Track> have)
+    /// <param name="isHere">Given without a connection: whether a song is on this device. One that is goes only for a copy that
+    /// is too.</param>
+    public static List<Track> WithoutCopies(IReadOnlyList<Track> more, IReadOnlyList<Track> have, Func<Track, bool>? isHere = null)
     {
         List<Track> all = [.. have, .. more];
         if (more.Count == 0 || all.All(t => t.Provider == more[0].Provider)) return [.. more];
@@ -144,7 +146,9 @@ public static class SameSongs
             for (var i = 1; i < group.Count; i++)
             {
                 var place = group[i];
-                if (place >= have.Count && group.Take(i).Any(p => !gone.Contains(p) && all[p].IsPlayable && all[p].Provider != all[place].Provider)) gone.Add(place);
+                if (place < have.Count) continue;
+                var here = isHere?.Invoke(all[place]) == true;
+                if (group.Take(i).Any(p => !gone.Contains(p) && all[p].IsPlayable && all[p].Provider != all[place].Provider && (!here || isHere!(all[p])))) gone.Add(place);
             }
         return [.. more.Where((_, i) => !gone.Contains(have.Count + i))];
     }

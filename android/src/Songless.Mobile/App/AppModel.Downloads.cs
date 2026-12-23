@@ -12,6 +12,8 @@ public sealed partial class AppModel
     public DownloadCenter Downloads { get; private set; } = null!;
     /// <summary>No connection: only saved songs play.</summary>
     public bool IsOffline => !Downloads.IsOnline;
+    /// <summary>Without a connection: whether a song is on this phone (<see cref="SameSongs.WithoutCopies"/>).</summary>
+    internal Func<Track, bool>? IsHere => IsOffline ? Downloads.IsDownloaded : null;
 
     /// <summary>Ties the downloads to the player: saved songs play from their files, and without a connection the others are
     /// passed over or waited for.</summary>

@@ -999,7 +999,8 @@ final class AppModel {
                     return seen.insert(track.id).inserted ? track : nil
                 }
                 // A song that is there from another service already plays once, as the page shows it.
-                let fresh = await Task.detached(priority: .userInitiated) { [sent] in SameSongs.withoutCopies(new, of: sent) }.value
+                let here = downloads.isOffline ? downloads.downloadedIDs : []
+                let fresh = await Task.detached(priority: .userInitiated) { [sent] in SameSongs.withoutCopies(new, of: sent, here: here) }.value
                 guard generation == playGeneration, player.isStarted(started) else { return }
                 sent += fresh
                 if !fresh.isEmpty { player.append(fresh, to: started, from: context) }

@@ -57,7 +57,7 @@
                 ["youtubeMusic", "5", "Aerodynamic", "Daft Punk", 212], ["youtubeMusic", "6", "Aerodynamic (Official Video)", "Daft Punk", 213]],
       "fresh": ["4", "5"] }
   ],
-  "aboutLater": "The next pages of a list that began as one row a song (SameSongs.withoutCopies): the ids that follow. A have with \"gone\" can't be played.",
+  "aboutLater": "The next pages of a list that began as one row a song (SameSongs.withoutCopies): the ids that follow. A have with \"gone\" can't be played. \"here\": there is no connection, and these are on this device.",
   "later": [
     { "name": "Another service's copy doesn't come again, the same service's other release and a remix do",
       "have": [["spotify", "1", "Get Lucky", "Daft Punk", 248], ["youtubeMusic", "2", "Voyager", "Daft Punk", 227]],
@@ -71,6 +71,11 @@
     { "name": "One service alone: everything follows",
       "have": [["spotify", "1", "Get Lucky", "Daft Punk", 248]],
       "songs": [["spotify", "2", "Get Lucky", "Daft Punk", 248]],
-      "follow": ["2"] }
+      "follow": ["2"] },
+    { "name": "Without a connection a downloaded copy follows one that isn't, but not one that is",
+      "have": [["soundcloud", "1", "Get Lucky", "Daft Punk", 248], ["soundcloud", "2", "Voyager", "Daft Punk", 227], ["soundcloud", "3", "Aerodynamic", "Daft Punk", 212]],
+      "songs": [["youtubeMusic", "4", "Get Lucky", "Daft Punk", 248], ["youtubeMusic", "5", "Voyager", "Daft Punk", 227], ["youtubeMusic", "6", "Aerodynamic", "Daft Punk", 212]],
+      "here": ["2", "4", "5"],
+      "follow": ["4"] }
   ]
 }

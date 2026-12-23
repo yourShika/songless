@@ -10,15 +10,16 @@ import Testing
         struct Shown: Decodable { var main: String, only: Bool, services: [ProviderID], shown: [ProviderID] }
         struct Plays: Decodable { var main: String, only: Bool, song: ProviderID, listed: Bool, from: ProviderID?, itself: Bool }
         struct Copy: Decodable {
-            var service: ProviderID, playable: Bool, elsewhere: Bool
+            var service: ProviderID, playable: Bool, elsewhere: Bool, here: Bool
             init(from decoder: any Decoder) throws {
                 var c = try decoder.unkeyedContainer()
                 service = try c.decode(ProviderID.self)
                 playable = try c.decode(Bool.self)
                 elsewhere = try c.decode(Bool.self)
+                here = c.isAtEnd ? false : try c.decode(Bool.self)
             }
         }
-        struct Rows: Decodable { var main: String, copies: [Copy], row: ProviderID }
+        struct Rows: Decodable { var main: String, offline: Bool?, copies: [Copy], row: ProviderID }
         struct Kept: Decodable {
             var service: ProviderID, elsewhere: Bool, saved: Bool, declined: Bool
             init(from decoder: any Decoder) throws {
@@ -74,9 +75,10 @@ import Testing
         for test in try choices().rows {
             let songs = test.copies.map { song("Song", "Band", duration: 200, provider: $0.service, id: "1", playable: $0.playable) }
             let rows = SameSongs.oneRow(songs) { track in
-                main(test.main, only: false).worth(track, playsElsewhere: test.copies.first { $0.service == track.provider }!.elsewhere)
+                let copy = test.copies.first { $0.service == track.provider }!
+                return main(test.main, only: false).rowWorth(track, playsElsewhere: copy.elsewhere, isDownloaded: copy.here, isOffline: test.offline == true)
             }
-            #expect(rows.map(\.provider) == [test.row])
+            #expect(rows.map(\.provider) == [test.row], "\(test)")
         }
     }
 

@@ -60,7 +60,7 @@ import Testing
 
     @Test func theNextPagesOfAListHaveEachSongOnce() throws {
         struct File: Decodable { var later: [Case] }
-        struct Case: Decodable { var name: String, have: [Song], songs: [Song], follow: [String] }
+        struct Case: Decodable { var name: String, have: [Song], songs: [Song], here: [String]?, follow: [String] }
         struct Song: Decodable {
             var track: Track
             init(from decoder: any Decoder) throws {
@@ -71,7 +71,9 @@ import Testing
             }
         }
         for test in try JSONDecoder().decode(File.self, from: fixture("same-songs")).later {
-            #expect(SameSongs.withoutCopies(test.songs.map(\.track), of: test.have.map(\.track)).map(\.providerID) == test.follow, "\(test.name)")
+            let have = test.have.map(\.track), songs = test.songs.map(\.track)
+            let here = Set((have + songs).filter { test.here?.contains($0.providerID) == true }.map(\.id))
+            #expect(SameSongs.withoutCopies(songs, of: have, here: here).map(\.providerID) == test.follow, "\(test.name)")
         }
         #expect(SameSongs.withoutCopies([], of: [Self.song("spotify:1")]).isEmpty)
     }
