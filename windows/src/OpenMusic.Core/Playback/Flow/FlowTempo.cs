@@ -11,6 +11,7 @@ public static class FlowTempo
         info with
         {
             Intro = info.Intro?.Heard(rate), Tail = info.Tail?.Heard(rate), Lead = info.Lead / rate, Length = info.Length / rate,
+            Place = info.Place?.Heard(rate),
             Sung = info.Sung?.Select(line => new SungLine(line.Start / rate, line.End / rate)).ToList(),
         };
 
@@ -45,20 +46,30 @@ public static class FlowTempo
     /// <summary><see cref="FlowPlanner.Plan"/> for songs that play at a tempo of their own: beats are matched as they are
     /// heard, <paramref name="aEnd"/> and <paramref name="earliest"/> are in A's own time as ever, and so is the plan (B's
     /// rate is its player's, its own tempo included). At 1x on both sides it is the plain plan.</summary>
+    /// <param name="choice">With the places that hold now (<see cref="TransitionPlaces.Fitted"/>): they are met to the ms.</param>
+    /// <param name="edges">Where the songs start and end, for places: how long the transition may be there.</param>
     public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double? earliest, double rateA, double rateB,
-        IReadOnlyList<FlowRecipe>? recent = null, FlowTaste? taste = null, IReadOnlyList<FlowBlend>? recentBlends = null) =>
-        rateA == 1 && rateB == 1
-            ? FlowPlanner.Plan(a, b, aEnd, choice, effects, earliest, recent, taste, recentBlends)
-            : FlowPlanner.Plan(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, earliest / rateA, recent, taste, recentBlends)?.SongTime(rateA, rateB);
+        IReadOnlyList<FlowRecipe>? recent = null, FlowTaste? taste = null, IReadOnlyList<FlowBlend>? recentBlends = null, FlowEdges? edges = null)
+    {
+        var pin = FlowPin.Of(choice, edges, b.Length, rateA, rateB);
+        return rateA == 1 && rateB == 1
+            ? FlowPlanner.Plan(a, b, aEnd, choice, effects, earliest, recent, taste, recentBlends, pin)
+            : FlowPlanner.Plan(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, earliest / rateA, recent, taste, recentBlends, pin)?.SongTime(rateA, rateB).At(choice);
+    }
+
+    /// <summary>The places as they were chosen, not as they come back from another tempo.</summary>
+    private static FlowPlan At(this FlowPlan plan, TransitionChoice choice) =>
+        choice.HasPlace ? plan with { OutStart = choice.OutAt / 1000.0 ?? plan.OutStart, InStart = choice.InAt / 1000.0 ?? plan.InStart } : plan;
 
     /// <summary>For the editor: every way Flow Experimental could bring these songs together, the best first, each as it
     /// would play. What to keep for the songs is <see cref="FlowPlan.Kept"/>.</summary>
-    public static IReadOnlyList<FlowPlan> Variants(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double rateA, double rateB, FlowTaste taste)
+    public static IReadOnlyList<FlowPlan> Variants(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double rateA, double rateB, FlowTaste taste, FlowEdges? edges = null)
     {
         choice = choice with { Blend = null };
         if (choice is not { Style: TransitionStyle.Auto, Mix: null }) return [];
-        if (rateA == 1 && rateB == 1) return FlowComposer.Ranked(a, b, aEnd, choice, effects, null, taste).Plans;
-        return [.. FlowComposer.Ranked(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, null, taste).Plans.Select(p => p.SongTime(rateA, rateB))];
+        var pin = FlowPin.Of(choice, edges, b.Length, rateA, rateB);
+        if (rateA == 1 && rateB == 1) return FlowComposer.Ranked(a, b, aEnd, choice, effects, null, taste, pin).Plans;
+        return [.. FlowComposer.Ranked(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, null, taste, pin).Plans.Select(p => p.SongTime(rateA, rateB).At(choice))];
     }
 
     /// <summary><see cref="FlowPlanner.FallbackFade"/> for songs that play at a tempo of their own.</summary>

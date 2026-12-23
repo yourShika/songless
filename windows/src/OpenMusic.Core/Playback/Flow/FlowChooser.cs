@@ -143,36 +143,50 @@ internal static class FlowChooser
     /// <returns>Null: nothing fits (too little of A is left, or was measured).</returns>
     /// <param name="recent">The ways Automatic played last, the latest last: one way doesn't come too often, and never three
     /// times in a row.</param>
+    /// <param name="pin">Places chosen in the songs: the only beats weighed there, and how long the transition may be. The
+    /// music lost by them isn't held against a way; the listener wants it so.</param>
+    /// <param name="onlyKept">Nothing but the way kept for them.</param>
     internal static Choice? Choose(FlowInfo a, FlowInfo b, BeatGrid gridA, BeatGrid? gridB, double aEnd, double? rate, double beatsOfB, int beats, bool effects, int? earliest,
-        IReadOnlyList<FlowRecipe>? recent = null)
+        IReadOnlyList<FlowRecipe>? recent = null, FlowPin? pin = null, bool onlyKept = false)
     {
+        int? leave = pin?.Out is { } outAt ? FlowPin.Nearest(gridA, outAt) : null;
+        var enters = pin?.In is not null;
+        var kept = pin?.Recipe;
         var last = gridA.BeatAtOrBefore(aEnd - 0.05);
         // B's start as measured, also where its beat isn't sure: how loud it comes in counts all the same (its beats are
         // then only a measure of time).
-        var heardB = gridB ?? (b.Intro is { Energy.Length: >= 8 } loose ? loose : null);
-        var firstB = gridB is not null ? gridB.BarStartAtOrAfter(Math.Max(0, gridB.BeatAtOrAfter(b.Lead - 0.02)))
+        var heardB = gridB ?? ((enters ? b.Place : b.Intro) is { Energy.Length: >= 8 } loose ? loose : null);
+        var firstB = enters ? heardB is not null ? FlowPin.Nearest(heardB, pin!.In!.Value) : 0
+            : gridB is not null ? gridB.BarStartAtOrAfter(Math.Max(0, gridB.BeatAtOrAfter(b.Lead - 0.02)))
             : heardB is not null ? Math.Max(0, heardB.BeatAtOrAfter(b.Lead - 0.02)) : 0;
-        var songA = new Side(gridA, a.Sung, a.Intro);
-        var songB = heardB is null ? null : new Side(heardB, b.Sung, b.Tail);
-        var drop = gridB is null ? null : FlowPlanner.DropStart(gridB, firstB);
+        var songA = new Side(gridA, a.Sung, a.Intro, goesOn: leave is not null);
+        var songB = heardB is null ? null : new Side(heardB, b.Sung, b.Tail, goesOn: enters);
+        var drop = gridB is null ? null : FlowPlanner.DropStart(gridB, Math.Max(0, firstB));
         // Where B gets going after a quiet start nobody sings in: it may come in there.
-        var wake = songB?.Wake(firstB);
+        var wake = enters ? null : songB?.Wake(firstB);
         var harmony = Harmony(gridA.Chroma, gridB?.Chroma);
         // The same for these two songs every time, different for the next pair.
-        var turn = Turn(gridA, gridB, aEnd);
+        var turn = Turn(gridA, gridB, aEnd, pin);
         var bent = rate is { } r ? (int)Math.Round(Math.Abs(r - 1) * 1000, MidpointRounding.AwayFromZero) : 0;
         var shapes = new Dictionary<(FlowRecipe, int, int, double, bool), Shape>();
-        var mixed = new double[(16 + 1 + 32 + 8) * Steps];
+        var mixed = new double[(16 + 1 + Math.Max(32, beats) + 8) * Steps];
         var parts = default(Parts);
         Choice? best = null;
         foreach (var (recipe, lengths) in Ways)
         {
+            if (kept is not null && recipe != kept) continue;
             if (recipe.IsMatched() && (rate is null || songB is null)) continue;
-            if (recipe == FlowRecipe.Drop && drop is null) continue;
+            if (recipe == FlowRecipe.Drop && drop is null && kept is null) continue;
             if (!effects && recipe is FlowRecipe.Wash or FlowRecipe.Lift or FlowRecipe.Dive or FlowRecipe.Trail or FlowRecipe.Sink) continue;
-            foreach (var n in beats > 0 && recipe != FlowRecipe.Cut ? [beats] : lengths)
+            var counts = beats > 0 && recipe != FlowRecipe.Cut ? [beats] : lengths;
+            if (pin is not null && recipe != FlowRecipe.Cut)
             {
-                if (beats > 0 && recipe is FlowRecipe.Cut or FlowRecipe.Lift or FlowRecipe.Dive or FlowRecipe.Trail or FlowRecipe.Quick && beats != 4) continue;
+                var room = pin.Room(aEnd, gridA.Period, recipe.IsMatched() ? rate!.Value : 1, heardB?.TimeOfBeat(firstB) ?? b.Lead);
+                counts = beats > 0 ? [Math.Min(beats, room)] : lengths[0] <= room ? [.. lengths.Where(n => n <= room)] : [room];
+            }
+            foreach (var n in counts)
+            {
+                if (kept is null && beats > 0 && recipe is FlowRecipe.Cut or FlowRecipe.Lift or FlowRecipe.Dive or FlowRecipe.Trail or FlowRecipe.Quick && beats != 4) continue;
                 var lead = recipe switch
                 {
                     FlowRecipe.Lift or FlowRecipe.Dive => gridA.Period < 0.5 && (turn >> 24 & 1) == 1 ? 16 : 8,
@@ -180,8 +194,20 @@ internal static class FlowChooser
                     FlowRecipe.Trail => 1,
                     _ => 0,
                 };
-                var before = recipe == FlowRecipe.Drop ? drop!.Value - (int)(n * beatsOfB) : firstB;
-                if (before < firstB) continue;
+                // Not from before A's start.
+                if (leave is not null) lead = Math.Min(lead, Math.Max(0, (int)Math.Floor((pin!.Out!.Value - pin.StartA) / gridA.Period + 0.001)));
+                var before = recipe == FlowRecipe.Drop && drop is { } falls ? falls - (int)(n * beatsOfB) : firstB;
+                if (enters)
+                {
+                    // The drop has to fall on the end from where B comes in.
+                    if (recipe == FlowRecipe.Drop && kept is null && Math.Abs(before - firstB) > 1) continue;
+                    before = firstB;
+                }
+                if (before < firstB)
+                {
+                    if (kept is null) continue;
+                    before = firstB;
+                }
                 foreach (var depth in effects && Filters(recipe) ? Depths : [1.0])
                 // Opening the next song only where it keeps two kicks apart (it takes away from its start): as good, it
                 // stays closed (weighed first).
@@ -191,11 +217,13 @@ internal static class FlowChooser
                         shapes[(recipe, n, lead, depth, opens)] = shape = Shape.Of(recipe, n, lead, depth, effects, opens);
                     foreach (var entry in recipe != FlowRecipe.Drop && wake is { } later ? [before, later] : new[] { before })
                     {
-                        var latest = gridA.BarStartAtOrBefore(last - Math.Max(n, 1));
-                        for (var bar = 0; bar <= EarlierBars; bar++)
+                        // Coming in later, the next song would run out in the transition.
+                        if (pin?.LastB is { } runsOut && entry > firstB && heardB!.TimeOfBeat(entry) + n * gridA.Period * (recipe.IsMatched() ? rate!.Value : 1) > runsOut) continue;
+                        var latest = leave ?? gridA.BarStartAtOrBefore(last - Math.Max(n, 1));
+                        for (var bar = 0; bar <= (leave is null ? EarlierBars : 0); bar++)
                         {
                             var start = latest - bar * 4;
-                            if (start - lead < 4 || earliest is { } from && start - lead < from) break;
+                            if (leave is null && (start - lead < 4 || earliest is { } from && start - lead < from)) break;
                             // A filter closed all the way sounds as it is meant; less only where that loses too much.
                             var variety = Variety(recipe, recent);
                             var points = Points(recipe, start, n, entry, shape, opens) + (depth == 1 ? 1 : 0) + variety;
@@ -209,7 +237,8 @@ internal static class FlowChooser
                 }
             }
         }
-        return best;
+        // The way kept can't be made here (no common beat, no filters): Flow picks another.
+        return best is null && kept is not null && !onlyKept ? Choose(a, b, gridA, gridB, aEnd, rate, beatsOfB, beats, effects, earliest, recent, pin! with { Recipe = null }) : best;
 
         int Points(FlowRecipe recipe, int start, int n, int entry, Shape shape, bool opens)
         {
@@ -324,11 +353,11 @@ internal static class FlowChooser
             if (songA.IsLongPhrase(leaves)) points += 1;
             if (songA.Level(start - 8, start) - songA.Level(start, start + 8) >= 25) points += 2;
             if (songA.IsSung(end - 1) && songA.IsSung(end + 1)) points -= recipe is FlowRecipe.Cut or FlowRecipe.Lift or FlowRecipe.Dive ? 3 : 2;
-            points -= (int)(songA.Loud(end, last) * gridA.Period / 5);
+            if (leave is null) points -= (int)(songA.Loud(end, last) * gridA.Period / 5);
             leaving = points - leaving;
             var entering = points;
             // A line of B that would be skipped.
-            if (songB is not null && songB.IsSungBefore(entry)) points -= 6;
+            if (songB is not null && !enters && songB.IsSungBefore(entry)) points -= 6;
             // Its start skipped (FRAGE-01): by how much of it would be heard. An empty start (silence, a sound or two) costs
             // little, one with music in it a lot: only a song that really begins later is come into later.
             if (songB is not null && entry > firstB)
@@ -481,7 +510,7 @@ internal static class FlowChooser
         Span<double> levels = stackalloc double[Math.Min(span + 1, 96)];
         for (var i = start - shape.From - span; i <= start - shape.From && count < levels.Length; i++)
         {
-            if (i < 0) continue;
+            if (i < 0 && !a.GoesOn) continue;
             double power = 0;
             for (var band = 0; band < 3; band++) power += a.Tone(i, band);
             levels[count++] = power;
@@ -579,7 +608,9 @@ internal static class FlowChooser
     }
 
     /// <summary>A number from the two songs' measurements, for ways that are about as good to take turns.</summary>
-    private static int Turn(BeatGrid a, BeatGrid? b, double aEnd)
+    /// <param name="pin">Moved by a hair, or a little longer, two songs with a place still go the same way: neither where A
+    /// ends nor where B's beats begin counts then.</param>
+    private static int Turn(BeatGrid a, BeatGrid? b, double aEnd, FlowPin? pin)
     {
         uint x = 2166136261;
         void Mix(double value)
@@ -588,9 +619,9 @@ internal static class FlowChooser
             x *= 16777619;
         }
         Mix(a.Bpm);
-        Mix(aEnd);
+        Mix(pin?.Out is null ? aEnd : 0);
         Mix(b?.Bpm ?? 0);
-        Mix(b?.FirstBeat ?? 0);
+        Mix(pin is null ? b?.FirstBeat ?? 0 : 0);
         x ^= x >> 15;
         x *= 2246822519;
         x ^= x >> 13;
@@ -611,8 +642,13 @@ internal static class FlowChooser
         /// song (where both of its measured pieces count: a quiet start is quiet, not the measure).</summary>
         private readonly float[] _tone;
 
-        public Side(BeatGrid grid, IReadOnlyList<SungLine>? sung, BeatGrid? other)
+        /// <summary>The song goes on before and after what was measured, around a place chosen in its middle: as its first beat,
+        /// and as its last bars. Else there is nothing.</summary>
+        public bool GoesOn { get; }
+
+        public Side(BeatGrid grid, IReadOnlyList<SungLine>? sung, BeatGrid? other, bool goesOn = false)
         {
+            GoesOn = goesOn;
             var count = grid.Energy.Length;
             _tone = Tones(grid, other);
             _level = Percent(i => grid.Energy[i], count);
@@ -675,6 +711,7 @@ internal static class FlowChooser
         public double Tone(int beat, int band, bool hold = false)
         {
             var count = _tone.Length / 3;
+            if (GoesOn) (beat, hold) = (Math.Max(0, beat), true);
             if (beat < 0 || count == 0) return 0;
             if (beat < count) return _tone[beat * 3 + band];
             if (!hold) return 0;
@@ -696,8 +733,14 @@ internal static class FlowChooser
             return [.. values.Select(v => loud > 0 ? (int)Math.Min(200, v / loud * 100) : 0)];
         }
 
-        private static int Mean(int[] x, int from, int to)
+        private int Mean(int[] x, int from, int to)
         {
+            if (GoesOn && x.Length > 0 && to > from && (from < 0 || to > x.Length))
+            {
+                var all = 0;
+                for (var i = from; i < to; i++) all += i < 0 ? x[0] : i < x.Length ? x[i] : Mean(x, Math.Max(0, x.Length - 8), x.Length);
+                return all / (to - from);
+            }
             (from, to) = (Math.Max(0, from), Math.Min(x.Length, to));
             if (to <= from) return 0;
             var sum = 0;
@@ -742,7 +785,7 @@ internal static class FlowChooser
 
         public bool IsSteady(int from, int to)
         {
-            if (from < 0 || to > _level.Length) return false;
+            if (!GoesOn && (from < 0 || to > _level.Length)) return false;
             int low = int.MaxValue, high = 0;
             for (var i = from; i + 4 <= to; i += 4)
             {

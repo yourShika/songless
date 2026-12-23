@@ -87,7 +87,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `playback.flowMarker` | bool | | The transition's marks on the progress bar. |
 | `playback.flowDefault` | data | | Flow's transition, e.g. `{"style":"blend","beats":16}`. |
 | `playback.transitions` | data | | Transitions picked for single songs, by song id. Joins the device's; the backup's wins for the same song. |
-| `playback.pairTransitions` | data | | Transitions made in the editor, by `"<song id>><song id>"`. Joins the device's; the backup's wins for the same pair. |
+| `playback.pairTransitions` | data | | Transitions made in the editor, by `"<song id>><song id>"`. Joins the device's; the backup's wins for the same pair. A pair may hold places in its songs, `outAt` and `inAt` (ms), a length that isn't 4, 8, 16 or 32 beats, `exactBeats` (1 to 64, `beats` is the nearest of those then), and `recipe`, the way kept for the places; an app from before skips them. |
 | `playback.flowPlaylists` | strings | | Playlists played in Flow, `"<service>\|<id>"`. Joins the device's. |
 | `playback.flowVersion` | text | | Which Flow plays: `classic` or `experimental`. |
 | `playback.flowCharacter` | text | | Flow Experimental: `natural`, `balanced` or `creative`. |

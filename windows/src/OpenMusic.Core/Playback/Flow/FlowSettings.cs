@@ -29,7 +29,7 @@ public sealed class FlowSettings
     /// Classic's plan, and the other one's begins elsewhere.</summary>
     public FlowTaste? TasteFor(TransitionChoice choice)
     {
-        var before = choice is { Blend: null } and not { OutShift: 0, InShift: 0, IsAutomaticLength: true };
+        var before = choice is { Blend: null } and not { OutShift: 0, InShift: 0, IsAutomaticLength: true, HasPlace: false };
         return (choice.Version ?? (before ? FlowVersion.Classic : Version)) == FlowVersion.Experimental ? Taste : null;
     }
 
@@ -92,12 +92,13 @@ public sealed class FlowSettings
 
     /// <summary>The transition from <paramref name="a"/> into <paramref name="b"/>: the one edited for the pair, the one
     /// picked for <paramref name="a"/>, else the default when Flow is on (everywhere, or for the playlist that plays).
-    /// Flow Experimental has no default of its own to pick: what isn't kept for a song or a pair is left to it.</summary>
+    /// Flow Experimental has no default of its own to pick: what isn't kept for a song or a pair is left to it. Only a pair
+    /// has places.</summary>
     public TransitionChoice? ResolvedTransition(string a, string? b, PlaybackContext? context)
     {
         if (b is not null && TransitionBetween(a, b) is { } pair) return pair;
-        if (TransitionAfter(a) is { } own) return own;
-        return !Flow && !IsFlowOn(context) ? null : Version == FlowVersion.Experimental ? new TransitionChoice() : FlowDefault;
+        if (TransitionAfter(a) is { } own) return own.WithoutPlaces();
+        return !Flow && !IsFlowOn(context) ? null : Version == FlowVersion.Experimental ? new TransitionChoice() : FlowDefault.WithoutPlaces();
     }
 
     /// <summary>Whether any song may get a Flow transition now (songs are then measured): Flow on, a song with its own
@@ -112,8 +113,8 @@ public sealed class FlowSettings
     /// <summary>Whether the song has a transition of its own (one picked for it plays even within an album).</summary>
     public bool HasOwnTransition(string a, string? b) => TransitionAfter(a) is not null || (b is not null && TransitionBetween(a, b) is not null);
 
-    /// <summary>Makes what was read from disk usable: lengths among 4, 8, 16, 32 beats or automatic (anything else becomes
-    /// automatic), no nulls.</summary>
+    /// <summary>Makes what was read from disk usable: a default with a length Settings offers and no places
+    /// (<see cref="TransitionChoice.AsDefault()"/>), no nulls.</summary>
     public FlowSettings Normalize()
     {
         FlowDefault ??= new TransitionChoice();
@@ -121,7 +122,7 @@ public sealed class FlowSettings
         Transitions ??= [];
         PairTransitions ??= [];
         FlowPlaylists ??= [];
-        if (Array.IndexOf(TransitionChoice.LengthOptions, FlowDefault.Beats) < 0) FlowDefault = FlowDefault with { Beats = TransitionChoice.AutomaticBeats };
+        FlowDefault = FlowDefault.AsDefault();
         return this;
     }
 }

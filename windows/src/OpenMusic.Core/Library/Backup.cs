@@ -532,7 +532,7 @@ public static class BackupSettings
                 case "playback.flowMarker": ok = Bool(value, v => state.FlowMarker = v); break;
                 case "playback.flowDefault":
                     ok = value is string a && TryParse(a, FlowJsonContext.Default.TransitionChoice) is { } choice
-                        && Apply(() => state.Flow.FlowDefault = TransitionChoice.LengthOptions.Contains(choice.Beats) ? choice : choice with { Beats = TransitionChoice.AutomaticBeats });
+                        && Apply(() => state.Flow.FlowDefault = choice.AsDefault());
                     break;
                 case "playback.transitions":
                     ok = value is string t && TryParse(t, FlowJsonContext.Default.DictionaryStringTransitionChoice) is { } transitions

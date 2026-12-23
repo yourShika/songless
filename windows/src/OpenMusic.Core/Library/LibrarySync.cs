@@ -283,8 +283,9 @@ public sealed partial class LibrarySync
     public IReadOnlyDictionary<string, long> KnownTransitions => _knownTransitions;
 
     /// <summary>A large playlist came without all of its parts (they were seen before Songless was closed, their playlist
-    /// only now): everything has to be fetched from the hub once more, then it is whole.</summary>
-    public bool NeedsEverything => _inbox.Incomplete.Count > 0;
+    /// only now), or this app was updated from one that didn't know a transition's places and exact length
+    /// (<see cref="MissesPlaces"/>): everything has to be fetched from the hub once more, then it is whole.</summary>
+    public bool NeedsEverything => _inbox.Incomplete.Count > 0 || MissesPlaces;
 
     /// <summary>Everything was fetched and parts are still missing; their number. The device that has them sends them again.</summary>
     public int GiveUpOnParts()
@@ -533,7 +534,7 @@ public sealed partial class LibrarySync
     }
 
     // MARK: State file: { "revision": n, "library": "the hub's id of it", "mixes": { "UUID": unix seconds }, "transitions": { "song:…": unix ms },
-    // "bases": { "UUID": MixSnapshot }, "parts": { "UUID": { "songs": n, "cover": bool } } }
+    // "transitionPlaces": true (HasPlaces), "bases": { "UUID": MixSnapshot }, "parts": { "UUID": { "songs": n, "cover": bool } } }
 
     private void Load()
     {
@@ -543,6 +544,7 @@ public sealed partial class LibrarySync
             if (JsonNode.Parse(File.ReadAllText(_statePath)) is not JsonObject root) return;
             if (root["revision"] is JsonValue r && r.TryGetValue<long>(out var revision)) Revision = _keptRevision = revision;
             _libraryId = _keptLibraryId = SharedRecords.String(root["library"]);
+            _hasPlaces = root["transitionPlaces"] is JsonValue p0 && p0.TryGetValue<bool>(out var places) && places;
             if (root["mixes"] is JsonObject mixes)
                 foreach (var (key, value) in mixes)
                     if (value is JsonValue v && v.TryGetValue<long>(out var version)) _known[key.ToUpperInvariant()] = version;
@@ -578,6 +580,7 @@ public sealed partial class LibrarySync
             var transitions = new JsonObject();
             foreach (var (key, at) in _knownTransitions.OrderBy(p => p.Key, StringComparer.Ordinal)) transitions[key] = at;
             root["transitions"] = transitions;
+            if (_hasPlaces) root["transitionPlaces"] = true;
         }
         var bases = new JsonObject();
         foreach (var (key, snapshot) in _bases.OrderBy(p => p.Key, StringComparer.Ordinal)) bases[key] = snapshot.ToNode();
