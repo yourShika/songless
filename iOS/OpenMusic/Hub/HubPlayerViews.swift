@@ -207,6 +207,8 @@ struct RemoteNowPlayingView: View {
                     withAnimation(.easeInOut(duration: 0.35)) { showsDisplay = false }
                     if mode != .lyrics { model.karaoke = false }
                 }
+                // The display doesn't close with a swipe.
+                .environment(\.swipeDownToClose, nil)
                 .transition(.opacity)
             } else {
                 player(artwork, accent: colors.accent).transition(.opacity)
@@ -255,7 +257,7 @@ struct RemoteNowPlayingView: View {
 
     private func player(_ artwork: Artwork?, accent: Color) -> some View {
         VStack(spacing: 0) {
-            topBar
+            topBar.closesOnSwipeDown()
             switch mode {
             case .artwork:
                 GeometryReader { geo in
@@ -270,15 +272,17 @@ struct RemoteNowPlayingView: View {
                         .accessibilityLabel("Artwork for \(remote.track.displayTitle)")
                 }
                 .padding(.vertical, 24)
+                .closesOnSwipeDown()
                 RemoteTitleRow(remote: remote, large: true)
                     .id(remote.track.id)
                     .transition(.opacity)
                     .padding(.bottom, 18)
+                    .closesOnSwipeDown()
             case .lyrics:
-                RemoteCompactHeader(remote: remote)
+                RemoteCompactHeader(remote: remote).closesOnSwipeDown()
                 if let song { LyricsPane(track: song, accent: accent).id(song.id) }
             case .queue:
-                RemoteCompactHeader(remote: remote)
+                RemoteCompactHeader(remote: remote).closesOnSwipeDown()
                 RemoteQueuePane(remote: remote)
             }
             VStack(spacing: 14) {
@@ -292,6 +296,7 @@ struct RemoteNowPlayingView: View {
                 }
             }
             .padding(.bottom, 6)
+            .closesOnSwipeDown()
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 8)
@@ -356,6 +361,7 @@ struct RemoteScrubber: View {
     /// Told when a finger takes the bar and when it lets go.
     var scrubs: (Bool) -> Void = { _ in }
     @Environment(AppModel.self) private var model
+    @Environment(\.swipeDownToClose) private var closing
     @State private var drag: ScrubDrag?
 
     var body: some View {
@@ -374,7 +380,7 @@ struct RemoteScrubber: View {
                             .offset(x: max(0, geo.size.width * fraction - (drag == nil ? 6 : 8)))
                     }
                     .frame(height: drag == nil ? 4 : 6)
-                    .scrubbing($drag, from: played, width: geo.size.width, enabled: duration > 0) {
+                    .scrubbing($drag, from: played, width: geo.size.width, enabled: duration > 0, closing: closing) {
                         model.hub?.sendToRemote(.seek(Int64($0 * duration * 1000)))
                     }
                 }
