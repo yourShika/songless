@@ -92,10 +92,10 @@ public sealed partial class ExoEngine
         return choice;
     }
 
-    private void MeasureForFlow(Track track)
+    private void MeasureForFlow(Track track, string audioId)
     {
-        if (Beats is not { } beats || FlowWanted?.Invoke() != true || beats.Cached(track) is { IsDetailed: true } || beats.IsMeasuring(track) || beats.HasFailed(track)) return;
-        _ = beats.InfoAsync(track, detailed: true);
+        if (Beats is not { } beats || FlowWanted?.Invoke() != true || beats.Cached(audioId) is { IsDetailed: true } || beats.IsMeasuring(audioId) || beats.HasFailed(track, audioId)) return;
+        _ = beats.InfoAsync(track, detailed: true, audioId: audioId);
     }
 
     /// <summary>Every tick while a transition applies: both songs measured, the plan made again, the next song opened in
@@ -105,8 +105,8 @@ public sealed partial class ExoEngine
     {
         if (_flowRun is not null) return;
         PlanFor(current, next);
-        MeasureForFlow(current);
-        MeasureForFlow(next);
+        MeasureForFlow(current, AudioOf(current));
+        MeasureForFlow(next, NextAudioOf(next));
         var now = CurrentTime;
         var rate = RateOf(current);
         // The run-up belongs to the transition: what begins sooner than that can't be met any more.
@@ -189,27 +189,28 @@ public sealed partial class ExoEngine
     {
         if (Beats is not { } beats) return null;
         FlowInfo a;
-        if (beats.Cached(current) is { } measured) a = measured;
+        var (audioA, audioB) = (AudioOf(current), NextAudioOf(next));
+        if (beats.Cached(audioA) is { } measured) a = measured;
         // Still being measured: nothing to show yet; near its end, planned without its beat.
-        else if (!beats.HasFailed(current) && end - now > 8) return null;
+        else if (!beats.HasFailed(current, audioA) && end - now > 8) return null;
         else a = FlowPlanner.Unmeasured;
         a = (a with { Sung = Sung?.Invoke(current) }).EndingAt(OwnEnd(Duration));
         var (rateA, rateB) = (RateOf(current), RateOf(next));
         var ownIn = OwnStart(next, StandbyIs(next) ? Other.Length : next.Duration);
-        var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(next)?.IntroSkip ?? 0 : 0);
+        var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(audioB)?.IntroSkip ?? 0 : 0);
         var fallback = FlowTempo.FallbackFade(end, Math.Max(_flowEarliest ?? 0, now + 0.5), plainIn, rateA, rateB);
         // Its beat couldn't be met twice: a fade.
         if (_flowRetries >= 2) return fallback is { } fade ? (fade, true) : null;
-        var b = beats.Cached(next) is { } known ? (known with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : null;
+        var b = beats.Cached(audioB) is { } known ? (known with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : null;
         var taste = Taste?.Invoke(choice);
         // Automatic varies its ways by the ones it played last (UX-03); a song into itself doesn't.
         FlowPlan? Make() => FlowTempo.Plan(a, b ?? new FlowInfo { Lead = plainIn }, end, choice, true, _flowEarliest, rateA, rateB,
             FlowVariety.Shared.For(choice, _nextRepeats), taste, FlowVariety.Shared.BlendsFor(choice, _nextRepeats));
         // Planned once at the song's own tempo, and the same every round.
-        var plan = (!_nextRepeats ? Make() : _repeatPlan.Plan(new RepeatPlan.Basis(FlowId(current), choice, taste, true, rateA, ownIn, OwnEnd(Duration)),
-            beats.Cached(current) ?? new FlowInfo(), end, _flowEarliest is null && _flowRetries == 0, Make)) ?? fallback;
+        var plan = (!_nextRepeats ? Make() : _repeatPlan.Plan(new RepeatPlan.Basis(audioA == audioB ? audioA : $"{audioA}>{audioB}", choice, taste, true, rateA, ownIn, OwnEnd(Duration)),
+            beats.Cached(audioA) ?? new FlowInfo(), end, _flowEarliest is null && _flowRetries == 0, Make)) ?? fallback;
         if (plan is null) return null;
-        return (plan, b is not null || beats.HasFailed(next) || (plan.OutStart - now) / rateA <= RunUp + 1);
+        return (plan, b is not null || beats.HasFailed(next, audioB) || (plan.OutStart - now) / rateA <= RunUp + 1);
     }
 
     /// <summary>The next song starts behind silence, and the silence is set so that it comes in when this one reaches

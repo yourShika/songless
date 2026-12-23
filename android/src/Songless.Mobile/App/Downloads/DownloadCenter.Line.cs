@@ -30,7 +30,7 @@ public sealed partial class DownloadCenter
         if (_line.NamesSaved) SaveLine();
         _queue.Enqueue(own.Songs, IsDownloaded);
         foreach (var track in auto.Songs)
-            if (!InLine.Contains(track.Id) && !IsDownloaded(track)) _auto.Add(track.Id);
+            if (!InLine.Contains(SongId(track)) && !IsDownloaded(track)) _auto.Add(SongId(track));
         _queue.Enqueue(auto.Songs, IsDownloaded);
         _inLine = null;
         if (_queue.Waiting.Count == 0) return;
@@ -60,7 +60,7 @@ public sealed partial class DownloadCenter
         _lineSoon?.Stop();
         var pause = Later(_queue.PausedUntil);
         // Running ones first: they had begun.
-        var songs = _queue.Running.Concat(_queue.Waiting).Where(j => !j.Smart).Select(j => j.Track).ToLookup(t => _auto.Contains(SongId(t)));
+        var songs = _queue.Running.Concat(_queue.Waiting).Where(j => !j.Smart).Select(j => j.Asked).ToLookup(t => _auto.Contains(SongId(t)));
         List<Track>[] lines = [[.. songs[false]], [.. songs[true]]];
         var itself = Smart.Ids;
         OnDisk(() => DiskSaid(_line.Write(lines, pause, itself)));

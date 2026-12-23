@@ -61,7 +61,7 @@ public sealed partial class DownloadCenter
         if (_line is not { } line) return;
         _queueSave?.Stop();
         var pause = _savedPause = PausedUntil;
-        List<Track> songs = [.. _queue.Running.Concat(_queue.Waiting).Where(j => !j.Smart).Select(j => j.Track)];
+        List<Track> songs = [.. _queue.Running.Concat(_queue.Waiting).Where(j => !j.Smart).Select(j => j.Asked)];
         var itself = Smart.Ids;
         // First the list of saved songs: one that left the line must be in it, should the app be ended in between.
         _queueWrite = _queueWrite.ContinueWith(_ => DiskSaid(line.Write([songs], pause, itself)), TaskScheduler.Default);

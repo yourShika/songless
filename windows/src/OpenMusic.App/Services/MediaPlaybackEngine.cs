@@ -165,8 +165,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     private double? LoudnessOf(Track track, PlayableStream stream)
     {
         if (stream.LoudnessDb is { } said) return said;
-        if (FlowAnalyzer?.Loudness(track) is { } measured) return measured;
-        if (_normalizationEnabled && !stream.Url.IsFile) _ = FlowAnalyzer?.InfoAsync(track, loudness: true);
+        if (FlowAnalyzer?.Loudness(IdOf(track, stream)) is { } measured) return measured;
+        if (_normalizationEnabled && !stream.Url.IsFile) _ = FlowAnalyzer?.InfoAsync(track, loudness: true, audioId: IdOf(track, stream));
         return null;
     }
 
@@ -350,7 +350,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         ct.ThrowIfCancellationRequested();
         if (gen != _generation) throw new OperationCanceledException();
         var natural = Active.PlaybackSession.NaturalDuration.TotalSeconds;
-        Duration = natural > 0 ? Once(track, natural) : stream.Duration ?? track.Duration;
+        Duration = natural > 0 ? Once(IdOf(track, stream), natural) : stream.Duration ?? track.Duration;
         Opened(startAt);
     }
 
@@ -373,7 +373,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         FlowHost.Control(_active).Clear();
         if (_track is { } playing)
         {
-            MeasureForFlow(playing);
+            MeasureForFlow(playing, AudioOf(playing));
             var ownStart = startAt <= 0 ? OwnStart(playing, Duration) : null;
             startAt = ApplySilence(playing, ownStart ?? startAt);
         }
@@ -779,10 +779,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             if (standby.Failed) throw ProviderException.Unplayable("The player failed right after it opened the song.");
             var natural = player.PlaybackSession.NaturalDuration.TotalSeconds;
             FlowHost.Control(1 - _active).Set(FlowFX.Neutral);
-            _standby = standby with { Duration = natural > 0 ? Once(track, natural) : stream.Duration ?? track.Duration, Ready = true };
+            _standby = standby with { Duration = natural > 0 ? Once(IdOf(track, stream), natural) : stream.Duration ?? track.Duration, Ready = true };
             CueStandby();
             Log.Info($"engine: next song ready ({track.Title})");
-            MeasureForFlow(track);
+            MeasureForFlow(track, IdOf(track, stream));
         }
         catch (Exception e)
         {
@@ -875,7 +875,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         _ended = false;
         _heardPlaying = false;
         // Skip Silence: the new song comes in at its first sound.
-        _silence = Style.SkipSilence && _track is { } incoming ? Silence?.Cached(incoming) : null;
+        _silence = Style.SkipSilence && _track is { } incoming ? Silence?.Cached(AudioOf(incoming)) : null;
         _pastOwnEnd = false;
         if (OwnStart(_track, Duration) is { } start)
         {
@@ -973,7 +973,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         var session = Active.PlaybackSession;
         CurrentTime = Heard(_active);
         var natural = session.NaturalDuration.TotalSeconds;
-        if (natural > 0) Duration = Once(_track, natural);
+        if (natural > 0) Duration = Once(_track is { } now ? AudioOf(now) : null, natural);
         OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, Duration));
     }
 
@@ -1133,7 +1133,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     {
         _silence = null;
         if (!Style.SkipSilence || Silence is not { } analyzer) return startAt;
-        if (analyzer.Cached(track) is { } known)
+        if (analyzer.Cached(AudioOf(track)) is { } known)
         {
             _silence = known;
             return startAt <= 0 && known.IntroSkip is { } skip ? skip : startAt;
@@ -1144,7 +1144,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
 
     private async Task LateSilence(SilenceAnalyzer analyzer, Track track, MediaPlaybackItem? item)
     {
-        var info = await analyzer.InfoAsync(track);
+        var info = await analyzer.InfoAsync(track, AudioOf(track));
         if (info is null || !_opened || !ReferenceEquals(item, _item)) return;
         _silence = info;
         if (info.IntroSkip is { } skip && CurrentTime < skip - 0.3 && _fade?.Outgoing is null && _flowRun is null && OwnStart(track, Duration) is null)

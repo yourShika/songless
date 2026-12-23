@@ -205,7 +205,6 @@ public sealed class MeasurementSharing
     private readonly SharedCollection<SilenceRecord> _silences;
     private readonly string _device;
     private readonly Action<Action> _post;
-    private readonly Func<Track, string?> _audioId;
     private readonly Func<string, FlowInfo?> _ownBeats;
     private readonly bool _givesBeats;
     private readonly Lock _lock = new();
@@ -219,15 +218,14 @@ public sealed class MeasurementSharing
     /// <summary>On the UI thread, as the collections.</summary>
     /// <param name="device"><see cref="Measured.IPhone"/>, <see cref="Measured.Windows"/> or <see cref="Measured.Android"/>.</param>
     /// <param name="post">Runs something on the UI thread.</param>
-    /// <param name="audioId">The id of the audio that plays for a track (a stand-in's, a download's); null: nothing to share.</param>
     /// <param name="ownBeats">What this PC measured itself, by the audio's id.</param>
     /// <param name="givesBeats">Whether this device's beats go to the others. Not Android's: the iPhone learns one offset for
     /// all that isn't its own (the PC's), and another decoder's would be mixed in with it.</param>
-    public MeasurementSharing(SharedRecordStore store, string device, Action<Action> post, Func<Track, string?> audioId, Func<string, FlowInfo?> ownBeats,
+    public MeasurementSharing(SharedRecordStore store, string device, Action<Action> post, Func<string, FlowInfo?> ownBeats,
         bool givesBeats = true)
     {
         _givesBeats = givesBeats;
-        (_device, _post, _audioId, _ownBeats) = (device, post, audioId, ownBeats);
+        (_device, _post, _ownBeats) = (device, post, ownBeats);
         _beats = store.Get(Beats);
         _silences = store.Get(Silences);
         _allBeats = _beats.All;
@@ -252,9 +250,9 @@ public sealed class MeasurementSharing
     }
 
     /// <summary>Another device's beats for the song, good enough to mix on; null: none, so it is measured here.</summary>
-    public FlowInfo? BeatsOf(Track track)
+    /// <param name="id">The id of the audio that plays (<see cref="FlowAnalyzer.Key"/>), here and below.</param>
+    public FlowInfo? BeatsOf(string id)
     {
-        if (_audioId(track) is not { } id) return null;
         lock (_lock)
         {
             if (_ready.TryGetValue(id, out var known)) return known;
@@ -264,27 +262,22 @@ public sealed class MeasurementSharing
     }
 
     /// <summary>Another device's beats to show (the tempo is right even where the beat may be off by some milliseconds).</summary>
-    public FlowInfo? ShownBeatsOf(Track track)
+    public FlowInfo? ShownBeatsOf(string id)
     {
-        return _audioId(track) is { } id ? ShownBeatsOf(id) : null;
+        lock (_lock) return _allBeats.GetValueOrDefault(id)?.Info;
     }
 
-    public FlowInfo? ShownBeatsOf(string audioId)
+    public SilenceInfo? SilenceOf(string id)
     {
-        lock (_lock) return _allBeats.GetValueOrDefault(audioId)?.Info;
-    }
-
-    public SilenceInfo? SilenceOf(Track track)
-    {
-        if (_audioId(track) is not { } id) return null;
         lock (_lock) return _allSilences.GetValueOrDefault(id)?.For(_device);
     }
 
     /// <summary>This PC measured the song, or plays it and measured it before (outside a Private Session then: what is written
     /// now is what the listener plays now). Only what no device has yet is shared.</summary>
-    public void Share(Track track, FlowInfo? beats, SilenceInfo? silence)
+    public void Share(string id, FlowInfo? beats, SilenceInfo? silence)
     {
-        if (beats is null && silence is null || _audioId(track) is not { } id) return;
+        // Spotify's own audio never plays here.
+        if (beats is null && silence is null || id.StartsWith(ProviderId.Spotify.RawValue() + ":", StringComparison.Ordinal)) return;
         _post(() =>
         {
             if (beats is not null)

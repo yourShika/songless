@@ -1,0 +1,10 @@
+[
+  {"name": "a song streams as itself", "track": {"id": "youtubeMusic:a"}, "audio": "youtubeMusic:a"},
+  {"name": "a copy streams as the recording it is", "track": {"id": "youtubeMusic:y1", "extra": {"substituteFor": "spotify:s1", "substituteFrom": "spotify"}}, "audio": "youtubeMusic:y1"},
+  {"name": "Spotify's own audio never plays here", "track": {"id": "spotify:s1"}, "audio": null},
+  {"name": "a download of the song itself", "track": {"id": "youtubeMusic:a"}, "download": {"track": {"id": "youtubeMusic:a"}}, "audio": "youtubeMusic:a"},
+  {"name": "a download that holds another service's copy", "track": {"id": "soundcloud:c1"}, "download": {"track": {"id": "soundcloud:c1"}, "source": {"id": "youtubeMusic:y2"}}, "audio": "youtubeMusic:y2"},
+  {"name": "a Spotify song's download", "track": {"id": "spotify:s1"}, "download": {"track": {"id": "spotify:s1"}, "source": {"id": "youtubeMusic:y1"}}, "audio": "youtubeMusic:y1"},
+  {"name": "the saved copy itself", "track": {"id": "youtubeMusic:y1", "extra": {"substituteFor": "spotify:s1", "substituteFrom": "spotify", "downloaded": "1"}}, "download": {"track": {"id": "spotify:s1"}, "source": {"id": "youtubeMusic:y1"}}, "audio": "youtubeMusic:y1"},
+  {"name": "a copy stands in for a song whose own audio was saved", "track": {"id": "youtubeMusic:y3", "extra": {"substituteFor": "soundcloud:c2", "substituteFrom": "soundcloud"}}, "download": {"track": {"id": "soundcloud:c2"}}, "audio": "soundcloud:c2"}
+]

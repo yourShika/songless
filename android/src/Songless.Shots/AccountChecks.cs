@@ -12,7 +12,8 @@ internal static class AccountChecks
     {
         var failed = 0;
         foreach (var (name, check) in new (string, Func<string?>)[] { ("search-sign-out", () => SearchSignOut(model, pump, wait)),
-            ("main-service", () => MainService(model, pump, wait)) }.Concat(DownloadChecks.All(model, shell, pump)))
+            ("main-service", () => MainService(model, pump, wait)),
+            ("editor-as-played", () => EditorAsPlayed(model, pump, wait)), ("silence-by-audio", () => SilenceByAudio(wait)) }.Concat(DownloadChecks.All(model, shell, pump)))
         {
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");
@@ -71,6 +72,79 @@ internal static class AccountChecks
             pump(1);
             return model.Player.Current?.Provider;
         }
+    }
+
+    /// <summary>The transition editor measures the copy that will play: a SoundCloud song's from YouTube Music, where that is
+    /// the main service.</summary>
+    private static string? EditorAsPlayed(AppModel model, Action<double> pump, Action<Task> wait)
+    {
+        var you = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic);
+        try
+        {
+            (model.Settings.MainService, model.Settings.OnlyMainService) = (ProviderId.YouTubeMusic.RawValue(), true);
+            model.UseMainService();
+            var copies = 0;
+            // The demo's SoundCloud has no songs of its own.
+            foreach (var song in you.SampleTracks(4).Select((t, i) => t with { Provider = ProviderId.SoundCloud, ProviderID = $"editor{i}" }))
+            {
+                var asked = model.AsPlayedAsync(song);
+                wait(asked);
+                model.Player.Play(song, new PlaybackContext(PlaybackContextKind.Search, "love"));
+                pump(1);
+                if (model.Player.Current is not { } plays || SongKey.Of(plays) != song.Id) continue;
+                if (asked.Result?.Id != plays.Id) return $"it measures {asked.Result?.Id}, {plays.Id} plays";
+                if (plays.Id != song.Id) copies++;
+            }
+            return copies > 0 ? null : "no song of the demo plays from YouTube Music";
+        }
+        finally
+        {
+            (model.Settings.MainService, model.Settings.OnlyMainService) = ("", false);
+            model.UseMainService();
+            model.Player.Pause();
+        }
+    }
+
+    /// <summary>A song's silence is kept for the recording that was decoded: the same track has another one once its original
+    /// is downloaded, and what the player has open keeps its own.</summary>
+    private static string? SilenceByAudio(Action<Task> wait)
+    {
+        var track = new Track { Provider = ProviderId.SoundCloud, ProviderID = "copy", Title = "Song", Extra = new Dictionary<string, string> { ["substituteFor"] = "youtubeMusic:original" } };
+        var source = new Recording { AudioId = track.Id };
+        var saved = false;
+        var meter = new Songless.Mobile.Audio.SilenceMeter(null, new Songless.Mobile.Audio.SongDecoder(source, (_, _) => Task.FromResult<Songless.Mobile.Audio.ISongAudio?>(new Sound(source.Silent))))
+        {
+            KeyOf = t => saved ? "youtubeMusic:original" : t.Id,
+        };
+        var told = new List<string>();
+        meter.OnMeasured = (id, _) => told.Add(id);
+        source.Silent = 2;
+        var stream = meter.InfoAsync(track);
+        wait(stream);
+        (saved, source.AudioId, source.Silent) = (true, "youtubeMusic:original", 4);
+        if (meter.Cached(track) is not null) return "the file is taken for the stream measured before";
+        var file = meter.InfoAsync(track);
+        wait(file);
+        if (stream.Result is not { } first || file.Result is not { } second) return "not measured";
+        if (first.IntroSkip == second.IntroSkip) return "both recordings start alike";
+        if (meter.Cached(track.Id)?.IntroSkip != first.IntroSkip) return "what is open lost its own measurement";
+        return told.SequenceEqual([track.Id, "youtubeMusic:original"]) ? null : $"shared as {string.Join(", ", told)}";
+    }
+
+    private sealed class Recording : IStreamResolver
+    {
+        public string? AudioId { get; set; }
+        public double Silent { get; set; }
+        public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) =>
+            Task.FromResult(new PlayableStream(new Uri("file:///song.m4a")) { AudioId = AudioId });
+    }
+
+    /// <summary>Silent at first, then a tone.</summary>
+    private sealed class Sound(double silent) : Songless.Mobile.Audio.ISongAudio
+    {
+        public float[] Decode(double from, double? to, CancellationToken ct) =>
+            [.. Enumerable.Range(0, (int)(30 * FlowAnalyzer.Rate)).Select(i => i < silent * FlowAnalyzer.Rate ? 0f : 0.5f * MathF.Sin(i * 0.2f))];
+        public void Dispose() { }
     }
 
     /// <summary>Signed out of Spotify while a search asks it (audit 2026-12-20, BUG-32): neither what comes nor what is kept

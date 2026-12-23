@@ -41,11 +41,11 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
 
     /// <summary>The file holds the song several times (<see cref="LoopedUploads"/>): it ends after the first. Never played
     /// past, unlike an end the listener set.</summary>
-    private double? LoopEnd => _track is { } track ? LoopedUploads.Shared.Pass(track.Id) : null;
+    private double? LoopEnd => _track is { } track ? LoopedUploads.Shared.Pass(AudioOf(track)) : null;
 
     /// <summary>A song's length as the player opened it, without its further passes.</summary>
-    private static double Once(Track? track, double natural) =>
-        track is not null && LoopedUploads.Shared.Pass(track.Id) is { } pass && pass < natural ? pass : natural;
+    private static double Once(string? audioId, double natural) =>
+        audioId is not null && LoopedUploads.Shared.Pass(audioId) is { } pass && pass < natural ? pass : natural;
 
     /// <summary>The song's tempo on a player. A rate is only written when it changes: MediaPlayer holds the song up for a
     /// moment each time. A bend kept from a transition (<see cref="_keptBend"/>) ends with it.</summary>

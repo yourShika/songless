@@ -89,14 +89,14 @@ public class MeasurementsTests
         public Device(string kind, bool givesBeats = true)
         {
             Store = new SharedRecordStore(null, now: () => 1_773_518_400_000) { IsPrivate = () => IsPrivate };
-            Sharing = new(Store, kind, run => run(), t => t.Provider == ProviderId.Spotify ? null : t.Id, id => Own.GetValueOrDefault(id), givesBeats);
+            Sharing = new(Store, kind, run => run(), id => Own.GetValueOrDefault(id), givesBeats);
             Store.Adopt("hub", seen: 0);
         }
 
         public void Measure(Track track, FlowInfo info)
         {
             Own[track.Id] = info;
-            Sharing.Share(track, info, null);
+            Sharing.Share(track.Id, info, null);
         }
 
         public void SendTo(Device other)
@@ -123,18 +123,18 @@ public class MeasurementsTests
         pc.Store.Apply(resent);
 
         // The same app: as it is.
-        Assert.Equal(0.5, tablet.Sharing.BeatsOf(Song("s0"))!.Intro!.FirstBeat);
+        Assert.Equal(0.5, tablet.Sharing.BeatsOf(Song("s0").Id)!.Intro!.FirstBeat);
         // The other app: the tempo can be shown, the beat isn't mixed on until three songs say how far apart the apps are.
-        Assert.Equal(120, pc.Sharing.ShownBeatsOf(Song("s0"))!.Intro!.Bpm);
-        Assert.Null(pc.Sharing.BeatsOf(Song("s4")));
+        Assert.Equal(120, pc.Sharing.ShownBeatsOf(Song("s0").Id)!.Intro!.Bpm);
+        Assert.Null(pc.Sharing.BeatsOf(Song("s4").Id));
         for (var i = 0; i < 3; i++) pc.Measure(Song($"s{i}"), Beat(0.454 + i * 0.01));
-        Assert.Equal(0.494, pc.Sharing.BeatsOf(Song("s4"))!.Intro!.FirstBeat, 3);
-        Assert.Equal(0.254, pc.Sharing.BeatsOf(Song("s4"))!.Lead, 3);
+        Assert.Equal(0.494, pc.Sharing.BeatsOf(Song("s4").Id)!.Intro!.FirstBeat, 3);
+        Assert.Equal(0.254, pc.Sharing.BeatsOf(Song("s4").Id)!.Lead, 3);
         // What is there isn't replaced, and nothing goes back.
         Assert.Equal("ios", pc.Store.Get(MeasurementSharing.Beats).Get("youtubeMusic:s0")!.By);
         Assert.False(pc.Store.HasBulk);
-        Assert.Null(pc.Sharing.BeatsOf(Song("s4", ProviderId.SoundCloud)));
-        Assert.Null(pc.Sharing.BeatsOf(Song("s4", ProviderId.Spotify)));
+        Assert.Null(pc.Sharing.BeatsOf(Song("s4", ProviderId.SoundCloud).Id));
+        Assert.Null(pc.Sharing.BeatsOf(Song("s4", ProviderId.Spotify).Id));
     }
 
     [Fact]
@@ -142,11 +142,11 @@ public class MeasurementsTests
     {
         var pc = new Device(Measured.Windows) { IsPrivate = true };
         pc.Measure(Song("a"), Beat(0.5));
-        pc.Sharing.Share(Song("a"), null, new SilenceInfo(1, 2));
+        pc.Sharing.Share(Song("a").Id, null, new SilenceInfo(1, 2));
         Assert.Equal(0, pc.Store.Get(MeasurementSharing.Beats).Count + pc.Store.Get(MeasurementSharing.Silences).Count);
         // Played again later, openly: now it is.
         pc.IsPrivate = false;
-        pc.Sharing.Share(Song("a"), pc.Own["youtubeMusic:a"], null);
+        pc.Sharing.Share(Song("a").Id, pc.Own["youtubeMusic:a"], null);
         Assert.Equal(1, pc.Store.Get(MeasurementSharing.Beats).Count);
         // In no backup: they can be measured again.
         Assert.DoesNotContain(pc.Store.Backup()?.Select(p => p.Key) ?? [], name => name is "beats" or "silence");
@@ -157,13 +157,13 @@ public class MeasurementsTests
     {
         var pc = new Device(Measured.Windows);
         var silences = pc.Store.Get(MeasurementSharing.Silences);
-        pc.Sharing.Share(Song("a"), null, new SilenceInfo(1, 2));
-        pc.Sharing.Share(Song("a"), null, new SilenceInfo(1.1, 2.1));
+        pc.Sharing.Share(Song("a").Id, null, new SilenceInfo(1, 2));
+        pc.Sharing.Share(Song("a").Id, null, new SilenceInfo(1.1, 2.1));
         Assert.Equal(1, silences.Get("youtubeMusic:a")!.Leading);
-        pc.Sharing.Share(Song("a"), null, new SilenceInfo(1.1, 2.1, 180, 182.1));
+        pc.Sharing.Share(Song("a").Id, null, new SilenceInfo(1.1, 2.1, 180, 182.1));
         Assert.Equal(180, silences.Get("youtubeMusic:a")!.SoundEnd);
-        pc.Sharing.Share(Song("a"), null, new SilenceInfo(1, 2));
-        Assert.Equal(1.1, pc.Sharing.SilenceOf(Song("a"))!.Leading);
+        pc.Sharing.Share(Song("a").Id, null, new SilenceInfo(1, 2));
+        Assert.Equal(1.1, pc.Sharing.SilenceOf(Song("a").Id)!.Leading);
     }
 
     [Fact]
@@ -198,11 +198,11 @@ public class MeasurementsTests
         beats.Set("youtubeMusic:i9", BeatsRecord.Of(Beat(0.5), Measured.IPhone));
         beats.Set("youtubeMusic:w9", BeatsRecord.Of(Beat(0.44), Measured.Windows));
         for (var i = 0; i < 3; i++) phone.Measure(Song($"i{i}"), Beat(0.45));
-        Assert.Equal(0.45, phone.Sharing.BeatsOf(Song("i9"))!.Intro!.FirstBeat, 3);
-        Assert.Null(phone.Sharing.BeatsOf(Song("w9")));
+        Assert.Equal(0.45, phone.Sharing.BeatsOf(Song("i9").Id)!.Intro!.FirstBeat, 3);
+        Assert.Null(phone.Sharing.BeatsOf(Song("w9").Id));
         for (var i = 0; i < 3; i++) phone.Measure(Song($"w{i}"), Beat(0.43));
-        Assert.Equal(0.43, phone.Sharing.BeatsOf(Song("w9"))!.Intro!.FirstBeat, 3);
-        Assert.Equal(0.45, phone.Sharing.BeatsOf(Song("i9"))!.Intro!.FirstBeat, 3);
+        Assert.Equal(0.43, phone.Sharing.BeatsOf(Song("w9").Id)!.Intro!.FirstBeat, 3);
+        Assert.Equal(0.45, phone.Sharing.BeatsOf(Song("i9").Id)!.Intro!.FirstBeat, 3);
         phone.Measure(Song("new"), Beat(0.5));
         Assert.Null(beats.Get("youtubeMusic:new"));
     }
@@ -223,7 +223,7 @@ public class MeasurementsTests
     public async Task TheAnalyzerTakesWhatOthersMeasured()
     {
         var decoder = new Decoder();
-        var analyzer = new FlowAnalyzer(null, decoder) { Others = t => t.ProviderID == "a" ? Beat(0.5) : null, OthersToShow = t => t.ProviderID == "b" ? Beat(0.6) : null };
+        var analyzer = new FlowAnalyzer(null, decoder) { Others = id => id == "youtubeMusic:a" ? Beat(0.5) : null, OthersToShow = id => id == "youtubeMusic:b" ? Beat(0.6) : null };
         Assert.Equal(0.5, (await analyzer.InfoAsync(Song("a")))!.Intro!.FirstBeat);
         Assert.Equal(0.5, analyzer.Cached(Song("a"))!.Intro!.FirstBeat);
         Assert.Equal(0, decoder.Asked);

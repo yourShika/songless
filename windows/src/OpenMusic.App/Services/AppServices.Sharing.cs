@@ -55,26 +55,17 @@ public sealed partial class AppServices
     private void StartMeasurementSharing()
     {
         if (IsDemo || Engine.Silence is not { } silence) return;
-        var sharing = new MeasurementSharing(SharedRecords, Measured.Windows, run => Dispatcher.TryEnqueue(() => run()), AudioId, FlowAnalyzer.Own);
+        var sharing = new MeasurementSharing(SharedRecords, Measured.Windows, run => Dispatcher.TryEnqueue(() => run()), FlowAnalyzer.Own);
         FlowAnalyzer.Others = sharing.BeatsOf;
         FlowAnalyzer.OthersToShow = sharing.ShownBeatsOf;
-        FlowAnalyzer.OthersByAudio = sharing.ShownBeatsOf;
-        FlowAnalyzer.OnMeasured = (track, info) => sharing.Share(track, info, null);
+        FlowAnalyzer.OnMeasured = (id, info) => sharing.Share(id, info, null);
         silence.Others = sharing.SilenceOf;
-        silence.OnMeasured = (track, info) => sharing.Share(track, null, info);
+        silence.OnMeasured = (id, info) => sharing.Share(id, null, info);
         // What was measured before the others knew of it goes out when the song plays.
         Player.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(PlayerController.Current) && Player.Current is { } track)
-                sharing.Share(track, FlowAnalyzer.Own(FlowAnalyzer.Key(track)), silence.Own(track));
+            if (e.PropertyName == nameof(PlayerController.Current) && Player.Current is { } track && Engine.AudioOf(track) is var id)
+                sharing.Share(id, FlowAnalyzer.Own(id), silence.Own(id));
         };
-    }
-
-    /// <summary>The id of the audio that plays for a song: a download's may come from another service, and Spotify has none
-    /// here.</summary>
-    private static string? AudioId(Track track)
-    {
-        if (DownloadCenter.Shared.Store.Get(DownloadStore.SongId(track))?.Source is { } source) return source.Id;
-        return track.Provider == ProviderId.Spotify ? null : track.Id;
     }
 }

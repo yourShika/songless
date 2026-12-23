@@ -12,6 +12,9 @@ namespace OpenMusic.Core;
 /// fetched of a stream (its first 45 s, its last 60 s from <see cref="TailStart"/>).</summary>
 public abstract record FlowAudio
 {
+    /// <summary>Whose recording it is, when it isn't the song's own (<see cref="PlayableStream.AudioId"/>).</summary>
+    public string? AudioId { get; init; }
+
     public sealed record Whole(float[] Samples) : FlowAudio;
 
     public sealed record Pieces(float[] Intro, float[]? Tail, double? TailStart, double? Length) : FlowAudio;
@@ -25,8 +28,8 @@ public interface IFlowDecoder
 
 /// <summary>
 /// Measures the beat at a song's start and end for Flow. A downloaded song (a file) is decoded whole; a stream from two
-/// pieces (its first 45 s and last 60 s). Kept by song in flow-beats.json (the iPhone's shape), so a song is measured
-/// once. Thread-safe; measuring runs on the thread pool.
+/// pieces (its first 45 s and last 60 s). Kept by the audio that plays (<see cref="Key"/>) in flow-beats.json (the iPhone's
+/// shape), so a song is measured once. Thread-safe; measuring runs on the thread pool.
 /// </summary>
 public sealed class FlowAnalyzer
 {
@@ -63,8 +66,12 @@ public sealed class FlowAnalyzer
         }
     }
 
-    /// <summary>By the track that plays (a stand-in from another service has its own timing).</summary>
-    public static string Key(Track track) => track.Id;
+    /// <summary>The id of the audio that plays for a track when it isn't its own: a download may hold another service's
+    /// copy (<see cref="Library.DownloadedSong.AudioIdOf"/>). Any thread.</summary>
+    public Func<Track, string?>? AudioOf { get; set; }
+
+    /// <summary>By the audio that plays (a copy from another service has its own timing).</summary>
+    public string Key(Track track) => AudioOf?.Invoke(track) ?? track.Id;
 
     /// <summary>Raised (on the thread pool) when a song was measured.</summary>
     public event Action<string, FlowInfo>? Measured;
@@ -76,24 +83,27 @@ public sealed class FlowAnalyzer
 
     /// <summary>Another device's beats for a song that wasn't measured here, good enough to mix on / to show the tempo
     /// (<see cref="Library.MeasurementSharing"/>).</summary>
-    public Func<Track, FlowInfo?>? Others { get; set; }
-    public Func<Track, FlowInfo?>? OthersToShow { get; set; }
-    public Func<string, FlowInfo?>? OthersByAudio { get; set; }
+    public Func<string, FlowInfo?>? Others { get; set; }
+    public Func<string, FlowInfo?>? OthersToShow { get; set; }
     /// <summary>A song was measured here (on the thread pool).</summary>
-    public Action<Track, FlowInfo>? OnMeasured { get; set; }
+    public Action<string, FlowInfo>? OnMeasured { get; set; }
 
     /// <summary>What is known of the song: the one with bass, notes and bars when there is one (its own first).</summary>
-    public FlowInfo? Cached(Track track)
+    public FlowInfo? Cached(Track track) => Cached(Key(track));
+
+    /// <summary>The same by the id of the audio: a player that opened a song goes by what it opened.</summary>
+    public FlowInfo? Cached(string audioId)
     {
-        if (Own(Key(track)) is not { } own) return Others?.Invoke(track);
-        return own.IsDetailed || Others?.Invoke(track) is not { IsDetailed: true } other ? own : other;
+        if (Own(audioId) is not { } own) return Others?.Invoke(audioId);
+        return own.IsDetailed || Others?.Invoke(audioId) is not { IsDetailed: true } other ? own : other;
     }
 
     /// <summary>How loud the song is as measured on this device (<see cref="FlowInfo.Loudness"/>): null when it wasn't.</summary>
-    public double? Loudness(Track track) => Own(Key(track))?.Loudness;
+    public double? Loudness(Track track) => Loudness(Key(track));
+    public double? Loudness(string audioId) => Own(audioId)?.Loudness;
 
     /// <summary>What is known of the song's tempo, for a list.</summary>
-    public FlowInfo? Shown(Track track) => Cached(track) ?? OthersToShow?.Invoke(track);
+    public FlowInfo? Shown(Track track) => Key(track) is var key ? Cached(key) ?? OthersToShow?.Invoke(key) : null;
 
     /// <summary>What was measured on this PC itself, by <see cref="Key"/>.</summary>
     public FlowInfo? Own(string key)
@@ -102,48 +112,62 @@ public sealed class FlowAnalyzer
     }
 
     /// <summary>What is known by the id of the audio, also from another device, for lists.</summary>
-    public FlowInfo? Shown(string audioId) => Own(audioId) ?? OthersByAudio?.Invoke(audioId);
+    public FlowInfo? Shown(string audioId) => Own(audioId) ?? OthersToShow?.Invoke(audioId);
 
-    public bool IsMeasuring(Track track)
+    public bool IsMeasuring(Track track) => IsMeasuring(Key(track));
+
+    public bool IsMeasuring(string audioId)
     {
-        lock (_lock) return _running.ContainsKey(Key(track));
+        lock (_lock) return _running.ContainsKey(audioId);
     }
 
     /// <summary>The song couldn't be measured a little while ago (it isn't tried again for half an hour): Flow plans
     /// without its beat instead of waiting for one.</summary>
-    public bool HasFailed(Track track)
+    public bool HasFailed(Track track) => HasFailed(Key(track));
+
+    private bool HasFailed(string audioId)
     {
-        lock (_lock) return _failed.TryGetValue(Key(track), out var failed) && (failed.Pause ? YouTubeBotCheck.IsPaused : DateTimeOffset.UtcNow - failed.At < FailedFor);
+        lock (_lock) return HasFailedLocked(audioId);
     }
+
+    private bool HasFailedLocked(string audioId) =>
+        _failed.TryGetValue(audioId, out var failed) && (failed.Pause ? YouTubeBotCheck.IsPaused : DateTimeOffset.UtcNow - failed.At < FailedFor);
+
+    /// <summary>Whether the audio a player has open for <paramref name="track"/> won't be measured (any more): it couldn't be, or
+    /// the song has been downloaded since from another recording, which is what would be measured now.</summary>
+    public bool HasFailed(Track track, string audioId) => HasFailed(audioId) || audioId != Key(track) && !IsMeasuring(audioId);
 
     /// <summary>The song's beats: cached, or measured now (one measurement per song at a time).
     /// <paramref name="detailed"/>: for a transition, a measurement from before bass, notes and bars were measured is made
     /// again (lists are content with it: their songs would all be fetched again). What is known is kept if that fails.</summary>
     /// <paramref name="loudness"/>: one measured here before its loudness was is made again (Sound Check for a song whose
     /// service doesn't say how loud it is).
-    public Task<FlowInfo?> InfoAsync(Track track, bool detailed = false, bool loudness = false)
+    /// <paramref name="audioId"/>: the audio a player has open for it. Only what is known of it when that isn't what would be
+    /// measured now (the song was downloaded since).
+    public Task<FlowInfo?> InfoAsync(Track track, bool detailed = false, bool loudness = false, string? audioId = null)
     {
-        var key = Key(track);
+        var now = Key(track);
+        var key = audioId ?? now;
         // Not under the lock: the shared measurements have their own, and ask this one's.
-        var known = Cached(track);
-        if (known is not null && (!detailed || known.IsDetailed) && (!loudness || Loudness(track) is not null)) return Task.FromResult<FlowInfo?>(known);
+        var known = Cached(key);
+        if (known is not null && (!detailed || known.IsDetailed) && (!loudness || Loudness(key) is not null)) return Task.FromResult<FlowInfo?>(known);
+        if (key != now) return Task.FromResult(known);
         lock (_lock)
         {
             if (_running.TryGetValue(key, out var existing)) return existing;
             if (_decoder is null) return Task.FromResult(known);
             // A song that couldn't be measured isn't fetched again for a while (playlist pages ask every time they open).
-            if (_failed.TryGetValue(key, out var failed) && (failed.Pause ? YouTubeBotCheck.IsPaused : DateTimeOffset.UtcNow - failed.At < FailedFor))
-                return Task.FromResult(known);
-            var task = Task.Run(() => MeasureAsync(track));
+            if (HasFailedLocked(key)) return Task.FromResult(known);
+            var task = Task.Run(() => MeasureAsync(track, key));
             _running[key] = task;
             return task;
         }
     }
 
-    private async Task<FlowInfo?> MeasureAsync(Track track)
+    private async Task<FlowInfo?> MeasureAsync(Track track, string key)
     {
-        var key = Key(track);
         FlowInfo? info = null;
+        var heard = key;
         // Not the song's fault: YouTube's bot check. Rested until its pause is over (the player asks every 250 ms near a
         // transition), not for half an hour.
         var paused = false;
@@ -154,6 +178,8 @@ public sealed class FlowAnalyzer
             // Background work: it never takes the pause's one try at YouTube, which is the played song's.
             using (YouTubeBotCheck.Background())
                 audio = await _decoder!.DecodeAsync(track, CancellationToken.None).ConfigureAwait(false);
+            // What was decoded, not what was expected: a download may have come (or gone) in between.
+            if (audio is not null) heard = audio.AudioId ?? track.Id;
             info = audio switch
             {
                 FlowAudio.Whole w => MeasureWhole(w.Samples),
@@ -171,8 +197,8 @@ public sealed class FlowAnalyzer
         lock (_lock)
         {
             _running.Remove(key);
-            if (info is not null) { _results[key] = info; _failed.Remove(key); }
-            else
+            if (info is not null) { _results[heard] = info; _failed.Remove(heard); }
+            if (info is null || heard != key)
             {
                 if (_failed.Count > 500) _failed.Clear();
                 _failed[key] = (DateTimeOffset.UtcNow, paused);
@@ -182,10 +208,10 @@ public sealed class FlowAnalyzer
         if (info is not null)
         {
             ScheduleSave();
-            OnMeasured?.Invoke(track, info);
-            Measured?.Invoke(key, info);
+            OnMeasured?.Invoke(heard, info);
+            Measured?.Invoke(heard, info);
         }
-        return info;
+        return heard == key || heard == Key(track) ? info : null;
     }
 
     private readonly List<(string Key, FlowWaveforms Waves)> _waves = [];
@@ -206,6 +232,7 @@ public sealed class FlowAnalyzer
             if (audio is null) return null;
             var waves = await Task.Run(() => FlowWaveforms.From(audio), ct).ConfigureAwait(false);
             if (waves is null) return null;
+            key = audio.AudioId ?? track.Id;
             lock (_lock)
             {
                 _waves.RemoveAll(w => w.Key == key);

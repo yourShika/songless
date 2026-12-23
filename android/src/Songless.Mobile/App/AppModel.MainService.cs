@@ -34,6 +34,21 @@ public sealed partial class AppModel
     /// <summary>Not when its own audio is on this phone.</summary>
     private bool PlaysElsewhere(Track song) => PlaysFrom(song) is not null && !(Downloads.PlaysOffline(song) && Downloads.StandInFor(song) is null);
 
+    /// <summary>The track the player will play for a song that is still as listed: its saved copy, or the one from the service
+    /// that plays it. Null: there is none (Spotify's own audio can't be opened here).</summary>
+    internal async Task<Track?> AsPlayedAsync(Track song)
+    {
+        if (song.Extra.ContainsKey("substituteFor")) return song;
+        if (PlaysElsewhere(song)) return await StandInAsync(song, new PlaysElsewhereException("another service plays it")) ?? (song.Provider == ProviderId.Spotify ? null : song);
+        return song.Provider == ProviderId.Spotify ? await StandInForAsync(song) : song;
+    }
+
+    /// <summary>It never plays as itself here.</summary>
+    internal bool PlaysACopy(Track song) => song.Provider == ProviderId.Spotify || PlaysElsewhere(song);
+
+    /// <summary>The same as far as it is known without asking anybody; the song itself where it isn't.</summary>
+    internal Track AsPlayed(Track song) => PlaysACopy(song) ? Downloads.StandInFor(song) ?? song : song;
+
     /// <summary>The copy of <paramref name="song"/> on <paramref name="service"/>, or null; throws when the service
     /// couldn't be asked.</summary>
     private async Task<Track?> CopyElsewhereAsync(Track song, ProviderId service)

@@ -81,6 +81,9 @@ public sealed record PlayableStream(Uri Url)
     /// <summary>The stream's length in seconds if the service reports it. It can differ from the catalog's when the
     /// service plays another cut of the song.</summary>
     public double? Duration { get; init; }
+    /// <summary>The <see cref="Track.Id"/> of the recording in it when that isn't the track's own: a download may hold another
+    /// service's copy. What is measured is kept under this.</summary>
+    public string? AudioId { get; init; }
 }
 
 /// <summary>Turns a track into a playable stream. Implemented by providers that use the MediaPlayer engine. Thread-safe.</summary>

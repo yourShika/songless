@@ -61,7 +61,7 @@ internal sealed partial class SoundPictureView : Grid
         SizeChanged += (_, _) => Draw();
         App.Services.FlowAnalyzer.Measured += (id, _) => DispatcherQueue.TryEnqueue(() =>
         {
-            if (_wanted && id == App.Services.Player.Current?.Id) FindBeat();
+            if (_wanted && App.Services.Player.Current is { } current && id == App.Services.Engine.AudioOf(current)) FindBeat();
         });
     }
 
@@ -155,7 +155,7 @@ internal sealed partial class SoundPictureView : Grid
         if (App.Services.Player.Current is not { } track || _pictureOf == track.Id) return;
         _pictureOf = null;
         _picture = SoundPicture.Calm;
-        if (App.Services.FlowAnalyzer.Cached(track) is not { } info) return;
+        if (App.Services.FlowAnalyzer.Cached(App.Services.Engine.AudioOf(track)) is not { } info) return;
         _picture = SoundPicture.Make(info.Intro, info.Tail, info.Length ?? App.Services.Player.Duration ?? track.Duration ?? 0);
         _pictureOf = track.Id;
     }

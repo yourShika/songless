@@ -12,7 +12,10 @@ public static class FlowLab
 {
     private static readonly TimeSpan AskAgain = TimeSpan.FromMinutes(2);
 
-    private static readonly Dictionary<string, FlowInfo> Infos = [];
+    /// <summary>Measured for a song as listed. Only what the player's own list of measurements doesn't find by itself: the
+    /// screenshots' songs, and the copy (its id) found for a song that another service plays.</summary>
+    private static readonly Dictionary<string, FlowInfo> Sampled = [];
+    private static readonly Dictionary<string, string> Copies = [];
     private static readonly Dictionary<string, DateTime> NotLoaded = [];
     private static readonly HashSet<string> Measuring = [];
     private static readonly List<Track> Waiting = [];
@@ -23,7 +26,16 @@ public static class FlowLab
     /// <summary>A song's beat is known now, or is being measured.</summary>
     public static event Action<string>? Changed;
 
-    public static FlowInfo? Info(Track track) => Infos.GetValueOrDefault(track.Id) ?? Model.Beats?.Shown(track);
+    public static FlowInfo? Info(Track track)
+    {
+        if (Sampled.TryGetValue(track.Id, out var sample)) return sample;
+        if (Model.Beats is not { } beats) return null;
+        var played = Model.AsPlayed(track);
+        // Still as listed: the copy found before, where it is a copy that plays.
+        if (played.Id == track.Id && Model.PlaysACopy(track) && Copies.TryGetValue(track.Id, out var copy) && beats.Shown(copy) is { } known) return known;
+        return beats.Shown(played);
+    }
+
     public static bool IsMeasuring(Track track) => Measuring.Contains(track.Id);
 
     /// <summary>The song's tempo: the beat at its end, else at its start (only beats Flow trusts).</summary>
@@ -71,10 +83,9 @@ public static class FlowLab
     /// <param name="detailed">For a transition (<see cref="FlowAnalyzer.InfoAsync"/>); a tempo in a list needs less.</param>
     public static async Task<FlowInfo?> MeasureAsync(Track track, bool detailed = false)
     {
-        if (Infos.TryGetValue(track.Id, out var known) && (!detailed || known.IsDetailed)) return known;
-        if (Model.Beats is not { } beats) return known;
-        var info = await PlayableAsync(track) is { } playable ? await beats.InfoAsync(playable, detailed) : beats.Cached(track);
-        return info is null ? known : Infos[track.Id] = info;
+        if (Sampled.TryGetValue(track.Id, out var sample)) return sample;
+        if (Model.Beats is not { } beats) return null;
+        return await PlayableAsync(track, asPlayed: detailed) is { } playable ? await beats.InfoAsync(playable, detailed) : beats.Cached(track);
     }
 
     private static readonly Dictionary<string, FlowWaveforms> Samples = [];
@@ -82,20 +93,25 @@ public static class FlowLab
     /// <summary>For the screenshots, which have no sound to measure.</summary>
     internal static void Sample(Track track, float[] sound)
     {
-        Infos[track.Id] = FlowAnalyzer.MeasureWhole(sound);
+        Sampled[track.Id] = FlowAnalyzer.MeasureWhole(sound);
         if (FlowWaveforms.From(new FlowAudio.Whole(sound)) is { } waves) Samples[track.Id] = waves;
     }
 
     public static async Task<FlowWaveforms?> WaveformsAsync(Track track) => Samples.TryGetValue(track.Id, out var sample) ? sample :
-        Model.Beats is { } beats && await PlayableAsync(track) is { } playable ? await beats.WaveformsAsync(playable) : null;
+        Model.Beats is { } beats && await PlayableAsync(track, asPlayed: true) is { } playable ? await beats.WaveformsAsync(playable) : null;
 
     /// <summary>The song whose audio plays for this one: a Spotify song's is its copy on YouTube Music.</summary>
-    private static async Task<Track?> PlayableAsync(Track track)
+    /// <param name="asPlayed">For a transition: exactly the copy the player will play, also where another service plays the song.
+    /// A row's tempo is no reason to look for that one.</param>
+    private static async Task<Track?> PlayableAsync(Track track, bool asPlayed)
     {
-        if (track.Provider != ProviderId.Spotify || Model.Downloads.IsDownloaded(track)) return track;
+        if (!asPlayed && Model.AsPlayed(track) is { Provider: not ProviderId.Spotify } known) return known;
         try
         {
-            using (YouTubeBotCheck.Background()) return await Model.StandInForAsync(track);
+            Track? found;
+            using (YouTubeBotCheck.Background()) found = await (asPlayed ? Model.AsPlayedAsync(track) : Model.StandInForAsync(track));
+            if (found is not null && found.Id != track.Id) Copies[track.Id] = found.Id;
+            return found;
         }
         catch (Exception e)
         {
@@ -131,7 +147,7 @@ public static class FlowLab
         if (Model.Player.IsPlaying) Model.Player.Pause();
         try
         {
-            if (await PlayableAsync(a) is not { } from || await PlayableAsync(b) is not { } to) throw ProviderException.NotFound();
+            if (await PlayableAsync(a, asPlayed: true) is not { } from || await PlayableAsync(b, asPlayed: true) is not { } to) throw ProviderException.NotFound();
             if (mine != _previews) return true;
             var preview = _preview = mixer.MakePreview(plan, around);
             await preview.StartAsync(from, to, CancellationToken.None);

@@ -102,7 +102,7 @@ public final class SilenceAnalyzer: @unchecked Sendable {
     /// The song's measurement: this device's, else another one's.
     public func cached(for track: Track, stream: PlayableStream) -> SilenceInfo? {
         if let own = cached(Self.key(for: track, stream: stream)) { return own }
-        return lock.withLock { hooks }.flatMap { hooks in DownloadStore.shared.audioID(of: track).flatMap(hooks.others) }
+        return lock.withLock { hooks }?.others(FlowAnalyzer.key(for: track, stream: stream))
     }
 
     /// What was measured on this device itself.
@@ -146,7 +146,7 @@ public final class SilenceAnalyzer: @unchecked Sendable {
         }
         if let info {
             scheduleSave()
-            if let hooks = lock.withLock({ hooks }), let id = DownloadStore.shared.audioID(of: track) { hooks.onMeasured(id, info) }
+            lock.withLock { hooks }?.onMeasured(FlowAnalyzer.key(for: track, stream: stream), info)
             diag("silence", "\(track.title): silent start \(Self.format(info.leading)), quiet end \(info.trailing.map(Self.format) ?? "?")")
         }
         return info

@@ -12,6 +12,8 @@ public interface IMixingEngine : IConfigurableAudioEngine, ISongAdjustingEngine,
     /// <summary>The song's sung lines when its lyrics were loaded already.</summary>
     Func<Track, IReadOnlyList<SungLine>?>? Sung { get; set; }
     SilenceMeter? Silence { get; set; }
+    /// <summary>The id of the audio that plays for a song (<see cref="FlowAnalyzer.Key"/>), by the stream that is open.</summary>
+    string AudioOf(Track track);
     /// <summary>The transition from one song into the next (null: none, the crossfade setting as ever).</summary>
     Func<string, string?, TransitionChoice?>? Transition { get; set; }
     /// <summary>What Flow Experimental is to do with a transition; null for Flow Classic
@@ -103,17 +105,17 @@ public sealed class SongDecoder(IStreamResolver streams, Func<PlayableStream, Ca
 
     public Task<FlowAudio?> DecodeAsync(Track track, CancellationToken ct) => WithAsync<FlowAudio>(track, (audio, stream) =>
     {
-        if (stream.Url.IsFile) return new FlowAudio.Whole(audio.Decode(0, null, ct));
+        if (stream.Url.IsFile) return new FlowAudio.Whole(audio.Decode(0, null, ct)) { AudioId = stream.AudioId };
         var length = stream.Duration ?? track.Duration;
         var intro = audio.Decode(0, FlowAnalyzer.IntroPiece, ct);
-        if (length is not { } total || total <= FlowAnalyzer.IntroPiece + 1) return new FlowAudio.Pieces(intro, null, null, length);
+        if (length is not { } total || total <= FlowAnalyzer.IntroPiece + 1) return new FlowAudio.Pieces(intro, null, null, length) { AudioId = stream.AudioId };
         var from = Math.Max(0, total - FlowAnalyzer.TailPiece);
-        return new FlowAudio.Pieces(intro, audio.Decode(from, OpenMusic.Core.Support.LoopedUploads.Shared.Pass(track.Id), ct), from, length);
+        return new FlowAudio.Pieces(intro, audio.Decode(from, OpenMusic.Core.Support.LoopedUploads.Shared.Pass(stream.AudioId ?? track.Id), ct), from, length) { AudioId = stream.AudioId };
     }, ct);
 }
 
-/// <summary>Where songs are silent, for Skip Silence (the iPhone's SilenceAnalyzer). Kept by song in a file, so a song is
-/// measured once.</summary>
+/// <summary>Where songs are silent, for Skip Silence (the iPhone's SilenceAnalyzer). Kept in a file by the audio that plays
+/// (<see cref="FlowAnalyzer.Key"/>), so a song is measured once.</summary>
 public sealed class SilenceMeter
 {
     private readonly Lock _lock = new();
@@ -138,34 +140,50 @@ public sealed class SilenceMeter
     }
 
     /// <summary>Another device's measurement of a song not measured here, and what was measured here, for it.</summary>
-    public Func<Track, SilenceInfo?>? Others { get; set; }
-    public Action<Track, SilenceInfo>? OnMeasured { get; set; }
+    public Func<string, SilenceInfo?>? Others { get; set; }
+    public Action<string, SilenceInfo>? OnMeasured { get; set; }
+    /// <summary>The id of the audio that plays for a track (<see cref="FlowAnalyzer.Key"/>).</summary>
+    public Func<Track, string>? KeyOf { get; set; }
 
-    public SilenceInfo? Own(Track track) { lock (_lock) return _results.GetValueOrDefault(track.Id); }
-    public SilenceInfo? Cached(Track track) => Own(track) ?? Others?.Invoke(track);
+    private string Key(Track track) => KeyOf?.Invoke(track) ?? track.Id;
 
-    public Task<SilenceInfo?> InfoAsync(Track track)
+    public SilenceInfo? Own(string audioId) { lock (_lock) return _results.GetValueOrDefault(audioId); }
+    public SilenceInfo? Cached(Track track) => Cached(Key(track));
+    public SilenceInfo? Cached(string audioId) => Own(audioId) ?? Others?.Invoke(audioId);
+
+    /// <param name="audioId">The audio a player has open for it: only what is known of it when the song was downloaded from
+    /// another recording since.</param>
+    public Task<SilenceInfo?> InfoAsync(Track track, string? audioId = null)
     {
-        if (Own(track) is null && Others?.Invoke(track) is { } other) return Task.FromResult<SilenceInfo?>(other);
+        var now = Key(track);
+        var key = audioId ?? now;
+        if (Cached(key) is { } known) return Task.FromResult<SilenceInfo?>(known);
+        if (key != now) return Task.FromResult<SilenceInfo?>(null);
         lock (_lock)
         {
-            if (_results.TryGetValue(track.Id, out var hit)) return Task.FromResult<SilenceInfo?>(hit);
-            if (_running.TryGetValue(track.Id, out var running)) return running;
-            if (_failed.TryGetValue(track.Id, out var failed) && (failed.Pause ? YouTubeBotCheck.IsPaused : DateTimeOffset.UtcNow - failed.At < TimeSpan.FromMinutes(30)))
+            if (_results.TryGetValue(key, out var hit)) return Task.FromResult<SilenceInfo?>(hit);
+            if (_running.TryGetValue(key, out var running)) return running;
+            if (_failed.TryGetValue(key, out var failed) && (failed.Pause ? YouTubeBotCheck.IsPaused : DateTimeOffset.UtcNow - failed.At < TimeSpan.FromMinutes(30)))
                 return Task.FromResult<SilenceInfo?>(null);
-            return _running[track.Id] = Task.Run(() => MeasureAsync(track));
+            return _running[key] = Task.Run(() => MeasureAsync(track, key));
         }
     }
 
-    private async Task<SilenceInfo?> MeasureAsync(Track track)
+    private async Task<SilenceInfo?> MeasureAsync(Track track, string key)
     {
         SilenceInfo? info = null;
+        // Whose recording was measured: a download may have come (or gone) since it was asked for.
+        var heard = key;
         var paused = false;
         try
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             // Background work never takes the one try YouTube gets during a pause: that is the played song's.
-            using (YouTubeBotCheck.Background()) info = await _decoder.WithAsync(track, (audio, stream) => Measure(audio, stream, track, deadline.Token), deadline.Token);
+            using (YouTubeBotCheck.Background()) info = await _decoder.WithAsync(track, (audio, stream) =>
+            {
+                heard = stream.AudioId ?? track.Id;
+                return Measure(audio, stream, track, deadline.Token);
+            }, deadline.Token);
         }
         catch (Exception e)
         {
@@ -174,16 +192,16 @@ public sealed class SilenceMeter
         }
         lock (_lock)
         {
-            _running.Remove(track.Id);
+            _running.Remove(key);
             if (_results.Count > 4000) _results.Clear();
             if (_failed.Count > 500) _failed.Clear();
-            if (info is not null) _results[track.Id] = info;
-            else _failed[track.Id] = (DateTimeOffset.UtcNow, paused);
+            if (info is not null) _results[heard] = info;
+            if (info is null || heard != key) _failed[key] = (DateTimeOffset.UtcNow, paused);
         }
         if (info is null) return null;
         Save();
-        OnMeasured?.Invoke(track, info);
-        return info;
+        OnMeasured?.Invoke(heard, info);
+        return heard == key ? info : null;
     }
 
     private static SilenceInfo? Measure(ISongAudio audio, PlayableStream stream, Track track, CancellationToken ct)
@@ -199,7 +217,7 @@ public sealed class SilenceMeter
         double? trailing = null;
         if ((stream.Duration ?? track.Duration) is { } total && total > Silence.IntroPiece + 1)
         {
-            var tail = Silence.Measure(audio.Decode(Math.Max(0, total - Silence.TailPiece), OpenMusic.Core.Support.LoopedUploads.Shared.Pass(track.Id), ct), rate);
+            var tail = Silence.Measure(audio.Decode(Math.Max(0, total - Silence.TailPiece), OpenMusic.Core.Support.LoopedUploads.Shared.Pass(stream.AudioId ?? track.Id), ct), rate);
             trailing = tail.Last is { } end ? Math.Max(0, tail.Total - end) : tail.Total;
         }
         return new SilenceInfo(intro.First ?? intro.Total, trailing);

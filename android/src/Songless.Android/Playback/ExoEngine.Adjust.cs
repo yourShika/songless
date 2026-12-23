@@ -30,7 +30,7 @@ public sealed partial class ExoEngine
 
     /// <summary>The file holds the song several times (<see cref="OpenMusic.Core.Support.LoopedUploads"/>): it ends after
     /// the first. Never played past, unlike an end the listener set.</summary>
-    private double? LoopEnd => _track is { } track ? OpenMusic.Core.Support.LoopedUploads.Shared.Pass(track.Id) : null;
+    private double? LoopEnd => _track is { } track ? OpenMusic.Core.Support.LoopedUploads.Shared.Pass(AudioOf(track)) : null;
 
     /// <summary>The rate of the player that sounds, when it isn't the song's own: the next song's bend while a transition
     /// plays it, and until the second player took over in the return to its own tempo (as the Windows app's engine). Not
@@ -68,7 +68,7 @@ public sealed partial class ExoEngine
         if (!_standbyReady || _standby is not { } track || _flowRun is not null) return;
         _cuedEntry = null;
         ApplyTempo(Other, track);
-        var start = OwnStart(track, Other.Length) ?? (Style.SkipSilence ? Silence?.Cached(track)?.IntroSkip : null) ?? 0;
+        var start = OwnStart(track, Other.Length) ?? (Style.SkipSilence ? Silence?.Cached(NextAudioOf(track))?.IntroSkip : null) ?? 0;
         if (Math.Abs(Other.Seconds - start) > 0.05) Other.SeekTo(start);
     }
 
@@ -88,7 +88,7 @@ public sealed partial class ExoEngine
     /// counts in any case.</summary>
     private async void LateSilence(Track track, int generation, double startedAt)
     {
-        if (Silence is not { } meter || await meter.InfoAsync(track) is not { } info || generation != _generation || _track?.Id != track.Id || !Style.SkipSilence) return;
+        if (Silence is not { } meter || await meter.InfoAsync(track, AudioOf(track)) is not { } info || generation != _generation || _track?.Id != track.Id || !Style.SkipSilence) return;
         _silence = info;
         if (startedAt <= 0 && _opened && info.IntroSkip is { } skip && CurrentTime < skip - 0.3 && OwnStart(track, Duration) is null) Active.SeekTo(skip);
     }

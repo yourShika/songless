@@ -83,6 +83,8 @@ public sealed partial class DownloadCenter
     {
         var center = Shared;
         services.Streams.Local = center.LocalStream;
+        // What is measured is kept by the audio that plays: the same file.
+        services.FlowAnalyzer.AudioOf = track => DownloadedSong.AudioIdOf(track, center.Playing(track));
         services.Engine.DownloadBroken = (track, file) => center.MarkDamaged(track, file) || services.Played.Drop(track, file);
         services.Player.IsOnline = () => center.IsOnline;
         services.Player.StaysOffline = () => center.SavedOnly;
@@ -119,12 +121,15 @@ public sealed partial class DownloadCenter
                 : inner is null ? null : await inner(track, error);
     }
 
+    /// <summary>The download that plays for a song, unless its file is damaged. Any thread.</summary>
+    internal DownloadedSong? Playing(Track track) => Store.Get(DownloadStore.SongId(track)) is { } song && !_damaged.ContainsKey(song.Id) ? song : null;
+
     private PlayableStream? LocalStream(Track track)
     {
-        if (Store.Get(DownloadStore.SongId(track)) is not { } song || _damaged.ContainsKey(song.Id)) return null;
+        if (Playing(track) is not { } song) return null;
         var path = Store.PathOf(song);
         if (!File.Exists(path)) return null;
-        return new PlayableStream(new Uri(path)) { Duration = song.Duration, MimeType = MimeFor(Path.GetExtension(path)), LoudnessDb = song.LoudnessDb };
+        return new PlayableStream(new Uri(path)) { Duration = song.Duration, MimeType = MimeFor(Path.GetExtension(path)), LoudnessDb = song.LoudnessDb, AudioId = song.AudioId };
     }
 
     /// <summary>Saved songs whose file can't be played, until they are downloaded again or the app restarts. They stream;
@@ -314,7 +319,7 @@ public sealed partial class DownloadCenter
         var track = job.Track;
         try
         {
-            var (target, source) = await SourceAsync(track, ct);
+            var (target, source) = await SourceAsync(job, ct);
             PlayableStream stream;
             // Background work: a download never takes the bot-check pause's one try (that's the played song's).
             using var background = YouTubeBotCheck.Background();
@@ -397,7 +402,7 @@ public sealed partial class DownloadCenter
                     if (smart)
                         Smart.Failed(job.Id, e is IOException and not HttpIOException or UnauthorizedAccessException ? SmartDownloader.Failure.Disk
                             : SmartDownloads.IsLasting(e) ? SmartDownloader.Failure.Lasting : SmartDownloader.Failure.Passing);
-                    else _failedTracks[job.Id] = track;
+                    else _failedTracks[job.Id] = job.Asked; // Retry saves the same copy
                     Log.Info($"downloads: couldn't save a {track.Provider.RawValue()} song: {Log.Redact(message)}");
                     break;
             }
@@ -442,8 +447,11 @@ public sealed partial class DownloadCenter
 
     /// <summary>The track whose audio is saved, and the YouTube Music copy when that isn't the song itself (Spotify
     /// has no audio to save, so its match on YouTube Music is saved, as the player's stand-in plays it).</summary>
-    private async Task<(Track Target, Track? Source)> SourceAsync(Track track, CancellationToken ct)
+    private async Task<(Track Target, Track? Source)> SourceAsync(DownloadQueue.Job job, CancellationToken ct)
     {
+        // Asked for while a copy played it: that one.
+        if (job.Source is { } known) return (known, known);
+        var track = job.Track;
         // Spotify's own audio is DRM-protected and never saved: its YouTube Music copy is.
         if (track.Provider != ProviderId.Spotify) return (track, null);
         Track? match;

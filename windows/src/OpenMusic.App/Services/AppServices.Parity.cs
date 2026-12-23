@@ -33,6 +33,18 @@ public sealed partial class AppServices
     private bool PlaysElsewhere(Track song) => PlaysFrom(song) is not null
         && !(DownloadCenter.Shared.IsDownloaded(song) && DownloadCenter.Shared.Store.Get(DownloadStore.SongId(song)) is { Source: null });
 
+    /// <summary>The track the player will play for a song that is still as listed: the copy from the service that plays it.
+    /// Null when that one couldn't be asked.</summary>
+    internal async Task<Track?> AsPlayedAsync(Track song)
+    {
+        if (song.Extra.ContainsKey("substituteFor") || !PlaysElsewhere(song) || Player.Substitute is not { } substitute) return song;
+        try
+        {
+            using (YouTubeBotCheck.Background()) return await substitute(song, new PlaysElsewhereException("another service plays it")) ?? song;
+        }
+        catch (Exception e) when (e is ProviderException or HttpRequestException or OperationCanceledException) { return null; }
+    }
+
     /// <summary>The copy of <paramref name="song"/> on <paramref name="service"/>, or null; throws when the service
     /// couldn't be asked.</summary>
     private async Task<Track?> CopyElsewhereAsync(Track song, ProviderId service)

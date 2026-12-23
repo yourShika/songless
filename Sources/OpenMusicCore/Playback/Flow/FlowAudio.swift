@@ -6,8 +6,8 @@ import Synchronization
 // MARK: - Analysis
 
 /// Measures the beat at a song's start and end for Flow. A downloaded song is decoded from the file; a stream from
-/// two pieces fetched on their own (its first 45 s and last 60 s, as Skip Silence does). Kept by song in Application
-/// Support, so a song is measured once.
+/// two pieces fetched on their own (its first 45 s and last 60 s, as Skip Silence does). Kept by the recording that plays
+/// in Application Support, so a song is measured once.
 public final class FlowAnalyzer: @unchecked Sendable {
     public static let shared = FlowAnalyzer()
 
@@ -45,14 +45,21 @@ public final class FlowAnalyzer: @unchecked Sendable {
             .appendingPathComponent("flow-beats.json")
     }
 
-    /// By the track that plays (a stand-in from another service has its own timing).
-    public static func key(for track: Track) -> String { track.id }
+    /// By the recording that plays (C#: `FlowAnalyzer.Key`): a stand-in from another service has its own timing, and a
+    /// download may hold another recording than the one that streams. `stream`: the one that is open, which may be from before
+    /// a download came; nil, what plays when the song is opened now.
+    public static func key(for track: Track, stream: PlayableStream? = nil) -> String {
+        if let stream { return stream.audioID ?? track.id }
+        return DownloadStore.shared.audioID(of: track) ?? track.id
+    }
 
     /// What is known of the song: the one with bass, notes and bars when there is one (its own first).
-    public func cached(_ track: Track) -> FlowInfo? {
-        let (own, hooks) = lock.withLock { (results[Self.key(for: track)], self.hooks) }
+    public func cached(_ track: Track, stream: PlayableStream? = nil) -> FlowInfo? { cached(id: Self.key(for: track, stream: stream)) }
+
+    private func cached(id: String) -> FlowInfo? {
+        let (own, hooks) = lock.withLock { (results[id], self.hooks) }
         if let own, own.isDetailed { return own }
-        let other = hooks.flatMap { hooks in DownloadStore.shared.audioID(of: track).flatMap(hooks.others) }
+        let other = hooks?.others(id)
         guard let own else { return other }
         return other?.isDetailed == true ? other : own
     }
@@ -69,24 +76,26 @@ public final class FlowAnalyzer: @unchecked Sendable {
     /// What is known of the song's tempo, for a list.
     public func shown(_ track: Track) -> FlowInfo? {
         if let known = cached(track) { return known }
-        return lock.withLock { hooks }.flatMap { hooks in DownloadStore.shared.audioID(of: track).flatMap(hooks.othersToShow) }
+        return lock.withLock { hooks }?.othersToShow(Self.key(for: track))
     }
 
     /// What was measured on this device itself, by `key(for:)`.
     public func own(_ key: String) -> FlowInfo? { lock.withLock { results[key] } }
 
     /// How loud the song is as measured on this device (`FlowInfo.loudness`): nil when it wasn't.
-    public func loudness(_ track: Track) -> Double? { own(Self.key(for: track))?.loudness }
+    public func loudness(_ track: Track, stream: PlayableStream? = nil) -> Double? { own(Self.key(for: track, stream: stream))?.loudness }
 
     /// The song couldn't be measured a little while ago (it isn't tried again for half an hour): Flow plans without its
     /// beat instead of waiting for one.
-    public func hasFailed(_ track: Track) -> Bool {
-        lock.withLock { failed[Self.key(for: track)].map { Date().timeIntervalSince($0) < Self.failedFor } ?? false }
+    public func hasFailed(_ track: Track, stream: PlayableStream? = nil) -> Bool {
+        let key = Self.key(for: track, stream: stream)
+        return lock.withLock { failed[key].map { Date().timeIntervalSince($0) < Self.failedFor } ?? false }
     }
 
     /// The last try failed at the connection, not at the song: it says nothing about its beat.
-    public func wasUnreached(_ track: Track) -> Bool {
-        lock.withLock { unreached.contains(Self.key(for: track)) }
+    public func wasUnreached(_ track: Track, stream: PlayableStream? = nil) -> Bool {
+        let key = Self.key(for: track, stream: stream)
+        return lock.withLock { unreached.contains(key) }
     }
 
     /// Whether the song can be measured at all (a file, or a stream with pieces to fetch).
@@ -97,9 +106,9 @@ public final class FlowAnalyzer: @unchecked Sendable {
     /// `loudness`: one measured here before its loudness was is made again (Sound Check for a song whose service doesn't
     /// say how loud it is).
     public func info(for track: Track, stream: PlayableStream, detailed: Bool = false, loudness: Bool = false) async -> FlowInfo? {
-        let key = Self.key(for: track)
-        let known = cached(track)
-        if let known, !detailed || known.isDetailed, !loudness || self.loudness(track) != nil { return known }
+        let key = Self.key(for: track, stream: stream)
+        let known = cached(id: key)
+        if let known, !detailed || known.isDetailed, !loudness || own(key)?.loudness != nil { return known }
         let length = stream.duration ?? track.duration
         let title = track.title
         // `withLock`: plain lock()/unlock() aren't allowed in async code.
@@ -139,7 +148,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
             let tempo = { (g: BeatGrid?) in g.map { String(format: "%.1f BPM (%.0f %%)", $0.bpm, $0.confidence * 100) } ?? "no beat" }
             diag("flow", "\(track.title): start \(tempo(info.intro)), end \(tempo(info.tail))")
             scheduleSave()
-            if let hooks = lock.withLock({ hooks }), let id = DownloadStore.shared.audioID(of: track) { hooks.onMeasured(id, info) }
+            lock.withLock { hooks }?.onMeasured(key, info)
         }
         return info ?? known
     }

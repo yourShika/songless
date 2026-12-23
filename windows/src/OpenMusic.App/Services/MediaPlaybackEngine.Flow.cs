@@ -178,16 +178,13 @@ public sealed partial class MediaPlaybackEngine
     }
 
     /// <summary>Measures the song for Flow in the background (once; cached by the analyzer), when Flow is wanted.</summary>
-    private void MeasureForFlow(Track track)
+    private void MeasureForFlow(Track track, string audioId)
     {
         if (FlowAnalyzer is not { } analyzer || FlowWanted?.Invoke() != true) return;
-        if (analyzer.Cached(track) is { IsDetailed: true } || analyzer.IsMeasuring(track) || analyzer.HasFailed(track)) return;
-        _ = MeasureAsync(analyzer, track);
-    }
-
-    private static async Task MeasureAsync(FlowAnalyzer analyzer, Track track) =>
+        if (analyzer.Cached(audioId) is { IsDetailed: true } || analyzer.IsMeasuring(audioId) || analyzer.HasFailed(track, audioId)) return;
         // The next tick plans with it (plans are made on every tick).
-        await analyzer.InfoAsync(track, detailed: true);
+        _ = analyzer.InfoAsync(track, detailed: true, audioId: audioId);
+    }
 
     /// <summary>Each tick while a transition applies: both songs measured (the next one as soon as it is known), the plan
     /// made again (so the mark on the progress bar shows as soon as the transition's place is known and follows the
@@ -207,8 +204,8 @@ public sealed partial class MediaPlaybackEngine
             (_flowPlanFor, _flowPlan, _flowPlanReady, _flowEarliest, _flowRetries) = (pair, null, false, null, 0);
             if (current.Id != next.Id) _repeatPlan.Clear();
         }
-        MeasureForFlow(current);
-        MeasureForFlow(next);
+        MeasureForFlow(current, AudioOf(current));
+        MeasureForFlow(next, NextAudioOf(next));
         var now = CurrentTime;
         var aEnd = duration;
         var rate = PlayingRate(current);
@@ -249,8 +246,8 @@ public sealed partial class MediaPlaybackEngine
         if (_flowPlan is not { } before || before.Style != plan.Style || Math.Abs(before.OutStart - plan.OutStart) > 0.5
             || Math.Abs(before.InStart - plan.InStart) > 0.01 || ready != _flowPlanReady)
         {
-            var infoA = FlowAnalyzer?.Cached(current);
-            var infoB = FlowAnalyzer?.Cached(next);
+            var infoA = FlowAnalyzer?.Cached(AudioOf(current));
+            var infoB = FlowAnalyzer?.Cached(NextAudioOf(next));
             Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {WayOf(plan)} at {plan.OutStart:F2} s, {plan.Beats} beats, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s (A {FlowAnalyzer.Describe(infoA?.Tail)}, B {FlowAnalyzer.Describe(infoB?.Intro)}){(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
         }
         (_flowPlan, _flowPlanReady) = (plan, ready);
@@ -268,8 +265,9 @@ public sealed partial class MediaPlaybackEngine
     {
         if (FlowAnalyzer is not { } analyzer) return null;
         FlowInfo infoA;
-        if (analyzer.Cached(current) is { } measured) infoA = measured;
-        else if (analyzer.HasFailed(current)) infoA = FlowPlanner.Unmeasured;
+        var (audioA, audioB) = (AudioOf(current), NextAudioOf(next));
+        if (analyzer.Cached(audioA) is { } measured) infoA = measured;
+        else if (analyzer.HasFailed(current, audioA)) infoA = FlowPlanner.Unmeasured;
         // Still measuring this song: nothing to show yet; near its end, planned without its beat.
         else if (aEnd - now > 8) return null;
         else infoA = FlowPlanner.Unmeasured;
@@ -278,13 +276,13 @@ public sealed partial class MediaPlaybackEngine
         infoA = (infoA with { Sung = Sung?.Invoke(current) }).EndingAt(OwnEnd(Duration));
         // The next song where it starts without a beat to come in on (the start set for it, Skip Silence: its first sound).
         var ownIn = OwnStart(next, _standby is { Ready: true } open && open.TrackId == next.Id ? open.Duration : next.Duration);
-        var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(next)?.IntroSkip ?? 0 : 0);
+        var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(audioB)?.IntroSkip ?? 0 : 0);
         var unmeasuredB = new FlowInfo { Lead = plainIn };
         // Needs no run-up, so also what is left when the song was moved to its last seconds.
         var fallback = FlowTempo.FallbackFade(aEnd, _flowRetries > 2 ? aEnd : now + 0.5, plainIn, rateA, rateB);
         // Its beat couldn't be met twice: a fade.
         if (_flowRetries >= 2) return fallback is { } fade ? (fade, true) : null;
-        var infoB = analyzer.Cached(next) is { } known ? (known with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : null;
+        var infoB = analyzer.Cached(audioB) is { } known ? (known with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : null;
         // Automatic varies its ways by the ones it played last (UX-03); a transition someone moved or gave a length plays
         // as the editor showed it, and a song that repeats goes the same way each time round.
         var taste = Taste?.Invoke(choice);
@@ -296,7 +294,7 @@ public sealed partial class MediaPlaybackEngine
         {
             // Planned at the song's own tempo: the one a round came in at is a hair off it, and only moves the next one's.
             var own = RateOf(current);
-            plan = _repeatPlan.Plan(new RepeatPlan.Basis(current.Id, choice, taste, effects, own, ownIn, OwnEnd(Duration)), infoA, aEnd,
+            plan = _repeatPlan.Plan(new RepeatPlan.Basis(audioA == audioB ? audioA : $"{audioA}>{audioB}", choice, taste, effects, own, ownIn, OwnEnd(Duration)), infoA, aEnd,
                 _flowEarliest is null && _flowRetries == 0, () => Make(own));
             if (plan is not null && own > 0 && rateA != own) plan = plan with { Rate = plan.Rate * (rateA / own) };
         }
@@ -306,7 +304,7 @@ public sealed partial class MediaPlaybackEngine
         // Measured, or known not to be measurable: it may start. Still being measured: where the transition leaves this
         // song is known already (the next song only decides how it comes in), so it is marked; too close to wait for
         // its beat any longer, it goes ahead with what is known.
-        var ready = infoB is not null || analyzer.HasFailed(next) || (plan.OutStart - now) / rateA <= 3.5 + Math.Max(MaxRunUp, RunUp);
+        var ready = infoB is not null || analyzer.HasFailed(next, audioB) || (plan.OutStart - now) / rateA <= 3.5 + Math.Max(MaxRunUp, RunUp);
         return (plan, ready);
     }
 
@@ -314,7 +312,7 @@ public sealed partial class MediaPlaybackEngine
     internal FlowPair PairFor(Track a, Track b, FlowInfo infoA, FlowInfo infoB)
     {
         var length = (_track?.Id == a.Id ? Duration : null) ?? infoA.Length ?? a.Duration;
-        var ownEnd = AdjustmentOf(a).Trim.FittedTo(length).End ?? LoopedUploads.Shared.Pass(a.Id);
+        var ownEnd = AdjustmentOf(a).Trim.FittedTo(length).End ?? LoopedUploads.Shared.Pass(Expected(a));
         var end = ownEnd ?? length ?? 0;
         if (ownEnd is null && Style.SkipSilence && Silence?.Cached(a)?.EndTime(length) is { } quiet) end = Math.Min(end, quiet);
         var ownIn = OwnStart(b, infoB.Length ?? b.Duration);
@@ -639,7 +637,7 @@ public sealed partial class MediaPlaybackEngine
         // It is playing (checked by the caller). Skip Silence: where the new song's quiet ending starts, not the last
         // one's (which would end the new song at the old one's end).
         _heardPlaying = true;
-        _silence = Style.SkipSilence && _track is { } incoming ? Silence?.Cached(incoming) : null;
+        _silence = Style.SkipSilence && _track is { } incoming ? Silence?.Cached(AudioOf(incoming)) : null;
         _pastOwnEnd = false;
         run.LastA = Heard(run.SlotA);
         run.AStillSince = run.Clock.Elapsed.TotalSeconds;

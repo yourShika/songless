@@ -65,7 +65,7 @@ extension FlowAnalyzer {
     /// The waveforms of the song's first 45 s and last 60 s, decoded again (kept for a few songs while the editor is
     /// open). A downloaded song from its file, a stream from the two pieces fetched on their own.
     public func waveforms(for track: Track, stream: PlayableStream) async -> FlowWaveforms? {
-        let key = Self.key(for: track)
+        let key = Self.key(for: track, stream: stream)
         if let hit = WaveformCache.shared.get(key) { return hit }
         let rate = Self.rate
         let result: FlowWaveforms? = await Task.detached(priority: .userInitiated) { () -> FlowWaveforms? in

@@ -27,6 +27,8 @@ final class FlowLab {
     /// The editor's two songs as they were found, by song: playing the preview again, with another Flow or another way,
     /// asks no service again. Gone when the editor closes (`forgetStreams`).
     @ObservationIgnored private var streams: [String: PlayableStream] = [:]
+    /// The recording that was measured for the editor's songs, by song.
+    @ObservationIgnored private var audio: [String: String] = [:]
     /// Songs whose stream can't have filters (HLS): only their volume moves, in playback too.
     private(set) var untappable: Set<String> = []
 
@@ -93,12 +95,20 @@ final class FlowLab {
     }
 
     private func tryMeasuring(_ track: Track, model: AppModel, detailed: Bool = false) async -> Measurement {
-        let known = info(track)
+        // What a row measured counts for a transition only where the same copy will play.
+        let isSame = !detailed || model.playingCopy(track, exact: true) == model.playingCopy(track, exact: false)
+        var known = isSame ? info(track) : nil
         if let known, !detailed || known.isDetailed { return .measured(known) }
-        guard let found = await model.flowPlayable(track), let stream = await Self.backgroundStream(found) else { return known.map { .measured($0) } ?? .notLoaded }
+        let playable = await model.flowPlayable(track, exact: detailed)
+        if detailed { audio[track.id] = playable.map { FlowAnalyzer.key(for: $0.track) } }
+        if !isSame, let playable {
+            known = FlowAnalyzer.shared.cached(playable.track)
+            if let known, known.isDetailed { return .measured(known) }
+        }
+        guard let found = playable, let stream = await Self.backgroundStream(found) else { return known.map { .measured($0) } ?? .notLoaded }
         if FlowAnalyzer.canMeasure(stream) {
             if let info = await FlowAnalyzer.shared.info(for: found.track, stream: stream, detailed: detailed) { return .measured(info) }
-            if known == nil, FlowAnalyzer.shared.wasUnreached(found.track) { return .notLoaded }
+            if known == nil, FlowAnalyzer.shared.wasUnreached(found.track, stream: stream) { return .notLoaded }
         }
         if let known { return .measured(known) }
         // During the pause YouTube hands out no file to measure, which says nothing about the song.
@@ -107,13 +117,17 @@ final class FlowLab {
 
     /// For the editor: as a transition needs it (`FlowAnalyzer.info`).
     func measure(_ track: Track, model: AppModel) async -> FlowInfo? {
-        if case .measured(let info) = await tryMeasuring(track, model: model, detailed: true) { return info }
-        return nil
+        guard case .measured(let info) = await tryMeasuring(track, model: model, detailed: true) else { return nil }
+        infos[track.id] = info
+        return info
     }
+
+    /// The recording `measure` took for the song.
+    func audioID(of track: Track) -> String { audio[track.id] ?? FlowAnalyzer.key(for: track) }
 
     /// The waveforms of the song's start and end, for the editor.
     func waveforms(_ track: Track, model: AppModel) async -> FlowWaveforms? {
-        guard let found = await model.flowPlayable(track), let stream = await Self.backgroundStream(found) else { return nil }
+        guard let found = await model.flowPlayable(track, exact: true), let stream = await Self.backgroundStream(found) else { return nil }
         keep(stream, for: track)
         guard FlowAnalyzer.canMeasure(stream) else { return nil }
         return await FlowAnalyzer.shared.waveforms(for: found.track, stream: stream)
@@ -160,7 +174,7 @@ final class FlowLab {
 
     private func previewStream(_ track: Track, model: AppModel) async -> PlayableStream? {
         if let known = streams[track.id], (known.expiresAt?.timeIntervalSinceNow ?? .infinity) > 60 { return known }
-        guard let found = await model.flowPlayable(track), !Task.isCancelled,
+        guard let found = await model.flowPlayable(track, exact: true), !Task.isCancelled,
               let stream = try? await found.engine.flowStream(for: found.track) else { return nil }
         keep(stream, for: track)
         return stream
@@ -858,7 +872,7 @@ struct TransitionEditor: View {
         // As in playback: up to the first song's own end, from the next one's own start.
         let (measuredA, measuredB) = await (ia, ib)
         infoA = measuredA?.ending(at: model.player.trim(of: a).fitted(to: measuredA?.length ?? a.duration).end
-            ?? LoopedUploads.shared.pass(of: a.id))
+            ?? LoopedUploads.shared.pass(of: lab.audioID(of: a)))
         infoB = measuredB?.starting(at: model.player.trim(of: b).fitted(to: measuredB?.length ?? b.duration).start)
         // Two voices are kept apart, when the lyrics are here.
         infoA?.sung = SungLine.of(model.cachedLyrics(a) ?? nil)

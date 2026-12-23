@@ -41,7 +41,10 @@ public sealed partial class AppModel
 
     /// <summary>The beats of a song as soon as they are measured, while it plays or long ago.</summary>
     private SoundPicture? Picture(Track track) =>
-        Beats?.Cached(track) is { } info ? SoundPicture.Make(info.Intro, info.Tail, info.Length ?? track.Duration ?? 0) : null;
+        Beats?.Cached(PlayingAudio(track)) is { } info ? SoundPicture.Make(info.Intro, info.Tail, info.Length ?? track.Duration ?? 0) : null;
+
+    /// <summary>The id of the audio that plays for a song, as the player has it open.</summary>
+    internal string PlayingAudio(Track track) => Mixer?.AudioOf(track) ?? Beats?.Key(track) ?? track.Id;
 
     /// <summary>The file of a downloaded song, for another device. The downloads belong to the UI thread; the hub asks on
     /// another one.</summary>
@@ -80,26 +83,17 @@ public sealed partial class AppModel
         Settings.Changed += EqualizerSharing.Changed;
 
         if (Beats is not { } beats || Mixer?.Silence is not { } silence) return;
-        var sharing = new MeasurementSharing(SharedRecords, Measured.Android, run => Dispatcher.UIThread.Post(run), AudioId, beats.Own, givesBeats: false);
+        var sharing = new MeasurementSharing(SharedRecords, Measured.Android, run => Dispatcher.UIThread.Post(run), beats.Own, givesBeats: false);
         beats.Others = sharing.BeatsOf;
         beats.OthersToShow = sharing.ShownBeatsOf;
-        beats.OthersByAudio = sharing.ShownBeatsOf;
-        beats.OnMeasured = (track, info) => sharing.Share(track, info, null);
+        beats.OnMeasured = (id, info) => sharing.Share(id, info, null);
         silence.Others = sharing.SilenceOf;
-        silence.OnMeasured = (track, info) => sharing.Share(track, null, info);
+        silence.OnMeasured = (id, info) => sharing.Share(id, null, info);
         // What was measured before the others knew of it goes out when the song plays.
         Player.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(PlayerController.Current) && Player.Current is { } track)
-                sharing.Share(track, beats.Own(FlowAnalyzer.Key(track)), silence.Own(track));
+            if (e.PropertyName == nameof(PlayerController.Current) && Player.Current is { } track && PlayingAudio(track) is var id)
+                sharing.Share(id, beats.Own(id), silence.Own(id));
         };
-    }
-
-    /// <summary>The id of the audio that plays for a song: a download's may come from another service, and Spotify has none
-    /// here. Any thread.</summary>
-    private string? AudioId(Track track)
-    {
-        if (Downloads.Get(DownloadStore.SongId(track))?.Source is { } source) return source.Id;
-        return track.Provider == ProviderId.Spotify ? null : track.Id;
     }
 }

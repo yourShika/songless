@@ -217,7 +217,7 @@ struct FlowOrderView: View {
             for (i, track) in tracks.enumerated() where model.lists.sheet != nil {
                 progress = (i, tracks.count)
                 guard let saved = model.downloads.song(track) else { continue }
-                let stream = PlayableStream(url: DownloadStore.shared.fileURL(saved.file), duration: saved.duration)
+                let stream = PlayableStream(url: DownloadStore.shared.fileURL(saved.file), duration: saved.duration, audioID: saved.audioID)
                 _ = await FlowAnalyzer.shared.info(for: saved.source ?? saved.track, stream: stream)
             }
             progress = nil

@@ -150,7 +150,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         }
         Check();
         Duration = Active.Length ?? track.Duration;
-        _silence = Style.SkipSilence ? Silence?.Cached(track) : null;
+        _silence = Style.SkipSilence ? Silence?.Cached(AudioOf(track)) : null;
         if (_pendingSeek is { } moved) startAt = moved;
         // From its start: from where the listener lets it start, or from its first sound.
         else if (startAt <= 0 && !_inTime) startAt = OwnStart(track, Duration) ?? _silence?.IntroSkip ?? 0;
@@ -386,7 +386,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             if (generation != _standbyGeneration) return;
             (_standby, _standbyReady) = (track, true);
             CueStandby();
-            MeasureForFlow(track);
+            MeasureForFlow(track, NextAudioOf(track));
         }
         catch (Exception e)
         {
@@ -424,7 +424,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         ForgetStandby();
         (_ended, _pastOwnEnd) = (false, false);
         Duration = Active.Length ?? _track.Duration;
-        _silence = Style.SkipSilence ? Silence?.Cached(_track) : null;
+        _silence = Style.SkipSilence ? Silence?.Cached(AudioOf(_track)) : null;
     }
 
     /// <summary>The next song starts on the other player, over this one's last seconds or right where it ended.</summary>
@@ -631,8 +631,9 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     private double? LoudnessOf(Track track, PlayableStream stream)
     {
         if (stream.LoudnessDb is { } said) return said;
-        if (Beats?.Loudness(track) is { } measured) return measured;
-        if (_normalize && !stream.Url.IsFile) _ = Beats?.InfoAsync(track, loudness: true);
+        var audio = stream.AudioId ?? track.Id;
+        if (Beats?.Loudness(audio) is { } measured) return measured;
+        if (_normalize && !stream.Url.IsFile) _ = Beats?.InfoAsync(track, loudness: true, audioId: audio);
         return null;
     }
 
@@ -667,6 +668,9 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         public IExoPlayer Player { get; }
         public double? LoudnessDb { get; private set; }
         public PlayableStream? Stream { get; private set; }
+        /// <summary>The song that is open, and whose recording it plays; null after <see cref="Clear"/>.</summary>
+        public string? SongId { get; private set; }
+        public string? AudioId { get; private set; }
         public SongSound Sound { get; } = new();
         public bool IsPlaying => Player.IsPlaying;
 
@@ -764,7 +768,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
                 source = new ProgressiveMediaSource.Factory(new StreamSource.Factory(_stream, uri)).CreateMediaSource(MediaItem.FromUri(uri)!)!;
             }
             var opening = _opening = new TaskCompletionSource();
-            (LoudnessDb, Stream) = (_engine.LoudnessOf(track, stream), stream);
+            (LoudnessDb, Stream, SongId, AudioId) = (_engine.LoudnessOf(track, stream), stream, track.Id, stream.AudioId ?? track.Id);
             Player.Volume = 0;
             Player.PlayWhenReady = false;
             if (startAt > 0) Player.SetMediaSource(source, (long)(startAt * 1000));
@@ -772,7 +776,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Player.Prepare();
             using (ct.Register(() => opening.TrySetCanceled(ct))) await opening.Task;
             Length = Player.Duration > 0 ? Player.Duration / 1000.0 : stream.Duration ?? track.Duration;
-            if (OpenMusic.Core.Support.LoopedUploads.Shared.Pass(track.Id) is { } pass && pass < Length) Length = pass;
+            if (OpenMusic.Core.Support.LoopedUploads.Shared.Pass(AudioId) is { } pass && pass < Length) Length = pass;
         }
 
         public void Clear()
@@ -785,7 +789,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             _stream?.Dispose();
             _stream = null;
             Sound.Forget();
-            (Length, LoudnessDb, _ahead, _lastRaw, _from) = (null, null, 0, 0, 0);
+            (Length, LoudnessDb, SongId, AudioId, _ahead, _lastRaw, _from) = (null, null, null, null, 0, 0, 0);
         }
     }
 

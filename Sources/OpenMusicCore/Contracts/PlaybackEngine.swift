@@ -88,8 +88,12 @@ public struct PlayableStream: Sendable, Hashable {
     public var duration: TimeInterval?
     /// Where the start and end of the audio can be fetched on their own, for Skip Silence (`SilenceAnalyzer`).
     public var silenceSource: SilenceSource?
+    /// The id of the song whose recording it is, when that isn't the track it was asked for: a download may hold another
+    /// service's copy. Nil: the track's own.
+    public var audioID: String?
 
-    public init(url: URL, httpHeaders: [String: String] = [:], expiresAt: Date? = nil, loudnessDB: Double? = nil, mimeType: String? = nil, bitrate: Int? = nil, duration: TimeInterval? = nil, silenceSource: SilenceSource? = nil) {
+    public init(url: URL, httpHeaders: [String: String] = [:], expiresAt: Date? = nil, loudnessDB: Double? = nil, mimeType: String? = nil, bitrate: Int? = nil, duration: TimeInterval? = nil, silenceSource: SilenceSource? = nil, audioID: String? = nil) {
+        self.audioID = audioID
         self.duration = duration
         self.silenceSource = silenceSource
         self.url = url

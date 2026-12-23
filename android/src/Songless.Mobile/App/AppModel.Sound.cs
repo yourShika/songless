@@ -50,8 +50,8 @@ public sealed partial class AppModel
             Beats.Measured += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => FlowChanged?.Invoke());
             // Shuffle lets tempos follow each other where they are known (never measured for it).
             var beats = Beats;
-            Player.ShuffleTempo = track => beats.Shown(track)?.Tempo?.Start;
-            if (Mixer is { } mixer) (mixer.Beats, mixer.Silence) = (Beats, new SilenceMeter(File("silence.json"), decoder));
+            Player.ShuffleTempo = track => PlayerViews.FlowLab.Info(track)?.Tempo?.Start;
+            if (Mixer is { } mixer) (mixer.Beats, mixer.Silence) = (Beats, new SilenceMeter(File("silence.json"), decoder) { KeyOf = beats.Key });
         }
         if (Mixer is { } engine)
         {

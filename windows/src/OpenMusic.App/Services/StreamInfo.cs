@@ -83,7 +83,7 @@ internal static class StreamInfo
     private static string Silence(Track track, PlayableStream? stream, bool ownEngine, SongTrim trim)
     {
         if (!ownEngine || !S.Settings.Values.SkipSilence) return T("Off");
-        if (S.Engine.Silence?.Cached(track) is not { } info) return T("On");
+        if (S.Engine.Silence?.Cached(S.Engine.AudioOf(track)) is not { } info) return T("On");
         var start = trim.Start is null ? info.IntroSkip : null;
         var end = trim.End is null ? info.EndTime(stream?.Duration ?? S.Player.Duration) : null;
         return (start, end) switch

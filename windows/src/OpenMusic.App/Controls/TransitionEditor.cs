@@ -44,8 +44,8 @@ public sealed partial class TransitionEditor
 
     private static AppServices S => App.Services;
 
-    private readonly Track _a;
-    private readonly Track _b;
+    /// <summary>As the player plays them, once that is known (<see cref="AppServices.AsPlayedAsync"/>).</summary>
+    private Track _a, _b;
     /// <summary>Both songs as playback plans with them; null until they are measured.</summary>
     private FlowPair? _songs;
     private FlowInfo? InfoA => _songs?.A;
@@ -300,8 +300,11 @@ public sealed partial class TransitionEditor
     private async Task MeasureAsync()
     {
         var analyzer = S.FlowAnalyzer;
-        var a = analyzer.InfoAsync(_a, detailed: true);
-        var b = analyzer.InfoAsync(_b, detailed: true);
+        var (playsA, playsB) = (S.AsPlayedAsync(_a), S.AsPlayedAsync(_b));
+        var (foundA, foundB) = (await playsA, await playsB);
+        (_a, _b) = (foundA ?? _a, foundB ?? _b);
+        var a = foundA is null ? Task.FromResult<FlowInfo?>(null) : analyzer.InfoAsync(_a, detailed: true);
+        var b = foundB is null ? Task.FromResult<FlowInfo?>(null) : analyzer.InfoAsync(_b, detailed: true);
         var (infoA, infoB) = (await a, await b);
         _songs = infoA is null || infoB is null ? null : S.Engine.PairFor(_a, _b, infoA, infoB);
         _measured = true;

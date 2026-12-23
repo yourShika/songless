@@ -29,6 +29,34 @@ public sealed record DownloadedSong
 
     public string Id => Track.Id;
 
+    /// <summary>The id of the recording in the file: the copy's, else the song's own.</summary>
+    public string AudioId => (Source ?? Track).Id;
+
+    /// <summary>The id of the audio that plays for a song, with its download if there is one (Swift:
+    /// <c>DownloadedSong.audioID(of:download:)</c>). Null for Spotify's own, which never plays here.</summary>
+    public static string? AudioIdOf(Track track, DownloadedSong? download) =>
+        (download is null ? track : download.Source ?? download.Track) is { Provider: not ProviderId.Spotify } audio ? audio.Id : null;
+
+    /// <summary>What a song that is asked for is kept as: a stand-in as the song it stands in for, with the copy that plays now
+    /// as its audio (iOS <c>DownloadCenter.original(of:)</c>). Any other song is itself.</summary>
+    public static (Track Song, Track? Source) Parts(Track asked)
+    {
+        if (!asked.Extra.ContainsKey("substituteFor")) return (asked, null);
+        var song = SmartDownloads.Chosen(asked);
+        // The service it stands in for isn't known here.
+        if (song.Id != DownloadStore.SongId(asked)) return (asked, null);
+        if (song.Id == asked.Id) return (song, null);
+        var copy = WebLinks.AsItself(asked);
+        return (song, copy with { Extra = copy.Extra.Where(e => e.Key != "downloaded").ToDictionary(e => e.Key, e => e.Value) });
+    }
+
+    /// <summary>Kept as the song it stands in for. Windows saved some under the copy's own id, where nothing found them.</summary>
+    internal DownloadedSong UnderItsSong()
+    {
+        var (song, copy) = Parts(Track);
+        return ReferenceEquals(song, Track) ? this : this with { Track = song, Source = Source ?? copy };
+    }
+
     /// <summary>The track that plays it: the song itself, or its YouTube Music copy marked as standing in for it.</summary>
     public Track PlayableTrack
     {
@@ -95,12 +123,20 @@ public sealed class DownloadStore
             var songs = DecodeLenient(System.Text.Encoding.UTF8.GetString(bytes), out var skipped);
             return ([.. songs], skipped);
         });
-        foreach (var song in _file.Load() ?? [])
-            if (System.IO.File.Exists(Path.Combine(folder, song.File))) _songs[song.Id] = song;
+        var moved = false;
+        foreach (var read in _file.Load() ?? [])
+        {
+            if (!System.IO.File.Exists(Path.Combine(folder, read.File))) continue;
+            var song = read.UnderItsSong();
+            moved |= !ReferenceEquals(song, read);
+            // Saved under both ids: the later one, which may have written over the other's file.
+            if (_songs.GetValueOrDefault(song.Id) is { } other && other.Date > song.Date) continue;
+            _songs[song.Id] = song;
+        }
         _listed.Wrote(_songs.Values);
         // Partly read: what was read is written back at once (the index as it was is kept aside), so the next start reads
-        // a clean file instead of copying it aside and telling again.
-        if (Problem is { PartlyRead: true, SavesBlocked: false })
+        // a clean file instead of copying it aside and telling again. Songs under another id are written back, too.
+        if (Problem is { PartlyRead: true, SavesBlocked: false } || moved && Problem is not { SavesBlocked: true })
         {
             try
             {
@@ -175,6 +211,7 @@ public sealed class DownloadStore
     /// <summary>Adds (or replaces) a saved song; its file must already be in <see cref="Folder"/>.</summary>
     public void Save(DownloadedSong song)
     {
+        song = song.UnderItsSong();
         lock (_lock)
         {
             _songs[song.Id] = song;
@@ -197,7 +234,7 @@ public sealed class DownloadStore
         lock (_lock)
         {
             var any = false;
-            foreach (var song in songs)
+            foreach (var song in songs.Select(s => s.UnderItsSong()))
             {
                 if (_songs.ContainsKey(song.Id) || new FileInfo(PathOf(song)) is not { Exists: true, Length: > 0 and var bytes } || bytes != song.Bytes) continue;
                 _songs[song.Id] = song;
@@ -431,9 +468,17 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         Retrying,
     }
 
-    public sealed record Job(Track Track)
+    /// <param name="Asked">The song as it was asked for, maybe a stand-in. The waiting songs are kept as this, so the copy
+    /// (<see cref="Source"/>) is still known after a restart.</param>
+    public sealed record Job(Track Asked)
     {
-        public string Id { get; } = DownloadStore.SongId(Track);
+        public string Id { get; } = DownloadStore.SongId(Asked);
+
+        /// <summary>The song it is saved as.</summary>
+        public Track Track { get; } = DownloadedSong.Parts(Asked).Song;
+
+        /// <summary>The copy that played when a stand-in was asked for: its audio is saved, not one looked for anew.</summary>
+        public Track? Source { get; } = DownloadedSong.Parts(Asked).Source;
 
         /// <summary>Asked for on its own, with nothing else waiting or running: only such a song gets its Canvas with
         /// the download (many at once would each cost a search and a player request).</summary>
@@ -484,6 +529,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         foreach (var track in tracks)
         {
             var job = new Job(track);
+            if (job.Id != job.Track.Id) continue; // stands in for a song of a service this app doesn't know
             if (Claim(job.Id))
             {
                 added++;

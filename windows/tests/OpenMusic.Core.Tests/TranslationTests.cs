@@ -41,6 +41,20 @@ public partial class TranslationTests
         Assert.True(missing.Count == 0, $"not in {language} (add them to scripts/windows-strings-extra.json and run scripts/windows-strings.py):\n" + string.Join('\n', missing));
     }
 
+    /// <summary>Settings search knows a page's switches by its Also list: every one of Flow's own is in Transitions'.</summary>
+    [Fact]
+    public void EveryFlowSwitchIsFoundInSettings()
+    {
+        var pages = Path.Combine(Windows(), "src", "OpenMusic.App", "Pages");
+        var also = File.ReadLines(Path.Combine(pages, "SettingsPage.xaml.cs")).Single(l => l.Contains("yield return new(\"crossfade\"", StringComparison.Ordinal));
+        var switches = Switch.Matches(File.ReadAllText(Path.Combine(pages, "SettingsPage.Flow.cs"))).Select(m => m.Groups[1].Value).ToList();
+        Assert.True(switches.Count >= 5, $"only {switches.Count} switches found");
+        Assert.All(switches, name => Assert.Contains($"\"{name}\"", also));
+    }
+
+    [GeneratedRegex("""(?<!\w)Option\(T\("([^"]+)"\)""")]
+    private static partial Regex Switch { get; }
+
     private static string Plain(string literal) => Escape.Replace(literal, m =>
         m.Groups[1].Success ? ((char)int.Parse(m.Groups[1].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToString()
         : m.Groups[2].Value switch { "n" => "\n", "t" => "\t", var other => other });

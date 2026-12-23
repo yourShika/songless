@@ -14,6 +14,7 @@ extension AppModel {
         sharing.measurements = shared
         FlowAnalyzer.shared.share(MeasurementHooks(others: { shared.beats(of: $0).map(FlowInfo.init) }, othersToShow: { shared.shownBeats(of: $0).map(FlowInfo.init) },
                                                    onMeasured: { id, info in
+            guard !id.hasPrefix("spotify:") else { return }
             Task { @MainActor in shared.share(id, beats: BeatsRecord(info, by: Measured.iPhone), silence: nil) }
         }))
         SilenceAnalyzer.shared.share(MeasurementHooks(others: { shared.silence(of: $0).map(SilenceInfo.init) }, othersToShow: { _ in nil },
@@ -25,7 +26,7 @@ extension AppModel {
     /// What was measured before the others knew of it goes out when the song plays.
     func shareMeasurements(of track: Track) {
         guard let shared = sharing.measurements, let id = DownloadStore.shared.audioID(of: track) else { return }
-        shared.share(id, beats: FlowAnalyzer.shared.own(FlowAnalyzer.key(for: track)).map { BeatsRecord($0, by: Measured.iPhone) },
+        shared.share(id, beats: FlowAnalyzer.shared.own(id).map { BeatsRecord($0, by: Measured.iPhone) },
                      silence: SilenceAnalyzer.shared.own(track).map { SilenceRecord($0, by: Measured.iPhone) })
     }
 }

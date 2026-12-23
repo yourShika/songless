@@ -24,6 +24,16 @@ public struct DownloadedSong: Codable, Sendable, Hashable, Identifiable {
 
     public var id: String { track.id }
 
+    /// The id of the song whose audio the file holds.
+    public var audioID: String? { Self.audioID(of: track, download: self) }
+
+    /// The id of the audio that plays for a song, with its download if there is one (C#: `DownloadedSong.AudioIdOf`): a
+    /// download's may be another service's copy. Nil for Spotify's own, which never plays here.
+    public static func audioID(of track: Track, download: DownloadedSong?) -> String? {
+        let audio = download.map { $0.source ?? $0.track } ?? track
+        return audio.provider == .spotify ? nil : audio.id
+    }
+
     public init(track: Track, source: Track?, file: String, bytes: Int64, date: Date = Date(), loudnessDB: Double? = nil,
                 duration: TimeInterval? = nil, lyrics: Lyrics? = nil, lyricsSaved: Bool = false, canvasFile: String? = nil) {
         self.track = track

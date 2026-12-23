@@ -29,8 +29,6 @@ public sealed partial class DownloadCenter
     private readonly DownloadQueue _queue = new();
     private readonly Dictionary<string, Active> _active = [];
     private readonly Dictionary<string, Track> _failedTracks = [];
-    /// <summary>The copy a stand-in was playing from: saved instead of looked for again.</summary>
-    private readonly Dictionary<string, Track> _sources = [];
     /// <summary>Songs a setting asked for (liked, or new in a kept list): these wait for Wi-Fi.</summary>
     private readonly HashSet<string> _auto = [];
     /// <summary>The kept list a waiting song came from.</summary>
@@ -153,8 +151,7 @@ public sealed partial class DownloadCenter
     public PlayableStream? Local(Track track, bool again)
     {
         var id = SongId(track);
-        if (Get(id) is not { } song || _damaged.ContainsKey(id)) return null;
-        if (song.Source is not null && track.Id == song.Id && IsOnline) return null;
+        if (Playing(track) is not { } song) return null;
         var path = Store.PathOf(song);
         if (!File.Exists(path)) return null;
         if (again && _playedFromFile.ContainsKey(id))
@@ -163,8 +160,18 @@ public sealed partial class DownloadCenter
             return null;
         }
         _playedFromFile[id] = true;
-        return new PlayableStream(new Uri(path)) { Duration = song.Duration, MimeType = SongFetch.MimeOf(path), LoudnessDb = song.LoudnessDb };
+        return new PlayableStream(new Uri(path)) { Duration = song.Duration, MimeType = SongFetch.MimeOf(path), LoudnessDb = song.LoudnessDb, AudioId = song.AudioId };
     }
+
+    /// <summary>The download that plays for exactly this track now. Any thread.</summary>
+    private DownloadedSong? Playing(Track track)
+    {
+        var id = SongId(track);
+        return Get(id) is not { } song || _damaged.ContainsKey(id) || song.Source is not null && track.Id == song.Id && IsOnline ? null : song;
+    }
+
+    /// <summary>The id of the audio that plays for it, null for Spotify's own. Any thread.</summary>
+    public string? AudioId(Track track) => DownloadedSong.AudioIdOf(track, Playing(track));
 
     private void Damaged(DownloadedSong song)
     {
@@ -192,30 +199,26 @@ public sealed partial class DownloadCenter
         var songs = new List<Track>();
         foreach (var track in tracks)
         {
-            var stands = track.Extra.ContainsKey("substituteFor");
-            if (!track.IsPlayable && !stands) continue;
-            // A stand-in is saved as the song it stands in for, with the audio it plays now.
-            var song = stands ? SmartDownloads.Chosen(track) : track;
-            if (song.Id != SongId(track)) continue;
-            if (stands && song.Id != track.Id) _sources[song.Id] = WebLinks.AsItself(track);
-            songs.Add(song);
+            // A stand-in is saved as the song it stands in for, with the audio it plays now (DownloadQueue.Job).
+            if (track.IsPlayable || track.Extra.ContainsKey("substituteFor")) songs.Add(track);
         }
         Smart.Claim(songs);
-        if (auto) songs.RemoveAll(t => _queue.Failed.ContainsKey(t.Id));
+        if (auto) songs.RemoveAll(t => _queue.Failed.ContainsKey(SongId(t)));
         foreach (var song in songs)
         {
-            if (kept is not null && !IsDownloaded(song)) _from[song.Id] = kept;
+            var id = SongId(song);
+            if (kept is not null && !IsDownloaded(song)) _from[id] = kept;
             if (auto)
             {
-                if (!InLine.Contains(song.Id) && !IsDownloaded(song)) _auto.Add(song.Id);
+                if (!InLine.Contains(id) && !IsDownloaded(song)) _auto.Add(id);
                 continue;
             }
-            _auto.Remove(song.Id);
-            _failedTracks.Remove(song.Id);
+            _auto.Remove(id);
+            _failedTracks.Remove(id);
         }
         // Most songs of a kept playlist are there already: only the others are looked for in the line.
         var smart = _queue.Smart?.Id;
-        songs.RemoveAll(t => t.Id != smart && (InLine.Contains(t.Id) || IsDownloaded(t)));
+        songs.RemoveAll(t => SongId(t) is var id && id != smart && (InLine.Contains(id) || IsDownloaded(t)));
         var added = _queue.Enqueue(songs, IsDownloaded);
         _inLine = null;
         if (added > 0) WriteLine(); // at once: the app may be closed right after
@@ -247,7 +250,6 @@ public sealed partial class DownloadCenter
     {
         _auto.Remove(id);
         _from.Remove(id);
-        _sources.Remove(id);
     }
 
     /// <summary>What would queue the waiting songs again later: the kept lists they came from, and Download Liked Songs.</summary>
@@ -264,14 +266,13 @@ public sealed partial class DownloadCenter
     public Action CancelAll()
     {
         var gone = _active.Values.Select(a => a.Job).Concat(_queue.Waiting).Where(j => !_queue.IsSmart(j.Id))
-            .Select(j => (j.Track, Auto: _auto.Contains(j.Id), Kept: _from.GetValueOrDefault(j.Id))).ToList();
+            .Select(j => (Track: j.Asked, Auto: _auto.Contains(j.Id), Kept: _from.GetValueOrDefault(j.Id))).ToList();
         foreach (var active in _active.Values) active.Cts.Cancel();
         _active.Clear();
         _queue.CancelAll();
         _inLine = null;
         _auto.Clear();
         _from.Clear();
-        _sources.Clear();
         Smart.Rest();
         WriteLine();
         Pump();
@@ -538,7 +539,7 @@ public sealed partial class DownloadCenter
     private async Task<DownloadedSong> FromServiceAsync(Active active, CancellationToken ct)
     {
         var (job, track) = (active.Job, active.Job.Track);
-        var (target, source) = await SourceAsync(track, ct);
+        var (target, source) = await SourceAsync(job, ct);
         // Background work: a download never takes the one try a bot-check pause leaves the played song.
         using var background = YouTubeBotCheck.Background();
         PlayableStream stream;
@@ -601,7 +602,7 @@ public sealed partial class DownloadCenter
             default:
                 if (smart) Smart.Failed(job.Id, disk ? SmartDownloader.Failure.Disk : SmartDownloads.IsLasting(e) ? SmartDownloader.Failure.Lasting : SmartDownloader.Failure.Passing);
                 // What a setting asked for fails quietly, as on the iPhone, and is tried again after the next start.
-                else if (!_auto.Contains(job.Id)) _failedTracks[job.Id] = job.Track;
+                else if (!_auto.Contains(job.Id)) _failedTracks[job.Id] = job.Asked;
                 Forget(job.Id);
                 Log.Info($"downloads: couldn't save a {provider} song: {e.GetType().Name}: {e.Message}");
                 break;
@@ -627,9 +628,10 @@ public sealed partial class DownloadCenter
 
     /// <summary>The track whose audio is saved, and the copy when that isn't the song itself. Spotify's own audio is
     /// protected and never saved: the same song on YouTube Music is.</summary>
-    private async Task<(Track Target, Track? Source)> SourceAsync(Track track, CancellationToken ct)
+    private async Task<(Track Target, Track? Source)> SourceAsync(DownloadQueue.Job job, CancellationToken ct)
     {
-        if (_sources.GetValueOrDefault(track.Id) is { } known) return (known, known);
+        if (job.Source is { } known) return (known, known);
+        var track = job.Track;
         if (track.Provider != ProviderId.Spotify) return (track, null);
         var copy = await CopyAsync(track, ct) ?? throw ProviderException.Unplayable("No copy of this song on YouTube Music to download.");
         return (copy, copy);

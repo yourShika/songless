@@ -836,7 +836,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// follows when the measurement comes before the song plays (it was prepared ahead), else at its next play.
     private func measureLoudness(_ track: Track, stream: PlayableStream, slot: Slot) {
         guard normalizationEnabled, stream.loudnessDB == nil, !stream.url.isFileURL, FlowAnalyzer.canMeasure(stream),
-              FlowAnalyzer.shared.loudness(track) == nil else { return }
+              FlowAnalyzer.shared.loudness(track, stream: stream) == nil else { return }
         Task { [weak self, weak slot] in
             guard let db = await FlowAnalyzer.shared.info(for: track, stream: stream, loudness: true)?.loudness,
                   let self, let slot, slot.track?.id == track.id, slot.player.currentTime().seconds < 1 else { return }
@@ -860,7 +860,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         slot.heard = nil
         slot.seeking = nil
         slot.staleSound = false
-        slot.gain = Self.gain(forLoudnessDB: stream.loudnessDB ?? FlowAnalyzer.shared.loudness(track))
+        slot.gain = Self.gain(forLoudnessDB: stream.loudnessDB ?? FlowAnalyzer.shared.loudness(track, stream: stream))
         measureLoudness(track, stream: stream, slot: slot)
         slot.fade = 1
         observe(item, in: slot)
@@ -1247,8 +1247,21 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         return true
     }
 
+    /// The next song was downloaded since its stream was prepared, and it isn't open yet: it plays from the file, which may be
+    /// another recording, so that one is measured and the transition planned again.
+    private func takeDownloadOfNext() {
+        guard let next = nextTrack, let prepared = preparedStream, prepared.trackID == next.id else { return }
+        let saved = DownloadStore.shared.playableStream(for: next)
+        guard let saved, PlayingCopy.takesDownload(saved.url, over: prepared.stream.url, failed: standbyFailures?.id == next.id, repeats: isItself(next)) else { return }
+        diag("player", "\(next.title) is saved now: it plays from its file")
+        preparedStream = (next.id, saved)
+        if let seconds = saved.duration { onDurationResolved?(next.id, seconds) }
+        measureAhead(next, stream: saved)
+    }
+
     private func maybePreloadStandby() {
         if releaseRepeatCopy() { return }
+        takeDownloadOfNext()
         guard let next = nextTrack, let standby, standby.track == nil,
               let prepared = preparedStream, prepared.trackID == next.id, !Self.isExpired(prepared.stream),
               mayGoInto(next), let d = effectiveEnd(of: active) else { return }
@@ -1408,7 +1421,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         slot.flowPrepared = true
         // Bent tempo keeps its pitch (a song that plays at another tempo has its own say in it, `applyTempo`).
         if effects, slot.adjustment.tempo.isNormal { item.audioTimePitchAlgorithm = .spectral }
-        slot.flowInfo = FlowAnalyzer.shared.cached(track)
+        slot.flowInfo = FlowAnalyzer.shared.cached(track, stream: stream)
         // The effects need a stream a tap can reach, and the Reduce Vocals tap isn't on it.
         let tappable = effects && VocalReduction.canTap(stream) && VocalReduction.shared.amount == 0
         slot.fxPending = tappable
@@ -1451,11 +1464,12 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// Measures the next song as soon as its stream is known, long before its standby is installed: the transition
     /// (and its mark on the progress bar) is then known early instead of a minute before the end.
     private func measureAhead(_ track: Track, stream: PlayableStream) {
-        guard Self.flowWanted, flowMeasuringNext != track.id, let a = active.track,
+        let audio = FlowAnalyzer.key(for: track, stream: stream)
+        guard Self.flowWanted, flowMeasuringNext != audio, let a = active.track,
               Self.transition(Self.flowID(a), Self.flowID(track)) != nil,
-              FlowAnalyzer.shared.cached(track)?.isDetailed != true, !FlowAnalyzer.shared.hasFailed(track),
+              FlowAnalyzer.shared.cached(track, stream: stream)?.isDetailed != true, !FlowAnalyzer.shared.hasFailed(track, stream: stream),
               FlowAnalyzer.canMeasure(stream) else { return }
-        flowMeasuringNext = track.id
+        flowMeasuringNext = audio
         diag("flow", "measuring the next song ahead: \(track.title)")
         Task { _ = await FlowAnalyzer.shared.info(for: track, stream: stream, detailed: true) }
     }
@@ -1484,12 +1498,12 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     private func flowBeat(of track: Track, slot: Slot?, stream: PlayableStream?) -> FlowBeat {
-        if var info = FlowAnalyzer.shared.cached(track) ?? slot?.flowInfo {
+        if var info = FlowAnalyzer.shared.cached(track, stream: stream) ?? slot?.flowInfo {
             info.sung = Self.sung(track)
             return .known(info)
         }
         if let stream, !FlowAnalyzer.canMeasure(stream) { return .unmeasurable }
-        if FlowAnalyzer.shared.hasFailed(track) { return .unmeasurable }
+        if FlowAnalyzer.shared.hasFailed(track, stream: stream) { return .unmeasurable }
         return .pending
     }
 
@@ -1498,6 +1512,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private func makeFlowPlan(into next: Track, nextSlot: Slot?, nextStream: PlayableStream?, choice: TransitionChoice,
                               aEnd: TimeInterval, now: TimeInterval) -> (plan: FlowPlan, ready: Bool)? {
         guard let a = active.track else { return nil }
+        // By the recordings that are open: a download that came since may hold others.
+        let audioA = FlowAnalyzer.key(for: a, stream: active.stream), audioB = FlowAnalyzer.key(for: next, stream: nextStream)
         let infoA: FlowInfo
         switch flowBeat(of: a, slot: active, stream: active.stream) {
         case .known(let info): infoA = info
@@ -1518,7 +1534,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let (rateA, rateB) = (active.tempo, nextAdjustment.tempo.rate)
         let startB = nextAdjustment.trim.fitted(to: nextSlot.flatMap { knownLength($0) } ?? nextStream?.duration ?? next.duration).start
         // (Nor the end of a file that holds the song several times.)
-        let endingA = infoA.ending(at: ownEnd(of: active) ?? active.track.flatMap { LoopedUploads.shared.pass(of: $0.id) })
+        let endingA = infoA.ending(at: ownEnd(of: active) ?? LoopedUploads.shared.pass(of: audioA))
         // The next song where it starts without a beat to come in on (its own start; Skip Silence: its first sound).
         let plainIn = startB ?? (Self.style.skipSilence ? (nextSlot?.silence?.introSkip ?? 0) : 0)
         let unmeasuredB = FlowInfo(intro: nil, tail: nil, lead: plainIn, length: nil)
@@ -1538,7 +1554,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         switch flowBeat(of: next, slot: nextSlot, stream: nextStream) {
         case .known(let infoB) where repeating:
             // Repeat One: planned once, then the same each time round.
-            let basis = RepeatPlan.Basis(song: a.id, choice: choice, taste: taste, effects: effects, rate: rateA, start: startB, end: ownEnd(of: active))
+            let basis = RepeatPlan.Basis(song: audioA == audioB ? audioA : audioA + ">" + audioB, choice: choice, taste: taste, effects: effects, rate: rateA, start: startB, end: ownEnd(of: active))
             let plan = repeatPlan.plan(basis, info: infoA, aEnd: aEnd, isFirstTry: flowEarliest == nil && flowRetries == 0) {
                 made(infoB.starting(at: startB))
             }

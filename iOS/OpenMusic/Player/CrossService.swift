@@ -205,18 +205,33 @@ extension AppModel {
         canvasRevision += 1
     }
 
+    /// Whose audio plays for a song that is still as listed (`PlayingCopy`).
+    func playingCopy(_ track: Track, exact: Bool) -> PlayingCopy {
+        .of(track, download: downloads.song(track), elsewhere: exact ? playsFrom(track) : nil, exact: exact)
+    }
+
     /// The song as Flow measures and previews it, and the engine that resolves its stream: itself, or for Spotify
-    /// (no audio of its own on iPhone) the YouTube Music copy, downloaded or matched.
-    func flowPlayable(_ track: Track) async -> (track: Track, engine: AVPlaybackEngine)? {
+    /// (no audio of its own on iPhone) the YouTube Music copy, downloaded or matched. `exact`: the copy that will play, also
+    /// where another service plays the song (as `standInAhead` finds it); nil when that one couldn't be asked.
+    func flowPlayable(_ track: Track, exact: Bool = false) async -> (track: Track, engine: AVPlaybackEngine)? {
         var playable = track
-        if track.provider == .spotify {
-            if let song = downloads.song(track), song.source != nil {
-                playable = song.playableTrack
-            } else if let youtube, let stand = await youtube.matchSong(track) {
-                playable = stand
-            } else {
-                return nil
+        switch playingCopy(track, exact: exact) {
+        case .itself: break
+        case .saved(let copy): playable = copy
+        case .on:
+            var copy: Track?
+            if exact, playsFrom(track) != nil {
+                do {
+                    copy = try await YouTubeBotCheck.$background.withValue(true) { try await copyElsewhere(of: track) }
+                } catch {
+                    diag("flow", "no answer about a copy of \(track.title): \(error.localizedDescription)")
+                    return nil
+                }
             }
+            // There is no copy: it plays from its own service.
+            if copy == nil, track.provider == .spotify { copy = await youtube?.matchSong(track) }
+            guard copy != nil || track.provider != .spotify else { return nil }
+            playable = copy ?? track
         }
         guard let engine = player.provider(for: playable.provider)?.playbackEngine as? AVPlaybackEngine else { return nil }
         return (playable, engine)

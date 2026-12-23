@@ -21,15 +21,6 @@ public struct MeasurementHooks<Info: Sendable>: Sendable {
 extension DownloadStore {
     /// The id of the audio that plays for a song: a download's may come from another service, and Spotify has none here.
     public func audioID(of track: Track) -> String? {
-        if let song = song(playing: track) { return song.audioID }
-        return track.provider == .spotify ? nil : track.id
-    }
-}
-
-extension DownloadedSong {
-    /// The id of the song whose audio the file holds.
-    public var audioID: String? {
-        if let source { return source.id }
-        return track.provider == .spotify ? nil : track.id
+        DownloadedSong.audioID(of: track, download: song(playing: track))
     }
 }

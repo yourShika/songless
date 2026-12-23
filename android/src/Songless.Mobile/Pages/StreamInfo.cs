@@ -74,7 +74,7 @@ public sealed partial class SettingsSheet
     private static string Silent(Track track, SongTrim trim)
     {
         if (!Model.Settings.SkipSilence) return L.T("Off");
-        if (Model.Mixer?.Silence?.Cached(track) is not { } info) return L.T("On");
+        if (Model.Mixer?.Silence?.Cached(Model.PlayingAudio(track)) is not { } info) return L.T("On");
         return (trim.Start is null ? info.IntroSkip : null, trim.End is null ? info.EndTime(Model.Player.Duration) : null) switch
         {
             ({ } start, { } end) => L.F("On · plays %@ to %@", Ui.Clock(start), Ui.Clock(end)),

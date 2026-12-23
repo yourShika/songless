@@ -19,6 +19,7 @@ public sealed partial class AppModel
     {
         Downloads = new DownloadCenter(this, Path.Combine(data, "Downloads"));
         Streams.Local = Downloads.Local;
+        if (Beats is { } beats) beats.AudioOf = Downloads.AudioId;
         SetUpPlayed();
         SetUpSpotifyHistory();
         ArtworkLoader.Shared.Saved = Downloads.CoverFor;

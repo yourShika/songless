@@ -28,6 +28,7 @@ internal static class DownloadChecks
         ("downloads-full-missed-notice", () => FullMissedNotice(model, pump)),
         ("downloads-full-line-refused", () => FullLineRefused(model, pump)),
         ("downloads-smart-removal", () => SmartRemoval(model, pump)),
+        ("downloads-stand-in", () => StandIn(model, pump)),
         ("downloads-any-thread", () => AnyThread(model, pump)),
     ];
 
@@ -423,6 +424,37 @@ internal static class DownloadChecks
         finally
         {
             over.Cancel();
+            downloads.RemoveAll();
+            downloads.Flush();
+        }
+    }
+
+    /// <summary>A song that plays as a copy is saved as itself with that copy as its audio, also when the app ends in
+    /// between, and when Cancel All is taken back.</summary>
+    private static string? StandIn(AppModel model, Action<double> pump)
+    {
+        var downloads = model.Downloads;
+        var audio = new Quick { Takes = TimeSpan.FromSeconds(30) };
+        model.Streams.ForAll(audio);
+        var copy = Songs("copy", 1)[0];
+        copy = copy with { Extra = new Dictionary<string, string>(copy.Extra) { ["substituteFor"] = "spotify:sample1", ["substituteFrom"] = "spotify" } };
+        try
+        {
+            downloads.Download([copy]);
+            pump(0.2);
+            downloads.Flush();
+            var next = new DownloadQueue();
+            next.Enqueue(new DownloadQueueFile(downloads.Store.Folder).Load().Songs);
+            if (next.Waiting is not [{ Id: "spotify:sample1", Source: { } known }] || known.Id != copy.Id) return "the copy isn't known after a restart";
+            var back = downloads.CancelAll();
+            audio.Takes = TimeSpan.Zero;
+            back();
+            for (var i = 0; i < 100 && downloads.PendingCount > 0; i++) pump(0.05);
+            if (downloads.Get("spotify:sample1") is not { } song) return "it isn't saved as the song it stands in for";
+            return song.Source?.Id == copy.Id ? null : $"saved from {song.Source?.Id ?? "the song itself"}";
+        }
+        finally
+        {
             downloads.RemoveAll();
             downloads.Flush();
         }
