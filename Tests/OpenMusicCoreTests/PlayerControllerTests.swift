@@ -804,7 +804,11 @@ struct PlayerControllerTests {
     }
 
     @Test func autoplayAsksTheServiceTheLastSongPlaysFrom() async {
-        let (player, youtube, spotify) = makeFromYouTube { self.standIn($0) }
+        let (player, youtube, spotify) = makeFromYouTube {
+            // A search takes a while: the last song isn't its copy yet when Autoplay asks.
+            try await Task.sleep(for: .milliseconds(30))
+            return self.standIn($0)
+        }
         player.autoplay = true
         let last = makeTracks(1, prefix: "s", provider: .spotify)[0]
         // The copy leads its own radio, called and timed as YouTube has it: not once more after the song it plays for.

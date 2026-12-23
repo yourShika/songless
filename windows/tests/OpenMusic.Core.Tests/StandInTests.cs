@@ -123,7 +123,12 @@ public class StandInTests
     public void AutoplayAsksTheServiceTheLastSongPlaysFrom() => OnMain(async () =>
     {
         var (player, youtube, spotify) = Make();
-        PlayFromYouTube(player, track => Task.FromResult<Track?>(StandIn(track)));
+        PlayFromYouTube(player, async track =>
+        {
+            // A search takes a while: the last song isn't its copy yet when Autoplay asks.
+            await Task.Delay(30);
+            return StandIn(track);
+        });
         player.Autoplay = true;
         var last = MakeTracks(1, prefix: "s", provider: ProviderId.Spotify)[0];
         // The copy leads its own radio, called and timed as YouTube has it: not once more after the song it plays for.
