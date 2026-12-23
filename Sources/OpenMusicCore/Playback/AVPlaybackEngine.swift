@@ -589,7 +589,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         if isLoading { seekWhileLoading = target }
         guard !isLoading, !isRecovering else { return }
         noteOwnEnd(active, at: target)
-        put(active, at: target)
+        // (In a pause no tick plans: the mark isn't left behind the place.)
+        put(active, at: target) { [weak self] in self?.flowChanged() }
     }
 
     /// Seeks, and takes no place the player tells for true until it is there (`tick`).
@@ -695,6 +696,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// `repeating`: `track` is the playing song again (Repeat One), see `RestartingEngine.prepareNext(_:repeating:)`.
     public func prepareNext(_ track: Track?, repeating: Bool) {
         nextRepeats = repeating && track != nil
+        // In a pause no tick plans the transition into another next song.
+        defer { flowChanged() }
         if track?.id == nextTrack?.id {
             guard let track else { return }
             // Repeat One's: an expired stream counts as none (it stays the next song for hours, so it is resolved again).
@@ -1695,9 +1698,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         FlowMarker.shared.set(.of(plan, trackID: a.id, nextID: next.id, rateA: active.tempo))
     }
 
-    /// Something a plan rests on was changed (Flow, its version or settings, a transition kept for these songs). While music
-    /// plays the next tick plans with it. In a pause none comes, so what is shown is planned here: once, and nothing is
-    /// started, measured or asked of a service for it.
+    /// Something a plan rests on was changed (Flow, its version or settings, a transition kept for these songs; the next song,
+    /// the place in this one, its tempo, start or end). While music plays the next tick plans with it. In a pause none
+    /// comes, so what is shown is planned here: once, and nothing is started, measured or asked of a service for it.
     public func flowChanged() {
         guard !wantsToPlay, !inTime, flowRunning == nil, fading == nil, flowStarting == nil else { return }
         guard let (a, next, choice) = flowPair() else { return dropFlowPlan() }
@@ -2295,6 +2298,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 rewind(slot)
             }
         }
+        flowChanged()
     }
 
     // MARK: Soft Next
