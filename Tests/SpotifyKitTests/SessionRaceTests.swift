@@ -304,12 +304,25 @@ final class FakeRoute: SpotifyPlaybackRoute, @unchecked Sendable {
     }
 }
 
+/// Plays `spotify:track:abc` and goes on telling the place it was at, whatever it is asked.
+private struct LateRoute: SpotifyPlaybackRoute {
+    var pollInterval: TimeInterval { 5 }
+    func start(uri: String, at seconds: TimeInterval) async throws {}
+    func resume() async throws {}
+    func pause() async throws {}
+    func seek(to seconds: TimeInterval) async throws {}
+    func setVolume(_ percent: Int) async throws {}
+    func sample() async throws -> RemoteSample {
+        RemoteSample(state: .playing, trackURI: "spotify:track:abc", position: 3, duration: 200, timestamp: ProcessInfo.processInfo.systemUptime)
+    }
+}
+
 /// Pause and Stop pressed while Spotify is still starting must win.
 @MainActor
 @Suite struct PlaybackIntentTests {
     let track = Track(providerID: "abc", provider: .spotify, title: "T", duration: 200)
 
-    func engine(_ route: FakeRoute) -> (SpotifyPlaybackEngine, EventLog) {
+    func engine(_ route: any SpotifyPlaybackRoute) -> (SpotifyPlaybackEngine, EventLog) {
         let defaults = UserDefaults(suiteName: "openmusic.tests.\(UUID().uuidString)")!
         let api = SpotifyAPI(transport: FakeTransport(fixtureRoutes), tokenStore: MemoryTokenStore(validToken()), clientID: { "c" })
         let engine = SpotifyPlaybackEngine(service: SpotifyService(api: api), defaults: defaults,
@@ -321,8 +334,10 @@ final class FakeRoute: SpotifyPlaybackRoute, @unchecked Sendable {
 
     @MainActor final class EventLog {
         var states: [String] = []
+        var places: [TimeInterval] = []
         func record(_ event: PlaybackEvent) {
             if case .state(let s) = event { states.append(s.rawValue) }
+            if case .time(let current, _) = event { places.append(current) }
         }
     }
 
@@ -391,6 +406,18 @@ final class FakeRoute: SpotifyPlaybackRoute, @unchecked Sendable {
         // Commands reach Spotify in the order pressed, and the last word (play) wins.
         #expect(route.transport == ["start spotify:track:abc", "pause", "start spotify:track:abc"])
         #expect(log.states.last == "playing")
+        engine.stop()
+    }
+
+    /// The first look after a seek may still find the old place, and the next one is seconds away.
+    @Test func theOldPlaceAfterASeekIsNotShown() async throws {
+        let (engine, log) = engine(LateRoute())
+        try await engine.load(track, startAt: 0, autoplay: true)
+        engine.seek(to: 120)
+        // The first look comes after 0.6 s.
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(log.places.count >= 3)
+        #expect(log.places.allSatisfy { $0 >= 120 })
         engine.stop()
     }
 

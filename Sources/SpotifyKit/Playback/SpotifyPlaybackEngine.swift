@@ -87,6 +87,8 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     // Interpolation anchor
     @ObservationIgnored private var anchorPosition: TimeInterval = 0
     @ObservationIgnored private var anchorTime: TimeInterval = 0
+    /// After a seek Spotify first tells the old place once more, and Connect is asked again only five seconds later.
+    @ObservationIgnored private var asked = RemotePosition()
     @ObservationIgnored private var startedAt: TimeInterval = 0
     /// The last time Spotify's reported position moved forward. A device that says "playing" but never moves (Spotify
     /// asleep in the background on an iPhone) is caught by this.
@@ -194,6 +196,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         self.lastError = nil
         self.needsStart = true
         self.seekDuringStart = nil
+        self.asked.forget()
         // Autoplay means the listener wants sound from now on, so a Pause pressed while Spotify starts counts.
         self.isPlaying = autoplay
 
@@ -277,6 +280,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         onEvent?(.time(current: target, duration: duration))
         if needsStart, isPlaying { seekDuringStart = target }
         guard let route, !needsStart else { return }
+        asked.ask(target)
         enqueue { [weak self] in
             do { try await route.seek(to: target) } catch { self?.lastError = error.localizedDescription }
         }
@@ -429,16 +433,17 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
                 fail(ProviderError.unplayable(Self.stallMessage))
                 return route.pollInterval
             }
-            anchorPosition = sample.position
-            anchorTime = sample.timestamp
+            let place = asked.time(reported: sample.position, isPlaying: true)
+            anchorPosition = place
+            anchorTime = place == sample.position ? sample.timestamp : now()
             if let d = sample.duration { duration = d }
-            currentTime = sample.position
+            currentTime = place
             onEvent?(.time(current: currentTime, duration: duration))
             return EndOfTrackDetector.nextPollInterval(position: sample.position, duration: duration, base: route.pollInterval)
         case .paused:
             // Paused from Spotify itself (or its own controls). Stop polling until the listener resumes in OpenMusic.
             isPlaying = false
-            currentTime = sample.position
+            currentTime = asked.time(reported: sample.position, isPlaying: false)
             stopLoop()
             onEvent?(.time(current: currentTime, duration: duration))
             onEvent?(.state(.paused))

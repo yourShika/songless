@@ -100,7 +100,8 @@ struct LyricsPane: View {
 /// - rows are lazy, so only the lines on screen are laid out and drawn (and blurred: a blur filter on every line
 ///   of a song was about 60 offscreen passes a frame);
 /// - the first position is set before the first frame, without animation, so nothing scrolls while the pane
-///   fades in; only later line changes glide.
+///   fades in; only later line changes glide;
+/// - a seek to a line that isn't laid out yet fades over (`LyricsFollow`): gliding there went by guessed heights.
 private struct SyncedLyrics: View {
     let lyrics: Lyrics
     /// The translation of each line.
@@ -116,7 +117,11 @@ private struct SyncedLyrics: View {
     @Environment(AppModel.self) private var model
     /// Another device's song: its clock, and seeks go there.
     @Environment(\.remoteClock) private var remote
-    @State private var active: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var step = LyricStep()
+    /// The list is faded out while it goes to a far line.
+    @State private var hidden = false
+    @State private var list = LyricList()
     /// After the listener scrolls by hand, following the song waits a few seconds.
     @State private var manualScrollAt: Date?
     /// The first line is placed by `onAppear`; its `onChange` must not glide there again during the transition.
@@ -135,6 +140,7 @@ private struct SyncedLyrics: View {
     private static let anchor = UnitPoint(x: 0, y: 0.32)
 
     var body: some View {
+        let active = step.line
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
@@ -153,6 +159,8 @@ private struct SyncedLyrics: View {
                         .equatable()
                         // Outside `equatable`, so it counts at once; the tap then reaches the view around the lyrics.
                         .allowsHitTesting(seeks)
+                        .onAppear { list.laidOut.insert(i) }
+                        .onDisappear { list.laidOut.remove(i) }
                         .id(i)
                     }
                     if let source = lyrics.source {
@@ -170,9 +178,15 @@ private struct SyncedLyrics: View {
                     LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 36)
                 }
             }
-            .background { LyricsClock(cues: cues, active: $active) }
+            .opacity(hidden ? 0 : 1)
+            .background { LyricsClock(cues: cues, step: $step) }
             .onScrollPhaseChange { _, phase in
-                if phase == .interacting { setManualScroll(Date()) }
+                list.isHeld = phase == .interacting
+                if phase == .interacting {
+                    list.stop()
+                    hidden = false
+                    setManualScroll(Date())
+                }
             }
             .onAppear {
                 // Read once here, not in `body`: the clock owns the per-tick updates.
@@ -181,23 +195,76 @@ private struct SyncedLyrics: View {
                 instant.disablesAnimations = true
                 withTransaction(instant) {
                     // `onChange` runs only when the value changes (it may already be set when the pane reappears).
-                    placedInstantly = start != active
-                    active = start
+                    placedInstantly = start != step.line
+                    step.line = start
                     if let start { proxy.scrollTo(start, anchor: Self.anchor) }
                 }
+                list.placed = start ?? 0
+                // Nothing was laid out yet: once more by the line's own height.
+                if let start { list.run { await place(start, times: LyricsFollow.placings - 1, with: proxy) } }
             }
-            .onChange(of: active) { _, index in
+            .onChange(of: step) { old, new in
                 if placedInstantly { placedInstantly = false; return }
-                if let manualScrollAt, Date().timeIntervalSince(manualScrollAt) < 4 { return }
-                manualScrollAt = nil
                 // No line yet (the song starts over, or was wound back into its intro): the top.
-                withAnimation(.smooth(duration: 0.6)) { proxy.scrollTo(index ?? 0, anchor: Self.anchor) }
+                follow(new.line ?? 0, jumped: new.jumps != old.jumps, with: proxy)
+            }
+            .onDisappear {
+                list.stop()
+                hidden = false
             }
         }
     }
 }
 
 extension SyncedLyrics {
+    /// Brings `line` to its place. A jump ends the wait after scrolling by hand, unless the finger is still on the list.
+    private func follow(_ line: Int, jumped: Bool, with proxy: ScrollViewProxy) {
+        if jumped {
+            if list.isHeld { return }
+        } else if let manualScrollAt, Date().timeIntervalSince(manualScrollAt) < 4 {
+            return
+        }
+        let placed = manualScrollAt == nil ? list.placed : nil
+        manualScrollAt = nil
+        list.placed = line
+        let isLaidOut = list.laidOut.contains(line)
+        // Still faded out from the seek before: straight on to this one.
+        if !hidden, !(jumped && reduceMotion), LyricsFollow.glides(to: line, from: placed, isLaidOut: isLaidOut, jumped: jumped) {
+            list.stop()
+            withAnimation(.smooth(duration: 0.6)) { proxy.scrollTo(line, anchor: Self.anchor) }
+            guard jumped || !isLaidOut else { return }
+            // A look once it rests: every line around it is laid out now. In its place already, nothing moves.
+            list.run {
+                try? await Task.sleep(for: .seconds(0.65))
+                if !Task.isCancelled { withAnimation(.smooth(duration: 0.25)) { proxy.scrollTo(line, anchor: Self.anchor) } }
+            }
+        } else {
+            list.run { await goOver(to: line, with: proxy) }
+        }
+    }
+
+    /// To a far line: fade out, there at once, fade in. With Reduce Motion straight there. A newer line cancels this and
+    /// goes on from where it is; the last one fades in.
+    private func goOver(to line: Int, with proxy: ScrollViewProxy) async {
+        if !reduceMotion {
+            withAnimation(.easeOut(duration: LyricsFollow.fadeOutSeconds)) { hidden = true }
+            try? await Task.sleep(for: .seconds(LyricsFollow.fadeOutSeconds))
+        }
+        await place(line, times: LyricsFollow.placings, with: proxy)
+        if !Task.isCancelled, hidden { withAnimation(.easeOut(duration: LyricsFollow.fadeInSeconds)) { hidden = false } }
+    }
+
+    /// Puts `line` in its place without animation, `times` times with a layout between them.
+    private func place(_ line: Int, times: Int, with proxy: ScrollViewProxy) async {
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        for _ in 0..<times {
+            if Task.isCancelled { return }
+            withTransaction(instant) { proxy.scrollTo(line, anchor: Self.anchor) }
+            try? await Task.sleep(for: .milliseconds(34))
+        }
+    }
+
     /// Scrolling by hand sharpens the far lines at once; only a new sung line animates them.
     private func setManualScroll(_ date: Date?) {
         var instant = Transaction()
@@ -206,25 +273,64 @@ extension SyncedLyrics {
     }
 }
 
+/// The sung line, and how often the song went somewhere else: a seek within a line brings it back to its place too.
+private struct LyricStep: Equatable {
+    var line: Int?
+    var jumps = 0
+}
+
+/// What the synced lyrics know about their list. Nothing here redraws anything.
+@MainActor
+private final class LyricList {
+    /// The lines that have their real height.
+    var laidOut: Set<Int> = []
+    /// The line the list was put at last.
+    var placed: Int?
+    /// The finger is on it.
+    var isHeld = false
+    private var task: Task<Void, Never>?
+
+    /// The last step of getting to a line. Only the newest runs.
+    func run(_ work: @escaping @MainActor () async -> Void) {
+        task?.cancel()
+        task = Task { await work() }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+    }
+}
+
 private struct LyricCue {
     let index: Int
     let time: TimeInterval
 }
 
-/// The only lyrics view that reads the playback time. It sets `active` when the sung line changes, so the
-/// half-second time tick redraws nothing else.
+/// The only lyrics view that reads the playback time. It sets `step` when the sung line changes or the song jumps, so
+/// the half-second time tick redraws nothing else.
 private struct LyricsClock: View {
     let cues: [LyricCue]
-    @Binding var active: Int?
+    @Binding var step: LyricStep
     @Environment(AppModel.self) private var model
     @Environment(\.remoteClock) private var remote
 
+    private struct Place: Equatable {
+        let time: TimeInterval
+        let line: Int?
+    }
+
     var body: some View {
-        let line = Self.line(in: cues, at: remote?.currentTime ?? model.player.currentTime)
+        let time = remote?.currentTime ?? model.player.currentTime
         Color.clear
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
-            .onChange(of: line) { _, new in active = new }
+            .onChange(of: Place(time: time, line: Self.line(in: cues, at: time))) { old, new in
+                var next = step
+                next.line = new.line
+                if LyricsFollow.jumped(from: old.time, to: new.time) { next.jumps += 1 }
+                if next != step { step = next }
+            }
     }
 
     /// The last line whose time has come. A quarter second early, so a line lights as it's sung.

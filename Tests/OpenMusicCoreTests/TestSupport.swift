@@ -332,7 +332,8 @@ final class EventLog {
     var lastState: PlaybackState? { states.last }
     var finishedCount: Int { events.filter { if case .finished = $0 { true } else { false } }.count }
     var failures: [String] { events.compactMap { if case .failed(let m) = $0 { m } else { nil } } }
-    var timeEvents: Int { events.filter { if case .time = $0 { true } else { false } }.count }
+    var timeEvents: Int { places.count }
+    var places: [TimeInterval] { events.compactMap { if case .time(let current, _) = $0 { current } else { nil } } }
 
     func attach(to engine: any PlaybackEngine) {
         engine.onEvent = { [weak self] event in self?.events.append(event) }

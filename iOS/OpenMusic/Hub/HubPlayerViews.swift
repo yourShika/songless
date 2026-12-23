@@ -356,6 +356,8 @@ struct RemoteScrubber: View {
     /// Told when a finger takes the bar and when it lets go.
     var scrubs: (Bool) -> Void = { _ in }
     @Environment(AppModel.self) private var model
+    /// The lyrics' clock: a seek through it moves them at once, and one after a tapped line replaces that one.
+    @Environment(\.remoteClock) private var clock
     @State private var drag: ScrubDrag?
 
     var body: some View {
@@ -375,7 +377,7 @@ struct RemoteScrubber: View {
                     }
                     .frame(height: drag == nil ? 4 : 6)
                     .scrubbing($drag, from: played, width: geo.size.width, enabled: duration > 0) {
-                        model.hub?.sendToRemote(.seek(Int64($0 * duration * 1000)))
+                        seek(to: $0 * duration)
                     }
                 }
                 .scrubBarHeight()
@@ -393,11 +395,15 @@ struct RemoteScrubber: View {
             .accessibilityValue("\(Scrubber.format(fraction * duration)) of \(Scrubber.format(duration))")
             .accessibilityAdjustableAction { direction in
                 let step: Double = direction == .increment ? 10 : -10
-                model.hub?.sendToRemote(.seek(Int64(max(0, min(duration, position + step)) * 1000)))
+                seek(to: max(0, min(duration, position + step)))
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: drag == nil)
         .onChange(of: drag == nil) { _, free in scrubs(!free) }
+    }
+
+    private func seek(to time: TimeInterval) {
+        if let clock { clock.seek(to: time) } else { model.hub?.sendToRemote(.seek(Int64(time * 1000))) }
     }
 }
 
