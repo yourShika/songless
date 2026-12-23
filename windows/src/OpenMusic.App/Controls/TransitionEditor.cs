@@ -1402,10 +1402,10 @@ public sealed partial class TransitionEditor
         catch (Exception e)
         {
             Log.Error("flow: couldn't play the preview", e);
+            StopPreview();
             // The next try opens them again.
             if (_opened is { IsCompletedSuccessfully: true } open) open.Result.Dispose();
             _opened = null;
-            StopPreview();
             Dialogs.Current?.Hide();
             ShellPage.Current.ShowNotice(T("The preview couldn't play."), InfoBarSeverity.Warning);
         }

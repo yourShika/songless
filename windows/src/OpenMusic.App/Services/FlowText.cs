@@ -139,9 +139,10 @@ public static class FlowText
     public static string Length(int beats) => beats == TransitionChoice.AutomaticBeats ? T("Automatic") : Beats(beats);
 
     /// <summary>"Blend · 16 beats", "Blend · Automatic Length" (Flow (Automatic) alone: its text says it picks the
-    /// length), or "Transition" when the song has none of its own.</summary>
+    /// length), "Silk Blend" for a way of Flow Experimental kept for two songs, or "Transition" when the song has none of its own.</summary>
     public static string Line(TransitionChoice? choice) =>
         choice is null ? T("Transition")
+        : choice is { Style: TransitionStyle.Auto, Mix: null, Version: FlowVersion.Experimental, Blend: { } kept } ? Title(kept)
         : choice.Style == TransitionStyle.Cut ? Title(choice.Style)
         : !choice.IsAutomaticLength ? $"{Title(choice.Style)} · {Beats(choice.Beats)}"
         : choice.Style == TransitionStyle.Auto ? Title(choice.Style)

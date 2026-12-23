@@ -519,14 +519,17 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         // A crossfade in progress ends now: the song fading out stops, the new one stays.
         if (_fade?.Outgoing is not null) EndFade();
         // So does a Flow transition (the new song goes on alone); one that hasn't begun waits again.
+        var low = _flowRun is { Begun: true, ByPlace: false };
         StopFlowForTransport();
+        // Its volume was on the way up: the pause fades from there, not from full.
+        var from = low && Level(_active) is > 0 and var full ? Math.Clamp(Active.Volume / full, 0, 1) : 1;
         _ticker.Stop();
         EmitTime();
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
         if (Style.FadeOnPause && Active.PlaybackSession.PlaybackState == MediaPlaybackState.Playing)
         {
             var item = _item;
-            Ramp(_fade is { Outgoing: null } r ? CurrentGain(r) : 1, 0, 0.3, () =>
+            Ramp(_fade is { Outgoing: null } r ? CurrentGain(r) : from, 0, 0.3, () =>
             {
                 if (ReferenceEquals(item, _item) && !_wantsToPlay)
                 {

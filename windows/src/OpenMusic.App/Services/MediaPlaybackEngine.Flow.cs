@@ -739,6 +739,8 @@ public sealed partial class MediaPlaybackEngine
     {
         if (_flowRun is { Begun: true }) FinishFlow("replaced", transport: true);
         else CancelFlowStart();
+        // The song stops here: its way back to itself (FlowFXControl.Glide) would be the next one's first moment on this player.
+        FlowHost.Control(_active).Clear();
         CancelTempoReturn(apply: false);
         _soundWatch?.Cancel();
         _soundWatch = null;

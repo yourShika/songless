@@ -149,12 +149,15 @@ public sealed partial class SettingsPage
             AutomationProperties.SetName(slider, T("Effect Intensity"));
             Label(slider.Value);
             // Kept when it is let go (or a moment after the last key): no transition is planned anew on the way.
-            var held = false;
+            var (held, moved) = (false, false);
             var wait = slider.DispatcherQueue.CreateTimer();
             (wait.Interval, wait.IsRepeating) = (TimeSpan.FromMilliseconds(400), false);
             void Keep()
             {
                 wait.Stop();
+                // Only what was moved here: the setting may have come from elsewhere meanwhile (a backup).
+                if (!moved) return;
+                moved = false;
                 Change(t => t with { Intensity = (int)Math.Round(slider.Value) });
             }
             void LetGo()
@@ -170,6 +173,7 @@ public sealed partial class SettingsPage
             slider.ValueChanged += (_, e) =>
             {
                 Label(e.NewValue);
+                moved = true;
                 if (!held) wait.Start();
             };
             slider.Unloaded += (_, _) => Keep();

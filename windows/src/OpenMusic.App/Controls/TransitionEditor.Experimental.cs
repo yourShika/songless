@@ -43,8 +43,10 @@ public sealed partial class TransitionEditor
 
     /// <summary>What Save keeps for the two songs: the way they go together now.</summary>
     private TransitionChoice Kept => Experimental
-        // Nothing found but the plain fade: it looks again next time, still as Flow Experimental.
-        ? _plan is { Score: not null } plan ? plan.Kept(_choice) : _choice with { Version = FlowVersion.Experimental, Blend = null }
+        // Nothing found but the plain fade: it looks again next time, still as Flow Experimental. Not measured (yet, or
+        // offline): a way kept before stays.
+        ? _plan is { Score: not null } plan ? plan.Kept(_choice)
+            : _choice with { Version = FlowVersion.Experimental, Blend = _plan is null ? _choice.Blend : null }
         : _choice with { Version = FlowVersion.Classic, Blend = null };
 
     /// <summary>The other Flow, with what was picked there before.</summary>
