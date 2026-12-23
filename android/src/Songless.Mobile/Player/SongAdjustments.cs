@@ -103,7 +103,7 @@ public sealed class SongBar : Panel
     }
 
     /// <summary>The transition's line under the bar: only where it is coming up or runs, and never beside the handles.</summary>
-    private void Flow() => _flow.Update(FlowMarker.Mark, _player.Current?.Id, _player.ExactTime, _player.Rate, !_bar.HidesTrim, _bar.Between);
+    private void Flow() => _flow.Update(FlowMarker.Mark, _player.Current?.Id, _player.ExactTime, _player.Rate, !_bar.HidesTrim, () => _bar.Between);
 
     /// <summary>The tempo's chip stands in the same place: it steps aside while the line is there.</summary>
     private void Aside()

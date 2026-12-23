@@ -155,7 +155,7 @@ public sealed partial class SettingsSheet
         Section(into, null, s.FlowMarker ? L.T("The progress bar marks where the next song comes in and how long both play together.") : null, MarkerSwitch());
     }
 
-    private Control MarkerSwitch() => Switch(L.T("Show Transitions on the Progress Bar"), Model.Settings.FlowMarker, on => { Model.Settings.FlowMarker = on; Keep(); Write(); });
+    private Control MarkerSwitch() => Switch(L.T("Show Transitions on the Progress Bar"), Model.Settings.FlowMarker, on => { Model.Settings.FlowMarker = on; Keep(); Write(); Audio.FlowMarker.Redraw(); });
 
     private void ClassicFlow(Stack into)
     {

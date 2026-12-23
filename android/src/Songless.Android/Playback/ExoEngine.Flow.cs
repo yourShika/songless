@@ -58,10 +58,26 @@ public sealed partial class ExoEngine
     public static string FlowId(Track track) => track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
 
     /// <summary>Plans are made again on every tick (Flow's version and settings count from the next one on, a transition that
-    /// runs keeps the plan it has); Flow turned off calls off a start that waits.</summary>
+    /// runs keeps the plan it has); Flow turned off calls off a start that waits. In a pause no tick comes: what is shown
+    /// is planned here.</summary>
     public void FlowChanged()
     {
         if (FlowWanted?.Invoke() != true) CancelFlowStart();
+        if (_wants || !_opened || _flowRun is not null) return;
+        FlowMark? mark = null;
+        if (!InTime && _track is { } current && _next is { } next && Duration is { } length && FlowTransition(current, next, _nextRepeats) is { } choice)
+        {
+            PlanFor(current, next);
+            if (PlanFlow(current, next, choice, EndOf(length), CurrentTime) is { } made) mark = FlowMark.Of(made.Plan, current.Id, next.Id, RateOf(current));
+        }
+        FlowMarker.Mark = mark;
+    }
+
+    /// <summary>Another pair than the last one planned: nothing of that one's plan counts for it.</summary>
+    private void PlanFor(Track current, Track next)
+    {
+        var pair = FlowSettings.PairKey(current.Id, next.Id);
+        if (_flowPlanFor != pair) (_flowPlanFor, _flowPlan, _flowPlanReady, _flowEarliest, _flowRetries) = (pair, null, false, null, 0);
     }
 
     /// <summary>The transition from <paramref name="current"/> into <paramref name="next"/>, when Flow is wanted and one
@@ -88,8 +104,7 @@ public sealed partial class ExoEngine
     private void FlowTick(Track current, Track next, TransitionChoice choice, double end, double left)
     {
         if (_flowRun is not null) return;
-        var pair = FlowSettings.PairKey(current.Id, next.Id);
-        if (_flowPlanFor != pair) (_flowPlanFor, _flowPlan, _flowPlanReady, _flowEarliest, _flowRetries) = (pair, null, false, null, 0);
+        PlanFor(current, next);
         MeasureForFlow(current);
         MeasureForFlow(next);
         var now = CurrentTime;
@@ -312,6 +327,7 @@ public sealed partial class ExoEngine
             run.B.SeekTo(heard);
         }
         else run.B.Sound.Mix = null;
+        run.B.Sound.HoldsUnderFull = false;
         Level();
         // Back to its own tempo: on the other player, which meets it without a gap (a pause or a move hides a step).
         if (transport || !_wants) ApplyTempo(run.B, run.To);
@@ -344,8 +360,7 @@ public sealed partial class ExoEngine
         _flowRun = null;
         _flowTimer.Stop();
         run.B.Player.PlayWhenReady = false;
-        (run.B.Sound.Mix, run.B.Sound.Hearing) = (null, null);
-        (run.A.Sound.Mix, run.A.Sound.Hearing) = (null, null);
+        foreach (var sound in new[] { run.B.Sound, run.A.Sound }) (sound.Mix, sound.Hearing, sound.HoldsUnderFull) = (null, null, false);
         // This song has been worked out ahead (up to 0.75 s) with the transition's start in it, quieter or filtered: only
         // when that much has been, it is taken back with a jump in place (which clears the echo too). Else it is left alone:
         // the jump would be heard for nothing.

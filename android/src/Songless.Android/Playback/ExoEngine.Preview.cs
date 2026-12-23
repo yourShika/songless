@@ -62,6 +62,8 @@ public sealed partial class ExoEngine
                 for (var fresh = false; ; fresh = true)
                 {
                     var stream = await engine._resolver.ResolveStreamAsync(track, fresh, token);
+                    // Stopped meanwhile: the next preview has this player by now, and opening would empty it.
+                    token.ThrowIfCancellationRequested();
                     try { await deck.OpenAsync(stream, track, at, token); return; }
                     catch (Exception e) when (!fresh && !token.IsCancellationRequested && Refused(stream, e)) { }
                 }

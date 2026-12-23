@@ -784,7 +784,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Player.ClearMediaItems();
             _stream?.Dispose();
             _stream = null;
-            (Sound.Mix, Sound.Hearing, Sound.HoldsUnderFull) = (null, null, false);
+            Sound.Forget();
             (Length, LoudnessDb, _ahead, _lastRaw, _from) = (null, null, 0, 0, 0);
         }
     }

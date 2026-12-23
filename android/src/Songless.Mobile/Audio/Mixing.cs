@@ -64,6 +64,9 @@ public static class FlowMarker
         }
     }
 
+    /// <summary>Whether it is shown at all was switched: drawn again, in a pause too.</summary>
+    public static void Redraw() => Changed?.Invoke();
+
     public static event Action? Changed;
 }
 

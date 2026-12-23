@@ -118,4 +118,61 @@ public class AndroidSoundTests
         b.HoldsUnderFull = true;
         Assert.Equal(Run(a, song), Run(b, song));
     }
+
+    /// <summary>How loud the last tenth of a second is, against <paramref name="other"/>'s (dB).</summary>
+    private static double Above(short[] heard, short[] other)
+    {
+        static double Power(short[] all) => all.TakeLast(Rate / 10 * 2).Sum(s => (double)s * s);
+        return 10 * Math.Log10(Power(heard) / Power(other));
+    }
+
+    [Fact]
+    public void After_the_transition_a_loud_equalizer_is_not_held_any_longer()
+    {
+        var before = SharedSound.Equalizer;
+        try
+        {
+            var boost = new EqualizerSettings { IsOn = true, Gains = [12, 12, 12, 12, 0, 0, 0, 0, 0, 0] };
+            SharedSound.Equalizer = boost.Pack();
+            var song = Sine(3, hz: 70, level: 0.98);
+            var alone = Run(Ready(), song);
+            var sound = Ready();
+            (sound.Mix, sound.HoldsUnderFull) = (_ => new FlowFX { Gain = 1.6f }, true);
+            // The transition is over after half a second, as the engine ends it.
+            var heard = Run(sound, song, block => { if (block == 25) (sound.Mix, sound.HoldsUnderFull) = (null, false); });
+            Assert.InRange(Above(heard, alone), -0.05, 0.05);
+            // Let go softly: no step where it ends.
+            Assert.True(Steepest(heard.AsSpan(Rate, Rate * 2)) <= Steepest(alone) * 1.15);
+        }
+        finally { SharedSound.Equalizer = before; }
+    }
+
+    [Fact]
+    public void Flow_classic_after_an_experimental_transition_sounds_as_it_always_did()
+    {
+        var song = Sine(3, level: 0.8);
+        FlowFX Loud(double _) => new() { Gain = 1.5f };
+        var classic = Ready();
+        classic.Mix = Loud;
+        var after = Ready();
+        (after.Mix, after.HoldsUnderFull) = (Loud, true);
+        var heard = Run(after, song, block => { if (block == 25) (after.Mix, after.HoldsUnderFull) = (null, false); if (block == 50) after.Mix = Loud; });
+        Assert.Equal(Run(classic, song).TakeLast(Rate), heard.TakeLast(Rate));
+    }
+
+    [Fact]
+    public void Another_song_on_the_same_player_begins_untouched()
+    {
+        var sound = Ready(10);
+        sound.Mix = _ => new FlowFX { Gain = 0.3f, HighPass = 200 };
+        sound.HoldsUnderFull = true;
+        Run(sound, Sine(0.1));
+        // Let go for a jump that never came: skipped to a song that begins at the same place.
+        sound.LetGo(0.1);
+        sound.Forget();
+        Assert.False(sound.HoldsUnderFull);
+        sound.Continue(Rate, 2, 0);
+        var song = Sine(0.2);
+        Assert.Equal(song, Run(sound, song));
+    }
 }

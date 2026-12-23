@@ -64,7 +64,9 @@ internal sealed class FlowCapsule
         // Over, and not taken away yet.
         if (mark is { Begun: true } && range is { } r && position >= r.End) range = null;
         var next = range is { } at && song is not null ? new Stretch(song, mark!.Begun, at.Start, at.End) : null;
-        if (_here is not null && _here.Song != song) (_here, _gone) = (null, null);
+        // Another song's bar: neither its stretch nor what is still fading of it belongs here.
+        if (_here is not null && _here.Song != song) _here = null;
+        if (_gone is not null && _gone.Song != song) _gone = null;
         if (next is null)
         {
             if (_here is null) return;
@@ -198,8 +200,8 @@ internal sealed class FlowLine : Panel
 
     public bool Shows => _shown;
 
-    /// <param name="room">Between the two times.</param>
-    public void Update(FlowMark? mark, string? song, double position, double rate, bool allowed, double room)
+    /// <param name="between">How much room the two times leave: asked only while it is shown.</param>
+    public void Update(FlowMark? mark, string? song, double position, double rate, bool allowed, Func<double> between)
     {
         var now = mark?.At(song, position, rate) ?? default;
         var shown = allowed && now.Moment is FlowMoment.Soon or FlowMoment.Running;
@@ -209,6 +211,7 @@ internal sealed class FlowLine : Panel
                 ? (L.F("Flow in %@", Ui.Clock(Math.Ceiling(now.Seconds - 0.001))), "")
                 : (L.F("Flow into %@", FlowSongs.Of(mark!.NextId)?.DisplayTitle ?? ""), " · " + FlowText.Way(mark));
             // The way's name only when all of it fits; a long title ends in "…".
+            var room = between();
             var words = tail.Length > 0 && Scrubber.WidthOf(lead + tail) + _words.FontSize + 8 <= room ? lead + tail : lead;
             MaxWidth = Math.Max(0, room);
             if (words != _words.Text)

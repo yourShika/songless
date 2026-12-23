@@ -48,7 +48,8 @@ public sealed class SongSound
     /// the next song turned up by what it says. Null: nobody listens.</summary>
     public FlowHearing? Hearing { get => Volatile.Read(ref _hearing); set => Volatile.Write(ref _hearing, value); }
     /// <summary>The mix is Flow Experimental's: its bands and the listener's lift may lead over full, where 16 bits would
-    /// clip, so the song is held just under it (<see cref="Limit"/>). Flow Classic sounds as it always did.</summary>
+    /// clip, so the song is held just under it (<see cref="Limit"/>). Flow Classic sounds as it always did. Taken back
+    /// after the <see cref="Mix"/>, never before it.</summary>
     public bool HoldsUnderFull { get => Volatile.Read(ref _bands); set => Volatile.Write(ref _bands, value); }
     /// <summary>Counts on while sound comes through.</summary>
     public long Blocks => Interlocked.Read(ref _blocks);
@@ -122,6 +123,13 @@ public sealed class SongSound
         Mix = null;
     }
 
+    /// <summary>Another song comes on: nothing of the last one's transition goes on into it. UI thread.</summary>
+    public void Forget()
+    {
+        (Mix, Hearing, HoldsUnderFull) = (null, null, false);
+        Volatile.Write(ref _letGone, null);
+    }
+
     private void GlideFrom(FlowFX fx, double at) => (_glideFrom, _glideAt, _gliding) = (fx, at, true);
 
     /// <summary>On the way from <paramref name="fx"/> to the untouched song, 0…1; levels and corners as the ear counts them
@@ -153,7 +161,8 @@ public sealed class SongSound
     private float _limit = 1;
     private bool _limits;
 
-    /// <summary>Turns a step down that would clip, by just so much, and lets go slowly. Below full nothing is touched.</summary>
+    /// <summary>Turns a step down that would clip, by just so much, and lets go slowly. Below full nothing is touched.
+    /// Once the transition is over (<see cref="_limits"/>) it only lets go: a loud equalizer is the listener's own.</summary>
     private void Limit(Span<float> samples, int channels)
     {
         float peak = 0, over = Full / _limit;
@@ -164,7 +173,7 @@ public sealed class SongSound
             if (level > over && first < 0) first = i / channels;
             if (level > peak) peak = level;
         }
-        var most = peak > Full ? Full / peak : 1;
+        var most = _limits && peak > Full ? Full / peak : 1;
         if (_limit == 1 && most == 1) return;
         var to = Math.Min(most, _limit * LimitRelease);
         var frames = samples.Length / channels;
@@ -219,6 +228,8 @@ public sealed class SongSound
     {
         Interlocked.Increment(ref _blocks);
         Begun();
+        // Before the mix: the engine takes that away first, so this is never the one of a mix that is gone.
+        var holds = HoldsUnderFull;
         var mix = Mix;
         var eq = SharedSound.Equalizer;
         var vocals = SharedSound.ReduceVocals;
@@ -231,10 +242,12 @@ public sealed class SongSound
             Volatile.Write(ref _position, _position + frames / (double)Math.Max(1, _rate));
             return;
         }
-        if (mix is not null) (_gliding, _limits) = (false, HoldsUnderFull);
+        if (mix is not null) (_gliding, _limits) = (false, holds);
         // Taken away with the song still filtered or thinner: back to itself, not in one step. A mere volume (a crossfade)
         // comes back by itself below.
         else if (!_gliding && !FlowProcessor.IsNeutral(_held)) GlideFrom(_held, _position);
+        // The last of the transition is out: held no longer, also where the equalizer keeps the song from passing untouched.
+        else if (!_gliding && _flow?.IsSwitching != true) _limits = false;
         if (_samples.Length < Step * channels) _samples = new float[Step * channels];
         for (var at = 0; at < frames; at += Step)
         {
@@ -264,7 +277,7 @@ public sealed class SongSound
                 _gain = wanted;
             }
             _flow.Listen(samples, _position, hearing?.Listener, hearing?.Incoming ?? false);
-            if (_limits) Limit(samples, channels);
+            if (_limits || _limit != 1) Limit(samples, channels);
             var to = output.Slice(at * channels, count * channels);
             for (var i = 0; i < to.Length; i++) to[i] = (short)Math.Clamp(MathF.Round(samples[i] * 32768f), short.MinValue, short.MaxValue);
             Volatile.Write(ref _position, end);
