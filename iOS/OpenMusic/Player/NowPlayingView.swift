@@ -40,6 +40,8 @@ struct NowPlayingView: View {
     @State private var canvasChooser: Track?
     /// The song whose lyrics are being chosen (Choose Lyrics… in the menu).
     @State private var lyricsChooser: Track?
+    /// For the swipes down the system leaves out.
+    @State private var closing = SwipeDownToClose()
 
     var body: some View {
         // Another device plays (Songless Hub): its song, with controls that send it commands.
@@ -54,6 +56,8 @@ struct NowPlayingView: View {
         // Nothing is typed here: the keyboard of the page below, or of a sheet that just closed, takes no room. Left over,
         // it pushed the whole player up by its height until the app was started anew.
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .environment(\.swipeDownToClose, closing)
+        .onAppear { closing.close = { [model] in model.isNowPlayingPresented = false } }
         // The phone may turn while this song plays here: sideways shows its lyrics beside it.
         .onChange(of: model.hub?.remote == nil, initial: true) { _, local in PlayerOrientation.allowLandscape(local) }
         .onDisappear { PlayerOrientation.allowLandscape(false) }
@@ -103,7 +107,7 @@ struct NowPlayingView: View {
                 ScrollView {
                 VStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    topBar(track)
+                    topBar(track).closesOnSwipeDown()
                     switch model.nowPlayingMode {
                     case .artwork:
                         BigArtwork(track: track, cards: coverCards, isPlaying: player.isPlaying, namespace: art, forward: skipForward,
@@ -117,7 +121,8 @@ struct NowPlayingView: View {
                             // Swipes on the cover (or the Canvas in its place), like a stack of cards: left for the next
                             // song, right for the previous one. Up scrolls to the lyrics card, down closes, as anywhere.
                             .contentShape(.rect)
-                            .gesture(CoverSwipe(changed: coverDragChanged, ended: coverDragEnded))
+                            .gesture(CoverSwipe(closing: closing, changed: coverDragChanged, ended: coverDragEnded))
+                            .closesOnSwipeDown()
                             .sensoryFeedback(.impact(weight: .light), trigger: swipeCommits)
                             .accessibilityAction(named: Text("Next")) { player.next() }
                             .accessibilityAction(named: Text("Previous")) { player.previous() }
@@ -132,14 +137,15 @@ struct NowPlayingView: View {
                         .opacity(1 - min(0.8, coverDrag.progress * 1.6))
                         .animation(.spring(response: 0.5, dampingFraction: 0.88), value: track.id)
                         .padding(.bottom, 18)
+                        .closesOnSwipeDown()
                     case .lyrics:
-                        CompactHeader(track: track, namespace: art)
+                        CompactHeader(track: track, namespace: art).closesOnSwipeDown()
                         LyricsPane(track: track, accent: songAccent).id(track.id)
                     case .queue:
-                        CompactHeader(track: track, namespace: art)
+                        CompactHeader(track: track, namespace: art).closesOnSwipeDown()
                         QueuePane()
                     }
-                    Controls(accent: progressAccent)
+                    Controls(accent: progressAccent).closesOnSwipeDown()
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 8)
@@ -151,7 +157,6 @@ struct NowPlayingView: View {
                     }
                     .id(track.id)
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 40)
                     .transition(.opacity)
                 }
                 }
@@ -159,6 +164,14 @@ struct NowPlayingView: View {
                 .scrollIndicators(.hidden)
                 // Lyrics and Playing Next have their own scrolling; the page only scrolls when there is a card.
                 .scrollBounceBehavior(.basedOnSize)
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in closing.pageOffset = y }
+                .onDisappear { closing.pageOffset = 0 }
+                // Left a few points off its top, the next swipe down would only scroll it back instead of closing.
+                .onScrollPhaseChange { _, phase, context in
+                    let y = context.geometry.contentOffset.y + context.geometry.contentInsets.top
+                    guard phase == .idle, PlayerSwipe.returnsToTop(from: y) else { return }
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { pageProxy.scrollTo("player", anchor: .top) }
+                }
                 .onChange(of: model.nowPlayingMode) { _, _ in pageProxy.scrollTo("player", anchor: .top) }
                 .onChange(of: track.id) { _, _ in withAnimation { pageProxy.scrollTo("player", anchor: .top) } }
                 }
@@ -744,8 +757,9 @@ struct CoverDrag: Equatable {
 
 /// A pan on the cover that only takes clearly sideways drags (|dx| > 1.5 |dy|), read once the finger moved about
 /// 12 pt. Everything else fails at once and stays the page's (scrolling to the lyrics card) and
-/// the full-screen cover's (dragging down closes).
+/// the full-screen cover's (dragging down closes). A thumb's arc can begin sideways and then go down: that closes too.
 private struct CoverSwipe: UIGestureRecognizerRepresentable {
+    let closing: SwipeDownToClose
     let changed: (CoverDrag) -> Void
     let ended: (CoverDrag, CGSize) -> Void
 
@@ -765,7 +779,11 @@ private struct CoverSwipe: UIGestureRecognizerRepresentable {
         let drag = CoverDrag(axis: context.coordinator.axis, offset: CGSize(width: t.x, height: t.y), space: space)
         switch pan.state {
         case .began, .changed:
+            closing.isTaken = true
             changed(drag)
+        case .ended where closing.isPageNearTop && PlayerSwipe.closes(dx: t.x, dy: t.y, speed: v.y):
+            ended(CoverDrag(axis: nil, space: space), .zero)
+            closing.finish(from: pan.view)
         case .ended:
             ended(drag, CGSize(width: v.x, height: v.y))
         case .cancelled, .failed:
@@ -985,6 +1003,7 @@ struct Scrubber: View {
     /// The played part and the knob.
     var accent: Color = .white
     @Environment(AppModel.self) private var model
+    @Environment(\.swipeDownToClose) private var closing
     /// A finger dragging the bar.
     @State private var drag: ScrubDrag?
 
@@ -1013,7 +1032,7 @@ struct Scrubber: View {
                         .offset(x: max(0, geo.size.width * fraction - (dragging ? 8 : 6)))
                 }
                 .frame(height: line)
-                .scrubbing($drag, from: played, width: geo.size.width, enabled: duration > 0) { player.seek(to: $0 * duration) }
+                .scrubbing($drag, from: played, width: geo.size.width, enabled: duration > 0, closing: closing) { player.seek(to: $0 * duration) }
             }
             .scrubBarHeight()
             HStack {
@@ -1369,6 +1388,7 @@ private struct LandscapePlayer: View {
                     Transport(accent: progress)
                 }
                 .frame(width: column)
+                .closesOnSwipeDown()
                 Group {
                     if hasNoLyrics {
                         QueuePane().transition(.opacity)

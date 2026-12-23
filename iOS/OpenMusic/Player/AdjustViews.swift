@@ -200,6 +200,7 @@ private struct TrimHandle: View {
     let length: TimeInterval
     let width: CGFloat
     let set: (TimeInterval) -> Void
+    @Environment(\.swipeDownToClose) private var closing
     @State private var drag: ScrubDrag?
 
     var body: some View {
@@ -232,7 +233,7 @@ private struct TrimHandle: View {
                     .offset(y: -22)
             }
         }
-        .gesture(ScrubPan(drag: $drag, position: seconds / length, width: width, enabled: true) { set($0 * length) })
+        .gesture(ScrubPan(drag: $drag, position: seconds / length, width: width, enabled: true, closing: closing) { set($0 * length) })
         // The line stands on the place itself; the touch area lies to its outer side, so close ends don't cover each other.
         .offset(x: isStart ? x - 44 + 9 : x - 9, y: 11 + 8 - 44)
         .sensoryFeedback(.selection, trigger: drag == nil)

@@ -25,7 +25,8 @@ struct LyricsCard: View {
         // flashes up "loading" and vanishes again). The lookup runs either way, so the next song's lyrics show too.
         Group {
             if case .some(.some) = lyrics {
-                card.transition(.opacity.combined(with: .offset(y: 24)))
+                // Its room below goes with it: without a card nothing is left to scroll to.
+                card.padding(.bottom, 40).transition(.opacity.combined(with: .offset(y: 24)))
             } else {
                 Color.clear.frame(height: 0)
             }
