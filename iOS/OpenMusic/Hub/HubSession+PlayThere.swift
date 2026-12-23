@@ -18,6 +18,13 @@ extension HubSession: HubStartsLink {
         player.startsElsewhere = { [weak self] songs, index, shuffled in self?.playThere(songs, at: index, shuffled: shuffled) ?? false }
         player.shufflesElsewhere = { [weak self] in self?.shufflesThere }
         player.moreElsewhere = { [weak self] songs in self?.starts.more(songs.map(Self.sendable)) }
+        player.anotherDevicePlays = { [weak self] in self?.anotherPlays ?? false }
+    }
+
+    /// Another device plays, or is about to play what was picked here (whatever this iPhone does).
+    private var anotherPlays: Bool {
+        guard isConnected, !sync.isActive, let other = remoteCandidate, other.device.online else { return false }
+        return other.plays || other.device.id == starts.startingOn
     }
 
     /// The device that plays the songs picked here; nil when that is this iPhone.

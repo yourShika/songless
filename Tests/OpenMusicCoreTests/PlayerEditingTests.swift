@@ -198,6 +198,60 @@ import Testing
         #expect(player.state == .playing && player.current?.id == tracks[0].id)
     }
 
+    @Test func nextInTheLastSongWaitsWithTheRadio() async {
+        // Paused, Next pressed, and Autoplay's songs come only once the editor is open.
+        let provider = FakeProvider(), player = PlayerController(scheduler: ManualScheduler())
+        player.register(provider)
+        provider.holdRadio = true
+        provider.radioResult = makeTracks(3, prefix: "radio-")
+        player.play(makeTracks(1))
+        await settle()
+        player.pause()
+        player.next()
+        player.editorOpened(editor)
+        provider.releaseRadio()
+        await settle()
+        #expect(player.current?.id == provider.radioResult[0].id && player.state == .paused)
+        player.editorClosed(editor)
+        #expect(player.state == .playing)
+    }
+
+    @Test func aGuestsWishWaits() async {
+        let player = PlayerController(scheduler: ManualScheduler())
+        player.autoplay = false
+        player.register(FakeProvider())
+        let party = PartyWishes(player: player), song = makeTracks(1)[0]
+        player.editorOpened(editor)
+        party.apply([PartyWishItem(id: "1", guest: "Anna", track: song, votes: 1, isQueued: true, isOut: false)])
+        await settle()
+        #expect(player.current?.id == song.id && player.state == .paused)
+        player.editorClosed(editor)
+        #expect(player.state == .playing)
+    }
+
+    @Test func musicStartedOnAnotherDeviceIsLeftAlone() async {
+        let (player, engine, _) = await playing()
+        var there = false
+        player.anotherDevicePlays = { there }
+        player.editorOpened(editor)
+        there = true
+        player.editorClosed(editor)
+        #expect(player.state == .paused && engine.plays == 0)
+    }
+
+    @Test func withoutHeadphonesNothingComesBack() async {
+        let (player, engine, _) = await playing()
+        var ended = 0
+        player.endsPreview = { ended += 1 }
+        player.editorOpened(editor)
+        player.previewAsked()
+        player.previewStarts()
+        player.outputLost()
+        #expect(ended == 1)
+        player.editorClosed(editor)
+        #expect(player.state == .paused && engine.plays == 0)
+    }
+
     @Test func aClearedQueueStartsNothing() async {
         let (player, engine, _) = await playing()
         player.editorOpened(editor)

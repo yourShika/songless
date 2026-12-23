@@ -129,4 +129,24 @@ struct EditorPauseTests {
         let last = pause.closed(next)
         #expect(last)
     }
+
+    @Test func theNextEditorPausesWhatTheListenerPlayedInTheLastOne() {
+        var pause = opened()
+        _ = pause.musicPlays()
+        let next = UUID()
+        let pauses = pause.opened(next, plays: true, inGroup: false)
+        #expect(pauses && pause.isQuiet)
+        let after = pause.closed(next)
+        #expect(after)
+    }
+
+    @Test func musicStartedOnAnotherDeviceMeanwhileStaysThere() {
+        var pause = opened()
+        let moved = pause.closed(editor, elsewhere: true)
+        #expect(!moved)
+        // It played there before as well: nothing the listener did since.
+        _ = pause.opened(editor, plays: true, inGroup: false, elsewhere: true)
+        let both = pause.closed(editor, elsewhere: true)
+        #expect(both)
+    }
 }

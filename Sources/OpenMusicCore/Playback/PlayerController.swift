@@ -41,6 +41,8 @@ public final class PlayerController {
     /// The last song is over and the player goes on as soon as Autoplay's songs are there. `state` may still be the
     /// song's, but nothing is heard.
     public var isWaitingForAutoplay: Bool { currentFinished && pendingRadioAdvance == true }
+    /// It plays, or will by itself: Next was pressed in the last song, paused or not, and Autoplay's songs aren't there yet.
+    var isAboutToPlay: Bool { isPlaying || pendingRadioAdvance == true }
     /// Counts the songs and lists chosen to play (`play`, `playNow`, `jump`, `load`), so an answer that comes later can
     /// tell whether something else was picked meanwhile.
     @ObservationIgnored public private(set) var pickCount = 0
@@ -354,11 +356,13 @@ public final class PlayerController {
     /// The music while the transition editor is open (PlayerEditing.swift).
     @ObservationIgnored var editorPause = EditorPause()
     /// What starts in this turn was chosen before the editor opened (`picksWaitForEditor`).
-    @ObservationIgnored var waitsForEditor = false
+    @ObservationIgnored public internal(set) var waitsForEditor = false
     /// Told when the editor's preview has to end: the listener plays or pauses the music.
     @ObservationIgnored public var endsPreview: (@MainActor () -> Void)?
     /// Asked before the music goes on after the editor: true when a call has the sound, and it plays after that instead.
     @ObservationIgnored var playsAfterInterruption: (@MainActor () -> Bool)?
+    /// Whether another of the listener's devices plays now (the hub). Nil: there is none.
+    @ObservationIgnored public var anotherDevicePlays: (@MainActor () -> Bool)?
 
     // Playing in sync (PlayerSync.swift, and the extension at the end of this file).
     private var syncGate: (any SyncGate)?
@@ -2614,11 +2618,16 @@ extension PlayerController {
     public func pauseHere() {
         guard syncGate != nil else { return pause() }
         musicUnwanted()
+        staysOut()
+        activeEngine?.pause()
+        setState(.paused)
+    }
+
+    /// Silent here while the group plays, until `resumeHere` or Play.
+    func staysOut() {
         syncHeld = true
         syncWaits = false
         loadAutoplays = false
-        activeEngine?.pause()
-        setState(.paused)
     }
 
     /// This device is in a group that is paused: nothing starts here by itself.

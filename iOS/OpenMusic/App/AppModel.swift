@@ -852,7 +852,6 @@ final class AppModel {
     }
 
     @ObservationIgnored private var playTickets = PlayTickets()
-    @ObservationIgnored private var ticketsBeforeEditor = 0
     /// The "Loading" note of a tap whose songs take a moment (`withLoadingHint`).
     @ObservationIgnored private var loadingHint: Toast?
 
@@ -860,18 +859,18 @@ final class AppModel {
     /// is still the newest choice.
     func takePlayTicket() -> PlayTickets.Ticket {
         hideLoadingHint()
-        return playTickets.take(picks: player.pickCount)
+        return playTickets.take(picks: player.pickCount, goesOn: player.waitsForEditor)
     }
 
     func isCurrent(_ ticket: PlayTickets.Ticket?) -> Bool {
         guard let ticket else { return true }
         guard playTickets.isCurrent(ticket, picks: player.pickCount) else { return false }
-        if PlayTickets.isTaken(ticket, by: ticketsBeforeEditor) { player.picksWaitForEditor() }
+        if playTickets.isFromBeforeEditor(ticket) { player.picksWaitForEditor() }
         return true
     }
 
     /// The transition editor opens: what was tapped before and still loads doesn't play into it.
-    func transitionEditorOpens() { ticketsBeforeEditor = playTickets.newest }
+    func transitionEditorOpens() { playTickets.editorOpens() }
 
     /// Runs `load` for a tap; after half a second a small note says that it is loading, until it is done or something
     /// else was chosen.
