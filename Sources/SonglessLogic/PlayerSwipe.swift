@@ -10,6 +10,8 @@ public struct PlayerSwipe: Sendable {
     private var recent: [Sample]
     /// When the finger first left its place.
     private var leftAt: Double?
+    /// The highest place it was at.
+    private var top: Double
 
     /// A page this close to its top counts as being there: it rests at the top, and a swipe down closes.
     public static let nearTop = 60.0
@@ -17,17 +19,20 @@ public struct PlayerSwipe: Sendable {
     public init(x: Double, y: Double, time: Double) {
         start = Sample(x: x, y: y, time: time)
         recent = [start]
+        top = y
     }
 
     public mutating func move(x: Double, y: Double, time: Double) {
         if leftAt == nil, abs(x - start.x) + abs(y - start.y) >= 10 { leftAt = time }
+        top = min(top, y)
         recent.append(Sample(x: x, y: y, time: time))
         recent.removeAll { $0.time < time - 0.1 }
     }
 
-    /// The finger lifts at `time`. Not after resting first: that is a press (a menu, a button), not a swipe.
+    /// The finger lifts at `time`. Not after resting first: that is a press (a menu, a button), not a swipe. Nor after
+    /// going up first: that looked at what is below (the lyrics card) and came back.
     public func closes(at time: Double) -> Bool {
-        guard let last = recent.last, let leftAt, leftAt - start.time < 0.4 else { return false }
+        guard let last = recent.last, let leftAt, leftAt - start.time < 0.4, start.y - top < 20 else { return false }
         let moving = recent.filter { $0.time >= time - 0.1 }
         let span = time - (moving.first?.time ?? time)
         let speed = span > 0.005 ? (last.y - moving[0].y) / span : 0

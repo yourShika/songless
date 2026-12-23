@@ -39,6 +39,7 @@ struct ScrubPan: UIGestureRecognizerRepresentable {
             context.coordinator.drag = ScrubDrag(from: position, at: dx)
             drag = context.coordinator.drag
         case .changed:
+            closing?.isTaken = true
             context.coordinator.drag?.move(dx: dx, width: width)
             drag = context.coordinator.drag
         case .ended:

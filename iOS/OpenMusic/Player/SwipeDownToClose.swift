@@ -101,9 +101,14 @@ private final class DownSwipeRecognizer: UIGestureRecognizer {
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        // A second finger, wherever the first one is (it may be dragging the progress bar), begins nothing.
+        guard swipe == nil, event.allTouches?.count == 1 else {
+            state = .failed
+            return
+        }
         closing.isTaken = false
-        // One finger, on the page at its top, and not on a system control (the volume slider, a menu button).
-        guard swipe == nil, touches.count == 1, let touch = touches.first, closing.isPageNearTop, !isOnControl(touch) else {
+        // On the page at its top, and not on a system control (the volume slider, a menu button).
+        guard let touch = touches.first, closing.isPageNearTop, !isOnControl(touch) else {
             state = .failed
             return
         }

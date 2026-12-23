@@ -46,6 +46,13 @@ import Testing
         #expect(!closes([(0, 260), (0, 180)], in: 0.4))
     }
 
+    /// Up to look at the lyrics card and back down in one go, past where it began.
+    @Test func aLookBelowDoesNot() {
+        #expect(!closes([(0, -200), (0, 90)], in: 0.6))
+        // A finger that only slips up a little as it lands still closes.
+        #expect(closes([(0, -8), (0, 180)], in: 0.3))
+    }
+
     /// A finger that rests first presses something (a menu opens under it) and may then slide down to choose.
     @Test func aPressIsNoSwipe() {
         #expect(!closes([(0, 200)], in: 0.3, held: 0.5))

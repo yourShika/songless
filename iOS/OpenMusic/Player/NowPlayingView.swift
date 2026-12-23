@@ -167,9 +167,10 @@ struct NowPlayingView: View {
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in closing.pageOffset = y }
                 .onDisappear { closing.pageOffset = 0 }
                 // Left a few points off its top, the next swipe down would only scroll it back instead of closing.
-                .onScrollPhaseChange { _, phase, context in
+                // Only after a finger: what VoiceOver scrolled into view stays there.
+                .onScrollPhaseChange { before, phase, context in
                     let y = context.geometry.contentOffset.y + context.geometry.contentInsets.top
-                    guard phase == .idle, PlayerSwipe.returnsToTop(from: y) else { return }
+                    guard phase == .idle, before != .animating, PlayerSwipe.returnsToTop(from: y) else { return }
                     withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { pageProxy.scrollTo("player", anchor: .top) }
                 }
                 .onChange(of: model.nowPlayingMode) { _, _ in pageProxy.scrollTo("player", anchor: .top) }
