@@ -25,6 +25,23 @@ public sealed class LenientEnumConverter<T> : JsonConverter<T> where T : struct,
     public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) => writer.WriteStringValue(Raw(value));
 }
 
+/// <summary>For a value that may be missing: a word of a newer version is nothing, as if it weren't there.</summary>
+public sealed class LenientNullableEnumConverter<T> : JsonConverter<T?> where T : struct, Enum
+{
+    public override T? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String) return LenientEnumConverter<T>.Parse(reader.GetString());
+        reader.Skip();
+        return null;
+    }
+
+    public override void Write(Utf8JsonWriter writer, T? value, JsonSerializerOptions options)
+    {
+        if (value is { } known) writer.WriteStringValue(LenientEnumConverter<T>.Raw(known));
+        else writer.WriteNullValue();
+    }
+}
+
 /// <summary>Which Flow plans the transitions.</summary>
 [JsonConverter(typeof(LenientEnumConverter<FlowVersion>))]
 public enum FlowVersion

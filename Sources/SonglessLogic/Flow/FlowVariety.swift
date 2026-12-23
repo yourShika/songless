@@ -11,6 +11,7 @@ public final class FlowVariety: @unchecked Sendable {
 
     private let lock = NSLock()
     private var ways: [FlowRecipe] = []
+    private var blends: [FlowBlend] = []
 
     public init() {}
 
@@ -21,10 +22,37 @@ public final class FlowVariety: @unchecked Sendable {
         return ways
     }
 
+    /// The ways of Flow Experimental, the latest last.
+    public var recentBlends: [FlowBlend] {
+        lock.lock()
+        defer { lock.unlock() }
+        return blends
+    }
+
+    private static func varies(_ choice: TransitionChoice, _ repeating: Bool) -> Bool {
+        !repeating && choice.style == .auto && choice.mix == nil && choice.outShift == 0 && choice.inShift == 0 && choice.isAutomaticLength
+            && choice.blend == nil && choice.version == nil
+    }
+
     /// What a transition with `choice` is planned with: the ways played last for Automatic as it is, nothing for one someone
-    /// moved, gave a length or picked (it plays as the editor showed it).
-    public func recent(for choice: TransitionChoice) -> [FlowRecipe]? {
-        choice.style == .auto && choice.mix == nil && choice.outShift == 0 && choice.inShift == 0 && choice.isAutomaticLength ? recent : nil
+    /// moved, gave a length or picked (it plays as the editor showed it). `repeating`: the song goes into itself: always the
+    /// best way, not another one each time round.
+    public func recent(for choice: TransitionChoice, repeating: Bool = false) -> [FlowRecipe]? { Self.varies(choice, repeating) ? recent : nil }
+
+    /// The same for Flow Experimental.
+    public func blends(for choice: TransitionChoice, repeating: Bool = false) -> [FlowBlend]? { Self.varies(choice, repeating) ? recentBlends : nil }
+
+    /// A transition began: what it played as, whichever Flow made it.
+    public func played(_ plan: FlowPlan) {
+        if let recipe = plan.recipe { played(recipe) }
+        if let score = plan.score { played(score.blend) }
+    }
+
+    public func played(_ blend: FlowBlend) {
+        lock.lock()
+        defer { lock.unlock() }
+        blends.append(blend)
+        if blends.count > Self.remembered { blends.removeFirst() }
     }
 
     /// A transition of Automatic began.
@@ -39,5 +67,6 @@ public final class FlowVariety: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         ways.removeAll()
+        blends.removeAll()
     }
 }

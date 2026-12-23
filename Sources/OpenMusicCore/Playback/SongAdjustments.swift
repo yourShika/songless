@@ -91,6 +91,9 @@ extension PlayerController {
         return adjustment(of: track).tempo
     }
 
+    /// The tempo a song plays at here (Flow's editor plans and plays its preview with it).
+    public func tempo(of track: Track) -> SongTempo { adjustment(of: track).tempo }
+
     /// The tempo set for the song playing now (Tempo & Pitch), 1 at its own: what the listener chose. How fast the position
     /// really moves is `heardRate`.
     public var rate: Double { tempo.rate }

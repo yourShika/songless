@@ -3,7 +3,8 @@ import Foundation
 
 /// Plays one transition on its own, for the editor: the ending song from a few seconds before the transition, the
 /// next one starting on the planned beat at the planned tempo, with the same volume curves and effects as in
-/// playback, until a few seconds after it. Two players of its own; the normal player is left alone (pause it first).
+/// playback (its listener too), until a few seconds after it. Two players of its own; the normal player is left alone
+/// (pause it first).
 @MainActor
 @Observable
 public final class FlowPreview {
@@ -11,6 +12,8 @@ public final class FlowPreview {
     public private(set) var position: TimeInterval?
     public var isPlaying: Bool { position != nil || isStarting }
     public private(set) var isStarting = false
+    /// The last one never began: a song didn't load.
+    public private(set) var hasFailed = false
 
     @ObservationIgnored private var a: AVPlayer?
     @ObservationIgnored private var b: AVPlayer?
@@ -23,41 +26,53 @@ public final class FlowPreview {
 
     public init() {}
 
-    /// Starts `plan` from A (`streamA`) into B (`streamB`), `before` seconds ahead of it and on for `after` seconds.
+    /// Starts `plan` from A (`streamA`) into B (`streamB`), `before` seconds ahead of it and on for `after` seconds (of A).
+    /// `tempoA`, `tempoB`: each song's own tempo, the ones `plan` was made with (`FlowPlanner.plan`'s `rateA` and `rateB`).
     public func play(_ plan: FlowPlan, a streamA: PlayableStream, b streamB: PlayableStream, before: TimeInterval = 8,
-                     after: TimeInterval = 8, volume: Float = 1) {
+                     after: TimeInterval = 8, volume: Float = 1, tempoA: SongTempo = .normal, tempoB: SongTempo = .normal) {
         stop()
         isStarting = true
+        hasFailed = false
         self.plan = plan
         self.after = after
+        let rateA = tempoA.rate
+        self.rateA = rateA
         task = Task { [weak self] in
             guard let self else { return }
             let (itemA, controlA) = await Self.item(streamA)
             let (itemB, controlB) = await Self.item(streamB)
             guard !Task.isCancelled else { return }
-            itemB.audioTimePitchAlgorithm = .spectral
+            itemA.audioTimePitchAlgorithm = Self.algorithm(tempoA)
+            itemB.audioTimePitchAlgorithm = Self.algorithm(tempoB)
             let pa = AVPlayer(playerItem: itemA), pb = AVPlayer(playerItem: itemB)
             for p in [pa, pb] { p.automaticallyWaitsToMinimizeStalling = false }
             self.a = pa; self.b = pb; self.fxA = controlA; self.fxB = controlB
             controlA?.mix = { plan.atA($0) }
-            controlB?.mix = { plan.atB($0) }
+            controlB?.mix = { plan.atB($0, rateA: rateA) }
+            // As in the player: the next song is turned up a little where the two would leave a hole.
+            let listener = FlowListener(plan: plan, rateA: rateA)
+            controlA?.hearing = FlowHearing(listener: listener, incoming: false)
+            controlB?.hearing = FlowHearing(listener: listener, incoming: true)
             pa.volume = volume
             pb.volume = 0
             let ready = await Self.ready(itemA)
             let bothReady = await Self.ready(itemB) && ready
             // Stopped meanwhile, or started over: the newer preview isn't this one's to stop.
             guard !Task.isCancelled else { return }
-            guard bothReady else { return self.stop() }
+            guard bothReady else {
+                self.hasFailed = true
+                return self.stop()
+            }
             let startA = max(0, plan.outStart - before)
             await pa.seek(to: CMTime(seconds: startA, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
             await pb.seek(to: CMTime(seconds: plan.inStart, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-            _ = await pa.preroll(atRate: 1)
+            _ = await pa.preroll(atRate: Float(rateA))
             _ = await pb.preroll(atRate: Float(plan.rate))
             guard !Task.isCancelled else { return }
             let host = CMClockGetTime(CMClockGetHostTimeClock())
             let start = CMTimeAdd(host, CMTime(seconds: 0.15, preferredTimescale: 1_000_000_000))
-            let bStart = CMTimeAdd(start, CMTime(seconds: plan.outStart - startA, preferredTimescale: 1_000_000_000))
-            pa.setRate(1, time: CMTime(seconds: startA, preferredTimescale: 600), atHostTime: start)
+            let bStart = CMTimeAdd(start, CMTime(seconds: (plan.outStart - startA) / rateA, preferredTimescale: 1_000_000_000))
+            pa.setRate(Float(rateA), time: CMTime(seconds: startA, preferredTimescale: 600), atHostTime: start)
             pb.setRate(Float(plan.rate), time: CMTime(seconds: plan.inStart, preferredTimescale: 600), atHostTime: bStart)
             self.isStarting = false
             self.volume = volume
@@ -67,6 +82,12 @@ public final class FlowPreview {
     }
 
     @ObservationIgnored private var volume: Float = 1
+    @ObservationIgnored private var rateA = 1.0
+
+    /// As the player has it (`applyTempo`).
+    private static func algorithm(_ tempo: SongTempo) -> AVAudioTimePitchAlgorithm {
+        tempo.keepPitch || tempo.isNormal ? .spectral : .varispeed
+    }
 
     public func stop() {
         task?.cancel()
@@ -89,7 +110,7 @@ public final class FlowPreview {
             t = ta - plan.outStart
         } else {
             let tb = b.currentTime().seconds
-            t = plan.length + max(0, tb - plan.inStart - plan.length * plan.rate)
+            t = max(plan.length, (tb - plan.inStart) * rateA / plan.rate)
         }
         position = t
         if t < 0 {
@@ -100,14 +121,16 @@ public final class FlowPreview {
         } else if t <= plan.length {
             let fx = plan.fx(at: t)
             // (In the sound already, as in the player: `FlowFXControl.mix`.)
-            a.volume = fxA?.shapes(ta) == true ? volume : volume * fx.a.gain
-            b.volume = fxB?.shapes(b.currentTime().seconds) == true ? volume : volume * fx.b.gain
+            a.volume = fxA?.shapes(ta) == true ? volume : volume * fx.a.gain * fx.a.body
+            b.volume = fxB?.shapes(b.currentTime().seconds) == true ? volume : volume * fx.b.gain * fx.b.body
             fxA?.set(fx.a)
             fxB?.set(fx.b)
         } else {
             if a.rate > 0 { a.pause() }
             b.volume = volume
             fxB?.set(.neutral)
+            // What it was turned up by goes back slowly, as in the player.
+            fxB?.hearing = nil
             // B keeps the transition's tempo for the few seconds left: a new rate on a playing player can drop its sound
             // for a moment (the app itself goes over to a second player, `AVPlaybackEngine.returnToOwnTempo`).
         }
@@ -119,7 +142,7 @@ public final class FlowPreview {
         if !stream.httpHeaders.isEmpty { options["AVURLAssetHTTPHeaderFieldsKey"] = stream.httpHeaders }
         let asset = AVURLAsset(url: stream.url, options: options)
         let item = AVPlayerItem(asset: asset)
-        guard stream.url.isFileURL || !stream.url.pathExtension.lowercased().hasPrefix("m3u"),
+        guard VocalReduction.canTap(stream),
               let track = try? await asset.loadTracks(withMediaType: .audio).first else { return (item, nil) }
         let control = FlowFXControl()
         guard let mix = FlowFXControl.audioMix(for: track, control: control) else { return (item, nil) }

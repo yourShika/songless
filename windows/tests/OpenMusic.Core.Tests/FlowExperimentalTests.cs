@@ -194,6 +194,11 @@ public class FlowExperimentalTests
         var kept = JsonSerializer.Deserialize("""{"style":"auto","blend":"silk"}""", FlowJsonContext.Default.TransitionChoice)!;
         Assert.Equal(FlowBlend.Silk, kept.Blend);
         Assert.Null(JsonSerializer.Deserialize("""{"style":"auto","blend":"newer"}""", FlowJsonContext.Default.TransitionChoice)!.Blend);
+        // A Flow of a newer version isn't Flow Classic picked for these songs: the one in Settings counts.
+        Assert.Null(JsonSerializer.Deserialize("""{"style":"auto","flow":"newer"}""", FlowJsonContext.Default.TransitionChoice)!.Version);
+        Assert.Null(JsonSerializer.Deserialize("""{"style":"auto","flow":{"a":1}}""", FlowJsonContext.Default.TransitionChoice)!.Version);
+        Assert.Equal("""{"style":"auto","beats":0,"flow":"experimental"}""",
+                     JsonSerializer.Serialize(new TransitionChoice { Version = FlowVersion.Experimental }, FlowJsonContext.Default.TransitionChoice));
     }
 
     // MARK: The score, moment by moment

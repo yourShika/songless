@@ -208,11 +208,12 @@ struct CrossfadeSettingsPage: View {
             if mode == .crossfade {
                 crossfadeSections(settings)
             }
-            if mode != .none {
+            // (Flow Experimental has this switch among its advanced ones.)
+            if mode != .none, mode != .flow || settings.flowVersion == .classic {
                 Section {
-                    Toggle("Don't Crossfade Within Albums", isOn: $settings.gaplessAlbums)
+                    Toggle(GaplessAlbumsText.title, isOn: $settings.gaplessAlbums)
                 } footer: {
-                    Text("An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.")
+                    Text(GaplessAlbumsText.detail)
                 }
             }
             Section {

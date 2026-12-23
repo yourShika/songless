@@ -153,7 +153,8 @@ struct TempoSheet: View {
 }
 
 /// Between the times under the progress bar while the song doesn't play at 1x: a tap goes back to 1x, touch and hold
-/// opens Tempo & Pitch. Done takes its place while the handles of Start and End show. Nothing otherwise.
+/// opens Tempo & Pitch. Done takes its place while the handles of Start and End show, and Flow's line for the moment it
+/// has something to say (`FlowLine`). Nothing otherwise.
 private struct AdjustBadge: View {
     /// How far it is from the times to the buttons below them.
     let gap: CGFloat
@@ -164,7 +165,7 @@ private struct AdjustBadge: View {
         if AdjustState.shared.editsTrim(of: player.current) {
             Button { AdjustState.shared.editTrim(of: nil) } label: { chip(Text("Done")) }
                 .buttonStyle(PressScale())
-        } else if player.rate != 1 {
+        } else if player.rate != 1, model.flowNow == nil {
             let label = tempoLabel(player.rate)
             Menu {
                 Button("Tempo & Pitch", systemImage: "gauge.with.dots.needle.67percent") { AdjustState.shared.showsTempo = true }

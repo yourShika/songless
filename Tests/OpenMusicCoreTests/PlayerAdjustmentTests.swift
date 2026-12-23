@@ -159,6 +159,9 @@ struct PlayerAdjustmentTests {
         var stand = makeTracks(1, prefix: "other")[0]
         stand.extra["substituteFor"] = first
         #expect(engine.adjustment?(stand).tempo.rate == 1.5)
+        // Flow's editor plans with the same.
+        #expect(player.tempo(of: stand).rate == 1.5)
+        #expect(player.tempo(of: makeTracks(1, prefix: "third")[0]).rate == 1)
     }
 
     @Test func listeningTimeIsTheListenersNotTheSongs() async throws {

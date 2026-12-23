@@ -55,8 +55,146 @@ extension FlowRecipe {
     }
 }
 
-/// "Blend · 16 beats"; with an automatic length "Blend · Automatic Length", and Flow (Automatic) alone.
+extension FlowRecipe {
+    /// What Flow Classic's way is called where there is no room to describe it.
+    var title: LocalizedStringKey {
+        switch self {
+        case .blend: "Blend"
+        case .drop: "Drop In"
+        case .quick: "Quick Mix"
+        case .handover: "Handover"
+        case .wash: "Wash Out"
+        case .lift: "Lift"
+        case .dive: "Dive"
+        case .trail: "Trail Off"
+        case .sink: "Sink Away"
+        case .playOut: "Play Out"
+        case .cut: TransitionStyle.cut.title
+        }
+    }
+}
+
+extension FlowVersion {
+    var title: LocalizedStringKey {
+        switch self {
+        case .classic: "Flow Classic"
+        case .experimental: "Flow Experimental (Beta)"
+        }
+    }
+
+    var detail: LocalizedStringKey {
+        switch self {
+        case .classic: "The mix as you know it. A change applies from the next transition."
+        case .experimental: "A gentler way to mix: top, middle and bass change over at their own pace, without loud effects. Still being worked on. A change applies from the next transition."
+        }
+    }
+}
+
+extension FlowCharacter {
+    var title: LocalizedStringKey {
+        switch self {
+        case .natural: "Natural"
+        case .balanced: "Balanced"
+        case .creative: "Creative"
+        }
+    }
+
+    var detail: LocalizedStringKey {
+        switch self {
+        case .natural: "As unnoticed as possible."
+        case .balanced: "Between unnoticed and mixed."
+        case .creative: "Mixes more audibly and with more variety."
+        }
+    }
+}
+
+extension FlowLength {
+    var title: LocalizedStringKey {
+        switch self {
+        case .automatic: "Automatic"
+        case .short: "Short (up to 4 s)"
+        case .medium: "Medium (4 to 10 s)"
+        case .long: "Long (9 s and more)"
+        }
+    }
+}
+
+extension FlowBlend {
+    var title: LocalizedStringKey {
+        switch self {
+        case .silk: "Silk Blend"
+        case .harmonic: "Harmonic Blend"
+        case .bass: "Smooth Bass Transfer"
+        case .floating: "Floating"
+        case .layered: "Layered Blend"
+        case .vocal: "Vocal Safe"
+        case .outro: "Natural Outro"
+        case .invisible: "Invisible"
+        case .bridge: "Energy Bridge"
+        case .rhythm: "Rhythm Blend"
+        case .separation: "Soft Separation"
+        case .ambient: "Ambient Blend"
+        }
+    }
+
+    var detail: LocalizedStringKey {
+        switch self {
+        case .silk: "The two songs melt into each other, all of the sound almost together."
+        case .harmonic: "Beats and keys fit, so both play together for a long time, the next one first softly underneath."
+        case .bass: "The next song comes in without its bass, then takes it over on a bar."
+        case .floating: "This song dies away while the next one rises from the background."
+        case .layered: "First the top, then the middle, then the bass goes to the next song."
+        case .vocal: "The voices change over where nobody sings."
+        case .outro: "The ending is heard almost to its end, with the next song coming in under it."
+        case .invisible: "A short, plain crossfade. These songs need no more."
+        case .bridge: "One song is much louder than the other, so their levels meet first."
+        case .rhythm: "On one beat and brief: the drums change over within a beat."
+        case .separation: "These songs don't go together: this one leaves, a breath, then the next one comes."
+        case .ambient: "Calm music without a beat: very long and very slow."
+        }
+    }
+}
+
+extension FlowReason {
+    var text: LocalizedStringKey {
+        switch self {
+        case .kept: "You kept this way for these two songs."
+        case .sameBeat: "Both songs run on one beat."
+        case .temposApart: "Their tempos are too far apart to match."
+        case .noBeat: "At least one song has no steady beat."
+        case .keysFit: "Their keys go together."
+        case .keysClash: "Their keys clash, so they are together only briefly."
+        case .bothBass: "Both have strong bass, so only one plays it at a time."
+        case .voices: "The voices keep out of each other's way."
+        case .quietEnding: "This song has a quiet ending."
+        case .quietStart: "The next song starts quietly."
+        case .levelsApart: "One song is much louder than the other."
+        case .calm: "Both songs are calm there."
+        case .alike: "The songs already go together well."
+        case .notMeasured: "Not everything could be measured, so it stays simple."
+        }
+    }
+}
+
+extension FlowPlan {
+    /// What the way it goes is called, whichever Flow made it.
+    var title: LocalizedStringKey { score?.blend.title ?? recipe?.title ?? style.title }
+    var detail: LocalizedStringKey { score?.blend.detail ?? recipe?.detail ?? style.detail }
+}
+
+extension FlowMark {
+    var title: LocalizedStringKey { blend?.title ?? recipe?.title ?? style.title }
+}
+
+extension PlaybackSettings {
+    /// The transition of songs nothing is kept for: Flow Classic's default, or what Flow Experimental makes of them.
+    var defaultTransition: TransitionChoice { FlowTaste.defaultChoice(version: flowVersion, classic: flowDefault) }
+}
+
+/// "Blend · 16 beats"; with an automatic length "Blend · Automatic Length", Flow (Automatic) alone, and a way of Flow
+/// Experimental kept for the songs by its name.
 func transitionLine(_ choice: TransitionChoice) -> Text {
+    if choice.version == .experimental, let blend = choice.blend { return Text(blend.title) }
     if choice.style == .cut { return Text(choice.style.title) }
     if choice.isAutomaticLength {
         return choice.style == .auto ? Text(choice.style.title) : Text("\(Text(choice.style.title)) · Automatic Length")
@@ -78,12 +216,13 @@ struct TransitionMenu: View {
 
     var body: some View {
         let settings = model.playback.settings
-        let own = settings.transition(after: track.id)
-        let current = own ?? settings.flowDefault
+        let id = DownloadCenter.songID(track)
+        let own = settings.transition(after: id)
+        let current = own ?? settings.defaultTransition
         Menu {
             Section {
                 Button {
-                    settings.setTransition(nil, after: track.id)
+                    settings.setTransition(nil, after: id)
                 } label: {
                     checked(own == nil) { Text(settings.flow ? "Like All Songs" : "No Transition") }
                 }
@@ -91,7 +230,7 @@ struct TransitionMenu: View {
                     Button {
                         // Flow (Automatic) picks the length too; another style keeps the length as it was.
                         let beats = style == .auto ? TransitionChoice.automaticBeats : current.beats
-                        settings.setTransition(TransitionChoice(style: style, beats: beats), after: track.id)
+                        settings.setTransition(TransitionChoice(style: style, beats: beats), after: id)
                     } label: {
                         Label(style.title, systemImage: own?.style == style ? "checkmark" : style.symbol)
                     }
@@ -103,7 +242,7 @@ struct TransitionMenu: View {
                 Section("Length") {
                     ForEach(TransitionChoice.lengthOptions, id: \.self) { beats in
                         Button {
-                            settings.setTransition(TransitionChoice(style: own.style, beats: beats), after: track.id)
+                            settings.setTransition(TransitionChoice(style: own.style, beats: beats), after: id)
                         } label: {
                             let on = beats == TransitionChoice.automaticBeats ? own.isAutomaticLength : own.beats == beats
                             checked(on) { lengthTitle(beats) }
@@ -122,12 +261,12 @@ struct TransitionMenu: View {
             if let own {
                 transitionLine(own)
             } else if settings.flow {
-                transitionLine(settings.flowDefault)
+                transitionLine(settings.defaultTransition)
             } else {
                 Text("Transition")
             }
         } icon: {
-            Image(systemName: (own ?? (settings.flow ? settings.flowDefault : nil))?.style.symbol ?? "arrow.triangle.merge")
+            Image(systemName: (own ?? (settings.flow ? settings.defaultTransition : nil))?.style.symbol ?? "arrow.triangle.merge")
         }
     }
 
@@ -137,12 +276,37 @@ struct TransitionMenu: View {
     }
 }
 
-/// Settings › Transitions with Flow picked: the transition it uses unless a song has its own.
+/// Settings › Transitions with Flow picked: which Flow, and what belongs to it. Each keeps its own settings.
 struct FlowSettingsSection: View {
     @Environment(AppModel.self) private var model
+    /// The slider while a finger moves it: saved when it lets go, so nothing is planned again on the way.
+    @State private var intensity: Double?
+    @State private var dragsIntensity = false
+    @State private var showsAdvanced = false
 
     var body: some View {
         @Bindable var settings = model.playback.settings
+        Section {
+            Picker("Flow Version", selection: $settings.flowVersion.animation()) {
+                ForEach(FlowVersion.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+        } header: {
+            Text("Flow")
+        } footer: {
+            Text(settings.flowVersion.detail)
+        }
+        switch settings.flowVersion {
+        case .classic: classic(settings)
+        case .experimental: experimental(settings)
+        }
+        Section {
+            Toggle("Show Transitions on the Progress Bar", isOn: $settings.flowMarker)
+        } footer: {
+            if settings.flowMarker { Text("The progress bar marks where the next song comes in and how long both play together.") }
+        }
+    }
+
+    private func classic(_ settings: PlaybackSettings) -> some View {
         Section {
             Picker("Style", selection: Binding(get: { settings.flowDefault.style }, set: { style in
                 // Flow (Automatic) picks the length too.
@@ -159,9 +323,6 @@ struct FlowSettingsSection: View {
                     ForEach(TransitionChoice.lengthOptions, id: \.self) { lengthTitle($0).tag($0) }
                 }
             }
-            Toggle("Show Transitions on the Progress Bar", isOn: $settings.flowMarker)
-        } header: {
-            Text("Flow")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next.")
@@ -170,10 +331,89 @@ struct FlowSettingsSection: View {
                 if settings.flowDefault.isAutomaticLength, settings.flowDefault.style != .auto, settings.flowDefault.style != .cut {
                     Text("Flow picks how many beats each transition takes, to fit the two songs.")
                 }
-                if settings.flowMarker { Text("The progress bar marks where the next song comes in and how long both play together.") }
             }
         }
     }
+
+    private func experimental(_ settings: PlaybackSettings) -> some View {
+        @Bindable var settings = settings
+        return Section {
+            Picker(selection: $settings.flowTaste.character) {
+                ForEach(FlowCharacter.allCases, id: \.self) { Text($0.title).tag($0) }
+            } label: {
+                described("Character", settings.flowTaste.character.detail)
+            }
+            Picker("Length", selection: $settings.flowTaste.length) {
+                ForEach(FlowLength.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            intensityRow(settings)
+            DisclosureGroup(isExpanded: $showsAdvanced) {
+                toggle("Smart Bass Handover", "Only one song has the bass at a time.", $settings.flowTaste.bassHandover)
+                toggle("Protect Vocals", "Doesn't cut lines off or let two voices sing at once. Needs synced lyrics.", $settings.flowTaste.protectVocals)
+                toggle("Mind the Harmony", "Songs whose keys clash are together only briefly.", $settings.flowTaste.harmony)
+                toggle("Even Out Loudness", "Looks for places where the music goes on without a dip or a jump.", $settings.flowTaste.evenLoudness)
+                toggle("Prefer Natural Endings", "An ending that dies away is heard almost to its end.", $settings.flowTaste.naturalOutros)
+                // The same setting as Flow Classic's and Crossfade's further down, which isn't shown twice.
+                toggle(GaplessAlbumsText.title, GaplessAlbumsText.detail, $settings.gaplessAlbums)
+            } label: {
+                Text("Advanced")
+            }
+        }
+    }
+
+    private func intensityRow(_ settings: PlaybackSettings) -> some View {
+        let shown = Int((intensity ?? Double(settings.flowTaste.intensity)).rounded())
+        return VStack(alignment: .leading, spacing: 8) {
+            LabeledContent("Effect Intensity") {
+                Text(verbatim: percent(shown)).monospacedDigit().foregroundStyle(.secondaryText)
+            }
+            Slider(value: Binding(get: { intensity ?? Double(settings.flowTaste.intensity) }, set: { intensity = $0 }),
+                   in: 0...100, step: 5) {
+                Text("Effect Intensity")
+            } onEditingChanged: { editing in
+                dragsIntensity = editing
+                if !editing { keepIntensity(settings) }
+            }
+            .accessibilityValue(Text(verbatim: percent(shown)))
+            Text("How far apart top, middle and bass change over, and how much room a song leaves in. At 0 % only the volumes move.")
+                .font(.footnote).foregroundStyle(.secondaryText)
+        }
+        .padding(.vertical, 4)
+        // Moved without a finger (VoiceOver's swipes may not say when they are done), or the page is left meanwhile.
+        .task(id: intensity) {
+            guard intensity != nil, !dragsIntensity else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            if !Task.isCancelled, !dragsIntensity { keepIntensity(settings) }
+        }
+        .onDisappear { keepIntensity(settings) }
+    }
+
+    private func keepIntensity(_ settings: PlaybackSettings) {
+        guard let moved = intensity else { return }
+        intensity = nil
+        let wanted = Int(moved.rounded())
+        if settings.flowTaste.intensity != wanted { settings.flowTaste.intensity = wanted }
+    }
+
+    private func percent(_ value: Int) -> String { (Double(value) / 100).formatted(.percent.precision(.fractionLength(0)).locale(model.locale)) }
+
+    private func toggle(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) { described(title, detail) }
+    }
+
+    private func described(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(detail).font(.footnote).foregroundStyle(.secondaryText)
+        }
+    }
+}
+
+/// The switch for albums that run on without a transition: its own section in Settings › Transitions, or, with Flow
+/// Experimental, one of its advanced ones.
+enum GaplessAlbumsText {
+    static let title: LocalizedStringKey = "Don't Crossfade Within Albums"
+    static let detail: LocalizedStringKey = "An album that plays in its order runs from song to song, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app."
 }
 
 extension TransitionMix.Volume {

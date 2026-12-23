@@ -67,10 +67,27 @@ extension FlowPlanner {
     /// in A's own time as ever, and so is the plan (B's `rate` is its player's, its own tempo included). At 1x on both
     /// sides it is the plain plan.
     public static func plan(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool = true,
-                            earliest: TimeInterval? = nil, rateA: Double, rateB: Double, recent: [FlowRecipe]? = nil) -> FlowPlan? {
-        guard rateA != 1 || rateB != 1 else { return plan(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, recent: recent) }
+                            earliest: TimeInterval? = nil, rateA: Double, rateB: Double, recent: [FlowRecipe]? = nil,
+                            taste: FlowTaste? = nil, recentBlends: [FlowBlend]? = nil) -> FlowPlan? {
+        guard rateA != 1 || rateB != 1 else {
+            return plan(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, recent: recent, taste: taste, recentBlends: recentBlends)
+        }
         return plan(a: a.heard(at: rateA), b: b.heard(at: rateB), aEnd: aEnd / rateA, choice: choice, effects: effects,
-                    earliest: earliest.map { $0 / rateA }, recent: recent)?.songTime(a: rateA, b: rateB)
+                    earliest: earliest.map { $0 / rateA }, recent: recent, taste: taste, recentBlends: recentBlends)?.songTime(a: rateA, b: rateB)
+    }
+
+    /// For the editor: every way Flow Experimental could bring these songs together, the best first, each as it would play.
+    /// What to keep for the songs is `FlowPlan.kept`.
+    public static func variants(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool = true,
+                                rateA: Double, rateB: Double, taste: FlowTaste) -> [FlowPlan] {
+        guard choice.style == .auto, choice.mix == nil else { return [] }
+        var choice = choice
+        choice.blend = nil
+        guard rateA != 1 || rateB != 1 else {
+            return FlowComposer.ranked(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: nil, taste: taste).plans
+        }
+        return FlowComposer.ranked(a: a.heard(at: rateA), b: b.heard(at: rateB), aEnd: aEnd / rateA, choice: choice, effects: effects, earliest: nil,
+                                   taste: taste).plans.map { $0.songTime(a: rateA, b: rateB) }
     }
 
     /// `fallbackFade` for songs that play at a tempo of their own.

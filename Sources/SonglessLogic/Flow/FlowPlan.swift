@@ -25,7 +25,8 @@ public enum TransitionStyle: String, Codable, CaseIterable, Sendable, Hashable {
 /// JSON (the same on Windows): `{"style":"blend","beats":16}`, the shifts and the mix only when set; `"beats":0` is an
 /// automatic length (an older app reads it as 4). Before lengths could be automatic the default was Automatic with 16
 /// beats, so that exact shape (style auto, 16 beats, no shifts, no mix) is read as an automatic length; one picked
-/// that way on purpose is written with `"fixedLength":true` so it stays 16.
+/// that way on purpose is written with `"fixedLength":true` so it stays 16. `"flow"` (`version`) and `"blend"` only when
+/// set; a word there that isn't known (a newer version's) reads as not set.
 public struct TransitionChoice: Codable, Sendable, Hashable {
     public var style: TransitionStyle
     /// 4, 8, 16 or 32; `automaticBeats` (0): Flow picks (`isAutomaticLength`).
@@ -34,9 +35,15 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
     public var inShift: Int
     /// Picked part by part in the editor (volume, EQ, filter, effect); nil: what the style does.
     public var mix: TransitionMix?
+    /// The way of Flow Experimental kept for these songs; nil: it picks one. Flow Classic doesn't look at it.
+    public var blend: FlowBlend?
+    /// The Flow these songs were kept with in the editor, whichever one is on; nil: the one in Settings.
+    public var version: FlowVersion?
 
     public init(style: TransitionStyle = .auto, beats: Int = TransitionChoice.automaticBeats, outShift: Int = 0, inShift: Int = 0,
-                mix: TransitionMix? = nil) {
+                mix: TransitionMix? = nil, blend: FlowBlend? = nil, version: FlowVersion? = nil) {
+        self.blend = blend
+        self.version = version
         self.style = style
         self.beats = beats
         self.outShift = outShift
@@ -56,9 +63,11 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
     public static let lengthOptions = [automaticBeats] + beatOptions
 
     /// The old default's shape (Automatic, 16 beats, nothing moved or picked part by part).
-    private var isOldDefault: Bool { style == .auto && beats == 16 && outShift == 0 && inShift == 0 && mix == nil }
+    private var isOldDefault: Bool {
+        style == .auto && beats == 16 && outShift == 0 && inShift == 0 && mix == nil && blend == nil && version == nil
+    }
 
-    private enum CodingKeys: String, CodingKey { case style, beats, outShift, inShift, mix, fixedLength }
+    private enum CodingKeys: String, CodingKey { case style, beats, outShift, inShift, blend, version = "flow", mix, fixedLength }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -67,6 +76,8 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         outShift = try c.decodeIfPresent(Int.self, forKey: .outShift) ?? 0
         inShift = try c.decodeIfPresent(Int.self, forKey: .inShift) ?? 0
         mix = try? c.decodeIfPresent(TransitionMix.self, forKey: .mix)
+        blend = try? c.decodeIfPresent(FlowBlend.self, forKey: .blend)
+        version = try? c.decodeIfPresent(FlowVersion.self, forKey: .version)
         // Written before lengths could be automatic: the old default becomes an automatic length.
         let fixed = (try? c.decodeIfPresent(Bool.self, forKey: .fixedLength)) == true
         if isOldDefault, !fixed { beats = Self.automaticBeats }
@@ -78,6 +89,8 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         try c.encode(beats, forKey: .beats)
         if outShift != 0 { try c.encode(outShift, forKey: .outShift) }
         if inShift != 0 { try c.encode(inShift, forKey: .inShift) }
+        try c.encodeIfPresent(blend, forKey: .blend)
+        try c.encodeIfPresent(version, forKey: .version)
         if let mix { try c.encode(mix, forKey: .mix) }
         if isOldDefault { try c.encode(true, forKey: .fixedLength) }
     }
@@ -150,6 +163,17 @@ public struct FlowFX: Sendable, Equatable {
     /// The repeat time (one beat).
     public var echoDelay: Float = 0
 
+    // Flow Experimental's (`FlowShaper`); Classic leaves them as they are.
+
+    /// How much of each band is heard.
+    public var tone = FlowTone()
+    /// The stereo width, 1 as it is, 0 mono.
+    public var width: Float = 1
+    /// How much of the song goes into a short room, 0...1.
+    public var room: Float = 0
+    /// The song itself without its room, 0...1 (the room rings on after it).
+    public var body: Float = 1
+
     public init() {}
     public static let neutral = FlowFX()
 }
@@ -177,6 +201,21 @@ public struct FlowPlan: Sendable, Equatable {
     public var depth = 1.0
     /// Automatic: what its points were made of, for the log (not part of the timing).
     public var why: String?
+    /// Flow Experimental: what the transition does, in place of `mix`. Nil: Flow Classic.
+    public var score: FlowScore?
+    /// Flow Experimental: what spoke for this way, the most important first (the apps have words for them).
+    public var reasons: [FlowReason] = []
+
+    /// Which way it goes, for the log.
+    public var way: String { recipe?.rawValue ?? score?.blend.rawValue ?? style.rawValue }
+
+    /// What to keep for two songs so that they go together this way again (`choice`: what is picked for them now).
+    public func kept(_ choice: TransitionChoice) -> TransitionChoice {
+        var kept = choice
+        kept.version = score == nil ? .classic : .experimental
+        kept.blend = score?.blend
+        return kept
+    }
 
     public var length: TimeInterval { outEnd - outStart }
     /// When A begins to change (its time): the filter's start, else `outStart`.
@@ -196,6 +235,7 @@ public struct FlowPlan: Sendable, Equatable {
 
     /// Both songs' effects `t` seconds after `outStart` (in A's time).
     public func fx(at t: TimeInterval) -> (a: FlowFX, b: FlowFX) {
+        if let score { return score.fx(t / max(0.01, length)) }
         if style == .cut {
             var a = FlowFX(), b = FlowFX()
             a.gain = 0
@@ -241,6 +281,18 @@ public struct FlowPlan: Sendable, Equatable {
 
     /// Each part of the transition `t` seconds after `outStart`.
     public func layers(at t: TimeInterval) -> FlowLayers {
+        if let score {
+            // For drawing: the volumes, and the bass and the top as the filters that would do about the same.
+            let (a, b) = score.fx(t / max(0.01, length))
+            var l = FlowLayers()
+            l.volumeA = a.gain * a.body
+            l.volumeB = b.gain * b.body
+            l.eqA.highPass = FlowFX.highPass(bass: Double(a.tone.bass))
+            l.eqB.highPass = FlowFX.highPass(bass: Double(b.tone.bass))
+            l.filterA.lowPass = FlowFX.lowPass(open: Double(a.tone.air))
+            l.filterB.lowPass = FlowFX.lowPass(open: Double(b.tone.air))
+            return l
+        }
         let n = Double(max(1, beats))
         let sp = max(0, min(n, t / max(0.01, beat)))  // beats into the transition
         return mix.layers(beatsIn: sp, of: n, beat: beat, lead: Double(leadBeats), depth: depth)
@@ -260,8 +312,13 @@ public enum FlowPlanner {
     /// `earliest`: the transition starts no sooner (in A's time), on the first bar from there, shortened to what is left
     /// of A; for a start that was missed (a seek past it, a start that came too late). Nil when not even 4 beats are left.
     /// `recent`: the ways Automatic played last (`FlowVariety`), for Automatic to vary.
+    /// `taste`: Flow Experimental, as the listener wants it; nil: Flow Classic. `recentBlends`: the ways it played last.
     public static func plan(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool = true,
-                            earliest: TimeInterval? = nil, recent: [FlowRecipe]? = nil) -> FlowPlan? {
+                            earliest: TimeInterval? = nil, recent: [FlowRecipe]? = nil, taste: FlowTaste? = nil, recentBlends: [FlowBlend]? = nil) -> FlowPlan? {
+        // Flow Experimental plans what is left to Flow; a style someone picked plays as it always did.
+        if let taste, choice.style == .auto, choice.mix == nil {
+            return FlowComposer.compose(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, taste: taste, recent: recentBlends)
+        }
         let gridA = a.tail.flatMap { $0.isTrusted ? $0 : nil }
         let gridB = b.intro.flatMap { $0.isTrusted ? $0 : nil }
         // B's tempo against A's, B counted in halves or doubles when that is closer.
