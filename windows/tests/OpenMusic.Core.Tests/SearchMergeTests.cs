@@ -22,6 +22,7 @@ public class SearchMergeTests
                     {
                         ProviderID = s[0].GetString()!, Provider = provider, Title = s[1].GetString()!,
                         Artists = [new ArtistRef(null, s[2].GetString()!)], Duration = s[3].ValueKind == JsonValueKind.Number ? s[3].GetDouble() : null,
+                        IsPlayable = s.GetArrayLength() < 5 || s[4].GetBoolean(),
                     })],
                 };
             }).ToList();

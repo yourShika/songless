@@ -140,6 +140,8 @@ public sealed partial class AppSettings
         [JsonPropertyName("name")] public string Name { get; set; } = "";
         [JsonPropertyName("detail")] public string? Detail { get; set; }
         [JsonPropertyName("artwork")] public string? Artwork { get; set; }
+        /// <summary>Its service (raw id); null in what older versions saved: the first one.</summary>
+        [JsonPropertyName("provider")] public string? Provider { get; set; }
     }
 
     public const int MaxRecentSearches = 20;

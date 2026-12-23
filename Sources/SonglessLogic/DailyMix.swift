@@ -131,6 +131,22 @@ public enum DailyMix {
         return Array((picked + spare).prefix(size))
     }
 
+    /// The known songs when only some services are shown (Only This Service), and the services the new ones may come from. Too
+    /// few for a whole mix, the songs of the other services that play here fill it up, after the shown ones; the new ones stay
+    /// the shown services', unless nothing at all is known of those.
+    /// - Parameters:
+    ///   - shown: the services whose music is suggested.
+    ///   - playing: every service that can play here now.
+    public static func familiar(_ source: Source, day: String, now: Date, avoid: Set<String> = [], blocks: SuggestionBlocks = SuggestionBlocks(),
+                                shown: Set<ProviderID>, playing: Set<ProviderID>, main: ProviderID? = nil) -> (songs: [Track], newFrom: Set<ProviderID>) {
+        let songs = familiar(source, day: day, now: now, avoid: avoid, blocks: blocks, services: shown, main: main)
+        guard songs.count < size - newSongs, !playing.isSubset(of: shown) else { return (songs, shown) }
+        let keys = Set(songs.map(ShuffleDiscovery.key))
+        let others = familiar(source, day: day, now: now, avoid: avoid, blocks: blocks, services: playing, main: main)
+            .filter { !keys.contains(ShuffleDiscovery.key($0)) }
+        return (Array((songs + SameSongs.notAmong(songs, others)).prefix(size)), songs.isEmpty ? playing : shown)
+    }
+
     /// Whose radios bring the new songs: the most wanted known songs, one per artist, the services by turns.
     /// - Parameter services: the services that can be asked now.
     public static func seeds(from familiar: [Track], services: Set<ProviderID>) -> [Track] {
@@ -199,6 +215,40 @@ public enum DailyMix {
     }
 
     private static func artist(_ track: Track) -> String { SongMatching.normalize(track.artists.first?.name ?? "") }
+}
+
+/// Your Mix once more on its day: the listener changed the Main Service, and the day's mix has songs that isn't showing. Once
+/// for each change, and only in place of the mix that was there then: one that came from another device since stays, so two
+/// devices never replace each other's by turns. Port: windows/src/OpenMusic.Core/Suggestions/DailyMix.cs.
+public struct DailyMixAgain: Sendable {
+    private struct Written: Equatable, Sendable {
+        var day: String
+        var at: Int64
+    }
+    private var wanted: Written?
+    private var last: (mix: Written, choice: MainService)?
+
+    public init() {}
+
+    /// The listener chose `choice`.
+    /// - Parameters:
+    ///   - at: when the day's mix was written; nil: there is none yet.
+    ///   - mix: its songs.
+    public mutating func changed(to choice: MainService, day: String, at: Int64?, mix: [Track]) {
+        wanted = at.map { Written(day: day, at: $0) }
+        // One made here for the same choice couldn't do without the others' songs.
+        if let last, last.mix == wanted, last.choice == choice { wanted = nil }
+        if mix.allSatisfy({ choice.shows($0.provider) }) { wanted = nil }
+    }
+
+    /// The mix written at `at` is to be replaced.
+    public func isWanted(day: String, at: Int64?) -> Bool { wanted != nil && at.map { Written(day: day, at: $0) } == wanted }
+
+    /// The day's mix was made here, for `choice`.
+    public mutating func made(for choice: MainService, day: String, at: Int64?) {
+        wanted = nil
+        last = at.map { (Written(day: day, at: $0), choice) }
+    }
 }
 
 /// Chance that is the same for the same text on every device (SplitMix64).

@@ -643,6 +643,7 @@ final class AppModel {
         homeBefore = []
         refreshTick += 1
         player.sourcesChanged()
+        suggestions.mainServiceChanged()
     }
 
     static func worksSignedOut(_ id: ProviderID) -> Bool { id == .youtubeMusic || id == .soundcloud }

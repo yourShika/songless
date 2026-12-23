@@ -1,5 +1,5 @@
 {
-  "about": "One search's songs from every service (SearchMerge), for both apps. \"services\": each service's songs in the order the services are asked, a song: [id, title, artist, seconds]. \"rows\": what is shown, as service:id, with \" +\" and the other services a row stands for.",
+  "about": "One search's songs from every service (SearchMerge), for both apps. \"services\": each service's songs in the order the services are asked, a song: [id, title, artist, seconds], with false behind them when it can't be played. \"rows\": what is shown, as service:id, with \" +\" and the other services a row stands for.",
   "cases": [
     { "name": "The services take turns, so a service with few songs isn't below all of another's",
       "services": [["youtubeMusic", [["1", "One", "Band", 200], ["2", "Two", "Band", 210], ["3", "Three", "Band", 220]]],
@@ -13,6 +13,9 @@
       "rows": ["youtubeMusic:1 +spotify", "soundcloud:5", "youtubeMusic:2", "spotify:4", "soundcloud:6", "soundcloud:7"] },
     { "name": "A service with nothing found is left out",
       "services": [["youtubeMusic", []], ["spotify", [["1", "Song", "Band", 200]]]],
-      "rows": ["spotify:1"] }
+      "rows": ["spotify:1"] },
+    { "name": "The row is the copy that plays, where the song is first",
+      "services": [["spotify", [["1", "Song", "Band", 200, false], ["2", "Other", "Band", 180]]], ["youtubeMusic", [["3", "Third", "Band", 190], ["4", "Song", "Band", 201]]]],
+      "rows": ["youtubeMusic:4 +spotify", "youtubeMusic:3", "spotify:2"] }
   ]
 }

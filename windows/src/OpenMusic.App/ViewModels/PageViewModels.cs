@@ -113,6 +113,9 @@ public sealed partial class ShelvesViewModel : PageViewModel
             ? shelves.SelectMany(s => s.Shelf.Items).OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist).ToList()
             : [];
 
+    /// <summary>Home as it was shown last; null: not in this run, or for other services.</summary>
+    internal static IReadOnlyList<ShelfModel>? KnownHome => Services.Cache.TryGet<List<ShelfModel>>(Key("home"), out var shelves) ? shelves : null;
+
     /// <summary>Home was shown before in this run.</summary>
     internal static bool IsHomeKnown => Services.Cache.TryGet<List<ShelfModel>>(Key("home"), out _);
 

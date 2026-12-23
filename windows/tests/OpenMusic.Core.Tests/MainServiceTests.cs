@@ -88,6 +88,69 @@ public sealed class MainServiceTests
     }
 
     [Fact]
+    public void AMixTheShownServiceKnowsTooLittleForIsFilledFromTheOthers()
+    {
+        var now = new DateTimeOffset(2026, 3, 14, 18, 0, 0, TimeSpan.Zero);
+        const string day = "2026-03-14";
+        DailyMix.Source Library(int main) => new([], [.. Songs(ProviderId.YouTubeMusic, "Main", main), .. Songs(ProviderId.Spotify, "Other", 40)], []);
+        static IEnumerable<Track> Songs(ProviderId service, string name, int count) => Enumerable.Range(0, count).Select(i => Song(service, name + i, $"{name} {i}", $"{name} Band {i}"));
+        HashSet<ProviderId> only = [ProviderId.YouTubeMusic], playing = [.. ProviderIdExtensions.Every];
+        (List<Track> Songs, IReadOnlySet<ProviderId> NewFrom) Known(int main, IReadOnlySet<ProviderId> shown) => DailyMix.Familiar(Library(main), day, now, shown, playing, main: ProviderId.YouTubeMusic);
+
+        var (songs, newFrom) = Known(5, only);
+        Assert.Equal(DailyMix.Size, songs.Count);
+        Assert.All(songs.Take(5), t => Assert.Equal(ProviderId.YouTubeMusic, t.Provider));
+        Assert.Equal(only, newFrom);
+        // A whole mix of it, with all the main service knows, and only its own songs are new.
+        var radio = new[] { ProviderId.YouTubeMusic, ProviderId.Spotify }.Select(s => (IReadOnlyList<Track>)[.. Songs(s, "New", 20)]);
+        var mix = DailyMix.Arrange(songs, radio, new HashSet<string>(), day, newFrom)!;
+        Assert.Equal((DailyMix.Size, DailyMix.NewSongs), (mix.Tracks.Count, mix.Fresh.Count));
+        Assert.Equal(5, mix.Tracks.Count(t => t.Title.StartsWith("Main", StringComparison.Ordinal)));
+        Assert.All(mix.Fresh, id => Assert.StartsWith("youtubeMusic:", id));
+
+        // Enough of its own: nothing else comes in. Nothing at all: everything is the others'.
+        Assert.All(Known(27, only).Songs, t => Assert.Equal(ProviderId.YouTubeMusic, t.Provider));
+        Assert.Equal(27, Known(27, only).Songs.Count);
+        Assert.Equal((40, playing.Count), (Known(0, only).Songs.Count, Known(0, only).NewFrom.Count));
+        // Without Only This Service there is nothing to fill.
+        Assert.Equal(DailyMix.Familiar(Library(5), day, now, playing, main: ProviderId.YouTubeMusic), Known(5, playing).Songs);
+    }
+
+    [Fact]
+    public void AMixIsMadeAgainOnceForAChange()
+    {
+        const string day = "2026-03-14";
+        MainService all = default, you = new(ProviderId.YouTubeMusic, true), cloud = new(ProviderId.SoundCloud, true);
+        Track[] mixed = [Song(ProviderId.YouTubeMusic, "1"), Song(ProviderId.Spotify, "2")];
+        var again = new DailyMixAgain();
+        Assert.False(again.IsWanted(day, 10));
+        again.Changed(you, day, 10, mixed);
+        Assert.True(again.IsWanted(day, 10));
+        // Not a new day's, and not one another device made since.
+        Assert.False(again.IsWanted("2026-03-15", 10));
+        Assert.False(again.IsWanted(day, 11));
+        Assert.False(again.IsWanted(day, null));
+        // Made: it stays, also when it couldn't do without the others' songs and the switch goes off and on.
+        again.Made(you, day, 20);
+        Assert.False(again.IsWanted(day, 10) || again.IsWanted(day, 20));
+        again.Changed(all, day, 20, mixed);
+        again.Changed(you, day, 20, mixed);
+        Assert.False(again.IsWanted(day, 20));
+        // Another choice, or another device's mix: once more.
+        again.Changed(cloud, day, 20, mixed);
+        Assert.True(again.IsWanted(day, 20));
+        again.Changed(you, day, 30, mixed);
+        Assert.True(again.IsWanted(day, 30));
+        // Taken back before it was made, only shown songs in it, or none there yet.
+        again.Changed(all, day, 30, mixed);
+        Assert.False(again.IsWanted(day, 30));
+        again.Changed(you, day, 30, mixed[..1]);
+        Assert.False(again.IsWanted(day, 30));
+        again.Changed(you, day, null, []);
+        Assert.False(again.IsWanted(day, null));
+    }
+
+    [Fact]
     public void HomeShowsASongOnce()
     {
         foreach (var test in Read("shelf-merge").GetProperty("cases").EnumerateArray())

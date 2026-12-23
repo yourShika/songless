@@ -256,7 +256,7 @@ public sealed partial class ShellPage
         {
             if (exact < 0)
             {
-                var service = App.Services.Provider;
+                var service = App.Services.ProviderFor(Pages.SearchPage.DefaultService);
                 var results = await App.Services.Cache.GetAsync($"search:{service.Id.RawValue()}:{SearchScope.All}:{request.Query}", () => service.SearchAsync(request.Query, SearchScope.All));
                 if (!player.IsLatestStart(start)) return;
                 if (results.Top is { } top) items.Add((Candidate(top, true), () => PlayFound(top)));

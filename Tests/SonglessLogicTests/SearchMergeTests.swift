@@ -21,7 +21,9 @@ import Testing
             while !songs.isAtEnd {
                 var s = try songs.nestedUnkeyedContainer()
                 let id = try s.decode(String.self), title = try s.decode(String.self), artist = try s.decode(String.self)
-                tracks.append(song(title, artist, duration: try s.decodeIfPresent(Double.self), provider: provider, id: id))
+                var track = song(title, artist, duration: try s.decodeIfPresent(Double.self), provider: provider, id: id)
+                if !s.isAtEnd { track.isPlayable = try s.decode(Bool.self) }
+                tracks.append(track)
             }
             self.tracks = tracks
         }

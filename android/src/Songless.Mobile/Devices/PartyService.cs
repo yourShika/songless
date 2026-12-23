@@ -178,9 +178,7 @@ public sealed class PartyService
         List<H.Track>? found = null;
         try
         {
-            var searchable = _model.BrowseProviders(ProviderCapabilities.Search).ToList();
-            var service = searchable.FirstOrDefault(p => p.Id.RawValue() == _model.Settings.SearchService) ?? searchable.First();
-            var results = await service.SearchAsync(asked.Query, SearchScope.Songs);
+            var results = await _model.SearchAsync(asked.Query, SearchScope.Songs, quiet: true);
             found = [.. results.Tracks.Where(t => t.IsPlayable).Take(30).Select(HubTracks.ToHub)];
         }
         catch (Exception e)

@@ -4,7 +4,7 @@ namespace OpenMusic.Core.Support;
 
 /// <summary>One search's results from every service as one list (Swift: <c>SearchMerge</c>; both run
 /// Fixtures/search-merge.json). The services take turns, so the first rows aren't all one service's; a song several
-/// services have is one row naming the others (<see cref="SameSongs.OneRow"/>), and another recording of it (live,
+/// services have is one row naming the others (<see cref="SameSongs.OneRow"/>), a copy that plays before one that doesn't, and another recording of it (live,
 /// instrumental, nightcore) stays a row of its own. An album or single several services have is one card, the first
 /// service's; its page leads to the others.</summary>
 public static class SearchMerge
@@ -26,7 +26,7 @@ public static class SearchMerge
     public static SearchResults Merge(IReadOnlyList<SearchResults> results) => new()
     {
         Top = results.Select(r => r.Top).FirstOrDefault(t => t is not null),
-        Tracks = SameSongs.OneRow(Turns(results.Select(r => r.Tracks)), _ => 0),
+        Tracks = SameSongs.OneRow(Turns(results.Select(r => r.Tracks)), t => t.IsPlayable ? 1 : 0),
         Albums = ShelfMerge.OnceAcrossServices(Turns(results.Select(r => r.Albums))),
         Artists = Turns(results.Select(r => r.Artists)),
         Playlists = Turns(results.Select(r => r.Playlists)),
