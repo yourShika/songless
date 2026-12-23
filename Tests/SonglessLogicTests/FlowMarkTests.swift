@@ -70,6 +70,10 @@ struct FlowMarkTests {
         #expect(!mark().looksLike(changed { $0.start = 180.2 }))
         #expect(!mark().looksLike(mark(begun: true)))
         #expect(!mark().looksLike(changed { $0.recipe = nil; $0.blend = .silk }))
+        // The same places at another tempo: over sooner.
+        #expect(!mark().looksLike(changed { $0.length = 8 }))
+        #expect(!mark().looksLike(changed { $0.nextEnd = 12 }))
+        #expect(mark().looksLike(changed { $0.nextEnd = 14.004; $0.length = 10.004 }))
         #expect(!mark().looksLike(nil))
     }
 }

@@ -44,7 +44,7 @@ internal static class FlowComposer
     private const int CalmDrums = 25;
     private static readonly int[] Lengths = [2, 4, 8, 12, 16, 24, 32, 40, 48];
 
-    internal readonly record struct Candidate(FlowBlend Blend, int Start, int Beats, int Entry, bool Matched, FlowScore Score, int Points, string Why);
+    internal readonly record struct Candidate(FlowBlend Blend, int Start, int Beats, int Entry, bool Matched, FlowScore Score, int Points, bool Alike, string Why);
 
     /// <summary>For looking into a choice: every way weighed.</summary>
     [ThreadStatic] internal static Action<Candidate>? Trace;
@@ -83,6 +83,10 @@ internal static class FlowComposer
 
     /// <summary>How many points a way may be behind the best one and still take its turn.</summary>
     private static int Margin(FlowCharacter character) => character switch { FlowCharacter.Natural => 2, FlowCharacter.Balanced => 3, _ => 5 };
+
+    /// <summary>Only one song has the bass at a time: the way gives it over within a few beats, and the listener lets it.</summary>
+    private static bool HandsBassOver(FlowBlend blend, FlowTaste taste) =>
+        taste is { BassHandover: true, Intensity: >= 20 } && blend is FlowBlend.Bass or FlowBlend.Harmonic or FlowBlend.Layered or FlowBlend.Vocal or FlowBlend.Rhythm;
 
     // MARK: The plan
 
@@ -312,6 +316,8 @@ internal static class FlowComposer
                 if (blend is FlowBlend.Vocal && _a.Sung is null && _b.Sung is null) return;
                 // Nothing to hand over apart from each other.
                 if (!_effects && blend is FlowBlend.Bass or FlowBlend.Layered or FlowBlend.Vocal) return;
+                // Nor when the listener wants the bands together, or the bass with them (a way they kept plays, as long as ever).
+                if (_kept is null && (_taste.Intensity <= 0 && blend is FlowBlend.Bass or FlowBlend.Layered || !_taste.BassHandover && blend is FlowBlend.Bass)) return;
             }
             var (wantLeast, wantMost) = !strict ? (0, 60) : _taste.Length switch
             {
@@ -343,8 +349,8 @@ internal static class FlowComposer
                         if (blend == FlowBlend.Bridge && Math.Abs(apart) < 4 && !asked) continue;
                         var key = (at, blend == FlowBlend.Bridge ? (int)Math.Round(Math.Clamp(apart, -10, 10), MidpointRounding.AwayFromZero) : 0);
                         if (!shapes.TryGetValue(key, out var shape)) shapes[key] = shape = new Shape(Make(blend, n, seconds, (double)at / n, key.Item2, _taste, _effects), n);
-                        var (points, ease, why) = Points(blend, start, n, into, matched, shape, i => InB(into, i, matched), levelA, levelB);
-                        var candidate = new Candidate(blend, start, n, into, matched, ease > 0 ? shape.Score with { Ease = ease } : shape.Score, points, why);
+                        var (points, ease, alike, why) = Points(blend, start, n, into, matched, shape, i => InB(into, i, matched), levelA, levelB);
+                        var candidate = new Candidate(blend, start, n, into, matched, ease > 0 ? shape.Score with { Ease = ease } : shape.Score, points, alike, why);
                         Trace?.Invoke(candidate);
                         // The later one when two are as good: more of the song.
                         if (!best.TryGetValue(blend, out var was) || points > was.Points) best[blend] = candidate;
@@ -412,7 +418,7 @@ internal static class FlowComposer
             }
         }
 
-        private (int Points, double Ease, string Why) Points(FlowBlend blend, int start, int n, int entry, bool matched, Shape shape, Func<double, int> inB, double levelA, double levelB)
+        private (int Points, double Ease, bool Alike, string Why) Points(FlowBlend blend, int start, int n, int entry, bool matched, Shape shape, Func<double, int> inB, double levelA, double levelB)
         {
             double period = _gridA.Period, seconds = n * period, step = period / Steps;
             var end = start + n;
@@ -524,7 +530,7 @@ internal static class FlowComposer
             if ((!_knownA || _songB is null) && seconds > 6) trust -= 3;
 
             var points = way + together + singing + loudness + length + leaving + coming + trust;
-            return (points, ease, Trace is null && _kept is null && points < -40 ? "" : string.Create(CultureInfo.InvariantCulture,
+            return (points, ease, alike, Trace is null && _kept is null && points < -40 ? "" : string.Create(CultureInfo.InvariantCulture,
                 $"{blend.RawValue()} {n} ({seconds:0.0} s){(matched ? $" on beat x{_rate:0.000}" : "")} at beat {start}, in at {entry}: way {way:+0;-0;0}, together {together:+0;-0;0}, voices {singing:+0;-0;0}, loudness {loudness:+0;-0;0}, length {length:+0;-0;0}, leaving {leaving:+0;-0;0}, entry {coming:+0;-0;0}, sure {trust:+0;-0;0} = {points}"));
         }
 
@@ -603,10 +609,10 @@ internal static class FlowComposer
             else if (_knownA && _songB is not null && !calm) reasons.Add(FlowReason.NoBeat);
             if (_harmony > 0) reasons.Add(FlowReason.KeysFit);
             if (_harmony < 0) reasons.Add(FlowReason.KeysClash);
-            // Said only where the bass is handed over: a plain mix of the volumes doesn't.
-            if (_effects && c.Blend != FlowBlend.Invisible && _knownA && _songB is not null && Drums(_songA, c.Start, c.Start + c.Beats) >= 40 && Drums(_songB, c.Entry, c.Entry + c.Beats) >= 40) reasons.Add(FlowReason.BothBass);
+            // Said only where the bass is handed over.
+            if (_effects && HandsBassOver(c.Blend, _taste) && _knownA && _songB is not null && Drums(_songA, c.Start, c.Start + c.Beats) >= 40 && Drums(_songB, c.Entry, c.Entry + c.Beats) >= 40) reasons.Add(FlowReason.BothBass);
             if (_songB is not null && _songB.Level(c.Entry, c.Entry + 8) < 55) reasons.Add(FlowReason.QuietStart);
-            if (c.Blend is FlowBlend.Silk or FlowBlend.Invisible && _harmony >= 0 && _knownA && _songB is not null) reasons.Add(FlowReason.Alike);
+            if (c.Blend is FlowBlend.Silk or FlowBlend.Invisible && c.Alike && !reasons.Contains(FlowReason.TemposApart)) reasons.Add(FlowReason.Alike);
             return [.. reasons.Take(4)];
         }
     }

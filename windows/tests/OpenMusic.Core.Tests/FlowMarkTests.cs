@@ -66,6 +66,10 @@ public class FlowMarkTests
         Assert.False(Mark().LooksLike(Mark() with { Start = 180.2 }));
         Assert.False(Mark().LooksLike(Mark(begun: true)));
         Assert.False(Mark().LooksLike(Mark() with { Recipe = null, Blend = FlowBlend.Silk }));
+        // The same places at another tempo: over sooner.
+        Assert.False(Mark().LooksLike(Mark() with { Length = 8 }));
+        Assert.False(Mark().LooksLike(Mark() with { NextEnd = 12 }));
+        Assert.True(Mark().LooksLike(Mark() with { NextEnd = 14.004, Length = 10.004 }));
         Assert.False(Mark().LooksLike(null));
     }
 }

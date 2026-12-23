@@ -86,6 +86,86 @@ public class FlowExperimentalTests
     }
 
     [Fact]
+    public void NoWayIsPickedForAHandoverThatIsOff()
+    {
+        // The bass moves with the rest: no Smooth Bass Transfer; no band has its own time: no Layered Blend either.
+        var picked = new HashSet<FlowBlend>();
+        foreach (var (a, b) in FlowChooserTests.Pairs(120))
+        {
+            IEnumerable<FlowBlend> Ways(FlowTaste taste) => FlowComposer.Ranked(a, b, 180, new TransitionChoice(), true, null, taste).Plans.Select(p => p.Score!.Blend);
+            picked.UnionWith(Ways(Taste));
+            Assert.DoesNotContain(FlowBlend.Bass, Ways(Taste with { BassHandover = false }));
+            Assert.Empty(Ways(Taste with { Intensity = 0 }).Intersect([FlowBlend.Bass, FlowBlend.Layered]));
+        }
+        Assert.True(picked.Contains(FlowBlend.Bass) && picked.Contains(FlowBlend.Layered));
+        // Kept by the listener it plays all the same, and doesn't say what isn't so.
+        var (c, d) = FlowChooserTests.Pairs(1).First();
+        var kept = Plan(c, d, Taste with { BassHandover = false }, choice: new TransitionChoice { Blend = FlowBlend.Bass })!;
+        Assert.Equal(FlowBlend.Bass, kept.Score!.Blend);
+        Assert.DoesNotContain(FlowReason.BothBass, kept.Reasons);
+    }
+
+    [Fact]
+    public void AKeptWayIsAsLongWithItsHandoverOff()
+    {
+        var kept = 0;
+        foreach (var (a, b) in FlowChooserTests.Pairs(120))
+            foreach (var (way, off) in new[] { (FlowBlend.Bass, Taste with { BassHandover = false }), (FlowBlend.Bass, Taste with { Intensity = 0 }), (FlowBlend.Layered, Taste with { Intensity = 0 }) })
+                foreach (var (length, least, most) in new[] { (FlowLength.Medium, 4, 10), (FlowLength.Long, 9, 24) })
+                {
+                    bool Fits(FlowTaste taste) => Plan(a, b, taste with { Length = length }, choice: new TransitionChoice { Blend = way })! is var plan
+                        && plan.Score!.Blend == way && plan.Length > least - 1e-6 && plan.Length < most + 1e-6
+                        // (off one beat Flow wouldn't have thought of it: any length)
+                        && (way != FlowBlend.Layered || plan.Style == TransitionStyle.Blend);
+                    if (!Fits(Taste)) continue;
+                    kept++;
+                    Assert.True(Fits(off), $"{way} {length}");
+                }
+        Assert.True(kept > 50, $"{kept}");
+    }
+
+    [Fact]
+    public void TheReasonsAreTrue()
+    {
+        int bass = 0, alike = 0, not = 0;
+        foreach (var taste in new[] { Taste, Taste with { BassHandover = false }, Taste with { Intensity = 19 }, Taste with { Intensity = 20 } })
+            foreach (var (a, b) in FlowChooserTests.Pairs(80))
+                foreach (var plan in FlowComposer.Ranked(a, b, 180, new TransitionChoice(), true, null, taste).Plans)
+                {
+                    var blend = plan.Score!.Blend;
+                    if (plan.Reasons.Contains(FlowReason.BothBass))
+                    {
+                        bass++;
+                        Assert.True(taste.BassHandover && taste.Intensity >= 20, plan.Why);
+                        Assert.Contains(blend, new[] { FlowBlend.Bass, FlowBlend.Harmonic, FlowBlend.Layered, FlowBlend.Vocal, FlowBlend.Rhythm });
+                        // What it says: hardly any time with both (a third of each is where two basses are heard).
+                        var both = Enumerable.Range(0, 200).Count(i => Math.Min(plan.Score.LevelA(0, i / 200.0), plan.Score.LevelB(0, i / 200.0)) > 0.33) / 200.0;
+                        Assert.True(both * plan.Beats <= 4, $"{plan.Why}: both for {both * plan.Beats:F1} beats");
+                    }
+                    if (blend is not (FlowBlend.Silk or FlowBlend.Invisible)) continue;
+                    if (!plan.Reasons.Contains(FlowReason.Alike)) { not++; continue; }
+                    alike++;
+                    Assert.DoesNotContain(FlowReason.TemposApart, plan.Reasons);
+                    Assert.DoesNotContain(FlowReason.KeysClash, plan.Reasons);
+                    Assert.True(Apart(a, b, plan) < 3.5, $"{plan.Why}: {Apart(a, b, plan):F1} dB apart");
+                }
+        Assert.True(bass > 20 && alike > 20 && not > 20, $"{bass} {alike} {not}");
+
+        // How far the loudness of the one before the transition and of the other after it are apart (dB).
+        static double Apart(FlowInfo a, FlowInfo b, FlowPlan plan)
+        {
+            BeatGrid tail = a.Tail!, intro = b.Intro!;
+            int start = (int)Math.Round((plan.OutStart - tail.FirstBeat) / tail.Period), into = (int)Math.Round((plan.InStart - intro.FirstBeat) / intro.Period);
+            var end = into + (int)Math.Floor(plan.Beats * tail.Period * plan.Rate / intro.Period + 1e-6);
+            FlowChooser.Side left = new(tail, a.Sung, a.Intro), came = new(intro, b.Sung, b.Tail);
+            double before = 0, after = 0;
+            for (var i = 0; i < 8; i++)
+                for (var band = 0; band < 3; band++) (before, after) = (before + left.Tone(start - 8 + i, band), after + came.Tone(end + i, band, hold: true));
+            return Math.Abs(10 * Math.Log10(before / after));
+        }
+    }
+
+    [Fact]
     public void ItTakesAsLongAsTheSettingSays()
     {
         foreach (var (a, b) in FlowChooserTests.Pairs(400))

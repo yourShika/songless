@@ -55,7 +55,9 @@ public sealed record FlowMark
     public bool LooksLike(FlowMark? other) =>
         other is not null && TrackId == other.TrackId && NextId == other.NextId && Begun == other.Begun
         && Style == other.Style && Recipe == other.Recipe && Blend == other.Blend
-        && Math.Abs(Start - other.Start) < 0.01 && Math.Abs(End - other.End) < 0.01 && Math.Abs(NextStart - other.NextStart) < 0.01;
+        && Math.Abs(Start - other.Start) < 0.01 && Math.Abs(End - other.End) < 0.01 && Math.Abs(NextStart - other.NextStart) < 0.01
+        // At another tempo the places stay and the time changes.
+        && Math.Abs(NextEnd - other.NextEnd) < 0.01 && Math.Abs(Length - other.Length) < 0.05;
 
     /// <summary>The stretch to mark on <paramref name="currentId"/>'s progress bar: where it goes into the next song, or
     /// (while both play) where it came in.</summary>
