@@ -446,6 +446,16 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   "auto"|"blend"|"filter"|"echo"|"cut"|"fade", beats: 0|4|8|16|32, outShift?, inShift?, mix? }` (0 beats: Flow picks the length; the shifts only when not
   0, `mix` only when it was picked part by part in the editor; `flow: "classic"|"experimental"` and `blend` only when
   the pair was kept with that Flow and way, an app that doesn't know them ignores them), e.g. `{"style":"echo","beats":4,"outShift":-2}`.
+  A pair may hold places too: `outAt` and `inAt`, whole ms (0 to 86400000) in each song's own time, where the first song is
+  left and where the next one comes in at that moment; each may be there alone, and the shift of its side doesn't count
+  beside it. `exactBeats` (1 to 64) is the length when it isn't one of the numbers above; `beats` then holds the nearest of
+  them (the shorter one of two), and an `exactBeats` whose nearest isn't what `beats` says doesn't count. `recipe` is Flow
+  Classic's way kept for the places, as `blend` is Flow Experimental's: `{"style":"auto","beats":16,"exactBeats":14,
+  "outAt":90100,"inAt":60397,"recipe":"wash","flow":"classic","fixedLength":true}` (`fixedLength`: automatic style with 16 in `beats` and
+  nothing else an older app knows would read as the automatic length there). A value that can't be is left out and costs nothing else.
+  An app from before skips these fields and plays its own transition in the length `beats` says. Once it is updated it reads
+  the library from revision 0 one more time (its state for the hub has no `transitionPlaces` yet), since it took such
+  records without them. The hub knows nothing of this.
   `updatedAt` is when the transition last changed on the device that sends it. A transition set back to the default
   (no transition of its own) is a removal (`deleted: true`), so the other devices reset it too.
   - Each app keeps, per transition, when it last changed there and which ones were reset (the iPhone in UserDefaults

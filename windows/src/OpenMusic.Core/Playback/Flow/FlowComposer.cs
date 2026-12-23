@@ -91,9 +91,9 @@ internal static class FlowComposer
     // MARK: The plan
 
     internal static FlowPlan? Compose(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double? earliest, FlowTaste taste,
-        IReadOnlyList<FlowBlend>? recent)
+        IReadOnlyList<FlowBlend>? recent, FlowPin? pin = null)
     {
-        var ranked = Ranked(a, b, aEnd, choice, effects, earliest, taste);
+        var ranked = Ranked(a, b, aEnd, choice, effects, earliest, taste, pin);
         if (ranked.Plans.Count == 0) return null;
         return ranked.Plans[Pick(ranked.Points, ranked.Plans, Margin(taste.Character), choice.Blend is null ? recent : null)];
     }
@@ -113,23 +113,24 @@ internal static class FlowComposer
         return best;
     }
 
-    private sealed record Asked(BeatGrid? Tail, BeatGrid? Intro, BeatGrid? IntroA, BeatGrid? TailB, double Lead, double End, TransitionChoice Choice, bool Effects, int? Earliest, FlowTaste Taste);
+    private sealed record Asked(BeatGrid? Tail, BeatGrid? Intro, BeatGrid? IntroA, BeatGrid? TailB, double Lead, double End, TransitionChoice Choice, bool Effects, int? Earliest, FlowTaste Taste,
+        FlowPin? Pin, BeatGrid? PlaceA, BeatGrid? PlaceB);
     private sealed record Answer(Asked Asked, IReadOnlyList<SungLine>? SungA, IReadOnlyList<SungLine>? SungB, List<FlowPlan> Plans, List<int> Points);
     // The engines plan again on every tick until the start: the same question gets the same answer without the work.
     private static readonly List<Answer> Answers = [];
 
     /// <summary>The best plan of each way that is possible, the best way first.</summary>
     internal static (IReadOnlyList<FlowPlan> Plans, IReadOnlyList<int> Points) Ranked(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects,
-        double? earliest, FlowTaste taste)
+        double? earliest, FlowTaste taste, FlowPin? pin = null)
     {
         // (the time that is left runs on with each tick: its beat is what counts)
-        var asked = new Asked(a.Tail, b.Intro, a.Intro, b.Tail, b.Lead, aEnd, choice, effects, earliest is { } from ? Work.Count(a, aEnd).BeatAtOrAfter(from) : null, taste);
+        var asked = new Asked(a.Tail, b.Intro, a.Intro, b.Tail, b.Lead, aEnd, choice, effects, earliest is { } from ? Work.Count(a, aEnd, pin).BeatAtOrAfter(from) : null, taste, pin, a.Place, b.Place);
         static bool Same(IReadOnlyList<SungLine>? x, IReadOnlyList<SungLine>? y) => ReferenceEquals(x, y) || x is not null && y is not null && x.SequenceEqual(y);
         if (Trace is null)
             lock (Answers)
                 foreach (var known in Answers)
                     if (known.Asked == asked && Same(known.SungA, a.Sung) && Same(known.SungB, b.Sung)) return (known.Plans, known.Points);
-        var (plans, points) = new Work(a, b, aEnd, choice, effects, earliest, taste).Run();
+        var (plans, points) = new Work(a, b, aEnd, choice, effects, earliest, taste, pin).Run();
         lock (Answers)
         {
             if (Answers.Count >= 6) Answers.RemoveAt(0);
@@ -207,20 +208,29 @@ internal static class FlowComposer
         private readonly double _beatsOfB = 1;
         /// <summary>The one's end and the other's start are calm. Whether they are where the songs meet: <see cref="IsCalm"/>.</summary>
         private readonly bool _calm;
+        private readonly FlowPin? _pin;
+        /// <summary>This song's beat at the place chosen in it.</summary>
+        private readonly int? _leave;
+        /// <summary>The next song's place is chosen: <see cref="_firstB"/> is the beat there.</summary>
+        private readonly bool _enters;
         private FlowBlend? _kept;
 
-        public Work(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double? earliest, FlowTaste taste)
+        public Work(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double? earliest, FlowTaste taste, FlowPin? pin)
         {
+            (_pin, _enters) = (pin, pin?.In is not null);
             (_a, _b, _aEnd, _choice, _effects, _taste, _kept) = (a, b, aEnd, choice, effects, taste, choice.Blend);
-            _knownA = IsMeasured(a, aEnd);
-            _gridA = Count(a, aEnd);
+            _knownA = IsMeasured(a, aEnd, pin);
+            _gridA = Count(a, aEnd, pin);
+            _leave = pin?.Out is { } outAt ? FlowPin.Nearest(_gridA, outAt) : null;
             _barsA = _knownA && _gridA.IsTrusted;
-            _gridB = b.Intro is { IsTrusted: true } sure ? sure : null;
-            _heardB = _gridB ?? (b.Intro is { Energy.Length: >= 8 } loose ? loose : null);
-            _firstB = _gridB is not null ? _gridB.BarStartAtOrAfter(Math.Max(0, _gridB.BeatAtOrAfter(b.Lead - 0.02)))
+            var startB = _enters ? b.Place : b.Intro;
+            _gridB = startB is { IsTrusted: true } sure ? sure : null;
+            _heardB = _gridB ?? (startB is { Energy.Length: >= 8 } loose ? loose : null);
+            _firstB = _enters ? _heardB is null ? 0 : FlowPin.Nearest(_heardB, pin!.In!.Value)
+                : _gridB is not null ? _gridB.BarStartAtOrAfter(Math.Max(0, _gridB.BeatAtOrAfter(b.Lead - 0.02)))
                 : _heardB is not null ? Math.Max(0, _heardB.BeatAtOrAfter(b.Lead - 0.02)) : 0;
-            _songA = new FlowChooser.Side(_gridA, a.Sung, a.Intro);
-            _songB = _heardB is null ? null : new FlowChooser.Side(_heardB, b.Sung, b.Tail);
+            _songA = new FlowChooser.Side(_gridA, a.Sung, a.Intro, goesOn: _leave is not null);
+            _songB = _heardB is null ? null : new FlowChooser.Side(_heardB, b.Sung, b.Tail, goesOn: _enters);
             _last = _gridA.BeatAtOrBefore(aEnd - 0.05);
             _earliest = earliest is { } from ? _gridA.BeatAtOrAfter(from) : null;
             _harmony = taste.Harmony ? FlowChooser.Harmony(_knownA ? _gridA.Chroma : null, _heardB?.Chroma) : 0;
@@ -235,14 +245,19 @@ internal static class FlowComposer
                 if (Math.Abs(best - 1) <= FlowPlanner.MaxBend) _rate = best;
             }
             _bent = _rate is { } bend ? (int)Math.Round(Math.Abs(bend - 1) * 1000, MidpointRounding.AwayFromZero) : 0;
-            _calm = _knownA && _songB is not null && Drums(_songA, _last - 32, _last) < CalmDrums && Drums(_songB, _firstB, _firstB + 32) < CalmDrums;
+            _calm = _knownA && _songB is not null && DrumsA() < CalmDrums && Drums(_songB, _firstB, _firstB + 32) < CalmDrums;
         }
 
-        private static bool IsMeasured(FlowInfo a, double aEnd) => a.Tail is { Energy.Length: >= 16 } grid && grid.TimeOfBeat(grid.Energy.Length) > aEnd - 12;
+        private static bool IsMeasured(FlowInfo a, double aEnd, FlowPin? pin) => pin?.Out is not null ? a.Place is { Energy.Length: >= 16 }
+            : a.Tail is { Energy.Length: >= 16 } grid && grid.TimeOfBeat(grid.Energy.Length) > aEnd - 12;
 
-        /// <summary>What this song's beats are counted by. Not measured: half seconds.</summary>
-        internal static BeatGrid Count(FlowInfo a, double aEnd) =>
-            IsMeasured(a, aEnd) ? a.Tail! : new BeatGrid { Bpm = 120, FirstBeat = Math.Max(0, aEnd - 60) };
+        /// <summary>What this song's beats are counted by, at its end or at the place chosen in it. Not measured: half seconds.</summary>
+        internal static BeatGrid Count(FlowInfo a, double aEnd, FlowPin? pin) =>
+            IsMeasured(a, aEnd, pin) ? (pin?.Out is null ? a.Tail : a.Place)!
+            : pin?.Out is { } at ? FlowPin.HalfSeconds(at) : new BeatGrid { Bpm = 120, FirstBeat = Math.Max(0, aEnd - 60) };
+
+        /// <summary>Drums where this song is left: in its last 32 beats, or the 32 from the place on.</summary>
+        private int DrumsA() => _leave is { } from ? Drums(_songA, from, from + 32) : Drums(_songA, _last - 32, _last);
 
         /// <summary>The next song's beat <paramref name="i"/> beats of this one's after <paramref name="into"/>.</summary>
         private int InB(int into, double i, bool matched) => into + (int)Math.Floor(i * (matched ? _beatsOfB : _heardB is null ? 1 : _gridA.Period / _heardB.Period));
@@ -294,23 +309,27 @@ internal static class FlowComposer
                 Weigh(kept, true, best);
                 if (best.Count == 0) Weigh(kept, false, best);
                 if (best.Count == 0) Weigh(kept, false, best, asked: true);
+                if (best.Count == 0 && _leave is not null) Weigh(kept, false, best, asked: true, shorter: true);
                 // Not possible with these songs (no line to change hands around, too little time left): Flow picks.
                 if (best.Count == 0) _kept = null;
             }
             for (var round = 0; round < 2 && best.Count == 0; round++)
                 foreach (var blend in FlowBlends.All) Weigh(blend, round == 0, best);
+            // Too little is left from the place for any way as long as it wants to be: as much as there is.
+            if (best.Count == 0 && _leave is not null)
+                foreach (var blend in FlowBlends.All) Weigh(blend, false, best, shorter: true);
             var ranked = best.Values.OrderByDescending(c => c.Points).ThenBy(c => c.Blend).ToList();
             return ([.. ranked.Select(PlanOf)], [.. ranked.Select(c => c.Points)]);
         }
 
-        private void Weigh(FlowBlend blend, bool strict, Dictionary<FlowBlend, Candidate> best, bool asked = false)
+        private void Weigh(FlowBlend blend, bool strict, Dictionary<FlowBlend, Candidate> best, bool asked = false, bool shorter = false)
         {
             var (least, most, bend) = Range(blend);
             var matched = _rate is not null && _songB is not null && _bent <= bend;
             if (!asked)
             {
                 if (blend is FlowBlend.Harmonic && !(matched && _harmony > 0)) return;
-                if (blend is FlowBlend.Rhythm && !(matched && Drums(_songA, _last - 32, _last) >= 40 && Drums(_songB!, _firstB, _firstB + 32) >= 40)) return;
+                if (blend is FlowBlend.Rhythm && !(matched && DrumsA() >= 40 && Drums(_songB!, _firstB, _firstB + 32) >= 40)) return;
                 if (blend is FlowBlend.Layered && !(matched || _calm)) return;
                 if (blend is FlowBlend.Ambient && !_calm) return;
                 if (blend is FlowBlend.Vocal && _a.Sung is null && _b.Sung is null) return;
@@ -324,17 +343,19 @@ internal static class FlowComposer
                 FlowLength.Short => (0, 4), FlowLength.Medium => (4, 10), FlowLength.Long => (9, 24), _ => (0.0, 60.0),
             };
             var entries = Entries();
-            foreach (var n in _choice.IsAutomaticLength ? Lengths : [_choice.Beats])
+            foreach (var n in Counts(matched, shorter))
             {
                 var seconds = n * _gridA.Period;
-                if (_choice.IsAutomaticLength && (seconds < least || seconds > most || seconds < wantLeast || seconds > wantMost)) continue;
+                if (_choice.IsAutomaticLength && !shorter && (seconds < least || seconds > most || seconds < wantLeast || seconds > wantMost)) continue;
                 var shapes = new Dictionary<(int Pivot, int Apart), Shape>();
-                var latest = _barsA ? _gridA.BarStartAtOrBefore(_last - n) : _last - n;
-                for (var bar = 0; bar <= EarlierBars; bar++)
+                var latest = _leave ?? (_barsA ? _gridA.BarStartAtOrBefore(_last - n) : _last - n);
+                for (var bar = 0; bar <= (_leave is null ? EarlierBars : 0); bar++)
                 {
                     var start = latest - bar * 4;
-                    if (start < Before || _earliest is { } from && start < from) break;
+                    if (_leave is null && (start < Before || _earliest is { } from && start < from)) break;
                     var pivot = blend == FlowBlend.Vocal ? Pivot(start, n) : 0;
+                    // Kept for songs with a place it goes the same way where the lyrics aren't loaded.
+                    if (_pin is not null && _kept == FlowBlend.Vocal) pivot ??= n / 2;
                     if (pivot is not { } at) continue;
                     foreach (var (entry, early) in entries)
                     {
@@ -342,6 +363,8 @@ internal static class FlowComposer
                         var into = early ? entry - (int)(n * (matched ? _beatsOfB : _heardB is null ? 1 : _gridA.Period / _heardB.Period)) : entry;
                         if (early && _gridB is not null) into = _gridB.BarStartAtOrAfter(into);
                         if (into < _firstB) continue;
+                        // Coming in later, the next song would run out in the transition.
+                        if (into > _firstB && _pin?.LastB is { } runsOut && _heardB!.TimeOfBeat(into) + seconds * (matched ? _rate!.Value : 1) > runsOut) continue;
                         if (!asked && (blend == FlowBlend.Ambient || blend == FlowBlend.Layered && !matched) && !IsCalm(start, n, into, matched)) continue;
                         var endB = InB(into, n, matched);
                         double levelA = Db(Power(ToneA, start - 8, start)), levelB = Db(Power(ToneB, endB, endB + 8));
@@ -359,12 +382,23 @@ internal static class FlowComposer
             }
         }
 
+        /// <summary>The lengths to weigh: with a place, only what fits there.</summary>
+        private IEnumerable<int> Counts(bool matched, bool all)
+        {
+            var room = _pin?.Room(_aEnd, _gridA.Period, matched ? _rate!.Value : 1, _heardB?.TimeOfBeat(_firstB) ?? _b.Lead) ?? int.MaxValue;
+            if (all) return [Math.Min(room, _choice.IsAutomaticLength ? Lengths[^1] : _choice.Beats)];
+            if (_choice.IsAutomaticLength) return Lengths.Where(n => n <= room);
+            // At its end, one that isn't among the lengths of old takes what was measured.
+            var most = _leave is not null || _choice.KnownBeats == _choice.Beats ? _choice.Beats : Math.Max(1, _last - Before - 4);
+            return [Math.Min(Math.Min(_choice.Beats, most), room)];
+        }
+
         /// <summary>Where the next song may come in: its start, and where it gets going after a quiet one, at once or as
         /// this song leaves.</summary>
         private List<(int Entry, bool Early)> Entries()
         {
             var entries = new List<(int, bool)> { (_firstB, false) };
-            if (_songB is null) return entries;
+            if (_songB is null || _enters) return entries;
             if (_songB.Wake(_firstB) is { } wake)
             {
                 entries.Add((wake, true));
@@ -452,7 +486,7 @@ internal static class FlowComposer
             for (var k = 0; k < shape.Count; k++)
             {
                 var beat = (k + 0.5) / Steps - Before;
-                int i = start + (int)Math.Floor(beat), j = beat < 0 ? -1 : inB(beat);
+                int i = start + (int)Math.Floor(beat), j = beat < 0 ? -1 : _enters ? Math.Max(0, inB(beat)) : inB(beat);
                 double a0 = ToneA(i, 0) * shape.A[k * 3], a1 = ToneA(i, 1) * shape.A[k * 3 + 1], a2 = ToneA(i, 2) * shape.A[k * 3 + 2];
                 double b0 = j < 0 ? 0 : ToneB(j, 0) * shape.B[k * 3], b1 = j < 0 ? 0 : ToneB(j, 1) * shape.B[k * 3 + 1], b2 = j < 0 ? 0 : ToneB(j, 2) * shape.B[k * 3 + 2];
                 loud[k] = a0 + a1 + a2 + b0 + b1 + b2;
@@ -507,7 +541,9 @@ internal static class FlowComposer
                 if (_songA.IsLongPhrase(end) || _songA.IsLongPhrase(handed)) leaving += 1;
             }
             if (_a.Sung is not null && _songA.IsSung(end - 1) && _songA.IsSung(end + 1)) leaving -= R(4 * protect);
-            if (_knownA) leaving -= R(_songA.Loud(end, _last) * period / 4) + R(Math.Max(0, (_last - end) * period) / (_taste.NaturalOutros ? 9 : 16));
+            // The listener wants to leave it at the place: what is left of it isn't lost.
+            if (_leave is not null) { }
+            else if (_knownA) leaving -= R(_songA.Loud(end, _last) * period / 4) + R(Math.Max(0, (_last - end) * period) / (_taste.NaturalOutros ? 9 : 16));
             else leaving -= R((_last - end) * period / 3);
             var coming = 0;
             if (_songB is not null && entry > _firstB)
@@ -515,7 +551,7 @@ internal static class FlowComposer
                 int skipped = entry - _firstB, heard = _songB.Level(_firstB, entry);
                 coming -= 1 + skipped * heard / 160 + (heard > 25 ? skipped * (heard - 25) / 40 : 0);
             }
-            if (_songB is not null && _songB.IsSungBefore(entry)) coming -= 8;
+            if (_songB is not null && !_enters && _songB.IsSungBefore(entry)) coming -= 8;
 
             // How sure what this rests on is.
             var trust = 0;
@@ -581,10 +617,10 @@ internal static class FlowComposer
         {
             // Moved in the editor: as far as the song (and what was measured of it) allows.
             var start = _choice.OutShift == 0 ? c.Start : Math.Max(0, Math.Min(_last - c.Beats, c.Start + _choice.OutShift));
-            var inStart = _heardB is null ? _b.Lead + _choice.InShift * _gridA.Period
+            var inStart = _pin?.In is { } inAt ? inAt : _heardB is null ? _b.Lead + _choice.InShift * _gridA.Period
                 : c.Entry == _firstB && _gridB is null ? _b.Lead + _choice.InShift * _heardB.Period
                 : _heardB.TimeOfBeat(Math.Max(0, c.Entry + _choice.InShift));
-            double outStart = _gridA.TimeOfBeat(start), outEnd = Math.Min(_gridA.TimeOfBeat(start + c.Beats), _aEnd);
+            double outStart = _pin?.Out ?? _gridA.TimeOfBeat(start), outEnd = Math.Min(_leave is null ? _gridA.TimeOfBeat(start + c.Beats) : outStart + c.Beats * _gridA.Period, _aEnd);
             return new FlowPlan(c.Matched ? TransitionStyle.Blend : TransitionStyle.Fade, outStart, outEnd, Math.Max(0, inStart), c.Matched ? _rate ?? 1 : 1, _gridA.Period, c.Beats)
             {
                 Mix = Drawn, Score = c.Score, Why = c.Why.Length > 0 ? c.Why : null, Reasons = Reasons(c),

@@ -24,6 +24,11 @@ public abstract record FlowAudio
 public interface IFlowDecoder
 {
     Task<FlowAudio?> DecodeAsync(Track track, CancellationToken ct);
+
+    /// <summary>The samples from <paramref name="from"/> to <paramref name="to"/> (s; fewer where the song ends before), the
+    /// first one exactly there: beats are placed by it. Only that part is read, of a file as of a stream. From the link
+    /// that is given; never looks one up. Null: it can't be read that way (HLS on Windows and Android).</summary>
+    Task<float[]?> DecodeAsync(PlayableStream stream, double from, double to, CancellationToken ct) => Task.FromResult<float[]?>(null);
 }
 
 /// <summary>
@@ -31,7 +36,7 @@ public interface IFlowDecoder
 /// pieces (its first 45 s and last 60 s). Kept by the audio that plays (<see cref="Key"/>) in flow-beats.json (the iPhone's
 /// shape), so a song is measured once. Thread-safe; measuring runs on the thread pool.
 /// </summary>
-public sealed class FlowAnalyzer
+public sealed partial class FlowAnalyzer
 {
     public const double IntroPiece = 45;
     public const double TailPiece = 60;
@@ -230,11 +235,12 @@ public sealed class FlowAnalyzer
             using (YouTubeBotCheck.Background())
                 audio = await Task.Run(() => _decoder.DecodeAsync(track, ct), ct).ConfigureAwait(false);
             if (audio is null) return null;
-            var waves = await Task.Run(() => FlowWaveforms.From(audio), ct).ConfigureAwait(false);
+            var (waves, raw) = await Task.Run(() => (FlowWaveforms.From(audio), FlowWaveforms.Raw(audio)), ct).ConfigureAwait(false);
             if (waves is null) return null;
             key = audio.AudioId ?? track.Id;
             lock (_lock)
             {
+                AddLocked(key, raw);
                 _waves.RemoveAll(w => w.Key == key);
                 _waves.Add((key, waves));
                 if (_waves.Count > 12) _waves.RemoveAt(0);
@@ -820,6 +826,7 @@ public sealed class FlowProcessor
 [JsonSerializable(typeof(TransitionChoice))]
 [JsonSerializable(typeof(Dictionary<string, TransitionChoice>))]
 [JsonSerializable(typeof(FlowSettings))]
+[JsonSerializable(typeof(FlowStretches))]
 public sealed partial class FlowJsonContext : JsonSerializerContext
 {
     private static FlowJsonContext? _relaxed;
