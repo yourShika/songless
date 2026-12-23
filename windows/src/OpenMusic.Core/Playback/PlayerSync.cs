@@ -67,6 +67,7 @@ public sealed partial class PlayerController
     /// start and end, crossfade, Flow, Skip Silence) rests meanwhile.</summary>
     public void StartSync(ISyncGate gate)
     {
+        Commanded();
         _sync = gate;
         foreach (var engine in TimedEngines) engine.InTime = true;
         AdjustmentsChanged();

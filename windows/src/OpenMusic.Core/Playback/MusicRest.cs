@@ -1,0 +1,120 @@
+using System.ComponentModel;
+
+namespace OpenMusic.Core;
+
+/// <summary>
+/// The music rests while something else is to be heard here (the transition editor and its preview), and comes back
+/// afterwards if it played before. Meanwhile nothing starts by itself: what would have (the next song, a connection that is
+/// back) waits for the end too. What the listener does with the player ends the rest: their play plays, their pause stays a
+/// pause, and another song isn't written over. In a group that plays in sync a pause would be everybody's: there the music
+/// makes room only for each preview.
+/// </summary>
+/// <param name="plays">The music plays although the rest isn't over: the listener wants to hear it.</param>
+public sealed class MusicRest(PlayerController player, Action plays)
+{
+    /// <summary>The music is to come back at the end.</summary>
+    private bool _owed;
+    /// <summary>In sync: it comes back after the preview.</summary>
+    private bool _madeRoom;
+    private bool _watches;
+
+    /// <summary>From now on, or again after the listener let the music play.</summary>
+    public void Begin()
+    {
+        if (!_watches) player.PropertyChanged += PlayerChanged;
+        _watches = true;
+        if (player.IsInSync) return;
+        (_owed, _madeRoom) = (_owed || _madeRoom, false);
+        // This pause isn't the listener's.
+        player.Rest = null;
+        if (player.IsPlaying)
+        {
+            player.Pause();
+            _owed = true;
+        }
+        player.Rest = this;
+    }
+
+    /// <summary>A preview is about to be heard.</summary>
+    public void PreviewStarts()
+    {
+        if (!player.IsInSync) Begin();
+        else if (player.IsPlaying)
+        {
+            player.Pause();
+            _madeRoom = true;
+        }
+    }
+
+    public void PreviewEnded()
+    {
+        if (!_madeRoom) return;
+        _madeRoom = false;
+        player.Resume();
+    }
+
+    /// <summary>The music plays on from where it is, if it is still owed.</summary>
+    public void End()
+    {
+        if (_watches) player.PropertyChanged -= PlayerChanged;
+        _watches = false;
+        var owed = _owed || _madeRoom;
+        Release();
+        _madeRoom = false;
+        if (owed) player.Resume();
+    }
+
+    /// <summary>Something would have started by itself.</summary>
+    internal void Owes() => _owed = true;
+
+    /// <summary>From here on the player does what the listener said.</summary>
+    internal void Release()
+    {
+        _owed = false;
+        if (ReferenceEquals(player.Rest, this)) player.Rest = null;
+    }
+
+    private void PlayerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PlayerController.IsPlaying) || !player.IsPlaying || player.IsInSync) return;
+        if (ReferenceEquals(player.Rest, this))
+        {
+            // Only the service's own app can have started it now (Spotify's); a song that waits for the connection is silent.
+            if (player.State != PlaybackState.Playing) return;
+            Release();
+        }
+        plays();
+    }
+}
+
+public sealed partial class PlayerController
+{
+    /// <summary>Set while the music rests.</summary>
+    internal MusicRest? Rest { get; set; }
+
+    /// <summary>The listener, here or on another device, decides what the player does.</summary>
+    private void Commanded() => Rest?.Release();
+
+    /// <summary>Something would start by itself now: true when it has to wait for the end of a rest.</summary>
+    private bool Rests()
+    {
+        Rest?.Owes();
+        return Rest is not null;
+    }
+
+    /// <summary>What starts in this moment was chosen before the music rested, and its songs are here only now.</summary>
+    private bool _choseBeforeRest;
+
+    private async void StartsFromBeforeRest()
+    {
+        _choseBeforeRest = true;
+        await Task.Yield();
+        _choseBeforeRest = false;
+    }
+
+    /// <summary><see cref="Resume"/> by the app itself, for music that something else (a snippet) paused: not into a rest.</summary>
+    public void GoOn()
+    {
+        if (!Rests()) Resume();
+    }
+}

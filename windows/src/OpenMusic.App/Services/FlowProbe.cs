@@ -44,7 +44,7 @@ internal sealed class FlowProbe
     {
         _file = new StreamWriter(file);
         _file.WriteLine("clock,active,run,t,length,fade,back,kept,told,own,level,track,state,shown,markStart,markEnd,markBegun,"
-                        + "pos0,delay0,vol0,rate0,plays0,inL0,inM0,inH0,outL0,outM0,outH0,pos1,delay1,vol1,rate1,plays1,inL1,inM1,inH1,outL1,outM1,outH1");
+                        + "pos0,delay0,vol0,rate0,plays0,inL0,inM0,inH0,outL0,outM0,outH0,pos1,delay1,vol1,rate1,plays1,inL1,inM1,inH1,outL1,outM1,outH1,edits,posA,volA,playsA,posB,volB,playsB");
     }
 
     public static void Start(string file)
@@ -138,6 +138,12 @@ internal sealed class FlowProbe
             line += FormattableString.Invariant($",{at:F3},{delay:F3},{p.Volume:E4},{session.PlaybackRate:F5},{(session.PlaybackState == MediaPlaybackState.Playing ? 1 : 0)}")
                     + At(slot, 0, at - delay) + At(slot, 1, at);
         }
+        // The transition editor (1: open) and its preview's two players.
+        var editor = Controls.TransitionEditor.Current;
+        line += editor is null ? ",0" : ",1";
+        if (editor?.ProbePreview is not { } preview) return line + ",,,,,,";
+        foreach (var (at, volume, plays) in new[] { preview.A, preview.B })
+            line += FormattableString.Invariant($",{at:F3},{volume:E4},{(plays ? 1 : 0)}");
         return line;
     }
 
