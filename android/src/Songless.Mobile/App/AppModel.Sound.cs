@@ -64,6 +64,7 @@ public sealed partial class AppModel
         {
             Settings.Save();
             Mixer?.FlowChanged();
+            Player.TransitionsChanged();
             FlowChanged?.Invoke();
         };
         if (Platform.Current.MakeDecoder(streams) is { } decoder)
@@ -89,6 +90,8 @@ public sealed partial class AppModel
             engine.Taste = Flow.TasteFor;
             // Pairs are kept under the songs as listed: a stand-in asks with its original's id.
             engine.FlowWanted = () => Flow.FlowWanted(Player.Current is { } playing ? FlowId(playing) : null, Player.CurrentContext);
+            // A long set is gone into at a chosen place, whatever spot it was left at.
+            Player.EntersAtPlace = (a, b) => engine.FlowWanted?.Invoke() == true && Flow.ResolvedTransition(FlowId(a), FlowId(b), Player.CurrentContext)?.InAt is not null;
             engine.HasOwnTransition = Flow.HasOwnTransition;
             engine.Sung = track => SungLine.Of(Lyrics.Cached(track), Lyrics.Offset(track));
             engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);

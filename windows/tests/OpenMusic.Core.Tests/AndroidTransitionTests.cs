@@ -165,6 +165,22 @@ public class AndroidTransitionTests
     }
 
     [Fact]
+    public void APlaceThatDoesntHoldNowIsMovedFromWhereTheSongIsSeen()
+    {
+        var (a, b) = FlowChooserTests.Pairs(1).First();
+        // Chosen at 100 s, and then the listener set the song to end at 60 s, the next one to start at 30 s.
+        var chosen = Automatic with { OutAt = 100_000, InAt = 10_000 };
+        var pair = new TransitionPair(a.EndingAt(60), b.StartingAt(30), 60, 1, 1, false) { Edges = new FlowEdges(0, 60, 30, b.Length, false) };
+        var shown = pair.Plan(chosen, Taste)!;
+        foreach (var first in new[] { true, false })
+        {
+            var moved = pair.Moved(chosen, shown, true, first, PlaceStep.Fine, first ? -1 : 1)!;
+            Assert.Equal(TransitionPlaces.Ms(shown.OutStart) - (first ? 10 : 0), moved.OutAt);
+            Assert.Equal(TransitionPlaces.Ms(shown.InStart) + (first ? 0 : 10), moved.InAt);
+        }
+    }
+
+    [Fact]
     public void ASongsOwnTempoIsNoBend()
     {
         // 120 and 132: apart as measured, one tempo as they are played, and the other way round.

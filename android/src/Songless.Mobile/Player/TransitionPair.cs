@@ -86,7 +86,8 @@ internal sealed class TransitionPair(FlowInfo a, FlowInfo b, double end, double 
     /// <param name="to">From the place (ms) to the new one.</param>
     public TransitionChoice? Placed(TransitionChoice choice, FlowPlan shown, bool isKnown, bool first, Func<int, int> to)
     {
-        var pinned = choice.Pinned(shown);
+        // (a place that doesn't hold now, for a start or end set later, isn't where the song is seen)
+        var pinned = choice.Fitted(Edges).Pinned(shown);
         if (pinned.Range(Edges, first) is not { } range) return null;
         var from = (first ? pinned.OutAt : pinned.InAt)!.Value;
         var place = Math.Clamp(to(from), range.First, range.Last);

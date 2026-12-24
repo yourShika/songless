@@ -77,7 +77,40 @@ internal sealed class TransitionWork(Track a, Track b)
 
     public bool HasOwn => Flow.TransitionBetween(_ids.A, _ids.B) is not null;
     /// <summary>Kept as it is heard here, whichever Flow is on later.</summary>
-    public void Save() => Flow.SetTransition(Kept, _ids.A, _ids.B);
+    public void Save()
+    {
+        Flow.SetTransition(Kept, _ids.A, _ids.B);
+        if (IsMeasuring) FinishAsync();
+    }
+
+    /// <summary>Saved before the beat at a new place was known: once it is, what was saved goes on to the bar it was let go
+    /// at, and gets its way and length, as if it had been waited for. Off the bar the beats would clash each time.</summary>
+    private async void FinishAsync()
+    {
+        if (_pair is not { } pair || Flow.TransitionBetween(_ids.A, _ids.B) is not { } saved) return;
+        var (choice, version, taste, bars) = (Choice, Version, Taste, _bar.ToArray());
+        var asked = new HashSet<(bool, double)>();
+        // (on its bar a place may belong to the next piece)
+        while (true)
+        {
+            var waits = new[] { true, false }.Select(one => (First: one, Place: pair.At(choice, one))).Where(p => p.Place is { IsReady: false, Stretch: not null }).ToList();
+            // Can't be had: it stays as it was saved, and playback tries again.
+            if (waits.Any(p => !asked.Add((p.First, p.Place.Stretch!.Value)))) return;
+            await Task.WhenAll(waits.Select(p => FlowLab.StretchAsync(p.First ? a : b, p.Place.Stretch!.Value, CancellationToken.None)));
+            var before = choice;
+            foreach (var first in new[] { true, false })
+            {
+                if (bars[first ? 0 : 1] is not { } place || (first ? choice.OutAt : choice.InAt) != place || !pair.At(choice, first).IsReady) continue;
+                bars[first ? 0 : 1] = null;
+                var bar = pair.AtBar(choice, place, first);
+                choice = first ? choice with { OutAt = bar } : choice with { InAt = bar };
+            }
+            if (waits.Count == 0 && choice == before) break;
+        }
+        // No beat, or the link to it ran out: as saved. Changed again meanwhile: that counts.
+        if (pair.At(choice, true).Info.Place is not null && pair.At(choice, false).Info.Place is not null && Flow.TransitionBetween(_ids.A, _ids.B) == saved) Flow.SetTransition(TransitionPair.Kept(choice, pair.Plan(choice, taste), version), _ids.A, _ids.B);
+    }
+
     internal TransitionChoice Kept => TransitionPair.Kept(Choice, Plan, Version, !IsMeasuring);
     public void Forget() => Flow.SetTransition(null, _ids.A, _ids.B);
 
@@ -242,7 +275,7 @@ internal sealed class TransitionWork(Track a, Track b)
     public bool GoesByTime => Plan is not null && !IsMeasuring && (Grid(true) is not { IsTrusted: true } || Grid(false) is not { IsTrusted: true });
 
     /// <summary>The first and the last place there is for a song (s); null: it is too short for one.</summary>
-    public (double First, double Last)? Range(bool first) => Plan is { } plan && Choice.Pinned(plan).Range(Edges, first) is { } range ? (range.First / 1000.0, range.Last / 1000.0) : null;
+    public (double First, double Last)? Range(bool first) => Plan is { } plan && Choice.Fitted(Edges).Pinned(plan).Range(Edges, first) is { } range ? (range.First / 1000.0, range.Last / 1000.0) : null;
 
     /// <summary>The most beats that fit where the songs are.</summary>
     public int Longest

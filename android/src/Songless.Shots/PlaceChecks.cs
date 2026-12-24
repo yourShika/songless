@@ -185,6 +185,36 @@ internal static class PlaceChecks
         if (OffBar(work.Choice.InAt!.Value, BpmB) > 15) return "let go before the beat was known, the next song isn't on a bar";
         work.Close();
 
+        // Saved and closed before the beat is known: it is finished all the same.
+        var flow = model.Flow;
+        foreach (var refuses in new[] { false, true })
+        {
+            FlowLab.Sample(a, FlowShots.Song(BpmA, 220, Length), streamed: true, refuses: refuses);
+            FlowLab.Sample(b, FlowShots.Song(BpmB, 330, Length), streamed: true);
+            gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            FlowLab.MadeUp.Until = gate.Task;
+            work = new TransitionWork(a, b);
+            wait(work.LoadAsync());
+            beats = work.Plan!.Beats;
+            work.Slide(true, 100.9);
+            work.Drop(true);
+            pump(0.6);
+            if (!work.IsMeasuring) return "it isn't measured";
+            work.Save();
+            work.Close();
+            TransitionChoice? Saved() => flow.TransitionBetween(AppModel.FlowId(a), AppModel.FlowId(b));
+            if (Saved()?.OutAt != 100_900) return $"saved before the beat is known it is at {Saved()?.OutAt}";
+            gate.SetResult();
+            if (refuses)
+            {
+                pump(1);
+                if (Saved()?.OutAt != 100_900) return "saved, and no beat to be had, it went elsewhere";
+            }
+            else if (!Until(pump, () => Saved()?.OutAt != 100_900) || OffBar(Saved()!.OutAt!.Value, BpmA) > 15) return $"saved before the beat was known, it is {OffBar(Saved()!.OutAt!.Value, BpmA):F0} ms off a bar";
+            else if (Saved() is not { Blend: not null } done || done.Beats != beats) return $"saved before the beat was known, its way or length is missing: {Saved()}";
+            flow.SetTransition(null, AppModel.FlowId(a), AppModel.FlowId(b));
+        }
+
         // The sound around it can't be had: by time, where it was put.
         FlowLab.Sample(a, FlowShots.Song(BpmA, 220, Length), streamed: true, refuses: true);
         work = new TransitionWork(a, b);
