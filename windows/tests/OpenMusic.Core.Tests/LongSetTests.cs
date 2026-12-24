@@ -74,6 +74,44 @@ public class LongSetTests
     });
 
     [Fact]
+    public void APlaceChosenForATransitionGoesBeforeTheSpot() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        var set = MakeTracks(1, "set", duration: 3600)[0];
+        var song = MakeTracks(1, "song")[0];
+        player.Play([set, song]);
+        await player.SettleAsync();
+        provider.Engine.Tick(1500);
+        player.Play([song, set]);
+        await player.SettleAsync();
+        // Left in the middle: it isn't gone into.
+        Assert.Null(provider.Engine.Prepared[^1]);
+        // Unless there is a place for it, also when that is chosen while the song before plays.
+        var chosen = true;
+        player.EntersAtPlace = (a, b) => chosen && a.Id == song.Id && b.Id == set.Id;
+        player.TransitionsChanged();
+        Assert.Equal(set.Id, provider.Engine.Prepared[^1]);
+        var asked = provider.Engine.Prepared.Count;
+        player.TransitionsChanged();
+        Assert.Equal(asked, provider.Engine.Prepared.Count);
+        // The transition went into it: it plays on from there, not from the spot.
+        provider.Engine.Duration = set.Duration;
+        provider.Engine.HandOff(at: 1800);
+        await player.SettleAsync();
+        Assert.Equal(set.Id, provider.Engine.Adopted.Single());
+        // It didn't come to it (the place taken back): the spot again.
+        provider.Engine.Tick(1800);
+        player.Play([song, set]);
+        await player.SettleAsync();
+        chosen = false;
+        player.TransitionsChanged();
+        Assert.Null(provider.Engine.Prepared[^1]);
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        Assert.Equal(new FakeEngine.LoadCall(set.Id, 1800, true), provider.Engine.LastLoad);
+    });
+
+    [Fact]
     public void ARestoredQueueKeepsItsSpots() => OnMain(async () =>
     {
         var (player, provider) = Make();

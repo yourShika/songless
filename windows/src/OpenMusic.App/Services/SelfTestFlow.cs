@@ -10,7 +10,9 @@ namespace OpenMusic.App.Services;
 /// <c>flow-audio &lt;bpm&gt; &lt;bpm&gt; …</c> (drum tracks at those tempos for the first songs of the test playlist, written
 /// where the mock resolver looks), <c>flow-play [index] [twice]</c> (plays the test playlist, that song two times in a row), <c>flow-playlist on|off</c>,
 /// <c>flow-file &lt;i&gt; [file]</c> (song i kept as played before, with that file as it is, as an older version may have left it; without
-/// one it only logs what is kept), <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page),
+/// one it only logs what is kept), <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-places &lt;i&gt; &lt;out ms|-&gt; &lt;in ms|-&gt; [beats] [style] [version]</c>,
+/// <c>flow-source &lt;i&gt; &lt;url&gt; &lt;mime&gt; &lt;seconds&gt;</c> (what song i plays), <c>flow-decode &lt;i&gt; &lt;from&gt; &lt;to&gt; &lt;file&gt;</c> (a piece of it as it is
+/// measured, as raw floats), <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page),
 /// <c>flow-version classic|experimental</c>, <c>flow-tip on|off</c>, <c>flow-mark [begun] &lt;start&gt; &lt;end&gt;|off</c> (marked by hand), <c>flow-colored on|off</c>, <c>flow-show on|off</c>, <c>flow-contrast on|off</c>, <c>flow-calm on|off</c> (as with Windows' animation effects off), <c>flow-tempo &lt;rate&gt;</c>, <c>flow-line</c>, <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
 /// bar's transition mark).
 /// </summary>
@@ -141,6 +143,43 @@ internal static class SelfTestFlow
                         OutShift = words.Length > 3 ? int.Parse(words[3], CultureInfo.InvariantCulture) : 0,
                         InShift = words.Length > 4 ? int.Parse(words[4], CultureInfo.InvariantCulture) : 0,
                     }, _tracks[i].Id, _tracks[i + 1].Id);
+                return true;
+            }
+            case "flow-places":
+            {
+                await PickPlaylistAsync(2);
+                var i = int.Parse(words[0], CultureInfo.InvariantCulture);
+                int? Ms(string word) => word == "-" ? null : int.Parse(word, CultureInfo.InvariantCulture);
+                flow.SetTransition(new TransitionChoice
+                {
+                    OutAt = Ms(words[1]), InAt = Ms(words[2]),
+                    Beats = words.Length > 3 ? Length(words[3]) : TransitionChoice.AutomaticBeats,
+                    Style = words.Length > 4 ? TransitionStyles.Parse(words[4]) ?? TransitionStyle.Auto : TransitionStyle.Auto,
+                    Version = words.Length > 5 ? Enum.Parse<FlowVersion>(words[5], ignoreCase: true) : flow.Version,
+                }, _tracks[i].Id, _tracks[i + 1].Id);
+                return true;
+            }
+            case "flow-source":
+            {
+                await PickPlaylistAsync(2);
+                var url = new Uri(words[1]);
+                MockAudioResolver.Own[_tracks[int.Parse(words[0], CultureInfo.InvariantCulture)].Id] = new PlayableStream(url)
+                {
+                    Duration = double.Parse(words[3], CultureInfo.InvariantCulture), MimeType = words[2],
+                    HttpHeaders = url.IsFile ? new Dictionary<string, string>() : new Dictionary<string, string> { ["User-Agent"] = "selftest" },
+                };
+                return true;
+            }
+            case "flow-decode":
+            {
+                await PickPlaylistAsync(2);
+                var track = _tracks[int.Parse(words[0], CultureInfo.InvariantCulture)];
+                var stream = await services.Streams.ResolveStreamAsync(track, false, CancellationToken.None);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                double from = double.Parse(words[1], CultureInfo.InvariantCulture), to = double.Parse(words[2], CultureInfo.InvariantCulture);
+                var samples = await Task.Run(() => services.FlowDecoder.DecodeAsync(stream, from, to, CancellationToken.None));
+                if (samples is not null) File.WriteAllBytes(string.Join(' ', words[3..]), System.Runtime.InteropServices.MemoryMarshal.AsBytes(samples.AsSpan()).ToArray());
+                Log.Info(FormattableString.Invariant($"selftest: flow-decode {from}-{to}: {samples?.Length ?? 0} samples ({(samples?.Length ?? 0) / FlowAnalyzer.Rate:F3} s) in {clock.ElapsedMilliseconds} ms"));
                 return true;
             }
             case "flow-after":

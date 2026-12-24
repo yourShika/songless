@@ -30,7 +30,9 @@ public sealed class FlowWaveform
 
     /// <summary>Splits mono <paramref name="samples"/> at <paramref name="rate"/> Hz, starting at song time
     /// <paramref name="start"/>, into bass (&lt; 200 Hz), highs (&gt; 2 kHz) and the rest, each one's peak per bin.</summary>
-    public static FlowWaveform? Make(ReadOnlySpan<float> samples, double rate, double start, double bin = 0.02)
+    /// <param name="scaled">Against the loudest bin of this stretch. Off: as measured, to go beside other stretches of the song
+    /// (<see cref="SongWaveform"/>).</param>
+    public static FlowWaveform? Make(ReadOnlySpan<float> samples, double rate, double start, double bin = 0.02, bool scaled = true)
     {
         var size = Math.Max(1, (int)(rate * bin));
         var bins = samples.Length / size;
@@ -55,7 +57,7 @@ public sealed class FlowWaveform
             full[b] = f; low[b] = l; mid[b] = m; high[b] = h;
             lp1.Flush(); lp2.Flush(); hp1.Flush(); hp2.Flush();
         }
-        var loudest = Math.Max(0.0001f, full.Max());
+        var loudest = scaled ? Math.Max(0.0001f, full.Max()) : 1;
         float[] Scaled(float[] v) => [.. v.Select(x => Math.Min(1, x / loudest))];
         return new FlowWaveform { Start = start, Bin = (double)size / rate, Full = Scaled(full), Low = Scaled(low), Mid = Scaled(mid), High = Scaled(high) };
     }
@@ -88,5 +90,19 @@ public sealed record FlowWaveforms(FlowWaveform? Intro, FlowWaveform? Tail)
             default:
                 return null;
         }
+    }
+
+    /// <summary>The same as measured, for the whole song's waveform: all of a file, in pieces.</summary>
+    internal static FlowWaveform?[] Raw(FlowAudio audio)
+    {
+        var rate = FlowAnalyzer.Rate;
+        if (audio is FlowAudio.Pieces p)
+            return [FlowWaveform.Make(p.Intro, rate, 0, scaled: false), p.Tail is { } t && p.TailStart is { } ts ? FlowWaveform.Make(t, rate, ts, scaled: false) : null];
+        if (audio is not FlowAudio.Whole { Samples: var s }) return [];
+        var size = (int)(SongWaveform.Piece * rate);
+        var count = (s.Length + size - 1) / size;
+        // A long song's first and last minute are looked at closely as well: most transitions are there.
+        return [.. Enumerable.Range(0, count).Select(i =>
+            FlowWaveform.Make(s.AsSpan(i * size, Math.Min(size, s.Length - i * size)), rate, i * SongWaveform.Piece, i == 0 || i >= count - 2 ? 0.02 : SongWaveform.BinOf(s.Length / rate), scaled: false))];
     }
 }

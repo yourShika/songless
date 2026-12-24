@@ -7,8 +7,29 @@ namespace OpenMusic.App.Services;
 /// starts, and each song's own tempo. The transition editor plans and previews with it, so that what it shows and plays
 /// is what will be heard (MediaPlaybackEngine.MakeFlowPlan).
 /// </summary>
-public sealed record FlowPair(FlowInfo A, FlowInfo B, double End, double PlainIn, SongTempo TempoA, SongTempo TempoB, bool Repeats)
+public sealed record FlowPair(FlowPair.Side A, FlowPair.Side B, FlowEdges Edges, double PlainIn, SongTempo TempoA, SongTempo TempoB)
 {
+    /// <summary>One of the two songs.</summary>
+    /// <param name="Info">As it is planned with: from the start to the end set for it, with its lyrics.</param>
+    /// <param name="Raw">As it was measured.</param>
+    /// <param name="Audio">The id of its audio.</param>
+    /// <param name="Length">Null: not known.</param>
+    public sealed record Side(FlowInfo Info, FlowInfo Raw, string Audio, double? Length)
+    {
+        /// <summary>The stream there is for it: only from this one is anything around a chosen place measured.</summary>
+        public PlayableStream? Stream { get; set; }
+    }
+
+    public double End => Edges.EndA;
+    public bool Repeats => Edges.Repeats;
+
+    /// <summary>What is known of the songs around the places of a choice that count (<see cref="TransitionPlaces.Fitted"/>).</summary>
+    public (FlowPlace A, FlowPlace B) Around(TransitionChoice choice)
+    {
+        var (held, analyzer) = (choice.Fitted(Edges), App.Services.FlowAnalyzer);
+        return (analyzer.At(A.Raw, A.Audio, held.OutAt / 1000.0, true, A.Length, A.Stream), analyzer.At(B.Raw, B.Audio, held.InAt / 1000.0, false, B.Length, B.Stream));
+    }
+
     /// <summary>The ways that played last when the editor opened (<see cref="LastPlayed"/>): a transition that begins
     /// meanwhile doesn't change what it shows.</summary>
     public (IReadOnlyList<FlowRecipe> Ways, IReadOnlyList<FlowBlend> Blends) Recent { get; init; } = LastPlayed(null, null);
@@ -31,12 +52,25 @@ public sealed record FlowPair(FlowInfo A, FlowInfo B, double End, double PlainIn
     {
         // (which choices vary is FlowVariety's to say, as in playback: none that was kept, picked or moved)
         varied = varied && FlowVariety.Shared.For(choice, Repeats) is not null;
-        return FlowTempo.Plan(A, B, End, choice, FlowHost.EffectsAvailable, null, RateA, RateB, varied ? Recent.Ways : null,
-                App.Services.Flow.TasteFor(choice), varied ? Recent.Blends : null)
-            ?? FlowTempo.FallbackFade(End, 0, PlainIn, RateA, RateB);
+        var (held, taste) = (choice.Fitted(Edges), App.Services.Flow.TasteFor(choice));
+        var (a, b) = Infos(choice);
+        return FlowTempo.Plan(a, b, End, held, FlowHost.EffectsAvailable, null, RateA, RateB, varied ? Recent.Ways : null, taste, varied ? Recent.Blends : null, Edges)
+            ?? FlowTempo.FallbackFade(End, 0, held.InAt / 1000.0 ?? PlainIn, RateA, RateB);
     }
 
     /// <summary>Every way Flow Experimental knows for these songs, the best first.</summary>
-    public IReadOnlyList<FlowPlan> Variants(TransitionChoice choice) =>
-        App.Services.Flow.TasteFor(choice) is { } taste ? FlowTempo.Variants(A, B, End, choice, FlowHost.EffectsAvailable, RateA, RateB, taste) : [];
+    public IReadOnlyList<FlowPlan> Variants(TransitionChoice choice)
+    {
+        if (App.Services.Flow.TasteFor(choice) is not { } taste) return [];
+        var (a, b) = Infos(choice);
+        return FlowTempo.Variants(a, b, End, choice.Fitted(Edges), FlowHost.EffectsAvailable, RateA, RateB, taste, Edges);
+    }
+
+    /// <summary>Both songs with the beat at the places of a choice.</summary>
+    private (FlowInfo A, FlowInfo B) Infos(TransitionChoice choice)
+    {
+        if (!choice.HasPlace) return (A.Info, B.Info);
+        var (a, b) = Around(choice);
+        return (A.Info with { Place = a.Info.Place }, B.Info with { Place = b.Info.Place });
+    }
 }

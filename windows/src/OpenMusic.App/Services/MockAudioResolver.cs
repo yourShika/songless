@@ -16,6 +16,8 @@ public sealed class MockAudioResolver(Uri? overrideUrl = null) : IStreamResolver
     private static readonly SemaphoreSlim Writing = new(1, 1);
     private static readonly string Folder = Path.Combine(AppPaths.Root, "mock-audio");
 
+    /// <summary>Self-test: songs that play something of their own, by id.</summary>
+    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string, PlayableStream> Own = new();
     /// <summary>Self-test: the loudness the songs report, and whether every stream fails as without a network.</summary>
     internal static double? LoudnessDb { get; set; }
     internal static bool Fails { get; set; }
@@ -29,6 +31,7 @@ public sealed class MockAudioResolver(Uri? overrideUrl = null) : IStreamResolver
         if (Delay > TimeSpan.Zero) await Task.Delay(Delay, ct);
         if (Fails) throw ProviderException.Network("No such host is known.");
         if (Refusal is { } why) throw ProviderException.Unplayable(why);
+        if (Own.TryGetValue(track.Id, out var own)) return own;
         // From this PC itself: read as a service's stream is, in ranges (a slow server shows what waiting for one does).
         if (overrideUrl is { IsLoopback: true, IsFile: false }) return new PlayableStream(overrideUrl) { HttpHeaders = new Dictionary<string, string> { ["Accept"] = "*/*" }, MimeType = "audio/wav" };
         if (overrideUrl is not null) return new PlayableStream(overrideUrl);

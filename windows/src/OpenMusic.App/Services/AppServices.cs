@@ -68,6 +68,7 @@ public sealed partial class AppServices
 
     /// <summary>Flow's beat measurements (by song, kept in flow-beats.json).</summary>
     public FlowAnalyzer FlowAnalyzer { get; }
+    public FlowDecoder FlowDecoder { get; }
 
     /// <summary>Flow's settings (in settings.json).</summary>
     public FlowSettings Flow => Settings.Values.Flow;
@@ -244,8 +245,9 @@ public sealed partial class AppServices
         {
             Transitions.Observe(Settings.Values.Flow);
             Settings.Save();
+            Player.TransitionsChanged();
         };
-        FlowAnalyzer = new FlowAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "flow-beats-demo.json" : "flow-beats.json"), new FlowDecoder(Streams), Log.Info);
+        FlowAnalyzer = new FlowAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "flow-beats-demo.json" : "flow-beats.json"), FlowDecoder = new FlowDecoder(Streams), Log.Info);
         Engine.FlowAnalyzer = FlowAnalyzer;
         // Shuffle lets tempos follow each other where they are known (never measured for it).
         Player.ShuffleTempo = track => FlowAnalyzer.Shown(track)?.Tempo?.Start;
@@ -254,6 +256,8 @@ public sealed partial class AppServices
         Engine.Taste = choice => Flow.TasteFor(choice);
         // Pairs are kept under the songs as listed: a stand-in asks with its original's id.
         Engine.FlowWanted = () => Flow.FlowWanted(Player.Current is { } playing ? MediaPlaybackEngine.FlowId(playing) : null, Player.CurrentContext);
+        Player.EntersAtPlace = (a, b) => Engine.FlowWanted?.Invoke() == true
+            && Flow.ResolvedTransition(MediaPlaybackEngine.FlowId(a), MediaPlaybackEngine.FlowId(b), Player.CurrentContext)?.InAt is not null;
         Engine.HasOwnTransition = Flow.HasOwnTransition;
         // Flow on for the playlist (or album) itself: its songs blend even with Gapless Albums on.
         Engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);

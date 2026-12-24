@@ -50,6 +50,9 @@ public sealed partial class LibrarySync
     {
         var other = library is not null && _libraryId is not null && library != _libraryId;
         var lower = revision < since;
+        // From the start, or on from a page that was read from the start.
+        _readsAll = since == 0 || lower || _readsAll && since == _readUpTo;
+        _readUpTo = revision;
         _libraryId = library ?? _libraryId;
         if (!other && !lower)
         {
@@ -63,6 +66,17 @@ public sealed partial class LibrarySync
         StartedOver();
         return !lower && since > 0;
     }
+
+    /// <summary>Whether what is known of the hub was read whole by an app that knows a transition's places, its exact length and
+    /// its way. One that doesn't takes the record without them and goes on past its revision, so after its update they would
+    /// never come: everything is read once more then. In the state file only once such a pass is through
+    /// (<see cref="CaughtUp"/>); one that broke off is made again.</summary>
+    private bool _hasPlaces;
+    /// <summary>This catch-up reads the hub's library from the start; up to where it has.</summary>
+    private bool _readsAll;
+    private long _readUpTo;
+
+    private bool MissesPlaces => _transitions is not null && !_hasPlaces && !_readsAll && Revision != 0;
 
     /// <summary>The hub's library, as it said last; and as the state file has it (<see cref="KeepRevision"/>).</summary>
     private string? _libraryId, _keptLibraryId;
@@ -83,6 +97,11 @@ public sealed partial class LibrarySync
     /// whatever didn't come from it; it drops what it has already, so nothing is there twice.</summary>
     public void CaughtUp()
     {
+        if (_readsAll && !_hasPlaces && _transitions is not null)
+        {
+            _hasPlaces = true;
+            Save();
+        }
         if (_hubHas is not { } has) return;
         _hubHas = null;
         foreach (var key in _known.Keys.ToList())

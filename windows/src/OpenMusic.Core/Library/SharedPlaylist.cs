@@ -68,7 +68,7 @@ public sealed record SharedPlaylist
         var tracks = mix.Tracks.Take(MaxSongs).Select(Clean).OfType<Track>().ToList();
         var between = new Dictionary<string, TransitionChoice>(StringComparer.Ordinal);
         for (var i = 0; i + 1 < tracks.Count; i++)
-            if (flow.Transitions.TryGetValue(tracks[i].Id, out var own)) between[$"{tracks[i].Id}>{tracks[i + 1].Id}"] = own;
+            if (flow.Transitions.TryGetValue(tracks[i].Id, out var own)) between[$"{tracks[i].Id}>{tracks[i + 1].Id}"] = own.WithoutPlaces();
         var ids = tracks.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var (key, choice) in flow.PairTransitions)
             if (Pair(key) is var (a, b) && ids.Contains(a) && ids.Contains(b)) between[key] = choice;

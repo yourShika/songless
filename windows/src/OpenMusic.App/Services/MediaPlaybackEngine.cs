@@ -305,6 +305,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             _item = ready.Item;
             ReplaceSource(ready.Source);
             Duration = ready.Duration ?? track.Duration;
+            // It waited at the place chosen in it, for a transition that doesn't come.
+            if (_cuedAt is not null) Active.PlaybackSession.Position = TimeSpan.Zero;
+            _cuedAt = null;
             Opened(startAt);
             return;
         }
@@ -900,6 +903,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             Active.PlaybackSession.Position = TimeSpan.FromSeconds(skip);
             CurrentTime = skip;
         }
+        // It waited at the place chosen in it, and its transition didn't come.
+        else if (_cuedAt is not null) Active.PlaybackSession.Position = TimeSpan.Zero;
+        _cuedAt = null;
         // From here on a jump to its end is told from the end (Ended).
         Ran(CurrentTime);
     }

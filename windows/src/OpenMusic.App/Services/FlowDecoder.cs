@@ -21,12 +21,20 @@ public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
     internal static bool TestFails { get; set; }
 #endif
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PlayableStream> _opened = new();
+
+    /// <summary>The stream a song was measured from last, for the pieces around a chosen place: they aren't worth asking the
+    /// service for.</summary>
+    public PlayableStream? StreamOf(Track track) => _opened.GetValueOrDefault(track.Id);
+
     public async Task<FlowAudio?> DecodeAsync(Track track, CancellationToken ct)
     {
 #if DEBUG
         if (TestFails) return null;
 #endif
         var stream = await resolver.ResolveStreamAsync(track, false, ct).ConfigureAwait(false);
+        if (_opened.Count > 100) _opened.Clear();
+        _opened[track.Id] = stream;
         if (stream.Url.IsFile)
         {
             var file = await StorageFile.GetFileFromPathAsync(stream.Url.LocalPath);
@@ -45,6 +53,27 @@ public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
             tail = await TranscodeAsync(source.CloneStream(), TimeSpan.FromSeconds(tailStart.Value), PassEnd(stream.AudioId ?? track.Id), ct).ConfigureAwait(false);
         }
         return new FlowAudio.Pieces(intro, tail, tailStart, length) { AudioId = stream.AudioId };
+    }
+
+    /// <summary>A piece of the song for a place chosen in it, from the file or the link there is: nothing is looked up. What
+    /// it gives lies where the whole song decoded has it (measured with drum tracks, files and links: AAC and MP3 on the
+    /// sample, Opus 6 ms before). Null: HLS.</summary>
+    public async Task<float[]?> DecodeAsync(PlayableStream stream, double from, double to, CancellationToken ct)
+    {
+#if DEBUG
+        if (TestFails) return null;
+#endif
+        TimeSpan? start = from > 0 ? TimeSpan.FromSeconds(from) : null;
+        var stop = TimeSpan.FromSeconds(stream.AudioId is { } id && PassEnd(id) is { } pass && pass.TotalSeconds > from ? Math.Min(to, pass.TotalSeconds) : to);
+        if (stream.Url.IsFile)
+        {
+            var file = await StorageFile.GetFileFromPathAsync(stream.Url.LocalPath);
+            using var input = await file.OpenReadAsync();
+            return await TranscodeAsync(input, start, stop, ct).ConfigureAwait(false);
+        }
+        if (stream.MimeType?.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) == true) return null;
+        using var source = await MediaPlaybackEngine.OpenHttpStreamAsync(stream, ct).ConfigureAwait(false);
+        return await TranscodeAsync(source.CloneStream(), start, stop, ct).ConfigureAwait(false);
     }
 
     /// <summary>Where the song ends in a file that holds it several times; null: where the file ends.</summary>
