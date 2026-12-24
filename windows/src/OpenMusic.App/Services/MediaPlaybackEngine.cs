@@ -174,7 +174,11 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
 
     /// <summary>Where in its song a player's sound is: a Flow transition may have held it back behind the position
     /// (<see cref="FlowDelay"/>).</summary>
-    private double Heard(int slot) => Math.Max(0, _players[slot].PlaybackSession.Position.TotalSeconds - FlowHost.Control(slot).Delay);
+    private double Heard(int slot)
+    {
+        var at = _players[slot].PlaybackSession.Position.TotalSeconds;
+        return Math.Max(0, at - FlowHost.Control(slot).DelayAt(at));
+    }
 
     /// <summary>Where what is heard of the song really is, for the beat of two songs: a bent player is behind its place.</summary>
     private double Sounding(int slot) => Heard(slot) - FlowTempo.Behind(_players[slot].PlaybackSession.PlaybackRate);

@@ -56,6 +56,8 @@ public sealed partial class MediaPlaybackEngine
     private FlowPlan? _flowPlan;
     private string? _flowPlanFor;
     private bool _flowPlanReady;
+    /// <summary>The planned transition lays the two songs beat on beat.</summary>
+    private bool _flowOnBeat;
     /// <summary>A planned start that was missed (a seek past it, a start that came too late): the transition starts no
     /// sooner than this, on a later bar or as a short fade.</summary>
     private double? _flowEarliest;
@@ -158,6 +160,10 @@ public sealed partial class MediaPlaybackEngine
         /// <summary>A stopped sounding (its state, s of A's clock without moving).</summary>
         public double LastA { get; set; } = -1;
         public double AStillSince { get; set; }
+        /// <summary>The distance as it was read last, not smoothed.</summary>
+        public double Off { get; set; } = double.NaN;
+        /// <summary>Looks after two songs that lie beat on beat; null: these two don't.</summary>
+        public FlowMender? Mender { get; set; }
         /// <summary>B was started on time (its first reading may teach the start delay; a late one can't).</summary>
         public bool OnTime { get; set; }
     }
@@ -340,11 +346,12 @@ public sealed partial class MediaPlaybackEngine
             return;
         }
         var (plan, ready) = chosen;
+        var gridA = choice.OutAt is null ? FlowAnalyzer?.Cached(AudioOf(current))?.Tail : _around?.A.Info.Place;
+        var gridB = choice.InAt is null ? FlowAnalyzer?.Cached(NextAudioOf(next))?.Intro : _around?.B.Info.Place;
+        _flowOnBeat = FlowMender.OnBeat(plan, rate, gridA, gridB);
         if (_flowPlan is not { } before || before.Style != plan.Style || Math.Abs(before.OutStart - plan.OutStart) > 0.5
             || Math.Abs(before.InStart - plan.InStart) > 0.01 || ready != _flowPlanReady)
         {
-            var gridA = choice.OutAt is null ? FlowAnalyzer?.Cached(AudioOf(current))?.Tail : _around?.A.Info.Place;
-            var gridB = choice.InAt is null ? FlowAnalyzer?.Cached(NextAudioOf(next))?.Intro : _around?.B.Info.Place;
             Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {WayOf(plan)} at {plan.OutStart:F2} s, {plan.Beats} beats, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s (A {FlowAnalyzer.Describe(gridA)}, B {FlowAnalyzer.Describe(gridB)}){(choice.HasPlace ? ", at the chosen place" : "")}{(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
             Log.Info($"flow: planned {FlowPlanner.Trace(plan, edges.EndFor(choice), FlowAnalyzer?.Cached(AudioOf(current)), FlowAnalyzer?.Cached(NextAudioOf(next)), choice)}; A {FlowAnalyzer?.Origin(AudioOf(current))}, B {FlowAnalyzer?.Origin(NextAudioOf(next))}");
         }
@@ -536,6 +543,8 @@ public sealed partial class MediaPlaybackEngine
             b.Volume = 0;
             var (controlA, controlB) = (FlowHost.Control(run.SlotA), FlowHost.Control(run.SlotB));
             controlB.HoldBack(early * plan.Rate);
+            // This song may still be catching up after its own transition, 4 ms a second and more: not under the next one.
+            controlA.StopDelayFall();
             if (byPlace)
             {
                 // Until it is certain that the next song comes, this one goes on as it is.
@@ -547,6 +556,7 @@ public sealed partial class MediaPlaybackEngine
                 var limits = plan.Score is not null;
                 controlA.Hearing = new FlowHearing(listener, false, limits);
                 controlB.Hearing = new FlowHearing(listener, true, limits);
+                if (_flowOnBeat) run.Mender = new FlowMender(plan, rateA, controlA, controlB);
             }
             else
             {
@@ -691,8 +701,9 @@ public sealed partial class MediaPlaybackEngine
         {
             // The effect does the rest. The next song is let through just before it comes in: what its player had ready
             // when it was opened knows nothing of the mix.
-            run.A.Volume = Level(run.SlotA);
-            run.B.Volume = t < -0.15 ? 0 : Level(run.SlotB);
+            KeepTogether(run, t);
+            run.A.Volume = Level(run.SlotA, run.Mender?.VolumeA ?? 1);
+            run.B.Volume = t < -0.15 ? 0 : Level(run.SlotB, run.Mender?.VolumeB ?? 1);
             if (run.Begun) WatchEnd(run, t, aPos);
             return;
         }
@@ -709,6 +720,16 @@ public sealed partial class MediaPlaybackEngine
         FlowHost.Control(run.SlotA).Set(fa);
         FlowHost.Control(run.SlotB).Set(fb);
         if (run.Begun) WatchEnd(run, t, aPos);
+    }
+
+    /// <summary>A player that was held up for a moment while both songs are heard leaves their beats apart to the end: they are
+    /// brought back together (<see cref="FlowMender"/>).</summary>
+    private static void KeepTogether(FlowRun run, double t)
+    {
+        if (run.Mender is not { } mender || !run.Begun || t >= run.Plan.Length) return;
+        var (a, b) = (run.A.PlaybackSession, run.B.PlaybackSession);
+        if (a.PlaybackState != MediaPlaybackState.Playing || b.PlaybackState != MediaPlaybackState.Playing) return;
+        if (mender.Step(run.Clock.Elapsed.TotalSeconds, a.Position.TotalSeconds, b.Position.TotalSeconds, run.Off) is { } what) Log.Info($"flow: {what}");
     }
 
     private void WatchEnd(FlowRun run, double t, double aPos)
@@ -742,9 +763,11 @@ public sealed partial class MediaPlaybackEngine
         if (elapsed < 0.15 || run.B.PlaybackSession.PlaybackState != MediaPlaybackState.Playing) return;
         var control = FlowHost.Control(run.SlotB);
         var expected = plan.InStart + t / run.RateA * plan.Rate;
-        var position = run.B.PlaybackSession.Position.TotalSeconds - FlowTempo.Behind(run.B.PlaybackSession.PlaybackRate);
-        var bPos = position - control.Delay;
+        var at = run.B.PlaybackSession.Position.TotalSeconds;
+        var position = at - FlowTempo.Behind(run.B.PlaybackSession.PlaybackRate);
+        var bPos = position - control.DelayAt(at);
         var error = (expected - bPos) / plan.Rate;
+        run.Off = error;
         if (run.FirstError is null)
         {
             run.FirstError = error;
@@ -835,6 +858,7 @@ public sealed partial class MediaPlaybackEngine
         if (run.OutgoingSource is { } source) Dispose(source);
         FlowHost.Control(run.SlotA).Clear();
         var controlB = FlowHost.Control(run.SlotB);
+        controlB.CallOffJump();
         var lift = controlB.Hearing?.Listener;
         controlB.Set(FlowFX.Neutral);
         if (why is null) (controlB.Mix, controlB.Hearing) = (null, null);
@@ -851,7 +875,7 @@ public sealed partial class MediaPlaybackEngine
         if (transport && !run.ByPlace) GlideVolume(run.SlotB, run.Plan.AtB(Heard(run.SlotB), run.RateA).Gain);
         else run.B.Volume = Level(run.SlotB);
         var heard = run.HeardSamples > 0 ? run.HeardSum / run.HeardSamples : double.NaN;
-        Log.Info(FormattableString.Invariant($"flow: transition done{(why is null ? "" : $" ({why})")}: volume {run.B.Volume:F2}, rate ×{run.B.PlaybackSession.PlaybackRate:F4}; beat offset at the start {(run.ErrorAtStart ?? double.NaN) * 1000:+0;-0} ms, while heard mean {heard * 1000:F1} ms, max {run.MaxHeardError * 1000:F1} ms"));
+        Log.Info(FormattableString.Invariant($"flow: transition done{(why is null ? "" : $" ({why})")}: volume {run.B.Volume:F2}, rate ×{run.B.PlaybackSession.PlaybackRate:F4}; beat offset at the start {(run.ErrorAtStart ?? double.NaN) * 1000:+0;-0} ms, while heard mean {heard * 1000:F1} ms, max {run.MaxHeardError * 1000:F1} ms{(run.Mender is { Mended: > 0 and var mended } ? $", brought together {mended} time(s)" : "")}"));
         // Back to its own tempo (and pitch: the listener may have changed either while both songs played). Changed on the
         // player that sounds it would be silent for a moment (see the class); a pause, a seek or a new song hides that.
         var own = RateOf(run.Standby.Track);
@@ -948,6 +972,7 @@ public sealed partial class MediaPlaybackEngine
         FlowHost.Control(run.SlotA).Mix = null;
         FlowHost.Control(run.SlotA).Hearing = null;
         FlowHost.Control(run.SlotA).Set(FlowFX.Neutral);
+        FlowHost.Control(run.SlotA).LetDelayFall();
         var heard = Heard(run.SlotA);
         if (run.ByPlace && (run.Goes || run.Plan.LeadBeats > 0 && heard > run.Plan.LeadStart - 2))
         {

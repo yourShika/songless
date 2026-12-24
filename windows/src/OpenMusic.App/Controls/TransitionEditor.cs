@@ -1292,6 +1292,9 @@ public sealed partial class TransitionEditor
         public double Early { get; set; }
         public List<double> Ahead { get; } = [];
         public bool SetRight { get; set; }
+        /// <summary>Keeps the two on one beat (as the engine does it); null: they don't lie on one.</summary>
+        public FlowMender? Mender { get; set; }
+        public System.Diagnostics.Stopwatch Clock { get; } = System.Diagnostics.Stopwatch.StartNew();
         public DispatcherQueueTimer? Timer { get; set; }
     }
 
@@ -1361,6 +1364,8 @@ public sealed partial class TransitionEditor
 
     private PreviewRun? _preview;
     private DispatcherQueueTimer? _restart;
+    /// <summary>How much later than its player the first song sounds in the preview (s), for <see cref="FlowMender"/>.</summary>
+    private const double HeldBackA = 0.4;
     private const int SlotA = 2;
     private const int SlotB = 3;
 
@@ -1459,9 +1464,13 @@ public sealed partial class TransitionEditor
                 controlA.Mix = plan.AtA;
                 controlB.Mix = at => plan.AtB(at, rateA);
                 controlB.HoldBack(run.Early * plan.Rate);
+                // A little of the first song too: held up, it can be brought forward again (playback can't, there it plays already).
+                // No more than it has left after the transition: its player's end would cut it off.
+                controlA.HoldBack(Math.Clamp(a.PlaybackSession.NaturalDuration.TotalSeconds - plan.OutEnd - 0.05, 0, HeldBackA * rateA));
                 var (listener, limits) = (new FlowListener(plan, rateA), plan.Score is not null);
                 controlA.Hearing = new FlowHearing(listener, false, limits);
                 controlB.Hearing = new FlowHearing(listener, true, limits);
+                if (FlowMender.OnBeat(plan, rateA, GridA, GridB)) run.Mender = new FlowMender(plan, rateA, controlA, controlB);
             }
             a.Volume = songs.LevelA;
             b.Volume = 0;
@@ -1537,13 +1546,15 @@ public sealed partial class TransitionEditor
     {
         if (!ReferenceEquals(_preview, run)) return;
         var plan = run.Plan;
-        var (sessionA, sessionB, controlB) = (songs.A.PlaybackSession, songs.B.PlaybackSession, FlowHost.Control(SlotB));
+        var (sessionA, sessionB, controlA, controlB) = (songs.A.PlaybackSession, songs.B.PlaybackSession, FlowHost.Control(SlotA), FlowHost.Control(SlotB));
         // The first song's time since the transition's start, and the clock's.
         // (A bent player sounds behind its position.)
-        var placeB = sessionB.Position.TotalSeconds - FlowTempo.Behind(sessionB.PlaybackRate);
-        var t = sessionA.Position.TotalSeconds - FlowTempo.Behind(sessionA.PlaybackRate) - plan.OutStart;
-        if (t > plan.Length && sessionA.PlaybackState != MediaPlaybackState.Playing && run.BStarted)
-            t = Math.Max(plan.Length, (placeB - controlB.Delay - plan.InStart) / plan.Rate * RateA);
+        var (atA, atB) = (sessionA.Position.TotalSeconds, sessionB.Position.TotalSeconds);
+        var placeB = atB - FlowTempo.Behind(sessionB.PlaybackRate);
+        var t = atA - controlA.DelayAt(atA) - FlowTempo.Behind(sessionA.PlaybackRate) - plan.OutStart;
+        // Over, or at its player's end (a song held back a little is heard later than that): the next song tells the time.
+        if (run.BStarted && sessionA.PlaybackState != MediaPlaybackState.Playing && (t > plan.Length || t > 0 && atA > sessionA.NaturalDuration.TotalSeconds - 0.1))
+            t = Math.Max(Math.Min(t, plan.Length), (placeB - controlB.DelayAt(atB) - plan.InStart) / plan.Rate * RateA);
         var clock = t / RateA;
         if (!run.BStarted && clock >= -runUp - run.Early - MediaPlaybackEngine.StartLatency - 0.008)
         {
@@ -1562,7 +1573,11 @@ public sealed partial class TransitionEditor
                     controlB.HoldBack(run.Ahead[8]);
                 }
             }
-            songs.B.Volume = clock < -0.15 ? 0 : songs.LevelB;
+            if (run.Mender is { } mender && t > 0 && t < plan.Length && sessionA.PlaybackState == MediaPlaybackState.Playing && sessionB.PlaybackState == MediaPlaybackState.Playing
+                && mender.Step(run.Clock.Elapsed.TotalSeconds, atA, atB, clock - (placeB - controlB.DelayAt(atB) - plan.InStart) / plan.Rate) is { } what)
+                Log.Info($"flow: preview: {what}");
+            songs.A.Volume = songs.LevelA * (run.Mender?.VolumeA ?? 1);
+            songs.B.Volume = clock < -0.15 ? 0 : songs.LevelB * (t < plan.Length ? run.Mender?.VolumeB ?? 1 : 1);
         }
         else
         {
@@ -1632,7 +1647,7 @@ public sealed partial class TransitionEditor
         {
             if (_preview?.Songs is not { } songs) return null;
             return (Of(songs.A, SlotA), Of(songs.B, SlotB));
-            static (double, double, bool) Of(MediaPlayer p, int slot) => (p.PlaybackSession.Position.TotalSeconds - FlowHost.Control(slot).Delay, p.Volume, p.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
+            static (double, double, bool) Of(MediaPlayer p, int slot) => (p.PlaybackSession.Position.TotalSeconds - FlowHost.Control(slot).DelayAt(p.PlaybackSession.Position.TotalSeconds), p.Volume, p.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
         }
     }
 

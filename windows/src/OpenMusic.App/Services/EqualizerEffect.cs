@@ -324,7 +324,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
         var factor = PitchHost.Factor(_slot);
         if (factor != 1) _pitch ??= new PitchProcessor(_sampleRate, eq.Channels);
         var pitch = _pitch is { } p && p.WouldProcess(factor) ? p : null;
-        var delayed = control is { Delay: > 0 };
+        var delayed = control is { Delay: > 0 } or { Jumps: true } || _delay is { IsJumping: true };
         if (_delayed && !delayed) _delay?.Reset();
         _delayed = delayed;
 #if DEBUG
@@ -345,7 +345,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
 #if DEBUG
                 probe?.Add(_slot, 0, at!.Value, samples, eq.Channels, _sampleRate);
 #endif
-                if (delayed) _delay?.Process(samples, control!);
+                if (delayed) _delay?.Process(samples, control!, at ?? double.NaN);
                 pitch?.Process(samples, factor);
                 vocals?.Process(samples, amount);
                 eq.Process(samples, bits);
@@ -394,7 +394,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
 #if DEBUG
         FlowProbe.Current?.Add(_slot, 0, at, samples, eq.Channels, _sampleRate);
 #endif
-        var changed = delayed && _delay is { } delay && delay.Process(samples, _flowControl!);
+        var changed = delayed && _delay is { } delay && delay.Process(samples, _flowControl!, at);
         changed |= pitch?.Process(samples, factor) ?? false;
         changed |= vocals?.Process(samples, amount) ?? false;
         changed |= eq.Process(samples, bits);
