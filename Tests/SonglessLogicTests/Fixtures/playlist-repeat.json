@@ -1,0 +1,42 @@
+{
+ "about": "PlaylistRepeat (SonglessLogic, and windows/src/OpenMusic.Core/Playback/PlaylistRepeat.cs): what a queue entry is while Repeat All is on, and whether a playlist plays.",
+ "entries": [
+  {"name": "a service's playlist", "kind": "playlist", "id": "PL1", "provider": "youtubeMusic", "part": "playlist"},
+  {"name": "the listener's own playlist", "kind": "playlist", "id": "mix:0A1B", "part": "playlist"},
+  {"name": "the liked songs", "kind": "likedSongs", "part": "playlist"},
+  {"name": "from another device's playlist", "origin": "playlist", "part": "playlist"},
+  {"name": "Downloads on Windows", "kind": "playlist", "id": "downloads", "part": "other"},
+  {"name": "History on Windows", "kind": "playlist", "id": "history", "part": "other"},
+  {"name": "Other Versions on Windows", "kind": "playlist", "id": "versions", "part": "other"},
+  {"name": "a playlist without an id", "kind": "playlist", "part": "other"},
+  {"name": "an album", "kind": "album", "id": "AL1", "provider": "spotify", "part": "other"},
+  {"name": "an artist", "kind": "artist", "id": "UC1", "provider": "youtubeMusic", "part": "other"},
+  {"name": "a radio", "kind": "radio", "id": "v1", "provider": "youtubeMusic", "part": "other"},
+  {"name": "a search", "kind": "search", "part": "other"},
+  {"name": "Downloads on the iPhone", "kind": "library", "id": "downloads", "part": "other"},
+  {"name": "Your Mix", "kind": "other", "id": "yourMix", "part": "other"},
+  {"name": "a single song", "part": "other"},
+  {"name": "an origin of a later version", "origin": "somethingNew", "part": "other"},
+  {"name": "Autoplay's", "kind": "autoplay", "isAutoplay": true, "part": "pick"},
+  {"name": "a discovery, which carries the playlist beside it", "kind": "playlist", "id": "PL1", "provider": "youtubeMusic", "isDiscovery": true, "part": "pick"},
+  {"name": "another device's pick", "origin": "pick", "part": "pick"},
+  {"name": "queued", "isUserQueued": true, "part": "listener"},
+  {"name": "queued from a playlist", "kind": "playlist", "id": "PL1", "provider": "youtubeMusic", "isUserQueued": true, "part": "listener"},
+  {"name": "Autoplay's, moved by the listener", "kind": "autoplay", "isAutoplay": true, "origin": "listener", "part": "listener"},
+  {"name": "a discovery, moved by the listener", "kind": "playlist", "id": "PL1", "provider": "youtubeMusic", "isDiscovery": true, "origin": "listener", "part": "listener"},
+  {"name": "another device's queued song", "origin": "listener", "part": "listener"}
+ ],
+ "queues": [
+  {"name": "a playlist", "parts": ["playlist", "playlist", "playlist"], "plays": true},
+  {"name": "a playlist and Autoplay's songs", "parts": ["playlist", "pick", "pick", "pick", "pick", "pick", "pick"], "plays": true},
+  {"name": "one song queued in a playlist", "parts": ["playlist", "listener", "playlist"], "plays": true},
+  {"name": "only queued songs", "parts": ["listener", "listener"], "plays": false},
+  {"name": "only Autoplay's songs", "parts": ["pick", "pick"], "plays": false},
+  {"name": "an album", "parts": ["other", "other", "other"], "plays": false},
+  {"name": "an album and a queued song", "parts": ["other", "other", "listener"], "plays": false},
+  {"name": "nothing", "parts": [], "plays": false},
+  {"name": "mostly a playlist", "parts": ["playlist", "playlist", "other"], "plays": true},
+  {"name": "half and half", "parts": ["playlist", "other"], "plays": true},
+  {"name": "mostly something else", "parts": ["playlist", "other", "other"], "plays": false}
+ ]
+}

@@ -40,7 +40,7 @@ public sealed class SessionKeeperTests : IDisposable
                     IsPlaying = Player.IsPlaying,
                     Repeat = Player.RepeatMode == RepeatMode.All ? "all" : "off",
                     PlayedAt = Keeper.PlayedAt,
-                    Queue = new H.QueueSnapshot { Tracks = [.. Player.Queue.Skip(start).Take(count).Select(e => ToHub(e.Track))], Index = (Player.CurrentIndex ?? 0) - start },
+                    Queue = new H.QueueSnapshot { Tracks = [.. Player.Queue.Skip(start).Take(count).Select(e => ToHub(e.Track) with { Origin = PlayerController.OriginOf(e) })], Index = (Player.CurrentIndex ?? 0) - start },
                 },
             };
         }
@@ -66,6 +66,23 @@ public sealed class SessionKeeperTests : IDisposable
         Assert.Equal(("mine0", 600), (phone.Player.Current!.ProviderID, phone.Keeper.PlayedAt));
         rest.End();
         Assert.True(phone.Player.IsPlaying);
+    });
+
+    [Fact]
+    public void A_playlist_that_repeats_stays_one_on_the_other_device() => T.OnMain(async () =>
+    {
+        Device pc = new(_folder, "pc"), phone = new(_folder, "phone");
+        pc.Provider.RadioResult = T.MakeTracks(3, "radio");
+        pc.Player.Autoplay = true;
+        pc.Player.Play(T.MakeTracks(5, "a"), startAt: 4, context: new PlaybackContext(PlaybackContextKind.LikedSongs, "Liked Songs"));
+        await pc.Player.SettleAsync();
+        pc.Keeper.Seen(1000);
+        pc.Player.Pause();
+        Assert.Equal(8, pc.Player.Queue.Count);
+        Assert.Equal("other", phone.Keeper.Follow(pc.State(2000), 2100));
+        Assert.Equal((8, 4), (phone.Player.Queue.Count, phone.Player.CurrentIndex));
+        phone.Player.RepeatMode = RepeatMode.All;
+        Assert.Equal(T.MakeTracks(5, "a").Select(t => t.ProviderID), phone.Player.Queue.Select(e => e.Track.ProviderID));
     });
 
     [Fact]

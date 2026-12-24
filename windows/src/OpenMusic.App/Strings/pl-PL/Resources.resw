@@ -964,6 +964,10 @@
     <value>Twoje inne urządzenia</value>
     <comment>Your Other Devices</comment>
   </data>
+  <data name="T_15D6B314" xml:space="preserve">
+    <value>Losowo i odkrywaj: bez nowych utworów, gdy playlista się powtarza</value>
+    <comment>Shuffle &amp; Discover: rests while the playlist repeats</comment>
+  </data>
   <data name="T_15E9B96E" xml:space="preserve">
     <value>Łagodne przejście przy „Następny”</value>
     <comment>Soft Next</comment>
