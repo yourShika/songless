@@ -60,7 +60,7 @@ public sealed partial class OwnFiles : IStreamResolver
     {
         _model = model;
         CoverFolder = Path.Combine(data, "own-covers");
-        Library = new OwnLibrary(model.IsDemo ? null : Path.Combine(data, "own-files.json"));
+        Library = new OwnLibrary(model.IsDemo ? null : Path.Combine(data, "own-files.json"), now: () => _together ?? Clock);
         if (Library.Problem is { } problem) Log.Info("own files: " + problem.Error);
         Library.SaveError += error => Log.Info("own files: " + error);
         Links = new OwnLinks(Library, model.SharedRecords);
@@ -70,6 +70,10 @@ public sealed partial class OwnFiles : IStreamResolver
         Library.Changed += () => { if (!_soon.IsEnabled) _soon.Start(); };
         StartLookup();
     }
+
+    /// <summary>What one check adds was added at the same time, however long the reading takes: by date it stays by album and
+    /// number.</summary>
+    private long? _together;
 
     public OwnLibrary Library { get; }
     public OwnLinks Links { get; }
@@ -296,6 +300,7 @@ public sealed partial class OwnFiles : IStreamResolver
         using var stop = _reading = new CancellationTokenSource();
         var (added, notAdded, found, isFull) = (new List<string>(), new List<OwnNotAdded>(), 0, false);
         IsChecking = true;
+        _together = Clock;
         // Many small folders are listed in no time: nothing flickers for a check that finds nothing.
         Show(byHand || again || roots.Any(r => !_entries.Keys.Any(k => k.Root == r.Id)) && Library.All.Count == 0 ? new OwnProgress(0, 0) : null);
         try
@@ -329,6 +334,7 @@ public sealed partial class OwnFiles : IStreamResolver
         finally
         {
             IsChecking = false;
+            _together = null;
             _reading = null;
             Show(null);
             _turn.Release();

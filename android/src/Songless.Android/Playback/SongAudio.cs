@@ -146,7 +146,7 @@ public sealed class SongAudio : ISongAudio
     }
 
     /// <summary>A file on this phone, for reading.</summary>
-    public static Stream Read(Uri address)
+    public static System.IO.Stream Read(Uri address)
     {
         if (address.IsFile) return File.OpenRead(address.LocalPath);
         using var file = Android.App.Application.Context.ContentResolver!.OpenFileDescriptor(AndroidUri.Parse(address.OriginalString)!, "r") ?? throw new FileNotFoundException("no file");
@@ -169,7 +169,7 @@ public sealed class SongAudio : ISongAudio
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
-            Songless.Mobile.Design.Log.Info($"own files: {format} can't be decoded here ({e.GetType().Name})");
+            Songless.Mobile.App.Log.Info($"own files: {format} can't be decoded here ({e.GetType().Name})");
             return false;
         }
     }

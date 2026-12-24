@@ -68,7 +68,7 @@ public sealed partial class AndroidPlatform
             {
                 try { Keep(file); }
                 // Not taken in at all: it would be gone with the next start.
-                catch (Java.Lang.Exception e) { Mobile.Design.Log.Info("own files: a right to read wasn't given (" + e.GetType().Name + ")"); }
+                catch (Java.Lang.Exception e) { Mobile.App.Log.Info("own files: a right to read wasn't given (" + e.GetType().Name + ")"); }
                 roots.Add(new OwnRoot(Guid.NewGuid().ToString("N"), OwnRoot.File, NameOf(file) ?? "?", file.ToString()!));
             }
             return (IReadOnlyList<OwnRoot>)roots;
@@ -115,7 +115,7 @@ public sealed partial class AndroidPlatform
         catch (Java.Lang.Exception e)
         {
             // A card that is out, a right that was taken back, a provider that is gone: nothing is known about the files.
-            Mobile.Design.Log.Info($"own files: a {root.Kind} can't be reached ({e.GetType().Name})");
+            Mobile.App.Log.Info($"own files: a {root.Kind} can't be reached ({e.GetType().Name})");
             return OwnListing.Nothing;
         }
     }

@@ -289,8 +289,9 @@ public sealed partial class OwnFiles
 
     private async Task<(bool, bool)> CoverAsync(OwnSong song, CancellationToken ct)
     {
-        // A match may have come meanwhile, by a play or another device.
-        if (Library.Song(song.Id) is not { } now || !OwnMatching.MayAsk(now, Clock)) return default;
+        // A match may have come meanwhile, by a play or another device: its cover is new too.
+        if (Library.Song(song.Id) is not { } now) return default;
+        if (!OwnMatching.MayAsk(now, Clock)) return (now.Link?.Song?.Artwork is not null, false);
         var answer = await FindAsync(now, waits: true, ct);
         return (answer is { Kind: OwnAnswerKind.Sure, Song.Artwork: not null }, false);
     }

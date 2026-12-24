@@ -312,6 +312,7 @@ internal static class OwnChecks
     {
         for (var i = 1; i <= 12; i++) Wav(t.Folder, $"{i}.wav", i, $"Testton {i}", "Testkünstler", i <= 10 ? "Testalbum" : $"Album {i}", i);
         t.Add();
+        if (t.Own.Library.Shown.Select(s => s.Added).Distinct().Count() != 1) return "songs added together have different times";
         // Off: nobody is asked for anything, not even by playing.
         t.Own.SetLookUp(false);
         t.Own.StartRun();
@@ -321,7 +322,9 @@ internal static class OwnChecks
         if (t.Asked + t.AskedForText != 0 || t.Own.Run is not null) return $"Look Up Online is off, and {t.Asked + t.AskedForText} requests went out";
         t.Own.SetLookUp(true);
         t.Model.Player.Pause();
-        t.Answer = (service, query) => service == ProviderId.YouTubeMusic && t.Own.Library.Shown.FirstOrDefault(s => SongMatching.Query(s.Track) == query) is { } song ? [Copy(song)] : [];
+        // The services are asked on other threads than the library lives on.
+        var copies = t.Own.Library.Shown.ToDictionary(s => SongMatching.Query(s.Track), s => Copy(s));
+        t.Answer = (service, query) => service == ProviderId.YouTubeMusic && copies.TryGetValue(query, out var song) ? [song] : [];
         t.Text = song => song.Title == "Testton 3" ? null : new Lyrics([new LyricLine(0, "Zeile")], "LRCLIB");
         t.Own.StartRun();
         if (t.Own.Run is null) return "Get Covers and Lyrics doesn't start";
