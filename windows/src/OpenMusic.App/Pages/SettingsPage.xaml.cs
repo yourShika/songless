@@ -25,6 +25,8 @@ public sealed partial class SettingsPage : Page
     private readonly StackPanel YouTubeSection = new() { Spacing = 4 };
     private bool _rebuildPending;
     private string _page = "";
+    /// <summary>The part of the page to open at ("playback#cant-play"), or empty for its top.</summary>
+    private string _section = "";
 
     private static AppServices S => App.Services;
 
@@ -47,7 +49,9 @@ public sealed partial class SettingsPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         // "account" was the old Sync Server page; Devices is the one place for your other devices now.
-        _page = e.Parameter as string is "account" ? "devices" : e.Parameter as string ?? "";
+        var (page, section) = (e.Parameter as string ?? "").Split('#') is [var p, var at] ? (p, at) : (e.Parameter as string ?? "", "");
+        _page = page is "account" ? "devices" : page;
+        _section = section;
         Show(_page);
     }
 
@@ -74,13 +78,17 @@ public sealed partial class SettingsPage : Page
     private static IEnumerable<Category> Categories()
     {
         yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = ["Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Graphics", "Graphics Card or CPU", "Processor (CPU)", "Global Hotkeys"] };
-        yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = ["YouTube Music", "Spotify", "SoundCloud"] };
-        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Main Service", "Only This Service", "Spotify Songs", "SoundCloud Previews", "Output Device", "When Someone Speaks"] };
+        yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = ["YouTube Music", "Spotify", "SoundCloud", "Stream Format"] };
+        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Main Service", "Only This Service", "Where Songs Come From", "When a Song Can't Play", "Spotify Songs", "SoundCloud Songs", "YouTube Music Songs", "Keep Played Songs",
+            "Spotify, Then YouTube Music", "Spotify Only", "Always YouTube Music", "SoundCloud, Then YouTube Music", "SoundCloud Only", "YouTube Music, Then SoundCloud", "YouTube Music Only",
+            // What these were called before, for whoever looks for them.
+            "SoundCloud Previews", "Play from SoundCloud Instead", "Always Play from YouTube Music", "SoundCloud: Always Play from YouTube Music",
+            "Output Device", "When Someone Speaks"] };
         yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = ["Crossfade", "Flow", "Curve", "Gapless Albums", "Fade on Play & Pause", "Skip Silence", "Soft Next", "Show Transitions on the Progress Bar", "Flow Version", "Character", "Effect Intensity", "Smart Bass Handover", "Protect Vocals", "Mind the Harmony", "Even Out Loudness", "Prefer Natural Endings"] };
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()) { Also = ["Same Equalizer on All Devices"] }; // win-eq
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = ["Clean Up Song Titles", "Sound Picture"] };
         yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary()) { Also = ["Notify About New Releases", "Not Suggested"] };
-        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = ["Keep Downloaded", "Smart Downloads"] };
+        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = ["Saved Only", "Keep Downloaded", "Smart Downloads"] };
         yield return new("devices", "", T("Devices & Hub"), DevicesSummary()) { Also = ["Run the Hub on This PC", "Locking This PC", "Get What’s Saved From Your Devices"] };
         yield return new("discord", "", T("Discord Status"), S.Discord.Enabled || !S.Overtone.IsConnected ? S.Discord.StatusText : S.Overtone.StatusText);
         yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows")) { Also = ["Theme", "Color Scheme", "Accent Color", "Lyrics Size", "Lyrics Alignment", "Cover in Full-Screen Lyrics", "Translate Lyrics", "Translate into", "Keep Lyrics on This PC"] };
@@ -241,6 +249,7 @@ public sealed partial class SettingsPage : Page
         // BUG-23: its toggle is read as "Advanced", not left without a name.
         AutomationProperties.SetName(expander, T("Advanced"));
         expander.Loaded += (_, _) => AccessibleNames.NamePart(expander, "ExpanderHeader", T("Advanced"));
+        Body.Children.Add(CantPlayRow(ProviderId.YouTubeMusic));
         Body.Children.Add(expander);
         BuildOtherServices();
     }
@@ -262,31 +271,7 @@ public sealed partial class SettingsPage : Page
         AutomationProperties.SetAutomationId(transitions, "PlaybackTransitions");
         Body.Children.Add(transitions);
 
-        foreach (var card in MainServiceCards()) Body.Children.Add(card);
-        // One place for what happens when a service can't play a song (it was split between here and Settings › Spotify).
-        Body.Children.Add(Header(T("When a Song Can't Play")));
-        var spotify = Combo(
-            [
-                ("fallback", T("Spotify Connect, Then YouTube Music")),
-                ("connect", T("Spotify Connect Only")),
-                ("youtube", T("Always YouTube Music")),
-            ],
-            values.SpotifyPlayback == "youtube" ? "youtube" : values.SpotifyFallback ? "fallback" : "connect",
-            tag =>
-            {
-                values.SpotifyPlayback = tag == "youtube" ? "youtube" : "connect";
-                if (tag != "youtube") values.SpotifyFallback = tag == "fallback";
-                S.Settings.Save();
-            },
-            "SpotifyPlaybackRoute");
-        Body.Children.Add(Card("", T("Spotify Songs"),
-            T("Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length."),
-            spotify));
-        Body.Children.Add(Card("", T("SoundCloud Previews"), T("When SoundCloud only plays a preview (Go+), play the full song from YouTube Music."),
-            Toggle(values.SoundCloudPreviewFallback ?? values.SpotifyFallback, on => { values.SoundCloudPreviewFallback = on; S.Settings.Save(); }, "SoundCloudFallbackSwitch")));
-        Body.Children.Add(SoundCloudAlwaysYouTubeCard());
-        Body.Children.Add(SoundCloudStandInCard());
-        Body.Children.Add(PlayedSongsCard());
+        BuildSources();
         BuildDucking(values);
     }
 

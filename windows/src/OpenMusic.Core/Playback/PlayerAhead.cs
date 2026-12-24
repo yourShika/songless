@@ -45,7 +45,7 @@ public sealed partial class PlayerController
     /// it.</summary>
     private readonly Dictionary<Guid, Exception> _ownFailed = [];
     /// <summary>Copies that can't play, by id: the song each was for, and since when.</summary>
-    private readonly Dictionary<string, (string Song, DateTimeOffset At)> _refusedCopies = [];
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Song, DateTimeOffset At)> _refusedCopies = new(StringComparer.Ordinal);
     /// <summary>Entries the listener was told of, that they are skipped and that a copy plays.</summary>
     private readonly HashSet<Guid> _told = [], _toldHeard = [];
     private int _passedAhead;
@@ -127,7 +127,7 @@ public sealed partial class PlayerController
 
     private void AskAfresh(Track song)
     {
-        foreach (var copy in _refusedCopies.Where(c => c.Value.Song == SongKey.Of(song)).Select(c => c.Key).ToList()) _refusedCopies.Remove(copy);
+        foreach (var copy in _refusedCopies.Where(c => c.Value.Song == SongKey.Of(song)).Select(c => c.Key).ToList()) _refusedCopies.TryRemove(copy, out _);
         ForgetAnswers?.Invoke(song);
     }
 
@@ -270,7 +270,7 @@ public sealed partial class PlayerController
     {
         var id = SongKey.Of(song);
         AskAfresh(song);
-        if (copy is not null) _refusedCopies.Remove(copy.Id);
+        if (copy is not null) _refusedCopies.TryRemove(copy.Id, out _);
         for (var at = 0; at < _queue.Count; at++)
         {
             var entry = _queue[at];

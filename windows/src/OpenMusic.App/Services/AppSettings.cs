@@ -113,7 +113,7 @@ public sealed partial class AppSettings
         /// match).</summary>
         [JsonPropertyName("spotifyPlayback")] public string SpotifyPlayback { get; set; } = "connect";
         [JsonPropertyName("outputDevice")] public string? OutputDevice { get; set; }
-        /// <summary>A SoundCloud song only a preview of which plays (Go+) plays its YouTube Music match instead. Null
+        /// <summary>A SoundCloud song that can't play there (a preview, protected, blocked) plays its YouTube Music match. Null
         /// follows <see cref="SpotifyFallback"/> (one switch for both before Settings › Playback › When a Song Can't Play
         /// split them).</summary>
         [JsonPropertyName("soundCloudPreviewFallback")] public bool? SoundCloudPreviewFallback { get; set; }

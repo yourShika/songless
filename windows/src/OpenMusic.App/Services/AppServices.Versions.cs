@@ -17,6 +17,20 @@ public sealed partial class AppServices
         return OpenMusic.Providers.YouTube.SongMatcher.Choices(results.Tracks, playing);
     }
 
+    /// <summary>The copy chosen for a song that can't play or was skipped (null: the one found by itself again): it is kept and
+    /// takes the song's place in the queue. What plays goes on, unless the player stopped at this very song.</summary>
+    public void ChooseCopy(Track? copy, Track song)
+    {
+        var id = SongKey.Of(song);
+        StandInChoices.Set(copy, id);
+        var stand = copy is null ? null : OpenMusic.Core.Library.StandIns.StandIn(copy, song);
+        Log.Info($"version: {(copy is null ? "automatic" : $"{copy.Provider.RawValue()}, {copy.Duration:F0} s")} chosen for a {song.Provider.RawValue()} song");
+        Player.ChooseCopy(stand, song);
+        if (stand is null || Player.Current is not { } current || SongKey.Of(current) != id || Player.IsPlaying || Player.State == PlaybackState.Loading) return;
+        Player.ReplaceCurrent(stand, 0);
+        Player.Resume();
+    }
+
     /// <summary>Keeps <paramref name="copy"/> as the stand-in for the song <paramref name="playing"/> stands in for and plays
     /// it now; null goes back to the copy found by itself. Another cut starts from the beginning, the same one goes on where
     /// it was.</summary>
@@ -28,7 +42,7 @@ public sealed partial class AppServices
         if (copy is not null) next = OpenMusic.Core.Library.StandIns.StandIn(copy, playing);
         // Where the setting has it play from (SoundCloud as the Main Service).
         else if (PlaysFrom(playing.Chosen()) is { } from) next = await CopyOrNoneAsync(playing.Chosen(), from);
-        else if (YouTube is { } youtube) next = await youtube.MatchSongAsync(playing.Chosen());
+        else if (YouTube is { } youtube) next = await youtube.MatchSongAsync(playing.Chosen(), refused: Player.RefusedCopies);
         else next = (await StandInVersionsAsync(playing)).FirstOrDefault() is { } first ? OpenMusic.Core.Library.StandIns.StandIn(first, playing) : null;
         if (next is null || next.ProviderID == playing.ProviderID || Player.Current?.Id != playing.Id) return;
         var sameCut = Math.Abs((next.Duration ?? 0) - (playing.Duration ?? 0)) <= 3;

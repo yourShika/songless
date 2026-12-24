@@ -4,11 +4,11 @@ Fixes for the problems people hit most, then where the logs are and how to updat
 
 ## Songs don't play
 
-**"Sign in to confirm you're not a bot" (YouTube Music).** YouTube refuses your network for a while because it saw many requests from it. Signing in doesn't help: songs always play without your account ([why](youtube-playback.md)). Songless then asks YouTube for one song every 3 minutes and stops everything that can wait (Canvas, downloads, measuring for Flow) until YouTube answers again, usually within half an hour. Meanwhile songs play from SoundCloud where it has the same recording (Settings › Playback › Play from SoundCloud Instead, on unless you turned it off). Another network (mobile data instead of Wi-Fi, or a VPN off) often works at once.
+**"Sign in to confirm you're not a bot" (YouTube Music).** YouTube refuses your network for a while because it saw many requests from it. Signing in doesn't help: songs always play without your account ([why](youtube-playback.md)). Songless then asks YouTube for one song every 3 minutes and stops everything that can wait (Canvas, downloads, measuring for Flow) until YouTube answers again, usually within half an hour. Meanwhile songs play from SoundCloud where it has the same recording (Settings › Playback › When a Song Can't Play › YouTube Music Songs, unless it says YouTube Music Only). Another network (mobile data instead of Wi-Fi, or a VPN off) often works at once.
 
-**One song never plays but others do.** Some songs are blocked in your country, removed, age-restricted or only for YouTube Premium. Songless shows the reason the service gives. With the stand-ins on in Settings › Playback, the same song plays from another service.
+**One song never plays but others do.** Some songs are blocked in your country, removed, age-restricted or only for YouTube Premium. With the choices in Settings › Playback › When a Song Can't Play, the same song plays from another service. Songless looks for it before the song's turn and takes only the same version, never a remix or an 8D edit. If there is none, the queue shows the song as "Will be skipped", the notice says why, and the music goes on with the song after it. Choose Another Version (in the notice and the song's menu in the queue) shows other recordings of it; tapping the song tries it anyway.
 
-**A SoundCloud song stops after 30 seconds.** SoundCloud only gives a preview of Go+ songs. Settings › Playback can play the full song from YouTube Music instead.
+**A SoundCloud song doesn't play, or only 30 seconds of it.** SoundCloud only gives a preview of Go+ songs, and labels protect some songs or block them in your country. Settings › Playback › When a Song Can't Play › SoundCloud Songs plays the full song from YouTube Music instead.
 
 **Every song stops or skips after a few seconds.** YouTube changes its streams from time to time. Look for a newer version ([Updating](#updating)) and at the [open issues](https://github.com/yourShika/songless/issues).
 
@@ -40,7 +40,7 @@ Older downloads from YouTube Music are measured one after another in the backgro
 
 **"No active Spotify device."** Songless plays Spotify songs in the Spotify app, and no device with Spotify open is signed in to the same account. Open Spotify, start and pause any song there, then try again.
 
-**"Spotify Connect playback needs Spotify Premium."** Spotify allows it only with Premium. Let Songless play Spotify songs from YouTube Music instead: Settings › Playback.
+**"Spotify Connect playback needs Spotify Premium."** Spotify allows it only with Premium. Let Songless play Spotify songs from YouTube Music instead: Settings › Playback › When a Song Can't Play.
 
 **iPhone: the Spotify app comes to the front for a moment.** That is how Songless wakes it when it is closed. It needs your own Client ID with the redirect `openmusic://spotify-callback` ([Spotify](spotify.md#iphone)).
 

@@ -31,6 +31,18 @@ public class FlowMarkTests
     public void WhileBothPlay(string current, double position, FlowMoment moment, double seconds, double progress) =>
         Same((moment, seconds, progress), Mark(begun: true).At(current, position));
 
+    /// <summary>The mark never counts down to a transition that can't come: not after the next song failed, and not in the last
+    /// seconds while it isn't open.</summary>
+    [Theory]
+    [InlineData(false, false, false, 60, true)]
+    [InlineData(false, false, false, 2.4, false)]
+    [InlineData(false, true, false, 60, false)]
+    [InlineData(false, false, true, 60, false)]
+    [InlineData(true, false, false, 1, true)]
+    [InlineData(true, true, true, 1, true)]
+    public void ItStandsOnlyForWhatCanCome(bool isOpen, bool hasFailed, bool isFallback, double seconds, bool stands) =>
+        Assert.Equal(stands, FlowMark.Stands(isOpen, hasFailed, isFallback, seconds));
+
     private static void Same((FlowMoment Moment, double Seconds, double Progress) expected, (FlowMoment Moment, double Seconds, double Progress) actual)
     {
         Assert.Equal(expected.Moment, actual.Moment);

@@ -247,9 +247,26 @@ public sealed partial class QueueRow : ObservableObject
         Wish = App.Services.Party?.WishLabel(entry.Uid) ?? "";
     }
 
-    public QueueEntry Entry { get; }
+    /// <summary>Changes when a copy takes the song's place and the row reads the same (<see cref="Reads"/>).</summary>
+    public QueueEntry Entry { get; set; }
     public string Title { get; }
     public string Artist { get; }
+
+    /// <summary>Whether another state of the same entry reads as this row does: it stays then, instead of a new one coming in.</summary>
+    public bool Reads(QueueEntry entry) => entry.Uid == Entry.Uid && entry.IsDiscovery == Entry.IsDiscovery && entry.Track.DisplayTitle == Title
+        && entry.Track.ArtistLine == Artist && entry.Track.Artwork?.Url(120) == Artwork && Format.Time(entry.Track.Duration) == DurationText;
+
+    /// <summary>Why the song will be skipped when its turn comes: it can't play and there is no copy. Null for every other one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSkipped), nameof(SongOpacity), nameof(ArtistOpacity), nameof(SkippedOpacity))]
+    public partial string? WhySkipped { get; set; }
+
+    public static string SkippedText => Strings.T("Will be skipped");
+    public bool IsSkipped => WhySkipped is not null;
+    public double SongOpacity => IsSkipped ? 0.45 : 1;
+    /// <summary>"Will be skipped" takes the artist's place.</summary>
+    public double ArtistOpacity => IsSkipped ? 0 : 1;
+    public double SkippedOpacity => IsSkipped ? 1 : 0;
 
     /// <summary>"Wish from Anna": a party's guest wished for it. Empty for every other song.</summary>
     [ObservableProperty]
@@ -273,7 +290,7 @@ public sealed partial class QueueRow : ObservableObject
     /// <summary>One line taller with <see cref="FlowLine"/>.</summary>
     public double Height => FlowLine.Length > 0 ? 70 : 52;
 
-    public override string ToString() => Wish.Length > 0 ? $"{Title}, {Artist}, {Wish}" : Artist.Length > 0 ? $"{Title}, {Artist}" : Title;
+    public override string ToString() => WhySkipped is { } why ? $"{Title}, {Artist}, {Strings.F("Will be skipped: {0}", why)}" : Wish.Length > 0 ? $"{Title}, {Artist}, {Wish}" : Artist.Length > 0 ? $"{Title}, {Artist}" : Title;
     public Uri? Artwork { get; }
     public string DurationText { get; }
     /// <summary>Shuffle &amp; Discover's songs carry a sparkle.</summary>
