@@ -122,6 +122,22 @@ import Testing
         #expect(player.state == .playing && engine.starts.last == 90)
     }
 
+    /// The engine fades out before the group's seek and tells the old place meanwhile: the lyrics went there, back and
+    /// there again.
+    @Test func aSeekInAGroupNeverTellsTheOldPlaceAgain() async {
+        let (player, engine, _, _) = await playing()
+        engine.emit(.time(current: 12, duration: 200))
+        #expect(player.currentTime == 12)
+        player.seek(to: 60)
+        engine.emit(.time(current: 12.3, duration: 200))
+        #expect(player.currentTime == 60)
+        player.syncCue(at: 60, plays: true)
+        await settle()
+        player.syncStart(at: 60, in: 0.4)
+        engine.emit(.time(current: 60.5, duration: 200))
+        #expect(player.currentTime == 60.5)
+    }
+
     /// A call is over: this device comes back in, and starts nothing the others paused meanwhile.
     @Test func afterACallOnlyThisDeviceComesBack() async {
         let (player, engine, gate, _) = await playing()

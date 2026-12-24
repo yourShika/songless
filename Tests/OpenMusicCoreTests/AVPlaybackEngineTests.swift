@@ -345,6 +345,28 @@ struct AVPlaybackEngineTests {
         }
     }
 
+    /// The player tells the old place until a seek lands: passed on, it sent the lyrics there, back and there again.
+    @Test func aSeekNeverTellsTheOldPlaceAgain() async throws {
+        let url = try AudioFixture.tone(seconds: 60)
+        let engine = AVPlaybackEngine(resolver: FakeResolver(urls: [url]))
+        let log = EventLog()
+        log.attach(to: engine)
+        try await engine.load(track, startAt: 0, autoplay: true)
+        #expect(await waitUntil { engine.currentTime > 0.6 })
+        log.clear()
+        // Several in quick order: the last one counts.
+        engine.seek(to: 20)
+        engine.seek(to: 30)
+        engine.seek(to: 50)
+        #expect(await waitUntil { log.places.last.map { $0 > 50.6 } == true })
+        #expect(log.places.allSatisfy { $0 >= 49.9 })
+        log.clear()
+        engine.seek(to: 5)
+        #expect(await waitUntil { log.places.last.map { $0 > 5.6 && $0 < 10 } == true })
+        #expect(log.places.allSatisfy { $0 < 10 })
+        engine.stop()
+    }
+
     @Test func aSeekWhileTheSongLoadsIsKept() async throws {
         let url = try AudioFixture.tone(seconds: 6)
         let resolver = FakeResolver(urls: [url])

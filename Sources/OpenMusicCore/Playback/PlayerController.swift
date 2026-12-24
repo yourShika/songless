@@ -1588,7 +1588,10 @@ public final class PlayerController {
             }
             if s == .paused { loadAutoplays = false }
             notify(.state)
-        case .time(let current, let total):
+        case .time(let told, let total):
+            // Until it starts everywhere it is where the group goes: fading out for a seek, the engine still tells the old
+            // place.
+            let current = syncWaits ? currentTime : told
             let wall = lastTickWall.map { scheduler.now.timeIntervalSince($0) }
             // In seconds of listening, whatever the song's tempo.
             listenedSeconds += Self.listenedDelta(position: (current - lastTickTime) / heardRate, wall: wall, playing: state == .playing)

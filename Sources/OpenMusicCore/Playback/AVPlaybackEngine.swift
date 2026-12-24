@@ -26,8 +26,9 @@ private final class Slot {
     var heard: EndJump.Place?
     /// How often it was opened again for that.
     var jumps = 0
-    /// A seek still under way (its number, and since when): the player may go on telling the old place until it lands.
-    var seeking: (number: Int, since: Date)?
+    /// A seek still under way (its number, since when and where to): the player may go on telling the old place until it
+    /// lands.
+    var seeking: (number: Int, since: Date, place: TimeInterval)?
     var isSeeking: Bool { seeking.map { Date().timeIntervalSince($0.since) < 10 } ?? false }
     /// Paused during a transition: what the player has ready still has the old volume and filters in it.
     var staleSound = false
@@ -602,7 +603,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private func put(_ slot: Slot, at seconds: TimeInterval, then: (@MainActor () -> Void)? = nil) {
         seekCount += 1
         let number = seekCount
-        slot.seeking = (number, Date())
+        slot.seeking = (number, Date(), seconds)
         noteHeard(slot, at: seconds)
         slot.player.seek(to: Self.cmTime(seconds), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak slot] _ in
             Task { @MainActor in
@@ -2670,7 +2671,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             noteHeard(active, at: t)
             if active.item?.status == .readyToPlay, t > 0 { active.lastGoodTime = t }
         }
-        emit(.time(current: t, duration: duration))
+        // Until a seek lands it is where it was asked to go: the player calls this for every jump, start and stop too, and
+        // the old place sent the lyrics and the progress back once more.
+        emit(.time(current: active.isSeeking ? active.seeking?.place ?? t : t, duration: duration))
         maybePreloadStandby()
         // The next song starts with the other devices.
         guard !inTime else { return }

@@ -164,12 +164,17 @@ final class RemoteClock {
 
     /// Follows `hub`'s remote until cancelled; called again for every state the device publishes.
     func follow(_ hub: HubSession) async {
-        self.hub = hub
-        tick()
+        look(at: hub)
         while !Task.isCancelled, isPlaying {
             try? await Task.sleep(for: .milliseconds(250))
             if !Task.isCancelled { tick() }
         }
+    }
+
+    /// Where `hub`'s remote is now. Lyrics that open read it first: the clock may still tell the song before, or nothing.
+    func look(at hub: HubSession) {
+        self.hub = hub
+        tick()
     }
 
     /// Where the song is at this moment, not a quarter of a second ago.
