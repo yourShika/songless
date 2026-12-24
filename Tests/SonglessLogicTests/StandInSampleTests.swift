@@ -20,4 +20,35 @@ import Testing
                         duration: pair.hit.seconds, extra: ["musicVideoType": "MUSIC_VIDEO_TYPE_" + pair.hit.type])
         #expect((StandInRules.best([hit], for: pair.song.track) != nil) == pair.same)
     }
+
+    private func copy(_ id: String, _ title: String, _ channel: String, type: String = "UGC", duration: Double = 200) -> Track {
+        Track(providerID: id, provider: .youtubeMusic, title: title, artists: [ArtistRef(name: channel)], duration: duration,
+              extra: ["musicVideoType": "MUSIC_VIDEO_TYPE_" + type])
+    }
+    private let song = Track(providerID: "s", provider: .spotify, title: "Some Song", artists: [ArtistRef(name: "Artist")], duration: 200)
+
+    /// What `standInVersions(for:)` asks for: the copy that plays, without its own title.
+    private func picked(from hits: [Track], playing: Track) -> [String] {
+        var asked = StandInMatch.standIn(playing, for: song)
+        asked.extra["substituteTitle"] = nil
+        return StandInMatch.choices(hits, for: asked).map(\.providerID)
+    }
+
+    /// An 8D copy plays, and the listener opens the version picker to get away from it: the song itself comes first.
+    @Test func thePickerPutsTheSongFirstNotWhatIsLikeTheCopyThatPlays() {
+        let edit = copy("8d", "Some Song (8D Audio)", "Artist")
+        #expect(picked(from: [edit, copy("plain", "Some Song", "Artist", type: "ATV")], playing: edit) == ["plain", "8d"])
+    }
+
+    /// A copy from somebody else's channel plays: the picker offers the artist's own song, too.
+    @Test func thePickerOffersTheArtistsSongWhileAnUploadPlays() {
+        #expect(picked(from: [copy("plain", "Some Song", "Artist", type: "ATV")], playing: copy("up", "Artist - Some Song (Official Audio)", "Fan Uploads")) == ["plain"])
+    }
+
+    /// "Automatic" after an edit was picked: the app looks for the song as `chosen` gives it.
+    @Test(arguments: [("Artist - Some Song (8D Audio)", "8D Tunes", 200.0), ("Some Song (Slowed)", "Artist", 240.0)])
+    func automaticFindsTheSongAgain(_ title: String, _ channel: String, _ seconds: Double) {
+        let playing = StandInMatch.standIn(copy("edit", title, channel, duration: seconds), for: song)
+        #expect(StandInMatch.best([copy("plain", "Some Song", "Artist", type: "ATV")], for: playing.chosen) != nil)
+    }
 }
