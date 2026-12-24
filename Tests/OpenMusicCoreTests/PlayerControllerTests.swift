@@ -1231,10 +1231,10 @@ struct PlayerControllerTests {
         #expect(player.currentIndex == 1)
         #expect(player.isWaitingForConnection)
         player.pause()
+        // Next plays, also from a pause: it waits again.
         player.next()
         #expect(player.currentIndex == 2)
-        #expect(!player.isWaitingForConnection)
-        #expect(player.state == .paused)
+        #expect(player.isWaitingForConnection)
     }
 
     // MARK: failures
