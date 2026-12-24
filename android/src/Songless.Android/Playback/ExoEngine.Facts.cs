@@ -12,6 +12,12 @@ public sealed partial class ExoEngine
 
     private string Expected(Track track) => Beats?.Key(track) ?? track.Id;
 
+    /// <summary>What a player opened is that long: the transition editor plans with the same end then.</summary>
+    private void Lasts(Deck deck)
+    {
+        if (deck.AudioId is { } id && deck.Player.Duration > 0 && OpenMusic.Core.Support.LoopedUploads.Shared.Pass(id) is null) Beats?.Lasts(id, deck.Player.Duration / 1000.0);
+    }
+
     /// <summary>What is known about the song that plays, for Stream Info. ExoPlayer says -1 for what it doesn't know.</summary>
     public StreamFacts? Facts(Track track)
     {

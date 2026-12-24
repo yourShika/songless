@@ -79,8 +79,8 @@ public sealed partial class MediaPlaybackEngine
             for (var attempt = 1; attempt <= 4; attempt++)
             {
                 var off = same
-                    ? await JoinAsync(old, () => Heard(1 - slot), fresh, slot, latency, Current, token)
-                    : await MeetAsync(old, () => Heard(1 - slot), fresh, RateOf(track), latency, attempt == 4, Current, token);
+                    ? await JoinAsync(old, () => Sounding(1 - slot), fresh, slot, latency, Current, token)
+                    : await MeetAsync(old, () => Sounding(1 - slot), fresh, RateOf(track), latency, attempt == 4, Current, token);
                 if (!Current()) return;
                 if (off.Met is { } met)
                 {
@@ -137,7 +137,10 @@ public sealed partial class MediaPlaybackEngine
         var from = Old() + 0.8 * bent;
         // When the first one is here, the second is told to play.
         var start = from + drift * TempoMeet - latency * bent;
-        await SeekAsync(fresh, from, ct);
+        // (The first one's place is where it sounds, behind its position while it is bent; so is the second's at a tempo of
+        // its own.)
+        var behind = FlowTempo.Behind(own);
+        await SeekAsync(fresh, from + behind, ct);
         if (!current()) return (null, 0);
         var wait = (start - Old()) / bent;
         if (wait < 0) return (null, 0);
@@ -156,10 +159,11 @@ public sealed partial class MediaPlaybackEngine
             if (!current() || clock.Elapsed.TotalSeconds > 3) return (null, 0);
             await Task.Delay(10, ct);
         }
-        double Apart() => fresh.PlaybackSession.Position.TotalSeconds - Old();
+        double Fresh() => fresh.PlaybackSession.Position.TotalSeconds - behind;
+        double Apart() => Fresh() - Old();
         var at = Old();
         var expected = from + own * ((at - start) / bent - latency);
-        var late = (expected - fresh.PlaybackSession.Position.TotalSeconds) / own;
+        var late = (expected - Fresh()) / own;
         var apart = Apart();
         // Near enough for the ear, or on the way there.
         const double Near = 0.004;
@@ -182,9 +186,10 @@ public sealed partial class MediaPlaybackEngine
     {
         var rate = old.PlaybackSession.PlaybackRate;
         var control = FlowHost.Control(slot);
+        var behind = FlowTempo.Behind(fresh.PlaybackSession.PlaybackRate);
         var from = oldAt() + 1.2 * rate;
         control.HoldBack(StartEarly * rate);
-        await SeekAsync(fresh, from, ct);
+        await SeekAsync(fresh, from + behind, ct);
         if (!current()) return (null, 0);
         var wait = (from - StartEarly * rate - oldAt()) / rate - latency;
         if (wait < 0) return (null, 0);
@@ -198,7 +203,7 @@ public sealed partial class MediaPlaybackEngine
             if (!current() || clock.Elapsed.TotalSeconds > 3) return (null, 0);
             await Task.Delay(10, ct);
             if (clock.Elapsed.TotalSeconds > 0.25 && fresh.PlaybackSession.PlaybackState == MediaPlaybackState.Playing)
-                ahead.Add(fresh.PlaybackSession.Position.TotalSeconds - oldAt());
+                ahead.Add(fresh.PlaybackSession.Position.TotalSeconds - behind - oldAt());
         }
         ahead.Sort();
         var lead = ahead[ahead.Count / 2];
@@ -207,7 +212,7 @@ public sealed partial class MediaPlaybackEngine
         control.HoldBack(lead);
         // Until what was worked on before that has been heard.
         await Task.Delay(TimeSpan.FromSeconds(control.Ahead(fresh.PlaybackSession.Position.TotalSeconds) / rate + 0.2), ct);
-        var apart = fresh.PlaybackSession.Position.TotalSeconds - control.Delay - oldAt();
+        var apart = fresh.PlaybackSession.Position.TotalSeconds - behind - control.Delay - oldAt();
         return Math.Abs(apart) < 0.012 ? (apart, 0) : (null, 0);
     }
 

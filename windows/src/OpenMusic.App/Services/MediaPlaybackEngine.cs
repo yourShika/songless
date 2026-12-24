@@ -176,6 +176,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     /// (<see cref="FlowDelay"/>).</summary>
     private double Heard(int slot) => Math.Max(0, _players[slot].PlaybackSession.Position.TotalSeconds - FlowHost.Control(slot).Delay);
 
+    /// <summary>Where what is heard of the song really is, for the beat of two songs: a bent player is behind its place.</summary>
+    private double Sounding(int slot) => Heard(slot) - FlowTempo.Behind(_players[slot].PlaybackSession.PlaybackRate);
+
     /// <summary>For the self-test: both players' volumes, the playing one first.</summary>
     internal string Levels => FormattableString.Invariant($"{Active.Volume:F3} {Other.Volume:F3} at {Active.PlaybackSession.Position.TotalSeconds:F2}s");
 
@@ -356,6 +359,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         if (gen != _generation) throw new OperationCanceledException();
         var natural = Active.PlaybackSession.NaturalDuration.TotalSeconds;
         Duration = natural > 0 ? Once(IdOf(track, stream), natural) : stream.Duration ?? track.Duration;
+        Lasts(IdOf(track, stream), natural);
         Opened(startAt);
     }
 
@@ -790,6 +794,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             var natural = player.PlaybackSession.NaturalDuration.TotalSeconds;
             FlowHost.Control(1 - _active).Set(FlowFX.Neutral);
             _standby = standby with { Duration = natural > 0 ? Once(IdOf(track, stream), natural) : stream.Duration ?? track.Duration, Ready = true };
+            Lasts(IdOf(track, stream), natural);
             CueStandby();
             Log.Info($"engine: next song ready ({track.Title})");
             MeasureForFlow(track, IdOf(track, stream));

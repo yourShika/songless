@@ -11,8 +11,9 @@ namespace OpenMusic.App.Services;
 /// <summary>
 /// Decodes songs for Flow's beat analysis (<see cref="FlowAnalyzer"/>) with Media Foundation's transcoder: mono 16-bit
 /// PCM at 11 025 Hz in memory. A file (a download, the demo's songs) is decoded whole; a stream from two pieces, its
-/// first 45 s and its last 60 s (the transcoder seeks, so only those parts of the stream are fetched, through the same
-/// <see cref="HttpRangeStream"/> playback uses). HLS isn't measured. Runs on the thread pool.
+/// first 45 s and its last 60 s, in whole segments as on the iPhone (<see cref="FlowAudio.PiecesOf"/>). The transcoder
+/// seeks, so only those parts of the stream are fetched, through the same <see cref="HttpRangeStream"/> playback uses. HLS
+/// isn't measured. Runs on the thread pool.
 /// </summary>
 public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
 {
@@ -34,17 +35,13 @@ public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
             return new FlowAudio.Whole(await TranscodeAsync(input, null, null, ct).ConfigureAwait(false)) { AudioId = stream.AudioId };
         }
         if (stream.MimeType?.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) == true) return null;
-        var length = stream.Duration ?? track.Duration;
         using var source = await MediaPlaybackEngine.OpenHttpStreamAsync(stream, ct).ConfigureAwait(false);
-        var intro = await TranscodeAsync(source.CloneStream(), null, TimeSpan.FromSeconds(FlowAnalyzer.IntroPiece), ct).ConfigureAwait(false);
-        float[]? tail = null;
-        double? tailStart = null;
-        if (length is { } total && total > FlowAnalyzer.IntroPiece + 1)
-        {
-            tailStart = Math.Max(0, total - FlowAnalyzer.TailPiece);
-            tail = await TranscodeAsync(source.CloneStream(), TimeSpan.FromSeconds(tailStart.Value), PassEnd(stream.AudioId ?? track.Id), ct).ConfigureAwait(false);
-        }
-        return new FlowAudio.Pieces(intro, tail, tailStart, length) { AudioId = stream.AudioId };
+        var (introEnd, tailStart, length) = FlowAudio.PiecesOf(source.Segments, stream.Duration ?? track.Duration);
+        var intro = await TranscodeAsync(source.CloneStream(), null, TimeSpan.FromSeconds(introEnd), ct).ConfigureAwait(false);
+        var tail = tailStart is { } from
+            ? await TranscodeAsync(source.CloneStream(), TimeSpan.FromSeconds(from), PassEnd(stream.AudioId ?? track.Id), ct).ConfigureAwait(false)
+            : null;
+        return new FlowAudio.Pieces(intro, tail, tailStart, length) { AudioId = stream.AudioId, IsRealLength = source.Segments is not null };
     }
 
     /// <summary>Where the song ends in a file that holds it several times; null: where the file ends.</summary>

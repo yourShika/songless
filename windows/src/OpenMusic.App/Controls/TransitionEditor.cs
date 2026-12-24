@@ -347,6 +347,14 @@ public sealed partial class TransitionEditor
         _wavesA = await wa;
         _wavesB = await wb;
         closed.ThrowIfCancellationRequested();
+        // Decoded for the picture, the first song told how long it really is; measured from a stream it may have had its
+        // service's length. What is shown and played from now on is planned with the end the player will find.
+        if (_songs is { } before && S.Engine.PairFor(_a, _b, before.A, before.B) is { } real && Math.Abs(real.End - before.End) > 0.01)
+        {
+            _songs = before with { End = real.End };
+            Replan();
+            Refresh();
+        }
         DrawLanes();
     }
 
@@ -1383,7 +1391,9 @@ public sealed partial class TransitionEditor
     /// them, until the next song leaves the deck.</summary>
     private async Task StartPreviewAsync()
     {
-        if (_plan is not { } plan) return;
+        if (_plan is not { } planned) return;
+        // The rates as playback gives them to its players.
+        var plan = planned with { Rate = FlowTempo.Playable(planned.Rate) };
         var resume = _preview?.Resume;
         StopPreview(resume: false);
         var wasPlaying = resume ?? S.Player.IsPlaying;
@@ -1428,10 +1438,11 @@ public sealed partial class TransitionEditor
             a.Volume = songs.LevelA;
             b.Volume = 0;
             await MediaPlaybackEngine.SeekAsync(a, aFrom, ct);
-            await MediaPlaybackEngine.SeekAsync(b, Math.Max(0, plan.InStart - runUp * plan.Rate), ct);
+            await MediaPlaybackEngine.SeekAsync(b, Math.Max(0, plan.InStart - runUp * plan.Rate) + FlowTempo.Behind(plan.Rate), ct);
             await Task.Delay(250, ct);
             a.Play();
             Log.Info(FormattableString.Invariant($"flow: preview {_a.Title} → {_b.Title} from {aFrom:F1} s, {shown:F1} s each side ({MediaPlaybackEngine.WayOf(plan)}, {plan.Beats} beats, ×{plan.Rate:F3})"));
+            if (_songs is { } shownPair) Log.Info($"flow: preview planned {FlowPlanner.Trace(plan, shownPair.End, shownPair.A, shownPair.B, _choice)}");
             _playhead.Visibility = _stripHead.Visibility = Visibility.Visible;
             var timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
             timer.Interval = TimeSpan.FromMilliseconds(16);
@@ -1485,9 +1496,11 @@ public sealed partial class TransitionEditor
         var plan = run.Plan;
         var (sessionA, sessionB, controlB) = (songs.A.PlaybackSession, songs.B.PlaybackSession, FlowHost.Control(SlotB));
         // The first song's time since the transition's start, and the clock's.
-        var t = sessionA.Position.TotalSeconds - plan.OutStart;
+        // (A bent player sounds behind its position.)
+        var placeB = sessionB.Position.TotalSeconds - FlowTempo.Behind(sessionB.PlaybackRate);
+        var t = sessionA.Position.TotalSeconds - FlowTempo.Behind(sessionA.PlaybackRate) - plan.OutStart;
         if (t > plan.Length && sessionA.PlaybackState != MediaPlaybackState.Playing && run.BStarted)
-            t = Math.Max(plan.Length, (sessionB.Position.TotalSeconds - controlB.Delay - plan.InStart) / plan.Rate * RateA);
+            t = Math.Max(plan.Length, (placeB - controlB.Delay - plan.InStart) / plan.Rate * RateA);
         var clock = t / RateA;
         if (!run.BStarted && clock >= -runUp - run.Early - MediaPlaybackEngine.StartLatency - 0.008)
         {
@@ -1498,7 +1511,7 @@ public sealed partial class TransitionEditor
         {
             if (run.BStarted && !run.SetRight && t < 0 && sessionB.PlaybackState == MediaPlaybackState.Playing && clock > -runUp - run.Early + 0.2)
             {
-                run.Ahead.Add(sessionB.Position.TotalSeconds - plan.InStart - clock * plan.Rate);
+                run.Ahead.Add(placeB - plan.InStart - clock * plan.Rate);
                 if (run.Ahead.Count >= 16)
                 {
                     run.Ahead.Sort();

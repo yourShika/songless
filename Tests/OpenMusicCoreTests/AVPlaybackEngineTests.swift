@@ -228,6 +228,9 @@ struct AVPlaybackEngineTests {
 
     @Test func doubledDirectStreamDurationFallsBackToTheCatalog() {
         #expect(AVPlaybackEngine.playableDuration(reported: 400, expected: 200) == 200)
+        // The service rounds: the audio's own length counts, as for the kept file.
+        #expect(AVPlaybackEngine.playableDuration(reported: 320.14, expected: 161) == 160.07)
+        #expect(AVPlaybackEngine.playableDuration(reported: 390, expected: 200) == 200)
         #expect(AVPlaybackEngine.playableDuration(reported: 201.5, expected: 200) == 201.5)
         #expect(AVPlaybackEngine.playableDuration(reported: 180, expected: nil) == 180)
         #expect(AVPlaybackEngine.playableDuration(reported: .nan, expected: 200) == nil)

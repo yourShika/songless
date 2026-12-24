@@ -77,6 +77,42 @@ public class FragmentedMp4Tests
         Assert.Equal((uint)layout.Header.Length, BinaryPrimitives.ReadUInt32BigEndian(moov.AsSpan(stco + 16)));
     }
 
+    [Fact]
+    public void KnowsHowLongEveryFragmentIs()
+    {
+        var (head, fragments) = Parse(Fixture());
+        var layout = FragmentedMp4.Build(head, fragments);
+        Assert.Equal(head.Fragments.Count, layout.Pieces.Count);
+        Assert.Equal(layout.Seconds, layout.Pieces.Sum(), 9);
+        foreach (var (piece, r) in layout.Pieces.Zip(head.Fragments)) Assert.Equal(r.Duration / (double)head.Timescale, piece, 2);
+    }
+
+    /// <summary>An edit without a length ("all the rest", which only a fragmented file may say): Windows' player took it, its
+    /// decoder didn't, and the song's beats lay 36 ms off where they were measured. Flat, it says its length.</summary>
+    [Fact]
+    public void AnEditWithoutALengthGetsOne()
+    {
+        var (head, fragments) = Parse(Fixture());
+        // The fixture has none: edts with one elst entry (length, from where, rate) goes in behind its track's header.
+        byte[] edts = [0, 0, 0, 36, .. "edts"u8, 0, 0, 0, 28, .. "elst"u8, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0x06, 0x40, 0, 1, 0, 0];
+        var tkhd = Find(head.Moov, "tkhd");
+        var behind = tkhd + (int)BinaryPrimitives.ReadUInt32BigEndian(head.Moov.AsSpan(tkhd));
+        byte[] moov = [.. head.Moov.AsSpan(0, behind), .. edts, .. head.Moov.AsSpan(behind)];
+        foreach (var box in new[] { 0, Find(moov, "trak") })
+            BinaryPrimitives.WriteUInt32BigEndian(moov.AsSpan(box), BinaryPrimitives.ReadUInt32BigEndian(moov.AsSpan(box)) + (uint)edts.Length);
+        var elst = Find(moov, "elst");
+        var layout = FragmentedMp4.Build(head with { Moov = moov }, fragments);
+        var at = Find(layout.Header, "elst");
+        var mvhd = Find(layout.Header, "mvhd");
+        var timescale = BinaryPrimitives.ReadUInt32BigEndian(layout.Header.AsSpan(mvhd + 20));
+        Assert.Equal(1600, BinaryPrimitives.ReadInt32BigEndian(layout.Header.AsSpan(at + 20)));
+        Assert.Equal(layout.Seconds - 1600 / 44100.0, BinaryPrimitives.ReadUInt32BigEndian(layout.Header.AsSpan(at + 16)) / (double)timescale, 2);
+        // One that has a length stays as it is.
+        BinaryPrimitives.WriteUInt32BigEndian(moov.AsSpan(elst + 16), 1234);
+        var kept = FragmentedMp4.Build(head with { Moov = moov }, fragments).Header;
+        Assert.Equal(1234u, BinaryPrimitives.ReadUInt32BigEndian(kept.AsSpan(Find(kept, "elst") + 16)));
+    }
+
     /// <summary>A file from the iPhone: YouTube's as it came, and SoundCloud's pieces, which have no index.</summary>
     [Theory]
     [InlineData(false)]

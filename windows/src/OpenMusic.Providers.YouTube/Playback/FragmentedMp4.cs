@@ -42,6 +42,9 @@ public static class FragmentedMp4
         public long Length { get; } = length;
         public double Seconds { get; } = seconds;
 
+        /// <summary>How long each fragment is (s), in order.</summary>
+        public IReadOnlyList<double> Pieces { get; init; } = [];
+
         /// <summary>For a flat offset at or after the header: the segment it's in.</summary>
         public int SegmentIndex(long flatOffset)
         {
@@ -249,7 +252,7 @@ public static class FragmentedMp4
 
         // stco needs the flat offsets of the data, which depend on the header's size: build the moov once with zero
         // offsets to learn its size, then again with the real ones (same size).
-        byte[] BuildMoov(uint[] chunkOffsets) => RewriteMoov(moov, movieDuration, (ulong)mediaDuration, stts, stsc, sizes, chunkOffsets);
+        byte[] BuildMoov(uint[] chunkOffsets) => RewriteMoov(moov, movieDuration, (ulong)mediaDuration, movieTimescale / (double)mediaTimescale, stts, stsc, sizes, chunkOffsets);
         var placeholder = BuildMoov(new uint[fragments.Count]);
         var headerLength = ftyp.Length + placeholder.Length + 8L;
         var offsets = new uint[fragments.Count];
@@ -269,7 +272,10 @@ public static class FragmentedMp4
         newMoov.CopyTo(header, ftyp.Length);
         BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan((int)headerLength - 8), mdatSize);
         "mdat"u8.CopyTo(header.AsSpan((int)headerLength - 4));
-        return new Layout(header, segments, flat, mediaDuration / (double)mediaTimescale);
+        return new Layout(header, segments, flat, mediaDuration / (double)mediaTimescale)
+        {
+            Pieces = [.. fragments.Select(f => f.Durations.Sum(d => (long)d) / (double)mediaTimescale)],
+        };
     }
 
     static uint? MovieTimescale(byte[] moov)
@@ -298,7 +304,7 @@ public static class FragmentedMp4
     }
 
     /// <summary>The moov with durations set, mvex dropped and the sample table filled in.</summary>
-    static byte[] RewriteMoov(byte[] moov, ulong movieDuration, ulong mediaDuration, List<(uint Count, uint Delta)> stts,
+    static byte[] RewriteMoov(byte[] moov, ulong movieDuration, ulong mediaDuration, double movieTicks, List<(uint Count, uint Delta)> stts,
         List<(uint FirstChunk, uint Samples)> stsc, uint[] sizes, uint[] chunkOffsets)
     {
         byte[] Rewrite(ReadOnlySpan<byte> box, string path)
@@ -333,6 +339,8 @@ public static class FragmentedMp4
                     children.Add(Box("stco", w => { w.U32(0); w.U32((uint)chunkOffsets.Length); foreach (var o in chunkOffsets) w.U32(o); }));
                     return Container(type, [], children);
                 }
+                case "moov/trak/edts":
+                    return WithEditLength(box, movieDuration, movieTicks);
                 case "moov/mvhd":
                     return WithDuration(box, box[8] == 1 ? 32 : 24, box[8] == 1, movieDuration);
                 case "moov/trak/tkhd":
@@ -344,6 +352,32 @@ public static class FragmentedMp4
             }
         }
         return Rewrite(moov, "");
+    }
+
+    /// <summary>An edit without a length means "all the rest" in a file of fragments, and nothing sensible in a flat one:
+    /// Windows' player then left out what comes before the edit, its decoder didn't, and every beat measured at the song's
+    /// start lay 36 ms late (the encoder's 1600 samples of run-up). The length it means is written instead; an edit that has
+    /// one both take alike.</summary>
+    static byte[] WithEditLength(ReadOnlySpan<byte> edts, ulong movieDuration, double movieTicks)
+    {
+        var copy = edts.ToArray();
+        foreach (var (s, n) in Children(edts, 8))
+        {
+            if (Type(edts, s) != "elst") continue;
+            var box = copy.AsSpan((int)s, (int)n);
+            var wide = box[8] == 1;
+            var count = BinaryPrimitives.ReadUInt32BigEndian(box[12..]);
+            for (int i = 0, p = 16; i < count && p + (wide ? 20 : 12) <= box.Length; i++, p += wide ? 20 : 12)
+            {
+                var length = wide ? BinaryPrimitives.ReadUInt64BigEndian(box[p..]) : BinaryPrimitives.ReadUInt32BigEndian(box[p..]);
+                var from = wide ? BinaryPrimitives.ReadInt64BigEndian(box[(p + 8)..]) : BinaryPrimitives.ReadInt32BigEndian(box[(p + 4)..]);
+                if (length != 0 || from < 0) continue;
+                var left = (ulong)Math.Max(1, movieDuration - from * movieTicks);
+                if (wide) BinaryPrimitives.WriteUInt64BigEndian(box[p..], left);
+                else BinaryPrimitives.WriteUInt32BigEndian(box[p..], (uint)Math.Min(left, uint.MaxValue));
+            }
+        }
+        return copy;
     }
 
     static byte[] WithDuration(ReadOnlySpan<byte> box, int at, bool wide, ulong duration)

@@ -137,7 +137,10 @@ public sealed partial class ExoEngine
         }
         var (plan, ready) = chosen;
         if (_flowPlan?.SameTiming(plan) != true || ready != _flowPlanReady)
+        {
             Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Score?.Blend.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
+            Log.Info($"flow: planned {FlowPlanner.Trace(plan, end, Beats?.Cached(AudioOf(current)), Beats?.Cached(NextAudioOf(next)), choice)}");
+        }
         (_flowPlan, _flowPlanReady) = (plan, ready);
         FlowMarker.Mark = FlowMark.Of(plan, current.Id, next.Id, rate);
         if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan.LeadingFrom(_flowLeads == plan.OutStart ? plan.LeadStart : now), current, next, rate);

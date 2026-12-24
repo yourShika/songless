@@ -312,6 +312,16 @@ public enum FlowPlanner {
     /// What is known of a song that couldn't be measured (or isn't yet): no beat, sound from its start.
     public static let unmeasured = FlowInfo(intro: nil, tail: nil, lead: 0, length: nil)
 
+    /// Everything a plan's place depends on, for the log: Windows and Android write the same line, so held side by side two
+    /// devices' logs show where they part (the end counted back from, a grid, the moves, the rate).
+    public static func trace(_ plan: FlowPlan, aEnd: TimeInterval, a: FlowInfo?, b: FlowInfo?, choice: TransitionChoice) -> String {
+        func grid(_ g: BeatGrid?) -> String {
+            g.map { String(format: "%.3f BPM, beat 0 at %.3f s, bar on %d", $0.bpm, $0.firstBeat, $0.barPhase) } ?? "no beat"
+        }
+        return String(format: "from A's end at %.3f s (", aEnd) + grid(a?.tail) + ") and B (" + grid(b?.intro)
+            + String(format: "), moved %d and %d beats: A %.3f s, B %.3f s, ×%.5f", choice.outShift, choice.inShift, plan.outStart, plan.inStart, plan.rate)
+    }
+
     /// The plan for A (ending, quiet from `aEnd` on) into B, or nil when it can't be timed (no beat at A's end for
     /// the beat-bound styles, or not enough of A analyzed).
     /// `effects`: filters and echo can be applied to both songs (otherwise only volume and tempo).
