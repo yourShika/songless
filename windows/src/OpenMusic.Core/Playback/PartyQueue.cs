@@ -121,6 +121,7 @@ public sealed class PartyWishes(PlayerController player)
     {
         if (!wish.Track.IsPlayable) return false;
         Guid? uid;
+        player.PicksWaitForRest();
         if (player.CurrentIndex is null)
         {
             // Nothing is loaded: the first wish starts the music.

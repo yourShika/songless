@@ -54,7 +54,10 @@ internal sealed class SessionKeeper(PlayerController player, string file, Func<T
         var repeat = state.Repeat switch { "all" => RepeatMode.All, "one" => RepeatMode.One, "off" => RepeatMode.Off, _ => player.RepeatMode };
         if (place is { } here)
         {
-            if (here != player.CurrentIndex || Math.Abs(player.CurrentTime - position) > 1.5) player.Cue(null, here, position, repeat);
+            if (here != player.CurrentIndex || Math.Abs(player.CurrentTime - position) > 1.5)
+            {
+                if (!player.Cue(null, here, position, repeat)) return null;
+            }
         }
         else
         {
@@ -68,7 +71,7 @@ internal sealed class SessionKeeper(PlayerController player, string file, Func<T
                 if (i == index) start = entries.Count;
                 entries.Add(new QueueEntry(song));
             }
-            player.Cue(entries, start, position, repeat);
+            if (!player.Cue(entries, start, position, repeat)) return null;
         }
         if (player.Current is { } current)
         {

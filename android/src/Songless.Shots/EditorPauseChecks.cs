@@ -97,7 +97,19 @@ internal static class EditorPauseChecks
             ("a jump", true, d => d.Player.Seek(90), true),
             ("Next", true, d => { d.Player.Next(); if (!d.Player.IsPlaying) throw new Wrong("the next song doesn't play"); }, true),
             ("other songs, paused", true, d => { d.Player.Load([new QueueEntry(d.Songs[2])], 0, 5, false, RepeatMode.Off, autoplay: false); pump(0.1); }, false),
-            ("a session from elsewhere", true, d => d.Player.Cue(null, 2, 12, RepeatMode.Off), false),
+            ("a session from elsewhere", true, d => { if (d.Player.Cue(null, 2, 12, RepeatMode.Off) || d.Player.CurrentIndex != 0) throw new Wrong("it took the place of the music that comes back"); }, true),
+            ("a session from elsewhere, paused before", false, d => { if (!d.Player.Cue(null, 2, 12, RepeatMode.Off)) throw new Wrong("it isn't taken over"); }, false),
+            ("a session from elsewhere after Pause", true, d => { d.Pause.Paused(); d.Player.Pause(); if (!d.Player.Cue(null, 2, 12, RepeatMode.Off)) throw new Wrong("it isn't taken over"); }, false),
+            ("a guest's wish after the last song", true, d =>
+            {
+                d.Player.ClearUpNext();
+                d.Engine.OnEvent!(PlaybackEvent.Finished.Instance);
+                if (d.Player.State != PlaybackState.Ended) throw new Wrong($"the player is {d.Player.State}");
+                new PartyWishes(d.Player).Apply([new PartyWishItem("1", "Anna", d.Songs[2], 1, true, false)]);
+                pump(0.1);
+                if (d.Player.Current?.Id != d.Songs[2].Id || d.Stops != 0) throw new Wrong("the wish isn't there, or it ended the preview");
+                Quiet(d);
+            }, true),
             ("the queue emptied", true, d => d.Player.ClearQueue(), false),
             ("the music on another device", true, d => d.There = true, false),
             ("Play, and then on another device", true, d => { d.Player.Resume(); d.Pause.PreviewStarts(); d.There = true; }, false),
@@ -247,6 +259,14 @@ internal static class EditorPauseChecks
         desk.Player.Pause();
         desk.Pause.Close();
         if (desk.Stops != 1 || gate.Plays != 1) return "paused during a preview, the group's music came back";
+        // Their Play ends the preview, and is sent once.
+        desk.Engine.Play();
+        desk.Pause.Open();
+        desk.Pause.PreviewStarts();
+        desk.Player.Resume();
+        if (desk.Stops != 2) return "the group's music and the preview play at once";
+        desk.Pause.Close();
+        if (gate.Plays != 2) return $"Play during a preview was sent {gate.Plays - 1} times";
         desk.Player.EndSync(pause: true);
 
         // The group ends during a preview: as without one, the music comes back when the editor closes.

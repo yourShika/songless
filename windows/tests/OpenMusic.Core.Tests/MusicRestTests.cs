@@ -339,6 +339,15 @@ public class MusicRestTests
         await player.SettleAsync();
         Assert.Equal((1, PlaybackState.Paused), (player.CurrentIndex, player.State));
         Assert.Equal(0, provider.Engine.Plays);
+
+        // Nor does anything start by itself in between.
+        (player, provider, _, rest, _) = await Open();
+        player.SetSleepTimerEndOfTrack();
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        player.GoOn();
+        Assert.Equal((PlaybackState.Paused, 0), (player.State, provider.Engine.Plays));
+        rest.End();
     });
 
     /// <summary>The listener plays on another device by now: this one stays paused.</summary>
@@ -523,11 +532,67 @@ public class MusicRestTests
         Assert.NotEmpty(plays);
     });
 
+    /// <summary>The listener plays the group's music during a preview, or picks another song: the preview ends, and Play is
+    /// sent only once.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InSyncTheirPlayEndsThePreview(bool next) => OnMain(async () =>
+    {
+        var (player, _, _) = Make();
+        player.Play(MakeTracks(3));
+        await player.SettleAsync();
+        var gate = new Gate();
+        player.StartSync(gate);
+        var ended = 0;
+        var rest = new MusicRest(player, () => ended++);
+        rest.Begin();
+        rest.PreviewStarts();
+        if (next) player.Next();
+        else player.Resume();
+        Assert.Equal(1, ended);
+        rest.PreviewEnded();
+        rest.End();
+        Assert.Equal(next ? 0 : 1, gate.Plays);
+    });
+
+    /// <summary>What was heard last on another device isn't put over music that comes back.</summary>
+    [Fact]
+    public void ASessionFromElsewhereDoesNotTakeItsPlace() => OnMain(async () =>
+    {
+        var (player, _, _, rest, _) = await Open();
+        List<QueueEntry> other = [.. MakeTracks(2, "o").Select(t => new QueueEntry(t))];
+        Assert.False(player.Cue(other, 0, 12, RepeatMode.Off));
+        rest.End();
+        Assert.Equal(("t0", PlaybackState.Playing, 40), (player.Current?.ProviderID, player.State, player.CurrentTime));
+
+        // Paused by the listener it is.
+        (player, _, _, rest, _) = await Open();
+        player.Pause();
+        Assert.True(player.Cue(other, 0, 12, RepeatMode.Off));
+        rest.End();
+        Assert.Equal(("o0", PlaybackState.Paused), (player.Current?.ProviderID, player.State));
+    });
+
+    /// <summary>A party's guest wishes for a song when nothing is left to play.</summary>
+    [Fact]
+    public void AGuestsWishWaitsForTheEnd() => OnMain(async () =>
+    {
+        var (player, _, _) = Make();
+        var rest = new MusicRest(player, () => Assert.Fail("nothing plays"));
+        rest.Begin();
+        new PartyWishes(player).Apply([new PartyWishItem("1", "Anna", MakeTracks(1, "w")[0], 1, true, false)]);
+        await player.SettleAsync();
+        Assert.Equal(("w0", PlaybackState.Paused), (player.Current?.ProviderID, player.State));
+        rest.End();
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
     /// <summary>The listener's Pause during a preview is for everybody, and stays after it.</summary>
     [Fact]
     public void InSyncTheirPauseStaysAPause() => OnMain(async () =>
     {
-        var (player, _, _) = Make();
+        var (player, provider, _) = Make();
         player.Play(MakeTracks(2));
         await player.SettleAsync();
         var gate = new Gate();
@@ -535,10 +600,16 @@ public class MusicRestTests
         var rest = new MusicRest(player, () => Assert.Fail("nothing plays"));
         rest.Begin();
         rest.PreviewStarts();
-        rest.Paused();
+        // Another preview before: this one's own pause isn't theirs.
+        rest.PreviewEnded();
+        Assert.Equal((1, 1), (gate.Pauses, gate.Plays));
+        provider.Engine.Play();
+        rest.PreviewStarts();
+        Assert.True(rest.IsOwed);
+        player.Pause();
         rest.PreviewEnded();
         rest.End();
-        Assert.Equal((1, 0), (gate.Pauses, gate.Plays));
+        Assert.Equal(1, gate.Plays);
     });
 
     [Fact]

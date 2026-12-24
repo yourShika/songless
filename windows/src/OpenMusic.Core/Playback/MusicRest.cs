@@ -51,8 +51,10 @@ public sealed class MusicRest(PlayerController player, Action plays)
         if (!player.IsInSync) Begin();
         else if (player.IsPlaying)
         {
-            (_madeRoom, _alone) = (true, false);
+            (_madeRoom, _alone, player.MakesRoom) = (true, false, null);
             player.Pause();
+            // From here on a pause is the listener's.
+            player.MakesRoom = this;
         }
     }
 
@@ -73,6 +75,14 @@ public sealed class MusicRest(PlayerController player, Action plays)
     /// so at the end. Still nothing starts by itself.</summary>
     public void Paused() => (_owed, _madeRoom) = (false, false);
 
+    /// <summary>The listener plays the group's music during a preview.</summary>
+    internal void Played()
+    {
+        if (!_madeRoom) return;
+        _madeRoom = false;
+        plays();
+    }
+
     /// <summary>The music plays on from where it is, if it is still owed and wasn't over meanwhile (Play would start the
     /// queue again).</summary>
     /// <param name="stays">The listener plays on another device by now: it stays paused here.</param>
@@ -83,6 +93,7 @@ public sealed class MusicRest(PlayerController player, Action plays)
         var owed = IsOwed;
         Release();
         _madeRoom = false;
+        if (ReferenceEquals(player.MakesRoom, this)) player.MakesRoom = null;
         if (owed && !stays && player.State != PlaybackState.Ended) ComesBack();
     }
 
@@ -120,6 +131,9 @@ public sealed partial class PlayerController
     /// <summary>Set while the music rests.</summary>
     internal MusicRest? Rest { get; set; }
 
+    /// <summary>The same in a group, where only a preview pauses the music.</summary>
+    internal MusicRest? MakesRoom { get; set; }
+
     /// <summary>The listener, here or on another device, decides what the player does.</summary>
     private void Commanded() => Rest?.Release();
 
@@ -138,6 +152,13 @@ public sealed partial class PlayerController
         _choseBeforeRest = true;
         await Task.Yield();
         _choseBeforeRest = false;
+    }
+
+    /// <summary>What starts in this turn isn't the listener's choice (a party's guest wished for it): it is made ready, and
+    /// plays when the rest is over.</summary>
+    internal void PicksWaitForRest()
+    {
+        if (Rest is not null) StartsFromBeforeRest();
     }
 
     /// <summary><see cref="Resume"/> by the app itself, for music that something else (a snippet) paused: not into a rest.</summary>
