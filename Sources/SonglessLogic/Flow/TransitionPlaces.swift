@@ -30,7 +30,7 @@ public struct FlowEdges: Sendable, Hashable {
     /// The end a choice (with the places that hold now) is planned back from. A pair moved by beats has no place of its own: from
     /// another end it would lie on another bar than the one it was moved to.
     public func end(for choice: TransitionChoice) -> TimeInterval {
-        guard let movedFrom, !choice.hasPlace, choice.outShift != 0 || choice.inShift != 0 else { return endA }
+        guard let movedFrom, choice.isCounted else { return endA }
         return movedFrom
     }
 }
@@ -181,7 +181,7 @@ extension TransitionChoice {
     ///   - a, b: the songs as they were planned with; `measuredA`, `measuredB`: not cut to where the listener set them to start and end.
     public func withPlaces(of plan: FlowPlan, a: FlowInfo, b: FlowInfo, measuredA: FlowInfo, measuredB: FlowInfo, edges: FlowEdges,
                            rateA: Double, rateB: Double, taste: FlowTaste?) -> TransitionChoice? {
-        guard !hasPlace, outShift != 0 || inShift != 0 else { return nil }
+        guard isCounted else { return nil }
         var placed = self
         placed.outAt = TransitionPlaces.ms(plan.outStart)
         placed.inAt = TransitionPlaces.ms(plan.inStart)

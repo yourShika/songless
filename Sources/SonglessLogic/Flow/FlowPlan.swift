@@ -81,6 +81,9 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
     /// A place was chosen in one of the songs.
     public var hasPlace: Bool { outAt != nil || inAt != nil }
 
+    /// Moved by beats and without a place: where it lies hangs on the beat that is found.
+    public var isCounted: Bool { !hasPlace && (outShift != 0 || inShift != 0) }
+
     /// What counts of it for more than one pair of songs: places are one pair's.
     public func withoutPlaces() -> TransitionChoice {
         var choice = self
@@ -181,13 +184,16 @@ public struct FlowInfo: Codable, Sendable, Hashable {
     public var loudness: Double?
     /// Which analyzer measured it (`BeatAnalyzer.version`). Nil: one before 3 (2026-12-24).
     public var analyzer: Int?
+    /// The beat and the bar as they were first found, where they are found elsewhere now: a transition moved by beats before
+    /// places were kept is counted on these (`FlowPlanner.plan`). Nil: as `intro`, and at the end as `tail`.
+    public var introBefore: BeatGrid?, tailBefore: BeatGrid?
     /// When someone sings, as far as the song's lyrics say so (the player adds it). Nil: not known. Not saved.
     public var sung: [SungLine]?
     /// The beat around a place chosen in the song (`FlowAnalyzer.at` adds it). Nil: none chosen, or not known there. Not
     /// saved.
     public var place: BeatGrid?
 
-    private enum CodingKeys: String, CodingKey { case intro, tail, lead, length, loudness, analyzer }
+    private enum CodingKeys: String, CodingKey { case intro, tail, lead, length, loudness, analyzer, introBefore, tailBefore }
 
     /// Measured with bass, notes and bars (since 2026-12-14): an older one still works, with less to go by.
     public var isDetailed: Bool { (intro == nil || intro?.bands != nil) && (tail == nil || tail?.bands != nil) }
@@ -196,16 +202,43 @@ public struct FlowInfo: Codable, Sendable, Hashable {
     /// is there anyway. A song without a clear beat has nothing to gain.
     public var isCurrent: Bool { isDetailed && ((analyzer ?? 0) >= BeatAnalyzer.version || (intro?.isTrusted != true && tail?.isTrusted != true)) }
 
+    /// The song as it was first measured.
+    var asBefore: FlowInfo {
+        var info = self
+        info.intro = introBefore ?? intro
+        info.tail = tailBefore ?? tail
+        info.introBefore = nil
+        info.tailBefore = nil
+        return info
+    }
+
+    /// This measurement in place of `old`: what was counted on the beat then goes on being counted on it. A rough one
+    /// (`isDetailed`) isn't kept, the released apps measured those again too.
+    public func remembering(_ old: FlowInfo?) -> FlowInfo {
+        guard let old, old.isDetailed else { return self }
+        func kept(_ first: BeatGrid?, _ now: BeatGrid?, _ own: BeatGrid?) -> BeatGrid? {
+            guard let first else { return own }
+            return now.map(first.lies(on:)) == true ? nil : first
+        }
+        var info = self
+        info.introBefore = kept(old.introBefore ?? old.intro, intro, introBefore)
+        info.tailBefore = kept(old.tailBefore ?? old.tail, tail, tailBefore)
+        return info
+    }
+
     /// How good it is, to pick between two: roughly measured, detailed, or as this version would.
     public var grade: Int { isCurrent ? 2 : isDetailed ? 1 : 0 }
 
-    public init(intro: BeatGrid?, tail: BeatGrid?, lead: TimeInterval, length: TimeInterval?, loudness: Double? = nil, analyzer: Int? = nil) {
+    public init(intro: BeatGrid?, tail: BeatGrid?, lead: TimeInterval, length: TimeInterval?, loudness: Double? = nil, analyzer: Int? = nil,
+                introBefore: BeatGrid? = nil, tailBefore: BeatGrid? = nil) {
         self.intro = intro
         self.tail = tail
         self.lead = lead
         self.length = length
         self.loudness = loudness
         self.analyzer = analyzer
+        self.introBefore = introBefore
+        self.tailBefore = tailBefore
     }
 }
 

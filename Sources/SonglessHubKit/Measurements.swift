@@ -108,18 +108,26 @@ public struct BeatsRecord: Codable, Sendable, Hashable {
     public var v: Int
     /// `Measured.iPhone` or `Measured.windows`: their decoders may start a song some milliseconds apart (`BeatOffsets`).
     public var by: String
+    /// The beat as it was first found: what a transition moved by beats is counted on, also by the apps that know no other
+    /// (before 2026-12-24).
     public var intro: GridRecord?
     public var tail: GridRecord?
+    /// Where it is found now, when that is elsewhere (`FlowInfo.introBefore`).
+    public var introNow: GridRecord?
+    public var tailNow: GridRecord?
     public var lead: Double?
     public var length: Double?
     /// `FlowInfo.analyzer`: a newer one replaces an older one.
     public var analyzer: Int?
 
-    public init(by: String, intro: GridRecord?, tail: GridRecord?, lead: Double, length: Double?, analyzer: Int? = nil) {
+    public init(by: String, intro: GridRecord?, tail: GridRecord?, lead: Double, length: Double?, analyzer: Int? = nil, introNow: GridRecord? = nil,
+                tailNow: GridRecord? = nil) {
         v = Measured.beatsVersion
         self.by = by
         self.intro = intro
         self.tail = tail
+        self.introNow = introNow
+        self.tailNow = tailNow
         self.lead = Measured.short(lead, 4)
         self.length = length.map { Measured.short($0, 3) }
         self.analyzer = analyzer
@@ -131,22 +139,26 @@ public struct BeatsRecord: Codable, Sendable, Hashable {
         by = try container.decode(String.self, forKey: .by)
         intro = try container.decodeIfPresent(GridRecord.self, forKey: .intro)
         tail = try container.decodeIfPresent(GridRecord.self, forKey: .tail)
+        introNow = try container.decodeIfPresent(GridRecord.self, forKey: .introNow)
+        tailNow = try container.decodeIfPresent(GridRecord.self, forKey: .tailNow)
         lead = container.sharedNumber(forKey: .lead)
         length = container.sharedNumber(forKey: .length)
         analyzer = container.sharedNumber(forKey: .analyzer).flatMap { $0 >= 0 && $0 < 1000 ? Int($0) : nil }
     }
 
     /// False: another version of the analyzer, or a beat that can't be one.
-    public var isUsable: Bool { v == Measured.beatsVersion && (intro == nil || intro?.values != nil) && (tail == nil || tail?.values != nil) }
+    public var isUsable: Bool { v == Measured.beatsVersion && [intro, tail, introNow, tailNow].allSatisfy { $0 == nil || $0?.values != nil } }
 
     /// The other app's measurement in this one's time, or nil while a beat's offset isn't known: mixed on a beat that is
     /// off, two songs would gallop.
     public func inTime(of offsets: BeatOffsets) -> BeatsRecord? {
-        if intro?.isTrusted == true, offsets.intro == nil { return nil }
-        if tail?.isTrusted == true, offsets.tail == nil { return nil }
+        if intro?.isTrusted == true || introNow?.isTrusted == true, offsets.intro == nil { return nil }
+        if tail?.isTrusted == true || tailNow?.isTrusted == true, offsets.tail == nil { return nil }
         var record = self
         record.intro = intro?.earlier(by: offsets.intro ?? 0)
         record.tail = tail?.earlier(by: offsets.tail ?? 0)
+        record.introNow = introNow?.earlier(by: offsets.intro ?? 0)
+        record.tailNow = tailNow?.earlier(by: offsets.tail ?? 0)
         record.lead = Measured.short(max(0, (lead ?? 0) - (offsets.intro ?? 0.05)), 4)
         return record
     }

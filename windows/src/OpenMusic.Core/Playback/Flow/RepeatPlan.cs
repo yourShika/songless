@@ -27,7 +27,7 @@ public sealed class RepeatPlan
     /// <param name="info">What was measured of the song.</param>
     /// <param name="isFirstTry">Not after a missed start: a plan made in a hurry is for this round only.</param>
     /// <param name="isKnown">Every beat the plan needs is known, or can't be had. Null: the ones at the song's end and start,
-    /// which is all it needs without a place (with one: <see cref="FlowPlace.IsReady"/> of that side instead).</param>
+    /// which is all it needs without a place (with one: <see cref="FlowPlace.IsSettled"/> of that side instead).</param>
     public FlowPlan? Plan(Basis basis, FlowInfo info, double aEnd, bool isFirstTry, Func<FlowPlan?> make, bool? isKnown = null)
     {
         if (basis != _basis) (_basis, _plan) = (basis, null);

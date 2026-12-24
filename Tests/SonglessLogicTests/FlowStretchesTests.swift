@@ -60,7 +60,7 @@ struct FlowStretchesTests {
     }
 
     @Test func thePieceAroundAPlace() async throws {
-        let reader = Reader(), store = FlowStretches(file: nil, version: 2)
+        let reader = Reader(), store = FlowStretches(file: nil)
         // What is known at the start and the end needs nothing.
         #expect(at(store, 260).info.place == Self.measured.tail && at(store, 260).stretch == nil && at(store, 260).isReady)
         #expect(at(store, 12, leaving: false).info.place == Self.measured.intro)
@@ -84,7 +84,7 @@ struct FlowStretchesTests {
     }
 
     @Test func twoWhoAskShareOneAndTheLastOneToLeaveStopsIt() async throws {
-        let reader = Reader(), store = FlowStretches(file: nil, version: 2)
+        let reader = Reader(), store = FlowStretches(file: nil)
         // Goes on until it is stopped.
         await reader.instead {
             try await Task.sleep(for: .seconds(60))
@@ -110,7 +110,7 @@ struct FlowStretchesTests {
     @Test func whatCantBeHadGoesByTime() async {
         struct Refused: LocalizedError { var errorDescription: String? { "HTTP 403" } }
         for refuse in [false, true] {
-            let reader = Reader(), store = FlowStretches(file: nil, version: 2)
+            let reader = Reader(), store = FlowStretches(file: nil)
             await reader.instead { if refuse { throw Refused() } else { return nil } }
             #expect(await measure(store, reader, 60) == nil)
             let place = at(store, 75, link: Self.link)
@@ -124,12 +124,12 @@ struct FlowStretchesTests {
             #expect(await measure(store, reader, 60, link: other) != nil)
         }
         // A link that is about to run out isn't begun with, nor looked up again.
-        let reader = Reader(), late = FlowStretches(file: nil, version: 2)
+        let reader = Reader(), late = FlowStretches(file: nil)
         #expect(await measure(late, reader, 60, expiresAt: Date().addingTimeInterval(30)) == nil)
         #expect(await reader.read.isEmpty)
         #expect(at(late, 75).isReady)
         // Too little sound for a beat is an answer too.
-        let brief = FlowStretches(file: nil, version: 2)
+        let brief = FlowStretches(file: nil)
         await reader.shorter(65)
         #expect(await measure(brief, reader, 60) == nil)
         #expect(at(brief, 75).isReady && at(brief, 75).info.place == nil)
@@ -138,7 +138,7 @@ struct FlowStretchesTests {
     @Test func theBotChecksPauseIsNotThePlacesFailure() async {
         struct Bot: LocalizedError { var errorDescription: String? { "Sign in to confirm you're not a bot" } }
         final class Pause: @unchecked Sendable { var isOn = true }
-        let pause = Pause(), reader = Reader(), store = FlowStretches(file: nil, version: 2, isPaused: { pause.isOn })
+        let pause = Pause(), reader = Reader(), store = FlowStretches(file: nil, isPaused: { pause.isOn })
         await reader.instead { throw Bot() }
         #expect(await measure(store, reader, 60) == nil)
         #expect(at(store, 75, link: Self.link).isReady)
@@ -154,7 +154,7 @@ struct FlowStretchesTests {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("stretches-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent("flow-places.json")
-        func open(_ version: Int = 2) -> FlowStretches { FlowStretches(file: file, version: version, saveDelay: .milliseconds(10)) }
+        func open() -> FlowStretches { FlowStretches(file: file, saveDelay: .milliseconds(10)) }
         func saved(_ count: Int, _ audio: String = "a") async throws {
             for _ in 0..<500 {
                 if let data = try? Data(contentsOf: file), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -169,8 +169,11 @@ struct FlowStretchesTests {
         try await saved(2)
         #expect(at(open(), 75).info.place == grid)
         // Another analyzer's, and a damaged file: measured again. A damaged piece costs only itself.
-        #expect(!at(open(3), 75).isReady)
         var json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        json["version"] = 1
+        try JSONSerialization.data(withJSONObject: json).write(to: file)
+        #expect(!at(open(), 75).isReady)
+        json["version"] = 2
         var places = try #require(json["places"] as? [[String: Any]])
         var damaged = try #require(places[0]["grid"] as? [String: Any])
         damaged["bpm"] = 0
@@ -193,6 +196,37 @@ struct FlowStretchesTests {
         try await saved(FlowStretches.most)
     }
 
+    /// One an older analyzer measured counts until the new one is there, and is asked for again like one that is missing: put on
+    /// the beat of an old piece, a song could come half a beat beside the other one.
+    @Test func anOlderAnalyzersPieceIsMeasuredAgain() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("stretches-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("flow-places.json")
+        func grid(_ confidence: Double) -> String { #"{"bpm":120,"firstBeat":60.5,"barPhase":0,"confidence":\#(confidence),"energy":[0.1]}"# }
+        try Data(#"{"version":2,"places":[{"audio":"a","start":60,"grid":\#(grid(0.9))},{"audio":"a","start":120,"grid":\#(grid(0.1))},{"audio":"a","start":180}]}"#.utf8).write(to: file)
+        struct Refused: Error {}
+        let gone = Reader(), refused = FlowStretches(file: file, saveDelay: .seconds(60)), reader = Reader(), store = FlowStretches(file: file, saveDelay: .seconds(60))
+        await gone.instead { throw Refused() }
+        let old = at(store, 75)
+        #expect(old.isReady && old.isOld && !old.isSettled && old.stretch == 60 && old.info.place?.firstBeat == 60.5)
+        // Nothing to gain where there was no clear beat.
+        #expect(at(store, 135).isSettled && at(store, 195).isSettled)
+        _ = await measure(store, reader, 120)
+        #expect(await reader.read.isEmpty)
+
+        // It can't be had: the old one stays, and nobody asks on and on.
+        #expect(await measure(refused, gone, 60)?.firstBeat == 60.5)
+        #expect(at(refused, 75, link: Self.link).isSettled && at(refused, 75, link: Self.link).info.place?.firstBeat == 60.5)
+        _ = await measure(refused, gone, 60)
+        #expect(await gone.read.count == 1)
+
+        let now = await measure(store, reader, 60)
+        #expect(now != nil && now?.firstBeat != 60.5 && at(store, 75).isSettled)
+        _ = await measure(store, reader, 60)
+        #expect(await reader.read.count == 1)
+    }
+
     @Test func piecesAreDrawnAgainstTheLoudestOfTheSong() throws {
         let wave = SongWaveform.empty.with(Self.piece(0, 0.2)).with(Self.piece(40, 0.8))
         #expect(wave.loudest == 0.8)
@@ -207,7 +241,7 @@ struct FlowStretchesTests {
         let both = SongWaveform.empty.with(Self.piece(0, 0.8, bin: 0.2)).with(FlowWaveform(start: 2, bin: 0.02, full: [Float](repeating: 0.4, count: 300), low: [], mid: [], high: []))
         #expect(both.peak(\.full, from: 4, to: 4.1) == 0.5 && both.peak(\.full, from: 1.5, to: 4) == 1)
         #expect(SongWaveform.empty.loudest == 0 && SongWaveform.empty.with(nil).pieces.isEmpty)
-        let store = FlowStretches(file: nil, version: 2)
+        let store = FlowStretches(file: nil)
         for i in 0..<13 { store.add([Self.piece(0, 1)], of: "s\(i)") }
         #expect(store.wave(of: "s0").pieces.isEmpty && store.wave(of: "s12").pieces.count == 1)
     }

@@ -35,6 +35,77 @@
    ]
   },
   {
+   "name": "a beat found elsewhere now",
+   "json": {
+    "v": 2,
+    "by": "ios",
+    "lead": 0.12,
+    "length": 201.5,
+    "intro": {
+     "bpm": 120.0,
+     "firstBeat": 0.5,
+     "barPhase": 1,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "tail": {
+     "bpm": 120.0,
+     "firstBeat": 141.25,
+     "barPhase": 3,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "introNow": {
+     "bpm": 120.0,
+     "firstBeat": 0.25,
+     "barPhase": 2,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "tailNow": {
+     "bpm": 120.0,
+     "firstBeat": 141.5,
+     "barPhase": 0,
+     "confidence": 0.8,
+     "energy": "M4D/AA==",
+     "bands": "ChQeKDI8RlBaZG54",
+     "barSure": 0.9
+    },
+    "analyzer": 3
+   },
+   "usable": true,
+   "energy": [
+    0.04,
+    0.252,
+    1,
+    0
+   ]
+  },
+  {
+   "name": "found elsewhere, but not a beat",
+   "json": {
+    "v": 2,
+    "by": "ios",
+    "lead": 0,
+    "intro": {
+     "bpm": 120.0,
+     "firstBeat": 0.5,
+     "barPhase": 1,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "introNow": {
+     "bpm": 120.0,
+     "firstBeat": 0.25,
+     "barPhase": 4,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "analyzer": 3
+   },
+   "usable": false
+  },
+  {
    "name": "no clear beat anywhere",
    "json": {
     "v": 2,

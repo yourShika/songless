@@ -250,6 +250,7 @@ public sealed partial class FlowAnalyzer
             paused = YouTubeBotCheck.IsPauseFailure(e);
             _log?.Invoke($"flow: couldn't measure {track.Title}: {e.GetType().Name}: {(paused ? "YouTube's bot check, measured once it's over" : e.Message)}");
         }
+        info = info?.Remembering(Cached(heard));
         lock (_lock)
         {
             _running.Remove(key);
@@ -351,10 +352,14 @@ public sealed partial class FlowAnalyzer
         var length = samples.Length / Rate;
         var introCount = Math.Min(samples.Length, (int)(IntroPiece * Rate));
         var tailCount = Math.Min(samples.Length, (int)(TailPiece * Rate));
-        var intro = BeatAnalyzer.Analyze(samples.AsSpan(0, introCount), Rate);
+        var (intro, introBefore) = BeatAnalyzer.Measure(samples.AsSpan(0, introCount), Rate);
         var tailStart = length - tailCount / Rate;
-        var tail = BeatAnalyzer.Analyze(samples.AsSpan(samples.Length - tailCount), Rate, tailStart);
-        return new FlowInfo { Intro = intro, Tail = tail, Lead = Lead(samples), Length = length, Loudness = LoudnessOf(samples), Analyzer = BeatAnalyzer.Version };
+        var (tail, tailBefore) = BeatAnalyzer.Measure(samples.AsSpan(samples.Length - tailCount), Rate, tailStart);
+        return new FlowInfo
+        {
+            Intro = intro, Tail = tail, Lead = Lead(samples), Length = length, Loudness = LoudnessOf(samples), Analyzer = BeatAnalyzer.Version,
+            IntroBefore = introBefore, TailBefore = tailBefore,
+        };
     }
 
     /// <summary>The pieces' loudness together (<see cref="LoudnessMeter"/> at <see cref="Rate"/>, mono). What lies above
@@ -369,11 +374,13 @@ public sealed partial class FlowAnalyzer
     /// <summary>A stream's two pieces. Without a tail piece a short song's intro is all of it.</summary>
     public static FlowInfo MeasurePieces(float[] intro, float[]? tail, double? tailStart, double? length)
     {
-        var introGrid = BeatAnalyzer.Analyze(intro, Rate);
-        BeatGrid? tailGrid = null;
-        if (tail is not null && tailStart is { } start) tailGrid = BeatAnalyzer.Analyze(tail, Rate, start);
-        else if ((length ?? 0) <= IntroPiece + 1) tailGrid = introGrid;
-        return new FlowInfo { Intro = introGrid, Tail = tailGrid, Lead = Lead(intro), Length = length, Loudness = LoudnessOf(intro, tail), Analyzer = BeatAnalyzer.Version };
+        var atStart = BeatAnalyzer.Measure(intro, Rate);
+        var atEnd = tail is not null && tailStart is { } start ? BeatAnalyzer.Measure(tail, Rate, start) : (length ?? 0) <= IntroPiece + 1 ? atStart : default;
+        return new FlowInfo
+        {
+            Intro = atStart.Grid, Tail = atEnd.Grid, Lead = Lead(intro), Length = length, Loudness = LoudnessOf(intro, tail), Analyzer = BeatAnalyzer.Version,
+            IntroBefore = atStart.Before, TailBefore = atEnd.Before,
+        };
     }
 
     /// <summary>Seconds before the first sample above −45 dBFS.</summary>

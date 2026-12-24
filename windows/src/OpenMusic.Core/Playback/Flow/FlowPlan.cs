@@ -166,6 +166,9 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     /// <summary>A place was chosen in one of the songs.</summary>
     [JsonIgnore] public bool HasPlace => OutAt is not null || InAt is not null;
 
+    /// <summary>Moved by beats and without a place: where it lies hangs on the beat that is found.</summary>
+    [JsonIgnore] public bool IsCounted => !HasPlace && (OutShift != 0 || InShift != 0);
+
     /// <summary>What counts of it for more than one pair of songs: places are one pair's.</summary>
     public TransitionChoice WithoutPlaces() => HasPlace || Recipe is not null ? this with { OutAt = null, InAt = null, Recipe = null } : this;
 
@@ -209,6 +212,11 @@ public sealed record FlowInfo
     [JsonPropertyName("loudness")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Loudness { get; init; }
     /// <summary>Which analyzer measured it (<see cref="BeatAnalyzer.Version"/>). Null: one before 3 (2026-12-24).</summary>
     [JsonPropertyName("analyzer")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Analyzer { get; init; }
+    /// <summary>The beat and the bar as they were first found, where they are found elsewhere now: a transition moved by beats
+    /// before places were kept is counted on these (<see cref="FlowTempo.Plan"/>). Null: as <see cref="Intro"/>.</summary>
+    [JsonPropertyName("introBefore")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BeatGrid? IntroBefore { get; init; }
+    /// <summary>The same at the end. Null: as <see cref="Tail"/>.</summary>
+    [JsonPropertyName("tailBefore")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BeatGrid? TailBefore { get; init; }
     /// <summary>When someone sings, as far as the song's lyrics say so (the player adds it). Null: not known.</summary>
     [JsonIgnore] public IReadOnlyList<SungLine>? Sung { get; init; }
     /// <summary>The beat around a place chosen in the song (<see cref="FlowAnalyzer.At"/> adds it). Null: none chosen, or
@@ -222,6 +230,20 @@ public sealed record FlowInfo
     /// its audio is open anyway (<see cref="FlowAnalyzer.Wants"/>). A song without a clear beat has nothing to gain.</summary>
     [JsonIgnore]
     public bool IsCurrent => IsDetailed && (Analyzer >= BeatAnalyzer.Version || Intro?.IsTrusted != true && Tail?.IsTrusted != true);
+
+    /// <summary>The song as it was first measured.</summary>
+    [JsonIgnore]
+    internal FlowInfo AsBefore => IntroBefore is null && TailBefore is null ? this : this with { Intro = IntroBefore ?? Intro, Tail = TailBefore ?? Tail, IntroBefore = null, TailBefore = null };
+
+    /// <summary>This measurement in place of <paramref name="old"/>: what was counted on the beat then goes on being counted on
+    /// it. A rough one (<see cref="IsDetailed"/>) isn't kept, the released apps measured those again too.</summary>
+    public FlowInfo Remembering(FlowInfo? old)
+    {
+        if (old is not { IsDetailed: true }) return this;
+        return this with { IntroBefore = Kept(old.IntroBefore ?? old.Intro, Intro, IntroBefore), TailBefore = Kept(old.TailBefore ?? old.Tail, Tail, TailBefore) };
+
+        static BeatGrid? Kept(BeatGrid? first, BeatGrid? now, BeatGrid? own) => first is null ? own : now is not null && first.LiesOn(now) ? null : first;
+    }
 
     /// <summary>How good it is, to pick between two: roughly measured, detailed, or as this version would.</summary>
     [JsonIgnore] internal int Grade => IsCurrent ? 2 : IsDetailed ? 1 : 0;

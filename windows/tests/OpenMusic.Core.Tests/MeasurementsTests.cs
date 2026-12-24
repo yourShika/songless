@@ -162,6 +162,26 @@ public class MeasurementsTests
         Assert.Equal(0.5, phone.Store.Get(MeasurementSharing.Beats).Get(id)!.Info!.Intro!.FirstBeat);
     }
 
+    /// <summary>Where a beat is found now goes along with where it was first found, which is what an app from before reads, and
+    /// both come into this app's time.</summary>
+    [Fact]
+    public void ABeatFoundElsewhereSaysWhereItWas()
+    {
+        static FlowInfo Now(double by, bool isOff = true) => Beat(0.5 + by) with { Intro = Beat(isOff ? 0.5 + by : 0.75 + by).Intro, IntroBefore = isOff ? Beat(0.75 + by).Intro : null, Analyzer = BeatAnalyzer.Version };
+        var record = BeatsRecord.Of(Now(0), Measured.IPhone);
+        Assert.Equal((0.75, 0.5), (record.Intro!.FirstBeat, record.IntroNow!.FirstBeat));
+        Assert.Null(BeatsRecord.Of(Beat(0.5), Measured.IPhone).IntroNow);
+        var info = record.Info!;
+        Assert.Equal((0.5, 0.75), (info.Intro!.FirstBeat, info.IntroBefore!.FirstBeat));
+        var here = record.InTimeOf(new BeatOffsets(0.046, null))!.Info!;
+        Assert.Equal(0.454, here.Intro!.FirstBeat, 3);
+        Assert.Equal(0.704, here.IntroBefore!.FirstBeat, 3);
+        Assert.Null(record.InTimeOf(default));
+        // The apps are compared by the beat both looked for alike.
+        var pairs = new[] { 0, 0.01, 0.02 }.Select(by => (BeatsRecord.Of(Now(by), Measured.IPhone), BeatsRecord.Of(Now(by - 0.046, isOff: false), Measured.Windows)));
+        Assert.Equal(0.046, BeatOffsets.Between(pairs).Intro!.Value, 3);
+    }
+
     [Fact]
     public void NothingIsSharedFromAPrivateSession()
     {

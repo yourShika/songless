@@ -74,7 +74,7 @@ public sealed partial class TransitionEditor
     private bool PointerDown => _drag is not null || _taken is not null || _overviewA.IsHeld || _overviewB.IsHeld;
 
     /// <summary>The plan shown knows the beats it goes by, or that there are none.</summary>
-    private bool Sure => _taken is null && _around is { A.IsReady: true, B.IsReady: true };
+    private bool Sure => _taken is null && _around is { A.IsSettled: true, B.IsSettled: true };
 
     private bool IsMoved => _choice.HasPlace || _choice.Recipe is not null || _choice.OutShift != 0 || _choice.InShift != 0;
 
@@ -312,7 +312,7 @@ public sealed partial class TransitionEditor
     {
         if (_songs is not { } songs || (shown ?? _plan) is not { } plan) return;
         var from = PlaceOf(leaving);
-        var sure = shown is null ? Sure : _around is { A.IsReady: true, B.IsReady: true };
+        var sure = shown is null ? Sure : _around is { A.IsSettled: true, B.IsSettled: true };
         var next = _choice.Placed(plan, songs.Edges, Version, leaving, at, sure);
         _toBar[leaving ? 0 : 1] = null;
         if (toBar)
@@ -320,7 +320,7 @@ public sealed partial class TransitionEditor
             var around = songs.Around(next);
             var side = leaving ? around.A : around.B;
             var there = (leaving ? next.OutAt : next.InAt) ?? at;
-            if (side.IsReady) next = _choice.Placed(plan, songs.Edges, Version, leaving, TransitionPlaces.AtBar(there, side.Info.Place), sure);
+            if (side.IsSettled) next = _choice.Placed(plan, songs.Edges, Version, leaving, TransitionPlaces.AtBar(there, side.Info.Place), sure);
             else _toBar[leaving ? 0 : 1] = there;
         }
         _taken = null;
@@ -407,7 +407,7 @@ public sealed partial class TransitionEditor
     /// <summary>Another piece has to be measured; one that isn't needed any more is given up.</summary>
     private bool Needs(FlowPlace place, FlowPair.Side side, int song)
     {
-        var needed = !place.IsReady && side.Stream is not null && place.Stretch is not null;
+        var needed = !place.IsSettled && side.Stream is not null && place.Stretch is not null;
         if (_asked[song] is { } running && needed && running.Audio == side.Audio && running.Start == place.Stretch) return false;
         _asked[song]?.Cancel.Cancel();
         _asked[song] = null;
@@ -441,7 +441,7 @@ public sealed partial class TransitionEditor
         foreach (var leaving in (bool[])[true, false])
         {
             var song = leaving ? 0 : 1;
-            if (_toBar[song] is not { } let || _around is not { } around || !(leaving ? around.A : around.B).IsReady) continue;
+            if (_toBar[song] is not { } let || _around is not { } around || !(leaving ? around.A : around.B).IsSettled) continue;
             _toBar[song] = null;
             if ((leaving ? _choice.OutAt : _choice.InAt) != let || _plan is not { } plan || _songs is not { } songs) continue;
             _choice = _choice.Placed(plan, songs.Edges, Version, leaving, TransitionPlaces.AtBar(let, leaving ? GridA : GridB), sure: false);
@@ -466,7 +466,7 @@ public sealed partial class TransitionEditor
         for (var known = false; !known;)
         {
             var (a, b) = songs.Around(_choice);
-            var waits = new[] { (Leaving: true, Place: a, Side: songs.A, Track: _a), (Leaving: false, Place: b, Side: songs.B, Track: _b) }.Where(w => !w.Place.IsReady).ToList();
+            var waits = new[] { (Leaving: true, Place: a, Side: songs.A, Track: _a), (Leaving: false, Place: b, Side: songs.B, Track: _b) }.Where(w => !w.Place.IsSettled).ToList();
             foreach (var (leaving, place, side, track) in waits)
                 if (place.Stretch is not { } start || !asked.Add((leaving, start)) || (side.Stream ??= await StreamAsync(track, side.Audio)) is null) return null;
             await Task.WhenAll(waits.Select(w => S.FlowAnalyzer.StretchAsync(w.Side.Audio, w.Side.Stream!, w.Place.Stretch!.Value)));
@@ -476,7 +476,7 @@ public sealed partial class TransitionEditor
                 var song = leaving ? 0 : 1;
                 var around = songs.Around(_choice);
                 var place = leaving ? around.A : around.B;
-                if (_toBar[song] is not { } let || !place.IsReady) continue;
+                if (_toBar[song] is not { } let || !place.IsSettled) continue;
                 _toBar[song] = null;
                 if ((leaving ? _choice.OutAt : _choice.InAt) == let && songs.Plan(_choice) is { } plan)
                     _choice = _choice.Placed(plan, songs.Edges, Version, leaving, TransitionPlaces.AtBar(let, place.Info.Place), sure: false);

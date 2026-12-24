@@ -91,8 +91,13 @@ public sealed record BeatsRecord
     /// <summary><see cref="Measured.IPhone"/>, <see cref="Measured.Windows"/> or <see cref="Measured.Android"/>: their decoders may start a song some
     /// milliseconds apart (<see cref="BeatOffsets"/>).</summary>
     public required string By { get; init; }
+    /// <summary>The beat as it was first found: what a transition moved by beats is counted on, also by the apps that know no
+    /// other (before 2026-12-24).</summary>
     public GridRecord? Intro { get; init; }
     public GridRecord? Tail { get; init; }
+    /// <summary>Where it is found now, when that is elsewhere (<see cref="FlowInfo.IntroBefore"/>).</summary>
+    public GridRecord? IntroNow { get; init; }
+    public GridRecord? TailNow { get; init; }
     [JsonConverter(typeof(SharedNumber))] public double? Lead { get; init; }
     [JsonConverter(typeof(SharedNumber))] public double? Length { get; init; }
     /// <summary><see cref="FlowInfo.Analyzer"/>: a newer one replaces an older one.</summary>
@@ -101,23 +106,27 @@ public sealed record BeatsRecord
     public static BeatsRecord Of(FlowInfo info, string by) => new()
     {
         // Measured by the analyzer before: only for this device.
-        V = info.IsDetailed ? Measured.BeatsVersion : Measured.BeatsVersion - 1, By = by, Intro = GridRecord.Of(info.Intro), Tail = GridRecord.Of(info.Tail), Lead = Math.Round(info.Lead, 4),
+        V = info.IsDetailed ? Measured.BeatsVersion : Measured.BeatsVersion - 1, By = by,
+        Intro = GridRecord.Of(info.IntroBefore ?? info.Intro), Tail = GridRecord.Of(info.TailBefore ?? info.Tail),
+        IntroNow = info.IntroBefore is null ? null : GridRecord.Of(info.Intro), TailNow = info.TailBefore is null ? null : GridRecord.Of(info.Tail), Lead = Math.Round(info.Lead, 4),
         Length = info.Length is { } length ? Math.Round(length, 3) : null, Analyzer = info.Analyzer,
     };
 
     /// <summary>Null when it can't be used (another version of the analyzer, a beat that can't be one).</summary>
     [JsonIgnore]
-    public FlowInfo? Info => V != Measured.BeatsVersion || Intro is not null && Intro.Grid is null || Tail is not null && Tail.Grid is null ? null
-        : new FlowInfo { Intro = Intro?.Grid, Tail = Tail?.Grid, Lead = Math.Max(0, Lead ?? 0), Length = Length is > 0 ? Length : null, Analyzer = Analyzer is >= 0 and < 1000 ? (int)Analyzer : null };
+    public FlowInfo? Info => V != Measured.BeatsVersion || new[] { Intro, Tail, IntroNow, TailNow }.Any(g => g is not null && g.Grid is null) ? null
+        : new FlowInfo { Intro = (IntroNow ?? Intro)?.Grid, Tail = (TailNow ?? Tail)?.Grid, IntroBefore = IntroNow is null ? null : Intro?.Grid, TailBefore = TailNow is null ? null : Tail?.Grid, Lead = Math.Max(0, Lead ?? 0), Length = Length is > 0 ? Length : null, Analyzer = Analyzer is >= 0 and < 1000 ? (int)Analyzer : null };
 
     /// <summary>The other app's measurement in this one's time, or null while a beat's offset isn't known: mixed on a beat that
     /// is off, two songs would gallop.</summary>
     public BeatsRecord? InTimeOf(BeatOffsets offsets)
     {
-        if (Intro is { IsTrusted: true } && offsets.Intro is null || Tail is { IsTrusted: true } && offsets.Tail is null) return null;
+        if ((Intro is { IsTrusted: true } || IntroNow is { IsTrusted: true }) && offsets.Intro is null
+            || (Tail is { IsTrusted: true } || TailNow is { IsTrusted: true }) && offsets.Tail is null) return null;
         return this with
         {
             Intro = Intro?.Earlier(offsets.Intro ?? 0), Tail = Tail?.Earlier(offsets.Tail ?? 0),
+            IntroNow = IntroNow?.Earlier(offsets.Intro ?? 0), TailNow = TailNow?.Earlier(offsets.Tail ?? 0),
             Lead = Math.Round(Math.Max(0, (Lead ?? 0) - (offsets.Intro ?? 0.05)), 4),
         };
     }

@@ -12,17 +12,26 @@ namespace OpenMusic.Core;
 /// <param name="Stretch">Where the piece measured for it begins (s). Null: none is needed.</param>
 /// <param name="IsReady">The beat is known, or can't be had now: the transition goes by time then. False: measure
 /// <paramref name="Stretch"/> (<see cref="FlowAnalyzer.StretchAsync"/>).</param>
-public readonly record struct FlowPlace(FlowInfo Info, double? Stretch, bool IsReady);
+/// <param name="IsOld">An older analyzer measured the piece (<see cref="BeatAnalyzer.Version"/>): it counts, and is worth measuring
+/// again while the song's audio is open.</param>
+public readonly record struct FlowPlace(FlowInfo Info, double? Stretch, bool IsReady, bool IsOld = false)
+{
+    /// <summary>Nothing better can be had now. Only then is a song put on the beat there: on an old one it could come half a beat
+    /// beside the other song.</summary>
+    public bool IsSettled => IsReady && !IsOld;
+}
 
 /// <summary>One measured piece in flow-places.json.</summary>
 /// <param name="Grid">Null: measured, and no beat in it.</param>
+/// <param name="Analyzer"><see cref="FlowInfo.Analyzer"/>.</param>
 public sealed record FlowStretch([property: JsonPropertyName("audio")] string Audio, [property: JsonPropertyName("start")] double Start,
-    [property: JsonPropertyName("grid")] BeatGrid? Grid);
+    [property: JsonPropertyName("grid")] BeatGrid? Grid,
+    [property: JsonPropertyName("analyzer")] [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Analyzer = null);
 
 /// <summary>flow-places.json: the pieces measured around chosen places, the one used longest ago first.</summary>
 public sealed class FlowStretches
 {
-    /// <summary>The analyzer's (<see cref="Measured.BeatsVersion"/>): what another one measured is measured again.</summary>
+    /// <summary><see cref="Measured.BeatsVersion"/>: what another one measured isn't used.</summary>
     [JsonPropertyName("version")] public int Version { get; set; }
     [JsonPropertyName("places")] public List<FlowStretch> Places { get; set; } = [];
 }
@@ -106,7 +115,11 @@ public sealed partial class FlowAnalyzer
     private sealed class Kept
     {
         public BeatGrid? Grid;
+        public int? Analyzer;
         public long Used;
+
+        /// <summary>As <see cref="FlowInfo.IsCurrent"/>.</summary>
+        public bool IsCurrent => Analyzer >= BeatAnalyzer.Version || Grid?.IsTrusted != true;
     }
 
     private sealed class Measuring
@@ -146,7 +159,7 @@ public sealed partial class FlowAnalyzer
             if (Stretches.TryGetValue((audioId, start), out var kept))
             {
                 kept.Used = ++_used;
-                return new(info with { Place = kept.Grid }, start, true);
+                return new(info with { Place = kept.Grid }, start, true, !kept.IsCurrent && !HasFailedLocked((audioId, start), stream));
             }
             return new(info, start, HasFailedLocked((audioId, start), stream));
         }
@@ -168,7 +181,7 @@ public sealed partial class FlowAnalyzer
             {
                 if (StretchFile is { } file && File.Exists(file) && JsonSerializer.Deserialize(File.ReadAllText(file), FlowJsonContext.Default.FlowStretches) is { Version: Library.Measured.BeatsVersion, Places: { } places })
                     foreach (var place in places)
-                        if (place is { Audio: not null } && place.Grid is null or { Energy: not null, Bpm: > 0 }) _stretches[(place.Audio, place.Start)] = new Kept { Grid = place.Grid, Used = ++_used };
+                        if (place is { Audio: not null } && place.Grid is null or { Energy: not null, Bpm: > 0 }) _stretches[(place.Audio, place.Start)] = new Kept { Grid = place.Grid, Analyzer = place.Analyzer, Used = ++_used };
             }
             catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
             {
@@ -197,15 +210,16 @@ public sealed partial class FlowAnalyzer
         Measuring? running;
         lock (_lock)
         {
-            if (Stretches.TryGetValue(key, out var kept)) return kept.Grid;
-            if (_decoder is null || HasFailedLocked(key, stream)) return null;
+            // One an older analyzer measured is kept until the new one is there.
+            if (Stretches.TryGetValue(key, out var kept) && kept.IsCurrent) return kept.Grid;
+            if (_decoder is null || HasFailedLocked(key, stream)) return kept?.Grid;
             if (!_measuring.TryGetValue(key, out running))
             {
                 // A link about to run out isn't begun with; the player or the preview has a new one soon enough.
                 if (stream.ExpiresAt - DateTimeOffset.UtcNow < TimeSpan.FromMinutes(1))
                 {
                     FailLocked(key, false, stream.Url);
-                    return null;
+                    return kept?.Grid;
                 }
                 running = new Measuring();
                 var own = running;
@@ -265,11 +279,15 @@ public sealed partial class FlowAnalyzer
             if (done)
             {
                 _failedStretches.Remove(key);
-                Stretches[key] = new Kept { Grid = grid, Used = ++_used };
+                Stretches[key] = new Kept { Grid = grid, Analyzer = BeatAnalyzer.Version, Used = ++_used };
                 if (Stretches.Count > MostStretches) Stretches.Remove(Stretches.MinBy(s => s.Value.Used).Key);
                 AddLocked(key.Audio, wave);
             }
-            else FailLocked(key, paused, stream.Url);
+            else
+            {
+                FailLocked(key, paused, stream.Url);
+                grid = Stretches.GetValueOrDefault(key)?.Grid;
+            }
         }
         if (done) SaveStretches();
         StretchDone?.Invoke(key.Audio);
@@ -293,7 +311,7 @@ public sealed partial class FlowAnalyzer
                 _stretchSaveScheduled = false;
                 json = JsonSerializer.Serialize(new FlowStretches
                 {
-                    Version = Library.Measured.BeatsVersion, Places = [.. Stretches.OrderBy(s => s.Value.Used).Select(s => new FlowStretch(s.Key.Audio, s.Key.Start, s.Value.Grid))],
+                    Version = Library.Measured.BeatsVersion, Places = [.. Stretches.OrderBy(s => s.Value.Used).Select(s => new FlowStretch(s.Key.Audio, s.Key.Start, s.Value.Grid, s.Value.Analyzer))],
                 }, FlowJsonContext.Default.FlowStretches);
             }
             try

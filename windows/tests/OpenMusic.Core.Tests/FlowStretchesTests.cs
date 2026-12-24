@@ -237,6 +237,41 @@ public class FlowStretchesTests : IDisposable
         await Saved(json => json["places"]!.AsArray() is { Count: FlowAnalyzer.MostStretches } places && places.Any(p => (string?)p!["audio"] == "new"));
     }
 
+    /// <summary>One an older analyzer measured counts until the new one is there, and is asked for again like one that is missing:
+    /// put on the beat of an old piece, a song could come half a beat beside the other one.</summary>
+    [Fact]
+    public async Task AnOlderAnalyzersPieceIsMeasuredAgain()
+    {
+        var beats = Path.Combine(_folder, "old", "flow-beats.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(beats)!);
+        static JsonObject Grid(double confidence) => new() { ["bpm"] = 120, ["firstBeat"] = 60.5, ["barPhase"] = 0, ["confidence"] = confidence, ["energy"] = new JsonArray(0.1) };
+        await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(beats)!, "flow-places.json"), new JsonObject
+        {
+            ["version"] = Library.Measured.BeatsVersion,
+            ["places"] = new JsonArray(new JsonObject { ["audio"] = "a", ["start"] = 60, ["grid"] = Grid(0.9) }, new JsonObject { ["audio"] = "a", ["start"] = 120, ["grid"] = Grid(0.1) }, new JsonObject { ["audio"] = "a", ["start"] = 180 }),
+        }.ToJsonString());
+        var gone = new Decoder { Instead = (_, _) => throw new HttpRequestException("403") };
+        var decoder = new Decoder();
+        FlowAnalyzer refused = new(beats, gone), analyzer = new(beats, decoder);
+        var old = analyzer.At(Measured, "a", 75, leaving: true, 300);
+        Assert.Equal((true, true, false, 60, 60.5), (old.IsReady, old.IsOld, old.IsSettled, old.Stretch!.Value, old.Info.Place!.FirstBeat));
+        // Nothing to gain where there was no clear beat.
+        Assert.True(analyzer.At(Measured, "a", 135, leaving: true, 300).IsSettled && analyzer.At(Measured, "a", 195, leaving: true, 300).IsSettled);
+        await analyzer.StretchAsync("a", Link, 120);
+        Assert.Empty(decoder.Read);
+
+        // It can't be had: the old one stays, and nobody asks on and on.
+        Assert.Equal(60.5, (await refused.StretchAsync("a", Link, 60))!.FirstBeat);
+        Assert.Equal((true, 60.5), (refused.At(Measured, "a", 75, leaving: true, 300, Link).IsSettled, refused.At(Measured, "a", 75, leaving: true, 300, Link).Info.Place!.FirstBeat));
+        await refused.StretchAsync("a", Link, 60);
+        Assert.Single(gone.Read);
+
+        Assert.NotEqual(60.5, (await analyzer.StretchAsync("a", Link, 60))!.FirstBeat);
+        Assert.True(analyzer.At(Measured, "a", 75, leaving: true, 300).IsSettled);
+        await analyzer.StretchAsync("a", Link, 60);
+        Assert.Single(decoder.Read);
+    }
+
     [Fact]
     public async Task TheWholeSongsWaveformPieceByPiece()
     {

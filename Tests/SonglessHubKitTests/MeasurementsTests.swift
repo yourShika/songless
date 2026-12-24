@@ -36,7 +36,7 @@ struct MeasurementsTests {
                                                chroma: $0.chroma, barSure: $0.barSure) }
             }
             let written = BeatsRecord(by: record.by, intro: again(record.intro), tail: again(record.tail), lead: record.lead ?? 0, length: record.length,
-                                      analyzer: record.analyzer)
+                                      analyzer: record.analyzer, introNow: again(record.introNow), tailNow: again(record.tailNow))
             #expect(try HubJSON.from(written) == one.json, "\(one.name)")
         }
     }
@@ -155,6 +155,26 @@ struct MeasurementsTests {
         #expect(old.sharing.beats(of: id)?.intro?.firstBeat == 0.75)
         old.measure(id, 0.5)
         #expect(old.store[.beats][id]?.intro?.firstBeat == 0.75)
+    }
+
+    /// Where a beat is found now goes along with where it was first found, which is what an app from before reads, and both come
+    /// into this app's time.
+    @Test func aBeatFoundElsewhereSaysWhereItWas() throws {
+        func grid(_ first: Double) -> GridRecord { GridRecord(bpm: 120, firstBeat: first, barPhase: 0, confidence: 0.8, energy: [0.1, 0.2, 0.3]) }
+        let record = BeatsRecord(by: Measured.windows, intro: grid(0.75), tail: nil, lead: 0.3, length: 200, analyzer: 3, introNow: grid(0.5))
+        let here = try #require(record.inTime(of: BeatOffsets(intro: 0.046)))
+        #expect(abs(try #require(here.intro?.firstBeat) - 0.704) < 0.0005 && abs(try #require(here.introNow?.firstBeat) - 0.454) < 0.0005)
+        #expect(record.inTime(of: BeatOffsets()) == nil)
+        // An app from before reads what it would have measured itself: transitions moved by beats stay where they are there.
+        struct Before: Decodable { var v: Int, intro: GridRecord? }
+        let before = try JSONDecoder().decode(Before.self, from: JSONEncoder().encode(record))
+        #expect(before.v == 2 && before.intro?.firstBeat == 0.75)
+        // The apps are compared by the beat both looked for alike.
+        let pairs = [0.0, 0.01, 0.02].map { by in
+            (other: BeatsRecord(by: Measured.windows, intro: grid(0.75 + by), tail: nil, lead: 0, length: 200, analyzer: 3, introNow: grid(0.5 + by)),
+             own: BeatsRecord(by: Measured.iPhone, intro: grid(0.704 + by), tail: nil, lead: 0, length: 200, analyzer: 3))
+        }
+        #expect(abs(try #require(BeatOffsets.between(pairs).intro) - 0.046) < 0.0005)
     }
 
     @Test func nothingIsSharedFromAPrivateSession() {

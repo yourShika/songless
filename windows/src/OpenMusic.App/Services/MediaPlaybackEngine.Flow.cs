@@ -274,7 +274,7 @@ public sealed partial class MediaPlaybackEngine
 
         async void Measure(FlowPlace place, string audioId, PlayableStream? stream)
         {
-            if (place is not { IsReady: false, Stretch: { } start } || stream is null || analyzer.IsMeasuringStretch(audioId, start)) return;
+            if (place is not { IsSettled: false, Stretch: { } start } || stream is null || analyzer.IsMeasuringStretch(audioId, start)) return;
             try
             {
                 // The next tick plans with it.
@@ -436,7 +436,7 @@ public sealed partial class MediaPlaybackEngine
             plan = _repeatPlan.Plan(new RepeatPlan.Basis(audioA == audioB ? audioA : $"{audioA}>{audioB}", choice, taste, effects, own, ownIn, OwnEnd(Duration),
                     placeA.Stretch, placeB.Stretch), infoA, aEnd,
                 _flowEarliest is null && _flowRetries == 0, () => Make(own),
-                choice.HasPlace ? (choice.OutAt is null ? infoA.Tail is not null : placeA.IsReady) && (choice.InAt is null ? infoA.Intro is not null : placeB.IsReady) : null);
+                choice.HasPlace ? (choice.OutAt is null ? infoA.Tail is not null : placeA.IsSettled) && (choice.InAt is null ? infoA.Intro is not null : placeB.IsSettled) : null);
             if (plan is not null && own > 0 && rateA != own) plan = plan with { Rate = plan.Rate * (rateA / own) };
         }
         else plan = Make(rateA);

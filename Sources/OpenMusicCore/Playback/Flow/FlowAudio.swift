@@ -39,7 +39,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
 
     init(file: URL? = FlowAnalyzer.defaultURL) {
         self.file = file
-        stretches = FlowStretches(file: file?.deletingLastPathComponent().appendingPathComponent("flow-places.json"), version: 2)
+        stretches = FlowStretches(file: file?.deletingLastPathComponent().appendingPathComponent("flow-places.json"))
         if let file, let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([String: FlowInfo].self, from: data) {
             results = saved
         }
@@ -158,7 +158,9 @@ public final class FlowAnalyzer: @unchecked Sendable {
         }
         if let hit = found.hit { return hit }
         guard let task = found.task else { return known }
-        let (info, reached) = await task.value
+        let (measured, reached) = await task.value
+        // (several may wait for one measurement: what is there by then counts, the first one's or the old one)
+        let info = measured?.remembering(cached(id: key))
         lock.withLock {
             running[key] = nil
             if reached { unreached.remove(key) } else { unreached.insert(key) }
@@ -236,10 +238,11 @@ public final class FlowAnalyzer: @unchecked Sendable {
         let length = Double(samples.count) / rate
         let introCount = min(samples.count, Int(introPiece * rate))
         let tailCount = min(samples.count, Int(tailPiece * rate))
-        let intro = BeatAnalyzer.analyze(Array(samples[0..<introCount]), sampleRate: rate)
+        let intro = BeatAnalyzer.measure(Array(samples[0..<introCount]), sampleRate: rate)
         let tailStart = length - Double(tailCount) / rate
-        let tail = BeatAnalyzer.analyze(Array(samples[(samples.count - tailCount)...]), sampleRate: rate, startTime: tailStart)
-        return FlowInfo(intro: intro, tail: tail, lead: lead(samples), length: length, loudness: loudnessOf([samples]), analyzer: BeatAnalyzer.version)
+        let tail = BeatAnalyzer.measure(Array(samples[(samples.count - tailCount)...]), sampleRate: rate, startTime: tailStart)
+        return FlowInfo(intro: intro.grid, tail: tail.grid, lead: lead(samples), length: length, loudness: loudnessOf([samples]), analyzer: BeatAnalyzer.version,
+                        introBefore: intro.before, tailBefore: tail.before)
     }
 
     /// The pieces' loudness together (`LoudnessMeter` at `rate`, mono). What lies above half the rate isn't in them, so
@@ -253,18 +256,18 @@ public final class FlowAnalyzer: @unchecked Sendable {
     static func measure(_ source: SilenceSource) async throws -> FlowInfo? {
         let pieces = try await StreamPieces.fetch(source, intro: introPiece, tail: tailPiece)
         let introSamples = try await decode(pieces.intro)
-        let intro = BeatAnalyzer.analyze(introSamples, sampleRate: rate)
-        var tail: BeatGrid?
+        let intro = BeatAnalyzer.measure(introSamples, sampleRate: rate)
+        var tail: (grid: BeatGrid?, before: BeatGrid?)
         var tailSamples: [Float] = []
         if let data = pieces.tail, let start = pieces.tailStart {
             tailSamples = try await decode(data)
-            tail = BeatAnalyzer.analyze(tailSamples, sampleRate: rate, startTime: start)
+            tail = BeatAnalyzer.measure(tailSamples, sampleRate: rate, startTime: start)
         } else if pieces.length <= introPiece + 1 {
             // A short song: the intro piece is all of it.
             tail = intro
         }
-        return FlowInfo(intro: intro, tail: tail, lead: lead(introSamples), length: pieces.length, loudness: loudnessOf([introSamples, tailSamples]),
-                        analyzer: BeatAnalyzer.version)
+        return FlowInfo(intro: intro.grid, tail: tail.grid, lead: lead(introSamples), length: pieces.length, loudness: loudnessOf([introSamples, tailSamples]),
+                        analyzer: BeatAnalyzer.version, introBefore: intro.before, tailBefore: tail.before)
     }
 
     /// Seconds before the first sample above −45 dBFS.

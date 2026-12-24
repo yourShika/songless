@@ -148,13 +148,13 @@ public struct TransitionDraft: Equatable, Sendable {
         while true {
             let now = around(draft.current)
             var waits: [(leaving: Bool, start: TimeInterval)] = []
-            if !now.a.isReady, let start = now.a.stretch, asked.a.insert(start).inserted { waits.append((true, start)) }
-            if !now.b.isReady, let start = now.b.stretch, asked.b.insert(start).inserted { waits.append((false, start)) }
+            if !now.a.isSettled, let start = now.a.stretch, asked.a.insert(start).inserted { waits.append((true, start)) }
+            if !now.b.isSettled, let start = now.b.stretch, asked.b.insert(start).inserted { waits.append((false, start)) }
             if !waits.isEmpty { await measure(waits) }
             let before = draft
             for leaving in [true, false] {
                 let there = around(draft.current), place = leaving ? there.a : there.b
-                guard let letGo = leaving ? toBar.a : toBar.b, place.isReady else { continue }
+                guard let letGo = leaving ? toBar.a : toBar.b, place.isSettled else { continue }
                 if leaving { toBar.a = nil } else { toBar.b = nil }
                 guard (leaving ? draft.current.outAt : draft.current.inAt) == letGo, let shown = plan(draft) else { continue }
                 draft.place(shown, edges, leaving: leaving, at: TransitionPlaces.atBar(letGo, grid: place.info.place), sure: false)

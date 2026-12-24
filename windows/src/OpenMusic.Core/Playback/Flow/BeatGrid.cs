@@ -48,6 +48,16 @@ public sealed record BeatGrid
     /// <summary>The first beat of a bar at or before <paramref name="index"/>.</summary>
     public int BarStartAtOrBefore(int index) => index - ((index - BarPhase) % 4 + 4) % 4;
 
+    /// <summary>The same beats and bars over the same piece, as near as nobody could tell: what is counted on one comes to the
+    /// same place on the other.</summary>
+    internal bool LiesOn(BeatGrid other)
+    {
+        if (IsTrusted != other.IsTrusted || Math.Abs(Energy.Length - other.Energy.Length) > 2) return false;
+        var beat = (int)Math.Round((other.FirstBeat - FirstBeat) / Period, MidpointRounding.AwayFromZero);
+        return Math.Abs(beat) <= 2 && (beat - BarPhase + other.BarPhase) % 4 == 0 && Math.Abs(TimeOfBeat(beat) - other.FirstBeat) < 0.02
+            && Math.Abs(TimeOfBeat(beat + other.Energy.Length) - other.TimeOfBeat(other.Energy.Length)) < 0.02;
+    }
+
     [JsonIgnore] public bool IsTrusted => Confidence >= BeatAnalyzer.MinConfidence;
 
     public bool Equals(BeatGrid? other) =>

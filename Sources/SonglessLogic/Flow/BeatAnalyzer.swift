@@ -22,9 +22,14 @@ public enum BeatAnalyzer {
     private static let repeats: [(beats: Double, weight: Double)] = [(0.5, 1.4), (1, 1), (2, 0.2), (3, 0.3), (4, 0.6), (6, 0.1), (16, 0.2)]
 
     public static func analyze(_ samples: [Float], sampleRate: Double, startTime: TimeInterval = 0) -> BeatGrid? {
+        measure(samples, sampleRate: sampleRate, startTime: startTime).grid
+    }
+
+    /// The beat, and what analyzer 2 found where that is something else (`FlowInfo.introBefore`).
+    public static func measure(_ samples: [Float], sampleRate: Double, startTime: TimeInterval = 0) -> (grid: BeatGrid?, before: BeatGrid?) {
         let fps = sampleRate / Double(hop)
         let frames = samples.count / hop
-        guard frames > Int(fps * 8) else { return nil }
+        guard frames > Int(fps * 8) else { return (nil, nil) }
         let spectrum = Spectrum(samples, frames: frames, rate: sampleRate)
         var onset = [Double](repeating: 0, count: frames)
         var sum = 0.0
@@ -35,7 +40,7 @@ public enum BeatAnalyzer {
             sum += s
         }
         let mean = sum / Double(frames)
-        guard mean > 1e-6 else { return nil }
+        guard mean > 1e-6 else { return (nil, nil) }
 
         // 1. The tempo.
         let alike = repeating(spectrum.flux, frames: frames, lags: Int(fps * 14))
@@ -58,7 +63,7 @@ public enum BeatAnalyzer {
             if score > coarseScore { (coarseScore, coarse) = (score, lag) }
             k += 1
         }
-        guard coarseScore > 0 else { return nil }
+        guard coarseScore > 0 else { return (nil, nil) }
 
         // 2. Fine tempo and phase.
         func comb(_ period: Double, _ phase: Double) -> Double {
@@ -110,19 +115,34 @@ public enum BeatAnalyzer {
             let s = comb(best.period, phase)
             if s > halfway.score { halfway = (phase, s) }
         }
-        let isOff = OffBeat.isOff(spectrum.log, frames: frames, phase: best.phase, period: best.period, onsets: best.score / max(halfway.score, mean * 0.1),
-                                  kick: kick(between) > 2 * kick(best.phase))
-        let beat = isOff ? halfway.phase : best.phase
+        let isKick = kick(between) > 2 * kick(best.phase)
+        let isOff = OffBeat.isOff(spectrum.log, frames: frames, phase: best.phase, period: best.period, onsets: best.score / max(halfway.score, mean * 0.1), kick: isKick)
         // How far the beats stand out from what lies between them, and how well a bar repeats: noise and beatless music stay
         // near 0 on both. Of the strongest onsets, also where the beat was found halfway between them: they are as steady.
         func clamp(_ x: Double) -> Double { max(0, min(1, x)) }
-        let confidence = clamp((best.score / mean - 1.5) / 1.5) * clamp((peak(best.period * 4) - 0.04) / 0.12)
+        func confidence(_ score: Double) -> Double { clamp((score / mean - 1.5) / 1.5) * clamp((peak(best.period * 4) - 0.04) / 0.12) }
 
-        let count = Int((Double(frames) - beat) / best.period)
+        // 3. Loudness per beat, 4. bars, and the notes.
+        let notes = Notes(samples, rate: sampleRate)
+        func grid(at beat: Double, _ score: Double) -> BeatGrid? {
+            Self.grid(samples, sampleRate: sampleRate, startTime: startTime, spectrum, notes, frames: frames, beat: beat, period: best.period, confidence: confidence(score))
+        }
+        let found = grid(at: isOff ? halfway.phase : best.phase, best.score)
+        guard isOff || isKick else { return (found, nil) }
+        // The kick alone decided then, and how clear the beat is was read off where it was found.
+        let before = isKick ? grid(at: halfway.phase, halfway.score) : grid(at: best.phase, best.score)
+        return (found, before == found ? nil : before)
+    }
+
+    /// The grid with a beat at `beat` (in frames): its loudness and its bars.
+    private static func grid(_ samples: [Float], sampleRate: Double, startTime: TimeInterval, _ spectrum: Spectrum, _ notes: Notes, frames: Int,
+                             beat: Double, period: Double, confidence: Double) -> BeatGrid? {
+        let fps = sampleRate / Double(hop)
+        let count = Int((Double(frames) - beat) / period)
         guard count >= 8 else { return nil }
-        func frame(of index: Int) -> Int { min(frames, Int((beat + Double(index) * best.period).rounded())) }
+        func frame(of index: Int) -> Int { min(frames, Int((beat + Double(index) * period).rounded())) }
 
-        // 3. Loudness per beat: all of it, and bass, middle and top.
+        // All of it, and bass, middle and top.
         var energy = [Float](repeating: 0, count: count)
         var levels = [UInt8](repeating: 0, count: count * 3)
         for b in 0..<count {
@@ -137,10 +157,8 @@ public enum BeatAnalyzer {
             }
         }
 
-        // 4. Bars, and the notes.
-        let notes = Notes(samples, rate: sampleRate)
         let (barPhase, barSure) = bars(spectrum, notes, frames: frames, count: count, frame: frame(of:))
-        return BeatGrid(bpm: 60 * fps / best.period, firstBeat: startTime + beat / fps, barPhase: barPhase, confidence: confidence,
+        return BeatGrid(bpm: 60 * fps / period, firstBeat: startTime + beat / fps, barPhase: barPhase, confidence: confidence,
                         energy: energy, bands: Data(levels), chroma: notes.chroma(), barSure: barSure)
     }
 

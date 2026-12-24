@@ -15,7 +15,7 @@ public readonly record struct FlowEdges(double StartA, double EndA, double Start
 {
     /// <summary>The end a choice (with the places that hold now) is planned back from. A pair moved by beats has no place of its
     /// own: from another end it would lie on another bar than the one it was moved to.</summary>
-    public double EndFor(TransitionChoice choice) => MovedFrom is { } end && !choice.HasPlace && (choice.OutShift != 0 || choice.InShift != 0) ? end : EndA;
+    public double EndFor(TransitionChoice choice) => MovedFrom is { } end && choice.IsCounted ? end : EndA;
 }
 
 /// <summary>How far one step moves a song in the transition editor.</summary>
