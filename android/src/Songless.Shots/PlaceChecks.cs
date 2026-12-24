@@ -311,6 +311,7 @@ internal static class PlaceChecks
             if (work.Plan is null) return "nothing planned";
             pump(0.5);
             var asked = source.Asked;
+            if (!read.Any(r => r.From > 0) || read.Any(r => r.From > 0 && !r.Exact)) return $"an end isn't read from exactly where it begins: {string.Join(", ", read)}";
             read.Clear();
             foreach (var (first, at, bpm) in new[] { (true, 101.3, BpmA), (false, 80.2, BpmB), (true, 60.4, BpmA) })
             {

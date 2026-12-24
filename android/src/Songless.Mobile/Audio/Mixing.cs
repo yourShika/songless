@@ -90,9 +90,14 @@ public interface ISongAudio : IDisposable
 }
 
 /// <summary>Opens songs for measuring. A file is measured whole, a stream by its start and its end: only those parts of it
-/// are fetched, through the same link it plays from.</summary>
+/// are fetched, through the same link it plays from (of an MP3, <see cref="ExactTail"/>, also what lies between).</summary>
 public sealed class SongDecoder(IStreamResolver streams, Func<PlayableStream, CancellationToken, Task<ISongAudio?>> open) : IFlowDecoder
 {
+    /// <summary>A stream's end that begins before this (s) is met exactly. Jumped to, an MP3's was 0.14 s beside where it says it
+    /// is, and the next song came in beside its beat by as much. That costs the song's middle, two megabytes or so, once; of a
+    /// long mix it would be too much.</summary>
+    private const double ExactTail = 300;
+
     /// <summary>One song at a time: a phone has a battery.</summary>
     private static readonly SemaphoreSlim Turn = new(1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PlayableStream> _opened = new();
@@ -134,7 +139,7 @@ public sealed class SongDecoder(IStreamResolver streams, Func<PlayableStream, Ca
         if (stream.Url.IsFile) return new FlowAudio.Whole(audio.Decode(0, null, ct)) { AudioId = stream.AudioId };
         var (introEnd, tailStart, length) = FlowAudio.PiecesOf(audio.Segments, stream.Duration ?? track.Duration);
         var intro = audio.Decode(0, introEnd, ct);
-        var tail = tailStart is { } from ? audio.Decode(from, OpenMusic.Core.Support.LoopedUploads.Shared.Pass(stream.AudioId ?? track.Id), ct) : null;
+        var tail = tailStart is { } from ? audio.Decode(from, OpenMusic.Core.Support.LoopedUploads.Shared.Pass(stream.AudioId ?? track.Id), ct, exact: from < ExactTail) : null;
         return new FlowAudio.Pieces(intro, tail, tailStart, length) { AudioId = stream.AudioId, IsRealLength = audio.Segments is { Count: > 0 } };
     }, ct);
 }
