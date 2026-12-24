@@ -55,6 +55,47 @@ public class Mp3HeaderTests
         Assert.Equal(1152 / 576_000.0, header.Drift, 1e-9);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(400)]
+    [InlineData(16_300)]
+    public void ACoverBeforeTheMusicIsReadPastHoweverTheFileComes(int cover)
+    {
+        // Longer than what is kept, as covers are; the player reads it in pieces, and may read some of it twice.
+        var file = File("Info", 7658, 576, 1440, cover: cover);
+        var expected = Mp3Header.Of(file);
+        Assert.NotNull(expected);
+        foreach (var piece in new[] { 7, 1000, 100_000 })
+        {
+            var start = new SongStart();
+            for (var at = 0; at < file.Length; at += piece)
+            {
+                start.Take(at, file.AsSpan(at, Math.Min(piece, file.Length - at)));
+                start.Take(0, file.AsSpan(0, Math.Min(piece, file.Length)));
+            }
+            Assert.Equal(expected, start.Mp3());
+        }
+        var path = Path.GetTempFileName();
+        try
+        {
+            System.IO.File.WriteAllBytes(path, file);
+            Assert.Equal(expected, SongStart.Mp3(path));
+        }
+        finally { System.IO.File.Delete(path); }
+    }
+
+    [Fact]
+    public void WhatIsReadElsewhereIsNotItsStart()
+    {
+        var file = File("Info", 7658, 576, 1440);
+        var start = new SongStart();
+        start.Take(5000, file);
+        Assert.Null(start.Mp3());
+        start.Take(0, file);
+        Assert.NotNull(start.Mp3());
+        Assert.Null(SongStart.Mp3(Path.Combine(Path.GetTempPath(), "songless-no-such-file.mp3")));
+    }
+
     [Fact]
     public void WithoutThatFrameTheClockIsRight()
     {

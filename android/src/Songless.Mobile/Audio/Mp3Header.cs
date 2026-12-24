@@ -24,13 +24,16 @@ public readonly record struct Mp3Header(double Delay, double Drift, int Rate, bo
     /// <summary>In a player opened there: it drops the silence of the start there.</summary>
     public double OpenedAt(double seconds) => FromStart + seconds * Drift;
 
+    /// <summary>How long the title and the cover before the music are, when the file begins with them, else 0.</summary>
+    public static int TagLength(ReadOnlySpan<byte> file) => file.Length < 10 || !file[..3].SequenceEqual("ID3"u8) ? 0
+        : 10 + ((file[6] & 127) << 21 | (file[7] & 127) << 14 | (file[8] & 127) << 7 | file[9] & 127) + ((file[5] & 0x10) != 0 ? 10 : 0);
+
     /// <param name="file">The file's first bytes. Null: no such frame, or it says nothing of silence; the clock is right then.</param>
     public static Mp3Header? Of(ReadOnlySpan<byte> file)
     {
         // Before it: the title and the cover.
-        while (file.Length > 10 && file[..3].SequenceEqual("ID3"u8))
+        while (TagLength(file) is > 0 and var size)
         {
-            var size = 10 + (file[6] << 21 | file[7] << 14 | file[8] << 7 | file[9]) + ((file[5] & 0x10) != 0 ? 10 : 0);
             if (size >= file.Length) return null;
             file = file[size..];
         }
