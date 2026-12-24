@@ -281,6 +281,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <see cref="PlaysItself"/>.</summary>
     public Func<Track, bool>? PlaysElsewhere { get; set; }
 
+    /// <summary>The service's song one of the listener's own files is matched to, or null
+    /// (<see cref="Library.OwnShare.Shared"/>): the radio and Autoplay start from it. Nothing is looked for.</summary>
+    public Func<Track, Track?>? MatchOf { get; set; }
+
     /// <summary>Asked when a song that <see cref="PlaysElsewhere"/> has no copy there: true, it plays from its own service
     /// (Swift: playsItself).</summary>
     public Func<Track, bool>? PlaysItself { get; set; }
@@ -352,6 +356,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>The queue ran out and Autoplay couldn't load similar songs: the app offers to try again
     /// (<see cref="RetryAutoplay"/>).</summary>
     public Action? OnAutoplayFailed { get; set; }
+
+    /// <summary>The queue ran out, and Autoplay has nothing to start from: it holds only files of the listener's that no service's
+    /// song is known for. Told once, with the last of them.</summary>
+    public Action<Track>? OnAutoplayWithoutMatch { get; set; }
 
     private bool _isWaitingForConnection;
 
@@ -737,6 +745,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// service's when there is no copy (Swift: <c>station(for:)</c>).</summary>
     private async Task<IReadOnlyList<Track>> StationAsync(Track seed, CancellationToken ct = default)
     {
+        if (seed.IsOwn)
+        {
+            var match = StationMatch(seed) ?? throw ProviderException.NotSupported("A radio from a file without a match");
+            return [.. (await StationAsync(match, ct)).Where(t => t.Id != match.Id)];
+        }
         Track? copy = null;
         if (StandInAhead is { } ask && PlaysFromACopy(seed))
         {
@@ -749,6 +762,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             return await _providers[seed.Provider].RadioAsync(seed, ct);
         return [.. (await other.RadioAsync(copy, ct)).Where(t => t.Id != copy.Id)];
     }
+
+    private bool HasStation(Track song) => song.IsOwn ? StationMatch(song) is not null
+        : _providers.TryGetValue(song.Provider, out var provider) && provider.Capabilities.HasFlag(ProviderCapabilities.Radio);
+
+    /// <summary>The match of one of the listener's files, when its service has radios here.</summary>
+    private Track? StationMatch(Track song) => MatchOf?.Invoke(song) is { IsOwn: false } match && HasStation(match) ? match : null;
 
     /// <summary>Not a song that plays from its own service after all: its copy can't be found or played now.</summary>
     private bool PlaysFromACopy(Track track) => !track.Extra.ContainsKey("substituteFor") && PlaysElsewhere?.Invoke(track) == true
@@ -763,7 +782,9 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             Fail($"{seed.Provider.DisplayName()} isn't available.");
             return;
         }
-        var context = PlaybackContext.Radio(seed.Title, seed.ProviderID, seed.Provider);
+        // Another device can't do anything with the file's id.
+        var from = seed.IsOwn ? StationMatch(seed) : seed;
+        var context = from is null ? null : PlaybackContext.Radio(seed.Title, from.ProviderID, from.Provider);
         var ticket = BeginStart();
         try
         {
@@ -1530,7 +1551,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             }
             State = PlaybackState.Loading;
             if (!stillWaiting) Notify(PlayerChange.Track);
-            var why = $"{track.Provider.DisplayName()} only shows songs here.";
+            var why = track.IsOwn ? "The file isn't here." : $"{track.Provider.DisplayName()} only shows songs here.";
             SubstituteOrSkip(why, ProviderException.Unplayable(why), token, network: false, elsewhere: true);
             return;
         }
@@ -2410,8 +2431,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (_discoveryTask is not null || _discoveryTries >= 3) return;
         var from = Math.Max(0, place - 1);
-        var seeds = _queue.Skip(from).Concat(_queue.Take(from)).Where(e => !e.IsDiscovery
-            && _providers.TryGetValue(e.Track.Provider, out var p) && p.Capabilities.HasFlag(ProviderCapabilities.Radio));
+        var seeds = _queue.Skip(from).Concat(_queue.Take(from)).Where(e => !e.IsDiscovery && HasStation(e.Track));
         // The others need their copy looked for first (StationAsync).
         seeds = seeds.Where(e => !IsFromElsewhere(e)).Concat(seeds.Where(IsFromElsewhere));
         if (_discovery.NextSeed(seeds.Select(e => e.Track)) is not { } seed) return;
@@ -2455,11 +2475,13 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _radioRetry?.Cancel();
         _radioRetry = null;
         if (StartPendingEntry()) return;
-        var seed = _queue.Count > 0 ? _queue[^1].Track : null;
-        if (!_autoplay || seed is null || seed.Id == _exhaustedRadioSeed
-            || !_providers.TryGetValue(seed.Provider, out var provider) || !provider.Capabilities.HasFlag(ProviderCapabilities.Radio))
+        // The last song, or the last one before the listener's files that no service's song is known for.
+        var seed = _queue.FindLast(e => !e.Track.IsOwn || HasStation(e.Track))?.Track;
+        if (!_autoplay || seed is null || seed.Id == _exhaustedRadioSeed || !HasStation(seed))
         {
-            if (_pendingRadioAdvance is not null) EndQueue();
+            if (_pendingRadioAdvance is null) return;
+            EndQueue();
+            if (_autoplay && seed is null && _queue.Count > 0) OnAutoplayWithoutMatch?.Invoke(_queue[^1].Track);
             return;
         }
         // While the service answers: AppendRadio compares names with these.

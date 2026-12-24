@@ -355,7 +355,7 @@ public sealed partial class FlowAnalyzer
     /// or no more can be had.</summary>
     public async Task<SongWaveform?> NextWaveAsync(string audioId, PlayableStream stream, double length, double near, CancellationToken ct = default)
     {
-        if (_decoder is null || !stream.Url.IsFile || WaveOf(audioId).Next(near, length) is not { } start) return null;
+        if (_decoder is null || !stream.IsLocal || WaveOf(audioId).Next(near, length) is not { } start) return null;
         try
         {
             var piece = await Task.Run(async () =>

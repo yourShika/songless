@@ -135,6 +135,16 @@ public sealed class ConvertSession
             await MatchListedAsync(row, ct).ConfigureAwait(true);
             return;
         }
+        if (song.IsOwn && MatchOf?.Invoke(song) is { } match)
+        {
+            if (match.Provider == Target.Id)
+            {
+                row.Choice = match;
+                row.Confidence = SongMatching.Confidence.Confident;
+                return;
+            }
+            song = match;
+        }
         try
         {
             var (ranked, confidence) = await LookUpAsync(Target, song, ct).ConfigureAwait(true);
@@ -232,6 +242,10 @@ public sealed class ConvertSession
         }
     }
 
+    /// <summary>The service's song one of the listener's files stands for (<see cref="OwnShare.Shared"/>): taken when it is on the
+    /// target, else looked for there in the file's place. Without one the file's own names are looked for.</summary>
+    public Func<Track, Track?>? MatchOf { get; init; }
+
     // MARK: Choices
 
     public void Choose(ConvertRow row, Track track)
@@ -261,9 +275,9 @@ public sealed class ConvertSession
     /// <summary>The songs that don't: skipped, not found, or from a service the playlist can't hold.</summary>
     public IReadOnlyList<Track> LeftOut => [.. Rows.Except(IncludedRows).Select(r => r.Source)];
 
-    /// <summary>Keeps the choices for the next conversion.</summary>
+    /// <summary>Keeps the choices for the next conversion. A file's match isn't one: the listener may change it.</summary>
     public void Remember() => _memory.Remember(
-        Rows.Where(r => !IsThere(r.Source) && (r.Skipped || r.Choice is not null)).Select(r => (r.Source, r.Skipped ? null : r.Choice)), Target.Id);
+        Rows.Where(r => !IsThere(r.Source) && (r.Skipped || r.Choice is { } choice && !(r.Source.IsOwn && MatchOf?.Invoke(r.Source)?.Id == choice.Id))).Select(r => (r.Source, r.Skipped ? null : r.Choice)), Target.Id);
 
     // MARK: Create
 

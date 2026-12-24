@@ -38,6 +38,10 @@ public sealed class DiscordStatus(INowPlayingSource source, Action<string> log)
     /// for them once per song meanwhile). Asked a few times a second while a song shows. Unset: no lyrics in the status.</summary>
     public Func<Track, (Lyrics Lyrics, double Offset)?>? LyricsOf { get; set; }
 
+    /// <summary>The service's song one of the listener's own files is matched to, or null
+    /// (<see cref="Library.OwnShare.Shared"/>): the profile shows that one. Without it only what the file is called.</summary>
+    public Func<Track, Track?>? MatchOf { get; set; }
+
     /// <summary>Settings › Discord › Lyrics in the Status; unset counts as on.</summary>
     public Func<bool>? ShowsLyrics { get; set; }
 
@@ -153,6 +157,11 @@ public sealed class DiscordStatus(INowPlayingSource source, Action<string> log)
         return (view.Text, boundary, showsAt);
     }
 
+    /// <summary>What the profile says is playing: for one of the listener's own files, also while a service's copy stands in for
+    /// it, the service's song it is, else nothing but its title and artists.</summary>
+    private Track Said(Track track) => !Library.OwnShare.IsOwnOrFor(track) ? track : MatchOf?.Invoke(track.Chosen())
+        ?? new Track { Provider = ProviderId.Local, ProviderID = "", Title = track.Title, Artists = track.Artists };
+
     private void Send(IDiscordStatus sdk, (string Song, double At)? waited = null)
     {
         if (IsPrivate?.Invoke() == true || source.Current is not { IsPlaying: true } now)
@@ -176,8 +185,9 @@ public sealed class DiscordStatus(INowPlayingSource source, Action<string> log)
             _dueAt = _sentAt + TimeSpan.FromSeconds(60);
             return;
         }
-        var song = new DiscordSong(now.Track.DisplayTitle, now.Track.ArtistLine, now.Track.Album?.Title,
-            now.Track.Artwork?.Url(544)?.AbsoluteUri, WebLinks.OfPlaying(now.Track)?.AbsoluteUri,
+        var said = Said(now.Track);
+        var song = new DiscordSong(said.DisplayTitle, said.ArtistLine, said.Album?.Title,
+            said.Artwork?.WebUrl(544)?.AbsoluteUri, WebLinks.OfPlaying(said)?.AbsoluteUri,
             start, now.Duration is > 0 and var length ? start + length / rate : null, line);
         (_shown, _place, _line) = (signature, place, line);
         _sentAt = Clock();

@@ -40,6 +40,7 @@ public sealed class SharedRecordStore
         SongSettings.Setting,
         MeasurementSharing.Beats,
         MeasurementSharing.Silences,
+        OwnLink.Shared,
         // shared-collections:end
     ];
 

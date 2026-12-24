@@ -77,6 +77,30 @@ public sealed class SharedPlaylistTests
         Assert.Equal(mix.Id, file.Id);
     }
 
+    /// <summary>The listener's own files: their match goes into the file, and one without a match is counted.</summary>
+    [Fact]
+    public void OwnFilesAsTheSharedCasesSay()
+    {
+        var cases = Root["ownSongs"]!.AsArray();
+        Assert.True(cases.Count >= 10);
+        foreach (var c in cases)
+        {
+            Dictionary<string, TransitionChoice> Choices(JsonNode? list) => list!.AsObject().ToDictionary(p => p.Key,
+                p => new TransitionChoice { Style = Enum.Parse<TransitionStyle>((string)p.Value!, ignoreCase: true), Beats = 4 });
+            var mix = new Mix { Id = Guid.NewGuid(), Title = "T", Tracks = [.. c!["songs"]!.AsArray().Select(s => Made((string)s!))] };
+            var flow = new FlowSettings { Transitions = Choices(c["own"]), PairTransitions = Choices(c["pairs"]) };
+            var file = SharedPlaylist.Of(mix, flow, song => (string?)c["links"]![song.Id] is { } link ? Made(link) : null);
+            var expect = c["expect"]!;
+            var name = (string)c["name"]!;
+            Assert.True(expect["tracks"]!.AsArray().Select(s => (string)s!).SequenceEqual(file.Tracks.Select(s => s.Id)), $"{name}: {string.Join(", ", file.Tracks.Select(s => s.Id))}");
+            Assert.True((int)expect["notIncluded"]! == file.NotIncluded, $"{name}: {file.NotIncluded}");
+            Assert.True(Choices(expect["transitions"]).OrderBy(p => p.Key).SequenceEqual(file.Transitions.OrderBy(p => p.Key)), $"{name}: {string.Join(", ", file.Transitions.Keys)}");
+            Assert.True((bool)expect["transitionsLeftOut"]! == file.TransitionsLeftOut, $"{name}: {file.TransitionsLeftOut}");
+            Assert.DoesNotContain("local", System.Text.Encoding.UTF8.GetString(file.Encode(DateTimeOffset.UnixEpoch)), StringComparison.Ordinal);
+        }
+        static Track Made(string id) => new() { ProviderID = id[(id.IndexOf(':') + 1)..], Provider = ProviderIdExtensions.Parse(id[..id.IndexOf(':')])!.Value, Title = id[^2..] };
+    }
+
     /// <summary>Never more than the app keeps, and never one of the listener's own to make room for them.</summary>
     [Fact]
     public void TransitionsTakenBesideOnesOwn()

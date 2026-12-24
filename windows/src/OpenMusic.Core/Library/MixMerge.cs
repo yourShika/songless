@@ -120,6 +120,49 @@ public static class MixMerge
         return remote.Cover is { Length: > 0 } ? common : common with { Cover = null };
     }
 
+    /// <summary>What a version from the hub does to a playlist that is here, with the listener's own songs in mind
+    /// (<see cref="OwnPlaylists"/>, docs/own-files.md).</summary>
+    public enum OwnStep
+    {
+        /// <summary>The rule from before decides: the newer one stays.</summary>
+        Newest,
+        /// <summary>One playlist from both, counted from <see cref="OwnArrival.Base"/>.</summary>
+        Merge,
+        /// <summary>The one here stays, but the own songs in <see cref="OwnArrival.Back"/> got lost here and go in again.</summary>
+        Insert,
+    }
+
+    /// <param name="Missing">Own songs that never got there (<see cref="OwnPlaylists.Missing"/>).</param>
+    /// <param name="Back">Own songs that were lost here (<see cref="OwnPlaylists.Back"/>).</param>
+    /// <param name="Base">What <see cref="OwnStep.Merge"/> counts from.</param>
+    public sealed record OwnArrival(OwnStep Step, IReadOnlyList<string> Missing, IReadOnlyList<string> Back, MixSnapshot? Base = null);
+
+    /// <summary><see cref="ArrivalOf"/> and <see cref="BaseFor"/>, so that no own song leaves only because an app that doesn't know
+    /// them was in between.</summary>
+    /// <param name="goneThere">The own songs <paramref name="remote"/> says a listener took out.</param>
+    /// <param name="gone">The ones taken out here.</param>
+    /// <param name="common">The version both had, when it is kept.</param>
+    public static OwnArrival OwnArrivalOf(Mix remote, IReadOnlyCollection<string> goneThere, long? madeFrom, bool own, Mix local, long known, MixSnapshot? common,
+        IReadOnlyDictionary<string, long> gone, Unseen unseen = Unseen.Nothing)
+    {
+        var missing = OwnPlaylists.Missing(local, remote, goneThere);
+        var back = OwnPlaylists.Back(local, remote, gone);
+        if (ArrivalOf(remote, madeFrom, own, local, known, unseen) == Arrival.Merge)
+        {
+            // Neither ever in common: the ones count as added here, the others as added there.
+            var before = BaseFor(common, remote, unseen);
+            return new(OwnStep.Merge, missing, back, before is null ? null : before with { Songs = [.. before.Songs.Where(id => !missing.Contains(id) && !back.Contains(id))] });
+        }
+        if (remote.Updated > local.Updated)
+        {
+            if (missing.Count == 0) return new(OwnStep.Newest, missing, back);
+            // It would simply have been taken: it is, with what never got there.
+            var here = MixSnapshot.Of(local);
+            return new(OwnStep.Merge, missing, back, here with { Songs = [.. here.Songs.Where(id => !missing.Contains(id))] });
+        }
+        return new(back.Count > 0 ? OwnStep.Insert : OwnStep.Newest, missing, back);
+    }
+
     /// <summary>The same name, description, cover and songs in the same order (pins and dates don't count).</summary>
     public static bool SameContent(Mix a, Mix b) =>
         a.Title == b.Title && (a.About ?? "") == (b.About ?? "") && (a.Cover ?? []).AsSpan().SequenceEqual(b.Cover ?? [])
@@ -176,6 +219,8 @@ public static class MixMerge
         var songs = new Dictionary<string, Track>(StringComparer.Ordinal);
         foreach (var track in newer.Tracks) songs.TryAdd(track.Id, track);
         foreach (var track in older.Tracks) songs.TryAdd(track.Id, track);
+        // An own song is as this device has it.
+        foreach (var track in local.Tracks.Where(t => t.IsOwn)) songs[track.Id] = track;
 
         // Fields this version doesn't know how to merge come from the newer side.
         var merged = newer with

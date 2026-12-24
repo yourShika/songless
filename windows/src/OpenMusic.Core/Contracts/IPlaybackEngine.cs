@@ -88,6 +88,9 @@ public sealed record PlayableStream(Uri Url)
     /// lookup may give the file, so this says nothing lasting about downloading it. (The iPhone's downloads ask for the file
     /// themselves.)</summary>
     public bool MayComeAsFile { get; init; }
+
+    /// <summary>It is on this device: a file, or on Android the address of one.</summary>
+    public bool IsLocal => Url.IsAbsoluteUri && (Url.IsFile || Url.Scheme == "content");
 }
 
 /// <summary>Turns a track into a playable stream. Implemented by providers that use the MediaPlayer engine. Thread-safe.</summary>

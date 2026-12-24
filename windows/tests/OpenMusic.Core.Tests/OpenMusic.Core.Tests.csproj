@@ -36,6 +36,7 @@
     <None Include="..\OpenMusic.Providers.YouTube.Tests\Fixtures\fmp4_sine.m4a" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Swift tests' fixtures (Tests/SonglessLogicTests): both platforms read the same files. -->
     <None Include="..\..\..\Tests\SonglessLogicTests\Fixtures\*.json" LinkBase="Fixtures\swift" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\Tests\SonglessLogicTests\Fixtures\own-audio\*" LinkBase="Fixtures\swift\own-audio" CopyToOutputDirectory="PreserveNewest" />
     <!-- SoundCloud's saved api-v2 answers, shared with the Swift SoundCloudKitTests. -->
     <None Include="..\..\..\Tests\SoundCloudKitTests\Fixtures\*.json" LinkBase="Fixtures\soundcloud" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
