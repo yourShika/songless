@@ -213,6 +213,8 @@ nonisolated enum OwnFiles {
         var siblings: Siblings
         /// The folder it lies in, for its album's name: nil for a single file.
         var folder: Folder?
+        /// The lyrics file chosen together with a single file. The very address that was chosen: only that one may be opened.
+        var lyrics: URL?
 
         struct Folder: Hashable, Sendable {
             var path: String
@@ -230,7 +232,8 @@ nonisolated enum OwnFiles {
         let looseNames = Siblings(loose.map(\.lastPathComponent))
         for url in loose where OwnScan.isMusic(url.lastPathComponent) {
             let size = scoped(url) { (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0 }
-            found.append(Source(url: url, scope: url, path: url.lastPathComponent, size: Int64(size), siblings: looseNames))
+            let lyrics = looseNames.lyrics[stem(url.lastPathComponent)].flatMap { name in loose.first { $0.lastPathComponent == name } }
+            found.append(Source(url: url, scope: url, path: url.lastPathComponent, size: Int64(size), siblings: looseNames, lyrics: lyrics))
         }
         for folder in chosen where isFolder(folder) {
             let name = folder.lastPathComponent
@@ -320,8 +323,8 @@ nonisolated enum OwnFiles {
         }
         let folder = source.url.deletingLastPathComponent()
         var hasLyrics = false
-        if let lyrics = source.siblings.lyrics[stem(name)] {
-            hasLyrics = copyLyrics(folder.appendingPathComponent(lyrics), to: target.deletingPathExtension().appendingPathExtension("lrc"), scope: source.folder == nil)
+        if let lyrics = source.lyrics ?? source.siblings.lyrics[stem(name)].map({ folder.appendingPathComponent($0) }) {
+            hasLyrics = copyLyrics(lyrics, to: target.deletingPathExtension().appendingPathExtension("lrc"), scope: source.folder == nil)
         }
         guard let place = place(copies, path), let bytes = OwnBytes(target),
               let copy = OwnFile(bytes, place: place, fileName: name, folder: source.siblings.names) else { return .refused(.noAccess) }

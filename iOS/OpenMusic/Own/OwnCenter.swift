@@ -256,7 +256,11 @@ final class OwnCenter {
     }
 
     /// What was copied stays.
-    func stopAdding() { copying?.cancel() }
+    func stopAdding() {
+        copying?.cancel()
+        // It may be waiting for the answer.
+        if let question { answer(question, false) }
+    }
 
     private func add(_ known: [OwnFiles.Source]?, urls: [URL], mix: UUID?) async {
         run = Run(step: .measuring)
