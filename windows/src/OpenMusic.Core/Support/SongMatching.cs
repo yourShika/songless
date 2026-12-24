@@ -348,6 +348,20 @@ public static class SongMatching
         return new Score(Math.Clamp(value, 0, 100), titleMatches, artistMatches, difference, versionDifference, have.Versions);
     }
 
+    /// <summary>Whether two titles name one song beyond doubt, more strictly than <see cref="Rank"/>: the same numbers
+    /// ("Étude 2" isn't "Étude 21"), the same remix or part, and one name isn't only how the other begins ("Home",
+    /// "Homesick").</summary>
+    internal static bool IsSameName(Track candidate, Track song)
+    {
+        var (have, want) = (NameParts(candidate, song), NameParts(song, candidate));
+        if (have.Which != want.Which) return false;
+        if (have.Base == want.Base) return true;
+        // More words are all right when they say nothing ("Song Official Audio").
+        string[] a = have.Base.Split(' '), b = want.Base.Split(' ');
+        var (longer, shorter) = a.Length >= b.Length ? (a, b) : (b, a);
+        return Find(shorter, longer) is >= 0 and var at && longer.Where((_, i) => i < at || i >= at + shorter.Length).All(PlainWords.Contains);
+    }
+
     // MARK: Verdict
 
     public enum Confidence { Confident, Unsure, NotFound }

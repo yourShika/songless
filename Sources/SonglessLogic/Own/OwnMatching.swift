@@ -27,22 +27,73 @@ public enum OwnMatching {
     public static let order: [ProviderID] = [.spotify, .youtubeMusic, .soundcloud]
 
     /// What one service's search results say about a song.
-    /// - Parameter isrc: the file's.
-    public static func answer(_ candidates: [Track], _ song: Track, isrc: String? = nil) -> OwnAnswer {
+    /// - Parameters:
+    ///   - isrc: the file's.
+    ///   - isGuessed: the names come from the file's name.
+    public static func answer(_ candidates: [Track], _ song: Track, isrc: String? = nil, isGuessed: Bool = false) -> OwnAnswer {
+        var best = compare(candidates, song, isrc)
+        // A file's name often has ae for ä: both sides are spelled so then.
+        if best.kind != .sure, let own = spelled(song) ?? (hasSpelling(song) ? song : nil) {
+            let byID = Dictionary(candidates.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let other = compare(candidates.map { spelled($0) ?? $0 }, own, isrc)
+            if other.kind == .sure || best.kind == .none {
+                best = OwnAnswer(kind: other.kind, song: other.song.flatMap { byID[$0.id] }, maybe: other.maybe.compactMap { byID[$0.id] })
+            }
+        }
+        // "Title - Artist" is as likely a name as the other way round: only the listener can tell.
+        if best.kind == .none, isGuessed, song.artists.count == 1, isName(song.artists[0].name) {
+            var turned = song
+            (turned.title, turned.artists) = (song.artists[0].name, [ArtistRef(name: song.title)])
+            let other = compare(candidates, turned, nil)
+            let maybe = other.song.map { [$0] } ?? other.maybe
+            if !maybe.isEmpty { best = OwnAnswer(kind: .unsure, maybe: maybe) }
+        }
+        return best
+    }
+
+    private static let spellings = [("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("Ä", "Ae"), ("Ö", "Oe"), ("Ü", "Ue"), ("ß", "ss")]
+
+    private static func hasSpelling(_ song: Track) -> Bool {
+        ([song.title] + song.artists.map(\.name)).contains { name in ["ae", "oe", "ue"].contains { name.lowercased().contains($0) } }
+    }
+
+    /// Title and artists with ae, oe and ue; nil: nothing to change.
+    private static func spelled(_ track: Track) -> Track? {
+        func plain(_ text: String) -> String {
+            spellings.reduce(text.precomposedStringWithCanonicalMapping) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+        }
+        var out = track
+        out.title = plain(track.title)
+        out.artists = track.artists.map { ArtistRef(id: $0.id, name: plain($0.name)) }
+        return out.title == track.title && out.artists.map(\.name) == track.artists.map(\.name) ? nil : out
+    }
+
+    /// Only the album says that a recording is live ("Live at …", "… Unplugged").
+    private static func isLiveAlbum(_ track: Track) -> Bool {
+        let words = SongMatching.words(SongMatching.Upload.fold(track.album?.title ?? ""))
+        return [words.first ?? "", words.last ?? ""].contains { $0 == "live" || $0 == "unplugged" }
+    }
+
+    private static func compare(_ candidates: [Track], _ song: Track, _ isrc: String?) -> OwnAnswer {
         let (ranked, confidence) = SongMatching.rank(candidates, for: song)
         if song.artists.contains(where: { isName($0.name) }) {
             if let code = code(isrc), let same = candidates.first(where: { $0.isPlayable && Self.code($0.extra["isrc"]) == code && isAsLong($0, song) }) {
                 return OwnAnswer(kind: .sure, song: same)
             }
-            if confidence == .confident, let best = ranked.first?.track, isAsLong(best, song) { return OwnAnswer(kind: .sure, song: best) }
+            if confidence == .confident, let best = ranked.first?.track, isAsLong(best, song), SongMatching.isSameName(best, song),
+               isLiveAlbum(best) == isLiveAlbum(song) || SongMatching.parts(song.title).versions.contains(.live) {
+                return OwnAnswer(kind: .sure, song: best)
+            }
         }
         let maybe = ranked.filter { $0.score.value >= SongMatching.candidateScore }.prefix(maxMaybe).map(\.track)
         return OwnAnswer(kind: maybe.isEmpty ? .none : .unsure, maybe: maybe)
     }
 
     /// Asks the services in turn until one is sure. Throws only when it is cancelled.
-    /// - Parameter services: the ones that can be asked now, each with its search. An error or a refusal is no answer.
-    public static func ask(_ song: Track, isrc: String?,
+    /// - Parameters:
+    ///   - isGuessed: as `answer`.
+    ///   - services: the ones that can be asked now, each with its search. An error or a refusal is no answer.
+    public static func ask(_ song: Track, isrc: String?, isGuessed: Bool = false,
                            _ services: [ProviderID: @Sendable (_ query: String) async throws -> [Track]]) async throws -> OwnAnswer {
         let query = SongMatching.query(for: song)
         var maybe: [Track] = [], hasAsked = false, hasFailed = false
@@ -50,7 +101,7 @@ public enum OwnMatching {
             try Task.checkCancellation()
             hasAsked = true
             do {
-                let answer = answer(try await search(query), song, isrc: isrc)
+                let answer = answer(try await search(query), song, isrc: isrc, isGuessed: isGuessed)
                 if answer.kind == .sure { return answer }
                 maybe += answer.maybe
             } catch {

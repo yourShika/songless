@@ -48,9 +48,9 @@ public sealed class OwnMatchingTests : IDisposable
     [Fact]
     public void AnAnswerIsSureOrNotAsTheSharedCasesSay()
     {
-        foreach (var c in Cases("answers", 23))
+        foreach (var c in Cases("answers", 38))
         {
-            var answer = OwnMatching.Answer([.. c!["candidates"]!.AsArray().Select(s => Found(s!))], Found(c["song"]!), (string?)c["song"]!["isrc"]);
+            var answer = OwnMatching.Answer([.. c!["candidates"]!.AsArray().Select(s => Found(s!))], Found(c["song"]!), (string?)c["song"]!["isrc"], (bool?)c["song"]!["guessed"] == true);
             var expect = c["expect"]!;
             var said = $"{answer.Kind} {answer.Song?.Id} {string.Join(", ", answer.Maybe.Select(m => m.Id))}";
             Assert.True((string)expect["answer"]! == answer.Kind.ToString().ToLowerInvariant() && (string?)expect["song"] == answer.Song?.Id, $"{c["name"]}: {said}");

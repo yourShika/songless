@@ -32,14 +32,59 @@ public static class OwnMatching
 
     /// <summary>What one service's search results say about a song.</summary>
     /// <param name="isrc">The file's.</param>
-    public static OwnAnswer Answer(IReadOnlyList<Track> candidates, Track song, string? isrc = null)
+    /// <param name="isGuessed">The names come from the file's name.</param>
+    public static OwnAnswer Answer(IReadOnlyList<Track> candidates, Track song, string? isrc = null, bool isGuessed = false)
+    {
+        var best = Compare(candidates, song, isrc);
+        // A file's name often has ae for ä: both sides are spelled so then.
+        if (best.Kind != OwnAnswerKind.Sure && (Spelled(song) ?? (HasSpelling(song) ? song : null)) is { } own)
+        {
+            var other = Compare([.. candidates.Select(c => Spelled(c) ?? c)], own, isrc);
+            if (other.Kind == OwnAnswerKind.Sure || best.Kind == OwnAnswerKind.None)
+                best = other with { Song = other.Song is { } found ? AsFound(found) : null, Maybe = [.. other.Maybe.Select(AsFound)] };
+        }
+        // "Title - Artist" is as likely a name as the other way round: only the listener can tell.
+        if (best.Kind == OwnAnswerKind.None && isGuessed && song.Artists is [{ Name: var name }] && name.Trim().Length > 0)
+        {
+            var other = Compare(candidates, song with { Title = name, Artists = [new ArtistRef(null, song.Title)] }, null);
+            IReadOnlyList<Track> maybe = other.Song is { } found ? [found] : other.Maybe;
+            if (maybe.Count > 0) best = new OwnAnswer(OwnAnswerKind.Unsure, null, maybe);
+        }
+        return best;
+
+        Track AsFound(Track spelled) => candidates.First(c => c.Id == spelled.Id);
+    }
+
+    private static readonly (string Letter, string Plain)[] Spellings = [("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("Ä", "Ae"), ("Ö", "Oe"), ("Ü", "Ue"), ("ß", "ss")];
+
+    private static bool HasSpelling(Track song) => song.Artists.Select(a => a.Name).Append(song.Title)
+        .Any(n => new[] { "ae", "oe", "ue" }.Any(s => n.Contains(s, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Title and artists with ae, oe and ue; null: nothing to change.</summary>
+    private static Track? Spelled(Track track)
+    {
+        static string Plain(string text) => Spellings.Aggregate(text.Normalize(), (t, s) => t.Replace(s.Letter, s.Plain, StringComparison.Ordinal));
+        var changed = track with { Title = Plain(track.Title), Artists = [.. track.Artists.Select(a => a with { Name = Plain(a.Name) })] };
+        return changed.Title == track.Title && changed.Artists.Select(a => a.Name).SequenceEqual(track.Artists.Select(a => a.Name)) ? null : changed;
+    }
+
+    /// <summary>Only the album says that a recording is live ("Live at …", "… Unplugged").</summary>
+    private static bool IsLiveAlbum(Track track)
+    {
+        var words = SongMatching.Words(SongMatching.Fold(track.Album?.Title ?? ""));
+        return words.Count > 0 && (words[0] is "live" or "unplugged" || words[^1] is "live" or "unplugged");
+    }
+
+    private static OwnAnswer Compare(IReadOnlyList<Track> candidates, Track song, string? isrc)
     {
         var (ranked, confidence) = SongMatching.Rank(candidates, song);
         if (song.Artists.Any(a => a.Name.Trim().Length > 0))
         {
             if (Code(isrc) is { } code && candidates.FirstOrDefault(c => c.IsPlayable && Code(c.Extra.GetValueOrDefault("isrc")) == code && IsAsLong(c, song)) is { } same)
                 return new OwnAnswer(OwnAnswerKind.Sure, same, []);
-            if (confidence == SongMatching.Confidence.Confident && IsAsLong(ranked[0].Track, song)) return new OwnAnswer(OwnAnswerKind.Sure, ranked[0].Track, []);
+            if (confidence == SongMatching.Confidence.Confident && IsAsLong(ranked[0].Track, song) && SongMatching.IsSameName(ranked[0].Track, song)
+                && (IsLiveAlbum(ranked[0].Track) == IsLiveAlbum(song) || SongMatching.Parts(song.Title).Versions.Contains(SongMatching.Version.Live)))
+                return new OwnAnswer(OwnAnswerKind.Sure, ranked[0].Track, []);
         }
         var maybe = ranked.Where(c => c.Score.Value >= SongMatching.CandidateScore).Take(MaxMaybe).Select(c => c.Track).ToList();
         return new OwnAnswer(maybe.Count > 0 ? OwnAnswerKind.Unsure : OwnAnswerKind.None, null, maybe);
@@ -47,8 +92,9 @@ public static class OwnMatching
 
     /// <summary>Asks the services in turn until one is sure.</summary>
     /// <param name="services">The ones that can be asked now, each with its search. An error or a refusal is no answer.</param>
+    /// <param name="isGuessed">As <see cref="Answer"/>.</param>
     public static async Task<OwnAnswer> AskAsync(Track song, string? isrc, IEnumerable<(ProviderId Service, Func<string, CancellationToken, Task<IReadOnlyList<Track>>> Search)> services,
-        CancellationToken ct = default)
+        bool isGuessed = false, CancellationToken ct = default)
     {
         var (asked, failed) = (0, false);
         var maybe = new List<Track>();
@@ -57,7 +103,7 @@ public static class OwnMatching
             asked++;
             try
             {
-                var answer = Answer(await search(SongMatching.Query(song), ct).ConfigureAwait(false), song, isrc);
+                var answer = Answer(await search(SongMatching.Query(song), ct).ConfigureAwait(false), song, isrc, isGuessed);
                 if (answer.Kind == OwnAnswerKind.Sure) return answer;
                 maybe.AddRange(answer.Maybe);
             }

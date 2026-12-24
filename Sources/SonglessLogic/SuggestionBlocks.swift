@@ -56,7 +56,7 @@ public struct SuggestionBlocks: Sendable, Equatable {
 
     /// "!!!" and the like have no letters left after normalizing: they count as written. Short enough for a record's id.
     static func artistKey(_ name: String) -> String? {
-        let normal = SongMatching.normalize(name)
+        let normal = SongMatching.savedName(name)
         let key = normal.isEmpty ? name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() : normal
         return key.isEmpty ? nil : String(key.prefix(60))
     }

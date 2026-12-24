@@ -8,6 +8,18 @@ public enum SongMatching {
     public static func normalize(_ text: String) -> String {
         // Accents folded: "Krzyż" and "Krzyz" are the same song.
         var s = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+        for (letter, plain) in Upload.plainLetters where s.contains(letter) { s = s.replacingOccurrences(of: letter, with: plain) }
+        return withoutExtras(s)
+    }
+
+    /// The same as names saved until now have it, with ł, ø, ß and ı as they are: a key that is on disk and on the hub stays
+    /// what it was.
+    static func savedName(_ text: String) -> String {
+        withoutExtras(text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased())
+    }
+
+    private static func withoutExtras(_ text: String) -> String {
+        var s = text
         for (open, close) in [("(", ")"), ("[", "]")] {
             while let a = s.firstIndex(of: Character(open)), let b = s[a...].firstIndex(of: Character(close)) {
                 s.removeSubrange(a...b)
@@ -360,6 +372,19 @@ public enum SongMatching {
 
         return Score(value: max(0, min(100, value)), titleMatches: titleMatches, artistMatches: artistMatches,
                      lengthDifference: difference, versionDifference: versionDifference, candidateVersions: have.versions)
+    }
+
+    /// Whether two titles name one song beyond doubt, more strictly than `rank`: the same numbers ("Étude 2" isn't "Étude 21"),
+    /// the same remix or part, and one name isn't only how the other begins ("Home", "Homesick").
+    static func isSameName(_ candidate: Track, _ song: Track) -> Bool {
+        let have = nameParts(candidate, song), want = nameParts(song, candidate)
+        guard have.which == want.which else { return false }
+        if have.base == want.base { return true }
+        // More words are all right when they say nothing ("Song Official Audio").
+        let a = have.base.split(separator: " ").map(String.init), b = want.base.split(separator: " ").map(String.init)
+        let (long, short) = a.count >= b.count ? (a, b) : (b, a)
+        guard let at = find(short, in: long) else { return false }
+        return (long[..<at] + long[(at + short.count)...]).allSatisfy(plainWords.contains)
     }
 
     // MARK: Verdict

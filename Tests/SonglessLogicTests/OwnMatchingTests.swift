@@ -6,7 +6,7 @@ import Testing
 /// OwnMatchingTests.cs and OwnSearchTests.cs; both read Fixtures/own-matching.json, own-search.json and own-downloads.json.
 @Suite struct OwnMatchingTests {
     struct Named: Decodable {
-        var title: String, artists: [String], id: String?, seconds: Double?, isrc: String?, plays: Bool?, alsoOn: [String]?
+        var title: String, artists: [String], id: String?, seconds: Double?, isrc: String?, plays: Bool?, alsoOn: [String]?, album: String?, guessed: Bool?
 
         var track: Track {
             let parts = (id ?? "local:own").split(separator: ":", maxSplits: 1).map(String.init)
@@ -14,7 +14,7 @@ import Testing
             extra["isrc"] = isrc
             extra["alsoOn"] = alsoOn?.joined(separator: ",")
             return Track(providerID: parts[1], provider: ProviderID(rawValue: parts[0])!, title: title, artists: artists.map { ArtistRef(name: $0) },
-                         duration: seconds, isPlayable: plays ?? true, extra: extra)
+                         album: album.map { AlbumRef(title: $0) }, duration: seconds, isPlayable: plays ?? true, extra: extra)
         }
     }
 
@@ -59,9 +59,9 @@ import Testing
     }
 
     @Test func onlyTheSameRecordingIsSure() {
-        #expect(cases.answers.count >= 23)
+        #expect(cases.answers.count >= 38)
         for c in cases.answers {
-            let answer = OwnMatching.answer(c.candidates.map(\.track), c.song.track, isrc: c.song.isrc)
+            let answer = OwnMatching.answer(c.candidates.map(\.track), c.song.track, isrc: c.song.isrc, isGuessed: c.song.guessed == true)
             #expect(answer.kind.rawValue == c.expect.answer && answer.song?.id == c.expect.song, "\(c.name)")
             #expect(answer.maybe.map(\.id) == c.expect.maybe, "\(c.name)")
         }

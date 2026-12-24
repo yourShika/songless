@@ -127,10 +127,12 @@ extension SongMatching {
             return found
         }
 
+        /// Letters that aren't one with an accent, as C# folds them.
+        static let plainLetters = [("ł", "l"), ("ø", "o"), ("ß", "ss"), ("ı", "i")]
+
         static func fold(_ text: String) -> String {
             var folded = text.precomposedStringWithCompatibilityMapping.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
-            // Letters that aren't one with an accent, as C# folds them.
-            for (letter, plain) in [("ł", "l"), ("ø", "o"), ("ß", "ss"), ("ı", "i")] where folded.contains(letter) {
+            for (letter, plain) in plainLetters where folded.contains(letter) {
                 folded = folded.replacingOccurrences(of: letter, with: plain)
             }
             return folded
