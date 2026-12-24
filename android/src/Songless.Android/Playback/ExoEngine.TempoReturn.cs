@@ -30,6 +30,10 @@ public sealed partial class ExoEngine
     /// <summary>Self-test: how the last return went.</summary>
     internal string TempoReturnResult { get; private set; } = "none";
 
+    /// <summary>Where the song is over: at its end, or before at the place it is left at.</summary>
+    private double? LeavesAt(Track track, double now) =>
+        _next is { } next && FlowTransition(track, next, _nextRepeats)?.OutAt / 1000.0 is { } place && place > now && !(place > Duration) ? place : Duration;
+
     private async void ReturnToOwnTempo(Deck deck, Track track)
     {
         CancelTempoReturn(apply: false);
@@ -41,7 +45,7 @@ public sealed partial class ExoEngine
             return;
         }
         var fresh = deck == _decks[0] ? _decks[1] : _decks[0];
-        if (deck != Active || deck.Stream is not { } stream || _standbyWanted is not null || Duration is { } length && length - deck.Seconds < 15)
+        if (deck != Active || deck.Stream is not { } stream || deck.LandsRoughly || _standbyWanted is not null || LeavesAt(track, deck.Seconds) - deck.Seconds < 15)
         {
             StepToOwnTempo("no time or no stream for a second player");
             return;
@@ -61,11 +65,13 @@ public sealed partial class ExoEngine
             var meet = deck.Seconds + Math.Max(1.5, TempoMeet - 0.5) * bent;
             double Left() => (meet - deck.Seconds) / bent;
             if (deck.Sound.Position > meet - 0.1 * bent || Left() < 1.2) throw new TimeoutException();
-            fresh.Sound.Mix = at => new FlowFX { Gain = run.Goes ? (float)Math.Clamp((at - meet) / (TempoSwap * own), 0, 1) : 0 };
+            // The same place of the song by the second one's clock.
+            var there = Math.Max(0, meet + deck.Off - fresh.OffAt(meet));
+            fresh.Sound.Mix = at => new FlowFX { Gain = run.Goes ? (float)Math.Clamp((at - there) / (TempoSwap * own), 0, 1) : 0 };
             deck.Sound.Mix = at => new FlowFX { Gain = run.Goes ? 1 - (float)Math.Clamp((at - meet) / (TempoSwap * bent), 0, 1) : 1 };
-            fresh.CueBehindSilence(meet, Math.Max(0, Left() - _startLatency) * own);
+            fresh.CueBehindSilence(there, Math.Max(0, Left() - _startLatency) * own);
             fresh.Player.PlayWhenReady = true;
-            if (await MeasureAsync(fresh, meet, Left, own, token) is null || !Current() || !fresh.IsPlaying || deck.Sound.Position > meet)
+            if (await MeasureAsync(fresh, there, Left, own, token) is null || !Current() || !fresh.IsPlaying || deck.Sound.Position > meet)
             {
                 if (Current()) Fail("the second player started too late to be set right");
                 return;
@@ -77,7 +83,7 @@ public sealed partial class ExoEngine
                 if (!Current()) return;
             }
             // Where the second one is against where it should be, now that it is heard alone.
-            var apart = fresh.Seconds - (meet + (deck.Seconds - meet) / bent * own);
+            var apart = fresh.Seconds - (there + (deck.Seconds - meet) / bent * own);
             _tempoReturn = null;
             _active = Array.IndexOf(_decks, fresh);
             deck.Clear();

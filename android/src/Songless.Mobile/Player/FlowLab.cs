@@ -40,6 +40,7 @@ public static class FlowLab
     /// a transition).</summary>
     internal static string AudioOf(Track track)
     {
+        if (Sampled.ContainsKey(track.Id)) return track.Id;
         var played = Model.AsPlayed(track);
         if (played.Id == track.Id && Model.PlaysACopy(track) && Copies.TryGetValue(track.Id, out var copy)) return copy;
         return Model.Beats?.Key(played) ?? played.Id;
@@ -99,29 +100,112 @@ public static class FlowLab
         return detailed && Model.PlaysACopy(track) ? null : beats.Cached(track);
     }
 
-    private static readonly Dictionary<string, FlowWaveforms> Samples = [];
-
-    /// <summary>For the screenshots, which have no sound to measure.</summary>
-    internal static void Sample(Track track, float[] sound)
+    /// <summary>For the screenshots and the checks, which have no sound of their own to measure.</summary>
+    /// <param name="streamed">As a stream: only its start, its end and the pieces around places are read.</param>
+    /// <param name="refuses">Those pieces can't be had.</param>
+    internal static void Sample(Track track, float[] sound, bool streamed = false, bool refuses = false)
     {
         Sampled[track.Id] = FlowAnalyzer.MeasureWhole(sound);
-        if (FlowWaveforms.From(new FlowAudio.Whole(sound)) is { } waves) Samples[track.Id] = waves;
+        MadeUp.Songs[track.Id] = (sound, new PlayableStream(new Uri((streamed ? "https://made.up/" : "file:///made-up/") + Uri.EscapeDataString(track.Id))), refuses);
+        // (measured anew: another sound may have had this id)
+        MadeUpBeats = new FlowAnalyzer(null, MadeUp);
     }
 
-    public static async Task<FlowWaveforms?> WaveformsAsync(Track track) => Samples.TryGetValue(track.Id, out var sample) ? sample :
-        Model.Beats is { } beats && await PlayableAsync(track, asPlayed: true) is { } playable ? await beats.WaveformsAsync(playable) : null;
+    internal static readonly MadeUpSongs MadeUp = new();
+    private static FlowAnalyzer? MadeUpBeats;
+
+    internal sealed class MadeUpSongs : IFlowDecoder
+    {
+        public readonly Dictionary<string, (float[] Sound, PlayableStream Stream, bool Refuses)> Songs = [];
+        /// <summary>What a piece waits for before it is there.</summary>
+        public Task Until { get; set; } = Task.CompletedTask;
+        /// <summary>The pieces read so far.</summary>
+        public int Read;
+
+        public Task<FlowAudio?> DecodeAsync(Track track, CancellationToken ct)
+        {
+            var (sound, stream, _) = Songs[track.Id];
+            var length = sound.Length / FlowAnalyzer.Rate;
+            if (stream.Url.IsFile || length <= FlowAnalyzer.IntroPiece + FlowAnalyzer.TailPiece) return Task.FromResult<FlowAudio?>(new FlowAudio.Whole(sound));
+            return Task.FromResult<FlowAudio?>(new FlowAudio.Pieces(Piece(sound, 0, FlowAnalyzer.IntroPiece), Piece(sound, length - FlowAnalyzer.TailPiece, length), length - FlowAnalyzer.TailPiece, length));
+        }
+
+        public async Task<float[]?> DecodeAsync(PlayableStream stream, double from, double to, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Read);
+            await Until.WaitAsync(ct);
+            var song = Songs.Values.First(s => s.Stream == stream);
+            return song.Refuses ? null : Piece(song.Sound, from, to);
+        }
+
+        private static float[] Piece(float[] sound, double from, double to)
+        {
+            var start = Math.Clamp((int)Math.Round(from * FlowAnalyzer.Rate), 0, sound.Length);
+            return sound[start..Math.Clamp((int)Math.Round(to * FlowAnalyzer.Rate), start, sound.Length)];
+        }
+    }
+
+    // MARK: Around a chosen place, for the transition editor
+
+    private static FlowAnalyzer? BeatsOf(Track track) => Sampled.ContainsKey(track.Id) ? MadeUpBeats : Model.Beats;
+
+    /// <summary>The copies the editor's songs play as, until it closes: a change is heard again without asking for them.</summary>
+    private static readonly Dictionary<string, Track> Playing = [];
+
+    /// <summary>The song's start and end are read for drawing them; what plays for it is known from then on
+    /// (<see cref="LinkOf"/>).</summary>
+    public static async Task ReadAsync(Track track)
+    {
+        if (Sampled.ContainsKey(track.Id)) await MadeUpBeats!.WaveformsAsync(track);
+        else if (Model.Beats is { } beats && await PlayableAsync(track, asPlayed: true) is { } playable) await beats.WaveformsAsync(playable);
+    }
+
+    /// <summary>The file or the link there is for a song; none is looked up. Null: none that will do.</summary>
+    private static PlayableStream? LinkOf(Track track)
+    {
+        if (Sampled.ContainsKey(track.Id)) return MadeUp.Songs[track.Id].Stream;
+        var played = Playing.GetValueOrDefault(track.Id) ?? Model.AsPlayed(track);
+        var audio = AudioOf(track);
+        PlayableStream?[] known = [Model.Streams.Saved(played), Model.Mixer?.StreamOf(played.Id), Model.Decoder?.StreamOf(played.Id)];
+        return known.FirstOrDefault(s => s is not null && (s.AudioId ?? played.Id) == audio && !(s.ExpiresAt - DateTimeOffset.UtcNow < TimeSpan.FromMinutes(1)));
+    }
+
+    /// <summary>How long a song is said to be, as playback asks it: by what plays for it, else by itself.</summary>
+    internal static double? StatedLength(Track track) => LinkOf(track)?.Duration ?? track.Duration;
+
+    /// <summary>What is known around a place; <see cref="FlowPlace.IsReady"/> also when nothing more can be had now.</summary>
+    /// <param name="info">The song as it was measured.</param>
+    internal static FlowPlace At(Track track, FlowInfo info, double? place, bool leaving)
+    {
+        if (place is null || BeatsOf(track) is not { } beats) return new(info with { Place = place is { } at ? TransitionPlaces.KnownAt(info, at, leaving) : null }, null, true);
+        var link = LinkOf(track);
+        var found = beats.At(info, AudioOf(track), place, leaving, info.Length ?? track.Duration, link);
+        return link is null ? found with { IsReady = true } : found;
+    }
+
+    internal static Task StretchAsync(Track track, double start, CancellationToken ct) =>
+        BeatsOf(track) is { } beats && LinkOf(track) is { } link ? beats.StretchAsync(AudioOf(track), link, start, ct) : Task.CompletedTask;
+
+    /// <summary>The song's waveform as far as it is known.</summary>
+    internal static SongWaveform WaveOf(Track track) => BeatsOf(track)?.WaveOf(AudioOf(track)) ?? SongWaveform.Empty;
+
+    /// <summary>One more piece of it, near a place first; only from a file. False: there is no more to be had.</summary>
+    internal static async Task<bool> MoreWaveAsync(Track track, double length, double near, CancellationToken ct) =>
+        BeatsOf(track) is { } beats && LinkOf(track) is { } link && await beats.NextWaveAsync(AudioOf(track), link, length, near, ct) is not null;
 
     /// <summary>The song whose audio plays for this one: a Spotify song's is its copy on YouTube Music.</summary>
     /// <param name="asPlayed">For a transition: exactly the copy the player will play, also where another service plays the song.
     /// A row's tempo is no reason to look for that one.</param>
     private static async Task<Track?> PlayableAsync(Track track, bool asPlayed)
     {
+        if (asPlayed && Playing.TryGetValue(track.Id, out var before)) return before;
         if (!asPlayed && Model.AsPlayed(track) is { Provider: not ProviderId.Spotify } known) return known;
         try
         {
             Track? found;
             using (YouTubeBotCheck.Background()) found = await (asPlayed ? Model.AsPlayedAsync(track) : Model.StandInForAsync(track));
             if (found is not null && found.Id != track.Id) Copies[track.Id] = found.Id;
+            if (asPlayed && found is not null && _editors > 0) Playing[track.Id] = found;
             return found;
         }
         catch (Exception e)
@@ -150,7 +234,7 @@ public static class FlowLab
     /// <returns>False when the songs couldn't be loaded.</returns>
     public static async Task<bool> PreviewAsync(FlowPlan plan, Track a, Track b, double around)
     {
-        if (Model.Mixer is null && Pretended is null) return false;
+        if (Model.Mixer is null && Pretended is null) return Pretends;
         var mine = ++_previews;
         _preview?.Dispose();
         _preview = null;
@@ -188,10 +272,17 @@ public static class FlowLab
         Model.EditorPause.PreviewEnds();
     }
 
+    private static int _editors;
+
+    /// <summary>The editor is there: what its two songs play as is looked up once (<see cref="Playing"/>).</summary>
+    public static void Open() => _editors++;
+
     /// <summary>The editor is gone: the two songs are let go too.</summary>
     public static void Close()
     {
         Stop();
+        _editors = Math.Max(0, _editors - 1);
+        Playing.Clear();
         Model.Mixer?.ClosePreviews();
     }
 }

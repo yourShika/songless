@@ -13,7 +13,7 @@ using Songless.Mobile.Views;
 /// </summary>
 internal static class AccountChecks
 {
-    public static int Run(AppModel model, Shell shell, Action<double> pump, Action<Task> wait)
+    public static int Run(AppModel model, Shell shell, Action<double> pump, Action<Task> wait, IReadOnlySet<string> only)
     {
         var failed = 0;
         foreach (var (name, check) in new (string, Func<string?>)[] { ("search-sign-out", () => SearchSignOut(model, pump, wait)),
@@ -31,8 +31,9 @@ internal static class AccountChecks
             ("damaged-settings", DamagedSettings),
             ("liked-once", () => LikedOnce(model, wait)),
             ("liked-rows", () => LikedRows(model, pump)),
-            ("liked-offline", () => LikedOffline(model, shell, pump, wait)) }.Concat(LyricsChecks.All(model, shell, pump)).Concat(EditorPauseChecks.All(model, shell, pump)).Concat(DownloadChecks.All(model, shell, pump)))
+            ("liked-offline", () => LikedOffline(model, shell, pump, wait)) }.Concat(LyricsChecks.All(model, shell, pump)).Concat(EditorPauseChecks.All(model, shell, pump)).Concat(PlaceChecks.All(model, shell, wait)).Concat(DownloadChecks.All(model, shell, pump)))
         {
+            if (only.Count > 0 && !only.Contains(name)) continue;
             var problem = check();
             Console.WriteLine(problem is null ? $"PASS {name}" : $"FAIL {name}: {problem}");
             if (problem is not null) failed++;
@@ -226,7 +227,7 @@ internal static class AccountChecks
     /// <summary>Silent at first, then a tone.</summary>
     private sealed class Sound(double silent) : Songless.Mobile.Audio.ISongAudio
     {
-        public float[] Decode(double from, double? to, CancellationToken ct) =>
+        public float[] Decode(double from, double? to, CancellationToken ct, bool exact = false) =>
             [.. Enumerable.Range(0, (int)(30 * FlowAnalyzer.Rate)).Select(i => i < silent * FlowAnalyzer.Rate ? 0f : 0.5f * MathF.Sin(i * 0.2f))];
         public void Dispose() { }
     }

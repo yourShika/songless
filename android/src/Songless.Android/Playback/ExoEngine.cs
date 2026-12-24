@@ -1,4 +1,5 @@
 using Android.Content;
+using Android.Runtime;
 using AndroidX.Media3.Common;
 using AndroidX.Media3.DataSource;
 using AndroidX.Media3.ExoPlayer;
@@ -286,6 +287,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         {
             CancelFlowStart();
             _flowPlanFor = null;
+            MeasurePlaces([]);
             if (_flowRun is null) FlowMarker.Mark = null;
             DropStandby();
         }
@@ -711,17 +713,81 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
         public void SeekTo(double seconds)
         {
+            // (A start that was called off at once may have left its silence.)
+            Sound.Disarm();
+            Go(seconds);
+        }
+
+        private void Go(double seconds)
+        {
             (_ahead, _lastRaw, _from) = (0, 0, seconds);
+            Jump(seconds);
+        }
+
+        private void Jump(double seconds)
+        {
+            // Inside what is loaded it plays on in the same count, else it lands anew.
+            if (seconds < Raw || seconds > Player.BufferedPosition / 1000.0) _jumped = seconds;
+            Off = OffAfter(_jumped);
             Player.SeekTo((long)Math.Round(seconds * 1000));
         }
+
+        private Mp3Header? _mp3;
+        private double? _jumped;
+        /// <summary>What the encoder put before the song (s), as far as the file says so: dropped at the song's start, but not
+        /// after a jump. The song is that much late then.</summary>
+        private double _lead;
+        /// <summary>How far on the song is against <see cref="Seconds"/> (s): a few hundredths, and other ones from the start
+        /// than after a jump. Counts where two songs or two devices meet.</summary>
+        public double Off { get; private set; }
+        /// <summary>And how far it will be once it was sent to <paramref name="seconds"/> behind silence.</summary>
+        public double OffAt(double seconds) => OffAfter(seconds);
+        private double OffAfter(double? jump) => _mp3 is { } mp3 ? mp3.AfterJump(jump) : -_lead;
+        /// <summary>An MP3 with a varying bit rate: after a jump it is anywhere within a fifth of a second, so nothing in it can
+        /// be met. (ExoPlayer goes by the file's own rough table.)</summary>
+        public bool LandsRoughly => _mp3 is { IsVarying: true };
+        /// <summary>And it did: sent somewhere since it was opened, not just to its first moments, which it meets.</summary>
+        public bool LandedRoughly => LandsRoughly && _jumped > 0.1;
+
+        /// <summary>AAC says it in samples; in Opus' own head it stands at the eleventh byte, in samples of 48 kHz.</summary>
+        private static double LeadOf(Format? format)
+        {
+            if (format is { EncoderDelay: > 0, SampleRate: > 0 }) return (double)format.EncoderDelay / format.SampleRate;
+            if (format?.SampleMimeType != Opus) return 0;
+            try
+            {
+                if (format.InitializationData is not { Count: > 0 } data) return 0;
+                // By hand: the binding knows no list of byte arrays, taking one out of it throws.
+                var list = JNIEnv.FindClass("java/util/List");
+                var first = JNIEnv.CallObjectMethod(((IJavaObject)data).Handle, JNIEnv.GetMethodID(list, "get", "(I)Ljava/lang/Object;"), new JValue(0));
+                try
+                {
+                    var head = new byte[JNIEnv.GetArrayLength(first)];
+                    JNIEnv.CopyArray(first, head);
+                    return head.Length >= 12 ? (head[10] | head[11] << 8) / 48000.0 : 0;
+                }
+                finally
+                {
+                    JNIEnv.DeleteLocalRef(first);
+                    JNIEnv.DeleteGlobalRef(list);
+                }
+            }
+            catch (Exception error)
+            {
+                // A few milliseconds; the song plays without them.
+                Log.Info($"engine: no lead read from Opus: {error.Message}");
+                return 0;
+            }
+        }
+        private const string Opus = "audio/opus";
 
         /// <summary>To <paramref name="seconds"/>, with silence before it (s of the song's time).</summary>
         public void CueBehindSilence(double seconds, double silence)
         {
             // ExoPlayer doesn't move when it is there already: by a detour, far enough that the silence isn't taken for it.
-            if (Math.Abs(Raw - seconds) < 0.1) Player.SeekTo((long)Math.Round((seconds < 1 ? seconds + 0.5 : seconds - 0.5) * 1000));
+            if (Math.Abs(Raw - seconds) < 0.1) Jump(seconds < 1 ? seconds + 0.5 : seconds - 0.5);
             Sound.ArmSilence(silence, seconds);
-            SeekTo(seconds);
+            Go(seconds);
             (_ahead, _lastRaw) = (silence, seconds);
         }
 
@@ -765,6 +831,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Clear();
             var uri = Android.Net.Uri.Parse(stream.Url.AbsoluteUri)!;
             IMediaSource source;
+            SongStart? start = null;
             if (stream.Url.IsFile)
                 source = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(_context)).CreateMediaSource(MediaItem.FromUri(uri)!)!;
             else if (stream.MimeType?.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) == true)
@@ -779,7 +846,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             {
                 _stream = await HttpRangeStream.OpenAsync(stream.Url, stream.HttpHeaders, ct);
                 ct.ThrowIfCancellationRequested();
-                source = new ProgressiveMediaSource.Factory(new StreamSource.Factory(_stream, uri)).CreateMediaSource(MediaItem.FromUri(uri)!)!;
+                source = new ProgressiveMediaSource.Factory(new StreamSource.Factory(_stream, uri, start = new SongStart())).CreateMediaSource(MediaItem.FromUri(uri)!)!;
             }
             var opening = _opening = new TaskCompletionSource();
             (LoudnessDb, Stream, SongId, AudioId) = (_engine.LoudnessOf(track, stream), stream, track.Id, stream.AudioId ?? track.Id);
@@ -790,6 +857,10 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Player.Prepare();
             using (ct.Register(() => opening.TrySetCanceled(ct))) await opening.Task;
             Length = Player.Duration > 0 ? Player.Duration / 1000.0 : stream.Duration ?? track.Duration;
+            (_mp3, _lead) = (stream.Url.IsFile ? SongStart.Mp3(stream.Url.LocalPath) : start?.Mp3(), LeadOf(Player.AudioFormat));
+            _jumped = startAt > 0 ? startAt : null;
+            // Opened further on, the player drops as much there as at the start; not in Opus, whose decoder does it.
+            Off = startAt <= 0 ? _mp3?.FromStart ?? 0 : _mp3?.OpenedAt(startAt) ?? (Player.AudioFormat?.SampleMimeType == Opus ? -_lead : 0);
             if (OpenMusic.Core.Support.LoopedUploads.Shared.Pass(AudioId) is { } pass && pass < Length) Length = pass;
         }
 
@@ -804,6 +875,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             _stream = null;
             Sound.Forget();
             (Length, LoudnessDb, SongId, AudioId, _ahead, _lastRaw, _from) = (null, null, null, null, 0, 0, 0);
+            (_mp3, _lead, _jumped, Off) = (null, 0, null, 0);
         }
     }
 

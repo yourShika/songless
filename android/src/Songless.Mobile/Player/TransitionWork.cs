@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using OpenMusic.Core;
 using OpenMusic.Core.Support;
 using Songless.Mobile.Audio;
@@ -20,8 +21,8 @@ internal sealed class TransitionWork(Track a, Track b)
     public Track B => b;
     public FlowInfo? InfoA { get; private set; }
     public FlowInfo? InfoB { get; private set; }
-    public FlowWaveforms? WavesA { get; private set; }
-    public FlowWaveforms? WavesB { get; private set; }
+    /// <summary>As they were measured, before they are cut to where the listener set them to start and end.</summary>
+    private FlowInfo _rawA = FlowPlanner.Unmeasured, _rawB = FlowPlanner.Unmeasured;
     public TransitionChoice Choice { get; private set; } = new();
     public FlowPlan? Plan { get; private set; }
     public bool IsLoading { get; private set; } = true;
@@ -31,6 +32,8 @@ internal sealed class TransitionWork(Track a, Track b)
 
     /// <summary>Something to draw changed; true: the transition itself did.</summary>
     public event Action<bool>? Changed;
+    /// <summary>Only the songs' places or what is known of their sound: just the pictures are drawn anew.</summary>
+    public event Action? Redrawn;
 
     public bool IsChanged => _saved != Choice;
 
@@ -51,14 +54,16 @@ internal sealed class TransitionWork(Track a, Track b)
 
     /// <summary>What a pair without a transition of its own gets in this Flow.</summary>
     private TransitionChoice Fresh(FlowVersion version) => version == FlowVersion.Experimental ? new TransitionChoice()
-        : (Flow.TransitionAfter(_ids.A) ?? Flow.FlowDefault) with { OutShift = 0, InShift = 0 };
+        : (Flow.TransitionAfter(_ids.A) ?? Flow.FlowDefault).WithoutPlaces() with { OutShift = 0, InShift = 0 };
 
     public void Use(FlowVersion version)
     {
         if (version == Version || IsLoading) return;
-        var next = _other ?? Fresh(version) with { Version = version, Blend = null };
-        (_other, Version, Editing) = (Choice, version, null);
-        Choice = next;
+        // (the two share the places, and a length that was picked)
+        var now = Unshifted(Choice);
+        var next = TransitionPair.Across(_other ?? Fresh(version) with { Version = version, Blend = null }, now);
+        (_other, Version, Editing) = (now, version, null);
+        (Choice, _plannedFor) = (next, null);
         Replan();
         Changed?.Invoke(true);
     }
@@ -72,8 +77,41 @@ internal sealed class TransitionWork(Track a, Track b)
 
     public bool HasOwn => Flow.TransitionBetween(_ids.A, _ids.B) is not null;
     /// <summary>Kept as it is heard here, whichever Flow is on later.</summary>
-    public void Save() => Flow.SetTransition(Kept, _ids.A, _ids.B);
-    internal TransitionChoice Kept => TransitionPair.Kept(Choice, Plan, Version);
+    public void Save()
+    {
+        Flow.SetTransition(Kept, _ids.A, _ids.B);
+        if (IsMeasuring) FinishAsync();
+    }
+
+    /// <summary>Saved before the beat at a new place was known: once it is, what was saved goes on to the bar it was let go
+    /// at, and gets its way and length, as if it had been waited for. Off the bar the beats would clash each time.</summary>
+    private async void FinishAsync()
+    {
+        if (_pair is not { } pair || Flow.TransitionBetween(_ids.A, _ids.B) is not { } saved) return;
+        var (choice, version, taste, bars) = (Choice, Version, Taste, _bar.ToArray());
+        var asked = new HashSet<(bool, double)>();
+        // (on its bar a place may belong to the next piece)
+        while (true)
+        {
+            var waits = new[] { true, false }.Select(one => (First: one, Place: pair.At(choice, one))).Where(p => p.Place is { IsReady: false, Stretch: not null }).ToList();
+            // Can't be had: it stays as it was saved, and playback tries again.
+            if (waits.Any(p => !asked.Add((p.First, p.Place.Stretch!.Value)))) return;
+            await Task.WhenAll(waits.Select(p => FlowLab.StretchAsync(p.First ? a : b, p.Place.Stretch!.Value, CancellationToken.None)));
+            var before = choice;
+            foreach (var first in new[] { true, false })
+            {
+                if (bars[first ? 0 : 1] is not { } place || (first ? choice.OutAt : choice.InAt) != place || !pair.At(choice, first).IsReady) continue;
+                bars[first ? 0 : 1] = null;
+                var bar = pair.AtBar(choice, place, first);
+                choice = first ? choice with { OutAt = bar } : choice with { InAt = bar };
+            }
+            if (waits.Count == 0 && choice == before) break;
+        }
+        // No beat, or the link to it ran out: as saved. Changed again meanwhile: that counts.
+        if (pair.At(choice, true).Info.Place is not null && pair.At(choice, false).Info.Place is not null && Flow.TransitionBetween(_ids.A, _ids.B) == saved) Flow.SetTransition(TransitionPair.Kept(choice, pair.Plan(choice, taste), version), _ids.A, _ids.B);
+    }
+
+    internal TransitionChoice Kept => TransitionPair.Kept(Choice, Plan, Version, !IsMeasuring);
     public void Forget() => Flow.SetTransition(null, _ids.A, _ids.B);
 
     public async Task LoadAsync()
@@ -87,7 +125,7 @@ internal sealed class TransitionWork(Track a, Track b)
         if (FlowMarker.Mark is { Begun: true } running && running.TrackId == a.Id && running.NextId == b.Id)
             (ways, blends) = ([.. ways.SkipLast(running.Recipe is null ? 0 : 1)], [.. blends.SkipLast(running.Blend is null ? 0 : 1)]);
         // What would play now: a style picked for the song is Flow Classic's, whichever Flow is on.
-        Choice = _saved ?? (Flow.TransitionAfter(_ids.A) ?? FlowText.Default(Flow)) with { OutShift = 0, InShift = 0 };
+        Choice = _saved ?? (Flow.TransitionAfter(_ids.A) ?? FlowText.Default(Flow)).WithoutPlaces() with { OutShift = 0, InShift = 0 };
         Version = Flow.TasteFor(Choice) is not null && Choice is { Style: TransitionStyle.Auto, Mix: null } ? FlowVersion.Experimental : FlowVersion.Classic;
         // It stays so with the songs put back too (moved before there were two Flows: Flow Classic's).
         if (Version == FlowVersion.Classic && Flow.Version == FlowVersion.Experimental)
@@ -99,33 +137,52 @@ internal sealed class TransitionWork(Track a, Track b)
         await Task.WhenAll(first, second);
         // As in playback: up to the first song's own end, from the next one's own start.
         var player = AppModel.Current.Player;
-        // (The end playback plans with: moves are counted back from it.)
-        var length = AppModel.Current.Beats?.LengthOf(FlowLab.AudioOf(a)) ?? first.Result?.Length ?? a.Duration;
+        (_rawA, _rawB) = (first.Result ?? FlowPlanner.Unmeasured, second.Result ?? FlowPlanner.Unmeasured);
+        // (The lengths playback plans with: what a player or a decoder found counts before what was stated.)
+        double? Lasts(Track track, FlowInfo? info) => AppModel.Current.Beats?.LengthOf(FlowLab.AudioOf(track)) ?? info?.Length ?? track.Duration;
+        var (length, lengthB) = (Lasts(a, first.Result), Lasts(b, second.Result));
+        (LengthA, LengthB) = (length ?? 0, lengthB ?? 0);
         var ownEnd = player.TrimOf(a).FittedTo(length).End ?? LoopedUploads.Shared.Pass(FlowLab.AudioOf(a));
         // (Skip Silence: where its long quiet ending starts.)
         double EndAt(double? length) => ownEnd ?? (AppModel.Current.Mixer is { Style.SkipSilence: true, Silence: { } silence } && silence.Cached(FlowLab.AudioOf(a))?.EndTime(length) is { } quiet
             ? Math.Min(length ?? 0, quiet) : length ?? 0);
         var end = EndAt(length);
-        double? movedFrom = AppModel.Current.Hub.SharesLibrary && TransitionPlaces.MovedLength(a.Duration, length) is { } moved ? EndAt(moved) : null;
+        double? movedFrom = AppModel.Current.Hub.SharesLibrary && TransitionPlaces.MovedLength(FlowLab.StatedLength(a), length) is { } moved ? EndAt(moved) : null;
         var lyrics = AppModel.Current.Lyrics;
         InfoA = first.Result is { } infoA ? (infoA with { Sung = SungLine.Of(lyrics.Cached(a), lyrics.Offset(a)) }).EndingAt(ownEnd) : null;
-        InfoB = second.Result is { } infoB ? (infoB with { Sung = SungLine.Of(lyrics.Cached(b), lyrics.Offset(b)) }).StartingAt(player.TrimOf(b).FittedTo(infoB.Length ?? b.Duration).Start) : null;
-        _pair = InfoA is null || InfoB is null || end <= 0 ? null
-            : new TransitionPair(InfoA, InfoB, end, _rateA, _rateB, RepeatTransition.IsRepeat(a.Id, b.Id)) { Recent = ways, RecentBlends = blends, MovedFrom = movedFrom };
+        var trimB = player.TrimOf(b).FittedTo(lengthB);
+        InfoB = second.Result is { } infoB ? (infoB with { Sung = SungLine.Of(lyrics.Cached(b), lyrics.Offset(b)) }).StartingAt(trimB.Start) : null;
+        Edges = new FlowEdges(player.TrimOf(a).FittedTo(length).Start ?? 0, end, trimB.Start ?? 0,
+            lengthB is { } whole ? trimB.End ?? Math.Min(whole, LoopedUploads.Shared.Pass(FlowLab.AudioOf(b)) ?? whole) : null, RepeatTransition.IsRepeat(a.Id, b.Id), movedFrom);
+        // Not to be measured now, the songs go by time; without their lengths there is nothing to lay out.
+        _pair = end <= 0 || lengthB is not > 0 ? null
+            : new TransitionPair(InfoA ?? _rawA, InfoB ?? new FlowInfo { Lead = trimB.Start ?? 0 }, end, _rateA, _rateB, Edges.Repeats)
+            {
+                Recent = ways, RecentBlends = blends, Edges = Edges, Around = (place, one) => FlowLab.At(one ? a : b, one ? _rawA : _rawB, place, one),
+            };
+        // Places were chosen before: with the beat there, else with what there is.
+        var reading = Task.WhenAll(FlowLab.ReadAsync(a), FlowLab.ReadAsync(b));
+        if (_pair is not null && Choice.HasPlace)
+        {
+            await reading;
+            if (Waits(true) || Waits(false)) await Task.WhenAny(Task.WhenAll(new[] { true, false }.Where(Waits).Select(one => MeasureAsync(one))), Task.Delay(TimeSpan.FromSeconds(12)));
+        }
+        if (_isClosed) return;
         IsLoading = false;
         Replan();
         Changed?.Invoke(false);
-        var (top, bottom) = (FlowLab.WaveformsAsync(a), FlowLab.WaveformsAsync(b));
-        await Task.WhenAll(top, bottom);
-        (WavesA, WavesB) = (top.Result, bottom.Result);
+        await reading;
+        if (_isClosed) return;
+        Replan();
         Changed?.Invoke(false);
+        FillWaves();
     }
 
-    /// <summary>Without a steady beat in the ending song there's nothing to line up: the songs crossfade, and lengths and
-    /// moves count half seconds.</summary>
-    public bool NoBeat => InfoA?.Tail is not { IsTrusted: true };
-    /// <summary>One step of a song being moved, in seconds of the ending song.</summary>
-    public double Step(bool first) => _pair?.Step(Plan, Version == FlowVersion.Experimental, first) ?? 0.5;
+    /// <summary>Without a steady beat where the ending song is left there's nothing to line up: the songs crossfade, and
+    /// lengths and moves count half seconds.</summary>
+    public bool NoBeat => Grid(true) is not { IsTrusted: true };
+    /// <summary>One beat of a song, in seconds of the ending song.</summary>
+    public double Step(bool first) => _pair?.Step(Choice, Plan, first) ?? 0.5;
 
     public bool TemposTooFar => TransitionPair.TemposTooFar(FlowLab.Bpm(a), FlowLab.Bpm(b), _rateA, _rateB);
 
@@ -139,13 +196,34 @@ internal sealed class TransitionWork(Track a, Track b)
 
     private void Replan()
     {
-        Plan = _pair?.Plan(Choice, Taste);
-        Variants = Plan?.Score is not null && Taste is { } taste ? _pair!.Variants(Choice, taste) : [];
+        IsMeasuring = _pair is not null && (Waits(true) || Waits(false));
+        // While the beat at a new place is measured, or the finger is still down, the way and the length stay as they are.
+        if ((IsMeasuring || IsSliding) && Plan is { } shown && IsOnlyMoved(shown)) Plan = _pair!.Slid(shown, Choice);
+        else
+        {
+            Plan = _pair?.Plan(Choice, Taste);
+            _plannedFor = Choice;
+            Variants = Plan?.Score is not null && Taste is { } taste ? _pair!.Variants(Choice, taste) : [];
+        }
+        Ask();
     }
+
+    /// <summary>What <see cref="Plan"/> was made for, but for the places since.</summary>
+    private TransitionChoice? _plannedFor;
+
+    private bool IsOnlyMoved(FlowPlan shown) =>
+        _plannedFor is { } before && Choice.HasPlace && before.Style == Choice.Style && before.Mix == Choice.Mix
+        && (Choice.IsAutomaticLength ? before.IsAutomaticLength : Choice.Beats == shown.Beats)
+        && (Choice.Blend == before.Blend || Choice.Blend == shown.Score?.Blend) && (Choice.Recipe == before.Recipe || Choice.Recipe == shown.Recipe);
+
+    /// <summary>A choice from before places could be chosen: moved by beats against what Flow picked, which any change would
+    /// move along. It stays where the listener sees it.</summary>
+    private TransitionChoice Unshifted(TransitionChoice choice) => choice is { OutShift: 0, InShift: 0 } || Plan is not { } shown ? choice : choice.Pinned(shown);
 
     public void Set(TransitionChoice choice)
     {
         if (choice == Choice) return;
+        choice = Unshifted(choice);
         // Changed in one Flow it stays with it, whichever one is on.
         if (Version == FlowVersion.Experimental || Flow.TasteFor(choice) is not null) choice = choice with { Version = Version };
         if (choice == Choice) return;
@@ -158,21 +236,223 @@ internal sealed class TransitionWork(Track a, Track b)
     {
         Editing = null;
         // Flow (Automatic) picks the length too; another preset keeps the length as it is.
-        Set(Choice with { Style = style, Mix = null, Beats = style == TransitionStyle.Auto ? TransitionChoice.AutomaticBeats : Choice.Beats });
+        Set(Choice with { Style = style, Mix = null, Recipe = null, Beats = style == TransitionStyle.Auto ? TransitionChoice.AutomaticBeats : Choice.Beats });
     }
 
     /// <summary>A part changed: the transition is kept part by part from now on (Custom).</summary>
     public void SetMix(Func<TransitionMix, TransitionMix> change)
     {
         Editing = null;
-        Set(Choice with { Style = Choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : Choice.Style, Mix = change(Mix) });
+        Set(Choice with { Style = Choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : Choice.Style, Mix = change(Mix), Recipe = null });
     }
 
-    /// <summary>Moves a song by whole steps. What the plan allows is kept: a move past the song's end stops there.</summary>
-    public void Move(bool first, int steps)
+    // MARK: Places
+
+    /// <summary>Where the songs start and end as they play.</summary>
+    public FlowEdges Edges { get; private set; }
+    /// <summary>How long the songs are (s); 0: not known.</summary>
+    public double LengthA { get; private set; }
+    public double LengthB { get; private set; }
+    public double Length(bool first) => first ? LengthA : LengthB;
+    /// <summary>The beat at a chosen place is being measured.</summary>
+    public bool IsMeasuring { get; private set; }
+    private bool _isClosed;
+
+    /// <summary>A finger is on a song or on the box: what it does isn't done yet.</summary>
+    public bool IsHeld { get; set; }
+    /// <summary>And it moves a place along a whole song.</summary>
+    public bool IsSliding { get; private set; }
+
+    /// <summary>Where the transition begins in a song, in its own time (s).</summary>
+    public double Place(bool first) => (first ? Plan?.OutStart : Plan?.InStart) ?? 0;
+    /// <summary>How long the transition takes of a song, in its own time (s).</summary>
+    public double Takes(bool first) => Plan is not { } plan ? 0 : first ? plan.Length : plan.Length / _rateA * plan.Rate;
+    /// <summary>A stretch (s) of the ending song in seconds of one of the two, as they play together.</summary>
+    public double InSong(bool first, double seconds) => first ? seconds : seconds / _rateA * (Plan?.Rate ?? 1);
+    /// <summary>One beat of a song, in its own time (s).</summary>
+    public double OwnBeat(bool first) => Grid(first) is { IsTrusted: true } grid ? grid.Period : 0.5 * (first ? _rateA : _rateB);
+
+    /// <summary>The beat a song is drawn and moved by.</summary>
+    public BeatGrid? Grid(bool first) => _pair?.Grid(Choice, first);
+    public SongWaveform Wave(bool first) => FlowLab.WaveOf(first ? a : b);
+    /// <summary>No steady beat where a song is left or comes in, as far as it can be known.</summary>
+    public bool GoesByTime => Plan is not null && !IsMeasuring && (Grid(true) is not { IsTrusted: true } || Grid(false) is not { IsTrusted: true });
+
+    /// <summary>The first and the last place there is for a song (s); null: it is too short for one.</summary>
+    public (double First, double Last)? Range(bool first) => Plan is { } plan && Choice.Fitted(Edges).Pinned(plan).Range(Edges, first) is { } range ? (range.First / 1000.0, range.Last / 1000.0) : null;
+
+    /// <summary>The most beats that fit where the songs are.</summary>
+    public int Longest
     {
-        if (steps == 0 || _pair?.Moved(Choice, Plan, Taste, first, steps) is not { } wanted || wanted == Choice) Changed?.Invoke(false);
+        get
+        {
+            // (weighed again only when more than the length changed)
+            var of = (Choice with { Beats = 0 }, Version, IsMeasuring || IsSliding);
+            if (_longest is not { } known || known.Of != of) _longest = known = (of, Math.Max(1, _pair?.Longest(Choice, Taste) ?? TransitionChoice.MostBeats));
+            return known.Beats;
+        }
+    }
+    private ((TransitionChoice, FlowVersion, bool) Of, int Beats)? _longest;
+
+    /// <summary>For as many beats, or for as many as fit; <see cref="TransitionChoice.AutomaticBeats"/>: as Flow picks.</summary>
+    public void Take(int beats) => Set(Choice with { Beats = beats <= 0 ? TransitionChoice.AutomaticBeats : Math.Clamp(beats, 1, TransitionChoice.MostBeats) });
+
+    /// <summary>Moves a song by steps of its own beat; the other one stays.</summary>
+    /// <param name="count">Later in the song; negative: earlier.</param>
+    public void Move(bool first, int count, PlaceStep step = PlaceStep.Beat)
+    {
+        if (count == 0 || Plan is not { } shown || _pair?.Moved(Choice, shown, !IsMeasuring, first, step, count) is not { } wanted || wanted == Choice) Changed?.Invoke(false);
         else Set(wanted);
+    }
+
+    /// <summary>Along the whole song under a finger (s of the song): everything follows at once.</summary>
+    public void Slide(bool first, double seconds)
+    {
+        if (Plan is not { } shown || _pair?.Placed(Choice, shown, !IsMeasuring, first, _ => TransitionPlaces.Ms(Math.Max(0, seconds))) is not { } wanted) return;
+        (IsHeld, IsSliding) = (true, true);
+        if (wanted == Choice) return;
+        if (Version == FlowVersion.Experimental || Flow.TasteFor(wanted) is not null) wanted = wanted with { Version = Version };
+        Choice = wanted;
+        Replan();
+        Redrawn?.Invoke();
+    }
+
+    /// <summary>The finger let go: on to the nearest bar, now or once it is known.</summary>
+    public void Drop(bool first)
+    {
+        (IsHeld, IsSliding) = (false, false);
+        _bar[first ? 0 : 1] = first ? Choice.OutAt : Choice.InAt;
+        ToBar(first);
+        Replan();
+        Changed?.Invoke(true);
+    }
+
+    /// <summary>The places let go at that still go to a bar.</summary>
+    private readonly int?[] _bar = new int?[2];
+    /// <summary>A song went to its bar by itself: by so many seconds of its own.</summary>
+    public event Action<bool, double>? Snapped;
+
+    private void ToBar(bool first)
+    {
+        ref var let = ref _bar[first ? 0 : 1];
+        if (let is not { } place || _pair is null) return;
+        // Moved by a step since: it stays there.
+        if ((first ? Choice.OutAt : Choice.InAt) != place) { let = null; return; }
+        if (Waits(first)) return;
+        let = null;
+        var bar = _pair.AtBar(Choice, place, first);
+        if (bar == place) return;
+        Choice = first ? Choice with { OutAt = bar } : Choice with { InAt = bar };
+        Snapped?.Invoke(first, (bar - place) / 1000.0);
+    }
+
+    public bool CanReset => Choice.HasPlace || Choice.Recipe is not null || Choice is not { OutShift: 0, InShift: 0 };
+    /// <summary>Both songs back to where Flow puts them; style and length stay.</summary>
+    public void Reset() => Set(Choice.Unpinned());
+
+    // What is measured around them
+
+    private sealed record Piece(double Start, CancellationTokenSource Cancel);
+    private readonly Piece?[] _pieces = new Piece?[2];
+    /// <summary>Pieces that brought nothing: not asked for again and again.</summary>
+    private readonly HashSet<(bool, double)> _none = [];
+    private DispatcherTimer? _settle;
+
+    /// <summary>The beat at a song's place isn't known and can be.</summary>
+    private bool Waits(bool first) => _pair?.At(Choice, first) is { IsReady: false, Stretch: { } start } && !_none.Contains((first, start));
+
+    /// <summary>Has the beat at the places measured, a moment after the last move; one that is no longer needed stops.</summary>
+    private void Ask()
+    {
+        foreach (var first in new[] { true, false })
+        {
+            ref var piece = ref _pieces[first ? 0 : 1];
+            if (piece is null || Waits(first) && _pair!.At(Choice, first).Stretch == piece.Start) continue;
+            piece.Cancel.Cancel();
+            piece = null;
+        }
+        _settle?.Stop();
+        if (!IsMeasuring || _isClosed || IsLoading) return;
+        _settle ??= new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
+        {
+            _settle!.Stop();
+            foreach (var first in new[] { true, false }) if (Waits(first) && _pieces[first ? 0 : 1] is null) _ = MeasureAsync(first);
+        });
+        _settle.Stop();
+        _settle.Start();
+    }
+
+    private async Task MeasureAsync(bool first)
+    {
+        if (_pair?.At(Choice, first).Stretch is not { } start) return;
+        var piece = _pieces[first ? 0 : 1] = new Piece(start, new CancellationTokenSource());
+        try { await FlowLab.StretchAsync(first ? a : b, start, piece.Cancel.Token); }
+        catch (OperationCanceledException) { }
+        if (_pieces[first ? 0 : 1] != piece) return;
+        _pieces[first ? 0 : 1] = null;
+        if (_isClosed) return;
+        if (Waits(first) && _pair.At(Choice, first).Stretch == start) _none.Add((first, start));
+        if (IsLoading) return;
+        ToBar(first);
+        Replan();
+        Changed?.Invoke(false);
+    }
+
+    /// <summary>The preview opened the songs: their links may be new, and what couldn't be had may be there now.</summary>
+    public void LinksAreNew()
+    {
+        _none.Clear();
+        if (IsMeasuring || !Waits(true) && !Waits(false)) return;
+        Replan();
+        Changed?.Invoke(false);
+    }
+
+    private CancellationTokenSource? _filling;
+
+    /// <summary>The rest of both songs for their pictures, from files only, near the places first and one piece after the
+    /// other.</summary>
+    private async void FillWaves()
+    {
+        if (_filling is not null || _isClosed) return;
+        using var cancel = _filling = new CancellationTokenSource();
+        try
+        {
+            for (var more = true; more;)
+            {
+                more = false;
+                foreach (var first in new[] { true, false })
+                {
+                    // The beat at a place first.
+                    while (IsMeasuring) await Task.Delay(200, cancel.Token);
+                    if (!await FlowLab.MoreWaveAsync(first ? a : b, Length(first), Place(first), cancel.Token)) continue;
+                    if (cancel.IsCancellationRequested) return;
+                    more = true;
+                    Redrawn?.Invoke();
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally { if (_filling == cancel) _filling = null; }
+    }
+
+    /// <summary>The editor left the screen: nothing is measured any more.</summary>
+    public void Close()
+    {
+        _isClosed = true;
+        _settle?.Stop();
+        _filling?.Cancel();
+        foreach (var piece in _pieces) piece?.Cancel.Cancel();
+        Array.Clear(_pieces);
+    }
+
+    /// <summary>It is back on the screen.</summary>
+    public void Open()
+    {
+        if (!_isClosed) return;
+        _isClosed = false;
+        if (IsLoading) return;
+        Replan();
+        FillWaves();
     }
 
     // MARK: Curves drawn by hand
@@ -209,7 +489,7 @@ internal sealed class TransitionWork(Track a, Track b)
         mix = WithCurves(mix, part, Curves(mix, part) ?? new CurvePair(
             TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).A), TransitionCurve.Sampled(x => level(plan.Layers(x * plan.Length)).B)));
         Editing = part;
-        var next = Choice with { Style = Choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : Choice.Style, Mix = mix };
+        var next = Choice with { Style = Choice.Style == TransitionStyle.Auto ? TransitionStyle.Blend : Choice.Style, Mix = mix, Recipe = null };
         if (next == Choice) Changed?.Invoke(false);
         else Set(next);
     }
@@ -267,11 +547,12 @@ internal sealed class TransitionWork(Track a, Track b)
         if (Plan is not { } plan || Choice.Style == TransitionStyle.Cut) return automatic ? L.T("Automatic") : L.F("%lld beats", Choice.Beats);
         var seconds = Heard.ToString("0.0", L.Culture);
         if (NoBeat) return automatic ? L.F("Automatic · %@ s", seconds) : L.F("%@ s", seconds);
-        return automatic ? L.F("Automatic · %lld beats · %@ s", plan.Beats, seconds) : L.F("%lld beats · %@ s", Choice.Beats, seconds);
+        // (where fewer fit than were picked: what plays)
+        return L.F(automatic ? "Automatic · %lld beats · %@ s" : "%lld beats · %@ s", plan.Beats, seconds);
     }
 
     public string LengthTitle(int beats) => beats <= TransitionChoice.AutomaticBeats ? L.T("Automatic")
-        : NoBeat && InfoA is not null ? L.F("%@ s", (beats * 0.5).ToString("0.0", L.Culture)) : L.F("%lld beats", beats);
+        : NoBeat && !IsLoading ? L.F("%@ s", (beats * 0.5).ToString("0.0", L.Culture)) : L.F("%lld beats", beats);
 
     /// <summary>In the box: how many beats it takes. The seconds stand beside its way.</summary>
     public string Beats => Plan is { Style: not TransitionStyle.Cut } plan && !NoBeat ? L.F("%lld beats", plan.Beats) : "";

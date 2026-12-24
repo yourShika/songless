@@ -10,10 +10,9 @@ using Songless.Mobile.PlayerViews;
 /// <summary>A playlist with Flow, and the transition editor over two made-up songs.</summary>
 internal static class FlowShots
 {
-    /// <summary>A minute and a half of drums, bass and a chord, quieter towards both ends.</summary>
-    internal static float[] Song(double bpm, double note)
+    /// <summary>A minute and a half (or more) of drums, bass and a chord, quieter towards both ends.</summary>
+    internal static float[] Song(double bpm, double note, double length = 90)
     {
-        const double length = 90;
         var rate = FlowAnalyzer.Rate;
         var sound = new float[(int)(length * rate)];
         var noise = new Random(7);
@@ -30,6 +29,82 @@ internal static class FlowShots
             sound[i] = (float)(level * (kick * 0.6 + hat + chord));
         }
         return sound;
+    }
+
+    /// <summary>Places at the start, in the middle and at the end of two songs, one a file and one a stream.</summary>
+    private static void Places(Action<string, double, Action> take, Action<double> wait, AppModel model, Shell shell, Window window, Track a, Track b)
+    {
+        var was = model.Flow.Version;
+        FlowLab.Pretends = true;
+        FlowLab.Sample(a, Song(124, 220, 214));
+        FlowLab.Sample(b, Song(122, 330, 187), streamed: true);
+        TransitionEditor Open(FlowVersion version)
+        {
+            shell.CloseOverlays(); wait(0.5);
+            model.Flow.Version = version;
+            var editor = new TransitionEditor(a, b);
+            model.ShowSheet(editor);
+            Until(() => !editor.Work.IsLoading);
+            wait(0.6);
+            return editor;
+        }
+        void Until(Func<bool> done) { for (var i = 0; i < 400 && !done(); i++) PlaceChecks.Run(0.05); }
+        void Put(TransitionEditor editor, double outAt, double inAt)
+        {
+            foreach (var (first, at) in new[] { (true, outAt), (false, inAt) }) { editor.Work.Slide(first, at); editor.Work.Drop(first); }
+            Until(() => !editor.Work.IsMeasuring);
+            wait(0.4);
+        }
+        TransitionEditor? shown = null;
+        foreach (var version in new[] { FlowVersion.Experimental, FlowVersion.Classic })
+        {
+            var name = "flow-place-" + version.ToString().ToLowerInvariant();
+            take(name + "-fresh", 1, () => shown = Open(version));
+            take(name + "-start", 1, () => { shown ??= Open(version); Put(shown, 8, 2); });
+            take(name + "-middle", 1, () => { shown ??= Open(version); Put(shown, 101, 75); shown.Work.Take(14); });
+            take(name + "-middle-steps", 0.6, () => { shown ??= Open(version); shown.ScrollTo(330); });
+            take(name + "-end", 1, () => { shown ??= Open(version); shown.ScrollTo(0); Put(shown, 205, 160); });
+            take(name + "-end-steps", 0.6, () => { shown ??= Open(version); shown.ScrollTo(330); });
+            shown = null;
+        }
+        take("flow-place-dragging", 0.6, () =>
+        {
+            shown = Open(FlowVersion.Experimental);
+            var strip = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(shown).OfType<SongOverview>().First();
+            Point On(double x) => strip.TranslatePoint(new Point(strip.Bounds.Width * x, strip.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(On(0.7), MouseButton.Left);
+            for (var i = 1; i < 12; i++) window.MouseMove(On(0.7 - i * 0.03), RawInputModifiers.LeftMouseButton);
+        });
+        window.MouseUp(new Point(200, 250), MouseButton.Left);
+        take("flow-place-length", 0.8, () =>
+        {
+            shown = Open(FlowVersion.Experimental);
+            Put(shown, 203, 30);
+            shown.ScrollTo(330); wait(0.3);
+            Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(shown).OfType<Songless.Mobile.Design.Press>()
+                .First(p => p.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(p)?.StartsWith(Songless.Mobile.Design.L.T("Length") + ",") == true).OnTap!();
+        });
+        var gate = new TaskCompletionSource();
+        take("flow-place-measuring", 0.6, () =>
+        {
+            FlowLab.Sample(b, Song(122, 330, 187), streamed: true);
+            shown = Open(FlowVersion.Experimental);
+            FlowLab.MadeUp.Until = gate.Task;
+            shown.Work.Slide(false, 90); shown.Work.Drop(false); PlaceChecks.Run(0.5);
+        });
+        gate.TrySetResult();
+        FlowLab.MadeUp.Until = Task.CompletedTask;
+        take("flow-place-no-beat", 0.8, () =>
+        {
+            FlowLab.Sample(b, Song(122, 330, 187), streamed: true, refuses: true);
+            shown = Open(FlowVersion.Experimental);
+            Put(shown, 101, 90);
+        });
+        shell.CloseOverlays(); wait(0.5);
+        FlowLab.Pretends = false;
+        model.Flow.Version = was;
+        FlowLab.Sample(a, Song(124, 220));
+        FlowLab.Sample(b, Song(122, 260));
     }
 
     public static void Run(Action<string, double, Action> take, Action<double> wait, AppModel model, Shell shell, Window window, IReadOnlySet<string> only)
@@ -61,6 +136,7 @@ internal static class FlowShots
         take("flow-editor-far", 1.5, () => { shell.CloseOverlays(); wait(0.4); model.ShowSheet(new TransitionEditor(mix.Tracks[2], mix.Tracks[4])); });
         take("flow-editor-none", 1.5, () => { shell.CloseOverlays(); wait(0.4); model.ShowSheet(new TransitionEditor(mix.Tracks[2], mix.Tracks[3])); });
         shell.CloseOverlays(); wait(0.5);
+        Places(take, wait, model, shell, window, mix.Tracks[0], mix.Tracks[1]);
         var beat = Songless.Mobile.Lists.SongFacts.Beat;
         Songless.Mobile.Lists.SongFacts.Beat = id => mix.Tracks.FirstOrDefault(t => t.Id == id) is { } track ? FlowLab.Info(track) : null;
         take("flow-order", 1.5, () => model.ShowSheet(new Songless.Mobile.Lists.FlowOrderSheet(mix.Title, mix.Tracks, mix.Id)));

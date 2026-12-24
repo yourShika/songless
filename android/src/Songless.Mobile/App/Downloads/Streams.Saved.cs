@@ -21,6 +21,9 @@ public sealed partial class Streams
     /// <summary>The audio of a YouTube Music song another of the listener's devices has: before YouTube is asked. Any thread.</summary>
     public Func<Track, CancellationToken, Task<PlayableStream?>>? Elsewhere { get; set; }
 
+    /// <summary>The song's file on this phone; null: it would have to be asked for. UI thread.</summary>
+    public PlayableStream? Saved(Track track) => SavedOr(track, false);
+
     private PlayableStream? SavedOr(Track track, bool forceRefresh) => Local?.Invoke(track, forceRefresh) ?? Played?.Invoke(track, forceRefresh);
 
     /// <summary>The service's own audio, also when the song is saved: what a download fetches.</summary>

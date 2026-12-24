@@ -10,6 +10,12 @@ public sealed partial class ExoEngine
     /// <summary>And of the next song, as it is open on the other player, or as it will be opened.</summary>
     private string NextAudioOf(Track next) => StandbyIs(next) && Other.AudioId is { } open ? open : Expected(next);
 
+    public PlayableStream? StreamOf(string songId)
+    {
+        Deck?[] decks = [Active, Other, _previewDecks?.A, _previewDecks?.B];
+        return decks.FirstOrDefault(d => d?.SongId == songId)?.Stream;
+    }
+
     private string Expected(Track track) => Beats?.Key(track) ?? track.Id;
 
     /// <summary>What a player opened is that long: the transition editor plans with the same end then.</summary>

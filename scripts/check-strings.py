@@ -9,7 +9,7 @@ Reports, and exits 1 on any:
     (best effort, by regex). Brand names and strings without letters are left out,
   - texts with a count (Localizable.stringsdict, which both apps read) whose forms are missing, cut short or differ from
     their key, and counts in front of a word that aren't in there,
-  - texts that neither app's source code has (stringsources.py), here and in scripts/windows-strings-extra.json, and
+  - texts that no app's source code has (stringsources.py), here and in scripts/windows-strings-extra.json, and
     Windows-only translations that repeat the iPhone's,
   - words the word list (scripts/words.json) has another word for, in both apps' texts.
 
@@ -323,7 +323,8 @@ def count_problems(keys, plurals):
 def unused_problems(tables, extras):
     """Keys no source has, and Windows-only translations that aren't needed."""
     iphone, windows = stringsources.literals()
-    used = iphone.keys() | windows.keys()
+    # (the Android app shows the iPhone's texts; one that only it has is in use too)
+    used = iphone.keys() | windows.keys() | stringsources.android()
     for key in tables["en"]:
         if stringsources.shape(key) not in used:
             if key not in UNUSED_BUT_KEPT:
