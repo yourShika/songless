@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.185.01** · 2026-12-24 · Fix: A next song that can't play is replaced or passed ahead of time, so Flow no longer hangs; no 8D or slowed copy for the original; a repeated playlist plays only its songs; no silence after a transition
 - **1.185.00** · 2026-12-24 · New: New: transitions can be placed anywhere in both songs, with every length from 1 to 64 beats, and a player that closes with the first swipe
 - **1.184.00** · 2026-12-23 · New: Flow Experimental, transitions shown better in both Flows, a Main Service without the same song twice, and a player that stays in place
 - **1.183.00** · 2026-12-22 · New: A song or list you pick on the iPhone starts on the device that plays, such as the PC, and the iPhone shows when that device is paused
@@ -339,6 +340,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.177.01** · 2026-12-24 · Fix: A next song that can't play is replaced or passed ahead of time, so Flow no longer hangs; no 8D or slowed copy for the original; a repeated playlist plays only its songs; no silence after a transition
 - **1.177.00** · 2026-12-24 · New: New: transitions can be placed anywhere in both songs, with every length from 1 to 64 beats, and beats that meet as on the iPhone
 - **1.176.00** · 2026-12-23 · New: Flow Experimental, transitions shown better in both Flows, a Main Service without the same song twice, and a choice of the graphics card
 - **1.175.02** · 2026-12-23 · Fix: Many songs coming from another device no longer freeze the app: the Downloads page only adds the new ones instead of making its whole list again for each, and a long YouTube playlist that lists fewer songs than it counts no longer says that Songless needs an update
@@ -644,7 +646,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
-- **1.51.00** · 2026-12-24 · New: Flow Experimental (Beta), transitions anywhere in both songs, a Main Service so a song shows once; songs meet on the beat in more kinds of files
+- **1.51.00** · 2026-12-24 · New: Flow Experimental (Beta), transitions anywhere in both songs, a Main Service so a song shows once; songs meet on the beat in more kinds of files; songs that can't play no longer hold up Flow, and a repeated playlist plays only its songs
 - **1.50.00** · 2026-12-22 · New: A song or list you pick on the phone starts on the device that plays, such as the PC, and the phone shows when that device is paused
 - **1.49.00** · 2026-12-21 · New: Flow transitions that listen and vary, a choice of which recording stands in, the queue reorders with a finger, TalkBack, and many fixes
 - **1.48.02** · 2026-12-20 · Fix: Songs picked on the PC go on with the next one when the first can't play on the phone, and long sets picked there keep their place
