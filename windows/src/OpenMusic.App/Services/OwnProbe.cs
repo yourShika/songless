@@ -24,8 +24,34 @@ internal static partial class OwnProbe
 
     private static readonly Lazy<bool> Started = new(() => MFStartup(0x20070, 0) >= 0);
 
-    /// <summary>Blocks for the reading; call it on the thread pool.</summary>
-    public static Task<bool> PlaysAsync(OwnAudio file, CancellationToken ct) =>
+    /// <summary>Longer than any file takes, also on a slow drive: it has been read just before.</summary>
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+
+    /// <summary>Blocks until it is known, <see cref="Limit"/> at most: Media Foundation never comes back from some files (a tiny MP3 with
+    /// an empty artist field), and it can't be stopped from outside.</summary>
+    public static bool Plays(OwnAudio file, CancellationToken ct)
+    {
+        // The pool's thread: a new one for each file would take longer than the file does.
+        var plays = Task.Run(() => OwnFiles.Lowered(() => PlaysAsync(file, ct).GetAwaiter().GetResult()), CancellationToken.None);
+        try
+        {
+            if (plays.Wait((int)Limit.TotalMilliseconds, ct)) return plays.Result;
+            Log.Info($"own files: a file ({file.ContentType}) gives no answer, it is left out");
+        }
+        catch (AggregateException e)
+        {
+            throw e.InnerException!;
+        }
+        finally
+        {
+            // The thread that hangs lets go of the file and ends with the next thing it asks for.
+            if (!plays.IsCompleted) file.Break();
+            _ = plays.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        }
+        return false;
+    }
+
+    private static Task<bool> PlaysAsync(OwnAudio file, CancellationToken ct) =>
         // Windows reads Ogg with an extension from the Store, which only its players find.
         file.ContentType == "audio/ogg" ? OpensAsync(file, ct) : Task.FromResult(Decodes(file, ct));
 

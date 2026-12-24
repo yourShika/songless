@@ -101,7 +101,7 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
         _find.TextChanged += (_, _) =>
         {
             _typed?.Cancel();
-            _typed = DispatcherTimerLite.After(TimeSpan.FromMilliseconds(120), Redraw);
+            _typed = DispatcherTimerLite.After(TimeSpan.FromMilliseconds(120), RedrawNow);
         };
         Grid.SetColumn(_find, 1);
         _tools.Children.Add(_find);
@@ -180,7 +180,7 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
         {
             _only = pill.IsChecked == true ? only : Only.All;
             if (_view != View.Songs) Select(View.Songs);
-            Redraw();
+            RedrawNow();
         };
         return pill;
     }
@@ -206,7 +206,7 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
         CardList.Visibility = Shown(view is View.Albums or View.Artists);
         FolderScroll.Visibility = Shown(view == View.Folders);
         _find.Visibility = Shown(view != View.Folders);
-        Redraw();
+        RedrawNow();
     }
 
 #if DEBUG
@@ -221,6 +221,17 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
     // MARK: Drawing
 
     private bool _drawing, _again;
+    /// <summary>The listener asked for something else: no pause after what is being drawn.</summary>
+    private bool _now;
+    private TaskCompletionSource? _pause;
+
+    /// <summary>For another view, search or filter: also while files are read it doesn't wait for the next turn.</summary>
+    private void RedrawNow()
+    {
+        _now = true;
+        Redraw();
+        _pause?.TrySetResult();
+    }
 
     /// <summary>Draws once for everything that changes until then.</summary>
     private async void Redraw()
@@ -232,10 +243,13 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
         {
             while (_again && IsLoaded)
             {
-                _again = false;
+                _again = _now = false;
                 await DrawAsync();
                 // Songs come in four times a second while files are read. The lists needn't, and a long one less often still.
-                if (Own.Reading is not null) await Task.Delay(TimeSpan.FromMilliseconds(Math.Clamp(1200 + _made.Count, 1200, 6000)));
+                if (Own.Reading is null || _now) continue;
+                _pause = new TaskCompletionSource();
+                await Task.WhenAny(_pause.Task, Task.Delay(TimeSpan.FromMilliseconds(Math.Clamp(1200 + _made.Count, 1200, 6000))));
+                _pause = null;
             }
         }
         catch (Exception e)
@@ -511,7 +525,7 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
         _progressedAt = now;
         DrawReading();
         if (_view == View.Folders) DrawLookup();
-        if (Own.Reading is null) Redraw();
+        if (Own.Reading is null) RedrawNow();
     }
 
     private void DrawReading()

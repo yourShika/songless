@@ -128,7 +128,7 @@ public sealed partial class OwnFiles
     private async Task<OwnAnswer?> FindAsync(OwnSong song, CancellationToken ct)
     {
         var noRoom = false;
-        var answer = await OwnMatching.AskAsync(song.Track, song.Isrc, Searches(e => noRoom |= e is NoRoomException), ct);
+        var answer = await OwnMatching.AskAsync(song.Track, song.Isrc, Searches(e => noRoom |= e is NoRoomException), song.IsGuessed, ct);
         // The listener may have chosen meanwhile, or gone private.
         if (Library.Song(song.Id) is not { Link: null }) return answer;
         if (answer is { Kind: OwnAnswerKind.Sure, Song: { } found })

@@ -26,6 +26,8 @@ public sealed partial class OwnFiles
     private readonly string _covers;
     /// <summary>Folders that couldn't be reached last time.</summary>
     private readonly HashSet<string> _away = new(StringComparer.Ordinal);
+    /// <summary>Folders taken out while the app runs: one that is being read isn't read to its end. Any thread.</summary>
+    private readonly ConcurrentDictionary<string, bool> _removed = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _turn = new(1);
     private readonly DispatcherQueueTimer _told;
     private CancellationTokenSource? _reading;
@@ -63,6 +65,8 @@ public sealed partial class OwnFiles
         _covers = Path.Combine(AppServices.DataDirectory, "own-covers" + demo);
         Library = new OwnLibrary(Path.Combine(AppServices.DataDirectory, $"own-files{demo}.json"));
         services.ReportFileProblem("Your Files", Library.Problem);
+        // Left behind by a version that went on reading a folder that was taken out.
+        Library.DropLost();
         Library.SaveError += message => Log.Info($"own files: couldn't save ({message})");
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Library.Flush();
         Links = new OwnLinks(Library, records);
@@ -209,7 +213,7 @@ public sealed partial class OwnFiles
         var inside = Library.Roots.Where(r => r.Key is { } key && IsIn(key, path)).Select(r => r.Id).ToList();
         Library.AddRoot(root);
         var report = await RunAsync([root], byHand: true, again: false);
-        if (!report.WasStopped && !_away.Contains(root.Id)) foreach (var id in inside) Library.RemoveRoot(id);
+        if (!report.WasStopped && !_away.Contains(root.Id)) foreach (var id in inside) RemoveRoot(id);
         return report;
     }
 
@@ -220,8 +224,12 @@ public sealed partial class OwnFiles
         var (folders, files) = await Task.Run(() => (paths.Where(Directory.Exists).ToList(), paths.Where(File.Exists).ToList()));
         var all = new Report([], 0, 0, false, false, 0);
         foreach (var folder in folders)
+        {
             if (await AddFolderAsync(folder) is { } report) all = Sum(all, report);
             else all = all with { There = all.There + 1 };
+            // Cancel is for all that was chosen, not for one folder of it.
+            if (all.WasStopped) return all;
+        }
         var chosen = new List<(OwnRoot Root, string Path)>();
         foreach (var file in files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -245,6 +253,7 @@ public sealed partial class OwnFiles
     /// <summary>Takes a folder out. The files stay as they are.</summary>
     public void RemoveRoot(string id)
     {
+        _removed[id] = true;
         _away.Remove(id);
         Library.RemoveRoot(id);
     }
@@ -318,13 +327,15 @@ public sealed partial class OwnFiles
         var stop = _reading = new CancellationTokenSource();
         var watch = Stopwatch.StartNew();
         var (added, there, refused, isFull) = (new List<string>(), 0, 0, false);
+        var taken = new List<string>();
         var plan = new OwnPlan([], [], [], [], [], [], []);
         var seen = 0;
         try
         {
             Reading = byHand ? new Progress(0, 0, true) : null;
             Progressed?.Invoke();
-            roots = [.. roots];
+            // (one taken out while this waited its turn)
+            roots = [.. roots.Where(r => !_removed.ContainsKey(r.Id))];
             IReadOnlyList<OwnPlace> read;
             var folders = new Dictionary<(string Root, string Folder), List<string>>();
             try
@@ -332,6 +343,7 @@ public sealed partial class OwnFiles
                 if (files is null)
                 {
                     var found = await Task.Run(() => Lowered(() => roots.Select(r => List(r, stop.Token)).ToList()), stop.Token);
+                    found.RemoveAll(f => _removed.ContainsKey(f.Root));
                     seen = found.Sum(f => f.Files.Count);
                     foreach (var root in found)
                         if (root.IsReachable) _away.Remove(root.Root);
@@ -360,11 +372,15 @@ public sealed partial class OwnFiles
             if (read.Count > 0) await ReadAllAsync();
             // Stopped in the middle, a file that is gone may be one that moved and wasn't read yet.
             if (!stop.IsCancellationRequested) Library.Settle(plan);
-            if (added.Count > 0)
+            // Also songs whose tags were changed: what the folder's name gave them went with the old ones.
+            NameAlbums(taken);
+            added = InOrder(added);
+            if (songs is { Count: > 1 } && InOrder(songs) is var inOrder)
             {
-                NameAlbums(added);
-                await CompareAsync(added);
+                songs.Clear();
+                songs.AddRange(inOrder);
             }
+            if (added.Count > 0) await CompareAsync(added);
             if (files is null && !stop.IsCancellationRequested) await CleanCoversAsync();
             if (read.Count > 0 || byHand)
                 Log.Info($"own files: {seen} files, {read.Count} read, {added.Count} songs added, {refused} not, {plan.Unreachable.Count} folders away, {watch.ElapsedMilliseconds} ms{(stop.IsCancellationRequested ? ", stopped" : "")}");
@@ -381,6 +397,7 @@ public sealed partial class OwnFiles
                     while (!stop.IsCancellationRequested && Interlocked.Increment(ref next) is var i && i < read.Count)
                     {
                         var place = read[i];
+                        if (_removed.ContainsKey(place.Root)) continue;
                         var others = folders.GetValueOrDefault((place.Root, FolderOf(place.Path))) ?? [];
                         if (paths[i] is { } path && ReadFile(place, path, others, covers, stop.Token) is { } result) results.Enqueue(result);
                     }
@@ -411,6 +428,8 @@ public sealed partial class OwnFiles
 
             void Take(Read read)
             {
+                // Its folder was taken out while it was read: a song from it would belong to nothing.
+                if (_removed.ContainsKey(read.Place.Root)) return;
                 if (read.Why is { } why)
                 {
                     Library.Refuse(read.Place, why);
@@ -430,6 +449,7 @@ public sealed partial class OwnFiles
                 if (outcome == OwnOutcome.New) added.Add(id);
                 else if (files is not null && outcome != OwnOutcome.Hidden) there++;
                 songs?.Add(id);
+                taken.Add(id);
                 if (Library.Song(id) is not { } song) return;
                 // A copy of a song has a say only where the first file has nothing.
                 if (read.Cover != song.Cover && (read.Cover is not null || song.Places[0] == read.Place))
@@ -458,10 +478,13 @@ public sealed partial class OwnFiles
         static string NameIn(string path, IReadOnlyList<OwnRoot> roots, string root) => path.Length == 0 ? roots.First(r => r.Id == root).Name : path[(path.LastIndexOf('/') + 1)..];
     }
 
+    /// <summary>Two threads finish files in any order; an album goes into a playlist in its own.</summary>
+    private List<string> InOrder(List<string> ids) => [.. OwnShelves.Sorted(ids.Distinct().Select(Library.Song).OfType<OwnSong>(), OwnSort.Album, Culture).Select(s => s.Id)];
+
     private static string FolderOf(string path) => path.LastIndexOf('/') is >= 0 and var slash ? path[..slash] : "";
 
     /// <summary>Runs on a thread of its own or the pool's, behind everything that is heard or seen.</summary>
-    private static T Lowered<T>(Func<T> work)
+    internal static T Lowered<T>(Func<T> work)
     {
         var before = Thread.CurrentThread.Priority;
         Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
@@ -557,7 +580,7 @@ public sealed partial class OwnFiles
             var file = OwnFile.Read(bytes, place, name, others.Where(o => o != name));
             if (file.Facts.Problem is not null) return new Read(place, file, null, null, false);
             using (var audio = OwnAudio.Open(path, OwnAudio.MimeOf(file.Facts.Format)))
-                if (!OwnProbe.PlaysAsync(audio, ct).GetAwaiter().GetResult()) return new Read(place, null, OwnRefusal.Unsupported, null, false);
+                if (!OwnProbe.Plays(audio, ct)) return new Read(place, null, OwnRefusal.Unsupported, null, false);
             var cover = file.Facts.Tags.Picture?.Read(bytes) is { } picture ? Cover(picture, covers) : null;
             return new Read(place, file, null, cover ?? CoverBeside(Path.GetDirectoryName(path)!, covers), LrcOf(path) is { Exists: true, Length: <= MaxLrc });
         }

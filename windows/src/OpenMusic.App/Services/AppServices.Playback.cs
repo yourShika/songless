@@ -28,7 +28,6 @@ public sealed partial class AppServices
         Player.OnPassedOver = failure =>
         {
             Log.Info($"passed over the next song, from {failure.Track.Provider.RawValue()}: {failure.Message}");
-            OwnSkips.Note(failure);
             Skipped(failure);
         };
         Player.OnStandInHeard = (entry, why) =>

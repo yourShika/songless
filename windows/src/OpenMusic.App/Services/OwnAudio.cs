@@ -32,8 +32,14 @@ public sealed partial class OwnAudio : IRandomAccessStreamWithContentType
 
     public static OwnAudio Open(PlayableStream stream) => Open(stream.Url.LocalPath, stream.MimeType ?? "");
 
-    /// <summary>Opens the file, to read it only.</summary>
+    /// <summary>Opens the file, to read it only. What goes wrong is told without its name: the engine's errors go into the log.</summary>
     public static OwnAudio Open(string path, string mimeType)
+    {
+        try { return OpenFile(path, mimeType); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw OwnBytes.Nameless(e); }
+    }
+
+    private static OwnAudio OpenFile(string path, string mimeType)
     {
         var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.Asynchronous | FileOptions.RandomAccess);
         try
@@ -79,6 +85,7 @@ public sealed partial class OwnAudio : IRandomAccessStreamWithContentType
     {
         private int _readers;
         public string MimeType => mimeType;
+        private volatile bool _isBroken;
         public long Length => flat?.Length ?? wav?.Length ?? length;
 
         public void Take() => Interlocked.Increment(ref _readers);
@@ -87,8 +94,15 @@ public sealed partial class OwnAudio : IRandomAccessStreamWithContentType
             if (Interlocked.Decrement(ref _readers) == 0) handle.Dispose();
         }
 
+        public void Break()
+        {
+            _isBroken = true;
+            handle.Dispose();
+        }
+
         public async ValueTask<int> ReadAsync(Memory<byte> into, long at, CancellationToken ct)
         {
+            if (_isBroken) throw new IOException("The file was closed.");
             if (wav is not null) return await wav.ReadAsync(handle, into, at, ct).ConfigureAwait(false);
             if (flat is null) return await RandomAccess.ReadAsync(handle, into, at, ct).ConfigureAwait(false);
             if (at >= flat.Length) return 0;
@@ -104,6 +118,9 @@ public sealed partial class OwnAudio : IRandomAccessStreamWithContentType
             return await RandomAccess.ReadAsync(handle, into[..(int)Math.Min(into.Length, segment.Length - within)], segment.SourceOffset + within, ct).ConfigureAwait(false);
         }
     }
+
+    /// <summary>Closes the file under everyone who still reads it.</summary>
+    internal void Break() => _file.Break();
 
     public string ContentType => _file.MimeType;
     public bool CanRead => true;

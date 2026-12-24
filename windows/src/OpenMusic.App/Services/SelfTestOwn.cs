@@ -11,7 +11,7 @@ namespace OpenMusic.App.Services;
 /// <summary>The self-test's commands for Your Files, without a file picker and with sounds the test made itself:
 /// <c>own add &lt;path|path&gt;</c> as the page's buttons do, <c>own view Songs|Albums|Artists|Folders</c>,
 /// <c>own play|menu|match|open &lt;n&gt;</c> for the n-th song of the page, <c>own pick &lt;n&gt;</c> and <c>own ask</c> in Change Match…,
-/// <c>own check|state|find|hide|watch|scroll</c>, <c>own share &lt;file&gt;</c> (the first playlist with a file), <c>own move &lt;from|to&gt;</c> and <c>own erase &lt;path&gt;</c> for a test file
+/// <c>own check|stop|state|find|hide|watch|scroll</c>, <c>own remove &lt;n&gt;</c> for a folder, <c>own share &lt;file&gt;</c> (the first playlist with a file), <c>own move &lt;from|to&gt;</c> and <c>own erase &lt;path&gt;</c> for a test file
 /// while it plays.</summary>
 internal static class SelfTestOwn
 {
@@ -40,6 +40,8 @@ internal static class SelfTestOwn
             case "view": page?.ShowView(rest); await Task.Delay(500); break;
             case "find": page?.FindWords(rest); await Task.Delay(700); break;
             case "check": await own.CheckAsync(); break;
+            case "stop": own.Stop(); break;
+            case "remove": own.RemoveRoot(own.Library.Roots[n].Id); break;
             case "play": player.Play(Newest(), n, context: OwnFiles.ContextOfAll); await Task.Delay(2500); break;
             case "open": Open(n); await Task.Delay(600); break;
             case "menu": page?.ShowRowMenu(Newest()[n]); await Task.Delay(500); break;
