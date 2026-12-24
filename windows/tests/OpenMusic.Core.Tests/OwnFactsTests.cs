@@ -11,6 +11,34 @@ public class OwnFactsTests
 {
     internal static string Audio(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "swift", "own-audio", name);
 
+    /// <summary>The engine writes why a song didn't open into the log.</summary>
+    [Fact]
+    public void AnErrorTellsNoNameAndNoFolder()
+    {
+        var folder = Directory.CreateTempSubdirectory("private-folder").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "private-name.mp3");
+            Check<FileNotFoundException>(() => OwnBytes.Open(path).Dispose());
+            Check<DirectoryNotFoundException>(() => OwnBytes.Open(Path.Combine(folder, "gone", "private-name.mp3")).Dispose());
+            File.WriteAllText(path, "x");
+            using var locked = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Check<IOException>(() => OwnBytes.Open(path).Dispose());
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+        Assert.IsType<UnauthorizedAccessException>(OwnBytes.Nameless(new UnauthorizedAccessException("Access to private-name.mp3 is denied.")));
+
+        static void Check<T>(Action open) where T : Exception
+        {
+            var error = Assert.Throws<T>(open);
+            Assert.Contains("private-", error.ToString(), StringComparison.Ordinal);
+            var told = OwnBytes.Nameless(error);
+            Assert.IsType<T>(told);
+            Assert.Equal(error.HResult, told.HResult);
+            Assert.DoesNotContain("private-", told.ToString(), StringComparison.Ordinal);
+        }
+    }
+
     private static OwnFacts Read(byte[] bytes, string ending)
     {
         using var file = OwnBytes.Of(bytes);

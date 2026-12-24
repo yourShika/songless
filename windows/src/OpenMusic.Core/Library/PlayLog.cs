@@ -77,6 +77,7 @@ public sealed class PlayLog
         // Partly read: what was read is written back at once (the file as it was is kept aside), so the next start reads
         // a clean file instead of copying it aside and telling again.
         if (Problem is { PartlyRead: true, SavesBlocked: false }) Write([.. _plays], ++_version);
+        TakeOwnFromCopies(path);
         // Songless was closed right after plays were taken out, before the log itself was written: they go now.
         var counted = Removals.Accepted(_plays);
         if (counted.Count == _plays.Count) return;
@@ -86,6 +87,33 @@ public sealed class PlayLog
     }
 
     private readonly JsonFileStore<List<Play>>? _file;
+
+    /// <summary>A version from before own files leaves their plays out of the log and puts the log as it was aside: from there
+    /// they join again. Only they: what else is missing was taken out by the listener.</summary>
+    private void TakeOwnFromCopies(string path)
+    {
+        if (Problem?.SavesBlocked == true || JsonFileStore<List<Play>>.UnreadCopies(path) is not { Count: > 0 } copies) return;
+        var fresh = new List<Play>();
+        foreach (var copy in copies)
+        {
+            List<Play> old;
+            try { old = Decode(File.ReadAllBytes(copy)).Plays; }
+            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { continue; }
+            foreach (var play in old.Where(p => p.Track.Provider == ProviderId.Local && Removals.Accepts(p) && !Has(p.Track.Id, p.At)))
+            {
+                Index(play);
+                fresh.Add(play);
+            }
+        }
+        if (fresh.Count > 0)
+        {
+            _plays = MergeByTime(_plays, [.. fresh.OrderBy(p => p.At)]);
+            Write([.. _plays], ++_version);
+            // Not written (the disk is full): looked into again the next time.
+            if (Interlocked.Read(ref _written) != _version) return;
+        }
+        JsonFileStore<List<Play>>.MarkRead(copies, path);
+    }
 
     /// <summary>What went wrong reading play-log.json at launch, for a notice. Null when it read fine or there was none.</summary>
     public JsonFileProblem? Problem => _file?.Problem;

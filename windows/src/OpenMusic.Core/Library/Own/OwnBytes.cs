@@ -18,6 +18,15 @@ public sealed class OwnBytes(Stream stream) : IDisposable
     public static OwnBytes Open(string path) =>
         new(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1, FileOptions.RandomAccess));
 
+    /// <summary>An error of a file as one of the same kind that doesn't tell its name or folder: messages end up in logs.</summary>
+    public static Exception Nameless(Exception error) => error switch
+    {
+        FileNotFoundException => new FileNotFoundException("The file isn't there."),
+        DirectoryNotFoundException => new DirectoryNotFoundException("The file's folder isn't there."),
+        UnauthorizedAccessException => new UnauthorizedAccessException("The file may not be read."),
+        _ => new IOException($"The file can't be read (0x{error.HResult:X8}).", error.HResult),
+    };
+
     public static OwnBytes Of(byte[] bytes) => new(new MemoryStream(bytes, writable: false));
 
     /// <summary>Fills all of <paramref name="into"/> from <paramref name="at"/> on; false when the file doesn't have that much.</summary>

@@ -74,7 +74,7 @@ public static class OwnScan
                 if (known == place)
                 {
                     same.Add(place.Key);
-                    var fixable = refused?.Why is OwnRefusal.Unsupported or OwnRefusal.NoAccess or OwnRefusal.Cloud || song?.State == OwnState.Unsupported;
+                    var fixable = refused?.Why is OwnRefusal.Unsupported or OwnRefusal.NoAccess or OwnRefusal.Cloud || song?.State is OwnState.Unsupported or OwnState.Damaged;
                     if (again && fixable && !file.IsCloud) read.Add(place);
                 }
                 else if (!file.IsCloud) read.Add(place);
@@ -157,6 +157,15 @@ public static class OwnScan
             songs.Put(song with { Places = left, State = left.Count > 0 ? song.State : OwnState.Missing });
         }
         foreach (var refused in songs.Refused.Where(r => r.Place.Root == root).ToList()) songs.Forget(refused.Place);
+    }
+
+    /// <summary>Places and refused files of folders nobody knows any more go, as if their folder were taken out now.</summary>
+    /// <returns>Whether there were any.</returns>
+    public static bool Keep(OwnSongs songs, IReadOnlySet<string> roots)
+    {
+        var lost = songs.All.SelectMany(s => s.Places).Concat(songs.Refused.Select(r => r.Place)).Select(p => p.Root).Where(r => !roots.Contains(r)).Distinct().ToList();
+        foreach (var root in lost) Remove(songs, root);
+        return lost.Count > 0;
     }
 
     /// <summary>The place holds something else now. A song that had only this one is missing.</summary>

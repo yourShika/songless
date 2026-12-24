@@ -48,6 +48,25 @@ public struct PlayRecord: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+extension PlayRecord {
+    /// A version from before own files leaves their plays out of the log and puts the log as it was aside: from there they join
+    /// again. Only they: what else is missing was taken out by the listener.
+    /// - Parameters:
+    ///   - copy: the log that was put aside.
+    ///   - log: oldest first.
+    /// - Returns: the log with them; nil: it has them all.
+    public static func withOwn(from copy: [PlayRecord], _ log: [PlayRecord], _ removals: PlayRemovals) -> [PlayRecord]? {
+        var times: [String: [Date]] = [:], fresh: [PlayRecord] = []
+        for play in log where play.track.provider == .local { times[play.track.id, default: []].append(play.at) }
+        for play in copy where play.track.provider == .local && removals.accepts(play) {
+            if times[play.track.id]?.contains(where: { play.isSame(trackID: play.track.id, at: $0) }) == true { continue }
+            times[play.track.id, default: []].append(play.at)
+            fresh.append(play)
+        }
+        return fresh.isEmpty ? nil : (log + fresh).sorted { $0.at < $1.at }
+    }
+}
+
 /// Statistics for a stretch of time, worked out from the play log.
 public struct ListeningStats: Sendable {
     public struct SongCount: Identifiable, Sendable {

@@ -290,6 +290,57 @@ public sealed class JsonFileStore<T> where T : class
         File.Move(temp, path, overwrite: true);
     }
 
+    // MARK: What an older version put aside
+
+    /// <summary>The files <see cref="SetAside"/> put beside <paramref name="path"/> that weren't looked into yet, oldest first.
+    /// An older version puts a file aside that has something it doesn't know, and a newer one can read it.</summary>
+    public static IReadOnlyList<string> UnreadCopies(string path)
+    {
+        try
+        {
+            var full = Path.GetFullPath(path);
+            var read = ReadNames(full).ToHashSet(StringComparer.Ordinal);
+            return [.. Directory.EnumerateFiles(Path.GetDirectoryName(full)!, $"{Path.GetFileNameWithoutExtension(full)}.broken-*")
+                .Where(f => !read.Contains(Path.GetFileName(f))).Order(StringComparer.Ordinal)];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>They needn't be looked into again (<c>&lt;name&gt;.copies-read.json</c> keeps their names). They stay where they
+    /// are.</summary>
+    public static void MarkRead(IReadOnlyList<string> copies, string path)
+    {
+        if (copies.Count == 0) return;
+        try
+        {
+            var full = Path.GetFullPath(path);
+            var names = new System.Text.Json.Nodes.JsonArray([.. ReadNames(full).Union(copies.Select(c => Path.GetFileName(c)!)).Order(StringComparer.Ordinal)
+                .Select(n => (System.Text.Json.Nodes.JsonNode?)System.Text.Json.Nodes.JsonValue.Create(n))]);
+            WriteFlushed(ReadList(full), System.Text.Encoding.UTF8.GetBytes(names.ToJsonString()));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static string ReadList(string full) => Path.Combine(Path.GetDirectoryName(full)!, Path.GetFileNameWithoutExtension(full) + ".copies-read.json");
+
+    private static List<string> ReadNames(string full)
+    {
+        try
+        {
+            return File.Exists(ReadList(full)) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(ReadList(full))) is System.Text.Json.Nodes.JsonArray list
+                ? [.. list.Select(n => n?.ToString()).OfType<string>()] : [];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>Moves (or copies) a damaged file to <c>&lt;name&gt;.broken-&lt;yyyyMMdd-HHmmss&gt;.json</c> beside it.
     /// Returns the new path, or null when that failed.</summary>
     public static string? SetAside(string path, bool keepOriginal, DateTimeOffset now)

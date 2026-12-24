@@ -127,6 +127,8 @@ public final class PlayerController {
     /// Told once about every song that is skipped because it can't play: when that is found out while the one before it
     /// plays, else at its turn. In its place `onLoadFailure` is, when nobody listens here.
     @ObservationIgnored public var onSkipped: (@MainActor (SkippedSong) -> Void)?
+    /// An entry will be skipped (its uid and song), each time that is found out: `onSkipped` tells the listener only once.
+    @ObservationIgnored public var onPassedOver: (@MainActor (UUID, Track) -> Void)?
     /// Told when the queue ran out and Autoplay's songs couldn't be fetched, a few seconds later neither: playback
     /// stopped there. `retryAutoplay()` asks again.
     @ObservationIgnored public var onAutoplayFailure: (@MainActor () -> Void)?
@@ -2106,6 +2108,7 @@ public final class PlayerController {
         if let own = queue[i].playsFor { setTrack(i, own, playsFor: nil) }
         skips[uid] = PassedOver(error: error, at: scheduler.now)
         diag("player", "\(queue[i].track.title) is passed over: \(error.localizedDescription)")
+        onPassedOver?(uid, queue[i].track)
         tellSkipped(queue[i], message: error.localizedDescription, error: error, hasNoCopy: substitute != nil, isAhead: true)
         queueDidChange()
         extendWithRadioIfNeeded()

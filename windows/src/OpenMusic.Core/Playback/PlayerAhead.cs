@@ -21,6 +21,10 @@ public sealed partial class PlayerController
     /// more is said about it when its turn comes. Not <see cref="OnLoadFailure"/>: what plays now is fine.</summary>
     public Action<LoadFailure>? OnPassedOver { get; set; }
 
+    /// <summary>An entry will be skipped, each time that is found out: <see cref="OnPassedOver"/> tells the listener only
+    /// once.</summary>
+    public event Action<Guid, Track>? PassedOver;
+
     /// <summary>A copy can be heard in place of a song that couldn't play: its entry (<see cref="QueueEntry.PlaysFor"/> is the
     /// song) and why it couldn't. Once per entry; not for songs that are set to play from another service.</summary>
     public Action<QueueEntry, Exception>? OnStandInHeard { get; set; }
@@ -278,6 +282,7 @@ public sealed partial class PlayerController
         else Notify(PlayerChange.Queue);
         // Nothing that plays may come before the start any more (MixPlayedPart).
         if (KeepToPlaylist()) Notify(PlayerChange.Queue);
+        PassedOver?.Invoke(entry.Uid, song);
         if (_told.Add(entry.Uid)) OnPassedOver?.Invoke(new LoadFailure(song, why.Message, why, IsNetwork: false, Skipped: true) { Entry = entry.Uid, HasNoCopy = Substitute is not null });
         UpdatePrepareNext();
         ExtendWithRadioIfNeeded();

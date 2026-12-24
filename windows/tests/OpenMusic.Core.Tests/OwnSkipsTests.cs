@@ -27,11 +27,7 @@ public class OwnSkipsTests
             Player.Substitute = (song, _) => Task.FromResult(OwnShare.StandIn(song, MatchOf(song)));
             Player.StandInAhead = (next, _) => Player.PlaysElsewhere(next) ? Player.Substitute(next, new PlaysElsewhereException("")) : Task.FromResult<Track?>(null);
             Skips = new OwnSkips(Player, song => Here.Contains(song.Id), song => Matches.GetValueOrDefault(song.Id));
-            Player.OnPassedOver = failure =>
-            {
-                Ahead.Add(failure);
-                Skips.Note(failure);
-            };
+            Player.OnPassedOver = Ahead.Add;
             Here.UnionWith([Songs[0].Id, Songs[2].Id]);
         }
 
@@ -44,9 +40,9 @@ public class OwnSkipsTests
             Engine.FailingIds.Add(song.Id);
         }
 
-        public async Task PlayAsync()
+        public async Task PlayAsync(int startAt = 0)
         {
-            Player.Play(Songs);
+            Player.Play(Songs, startAt);
             Assert.True(await WaitUntil(() => Player.State == PlaybackState.Playing));
         }
 
@@ -73,6 +69,26 @@ public class OwnSkipsTests
         await s.Prepared(s.Songs[1].Id);
         Assert.False(s.IsSkipped);
         Assert.Single(s.Ahead);
+    });
+
+    /// <summary>Told at its turn once, so nothing is said when it is found to be next again; but its file is looked for.</summary>
+    [Fact]
+    public void AFileThatFailedAtItsTurnIsTriedAgainOnceItIsThere() => OnMain(async () =>
+    {
+        var s = new Setup();
+        s.Player.RepeatMode = RepeatMode.All;
+        s.Lose(s.Songs[1]);
+        await s.PlayAsync(1);
+        Assert.True(await WaitUntil(() => s.Player.CurrentIndex == 2 && s.Player.State == PlaybackState.Playing));
+        s.Player.Next();
+        Assert.True(await WaitUntil(() => s.Player.CurrentIndex == 0 && s.Player.State == PlaybackState.Playing && s.IsSkipped));
+        s.Here.Add(s.Songs[1].Id);
+        s.Engine.UnpreparableIds.Clear();
+        s.Engine.FailingIds.Clear();
+        s.Skips.LookAgain();
+        Assert.False(s.IsSkipped);
+        await s.Prepared(s.Songs[1].Id);
+        Assert.Empty(s.Ahead);
     });
 
     [Fact]

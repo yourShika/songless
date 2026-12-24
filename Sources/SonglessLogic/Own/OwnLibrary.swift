@@ -128,6 +128,10 @@ public struct OwnLibrary: Sendable {
         roots.removeAll { $0.id == id }
     }
 
+    /// At launch, when all folders are known: a file that was still being read while its folder was taken out left its song in
+    /// no folder, where nothing would ever look for it.
+    public mutating func dropLost() { OwnScan.keep(&songs, roots: Set(roots.map(\.id))) }
+
     // MARK: Checking
 
     /// What a check has to do (`OwnScan.plan`). Songs whose file is back are back at once, and files only in the cloud are on

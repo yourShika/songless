@@ -94,7 +94,7 @@ public enum OwnScan {
                 let known = song?.places.first { $0.key == place.key } ?? refused?.place
                 if known == place {
                     same.insert(place.key)
-                    let isFixable = refused.map { [.unsupported, .noAccess, .cloud].contains($0.why) } ?? (song?.state == .unsupported)
+                    let isFixable = refused.map { [.unsupported, .noAccess, .cloud].contains($0.why) } ?? (song?.state == .unsupported || song?.state == .damaged)
                     if again, isFixable, !file.isCloud { plan.read.append(place) }
                 } else if !file.isCloud {
                     plan.read.append(place)
@@ -180,6 +180,12 @@ public enum OwnScan {
             songs.put(song)
         }
         for refused in songs.refused where refused.place.root == root { songs.forget(refused.place) }
+    }
+
+    /// Places and refused files of folders nobody knows any more go, as if their folder were taken out now.
+    public static func keep(_ songs: inout OwnSongs, roots: Set<String>) {
+        let all = songs.all.flatMap(\.places).map(\.root) + songs.refused.map(\.place.root)
+        for root in Set(all).subtracting(roots) { remove(&songs, root: root) }
     }
 
     /// The place holds something else now. A song that had only this one is missing.

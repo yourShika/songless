@@ -121,6 +121,13 @@ public sealed class OwnLibrary
         Save();
     }
 
+    /// <summary>At launch, when all folders are known: a file that was still being read while its folder was taken out left its
+    /// song in no folder, where nothing would ever look for it.</summary>
+    public void DropLost()
+    {
+        if (OwnScan.Keep(_songs, _roots.Select(r => r.Id).ToHashSet(StringComparer.Ordinal))) Save();
+    }
+
     // MARK: Checking
 
     /// <summary>What a check has to do (<see cref="OwnScan.Plan"/>). Songs whose file is back are back at once, and files only in

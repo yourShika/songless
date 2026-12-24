@@ -108,6 +108,20 @@ struct SafeJSONFileTests {
         #expect(try broken("list").count == 1)
     }
 
+    /// What an older version put aside is looked into once.
+    @Test func copiesPutAsideAreToldOnce() throws {
+        let url = try file()
+        #expect(SafeJSONFile.unreadCopies(of: url).isEmpty)
+        try Data("[]".utf8).write(to: url)
+        let first = try #require(SafeJSONFile.setAside(url, keepOriginal: true, now: Date(timeIntervalSince1970: 1000)))
+        let second = try #require(SafeJSONFile.setAside(url, keepOriginal: true, now: Date(timeIntervalSince1970: 90_000)))
+        #expect(SafeJSONFile.unreadCopies(of: url).map(\.lastPathComponent) == [first, second].map(\.lastPathComponent))
+        SafeJSONFile.markRead([first], of: url)
+        #expect(SafeJSONFile.unreadCopies(of: url).map(\.lastPathComponent) == [second.lastPathComponent])
+        SafeJSONFile.markRead([second], of: url)
+        #expect(SafeJSONFile.unreadCopies(of: url).isEmpty && FileManager.default.fileExists(atPath: first.path))
+    }
+
     /// A partly read index is written back at once: the next launch reads a clean file, tells nothing and makes no
     /// second copy.
     @Test func partlyReadDownloadsIndexIsWrittenBackOnce() throws {

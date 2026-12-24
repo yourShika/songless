@@ -342,6 +342,26 @@ public sealed class OwnLibraryTests : IDisposable
     }
 
     [Fact]
+    public void AFileReadWhileItsFolderWasTakenOutLeavesNoSongBehind()
+    {
+        var library = new OwnLibrary(null);
+        var file = Directory.GetFiles(Audio("")).First(f => f.EndsWith(".mp3", StringComparison.Ordinal) && ReadFile(f, "R", "x").Print is not null);
+        library.AddRoot(new OwnRoot("R", OwnRoot.Folder, "Testordner", null));
+        library.RemoveRoot("R");
+        var (_, id) = library.Add(ReadFile(file, "R", "1.mp3"))!.Value;
+        library.Refuse(new OwnPlace("R", "2.mp3", 1, 1), OwnRefusal.Damaged);
+        Assert.Single(library.Shown);
+        library.DropLost();
+        Assert.Empty(library.Shown);
+        Assert.Empty(library.Refused);
+        Assert.NotNull(library.Song(id));
+        library.AddRoot(new OwnRoot("R", OwnRoot.Folder, "Testordner", null));
+        library.Add(ReadFile(file, "R", "1.mp3"));
+        library.DropLost();
+        Assert.Equal(id, Assert.Single(library.Shown).Id);
+    }
+
+    [Fact]
     public void FilesThatCannotBeSongsAreOnTheirList()
     {
         var library = new OwnLibrary(null);

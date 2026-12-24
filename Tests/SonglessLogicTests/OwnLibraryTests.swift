@@ -229,11 +229,11 @@ import Testing
     // MARK: A folder over several checks
 
     private static func file(_ path: String, print: String, title: String? = nil, artists: [String]? = ["Testkünstler"], album: String? = nil,
-                             size: Int64 = 1, problem: OwnFacts.Problem? = nil) -> OwnFile {
+                             size: Int64 = 1, problem: OwnFacts.Problem? = nil, root: String = "R") -> OwnFile {
         var facts = OwnFacts()
         (facts.format, facts.seconds, facts.problem) = ("mp3", 12, problem)
         (facts.tags.title, facts.tags.artists, facts.tags.album) = (title, artists, album)
-        return OwnFile(place: OwnPlace(root: "R", path: path, size: size, changed: 1), facts: facts, print: problem == nil ? print : nil, names: OwnNames.guess(path))
+        return OwnFile(place: OwnPlace(root: root, path: path, size: size, changed: 1), facts: facts, print: problem == nil ? print : nil, names: OwnNames.guess(path))
     }
 
     private static func listed(_ paths: String..., size: Int64 = 1) -> [OwnFound] {
@@ -271,6 +271,12 @@ import Testing
         let song = try #require(library.song("local:a"))
         #expect(song.link == match && song.loudness == -9 && song.added == 5 && song.title == "Testton 2" && song.shownTitle == "Testton")
         #expect(song.track.artistLine == "Testduo")
+
+        // It was still being read when its folder went: nothing would ever look for it there.
+        library.addRoot(OwnRoot(id: "S", kind: .folder, name: "Second"))
+        library.add(Self.file("neu.mp3", print: "b", title: "Testton 3", root: "S"), now: 9)
+        library.dropLost()
+        #expect(library.shown.map(\.id) == ["local:b"] && library.song("local:a")?.link == match)
     }
 
     @Test func aRemovedSongStaysOutUntilItIsAddedByHand() {

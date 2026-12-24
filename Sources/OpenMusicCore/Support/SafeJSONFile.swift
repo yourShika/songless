@@ -131,6 +131,32 @@ public enum SafeJSONFile {
         try data.write(to: url, options: options.union(.atomic))
     }
 
+    // MARK: What an older version put aside
+
+    /// The files `setAside` put beside `url` that weren't looked into yet, oldest first. An older version puts a file aside that
+    /// has something it doesn't know, and a newer one can read it.
+    public static func unreadCopies(of url: URL) -> [URL] {
+        let folder = url.deletingLastPathComponent(), stem = url.deletingPathExtension().lastPathComponent
+        let read = Set(readNames(url))
+        return ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+            .filter { $0.hasPrefix("\(stem).broken-") && !read.contains($0) }.sorted().map { folder.appendingPathComponent($0) }
+    }
+
+    /// They needn't be looked into again (`<name>.copies-read.json` keeps their names). They stay where they are.
+    public static func markRead(_ copies: [URL], of url: URL) {
+        let names = Set(readNames(url)).union(copies.map(\.lastPathComponent)).sorted()
+        guard !copies.isEmpty, let data = try? JSONEncoder().encode(names) else { return }
+        try? data.write(to: readList(url), options: .atomic)
+    }
+
+    private static func readList(_ url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + ".copies-read.json")
+    }
+
+    private static func readNames(_ url: URL) -> [String] {
+        (try? Data(contentsOf: readList(url))).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+    }
+
     /// Moves (or copies) a damaged file to `<name>.broken-<yyyyMMdd-HHmmss>.json` beside it. Returns the new location,
     /// nil when that failed.
     @discardableResult

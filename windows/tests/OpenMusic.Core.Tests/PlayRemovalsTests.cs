@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
 using static OpenMusic.Core.Tests.MixMergeTests;
 
 namespace OpenMusic.Core.Tests;
@@ -25,6 +26,43 @@ public class PlayRemovalsTests
     private static string Short(string id) => id.Replace("youtubeMusic:", "");
 
     private static List<string> Strings(JsonNode? node) => [.. node!.AsArray().Select(n => (string)n!)];
+
+    /// <summary>A version from before own files leaves their plays out of play-log.json and puts the file as it was aside
+    /// (Swift: OwnPlaysTests).</summary>
+    [Fact]
+    public void PlaysOfOwnFilesComeBackFromTheLogAnOlderVersionPutAside()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"own-plays-{Guid.NewGuid():N}")).FullName;
+        try
+        {
+            var path = Path.Combine(folder, "play-log.json");
+            var own = new Track { ProviderID = "a", Provider = ProviderId.Local, Title = "Testton", Artists = [new ArtistRef(null, "Testkünstler")], Duration = 100 };
+            var log = new PlayLog(path);
+            foreach (var at in new[] { 1000, 3000, 4000 }) log.Record(new PlayedTrack(own, At(at)));
+            log.Record(new PlayedTrack(Song("1"), At(2000)));
+            log.Flush();
+            // The older version: without them, and one play more. The listener takes one of the own plays out later.
+            File.Move(path, Path.Combine(folder, "play-log.broken-20261224-100000.json"));
+            File.Delete(path + ".bak");
+            var older = new PlayLog(null);
+            foreach (var (id, at) in new[] { ("1", 2000), ("2", 3500) }) older.Record(new PlayedTrack(Song(id), At(at)));
+            File.WriteAllBytes(path, OpenMusicJson.SerializeToUtf8([.. older.Plays], OpenMusicJsonContext.Default.ListPlay));
+
+            var again = new PlayLog(path);
+            Assert.Null(again.Problem);
+            Assert.Equal(["a@1000", "1@2000", "a@3000", "2@3500", "a@4000"], again.Plays.Select(Text));
+            again.Forget([new PlayedTrack(own, At(3000))]);
+            again.Flush();
+            // Once: what goes later stays gone. The file put aside stays where it is.
+            Assert.Equal(["a@1000", "1@2000", "2@3500", "a@4000"], new PlayLog(path).Plays.Select(Text));
+            Assert.Empty(JsonFileStore<List<PlayLog.Play>>.UnreadCopies(path));
+            Assert.Single(Directory.GetFiles(folder, "play-log.broken-*"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 
     [Fact]
     public void RemovalsAsTheSharedCasesSay()
