@@ -1,9 +1,9 @@
 #if os(macOS)
 import AppKit
-typealias NowPlayingImage = NSImage
+public typealias NowPlayingImage = NSImage
 #else
 import UIKit
-typealias NowPlayingImage = UIImage
+public typealias NowPlayingImage = UIImage
 #endif
 import Foundation
 import MediaPlayer
@@ -43,6 +43,10 @@ public final class NowPlayingCenter {
     /// The cover as the app shows it, from its own store first (a downloaded song's saved cover, offline too). Nil, or
     /// nothing found: it is fetched from the network (audit 2026-12-20, BUG-33).
     public var artworkLoader: (@MainActor (Track) async -> NowPlayingArtworkImage?)?
+
+    /// The cover behind an address only this device knows (`OwnCover`): one of the listener's own files. Nil when there is none;
+    /// its match's picture then comes from the web.
+    public static var localArtwork: (@MainActor (URL) async -> NowPlayingImage?)?
 
     public init(player: PlayerController, infoCenter: MPNowPlayingInfoCenter = .default(), commandCenter: MPRemoteCommandCenter = .shared()) {
         self.player = player
@@ -100,7 +104,7 @@ public final class NowPlayingCenter {
         }
         if player.isWaitingForConnection { info[MPMediaItemPropertyArtist] = String(localized: "Waiting for connection", bundle: .app) }
         if let url = track.artwork?.url(minPixels: 600) {
-            if let cached = artworkCache[url] {
+            if let cached = artworkCache[url] ?? Self.webCover(track, instead: url).flatMap({ artworkCache[$0] }) {
                 info[MPMediaItemPropertyArtwork] = cached
             } else if includeArtwork || artworkTrackID != track.id {
                 loadArtwork(url, for: track)
@@ -176,9 +180,16 @@ public final class NowPlayingCenter {
         let loader = artworkLoader
         artworkTask = Task { [weak self] in
             var box: ImageBox?
-            if let loader, let image = await loader(track) {
+            // Where the picture came from: a file without one of its own shows its match's, which another match replaces.
+            var url = url
+            let web = Self.webCover(track, instead: url)
+            if OwnCover.song(of: url) != nil, let image = await Self.localArtwork?(url) {
+                box = ImageBox(image)
+            } else if let loader, let image = await loader(track) {
                 box = ImageBox(Self.image(image.cgImage))
-            } else if let data = try? await HTTP.session.data(from: url).0 {
+                url = web ?? url
+            } else if let from = OwnCover.song(of: url) == nil ? url : web, let data = try? await HTTP.session.data(from: from).0 {
+                url = from
                 // Decode off the main actor; NSImage(data:) and UIImage(data:) are thread-safe for this.
                 box = await Task.detached(priority: .utility) { () -> ImageBox? in
                     NowPlayingImage(data: data).map(ImageBox.init)
@@ -196,6 +207,11 @@ public final class NowPlayingCenter {
             info[MPMediaItemPropertyArtwork] = artwork
             self.infoCenter.nowPlayingInfo = info
         }
+    }
+
+    /// For one of the listener's own files, whose own cover (`url`) goes first: its match's picture.
+    private static func webCover(_ track: Track, instead url: URL) -> URL? {
+        OwnCover.song(of: url) == nil ? nil : track.artwork?.webURL(minPixels: 600)
     }
 
     /// MediaPlayer may call command handlers off the main thread. The handler is built in a nonisolated
