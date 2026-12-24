@@ -460,6 +460,10 @@
     <value>Nie zalogowano do Spotify.</value>
     <comment>Not signed in to Spotify.</comment>
   </data>
+  <data name="T_0AD1D42F" xml:space="preserve">
+    <value>Utwory z SoundCloud</value>
+    <comment>SoundCloud Songs</comment>
+  </data>
   <data name="T_0ADE21E3" xml:space="preserve">
     <value>Przejmij Flow i jego przejścia</value>
     <comment>Take over Flow and its transitions</comment>
@@ -627,6 +631,10 @@
   <data name="T_0F2716D4" xml:space="preserve">
     <value>Nie można połączyć się z hubem. {0}</value>
     <comment>Couldn't reach the hub. {0}</comment>
+  </data>
+  <data name="T_0F49FD53" xml:space="preserve">
+    <value>Utwory z YouTube Music</value>
+    <comment>YouTube Music Songs</comment>
   </data>
   <data name="T_0F5C8920" xml:space="preserve">
     <value>Niedostępny na SoundCloud w Twoim kraju.</value>
@@ -879,6 +887,10 @@
   <data name="T_14177BF9" xml:space="preserve">
     <value>Dodano do kolejki</value>
     <comment>Added to Queue</comment>
+  </data>
+  <data name="T_143D387F" xml:space="preserve">
+    <value>Niektóre utwory mają na SoundCloud tylko podgląd, a niektóre są tam chronione lub zablokowane.</value>
+    <comment>SoundCloud has only a preview of some songs, and some are protected or blocked there.</comment>
   </data>
   <data name="T_145BE3F2" xml:space="preserve">
     <value>Zaloguj się do {0}…</value>
@@ -1407,6 +1419,10 @@
   <data name="T_2035CC82" xml:space="preserve">
     <value>Najczęściej słuchani</value>
     <comment>Who you listened to most</comment>
+  </data>
+  <data name="T_205A67C7" xml:space="preserve">
+    <value>Niektóre utwory są na YouTube ograniczone wiekowo, zablokowane lub usunięte.</value>
+    <comment>Some songs are age-restricted, blocked or removed on YouTube.</comment>
   </data>
   <data name="T_2078F121" xml:space="preserve">
     <value>Spotify gra w aplikacji Spotify, gdzie Songless nie może zmienić dźwięku.</value>
@@ -3084,6 +3100,10 @@
     <value>do zastąpienia</value>
     <comment>is replaced</comment>
   </data>
+  <data name="T_46360EA2" xml:space="preserve">
+    <value>Zostanie pominięty: {0}</value>
+    <comment>Will be skipped: {0}</comment>
+  </data>
   <data name="T_46393B8B" xml:space="preserve">
     <value>Wczytywanie tekstu…</value>
     <comment>Loading lyrics…</comment>
@@ -3399,6 +3419,10 @@
   <data name="T_4E09730D" xml:space="preserve">
     <value>Pliki dla OBS</value>
     <comment>Files for OBS</comment>
+  </data>
+  <data name="T_4E42A05A" xml:space="preserve">
+    <value>„Tylko ten serwis” jest włączone: utwory grają najpierw z {0}.</value>
+    <comment>“Only This Service” is on: songs play from {0} first.</comment>
   </data>
   <data name="T_4E5ABDA7" xml:space="preserve">
     <value>Utwory zostają w albumie lub playliście i grają online.</value>
@@ -3996,6 +4020,10 @@
     <value>Duża okładka i bardzo duże przyciski, widoczne i dostępne jednym rzutem oka. Także w menu odtwarzanego utworu, jako „Otwórz tryb samochodowy” w aplikacji Skróty i przez songless://auto.</value>
     <comment>A large cover and very large buttons, to see and reach at a glance. Also in the menu of the playing song, with “Open Auto Mode” in the Shortcuts app and with songless://auto.</comment>
   </data>
+  <data name="T_5BD8E759" xml:space="preserve">
+    <value>Niedostępny na YouTube, nigdzie indziej nie znaleziono kopii.</value>
+    <comment>Not available on YouTube, no copy found elsewhere.</comment>
+  </data>
   <data name="T_5BE44AAF" xml:space="preserve">
     <value>Wolniej</value>
     <comment>Slower</comment>
@@ -4095,6 +4123,10 @@
   <data name="T_5E26C89B" xml:space="preserve">
     <value>Kontynuuj na {0}</value>
     <comment>Continue on {0}</comment>
+  </data>
+  <data name="T_5E2ECD88" xml:space="preserve">
+    <value>SoundCloud, potem YouTube Music</value>
+    <comment>SoundCloud, Then YouTube Music</comment>
   </data>
   <data name="T_5E44FCF2" xml:space="preserve">
     <value>Posłuchaj ponownie</value>
@@ -4824,6 +4856,10 @@
     <value>{0, plural, one {Dodano {0} utwór do „{1}”} few {Dodano {0} utwory do „{1}”} many {Dodano {0} utworów do „{1}”} other {Dodano {0} utworów do „{1}”}}</value>
     <comment>Added {0} songs to {1}</comment>
   </data>
+  <data name="T_6E5CD729" xml:space="preserve">
+    <value>Tylko SoundCloud</value>
+    <comment>SoundCloud Only</comment>
+  </data>
   <data name="T_6E67BB4C" xml:space="preserve">
     <value>2. Dodaj do niej dokładnie ten Redirect URI:</value>
     <comment>2. Add this Redirect URI to it, exactly:</comment>
@@ -4839,6 +4875,10 @@
   <data name="T_6E8278C0" xml:space="preserve">
     <value>Nie bierze udziału</value>
     <comment>Doesn't play along</comment>
+  </data>
+  <data name="T_6E9F2B2E" xml:space="preserve">
+    <value>Odtwarzanie ze Spotify wymaga Premium i otwartej aplikacji Spotify.</value>
+    <comment>Playing from Spotify needs Premium and the open Spotify app.</comment>
   </data>
   <data name="T_6EA41304" xml:space="preserve">
     <value>Pokaż okładkę</value>
@@ -5511,6 +5551,10 @@
   <data name="T_7F322E67" xml:space="preserve">
     <value>do {0}</value>
     <comment>up to {0}</comment>
+  </data>
+  <data name="T_7F3DE2F0" xml:space="preserve">
+    <value>Spotify, potem YouTube Music</value>
+    <comment>Spotify, Then YouTube Music</comment>
   </data>
   <data name="T_7F43696E" xml:space="preserve">
     <value>Usunięte playlisty Songless zostają tu przez 30 dni.</value>
@@ -6612,6 +6656,10 @@
     <value>Szukaj playlisty</value>
     <comment>Find a Playlist</comment>
   </data>
+  <data name="T_9BC46312" xml:space="preserve">
+    <value>YouTube Music, potem SoundCloud</value>
+    <comment>YouTube Music, Then SoundCloud</comment>
+  </data>
   <data name="T_9BD717F6" xml:space="preserve">
     <value>Usuń kolor</value>
     <comment>Remove Color</comment>
@@ -6823,6 +6871,10 @@
   <data name="T_A0346A42" xml:space="preserve">
     <value>Radar premier</value>
     <comment>Release Radar</comment>
+  </data>
+  <data name="T_A038973A" xml:space="preserve">
+    <value>Skąd pochodzą utwory</value>
+    <comment>Where Songs Come From</comment>
   </data>
   <data name="T_A055F47C" xml:space="preserve">
     <value>To samo tempo</value>
@@ -7788,6 +7840,10 @@
     <value>Dodaj kolor</value>
     <comment>Add Color</comment>
   </data>
+  <data name="T_B4495D55" xml:space="preserve">
+    <value>Tylko YouTube Music</value>
+    <comment>YouTube Music Only</comment>
+  </data>
   <data name="T_B46B29BB" xml:space="preserve">
     <value>Krok w bitach</value>
     <comment>Step in beats</comment>
@@ -8067,6 +8123,10 @@
   <data name="T_BAA5A82B" xml:space="preserve">
     <value>Nie udało się wczytać: {0}</value>
     <comment>Couldn't load {0}</comment>
+  </data>
+  <data name="T_BAAFA395" xml:space="preserve">
+    <value>Songless bierze tylko tę samą wersję, nigdy zamiast niej remiks ani przeróbkę 8D. Jeśli jej nie ma, utwór zostaje pominięty i pozostaje w kolejce.</value>
+    <comment>Songless only takes the same version, never a remix or an 8D edit in its place. If there is none, the song is skipped and stays in the queue.</comment>
   </data>
   <data name="T_BAB31830" xml:space="preserve">
     <value>Niewidoczne</value>
@@ -8367,6 +8427,10 @@
   <data name="T_C01D99EE" xml:space="preserve">
     <value>{0, plural, one {do {0} minuty} few {do {0} minut} many {do {0} minut} other {do {0} minut}}</value>
     <comment>up to {0} minutes</comment>
+  </data>
+  <data name="T_C071F2A2" xml:space="preserve">
+    <value>Zostanie pominięty</value>
+    <comment>Will be skipped</comment>
   </data>
   <data name="T_C086B082" xml:space="preserve">
     <value>10 sekund do tyłu</value>
@@ -8784,6 +8848,10 @@
     <value>Zachowuj teksty na tym komputerze</value>
     <comment>Keep Lyrics on This PC</comment>
   </data>
+  <data name="T_CB1D68E1" xml:space="preserve">
+    <value>To pobranie zawiera inną wersję utworu.</value>
+    <comment>This download holds another version of the song.</comment>
+  </data>
   <data name="T_CB44DFCE" xml:space="preserve">
     <value>Brak</value>
     <comment>No Button</comment>
@@ -9011,6 +9079,10 @@
   <data name="T_D156A515" xml:space="preserve">
     <value>Songless sprawdza po otwarciu playlisty. Po włączeniu sprawdza też sam, najwyżej raz dziennie, gdy jest uruchomiony.</value>
     <comment>Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while it is running.</comment>
+  </data>
+  <data name="T_D180A2CC" xml:space="preserve">
+    <value>Ograniczony wiekowo na YouTube, nigdzie indziej nie znaleziono kopii.</value>
+    <comment>Age-restricted on YouTube, no copy found elsewhere.</comment>
   </data>
   <data name="T_D198BC65" xml:space="preserve">
     <value>Zatrzymuje muzykę po kilku minutach. 0 wyłącza wyłącznik; puste pole oznacza ostatnio używany czas.</value>
@@ -10216,6 +10288,10 @@
     <value>Tam, gdzie aplikacja na wierzchu</value>
     <comment>Where the App in Front Is</comment>
   </data>
+  <data name="T_EC9C5DB1" xml:space="preserve">
+    <value>Tylko Spotify</value>
+    <comment>Spotify Only</comment>
+  </data>
   <data name="T_ECA293B9" xml:space="preserve">
     <value>Harmoniczne</value>
     <comment>Harmonic Blend</comment>
@@ -10375,6 +10451,10 @@
   <data name="T_F0CE5203" xml:space="preserve">
     <value>Importuj historię słuchania…</value>
     <comment>Import Listening History…</comment>
+  </data>
+  <data name="T_F0EC79F1" xml:space="preserve">
+    <value>Spotify nie może odtworzyć tego utworu, nigdzie indziej nie znaleziono kopii.</value>
+    <comment>Spotify can't play this song, no copy found elsewhere.</comment>
   </data>
   <data name="T_F0FB0728" xml:space="preserve">
     <value>Może to ten sam utwór:</value>

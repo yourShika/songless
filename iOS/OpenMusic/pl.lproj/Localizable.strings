@@ -636,6 +636,9 @@
 "Protected on SoundCloud, no copy found elsewhere." = "Chroniony na SoundCloud, nigdzie indziej nie znaleziono kopii.";
 "Not available on SoundCloud in your country, no copy found elsewhere." = "Niedostępny na SoundCloud w Twoim kraju, nigdzie indziej nie znaleziono kopii.";
 "SoundCloud can't play this song, no copy found elsewhere." = "SoundCloud nie może odtworzyć tego utworu, nigdzie indziej nie znaleziono kopii.";
+"Not available on YouTube, no copy found elsewhere." = "Niedostępny na YouTube, nigdzie indziej nie znaleziono kopii.";
+"Age-restricted on YouTube, no copy found elsewhere." = "Ograniczony wiekowo na YouTube, nigdzie indziej nie znaleziono kopii.";
+"Spotify can't play this song, no copy found elsewhere." = "Spotify nie może odtworzyć tego utworu, nigdzie indziej nie znaleziono kopii.";
 "Protected on SoundCloud" = "Chroniony na SoundCloud";
 "Not available on SoundCloud here" = "Tutaj niedostępny na SoundCloud";
 
@@ -711,6 +714,22 @@
 "When a Song Can't Play" = "Gdy utwór nie gra";
 "Play from YouTube Music Instead" = "Zamiast tego z YouTube Music";
 "Play from SoundCloud Instead" = "Zamiast tego z SoundCloud";
+"Where Songs Come From" = "Skąd pochodzą utwory";
+"“Only This Service” is on: songs play from %@ first." = "„Tylko ten serwis” jest włączone: utwory grają najpierw z %@.";
+"Spotify Songs" = "Utwory ze Spotify";
+"SoundCloud Songs" = "Utwory z SoundCloud";
+"YouTube Music Songs" = "Utwory z YouTube Music";
+"Spotify, Then YouTube Music" = "Spotify, potem YouTube Music";
+"Spotify Only" = "Tylko Spotify";
+"SoundCloud, Then YouTube Music" = "SoundCloud, potem YouTube Music";
+"SoundCloud Only" = "Tylko SoundCloud";
+"YouTube Music, Then SoundCloud" = "YouTube Music, potem SoundCloud";
+"YouTube Music Only" = "Tylko YouTube Music";
+"Always YouTube Music" = "Zawsze YouTube Music";
+"Playing from Spotify needs Premium and the open Spotify app." = "Odtwarzanie ze Spotify wymaga Premium i otwartej aplikacji Spotify.";
+"SoundCloud has only a preview of some songs, and some are protected or blocked there." = "Niektóre utwory mają na SoundCloud tylko podgląd, a niektóre są tam chronione lub zablokowane.";
+"Some songs are age-restricted, blocked or removed on YouTube." = "Niektóre utwory są na YouTube ograniczone wiekowo, zablokowane lub usunięte.";
+"Songless only takes the same version, never a remix or an 8D edit in its place. If there is none, the song is skipped and stays in the queue." = "Songless bierze tylko tę samą wersję, nigdy zamiast niej remiks ani przeróbkę 8D. Jeśli jej nie ma, utwór zostaje pominięty i pozostaje w kolejce.";
 
 /* Now Playing: Canvas menu */
 "Turn Off Canvas for All Songs" = "Wyłącz Canvas dla wszystkich utworów";
@@ -2192,3 +2211,10 @@
 "Removed every copy from %@" = "Usunięto wszystkie kopie z %@";
 "If the song is in it more than once, every copy goes." = "Jeśli utwór jest na niej kilka razy, znikną wszystkie kopie.";
 "If a song is in it more than once, every copy goes." = "Jeśli utwór jest na niej kilka razy, znikną wszystkie kopie.";
+
+/* The queue: a song that can't play and has no copy; its place in the list stays (%@: why) */
+"Will be skipped" = "Zostanie pominięty";
+"Will be skipped: %@" = "Zostanie pominięty: %@";
+
+/* Downloads: a copy that is another recording (8D, sped up …), found by newer rules */
+"This download holds another version of the song." = "To pobranie zawiera inną wersję utworu.";
