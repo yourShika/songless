@@ -63,11 +63,12 @@ extension FlowPlan {
     }
 
     /// A plan counted back from another end than the song's own (`FlowEdges.end`), over when the song is. Nil: it would begin with
-    /// the song's last second or later.
+    /// the song's last second or later, and not be over by its end (a cut there plays whole, as it always did).
     fileprivate func ending(by aEnd: TimeInterval) -> FlowPlan? {
+        guard outEnd > aEnd else { return self }
         guard outStart <= aEnd - TransitionPlaces.beforeEnd else { return nil }
         var plan = self
-        plan.outEnd = min(outEnd, aEnd)
+        plan.outEnd = aEnd
         return plan
     }
 

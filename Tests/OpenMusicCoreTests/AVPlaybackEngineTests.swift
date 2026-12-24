@@ -237,6 +237,28 @@ struct AVPlaybackEngineTests {
         #expect(AVPlaybackEngine.playableDuration(reported: nil, expected: 200) == nil)
     }
 
+    /// The editor tells before a song is open whether iOS will report it twice as long: YouTube's own file, streamed or kept, but
+    /// not the flat one a PC keeps of it, nor HLS.
+    @Test func whichStreamsAreReportedDouble() throws {
+        func box(_ type: String, _ bytes: Int = 4) -> Data { Data([0, 0, 0, UInt8(8 + bytes)]) + Data(type.utf8) + Data(count: bytes) }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func kept(_ boxes: [String]) throws -> PlayableStream {
+            let file = folder.appendingPathComponent(boxes.joined() + ".m4a")
+            try boxes.map { box($0) }.reduce(Data(), +).write(to: file)
+            return PlayableStream(url: file, duration: 160)
+        }
+        #expect(AVPlaybackEngine.isReportedDouble(try kept(["ftyp", "moov", "sidx", "moof", "mdat"])))
+        #expect(!AVPlaybackEngine.isReportedDouble(try kept(["ftyp", "moov", "mdat"])))
+        #expect(!AVPlaybackEngine.isReportedDouble(try kept(["ftyp", "mdat", "moov"])))
+        #expect(!AVPlaybackEngine.isReportedDouble(PlayableStream(url: folder.appendingPathComponent("gone.m4a"))))
+        let url = URL(string: "https://example.com/audio")!
+        #expect(AVPlaybackEngine.isReportedDouble(PlayableStream(url: url, silenceSource: .indexed(url: url, headers: [:], initRange: 0...1, indexRange: 2...3))))
+        #expect(!AVPlaybackEngine.isReportedDouble(PlayableStream(url: url, silenceSource: .hls(url: url, headers: [:]))))
+        #expect(!AVPlaybackEngine.isReportedDouble(PlayableStream(url: url)))
+    }
+
     /// The editor counts a transition back from the end the player will find, also for a song measured before that was known
     /// (it holds the service's rounded length).
     @Test func theEditorPlansWithTheEndThePlayerFound() {

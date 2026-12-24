@@ -46,7 +46,8 @@ public static class TransitionPlaces
     private const double Hair = 1e-6;
 
     /// <summary>The length a transition moved by beats was made with: until places were kept, the iPhone took a YouTube song to
-    /// be as long as the service says, in whole seconds, streamed or kept. Those transitions go on being counted from there on
+    /// be as long as the service says, in whole seconds, where it streamed it directly or had kept that file (another device can't
+    /// tell, the iPhone can: Swift's <c>movedLength(stated:reported:real:)</c>). Those transitions go on being counted from there on
     /// every device, or the ones that were right on the iPhone would lie a bar off. Null: the real length, as everything else
     /// (a service that says it to the ms is as good as the real one).</summary>
     /// <param name="stated">What the song's stream says, else the song.</param>

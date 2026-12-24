@@ -27,6 +27,8 @@ final class FlowLab {
     /// asks no service again. Gone when the editor closes (`forgetStreams`). Observed: from the moment one is there, the beat
     /// around a place in it can be measured.
     private var streams: [String: PlayableStream] = [:]
+    /// Whether the player finds them reported twice as long as they are (`movedLength`), by address.
+    @ObservationIgnored private var reportedDouble: [URL: Bool] = [:]
     /// The recording that was measured for the editor's songs, by song.
     @ObservationIgnored private var audio: [String: String] = [:]
     /// Songs whose stream can't have filters (HLS): only their volume moves, in playback too.
@@ -148,6 +150,17 @@ final class FlowLab {
     /// The stream there is for one of the editor's songs. Nothing is looked up for it.
     func stream(of track: Track) -> PlayableStream? { streams[track.id] }
 
+    /// The length a transition moved by beats is counted back from (`TransitionPlaces.movedLength`), as the player finds it when the
+    /// song is open there.
+    func movedLength(of track: Track, real: TimeInterval) -> TimeInterval? {
+        guard let stream = streams[track.id] ?? AVPlaybackEngine.localStream(for: track) else {
+            return TransitionPlaces.movedLength(stated: track.duration, real: real)
+        }
+        let isDouble = reportedDouble[stream.url] ?? AVPlaybackEngine.isReportedDouble(stream)
+        reportedDouble[stream.url] = isDouble
+        return isDouble ? TransitionPlaces.movedLength(stated: stream.duration ?? track.duration, real: real) : nil
+    }
+
     private static func isGood(_ stream: PlayableStream) -> Bool { (stream.expiresAt?.timeIntervalSinceNow ?? .infinity) > 60 }
 
     /// The song's stream for measuring, looked up as background work: it never takes YouTube's one try during a
@@ -218,6 +231,7 @@ final class FlowLab {
     func forgetStreams() {
         preview.close()
         streams = [:]
+        reportedDouble = [:]
     }
 
     func stopPreview(model: AppModel) {
@@ -894,7 +908,7 @@ struct TransitionEditor: View {
         let trimA = model.player.trim(of: a).fitted(to: whole), lengthB = infos.b.length ?? b.duration, trimB = model.player.trim(of: b).fitted(to: lengthB)
         let pass = LoopedUploads.shared.pass(of: FlowLab.shared.audioID(of: b)) ?? .infinity
         func end(_ whole: TimeInterval) -> TimeInterval { trimA.end ?? min(whole, silence?.endTime(duration: whole) ?? whole) }
-        let moved = TransitionPlaces.movedLength(stated: FlowLab.shared.stream(of: a)?.duration ?? a.duration, real: whole)
+        let moved = FlowLab.shared.movedLength(of: a, real: whole)
         return FlowEdges(startA: trimA.start ?? 0, endA: end(whole), startB: trimB.start ?? 0,
                          endB: lengthB.map { trimB.end ?? min($0, pass) }, repeats: RepeatTransition.isRepeat(a.id, b.id), movedFrom: moved.map(end))
     }

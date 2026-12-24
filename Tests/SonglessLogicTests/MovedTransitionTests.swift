@@ -71,6 +71,26 @@ struct MovedTransitionTests {
         }
     }
 
+    /// The released iPhone took the service's length where iOS reported twice the real one, else the reported one: a song streamed or
+    /// kept as YouTube hands it out, but not HLS or the flat file a PC sent. Moved transitions are counted from that very end.
+    @Test func onTheIPhoneAsItsReleasedPlayer() {
+        func released(_ reported: Double, _ expected: Double) -> Double { reported > expected * 1.5 ? expected : reported }
+        func real(_ reported: Double, _ expected: Double) -> Double { reported > expected * 1.5 ? reported / 2 : reported }
+        for expected in stride(from: 40.0, through: 600, by: 7) {
+            for off in [-1.4, -0.93, -0.5, 0.07, 0.49, 0.99, 1.6] {
+                for reported in [(expected + off) * 2, expected + off] {
+                    let length = real(reported, expected)
+                    let moved = TransitionPlaces.movedLength(stated: expected, reported: reported, real: length)
+                    #expect(abs((moved ?? length) - released(reported, expected)) < 1e-9, "\(reported), \(expected)")
+                }
+            }
+        }
+        #expect(TransitionPlaces.movedLength(stated: 160, reported: 160.07, real: 160.07) == nil)
+        #expect(TransitionPlaces.movedLength(stated: 160, reported: 320.14, real: 160.07) == 160)
+        #expect(TransitionPlaces.movedLength(stated: 160, reported: nil, real: 160.07) == nil)
+        #expect(TransitionPlaces.movedLength(stated: nil, reported: 320.14, real: 320.14) == nil)
+    }
+
     /// Where the beat isn't measured, nothing is written down: it goes on being counted from the length it was made with.
     @Test func notWithoutTheBeatThere() throws {
         let root = try Self.shared()
@@ -112,5 +132,36 @@ struct MovedTransitionTests {
         // A device where it was changed meanwhile keeps its own.
         #expect(TransitionLedger.takes(updatedAt: 1_001, deleted: false, changed: 1_000, removed: nil))
         #expect(!TransitionLedger.takes(updatedAt: 1_001, deleted: false, changed: 4_000, removed: nil))
+    }
+
+    /// Two iPhones that wrote a pair down while neither knew of the other end up with the same one, whichever reaches the hub first.
+    /// A change made on a third device meanwhile stands on both.
+    @Test func twoIPhonesSettleTheSamePair() throws {
+        let key = "a>b", id = "pair:a>b", moved = TransitionChoice(style: .blend, beats: 16, outShift: -32)
+        for changedMeanwhile in [false, true] {
+            for first in 0...1 {
+                var choices = [moved, moved], ledgers = [TransitionLedger(), TransitionLedger()]
+                // The hub: a later record replaces the one there, the first of two equally old ones stays.
+                var hub: (at: Int64, choice: TransitionChoice) = (9_000, moved)
+                func give(_ record: (at: Int64, choice: TransitionChoice)) { if record.at > hub.at { hub = record } }
+                for i in 0...1 {
+                    ledgers[i].observe(songs: [:], pairs: [:], now: 8_000)
+                    let taken = ledgers[i].receive(id: id, updatedAt: hub.at, deleted: false, choice: moved)
+                    #expect(taken?.choice == moved)
+                    (choices[i].outAt, choices[i].inAt) = (154_100 + i, 200)
+                    let settled = ledgers[i].settle(pair: key, choices[i])
+                    #expect(settled)
+                }
+                let own = TransitionChoice(style: .cut, beats: 4, outShift: -8)
+                if changedMeanwhile { give((9_500, own)) }
+                for i in [first, 1 - first] {
+                    for record in ledgers[i].pending(known: [id: 9_000], songs: [:], pairs: [key: choices[i]]) { give((record.updatedAt, try #require(record.choice))) }
+                    if let taken = ledgers[i].receive(id: id, updatedAt: hub.at, deleted: false, choice: hub.choice)?.choice { choices[i] = taken }
+                }
+                if let taken = ledgers[first].receive(id: id, updatedAt: hub.at, deleted: false, choice: hub.choice)?.choice { choices[first] = taken }
+                #expect(choices[0] == choices[1] && choices[0] == hub.choice)
+                #expect(changedMeanwhile ? hub.choice == own : hub.choice.outAt == 154_100 + first && hub.at == 9_001)
+            }
+        }
     }
 }

@@ -62,9 +62,10 @@ public static class FlowTempo
     }
 
     /// <summary>A plan counted back from another end than the song's own (<see cref="FlowEdges.EndFor"/>), over when the song is.
-    /// Null: it would begin with the song's last second or later.</summary>
+    /// Null: it would begin with the song's last second or later, and not be over by its end (a cut there plays whole, as it always
+    /// did).</summary>
     private static FlowPlan? EndingBy(this FlowPlan plan, double aEnd) =>
-        plan.OutStart > aEnd - TransitionPlaces.BeforeEnd ? null : plan.OutEnd <= aEnd ? plan : plan with { OutEnd = aEnd };
+        plan.OutEnd <= aEnd ? plan : plan.OutStart > aEnd - TransitionPlaces.BeforeEnd ? null : plan with { OutEnd = aEnd };
 
     /// <summary>The places as they were chosen, not as they come back from another tempo.</summary>
     private static FlowPlan At(this FlowPlan plan, TransitionChoice choice) =>

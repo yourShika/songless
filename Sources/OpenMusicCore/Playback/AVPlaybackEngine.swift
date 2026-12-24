@@ -829,7 +829,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// The song's audio on this device: its download, else what was kept when it last played (`PlayedSongs`).
-    private static func localStream(for track: Track) -> PlayableStream? {
+    public static func localStream(for track: Track) -> PlayableStream? {
         DownloadStore.shared.playableStream(for: track) ?? PlayedSongs.shared.stream(of: track)
     }
 
@@ -853,8 +853,15 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// the editor and on Windows. Trusted only when half of it fits nothing.
     static func playableDuration(reported: Double?, expected: TimeInterval?) -> TimeInterval? {
         guard let reported, reported.isFinite, reported > 0 else { return nil }
-        if let expected, expected > 0, reported > expected * 1.5 { return abs(reported / 2 - expected) <= 2 ? reported / 2 : expected }
+        if let expected, TransitionPlaces.isReportedDouble(reported, stated: expected) { return abs(reported / 2 - expected) <= 2 ? reported / 2 : expected }
         return reported
+    }
+
+    /// Whether the player finds a stream reported twice as long as it is (`playableDuration`), before it is open.
+    public static func isReportedDouble(_ stream: PlayableStream) -> Bool {
+        if stream.url.isFileURL { return FragmentedMP4.isFragmented(stream.url) }
+        if case .indexed = stream.silenceSource { return true }
+        return false
     }
 
     /// A song whose service doesn't say how loud it is (SoundCloud): measured with Flow's pieces, for Sound Check. Its gain
@@ -1554,16 +1561,19 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let length = nextLength(next, nextSlot, nextStream)
         let trim = ownAdjustment(of: next, nextSlot).trim.fitted(to: length)
         let pass = LoopedUploads.shared.pass(of: FlowAnalyzer.key(for: next, stream: nextStream))
-        let moved = TransitionPlaces.movedLength(stated: active.stream?.duration ?? a.duration, real: duration(of: active))
+        let moved = TransitionPlaces.movedLength(stated: active.stream?.duration ?? a.duration, reported: active.item?.duration.seconds, real: duration(of: active))
         return FlowEdges(startA: ownStart(of: active) ?? 0, endA: aEnd, startB: trim.start ?? 0,
                          endB: length.map { trim.end ?? min($0, pass ?? .infinity) }, repeats: RepeatTransition.isRepeat(a.id, next.id),
                          movedFrom: moved.map { end(of: active, lasting: $0) })
     }
 
-    /// A pair moved by beats that plays as it was planned keeps the places it came to (`TransitionChoice.withPlaces`).
+    /// A pair moved by beats that plays as it was planned keeps the places it came to (`TransitionChoice.withPlaces`). Not where
+    /// another recording plays for one of them: a second device may play yet another, where moves by beats still meet the beat and
+    /// these places wouldn't.
     private func settle(_ choice: TransitionChoice, _ plan: FlowPlan, _ edges: FlowEdges, from a: Track, into next: Track, nextSlot: Slot, nextStream: PlayableStream?) -> (() -> Void)? {
         guard let write = Self.settlesTransition, !choice.hasPlace, choice.outShift != 0 || choice.inShift != 0, flowEarliest == nil, flowRetries == 0,
               active.fx != nil, nextSlot.fx != nil,
+              FlowAnalyzer.key(for: a, stream: active.stream) == Self.flowID(a), FlowAnalyzer.key(for: next, stream: nextStream) == Self.flowID(next),
               case .known(let measuredA) = flowBeat(of: a, slot: active, stream: active.stream), measuredA.isDetailed,
               case .known(let measuredB) = flowBeat(of: next, slot: nextSlot, stream: nextStream), measuredB.isDetailed else { return nil }
         let adjustment = ownAdjustment(of: next, nextSlot)

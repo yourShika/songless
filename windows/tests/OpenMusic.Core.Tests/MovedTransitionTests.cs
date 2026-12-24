@@ -126,6 +126,9 @@ public class MovedTransitionTests
         var edges = new FlowEdges(0, 178.05, 0, 200, false, 180);
         Assert.True(Plan(Even, Intro, late with { OutShift = 1 }, edges)!.OutStart < 177.05);
         Assert.Equal(FlowPlanner.Plan(new() { Tail = Even }, new() { Intro = Intro, Lead = 0.2 }, 178.05, late)!.OutStart, Plan(Even, Intro, late, edges)!.OutStart);
+        // A cut in the last second is over in time: it stays.
+        var last = FlowPlanner.Plan(new() { Tail = Even }, new() { Intro = Intro, Lead = 0.2 }, 180, late)!;
+        Assert.Equal(last.OutStart, Plan(Even, Intro, late, new(0, last.OutEnd + 0.4, 0, 200, false, 180))!.OutStart);
         Assert.Equal(179.07, Plan(Even, Intro, new() { Style = TransitionStyle.Blend, Beats = 8, OutShift = 2 }, Edges(179.07, Stated))!.OutEnd);
     }
 

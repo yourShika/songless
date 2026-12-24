@@ -455,9 +455,10 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   nothing else an older app knows would read as the automatic length there). A value that can't be is left out and costs nothing else.
   A pair with shifts and no place (kept before there were places) is counted back from the length the service states for the
   first song in whole seconds, where that is at most 2 s off its real one: the iPhone's player went by it for YouTube's
-  streams, whose length it reads doubled. (The start and end the listener set and quiet at the end count as ever. An app
+  files, whose length it reads doubled. On the iPhone itself only for a song that plays from such a file, streamed or kept: HLS, and a
+  flat file another device sent, it always counted from the real end, and still does. (The start and end the listener set and quiet at the end count as ever. An app
   that has never shared with a hub keeps counting from the real end, as it always did.) Everything else goes by the real
-  end. Once such a pair has played on an iPhone exactly as planned, the iPhone writes down where, so it lies there on every
+  end. Once such a pair has played on an iPhone exactly as planned, neither song through a stand-in, the iPhone writes down where, so it lies there on every
   device: it puts it again with `outAt` and `inAt` (and the `flow`, `recipe` or `blend` and length it came to), keeps the
   shifts for apps from before, and gives it the `updatedAt` it had plus 1 ms, so a change made anywhere meanwhile stays the later one.
   No other app writes places down by itself.

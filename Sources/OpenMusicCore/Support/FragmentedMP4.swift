@@ -39,6 +39,24 @@ public enum FragmentedMP4 {
         return Index(earliest: earliest / timescale, firstOffset: firstOffset, references: refs)
     }
 
+    /// Whether a file's sound lies in fragments, as YouTube hands it out, and not flat, as the PC keeps it. Reads only what its
+    /// first boxes are.
+    public static func isFragmented(_ file: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
+        defer { try? handle.close() }
+        var at: UInt64 = 0
+        for _ in 0..<32 {
+            guard (try? handle.seek(toOffset: at)) != nil, let head = try? handle.read(upToCount: 16), head.count >= 8 else { return false }
+            let type = fourCC(head, 4)
+            if type == "moof" || type == "mdat" { return type == "moof" }
+            var size = UInt64(readU32(head, 0))
+            if size == 1, head.count == 16 { size = readU64(head, 8) }
+            guard size >= 8, size < 1 << 40 else { return false }
+            at += size
+        }
+        return false
+    }
+
     /// The top-level boxes of `data` as (type, range). Nil when `data` isn't a sequence of MP4 boxes (an MP3).
     public static func boxes(_ data: Data) -> [(type: String, range: Range<Int>)]? {
         var out: [(String, Range<Int>)] = []

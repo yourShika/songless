@@ -60,13 +60,26 @@ public enum TransitionPlaces {
     fileprivate static let latest = 86_400_000
 
     /// The length a transition moved by beats was made with: until places were kept, the iPhone took a YouTube song to be as long
-    /// as the service says, in whole seconds, streamed or kept. Those transitions go on being counted from there on every
+    /// as the service says, in whole seconds, where it streamed it directly or had kept that file. Those transitions go on being counted from there on every
     /// device, or the ones that were right on the iPhone would lie a bar off. Nil: the real length, as everything else (a
     /// service that says it to the ms is as good as the real one).
     /// `stated`: what the song's stream says, else the song. `real`: how long it really is.
     public static func movedLength(stated: TimeInterval?, real: TimeInterval?) -> TimeInterval? {
         guard let stated, let real, stated > 0, abs(stated - stated.rounded()) < 0.0005, abs(stated - real) > 0.0005, abs(stated - real) <= 2 else { return nil }
         return stated
+    }
+
+    /// The same on the iPhone itself, whose released player went by the service's length only where iOS reports the song twice as
+    /// long as it is (`isReportedDouble`). HLS, and a file that came flat from the PC, it left by their real end.
+    public static func movedLength(stated: TimeInterval?, reported: TimeInterval?, real: TimeInterval?) -> TimeInterval? {
+        guard let reported, isReportedDouble(reported, stated: stated) else { return nil }
+        return movedLength(stated: stated, real: real)
+    }
+
+    /// Whether iOS reports a song far longer than the service says: twice its length for YouTube's fragmented files (it adds what
+    /// their header says to their fragments).
+    public static func isReportedDouble(_ reported: TimeInterval, stated: TimeInterval?) -> Bool {
+        stated.map { $0 > 0 && reported > $0 * 1.5 } ?? false
     }
 
     /// A song time (s) as a place.
