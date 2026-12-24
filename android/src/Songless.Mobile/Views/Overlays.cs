@@ -154,7 +154,7 @@ public sealed class Sheet : Panel, IOverlay
     private readonly Border _panel;
     private readonly Motion _motion;
     private readonly bool _short;
-    private bool _closing, _dragging;
+    private bool _closing, _closed, _dragging;
     private double _from;
     private readonly Speed _speed = new();
 
@@ -208,6 +208,8 @@ public sealed class Sheet : Panel, IOverlay
     {
         base.OnDetachedFromVisualTree(e);
         Shell.Current.KeyboardChanged -= InvalidateMeasure;
+        // The screen went while it slid away: no frame comes any more to finish that.
+        if (_closing) Dispatcher.UIThread.Post(Finish);
     }
 
     private void Place(double v)
@@ -241,7 +243,14 @@ public sealed class Sheet : Panel, IOverlay
         if (_closing) return;
         _closing = true;
         IsHitTestVisible = false;
-        _motion.Ease(0, 0.22, () => Closed?.Invoke());
+        _motion.Ease(0, 0.22, Finish);
+    }
+
+    private void Finish()
+    {
+        if (_closed) return;
+        _closed = true;
+        Closed?.Invoke();
     }
 
     /// <summary>Closes the sheet a view is in.</summary>

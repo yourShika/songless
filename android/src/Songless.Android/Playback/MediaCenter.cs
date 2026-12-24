@@ -290,7 +290,8 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
                 Dispatcher.UIThread.Post(() => { if (!_focused && _player.IsPlaying && !IsElsewhere) _player.Pause(); });
             }
         }
-        if (plays) _resume = false;
+        // Played during the call too: nothing waits for its end any more.
+        if (plays) (_resume, _away) = (false, false);
         // Headphones pulled out during a call still count: what was paused by the call stays paused. So does what the transition
         // editor paused.
         var hears = plays || _resume || _model.EditorPause.IsOwed;

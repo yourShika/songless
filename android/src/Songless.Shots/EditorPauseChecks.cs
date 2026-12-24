@@ -264,6 +264,29 @@ internal static class EditorPauseChecks
             shell.Back();
             if (!Until(() => player.IsPlaying)) return "after Back the music stays paused";
 
+            // Closed, and the screen goes while the sheet still slides away: no frame comes any more to finish that.
+            editor = Open();
+            pump(0.5);
+            Sheet.CloseFrom(editor);
+            window.Content = null;
+            var back = Until(() => player.IsPlaying);
+            window.Content = shell;
+            pump(0.3);
+            if (!back) return "closed as the screen went, the music stays paused";
+            if (!shell.IsQuiet) return "closed as the screen went, the sheet is still there";
+
+            // A snippet (Convert Playlist's) gives the music back a moment after its end: not into the editor.
+            var snippet = new Songless.Mobile.Lists.PreviewPlayer();
+            snippet.Toggle(b);
+            pump(0.3);
+            if (player.IsPlaying) return "the snippet doesn't pause the music";
+            snippet.Stop();
+            editor = Open();
+            pump(2);
+            if (player.IsPlaying) return "the music comes back from a snippet into the editor";
+            Sheet.CloseFrom(editor);
+            if (!Until(() => player.IsPlaying)) return "after a snippet and the editor the music stays paused";
+
             editor = Open();
             if (!Until(() => editor.Work.Plan is not null)) return "opened again there is no transition";
             Play();
