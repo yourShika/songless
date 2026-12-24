@@ -33,7 +33,7 @@ internal static class StreamInfo
         var ownEngine = track.Provider != ProviderId.Spotify;
         var stream = ownEngine ? S.Engine.StreamOf(track) : null;
         var decoded = ownEngine ? S.Engine.DecodedOf(track) : null;
-        var saved = stream is { Url.IsFile: true } ? DownloadCenter.Shared.Store.Get(DownloadStore.SongId(track)) : null;
+        var saved = stream is { Url.IsFile: true } ? DownloadCenter.Shared.Playing(track) : null;
         Add("from", T("Plays From"), !ownEngine ? "Spotify Connect"
             : saved is not null ? $"{T("Downloaded")} · {DownloadCenter.FormatBytes(saved.Bytes)}"
             : stream is null ? null : T("Streamed"));
@@ -69,7 +69,7 @@ internal static class StreamInfo
     private static string Transitions(Track track)
     {
         // The one into the next song, where the listener picked one or Flow is on.
-        var next = S.Player.UpNext.FirstOrDefault()?.Track;
+        var next = S.Player.UpNext.FirstOrDefault(e => !S.Player.IsPassedOver(e.Uid))?.Track;
         if (S.Flow.ResolvedTransition(MediaPlaybackEngine.FlowId(track), next is null ? null : MediaPlaybackEngine.FlowId(next), S.Player.CurrentContext) is { } choice)
             return FlowText.Line(choice);
         var seconds = S.Settings.Values.CrossfadeSeconds;

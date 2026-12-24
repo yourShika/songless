@@ -505,11 +505,39 @@ public sealed partial class ShellPage : Page
     private void ToastAction_Click(object sender, RoutedEventArgs e)
     {
         var run = _toastAction;
+        _toastAt = Toast.TransformToVisual(this).TransformPoint(new Windows.Foundation.Point(Toast.ActualWidth / 2, Toast.ActualHeight));
         HideToast();
         run?.Invoke();
     }
 
     private void ToastClose_Click(object sender, RoutedEventArgs e) => HideToast();
+
+    private bool _choosesVersion;
+    /// <summary>The foot of the notice whose button was clicked last.</summary>
+    private Windows.Foundation.Point _toastAt;
+
+    /// <summary>The recordings that may play for a song that can't (<see cref="Controls.VersionMenu"/>), at the row it was asked
+    /// from, else where the notice was.</summary>
+    public async void ChooseVersion(Track song, FrameworkElement? from = null)
+    {
+        if (_choosesVersion) return;
+        _choosesVersion = true;
+        try
+        {
+            var menu = await Controls.VersionMenu.MakeAsync(song, App.Services.StandInChoices.Choice(SongKey.Of(song))?.Id, copy => App.Services.ChooseCopy(copy, song));
+            if (from is { IsLoaded: true }) menu.ShowAt(from);
+            else
+                menu.ShowAt(this, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
+                {
+                    Position = _toastAt,
+                    Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Top,
+                });
+        }
+        finally
+        {
+            _choosesVersion = false;
+        }
+    }
 
     /// <summary>Ctrl+Z and the toasts' Undo: takes back the last undoable change (Clear Queue, a removal).</summary>
     public void Undo()

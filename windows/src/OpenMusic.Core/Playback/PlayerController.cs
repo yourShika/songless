@@ -311,6 +311,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (marked) Notify(PlayerChange.Queue);
         _refusedCopies.Clear();
         ForgetAnswers?.Invoke(null);
+        // The lists show the marks: none is left.
+        if (marked) Notify(PlayerChange.Queue);
         UpdatePrepareNext();
     }
 

@@ -182,6 +182,8 @@ public sealed partial class DownloadsPage : Page
     /// <summary>What a row says beside the song: size, album and where it came from.</summary>
     private static string Line(DownloadedSong song)
     {
+        // It isn't played; Download in its menu gets the song itself.
+        if (Center.Store.HoldsAnotherVersion(song.Id)) return Strings.T("This download holds another version of the song.");
         var album = song.Track.Album?.Title;
         var mark = Center.Smart.IsSmart(song.Track) ? " · " + Strings.T("Smart Download") : "";
         var from = song.Source is not { } source ? "" : " · " + Strings.F("from {0}", source.Provider.DisplayName());

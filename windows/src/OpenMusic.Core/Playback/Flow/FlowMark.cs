@@ -20,6 +20,8 @@ public sealed record FlowMark
 {
     /// <summary>From here on (s) the player counts down.</summary>
     public const double SoonSeconds = 15;
+    /// <summary>Closer than this (s) it is only shown with the next song open.</summary>
+    public const double OpenBySeconds = 2.5;
 
     /// <summary>The song it leaves and the one it goes into: the same one when a song repeats.</summary>
     public required string TrackId { get; init; }
@@ -50,6 +52,13 @@ public sealed record FlowMark
             Style = plan.Style, Recipe = plan.Recipe, Blend = plan.Score?.Blend,
         };
     }
+
+    /// <summary>Whether a planned transition is shown: only one that will come. With the next song open, always. Before that
+    /// not once opening it has failed (it comes back when it did open), not the short fade that is left of a missed one, and
+    /// not in the last moments.</summary>
+    /// <param name="seconds">Until it begins, as it is heard.</param>
+    public static bool Stands(bool isOpen, bool hasFailed, bool isFallback, double seconds) =>
+        isOpen || !hasFailed && !isFallback && seconds >= OpenBySeconds;
 
     /// <summary>The same to look at: the engine plans again several times a second, and its places tremble.</summary>
     public bool LooksLike(FlowMark? other) =>

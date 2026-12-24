@@ -362,10 +362,14 @@ public class StandInAheadTests
         await s.Prepared(songs[2].Id);
         var uid = s.Uid(1);
         s.Engine.UnpreparableIds.Clear();
+        // Whoever shows the queue hears of it.
+        var shown = 0;
+        s.Player.AddChangeHandler(change => shown += change == PlayerChange.Queue ? 1 : 0);
         if (why == "sources") s.Player.SourcesChanged();
         if (why == "online") s.Player.ConnectionChanged();
         if (why == "queue") s.Player.Play(MakeTracks(2, prefix: "new"));
         Assert.False(s.Player.IsPassedOver(uid));
+        Assert.True(shown > 0);
         if (why == "queue") return;
         Assert.Equal(songs[1].Id, s.Engine.LastPrepared.Id);
         if (why == "sources") Assert.Contains(null, s.Forgotten);
