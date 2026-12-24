@@ -474,6 +474,7 @@ private struct OwnResultRow: View {
         var parts: [String] = []
         if !result.new.isEmpty { parts.append(String(localized: "\(result.new.count) songs added", bundle: .app)) }
         if result.refused > 0 { parts.append(String(localized: "\(result.refused) files not added", bundle: .app)) }
+        if result.isFull { parts.append(String(localized: "Your Files holds 20,000 songs at most.", bundle: .app)) }
         if parts.isEmpty, !result.known.isEmpty, !result.isStopped { parts.append(String(localized: "Nothing new: these songs are already in Your Files.", bundle: .app)) }
         if parts.isEmpty, !result.isStopped { return nil }
         return parts.joined(separator: ", ")

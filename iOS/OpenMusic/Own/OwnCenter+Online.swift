@@ -71,8 +71,11 @@ extension OwnCenter {
             let before = library.song(own.id)
             change { library in
                 library.setLink(own.id, match)
-                // Lyrics that were looked up go with the match; the file's own stay.
-                if song == nil, let text = before?.text, text != OwnSong.beside, text != OwnSong.embedded { library.setText(own.id, nil) }
+                // Names taken from the match and lyrics that were looked up go with it; the file's own stay.
+                if song == nil {
+                    library.setNames(own.id, nil)
+                    if let text = before?.text, text != OwnSong.beside, text != OwnSong.embedded { library.setText(own.id, nil) }
+                }
             }
         }
         model?.sharedRecords[.own].set(match, for: own.id)

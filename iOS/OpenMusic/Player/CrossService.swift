@@ -323,7 +323,9 @@ extension AppModel {
         guard !(downloads.isOffline || downloads.isConstrained) || YouTubeMusicProvider.savedCanvas(key) != nil else { return nil }
         // On cellular the clip is cut from 720p, about half the bytes of 1080p.
         YouTubeMusicProvider.canvasOnExpensiveNetwork = downloads.isExpensive
-        let clip = await youtube.canvasClip(for: track)
+        // One of the listener's files: its match on YouTube Music is the better thing to start from than a search.
+        let match = track.provider == .local ? match(of: track).flatMap { $0.song?.provider == .youtubeMusic ? $0 : nil } : nil
+        let clip = await youtube.canvasClip(for: OwnShare.standIn(track, match) ?? track)
         // Left before the lookup began: nothing was looked for.
         if clip == nil, Task.isCancelled { return nil }
         if clip == nil, !YouTubeBotCheck.isPaused { canvasMisses[key] = Date() }

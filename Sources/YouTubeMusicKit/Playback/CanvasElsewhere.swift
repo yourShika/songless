@@ -25,6 +25,13 @@ extension YouTubeMusicProvider {
         }
     }
 
+    /// The clip Songless found for a song isn't its any more (one of the listener's files got another match): the next play
+    /// looks again. A chosen one stays.
+    public nonisolated static func forgetCanvas(_ song: String) {
+        CanvasIndex.forget(song: song)
+        CanvasMisses.forget(song)
+    }
+
     /// The clip from another device, saved as if it had been cut here.
     nonisolated static func canvasFromElsewhere(_ key: String, chosen: CanvasChoice?) async -> CanvasClip? {
         guard let ask = canvasElsewhere else { return nil }

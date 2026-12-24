@@ -42,15 +42,13 @@ nonisolated struct OwnListing: Sendable {
     var count = 0
     var toFetch = 0
 
-    /// As the core groups them (`OwnMatching.albumKey`): the name, and the album's artist, else the song's first.
-    static func albumKey(_ song: OwnSong) -> String? {
-        guard let album = song.album, !album.isEmpty else { return nil }
-        return fold("\(album)\n\(song.albumArtist ?? song.artists.first ?? "")")
-    }
+    static func albumKey(_ song: OwnSong) -> String? { OwnMatching.albumKey(song) }
 
     static func fold(_ text: String) -> String { text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased() }
 
     private static func isUnsure(_ song: OwnSong) -> Bool { song.link == nil && !song.maybe.isEmpty }
+    /// Songless can't look for it. One with a match (or none on purpose) needs nothing any more.
+    private static func isNameless(_ song: OwnSong) -> Bool { song.link == nil && !song.shownArtists.contains { $0.contains { !$0.isWhitespace } } }
 
     @concurrent static func make(_ library: OwnLibrary, _ list: OwnList, sort: OwnSort, search: String, now: Int64) async -> OwnListing {
         var out = OwnListing()
@@ -65,7 +63,7 @@ nonisolated struct OwnListing: Sendable {
                 case .album(let key, _): albumKey(song) == key
                 case .artist: song.shownArtists.contains { fold($0) == artist }
                 case .toCheck: isUnsure(song)
-                case .noArtist: song.shownArtists.isEmpty
+                case .noArtist: isNameless(song)
                 case .hidden, .refused: false
                 }
             }
@@ -73,7 +71,7 @@ nonisolated struct OwnListing: Sendable {
         if list == .all {
             for song in shown {
                 if isUnsure(song) { out.toCheck += 1 }
-                if song.shownArtists.isEmpty { out.noArtist += 1 }
+                if isNameless(song) { out.noArtist += 1 }
             }
             let here = shown.filter(\.isHere)
             out.toFetch = OwnMatching.forCovers(here, now: now).count + OwnMatching.forLyrics(here, now: now).count

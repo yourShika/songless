@@ -99,6 +99,7 @@ extension AppModel {
     /// The match was changed by hand: what was looked up with the one before goes.
     func matchChanged(_ track: Track) {
         forgetLyrics(of: track)
+        YouTubeMusicProvider.forgetCanvas(track.id)
         canvasCache[track.id] = nil
         canvasMisses[track.id] = nil
         canvasRevision += 1
@@ -239,7 +240,8 @@ extension AppModel {
             return (lyrics(inside.timed), lyrics(inside.plain))
         }.value
         if let timed { return .init(timed) }
-        guard !hasNoMatchOnPurpose(track) else { return .init(plain) }
+        // After Remove Match only what Get Covers and Lyrics found since is shown: the listener asked for that.
+        if hasNoMatchOnPurpose(track), [nil, OwnSong.beside, OwnSong.embedded].contains(own.library.song(track.id)?.text) { return .init(plain) }
 
         var isAsked = false
         do {

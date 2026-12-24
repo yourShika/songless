@@ -44,6 +44,8 @@ final class OwnCenter {
         var known: [String] = []
         var refused = 0
         var isStopped = false
+        /// Your Files holds no more songs (`OwnLibrary.maxSongs`).
+        var isFull = false
         /// Every song of the selection that is here now, in its order.
         var all: [String] = []
     }
@@ -276,12 +278,12 @@ final class OwnCenter {
 
         run = Run(step: .copying, total: sources.count, isPaused: !isInFront)
         let copies = Copies(library)
-        var ids = [String?](repeating: nil, count: sources.count), added = Added(), isFull = false
+        var ids = [String?](repeating: nil, count: sources.count), added = Added(), hasNoSpace = false
         await withTaskGroup(of: (Int, OwnFiles.Copied).self) { group in
             var next = 0
             /// Two at once: more only makes the iPhone warm.
             func more() {
-                guard next < sources.count, !isFull, !Task.isCancelled else { return }
+                guard next < sources.count, !hasNoSpace, !added.isFull, !Task.isCancelled else { return }
                 let at = next, source = sources[at]
                 next += 1
                 group.addTask(priority: .utility) { [weak self] in
@@ -314,7 +316,7 @@ final class OwnCenter {
                         break
                     }
                     if outcome == .full {
-                        isFull = true
+                        added.isFull = true
                         _ = await OwnFiles.delete([file.place])
                         break
                     }
@@ -327,7 +329,7 @@ final class OwnCenter {
                     added.refused += 1
                     left.append(Left(source: sources[at], why: why))
                 case .full:
-                    isFull = true
+                    hasNoSpace = true
                 }
                 more()
             }
@@ -341,9 +343,9 @@ final class OwnCenter {
         added.all = ids.compactMap(\.self).filter { seen.insert($0).inserted }
         let new = Set(added.new)
         added.new = added.all.filter(new.contains)
-        added.isStopped = Task.isCancelled || isFull
+        added.isStopped = Task.isCancelled || hasNoSpace
         result = added
-        if isFull { model?.show(AppModel.Toast(text: String(localized: "Not enough space on this iPhone", bundle: .app), symbol: "exclamationmark.triangle.fill"), seconds: 4) }
+        if hasNoSpace { model?.show(AppModel.Toast(text: String(localized: "Not enough space on this iPhone", bundle: .app), symbol: "exclamationmark.triangle.fill"), seconds: 4) }
         let tracks = added.all.compactMap(library.track)
         if let mix, !tracks.isEmpty { model?.addOwn(tracks, toMix: mix) }
         await matchWithKnown(added.new)

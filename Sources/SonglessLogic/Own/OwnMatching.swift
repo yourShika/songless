@@ -119,7 +119,7 @@ public enum OwnMatching {
     }
 
     /// The same album: its name, and its artist (else the song's first). Nil without an album.
-    static func albumKey(_ song: OwnSong) -> String? {
+    public static func albumKey(_ song: OwnSong) -> String? {
         guard let album = song.album, !album.isEmpty else { return nil }
         return "\(album)\n\(song.albumArtist ?? song.artists.first ?? "")".folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
     }
