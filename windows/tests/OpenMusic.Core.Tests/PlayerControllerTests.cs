@@ -905,6 +905,58 @@ public class PlayerControllerTests
         Assert.Equal(PlaybackState.Playing, player.State);
     });
 
+    /// <summary>Previous passes songs that can't play backwards: the one after them would only take the listener back
+    /// again.</summary>
+    [Fact]
+    public void BackPassesSongsThatCantPlay() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        var tracks = MakeTracks(5);
+        provider.Engine.FailingIds = [tracks[1].Id, tracks[2].Id];
+        player.Play(tracks, startAt: 3);
+        await player.SettleAsync();
+        player.Previous();
+        await player.SettleAsync();
+        Assert.Equal(0, player.CurrentIndex);
+        Assert.Equal(PlaybackState.Playing, player.State);
+        // Forward again skips forward, as ever.
+        player.Next();
+        await player.SettleAsync();
+        Assert.Equal(3, player.CurrentIndex);
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    /// <summary>Nothing before it can play: the song the listener came from plays again.</summary>
+    [Fact]
+    public void BackWhereNothingPlaysReturns() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        var tracks = MakeTracks(4);
+        provider.Engine.FailingIds = [tracks[0].Id, tracks[1].Id];
+        player.Play(tracks, startAt: 2);
+        await player.SettleAsync();
+        player.BackOneEntry();
+        await player.SettleAsync();
+        Assert.Equal(2, player.CurrentIndex);
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    /// <summary>A song gone back to that played for a while and then breaks is one that broke: on to the next.</summary>
+    [Fact]
+    public void BrokenLaterAfterBackSkipsForward() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        var tracks = MakeTracks(3);
+        player.Play(tracks, startAt: 2);
+        await player.SettleAsync();
+        player.Previous();
+        await player.SettleAsync();
+        provider.Engine.PlayUntil(5);
+        provider.Engine.FailMidTrack();
+        await player.SettleAsync();
+        Assert.Equal(2, player.CurrentIndex);
+    });
+
     [Fact]
     public void MidTrackFailureSkips() => OnMain(async () =>
     {

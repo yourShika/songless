@@ -1113,9 +1113,7 @@ public final class PlayerController {
         if currentTime > ownStart + 3 || i == 0 {
             seek(to: ownStart)
         } else {
-            moveCount += 1
-            leaveRepeatOne()
-            go(to: i - 1, autoplay: true)
+            goBack(from: i)
         }
     }
 
@@ -1123,9 +1121,34 @@ public final class PlayerController {
     /// previous song as a card, so it goes there instead of restarting this one like `previous()`.
     public func backOneEntry() {
         guard let i = currentIndex, i > 0 else { return }
+        goBack(from: i)
+    }
+
+    private func goBack(from i: Int) {
+        // Pressed again before the song it went to plays: still from where the listener set out.
+        let from = goingBack.flatMap { $0.to == queue[i].uid ? $0.from : nil } ?? queue[i].uid
         moveCount += 1
         leaveRepeatOne()
+        goingBack = (to: queue[i - 1].uid, from: from)
         go(to: i - 1, autoplay: true)
+    }
+
+    /// The listener goes back to `to`, from `from`, and it hasn't played for `playsAfterBack` yet: if it can't play, the
+    /// song before it is next. The one after it would only take the listener back to where they came from.
+    @ObservationIgnored private var goingBack: (to: UUID, from: UUID)?
+    private static let playsAfterBack: TimeInterval = 3
+
+    /// What plays when the current song can't. When none of the songs before can play either, it is the one the listener
+    /// came from.
+    private func indexAfterFailure() -> Int? {
+        let following = nextIndex(wrapping: repeatMode == .all)
+        guard let i = currentIndex, let back = goingBack, back.to == queue[i].uid else { return following }
+        if i > 0 {
+            goingBack = (to: queue[i - 1].uid, from: back.from)
+            return i - 1
+        }
+        goingBack = nil
+        return queue.firstIndex { $0.uid == back.from } ?? following
     }
 
     /// The listener chose another song: repeating one is about the song that was playing.
@@ -1463,7 +1486,7 @@ public final class PlayerController {
         notify(.state)
     }
 
-    /// Skips forward after a failed track, giving up after a few in a row (or once every entry failed),
+    /// Skips forward after a failed track (backward when the listener goes back: `goingBack`), giving up after a few in a row (or once every entry failed),
     /// so a dead network or a queue of unplayable tracks can't loop forever. A song that only failed because of the
     /// connection (`lost`) is tried again a few times first.
     private func handleLoadFailure(_ message: String, token: Int, lost: Bool = false) {
@@ -1492,7 +1515,7 @@ public final class PlayerController {
         let botCheck = message.localizedCaseInsensitiveContains("not a bot") && !YouTubeBotCheck.skipsPlayer
         // A song that got no further after its tries, and the next ones neither: it is the connection.
         let limit = botCheck ? 2 : min(lost ? ConnectionWait.maxSongs : Self.maxConsecutiveFailures, queue.count)
-        if consecutiveFailures < limit, let next = nextIndex(wrapping: repeatMode == .all) {
+        if consecutiveFailures < limit, let next = indexAfterFailure() {
             startEntry(at: next, autoplay: loadAutoplays, reason: .skip)
             return
         }
@@ -1544,11 +1567,14 @@ public final class PlayerController {
     /// Offline, and the song at `index` isn't on the device (or stopped): the next one that is plays, else the player
     /// stays on this song until the network is back.
     private func playOffline(from index: Int, position: TimeInterval, autoplay: Bool, message: String, reason: LoadReason) {
-        let next = ConnectionWait.next(after: index, count: queue.count, wrapping: repeatMode == .all) { i in
+        let plays = { [self] (i: Int) in
             if offlineFailed.contains(queue[i].uid) { return false }
             if case .unavailable? = beforeLoad?(queue[i].track) { return false }
             return true
         }
+        let before = goingBack?.to == queue[index].uid ? queue[..<index].indices.last(where: plays) : nil
+        if let before, let from = goingBack?.from { goingBack = (to: queue[before].uid, from: from) }
+        let next = before ?? ConnectionWait.next(after: index, count: queue.count, wrapping: repeatMode == .all, plays)
         if reason != .again || next != nil { onLoadFailure?(queue[index].track, message) }
         if let next {
             diag("player", "offline: \(queue[index].track.title) can't play, \(queue[next].track.title) can")
@@ -1644,6 +1670,7 @@ public final class PlayerController {
             let wall = lastTickWall.map { scheduler.now.timeIntervalSince($0) }
             // In seconds of listening, whatever the song's tempo.
             listenedSeconds += Self.listenedDelta(position: (current - lastTickTime) / heardRate, wall: wall, playing: state == .playing)
+            if listenedSeconds >= Self.playsAfterBack { goingBack = nil }
             // The engine is elsewhere than was told: it started the song at its own start, or where its sound begins. The
             // lock screen counts on from the place it heard last.
             var retime = state == .playing && abs(current - lastTickTime - (wall ?? 0) * heardRate) > Self.toldDrift

@@ -558,7 +558,7 @@ public sealed class BigArtwork : Panel
             _beside.IsVisible = false;
             // Back by swipe is always the song before, also late in a song.
             if (next) _player.Next();
-            else if (_player.CurrentIndex is { } i && i > 0) _player.Jump(_player.Queue[i - 1].Uid);
+            else _player.BackOneEntry();
         });
     }
 
