@@ -59,8 +59,9 @@ import Testing
         let data = try JSONEncoder().encode(#require(own["local:a"]))
         let fields = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(Set(fields.keys) == ["song", "by", "at"])
-        // No match, on purpose.
+        // No match, on purpose; one that is found later leaves it alone.
         own.set(OwnMatch(song: nil, byHand: true, at: 6), for: "local:a")
+        #expect(own.set(OwnMatch(song: song, byHand: false, at: 7), for: "local:a") == .unchanged)
         #expect(own.match("local:a")?.song == nil && own.match("local:a")?.byHand == true)
     }
 

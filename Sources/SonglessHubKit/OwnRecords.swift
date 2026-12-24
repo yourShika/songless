@@ -84,7 +84,10 @@ extension SharedCollection where Value == OwnLink {
         return match(song.id) ?? here ?? (removedAt(song.id) == nil ? OwnShare.brought(song) : nil)
     }
 
-    /// Shares a match. A found one (`OwnMatch.byHand` false) isn't written in a Private Session.
+    /// Shares a match. A found one (`OwnMatch.byHand` false) is written only where there is none, and not in a Private Session.
     @discardableResult
-    public func set(_ match: OwnMatch, for id: String) -> SharedWrite { set(OwnLink(match, at: store.now()), for: id, byHand: match.byHand) }
+    public func set(_ match: OwnMatch, for id: String) -> SharedWrite {
+        guard match.byHand || !contains(id) else { return .unchanged }
+        return set(OwnLink(match, at: store.now()), for: id, byHand: match.byHand)
+    }
 }

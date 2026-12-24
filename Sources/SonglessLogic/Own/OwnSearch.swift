@@ -16,6 +16,8 @@ public struct OwnHit: Sendable {
 /// Port: windows/src/OpenMusic.Core/Library/Own/OwnSearch.cs; both run Fixtures/own-search.json.
 public struct OwnSearch: Sendable {
     public static let rows = 3
+    /// Hits looked at for the rows: a word like "the" finds thousands, and each letter typed asks again.
+    static let looked = 500
 
     /// At most three rows, each with the services that have it too in `extra["alsoOn"]`.
     public var own: [Track]
@@ -28,9 +30,9 @@ public struct OwnSearch: Sendable {
     /// isn't sure stays: a live version, another length, names that come from the file's name.
     /// - Parameter own: `OwnLibrary.search`, in its order.
     public static func join(_ own: [OwnHit], _ services: [Track]) -> OwnSearch {
-        let tracks = own.map(\.song.track), groups = SameSongs.recordings(tracks)
+        let tracks = own.prefix(looked).map(\.song.track), groups = SameSongs.recordings(tracks)
         func worth(_ at: Int) -> (Int, Int, Int) { (own[at].isHere ? 1 : 0, own[at].song.isLossless ? 1 : 0, own[at].song.kbps ?? 0) }
-        var found = OwnSearch(own: [], services: services, hasMore: groups.count > rows)
+        var found = OwnSearch(own: [], services: services, hasMore: groups.count > rows || own.count > looked)
         for group in groups.prefix(rows) {
             // The first of those worth most.
             let best = group.dropFirst().reduce(group[0]) { worth($1) > worth($0) ? $1 : $0 }

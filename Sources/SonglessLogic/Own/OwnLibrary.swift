@@ -13,13 +13,16 @@ public struct OwnFile: Sendable {
     ///   - fileName: with its ending.
     ///   - folder: made once from the music files directly in its folder.
     public init?(_ bytes: OwnBytes, place: OwnPlace, fileName: String, folder: OwnNames.Folder) {
-        guard let facts = OwnFacts.read(bytes, fileExtension: (fileName as NSString).pathExtension) else { return nil }
+        guard let read = OwnFacts.read(bytes, fileExtension: (fileName as NSString).pathExtension) else { return nil }
         self.place = place
-        self.facts = facts
+        facts = read
         names = folder.guess(fileName)
-        guard facts.problem == nil else { return }
-        guard let print = OwnPrint.of(bytes, facts) else { return nil }
-        self.print = print
+        guard read.problem == nil else { return }
+        print = OwnPrint.of(bytes, read)
+        if print == nil {
+            guard !bytes.failed else { return nil }
+            facts.problem = .damaged
+        }
     }
 
     init(place: OwnPlace, facts: OwnFacts, print: String?, names: OwnNames.Guess) {
