@@ -853,8 +853,9 @@ private struct QueueRow<Handle: Gesture>: View {
                     WishBadge(entry: entry.uid)
                     Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 }
-                if isNext { FlowQueueLine(next: entry.track) }
+                FlowQueueLine(next: isNext ? entry.track : nil)
             }
+            .modifier(FlowQueueMotion(next: isNext ? entry.track : nil))
             Spacer(minLength: 0)
             if entry.isAutoplay {
                 Image(systemName: "dot.radiowaves.left.and.right").font(.caption).foregroundStyle(.white.opacity(0.5)).accessibilityLabel("Autoplay")
