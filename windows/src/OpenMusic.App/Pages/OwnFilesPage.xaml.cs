@@ -152,6 +152,9 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
         else if (_find.Text.Length > 0) _find.Text = "";
     }
 
+    /// <summary>What was added last is news only until the listener goes on.</summary>
+    protected override void OnNavigatedFrom(NavigationEventArgs e) => _result.IsOpen = false;
+
     /// <summary>F5: looks through the folders.</summary>
     public async Task RefreshAsync() => await CheckAsync();
 
@@ -206,6 +209,7 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
 
 #if DEBUG
     internal void ShowView(string view) => Select(Enum.Parse<View>(view));
+    internal void ScrollFolders(double to) => FolderScroll.ChangeView(null, to, null, true);
     internal void FindWords(string words) => _find.Text = words;
     internal void ShowRowMenu(Track track) => ListHelpers.ShowMenu(MediaMenus.ForTrack(track), _find, null);
 #endif
@@ -391,7 +395,7 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
         {
             // One folder that was there already is another matter than songs that were.
             var text = report.Seen == 0 && report.There > 0 && Own.Library.Roots.Count == known ? T("This folder is already in Your Files.")
-                : report.There > 0 ? T("Nothing new: these songs are already in Your Files.") : T("No music in this folder.");
+                : report.There + report.Seen > 0 ? T("Nothing new: these songs are already in Your Files.") : T("No music in this folder.");
             Say(text, InfoBarSeverity.Informational, []);
         }
         else SayWhat(report);

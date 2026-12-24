@@ -23,7 +23,9 @@ internal sealed class CardFit
         {
             // The panel exists only once items arrive: fit it the first time it's there.
             if (grid.ItemsPanelRoot is ItemsWrapGrid { ItemWidth: double.NaN }) fit.Fit(grid.ActualWidth);
-            fit.Size(args.ItemContainer as GridViewItem);
+            fit.Size(args.ItemContainer as GridViewItem, args.Item);
+            // A card used again for another item gets the template's own corners once more after this event.
+            if (args is { Phase: 0, InRecycleQueue: false }) args.RegisterUpdateCallback((_, later) => fit.Size(later.ItemContainer as GridViewItem, later.Item));
         };
     }
 
@@ -39,16 +41,16 @@ internal sealed class CardFit
         {
             panel.ItemWidth = cell;
             panel.ItemHeight = _art + TextHeight + RowGap;
-            foreach (var child in panel.Children) Size(child as GridViewItem);
+            foreach (var child in panel.Children) Size(child as GridViewItem, (child as GridViewItem)?.Content);
         }
     }
 
-    private void Size(GridViewItem? item)
+    private void Size(GridViewItem? item, object? content)
     {
         if (item?.ContentTemplateRoot is not StackPanel card || card.Children.FirstOrDefault() is not FrameworkElement art) return;
         card.Width = _art;
         art.Width = art.Height = _art;
         // An artist's picture stays a circle at the widened size (win-6: a fixed 86 px radius made it a rounded square).
-        if (item.Content is CardItem { IsArtist: true } && art is Grid round) round.CornerRadius = new CornerRadius(_art / 2);
+        if (content is CardItem { IsArtist: true } && art is Grid round) round.CornerRadius = new CornerRadius(_art / 2);
     }
 }

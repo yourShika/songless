@@ -36,6 +36,7 @@ internal static class SelfTestOwn
                 await Task.Delay(300);
                 break;
             case "fill": _ = own.AddAsync([rest]); break;
+            case "scroll": page?.ScrollFolders(n); break;
             case "view": page?.ShowView(rest); await Task.Delay(500); break;
             case "find": page?.FindWords(rest); await Task.Delay(700); break;
             case "check": await own.CheckAsync(); break;

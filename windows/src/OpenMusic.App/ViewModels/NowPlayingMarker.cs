@@ -40,12 +40,16 @@ public static class NowPlayingMarker
         }
     }
 
+    /// <summary>What the lists know the song as: a file of the listener's that plays from its match is still that file.</summary>
+    private static string? IdOf(OpenMusic.Core.Track? playing) =>
+        playing?.Extra.GetValueOrDefault("substituteFor") is { } id && id.StartsWith(OpenMusic.Core.Library.OwnSong.IdPrefix, StringComparison.Ordinal) ? id : playing?.Id;
+
     private static void Attach()
     {
         if (_attached) return;
         _attached = true;
         var player = App.Services.Player;
-        _currentId = player.Current?.Id;
+        _currentId = IdOf(player.Current);
         _playing = player.IsPlaying;
         player.KnownLengths.Learned += (trackId, seconds) =>
         {
@@ -60,8 +64,8 @@ public static class NowPlayingMarker
         player.AddChangeHandler(change =>
         {
             if (change is not (PlayerChange.Track or PlayerChange.State)) return;
-            if (player.Current?.Id == _currentId && player.IsPlaying == _playing) return;
-            _currentId = player.Current?.Id;
+            if (IdOf(player.Current) == _currentId && player.IsPlaying == _playing) return;
+            _currentId = IdOf(player.Current);
             _playing = player.IsPlaying;
             Lists.RemoveAll(w => !w.TryGetTarget(out _));
             foreach (var weak in Lists)

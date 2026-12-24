@@ -90,7 +90,8 @@ public sealed partial class OwnListPage : Page
 
     private bool IsArtist => _context?.Kind == PlaybackContextKind.Artist;
 
-    private void Round() => _cover.CornerRadius = new CornerRadius(IsArtist ? _cover.Width / 2 : 8);
+    /// <summary>The first layout gives the cover its size.</summary>
+    private void Round() => _cover.CornerRadius = new CornerRadius(!IsArtist ? 8 : double.IsNaN(_cover.Width) ? 0 : _cover.Width / 2);
 
     private void Draw()
     {

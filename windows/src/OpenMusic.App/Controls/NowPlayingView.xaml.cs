@@ -338,7 +338,12 @@ public sealed partial class NowPlayingView : UserControl
     {
         var brush = new ImageBrush { Stretch = Stretch.UniformToFill };
         Art.Set(brush, art, 900, 1);
-        border.Child = new Border { CornerRadius = new CornerRadius(12), Background = brush };
+        var cover = new Border { CornerRadius = new CornerRadius(12), Background = brush };
+        // A file of the listener's without a cover shows a note; one that comes later lies over it.
+        border.Child = art is null || !OpenMusic.Core.Library.OwnCover.IsOwn(art) || App.Services.Own.PictureOf(art) is not null ? cover : new Grid
+        {
+            Children = { new FontIcon { Glyph = "\uEC4F", FontSize = 96, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF)), IsHitTestVisible = false }, cover },
+        };
     }
 
     private void ShowCover(Uri? art, bool animate, bool forward)
