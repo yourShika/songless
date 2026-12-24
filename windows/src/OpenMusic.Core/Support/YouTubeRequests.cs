@@ -7,6 +7,8 @@ public enum YouTubeExtra
     Canvas,
     /// <summary>The beats of songs that are only on screen in a list.</summary>
     ListBeats,
+    /// <summary>Searches for what the listener's own files are (<see cref="Library.OwnMatching"/>).</summary>
+    OwnSongs,
 }
 
 /// <summary>
@@ -19,9 +21,13 @@ public static class YouTubeRequests
 {
     static readonly TimeSpan Short = TimeSpan.FromMinutes(10);
     static readonly TimeSpan Long = TimeSpan.FromHours(1);
-    /// <summary>Extras per ten minutes and per hour, each kind on its own.</summary>
+    /// <summary>Extras per ten minutes and per hour, each kind on its own; Canvas and the own songs have one budget
+    /// together.</summary>
     public const int ExtrasShort = 12;
     public const int ExtrasLong = 40;
+    /// <summary>What the own songs take of theirs at most, so that a Canvas stays possible.</summary>
+    public const int OwnSongsShort = 8;
+    public const int OwnSongsLong = 25;
     /// <summary>So many requests of any kind in ten minutes leave no room for extras.</summary>
     public const int BusyShort = 60;
 
@@ -62,8 +68,10 @@ public static class YouTubeRequests
             Sent.RemoveAll(r => now - r.At >= Long || r.At > now);
             Extras.RemoveAll(e => now - e.At >= Long || e.At > now);
             if (Sent.Count(r => now - r.At < Short) >= BusyShort) return false;
-            var own = Extras.Where(e => e.Kind == kind).ToList();
-            if (own.Count >= ExtrasLong || own.Count(e => now - e.At < Short) >= ExtrasShort) return false;
+            bool HasRoom(Func<YouTubeExtra, bool> counts, int most, int mostLong) =>
+                Extras.Count(e => counts(e.Kind)) < mostLong && Extras.Count(e => counts(e.Kind) && now - e.At < Short) < most;
+            if (!HasRoom(k => (k == YouTubeExtra.ListBeats) == (kind == YouTubeExtra.ListBeats), ExtrasShort, ExtrasLong)
+                || kind == YouTubeExtra.OwnSongs && !HasRoom(k => k == YouTubeExtra.OwnSongs, OwnSongsShort, OwnSongsLong)) return false;
             Extras.Add((now, kind));
             return true;
         }

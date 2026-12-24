@@ -72,44 +72,44 @@ public sealed class OwnBytes(Stream stream) : IDisposable
     internal byte Byte(long at)
     {
         Span<byte> b = stackalloc byte[1];
-        return Fill(at, b) ? b[0] : throw new OwnRefusal(OwnProblem.Damaged);
+        return Fill(at, b) ? b[0] : throw new OwnFactsException(OwnProblem.Damaged);
     }
 
     internal int Big16(long at)
     {
         Span<byte> b = stackalloc byte[2];
-        return Fill(at, b) ? BinaryPrimitives.ReadUInt16BigEndian(b) : throw new OwnRefusal(OwnProblem.Damaged);
+        return Fill(at, b) ? BinaryPrimitives.ReadUInt16BigEndian(b) : throw new OwnFactsException(OwnProblem.Damaged);
     }
 
     internal long Big32(long at)
     {
         Span<byte> b = stackalloc byte[4];
-        return Fill(at, b) ? BinaryPrimitives.ReadUInt32BigEndian(b) : throw new OwnRefusal(OwnProblem.Damaged);
+        return Fill(at, b) ? BinaryPrimitives.ReadUInt32BigEndian(b) : throw new OwnFactsException(OwnProblem.Damaged);
     }
 
     /// <summary>One that doesn't fit is larger than any file: the largest number.</summary>
     internal long Big64(long at)
     {
         Span<byte> b = stackalloc byte[8];
-        return !Fill(at, b) ? throw new OwnRefusal(OwnProblem.Damaged) : BinaryPrimitives.ReadUInt64BigEndian(b) is <= long.MaxValue and var n ? (long)n : long.MaxValue;
+        return !Fill(at, b) ? throw new OwnFactsException(OwnProblem.Damaged) : BinaryPrimitives.ReadUInt64BigEndian(b) is <= long.MaxValue and var n ? (long)n : long.MaxValue;
     }
 
     internal int Little16(long at)
     {
         Span<byte> b = stackalloc byte[2];
-        return Fill(at, b) ? BinaryPrimitives.ReadUInt16LittleEndian(b) : throw new OwnRefusal(OwnProblem.Damaged);
+        return Fill(at, b) ? BinaryPrimitives.ReadUInt16LittleEndian(b) : throw new OwnFactsException(OwnProblem.Damaged);
     }
 
     internal long Little32(long at)
     {
         Span<byte> b = stackalloc byte[4];
-        return Fill(at, b) ? BinaryPrimitives.ReadUInt32LittleEndian(b) : throw new OwnRefusal(OwnProblem.Damaged);
+        return Fill(at, b) ? BinaryPrimitives.ReadUInt32LittleEndian(b) : throw new OwnFactsException(OwnProblem.Damaged);
     }
 
     internal long Little64(long at)
     {
         Span<byte> b = stackalloc byte[8];
-        return !Fill(at, b) ? throw new OwnRefusal(OwnProblem.Damaged) : BinaryPrimitives.ReadUInt64LittleEndian(b) is <= long.MaxValue and var n ? (long)n : long.MaxValue;
+        return !Fill(at, b) ? throw new OwnFactsException(OwnProblem.Damaged) : BinaryPrimitives.ReadUInt64LittleEndian(b) is <= long.MaxValue and var n ? (long)n : long.MaxValue;
     }
 
     public void Dispose() => stream.Dispose();

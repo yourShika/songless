@@ -96,7 +96,7 @@ public sealed partial record OwnFacts
                             if (picture.Kind == 3) front ??= picture;
                             any ??= picture;
                         }
-                        catch (Exception e) when (e is FormatException or OwnRefusal) { } // no picture; the words count
+                        catch (Exception e) when (e is FormatException or OwnFactsException) { } // no picture; the words count
                         break;
                 }
             }
@@ -160,7 +160,7 @@ public sealed partial record OwnFacts
             int rate, channels, skipped, marks;
             if (head.StartsWith("\u0001vorbis"u8) && head.Length >= 16) (format, rate, channels, skipped, marks) = ("ogg", (int)Math.Min(int.MaxValue, BinaryPrimitives.ReadUInt32LittleEndian(head[12..])), head[11], 0, 7);
             else if (head.StartsWith("OpusHead"u8) && head.Length >= 12) (format, rate, channels, skipped, marks) = ("opus", 48000, head[9], BinaryPrimitives.ReadUInt16LittleEndian(head[10..]), 8);
-            else throw new OwnRefusal(OwnProblem.Unsupported);
+            else throw new OwnFactsException(OwnProblem.Unsupported);
             if (packets.Count < 2 || LastGranule(serial!.Value) is not { } last || rate == 0) throw Damaged;
             if (packets[1].Length >= marks) Try(tags => ReadComments(packets[1].AsSpan(marks), tags));
             return new() { Format = format, Seconds = (double)(last - skipped) / rate, SampleRate = rate, Channels = channels, Tags = _tags, Sound = [new(0, bytes.Length)] };

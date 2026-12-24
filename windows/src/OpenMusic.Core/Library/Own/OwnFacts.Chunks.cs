@@ -112,7 +112,7 @@ public sealed partial record OwnFacts
             {
                 var id = new Guid(bytes.Piece(at, 16)!);
                 var size = bytes.Little64(at + 16);
-                if (AsfProtected.Contains(id)) throw new OwnRefusal(OwnProblem.Protected);
+                if (AsfProtected.Contains(id)) throw new OwnFactsException(OwnProblem.Protected);
                 if (size < 24 || size > end - at) break;
                 var (inside, length) = (at + 24, size - 24);
                 if (id == AsfFile && length >= 64)
@@ -141,7 +141,7 @@ public sealed partial record OwnFacts
                 }
                 at += size;
             }
-            if (hasVideo) throw new OwnRefusal(OwnProblem.Unsupported);
+            if (hasVideo) throw new OwnFactsException(OwnProblem.Unsupported);
             if (seconds is not { } s || sound is not { } f) throw Damaged;
             return new() { Format = "wma", Seconds = s, SampleRate = f.Rate, Channels = f.Channels, Tags = _tags, Sound = [new(0, bytes.Length)] };
         }
@@ -248,7 +248,7 @@ public sealed partial record OwnFacts
                     if (a.Id == 0x9F) sound.Channels = (int)Math.Min(int.MaxValue, Whole(a));
                 }
             }
-            if (kind == 1) throw new OwnRefusal(OwnProblem.Unsupported);
+            if (kind == 1) throw new OwnFactsException(OwnProblem.Unsupported);
             return kind == 2 ? sound : null;
         }
 

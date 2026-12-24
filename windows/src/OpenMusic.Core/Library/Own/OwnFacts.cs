@@ -14,7 +14,7 @@ public enum OwnProblem
 }
 
 /// <summary>Ends the reading of a file.</summary>
-internal sealed class OwnRefusal(OwnProblem problem) : Exception
+internal sealed class OwnFactsException(OwnProblem problem) : Exception
 {
     public OwnProblem Problem { get; } = problem;
 }
@@ -57,7 +57,7 @@ public sealed partial record OwnFacts
             if (!double.IsFinite(facts.Seconds) || facts.Seconds <= 0 || facts.SampleRate <= 0 || facts.Channels <= 0 || length <= 0) return new() { Problem = OwnProblem.Damaged };
             return facts with { Kbps = (int)Math.Min(int.MaxValue, Math.Floor(length * 8 / facts.Seconds / 1000 + 0.5)) };
         }
-        catch (OwnRefusal refusal)
+        catch (OwnFactsException refusal)
         {
             return new() { Problem = refusal.Problem };
         }
@@ -72,7 +72,7 @@ public sealed partial record OwnFacts
         /// <summary>False: enough parts for one file.</summary>
         private bool Counts() => ++_parts <= MaxParts;
 
-        private static OwnRefusal Damaged => new(OwnProblem.Damaged);
+        private static OwnFactsException Damaged => new(OwnProblem.Damaged);
 
         public OwnFacts Read()
         {
@@ -86,11 +86,11 @@ public sealed partial record OwnFacts
             if (bytes.Is(start, "fLaC"u8)) return Flac(start);
             if (bytes.Is(4, "ftyp"u8)) return Mp4();
             if (bytes.Is(0, "OggS"u8)) return Ogg();
-            if (bytes.Is(0, "RIFF"u8)) return bytes.Is(8, "WAVE"u8) ? Wav() : throw new OwnRefusal(OwnProblem.Unsupported);
-            if (bytes.Is(0, "FORM"u8)) return bytes.Is(8, "AIFF"u8) || bytes.Is(8, "AIFC"u8) ? Aiff() : throw new OwnRefusal(OwnProblem.Unsupported);
+            if (bytes.Is(0, "RIFF"u8)) return bytes.Is(8, "WAVE"u8) ? Wav() : throw new OwnFactsException(OwnProblem.Unsupported);
+            if (bytes.Is(0, "FORM"u8)) return bytes.Is(8, "AIFF"u8) || bytes.Is(8, "AIFC"u8) ? Aiff() : throw new OwnFactsException(OwnProblem.Unsupported);
             if (bytes.Is(0, [0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11])) return Wma();
             if (bytes.Is(0, [0x1A, 0x45, 0xDF, 0xA3])) return Matroska();
-            if (Others.Any(o => bytes.Is(start, o))) throw new OwnRefusal(OwnProblem.Unsupported);
+            if (Others.Any(o => bytes.Is(start, o))) throw new OwnFactsException(OwnProblem.Unsupported);
             return Mpeg();
         }
 
@@ -99,7 +99,7 @@ public sealed partial record OwnFacts
         {
             var tags = new OwnTags();
             try { read(tags); }
-            catch (Exception e) when (e is OwnRefusal or ArgumentException or IndexOutOfRangeException or FormatException or OverflowException or InvalidOperationException) { return; }
+            catch (Exception e) when (e is OwnFactsException or ArgumentException or IndexOutOfRangeException or FormatException or OverflowException or InvalidOperationException) { return; }
             _tags.FillFrom(tags);
         }
     }

@@ -106,6 +106,8 @@ public sealed record Artwork
     /// <summary>The smallest image at least <paramref name="pixels"/> wide, else the largest one.</summary>
     public Uri? Url(int minPixels)
     {
+        // A file's own cover goes before its match's, whatever sizes that one has.
+        if (Images is [{ Url: var first }, ..] && Library.OwnCover.IsOwn(first)) return first;
         var sized = Images.Where(i => i.Width is not null).OrderBy(i => i.Width ?? 0).ToList();
         var fit = sized.FirstOrDefault(i => (i.Width ?? 0) >= minPixels);
         if (fit is not null) return fit.Url;

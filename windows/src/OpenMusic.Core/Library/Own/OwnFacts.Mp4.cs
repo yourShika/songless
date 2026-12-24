@@ -81,7 +81,7 @@ public sealed partial record OwnFacts
                         break;
                 }
             }
-            if (tracks.Any(t => t.Kind == "vide")) throw new OwnRefusal(OwnProblem.Unsupported);
+            if (tracks.Any(t => t.Kind == "vide")) throw new OwnFactsException(OwnProblem.Unsupported);
             if (tracks.FirstOrDefault(t => t.Kind == "soun") is not { } track || sound.Count == 0 || movie is not { } m) throw Damaged;
             if (list is { } tags && tags.End - tags.At <= OwnTags.MaxBlock) Try(t => ReadList(tags, t));
             double seconds;
@@ -121,11 +121,11 @@ public sealed partial record OwnFacts
                 if (entries is not { } list || list.End - list.At < 8) continue;
                 foreach (var entry in Boxes(list.At + 8, list.End, 7))
                 {
-                    if (entry.Name is "drms" or "drmi" or "enca") throw new OwnRefusal(OwnProblem.Protected);
+                    if (entry.Name is "drms" or "drmi" or "enca") throw new OwnFactsException(OwnProblem.Protected);
                     if (track.Kind != "soun" || entry.End - entry.At < 28) continue;
                     // QuickTime's later versions have more numbers before the boxes.
                     var more = bytes.Big16(entry.At + 8) switch { 1 => 16, 2 => 36, _ => 0 };
-                    if (Boxes(entry.At + 28 + more, entry.End, 8).Any(b => b.Name == "sinf")) throw new OwnRefusal(OwnProblem.Protected);
+                    if (Boxes(entry.At + 28 + more, entry.End, 8).Any(b => b.Name == "sinf")) throw new OwnFactsException(OwnProblem.Protected);
                     if (track.Entry.Length > 0) continue;
                     (track.Entry, track.Channels, track.Rate) = (entry.Name, bytes.Big16(entry.At + 16), bytes.Big16(entry.At + 24));
                 }
