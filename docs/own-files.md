@@ -156,8 +156,15 @@ Which song of a service a file is: for its picture, lyrics and Canvas, and to pl
 The match is shared in the collection `own` ([hub/PROTOCOL.md](../hub/PROTOCOL.md) 7a) and also kept in `own-files.json`, because the collection has a cap. A match chosen by hand goes before
 a found one, however late that comes; `shared-records.json`, `own`, has the cases.
 
-**Standing in**: `OwnShare.standIn` is the match with the listener's title and cover, for playing where the file is missing and in a `.songless` file. `OwnShare.shared` is the
-service's song as it is, for links, Discord and Overtone. Without a match there is nothing to share.
+**Standing in**: `OwnShare.standIn` is the match with the listener's title and cover, for playing where the file is missing. `OwnShare.shared` is the
+service's song as it is, for links, `.songless` files, Discord and Overtone. Without a match there is nothing to share.
+
+**Lyrics**, the first there are: what the listener chose, those beside the file (`.lrc`, with times or without), timed ones in it, kept ones and
+the other devices', LRCLIB, the match on YouTube Music, plain ones in the file. **Canvas**: a chosen one, else found as for any song, starting from
+the match when that is on YouTube Music; never without an artist. Look Up Online off or a Private Session: only what is on the device.
+
+**Remove Match** (`none`) takes along what came with the match: names taken from it, looked-up lyrics, the clip found for it. After it only the file's own
+lyrics count and there is no Canvas, unless the listener chooses one or has lyrics fetched with Get Covers and Lyrics. Match Automatically starts from the beginning.
 
 ## Search
 
@@ -193,8 +200,8 @@ back    = own(there)   − songs here  − G              lost here, not removed
 ```
 
 - *The version would be taken or merged.* `missing` empty: the rule from before decides (`MixMerge.arrival`). Else it is always merged. What the merge counts from is the common version without `missing` and without `back`,
-  so the first count as added here and the others as added there. Two cases need more: without a common version it is the playlist here without `missing`; and when the arriving version would simply have been taken (it was made from
-  the version here), it is also the playlist here without `missing`, so the result is the arriving version plus `missing`.
+  so the first count as added here and the others as added there. Without a common version there is nothing to count from, and everything of both stays. One case needs more: when the arriving version would simply have been taken (it was made from
+  the version here), it is the playlist here without `missing`, so the result is the arriving version plus `missing`.
 - *It would not be taken* (as old or older). `back` empty: nothing happens, except when it is this very version and `missing` isn't empty: an older version gave it to a hub that
   started again, and nobody would send it anymore, so the playlist counts as changed and goes to the hub. Else exactly these songs go in, each directly behind the nearest song before it there that is here (none: the front), and the playlist is changed and goes to the hub.
 - *The playlist isn't here* (deleted, or `mixes.json` was damaged) and the version is taken: what is in `songs`, not in `gone` and not in `gone` there goes in as when the app starts, and the
