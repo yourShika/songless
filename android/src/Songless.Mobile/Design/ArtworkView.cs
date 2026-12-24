@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 
 namespace Songless.Mobile.Design;
 
@@ -44,8 +45,18 @@ public sealed class ArtworkView : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        ArtworkLoader.OwnChanged += OwnChanged;
         Load();
     }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        ArtworkLoader.OwnChanged -= OwnChanged;
+    }
+
+    /// <summary>A song of the listener's may have a picture now, from its file or its match.</summary>
+    private void OwnChanged() { if (OwnCover.IsOwn(_artwork?.Url(64))) Load(); }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
@@ -58,7 +69,7 @@ public sealed class ArtworkView : Control
         var side = Math.Max(Bounds.Width, Bounds.Height);
         if (side <= 0 || TopLevel.GetTopLevel(this) is not { } top) return;
         var pixels = ArtworkLoader.Bucket(side * Math.Max(1, top.RenderScaling));
-        var url = _artwork?.Url(pixels);
+        var url = ArtworkLoader.AddressOf(_artwork, pixels);
         if (url is null)
         {
             _image = null;

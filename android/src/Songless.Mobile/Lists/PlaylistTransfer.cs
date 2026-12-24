@@ -27,7 +27,7 @@ public static class PlaylistTransfer
 
     /// <summary>Writes all three into a folder of their own (the share sheet hands a file on by its name). What earlier
     /// exports left is cleared first, once it is an hour old: an app may still be reading it.</summary>
-    public static IReadOnlyDictionary<Kind, string> Write(string directory, Mix mix, FlowSettings flow, DateTimeOffset now)
+    public static IReadOnlyDictionary<Kind, string> Write(string directory, Mix mix, FlowSettings flow, DateTimeOffset now, Func<Track, Track?>? matchOf = null)
     {
         var all = Path.Combine(directory, "playlists");
         if (Directory.Exists(all))
@@ -38,13 +38,13 @@ public static class PlaylistTransfer
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
         var folder = Directory.CreateDirectory(Path.Combine(all, Guid.NewGuid().ToString("N"))).FullName;
-        var entries = mix.Tracks.Select(PlaylistFileEntry.Of).ToList();
+        var entries = mix.Tracks.Select(t => PlaylistFileEntry.Of(t, matchOf?.Invoke(t))).ToList();
         var name = Path.Combine(folder, PlaylistFiles.SafeFileName(mix.Title));
         var files = new Dictionary<Kind, string>
         {
             [Kind.Songless] = name + SharedPlaylist.FileExtension, [Kind.M3U8] = name + ".m3u8", [Kind.Csv] = name + ".csv",
         };
-        File.WriteAllBytes(files[Kind.Songless], SharedPlaylist.Of(mix, flow).Encode(now));
+        File.WriteAllBytes(files[Kind.Songless], SharedPlaylist.Of(mix, flow, matchOf: matchOf).Encode(now));
         File.WriteAllText(files[Kind.M3U8], PlaylistFiles.WriteM3U8(mix.Title, entries), new UTF8Encoding(false));
         // Excel takes a CSV for UTF-8 only with the mark in front.
         File.WriteAllText(files[Kind.Csv], PlaylistFiles.WriteCsv(entries), new UTF8Encoding(true));

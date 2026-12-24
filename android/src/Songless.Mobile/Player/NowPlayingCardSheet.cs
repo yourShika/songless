@@ -48,7 +48,7 @@ public sealed class NowPlayingCardSheet : Panel
 
     private async void Load()
     {
-        if (_track.Artwork?.Url(900) is { } url) _cover = await ArtworkLoader.Shared.LoadAsync(url, 900);
+        if (ArtworkLoader.AddressOf(_track.Artwork, 900) is { } url) _cover = await ArtworkLoader.Shared.LoadAsync(url, 900);
         if (await ArtworkPalette.LoadAsync(_track.Artwork) is { } sampled) _palette = sampled;
         Draw();
     }

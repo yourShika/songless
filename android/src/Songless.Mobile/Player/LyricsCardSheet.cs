@@ -86,7 +86,7 @@ public sealed class LyricsCardSheet : Panel
 
     private async void Cover()
     {
-        if (_track.Artwork?.Url(150) is not { } url) return;
+        if (ArtworkLoader.AddressOf(_track.Artwork, 150) is not { } url) return;
         _cover = await ArtworkLoader.Shared.LoadAsync(url, 150);
         if (_cover is not null) Draw();
     }

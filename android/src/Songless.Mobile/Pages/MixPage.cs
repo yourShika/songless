@@ -216,7 +216,7 @@ public sealed partial class MixPage : CoverPage
     public static Control Cover(Mix mix, double radius)
     {
         if (Photo(mix) is { } photo) return new Border { CornerRadius = new CornerRadius(radius), ClipToBounds = true, Child = new Image { Source = photo, Stretch = Stretch.UniformToFill } };
-        var covers = mix.Tracks.Where(t => t.Artwork is not null).DistinctBy(t => t.Artwork!.Url(200)).Take(4).Select(t => t.Artwork).ToList();
+        var covers = mix.Tracks.Where(t => t.Artwork is not null).DistinctBy(t => ArtworkLoader.AddressOf(t.Artwork, 200) ?? t.Artwork!.Url(200)).Take(4).Select(t => t.Artwork).ToList();
         if (covers.Count < 4) return new ArtworkView(covers.FirstOrDefault()) { CornerRadius = radius, HasBorder = true, Placeholder = "music.note.list" };
         var grid = new Avalonia.Controls.Primitives.UniformGrid { Rows = 2, Columns = 2 };
         foreach (var cover in covers) grid.Children.Add(new ArtworkView(cover) { CornerRadius = 0 });

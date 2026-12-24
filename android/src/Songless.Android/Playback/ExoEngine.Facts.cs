@@ -30,8 +30,8 @@ public sealed partial class ExoEngine
         if (!_opened || _track?.Id != track.Id || Active.Stream is not { } stream) return null;
         var format = Active.Player.AudioFormat;
         static int? Known(int? value) => value is > 0 ? value : null;
-        var isFile = stream.Url.IsFile;
+        var isFile = stream.IsLocal;
         return new StreamFacts(isFile, stream.MimeType ?? format?.SampleMimeType, format?.Codecs, Known(stream.Bitrate) ?? Known(format?.Bitrate),
-            isFile && File.Exists(stream.Url.LocalPath) ? new FileInfo(stream.Url.LocalPath).Length : null, Known(format?.SampleRate), Known(format?.ChannelCount), stream.LoudnessDb);
+            stream.Url.IsFile && File.Exists(stream.Url.LocalPath) ? new FileInfo(stream.Url.LocalPath).Length : null, Known(format?.SampleRate), Known(format?.ChannelCount), stream.LoudnessDb);
     }
 }

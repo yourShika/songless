@@ -228,7 +228,7 @@ public static class Forms
         return new Press
         {
             Shrink = 1, Dim = 1, MinHeight = 54, OnTap = toggle.Flip,
-            Child = Ui.Row(12, Ui.Column(1, Ui.Text(title, lines: 3), string.IsNullOrEmpty(subtitle) ? null : Ui.Text(subtitle, Style.Footnote, Look.Secondary, lines: 3)).Grow(), toggle).Pad(16, 8, 16, 8),
+            Child = Ui.Row(12, Ui.Column(1, Ui.Text(title, lines: 3), string.IsNullOrEmpty(subtitle) ? null : Ui.Text(subtitle, Style.Footnote, Look.Secondary, lines: 8)).Grow(), toggle).Pad(16, 8, 16, 8),
         }.Named(title);
     }
 

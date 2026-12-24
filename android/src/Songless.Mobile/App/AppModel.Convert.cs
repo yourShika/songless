@@ -26,6 +26,7 @@ public sealed partial class AppModel
     /// <summary>The song whose sound a preview plays: Spotify's plays only in its own app, so its YouTube Music match.</summary>
     internal async Task<Track> PreviewedAsync(Track track)
     {
+        if (track.IsOwn && !Own.IsHere(track) && Own.MatchOf(track) is { } match) track = match;
         if (track.Provider != ProviderId.Spotify || IsDemo) return track;
         return (YouTube is { } youtube ? await youtube.MatchSongAsync(track, throwOffline: true) : null)
             ?? throw ProviderException.Unplayable(L.T("No YouTube Music copy of this song was found."));

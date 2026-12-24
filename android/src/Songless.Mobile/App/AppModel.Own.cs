@@ -1,0 +1,179 @@
+using OpenMusic.Core;
+using OpenMusic.Core.Discord;
+using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
+using Songless.Mobile.Pages;
+
+namespace Songless.Mobile.App;
+
+/// <summary>Your Files among everything else: where a song of the listener's plays from, and what stands for it elsewhere.</summary>
+public sealed partial class AppModel
+{
+    public OwnFiles Own { get; private set; } = null!;
+
+    /// <summary>Before the parts that hold own songs (the queue, the hub) come.</summary>
+    private void StartOwnFiles(string data, Streams streams)
+    {
+        ProviderIdExtensions.YourFiles = () => L.T("Your Files");
+        Own = new OwnFiles(this, data);
+        streams.With(ProviderId.Local, Own);
+        // Not among Providers: nobody signs in to it, searches it or asks it for anything.
+        Player.Register(new OwnFilesProvider(Engine));
+        Player.MatchOf = Own.MatchOf;
+        Player.OnAutoplayWithoutMatch = track => Show(L.T("There's no Autoplay after files without a match."), "infinity", L.T("Change Match…"), () => ChangeMatch(track));
+        ArtworkLoader.Own = Own.CoverOf;
+        Own.Changed += ArtworkLoader.TellOwn;
+        if (Mixes.OwnProblem is { } problem) Log.Info("own songs in playlists: " + problem.Error);
+        if (Beats is { } beats) beats.Measured += (id, info) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Own.Heard(id, info.Loudness));
+    }
+
+    /// <summary>Once the queue is back and the page shows.</summary>
+    private void CheckOwnFiles()
+    {
+        Own.CheckNowAndThen();
+        Own.ResumeRun();
+    }
+
+    /// <summary>The song of the listener's a track is or stands in for; null for every other.</summary>
+    public Track? OwnOf(Track track)
+    {
+        if (track.IsOwn) return track;
+        if (!OwnShare.IsOwnOrFor(track)) return null;
+        var id = track.Extra["substituteFor"];
+        return Own.Library.Track(id) ?? track.Chosen();
+    }
+
+    public void ChangeMatch(Track track)
+    {
+        if (OwnOf(track) is { } own) ShowSheet(new OwnMatchSheet(own));
+    }
+
+    private DateTime _toldNotHere;
+
+    /// <summary>What plays for a song of the listener's: its match, never something searched for. Null: it has none.</summary>
+    /// <param name="tells">Says so now and then, not with every song.</param>
+    private async Task<Track?> OwnStandInAsync(Track song, bool tells = true)
+    {
+        if (Own.MatchOf(song) is not { } match) return null;
+        var copy = await OwnCopyAsync(song, match);
+        if (copy is not null && tells && !Own.IsHere(song) && DateTime.UtcNow - _toldNotHere > TimeSpan.FromMinutes(10))
+        {
+            _toldNotHere = DateTime.UtcNow;
+            Show(L.F("The file isn't on this device. Playing from %@.", copy.Provider.DisplayName()), "arrow.triangle.swap");
+        }
+        return copy;
+    }
+
+    /// <summary>The match with the listener's title and cover. One that its service can't play here goes the way every such song
+    /// goes: over YouTube Music, or the Main Service.</summary>
+    private async Task<Track?> OwnCopyAsync(Track song, Track match)
+    {
+        var plays = Downloads.StandInFor(match);
+        if (plays is null && !Downloads.PlaysOffline(match))
+        {
+            if (PlaysFrom(match) is { } from) plays = await CopyElsewhereAsync(match, from);
+            else if (match.Provider == ProviderId.Spotify && (!SpotifyPlaysItself || Provider(ProviderId.Spotify) is not { IsSignedIn: true })) plays = await YouTubeCopyAsync(match);
+        }
+        // Another copy's title is the match's here, not a version of its own.
+        plays = plays is null ? match : plays with { Extra = plays.Extra.Where(p => !p.Key.StartsWith("substitute", StringComparison.Ordinal)).ToDictionary() };
+        var stand = OwnShare.StandIn(Own.Now(song), new OwnMatch(plays, false, 0))!;
+        // A download of the match is found under the match.
+        return stand with { Extra = new Dictionary<string, string>(stand.Extra) { [OwnShare.LinkKey] = match.Id } };
+    }
+
+    /// <summary>Play from … in a song's menu: its match, this once.</summary>
+    public async void PlayMatch(Track song)
+    {
+        if (Own.MatchOf(song) is not { } match) return;
+        try
+        {
+            if (await OwnCopyAsync(song, match) is not { } copy) return;
+            if (NeedsConnection([copy], 0)) return;
+            Player.Play([copy], 0, null, null);
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    /// <summary>It plays without a connection: a file that is here, or a song (or a file's match) that was downloaded.</summary>
+    public bool PlaysOffline(Track track) => !track.IsOwn ? Downloads.PlaysOffline(track)
+        : Own.IsHere(track) || Own.MatchOf(track) is { } match && (Downloads.PlaysOffline(match) || Played.Has(match));
+
+    /// <summary>A tapped song that can't play at all: says why.</summary>
+    private bool IsLost(Track track)
+    {
+        if (!Own.IsLost(track)) return false;
+        TellLost(track);
+        return true;
+    }
+
+    private void TellLost(Track track) =>
+        Show(Own.Library.Song(track.Id) is { State: not (OwnState.Missing or OwnState.Ok) } ? Own.WhyNot(track) : L.T("The file isn't on this device, and it has no match."),
+            "questionmark.circle", L.T("Change Match…"), () => ChangeMatch(track));
+
+    /// <summary>What a note says about a song of the listener's that failed.</summary>
+    private void TellOwnFailure(Track track)
+    {
+        Log.Info("a file of the listener's couldn't be played");
+        var own = OwnOf(track)!;
+        if (Own.IsLost(own)) TellLost(own);
+        else Show(Own.WhyNot(own), "exclamationmark.triangle");
+    }
+
+    /// <summary>The album or the artist of a song of the listener's, inside Your Files. Nobody is asked.</summary>
+    private void GoInsideOwn(Track track, bool album)
+    {
+        if (Own.Library.Song(track.Id) is { } song && (album ? OwnGroups.AlbumOf(song) : (MediaItem?)OwnGroups.ArtistOf(song)) is { } group) Open(new OwnGroupPage(group));
+        else Show(L.T(album ? "No album for this song" : "No artist page for this song"), album ? "square.stack" : "music.mic");
+    }
+
+    /// <summary>The songs of an album or artist of Your Files.</summary>
+    private (IReadOnlyList<Track>, PlaybackContext?) OwnTracks(MediaItem item) => ([.. OwnGroups.Of(item, Own.Library.Shown).Select(s => s.Track)], OwnGroups.ContextOf(item));
+
+    /// <summary>The song a pasted link leads to; null when it leads to none.</summary>
+    public async Task<Track?> TrackOfLinkAsync(string text)
+    {
+        if (ServiceLink.Find(text) is not { } link || await FollowedAsync(link) is not { } found) return null;
+        if (found is ServiceLink.Item { What: ServiceLink.Kind.Track } track && Provider(track.Service) is { } provider) return await provider.TrackAsync(track.Id);
+        return found is ServiceLink.SoundCloudPage { Url: var url } && SoundCloud is { } soundcloud && await soundcloud.ResolveLinkAsync(url) is MediaItem.TrackItem item ? item.Track : null;
+    }
+}
+
+/// <summary>Your Files by album and by artist, as the files' own tags have it.</summary>
+public static class OwnGroups
+{
+    /// <summary>What plays when a list of Your Files does.</summary>
+    public static PlaybackContext Context => new(PlaybackContextKind.Library, L.T("Your Files"));
+    public static PlaybackContext ContextOf(MediaItem group) => new(PlaybackContextKind.Library, group.Title);
+
+    public static bool HasPicture(OwnSong song) => song.Cover is not null || song.Link?.Song?.Artwork is not null;
+
+    private static string? Lead(OwnSong song) => new[] { song.AlbumArtist, song.ShownArtists.FirstOrDefault() }.FirstOrDefault(a => a?.Trim().Length > 0);
+    private static string? AlbumKey(OwnSong song) => song.Album is { Length: > 0 } album ? $"{YourMusicResults.Fold(album)}\n{YourMusicResults.Fold(Lead(song) ?? "")}" : null;
+    private static IEnumerable<string> Names(OwnSong song) => song.ShownArtists.Append(song.AlbumArtist ?? "").Where(a => a.Trim().Length > 0);
+
+    public static MediaItem? AlbumOf(OwnSong song) => AlbumKey(song) is { } key ? MediaItem.Of(Album(key, [song])) : null;
+    public static MediaItem? ArtistOf(OwnSong song) => Names(song).FirstOrDefault() is { } name ? MediaItem.Of(new Artist { ProviderID = YourMusicResults.Fold(name), Provider = ProviderId.Local, Name = name }) : null;
+
+    private static Album Album(string key, IReadOnlyList<OwnSong> songs) => new()
+    {
+        ProviderID = key, Provider = ProviderId.Local, Title = songs[0].Album!, Artists = Lead(songs[0]) is { } lead ? [new ArtistRef(null, lead)] : [],
+        Year = songs.Select(s => s.Year).FirstOrDefault(y => y is not null), Artwork = (songs.FirstOrDefault(HasPicture) ?? songs[0]).Track.Artwork,
+    };
+
+    public static List<Album> Albums(IEnumerable<OwnSong> songs) => [.. songs.GroupBy(AlbumKey).Where(g => g.Key is not null).Select(g => Album(g.Key!, [.. g]))];
+
+    public static List<Artist> Artists(IEnumerable<OwnSong> songs) =>
+        [.. songs.SelectMany(s => Names(s).Select(n => (Key: YourMusicResults.Fold(n), Name: n, Song: s))).GroupBy(n => n.Key)
+            .Select(g => new Artist { ProviderID = g.Key, Provider = ProviderId.Local, Name = g.First().Name, Artwork = g.Select(n => n.Song).FirstOrDefault(HasPicture)?.Track.Artwork })];
+
+    /// <summary>An album's songs in its order; an artist's by album.</summary>
+    public static List<OwnSong> Of(MediaItem group, IEnumerable<OwnSong> songs)
+    {
+        var key = group switch { MediaItem.AlbumItem a => a.Album.ProviderID, MediaItem.ArtistItem a => a.Artist.ProviderID, _ => "" };
+        var mine = group is MediaItem.AlbumItem ? songs.Where(s => AlbumKey(s) == key) : songs.Where(s => Names(s).Any(n => YourMusicResults.Fold(n) == key)).OrderBy(s => s.Album is null).ThenBy(s => s.Year ?? 0).ThenBy(s => s.Album, StringComparer.CurrentCultureIgnoreCase);
+        return [.. (mine as IOrderedEnumerable<OwnSong> ?? mine.OrderBy(_ => 0)).ThenBy(s => s.Disc ?? 0).ThenBy(s => s.Number ?? 0).ThenBy(s => s.ShownTitle, StringComparer.CurrentCultureIgnoreCase)];
+    }
+}

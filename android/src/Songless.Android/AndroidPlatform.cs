@@ -36,7 +36,7 @@ public sealed partial class AndroidPlatform : Platform
     public override string Version => _context.PackageManager?.GetPackageInfo(_context.PackageName!, 0)?.VersionName ?? "";
 
     public override IPlaybackEngine MakeEngine(IStreamResolver streams) => new ExoEngine(_context, Sources(streams));
-    public override Songless.Mobile.Audio.SongDecoder MakeDecoder(IStreamResolver streams) => new(SonglessApp.Demo ? new DemoAudio(DemoFolder, measures: true) : Sources(streams), SongAudio.OpenAsync);
+    public override Songless.Mobile.Audio.SongDecoder MakeDecoder(IStreamResolver streams) => new(SonglessApp.Demo ? new DemoMeasures(new DemoAudio(DemoFolder, measures: true), streams) : Sources(streams), SongAudio.OpenAsync);
     private IStreamResolver Sources(IStreamResolver streams) =>
         SonglessApp.Demo && streams is Streams all ? all.ForAll(_demo ??= new DemoAudio(DemoFolder)) : streams;
     private string DemoFolder => Path.Combine(CacheDirectory, "demo-audio");

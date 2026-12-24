@@ -76,6 +76,7 @@ public sealed partial class AppModel
             Show(L.F("%@ isn't available.", tracks[i].DisplayTitle), "nosign");
             return;
         }
+        if (startAt is { } own && IsLost(tracks[own])) return;
         if (NeedsConnection(tracks, startAt)) return;
         Player.Play(tracks, startAt, shuffled, context);
     }
@@ -157,10 +158,11 @@ public sealed partial class AppModel
     /// <summary>The songs a card stands for, as far as one request brings them.</summary>
     public async Task<(IReadOnlyList<Track> Tracks, PlaybackContext? Context)> TracksAsync(MediaItem item)
     {
+        if (item is MediaItem.TrackItem { Track: var one }) return ([one], null);
+        if (item.Provider == ProviderId.Local) return OwnTracks(item);
         var provider = Provider(item.Provider) ?? throw ProviderException.NotFound();
         switch (item)
         {
-            case MediaItem.TrackItem t: return ([t.Track], null);
             case MediaItem.AlbumItem a:
                 var album = await CachedAsync("album:" + a.Album.Id, () => provider.KeptAlbumAsync(a.Album.ProviderID));
                 return (album.Tracks, PlaybackContext.ForAlbum(album.Album));
@@ -248,6 +250,8 @@ public sealed partial class AppModel
     /// <summary>A Spotify song, or a SoundCloud preview, from YouTube Music instead: matched by title, artist and length.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
+        // A file is never looked for: its match plays, or nothing.
+        if (track.IsOwn) return await OwnStandInAsync(track);
         if (Downloads.StandInFor(track) is { } saved) return saved;
         // Asked for in the settings: no note, the copy simply plays.
         if (error is PlaysElsewhereException) return PlaysFrom(track) is { } from ? await CopyElsewhereAsync(track, from) : null;
@@ -280,7 +284,8 @@ public sealed partial class AppModel
 
     public bool IsLiked(Track track) => _likes.GetValueOrDefault(LikeKey(track));
 
-    public bool CanLike(Track track) => ProviderOfLike(track) is { IsSignedIn: true } p && p.Capabilities.HasFlag(ProviderCapabilities.Like);
+    /// <summary>A file of the listener's has no service to like it on, also while its match plays for it.</summary>
+    public bool CanLike(Track track) => !OwnShare.IsOwnOrFor(track) && ProviderOfLike(track) is { IsSignedIn: true } p && p.Capabilities.HasFlag(ProviderCapabilities.Like);
 
     private IMusicProvider? ProviderOfLike(Track track)
     {

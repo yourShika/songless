@@ -64,7 +64,7 @@ public sealed partial class AppModel
         L.Changed += OfferShortcuts;
         Avalonia.Threading.Dispatcher.UIThread.Post(OfferShortcuts, Avalonia.Threading.DispatcherPriority.ApplicationIdle);
         OwnLoads = new OwnLoads(this);
-        Suggestions = new SuggestionCenter(this);
+        Suggestions = new SuggestionCenter(this) { IsHere = PlaysOffline };
         SessionChanged += _listStarts.Clear;
     }
 
@@ -110,6 +110,7 @@ public sealed partial class AppModel
         Shell.Current?.NowPlaying.Watch();
         OwnLoads.Look();
         Downloads.CameBack();
+        Own.CheckNowAndThen();
         Suggestions.NewDay();
         BackfillHistory();
         Returned?.Invoke();

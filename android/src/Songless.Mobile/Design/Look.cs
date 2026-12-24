@@ -121,6 +121,8 @@ public static class Look
     {
         ProviderId.YouTubeMusic => Color.FromRgb(255, 0, 51),
         ProviderId.Spotify => Color.FromRgb(29, 185, 84),
+        // Your Files: nobody's color.
+        ProviderId.Local => Color.FromRgb(116, 122, 134),
         _ => Color.FromRgb(255, 85, 0),
     };
 
@@ -128,6 +130,7 @@ public static class Look
     {
         ProviderId.YouTubeMusic => Color.FromRgb(237, 51, 51),
         ProviderId.Spotify => Color.FromRgb(28, 186, 84),
+        ProviderId.Local => Color.FromRgb(128, 134, 146),
         _ => Color.FromRgb(245, 92, 13),
     };
 
@@ -140,8 +143,8 @@ public static class Look
         return Color.FromRgb(Mix(c.R), Mix(c.G), Mix(c.B));
     }
 
-    public static string TagName(ProviderId id) => id switch { ProviderId.YouTubeMusic => "YouTube", ProviderId.Spotify => "Spotify", _ => "SoundCloud" };
-    public static string MarkSymbol(ProviderId id) => id switch { ProviderId.YouTubeMusic => "play.fill", ProviderId.Spotify => "waveform", _ => "cloud.fill" };
+    public static string TagName(ProviderId id) => id switch { ProviderId.YouTubeMusic => "YouTube", ProviderId.Spotify => "Spotify", ProviderId.Local => ProviderIdExtensions.YourFiles(), _ => "SoundCloud" };
+    public static string MarkSymbol(ProviderId id) => id switch { ProviderId.YouTubeMusic => "play.fill", ProviderId.Spotify => "waveform", ProviderId.Local => "music.note", _ => "cloud.fill" };
 
     // iOS's tint colors (dark, light).
     public static Color Tint(string name) => Color.Parse((name, IsDark) switch

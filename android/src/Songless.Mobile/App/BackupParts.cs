@@ -20,6 +20,7 @@ public static class BackupParts
         ("nowPlaying.cleanTitles", (m, s) => s.CleanTitles = m.Settings.CleanTitles, (m, s) => TitleNoise.Enabled = m.Settings.CleanTitles = s.CleanTitles),
         ("nowPlaying.lyricsStyle", (m, s) => s.LyricsStyle = m.Settings.LyricsStyle, (m, s) => m.Settings.LyricsStyle = s.LyricsStyle),
         ("lyrics.keep", (m, s) => s.LyricsKeep = m.Settings.KeepLyrics, (m, s) => m.Settings.KeepLyrics = s.LyricsKeep),
+        ("own.lookup", (m, s) => s.OwnLookup = m.Settings.OwnLookup, (m, s) => m.Own.SetLookUp(s.OwnLookup)),
         ("app.accent", (m, s) => s.Accent = m.Settings.Accent, (m, s) => { Look.SetAccent(m.Settings.Accent = s.Accent); m.FollowSong(); }),
         ("app.language", (m, s) => s.Language = m.Settings.Language is "system" ? "" : m.Settings.Language, (m, s) => L.Apply(m.Settings.Language = s.Language is "" ? "system" : s.Language)),
         ("downloads.liked", (m, s) => s.DownloadLiked = m.Settings.DownloadLiked, (m, s) => m.Downloads.DownloadLiked = s.DownloadLiked),

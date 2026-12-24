@@ -156,8 +156,10 @@ public sealed partial class SearchPage : Page
         _scopes.Children.Add(MineChip());
         var (query, wanted) = (_submitted, _scope);
         if (_mine) { Put(Mine(query)); return; }
-        Put(Ui.Column(0, Parts.Loading(() => Model.SearchAsync(query, wanted), r => r.IsEmpty
-            ? Parts.Unavailable(L.F("No Results for “%@”", query), "magnifyingglass", L.T("Check the spelling or try a new search."))
+        // Your Files stand above everything a service says, or doesn't: loading, offline, no results.
+        var own = wanted is SearchScope.All or SearchScope.Songs ? new OwnFound(query, Play) : null;
+        Put(Ui.Column(0, own, Parts.Loading(() => Model.SearchAsync(query, wanted), r => (r = own?.With(r) ?? r).IsEmpty
+            ? own is { IsVisible: true } ? new Panel() : Parts.Unavailable(L.F("No Results for “%@”", query), "magnifyingglass", L.T("Check the spelling or try a new search."))
             : wanted == SearchScope.All ? Top(r) : Scoped(r, wanted), Model.Cached<SearchResults>($"search:{wanted}:{query.ToLowerInvariant()}")), wanted is SearchScope.All or SearchScope.Songs ? InLyrics(query) : null));
     }
 
@@ -204,9 +206,14 @@ public sealed partial class SearchPage : Page
     {
         if (_field.Text?.Trim() is not { Length: > 0 } query) return;
         var ticket = ++_ticket;
+        // The listener's own files are there before anybody was asked.
+        var own = new OwnFound(query, track => { CloseKeyboard(); Model.RememberSearch(query); Model.Play([track], new PlaybackContext(PlaybackContextKind.Search, query)); });
+        if (own.IsVisible) Put(own);
         var found = await Model.SuggestionsAsync(query);
         if (ticket != _ticket || _submitted.Length > 0) return;
+        Detach(own);
         var column = new Stack { Margin = new Thickness(0, 10, 0, 0) };
+        column.Children.Add(own);
         foreach (var item in found.Items.Take(4))
             column.Children.Add(new RowPress
             {

@@ -72,7 +72,7 @@ public static class FlowLab
             Waiting.RemoveAt(0);
             // A tempo in a list is no reason to ask YouTube for a whole page of songs: a few at a time, the others when the
             // list is looked at again (YouTubeRequests). Songs kept on the phone are measured from their file.
-            if (track.Provider != ProviderId.SoundCloud && !Model.Downloads.IsDownloaded(track) && !Model.Played.Has(track) && !YouTubeRequests.TryExtra(YouTubeExtra.ListBeats)) continue;
+            if (track.Provider is not (ProviderId.SoundCloud or ProviderId.Local) && !Model.Downloads.IsDownloaded(track) && !Model.Played.Has(track) && !YouTubeRequests.TryExtra(YouTubeExtra.ListBeats)) continue;
             One(track);
         }
     }

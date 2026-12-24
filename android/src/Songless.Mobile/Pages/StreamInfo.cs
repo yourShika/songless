@@ -42,14 +42,17 @@ public sealed partial class SettingsSheet
         var facts = Platform.Current.StreamFacts(track);
         var from = track.Extra.ContainsKey("substituteFor") && track.Extra.GetValueOrDefault("substituteFrom") is { } raw ? ProviderIdExtensions.Parse(raw) : null;
         lines.Add((L.T("Service"), (from ?? track.Provider).DisplayName()));
+        if (Model.OwnOf(track) is { } own)
+            lines.Add((L.T("Match"), Model.Own.Links.Of(own) is { Song: { } match } link ? $"{match.Provider.DisplayName()} · {L.T(link.ByHand ? "Chosen by you" : "Found automatically")}"
+                : L.T(Model.Own.Library.Song(own.Id) is { Looked: not null } ? "Nothing found" : "Not searched yet")));
         if (from is { } chosen && chosen != track.Provider) lines.Add((L.T("Stand-In"), L.F("Playing from %@ instead of %@", track.Provider.DisplayName(), chosen.DisplayName())));
         // Spotify's own app plays a song that still is Spotify's here.
         if (track.Provider == ProviderId.Spotify) lines.Add((L.T("Plays From"), "Spotify Connect"));
         else
         {
-            if (facts is not null) lines.Add((L.T("Plays From"), L.T(facts.IsFile ? "Downloaded" : "Streamed")));
+            if (facts is not null) lines.Add((L.T("Plays From"), track.IsOwn ? L.T("Your Files") : L.T(facts.IsFile ? "Downloaded" : "Streamed")));
             lines.Add((L.T("Codec"), StreamText.Codec(facts?.MimeType, facts?.Codec) ?? L.T("Not known")));
-            lines.Add((L.T("Bitrate"), StreamText.Kbps(facts?.Bitrate, facts?.Bytes, Model.Player.Duration ?? track.Duration) is { } kbps ? L.F("%lld kbps", kbps) : L.T("Not known")));
+            lines.Add((L.T("Bitrate"), StreamText.Kbps(facts?.Bitrate, facts?.Bytes ?? (track.IsOwn ? Model.Own.Library.Song(track.Id)?.Places.FirstOrDefault()?.Size : null), Model.Player.Duration ?? track.Duration) is { } kbps ? L.F("%lld kbps", kbps) : L.T("Not known")));
             if (facts?.SampleRate is { } rate)
                 lines.Add((L.T("Sample Rate"), L.F("%@ kHz", (rate / 1000.0).ToString("0.#", L.Culture)) + facts.Channels switch { 1 => " · " + L.T("Mono"), 2 => " · " + L.T("Stereo"), _ => "" }));
             lines.Add((L.T("Loudness Adjustment"), Adjustment(facts?.LoudnessDb)));

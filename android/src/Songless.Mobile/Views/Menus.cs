@@ -30,6 +30,7 @@ public static partial class Menus
     public static IReadOnlyList<MenuLine> For(MediaItem item, Action? remove = null, string removeText = "Remove from This Playlist")
     {
         var lines = new List<MenuLine>();
+        if (item is MediaItem.TrackItem { Track: var its } && Model.OwnOf(its) is { } own) return ForOwn(its, own, remove, removeText);
         if (item is MediaItem.TrackItem { Track: var track })
         {
             lines.Add(new(L.T("Play Next"), "text.line.first.and.arrowtriangle.forward", () => Model.PlayNext(item)));
@@ -55,6 +56,7 @@ public static partial class Menus
             lines.Add(new(L.T("Play Next"), "text.line.first.and.arrowtriangle.forward", () => Model.PlayNext(item)));
             lines.Add(new(L.T("Add to Queue"), "text.line.last.and.arrowtriangle.forward", () => Model.AddToQueue(item)));
             if (item is not MediaItem.ArtistItem) lines.AddRange([.. AddTo(item), .. ListLines(item)]);
+            if (item.Provider == ProviderId.Local) return lines;
             lines.Add(Download(item));
             if (Model.Provider(item.Provider) is { IsSignedIn: true } provider && provider.Capabilities.HasFlag(ProviderCapabilities.Library))
             {

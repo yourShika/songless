@@ -119,7 +119,7 @@ public sealed partial class DownloadCenter
         if (_model.IsDemo) return;
         try
         {
-            if (song.Track.Artwork?.Url(CoverSize) is { } url && await ArtworkLoader.Shared.FileAsync(url) is { } picture)
+            if (ArtworkLoader.AddressOf(song.Track.Artwork, CoverSize) is { } url && await ArtworkLoader.Shared.FileAsync(url) is { } picture)
             {
                 var path = CoverPath(song);
                 await Task.Run(() =>

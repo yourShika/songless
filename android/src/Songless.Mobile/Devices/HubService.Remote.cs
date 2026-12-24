@@ -539,7 +539,11 @@ public sealed partial class HubService
         command is { Index: { } index, Track: { } song } && H.QueuePlaces.Find([.. _player.Queue.Select(e => HubTracks.Key(e.Track))], index, HubTracks.Key(song)) is { } at ? _player.Queue[at] : null;
 
     /// <summary>Why a song can't play here; null when it can.</summary>
-    internal H.CommandResultData? Unavailable(Track track) => _model.Provider(track.Provider) is not { } provider
+    internal H.CommandResultData? Unavailable(Track track) => track.IsOwn
+        // A file of the listener's: from here, or its match.
+        ? _model.Own.IsHere(track) ? null : _model.Own.MatchOf(track) is { } match ? Unavailable(match)
+            : No(H.CommandFailureReasons.ProviderUnavailable, L.T("The file isn't on this device, and it has no match."))
+        : _model.Provider(track.Provider) is not { } provider
         ? No(H.CommandFailureReasons.ProviderUnavailable, L.F("%@ can't play here.", track.Provider.DisplayName()))
         : track.Provider == ProviderId.Spotify && !provider.IsSignedIn && !_model.Settings.YouTubeStandIn
             ? No(H.CommandFailureReasons.ProviderUnavailable, L.T("Spotify isn't signed in on this phone.")) : null;

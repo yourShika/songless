@@ -30,11 +30,14 @@ public sealed class SongStart
         lock (_bytes) return Mp3Header.Of(_bytes.AsSpan(0, _have));
     }
 
-    public static Mp3Header? Mp3(string file)
+    public static Mp3Header? Mp3(string file) => Mp3(() => File.OpenRead(file));
+
+    /// <param name="open">The file, one that can seek.</param>
+    public static Mp3Header? Mp3(Func<Stream> open)
     {
         try
         {
-            using var stream = File.OpenRead(file);
+            using var stream = open();
             var start = new SongStart();
             var bytes = new byte[start._bytes.Length];
             // (over again while a title or a cover comes first)
@@ -45,6 +48,7 @@ public sealed class SongStart
             }
             return start.Mp3();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        // Only its first beats would be a little off without: nothing here may stop the song.
+        catch (Exception e) when (e is not OperationCanceledException) { return null; }
     }
 }

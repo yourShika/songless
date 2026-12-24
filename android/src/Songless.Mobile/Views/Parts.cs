@@ -145,6 +145,12 @@ public static partial class Parts
     public static Control SongRow(Track track, Action play, int? number = null, string? subtitle = null, ProviderId? service = null, bool duration = false,
         IBrush? accent = null, double gutter = Ui.Gutter, Action? remove = null, string removeText = "Remove from This Playlist", int? rank = null)
     {
+        // A song of the listener's: as it is known now, with the mark of the service it plays from while its file isn't here.
+        if (track.IsOwn)
+        {
+            track = Model.Own.Now(track);
+            if (!Model.Own.IsHere(track)) service = Model.Own.MatchOf(track)?.Provider ?? service;
+        }
         var tint = accent ?? Look.Accent;
         var title = Ui.Text(track.DisplayTitle);
         Control leading;
@@ -167,10 +173,11 @@ public static partial class Parts
         var also = service is { } shownOn ? OpenMusic.Core.Library.SameSongs.AlsoOn(track).Where(s => s != shownOn).Select(s => (Control)ServiceTag(s)) : [];
         var below = service is null && string.IsNullOrEmpty(subtitle) ? null : Ui.Row(5, [service is { } s ? ServiceTag(s) : null, .. also,
             string.IsNullOrEmpty(subtitle) ? null : Ui.Text(subtitle, Style.Subheadline, Look.Secondary)]);
+        var lost = track.IsOwn ? Ui.Text(L.T("File not found."), Style.Subheadline, Look.Secondary) : null;
         var row = Ui.Row(12,
             rank is { } r ? Ui.Text(r.ToString(), Style.Callout, Look.Secondary, FontWeight.SemiBold).Centered().Frame(width: 22) : null,
             leading,
-            Ui.Column(2, Ui.Row(4, title, track.IsExplicit ? ExplicitBadge() : null), below).At(HorizontalAlignment.Stretch).Grow(),
+            Ui.Column(2, Ui.Row(4, title, track.IsExplicit ? ExplicitBadge() : null), below, lost).At(HorizontalAlignment.Stretch).Grow(),
             DownloadMark(track),
             heart,
             duration && track.Duration is > 0 and var length ? Ui.Text(Ui.Clock(length), Style.Subheadline, Look.Secondary) : null,
@@ -179,6 +186,18 @@ public static partial class Parts
                 .Do(p => p.OnTap = () => Menus.Show(p, MediaItem.Of(track), remove, removeText)).Named(L.T("More")));
         row.Margin = new Thickness(gutter, 0, Math.Max(0, gutter - 6), 0);
         if (!track.IsPlayable) row.Opacity = 0.4;
+        if (lost is not null)
+        {
+            void Find()
+            {
+                var isLost = Model.Own.IsLost(track);
+                if (isLost && Model.Own.Library.Song(track.Id) is { State: not (OpenMusic.Core.Library.OwnState.Ok or OpenMusic.Core.Library.OwnState.Missing) }) lost.Text = Model.Own.WhyNot(track);
+                (lost.IsVisible, row.Opacity) = (isLost, isLost ? 0.4 : 1);
+                if (below is not null) below.IsVisible = !isLost;
+            }
+            Find();
+            row.While(() => Model.Own.Changed += Find, () => Model.Own.Changed -= Find);
+        }
 
         void Now()
         {

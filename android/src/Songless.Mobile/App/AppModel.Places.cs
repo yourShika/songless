@@ -8,7 +8,7 @@ namespace Songless.Mobile.App;
 public sealed record ListedPlaylist(PlaylistRef Ref, Mix? Mix, MediaItem? Item)
 {
     public string Title => Mix?.Title ?? Item!.Title;
-    public string? Cover => Item?.Artwork?.Url(300)?.ToString();
+    public string? Cover => ArtworkLoader.AddressOf(Item?.Artwork, 300)?.ToString();
 
     public static ListedPlaylist Of(Mix mix) => new(PlaylistRef.Mix(mix.Id), mix, null);
 

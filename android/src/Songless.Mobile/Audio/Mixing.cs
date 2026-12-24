@@ -98,6 +98,13 @@ public sealed class SongDecoder(IStreamResolver streams, Func<PlayableStream, Ca
     /// long mix it would be too much.</summary>
     private const double ExactTail = 300;
 
+    /// <summary>A file as long as this (s) is measured by its start and end, as a stream is: a set of two hours would be decoded
+    /// for minutes, and take a quarter of a gigabyte.</summary>
+    private const double LongFile = 20 * 60;
+
+    /// <summary>Whether all of a song is decoded for measuring.</summary>
+    internal static bool IsWhole(PlayableStream stream, Track track) => stream.IsLocal && !((stream.Duration ?? track.Duration) >= LongFile);
+
     /// <summary>One song at a time: a phone has a battery.</summary>
     private static readonly SemaphoreSlim Turn = new(1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PlayableStream> _opened = new();
@@ -136,7 +143,7 @@ public sealed class SongDecoder(IStreamResolver streams, Func<PlayableStream, Ca
 
     public Task<FlowAudio?> DecodeAsync(Track track, CancellationToken ct) => WithAsync<FlowAudio>(track, (audio, stream) =>
     {
-        if (stream.Url.IsFile) return new FlowAudio.Whole(audio.Decode(0, null, ct)) { AudioId = stream.AudioId };
+        if (IsWhole(stream, track)) return new FlowAudio.Whole(audio.Decode(0, null, ct)) { AudioId = stream.AudioId };
         var (introEnd, tailStart, length) = FlowAudio.PiecesOf(audio.Segments, stream.Duration ?? track.Duration);
         var intro = audio.Decode(0, introEnd, ct);
         var tail = tailStart is { } from ? audio.Decode(from, OpenMusic.Core.Support.LoopedUploads.Shared.Pass(stream.AudioId ?? track.Id), ct, exact: from < ExactTail) : null;
@@ -237,7 +244,7 @@ public sealed class SilenceMeter
     private static SilenceInfo? Measure(ISongAudio audio, PlayableStream stream, Track track, CancellationToken ct)
     {
         const int rate = (int)FlowAnalyzer.Rate;
-        if (stream.Url.IsFile)
+        if (SongDecoder.IsWhole(stream, track))
         {
             var whole = Silence.Measure(audio.Decode(0, null, ct), rate);
             // Silent throughout: left alone.

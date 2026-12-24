@@ -129,7 +129,8 @@ public abstract class Page : Panel
         _bar.Children.Clear();
         _small = Ui.Text(Title, Style.Headline).Center();
         _small.MaxWidth = 230;
-        _small.Opacity = 0;
+        // Also written anew in the middle of the page.
+        _small.Opacity = Math.Clamp((Scroll.Offset.Y - TitleAfter) / 20, 0, 1);
         _bar.Children.Add(_small);
         if (!IsRoot)
             _bar.Children.Add(Glassy.On(_edge, Glassy.Circle("chevron.left", () => Stack?.Pop(), L.T("Back"))).At(HorizontalAlignment.Left).Pad(16, 0, 0, 0));

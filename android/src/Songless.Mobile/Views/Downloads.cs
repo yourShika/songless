@@ -78,6 +78,8 @@ public static partial class Menus
     /// <summary>Download, Cancel Download (with how far it is) or Remove Download.</summary>
     private static IEnumerable<MenuLine> DownloadLines(Track track)
     {
+        // A file of the listener's is on the phone anyway.
+        if (OwnShare.IsOwnOrFor(track)) yield break;
         var downloads = Model.Downloads;
         switch (downloads.StatusOf(track, out var progress))
         {
@@ -104,7 +106,9 @@ public static partial class Menus
     {
         if (mix.Tracks.Count == 0) yield break;
         var (downloads, kept) = (Model.Downloads, KeptCollection.Of(mix));
-        var missing = mix.Tracks.Where(t => t.IsPlayable && !downloads.IsDownloaded(t)).ToList();
+        // (a playlist of nothing but files has nothing to download)
+        if (mix.Tracks.All(OwnShare.IsOwnOrFor)) yield break;
+        var missing = mix.Tracks.Where(t => t.IsPlayable && !OwnShare.IsOwnOrFor(t) && !downloads.IsDownloaded(t)).ToList();
         yield return missing.Count == 0 ? new(L.T("Downloaded"), "arrow.down.circle.fill", () => Model.Open(new Pages.DownloadsPage()))
             : new(L.T("Download"), "arrow.down.circle", () => Model.TellDownloading(downloads.Download(missing)));
         yield return downloads.IsKept(kept) ? new(L.T("Stop Keeping Downloaded"), "arrow.down.circle.dotted", () => downloads.StopKeeping(kept))
@@ -177,7 +181,7 @@ public sealed class DownloadRow : Panel
 
     private void Write(bool anyway = false)
     {
-        var playable = _tracks().Where(t => t.IsPlayable).ToList();
+        var playable = _tracks().Where(t => t.IsPlayable && !OwnShare.IsOwnOrFor(t)).ToList();
         IsVisible = playable.Count > 0;
         if (playable.Count == 0) return;
         var state = Center.StateOf(playable);

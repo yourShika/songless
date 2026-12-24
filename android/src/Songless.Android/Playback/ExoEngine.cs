@@ -175,7 +175,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     }
 
     private static bool Refused(PlayableStream stream, Exception e) =>
-        !stream.Url.IsFile && e is HttpRequestException { StatusCode: not null } or ProviderException { Kind: ProviderErrorKind.Unplayable };
+        !stream.IsLocal && e is HttpRequestException { StatusCode: not null } or ProviderException { Kind: ProviderErrorKind.Unplayable };
 
     // MARK: Transport
 
@@ -296,8 +296,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         ShowPlanInPause();
         // Measured ahead, so it starts at its first sound.
         if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
-        // Sound Check: a SoundCloud song says nothing of its loudness, so it is measured ahead (with Flow's pieces).
-        if (track is { Provider: ProviderId.SoundCloud } && _normalize && Beats?.Loudness(track) is null) _ = Beats?.InfoAsync(track, loudness: true);
+        // Sound Check: a SoundCloud song or a file says nothing of its loudness, so it is measured ahead (with Flow's pieces).
+        if (track is { Provider: ProviderId.SoundCloud or ProviderId.Local } && _normalize && Beats?.Loudness(track) is null) _ = Beats?.InfoAsync(track, loudness: true);
     }
 
     /// <summary>The song ends at the end set for it, or where its long quiet ending starts.</summary>
@@ -644,7 +644,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         if (stream.LoudnessDb is { } said) return said;
         var audio = stream.AudioId ?? track.Id;
         if (Beats?.Loudness(audio) is { } measured) return measured;
-        if (_normalize && !stream.Url.IsFile) _ = Beats?.InfoAsync(track, loudness: true, audioId: audio);
+        // A download has it with it; a file of the listener's is measured like a stream.
+        if (_normalize && (!stream.IsLocal || track.IsOwn)) _ = Beats?.InfoAsync(track, loudness: true, audioId: audio);
         return null;
     }
 
@@ -829,10 +830,11 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         public async Task OpenAsync(PlayableStream stream, Track track, double startAt, CancellationToken ct)
         {
             Clear();
-            var uri = Android.Net.Uri.Parse(stream.Url.AbsoluteUri)!;
+            // (an address of Android's goes on exactly as it came: its escapes belong to it)
+            var uri = Android.Net.Uri.Parse(stream.Url.Scheme == "content" ? stream.Url.OriginalString : stream.Url.AbsoluteUri)!;
             IMediaSource source;
             SongStart? start = null;
-            if (stream.Url.IsFile)
+            if (stream.IsLocal)
                 source = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(_context)).CreateMediaSource(MediaItem.FromUri(uri)!)!;
             else if (stream.MimeType?.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) == true)
             {
@@ -848,6 +850,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
                 ct.ThrowIfCancellationRequested();
                 source = new ProgressiveMediaSource.Factory(new StreamSource.Factory(_stream, uri, start = new SongStart())).CreateMediaSource(MediaItem.FromUri(uri)!)!;
             }
+            // There long before the song could play.
+            var head = stream.IsLocal ? Task.Run(() => SongStart.Mp3(() => SongAudio.Read(stream.Url)), ct) : null;
             var opening = _opening = new TaskCompletionSource();
             (LoudnessDb, Stream, SongId, AudioId) = (_engine.LoudnessOf(track, stream), stream, track.Id, stream.AudioId ?? track.Id);
             Player.Volume = 0;
@@ -857,7 +861,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Player.Prepare();
             using (ct.Register(() => opening.TrySetCanceled(ct))) await opening.Task;
             Length = Player.Duration > 0 ? Player.Duration / 1000.0 : stream.Duration ?? track.Duration;
-            (_mp3, _lead) = (stream.Url.IsFile ? SongStart.Mp3(stream.Url.LocalPath) : start?.Mp3(), LeadOf(Player.AudioFormat));
+            (_mp3, _lead) = (head is null ? start?.Mp3() : await head, LeadOf(Player.AudioFormat));
             _jumped = startAt > 0 ? startAt : null;
             // Opened further on, the player drops as much there as at the start; not in Opus, whose decoder does it.
             Off = startAt <= 0 ? _mp3?.FromStart ?? 0 : _mp3?.OpenedAt(startAt) ?? (Player.AudioFormat?.SampleMimeType == Opus ? -_lead : 0);

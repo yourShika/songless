@@ -111,7 +111,7 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
     private async Task<Lyrics?> FindAsync(Track track, string key)
     {
         var renews = !model.IsPrivateNow;
-        Task<LyricsLookup.Answer> Found() => LyricsLookup.FoundAsync(track.Id, Library, async () =>
+        Task<LyricsLookup.Answer> Found() => track.IsOwn ? FoundForOwnAsync(track, renews) : LyricsLookup.FoundAsync(track.Id, Library, async () =>
         {
             if (model.Provider(track.Provider) is not { } provider || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
             if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
@@ -130,6 +130,32 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
         if (!answer.IsStandIn) _known[key] = answer.Lyrics;
         if (_known.Count > 60) _known.Remove(_known.Keys.First());
         return answer.Lyrics;
+    }
+
+    /// <summary>A file's own timed lyrics go first (beside it, then in it), then what the other devices, LRCLIB and the match have,
+    /// and last the plain ones in the file. With Look Up Online off or in a Private Session nobody is asked.</summary>
+    private async Task<LyricsLookup.Answer> FoundForOwnAsync(Track track, bool renews)
+    {
+        var (timed, plain) = await model.Own.LyricsAsync(track);
+        if (timed is not null) return new(timed);
+        try
+        {
+            var found = await LyricsLookup.FoundAsync(track.Id, Library, async () =>
+            {
+                if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
+                if (!model.Own.LooksUp) return null;
+                var lyrics = await model.Own.LyricsFromLrcLibAsync(track);
+                if (lyrics is null && model.Own.MatchOf(track) is { } match && model.Provider(match.Provider) is { } provider && provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics))
+                    lyrics = await provider.LyricsAsync(match);
+                return lyrics is { Lines.Count: > 0 } ? Keep(track, lyrics, null) : null;
+            }, renews);
+            // Plain lyrics from elsewhere aren't better than the file's.
+            return plain is not null && found.Lyrics?.IsSynced != true ? new(plain) : found;
+        }
+        catch (Exception e) when (plain is not null && e is not OperationCanceledException)
+        {
+            return new(plain, IsStandIn: true);
+        }
     }
 
     /// <summary>They stay on the phone, unless the listener doesn't want that or listens privately.</summary>

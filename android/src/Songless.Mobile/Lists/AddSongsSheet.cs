@@ -123,7 +123,8 @@ public sealed class AddSongsSheet : FormSheet
         {
             Songs("Recently Played", _recent);
             Songs("Liked Songs", _liked);
-            if (_recent.Count == 0 && _liked.Count == 0) Hint(L.T("Search for songs to add them to this playlist."));
+            Songs("Your Files", [.. Model.Own.Library.Shown.OrderByDescending(s => s.Added).Take(30).Select(s => s.Track)]);
+            if (_recent.Count == 0 && _liked.Count == 0 && !Model.Own.Library.Shown.Any()) Hint(L.T("Search for songs to add them to this playlist."));
             return;
         }
         Songs("Your Music", _mine);

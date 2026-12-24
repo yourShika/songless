@@ -93,7 +93,8 @@ public sealed partial class DownloadCenter
 
     // MARK: Questions
 
-    public static string SongId(Track track) => DownloadStore.SongId(track);
+    /// <remarks>A match that plays for a file of the listener's is kept as itself: own files are never downloaded.</remarks>
+    public static string SongId(Track track) => !track.IsOwn && OwnShare.IsOwnOrFor(track) ? track.Extra.GetValueOrDefault(OwnShare.LinkKey) ?? track.Id : DownloadStore.SongId(track);
 
     /// <summary>The saved songs, newest first.</summary>
     public IReadOnlyList<DownloadedSong> SavedSongs => _songs;
@@ -204,7 +205,7 @@ public sealed partial class DownloadCenter
     public int Download(IEnumerable<Track> tracks, bool auto = false, string? kept = null)
     {
         var songs = new List<Track>();
-        foreach (var track in tracks)
+        foreach (var track in CollectionDownloads.Downloadable(tracks))
         {
             // A stand-in is saved as the song it stands in for, with the audio it plays now (DownloadQueue.Job).
             if (track.IsPlayable || track.Extra.ContainsKey("substituteFor")) songs.Add(track);

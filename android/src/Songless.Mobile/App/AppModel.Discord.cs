@@ -47,7 +47,7 @@ public sealed class DiscordPresence
     {
         _model = model;
         var source = new LocalNowPlayingSource(model.Player);
-        _status = new DiscordStatus(source, Log.Info) { IsPrivate = () => model.IsPrivateNow, LyricsOf = LyricsOf, ShowsLyrics = () => ShowsLyrics };
+        _status = new DiscordStatus(source, Log.Info) { IsPrivate = () => model.IsPrivateNow, LyricsOf = LyricsOf, ShowsLyrics = () => ShowsLyrics, MatchOf = model.Own.MatchOf };
         _status.ReachedChanged += () => Changed?.Invoke();
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) =>
         {

@@ -100,14 +100,16 @@ public sealed partial class AppModel
         foreach (var provider in Providers) Player.Register(provider);
         Player.Substitute = StandInAsync;
         // Also while the Spotify song before already plays from there: Spotify can't play here now, and the next one is ready in time.
-        Player.StandInAhead = (next, current) => PlaysElsewhere(next) ? StandInAsync(next, new PlaysElsewhereException("another service plays it"))
+        Player.StandInAhead = (next, current) => next.IsOwn ? PlaysElsewhere(next) ? OwnStandInAsync(next, tells: false) : Task.FromResult<Track?>(null)
+            : PlaysElsewhere(next) ? StandInAsync(next, new PlaysElsewhereException("another service plays it"))
             : next.Provider == ProviderId.Spotify && Settings.YouTubeStandIn && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue()
             ? StandInForAsync(next) : Task.FromResult<Track?>(null);
         // Another service is the Main Service, or its own only shows songs (Settings › Playback): the copy plays at once.
         Player.PlaysElsewhere = PlaysElsewhere;
-        Player.PlaysItself = song => MainService.PlaysItself(song.Provider, ShownOnly(song));
+        Player.PlaysItself = song => song.IsOwn ? Own.IsHere(song) : MainService.PlaysItself(song.Provider, ShownOnly(song));
         Player.OnLoadFailure = failure =>
         {
+            if (OwnShare.IsOwnOrFor(failure.Track)) { TellOwnFailure(failure.Track); return; }
             Log.Info($"couldn't play a song from {failure.Track.Provider.RawValue()}: {failure.Message}");
             Show(L.F("%@ isn't available.", failure.Track.DisplayTitle), "nosign");
         };
@@ -123,6 +125,7 @@ public sealed partial class AppModel
         Player.IsPrivate = Private.IsOn;
         Private.Changed += () => Player.IsPrivate = Private.IsOn;
         Private.Changed += () => PrivacyChanged?.Invoke();
+        StartOwnFiles(data, streams);
         OpenLists(demo ? null : data);
         Lyrics = new LyricsCenter(this, demo ? Path.Combine(data, "lyrics-demo") : Path.Combine(data, "lyrics"));
         LiveLyrics = new LiveLyrics(this);
@@ -195,6 +198,7 @@ public sealed partial class AppModel
         Suggestions.StartDay();
         BackfillHistory();
         NoteSignInCheck();
+        CheckOwnFiles();
     }
 
     /// <summary>The app goes to the background, or ends: nothing is lost.</summary>
@@ -203,6 +207,7 @@ public sealed partial class AppModel
         Settings.Flush();
         PlayLog.Flush();
         FlushSound();
+        Own.Flush();
         SharedRecords.Flush();
         Downloads.Flush();
         FlushDiscover();
@@ -249,6 +254,7 @@ public sealed partial class AppModel
     {
         switch (item)
         {
+            case MediaItem.AlbumItem or MediaItem.ArtistItem when item.Provider == ProviderId.Local: Open(new Pages.OwnGroupPage(item)); break;
             case MediaItem.AlbumItem a: Open(new Pages.AlbumPage(a.Album)); break;
             case MediaItem.ArtistItem a: Open(new Pages.ArtistPage(a.Artist)); break;
             case MediaItem.PlaylistItem p: Open(new Pages.PlaylistPage(p.Playlist)); break;
@@ -258,6 +264,8 @@ public sealed partial class AppModel
 
     public async void GoToAlbum(Track track)
     {
+        // An own song's album is its file's, also while its match plays for it.
+        if (OwnOf(track) is { } own) { GoInsideOwn(own, album: true); return; }
         try
         {
             if (track.Album?.Id is null && Provider(track.Provider) is { } provider) track = await provider.LinkedTrackAsync(track);
@@ -269,6 +277,7 @@ public sealed partial class AppModel
 
     public async void GoToArtist(Track track)
     {
+        if (OwnOf(track) is { } own) { GoInsideOwn(own, album: false); return; }
         try
         {
             if (track.Artists.All(a => a.Id is null) && Provider(track.Provider) is { } provider) track = await provider.LinkedTrackAsync(track);
@@ -283,18 +292,12 @@ public sealed partial class AppModel
     {
         try
         {
-            if (link is ServiceLink.Short(var shortened))
+            if (await FollowedAsync(link) is not { } found)
             {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-                using var answer = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, shortened));
-                if (answer.RequestMessage?.RequestUri is not { } end || ServiceLink.Parse(end) is not { } found || found is ServiceLink.Short)
-                {
-                    Show(L.T("This link doesn't lead to music Songless can open."), "link");
-                    return;
-                }
-                link = found;
+                Show(L.T("This link doesn't lead to music Songless can open."), "link");
+                return;
             }
-            switch (link)
+            switch (found)
             {
                 case ServiceLink.Item { What: ServiceLink.Kind.Track } t when Provider(t.Service) is { } provider: Play([await provider.TrackAsync(t.Id)], null); break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Album } a: Open(new Pages.AlbumPage(new Album { ProviderID = a.Id, Provider = a.Service, Title = "" })); break;
@@ -307,6 +310,15 @@ public sealed partial class AppModel
         {
             Report(e);
         }
+    }
+
+    /// <summary>Where a short link leads; every other one is itself. Null: not to music.</summary>
+    private static async Task<ServiceLink?> FollowedAsync(ServiceLink link)
+    {
+        if (link is not ServiceLink.Short(var shortened)) return link;
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        using var answer = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, shortened));
+        return answer.RequestMessage?.RequestUri is { } end && ServiceLink.Parse(end) is { } found and not ServiceLink.Short ? found : null;
     }
 
     // MARK: Telling

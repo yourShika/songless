@@ -10,6 +10,9 @@
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <!-- Asked for only when the listener turns on a notification, such as Release Radar's. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Only with "Find Music on This Phone" (Your Files): the phone's own music list. -->
+  <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
   <!-- Whether Android Auto shows on a car's screen, for Auto Mode. -->
   <queries>
     <provider android:authorities="androidx.car.app.connection" />
