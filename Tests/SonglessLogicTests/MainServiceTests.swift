@@ -57,6 +57,40 @@ import Testing
         #expect(MainService(main: .spotify, only: false).shows(.soundcloud))
     }
 
+    /// `local` is where a song is from and never a service.
+    @Test func onlyAServiceIsAService() throws {
+        struct Names: Decodable {
+            struct Name: Decodable { var saved: String, service: ProviderID?, song: ProviderID? }
+            struct Elsewhere: Decodable { var here: Bool, match: Bool, elsewhere: Bool }
+            var names: [Name], ownElsewhere: [Elsewhere]
+        }
+        let cases = try JSONDecoder().decode(Names.self, from: fixture("main-service"))
+        for c in cases.names {
+            #expect(ProviderID(service: c.saved) == c.service, "\(c.saved)")
+            #expect(ProviderID(rawValue: c.saved) == c.song, "\(c.saved)")
+        }
+        let song = Track(providerID: "a", provider: .local, title: "Testton 1")
+        let match = OwnMatch(song: Track(providerID: "1", provider: .youtubeMusic, title: "Testton 1"), byHand: false, at: 1)
+        for c in cases.ownElsewhere {
+            #expect(OwnShare.playsElsewhere(isHere: c.here, c.match ? match : nil) == c.elsewhere)
+            #expect((OwnShare.standIn(song, c.match ? match : nil) != nil) == c.match)
+        }
+    }
+
+    /// Every value there is, also one that comes later: written and read as itself, with a name of its own.
+    @Test func everySourceIsKept() throws {
+        #expect(Set(ProviderID.everySource).count == ProviderID.everySource.count)
+        #expect(Set(ProviderID.everySource.map(\.displayName)).count == ProviderID.everySource.count)
+        #expect(ProviderID.allCases == ProviderID.everySource.filter { ProviderID(service: $0.rawValue) != nil })
+        for source in ProviderID.everySource {
+            let track = Track(providerID: "1", provider: source, title: "Testton 1")
+            #expect(try JSONDecoder().decode(Track.self, from: JSONEncoder().encode(track)) == track)
+            #expect(track.id == "\(source.rawValue):1")
+            // Fails to build when a value is added: then it belongs into `everySource`.
+            switch source { case .youtubeMusic, .spotify, .soundcloud, .local: break }
+        }
+    }
+
     @Test func theServicesAPageAsks() throws {
         for test in try choices().shown {
             #expect(main(test.main, only: test.only).shown(test.services) { $0 } == test.shown)

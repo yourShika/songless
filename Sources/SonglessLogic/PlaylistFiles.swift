@@ -23,9 +23,12 @@ public struct PlaylistFileEntry: Hashable, Sendable {
         self.link = link
     }
 
-    public init(_ track: Track) {
+    /// - Parameter match: for one of the listener's own files the service's song it stands for (`OwnShare.shared`), written
+    ///   instead. Without one there is only what the song is called: where a file is never leaves the device.
+    public init(_ track: Track, match: Track? = nil) {
+        let track = track.provider == .local ? match ?? track : track
         self.init(title: track.title, artist: track.artistLine, album: track.album?.title ?? "", duration: track.duration,
-                  service: track.provider.displayName, link: track.webURL?.absoluteString ?? "")
+                  service: track.provider == .local ? "" : track.provider.displayName, link: track.webURL?.absoluteString ?? "")
     }
 
     /// The service the link points at, else the service column's.
