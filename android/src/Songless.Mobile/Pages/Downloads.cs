@@ -105,7 +105,7 @@ public sealed class DownloadsPage : Page
             song.Source is { } source ? L.T(source.Provider == ProviderId.SoundCloud ? "Downloaded from SoundCloud" : "Downloaded from YouTube Music") : null,
             DownloadCenter.FromDevice(song.FromDevice),
             Center.Smart.IsSmart(song.Track) ? L.T("Smart Download") : null,
-            Center.IsDownloaded(song.Track) ? null : L.T("Damaged"),
+            Center.IsDownloaded(song.Track) ? null : L.T(Center.HoldsAnotherVersion(song.Track) ? "This download holds another version of the song." : "Damaged"),
         }.OfType<string>());
         // Where the song is when it is tapped: newer ones come in above it.
         return Ui.Column(0, Parts.SongRow(song.Track, () => Play(_lines.FindIndex(l => l.Id == song.Id) is >= 0 and var at ? at : null), subtitle: song.Track.ArtistLine, service: song.Track.Provider),

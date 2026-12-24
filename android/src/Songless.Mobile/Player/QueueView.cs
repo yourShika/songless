@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -45,9 +46,10 @@ public sealed partial class QueueView : Panel
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { _toggles, _scroll } };
         Grid.SetRow(_scroll, 1);
         Children.Add(grid);
-        AttachedToVisualTree += (_, _) => _placedFor = null;
+        AttachedToVisualTree += (_, _) => (_placedFor, _shown) = (null, null);
         this.OnPlayer(Toggles, nameof(PlayerController.Shuffle), nameof(PlayerController.ShuffleMode), nameof(PlayerController.RepeatMode), nameof(PlayerController.Autoplay));
-        this.OnPlayer(() => { if (!_moving) Write(); else _dragged?.Changed(); }, nameof(PlayerController.Queue), nameof(PlayerController.CurrentIndex), nameof(PlayerController.Current), nameof(PlayerController.Autoplay));
+        this.OnPlayer(Follow, nameof(PlayerController.Queue), nameof(PlayerController.CurrentIndex), nameof(PlayerController.Current), nameof(PlayerController.Autoplay));
+        FollowSkips();
     }
 
     private void Toggles()
@@ -64,8 +66,9 @@ public sealed partial class QueueView : Panel
             One("infinity", L.T("Autoplay"), _player.Autoplay, () => { _player.Autoplay = !_player.Autoplay; _model.Settings.Autoplay = _player.Autoplay; _model.Settings.Save(); })).Pad(24, 6, 24, 4));
     }
 
-    private void Write()
+    private void Write(bool settles = false)
     {
+        (_shown, _settles, _own) = (Shown(), settles, 0);
         _column.Children.Clear();
         var earlier = _player.PreviousEntries;
         // The queue is the list being played: one list of all its songs with the current one in it (it opens there),
@@ -104,12 +107,13 @@ public sealed partial class QueueView : Panel
         Coming(next);
     }
 
-    /// <summary>The songs to come. The first one has a row of its own: it is taller while it says how the transition into it
-    /// goes, and the list's rows are all of one height.</summary>
+    /// <summary>The songs to come. The next one that plays has a row of its own (and those before it that will be skipped): it
+    /// is taller while it says how the transition into it goes, and the list's rows are all of one height.</summary>
     private void Coming(IReadOnlyList<QueueEntry> next)
     {
-        _column.Children.Add(new QueueRow(this, next[0], 0));
-        if (next.Count > 1) _column.Children.Add(new Lazy(next.Count - 1, i => new QueueRow(this, next[i + 1], i + 1)) { Extent = RowHeight });
+        _own = Next(next) + 1;
+        for (var i = 0; i < _own; i++) _column.Children.Add(new QueueRow(this, next[i], i));
+        if (next.Count > _own) _column.Children.Add(new Lazy(next.Count - _own, i => new QueueRow(this, next[i + _own], i + _own)) { Extent = RowHeight });
     }
 
     private void OneList(IReadOnlyList<QueueEntry> earlier, QueueEntry current)
@@ -209,6 +213,7 @@ public sealed partial class QueueView : Panel
         private readonly Border _bin;
         private readonly FlowQueueLine? _flow;
         private readonly TranslateTransform? _beside, _below;
+        private readonly SkipWords _skip;
         private bool _down, _swiping, _dragging;
         private Point _start;
         /// <summary>How far the list scrolled under the finger while dragging, and how fast it scrolls at an edge.</summary>
@@ -223,11 +228,14 @@ public sealed partial class QueueView : Panel
             (_queue, _entry, _at) = (queue, entry, at);
             ClipToBounds = false;
             Height = RowHeight;
-            var words = Words(entry);
-            if (at == 0)
+            var art = new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44 };
+            _skip = new SkipWords(this, art);
+            var words = Words(entry, _skip);
+            if (at == queue._own - 1)
             {
                 (_beside, _below) = (new(), new());
-                _flow = new FlowQueueLine(entry.Track.Id, entry.Track.DisplayTitle);
+                art.RenderTransform = _beside;
+                _flow = new FlowQueueLine(entry.Track.Id, entry.Track.DisplayTitle, arrives: queue._settles);
                 _flow.Resized = () => Height = RowHeight + _flow.Tall;
                 _flow.Opened = Open;
                 Height = RowHeight + _flow.Tall;
@@ -237,8 +245,9 @@ public sealed partial class QueueView : Panel
             _bin = new Border { Background = Look.Solid(Color.Parse("#FF453A")), Child = Ui.Icon("trash", 22, Brushes.White).At(HorizontalAlignment.Right).Pad(0, 0, 28, 0), Opacity = 0 };
             _row = new RowPress
             {
-                OnTap = () => queue._model.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true, more: Menus.Transition(entry.Track)),
-                Child = Ui.Row(12, new ArtworkView(entry.Track.Artwork) { CornerRadius = 6, Width = 44, Height = 44, RenderTransform = _beside }, words, handle).Pad(24, 0, 12, 0),
+                OnTap = () => queue._model.Jump(entry.Uid), OnHold = from => Menus.Show(from, MediaItem.Of(entry.Track), () => queue.Remove(entry, at), "Remove from Queue", dark: true,
+                    more: [queue._player.IsPassedOver(entry.Uid) ? Menus.Versions(entry.Track) : null, Menus.Transition(entry.Track)]),
+                Child = Ui.Row(12, art, words, handle).Pad(24, 0, 12, 0),
             }.Named(entry.Track.DisplayTitle);
             Children.Add(_bin);
             Children.Add(_row);
@@ -248,6 +257,8 @@ public sealed partial class QueueView : Panel
                 _bin.Opacity = Math.Clamp(-v / 60, 0, 1);
             });
             _lift = new Motion(this, v => RenderTransform = new TranslateTransform(0, v));
+            Skips();
+            AttachedToVisualTree += (_, _) => Skips();
 
             AddHandler(PointerPressedEvent, (_, e) => { (_down, _swiping, _start) = (true, false, e.GetPosition(_queue)); }, RoutingStrategies.Tunnel);
             AddHandler(PointerMovedEvent, (_, e) =>
@@ -267,7 +278,7 @@ public sealed partial class QueueView : Panel
                 (_start, _scrolled) = (e.GetPosition(_queue), 0);
                 ZIndex = 5;
                 (Parent as Control)?.SetValue(ZIndexProperty, 5);
-                if (Parent is Lazy list) list.Holding = _at - 1;
+                if (Parent is Lazy list) list.Holding = _at - _queue._own;
                 Haptics.Impact();
                 // The list must not take a finger on the handle for a scroll (as in Edit Playlist, DragList).
                 e.PreventGestureRecognition();
@@ -284,6 +295,16 @@ public sealed partial class QueueView : Panel
             };
             handle.PointerReleased += (_, _) => Drop();
             handle.PointerCaptureLost += (_, _) => Drop();
+        }
+
+        /// <summary>The song will be skipped, or won't be any more.</summary>
+        public void Skips()
+        {
+            var since = _queue._skipped.TryGetValue(_entry.Uid, out var at) ? at : (DateTime?)null;
+            _skip.Follow(since);
+            var title = _entry.Track.DisplayTitle;
+            if (since is not null) AutomationProperties.SetName(_row, $"{title}, {L.F("Will be skipped: %@", _queue._model.WhySkipped(_entry))}");
+            else if (_flow is null) AutomationProperties.SetName(_row, title);
         }
 
         /// <summary>The transition's line comes or goes: the row has its new height already, and what was moved by that slides

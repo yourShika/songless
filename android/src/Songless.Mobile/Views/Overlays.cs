@@ -64,7 +64,7 @@ public sealed class GlassMenu : Panel, IOverlay
                 if (column.Children.Count > 0) column.Children.Add(new Border { Height = 0.5, Background = _dark ? Look.White(0.16) : Look.Separator, Margin = new Thickness(20, 6) });
                 continue;
             }
-            if (line.IsHeader) { column.Children.Add(Ui.Text(line.Text, Style.Footnote, _dark ? Look.White(0.6) : Look.Secondary, Avalonia.Media.FontWeight.SemiBold).Pad(20, 8, 20, 4)); continue; }
+            if (line.IsHeader) { column.Children.Add(Ui.Text(line.Text, Style.Footnote, _dark ? Look.White(0.6) : Look.Secondary, Avalonia.Media.FontWeight.SemiBold, lines: 4).Pad(20, 8, 20, 4)); continue; }
             var color = line.IsOff ? _dark ? Look.White(0.35) : Look.Tertiary : line.Destructive ? Look.Red : label;
             var row = Ui.Row(12, new Panel { Width = 24, Children = { Ui.Icon(line.Checked ? "checkmark" : line.Symbol ?? "", 20, color).Center() } },
                 Ui.Text(line.Text, Style.Body, color, lines: 2).Grow(),

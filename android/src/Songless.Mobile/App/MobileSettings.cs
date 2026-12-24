@@ -25,6 +25,7 @@ public sealed partial class MobileSettings
     public string LyricsAlign { get; set; } = "left";
     public bool KeepLyrics { get; set; } = true;
     public bool KeepScreenOnWithLyrics { get; set; } = true;
+    /// <summary>Spotify songs the Spotify app can't play come from YouTube Music (<see cref="SoundCloudFallback"/>).</summary>
     public bool YouTubeStandIn { get; set; } = true;
     /// <summary>SoundCloud only shows songs here: each plays its YouTube Music match at once (as SpotifyPlayback "youtube").</summary>
     public bool SoundCloudAlwaysYouTube { get; set; }

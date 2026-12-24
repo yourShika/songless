@@ -197,7 +197,7 @@ public sealed class CanvasStage
         var player = _model.Player;
         if (_ahead || !IsHere || _song is null || player.Duration is not { } length || length <= 0 || length - player.CurrentTime > 30) return;
         _ahead = true;
-        if (player.UpNext.FirstOrDefault()?.Track is { } next) _ = _model.Canvases.FindAsync(next, CancellationToken.None);
+        if (_model.Following?.Track is { } next) _ = _model.Canvases.FindAsync(next, CancellationToken.None);
     }
 
     private void Show()

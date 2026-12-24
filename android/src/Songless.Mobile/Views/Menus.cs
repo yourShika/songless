@@ -11,11 +11,11 @@ public static partial class Menus
 {
     private static AppModel Model => AppModel.Current;
 
-    public static void Show(Control from, MediaItem item, Action? remove = null, string removeText = "Remove from This Playlist", bool dark = false, MenuLine? more = null)
+    public static void Show(Control from, MediaItem item, Action? remove = null, string removeText = "Remove from This Playlist", bool dark = false, params MenuLine?[] more)
     {
         var lines = For(item, remove, removeText);
         // Before what takes the song out.
-        if (more is not null) lines = remove is null ? [.. lines, MenuLine.Gap, more] : [.. lines.SkipLast(2), MenuLine.Gap, more, .. lines.TakeLast(2)];
+        if (more.OfType<MenuLine>().ToList() is { Count: > 0 } extra) lines = remove is null ? [.. lines, MenuLine.Gap, .. extra] : [.. lines.SkipLast(2), MenuLine.Gap, .. extra, .. lines.TakeLast(2)];
         Show(from, lines, Header(item, dark), dark);
     }
 
