@@ -61,6 +61,7 @@ public sealed partial class MediaPlaybackEngine : ITimedPlaybackEngine
         }
         if (cue.IsCancellationRequested || gen != _generation || !ReferenceEquals(item, _item)) return null;
         CurrentTime = seconds;
+        Ran(seconds);
         return true;
     }
 
@@ -74,6 +75,7 @@ public sealed partial class MediaPlaybackEngine : ITimedPlaybackEngine
         var player = Active;
         var item = _item;
         (_wantsToPlay, _heardPlaying, _ended) = (true, false, false);
+        Ran(seconds);
         player.Volume = Level(_active);
         var target = inSeconds - _timedLatency;
         try

@@ -11,6 +11,8 @@ public sealed partial class AppModel
     private void SetUpPlayed()
     {
         Played = new PlayedSongs(Path.Combine(Platform.Current.CacheDirectory, IsDemo ? "played-demo" : "played"), Settings.PlayedSongsLimit * PlayedSongs.Megabyte) { Log = Log.Info };
+        // What is kept in fragments (this phone's own songs, an iPhone's up to 1.50.00) stays so: ExoPlayer plays it and jumps
+        // in it. Written flat under a song that is open, the next jump in it would read the wrong bytes.
         Streams.Played = (track, again) =>
         {
             if (Played.StreamOf(track) is not { } stream) return null;

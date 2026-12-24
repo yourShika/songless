@@ -33,6 +33,12 @@ struct EndJumpTests {
         #expect(!jumped(from: 0, after: 0.5, to: .nan))
     }
 
+    @Test func openedAgainThenFresh() {
+        // The first time from what it was playing; the last try is always a fresh stream.
+        #expect(!EndJump.needsFreshStream(jumps: 1))
+        #expect(EndJump.needsFreshStream(jumps: EndJump.tries))
+    }
+
     @Test func theClockSetBack() {
         #expect(!jumped(from: 136, after: -3600, to: 136.5))
         #expect(jumped(from: 0, after: -3600, to: 136.5))

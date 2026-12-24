@@ -681,6 +681,8 @@ public sealed partial class MediaPlaybackEngine
         _handedOffItself = repeats;
         Duration = run.Standby.Duration;
         CurrentTime = bPos;
+        // From where it was started, not from where it is: it may have jumped to its end a moment ago.
+        Ran(run.StartedAt);
         _ended = false;
         // It is playing (checked by the caller). Skip Silence: where the new song's quiet ending starts, not the last
         // one's (which would end the new song at the old one's end).

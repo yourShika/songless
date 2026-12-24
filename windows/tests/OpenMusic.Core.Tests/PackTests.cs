@@ -307,6 +307,27 @@ public sealed class PackTests : IAsyncLifetime
         Assert.True(await Keep(_phone.Played, "b", 100));
     }
 
+    /// <summary>As the iPhone keeps YouTube's files: in fragments, which Windows' player answers with a jump to the end.</summary>
+    [Fact]
+    public async Task A_song_in_fragments_is_written_flat_before_it_plays_here()
+    {
+        var pieces = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "fmp4_sine.m4a"));
+        Task<bool> Kept(string id, byte[] file) => _pc.Played.KeepAsync(Song(id), _ =>
+        {
+            File.WriteAllBytes(Path.Combine(_pc.Played.Folder, id + ".m4a"), file);
+            return Task.FromResult(new PlayedSongs.Fetched(id + ".m4a", file.Length, 6, -9.5));
+        });
+        Assert.True(await Kept("whole", pieces));
+        Assert.True(await Kept("cut", pieces[..(pieces.Length / 2)]));
+        var path = (await _phone.Elsewhere.StreamAsync(Song("whole")))!.Url.LocalPath;
+        Assert.False(OpenMusic.Providers.YouTube.Playback.FragmentedMp4File.IsFragmented(path));
+        Assert.Equal(new FileInfo(path).Length, _phone.Played.TotalBytes);
+        // One that can't be written flat isn't taken: its service is asked.
+        Assert.Null(await _phone.Elsewhere.StreamAsync(Song("cut")));
+        Assert.Equal(1, _phone.Played.Count);
+        Assert.Single(Directory.GetFiles(_phone.Played.Folder, "*.m4a"));
+    }
+
     [Fact]
     public async Task A_device_that_does_not_answer_is_not_waited_for_again()
     {

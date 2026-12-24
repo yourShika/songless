@@ -81,6 +81,7 @@ public sealed class PlayedSongs
     /// <summary>The kept audio of a song as a stream, or null. It counts as heard now.</summary>
     public PlayableStream? StreamOf(Track track)
     {
+        SettleOne(track.Id);
         Entry? entry;
         string path;
         lock (_lock)
@@ -102,6 +103,64 @@ public sealed class PlayedSongs
             }
         }
         return new PlayableStream(new Uri(path)) { Duration = entry.Duration, LoudnessDb = entry.LoudnessDb, MimeType = MimeOf(entry.File) };
+    }
+
+    /// <summary>Has every kept file looked at once (<paramref name="settle"/> makes it playable in its place, or says no): one it
+    /// refuses goes, and the song is fetched again. A song asked for before its turn is looked at there and then
+    /// (<see cref="StreamOf"/>). A file in use, or one that can't be read now, is left for the next time. Returns at once;
+    /// the task is over when all were looked at.</summary>
+    public Task Settle(Func<string, bool> settle)
+    {
+        List<string> all;
+        lock (_lock)
+        {
+            all = [.. _songs.Keys];
+            (_settle, _unsettled) = (settle, [.. all]);
+        }
+        return Task.Run(() =>
+        {
+            foreach (var id in all) SettleOne(id);
+        });
+    }
+
+    private Func<string, bool>? _settle;
+    private HashSet<string> _unsettled = [];
+    private readonly Lock _settling = new();
+
+    /// <summary>One file at a time. A song stays unsettled until it was looked at, so who asks for it meanwhile waits.</summary>
+    private void SettleOne(string id)
+    {
+        lock (_lock) if (!_unsettled.Contains(id)) return;
+        lock (_settling)
+        {
+            try
+            {
+                Entry? entry;
+                lock (_lock) if (!_unsettled.Contains(id) || !_songs.TryGetValue(id, out entry)) return;
+                var path = Path.Combine(Folder, entry.File);
+                var plays = _settle!(path);
+                lock (_lock)
+                {
+                    if (!_songs.TryGetValue(id, out var now) || now.File != entry.File) return;
+                    if (!plays)
+                    {
+                        _songs.Remove(id);
+                        TryDelete(path);
+                    }
+                    else if (new FileInfo(path).Length is var bytes && bytes != now.Bytes) _songs[id] = now with { Bytes = bytes };
+                    else return;
+                    Write();
+                }
+                if (plays) return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+            finally
+            {
+                lock (_lock) _unsettled.Remove(id);
+            }
+        }
+        Log?.Invoke("played songs: one couldn't be played and is gone");
+        Changed?.Invoke();
     }
 
     /// <summary>A kept song's file for another device, by the song's id. It doesn't count as heard.</summary>
@@ -175,13 +234,18 @@ public sealed class PlayedSongs
         return true;
     }
 
-    /// <summary>A kept file didn't play: it goes, and the song streams. False when <paramref name="file"/> isn't its file.</summary>
+    /// <summary>A kept file didn't play: it goes, and the song streams. Also when it went already while it was open (made room
+    /// for others, or refused by <see cref="Settle"/>). False when <paramref name="file"/> was never kept here, or is
+    /// another song's.</summary>
     public bool Drop(Track track, Uri file)
     {
+        if (!file.IsFile) return false;
+        var path = Path.GetFullPath(file.LocalPath);
         lock (_lock)
         {
-            if (!file.IsFile || !_songs.TryGetValue(track.Id, out var entry)
-                || !string.Equals(Path.GetFullPath(Path.Combine(Folder, entry.File)), Path.GetFullPath(file.LocalPath), StringComparison.OrdinalIgnoreCase)) return false;
+            bool Is(Entry kept) => string.Equals(Path.GetFullPath(Path.Combine(Folder, kept.File)), path, StringComparison.OrdinalIgnoreCase);
+            if (!_songs.TryGetValue(track.Id, out var entry) || !Is(entry))
+                return string.Equals(Path.GetDirectoryName(path), Path.GetFullPath(Folder), StringComparison.OrdinalIgnoreCase) && !_songs.Values.Any(Is);
             _songs.Remove(track.Id);
             _failed[track.Id] = _now();
             TryDelete(Path.Combine(Folder, entry.File));

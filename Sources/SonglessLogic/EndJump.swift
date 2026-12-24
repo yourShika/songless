@@ -21,6 +21,10 @@ public enum EndJump {
     /// Opened again this often for one song, then its end counts (a file that really stops there).
     public static let tries = 2
 
+    /// Whether the song is opened from a fresh stream, the `jumps`th time it jumped: twice from the same one, it is what is on
+    /// the device that can't be read (a kept file then goes, or it would jump again at every play).
+    public static func needsFreshStream(jumps: Int) -> Bool { jumps > 1 }
+
     /// Whether the song got from `last` to `position` (at its end) faster than it can play. `rate`: the fastest it ran.
     public static func jumped(from last: Place?, to position: TimeInterval, end: TimeInterval?, now: Date, rate: Double) -> Bool {
         guard let last, let end, position.isFinite, position >= end - 1 else { return false }

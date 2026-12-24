@@ -3,6 +3,7 @@ using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube;
+using OpenMusic.Providers.YouTube.Playback;
 using Songless.Hub.Client;
 using H = Songless.Hub.Protocol;
 
@@ -148,9 +149,12 @@ internal sealed class PlayedElsewhere(PlayedSongs songs, PackExchange packs, IRe
                 {
                     // Another song's audio (the copy of one the service can't play) isn't this one.
                     if (got.Source is not null) return Task.FromResult(false);
+                    // The iPhone keeps YouTube's files in fragments, as they come: written flat before anything plays it.
+                    if (got.Format == "m4a" && !FragmentedMp4File.Settle(path)) return Task.FromResult(false);
                     var name = PackExchange.NameOf(track.Id) + "." + got.Format;
+                    var bytes = new FileInfo(path).Length;
                     File.Move(path, Path.Combine(songs.Folder, name), overwrite: true);
-                    fetched = new(name, got.Bytes, got.DurationMs is { } ms ? ms / 1000.0 : null, got.LoudnessDb);
+                    fetched = new(name, bytes, got.DurationMs is { } ms ? ms / 1000.0 : null, got.LoudnessDb);
                     return Task.FromResult(true);
                 }, ct).ConfigureAwait(false);
                 return fetched;

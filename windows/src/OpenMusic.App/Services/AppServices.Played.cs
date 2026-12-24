@@ -1,5 +1,6 @@
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using OpenMusic.Providers.YouTube.Playback;
 
 namespace OpenMusic.App.Services;
 
@@ -14,6 +15,8 @@ public sealed partial class AppServices
         {
             Log = text => Log.Info(text),
         };
+        // Songs from an iPhone were kept in fragments up to 1.176.00; Windows jumps to their end.
+        _ = Played.Settle(FragmentedMp4File.Settle);
         Streams.Played = Played.StreamOf;
         Engine.IsSaved = track => Played.Has(track) || DownloadCenter.Shared.IsDownloaded(track);
         Player.OnListened = (current, next) =>

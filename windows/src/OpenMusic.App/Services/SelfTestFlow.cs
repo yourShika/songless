@@ -9,7 +9,8 @@ namespace OpenMusic.App.Services;
 /// win-flow: the self-test's Flow commands (demo runs). <c>flow on|off</c>, <c>flow-default &lt;style&gt; &lt;beats|auto&gt;</c>,
 /// <c>flow-audio &lt;bpm&gt; &lt;bpm&gt; …</c> (drum tracks at those tempos for the first songs of the test playlist, written
 /// where the mock resolver looks), <c>flow-play [index] [twice]</c> (plays the test playlist, that song two times in a row), <c>flow-playlist on|off</c>,
-/// <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page),
+/// <c>flow-file &lt;i&gt; [file]</c> (song i kept as played before, with that file as it is, as an older version may have left it; without
+/// one it only logs what is kept), <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page),
 /// <c>flow-version classic|experimental</c>, <c>flow-tip on|off</c>, <c>flow-tempo &lt;rate&gt;</c>, <c>flow-line</c>, <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
 /// bar's transition mark).
 /// </summary>
@@ -68,6 +69,30 @@ internal static class SelfTestFlow
                 var index = words.Length > 0 ? int.Parse(words[0], CultureInfo.InvariantCulture) : 0;
                 List<Track> songs = words.Length > 1 && words[1] == "twice" ? [.. _tracks.Take(index + 1), .. _tracks.Skip(index)] : _tracks;
                 services.Player.Play(songs, startAt: index, context: PlaybackContext.ForPlaylist(_playlist!));
+                return true;
+            }
+            case "flow-file":
+            {
+                await PickPlaylistAsync(2);
+                var parts = arg.Split(' ', 2);
+                var track = _tracks[int.Parse(parts[0], CultureInfo.InvariantCulture)];
+                var played = services.Played;
+                if (parts.Length > 1)
+                {
+                    if (played.StreamOf(track) is { } there) File.Copy(parts[1], there.Url.LocalPath, overwrite: true);
+                    else
+                    {
+                        // One that just failed would rest.
+                        if (!played.Wants(track)) played.Clear();
+                        await played.KeepAsync(track, _ =>
+                        {
+                            var name = $"selftest-{Guid.NewGuid():N}{Path.GetExtension(parts[1])}";
+                            File.Copy(parts[1], Path.Combine(played.Folder, name));
+                            return Task.FromResult(new OpenMusic.Core.Library.PlayedSongs.Fetched(name, new FileInfo(parts[1]).Length, null, null));
+                        });
+                    }
+                }
+                Log.Info($"selftest: flow-file {parts[0]}: {(played.Giving(track.Id) is { } kept ? $"kept, {new FileInfo(kept.Path).Length} bytes, {(OpenMusic.Providers.YouTube.Playback.FragmentedMp4File.IsFragmented(kept.Path) ? "in fragments" : "flat")}" : "not kept")}");
                 return true;
             }
             case "flow-playlist":

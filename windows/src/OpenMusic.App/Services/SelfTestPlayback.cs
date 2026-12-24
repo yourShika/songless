@@ -11,7 +11,7 @@ namespace OpenMusic.App.Services;
 /// <c>loudness &lt;dB&gt;|off</c> is the loudness the demo's next streams report; <c>streams fail|work</c> lets every stream
 /// that isn't downloaded fail as without a network, <c>streams refuse &lt;why&gt;</c> as refused by the service;
 /// <c>levels</c> logs both players; <c>watch-gap &lt;s&gt;</c> logs how long nothing moved between two songs;
-/// <c>break-download &lt;i&gt;</c> writes rubbish into the i-th download's file; <c>play-downloads</c> plays the downloads,
+/// <c>break-download &lt;i&gt; [file]</c> writes rubbish (or that file) into the i-th download's file; <c>play-downloads</c> plays the downloads,
 /// oldest first.
 /// </summary>
 internal static class SelfTestPlayback
@@ -38,7 +38,8 @@ internal static class SelfTestPlayback
             case "break-download":
             {
                 var store = DownloadCenter.Shared.Store;
-                File.WriteAllBytes(store.PathOf(Downloads()[int.Parse(arg, CultureInfo.InvariantCulture)]), [.. Enumerable.Range(0, 50_000).Select(i => (byte)(i * 31))]);
+                var words = arg.Split(' ', 2);
+                File.WriteAllBytes(store.PathOf(Downloads()[int.Parse(words[0], CultureInfo.InvariantCulture)]), words.Length > 1 ? File.ReadAllBytes(words[1]) : [.. Enumerable.Range(0, 50_000).Select(i => (byte)(i * 31))]);
                 break;
             }
             default: return Task.FromResult(false);
