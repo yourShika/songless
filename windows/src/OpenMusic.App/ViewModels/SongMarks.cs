@@ -28,8 +28,9 @@ public static class SongMarks
         {
             if (row.Track.IsOwn)
             {
-                row.OwnMark = own.MarkOf(row.Track);
-                row.IsOutOfReach = row.OwnMark is { } mark && (mark.From is null || !center.IsOnline && !(own.MatchOf(row.Track) is { } match && center.IsDownloaded(match)));
+                var known = own.MarkOf(row.Track);
+                row.OwnMark = known ?? OwnFiles.Mark.None;
+                row.IsOutOfReach = known is { } mark && (mark.From is null || !center.IsOnline && !(own.MatchOf(row.Track) is { } match && center.IsDownloaded(match)));
                 continue;
             }
             row.IsDownloaded = center.IsDownloaded(row.Track);

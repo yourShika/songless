@@ -49,7 +49,11 @@ public sealed partial class OwnFiles
     /// <summary>What a row says before the artist.</summary>
     /// <param name="From">The service it plays from, as its file isn't here.</param>
     /// <param name="Trouble">Why it doesn't play from its file, where nothing else plays for it.</param>
-    public sealed record Mark(ProviderId? From, string? Trouble);
+    public sealed record Mark(ProviderId? From, string? Trouble)
+    {
+        /// <summary>It plays from its file. Not null: a row's binding isn't asked again for a value that became null.</summary>
+        public static readonly Mark None = new(null, null);
+    }
 
     public Mark? MarkOf(Track track)
     {

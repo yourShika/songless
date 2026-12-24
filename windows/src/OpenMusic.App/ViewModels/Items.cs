@@ -129,7 +129,7 @@ public sealed partial class TrackRow : ObservableObject
 
     /// <summary>One of the listener's files that doesn't play from its file (<see cref="SongMarks"/> keeps it current).</summary>
     [ObservableProperty]
-    public partial Services.OwnFiles.Mark? OwnMark { get; set; }
+    public partial Services.OwnFiles.Mark OwnMark { get; set; } = Services.OwnFiles.Mark.None;
 
     /// <summary>win-flow: the song's tempo, on a playlist with Flow on ("124 BPM"; empty until measured).</summary>
     [ObservableProperty]
