@@ -7,26 +7,42 @@ extension Mix {
     var context: PlaybackContext { PlaybackContext(kind: .playlist, id: "mix:\(id.uuidString)", title: title) }
 
     /// The playlist as text to share: its name, then one line per song, "Title — Artist" and the song's link.
-    var shareText: String {
+    /// - Parameter link: a song's link; of one of the listener's own files its match's (`AppModel.link(of:)`).
+    func shareText(link: (Track) -> URL?) -> String {
         let lines = tracks.map { track in
             let name = track.artists.isEmpty ? track.displayTitle : "\(track.displayTitle) — \(track.artistLine)"
-            return track.webURL.map { "\(name) \($0.absoluteString)" } ?? name
+            return link(track).map { "\(name) \($0.absoluteString)" } ?? name
         }
         return ([title, ""] + lines).joined(separator: "\n")
     }
 
-    /// "12 songs · YouTube Music and Spotify", "… · YouTube Music, Spotify and SoundCloud", in the language picked
+    /// "12 songs · YouTube Music and Spotify", "… · YouTube Music, Spotify and Your Files", in the language picked
     /// in Settings.
     var summary: String {
         let count = tracks.count == 1 ? String(localized: "1 song", bundle: .app)
             : String(localized: "\(tracks.count) songs", bundle: .app)
-        let services = ProviderID.allCases.filter { id in tracks.contains { $0.provider == id } }.map(\.displayName)
+        let services = ProviderID.everySource.filter { id in tracks.contains { $0.provider == id } }.map(\.displayName)
         guard !services.isEmpty else { return count }
         return count + " · " + services.formatted(.list(type: .and).locale(AppLanguage.locale))
     }
 }
 
+private extension Mix {
+    /// Another device's version, its own songs as this one has them: their files are here, and its copies came through the hub.
+    func withOwnSongs(of local: Mix) -> Mix {
+        let here = Dictionary(local.tracks.filter { $0.provider == .local }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard !here.isEmpty else { return self }
+        var mix = self
+        mix.tracks = tracks.map { here[$0.id] ?? $0 }
+        return mix
+    }
+}
+
 /// The listener's own playlists, saved as JSON in Application Support. Sample-data runs keep theirs in memory.
+///
+/// Songs from the listener's files are kept a second time, in `mixes-own.json` (`OwnPlaylists`), on this iPhone only: that is
+/// how they come back after a version of Songless that doesn't know them, and what says that one was taken out.
+/// Windows and Android: Library/Mixes.cs.
 @MainActor
 @Observable
 final class MixStore {
@@ -37,8 +53,16 @@ final class MixStore {
     /// Deleted playlists and replaced versions, for a month (`mixes-kept.json` beside mixes.json): Recently Deleted and
     /// Restore Earlier Version. On this iPhone only.
     private(set) var kept: [KeptMix] = []
-    /// mixes-kept.json couldn't be opened at launch: it is left as it is until the next one.
-    @ObservationIgnored private var keptBlocked = false
+    /// The files of `kept` (`KeptMix.apart`) that couldn't be opened at launch: they are left as they are until the next one.
+    @ObservationIgnored private var keptBlocked: Set<URL> = []
+    /// mixes-own.json, and as it was written last.
+    @ObservationIgnored private var own = OwnPlaylists.File()
+    @ObservationIgnored private var ownWritten: OwnPlaylists.File?
+    @ObservationIgnored private var ownBlocked = false
+    /// What went wrong reading mixes-own.json, for the log: the playlists themselves are all there.
+    @ObservationIgnored private(set) var ownProblem: SafeJSONFile.Problem?
+    /// The own songs of each playlist here before the change being made (`noteOwn`).
+    @ObservationIgnored private var ownBefore: [UUID: [Track]] = [:]
     /// After every change made here (the hub sends it on).
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
     /// After every change, also ones from the hub (Keep Downloaded fetches new songs).
@@ -62,18 +86,72 @@ final class MixStore {
             removed = Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in UUID(uuidString: key).map { ($0, Date(timeIntervalSince1970: value)) } })
         }
         guard let url else { return }
-        let old = SafeJSONFile.read(Self.keptURL(for: url)) { data in (try Mix.decoder.decode([KeptMix].self, from: data), 0) }
-        kept = KeptMix.current(old.value ?? [])
-        keptBlocked = old.problem?.savesBlocked == true
+        let lists = [Self.keptURL(for: url), Self.keptURL(for: url, own: true)].map { file in
+            let old = SafeJSONFile.read(file) { data in (try Mix.decoder.decode([KeptMix].self, from: data), 0) }
+            if old.problem?.savesBlocked == true { keptBlocked.insert(file) }
+            return old.value ?? []
+        }
+        kept = KeptMix.current(KeptMix.together(lists[0], lists[1]))
         // A playlist that can't be read is left out and the others load; a file that can't be read at all is set aside
         // and the last good version (mixes.json.bak) used instead. Nothing is written over unseen (SafeJSONFile).
         let read = SafeJSONFile.read(url) { data in try MixStore.decode(data) }
         mixes = read.value ?? []
         loadProblem = read.problem
+        let isBack = readOwn(beside: url)
         // Partly read: what was read is written back at once (the file as it was is kept aside), so the next launch reads
         // a clean file instead of copying it aside and telling again.
-        if let problem = read.problem, problem.partlyRead, !problem.savesBlocked { save(notify: false) }
+        if isBack || read.problem.map({ $0.partlyRead && !$0.savesBlocked }) == true { save(notify: false) }
     }
+
+    // MARK: The listener's own songs (mixes-own.json)
+
+    /// Reads the file and puts own songs that got lost since the last run back in (`OwnPlaylists.restored`). Returns whether
+    /// there were any.
+    private func readOwn(beside url: URL) -> Bool {
+        let read = SafeJSONFile.read(Self.ownURL(for: url)) { data in (try JSONDecoder().decode(OwnPlaylists.File.self, from: data), 0) }
+        own = read.value ?? OwnPlaylists.File()
+        ownProblem = read.problem
+        ownBlocked = read.problem?.savesBlocked == true
+        if read.problem == nil { ownWritten = own }
+        var isBack = false
+        for i in mixes.indices {
+            guard let whole = OwnPlaylists.restored(mixes[i], own[mixes[i].id]) else { continue }
+            mixes[i] = whole
+            isBack = true
+        }
+        noteOwn(byListener: false)
+        return isBack
+    }
+
+    /// The own songs taken out of a playlist, for the hub (`gone` of its record).
+    func gone(from mix: Mix) -> [String]? { OwnPlaylists.toSend(own[mix.id], tracks: mix.tracks) }
+
+    /// The one place that says what the own songs of the playlists are now. Only what the listener did here takes one out for
+    /// good; loading and other devices' versions never do. What is known of a playlist that isn't here stays: a version from
+    /// before may bring it back without them.
+    private func noteOwn(byListener: Bool) {
+        var now: [UUID: [Track]] = [:]
+        for mix in mixes {
+            let songs = mix.tracks.filter { $0.provider == .local }, entry = own[mix.id]
+            guard !songs.isEmpty || !entry.isEmpty else { continue }
+            if !songs.isEmpty { now[mix.id] = songs }
+            own[mix.id] = OwnPlaylists.changed(from: byListener ? ownBefore[mix.id] ?? [] : [], to: mix.tracks, entry)
+        }
+        ownBefore = now
+    }
+
+    private func writeOwn(beside url: URL) {
+        // As mixes.json: one of the two that couldn't be opened at launch says nothing about what the listener took out.
+        guard !ownBlocked, loadProblem?.savesBlocked != true, own != ownWritten else { return }
+        do {
+            try SafeJSONFile.write(own.encoded(), to: Self.ownURL(for: url), options: [.completeFileProtectionUntilFirstUserAuthentication])
+            ownWritten = own
+        } catch {
+            NSLog("OpenMusic: couldn't save the own songs of the playlists: \(error.localizedDescription)")
+        }
+    }
+
+    private static func ownURL(for url: URL) -> URL { url.deletingLastPathComponent().appendingPathComponent(OwnPlaylists.fileName) }
 
     /// The playlists in mixes.json; one that can't be read is left out and counted, and so is a song that can't be read
     /// (its playlist stays). Throws when it isn't a list at all.
@@ -207,7 +285,8 @@ final class MixStore {
     /// Undo of `delete`: the playlist back where it was (newer than its removal, so the other devices get it back).
     func reinsert(_ mix: Mix, at index: Int) {
         guard self.index(mix.id) == nil else { return }
-        var mix = mix
+        // A version from before may have deleted it, and kept it without its own songs.
+        var mix = OwnPlaylists.restored(mix, own[mix.id]) ?? mix
         mix.updated = Mix.later(than: max(mix.updated, removed[mix.id] ?? .distantPast))
         removed[mix.id] = nil
         saveRemoved()
@@ -254,57 +333,87 @@ final class MixStore {
 
     private func keep(_ list: [KeptMix]) {
         guard list != kept else { return }
+        let before = KeptMix.apart(kept), now = KeptMix.apart(list)
         kept = list
-        guard let url, !keptBlocked else { return }
+        guard let url else { return }
+        // Only the one that changed. The one with own songs isn't even made until there are any.
+        if now.plain != before.plain { write(now.plain, to: Self.keptURL(for: url)) }
+        if now.own != before.own { write(now.own, to: Self.keptURL(for: url, own: true)) }
+    }
+
+    private func write(_ list: [KeptMix], to file: URL) {
+        guard !keptBlocked.contains(file) else { return }
         do {
-            try SafeJSONFile.write(Mix.encoder.encode(list), to: Self.keptURL(for: url), options: [.completeFileProtectionUntilFirstUserAuthentication])
+            try SafeJSONFile.write(Mix.encoder.encode(list), to: file, options: [.completeFileProtectionUntilFirstUserAuthentication])
         } catch {
             NSLog("OpenMusic: couldn't save the deleted playlists: \(error.localizedDescription)")
         }
     }
 
-    private static func keptURL(for url: URL) -> URL {
-        url.deletingLastPathComponent().appendingPathComponent("mixes-kept.json")
+    /// - Parameter own: the ones with songs from the listener's files, which a version from before can't read (`KeptMix.apart`).
+    private static func keptURL(for url: URL, own: Bool = false) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(own ? "mixes-kept-own.json" : "mixes-kept.json")
     }
 
     // MARK: From the hub
 
-    /// Another device's version of a playlist: taken when it is newer than this one (and than its removal here).
-    /// Returns whether it was.
+    /// Another device's version of a playlist (`OwnPlaylists.arrived`): taken when it is newer than this one (and than its
+    /// removal here); one playlist from both, newer than either, when it was also changed here since the version both had, or
+    /// lacks own songs without saying that they were taken out. That one goes back to the hub. What it replaces here is kept.
+    /// - Parameters:
+    ///   - gone: the own songs it says a listener took out.
+    ///   - madeFrom, own, known, common, unseen: as for `OwnPlaylists.arrived`.
+    /// - Returns: whether it was merged.
     @discardableResult
-    func applyRemote(_ mix: Mix) -> Bool {
-        let i = index(mix.id)
-        guard Mix.takes(mix, over: i.map { mixes[$0] }, removedAt: removed[mix.id]) else { return false }
-        if let i {
-            keep(KeptMix.replacing(mixes[i], with: mix, in: kept, fromHub: true))
-            mixes[i] = mix
-        } else {
-            mixes.append(mix)
-            forgetDeleted([mix.id])
+    func takeRemote(_ remote: Mix, gone: [String] = [], madeFrom: Int64? = nil, own isOwn: Bool = false, known: Int64 = 0, common: MixSnapshot? = nil,
+                    unseen: MixMerge.Unseen = .nothing) -> Bool {
+        let i = index(remote.id), removedAt = removed[remote.id]
+        let arrived = OwnPlaylists.arrived(remote, gone: gone, madeFrom: madeFrom, own: isOwn, local: i.map { mixes[$0] }, entry: own[remote.id],
+                                           known: known, common: common, unseen: unseen, removedAt: removedAt)
+        let isTaken = Mix.takes(remote, over: i.map { mixes[$0] }, removedAt: removedAt)
+        // What it says was taken out counts, whichever version stays, and also when the playlist isn't here.
+        own[remote.id] = arrived.entry
+        guard let next = arrived.mix else {
+            if let url { writeOwn(beside: url) }
+            return false
         }
-        removed[mix.id] = nil
-        saveRemoved()
-        save(notify: false)
-        return true
-    }
-
-    /// Another device's version that lost to a newer one here when both first met on a hub.
-    func keepEarlier(_ mix: Mix) {
-        guard let i = index(mix.id), mix.version < mixes[i].version else { return }
-        keep(KeptMix.replacing(mix, with: mixes[i], in: kept, fromHub: false))
-    }
-
-    /// Another device changed a playlist that was also changed here since `base`, the version both had: one playlist
-    /// from both (`MixMerge`), newer than either, which goes back to the hub. The version here is kept.
-    func mergeRemote(_ remote: Mix, base: MixSnapshot?) {
-        guard let i = index(remote.id) else { return }
-        let merged = MixMerge.merge(base: base, local: mixes[i], remote: remote)
-        // Nothing of this iPhone's to add: just the other device's version.
-        let same = merged.hasSameContent(as: remote) && merged.pinned == remote.pinned && remote.version > mixes[i].version
-        let next = same ? remote : merged
-        keep(KeptMix.replacing(mixes[i], with: next, in: kept, fromHub: true))
-        mixes[i] = next
-        save(notify: !same)
+        guard let i else {
+            mixes.append(next)
+            forgetDeleted([next.id])
+            removed[next.id] = nil
+            saveRemoved()
+            // With own songs it didn't have, it goes back to the hub.
+            save(notify: next.updated != remote.updated, arrived: true)
+            return false
+        }
+        // Lost to a newer one here when both first met on a hub.
+        if arrived.kind != .merge, !isTaken, known == 0, !isOwn, remote.version < mixes[i].version {
+            keep(KeptMix.replacing(remote, with: mixes[i], in: kept, fromHub: false))
+        }
+        switch arrived.kind {
+        case .newest where !isTaken:
+            if let url { writeOwn(beside: url) }
+        case .newest:
+            let next = remote.withOwnSongs(of: mixes[i])
+            keep(KeptMix.replacing(mixes[i], with: next, in: kept, fromHub: true))
+            mixes[i] = next
+            removed[next.id] = nil
+            saveRemoved()
+            save(notify: false, arrived: true)
+        case .merge:
+            // Nothing of this iPhone's to add (nor an own song taken out here that it doesn't tell of): just the other device's
+            // version.
+            let same = next.hasSameContent(as: remote) && next.pinned == remote.pinned && remote.version > mixes[i].version
+                && Set(OwnPlaylists.toSend(arrived.entry, tracks: next.tracks) ?? []).isSubset(of: gone)
+            let next = same ? remote.withOwnSongs(of: mixes[i]) : next
+            keep(KeptMix.replacing(mixes[i], with: next, in: kept, fromHub: true))
+            mixes[i] = next
+            save(notify: !same, arrived: true)
+        case .insert:
+            mixes[i] = next
+            save(notify: true, arrived: true)
+        }
+        return arrived.kind == .merge
     }
 
     /// Changes made here that are dated ahead of the hub's clock (this iPhone's is wrong) get the hub's time before they
@@ -349,6 +458,8 @@ final class MixStore {
         guard url != nil else { return }
         // A month is enough for every device to hear of a removal.
         let cutoff = Date().addingTimeInterval(-30 * 86_400)
+        // Nor can an older version bring the playlist back without its own songs then.
+        for (id, date) in removed where date <= cutoff && index(id) == nil { own[id] = OwnPlaylists.Entry() }
         removed = removed.filter { $0.value > cutoff }
         UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: removed.map { ($0.key.uuidString, $0.value.timeIntervalSince1970) }),
                                   forKey: Self.removedKey)
@@ -378,7 +489,10 @@ final class MixStore {
 
     #if DEBUG
     /// Sample-data runs: replace everything without touching disk.
-    func seed(_ list: [Mix]) { mixes = list }
+    func seed(_ list: [Mix]) {
+        mixes = list
+        noteOwn(byListener: false)
+    }
     #endif
 
     // MARK: Private
@@ -401,7 +515,11 @@ final class MixStore {
         if let left, left.changed { save(notify: left.notify) }
     }
 
-    private func save(notify: Bool = true) {
+    /// - Parameters:
+    ///   - notify: the hub should get it.
+    ///   - arrived: it came with another device's version, nobody did it here.
+    private func save(notify: Bool = true, arrived: Bool = false) {
+        noteOwn(byListener: notify && !arrived)
         if let pending {
             self.pending = (changed: true, notify: pending.notify || notify)
             return
@@ -410,6 +528,8 @@ final class MixStore {
         onSaved?()
         // A file that couldn't be opened at launch is left as it is until the next one.
         guard let url, loadProblem?.savesBlocked != true else { return }
+        // First: stopped in between, a song that was taken out is only still there.
+        writeOwn(beside: url)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         do {

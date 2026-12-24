@@ -34,7 +34,7 @@ struct RemoteDisplay: View {
     }
 
     private var song: Track? { Track(hub: remote.track) }
-    private var canLyrics: Bool { song.map { model.can(.lyrics, $0.provider) } ?? false }
+    private var canLyrics: Bool { song.map(model.hasLyricsSource) ?? false }
     private var showsLyrics: Bool { wantsLyrics && canLyrics && !(song.map(model.hasNoLyrics) ?? true) }
     private var loopShows: Bool { loops.contains(where: \.ready) }
     /// With VoiceOver or Switch Control the controls stay: there is no touch that would bring them back.

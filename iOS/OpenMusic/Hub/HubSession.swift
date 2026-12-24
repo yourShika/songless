@@ -780,6 +780,11 @@ final class HubSession {
     }
 
     func unavailable(_ track: Track) -> HubCommandResult? {
+        if track.provider == .local {
+            // Its file, else the service's song it is matched to. Nothing is looked for.
+            return model?.playsOwn(track) == true ? nil
+                : .failure(HubCommandFailure.providerUnavailable, String(localized: "The file isn't on this device, and it has no match.", bundle: .app))
+        }
         guard let model, let provider = model.provider(track.provider) else {
             return .failure(HubCommandFailure.providerUnavailable,
                             String(localized: "Songless on this iPhone doesn't have \(track.provider.displayName).", bundle: .app))
@@ -801,7 +806,8 @@ extension HubTrack {
         self.init(id: track.providerID, provider: track.provider.rawValue, title: track.title,
                   artists: track.artists.map { HubArtist(name: $0.name, id: $0.id) },
                   album: track.album.map { HubAlbum(title: $0.title, id: $0.id) },
-                  artworkUrl: track.artwork?.url(minPixels: 600)?.absoluteString,
+                  // A hub takes web addresses only; a cover of the listener's own files stays here.
+                  artworkUrl: track.artwork?.webURL(minPixels: 600)?.absoluteString,
                   durationMs: track.duration.map { Int64(($0 * 1000).rounded()) },
                   extra: extra.isEmpty ? nil : extra)
     }
@@ -822,6 +828,7 @@ extension Track {
                   duration: hub.durationMs.map { Double($0) / 1000 },
                   artwork: hub.artwork,
                   extra: hub.extra ?? [:])
+        self = OwnCover.received(self)
     }
 }
 
