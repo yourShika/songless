@@ -91,6 +91,87 @@ import Testing
         #expect(heard != Self.listIDs())
     }
 
+    /// Also with a few songs still to come: the next round doesn't begin with the ones before, in the list's order.
+    @Test(arguments: 3..<8)
+    func shuffledInTheMiddleTheNextRoundIsMixedFromItsStart(_ startAt: Int) async {
+        let (player, _) = await playing(startAt)
+        player.shuffleMode = .on
+        player.repeatMode = .all
+        _ = await round(player, 10 - startAt)
+        #expect(player.currentIndex == 0)
+        #expect(Self.ids(player.queue).sorted() == Self.listIDs().sorted())
+        #expect(Self.ids(player.queue.prefix(startAt + 1)) != Self.listIDs(startAt + 1))
+    }
+
+    /// The button goes through Repeat All to get to One and off.
+    @Test(arguments: [RepeatMode.one, .off])
+    func pastRepeatAllAutoplaysSongsComeBackAtOnce(_ mode: RepeatMode) async {
+        let (player, _) = await playing(9)
+        player.repeatMode = .all
+        #expect(player.upNext.isEmpty)
+        player.repeatMode = mode
+        await player.settle()
+        #expect(player.upNext.filter(\.isAutoplay).count == 14)
+        // Not when the listener turned Autoplay off.
+        let (other, _) = await playing(9, autoplay: false)
+        other.repeatMode = .all
+        other.repeatMode = mode
+        await other.settle()
+        #expect(other.upNext.isEmpty)
+    }
+
+    @Test func removingTheCurrentPickStartsThePlaylistOver() async throws {
+        let (player, _) = await playing(9)
+        player.next()
+        await player.settle()
+        player.repeatMode = .all
+        let pick = try #require(player.currentEntry)
+        #expect(pick.isAutoplay)
+        player.remove(pick.uid)
+        await player.settle()
+        #expect(player.current?.providerID == "t0" && player.state == .playing)
+        #expect(Self.ids(player.queue) == Self.listIDs())
+    }
+
+    @Test func theSleepTimerEndsAfterThePlaylistsLastSong() async {
+        let (player, provider) = await playing(8)
+        player.setSleepTimerEndOfList()
+        player.repeatMode = .all
+        provider.engine.finish()
+        await player.settle()
+        #expect(player.current?.providerID == "t9" && player.state == .playing)
+        provider.engine.finish()
+        await player.settle()
+        #expect(player.state != .playing)
+        #expect(Self.ids(player.queue) == Self.listIDs())
+    }
+
+    /// A long playlist arrives in pieces, the last known song already plays.
+    @Test(arguments: [false, true])
+    func piecesOfALongPlaylistAreAddedWhileItRepeats(shuffled: Bool) async {
+        let (player, _) = make()
+        player.play(makeTracks(3), startAt: 2, shuffled: false, from: Self.list)
+        await player.settle()
+        if shuffled { player.shuffleMode = .discover }
+        player.repeatMode = .all
+        player.appendToContext(Array(makeTracks(10).dropFirst(3)), from: Self.list)
+        await player.settle()
+        #expect(Self.ids(player.queue).sorted() == Self.listIDs().sorted())
+        if !shuffled { #expect(Self.ids(player.queue) == Self.listIDs()) }
+        #expect(await round(player).sorted() == Self.listIDs().sorted())
+    }
+
+    @Test func undoBringsNoPicksBackWhileItRepeats() async throws {
+        let (player, _) = await playing(8)
+        player.addToQueue(makeTracks(1, prefix: "q"))
+        let cleared = try #require(player.clearUpNext(includingAutoplay: true))
+        #expect(player.upNext.isEmpty)
+        player.repeatMode = .all
+        player.restoreUpNext(cleared)
+        await player.settle()
+        #expect(Self.ids(player.queue).sorted() == (Self.listIDs() + ["q0"]).sorted())
+    }
+
     @Test(arguments: [false, true])
     func picksThatPlayedAlreadyDontComeBack(discover: Bool) async throws {
         let (player, _) = await playing(discover ? 0 : 9, shuffled: discover, autoplay: !discover)
@@ -338,7 +419,8 @@ import Testing
     }
 
     @Test func aShuffledPlaylistIsNotMixedAgain() async {
-        let (player, _) = await playing(0, shuffled: true)
+        // From a song in the middle: a shuffle that begins with the list's first ones may be mixed once more.
+        let (player, _) = await playing(5, shuffled: true)
         player.repeatMode = .all
         let order = Self.ids(player.queue)
         _ = await round(player, 9)

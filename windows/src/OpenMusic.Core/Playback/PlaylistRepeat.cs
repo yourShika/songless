@@ -49,6 +49,16 @@ public static class PlaylistRepeat
         }
         return own > 0 && own >= others;
     }
+
+    /// <summary>How many songs at the start, given by their places in the list from before the shuffle, still stand in the
+    /// list's order. 0 when that says nothing: one song, or two of many.</summary>
+    public static int LeadingInOrder(IReadOnlyList<int> ranks)
+    {
+        var sorted = ranks.Order().ToList();
+        var count = 0;
+        while (count < ranks.Count && ranks[count] == sorted[count] && (count == 0 || ranks[count] > ranks[count - 1])) count++;
+        return count >= 3 || (count == 2 && ranks.Count == 2) ? count : 0;
+    }
 }
 
 // The player's side of it.
@@ -99,17 +109,28 @@ public sealed partial class PlayerController
         return changed;
     }
 
+    /// <summary>What follows when the current song is removed at the queue's end: after one that Autoplay or Shuffle &amp;
+    /// Discover picked, a playlist that repeats starts over.</summary>
+    private Guid? AfterPick(HashSet<Guid> removed) =>
+        RepeatsPlaylist && CurrentEntry is { } current && PlaylistRepeat.PartOf(current) == PlaylistRepeat.Part.Pick
+            ? _queue.FirstOrDefault(e => !removed.Contains(e.Uid))?.Uid : null;
+
     /// <summary>Shuffle turned on in the middle of a playlist mixes only what follows. Before the queue starts over, the
     /// songs before that, still in the list's order, are mixed too.</summary>
     private bool MixPlayedPart(List<QueueEntry> queue, int end)
     {
         if (!_shuffleEnabled || _originalRank is not { } ranks) return false;
         var places = Enumerable.Range(0, end).Where(i => PlaylistRepeat.PartOf(queue[i]) == PlaylistRepeat.Part.Playlist).ToList();
-        var order = places.Select(i => ranks.GetValueOrDefault(queue[i].Uid, -1)).ToList();
-        if (order.Count < 2 || order.Zip(order.Skip(1)).Any(p => p.First >= p.Second)) return false;
-        var songs = places.Select(i => queue[i]).ToList();
-        ShuffleInPlace(songs);
-        for (var i = 0; i < places.Count; i++) queue[places[i]] = songs[i];
+        int InOrder() => PlaylistRepeat.LeadingInOrder([.. places.Select(i => ranks.GetValueOrDefault(queue[i].Uid, -1))]);
+        var count = InOrder();
+        if (count == 0) return false;
+        // Again when chance left them in order.
+        for (var tries = 0; tries < 10 && InOrder() > 0; tries++)
+        {
+            var songs = places.Take(count).Select(i => queue[i]).ToList();
+            ShuffleInPlace(songs);
+            for (var i = 0; i < count; i++) queue[places[i]] = songs[i];
+        }
         return true;
     }
 }

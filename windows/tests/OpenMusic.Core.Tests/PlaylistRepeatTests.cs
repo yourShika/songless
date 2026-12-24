@@ -16,7 +16,9 @@ public sealed class PlaylistRepeatTests
 
     private sealed record QueueCase(string Name, List<string> Parts, bool Plays);
 
-    private sealed record Cases(List<EntryCase> Entries, List<QueueCase> Queues);
+    private sealed record OrderCase(string Name, List<int> Ranks, int Leading);
+
+    private sealed record Cases(List<EntryCase> Entries, List<QueueCase> Queues, List<OrderCase> Orders);
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     private static readonly Cases Shared = JsonSerializer.Deserialize<Cases>(Fixture(Path.Combine("swift", "playlist-repeat")), Web)!;
@@ -45,6 +47,13 @@ public sealed class PlaylistRepeatTests
         Assert.NotEmpty(Shared.Queues);
         foreach (var c in Shared.Queues)
             Assert.True(c.Plays == PlaylistRepeat.Plays(c.Parts.Select(p => new QueueEntry(MakeTracks(1)[0]) { Origin = p })), c.Name);
+    }
+
+    [Fact]
+    public void TheSongsBeforeTheShuffleAreStillInOrder()
+    {
+        Assert.NotEmpty(Shared.Orders);
+        foreach (var c in Shared.Orders) Assert.True(c.Leading == PlaylistRepeat.LeadingInOrder(c.Ranks), c.Name);
     }
 
     // MARK: In the player
@@ -143,6 +152,103 @@ public sealed class PlaylistRepeatTests
         var heard = await Round(player);
         Assert.Equal(ListIds().Order(), heard.Order());
         Assert.NotEqual(ListIds(), heard);
+    });
+
+    /// <summary>Also with a few songs still to come: the next round doesn't begin with the ones before, in the list's order.</summary>
+    [Fact]
+    public void ShuffledInTheMiddleTheNextRoundIsMixedFromItsStart() => OnMain(async () =>
+    {
+        for (var startAt = 3; startAt < 8; startAt++)
+        {
+            var (player, _) = await Playing(startAt);
+            player.ShuffleMode = ShuffleMode.On;
+            player.RepeatMode = RepeatMode.All;
+            await Round(player, 10 - startAt);
+            Assert.Equal(0, player.CurrentIndex);
+            Assert.Equal(ListIds().Order(), Ids(player.Queue).Order());
+            Assert.NotEqual(ListIds().Take(startAt + 1), Ids(player.Queue.Take(startAt + 1)));
+        }
+    });
+
+    /// <summary>The button goes through Repeat All to get to One and off.</summary>
+    [Theory]
+    [InlineData(RepeatMode.One)]
+    [InlineData(RepeatMode.Off)]
+    public void PastRepeatAllAutoplaysSongsComeBackAtOnce(RepeatMode mode) => OnMain(async () =>
+    {
+        var (player, _) = await Playing(9);
+        player.RepeatMode = RepeatMode.All;
+        Assert.Empty(player.UpNext);
+        player.RepeatMode = mode;
+        await player.SettleAsync();
+        Assert.Equal(14, player.UpNext.Count(e => e.IsAutoplay));
+        // Not when the listener turned Autoplay off.
+        (player, _) = await Playing(9, autoplay: false);
+        player.RepeatMode = RepeatMode.All;
+        player.RepeatMode = mode;
+        await player.SettleAsync();
+        Assert.Empty(player.UpNext);
+    });
+
+    [Fact]
+    public void RemovingTheCurrentPickStartsThePlaylistOver() => OnMain(async () =>
+    {
+        var (player, _) = await Playing(9);
+        player.Next();
+        await player.SettleAsync();
+        player.RepeatMode = RepeatMode.All;
+        Assert.True(player.CurrentEntry!.IsAutoplay);
+        player.Remove(player.CurrentEntry.Uid);
+        await player.SettleAsync();
+        Assert.Equal(("t0", PlaybackState.Playing), (player.Current!.ProviderID, player.State));
+        Assert.Equal(ListIds(), Ids(player.Queue));
+    });
+
+    [Fact]
+    public void TheSleepTimerEndsAfterThePlaylistsLastSong() => OnMain(async () =>
+    {
+        var (player, provider) = await Playing(8);
+        player.SetSleepTimerEndOfList();
+        player.RepeatMode = RepeatMode.All;
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        Assert.Equal(("t9", PlaybackState.Playing), (player.Current!.ProviderID, player.State));
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        Assert.NotEqual(PlaybackState.Playing, player.State);
+        Assert.Equal(ListIds(), Ids(player.Queue));
+    });
+
+    /// <summary>A long playlist arrives in pieces, the last known song already plays.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PiecesOfALongPlaylistAreAddedWhileItRepeats(bool shuffled) => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        player.Play(MakeTracks(3), 2, false, List);
+        var list = player.Started;
+        await player.SettleAsync();
+        if (shuffled) player.ShuffleMode = ShuffleMode.Discover;
+        player.RepeatMode = RepeatMode.All;
+        Assert.True(player.Append([.. MakeTracks(10).Skip(3)], list, List));
+        await player.SettleAsync();
+        Assert.Equal(ListIds().Order(), Ids(player.Queue).Order());
+        if (!shuffled) Assert.Equal(ListIds(), Ids(player.Queue));
+        Assert.Equal(ListIds().Order(), (await Round(player)).Order());
+    });
+
+    [Fact]
+    public void UndoBringsNoPicksBackWhileItRepeats() => OnMain(async () =>
+    {
+        var (player, _) = await Playing(8);
+        player.AddToQueue(MakeTracks(1, "q"));
+        var cleared = player.ClearUpNext(includingAutoplay: true)!;
+        Assert.Empty(player.UpNext);
+        player.RepeatMode = RepeatMode.All;
+        player.RestoreUpNext(cleared);
+        await player.SettleAsync();
+        Assert.Equal(ListIds().Append("q0").Order(), Ids(player.Queue).Order());
     });
 
     [Theory]
@@ -461,7 +567,8 @@ public sealed class PlaylistRepeatTests
     [Fact]
     public void AShuffledPlaylistIsNotMixedAgain() => OnMain(async () =>
     {
-        var (player, _) = await Playing(0, shuffled: true);
+        // From a song in the middle: a shuffle that begins with the list's first ones may be mixed once more.
+        var (player, _) = await Playing(5, shuffled: true);
         player.RepeatMode = RepeatMode.All;
         var order = Ids(player.Queue);
         await Round(player, 9);

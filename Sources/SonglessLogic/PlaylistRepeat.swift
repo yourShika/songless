@@ -53,8 +53,12 @@ public enum PlaylistRepeat {
         return own > 0 && own >= others
     }
 
-    /// Whether the songs, given by their places in the list from before the shuffle, still stand in the list's order.
-    public static func inListOrder(_ ranks: [Int]) -> Bool {
-        ranks.count > 1 && zip(ranks, ranks.dropFirst()).allSatisfy { $0 < $1 }
+    /// How many songs at the start, given by their places in the list from before the shuffle, still stand in the list's
+    /// order. 0 when that says nothing: one song, or two of many.
+    public static func leadingInOrder(_ ranks: [Int]) -> Int {
+        let sorted = ranks.sorted()
+        var count = 0
+        while count < ranks.count, ranks[count] == sorted[count], count == 0 || ranks[count] > ranks[count - 1] { count += 1 }
+        return count >= 3 || (count == 2 && ranks.count == 2) ? count : 0
     }
 }

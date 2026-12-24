@@ -162,8 +162,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             Raise();
             Raise(nameof(DiscoverRests));
             QueueDidChange();
-            // The playlist doesn't repeat any more: Shuffle & Discover goes on (Autoplay does with the next song).
-            if (rested) AddDiscoveries();
+            // The playlist doesn't repeat any more: Autoplay and Shuffle & Discover go on.
+            if (rested)
+            {
+                ExtendWithRadioIfNeeded();
+                AddDiscoveries();
+            }
         }
     }
 
@@ -934,7 +938,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             // The new current is the first surviving entry after the old one.
             var autoplay = ShouldAutoplayOnSkip;
-            var nextUid = _queue.Skip(c + 1).FirstOrDefault(e => !doomed.Contains(e.Uid))?.Uid;
+            var nextUid = _queue.Skip(c + 1).FirstOrDefault(e => !doomed.Contains(e.Uid))?.Uid ?? AfterPick(doomed);
             MutateQueue(q => q.RemoveAll(e => doomed.Contains(e.Uid)));
             _originalRank = _originalRank?.Where(kv => !doomed.Contains(kv.Key)).ToDictionary();
             CurrentIndex = null;

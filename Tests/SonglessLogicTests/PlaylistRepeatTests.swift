@@ -21,8 +21,14 @@ import Testing
             var parts: [String]
             var plays: Bool
         }
+        struct Order: Decodable {
+            var name: String
+            var ranks: [Int]
+            var leading: Int
+        }
         var entries: [Entry]
         var queues: [Queue]
+        var orders: [Order]
     }
 
     private static func cases() throws -> Cases {
@@ -55,11 +61,9 @@ import Testing
         }
     }
 
-    @Test func aMixedPartIsNotInListOrder() {
-        #expect(PlaylistRepeat.inListOrder([0, 1, 4]))
-        #expect(!PlaylistRepeat.inListOrder([1, 0, 4]))
-        #expect(!PlaylistRepeat.inListOrder([-1, -1]), "songs without a place")
-        #expect(!PlaylistRepeat.inListOrder([3]))
-        #expect(!PlaylistRepeat.inListOrder([]))
+    @Test func theSongsBeforeTheShuffleAreStillInOrder() throws {
+        for order in try Self.cases().orders {
+            #expect(PlaylistRepeat.leadingInOrder(order.ranks) == order.leading, "\(order.name)")
+        }
     }
 }

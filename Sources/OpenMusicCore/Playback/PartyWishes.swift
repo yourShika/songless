@@ -34,6 +34,8 @@ public final class PartyWishes {
     /// Wishes that started to play: they aren't put back later.
     private var played: Set<UUID> = []
     private var current: UUID?
+    /// The queue around a current song that Autoplay or Shuffle & Discover picked: it alone leaves a playlist that repeats.
+    private var besidePick: Set<UUID> = []
     private var working = false
 
     public init(player: PlayerController) { self.player = player }
@@ -82,7 +84,7 @@ public final class PartyWishes {
             self.votes = votes
             if sort(list) { changed = true }
         }
-        current = player.currentEntry?.uid
+        seen()
         if let current, wishes[current] != nil { played.insert(current) }
         return changed
     }
@@ -125,14 +127,19 @@ public final class PartyWishes {
         return moved
     }
 
+    private func seen() {
+        current = player.currentEntry?.uid
+        besidePick = player.currentEntry?.part == .pick ? Set(player.queue.map(\.uid)) : []
+    }
+
     /// The queue or the song changed. Another list started: the wishes still waiting come after its first song, they
     /// belong to the guests. (Taken out by hand, or Up Next cleared, they are gone.) True when some were put back.
     @discardableResult
     public func playerChanged() -> Bool {
         guard !working, let now = player.currentEntry?.uid else { return false }
         let uids = Set(player.queue.map(\.uid))
-        let replaced = current.map { !uids.contains($0) } ?? false
-        current = now
+        let replaced = current.map { !uids.contains($0) && besidePick.isDisjoint(with: uids) } ?? false
+        seen()
         if wishes[now] != nil { played.insert(now) }
         guard replaced else { return false }
         let lost = entries.filter { !uids.contains($0.value) && !played.contains($0.value) }.compactMap { wishes[$0.value] }
@@ -154,5 +161,6 @@ public final class PartyWishes {
         played = []
         votes = ""
         current = nil
+        besidePick = []
     }
 }

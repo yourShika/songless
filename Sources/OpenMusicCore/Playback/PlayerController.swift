@@ -142,8 +142,11 @@ public final class PlayerController {
         didSet {
             guard repeatMode != oldValue, !setsRepeatQuietly else { return }
             queueDidChange()
-            // The playlist doesn't repeat any more: Shuffle & Discover goes on (Autoplay does with the next song).
-            if oldValue == .all, playlistPlays { addDiscoveries() }
+            // The playlist doesn't repeat any more: Autoplay and Shuffle & Discover go on.
+            if oldValue == .all, playlistPlays {
+                extendWithRadioIfNeeded()
+                addDiscoveries()
+            }
         }
     }
 
@@ -766,7 +769,7 @@ public final class PlayerController {
             // The new current is the first surviving entry after the old one.
             let autoplay = shouldAutoplayOnSkip
             moveCount += 1
-            let nextUID = queue[(c + 1)...].first { !doomed.contains($0.uid) }?.uid
+            let nextUID = queue[(c + 1)...].first { !doomed.contains($0.uid) }?.uid ?? afterPick(removing: doomed)
             queue.removeAll { doomed.contains($0.uid) }
             originalRank = originalRank?.filter { !doomed.contains($0.key) }
             currentIndex = nil
@@ -2866,13 +2869,25 @@ extension PlayerController {
         return changed
     }
 
+    /// What follows when the current song is removed at the queue's end: after one that Autoplay or Shuffle & Discover picked,
+    /// a playlist that repeats starts over.
+    private func afterPick(removing removed: Set<UUID>) -> UUID? {
+        guard repeatsPlaylist, currentEntry?.part == .pick else { return nil }
+        return queue.first { !removed.contains($0.uid) }?.uid
+    }
+
     /// Shuffle turned on in the middle of a playlist mixes only what follows. Before the queue starts over, the songs before
     /// that, still in the list's order, are mixed too.
     private func mixPlayedPart(of entries: inout [QueueEntry]) -> Bool {
         guard shuffleEnabled, let ranks = originalRank else { return false }
         let places = entries.indices.dropLast().filter { entries[$0].part == .playlist }
-        guard PlaylistRepeat.inListOrder(places.map { ranks[entries[$0].uid] ?? -1 }) else { return false }
-        for (place, song) in zip(places, smartShuffled(places.map { entries[$0] })) { entries[place] = song }
+        func inOrder() -> Int { PlaylistRepeat.leadingInOrder(places.map { ranks[entries[$0].uid] ?? -1 }) }
+        let head = places.prefix(inOrder())
+        guard !head.isEmpty else { return false }
+        // Again when chance left them in order.
+        for _ in 0..<10 where inOrder() > 0 {
+            for (place, song) in zip(head, smartShuffled(head.map { entries[$0] })) { entries[place] = song }
+        }
         return true
     }
 }

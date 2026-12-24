@@ -38,5 +38,17 @@
   {"name": "mostly a playlist", "parts": ["playlist", "playlist", "other"], "plays": true},
   {"name": "half and half", "parts": ["playlist", "other"], "plays": true},
   {"name": "mostly something else", "parts": ["playlist", "other", "other"], "plays": false}
+ ],
+ "orders": [
+  {"name": "all in order", "ranks": [0, 1, 4], "leading": 3},
+  {"name": "shuffled in the middle", "ranks": [0, 1, 2, 3, 7, 5, 9, 6], "leading": 4},
+  {"name": "some played before were taken out", "ranks": [2, 5, 6, 12, 9], "leading": 3},
+  {"name": "shuffled from a song on", "ranks": [5, 0, 1, 2, 3], "leading": 0},
+  {"name": "two of a shuffled list", "ranks": [0, 1, 5, 3, 4], "leading": 0},
+  {"name": "two songs", "ranks": [0, 1], "leading": 2},
+  {"name": "two mixed songs", "ranks": [1, 0], "leading": 0},
+  {"name": "songs without a place", "ranks": [-1, -1], "leading": 0},
+  {"name": "one song", "ranks": [3], "leading": 0},
+  {"name": "none", "ranks": [], "leading": 0}
  ]
 }
