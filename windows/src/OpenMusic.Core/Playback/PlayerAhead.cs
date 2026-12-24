@@ -111,6 +111,15 @@ public sealed partial class PlayerController
         if (_ahead.GetValueOrDefault(uid) is { Search: null }) _ahead.Remove(uid);
     }
 
+    /// <summary>The connection is back: copies nobody could be asked for are looked for again. (A minute that still runs finds
+    /// its entry gone.)</summary>
+    private void ForgetWaits()
+    {
+        foreach (var uid in _ahead.Where(a => a.Value is { Search: null } and ({ Waits: true } or { Retried: true })).Select(a => a.Key).ToList()) _ahead.Remove(uid);
+        _standInAsked.Clear();
+        _standInRetried.Clear();
+    }
+
     private void AskElsewhereAgain(Guid uid)
     {
         _playsItself.Remove(uid);

@@ -147,10 +147,28 @@ public static partial class StandInRules
     private static partial Regex Brackets();
 
     private static readonly HashSet<string> StyleWords =
-        ["hardstyle", "phonk", "techno", "drill", "lofi", "jersey", "rework", "remake", "house", "trap", "funk", "brazil", "brazilian"];
+        ["hardstyle", "phonk", "techno", "drill", "lofi", "jersey", "rework", "remake", "house", "trap", "funk", "brazil",
+         "acapella", "vip", "stripped", "muffled", "reversed", "reimagined", "rerecorded", "pitched", "session", "sessions"];
+    /// <summary>The same in other words.</summary>
+    private static readonly (string[] Said, string Style)[] StylePhrases =
+        [(["brazilian"], "brazil"), (["lo", "fi"], "lofi"), (["acappella"], "acapella"), (["a", "cappella"], "acapella"), (["a", "capella"], "acapella"),
+         (["another", "room"], "muffled"), (["next", "room"], "muffled"), (["re", "recorded"], "rerecorded"), (["re", "imagined"], "reimagined")];
 
-    private static HashSet<string> StylesOf(string title) =>
-        [.. SongMatching.Words(SongMatching.Fold(title)).Where(StyleWords.Contains).Select(w => w == "brazilian" ? "brazil" : w)];
+    /// <summary>What a title says of the recording that no <see cref="SongMatching.Version"/> names: its style, only the voice, at
+    /// another speed ("1.25x") or tuning ("432 Hz").</summary>
+    private static HashSet<string> StylesOf(string title)
+    {
+        var words = SongMatching.Words(SongMatching.Fold(title));
+        HashSet<string> found = [.. words.Where(StyleWords.Contains)];
+        foreach (var (said, style) in StylePhrases)
+            if (SongMatching.Find(said, words) >= 0) found.Add(style);
+        if (words.Any(w => w.EndsWith("hz", StringComparison.Ordinal) && w[..^2].All(char.IsAsciiDigit))) found.Add("hz");
+        if (words.Any(w => w.Length > 1 && w[^1] == 'x' && w[..^1].All(char.IsAsciiDigit))) found.Add("speed");
+        return found;
+    }
+
+    /// <summary>What makes another song of a name that is longer by it: a second part, or a second song.</summary>
+    private static readonly HashSet<string> OtherSong = ["x", "vs", "ii", "iii", "iv", "vi", "vii", "viii", "ix"];
 
     private static readonly HashSet<string> Joining = ["s", "x", "and", "the", "feat", "ft", "vs"];
 
@@ -233,7 +251,7 @@ public static partial class StandInRules
         }
         else if (!sameName)
         {
-            if (!(difference <= CloseLength) || Rest(name, wanted) is not { } rest || rest.Any(char.IsDigit)) return null;
+            if (!(difference <= CloseLength) || Rest(name, wanted) is not { } rest || rest.Any(char.IsDigit) || rest.Split(' ').Any(OtherSong.Contains)) return null;
         }
         else if (difference is null && !have.Artists.Select(Glued).Intersect(reading.Artists.Select(Glued)).Any()
                  && !reading.Artists.Any(x => SongMatching.Cut(OwnTitle(copy)) is var (before, _) && Glued(SongMatching.Normalize(before)) == Glued(x)))

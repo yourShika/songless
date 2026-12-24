@@ -245,7 +245,7 @@ public sealed partial class AppModel
     {
         var refused = Player.RefusedCopies;
         if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true, throwFailed: true, refused: refused);
-        if (Choices.Choice(track.Id) is { } chosen) return StandIns.StandIn(chosen, track);
+        if (Choices.Choice(track.Id, refused) is { } chosen) return StandIns.StandIn(chosen, track);
         var results = await Provider(ProviderId.YouTubeMusic)!.SearchAsync($"{track.Artists.FirstOrDefault()?.Name} {track.Title}", SearchScope.Songs);
         return SongMatcher.Best(results.Tracks.Where(t => !refused.Contains(t.Id)), track, 10, minimum: 4) is { } hit ? StandIns.StandIn(hit, track) : null;
     }

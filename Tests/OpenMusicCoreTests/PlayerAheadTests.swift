@@ -491,8 +491,11 @@ import Testing
         scheduler.advance(by: 29 * 60)
         #expect(passed(player) == [1])
         scheduler.advance(by: 2 * 60)
-        #expect(passed(player).isEmpty)
         engine.failures = [:]
+        // Looked at when the next song is made ready, not before: what is ready is what comes.
+        player.addToQueue(makeTracks(1, prefix: "u-more"))
+        #expect(passed(player).isEmpty)
+        #expect(engine.lastPrepared == songs[1].id)
         engine.finish()
         await player.settle()
         #expect(player.current?.id == songs[1].id && player.state == .playing)
@@ -663,6 +666,112 @@ import Testing
         #expect(log.asked == [own.id, own.id] && log.skipped.isEmpty)
         #expect(await waitUntil { log.heard == [copies[1].id] })
         #expect(engine.loads.filter { $0.trackID == own.id }.count == 1)
+    }
+
+    // MARK: The network goes in the middle
+
+    /// The search for the copy fell into a dropout. Back online it is looked for at once, so the song before can still go into
+    /// it: it doesn't wait for its turn.
+    @Test(arguments: [false, true])
+    func afterADropoutTheCopyIsLookedForAgain(_ answersNone: Bool) async {
+        let prefix = answersNone ? "ag" : "ah", own = makeTracks(2, prefix: prefix)[1], found = copy(prefix + "-copy", of: own)
+        let gate = PlayerControllerTests.Gate()
+        let (player, engine, log, songs) = await playing(prefix, 3, broken: [1: ProviderError.notFound]) { _, _, log in
+            log.gate = gate
+            if !answersNone { log.error = ProviderError.network("lost") }
+        }
+        #expect(await waitUntil { gate.waiting != nil })
+        player.connectionChanged(online: false)
+        gate.open()
+        await calm()
+        // The one try after a minute finds no network either.
+        scheduler.advance(by: 61)
+        await calm()
+        #expect(log.asked.count == 1)
+        (log.gate, log.error, log.copies) = (nil, nil, [songs[1].id: [found]])
+        player.connectionChanged(online: true)
+        await calm()
+        #expect(engine.lastPrepared == found.id && log.asked == [songs[1].id, songs[1].id])
+        scheduler.advance(by: 61)
+        await calm()
+        #expect(log.asked.count == 2)
+    }
+
+    /// The next song didn't open because of a passing failure: it is opened again while the song before still plays (else
+    /// nothing goes into it, and it starts late), a few times.
+    @Test func aNextSongThatFailedInPassingIsOpenedAgain() async {
+        for (i, error) in [ProviderError.network("lost"), .server(503, "busy")].enumerated() {
+            let (player, engine, log, songs) = await playing("ai\(i)-", 3, broken: [1: error])
+            func tries() -> Int { engine.prepared.filter { $0 == songs[1].id }.count }
+            #expect(tries() == 1)
+            scheduler.advance(by: 31)
+            await calm()
+            #expect(tries() == 2)
+            for _ in 0..<6 {
+                scheduler.advance(by: 31)
+                await calm()
+            }
+            #expect(tries() == 4)
+            #expect(player.current?.id == songs[0].id && log.asked.isEmpty && passed(player).isEmpty)
+        }
+        // YouTube's bot check and a missing sign-in don't pass that soon.
+        for (i, error) in [ProviderError.unplayable("Sign in to confirm you\u{2019}re not a bot"), .notSignedIn, .rateLimited].enumerated() {
+            let (_, engine, _, songs) = await playing("aj\(i)-", 3, broken: [1: error])
+            scheduler.advance(by: 200)
+            await calm()
+            #expect(engine.prepared.filter { $0 == songs[1].id }.count == 1)
+        }
+    }
+
+    /// And at once when the connection is back.
+    @Test func aNextSongLostInADropoutIsOpenedWhenItIsOver() async {
+        let (player, engine, _, songs) = await playing("ak", 3, broken: [1: ProviderError.network("lost")])
+        player.connectionChanged(online: false)
+        let before = engine.prepared.count
+        player.connectionChanged(online: true)
+        #expect(engine.prepared.count == before + 1 && engine.lastPrepared == songs[1].id)
+    }
+
+    // MARK: What is ready is what comes
+
+    /// The mark runs out while the song before still plays (a long mix, a pause): the one after it stands ready, and Flow may
+    /// be in it already, so that one plays.
+    @Test func aMarkThatRunsOutDoesntChangeWhatComes() async {
+        let (player, engine, _, songs) = await playing("al", 3, broken: [1: ProviderError.notFound])
+        #expect(engine.lastPrepared == songs[2].id)
+        scheduler.advance(by: 31 * 60)
+        #expect(player.nextEntry?.track.id == songs[2].id)
+        engine.finish()
+        await player.settle()
+        #expect(player.current?.id == songs[2].id)
+        #expect(!engine.loads.contains { $0.trackID == songs[1].id })
+    }
+
+    /// The queue is over and its first song can't play: Play starts at the first one that does.
+    @Test func startingOverGoesPastTheFirstSongThatCantPlay() async {
+        let (player, engine, log, songs) = await playing("am", 3, broken: [0: ProviderError.notFound], startAt: 2) { player, _, _ in player.repeatMode = .all }
+        #expect(passed(player) == [0])
+        player.repeatMode = .off
+        engine.finish()
+        await player.settle()
+        #expect(player.state == .ended)
+        player.resume()
+        await player.settle()
+        #expect(player.current?.id == songs[1].id)
+        #expect(!engine.loads.contains { $0.trackID == songs[0].id } && log.asked.count == 1)
+    }
+
+    /// Nobody could be asked for a copy, and before the minute is over the listener chose one: that one isn't looked for.
+    @Test func aChosenCopyEndsTheWait() async {
+        let own = makeTracks(2, prefix: "an")[1], chosen = copy("an-chosen", of: own)
+        let (player, engine, log, songs) = await playing("an", 3, broken: [1: ProviderError.notFound]) { _, _, log in log.error = ProviderError.network("lost") }
+        #expect(log.asked == [songs[1].id])
+        player.chooseCopy(chosen, for: songs[1])
+        log.error = nil
+        scheduler.advance(by: 61)
+        await calm()
+        #expect(log.asked.count == 1)
+        #expect(engine.lastPrepared == chosen.id && player.queue[1].track.id == chosen.id && passed(player).isEmpty)
     }
 
     // MARK: A queue saved before

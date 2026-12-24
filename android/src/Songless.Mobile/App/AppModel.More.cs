@@ -40,7 +40,7 @@ public sealed partial class AppModel
         var refusal = Refusal(error);
         if (refusal is null && !LoadFailures.IsFinal(error)) return null;
         // The version the listener chose for it. It is YouTube's too: no use while YouTube blocks this network.
-        if (refusal != YouTubeRefusal.BotCheck && Choices.Choice(track.Id) is { } chosen) return StandIns.StandIn(chosen, track);
+        if (refusal != YouTubeRefusal.BotCheck && Choices.Choice(track.Id, Player.RefusedCopies) is { } chosen) return StandIns.StandIn(chosen, track);
         if (!Settings.SoundCloudStandIn || Provider(ProviderId.SoundCloud) is not { } soundCloud) return null;
         return await SoundCloudStandIn.FindAsync(soundCloud, track, SoundCloudStandIns, Log.Info, throwFailed: true, refused: Player.RefusedCopies);
     }

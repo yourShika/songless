@@ -103,6 +103,56 @@ public class StandInSearchTests : IDisposable
         Assert.Equal(first.Id, (await provider.MatchSongAsync(song))?.Id);
     }
 
+    /// <summary>A copy of another song that didn't play says nothing about this one: that it has none is remembered.</summary>
+    [Fact]
+    public async Task ACopyRefusedForAnotherSongDoesntAskAgainAndAgain()
+    {
+        var (provider, _) = Make();
+        using var p = provider;
+        var song = Song("Made Up Song", "Some Artist", 200);
+        var refused = new HashSet<string> { "youtubeMusic:another" };
+        Assert.Null(await provider.MatchSongAsync(song, throwFailed: true, refused: refused));
+        // Nobody can be asked now (and the answers kept by the client count for nothing): it is known.
+        YouTubeBotCheck.Note("Sign in to confirm you’re not a bot");
+        Assert.Null(await provider.MatchSongAsync(song, throwFailed: true, refused: refused));
+    }
+
+    /// <summary>The copy the listener chose turned out not to play: another one is found, not the same again.</summary>
+    [Fact]
+    public async Task AChosenCopyThatDoesntPlayIsLeftOut()
+    {
+        var folder = Directory.CreateTempSubdirectory("songless-choices-").FullName;
+        try
+        {
+            var (provider, _) = Make(Fixture.Text("search_songs.json"));
+            using var p = provider;
+            provider.StandInChoices = new StandInChoices(Path.Combine(folder, "choices.json"));
+            var song = Song("Instant Crush", "Daft Punk", 338);
+            var chosen = Song("Instant Crush", "Daft Punk", 338, ProviderId.YouTubeMusic) with { ProviderID = "chosen1" };
+            Assert.True(provider.StandInChoices.Set(chosen, song.Id));
+            Assert.Equal("chosen1", (await provider.MatchSongAsync(song))?.ProviderID);
+            Assert.Equal("khnokW3Mw24", (await provider.MatchSongAsync(song, refused: new HashSet<string> { chosen.Id }))?.ProviderID);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>YouTube wants its bot check in the middle of the three searches: the others aren't sent any more, and that isn't
+    /// "no copy".</summary>
+    [Fact]
+    public async Task ABotCheckInTheMiddleEndsTheSearch()
+    {
+        var handler = new FakeHandler(r => r.Url.AbsolutePath == "/sw.js_data" ? FakeHandler.ServiceWorker()
+            : FakeHandler.Json("""{"error":{"code":400,"message":"Sign in to confirm you’re not a bot"}}""", System.Net.HttpStatusCode.BadRequest));
+        using var provider = new YouTubeMusicProvider(new YouTubeMusicProviderOptions { Handler = handler });
+        var song = Song("Made Up Song", "Some Artist", 200, ProviderId.SoundCloud);
+        var e = await Assert.ThrowsAsync<ProviderException>(() => provider.MatchSongAsync(song, throwFailed: true));
+        Assert.False(LoadFailures.IsFinal(e));
+        Assert.Equal((1, true), (Searches(handler), YouTubeBotCheck.IsPaused));
+    }
+
     static Track Copy(string type) => Song("Made Up Song", "Some Channel", 321, ProviderId.YouTubeMusic) with
     {
         ProviderID = "vid1", Extra = new Dictionary<string, string> { ["substituteFor"] = "spotify:s1", ["substituteFrom"] = "spotify", ["substituteTitle"] = "Made Up Song", ["musicVideoType"] = type },

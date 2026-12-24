@@ -99,8 +99,8 @@ public sealed partial class YouTubeMusicProvider
     public async Task<Track?> MatchSongAsync(Track track, CancellationToken ct = default, bool throwOffline = false, bool throwFailed = false,
         IReadOnlySet<string>? refused = null)
     {
-        // The copy the listener chose for this song (Now Playing's version picker): no search.
-        if (StandInChoices?.Choice(track.Id) is { } chosen) return StandIns.StandIn(chosen, track);
+        // The copy the listener chose for this song (Now Playing's version picker): no search. One that didn't play isn't it.
+        if (StandInChoices?.Choice(track.Id, refused) is { } chosen) return StandIns.StandIn(chosen, track);
         if (_noCopies.Has(track.Id)) return null;
         var queries = StandInRules.Queries(track);
         if (queries.Count == 0) return null;
@@ -108,16 +108,26 @@ public sealed partial class YouTubeMusicProvider
         if (YouTubeBotCheck.IsPaused) return throwOffline || throwFailed ? throw ProviderException.Unplayable(YouTubeBotCheck.QuietMessage) : null;
         Track? found = null;
         ProviderException? failure = null;
+        var leftOut = false;
         async Task Look(Func<Task<IReadOnlyList<Track>>> search, double slack)
         {
             if (found is not null) return;
+            // It began between two of the searches: the others aren't sent.
+            if (YouTubeBotCheck.IsPaused)
+            {
+                failure ??= ProviderException.Unplayable(YouTubeBotCheck.QuietMessage);
+                return;
+            }
             try
             {
-                found = SongMatcher.Best((await search().ConfigureAwait(false)).Where(t => t.IsPlayable && refused?.Contains(t.Id) != true), track, slack);
+                var hits = (await search().ConfigureAwait(false)).Where(t => t.IsPlayable).ToList();
+                found = SongMatcher.Best(hits.Where(t => refused?.Contains(t.Id) != true), track, slack);
+                leftOut |= found is null && SongMatcher.Best(hits.Where(t => refused?.Contains(t.Id) == true), track, slack) is not null;
             }
             catch (ProviderException e)
             {
-                failure = e;
+                YouTubeBotCheck.Note(e.Detail);
+                failure ??= e;
             }
         }
         // At most three searches: the songs by the best words, by the second best, and the uploaded videos (smaller artists
@@ -128,7 +138,8 @@ public sealed partial class YouTubeMusicProvider
         if (found is not null) return StandIns.StandIn(found, track);
         if (failure is null)
         {
-            if (refused is not { Count: > 0 }) _noCopies.Add(track.Id);
+            // (One that didn't play may do so later: that isn't "no copy". Copies refused for other songs say nothing here.)
+            if (!leftOut) _noCopies.Add(track.Id);
             return null;
         }
         return throwFailed || (throwOffline && failure.Kind == ProviderErrorKind.Network) ? throw failure : null;

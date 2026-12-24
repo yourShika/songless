@@ -156,6 +156,9 @@ public final class PlayerController {
     /// Entries whose copy couldn't be asked for: once more after a while, then at their turn.
     @ObservationIgnored private var askedLater: Set<UUID> = []
     private static let asksAgainAfter: TimeInterval = 60
+    /// How often `next` was opened again during `song` (`openLater`).
+    @ObservationIgnored private var reopens: (song: UUID, next: UUID, tries: Int)?
+    private static let opensAgainAfter: TimeInterval = 30, maxReopens = 3
     /// Entries whose skipping (or copy) the listener knows of.
     @ObservationIgnored private var toldSkipped: Set<UUID> = []
     @ObservationIgnored private var toldStandIn: Set<UUID> = []
@@ -300,8 +303,9 @@ public final class PlayerController {
 
     /// Why this entry will be skipped, or nil when it is tried as ever. In sync the group decides, so nothing is.
     public func passedOver(_ uid: UUID) -> PassedOver? {
-        guard syncGate == nil, let mark = skips[uid], scheduler.now.timeIntervalSince(mark.at) < PassedOver.lasts else { return nil }
-        return mark
+        // (A mark that ran out goes when the next song is made ready, `updatePrepareNext`, not here: at a song's end the one
+        // plays that stands ready, and Flow may be in it already.)
+        syncGate == nil ? skips[uid] : nil
     }
 
     /// Whether a copy of this entry's song is being looked for now.
@@ -1124,7 +1128,7 @@ public final class PlayerController {
 
     func resumeNow() {
         guard let i = currentIndex, queue.indices.contains(i) else {
-            if !queue.isEmpty { startEntry(at: 0) }
+            if !queue.isEmpty { startEntry(at: firstIndex) }
             return
         }
         if let syncGate {
@@ -1154,7 +1158,7 @@ public final class PlayerController {
             toldSkipped.remove(queue[i].uid)
             startEntry(at: i, startAt: currentTime)
         case .ended:
-            startEntry(at: 0)
+            startEntry(at: firstIndex)
         case .failed:
             startEntry(at: i, startAt: currentTime)
         case .loading:
@@ -1485,6 +1489,8 @@ public final class PlayerController {
         let token = loadToken
         if keepToPlaylist() { notify(.queue) }
         let place = currentIndex ?? index
+        // It plays, or is found out again.
+        if skips[queue[place].uid] != nil { skips[queue[place].uid] = nil }
         syncStarts(at: place, position: startAt, plays: autoplay)
 
         if isFromElsewhere(queue[place]) {
@@ -1652,8 +1658,12 @@ public final class PlayerController {
     public func connectionChanged(online now: Bool) {
         guard now != online else { return }
         online = now
-        // What couldn't play may do so on this network.
-        if now, !skips.isEmpty {
+        if now {
+            // What couldn't play may do so on this network. And what couldn't be opened or looked for in the dropout is now, not
+            // only at its turn: else nothing goes into it.
+            askedLater.removeAll()
+            standInAsked.removeAll()
+            standInRetried.removeAll()
             for uid in skips.keys { forgetFailures(of: uid) }
             updatePrepareNext()
         }
@@ -1957,7 +1967,8 @@ public final class PlayerController {
     /// The engine couldn't open the next song. When it never will, its copy is looked for now, and without one the entry is
     /// passed over: what is made ready, and what Flow goes into, is always a song that plays.
     private func prepareFailed(_ trackID: String, _ error: any Error) {
-        guard let n = passableNext, queue[n].track.id == trackID, LoadFailures.isFinal(error) else { return }
+        guard let n = passableNext, queue[n].track.id == trackID else { return }
+        guard LoadFailures.isFinal(error) else { return openLater(queue[n].uid, error) }
         let entry = queue[n], uid = entry.uid
         if case .unavailable? = beforeLoad?(entry.track) { return }
         guard mayLookAhead(uid) else {
@@ -1986,6 +1997,24 @@ public final class PlayerController {
             findCopyAhead(uid)
         } else {
             passOver(uid, ownFailures[uid] ?? error)
+        }
+    }
+
+    /// The next song didn't open because of the connection or a service that has trouble: it is opened again in a while, else it
+    /// isn't there for a transition when that is long over. (The engines on Windows and Android do that themselves.) Not for
+    /// YouTube's bot check, a missing sign-in or too many requests: asking sooner doesn't help there.
+    private func openLater(_ uid: UUID, _ error: any Error) {
+        switch error as? ProviderError {
+        case .network?, .server?, .decoding?: break
+        default: guard ConnectionErrors.isConnection(error) else { return }
+        }
+        guard let song = currentEntry?.uid, !YouTubeBotCheck.isBotCheck(error.localizedDescription) else { return }
+        if reopens?.song != song || reopens?.next != uid { reopens = (song, uid, 0) }
+        guard let tries = reopens?.tries, tries < Self.maxReopens else { return }
+        reopens?.tries += 1
+        scheduler.schedule(after: Self.opensAgainAfter) { [weak self] in
+            guard let self, self.currentEntry?.uid == song, let n = self.passableNext, self.queue[n].uid == uid else { return }
+            self.updatePrepareNext()
         }
     }
 
@@ -2031,7 +2060,9 @@ public final class PlayerController {
             case .notAsked:
                 guard self.askedLater.insert(uid).inserted else { return }
                 self.scheduler.schedule(after: Self.asksAgainAfter) { [weak self] in
-                    guard let self, let n = self.passableNext, self.queue[n].uid == uid else { return }
+                    // (Not when it was looked for since, the connection came back, or the listener chose a copy.)
+                    guard let self, self.askedLater.contains(uid), let n = self.passableNext, self.queue[n].uid == uid,
+                          self.queue[n].track.id == entry.track.id else { return }
                     self.findCopyAhead(uid)
                 }
             }
@@ -2239,11 +2270,14 @@ public final class PlayerController {
         }
     }
 
+    /// Where the queue begins: its first song that isn't passed over.
+    private var firstIndex: Int { queue.firstIndex { passedOver($0.uid) == nil } ?? 0 }
+
     /// What plays after the current entry, for whoever asks: what is made ready, the change at a song's end, Next, Flow. An
     /// entry that is passed over isn't it; with Repeat All that may leave only the current one, which starts again.
     private func nextIndex(wrapping: Bool) -> Int? {
         func plays(_ i: Int) -> Bool { passedOver(queue[i].uid) == nil }
-        guard let i = currentIndex else { return queue.indices.first(where: plays) ?? (queue.isEmpty ? nil : 0) }
+        guard let i = currentIndex else { return queue.isEmpty ? nil : firstIndex }
         if i + 1 < queue.count, let next = (i + 1..<queue.count).first(where: plays) { return next }
         guard wrapping, !queue.isEmpty else { return nil }
         return queue.indices.prefix(i).first(where: plays) ?? min(i, queue.count - 1)

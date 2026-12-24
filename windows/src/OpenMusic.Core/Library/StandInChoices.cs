@@ -21,6 +21,10 @@ public sealed class StandInChoices(string path)
         lock (_gate) return Read()?.GetValueOrDefault(song);
     }
 
+    /// <summary>The same, null when that copy is one of <paramref name="refused"/>: it didn't play, so another one is looked
+    /// for (<see cref="PlayerController.RefusedCopies"/>).</summary>
+    public Track? Choice(string song, IReadOnlySet<string>? refused) => Choice(song) is { } copy && refused?.Contains(copy.Id) != true ? copy : null;
+
     /// <summary>Every choice, read once: for whoever asks about many songs.</summary>
     public IReadOnlyDictionary<string, Track> All()
     {

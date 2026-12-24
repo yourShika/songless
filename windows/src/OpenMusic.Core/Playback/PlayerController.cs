@@ -1752,9 +1752,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             Track? stand = null;
             var answered = false;
+            // Set to play elsewhere, it may be looked for already (AskStandInAhead): asked once.
+            var asked = elsewhere && _askedAhead is { } a && a.Id == song.Id && a.Sources == _sources && !a.Copy.IsCompleted ? a.Copy : null;
             try
             {
-                stand = await (running?.Search ?? substitute(song, error ?? ProviderException.Unplayable(message)));
+                stand = await (running?.Search ?? asked ?? substitute(song, error ?? ProviderException.Unplayable(message)));
                 if (stand is not null && IsRefused(stand)) stand = null;
                 answered = true;
             }
@@ -1891,12 +1893,15 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             return;
         }
         _offlineAt = null;
+        ForgetWaits();
         if (_passedOver.Count > 0)
         {
             // What couldn't play may do so on this network. (A copy that stands ready is still told of once it is heard.)
             foreach (var uid in _passedOver.Keys.ToList()) ForgetAhead(uid);
             QueueDidChange();
         }
+        // What couldn't be opened or looked for in the dropout is now, not only at its turn: else nothing goes into it.
+        else UpdatePrepareNext();
         if (!IsWaitingForConnection) return;
         _scheduler.Schedule(ReconnectDelay, () =>
         {

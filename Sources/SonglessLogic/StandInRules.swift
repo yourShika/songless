@@ -206,7 +206,7 @@ public enum StandInRules {
             guard isNamed, gap <= sameLength, let at = SongMatching.find(short, in: long), short.joined().count * 2 >= long.joined().count else { return nil }
             var rest = long
             rest.removeSubrange(at..<(at + short.count))
-            return rest.contains { $0.contains(where: \.isNumber) } ? nil : found(knownArtist: true, sameTitle: false)
+            return rest.contains { $0.contains(where: \.isNumber) || otherSong.contains($0) } ? nil : found(knownArtist: true, sameTitle: false)
         }
         // The artist isn't known, only an uploader who isn't it.
         guard song.artists.isEmpty || isUploaderOnly(song), halves(cleaned(song.title)) == nil,
@@ -358,11 +358,27 @@ public enum StandInRules {
 
     /// Words that make another recording of a song, not another song.
     private static func styles(_ words: [String]) -> Set<String> {
-        var found = Set(words).intersection(["hardstyle", "phonk", "techno", "drill", "lofi", "jersey", "rework", "remake", "house", "trap", "funk", "brazil"])
-        if words.contains("brazilian") { found.insert("brazil") }
-        if SongMatching.contains(words, ["lo", "fi"]) { found.insert("lofi") }
+        var found = Set(words).intersection(styleWords)
+        for (said, style) in stylePhrases where SongMatching.contains(words, said) { found.insert(style) }
+        func isNumber(_ text: Substring) -> Bool { text.utf8.allSatisfy { (48...57).contains($0) } }
+        if words.contains(where: { $0.hasSuffix("hz") && isNumber($0.dropLast(2)) }) { found.insert("hz") }
+        if words.contains(where: { $0.count > 1 && $0.hasSuffix("x") && isNumber($0.dropLast()) }) { found.insert("speed") }
         return found
     }
+
+    /// What a title says of the recording that no `SongMatching.Version` names: its style, only the voice, at another speed
+    /// ("1.25x") or tuning ("432 Hz").
+    private static let styleWords: Set<String> = [
+        "hardstyle", "phonk", "techno", "drill", "lofi", "jersey", "rework", "remake", "house", "trap", "funk", "brazil",
+        "acapella", "vip", "stripped", "muffled", "reversed", "reimagined", "rerecorded", "pitched", "session", "sessions",
+    ]
+    /// The same in other words.
+    private static let stylePhrases: [(said: [String], style: String)] = [
+        (["brazilian"], "brazil"), (["lo", "fi"], "lofi"), (["acappella"], "acapella"), (["a", "cappella"], "acapella"), (["a", "capella"], "acapella"),
+        (["another", "room"], "muffled"), (["next", "room"], "muffled"), (["re", "recorded"], "rerecorded"), (["re", "imagined"], "reimagined"),
+    ]
+    /// What makes another song of a name that is longer by it: a second part, or a second song.
+    private static let otherSong: Set<String> = ["x", "vs", "ii", "iii", "iv", "vi", "vii", "viii", "ix"]
 
     // MARK: Names
 

@@ -647,6 +647,184 @@ public class StandInAheadTests
         Assert.Equal((songs[0].Id, $"Can't play this song: fake failure for {songs[0].Id}"), (told.Track.Id, told.Message));
     });
 
+    // MARK: The network goes in the middle
+
+    /// <summary>The search for the copy fell into a dropout. Back online it is looked for at once, so the song before can still
+    /// go into it: it doesn't wait for its turn.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AfterADropoutTheCopyIsLookedForAgain(bool answersNone) => OnMain(async () =>
+    {
+        var s = new Setup();
+        var search = new TaskCompletionSource<Track?>();
+        var online = true;
+        s.Player.IsOnline = () => online;
+        s.Player.Substitute = (track, _) =>
+        {
+            s.Asked.Add(track.Id);
+            return s.Asked.Count == 1 ? search.Task : Task.FromResult<Track?>(Copy(track));
+        };
+        var songs = await s.PlayAsync(3, broken: 1);
+        Assert.True(await WaitUntil(() => s.Asked.Count == 1));
+        online = false;
+        s.Player.ConnectionChanged();
+        if (answersNone) search.SetResult(null);
+        else search.SetException(ProviderException.Network("lost"));
+        await Settle();
+        // The one try after a minute finds no network either.
+        s.Scheduler.Advance(61);
+        await Settle();
+        Assert.Single(s.Asked);
+        online = true;
+        s.Player.ConnectionChanged();
+        await s.Prepared("youtubeMusic:yt-t1");
+        Assert.Equal([songs[1].Id, songs[1].Id], s.Asked);
+        // The minute that ran is over: nobody asks a third time.
+        s.Scheduler.Advance(61);
+        await Settle();
+        Assert.Equal(2, s.Asked.Count);
+    });
+
+    /// <summary>The same for a song that is set to play from another service.</summary>
+    [Fact]
+    public void AfterADropoutASongSetToPlayElsewhereIsLookedForAgain() => OnMain(async () =>
+    {
+        var s = new Setup();
+        var online = true;
+        var asked = 0;
+        s.Player.IsOnline = () => online;
+        s.Player.PlaysElsewhere = track => track.Provider == ProviderId.SoundCloud;
+        s.Player.PlaysItself = _ => false;
+        s.Player.StandInAhead = (next, _) => ++asked == 1 ? Task.FromException<Track?>(ProviderException.Network("lost")) : Task.FromResult<Track?>(Copy(next));
+        List<Track> songs = [MakeTracks(1)[0], MakeTracks(2, provider: ProviderId.SoundCloud)[1]];
+        s.Player.Play(songs);
+        await s.Playing(songs[0]);
+        Assert.True(await WaitUntil(() => asked == 1));
+        await Settle();
+        online = false;
+        s.Player.ConnectionChanged();
+        online = true;
+        s.Player.ConnectionChanged();
+        await s.Prepared("youtubeMusic:yt-t1");
+        Assert.Equal(2, asked);
+    });
+
+    /// <summary>Nobody could be asked for a copy, and before the minute is over the listener chose one: that one isn't looked
+    /// for.</summary>
+    [Fact]
+    public void AChosenCopyEndsTheWait() => OnMain(async () =>
+    {
+        var s = new Setup();
+        s.Player.Substitute = (track, _) =>
+        {
+            s.Asked.Add(track.Id);
+            return Task.FromException<Track?>(ProviderException.Network("lost"));
+        };
+        var songs = await s.PlayAsync(3, broken: 1);
+        await s.Prepared(null);
+        await Settle();
+        s.Player.ChooseCopy(Copy(songs[1], "chosen-"), songs[1]);
+        s.Scheduler.Advance(61);
+        await Settle();
+        Assert.Equal([songs[1].Id], s.Asked);
+        Assert.Equal("youtubeMusic:chosen-t1", s.Engine.LastPrepared.Id);
+    });
+
+    // MARK: What is ready is what comes
+
+    /// <summary>The mark runs out while the song before still plays: the one after it stands ready, so that one plays.</summary>
+    [Fact]
+    public void AMarkThatRunsOutDoesntChangeWhatComes() => OnMain(async () =>
+    {
+        var s = new Setup();
+        var songs = await s.PlayAsync(3, broken: 1);
+        await s.Prepared(songs[2].Id);
+        s.Scheduler.Advance(31 * 60);
+        s.Engine.Finish();
+        await s.Playing(songs[2]);
+        Assert.DoesNotContain(songs[1].Id, s.Engine.Loads.Select(l => l.TrackId));
+    });
+
+    /// <summary>The queue is over and its first song can't play: Play starts at the first one that does.</summary>
+    [Fact]
+    public void StartingOverGoesPastTheFirstSongThatCantPlay() => OnMain(async () =>
+    {
+        var s = new Setup();
+        s.Player.RepeatMode = RepeatMode.All;
+        var songs = MakeTracks(3, provider: ProviderId.SoundCloud);
+        s.Break(songs[0]);
+        s.Player.Play(songs, startAt: 2);
+        await s.Playing(songs[2]);
+        await s.Prepared(songs[1].Id);
+        s.Player.RepeatMode = RepeatMode.Off;
+        s.Engine.Finish();
+        Assert.Equal(PlaybackState.Ended, s.Player.State);
+        s.Player.Resume();
+        await s.Playing(songs[1]);
+        Assert.DoesNotContain(songs[0].Id, s.Engine.Loads.Select(l => l.TrackId));
+    });
+
+    // MARK: One question
+
+    /// <summary>Its copy is still being looked for when its turn comes: that search is waited for, the other service isn't asked
+    /// a second time.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASongSetToPlayElsewhereIsLookedForOnce(bool found) => OnMain(async () =>
+    {
+        var s = new Setup();
+        var search = new TaskCompletionSource<Track?>();
+        var ahead = 0;
+        s.Player.PlaysElsewhere = track => track.Provider == ProviderId.SoundCloud;
+        s.Player.PlaysItself = _ => false;
+        s.Player.StandInAhead = (_, _) =>
+        {
+            ahead++;
+            return search.Task;
+        };
+        List<Track> songs = [MakeTracks(1)[0], MakeTracks(2, provider: ProviderId.SoundCloud)[1], MakeTracks(3)[2]];
+        s.Player.Play(songs);
+        await s.Playing(songs[0]);
+        Assert.True(await WaitUntil(() => ahead == 1));
+        s.Engine.Finish();
+        Assert.True(await WaitUntil(() => s.Player.CurrentIndex == 1 && s.Player.State == PlaybackState.Loading));
+        await Settle();
+        Assert.Empty(s.Asked);
+        search.SetResult(found ? Copy(songs[1]) : null);
+        Assert.True(await WaitUntil(() => s.Player.State == PlaybackState.Playing));
+        Assert.Equal(found ? "youtubeMusic:yt-t1" : songs[2].Id, s.Player.Current?.Id);
+        Assert.Equal((1, 0), (ahead, s.Asked.Count));
+        Assert.Equal(found ? 0 : 1, s.Failed.Count + s.Ahead.Count);
+    });
+
+    // MARK: One notice
+
+    /// <summary>With Repeat All a song that can't play is told of once, not in every round, also when it was left for its turn.
+    /// Asked for by the listener it is told of again.</summary>
+    [Fact]
+    public void EveryRoundSkipsItWithoutAnotherWord() => OnMain(async () =>
+    {
+        var s = new Setup();
+        s.Player.RepeatMode = RepeatMode.All;
+        var songs = await s.PlayAsync(6, 1, 2, 3, 4);
+        Assert.True(await WaitUntil(() => s.Ahead.Count == 3));
+        for (var round = 0; round < 3; round++)
+        {
+            s.Engine.Finish();
+            await s.Playing(songs[5]);
+            await Settle();
+            s.Engine.Finish();
+            await s.Playing(songs[0]);
+            await Settle();
+        }
+        Assert.Equal(4, s.Ahead.Count + s.Failed.Count);
+        s.Player.Jump(s.Uid(4));
+        await s.Playing(songs[5]);
+        Assert.Equal(5, s.Ahead.Count + s.Failed.Count);
+    });
+
     /// <summary>Copies saved by an older version: an 8D edit gives its place back, the listener's own choice and the right
     /// ones stay.</summary>
     [Fact]
