@@ -139,6 +139,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
     /// Whether the song has a transition of its own (one picked for it plays even within an album).
     public static var hasOwnTransition: (String, String?) -> Bool = { _, _ in false }
+    /// A pair moved by beats came to these places (`TransitionChoice.withPlaces`): from, into, what it was, with them. Nil: they
+    /// aren't written down here.
+    public static var settlesTransition: ((String, String, TransitionChoice, TransitionChoice) -> Void)?
     /// When the song is sung, when its lyrics are here already: two voices are kept apart.
     public static var sung: (Track) -> [SungLine]? = { _ in nil }
     /// Flow is on for the playlist (or album) that plays: its songs blend even where Gapless Albums would keep two
@@ -1104,7 +1107,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     /// Where the slot's song ends: its length, or earlier where a long quiet ending starts (Skip Silence).
     private func effectiveEnd(of slot: Slot) -> TimeInterval? {
-        guard let d = duration(of: slot) else { return nil }
+        duration(of: slot).map { end(of: slot, lasting: $0) }
+    }
+
+    private func end(of slot: Slot, lasting d: TimeInterval) -> TimeInterval {
         if let end = ownEnd(of: slot) { return min(d, end) }
         if ownStyle.skipSilence, let end = slot.silence?.endTime(duration: d) { return min(d, end) }
         return d
@@ -1548,8 +1554,25 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let length = nextLength(next, nextSlot, nextStream)
         let trim = ownAdjustment(of: next, nextSlot).trim.fitted(to: length)
         let pass = LoopedUploads.shared.pass(of: FlowAnalyzer.key(for: next, stream: nextStream))
+        let moved = TransitionPlaces.movedLength(stated: active.stream?.duration ?? a.duration, real: duration(of: active))
         return FlowEdges(startA: ownStart(of: active) ?? 0, endA: aEnd, startB: trim.start ?? 0,
-                         endB: length.map { trim.end ?? min($0, pass ?? .infinity) }, repeats: RepeatTransition.isRepeat(a.id, next.id))
+                         endB: length.map { trim.end ?? min($0, pass ?? .infinity) }, repeats: RepeatTransition.isRepeat(a.id, next.id),
+                         movedFrom: moved.map { end(of: active, lasting: $0) })
+    }
+
+    /// A pair moved by beats that plays as it was planned keeps the places it came to (`TransitionChoice.withPlaces`).
+    private func settle(_ choice: TransitionChoice, _ plan: FlowPlan, _ edges: FlowEdges, from a: Track, into next: Track, nextSlot: Slot, nextStream: PlayableStream?) -> (() -> Void)? {
+        guard let write = Self.settlesTransition, !choice.hasPlace, choice.outShift != 0 || choice.inShift != 0, flowEarliest == nil, flowRetries == 0,
+              active.fx != nil, nextSlot.fx != nil,
+              case .known(let measuredA) = flowBeat(of: a, slot: active, stream: active.stream), measuredA.isDetailed,
+              case .known(let measuredB) = flowBeat(of: next, slot: nextSlot, stream: nextStream), measuredB.isDetailed else { return nil }
+        let adjustment = ownAdjustment(of: next, nextSlot)
+        let endingA = measuredA.ending(at: ownEnd(of: active) ?? LoopedUploads.shared.pass(of: FlowAnalyzer.key(for: a, stream: active.stream)))
+        let startingB = measuredB.starting(at: adjustment.trim.fitted(to: nextLength(next, nextSlot, nextStream)).start)
+        guard let placed = choice.withPlaces(of: plan, a: endingA, b: startingB, measuredA: measuredA, measuredB: measuredB, edges: edges,
+                                             rateA: active.tempo, rateB: adjustment.tempo.rate, taste: Self.taste(choice)) else { return nil }
+        let (from, into) = (Self.flowID(a), Self.flowID(next))
+        return { write(from, into, choice, placed) }
     }
 
     /// What is chosen for the pair, with the places that hold now. What was missed or put off before they changed doesn't count
@@ -1770,14 +1793,15 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             return
         }
         let plan = chosen.plan, ready = chosen.ready
-        take(plan, ready: ready, from: a, into: next, placed: held.hasPlace, choice: held, aEnd: aEnd, nextStream: nextStream)
+        take(plan, ready: ready, from: a, into: next, placed: held.hasPlace, choice: held, aEnd: edges.end(for: held), nextStream: nextStream)
         leadIn(plan, now: now)
         guard ready, wantsToPlay, let standby = nextSlot, standby.item?.status == .readyToPlay,
               standby.player.status == .readyToPlay else { return }
         cue(standby, at: plan.inStart)
         let lead = (plan.outStart - now) / active.tempo
         guard lead <= 3 else { return }
-        startFlow(flowLeads == plan.outStart ? plan : plan.leading(from: now), from: active, into: standby, next: next)
+        let settles = settle(held, plan, edges, from: a, into: next, nextSlot: standby, nextStream: nextStream)
+        startFlow(flowLeads == plan.outStart ? plan : plan.leading(from: now), from: active, into: standby, next: next, settles: settles)
     }
 
     /// The two songs a transition is planned for now, and what is picked for them; nil: none goes from this song into the
@@ -1846,7 +1870,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             made = make()
         }
         guard let chosen = made else { return clearFlowPlanKeepingPair() }
-        take(chosen.plan, ready: chosen.ready, from: a, into: next, placed: held.hasPlace, choice: held, aEnd: aEnd, nextStream: nextStream)
+        take(chosen.plan, ready: chosen.ready, from: a, into: next, placed: held.hasPlace, choice: held, aEnd: edges.end(for: held), nextStream: nextStream)
     }
 
     /// A filter that closes over some beats before the next song comes in begins before the start does. It is given to
@@ -1950,7 +1974,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         applyVolumes()
     }
 
-    private func startFlow(_ plan: FlowPlan, from a: Slot, into b: Slot, next: Track) {
+    /// `settles`: once it is heard as planned.
+    private func startFlow(_ plan: FlowPlan, from a: Slot, into b: Slot, next: Track, settles: (() -> Void)?) {
         flowStartGeneration += 1
         let generation = flowStartGeneration
         flowStarting = Task { [weak self] in
@@ -2034,6 +2059,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             }
             if self.flowStartGeneration == generation { self.flowStarting = nil }
             self.beginFlow(plan, from: a, into: b, next: next, late: elapsed)
+            settles?()
         }
     }
 

@@ -55,6 +55,18 @@ final class HubTransitions {
         if send { onLocalChange?() }
     }
 
+    /// The pair played where its moves by beats put it, and keeps those places from now on (`TransitionChoice.withPlaces`).
+    /// `old`: what it was planned with; changed since, it stays as it is.
+    func settle(_ choice: TransitionChoice, from a: String, to b: String, was old: TransitionChoice) {
+        look()
+        guard settings.transition(from: a, to: b) == old else { return }
+        let before = ledger, key = PlaybackSettings.pairKey(a, b)
+        guard ledger.settle(pair: key, choice) else { return }
+        save(since: before)
+        settings.setTransitions(songs: [:], pairs: [key: choice])
+        onLocalChange?()
+    }
+
     // MARK: Records
 
     /// Whether the ledger still knows this record id (what a hub was known to have is kept only for these).

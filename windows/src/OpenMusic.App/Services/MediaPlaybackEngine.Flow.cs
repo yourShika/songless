@@ -244,8 +244,16 @@ public sealed partial class MediaPlaybackEngine
         var length = LengthOf(next);
         double? endB = length is null ? null
             : AdjustmentOf(next).Trim.FittedTo(length).End ?? Math.Min(length.Value, LoopedUploads.Shared.Pass(NextAudioOf(next)) ?? double.PositiveInfinity);
-        return new FlowEdges(OwnStart(current, Duration) ?? 0, aEnd, OwnStart(next, length) ?? 0, endB, current.Id == next.Id);
+        return new FlowEdges(OwnStart(current, Duration) ?? 0, aEnd, OwnStart(next, length) ?? 0, endB, current.Id == next.Id,
+            MovedLength(current, StreamOf(current), Duration) is { } moved ? EndOf(moved) : null);
     }
+
+    /// <summary>Whether transitions moved by beats may come from an iPhone (<see cref="TransitionPlaces.MovedLength"/>): this PC
+    /// shares its library. Without that they were made here, and stay where this PC played them.</summary>
+    public Func<bool>? MovesAreShared { get; set; }
+
+    private double? MovedLength(Track track, PlayableStream? stream, double? real) =>
+        MovesAreShared?.Invoke() == true ? TransitionPlaces.MovedLength(stream?.Duration ?? track.Duration, real) : null;
 
     /// <summary>The next song's length: as it is open, else as it is listed.</summary>
     private double? LengthOf(Track next) => _standby is { Ready: true } open && open.TrackId == next.Id ? open.Duration : next.Duration;
@@ -338,7 +346,7 @@ public sealed partial class MediaPlaybackEngine
             var gridA = choice.OutAt is null ? FlowAnalyzer?.Cached(AudioOf(current))?.Tail : _around?.A.Info.Place;
             var gridB = choice.InAt is null ? FlowAnalyzer?.Cached(NextAudioOf(next))?.Intro : _around?.B.Info.Place;
             Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {WayOf(plan)} at {plan.OutStart:F2} s, {plan.Beats} beats, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s (A {FlowAnalyzer.Describe(gridA)}, B {FlowAnalyzer.Describe(gridB)}){(choice.HasPlace ? ", at the chosen place" : "")}{(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
-            Log.Info($"flow: planned {FlowPlanner.Trace(plan, aEnd, FlowAnalyzer?.Cached(AudioOf(current)), FlowAnalyzer?.Cached(NextAudioOf(next)), choice)}; A {FlowAnalyzer?.Origin(AudioOf(current))}, B {FlowAnalyzer?.Origin(NextAudioOf(next))}");
+            Log.Info($"flow: planned {FlowPlanner.Trace(plan, edges.EndFor(choice), FlowAnalyzer?.Cached(AudioOf(current)), FlowAnalyzer?.Cached(NextAudioOf(next)), choice)}; A {FlowAnalyzer?.Origin(AudioOf(current))}, B {FlowAnalyzer?.Origin(NextAudioOf(next))}");
         }
         (_flowPlan, _flowPlanReady) = (plan, ready);
         FlowMarker.Set(FlowMark.Of(plan, current.Id, next.Id, rate));
@@ -450,15 +458,16 @@ public sealed partial class MediaPlaybackEngine
         // The end the player plans with when it gets there: shifts are counted back from it.
         var length = (_track?.Id == a.Id ? Duration : null) ?? FlowAnalyzer?.LengthOf(FlowAnalyzer.Key(a)) ?? infoA?.Length ?? a.Duration;
         var ownEnd = AdjustmentOf(a).Trim.FittedTo(length).End ?? LoopedUploads.Shared.Pass(Expected(a));
-        var end = ownEnd ?? length ?? 0;
-        if (ownEnd is null && Style.SkipSilence && Silence?.Cached(a)?.EndTime(length) is { } quiet) end = Math.Min(end, quiet);
+        double EndAt(double? length) => ownEnd ?? (Style.SkipSilence && Silence?.Cached(a)?.EndTime(length) is { } quiet ? Math.Min(length ?? 0, quiet) : length ?? 0);
         var lengthB = infoB?.Length ?? b.Duration;
         var ownIn = OwnStart(b, lengthB);
         var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(b)?.IntroSkip ?? 0 : 0);
         var (rawA, rawB) = (infoA ?? FlowPlanner.Unmeasured, infoB ?? new FlowInfo { Lead = plainIn });
-        var edges = new FlowEdges(OwnStart(a, length) ?? 0, end, ownIn ?? 0,
-            lengthB is { } whole ? AdjustmentOf(b).Trim.FittedTo(whole).End ?? Math.Min(whole, LoopedUploads.Shared.Pass(Expected(b)) ?? whole) : null, a.Id == b.Id);
-        return new FlowPair(new((rawA with { Sung = Sung?.Invoke(a) }).EndingAt(ownEnd), rawA, Expected(a), length) { Stream = StreamFor(a) },
+        var streamA = StreamFor(a);
+        var edges = new FlowEdges(OwnStart(a, length) ?? 0, EndAt(length), ownIn ?? 0,
+            lengthB is { } whole ? AdjustmentOf(b).Trim.FittedTo(whole).End ?? Math.Min(whole, LoopedUploads.Shared.Pass(Expected(b)) ?? whole) : null, a.Id == b.Id,
+            MovedLength(a, streamA, length) is { } moved ? EndAt(moved) : null);
+        return new FlowPair(new((rawA with { Sung = Sung?.Invoke(a) }).EndingAt(ownEnd), rawA, Expected(a), length) { Stream = streamA },
             new(infoB is null ? rawB : (rawB with { Sung = Sung?.Invoke(b) }).StartingAt(ownIn), rawB, Expected(b), lengthB) { Stream = StreamFor(b) },
             edges, plainIn, AdjustmentOf(a).Tempo, AdjustmentOf(b).Tempo);
     }

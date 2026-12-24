@@ -15,13 +15,23 @@ public struct FlowEdges: Sendable, Hashable {
     public var endB: TimeInterval?
     /// Both are the same song.
     public var repeats: Bool
+    /// The end that moves by beats are counted back from (`TransitionPlaces.movedLength`), nil: `endA`.
+    public var movedFrom: TimeInterval?
 
-    public init(startA: TimeInterval, endA: TimeInterval, startB: TimeInterval, endB: TimeInterval?, repeats: Bool) {
+    public init(startA: TimeInterval, endA: TimeInterval, startB: TimeInterval, endB: TimeInterval?, repeats: Bool, movedFrom: TimeInterval? = nil) {
         self.startA = startA
         self.endA = endA
         self.startB = startB
         self.endB = endB
         self.repeats = repeats
+        self.movedFrom = movedFrom
+    }
+
+    /// The end a choice (with the places that hold now) is planned back from. A pair moved by beats has no place of its own: from
+    /// another end it would lie on another bar than the one it was moved to.
+    public func end(for choice: TransitionChoice) -> TimeInterval {
+        guard let movedFrom, !choice.hasPlace, choice.outShift != 0 || choice.inShift != 0 else { return endA }
+        return movedFrom
     }
 }
 
@@ -48,6 +58,16 @@ public enum TransitionPlaces {
     // Places are whole ms: a limit isn't missed by the last digit of a difference.
     fileprivate static let hair = 1e-6
     fileprivate static let latest = 86_400_000
+
+    /// The length a transition moved by beats was made with: until places were kept, the iPhone took a YouTube song to be as long
+    /// as the service says, in whole seconds, streamed or kept. Those transitions go on being counted from there on every
+    /// device, or the ones that were right on the iPhone would lie a bar off. Nil: the real length, as everything else (a
+    /// service that says it to the ms is as good as the real one).
+    /// `stated`: what the song's stream says, else the song. `real`: how long it really is.
+    public static func movedLength(stated: TimeInterval?, real: TimeInterval?) -> TimeInterval? {
+        guard let stated, let real, stated > 0, abs(stated - stated.rounded()) < 0.0005, abs(stated - real) > 0.0005, abs(stated - real) <= 2 else { return nil }
+        return stated
+    }
 
     /// A song time (s) as a place.
     public static func ms(_ seconds: TimeInterval) -> Int {
@@ -102,8 +122,8 @@ extension TransitionChoice {
     // MARK: Which places count
 
     /// This choice without the places that don't hold now. Without `outAt` the transition is Flow's own at the end of the song,
-    /// without `inAt` the next song comes in where Flow wants. What is saved stays: a place outside a start or end set later is
-    /// back when that is taken away.
+    /// without `inAt` the next song comes in where Flow wants, also when moves by beats are still kept beside them (for apps that
+    /// don't know places). What is saved stays: a place outside a start or end set later is back when that is taken away.
     /// - Parameters:
     ///   - now: where the ending song is (its own s); nil in the editor.
     ///   - need: how much of it the start of the next one takes (s).
@@ -118,7 +138,9 @@ extension TransitionChoice {
             if edges.repeats, at - (fitted.inAt.map { Double($0) / 1000 } ?? edges.startB) < P.round - P.hair { fitted.outAt = nil }
             if passed || now.map({ at < $0 + need }) == true { fitted.outAt = nil }
         }
-        return fitted.hasPlace ? fitted : withoutPlaces()
+        if outAt != nil { fitted.outShift = 0 }
+        if inAt != nil { fitted.inShift = 0 }
+        return fitted.hasPlace ? fitted : fitted.withoutPlaces()
     }
 
     // MARK: Moving them
@@ -132,6 +154,36 @@ extension TransitionChoice {
         choice.outShift = 0
         choice.inShift = 0
         return choice
+    }
+
+    /// A pair moved by beats before places were kept, with the places, the way and the length it came to: from then on it lies
+    /// there on every device, whatever end or beat that one finds. Nil: there is nothing to do, or planned at those places it
+    /// would come out differently here (the beat there isn't measured, say).
+    ///
+    /// Only the iPhone writes them down (`TransitionLedger.settle`): these transitions are right where it plays them, and two
+    /// devices that each wrote their own could write different ones. The moves stay beside the places, for apps that don't
+    /// know those yet.
+    /// - Parameters:
+    ///   - plan: what this choice came to, with both songs measured and effects.
+    ///   - a, b: the songs as they were planned with; `measuredA`, `measuredB`: not cut to where the listener set them to start and end.
+    public func withPlaces(of plan: FlowPlan, a: FlowInfo, b: FlowInfo, measuredA: FlowInfo, measuredB: FlowInfo, edges: FlowEdges,
+                           rateA: Double, rateB: Double, taste: FlowTaste?) -> TransitionChoice? {
+        guard !hasPlace, outShift != 0 || inShift != 0 else { return nil }
+        var placed = self
+        placed.outAt = TransitionPlaces.ms(plan.outStart)
+        placed.inAt = TransitionPlaces.ms(plan.inStart)
+        placed.version = version ?? (plan.score == nil ? .classic : .experimental)
+        placed = plan.withWay(placed)
+        guard case let held = placed.fitted(edges), held.outAt != nil, held.inAt != nil,
+              let gridA = TransitionPlaces.knownAt(measuredA, place: plan.outStart, leaving: true),
+              let gridB = TransitionPlaces.knownAt(measuredB, place: plan.inStart, leaving: false) else { return nil }
+        var (a, b) = (a, b)
+        a.place = gridA
+        b.place = gridB
+        guard let there = FlowPlanner.plan(a: a, b: b, aEnd: edges.endA, choice: held, rateA: rateA, rateB: rateB, taste: taste, edges: edges),
+              there.style == plan.style, there.recipe == plan.recipe, there.score?.blend == plan.score?.blend, there.beats == plan.beats,
+              abs(there.rate - plan.rate) < 1e-6, abs(there.length - plan.length) < 0.002 else { return nil }
+        return placed
     }
 
     /// Back to where Flow puts the songs; length and style stay.

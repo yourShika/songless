@@ -23,6 +23,8 @@ public interface IMixingEngine : IConfigurableAudioEngine, ISongAdjustingEngine,
     Func<bool>? FlowWanted { get; set; }
     /// <summary>The song has a transition of its own (which plays even within an album).</summary>
     Func<string, string?, bool>? HasOwnTransition { get; set; }
+    /// <summary>Whether transitions moved by beats may come from an iPhone (<see cref="TransitionPlaces.MovedLength"/>).</summary>
+    Func<bool>? MovesAreShared { get; set; }
     /// <summary>Flow is on for the playlist that plays.</summary>
     Func<bool>? FlowOnForContext { get; set; }
     /// <summary>An album plays, from its first song to its last (not shuffled): its songs may belong together.</summary>

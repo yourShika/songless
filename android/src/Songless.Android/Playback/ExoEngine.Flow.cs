@@ -139,7 +139,7 @@ public sealed partial class ExoEngine
         if (_flowPlan?.SameTiming(plan) != true || ready != _flowPlanReady)
         {
             Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Score?.Blend.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
-            Log.Info($"flow: planned {FlowPlanner.Trace(plan, end, Beats?.Cached(AudioOf(current)), Beats?.Cached(NextAudioOf(next)), choice)}");
+            Log.Info($"flow: planned {FlowPlanner.Trace(plan, Edges(current, end, _nextRepeats).EndFor(choice), Beats?.Cached(AudioOf(current)), Beats?.Cached(NextAudioOf(next)), choice)}");
         }
         (_flowPlan, _flowPlanReady) = (plan, ready);
         // The next song isn't open and the run-up should be on: it can't begin there, and a mark would only move along ahead.
@@ -208,6 +208,14 @@ public sealed partial class ExoEngine
         if (Active.Sound.Position > _flowLeadFrom && _opened) Active.SeekTo(Active.Seconds);
     }
 
+    /// <summary>Whether transitions moved by beats may come from an iPhone (<see cref="TransitionPlaces.MovedLength"/>): this
+    /// phone shares its library. Without that they were made here, and stay where they were played.</summary>
+    public Func<bool>? MovesAreShared { get; set; }
+
+    /// <summary>Which end a transition is planned back from (<see cref="FlowEdges.EndFor"/>).</summary>
+    private FlowEdges Edges(Track current, double end, bool repeats) => new(0, end, 0, null, repeats,
+        MovesAreShared?.Invoke() == true && TransitionPlaces.MovedLength(Active.Stream?.Duration ?? current.Duration, Duration) is { } moved ? EndOf(moved) : null);
+
     /// <summary>The transition as far as it can be known now, and whether it may start.</summary>
     private (FlowPlan Plan, bool Ready)? PlanFlow(Track current, Track next, TransitionChoice choice, double end, double now)
     {
@@ -230,7 +238,7 @@ public sealed partial class ExoEngine
         // Automatic varies its ways by the ones it played last (UX-03); a song into itself doesn't.
         var repeats = RepeatTransition.IsRepeat(current.Id, next.Id);
         FlowPlan? Make() => FlowTempo.Plan(a, b ?? new FlowInfo { Lead = plainIn }, end, choice, true, _flowEarliest, rateA, rateB,
-            FlowVariety.Shared.For(choice, repeats), taste, FlowVariety.Shared.BlendsFor(choice, repeats));
+            FlowVariety.Shared.For(choice, repeats), taste, FlowVariety.Shared.BlendsFor(choice, repeats), Edges(current, end, repeats));
         // Planned once at the song's own tempo, and the same every round.
         var plan = (!repeats ? Make() : _repeatPlan.Plan(new RepeatPlan.Basis(audioA == audioB ? audioA : $"{audioA}>{audioB}", choice, taste, true, rateA, ownIn, OwnEnd(Duration)),
             beats.Cached(audioA) ?? new FlowInfo(), end, _flowEarliest is null && _flowRetries == 0, Make)) ?? fallback;

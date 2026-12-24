@@ -890,11 +890,13 @@ struct TransitionEditor: View {
         let whole = min(infos.a.length ?? a.duration ?? 0, LoopedUploads.shared.pass(of: FlowLab.shared.audioID(of: a)) ?? .infinity)
         guard whole > 0 else { return nil }
         // (Skip Silence: where its long quiet ending starts, as in playback.)
-        let quiet = model.playback.settings.skipSilence ? SilenceAnalyzer.shared.cached(for: a, audioID: FlowLab.shared.audioID(of: a))?.endTime(duration: whole) : nil
+        let silence = model.playback.settings.skipSilence ? SilenceAnalyzer.shared.cached(for: a, audioID: FlowLab.shared.audioID(of: a)) : nil
         let trimA = model.player.trim(of: a).fitted(to: whole), lengthB = infos.b.length ?? b.duration, trimB = model.player.trim(of: b).fitted(to: lengthB)
         let pass = LoopedUploads.shared.pass(of: FlowLab.shared.audioID(of: b)) ?? .infinity
-        return FlowEdges(startA: trimA.start ?? 0, endA: trimA.end ?? min(whole, quiet ?? whole), startB: trimB.start ?? 0,
-                         endB: lengthB.map { trimB.end ?? min($0, pass) }, repeats: RepeatTransition.isRepeat(a.id, b.id))
+        func end(_ whole: TimeInterval) -> TimeInterval { trimA.end ?? min(whole, silence?.endTime(duration: whole) ?? whole) }
+        let moved = TransitionPlaces.movedLength(stated: FlowLab.shared.stream(of: a)?.duration ?? a.duration, real: whole)
+        return FlowEdges(startA: trimA.start ?? 0, endA: end(whole), startB: trimB.start ?? 0,
+                         endB: lengthB.map { trimB.end ?? min($0, pass) }, repeats: RepeatTransition.isRepeat(a.id, b.id), movedFrom: moved.map(end))
     }
 
     /// Where the next song starts without a beat to come in on, as in playback (its own start; Skip Silence: its first sound).

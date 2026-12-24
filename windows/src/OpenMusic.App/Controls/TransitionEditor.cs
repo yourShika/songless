@@ -403,11 +403,11 @@ public sealed partial class TransitionEditor
         // They were opened for it by now.
         _songs.A.Stream ??= S.Engine.StreamFor(_a);
         _songs.B.Stream ??= S.Engine.StreamFor(_b);
-        // Decoded for the picture, the first song told how long it really is; measured from a stream it may have had its
+        // Decoded for the picture, the songs told how long they really are; measured from a stream they may have had their
         // service's length. What is shown and played from now on is planned with the end the player will find.
-        if (S.Engine.PairFor(_a, _b, infoA, infoB) is { } real && Math.Abs(real.End - _songs.End) > 0.01)
+        if (S.Engine.PairFor(_a, _b, infoA, infoB) is { } real && real.Edges != _songs.Edges)
         {
-            _songs = _songs with { Edges = real.Edges, A = real.A with { Stream = _songs.A.Stream ?? real.A.Stream } };
+            _songs = _songs with { Edges = real.Edges, A = real.A with { Stream = _songs.A.Stream }, B = real.B with { Stream = _songs.B.Stream } };
             Replan();
             Refresh();
         }
@@ -731,7 +731,8 @@ public sealed partial class TransitionEditor
         if (_plan is not { } p) return "";
         var text = F("Starts at {0} in {1}; {2} comes in from {3}. Lasts {4} s.", Clock(p.OutStart), _a.DisplayTitle, _b.DisplayTitle, Clock(p.InStart),
             Heard(p).ToString("0.0", CultureInfo.CurrentCulture));
-        if (_choice is not { OutShift: 0, InShift: 0 })
+        // (The iPhone leaves the moves beside the places it writes down; they don't count there.)
+        if (!_choice.HasPlace && _choice is not { OutShift: 0, InShift: 0 })
             text += " " + (NoBeat || Experimental && _plan.Style != TransitionStyle.Blend
                 ? F("Moved by {0} s and {1} s.", (_choice.OutShift * OutUnit / RateA).ToString("+0.0;−0.0", CultureInfo.CurrentCulture), (_choice.InShift * InUnit / RateB).ToString("+0.0;−0.0", CultureInfo.CurrentCulture))
                 : F("Moved by {0} and {1} beats.", new Counted(_choice.OutShift, _choice.OutShift.ToString("+0;−0", CultureInfo.CurrentCulture)), new Counted(_choice.InShift, _choice.InShift.ToString("+0;−0", CultureInfo.CurrentCulture))));
@@ -1469,7 +1470,7 @@ public sealed partial class TransitionEditor
             await Task.Delay(250, ct);
             a.Play();
             Log.Info(FormattableString.Invariant($"flow: preview {_a.Title} → {_b.Title} from {aFrom:F1} s, {shown:F1} s each side ({MediaPlaybackEngine.WayOf(plan)}, {plan.Beats} beats, ×{plan.Rate:F3})"));
-            if (_songs is { } shownPair) Log.Info($"flow: preview planned {FlowPlanner.Trace(plan, shownPair.End, shownPair.A.Info, shownPair.B.Info, _choice)}");
+            if (_songs is { } shownPair) Log.Info($"flow: preview planned {FlowPlanner.Trace(plan, shownPair.Edges.EndFor(_held ?? _choice), shownPair.A.Info, shownPair.B.Info, _choice)}");
             _playhead.Visibility = _stripHead.Visibility = Visibility.Visible;
             var timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
             timer.Interval = TimeSpan.FromMilliseconds(16);
