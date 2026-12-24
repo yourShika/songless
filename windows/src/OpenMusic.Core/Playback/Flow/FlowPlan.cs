@@ -541,7 +541,9 @@ public static class FlowPlanner
             if (choice.Style == TransitionStyle.Auto && choice.OutShift == 0 && a.Tail is { } measured && earliest is null) aEnd = Math.Min(aEnd, LoudUntil(measured, aEnd) + 4);
             if (style is not (TransitionStyle.Fade or TransitionStyle.Filter)) return null;
             var shift = Math.Min(0, choice.OutShift * 0.5);
-            var beats = choice.IsAutomaticLength ? FadeBeats(a, aEnd, shift) : choice.Beats;
+            // (The place in A was passed: the one chosen in B counts all the same.)
+            var inAt = pin?.In ?? Math.Max(0, b.Lead + choice.InShift * 0.5);
+            var beats = Math.Min(choice.IsAutomaticLength ? FadeBeats(a, aEnd, shift) : choice.Beats, pin?.Room(aEnd, 0.5, 1, inAt) ?? int.MaxValue);
             var length = beats * 0.5;
             if (!(aEnd + shift > length + 1)) return null;
             var fadeStart = aEnd + shift - length;
@@ -550,7 +552,7 @@ public static class FlowPlanner
                 fadeStart = e;
                 if (aEnd + shift - fadeStart < 1) return null;
             }
-            return new FlowPlan(style, fadeStart, aEnd + shift, Math.Max(0, b.Lead + choice.InShift * 0.5), 1, 0.5,
+            return new FlowPlan(style, fadeStart, aEnd + shift, inAt, 1, 0.5,
                 Math.Max(1, (int)Math.Round((aEnd + shift - fadeStart) / 0.5)), MixFor(choice, style, effects));
         }
 

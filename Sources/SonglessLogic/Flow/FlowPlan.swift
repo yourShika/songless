@@ -523,7 +523,10 @@ public enum FlowPlanner {
             if choice.style == .auto, choice.outShift == 0, let measured = a.tail, earliest == nil { aEnd = min(aEnd, loudUntil(measured, aEnd: aEnd) + 4) }
             guard style == .fade || style == .filter else { return nil }
             let shift = min(0, Double(choice.outShift) * 0.5)
-            let beats = choice.isAutomaticLength ? fadeBeats(a: a, aEnd: aEnd, shift: shift) : choice.beats
+            // (The place in A was passed: the one chosen in B counts all the same.)
+            let inAt = pin?.into ?? max(0, b.lead + Double(choice.inShift) * 0.5)
+            let beats = min(choice.isAutomaticLength ? fadeBeats(a: a, aEnd: aEnd, shift: shift) : choice.beats,
+                            pin?.room(aEnd: aEnd, period: 0.5, rate: 1, inAt: inAt) ?? .max)
             let length = Double(beats) * 0.5
             guard aEnd + shift > length + 1 else { return nil }
             var fadeStart = aEnd + shift - length
@@ -531,8 +534,7 @@ public enum FlowPlanner {
                 fadeStart = earliest
                 guard aEnd + shift - fadeStart >= 1 else { return nil }
             }
-            return FlowPlan(style: style, outStart: fadeStart, outEnd: aEnd + shift,
-                            inStart: max(0, b.lead + Double(choice.inShift) * 0.5), rate: 1, beat: 0.5,
+            return FlowPlan(style: style, outStart: fadeStart, outEnd: aEnd + shift, inStart: inAt, rate: 1, beat: 0.5,
                             beats: max(1, Int(((aEnd + shift - fadeStart) / 0.5).rounded())), mix: mix(choice, style, effects))
         }
 
