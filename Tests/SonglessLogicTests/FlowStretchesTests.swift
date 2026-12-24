@@ -203,10 +203,37 @@ struct FlowStretchesTests {
         #expect(wave.with(Self.piece(0, 0.2)).pieces.count == 2 && wave.with(Self.piece(0, 0.2, bin: 0.2)).pieces.count == 2)
         #expect(SongWaveform.empty.with(Self.piece(0, 0.2, bin: 0.2)).with(Self.piece(0, 0.2)).pieces.count == 1)
         #expect(SongWaveform.bin(of: 600) == 0.02 && SongWaveform.bin(of: 3600) == 0.2)
+        // Where a fine piece lies in a coarse one, it alone is drawn.
+        let both = SongWaveform.empty.with(Self.piece(0, 0.8, bin: 0.2)).with(FlowWaveform(start: 2, bin: 0.02, full: [Float](repeating: 0.4, count: 300), low: [], mid: [], high: []))
+        #expect(both.peak(\.full, from: 4, to: 4.1) == 0.5 && both.peak(\.full, from: 1.5, to: 4) == 1)
         #expect(SongWaveform.empty.loudest == 0 && SongWaveform.empty.with(nil).pieces.isEmpty)
         let store = FlowStretches(file: nil, version: 2)
         for i in 0..<13 { store.add([Self.piece(0, 1)], of: "s\(i)") }
         #expect(store.wave(of: "s0").pieces.isEmpty && store.wave(of: "s12").pieces.count == 1)
+    }
+
+    @Test func theWholeSongsWaveformPieceByPiece() {
+        func minute(_ start: Double, _ length: Double) -> FlowWaveform {
+            let bin = SongWaveform.bin(of: length, at: start), bins = [Float](repeating: 1, count: Int((min(60, length - start) / bin).rounded(.down)))
+            return FlowWaveform(start: start, bin: bin, full: bins, low: bins, mid: bins, high: bins)
+        }
+        func read(_ length: Double, near place: Double, from known: SongWaveform = .empty) -> [Double] {
+            var wave = known, read: [Double] = []
+            while let start = wave.next(near: place, length: length), read.count < 100 {
+                read.append(start)
+                wave = wave.with(minute(start, length))
+            }
+            #expect(wave.covers(0, length - 0.5))
+            return read
+        }
+        // The one around the place first, then the ones beside it.
+        #expect(read(200, near: 100) == [60, 120, 0, 180])
+        #expect(read(0.4, near: 0) == [] && read(20, near: 5) == [0])
+        // What was measured around a place isn't read again where it covers a piece.
+        #expect(read(200, near: 0, from: SongWaveform.empty.with(minute(60, 200))) == [0, 120, 180])
+        // An hour: each minute once; fine at its two ends, where songs meet.
+        #expect(read(3600, near: 1800).count == 60)
+        #expect([0, 60, 1800, 3420, 3480, 3540].map { SongWaveform.bin(of: 3600, at: $0) } == [0.02, 0.2, 0.2, 0.2, 0.02, 0.02])
     }
 
     /// The first sample of a piece is the one asked for, however the decoder hands it over.

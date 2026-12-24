@@ -66,14 +66,29 @@ public struct SongWaveform: Sendable {
 
     /// The loudest value of one band between two times, 0...1. Nil: nothing is known there.
     public func peak(_ band: KeyPath<FlowWaveform, [Float]>, from: TimeInterval, to: TimeInterval) -> Float? {
+        // Where a finer piece has all of it, a coarse one over it would only fill up the gaps between the beats.
+        let finest = pieces.reduce(TimeInterval.infinity) { $1.start <= from && $1.end >= to ? min($0, $1.bin) : $0 }
         var peak: Float?
-        for piece in pieces where piece.end > from && piece.start < to { peak = max(peak ?? 0, piece.peak(band, from: from, to: to)) }
+        for piece in pieces where piece.end > from && piece.start < to && piece.bin <= finest { peak = max(peak ?? 0, piece.peak(band, from: from, to: to)) }
         return peak.map { loudest > 0 ? min(1, $0 / loudest) : 0 }
     }
 
-    /// How long a piece of a file is that is drawn at once (s).
+    /// How long a piece of a file is that is read at once (s).
     public static let piece = 60.0
 
     /// A song longer than 20 minutes is drawn from coarser bins, but for the pieces that were measured.
     public static func bin(of length: TimeInterval) -> TimeInterval { length > 1200 ? 0.2 : 0.02 }
+
+    /// The bins of the piece that begins at `start`: its start and its end are always fine, that is where songs meet.
+    public static func bin(of length: TimeInterval, at start: TimeInterval) -> TimeInterval {
+        start <= 0 || start + 2 * piece >= length ? 0.02 : bin(of: length)
+    }
+
+    /// Where the next piece to read begins: the one nearest to a place of those not known yet. Nil: all is known.
+    public func next(near place: TimeInterval, length: TimeInterval) -> TimeInterval? {
+        func away(_ start: TimeInterval) -> TimeInterval { max(0, start - place, place - start - Self.piece) }
+        return stride(from: 0, to: length - 0.5, by: Self.piece)
+            .filter { !covers($0, min($0 + Self.piece, length - 0.5)) }
+            .min { away($0) < away($1) }
+    }
 }

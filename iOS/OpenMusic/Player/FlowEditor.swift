@@ -24,8 +24,9 @@ final class FlowLab {
     @ObservationIgnored private var queue: [Track] = []
     @ObservationIgnored private var running = 0
     /// The editor's two songs as they were found, by song: playing the preview again, with another Flow or another way,
-    /// asks no service again. Gone when the editor closes (`forgetStreams`).
-    @ObservationIgnored private var streams: [String: PlayableStream] = [:]
+    /// asks no service again. Gone when the editor closes (`forgetStreams`). Observed: from the moment one is there, the beat
+    /// around a place in it can be measured.
+    private var streams: [String: PlayableStream] = [:]
     /// The recording that was measured for the editor's songs, by song.
     @ObservationIgnored private var audio: [String: String] = [:]
     /// Songs whose stream can't have filters (HLS): only their volume moves, in playback too.
@@ -130,8 +131,8 @@ final class FlowLab {
     /// The recording `measure` took for the song.
     func audioID(of track: Track) -> String { audio[track.id] ?? FlowAnalyzer.key(for: track) }
 
-    /// The song's waveform, for the editor (`FlowAnalyzer.wave`), and its stream, from which the beat around any place is
-    /// measured.
+    /// The song's stream for the editor, from which the beat around any place is measured, and of a streamed song its
+    /// waveform at both ends (`FlowAnalyzer.wave`; a file's comes piece by piece: `nextWave`).
     func openForEditor(_ track: Track, model: AppModel) async {
         guard let found = await model.flowPlayable(track, exact: true) else { return }
         var stream = streams[track.id].flatMap { Self.isGood($0) ? $0 : nil }
@@ -139,7 +140,7 @@ final class FlowLab {
         // (The editor closed meanwhile: nothing is kept for it.)
         guard let stream, !Task.isCancelled else { return }
         keep(stream, for: track, as: found.track)
-        guard FlowAnalyzer.canMeasure(stream) else { return }
+        guard FlowAnalyzer.canMeasure(stream), !stream.url.isFileURL else { return }
         _ = await FlowAnalyzer.shared.waveform(for: found.track, stream: stream)
     }
 
@@ -446,6 +447,7 @@ struct TransitionEditor: View {
         // The beat around a place that isn't known yet. One that isn't needed any more is given up.
         .task(id: missing(true)) { await measurePlace(true) }
         .task(id: missing(false)) { await measurePlace(false) }
+        .task(id: Filling(a: hasFile(a), b: hasFile(b), waits: waitsToFill)) { await fillWaves() }
         // (Also when something only covers it: the preview stops, the music stays paused.)
         .onDisappear {
             restart?.cancel()
@@ -821,6 +823,7 @@ struct TransitionEditor: View {
             var blends: [FlowBlend]?, ways: [FlowRecipe]?
             var effects: Bool
             var rateA: Double, rateB: Double
+            var plainIn: TimeInterval
         }
 
         struct Answer {
@@ -850,7 +853,7 @@ struct TransitionEditor: View {
                 FlowPlanner.plan(a: q.a, b: q.b, aEnd: q.edges.endA, choice: choice, effects: q.effects, rateA: q.rateA, rateB: q.rateB,
                                  recent: varied ? q.ways : nil, taste: q.taste, recentBlends: varied ? q.blends : nil, edges: q.edges)
                     // No beat to time it by: a plain fade over the last seconds, as in playback.
-                    ?? FlowPlanner.fallbackFade(aEnd: q.edges.endA, earliest: 0, inStart: q.choice.inAt.map { Double($0) / 1000 } ?? q.b.lead, rateA: q.rateA, rateB: q.rateB)
+                    ?? FlowPlanner.fallbackFade(aEnd: q.edges.endA, earliest: 0, inStart: q.choice.inAt.map { Double($0) / 1000 } ?? q.plainIn, rateA: q.rateA, rateB: q.rateB)
             }
             var answer = Answer()
             answer.variants = q.taste.map {
@@ -882,7 +885,8 @@ struct TransitionEditor: View {
     /// Where the two songs start and end as they play now. Nil: not measured yet, or it isn't known how long the first one is.
     private var edges: FlowEdges? {
         guard let infos else { return nil }
-        let whole = infos.a.length ?? a.duration ?? 0
+        // (Not the end of a file that holds the song several times.)
+        let whole = min(infos.a.length ?? a.duration ?? 0, LoopedUploads.shared.pass(of: FlowLab.shared.audioID(of: a)) ?? .infinity)
         guard whole > 0 else { return nil }
         // (Skip Silence: where its long quiet ending starts, as in playback.)
         let quiet = model.playback.settings.skipSilence ? SilenceAnalyzer.shared.cached(for: a, audioID: FlowLab.shared.audioID(of: a))?.endTime(duration: whole) : nil
@@ -890,6 +894,12 @@ struct TransitionEditor: View {
         let pass = LoopedUploads.shared.pass(of: FlowLab.shared.audioID(of: b)) ?? .infinity
         return FlowEdges(startA: trimA.start ?? 0, endA: trimA.end ?? min(whole, quiet ?? whole), startB: trimB.start ?? 0,
                          endB: lengthB.map { trimB.end ?? min($0, pass) }, repeats: RepeatTransition.isRepeat(a.id, b.id))
+    }
+
+    /// Where the next song starts without a beat to come in on, as in playback (its own start; Skip Silence: its first sound).
+    private func plainIn(_ length: TimeInterval?) -> TimeInterval {
+        if let start = model.player.trim(of: b).fitted(to: length).start { return start }
+        return model.playback.settings.skipSilence ? SilenceAnalyzer.shared.cached(for: b, audioID: FlowLab.shared.audioID(of: b))?.introSkip ?? 0 : 0
     }
 
     private var plans: PlanMemory.Answer? {
@@ -908,14 +918,14 @@ struct TransitionEditor: View {
         return planned.plans(PlanMemory.Asked(a: infoA, b: infoB, edges: edges, choice: choice, saved: gently ? saved?.blend : nil,
                                               taste: gently ? model.playback.settings.flowTaste : nil, blends: gently && varies ? recent.blends : nil,
                                               ways: !gently && varies ? recent.ways : nil,
-                                              effects: effects, rateA: rates.a, rateB: rates.b))
+                                              effects: effects, rateA: rates.a, rateB: rates.b, plainIn: plainIn(infos.b.length ?? b.duration)))
     }
 
     /// Opens with what the two songs would play with now.
     private func open() {
         let settings = model.playback.settings
         let own = settings.transition(from: songA, to: songB)
-        let pickedBefore = own ?? settings.transition(after: songA)
+        let pickedBefore = own ?? settings.transition(after: songA)?.withoutPlaces()
         let start = pickedBefore ?? settings.defaultTransition
         // (A style or parts someone picked play as Flow Classic has them, whichever Flow is on.)
         let gently = settings.taste(for: start) != nil && start.style == .auto && start.mix == nil
@@ -949,7 +959,7 @@ struct TransitionEditor: View {
             guard !Task.isCancelled else { return }
             // What can't be measured goes by time, as long as it is known how long the songs are.
             let infoA = foundA ?? FlowInfo(intro: nil, tail: nil, lead: 0, length: a.duration)
-            let infoB = foundB ?? FlowInfo(intro: nil, tail: nil, lead: 0, length: b.duration)
+            let infoB = foundB ?? FlowInfo(intro: nil, tail: nil, lead: plainIn(b.duration), length: b.duration)
             // As in playback: up to the first song's own end, from the next one's own start.
             var ownA = infoA.ending(at: model.player.trim(of: a).fitted(to: infoA.length ?? a.duration).end ?? LoopedUploads.shared.pass(of: lab.audioID(of: a)))
             var ownB = infoB.starting(at: model.player.trim(of: b).fitted(to: infoB.length ?? b.duration).start)
@@ -964,6 +974,31 @@ struct TransitionEditor: View {
         async let wb: Void = lab.openForEditor(b, model: model)
         _ = await (wa, wb)
         known += 1
+    }
+
+    /// The rest of the waveforms, from files only: piece by piece, those next to the places first, while no beat is waited for.
+    private struct Filling: Equatable { var a: Bool, b: Bool, waits: Bool }
+
+    private var waitsToFill: Bool { isMeasuring || currentPlan == nil }
+    private func hasFile(_ track: Track) -> Bool { FlowLab.shared.stream(of: track)?.url.isFileURL == true }
+
+    private func fillWaves() async {
+        guard !waitsToFill else { return }
+        var more = (a: true, b: true)
+        while more.a || more.b {
+            if more.a { more.a = await next(true) }
+            if more.b { more.b = await next(false) }
+        }
+
+        func next(_ leaving: Bool) async -> Bool {
+            let track = leaving ? a : b, lab = FlowLab.shared
+            guard !Task.isCancelled, let plan = currentPlan, let stream = lab.stream(of: track),
+                  let length = (leaving ? measured?.a.length : measured?.b.length) ?? stream.duration ?? track.duration,
+                  await FlowAnalyzer.shared.nextWave(of: lab.audioID(of: track), stream: stream, length: length, near: leaving ? plan.outStart : plan.inStart) != nil
+            else { return false }
+            known += 1
+            return !Task.isCancelled
+        }
     }
 
     // MARK: Hearing it
@@ -1074,7 +1109,8 @@ struct TransitionEditor: View {
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
         await FlowAnalyzer.shared.stretch(missing.audio, stream: stream, start: missing.start)
-        guard !Task.isCancelled else { return }
+        // (Drawn in the moment between, the page asks for nothing any more and ends this: it was measured all the same.)
+        guard !Task.isCancelled || self.missing(leaving) == nil else { return }
         if isHeld { measuredMeanwhile = true } else { placesMeasured() }
     }
 
@@ -1420,8 +1456,6 @@ private struct NudgeButton: View {
         .accessibilityLabel(Text(verbatim: name))
     }
 }
-
-
 
 /// Tells once the page it lies in is really gone. SwiftUI's `onDisappear` also runs when another page only covers it.
 private struct ClosedWatch: UIViewControllerRepresentable {

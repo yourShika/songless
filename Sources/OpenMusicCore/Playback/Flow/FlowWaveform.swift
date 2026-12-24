@@ -34,8 +34,29 @@ extension FlowAnalyzer {
     /// The song's waveform as far as it is known.
     public func wave(of audioID: String) -> SongWaveform { stretches.wave(of: audioID) }
 
-    /// The song's waveform for the editor: all of a downloaded song, decoded again; of a stream its first 45 s and last 60 s,
-    /// fetched on their own (it isn't fetched whole for a picture), and what was measured around places chosen in it.
+    /// For the editor, once the places are measured: one more piece of a downloaded song's waveform, the one nearest to
+    /// `place`. Piece by piece, so that a long song is never in memory whole. Nil: nothing is missing, or no more can be had.
+    public func nextWave(of audioID: String, stream: PlayableStream, length: TimeInterval, near place: TimeInterval) async -> SongWaveform? {
+        guard stream.url.isFileURL, let start = wave(of: audioID).next(near: place, length: length) else { return nil }
+        let rate = Self.rate, url = stream.url
+        let reading = Task.detached(priority: .utility) { () -> FlowWaveform? in
+            do {
+                let samples = try await Self.decode(url, from: start, to: min(start + SongWaveform.piece, length))
+                return FlowWaveform.make(samples[...], rate: rate, start: start, bin: SongWaveform.bin(of: length, at: start))
+            } catch {
+                if !Task.isCancelled { diag("flow", "waveform failed: \(error.localizedDescription)") }
+                return nil
+            }
+        }
+        // (The editor closed, or a beat is waited for: that one goes first.)
+        guard let piece = await withTaskCancellationHandler(operation: { await reading.value }, onCancel: { reading.cancel() }), !Task.isCancelled else { return nil }
+        let known = stretches.add([piece], of: audioID)
+        // Shorter than it says it is: asked again, the same piece would be read for ever.
+        return known.next(near: place, length: length) == start ? nil : known
+    }
+
+    /// The waveform of a streamed song for the editor: its first 45 s and last 60 s, fetched on their own (it isn't fetched
+    /// whole for a picture), and what was measured around places chosen in it.
     public func waveform(for track: Track, stream: PlayableStream) async -> SongWaveform {
         let key = Self.key(for: track, stream: stream)
         let known = wave(of: key), length = stream.duration ?? track.duration
@@ -44,13 +65,6 @@ extension FlowAnalyzer {
         let rate = Self.rate
         let pieces: [FlowWaveform?] = await Task.detached(priority: .userInitiated) { () -> [FlowWaveform?] in
             do {
-                if stream.url.isFileURL {
-                    let samples = try await Self.decode(stream.url)
-                    let size = Int(SongWaveform.piece * rate), bin = SongWaveform.bin(of: Double(samples.count) / rate)
-                    return stride(from: 0, to: samples.count, by: size).map {
-                        FlowWaveform.make(samples[$0..<min($0 + size, samples.count)], rate: rate, start: Double($0) / rate, bin: bin)
-                    }
-                }
                 guard let source = stream.silenceSource else { return [] }
                 let pieces = try await StreamPieces.fetch(source, intro: Self.introPiece, tail: Self.tailPiece)
                 var waves = [FlowWaveform.make(try await Self.decode(pieces.intro)[...], rate: rate, start: 0)]

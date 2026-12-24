@@ -165,7 +165,6 @@ public final class FlowAnalyzer: @unchecked Sendable {
 
     public func isMeasuringStretch(_ audioID: String, start: TimeInterval) -> Bool { stretches.isMeasuring(audioID, start: start) }
 
-
     /// Measures the piece of a song that begins at `start` (`FlowPlace.stretch`), from the file or the link there is already:
     /// nothing is looked up for it, and only that piece is fetched.
     @discardableResult
