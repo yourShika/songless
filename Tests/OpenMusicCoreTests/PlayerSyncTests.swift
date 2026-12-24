@@ -67,6 +67,59 @@ import Testing
         return (player, engine, gate, tracks)
     }
 
+    @Test func theTransitionEditorPausesTheGroupOnlyForItsPreview() async {
+        let (player, engine, gate, _) = await playing()
+        let editor = UUID()
+        player.editorOpened(editor)
+        #expect(player.state == .playing && gate.log.isEmpty && engine.pauses == 0)
+        player.previewAsked()
+        player.previewStarts()
+        #expect(gate.log == ["paused"])
+        player.previewEnded()
+        #expect(gate.log == ["paused", "resumes"])
+        player.editorClosed(editor)
+        #expect(gate.log == ["paused", "resumes"])
+    }
+
+    @Test func theGroupPlaysOnWhenOnlyThisDeviceLosesItsSound() async {
+        // During the transition editor's preview, for which the whole group is paused.
+        for (call, silencedFirst) in [(false, false), (false, true), (true, false)] {
+            let (player, engine, gate, _) = await playing()
+            player.endsPreview = { [unowned player] in player.previewEnded() }
+            player.editorOpened(UUID())
+            player.previewAsked()
+            player.previewStarts()
+            let starts = engine.starts.count
+            if call {
+                player.playsAfterInterruption = { true }
+                player.previewEnded()
+            } else {
+                if silencedFirst { player.previewEnded() }
+                player.outputLost()
+            }
+            #expect(gate.log == ["paused", "resumes"])
+            // The group starts again, without this device.
+            player.syncStart(at: 10, in: 1)
+            #expect(engine.starts.count == starts && !player.isPlaying)
+            player.resumeHere()
+            player.syncStart(at: 10, in: 1)
+            #expect(engine.starts.count == starts + 1 && player.isPlaying)
+        }
+    }
+
+    @Test func aGroupThatBeginsWhileTheTransitionEditorIsOpenDecides() async {
+        let player = PlayerController(scheduler: ManualScheduler()), engine = TimedEngine(), editor = UUID()
+        player.register(FakeProvider(engine: engine))
+        player.play(makeTracks(2))
+        await settle()
+        player.editorOpened(editor)
+        #expect(player.state == .paused)
+        let gate = Gate()
+        player.startSync(gate)
+        player.editorClosed(editor)
+        #expect(gate.log.isEmpty)
+    }
+
     @Test func aSongIsMadeReadyAndStartsWhenToldTo() async {
         let (player, engine, gate, _) = await playing()
         #expect(engine.inTime && player.isInSync)

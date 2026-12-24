@@ -859,12 +859,18 @@ final class AppModel {
     /// is still the newest choice.
     func takePlayTicket() -> PlayTickets.Ticket {
         hideLoadingHint()
-        return playTickets.take(picks: player.pickCount)
+        return playTickets.take(picks: player.pickCount, goesOn: player.waitsForEditor)
     }
 
     func isCurrent(_ ticket: PlayTickets.Ticket?) -> Bool {
-        ticket.map { playTickets.isCurrent($0, picks: player.pickCount) } ?? true
+        guard let ticket else { return true }
+        guard playTickets.isCurrent(ticket, picks: player.pickCount) else { return false }
+        if playTickets.isFromBeforeEditor(ticket) { player.picksWaitForEditor() }
+        return true
     }
+
+    /// The transition editor opens: what was tapped before and still loads doesn't play into it.
+    func transitionEditorOpens() { playTickets.editorOpens() }
 
     /// Runs `load` for a tap; after half a second a small note says that it is loading, until it is done or something
     /// else was chosen.

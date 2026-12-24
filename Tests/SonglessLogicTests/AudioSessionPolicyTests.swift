@@ -28,6 +28,21 @@ struct AudioSessionPolicyTests {
         #expect(!policy.wantsPlayback)
     }
 
+    @Test func whatWasToGoOnDuringACallGoesOnAfterIt() {
+        // The transition editor paused the music, a call came, and the editor closed before the call was over.
+        var policy = AudioSessionPolicy()
+        policy.command(.play)
+        policy.command(.pause)
+        _ = policy.interruptionBegan(isPlayingLocally: false, appWasSuspended: false)
+        policy.playAfterInterruption()
+        let resumes = policy.interruptionEnded(shouldResume: true)
+        #expect(resumes)
+        // Without a call there is nothing to wait for.
+        policy.command(.pause)
+        policy.playAfterInterruption()
+        #expect(!policy.wantsPlayback && !policy.resumeAfterInterruption)
+    }
+
     @Test func aSongCuedDuringAnInterruptionStillResumes() {
         // The call came in the moment between a song's end and the load of the next one, which is then put there paused.
         var policy = AudioSessionPolicy()

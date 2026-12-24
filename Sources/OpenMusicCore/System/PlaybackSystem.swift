@@ -110,6 +110,6 @@ public final class PlaybackSystem {
         // Also when AVPlayer already paused by itself: a call or Siri afterwards doesn't start it on the speaker.
         audioSession.outputLost()
         #endif
-        if player.isPlaying { player.pauseHere() }
+        player.outputLost()
     }
 }

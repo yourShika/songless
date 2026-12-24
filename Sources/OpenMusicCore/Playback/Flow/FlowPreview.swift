@@ -18,6 +18,11 @@ public final class FlowPreview {
     /// The last one never began: a song didn't load.
     public private(set) var hasFailed = false
 
+    /// Told when one ended by itself, failed, or was silenced from outside (a call, the headphones unplugged).
+    @ObservationIgnored public var onEnd: (@MainActor () -> Void)?
+    /// The first song was seen moving.
+    @ObservationIgnored private var wasHeard = false
+
     @ObservationIgnored private var a: AVPlayer?
     @ObservationIgnored private var b: AVPlayer?
     @ObservationIgnored private var fxA: FlowFXControl?
@@ -64,7 +69,7 @@ public final class FlowPreview {
             guard !Task.isCancelled else { return }
             guard bothReady else {
                 self.hasFailed = true
-                return self.stop()
+                return self.end()
             }
             let startA = max(0, plan.outStart - before)
             await pa.seek(to: CMTime(seconds: startA, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
@@ -77,6 +82,7 @@ public final class FlowPreview {
             let bStart = CMTimeAdd(start, CMTime(seconds: (plan.outStart - startA) / rateA, preferredTimescale: 1_000_000_000))
             pa.setRate(Float(rateA), time: CMTime(seconds: startA, preferredTimescale: 600), atHostTime: start)
             pb.setRate(Float(plan.rate), time: CMTime(seconds: plan.inStart, preferredTimescale: 600), atHostTime: bStart)
+            self.wasHeard = false
             self.isRunning = true
             self.isStarting = false
             self.volume = volume
@@ -108,6 +114,9 @@ public final class FlowPreview {
 
     private func step() {
         guard let plan, let a, let b else { return stop() }
+        if a.rate > 0 { wasHeard = true }
+        // Neither moves any more: paused by iOS, or both songs are over.
+        if wasHeard, a.rate == 0, b.rate == 0 { return end() }
         let ta = a.currentTime().seconds
         // A has ended (or stopped): its time no longer moves, B's does.
         let t: TimeInterval
@@ -139,7 +148,12 @@ public final class FlowPreview {
             // B keeps the transition's tempo for the few seconds left: a new rate on a playing player can drop its sound
             // for a moment (the app itself goes over to a second player, `AVPlaybackEngine.returnToOwnTempo`).
         }
-        if t > plan.length + after { stop() }
+        if t > plan.length + after { end() }
+    }
+
+    private func end() {
+        stop()
+        onEnd?()
     }
 
     private static func item(_ stream: PlayableStream) async -> (AVPlayerItem, FlowFXControl?) {

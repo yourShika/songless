@@ -23,7 +23,6 @@ final class FlowLab {
     private static let askAgain: TimeInterval = 2 * 60
     @ObservationIgnored private var queue: [Track] = []
     @ObservationIgnored private var running = 0
-    @ObservationIgnored private var resumeAfterPreview = false
     /// The editor's two songs as they were found, by song: playing the preview again, with another Flow or another way,
     /// asks no service again. Gone when the editor closes (`forgetStreams`).
     @ObservationIgnored private var streams: [String: PlayableStream] = [:]
@@ -140,26 +139,36 @@ final class FlowLab {
         try? await YouTubeBotCheck.$background.withValue(true) { try await found.engine.flowStream(for: found.track) }
     }
 
-    /// Plays the transition from `a` into `b` as `plan` lays it out; the normal player pauses once it starts. One at a
-    /// time: a new one replaces it, `stopPreview` ends it also while its songs are still being fetched.
+    /// The editor opened: the music pauses until it closes (`EditorPause`).
+    func editorOpened(_ id: UUID, model: AppModel) {
+        let stop: @MainActor () -> Void = { [weak self, weak model] in
+            if let self, let model { stopPreview(model: model) }
+        }
+        model.player.endsPreview = stop
+        preview.onEnd = stop
+        model.player.editorOpened(id)
+    }
+
+    /// Plays the transition from `a` into `b` as `plan` lays it out; music that plays all the same (the listener wanted it, or
+    /// a group does) pauses once it starts. One at a time: a new one replaces it, `stopPreview` ends it also while its songs
+    /// are still being fetched.
     func startPreview(_ plan: FlowPlan, a: Track, b: Track, model: AppModel, failed: @escaping @MainActor () -> Void) {
         previewTask?.cancel()
         preview.stop()
         isLoadingPreview = true
+        model.player.previewAsked()
         previewTask = Task {
             let streams = await previewStreams(a, b, model: model)
-            // Stopped or closed meanwhile: whoever did that tidied up, and the music plays on.
+            // Stopped or closed meanwhile: whoever did that tidied up.
             guard !Task.isCancelled else { return }
             isLoadingPreview = false
             guard let streams else {
-                // An earlier preview may have paused the music.
+                // An earlier preview may have paused a group's music.
                 stopPreview(model: model)
                 return failed()
             }
-            if model.player.isPlaying {
-                resumeAfterPreview = true
-                model.player.pause()
-            }
+            model.player.previewStarts()
+            model.playback.audioSession.isPreviewing = true
             // Only what the deck shows: from where the first song comes into view to where the next one leaves it.
             let shown = TransitionDeck.margin(plan)
             preview.play(plan, a: streams.a, b: streams.b, before: shown, after: shown,
@@ -194,10 +203,8 @@ final class FlowLab {
         previewTask = nil
         isLoadingPreview = false
         preview.stop()
-        if resumeAfterPreview {
-            resumeAfterPreview = false
-            model.player.resume()
-        }
+        model.playback.audioSession.isPreviewing = false
+        model.player.previewEnded()
     }
 }
 
@@ -316,6 +323,8 @@ struct TransitionEditor: View {
     /// The page whose curves are being drawn by hand in the deck (Customize).
     @State private var editing: TransitionPage?
     @State private var restart: Task<Void, Never>?
+    /// This editor, for the music it pauses.
+    @State private var id = UUID()
     /// Cancel with changes not saved: asked before they go.
     @State private var askDiscard = false
     /// The pages under the deck grow with the text size (larger text was cut off at a fixed height).
@@ -379,7 +388,17 @@ struct TransitionEditor: View {
         .confirmationDialog("Discard your changes to this transition?", isPresented: $askDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { dismiss() }
         }
+        .onAppear {
+            // First what plays now, which the pause changes: a running transition ends with it.
+            if opened == nil {
+                open()
+                model.transitionEditorOpens()
+            }
+            FlowLab.shared.editorOpened(id, model: model)
+        }
+        .background(ClosedWatch { [id = id, model = model] in model.player.editorClosed(id) })
         .task { await load() }
+        // (Also when something only covers it: the preview stops, the music stays paused.)
         .onDisappear {
             restart?.cancel()
             FlowLab.shared.stopPreview(model: model)
@@ -388,7 +407,7 @@ struct TransitionEditor: View {
         // A changed transition plays again from its start, as it now is.
         .onChange(of: picked) { restartPreview() }
         .onChange(of: FlowLab.shared.preview.hasFailed) { _, failed in
-            // Found, but it didn't load: the next try looks the songs up anew, and the music it paused plays on.
+            // Found, but it didn't load: the next try looks the songs up anew.
             guard failed else { return }
             previewFailed = true
             FlowLab.shared.forgetStreams()
@@ -877,7 +896,6 @@ struct TransitionEditor: View {
     }
 
     private func load() async {
-        open()
         let lab = FlowLab.shared
         async let ia = lab.measure(a, model: model)
         async let ib = lab.measure(b, model: model)
@@ -926,6 +944,52 @@ struct TransitionEditor: View {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled, FlowLab.shared.isPreviewing, let plan = currentPlan else { return }
             playAgain(plan)
+        }
+    }
+}
+
+/// Tells once the page it lies in is really gone. SwiftUI's `onDisappear` also runs when another page only covers it.
+private struct ClosedWatch: UIViewControllerRepresentable {
+    let closed: () -> Void
+
+    func makeUIViewController(context: Context) -> Watcher { Watcher(closed) }
+    func updateUIViewController(_ watcher: Watcher, context: Context) {}
+    /// Closed while something covered it.
+    static func dismantleUIViewController(_ watcher: Watcher, coordinator: ()) { watcher.closed() }
+
+    final class Watcher: UIViewController {
+        let closed: () -> Void
+
+        init(_ closed: @escaping () -> Void) {
+            self.closed = closed
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func loadView() {
+            view = UIView()
+            view.backgroundColor = .clear
+            view.isUserInteractionEnabled = false
+        }
+
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            if isGone { closed() }
+        }
+
+        /// The sheet, or a page below it, is being dismissed or was; covered, it still has the page that presents it.
+        private var isGone: Bool {
+            var sheet: UIViewController = self
+            while let parent = sheet.parent { sheet = parent }
+            guard sheet.presentingViewController != nil else { return true }
+            var page: UIViewController? = sheet
+            while let one = page {
+                if one.isBeingDismissed { return true }
+                page = one.presentingViewController
+            }
+            return false
         }
     }
 }

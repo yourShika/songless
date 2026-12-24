@@ -22,15 +22,24 @@ public struct PlayTickets: Sendable {
     }
 
     private var newest = 0
+    /// The last one from before the transition editor opened.
+    private var beforeEditor = 0
 
     public init() {}
 
-    public mutating func take(picks: Int) -> Ticket {
+    /// `goesOn`: for a choice made before the transition editor opened, which only now knows what to load (a link's playlist).
+    public mutating func take(picks: Int, goesOn: Bool = false) -> Ticket {
         newest += 1
+        if goesOn { beforeEditor = newest }
         return Ticket(number: newest, picks: picks)
     }
 
     public func isCurrent(_ ticket: Ticket, picks: Int) -> Bool {
         ticket.number == newest && ticket.picks == picks
     }
+
+    /// The transition editor opens: what was tapped so far doesn't play into it.
+    public mutating func editorOpens() { beforeEditor = newest }
+
+    public func isFromBeforeEditor(_ ticket: Ticket) -> Bool { ticket.number <= beforeEditor }
 }
