@@ -54,6 +54,15 @@ public class OffBeatTests
             case "clap": return t < 0.12 ? Noise[1000 + i] * 0.5 * Math.Exp(-t / 0.03) : 0;
             case "chord": return t < beat / 2 ? Chord(0.1) : 0;
             case "softChord": return t < beat / 2 ? Chord(0.05) : 0;
+            case "shortKick": return t < 0.08 ? 0.8 * Math.Exp(-t / 0.03) * Math.Sin(2 * Math.PI * (55 * t + 1.6 * (1 - Math.Exp(-t / 0.02)))) : 0;
+            // Low and even, from one kick to the next.
+            case "heldBass": return t < beat * 0.9 ? (Tone(55) + 0.6 * Tone(110) + 0.5 * Tone(165)) * 0.3 * Math.Min(1, t / 0.004) : 0;
+            case "stab":
+                if (t >= 0.12) return 0;
+                double chord = 0;
+                foreach (var hz in new[] { 165.0, 196, 247, 330 })
+                    for (var h = 1; h < 12; h++) chord += Math.Sin(2 * Math.PI * hz * h * t + h) / h;
+                return chord * 0.19 * Math.Exp(-t / 0.08) * Math.Min(1, t / 0.002);
             default: throw new ArgumentException(name);
         }
     }

@@ -169,6 +169,25 @@
     "confidence": 1,
     "barSure": 0.532
    }
+  },
+  {
+   "name": "a short kick under a held bass, a chord between: only the kick tells",
+   "bpm": 136,
+   "beat": [
+    "shortKick",
+    "heldBass"
+   ],
+   "half": [
+    "stab"
+   ],
+   "turned": true,
+   "grid": {
+    "bpm": 135.9963,
+    "firstBeat": 0.18575,
+    "barPhase": 0,
+    "confidence": 1,
+    "barSure": 0.4
+   }
   }
  ],
  "sure": [
@@ -190,7 +209,7 @@
    "halfway": 2,
    "sure": 1.689298,
    "off": false,
-   "offByKick": false
+   "offByKick": true
   },
   {
    "frames": 2600,
@@ -240,7 +259,7 @@
    "halfway": 5,
    "sure": 0,
    "off": false,
-   "offByKick": false
+   "offByKick": true
   }
  ]
 }
