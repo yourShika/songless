@@ -127,6 +127,10 @@ public sealed partial class TrackRow : ObservableObject
     /// <summary>A list mixing services: the service the song plays from, a small mark before the artist.</summary>
     public ProviderId? Service { get; init; }
 
+    /// <summary>One of the listener's files that doesn't play from its file (<see cref="SongMarks"/> keeps it current).</summary>
+    [ObservableProperty]
+    public partial Services.OwnFiles.Mark? OwnMark { get; set; }
+
     /// <summary>win-flow: the song's tempo, on a playlist with Flow on ("124 BPM"; empty until measured).</summary>
     [ObservableProperty]
     public partial string FlowLine { get; set; } = "";

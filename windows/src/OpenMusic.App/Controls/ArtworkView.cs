@@ -45,8 +45,30 @@ public sealed partial class ArtworkView : Grid
         SizeChanged += (_, _) => Reload();
     }
 
+    /// <summary>A note where a file of the listener's has no cover: many have none, and a list of gray squares looks broken.</summary>
+    private FontIcon? _none;
+
+    private void ShowNone()
+    {
+        var isNone = OpenMusic.Core.Library.OwnCover.IsOwn(Source) && App.Services.Own.PictureOf(Source!) is null;
+        if (!isNone)
+        {
+            if (_none is not null) _none.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (_none is null)
+        {
+            _none = new FontIcon { Glyph = "\uEC4F", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false }.Colored("TextFillColorTertiaryBrush");
+            Children.Insert(0, _none);
+        }
+        _none.Visibility = Visibility.Visible;
+        var side = ActualWidth > 0 ? Math.Min(ActualWidth, ActualHeight) : double.IsNaN(Width) ? 40 : Width;
+        _none.FontSize = Math.Clamp(Math.Round(side * 0.36), 10, 96);
+    }
+
     private void Reload()
     {
+        ShowNone();
         if (Source is null)
         {
             if (Art.GetSource(_brush) is not null) Art.Set(_brush, null, Pixels, 1);

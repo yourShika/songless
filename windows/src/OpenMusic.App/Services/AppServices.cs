@@ -271,6 +271,7 @@ public sealed partial class AppServices
         WatchDefaultOutput();
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
         ReportFileProblem("Playlists", Mixes.Problem);
+        ReportFileProblem("Your Files", Mixes.OwnProblem);
         if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
         // Stats count every play (iOS AppModel: player.onTrackPlayed = log.record). History's Remove and Clear › History
         // and Statistics take them out (HistoryPage), their Undo (and a restored backup) brings them back.
@@ -307,7 +308,7 @@ public sealed partial class AppServices
         if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
         // Screenshots come from the demo: a made-up name there, never this PC's own.
         else if (options.IsDemo) HubService.NameOverride = DemoDeviceName;
-        Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
+        Hub = new HubService(Settings, Player, CanPlay, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
             Transitions, SharedRecords);
         Hub.Follow(PlayerViewModel);
         // While the iPhone plays, a song picked on this PC plays there.

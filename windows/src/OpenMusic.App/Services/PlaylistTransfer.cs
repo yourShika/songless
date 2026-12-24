@@ -48,13 +48,14 @@ public static class PlaylistTransfer
             }
             return;
         }
-        var entries = tracks.Select(PlaylistFileEntry.Of).ToList();
+        var entries = tracks.Select(t => PlaylistFileEntry.Of(t, S.Own.MatchOf(t))).ToList();
         try
         {
             if (file.FileType.Equals(SharedPlaylist.FileExtension, StringComparison.OrdinalIgnoreCase))
             {
-                await SaveSonglessAsync(file.Path, name, tracks, mix);
-                Shell.ShowNotice(F("Saved {0} ({1})", file.Name, F("{0} songs", entries.Count)), InfoBarSeverity.Success);
+                var shared = await SaveSonglessAsync(file.Path, name, tracks, mix);
+                var said = F("Saved {0} ({1})", file.Name, F("{0} songs", entries.Count - shared.NotIncluded));
+                Shell.ShowNotice(Without(said, shared), InfoBarSeverity.Success);
                 return;
             }
             var csv = file.FileType.Equals(".csv", StringComparison.OrdinalIgnoreCase);
@@ -69,12 +70,22 @@ public static class PlaylistTransfer
     }
 
     /// <summary>A .songless file: a Songless playlist as it is, or a service's playlist as a new one.</summary>
-    internal static async Task SaveSonglessAsync(string path, string name, IReadOnlyList<Track> tracks, Mix? mix)
+    /// <returns>What is in it, and what couldn't be.</returns>
+    internal static async Task<SharedPlaylist> SaveSonglessAsync(string path, string name, IReadOnlyList<Track> tracks, Mix? mix)
     {
         var now = DateTimeOffset.UtcNow;
-        var shared = SharedPlaylist.Of(mix ?? new Mix { Id = Guid.NewGuid(), Title = name, Tracks = [.. tracks], Created = now, Updated = now }, S.Flow);
+        var shared = SharedPlaylist.Of(mix ?? new Mix { Id = Guid.NewGuid(), Title = name, Tracks = [.. tracks], Created = now, Updated = now }, S.Flow, S.Own.MatchOf);
         await File.WriteAllBytesAsync(path, await Task.Run(() => shared.Encode(now)));
+        return shared;
     }
+
+    /// <summary>What was saved, and which of the listener's files aren't in it.</summary>
+    internal static string Without(string saved, SharedPlaylist shared) => string.Join(" ", new[]
+    {
+        saved.TrimEnd('.') + ".",
+        shared.NotIncluded > 0 ? F("{0} of your files aren't included", shared.NotIncluded) + "." : null,
+        shared.TransitionsLeftOut ? T("Transitions with your files aren't included.") : null,
+    }.OfType<string>()) is var all && shared is { NotIncluded: 0, TransitionsLeftOut: false } ? saved : all;
 
     // MARK: Import
 
@@ -206,7 +217,7 @@ public static class PlaylistTransfer
             OpenMix(S.Mixes.Create(title, tracks));
             return;
         }
-        var session = new ConvertSession(title, source, tracks, service, Memory, Jobs, LogLine);
+        var session = new ConvertSession(title, source, tracks, service, Memory, Jobs, LogLine) { MatchOf = S.Own.MatchOf };
         if (await ProgressAsync(F("Converting “{0}”", title), tracks.Count, n => F("Looking up {0} of {1}…", n, tracks.Count), session.MatchAsync))
             Shell.Navigate("convert", session);
     }
@@ -218,7 +229,7 @@ public static class PlaylistTransfer
 
     private static async Task ReviewAsync(string title, IReadOnlyList<Track> tracks, IMusicProvider target, IReadOnlyList<IMusicProvider> others)
     {
-        var session = new ConvertSession(title, $"list:{Guid.NewGuid()}", tracks, target, Memory, Jobs, LogLine) { Others = others, SaveAsMix = true };
+        var session = new ConvertSession(title, $"list:{Guid.NewGuid()}", tracks, target, Memory, Jobs, LogLine) { Others = others, SaveAsMix = true, MatchOf = S.Own.MatchOf };
         if (await ProgressAsync(F("Importing “{0}”", title), tracks.Count, n => F("Looking up {0} of {1}…", n, tracks.Count), session.MatchAsync))
             Shell.Navigate("convert", session);
     }

@@ -20,6 +20,10 @@ public sealed partial class AppServices
         return own;
     }
 
+    /// <summary>Whether a song another device sends can play here: its service is there, or it is one of the listener's files and
+    /// is here or has a match on a service that is.</summary>
+    private bool CanPlay(Track track) => track.IsOwn ? Own.IsHere(track) || Own.MatchOf(track) is { } match && Has(match.Provider) : Has(track.Provider);
+
     /// <summary>Spotify couldn't play a match a moment ago (no Premium, no device): the next ones don't ask it either.</summary>
     private DateTime _spotifyRefused;
     private bool SpotifyRefuses => DateTime.UtcNow - _spotifyRefused < TimeSpan.FromMinutes(10);

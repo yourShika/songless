@@ -526,6 +526,9 @@ public sealed partial class SearchViewModel : PageViewModel
     /// <summary>The service the search asks (the search page's service switch); the Main Service by default.</summary>
     public ProviderId Service { get; set; } = Pages.SearchPage.DefaultService;
 
+    /// <summary>The songs as the service sent them.</summary>
+    public IReadOnlyList<Track> Found { get; private set; } = [];
+
     private int _request;
 
     /// <summary>The service a load of <paramref name="query"/> asks: the chosen one, or the one a shelf is from.</summary>
@@ -539,7 +542,8 @@ public sealed partial class SearchViewModel : PageViewModel
     private string Key(string query, SearchScope scope) => $"search:{Services.ProviderFor(Service).Id.RawValue()}:{scope}:{query}";
 
     /// <param name="again">F5: asks the service whatever is kept. What's shown stays until it answers.</param>
-    public Task LoadAsync(string query, SearchScope scope, bool again = false) => Run(async () =>
+    /// <param name="own">The listener's own songs for these words: a service's song that is one of them isn't listed twice.</param>
+    public Task LoadAsync(string query, SearchScope scope, bool again = false, IReadOnlyList<OpenMusic.Core.Library.OwnHit>? own = null) => Run(async () =>
     {
         var request = ++_request;
         if (!again) Query = query;
@@ -570,7 +574,9 @@ public sealed partial class SearchViewModel : PageViewModel
         if (request != _request) return;
         Log.Info($"timing: search ({scope}) answered in {started.ElapsedMilliseconds} ms");
         Top = results.Top is { } top && scope == SearchScope.All ? new CardItem(top) : null;
-        Songs = results.Tracks.Take(scope == SearchScope.Songs ? 50 : 8).Select((t, i) => new TrackRow(t, i)).ToList();
+        Found = results.Tracks;
+        var tracks = own is { Count: > 0 } ? OpenMusic.Core.Library.OwnSearch.Join(own, results.Tracks).Services : results.Tracks;
+        Songs = tracks.Take(scope == SearchScope.Songs ? 50 : 8).Select((t, i) => new TrackRow(t, i)).ToList();
         var shelves = new List<ShelfModel>();
         if (results.Artists.Count > 0) shelves.Add(ShelfModel.Of("artists", Strings.T("Artists"), ShelfStyle.Artists, results.Artists.Select(MediaItem.Of)));
         if (results.Albums.Count > 0) shelves.Add(ShelfModel.Of("albums", Strings.T("Albums"), ShelfStyle.Carousel, results.Albums.Select(MediaItem.Of)));
@@ -609,7 +615,7 @@ public sealed partial class LibraryViewModel : PageViewModel
 
     /// <summary>The services that have items here (the Service choice is offered when there are two or more).</summary>
     public IReadOnlyList<ProviderId> AllServices =>
-        Enum.GetValues<ProviderId>().Where(id => _items.Any(i => i.Provider == id)).ToList();
+        ProviderIdExtensions.Every.Where(id => _items.Any(i => i.Provider == id)).ToList();
 
     public LibraryKind Kind => _kind;
     /// <summary>Find, sort or a service is chosen (the button shows it).</summary>

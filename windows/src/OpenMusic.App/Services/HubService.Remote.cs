@@ -95,7 +95,7 @@ public sealed partial class HubService
                 break;
             case H.CommandKinds.QueueNext:
             case H.CommandKinds.QueueAdd:
-                var tracks = (command.Tracks ?? []).Select(HubTracks.FromHub).OfType<Track>().Where(t => _canPlay(t.Provider)).ToList();
+                var tracks = (command.Tracks ?? []).Select(HubTracks.FromHub).OfType<Track>().Where(_canPlay).ToList();
                 if (tracks.Count == 0) return Result(data, H.CommandFailureReasons.ProviderUnavailable, "This PC can't play those songs.");
                 if (command.Kind == H.CommandKinds.QueueNext) _player.PlayNext(tracks);
                 else _player.AddToQueue(tracks);

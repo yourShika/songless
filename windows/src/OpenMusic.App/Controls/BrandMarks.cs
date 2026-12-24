@@ -57,11 +57,15 @@ public static class BrandMarks
         </Viewbox>
         """);
 
-    /// <summary>The mark for a service: YouTube Music, Spotify or SoundCloud.</summary>
+    /// <summary>Your Files, the listener's own music: no brand, so the text's own color.</summary>
+    public const string YourFilesGlyph = "\uEC50";
+
+    /// <summary>The mark for a service: YouTube Music, Spotify or SoundCloud; for Your Files a plain folder.</summary>
     public static FrameworkElement For(OpenMusic.Core.ProviderId provider, double size) => provider switch
     {
         OpenMusic.Core.ProviderId.Spotify => Spotify(size),
         OpenMusic.Core.ProviderId.SoundCloud => SoundCloud(size),
+        OpenMusic.Core.ProviderId.Local => new Microsoft.UI.Xaml.Controls.FontIcon { Glyph = YourFilesGlyph, FontSize = size }.Colored("TextFillColorSecondaryBrush"),
         _ => YouTubeMusic(size),
     };
 

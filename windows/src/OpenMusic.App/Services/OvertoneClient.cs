@@ -251,13 +251,15 @@ public sealed class OvertoneClient
     /// <summary>The extension's snapshot shape (see Overtone's agent/src/session.js).</summary>
     internal JsonObject Snapshot(NowPlayingSnapshot now)
     {
-        var track = now.Track;
+        // One of the listener's files is what its match is, for others; without one only its names are said.
+        var isOwn = OpenMusic.Core.Library.OwnShare.IsOwnOrFor(now.Track);
+        var track = isOwn && App.Services.Own.MatchOf(now.Track.Chosen()) is { } match ? match : now.Track;
         var youtube = track.Provider == ProviderId.YouTubeMusic && track.ProviderID.Length == 11;
-        var art = track.Artwork?.Url(544);
+        var art = track.Artwork?.WebUrl(544);
         return new JsonObject
         {
             ["source"] = _supportsSongless ? "songless" : "ytmusic",
-            ["service"] = track.Provider.RawValue(),
+            ["service"] = track.IsOwn ? "" : track.Provider.RawValue(),
             ["videoId"] = youtube ? track.ProviderID : "",
             ["title"] = track.DisplayTitle,
             ["artist"] = track.ArtistLine,

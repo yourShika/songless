@@ -29,9 +29,7 @@
         ItemClick="Grid_ItemClick"
         ItemsSource="{x:Bind ViewModel.Cards, Mode=OneWay}"
         ItemTemplate="{StaticResource GridCardTemplate}"
-        ItemContainerStyle="{StaticResource CardGridItemStyle}"
-        SizeChanged="Grid_SizeChanged"
-        ContainerContentChanging="Grid_ContainerContentChanging">
+        ItemContainerStyle="{StaticResource CardGridItemStyle}">
         <GridView.ItemsPanel>
             <ItemsPanelTemplate>
                 <ItemsWrapGrid Orientation="Horizontal" />

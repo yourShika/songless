@@ -70,7 +70,11 @@ public sealed partial class OwnFiles
         _told.IsRepeating = false;
         _told.Interval = TimeSpan.FromMilliseconds(250);
         _told.Tick += (_, _) => Changed?.Invoke();
-        Library.Changed += Tell;
+        Library.Changed += () =>
+        {
+            (_albums, _artists) = (null, null);
+            Tell();
+        };
         StartLookup();
     }
 
@@ -269,7 +273,11 @@ public sealed partial class OwnFiles
         var timer = _start = _services.Dispatcher.CreateTimer();
         timer.IsRepeating = false;
         timer.Interval = TimeSpan.FromSeconds(4);
-        timer.Tick += (_, _) => CheckByItself();
+        timer.Tick += (_, _) =>
+        {
+            CheckByItself();
+            ResumeFetching();
+        };
         timer.Start();
     }
 
@@ -409,7 +417,6 @@ public sealed partial class OwnFiles
                     refused++;
                     return;
                 }
-                var before = Library.All.Count;
                 if (Library.Add(read.File!, byHand: files is not null) is not var (outcome, id))
                 {
                     refused++;

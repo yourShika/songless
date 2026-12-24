@@ -88,6 +88,7 @@ public sealed partial class OwnFiles
 
     private void StartLookup() => _services.Player.PropertyChanged += (_, e) =>
     {
+        if (e.PropertyName is nameof(PlayerController.Current) && _services.Player.Current is { IsOwn: true } now) NoteCover(now);
         if (e.PropertyName is nameof(PlayerController.State) && _services.Player is { IsPlaying: true, Current: { IsOwn: true } track }) _ = LookUpAsync(track);
     };
 

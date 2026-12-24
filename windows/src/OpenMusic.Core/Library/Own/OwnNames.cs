@@ -73,6 +73,9 @@ public static partial class OwnNames
     /// <summary>"CD 1", "Disc 2": a part of an album, not an album.</summary>
     internal static bool IsDisc(string folder) => DiscFolder().IsMatch(folder);
 
+    /// <summary>The 2 of "CD 2"; null for any other folder.</summary>
+    internal static int? DiscOf(string folder) => IsDisc(folder) && int.TryParse(folder.AsSpan(folder.AsSpan().IndexOfAnyInRange('0', '9')), CultureInfo.InvariantCulture, out var n) ? n : null;
+
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)] private static partial Regex Spaces();
     [GeneratedRegex(@"^([0-9]{1,2})-([0-9]{2}) ", RegexOptions.CultureInvariant)] private static partial Regex DiscAndNumber();
     [GeneratedRegex(@"^([0-9]{1,3})[.)](?![0-9])", RegexOptions.CultureInvariant)] private static partial Regex NumberAndMark();

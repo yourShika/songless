@@ -38,7 +38,7 @@ public static partial class MediaMenus
     /// offered to Windows' share sheet.</summary>
     private static MenuFlyoutItemBase ShareMixItem(Mix mix) => Item(T("Share…"), ShareGlyph, "MenuShareMix", () =>
     {
-        var text = MixSharing.ShareText(S.Mixes.Get(mix.Id) ?? mix);
+        var text = MixSharing.ShareText(S.Mixes.Get(mix.Id) ?? mix, S.Own.MatchOf);
         var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
         data.SetText(text);
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);

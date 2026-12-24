@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Security.Cryptography;
+using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
@@ -37,6 +38,8 @@ public sealed partial class OwnFiles
             }
             catch (Exception e)
             {
+                // The other reader was faster, and its picture is the same.
+                if (File.Exists(file)) return name;
                 Log.Info($"own files: a cover couldn't be read ({e.GetType().Name})");
                 return null;
             }
@@ -89,8 +92,20 @@ public sealed partial class OwnFiles
 
     /// <summary>The picture behind an address of <see cref="OwnCover"/>: a file here, or an address on the web. Null: none.</summary>
     internal (string? File, Uri? Web)? PictureOf(Uri address) =>
-        OwnCover.SongOf(address) is { } id && Library.Picture(OwnSong.IdPrefix + id) is { } picture
-            ? (picture.File is { } name && Path.GetFileName(name) == name ? Path.Combine(_covers, name) : null, picture.Web) : null;
+        OwnCover.SongOf(address) is not { } id ? null
+            : Library.Picture(OwnSong.IdPrefix + id) is { } picture ? (picture.File is { } name && Path.GetFileName(name) == name ? Path.Combine(_covers, name) : null, picture.Web)
+            : _elsewhere.TryGetValue(id, out var web) ? (null, web) : null;
+
+    /// <summary>The covers of songs whose files were never here, as another device or a playlist file knows them.</summary>
+    private readonly Dictionary<string, Uri> _elsewhere = new(StringComparer.Ordinal);
+
+    /// <summary>A song came into sight: its cover on the web, when nothing here knows a better one.</summary>
+    private void NoteCover(Track track)
+    {
+        if (Library.Song(track.Id) is not null || _elsewhere.ContainsKey(track.ProviderID) || track.Artwork?.WebUrl(600) is not { } web) return;
+        _elsewhere[track.ProviderID] = web;
+        CoverChanged?.Invoke(track.ProviderID);
+    }
 
     /// <summary>Covers no song has any more go.</summary>
     private async Task CleanCoversAsync()

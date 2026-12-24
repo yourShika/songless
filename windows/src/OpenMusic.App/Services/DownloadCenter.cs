@@ -92,7 +92,8 @@ public sealed partial class DownloadCenter
         services.Engine.DownloadBroken = (track, file) => !track.IsOwn && (center.MarkDamaged(track, file) || services.Played.Drop(track, file));
         services.Player.IsOnline = () => center.IsOnline;
         services.Player.StaysOffline = () => center.SavedOnly;
-        services.Player.PlaysOffline = track => services.Own.IsHere(track) || center.LocalStream(track) is not null || services.Played.Has(track);
+        services.Player.PlaysOffline = track => IsOnThisPC(track) || services.Own.MatchOf(track) is { } match && !services.Own.IsHere(track) && IsOnThisPC(match);
+        bool IsOnThisPC(Track track) => services.Own.IsHere(track) || center.LocalStream(track) is not null || services.Played.Has(track);
         center.OnlineChanged += services.Player.ConnectionChanged;
         // Download Liked Songs and Keep Downloaded once the services restored their sign-ins; songs added to a kept
         // Songless playlist (here or on another device) download too. What the services have is looked at again when

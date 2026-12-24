@@ -11,7 +11,7 @@ public sealed record LocalTrack
     public required string Title { get; init; }
     public string Artist { get; init; } = "";
     public string Album { get; init; } = "";
-    /// <summary>"youtubeMusic", "spotify" or "soundcloud".</summary>
+    /// <summary>"youtubeMusic", "spotify" or "soundcloud"; "local" for a file of the listener's.</summary>
     public string Service { get; init; } = "";
     /// <summary>Seconds; null while unknown.</summary>
     public double? Duration { get; init; }
@@ -22,7 +22,7 @@ public sealed record LocalTrack
 
     public static LocalTrack From(Track track, double? duration = null, Uri? cover = null)
     {
-        cover ??= track.Artwork?.Url(640);
+        cover ??= track.Artwork?.WebUrl(640);
         return new LocalTrack
         {
             Id = track.Id,

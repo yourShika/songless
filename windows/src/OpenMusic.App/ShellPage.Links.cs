@@ -171,6 +171,26 @@ public sealed partial class ShellPage
         }
     }
 
+    /// <summary>The song a link leads to; null: it leads to something else. A short link is followed first.</summary>
+    internal async Task<Track?> SongOfAsync(ServiceLink link)
+    {
+        if (link is ServiceLink.Short { Url: var url })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Head, url);
+            using var response = await ShortLinks.SendAsync(request);
+            if (response.RequestMessage?.RequestUri is not { } final || ServiceLink.Parse(final) is not { } parsed || parsed is ServiceLink.Short) return null;
+            link = parsed;
+        }
+        var services = App.Services;
+        return link switch
+        {
+            _ when !services.Has(link.Provider) => null,
+            ServiceLink.Item { What: ServiceLink.Kind.Track, Id: var id } => await services.ProviderFor(link.Provider).TrackAsync(id),
+            ServiceLink.SoundCloudPage { Url: var page } when services.SoundCloud is { } soundcloud => (await soundcloud.ResolveLinkAsync(page) as MediaItem.TrackItem)?.Track,
+            _ => null,
+        };
+    }
+
     private void PlayLinked(Track track)
     {
         App.Services.Player.Play(track);

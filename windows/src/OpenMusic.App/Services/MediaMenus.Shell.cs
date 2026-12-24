@@ -27,7 +27,8 @@ public static partial class MediaMenus
     private static IEnumerable<MenuFlyoutItemBase> TrackShellItems(IReadOnlyList<Track> tracks)
     {
         var center = DownloadCenter.Shared;
-        var playable = tracks.Where(t => t.IsPlayable).ToList();
+        // The listener's own files are here already.
+        var playable = CollectionDownloads.Downloadable(tracks).Where(t => t.IsPlayable).ToList();
         if (playable.Count == 0) yield break;
         var what = playable.Count == 1 ? playable[0].DisplayTitle : Strings.F("{0} songs", playable.Count);
         var saved = playable.Where(center.IsDownloaded).ToList();
@@ -69,8 +70,11 @@ public static partial class MediaMenus
         var current = S.Mixes.Get(mix.Id) ?? mix;
         if (current.Tracks.Count == 0) yield break;
         Task<IReadOnlyList<Track>?> Tracks() => Task.FromResult<IReadOnlyList<Track>?>(current.Tracks.ToList());
-        yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => _ = DownloadAsync(current.Title, Tracks));
-        foreach (var item in CollectionItems(KeptCollection.Of(current), Tracks, current.Tracks)) yield return item;
+        if (CollectionDownloads.Downloadable(current.Tracks).Any())
+        {
+            yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => _ = DownloadAsync(current.Title, Tracks));
+            foreach (var item in CollectionItems(KeptCollection.Of(current), Tracks, current.Tracks)) yield return item;
+        }
         yield return ShareMixItem(current);
         yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(current.Title, Tracks, current));
         yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(current.Title, $"mix:{current.Id}", null, Tracks));

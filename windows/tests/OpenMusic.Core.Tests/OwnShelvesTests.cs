@@ -54,6 +54,13 @@ public sealed class OwnShelvesTests
     }
 
     [Fact]
+    public void ADiscIsKnownByItsFolderWhenTheFileDoesNotSay()
+    {
+        OwnSong[] songs = [Song("c", "Ada", "Live", "live/CD 2/1", 1), Song("a", "Ada", "Live", "live/CD 1/1", 1), Song("b", "Ada", "Live", "live/CD 1/2", 2), Song("d", "Ada", "Live", "live/disc10/1", 1)];
+        Assert.Equal("a b c d", Titles(Assert.Single(OwnShelves.Albums(songs, English)).Songs));
+    }
+
+    [Fact]
     public void AKeyTellsNoFolder()
     {
         var album = Assert.Single(OwnShelves.Albums([Song("a", "Ada", "One", "private/1"), Song("b", "Ben", "One", "private/2")], English));

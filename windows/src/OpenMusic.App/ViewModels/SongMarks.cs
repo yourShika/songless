@@ -23,8 +23,15 @@ public static class SongMarks
     public static void Mark(IEnumerable<TrackRow> rows)
     {
         var center = DownloadCenter.Shared;
+        var own = App.Services.Own;
         foreach (var row in rows)
         {
+            if (row.Track.IsOwn)
+            {
+                row.OwnMark = own.MarkOf(row.Track);
+                row.IsOutOfReach = row.OwnMark is { } mark && (mark.From is null || !center.IsOnline && !(own.MatchOf(row.Track) is { } match && center.IsDownloaded(match)));
+                continue;
+            }
             row.IsDownloaded = center.IsDownloaded(row.Track);
             row.IsOutOfReach = !center.IsOnline && !row.IsDownloaded;
             row.IsLiked = LikedSongs.IsLiked(row.Track);
@@ -39,6 +46,18 @@ public static class SongMarks
         DownloadCenter.Shared.Store.Changed += () => App.Services.Dispatcher.TryEnqueue(Update);
         DownloadCenter.Shared.OnlineChanged += Update;
         LikedSongs.Changed += Update;
+        App.Services.Own.Changed += UpdateOwn;
+    }
+
+    private static long _ownAt;
+
+    /// <summary>Songs come in several times a second while files are read, and that changes no mark: once every few seconds
+    /// will do. The end of the reading is told too.</summary>
+    private static void UpdateOwn()
+    {
+        if (App.Services.Own.Reading is not null && Environment.TickCount64 - _ownAt < 3000) return;
+        _ownAt = Environment.TickCount64;
+        Update();
     }
 
     /// <summary>Marks every list anew, once for several changes in a row.</summary>

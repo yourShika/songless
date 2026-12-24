@@ -34,7 +34,7 @@ public static class OwnShelves
         };
 
         static string First(OwnSong song) => song.ShownArtists.Count > 0 ? song.ShownArtists[0] : "";
-        IOrderedEnumerable<OwnSong> InAlbumOrder(IOrderedEnumerable<OwnSong> ordered) => ordered.ThenBy(s => s.Disc ?? 1).ThenBy(s => s.Number ?? int.MaxValue).ThenBy(s => s.ShownTitle, text);
+        IOrderedEnumerable<OwnSong> InAlbumOrder(IOrderedEnumerable<OwnSong> ordered) => ordered.ThenBy(s => DiscOf(s)).ThenBy(s => s.Number ?? int.MaxValue).ThenBy(s => s.ShownTitle, text);
     }
 
     /// <summary>The albums by name. One belongs together by its name and album artist; without one by its name and folder, so
@@ -58,7 +58,7 @@ public static class OwnShelves
         }
         var text = StringComparer.Create(culture, CompareOptions.IgnoreCase);
         return [.. albums.Select(a => new OwnAlbum(Short(a.Key), a.Value[0].Album!, ArtistOf(a.Value), a.Value.Select(s => s.Year).Max(),
-                [.. a.Value.OrderBy(s => s.Disc ?? 1).ThenBy(s => s.Number ?? int.MaxValue).ThenBy(s => s.ShownTitle, text)]))
+                [.. a.Value.OrderBy(s => DiscOf(s)).ThenBy(s => s.Number ?? int.MaxValue).ThenBy(s => s.ShownTitle, text)]))
             .OrderBy(a => a.Title, text).ThenBy(a => a.Artist, text)];
 
         string Fold(string name) => folds.TryGetValue(name, out var known) ? known : folds[name] = SongMatching.Fold(name.Trim());
@@ -89,6 +89,15 @@ public static class OwnShelves
         if (songs.Select(s => s.AlbumArtist).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)) is { } named) return named;
         var artists = songs.Select(s => s.ShownArtists.FirstOrDefault()).OfType<string>().Where(a => a.Length > 0).DistinctBy(SongMatching.Fold).Take(4).ToList();
         return artists.Count > 3 ? string.Join(", ", artists.Take(3)) + ", …" : string.Join(", ", artists);
+    }
+
+    /// <summary>The disc as the file says, else as its folder is called.</summary>
+    private static int DiscOf(OwnSong song)
+    {
+        if (song.Disc is { } disc) return disc;
+        if (song.Places.Count == 0 || song.Places[0].Path is var path && path.LastIndexOf('/') is var slash && slash <= 0) return 1;
+        var folder = path[..slash];
+        return OwnNames.DiscOf(folder[(folder.LastIndexOf('/') + 1)..]) ?? 1;
     }
 
     /// <summary>Where the song's first file is; the discs of one album are in it, not beside it.</summary>

@@ -28,6 +28,7 @@ public sealed partial class SearchPage : Page, IRefreshable
         BuildServices();
         AddYoursScope(); // win-n-data
         AddLyricsHits();
+        AddOwn();
     }
 
     /// <summary>The service searches go to; it stays chosen for the next search.</summary>
@@ -125,7 +126,8 @@ public sealed partial class SearchPage : Page, IRefreshable
         var run = ++_run;
         // The title at once; older results stay, dimmed, until the new ones are there.
         if (!IsShelf) Heading.Text = Strings.F("Results for “{0}”", _query);
-        var load = ViewModel.LoadAsync(_query, scope, again);
+        var own = ShowOwn(scope);
+        var load = ViewModel.LoadAsync(_query, scope, again, own);
         if (!load.IsCompleted)
         {
             // The first search has nothing to dim yet, not even headings.
@@ -158,10 +160,11 @@ public sealed partial class SearchPage : Page, IRefreshable
         SongsPanel.Visibility = ViewModel.Songs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         Songs.Context = new PlaybackContext(PlaybackContextKind.Search, ViewModel.Query);
         Songs.Rows = ViewModel.Songs;
+        JoinOwn(own);
         TopRow.Visibility = top is null && ViewModel.Songs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         ShelfHost.Children.Clear();
         foreach (var shelf in ViewModel.Shelves) ShelfHost.Children.Add(new ShelfView { Shelf = shelf });
-        Empty.Visibility = ViewModel.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+        Empty.Visibility = ViewModel.IsEmpty && own.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Layout(ActualWidth);
         if (!IsShelf && scope is SearchScope.All or SearchScope.Songs) _ = LoadLyricsHitsAsync(5);
         else ClearLyricsHits();
