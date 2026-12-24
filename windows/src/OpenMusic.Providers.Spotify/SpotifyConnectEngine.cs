@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using OpenMusic.Core;
@@ -24,6 +23,12 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     private CancellationTokenSource? _poll;
     private EndOfTrackDetector? _detector;
     private RemoteSample? _last;
+    /// <summary>A seek Spotify hasn't shown yet: it first tells the old place once more.</summary>
+    private (double Place, double At)? _sought;
+    /// <summary>The seeks sent, one after the other.</summary>
+    private Task _seeks = Task.CompletedTask;
+    /// <summary>For where the song is: the listener moves it while an answer comes in.</summary>
+    private readonly Lock _placing = new();
     private double? _duration;
     private float _volume = 1;
     private bool _playing;
@@ -36,6 +41,8 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     private bool _restarting;
     /// <summary>Seconds between two looks at the player, far from the song's end (tests ask more often).</summary>
     internal double PollInterval { get; set; } = 3;
+    /// <summary>The time everything here goes by (tests move it themselves).</summary>
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
     /// <summary>While a song loads, whether it is to play once it is there; <see cref="_loadTold"/>: that was said meanwhile,
     /// and Spotify may have taken a pause before the song or after it.</summary>
     private bool _loading, _loadPlays, _loadTold;
@@ -108,9 +115,13 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         }
         _uri = uri;
         _trackDuration = track.Duration;
-        _detector = new EndOfTrackDetector(uri, track.Duration);
-        _detector.Moved(startAt, Now());
-        _last = new RemoteSample(plays ? RemotePlayerState.Playing : RemotePlayerState.Paused, uri, startAt, track.Duration, Now());
+        lock (_placing)
+        {
+            _detector = new EndOfTrackDetector(uri, track.Duration);
+            _detector.Moved(startAt, Now());
+            _last = new RemoteSample(plays ? RemotePlayerState.Playing : RemotePlayerState.Paused, uri, startAt, track.Duration, Now());
+            _sought = null;
+        }
         _playing = plays;
         if (!plays) _pausedAt = Now();
         Emit(new PlaybackEvent.StateChanged(plays ? PlaybackState.Playing : PlaybackState.Paused));
@@ -213,7 +224,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
             List<Device> devices = [];
             for (var i = 0; i < 15 && NeedsWake(devices, _provider.Here, chosen); i++)
             {
-                await Task.Delay(_wakeLook, ct).ConfigureAwait(false);
+                await Task.Delay(_wakeLook, Clock, ct).ConfigureAwait(false);
                 devices = await DevicesAsync(ct).ConfigureAwait(false);
             }
             Log(NeedsWake(devices, _provider.Here, chosen) ? "the Spotify app didn't join Connect in time" : "the Spotify app is awake");
@@ -246,7 +257,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
                 try { await Api.SendAsync(HttpMethod.Put, "me/player", json: $"{{\"device_ids\":[\"{device}\"],\"play\":false}}", ct: ct).ConfigureAwait(false); }
                 catch (ProviderException) { }
             }
-            await Task.Delay(1500, ct).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromSeconds(1.5), Clock, ct).ConfigureAwait(false);
             if (wanted?.Invoke() == false) return;
             try
             {
@@ -311,14 +322,19 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
                 if (_stopped) await Api.SendAsync(HttpMethod.Put, "me/player/pause", ct: ct).ConfigureAwait(false);
                 return;
             }
-            _needsStart = false;
-            _detector = new EndOfTrackDetector(uri, _trackDuration);
-            _detector.Moved(at, Now());
-            var moved = _last?.Position is { } to && Math.Abs(to - at) > 0.5 ? to : (double?)null;
-            _last = new RemoteSample(_playing ? RemotePlayerState.Playing : RemotePlayerState.Paused, uri, moved ?? at, _trackDuration, Now());
+            double? moved;
+            lock (_placing)
+            {
+                _needsStart = false;
+                moved = _last?.Position is { } to && Math.Abs(to - at) > 0.5 ? to : null;
+                _detector = new EndOfTrackDetector(uri, _trackDuration);
+                _detector.Moved(moved ?? at, Now());
+                _last = new RemoteSample(_playing ? RemotePlayerState.Playing : RemotePlayerState.Paused, uri, moved ?? at, _trackDuration, Now());
+                _sought = moved is { } place ? (place, Now()) : null;
+            }
             StartPolling();
             // Paused or moved while it started.
-            if (moved is { } seconds) await SendSeekAsync(seconds, ct).ConfigureAwait(false);
+            if (moved is { } seconds) await SendSeekAsync(seconds).ConfigureAwait(false);
             if (!_playing) await Api.SendAsync(HttpMethod.Put, "me/player/pause", ct: ct).ConfigureAwait(false);
             await SetVolumeAsync(ct).ConfigureAwait(false);
             if (generation == _generation) Emit(new PlaybackEvent.StateChanged(_playing ? PlaybackState.Playing : PlaybackState.Paused));
@@ -379,18 +395,43 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         _playing = false;
     }
 
-    public void Seek(double seconds) => Command(async ct =>
+    public void Seek(double seconds)
     {
-        // At once: the progress told while Spotify is asked isn't the old place any more.
-        if (_last is { } before) _last = before with { Position = seconds, Timestamp = Now() };
-        _detector?.Moved(seconds, Now());
-        if (!_needsStart) await SendSeekAsync(seconds, ct).ConfigureAwait(false);
-        if (_last is { } last) _last = last with { Position = seconds, Timestamp = Now() };
-        Emit(new PlaybackEvent.Time(seconds, _duration));
-    });
+        var target = Math.Max(0, Math.Min(seconds, _duration ?? seconds));
+        bool sends;
+        // At once, and only once: what Spotify answers to it says nothing about where the song is by then.
+        lock (_placing)
+        {
+            var now = Now();
+            if (_last is { } last) _last = last with { Position = target, Timestamp = now };
+            _detector?.Moved(target, now);
+            sends = !_needsStart;
+            if (sends) _sought = (target, now);
+        }
+        Emit(new PlaybackEvent.Time(target, _duration));
+        if (sends) _ = SendSeekAsync(target);
+    }
 
-    private Task SendSeekAsync(double seconds, CancellationToken ct) => Api.SendAsync(HttpMethod.Put, "me/player/seek",
-        new Dictionary<string, string> { ["position_ms"] = ((long)(seconds * 1000)).ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct: ct);
+    /// <summary>Behind the seeks before it: after quick jumps the last one counts in Spotify too. Not for a song that was
+    /// left meanwhile.</summary>
+    private async Task SendSeekAsync(double seconds)
+    {
+        var done = new TaskCompletionSource();
+        Task before;
+        int generation;
+        lock (_placing) (before, _seeks, generation) = (_seeks, done.Task, _generation);
+        try
+        {
+            await before.ConfigureAwait(false);
+            if (generation != _generation || _needsStart) return;
+            await Run(ct => Api.SendAsync(HttpMethod.Put, "me/player/seek",
+                new Dictionary<string, string> { ["position_ms"] = ((long)(seconds * 1000)).ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct: ct)).ConfigureAwait(false);
+        }
+        finally
+        {
+            done.SetResult();
+        }
+    }
 
     public float Volume
     {
@@ -439,7 +480,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         }
     }
 
-    private static double Now() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+    private double Now() => Clock.GetTimestamp() / (double)Clock.TimestampFrequency;
 
     private double Project(RemoteSample? sample)
     {
@@ -450,7 +491,25 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
 
     private void Resample(RemotePlayerState state)
     {
-        if (_last is { } last) _last = last with { State = state, Position = Project(last), Timestamp = Now() };
+        lock (_placing)
+            if (_last is { } last) _last = last with { State = state, Position = Project(last), Timestamp = Now() };
+    }
+
+    /// <summary>What <paramref name="sample"/> says, or after a seek the place asked for, until Spotify is there. A little
+    /// behind it is there too: the seek went out late, or Spotify was paused meanwhile (Swift: <c>place(of:)</c>).</summary>
+    private void Take(RemoteSample sample)
+    {
+        lock (_placing)
+        {
+            if (_sought is { } sought)
+            {
+                var waited = Now() - sought.At;
+                if (waited < EndOfTrackDetector.Patience && (sample.Position < sought.Place - 1.2 || sample.Position > sought.Place + waited + 1.2))
+                    sample = sample with { Position = Project(_last), Timestamp = Now() };
+                else _sought = null;
+            }
+            _last = sample;
+        }
     }
 
     // MARK: Polling
@@ -474,9 +533,16 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     {
         while (!ct.IsCancellationRequested)
         {
-            try { await Task.Delay(500, ct).ConfigureAwait(false); }
+            try { await Task.Delay(TimeSpan.FromSeconds(0.5), Clock, ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
-            if (_playing && _last is not null) Emit(new PlaybackEvent.Time(CurrentTime, _duration));
+            // The place when it is told: the listener may have moved before the app's thread gets to it.
+            if (_context is null) Tell();
+            else _context.Post(_ => Tell(), null);
+        }
+
+        void Tell()
+        {
+            if (!ct.IsCancellationRequested && _playing && _last is not null) OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, _duration));
         }
     }
 
@@ -485,8 +551,9 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         var failures = 0;
         while (!ct.IsCancellationRequested)
         {
-            var wait = EndOfTrackDetector.NextPollInterval(CurrentTime, _duration, PollInterval);
-            try { await Task.Delay(TimeSpan.FromSeconds(wait), ct).ConfigureAwait(false); }
+            // A seek isn't there yet: asked again soon.
+            var wait = EndOfTrackDetector.NextPollInterval(CurrentTime, _duration, _sought is null ? PollInterval : Math.Min(1, PollInterval));
+            try { await Task.Delay(TimeSpan.FromSeconds(wait), Clock, ct).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
             RemoteSample sample;
             try
@@ -513,13 +580,14 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
                 Log("Spotify repeats: switched off there, Songless decides what's next");
                 Command(SetRepeatOffAsync);
             }
-            var verdict = detector.Ingest(sample);
+            EndOfTrackDetector.Verdict verdict;
+            lock (_placing) verdict = detector.Ingest(sample);
             if (verdict is EndOfTrackDetector.Verdict.Playing or EndOfTrackDetector.Verdict.Paused && sample.Duration is { } d) _duration = d;
             switch (verdict)
             {
                 case EndOfTrackDetector.Verdict.Playing:
                     if (!_playing && Now() - _pausedAt < AnswersLag) break;
-                    _last = sample;
+                    Take(sample);
                     if (!_playing)
                     {
                         _playing = true;
@@ -527,7 +595,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
                     }
                     break;
                 case EndOfTrackDetector.Verdict.Paused:
-                    _last = sample;
+                    Take(sample);
                     if (_playing)
                     {
                         _playing = false;
@@ -557,10 +625,14 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     private void LetGo(double position)
     {
         StopPolling();
-        _detector = null;
-        _playing = false;
-        _needsStart = true;
-        if (_last is { } last) _last = last with { State = RemotePlayerState.Paused, Position = position, Timestamp = Now() };
+        lock (_placing)
+        {
+            _detector = null;
+            _playing = false;
+            _needsStart = true;
+            _sought = null;
+            if (_last is { } last) _last = last with { State = RemotePlayerState.Paused, Position = position, Timestamp = Now() };
+        }
     }
 
     private async Task SetRepeatOffAsync(CancellationToken ct)
@@ -575,7 +647,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     {
         for (var i = 0; i < 3; i++)
         {
-            await Task.Delay(TimeSpan.FromSeconds(1.5)).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromSeconds(1.5), Clock).ConfigureAwait(false);
             if (generation != _generation && !_stopped) return;
             if (await PauseAtEndAsync(CancellationToken.None).ConfigureAwait(false)) return;
         }
@@ -598,7 +670,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         }
     }
 
-    private static RemoteSample Sample(byte[] body)
+    private RemoteSample Sample(byte[] body)
     {
         // 204 No Content: nothing is playing anywhere.
         if (body.Length == 0) return new RemoteSample(RemotePlayerState.Stopped, null, 0, null, Now());
@@ -630,21 +702,33 @@ internal sealed class EndOfTrackDetector(string expectedUri, double? expectedDur
     public enum Verdict { Waiting, Playing, Paused, Finished, Replaced }
 
     internal const double StartWindow = 15;
+    /// <summary>For so long (s) after a seek Spotify may still tell the old place (Swift: <c>RemotePosition.patience</c>).</summary>
+    internal const double Patience = 3;
 
     private string _expected = expectedUri;
     private bool _started;
     private RemoteSample? _last;
     private (double To, double At)? _moved;
+    /// <summary>Where it was before the listener went elsewhere, until Spotify tells the new place.</summary>
+    private readonly List<RemoteSample> _left = [];
 
     /// <summary>The listener went to another place in the song: going back isn't the song starting over.</summary>
     public void Moved(double to, double at)
     {
+        if (_moved is { } moved && at - moved.At >= Patience) _left.Clear();
+        if (_last is { } before) _left.Add(before);
         _moved = (to, at);
         if (_last is { } last) _last = last with { Position = to, Timestamp = at };
     }
 
     private bool IsWhereMoved(RemoteSample sample) =>
         _moved is { } moved && sample.Timestamp - moved.At is >= 0 and < 12 and var since && sample.Position >= moved.To - 2 && sample.Position <= moved.To + since + 2;
+
+    /// <summary>Spotify's answers lag: right after the listener went elsewhere it tells the place before that once more.
+    /// From the song's first seconds to its last ones that looked like the song starting over.</summary>
+    private bool IsWhereLeft(RemoteSample sample) => _moved is { } moved && sample.Timestamp - moved.At < Patience && _left.Any(l =>
+        sample.State == l.State && sample.Position >= l.Position - 2
+        && sample.Position <= l.Position + (l.State == RemotePlayerState.Playing ? Math.Max(0, sample.Timestamp - l.Timestamp) : 0) + 2);
 
     public Verdict Ingest(RemoteSample sample)
     {
@@ -666,6 +750,11 @@ internal sealed class EndOfTrackDetector(string expectedUri, double? expectedDur
                 return Verdict.Playing;
             }
             return Verdict.Waiting;
+        }
+        if (sample.TrackUri == _expected)
+        {
+            if (IsWhereMoved(sample)) _left.Clear();
+            else if (IsWhereLeft(sample)) return sample.State == RemotePlayerState.Playing ? Verdict.Playing : Verdict.Paused;
         }
         _last = sample;
         var wasNearEnd = IsNearEnd(last, sample.Timestamp, expectedDuration, endWindow);
