@@ -53,6 +53,9 @@ class FakeEngine: PlaybackEngine, DurationReportingEngine {
     var duration: TimeInterval?
     /// As a Flow transition's bend: the song is heard at this rate, not its own tempo.
     var heardRate: Double?
+    /// Gone into by itself (`handOff`): the load of it adopts it.
+    private(set) var handedOffTrackID: String?
+    private(set) var adoptedIDs: [String] = []
 
     struct Load: Equatable { var trackID: String; var startAt: TimeInterval; var autoplay: Bool }
     private(set) var loads: [Load] = []
@@ -73,6 +76,13 @@ class FakeEngine: PlaybackEngine, DurationReportingEngine {
     var heldCount: Int { held.count }
 
     func load(_ track: Track, startAt: TimeInterval, autoplay: Bool) async throws {
+        if handedOffTrackID == track.id, startAt == 0 {
+            handedOffTrackID = nil
+            adoptedIDs.append(track.id)
+            onEvent?(.state(autoplay ? .playing : .paused))
+            return
+        }
+        handedOffTrackID = nil
         loads.append(Load(trackID: track.id, startAt: startAt, autoplay: autoplay))
         if holdLoads {
             await withCheckedContinuation { held.append((track.id, $0)) }
@@ -106,6 +116,13 @@ class FakeEngine: PlaybackEngine, DurationReportingEngine {
     func play(until t: TimeInterval) {
         var now = currentTime
         while now < t { now = min(t, now + 1); tick(now) }
+    }
+    /// A transition went into the prepared song, `at` seconds into it.
+    func handOff(at seconds: TimeInterval) {
+        guard let next = prepared.last ?? nil else { return }
+        handedOffTrackID = next
+        currentTime = seconds
+        onEvent?(.finished)
     }
     func finish() { onEvent?(.state(.ended)); onEvent?(.finished) }
     func failMidTrack(_ message: String = "stream died", connection: Bool = false) {

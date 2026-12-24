@@ -273,6 +273,27 @@ struct AVPlaybackEngineTests {
         engine.stop()
     }
 
+    /// The next song waits at the place chosen in it. Next pressed then: it starts at its beginning, not there.
+    @Test func nextStartsASongThatWaitsAtItsPlaceAtItsBeginning() async throws {
+        let url = try AudioFixture.tone(seconds: 12)
+        let engine = AVPlaybackEngine(resolver: FakeResolver(urls: [url]))
+        let log = EventLog()
+        log.attach(to: engine)
+        let (transition, wanted) = (AVPlaybackEngine.transition, AVPlaybackEngine.flowWantedCheck)
+        defer { (AVPlaybackEngine.transition, AVPlaybackEngine.flowWantedCheck) = (transition, wanted) }
+        AVPlaybackEngine.transition = { _, _ in TransitionChoice(style: .fade, beats: 4, outAt: 10_000, inAt: 6000) }
+        AVPlaybackEngine.flowWantedCheck = { true }
+        try await engine.load(track, startAt: 4, autoplay: true)
+        engine.prepareNext(nextTrack)
+        #expect(await waitUntil(timeout: 5) { engine.standbyTime.map { abs($0 - 6) < 0.1 } ?? false })
+        #expect(log.finishedCount == 0)
+        try await engine.load(nextTrack, startAt: 0, autoplay: true)
+        #expect(engine.activeTrack?.id == nextTrack.id && engine.currentTime < 1)
+        #expect(await waitUntil { engine.currentTime > 0.3 })
+        #expect(engine.currentTime < 3)
+        engine.stop()
+    }
+
     /// In a pause no tick plans: a change of Flow is shown all the same, and starts nothing.
     @Test func aChangeOfFlowInAPauseIsShownAtOnce() async throws {
         let url = try AudioFixture.tone(seconds: 12)

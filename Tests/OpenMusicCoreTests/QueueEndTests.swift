@@ -120,6 +120,44 @@ struct QueueEndTests {
         #expect(Array(provider.engine.loads.dropFirst(loads)) == [FakeEngine.Load(trackID: set.id, startAt: 1500, autoplay: true)])
     }
 
+    @Test func aPlaceChosenForATransitionGoesBeforeTheSpot() async {
+        let (player, provider) = make()
+        let set = makeTracks(1, prefix: "set", duration: 3600)[0]
+        let song = makeTracks(1, prefix: "song")[0]
+        player.play([set, song])
+        await player.settle()
+        provider.engine.tick(1500)
+        player.play([song, set])
+        await player.settle()
+        // Left in the middle: it isn't gone into.
+        #expect(provider.engine.lastPrepared == .some(nil))
+        // Unless there is a place for it, also when that is chosen while the song before plays.
+        var chosen = true
+        player.entersAtPlace = { a, b in chosen && a.id == song.id && b.id == set.id }
+        player.transitionsChanged()
+        #expect(provider.engine.lastPrepared == .some(set.id))
+        let asked = provider.engine.prepared.count
+        player.transitionsChanged()
+        #expect(provider.engine.prepared.count == asked)
+        // The transition went into it: it plays on from there, not from the spot, and is shown there at once.
+        let loads = provider.engine.loads.count
+        provider.engine.duration = set.duration
+        provider.engine.handOff(at: 1800)
+        #expect(player.current?.id == set.id && player.currentTime == 1800)
+        await player.settle()
+        #expect(provider.engine.adoptedIDs == [set.id] && provider.engine.loads.count == loads)
+        // It didn't come to it (the place taken back): the spot again.
+        provider.engine.tick(1800)
+        player.play([song, set])
+        await player.settle()
+        chosen = false
+        player.transitionsChanged()
+        #expect(provider.engine.lastPrepared == .some(nil))
+        provider.engine.finish()
+        await player.settle()
+        #expect(provider.engine.lastLoad == FakeEngine.Load(trackID: set.id, startAt: 1800, autoplay: true))
+    }
+
     @Test func aLongSetWithoutASpotIsStillPrepared() async {
         let (player, provider) = make()
         let set = makeTracks(1, prefix: "set", duration: 3600)[0]
