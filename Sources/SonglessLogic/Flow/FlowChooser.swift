@@ -132,26 +132,37 @@ enum FlowChooser {
     ///   - earliest: A's beat before which nothing may begin.
     ///   - recent: the ways Automatic played last, the latest last: one way doesn't come too often, and never three times in
     ///     a row.
+    ///   - pin: places chosen in the songs: the only beats weighed there, and how long the transition may be. The music lost by
+    ///     them isn't held against a way; the listener wants it so.
+    ///   - onlyKept: nothing but the way kept for them.
     /// - Returns: nil when nothing fits (too little of A is left, or was measured).
     static func choose(a: FlowInfo, b: FlowInfo, gridA: BeatGrid, gridB: BeatGrid?, aEnd: TimeInterval, rate: Double?, beatsOfB: Double, beats: Int,
-                       effects: Bool, earliest: Int?, recent: [FlowRecipe]? = nil) -> Choice? {
+                       effects: Bool, earliest: Int?, recent: [FlowRecipe]? = nil, pin: FlowPin? = nil, onlyKept: Bool = false) -> Choice? {
+        let leave = pin?.out.map { FlowPin.nearest(gridA, $0) }
+        let enters = pin?.into != nil
+        let kept = pin?.recipe
         let last = gridA.beat(atOrBefore: aEnd - 0.05)
         // B's start as measured, also where its beat isn't sure: how loud it comes in counts all the same (its beats are then
         // only a measure of time).
-        let heardB = gridB ?? b.intro.flatMap { $0.energy.count >= 8 ? $0 : nil }
-        let firstB = gridB.map { $0.barStart(atOrAfter: max(0, $0.beat(atOrAfter: b.lead - 0.02))) }
-            ?? heardB.map { max(0, $0.beat(atOrAfter: b.lead - 0.02)) } ?? 0
-        let songA = Side(gridA, sung: a.sung, other: a.intro)
-        let songB = heardB.map { Side($0, sung: b.sung, other: b.tail) }
-        let drop = gridB.flatMap { FlowPlanner.dropStart($0, from: firstB) }
+        let heardB = gridB ?? (enters ? b.place : b.intro).flatMap { $0.energy.count >= 8 ? $0 : nil }
+        let firstB: Int
+        if let into = pin?.into {
+            firstB = heardB.map { FlowPin.nearest($0, into) } ?? 0
+        } else {
+            firstB = gridB.map { $0.barStart(atOrAfter: max(0, $0.beat(atOrAfter: b.lead - 0.02))) }
+                ?? heardB.map { max(0, $0.beat(atOrAfter: b.lead - 0.02)) } ?? 0
+        }
+        let songA = Side(gridA, sung: a.sung, other: a.intro, goesOn: leave != nil)
+        let songB = heardB.map { Side($0, sung: b.sung, other: b.tail, goesOn: enters) }
+        let drop = gridB.flatMap { FlowPlanner.dropStart($0, from: max(0, firstB)) }
         // Where B gets going after a quiet start nobody sings in: it may come in there.
-        let wake = songB?.wake(firstB)
+        let wake = enters ? nil : songB?.wake(firstB)
         let harmony = Self.harmony(gridA.chroma, gridB?.chroma)
         // The same for these two songs every time, different for the next pair.
-        let turn = Self.turn(gridA, gridB, aEnd: aEnd)
+        let turn = Self.turn(gridA, gridB, aEnd: aEnd, pin: pin)
         let bent = rate.map { Int((abs($0 - 1) * 1000).rounded()) } ?? 0
 
-        var mixed = [Double](repeating: 0, count: (16 + 1 + 32 + 8) * steps)
+        var mixed = [Double](repeating: 0, count: (16 + 1 + max(32, beats) + 8) * steps)
         var shapes: [ShapeKey: Shape] = [:]
 
         func points(_ recipe: FlowRecipe, _ start: Int, _ n: Int, _ entry: Int, _ shape: Shape, _ opens: Bool) -> (points: Int, parts: Parts) {
@@ -256,11 +267,11 @@ enum FlowChooser {
             if songA.isLongPhrase(leaves) { points += 1 }
             if songA.level(start - 8, start) - songA.level(start, start + 8) >= 25 { points += 2 }
             if songA.isSung(end - 1), songA.isSung(end + 1) { points -= recipe == .cut || recipe == .lift || recipe == .dive ? 3 : 2 }
-            points -= Int(Double(songA.loud(end, last)) * gridA.period / 5)
+            if leave == nil { points -= Int(Double(songA.loud(end, last)) * gridA.period / 5) }
             parts.leaving = points - before
             before = points
             // A line of B that would be skipped.
-            if let songB, songB.isSungBefore(entry) { points -= 6 }
+            if let songB, !enters, songB.isSungBefore(entry) { points -= 6 }
             // Its start skipped (FRAGE-01): by how much of it would be heard. An empty start (silence, a sound or two) costs
             // little, one with music in it a lot: only a song that really begins later is come into later.
             if let songB, entry > firstB {
@@ -275,22 +286,39 @@ enum FlowChooser {
 
         var best: Choice?
         for (recipe, lengths) in ways {
+            if let kept, recipe != kept { continue }
             if recipe.isMatched, rate == nil || songB == nil { continue }
-            if recipe == .drop, drop == nil { continue }
+            if recipe == .drop, drop == nil, kept == nil { continue }
             let needsEffects: Set<FlowRecipe> = [.wash, .lift, .dive, .trail, .sink]
             if !effects, needsEffects.contains(recipe) { continue }
             let short: Set<FlowRecipe> = [.cut, .lift, .dive, .trail, .quick]
-            for n in beats > 0 && recipe != .cut ? [beats] : lengths {
-                if beats > 0, beats != 4, short.contains(recipe) { continue }
-                let lead: Int
+            var counts = beats > 0 && recipe != .cut ? [beats] : lengths
+            if let pin, recipe != .cut {
+                let room = pin.room(aEnd: aEnd, period: gridA.period, rate: recipe.isMatched ? rate ?? 1 : 1, inAt: heardB?.time(ofBeat: firstB) ?? b.lead)
+                counts = beats > 0 ? [min(beats, room)] : lengths[0] <= room ? lengths.filter { $0 <= room } : [room]
+            }
+            for n in counts {
+                if kept == nil, beats > 0, beats != 4, short.contains(recipe) { continue }
+                var lead: Int
                 switch recipe {
                 case .lift, .dive: lead = gridA.period < 0.5 && (turn >> 24) & 1 == 1 ? 16 : 8
                 case .sink: lead = 8
                 case .trail: lead = 1
                 default: lead = 0
                 }
-                let before = recipe == .drop ? (drop ?? 0) - Int(Double(n) * beatsOfB) : firstB
-                if before < firstB { continue }
+                // Not from before A's start.
+                if let pin, let out = pin.out { lead = min(lead, max(0, Int(((out - pin.startA) / gridA.period + 0.001).rounded(.down)))) }
+                var before = firstB
+                if recipe == .drop, let drop { before = drop - Int(Double(n) * beatsOfB) }
+                if enters {
+                    // The drop has to fall on the end from where B comes in.
+                    if recipe == .drop, kept == nil, abs(before - firstB) > 1 { continue }
+                    before = firstB
+                }
+                if before < firstB {
+                    if kept == nil { continue }
+                    before = firstB
+                }
                 var entries = [before]
                 if recipe != .drop, let wake { entries.append(wake) }
                 // Opening the next song only where it keeps two kicks apart (it takes away from its start): as good, it stays
@@ -301,11 +329,16 @@ enum FlowChooser {
                     let shape = shapes[key] ?? Shape(recipe, n: n, lead: lead, depth: depth, effects: effects, opens: opens)
                     shapes[key] = shape
                     for entry in entries {
-                        let latest = gridA.barStart(atOrBefore: last - max(n, 1))
-                        for bar in 0...earlierBars {
+                        // Coming in later, the next song would run out in the transition.
+                        if let runsOut = pin?.lastB, entry > firstB, let heardB,
+                           heardB.time(ofBeat: entry) + Double(n) * gridA.period * (recipe.isMatched ? rate ?? 1 : 1) > runsOut { continue }
+                        let latest = leave ?? gridA.barStart(atOrBefore: last - max(n, 1))
+                        for bar in 0...(leave == nil ? earlierBars : 0) {
                             let start = latest - bar * 4
-                            if start - lead < 4 { break }
-                            if let earliest, start - lead < earliest { break }
+                            if leave == nil {
+                                if start - lead < 4 { break }
+                                if let earliest, start - lead < earliest { break }
+                            }
                             let weighed = points(recipe, start, n, entry, shape, opens)
                             // A filter closed all the way sounds as it is meant; less only where that loses too much.
                             let variety = Self.variety(recipe, recent)
@@ -321,6 +354,12 @@ enum FlowChooser {
                 }
                 }
             }
+        }
+        // The way kept can't be made here (no common beat, no filters): Flow picks another.
+        if best == nil, kept != nil, !onlyKept, var pin {
+            pin.recipe = nil
+            return choose(a: a, b: b, gridA: gridA, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB, beats: beats, effects: effects,
+                          earliest: earliest, recent: recent, pin: pin)
         }
         return best
     }
@@ -466,7 +505,7 @@ enum FlowChooser {
         let most = min(span + 1, 96)
         var i = start - shape.from - span
         while i <= start - shape.from, levels.count < most {
-            if i >= 0 { levels.append(a.tone(i, 0) + a.tone(i, 1) + a.tone(i, 2)) }
+            if i >= 0 || a.goesOn { levels.append(a.tone(i, 0) + a.tone(i, 1) + a.tone(i, 2)) }
             i += 1
         }
         guard levels.count >= 4 else { return 0 }
@@ -556,10 +595,11 @@ enum FlowChooser {
         return alike >= 0.45 ? 1 : alike <= -0.1 ? -1 : 0
     }
 
-    /// A number from the two songs' measurements, for ways that are about as good to take turns.
-    private static func turn(_ a: BeatGrid, _ b: BeatGrid?, aEnd: TimeInterval) -> Int {
+    /// A number from the two songs' measurements, for ways that are about as good to take turns. `pin`: moved by a hair, or a
+    /// little longer, two songs with a place still go the same way: neither where A ends nor where B's beats begin counts then.
+    private static func turn(_ a: BeatGrid, _ b: BeatGrid?, aEnd: TimeInterval, pin: FlowPin?) -> Int {
         var x: UInt32 = 2_166_136_261
-        for value in [a.bpm, aEnd, b?.bpm ?? 0, b?.firstBeat ?? 0] {
+        for value in [a.bpm, pin?.out == nil ? aEnd : 0, b?.bpm ?? 0, pin == nil ? b?.firstBeat ?? 0 : 0] {
             x ^= UInt32(truncatingIfNeeded: Int64((value * 100 + 0.5).rounded(.down)))
             x = x &* 16_777_619
         }
@@ -583,7 +623,12 @@ enum FlowChooser {
         /// both of its measured pieces count: a quiet start is quiet, not the measure).
         private let tones: [Float]
 
-        init(_ grid: BeatGrid, sung lines: [SungLine]?, other: BeatGrid?) {
+        /// The song goes on before and after what was measured, around a place chosen in its middle: as its first beat, and as
+        /// its last bars. Else there is nothing.
+        let goesOn: Bool
+
+        init(_ grid: BeatGrid, sung lines: [SungLine]?, other: BeatGrid?, goesOn: Bool = false) {
+            self.goesOn = goesOn
             let count = grid.energy.count
             tones = Self.measure(grid, other)
             levels = Self.percent(grid.energy)
@@ -659,6 +704,7 @@ enum FlowChooser {
         /// it, as the last bars were.
         func tone(_ beat: Int, _ band: Int, hold: Bool = false) -> Double {
             let count = tones.count / 3
+            let beat = goesOn ? max(0, beat) : beat, hold = hold || goesOn
             if beat < 0 || count == 0 { return 0 }
             if beat < count { return Double(tones[beat * 3 + band]) }
             if !hold { return 0 }
@@ -675,7 +721,13 @@ enum FlowChooser {
             return values.map { loud > 0 ? Int(min(200, $0 / loud * 100)) : 0 }
         }
 
-        private static func mean(_ x: [Int], _ from: Int, _ to: Int) -> Int {
+        private func mean(_ x: [Int], _ from: Int, _ to: Int) -> Int {
+            if goesOn, !x.isEmpty, to > from, from < 0 || to > x.count {
+                let after = mean(x, max(0, x.count - 8), x.count)
+                var all = 0
+                for i in from..<to { all += i < 0 ? x[0] : i < x.count ? x[i] : after }
+                return all / (to - from)
+            }
             let from = max(0, from), to = min(x.count, to)
             guard to > from else { return 0 }
             var sum = 0
@@ -683,10 +735,10 @@ enum FlowChooser {
             return sum / (to - from)
         }
 
-        func level(_ from: Int, _ to: Int) -> Int { Self.mean(levels, from, to) }
+        func level(_ from: Int, _ to: Int) -> Int { mean(levels, from, to) }
 
         /// Drums (or a bass line): the bass of this bar is at least half as loud as usual.
-        func hasDrums(_ beat: Int) -> Bool { Self.mean(bass, beat - 1, beat + 3) >= 45 && Self.mean(levels, beat - 1, beat + 3) >= 35 }
+        func hasDrums(_ beat: Int) -> Bool { mean(bass, beat - 1, beat + 3) >= 45 && mean(levels, beat - 1, beat + 3) >= 35 }
 
         func at(_ beat: Int) -> Int { levels.indices.contains(beat) ? levels[beat] : 0 }
 
@@ -717,7 +769,7 @@ enum FlowChooser {
         }
 
         func isSteady(_ from: Int, _ to: Int) -> Bool {
-            guard from >= 0, to <= levels.count else { return false }
+            guard goesOn || (from >= 0 && to <= levels.count) else { return false }
             var low = Int.max, high = 0, i = from
             while i + 4 <= to {
                 let bar = level(i, i + 4)
@@ -732,7 +784,7 @@ enum FlowChooser {
         func section(_ beat: Int) -> Int {
             guard beat >= 8, beat + 8 <= levels.count else { return 0 }
             func change(_ x: [Int]) -> Int {
-                let before = Self.mean(x, beat - 8, beat), after = Self.mean(x, beat, beat + 8), most = max(before, after)
+                let before = mean(x, beat - 8, beat), after = mean(x, beat, beat + 8), most = max(before, after)
                 return most < 20 ? 0 : abs(after - before) * 100 / most
             }
             return max(change(levels), change(bass))

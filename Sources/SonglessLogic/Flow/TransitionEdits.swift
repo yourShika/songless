@@ -1,0 +1,132 @@
+import Foundation
+
+// What the transition editor does to a choice, without a screen. The rule behind all of it: a place someone chose stays where
+// it is, whatever length, style, part or version comes next, and the way the songs go together stays the one that was shown when
+// they were moved. Port: windows/src/OpenMusic.Core/Playback/Flow/TransitionEdits.cs.
+
+extension TransitionChoice {
+    /// Before any change: what was moved by beats, counted from a place Flow finds anew each time, is kept as the places it came
+    /// to. `shown`: what the editor shows for it.
+    public func settled(_ shown: FlowPlan?) -> TransitionChoice {
+        guard let shown, outShift != 0 || inShift != 0 else { return self }
+        return pinned(shown)
+    }
+
+    /// One song moved to `place` (ms), as far as it may go there; the other one stays where it is shown.
+    /// - Parameters:
+    ///   - leaving: the ending song.
+    ///   - sure: the plan shown knows the beats it goes by: its way and length are kept too. Not from one made while a beat is
+    ///     still being measured.
+    public func placed(_ shown: FlowPlan, _ edges: FlowEdges, leaving: Bool, at place: Int, sure: Bool) -> TransitionChoice {
+        var placed = fitted(edges).pinned(shown)
+        if sure { placed = shown.withWay(placed) }
+        guard let range = placed.range(edges, leaving: leaving) else { return self }
+        let place = min(max(place, range.lowerBound), range.upperBound)
+        if leaving { placed.outAt = place } else { placed.inAt = place }
+        return placed
+    }
+
+    /// A style or parts picked: Flow Classic's own way for the places is over.
+    public func styled(_ shown: FlowPlan?, _ style: TransitionStyle, _ mix: TransitionMix?) -> TransitionChoice {
+        var choice = settled(shown)
+        choice.style = style
+        choice.mix = mix
+        choice.recipe = nil
+        return choice
+    }
+
+    /// The number of beats, `automaticBeats` for Flow's.
+    public func lengthened(_ shown: FlowPlan?, _ beats: Int) -> TransitionChoice {
+        var choice = settled(shown)
+        choice.beats = beats
+        return choice
+    }
+}
+
+/// What is picked in the editor for the two songs: for Flow Classic and for Flow Experimental, each its own, but the places are
+/// both's, and so is a length someone picked.
+public struct TransitionDraft: Equatable, Sendable {
+    /// The Flow that is shown.
+    public private(set) var version: FlowVersion
+    /// What is picked for each (their `version` stays empty: which one it is, stands here).
+    public private(set) var classic: TransitionChoice
+    /// `blend`: Flow Experimental's way, once one is picked (Another Variant, a song moved); nil: the one it would play.
+    public private(set) var gentle: TransitionChoice
+
+    public init(version: FlowVersion, classic: TransitionChoice, gentle: TransitionChoice) {
+        self.version = version
+        self.classic = classic
+        self.gentle = gentle
+        self.classic.version = nil
+        self.classic.blend = nil
+        self.gentle.version = nil
+        self.gentle.recipe = nil
+    }
+
+    public private(set) var current: TransitionChoice {
+        get { version == .classic ? classic : gentle }
+        set { if version == .classic { classic = newValue } else { gentle = newValue } }
+    }
+
+    /// The songs aren't where Flow puts them (or how, there).
+    public var isMoved: Bool { current.hasPlace || current.recipe != nil || current.outShift != 0 || current.inShift != 0 }
+
+    public mutating func place(_ shown: FlowPlan, _ edges: FlowEdges, leaving: Bool, at place: Int, sure: Bool) {
+        current = current.placed(shown, edges, leaving: leaving, at: place, sure: sure)
+        // Moved without a place that could hold: the way that is shown stays the one that is shown.
+        if version == .experimental, gentle.hasPlace, gentle.blend == nil, sure { gentle.blend = shown.score?.blend }
+    }
+
+    /// Automatic picks the length too; another preset keeps the length as it is.
+    public mutating func style(_ style: TransitionStyle, shown: FlowPlan?) {
+        classic = classic.styled(shown, style, nil)
+        if style == .auto { classic.beats = TransitionChoice.automaticBeats }
+    }
+
+    /// Part by part from now on (Custom).
+    public mutating func mix(_ mix: TransitionMix, shown: FlowPlan?) {
+        classic = classic.styled(shown, classic.style == .auto ? .blend : classic.style, mix)
+    }
+
+    public mutating func beats(_ beats: Int, shown: FlowPlan?) {
+        current = current.lengthened(shown, beats == TransitionChoice.automaticBeats ? beats : max(1, min(TransitionChoice.mostBeats, beats)))
+    }
+
+    /// Flow Experimental's way.
+    public mutating func blend(_ blend: FlowBlend?, shown: FlowPlan?) {
+        gentle = gentle.settled(shown)
+        gentle.blend = blend
+    }
+
+    /// The other Flow with what was picked there, at the same places and as long, unless the length was Flow's.
+    public mutating func turn(to version: FlowVersion, shown: FlowPlan?) {
+        guard version != self.version else { return }
+        let here = current.settled(shown)
+        self.version = version
+        // (Nothing was moved or given a length: each stays as it was.)
+        guard shown != nil, here.hasPlace || current.hasPlace || !here.isAutomaticLength else { return }
+        var there = current.unpinned()
+        there.recipe = here.hasPlace ? current.recipe : nil
+        there.outAt = here.outAt
+        there.inAt = here.inAt
+        if !here.isAutomaticLength { there.beats = here.beats }
+        current = there
+    }
+
+    /// Back to where Flow puts the songs; length and style stay, and a way of Flow Experimental's.
+    public mutating func reset() {
+        classic = classic.unpinned()
+        gentle = gentle.unpinned()
+    }
+
+    /// What Save keeps: these songs go together this way again, whichever Flow is on. `sure`: as in `placed`; what isn't sure is
+    /// left to Flow.
+    public func kept(_ shown: FlowPlan?, sure: Bool) -> TransitionChoice {
+        var kept = current
+        if let shown, sure || !current.hasPlace { kept = shown.kept(current) }
+        // (A plain fade where nothing could be timed says nothing about whose it is.)
+        kept.version = version
+        if version == .experimental { kept.blend = kept.blend ?? gentle.blend } else { kept.blend = nil }
+        return kept
+    }
+}

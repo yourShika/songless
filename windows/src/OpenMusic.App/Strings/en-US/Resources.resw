@@ -1932,6 +1932,10 @@
     <value>Let {0} Play Along</value>
     <comment>Let {0} Play Along</comment>
   </data>
+  <data name="T_397967E6" xml:space="preserve">
+    <value>Shorter</value>
+    <comment>Shorter</comment>
+  </data>
   <data name="T_399DECBB" xml:space="preserve">
     <value>Sign-in response didn't match the request. Try again.</value>
     <comment>Sign-in response didn't match the request. Try again.</comment>
@@ -2964,6 +2968,10 @@
     <value>Albums</value>
     <comment>Albums</comment>
   </data>
+  <data name="T_5C8625BB" xml:space="preserve">
+    <value>Ending song</value>
+    <comment>Ending song</comment>
+  </data>
   <data name="T_5C8FD362" xml:space="preserve">
     <value>Account and Settings</value>
     <comment>Account and Settings</comment>
@@ -3827,6 +3835,10 @@
   <data name="T_78371964" xml:space="preserve">
     <value>Fall asleep to music</value>
     <comment>Fall asleep to music</comment>
+  </data>
+  <data name="T_78468170" xml:space="preserve">
+    <value>Longer</value>
+    <comment>Longer</comment>
   </data>
   <data name="T_78DCE9DB" xml:space="preserve">
     <value>Play Now</value>
@@ -5676,6 +5688,10 @@
     <value>Remove All Downloads</value>
     <comment>Remove All Downloads</comment>
   </data>
+  <data name="T_B46B29BB" xml:space="preserve">
+    <value>Step in beats</value>
+    <comment>Step in beats</comment>
+  </data>
   <data name="T_B4AFBA38" xml:space="preserve">
     <value>Away from Home</value>
     <comment>Away from Home</comment>
@@ -6532,6 +6548,10 @@
     <value>Finds</value>
     <comment>Finds</comment>
   </data>
+  <data name="T_D08EC058" xml:space="preserve">
+    <value>Tap the whole song to go to any place in it.</value>
+    <comment>Tap the whole song to go to any place in it.</comment>
+  </data>
   <data name="T_D0C6A0A2" xml:space="preserve">
     <value>Repeat (off, all or one)</value>
     <comment>Repeat (off, all or one)</comment>
@@ -7300,6 +7320,10 @@
     <value>Play from YouTube Music, Spotify or both. SoundCloud works without an account. You can change this later in Settings.</value>
     <comment>Play from YouTube Music, Spotify or both. SoundCloud works without an account. You can change this later in Settings.</comment>
   </data>
+  <data name="T_E83BEEA1" xml:space="preserve">
+    <value>¼ beat</value>
+    <comment>¼ beat</comment>
+  </data>
   <data name="T_E8511C37" xml:space="preserve">
     <value>Presets</value>
     <comment>Presets</comment>
@@ -7679,6 +7703,10 @@
   <data name="T_F4907753" xml:space="preserve">
     <value>That happens when they play with Flow or are downloaded.</value>
     <comment>That happens when they play with Flow or are downloaded.</comment>
+  </data>
+  <data name="T_F4A3392E" xml:space="preserve">
+    <value>No beat known here: the songs go by time.</value>
+    <comment>No beat known here: the songs go by time.</comment>
   </data>
   <data name="T_F4A8C527" xml:space="preserve">
     <value>Unfollow</value>

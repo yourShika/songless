@@ -17,7 +17,7 @@ public enum TransitionStyle: String, Codable, CaseIterable, Sendable, Hashable {
     case fade
 }
 
-/// A transition someone picked: its style and how many beats it takes (4, 8, 16 or 32, or `automaticBeats`: Flow
+/// A transition someone picked: its style and how many beats it takes (1 to `mostBeats`, or `automaticBeats`: Flow
 /// picks the length for each pair of songs, see `FlowPlanner.autoBeats`), and, from the editor, how far it was moved
 /// from where Flow would put it: `outShift` beats later (negative: earlier) in the song that ends, `inShift` beats
 /// later into the song that starts.
@@ -28,12 +28,25 @@ public enum TransitionStyle: String, Codable, CaseIterable, Sendable, Hashable {
 /// that way on purpose is written with `"fixedLength":true` so it stays 16. `"flow"` (`version`) and `"blend"` only when
 /// set; a word there that isn't known (a newer version's) reads as not set. An app that doesn't know those two sees the
 /// old default, so `"fixedLength"` is written with them too.
+///
+/// For two songs it may hold places too, in each song's own time: where the first one is left (`outAt`) and where the next
+/// one comes in (`inAt`), instead of the shifts, and the way Flow Classic went there (`recipe`). Which of them count at the
+/// moment: `fitted`. An app from before them, and before lengths other than 4, 8, 16 and 32 (`"exactBeats"`), skips them and
+/// plays its own transition in the nearest length it knows.
 public struct TransitionChoice: Codable, Sendable, Hashable {
     public var style: TransitionStyle
-    /// 4, 8, 16 or 32; `automaticBeats` (0): Flow picks (`isAutomaticLength`).
+    /// 1 to `mostBeats`; `automaticBeats` (0): Flow picks (`isAutomaticLength`).
     public var beats: Int
     public var outShift: Int
     public var inShift: Int
+    /// Where the transition begins in the song that ends, its own time in ms (`FlowPlan.outStart`); `outShift` doesn't count
+    /// then. Nil: where Flow puts it.
+    public var outAt: Int?
+    /// Where the song that starts comes in at that moment, its own time in ms (`FlowPlan.inStart`).
+    public var inAt: Int?
+    /// Flow Classic's own way for these places, as `blend` is Flow Experimental's: only with a place, an automatic style and
+    /// no mix.
+    public var recipe: FlowRecipe?
     /// Picked part by part in the editor (volume, EQ, filter, effect); nil: what the style does.
     public var mix: TransitionMix?
     /// The way of Flow Experimental kept for these songs; nil: it picks one. Flow Classic doesn't look at it.
@@ -42,7 +55,11 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
     public var version: FlowVersion?
 
     public init(style: TransitionStyle = .auto, beats: Int = TransitionChoice.automaticBeats, outShift: Int = 0, inShift: Int = 0,
-                mix: TransitionMix? = nil, blend: FlowBlend? = nil, version: FlowVersion? = nil) {
+                mix: TransitionMix? = nil, blend: FlowBlend? = nil, version: FlowVersion? = nil,
+                outAt: Int? = nil, inAt: Int? = nil, recipe: FlowRecipe? = nil) {
+        self.outAt = outAt
+        self.inAt = inAt
+        self.recipe = recipe
         self.blend = blend
         self.version = version
         self.style = style
@@ -58,17 +75,48 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
     /// Flow picks how many beats the transition takes, for each pair of songs.
     public var isAutomaticLength: Bool { beats <= 0 }
 
-    /// The lengths someone can pick.
+    /// The longest transition someone can make.
+    public static let mostBeats = 64
+
+    /// A place was chosen in one of the songs.
+    public var hasPlace: Bool { outAt != nil || inAt != nil }
+
+    /// What counts of it for more than one pair of songs: places are one pair's.
+    public func withoutPlaces() -> TransitionChoice {
+        var choice = self
+        (choice.outAt, choice.inAt, choice.recipe) = (nil, nil, nil)
+        return choice
+    }
+
+    /// What counts of it as Flow's default: no places, and a length Settings offers (any other is automatic).
+    public func asDefault() -> TransitionChoice {
+        var choice = withoutPlaces()
+        if !Self.lengthOptions.contains(choice.beats) { choice.beats = Self.automaticBeats }
+        return choice
+    }
+
+    /// The nearest length every app knows, the shorter one of two.
+    private static func nearestKnown(_ beats: Int) -> Int {
+        guard beats > 0 else { return automaticBeats }
+        return beatOptions.min { abs($0 - min(beats, 4096)) < abs($1 - min(beats, 4096)) } ?? automaticBeats
+    }
+
+    /// The length for an app that knows only the ones of `lengthOptions`.
+    var knownBeats: Int { Self.nearestKnown(beats) }
+
+    /// The lengths Flow weighs and every app knows.
     public static let beatOptions = [4, 8, 16, 32]
     /// The lengths for a picker: automatic first, then `beatOptions`.
     public static let lengthOptions = [automaticBeats] + beatOptions
 
     /// The old default's shape (Automatic, 16 beats, nothing moved or picked part by part) to an app from before there
-    /// were two Flows.
-    private var looksLikeOldDefault: Bool { style == .auto && beats == 16 && outShift == 0 && inShift == 0 && mix == nil }
-    private var isOldDefault: Bool { looksLikeOldDefault && blend == nil && version == nil }
+    /// were two Flows (and places, and other lengths).
+    private var looksLikeOldDefault: Bool { style == .auto && knownBeats == 16 && outShift == 0 && inShift == 0 && mix == nil }
+    private var isOldDefault: Bool { looksLikeOldDefault && blend == nil && version == nil && !hasPlace && recipe == nil }
 
-    private enum CodingKeys: String, CodingKey { case style, beats, outShift, inShift, blend, version = "flow", mix, fixedLength }
+    private enum CodingKeys: String, CodingKey {
+        case style, beats, exactBeats, outShift, inShift, outAt, inAt, recipe, blend, version = "flow", mix, fixedLength
+    }
 
     /// Further than any song goes. A number past it (a damaged or edited backup) would overflow where the planner adds to it.
     private static let farthest = 4096.0
@@ -84,17 +132,36 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         mix = try? c.decodeIfPresent(TransitionMix.self, forKey: .mix)
         blend = try? c.decodeIfPresent(FlowBlend.self, forKey: .blend)
         version = try? c.decodeIfPresent(FlowVersion.self, forKey: .version)
-        // Written before lengths could be automatic: the old default becomes an automatic length.
+        recipe = try? c.decodeIfPresent(FlowRecipe.self, forKey: .recipe)
+        // A place is a number from 0 to a day. Anything else is no place, and never costs the rest of the transition.
+        func place(_ key: CodingKeys) -> Int? {
+            guard let ms = try? c.decodeIfPresent(Double.self, forKey: key), ms >= 0, ms <= 86_400_000 else { return nil }
+            return Int(ms.rounded())
+        }
+        outAt = place(.outAt)
+        inAt = place(.inAt)
         let fixed = (try? c.decodeIfPresent(Bool.self, forKey: .fixedLength)) == true
-        if isOldDefault, !fixed { beats = Self.automaticBeats }
+        if let exact = try? c.decodeIfPresent(Double.self, forKey: .exactBeats), exact >= 1, exact <= Double(Self.mostBeats),
+           exact.rounded(.down) == exact, Self.nearestKnown(Int(exact)) == beats {
+            // An exact length counts only beside the known one it was written with: an app that doesn't know it may have
+            // changed that.
+            beats = Int(exact)
+        } else if isOldDefault, !fixed {
+            // Written before lengths could be automatic: the old default becomes an automatic length.
+            beats = Self.automaticBeats
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(style, forKey: .style)
-        try c.encode(beats, forKey: .beats)
+        try c.encode(knownBeats, forKey: .beats)
+        if (1...Self.mostBeats).contains(beats), !Self.beatOptions.contains(beats) { try c.encode(beats, forKey: .exactBeats) }
         if outShift != 0 { try c.encode(outShift, forKey: .outShift) }
         if inShift != 0 { try c.encode(inShift, forKey: .inShift) }
+        try c.encodeIfPresent(outAt, forKey: .outAt)
+        try c.encodeIfPresent(inAt, forKey: .inAt)
+        try c.encodeIfPresent(recipe, forKey: .recipe)
         try c.encodeIfPresent(blend, forKey: .blend)
         try c.encodeIfPresent(version, forKey: .version)
         if let mix { try c.encode(mix, forKey: .mix) }
@@ -114,6 +181,9 @@ public struct FlowInfo: Codable, Sendable, Hashable {
     public var loudness: Double?
     /// When someone sings, as far as the song's lyrics say so (the player adds it). Nil: not known. Not saved.
     public var sung: [SungLine]?
+    /// The beat around a place chosen in the song (`FlowAnalyzer.at` adds it). Nil: none chosen, or not known there. Not
+    /// saved.
+    public var place: BeatGrid?
 
     private enum CodingKeys: String, CodingKey { case intro, tail, lead, length, loudness }
 
@@ -220,7 +290,21 @@ public struct FlowPlan: Sendable, Equatable {
         var kept = choice
         kept.version = score == nil ? .classic : .experimental
         kept.blend = score?.blend
-        return kept
+        return withWay(kept)
+    }
+
+    /// For two songs with a place, `choice` with the way and the length this plan came to where it leaves them to Flow: weighed
+    /// anew somewhere else (the lyrics not loaded, another step), they could come out differently. Without a place it stays as
+    /// it is.
+    public func withWay(_ choice: TransitionChoice) -> TransitionChoice {
+        guard choice.hasPlace else { return choice }
+        let isAutomatic = choice.style == .auto && choice.mix == nil
+        var with = choice
+        with.recipe = isAutomatic && score == nil ? choice.recipe ?? recipe : nil
+        with.blend = isAutomatic ? choice.blend ?? score?.blend : choice.blend
+        // A cut has no length.
+        if choice.isAutomaticLength, style != .cut { with.beats = beats }
+        return with
     }
 
     public var length: TimeInterval { outEnd - outStart }
@@ -321,12 +405,22 @@ public enum FlowPlanner {
     /// `taste`: Flow Experimental, as the listener wants it; nil: Flow Classic. `recentBlends`: the ways it played last.
     public static func plan(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool = true,
                             earliest: TimeInterval? = nil, recent: [FlowRecipe]? = nil, taste: FlowTaste? = nil, recentBlends: [FlowBlend]? = nil) -> FlowPlan? {
+        plan(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, recent: recent, taste: taste, recentBlends: recentBlends,
+             pin: .of(choice, nil, lengthB: b.length, rateA: 1, rateB: 1))
+    }
+
+    /// `pin`: the places chosen in the songs, in seconds of listening. With one in A there always is a plan, and `earliest`
+    /// doesn't count.
+    static func plan(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool, earliest: TimeInterval?,
+                     recent: [FlowRecipe]?, taste: FlowTaste?, recentBlends: [FlowBlend]?, pin: FlowPin?) -> FlowPlan? {
+        let earliest = pin?.out == nil ? earliest : nil
         // Flow Experimental plans what is left to Flow; a style someone picked plays as it always did.
         if let taste, choice.style == .auto, choice.mix == nil {
-            return FlowComposer.compose(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, taste: taste, recent: recentBlends)
+            return FlowComposer.compose(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, taste: taste, recent: recentBlends,
+                                        pin: pin)
         }
-        let gridA = a.tail.flatMap { $0.isTrusted ? $0 : nil }
-        let gridB = b.intro.flatMap { $0.isTrusted ? $0 : nil }
+        let gridA = (pin?.out == nil ? a.tail : a.place).flatMap { $0.isTrusted ? $0 : nil }
+        let gridB = (pin?.into == nil ? b.intro : b.place).flatMap { $0.isTrusted ? $0 : nil }
         // B's tempo against A's, B counted in halves or doubles when that is closer.
         var rate: Double?
         var beatsOfB = 1.0
@@ -338,15 +432,30 @@ public enum FlowPlanner {
             }
         }
         var style = choice.style
-        if style == .auto, choice.mix == nil, let gridA,
-           let chosen = chosen(a: a, b: b, gridA: gridA, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB, choice: choice, effects: effects, earliest: earliest,
-                                recent: recent) {
+        // A way kept for places goes by half seconds where there is no beat (or none known yet).
+        let halves = pin?.recipe.flatMap { kept in kept.isMatched ? nil : pin?.out.map { FlowPin.halfSeconds($0) } }
+        if style == .auto, choice.mix == nil, let counted = gridA ?? halves,
+           let chosen = chosen(a: a, b: b, gridA: counted, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB, choice: choice, effects: effects, earliest: earliest,
+                                recent: recent, pin: pin, onlyKept: gridA == nil) {
             return chosen
         }
         if style == .auto { style = rate != nil ? .blend : (gridA != nil ? .filter : .fade) }
         if style == .blend, rate == nil { style = gridA != nil ? .filter : .fade }
         // Without effects the filter and the echo become a plain mix (beat-matched when it can be).
         if !effects, style == .filter || style == .echo { style = rate != nil ? .blend : .fade }
+        if gridA == nil, let pin, let place = pin.out {
+            // No steady beat around the place: by half seconds, from there. What needs a beat becomes a fade.
+            let inAt = pin.into ?? max(0, b.lead + Double(choice.inShift) * 0.5)
+            if style == .cut {
+                return FlowPlan(style: style, outStart: place, outEnd: min(place + 0.03, aEnd), inStart: inAt, rate: 1, beat: 0.5, beats: 1,
+                                mix: mix(choice, style, effects))
+            }
+            if style != .filter { style = .fade }
+            let room = pin.room(aEnd: aEnd, period: 0.5, rate: 1, inAt: inAt)
+            let half = choice.isAutomaticLength ? FlowPin.longest(aEnd < 90 ? 8 : 16, room: room) : min(choice.beats, room)
+            return FlowPlan(style: style, outStart: place, outEnd: min(place + Double(half) * 0.5, aEnd), inStart: inAt, rate: 1, beat: 0.5, beats: half,
+                            mix: mix(choice, style, effects))
+        }
         guard let gridA else {
             // No beat to cut on: a fade over about as long as the beats asked for would last at 120 BPM. Automatic doesn't wait
             // until the song has faded away by itself.
@@ -368,30 +477,41 @@ public enum FlowPlanner {
         }
 
         let lastA = gridA.beat(atOrBefore: aEnd - 0.05)
-        // B's first bar with sound.
-        let firstB = gridB.map { $0.barStart(atOrAfter: max(0, $0.beat(atOrAfter: b.lead - 0.02))) } ?? 0
+        // B's first bar with sound, or the beat at the place chosen in it.
+        let firstB = gridB.map { grid in
+            pin?.into.map { FlowPin.nearest(grid, $0) } ?? grid.barStart(atOrAfter: max(0, grid.beat(atOrAfter: b.lead - 0.02)))
+        } ?? 0
         let bent = (style == .blend || style == .filter) && gridB != nil ? rate.map { abs($0 - 1) } : nil
+        let matched = (style == .blend || style == .filter || style == .cut) && gridB != nil ? (rate ?? 1) : 1
+        let beatA = pin?.out.map { FlowPin.nearest(gridA, $0) }
+        let fits = pin?.room(aEnd: aEnd, period: gridA.period, rate: matched, inAt: gridB?.time(ofBeat: firstB) ?? b.lead)
         var n = style == .cut ? 0
-            : choice.isAutomaticLength ? autoBeats(style: style, gridA: gridA, last: lastA, gridB: gridB, firstB: firstB, bend: bent)
-            : max(4, choice.beats)
-        guard lastA > n + 4 else { return nil }
-        var startA = gridA.barStart(atOrBefore: lastA - max(n, 4))
-        // A long quiet outro: start the mix where it starts (and leave A before its end) instead of waiting it out.
-        if let outro = outroStart(gridA, last: lastA), outro < startA, outro >= 0 { startA = gridA.barStart(atOrAfter: outro) }
-        // Moved in the editor: as far as the song (and what was measured of it) allows.
-        if choice.outShift != 0 { startA = max(0, min(lastA - max(n, 1), startA + choice.outShift)) }
-        guard startA >= 0 else { return nil }
+            : choice.isAutomaticLength ? autoBeats(style: style, gridA: gridA, last: lastA, gridB: gridB, firstB: firstB, bend: bent, start: beatA, room: fits)
+            : min(picked(choice, last: beatA == nil ? lastA : nil), fits ?? .max)
+        guard beatA != nil || lastA > n + 4 else { return nil }
+        var startA = beatA ?? gridA.barStart(atOrBefore: lastA - max(n, 4))
+        if beatA == nil {
+            // A long quiet outro: start the mix where it starts (and leave A before its end) instead of waiting it out.
+            if let outro = outroStart(gridA, last: lastA), outro < startA, outro >= 0 { startA = gridA.barStart(atOrAfter: outro) }
+            // Moved in the editor: as far as the song (and what was measured of it) allows.
+            if choice.outShift != 0 { startA = max(0, min(lastA - max(n, 1), startA + choice.outShift)) }
+            guard startA >= 0 else { return nil }
+        }
         // Too late for that bar: the first bar from `earliest`, with the beats left before A's last one.
         if let earliest, gridA.time(ofBeat: startA) < earliest {
             startA = gridA.barStart(atOrAfter: gridA.beat(atOrAfter: earliest))
+            let least = min(n, 4)
             if n > 0 { n = min(n, lastA - startA) }
-            if (style == .cut ? startA > lastA : n < 4) { return nil }
+            if (style == .cut ? startA > lastA : n < least) { return nil }
         }
 
         // B: its first bar with sound, or later, so that its full sound arrives as A leaves.
         var startB = 0
         var inStart = b.lead
-        if let gridB {
+        if let into = pin?.into {
+            // As chosen.
+            inStart = into
+        } else if let gridB {
             startB = firstB
             if let drop = dropStart(gridB, from: startB), drop - n > startB { startB = gridB.barStart(atOrAfter: drop - n) }
             if choice.inShift != 0 { startB = max(0, startB + choice.inShift) }
@@ -399,11 +519,17 @@ public enum FlowPlanner {
         } else if choice.inShift != 0 {
             inStart += Double(choice.inShift) * gridA.period
         }
-        let matched = (style == .blend || style == .filter || style == .cut) && gridB != nil ? (rate ?? 1) : 1
-        let outStart = gridA.time(ofBeat: startA)
-        let outEnd = style == .cut ? outStart + 0.03 : gridA.time(ofBeat: startA + n)
+        let outStart = pin?.out ?? gridA.time(ofBeat: startA)
+        let outEnd = style == .cut ? outStart + 0.03 : beatA != nil ? outStart + Double(n) * gridA.period : gridA.time(ofBeat: startA + n)
         return FlowPlan(style: style, outStart: outStart, outEnd: min(outEnd, aEnd), inStart: max(0, inStart),
                         rate: matched, beat: gridA.period, beats: max(1, n), mix: mix(choice, style, effects))
+    }
+
+    /// The length someone picked. At A's end, one that isn't among the lengths of old and is longer than what was measured of
+    /// A takes what there is. `last`: A's last beat; nil: it is left at a chosen place.
+    private static func picked(_ choice: TransitionChoice, last: Int?) -> Int {
+        guard let last, choice.knownBeats != choice.beats else { return choice.beats }
+        return max(1, min(choice.beats, last - 12))
     }
 
     /// Until when the song is at least half as loud as usual, two seconds at a time (30 s before its end at most).
@@ -421,16 +547,18 @@ public enum FlowPlanner {
 
     /// What Automatic does with these two songs (`FlowChooser`); nil: nothing fits.
     private static func chosen(a: FlowInfo, b: FlowInfo, gridA: BeatGrid, gridB: BeatGrid?, aEnd: TimeInterval, rate: Double?, beatsOfB: Double,
-                               choice: TransitionChoice, effects: Bool, earliest: TimeInterval?, recent: [FlowRecipe]?) -> FlowPlan? {
-        guard let c = FlowChooser.choose(a: a, b: b, gridA: gridA, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB,
-                                         beats: choice.isAutomaticLength ? 0 : max(4, choice.beats), effects: effects,
-                                         earliest: earliest.map { gridA.beat(atOrAfter: $0) }, recent: recent) else { return nil }
-        // Moved in the editor: as far as the song (and what was measured of it) allows.
+                               choice: TransitionChoice, effects: Bool, earliest: TimeInterval?, recent: [FlowRecipe]?, pin: FlowPin?,
+                               onlyKept: Bool) -> FlowPlan? {
         let last = gridA.beat(atOrBefore: aEnd - 0.05)
+        guard let c = FlowChooser.choose(a: a, b: b, gridA: gridA, gridB: gridB, aEnd: aEnd, rate: rate, beatsOfB: beatsOfB,
+                                         beats: choice.isAutomaticLength ? 0 : picked(choice, last: pin?.out == nil ? last : nil), effects: effects,
+                                         earliest: earliest.map { gridA.beat(atOrAfter: $0) }, recent: recent, pin: pin, onlyKept: onlyKept) else { return nil }
+        // Moved in the editor: as far as the song (and what was measured of it) allows.
         let start = choice.outShift == 0 ? c.start : max(0, min(last - max(c.beats, 1), c.start + choice.outShift))
-        let inStart = gridB.map { $0.time(ofBeat: max(0, c.entryB + choice.inShift)) } ?? (c.entryAt ?? b.lead) + Double(choice.inShift) * gridA.period
-        let outStart = gridA.time(ofBeat: start)
-        let outEnd = c.beats == 0 ? outStart + 0.03 : gridA.time(ofBeat: start + c.beats)
+        let inStart = pin?.into ?? gridB.map { $0.time(ofBeat: max(0, c.entryB + choice.inShift)) }
+            ?? (c.entryAt ?? b.lead) + Double(choice.inShift) * gridA.period
+        let outStart = pin?.out ?? gridA.time(ofBeat: start)
+        let outEnd = c.beats == 0 ? outStart + 0.03 : pin?.out != nil ? outStart + Double(c.beats) * gridA.period : gridA.time(ofBeat: start + c.beats)
         let mix = FlowChooser.mix(c.recipe, opens: c.opens)
         var plan = FlowPlan(style: c.recipe.style, outStart: outStart, outEnd: min(outEnd, aEnd), inStart: max(0, inStart),
                             rate: c.recipe.isMatched ? rate ?? 1 : 1, beat: gridA.period, beats: max(1, c.beats), mix: effects ? mix : mix.volumeOnly)
@@ -479,11 +607,14 @@ public enum FlowPlanner {
     ///   transition then starts is the planner's (a bar `n` beats or more before A's last beat); whether it ends on one
     ///   of the songs' own phrase boundaries isn't checked.
     /// Lengths that don't fit in what was measured of A are left out; when none of the style's fit, the longest that does.
-    static func autoBeats(style: TransitionStyle, gridA: BeatGrid, last: Int, gridB: BeatGrid?, firstB: Int, bend: Double?) -> Int {
+    /// `start`: the beat at a place chosen in A: its beats from there count instead of its last ones. `room`: with a place in
+    /// either song, the beats that fit: all of them when no length does.
+    static func autoBeats(style: TransitionStyle, gridA: BeatGrid, last: Int, gridB: BeatGrid?, firstB: Int, bend: Double?,
+                          start: Int? = nil, room: Int? = nil) -> Int {
         let options = TransitionChoice.beatOptions
         // What fits: the plan needs more than n + 4 beats of A.
-        let fits = options.filter { last > $0 + 4 }
-        guard let longest = fits.last else { return options[0] }
+        let fits = options.filter { (start != nil || last > $0 + 4) && $0 <= room ?? .max }
+        guard let longest = fits.last else { return room.map { min($0, options[0]) } ?? options[0] }
         let range: [Int]
         var score: [Int]  // per option: 4, 8, 16, 32
         switch style {
@@ -512,13 +643,14 @@ public enum FlowPlanner {
         } else if style == .filter {
             add(16, -2)
         }
-        if let outro = outroStart(gridA, last: last), outro >= 0 { add(upTo(last - outro), 4) }
-        if let gridB, let drop = dropStart(gridB, from: firstB) { add(upTo(drop - firstB), 4) }
+        if start == nil, let outro = outroStart(gridA, last: last), outro >= 0 { add(upTo(last - outro), 4) }
+        if let gridB, let drop = dropStart(gridB, from: max(0, firstB)) { add(upTo(drop - firstB), 4) }
         if let gridB, style == .blend || style == .filter {
-            if isFull(gridA.energy, from: last - 16, to: last), isFull(gridB.energy, from: firstB, to: firstB + 16) {
+            if isFull(gridA.energy, from: start ?? last - 16, to: start.map { $0 + 16 } ?? last), isFull(gridB.energy, from: firstB, to: firstB + 16) {
                 add(8, 4)
                 add(32, -2)
-            } else if style == .blend, isSteady(gridA.energy, from: last - 32, to: last), isSteady(gridB.energy, from: firstB, to: firstB + 32) {
+            } else if style == .blend, isSteady(gridA.energy, from: start ?? last - 32, to: start.map { $0 + 32 } ?? last),
+                      isSteady(gridB.energy, from: firstB, to: firstB + 32) {
                 add(32, 3)
             }
         }

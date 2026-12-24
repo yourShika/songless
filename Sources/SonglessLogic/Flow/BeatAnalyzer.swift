@@ -13,6 +13,8 @@ public enum BeatAnalyzer {
     static let hop = 128
     static let minBPM = 70.0
     static let maxBPM = 180.0
+    /// Goes up when beats come out otherwise: what an older version measured isn't used beside them.
+    public static let version = 2
     static let window = 512, bands = 24, noteWindow = 4096, noteHop = 512
 
     /// How much each repeat counts for a tempo: the lag in beats and its weight.

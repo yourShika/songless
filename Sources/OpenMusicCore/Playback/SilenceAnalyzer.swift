@@ -309,20 +309,25 @@ public final class SilenceAnalyzer: @unchecked Sendable {
 /// The start and the end of a stream as two small fragmented MP4 files (header + the segments covering them,
 /// timestamps moved to 0).
 enum StreamPieces {
+    /// The segments that hold the song from one time to another (s), as one file that starts at 0, and where it starts in the
+    /// song.
+    static func fetch(_ source: SilenceSource, from: TimeInterval, to: TimeInterval) async throws -> (data: Data, start: TimeInterval) {
+        switch source {
+        case .indexed(let url, let headers, let initRange, let indexRange):
+            let (header, spans) = try await index(url, headers: headers, initRange: initRange, indexRange: indexRange)
+            let part = SoundPiece.covering(spans.map(\.duration), from: from, to: to)
+            return (try await piece(header: header, url: url, headers: headers, spans: Array(spans[part.segments])), part.start)
+        case .hls(let url, let headers):
+            let playlist = try HLSMediaPlaylist(String(decoding: try await get(url, headers: headers, range: nil), as: UTF8.self), base: url)
+            let part = SoundPiece.covering(playlist.segments.map(\.duration), from: from, to: to)
+            return (try await joined(playlist, Array(playlist.segments[part.segments]), headers: headers), part.start)
+        }
+    }
+
     static func fetch(_ source: SilenceSource, intro: TimeInterval, tail: TimeInterval) async throws -> (intro: Data, tail: Data?, tailStart: TimeInterval?) {
         switch source {
         case .indexed(let url, let headers, let initRange, let indexRange):
-            let head = try await get(url, headers: headers, range: 0...indexRange.upperBound)
-            guard head.count > indexRange.upperBound else { throw FragmentedMP4.Failure("short header") }
-            let index = try FragmentedMP4.parseIndex(head, at: indexRange.lowerBound)
-            let header = Data(head.prefix(initRange.upperBound + 1))
-            var offset = indexRange.upperBound + 1 + index.firstOffset
-            var spans: [(range: Range<Int>, duration: TimeInterval)] = []
-            for ref in index.references {
-                spans.append((offset..<(offset + ref.size), ref.duration))
-                offset += ref.size
-            }
-            guard !spans.isEmpty else { throw FragmentedMP4.Failure("empty index") }
+            let (header, spans) = try await index(url, headers: headers, initRange: initRange, indexRange: indexRange)
             let total = spans.reduce(0) { $0 + $1.duration }
             let introSpans = prefix(spans, covering: intro)
             let introData = try await piece(header: header, url: url, headers: headers, spans: introSpans)
@@ -335,22 +340,40 @@ enum StreamPieces {
             let text = String(decoding: try await get(url, headers: headers, range: nil), as: UTF8.self)
             let playlist = try HLSMediaPlaylist(text, base: url)
             let header = try await get(playlist.map, headers: headers, range: playlist.mapRange)
-            func fetchSegments(_ segments: [HLSMediaPlaylist.Segment]) async throws -> Data {
-                var data = header
-                for segment in segments {
-                    data.append(FragmentedMP4.strippingSegmentBoxes(try await get(segment.url, headers: headers, range: segment.range)))
-                }
-                try FragmentedMP4.rebase(&data)
-                return data
-            }
             let spans = playlist.segments.map { (range: $0, duration: $0.duration) }
-            let introData = try await fetchSegments(prefix(spans, covering: intro).map(\.range))
+            let introData = try await joined(playlist, prefix(spans, covering: intro).map(\.range), headers: headers, header: header)
             let total = playlist.segments.reduce(0) { $0 + $1.duration }
             guard total > intro + tail / 2 else { return (introData, nil, nil) }
             let tailSpans = suffix(spans, covering: tail)
             let tailStart = total - tailSpans.reduce(0) { $0 + $1.duration }
-            return (introData, try await fetchSegments(tailSpans.map(\.range)), tailStart)
+            return (introData, try await joined(playlist, tailSpans.map(\.range), headers: headers, header: header), tailStart)
         }
+    }
+
+    /// A file's header, and where each of its segments lies in it.
+    private static func index(_ url: URL, headers: [String: String], initRange: ClosedRange<Int>, indexRange: ClosedRange<Int>) async throws
+        -> (header: Data, spans: [(range: Range<Int>, duration: TimeInterval)]) {
+        let head = try await get(url, headers: headers, range: 0...indexRange.upperBound)
+        guard head.count > indexRange.upperBound else { throw FragmentedMP4.Failure("short header") }
+        let index = try FragmentedMP4.parseIndex(head, at: indexRange.lowerBound)
+        var offset = indexRange.upperBound + 1 + index.firstOffset
+        var spans: [(range: Range<Int>, duration: TimeInterval)] = []
+        for ref in index.references {
+            spans.append((offset..<(offset + ref.size), ref.duration))
+            offset += ref.size
+        }
+        guard !spans.isEmpty else { throw FragmentedMP4.Failure("empty index") }
+        return (Data(head.prefix(initRange.upperBound + 1)), spans)
+    }
+
+    private static func joined(_ playlist: HLSMediaPlaylist, _ segments: [HLSMediaPlaylist.Segment], headers: [String: String], header: Data? = nil) async throws -> Data {
+        var data: Data
+        if let header { data = header } else { data = try await get(playlist.map, headers: headers, range: playlist.mapRange) }
+        for segment in segments {
+            data.append(FragmentedMP4.strippingSegmentBoxes(try await get(segment.url, headers: headers, range: segment.range)))
+        }
+        try FragmentedMP4.rebase(&data)
+        return data
     }
 
     private static func prefix<T>(_ spans: [(range: T, duration: TimeInterval)], covering seconds: TimeInterval) -> [(range: T, duration: TimeInterval)] {

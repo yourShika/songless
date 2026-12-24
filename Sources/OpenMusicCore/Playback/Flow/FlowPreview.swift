@@ -23,10 +23,15 @@ public final class FlowPreview {
     /// The first song was seen moving.
     @ObservationIgnored private var wasHeard = false
 
-    @ObservationIgnored private var a: AVPlayer?
-    @ObservationIgnored private var b: AVPlayer?
-    @ObservationIgnored private var fxA: FlowFXControl?
-    @ObservationIgnored private var fxB: FlowFXControl?
+    /// A song as it is open here. It stays open from one preview to the next (`close`), so that one started over after a change
+    /// begins at once and asks nobody for the song again.
+    private struct Open {
+        let stream: PlayableStream
+        let player: AVPlayer
+        let fx: FlowFXControl?
+    }
+    @ObservationIgnored private var a: Open?
+    @ObservationIgnored private var b: Open?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var plan: FlowPlan?
@@ -47,14 +52,14 @@ public final class FlowPreview {
         self.rateA = rateA
         task = Task { [weak self] in
             guard let self else { return }
-            let (itemA, controlA) = await Self.item(streamA)
-            let (itemB, controlB) = await Self.item(streamB)
-            guard !Task.isCancelled else { return }
+            let openA: Open, openB: Open
+            if let a = self.a, a.stream.url == streamA.url, a.player.currentItem?.status == .readyToPlay { openA = a } else { openA = await Self.open(streamA) }
+            if let b = self.b, b.stream.url == streamB.url, b.player.currentItem?.status == .readyToPlay { openB = b } else { openB = await Self.open(streamB) }
+            guard !Task.isCancelled, let itemA = openA.player.currentItem, let itemB = openB.player.currentItem else { return }
             itemA.audioTimePitchAlgorithm = Self.algorithm(tempoA)
             itemB.audioTimePitchAlgorithm = Self.algorithm(tempoB)
-            let pa = AVPlayer(playerItem: itemA), pb = AVPlayer(playerItem: itemB)
-            for p in [pa, pb] { p.automaticallyWaitsToMinimizeStalling = false }
-            self.a = pa; self.b = pb; self.fxA = controlA; self.fxB = controlB
+            let (pa, pb, controlA, controlB) = (openA.player, openB.player, openA.fx, openB.fx)
+            self.a = openA; self.b = openB
             controlA?.mix = { plan.atA($0) }
             controlB?.mix = { plan.atB($0, rateA: rateA) }
             // As in the player: the next song is turned up a little where the two would leave a hole.
@@ -72,16 +77,16 @@ public final class FlowPreview {
                 return self.end()
             }
             let startA = max(0, plan.outStart - before)
-            await pa.seek(to: CMTime(seconds: startA, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-            await pb.seek(to: CMTime(seconds: plan.inStart, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            await pa.seek(to: Self.time(startA), toleranceBefore: .zero, toleranceAfter: .zero)
+            await pb.seek(to: Self.time(plan.inStart), toleranceBefore: .zero, toleranceAfter: .zero)
             _ = await pa.preroll(atRate: Float(rateA))
             _ = await pb.preroll(atRate: Float(plan.rate))
             guard !Task.isCancelled else { return }
             let host = CMClockGetTime(CMClockGetHostTimeClock())
             let start = CMTimeAdd(host, CMTime(seconds: 0.15, preferredTimescale: 1_000_000_000))
             let bStart = CMTimeAdd(start, CMTime(seconds: (plan.outStart - startA) / rateA, preferredTimescale: 1_000_000_000))
-            pa.setRate(Float(rateA), time: CMTime(seconds: startA, preferredTimescale: 600), atHostTime: start)
-            pb.setRate(Float(plan.rate), time: CMTime(seconds: plan.inStart, preferredTimescale: 600), atHostTime: bStart)
+            pa.setRate(Float(rateA), time: Self.time(startA), atHostTime: start)
+            pb.setRate(Float(plan.rate), time: Self.time(plan.inStart), atHostTime: bStart)
             self.wasHeard = false
             self.isRunning = true
             self.isStarting = false
@@ -94,6 +99,9 @@ public final class FlowPreview {
     @ObservationIgnored private var volume: Float = 1
     @ObservationIgnored private var rateA = 1.0
 
+    /// To the ms and finer: a place is chosen by ear here.
+    private static func time(_ seconds: TimeInterval) -> CMTime { CMTime(seconds: seconds, preferredTimescale: 48_000) }
+
     /// As the player has it (`applyTempo`).
     private static func algorithm(_ tempo: SongTempo) -> AVAudioTimePitchAlgorithm {
         tempo.keepPitch || tempo.isNormal ? .spectral : .varispeed
@@ -104,16 +112,26 @@ public final class FlowPreview {
         task = nil
         timer?.invalidate()
         timer = nil
-        a?.pause(); b?.pause()
-        a?.replaceCurrentItem(with: nil); b?.replaceCurrentItem(with: nil)
-        a = nil; b = nil; fxA = nil; fxB = nil
+        for open in [a, b].compactMap({ $0 }) {
+            open.player.pause()
+            open.player.cancelPendingPrerolls()
+            open.fx?.clear()
+        }
         position = nil
         if isRunning { isRunning = false }
         if isStarting { isStarting = false }
     }
 
+    /// The editor is left: the songs go too.
+    public func close() {
+        stop()
+        a?.player.replaceCurrentItem(with: nil); b?.player.replaceCurrentItem(with: nil)
+        a = nil; b = nil
+    }
+
     private func step() {
-        guard let plan, let a, let b else { return stop() }
+        guard let plan, let a = a?.player, let b = b?.player else { return stop() }
+        let fxA = self.a?.fx, fxB = self.b?.fx
         if a.rate > 0 { wasHeard = true }
         // Neither moves any more: paused by iOS, or both songs are over.
         if wasHeard, a.rate == 0, b.rate == 0 { return end() }
@@ -154,6 +172,13 @@ public final class FlowPreview {
     private func end() {
         stop()
         onEnd?()
+    }
+
+    private static func open(_ stream: PlayableStream) async -> Open {
+        let (item, control) = await item(stream)
+        let player = AVPlayer(playerItem: item)
+        player.automaticallyWaitsToMinimizeStalling = false
+        return Open(stream: stream, player: player, fx: control)
     }
 
     private static func item(_ stream: PlayableStream) async -> (AVPlayerItem, FlowFXControl?) {

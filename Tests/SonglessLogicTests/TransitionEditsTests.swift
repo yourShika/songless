@@ -1,0 +1,186 @@
+import Foundation
+import Testing
+@testable import SonglessLogic
+
+/// The transition editor's logic without a screen: what a change does to what is picked (`TransitionDraft`).
+struct TransitionEditsTests {
+    private static let edges = FlowEdges(startA: 0, endA: 180, startB: 0, endB: 200, repeats: false)
+
+    private static func grid(_ bpm: Double, _ first: Double, _ beats: Int) -> BeatGrid {
+        BeatGrid(bpm: bpm, firstBeat: first, barPhase: 0, confidence: 1, energy: (0..<beats).map { 0.3 + 0.05 * Float($0 / 16 % 3) })
+    }
+
+    private static let a: FlowInfo = {
+        var info = FlowInfo(intro: grid(120, 0.1, 80), tail: grid(120, 121.1, 116), lead: 0, length: 180)
+        info.place = grid(120, 75.1, 120)
+        return info
+    }()
+    private static let b: FlowInfo = {
+        var info = FlowInfo(intro: grid(122, 0.3, 88), tail: grid(122, 140, 110), lead: 0.2, length: 200)
+        info.place = grid(122, 45.05, 120)
+        return info
+    }()
+
+    /// As the editor plans: the pieces around the places only where one counts.
+    private static func plan(_ draft: TransitionDraft) -> FlowPlan? {
+        let held = draft.current.fitted(edges)
+        var (a, b) = (a, b)
+        if held.outAt == nil { a.place = nil }
+        if held.inAt == nil { b.place = nil }
+        return FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: held, rateA: 1, rateB: 1, taste: draft.version == .experimental ? FlowTaste() : nil, edges: edges)
+    }
+
+    private static func draft(_ version: FlowVersion = .classic, _ choice: TransitionChoice = TransitionChoice()) -> TransitionDraft {
+        TransitionDraft(version: version, classic: version == .classic ? choice : TransitionChoice(), gentle: version == .experimental ? choice : TransitionChoice())
+    }
+
+    @Test func aPlaceStaysThroughEverythingElse() throws {
+        for version in FlowVersion.allCases {
+            var draft = Self.draft(version)
+            let first = try #require(Self.plan(draft))
+            draft.place(first, Self.edges, leaving: true, at: 90_110, sure: true)
+            // The other song stays where it was shown, and the way too.
+            #expect(draft.current.outAt == 90_110 && draft.current.inAt == TransitionPlaces.ms(first.inStart))
+            let moved = try #require(Self.plan(draft))
+            #expect(moved.way == first.way && moved.beats == first.beats && moved.outStart == 90.11)
+            draft.place(moved, Self.edges, leaving: false, at: 60_250, sure: true)
+
+            func check(_ what: String) throws {
+                let plan = try #require(Self.plan(draft))
+                #expect(plan.outStart == 90.11 && plan.inStart == 60.25, "\(version) \(what)")
+            }
+            try check("placed")
+            for beats in [1, 6, 14, 32, 0] {
+                draft.beats(beats, shown: Self.plan(draft))
+                try check("\(beats) beats")
+                if beats > 0 { #expect(Self.plan(draft)?.beats == beats) }
+            }
+            if version == .classic {
+                for style in TransitionStyle.allCases {
+                    draft.style(style, shown: Self.plan(draft))
+                    try check(style.rawValue)
+                }
+                let last = draft.current.style
+                draft.mix(.of(.blend), shown: Self.plan(draft))
+                #expect(draft.current.style == last && draft.current.mix != nil)
+                try check("parts")
+                draft.style(.auto, shown: Self.plan(draft))
+                // Parts belong to a style of their own.
+                draft.mix(.of(.echo), shown: Self.plan(draft))
+                #expect(draft.current.style == .blend && draft.current.mix == .of(.echo))
+                draft.style(.auto, shown: Self.plan(draft))
+                #expect(draft.current.mix == nil && draft.current.isAutomaticLength)
+                try check("automatic again")
+            } else {
+                for blend in FlowBlend.allCases {
+                    draft.blend(blend, shown: Self.plan(draft))
+                    try check(blend.rawValue)
+                }
+            }
+            for next in [FlowVersion.classic, .experimental, .classic, .experimental] {
+                draft.turn(to: next, shown: Self.plan(draft))
+                try check("to \(next)")
+            }
+            draft.reset()
+            #expect(!draft.isMoved && !draft.classic.hasPlace && !draft.gentle.hasPlace)
+        }
+    }
+
+    /// Steps there and back end on the same ms, a fine one is kept through steps by beats.
+    @Test func stepsKeepWhatTheyAreOffTheBeat() throws {
+        var draft = Self.draft()
+        var shown = try #require(Self.plan(draft))
+        draft.place(shown, Self.edges, leaving: true, at: 90_100, sure: true)
+        shown = try #require(Self.plan(draft))
+        func step(_ step: PlaceStep, _ count: Int) {
+            let at = TransitionPlaces.moved(TransitionPlaces.ms(shown.outStart), grid: Self.a.place, step: step, count: count)
+            draft.place(shown, Self.edges, leaving: true, at: at, sure: true)
+            shown = Self.plan(draft)!
+        }
+        step(.fine, 1)
+        #expect(draft.current.outAt == 90_110)
+        for _ in 0..<7 { step(.beat, 1) }
+        step(.quarter, 2)
+        step(.bar, -3)
+        #expect(draft.current.outAt == 90_110 + 3500 + 250 - 6000)
+        step(.bar, 3); step(.quarter, -2)
+        for _ in 0..<7 { step(.beat, -1) }
+        #expect(draft.current.outAt == 90_110)
+        // No further than it may go.
+        step(.bar, 1000)
+        #expect(draft.current.outAt == 179_000)
+        step(.bar, -1000)
+        #expect(draft.current.outAt == 5000)
+    }
+
+    /// A choice from before, moved by beats: whatever is changed, the songs stay where they were shown.
+    @Test func oldShiftsBecomePlacesAtTheFirstChange() throws {
+        let old = TransitionChoice(style: .blend, beats: 16, outShift: -8, inShift: 4)
+        let shown = try #require(Self.plan(Self.draft(.classic, old)))
+        let (out, into) = (TransitionPlaces.ms(shown.outStart), TransitionPlaces.ms(shown.inStart))
+        let changes: [(inout TransitionDraft) -> Void] = [
+            { $0.beats(32, shown: shown) }, { $0.style(.echo, shown: shown) }, { $0.mix(.of(.filter), shown: shown) }, { $0.turn(to: .experimental, shown: shown) },
+        ]
+        for change in changes {
+            var draft = Self.draft(.classic, old)
+            change(&draft)
+            #expect(draft.current.outAt == out && draft.current.inAt == into && draft.current.outShift == 0 && draft.current.inShift == 0)
+        }
+        // Only opened: as it was. Reset: gone, the rest stays.
+        var draft = Self.draft(.classic, old)
+        #expect(draft.isMoved && draft.current == old)
+        #expect(draft.kept(shown, sure: true) == TransitionChoice(style: .blend, beats: 16, outShift: -8, inShift: 4, version: .classic))
+        draft.reset()
+        #expect(draft.current == TransitionChoice(style: .blend, beats: 16))
+    }
+
+    @Test func aPairNobodyMovedStaysWithFlow() throws {
+        var draft = Self.draft()
+        let shown = try #require(Self.plan(draft))
+        draft.turn(to: .experimental, shown: shown)
+        #expect(draft.current == TransitionChoice() && draft.classic == TransitionChoice())
+        draft.turn(to: .classic, shown: Self.plan(draft))
+        #expect(draft == Self.draft())
+        draft.beats(12, shown: shown)
+        #expect(draft.current == TransitionChoice(beats: 12))
+        #expect(draft.kept(Self.plan(draft), sure: true) == TransitionChoice(beats: 12, version: .classic))
+        // A length someone picked goes along, nothing else.
+        draft.turn(to: .experimental, shown: Self.plan(draft))
+        #expect(draft.current == TransitionChoice(beats: 12))
+        draft.style(.fade, shown: Self.plan(draft))
+        #expect(draft.classic.style == .fade && draft.gentle.style == .auto)
+    }
+
+    /// What Save keeps, read again and planned again, is what was shown.
+    @Test func whatIsSavedIsWhatWasShown() throws {
+        for version in FlowVersion.allCases {
+            var draft = Self.draft(version)
+            draft.place(try #require(Self.plan(draft)), Self.edges, leaving: true, at: 101_337, sure: true)
+            draft.beats(14, shown: Self.plan(draft))
+            let shown = try #require(Self.plan(draft))
+            let kept = draft.kept(shown, sure: true)
+            #expect(kept.version == version && kept.outAt == 101_337 && kept.beats == 14)
+            #expect(version == .classic ? kept.blend == nil : kept.blend == shown.score?.blend)
+            let read = try JSONDecoder().decode(TransitionChoice.self, from: JSONEncoder().encode(kept))
+            let again = Self.draft(version, read)
+            #expect(Self.plan(again) == shown)
+            #expect(again.kept(shown, sure: true) == kept)
+        }
+        // Planned while the beat is still being measured: neither the way nor the length is written down.
+        var draft = Self.draft()
+        let shown = try #require(Self.plan(draft))
+        draft.place(shown, Self.edges, leaving: true, at: 90_000, sure: false)
+        #expect(draft.current.isAutomaticLength && draft.current.recipe == nil)
+        #expect(draft.kept(Self.plan(draft), sure: false) == TransitionChoice(version: .classic, outAt: 90_000, inAt: TransitionPlaces.ms(shown.inStart)))
+    }
+
+    /// A song too short to be moved stays as it is.
+    @Test func aSongTooShortToBeMoved() throws {
+        var draft = Self.draft()
+        let shown = try #require(Self.plan(draft))
+        var edges = Self.edges
+        edges.endB = 4
+        draft.place(shown, edges, leaving: false, at: 1000, sure: true)
+        #expect(draft == Self.draft())
+    }
+}
