@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml.Controls;
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.Services;
@@ -35,6 +36,8 @@ public sealed partial class AppServices
             Notice(Strings.F("Skipped {0}: {1}", songs.Count == 1 ? songs[0].DisplayTitle : Strings.F("{0} songs", songs.Count),
                 Strings.T("You're offline. Downloaded songs still play.")), InfoBarSeverity.Informational);
         };
+        Player.OnAutoplayWithoutMatch = track => Notice(Strings.T("There's no Autoplay after files without a match."), InfoBarSeverity.Informational,
+            Strings.T("Change Match…"), () => _ = Pages.OwnMatchDialog.ShowAsync(track));
         Player.OnAutoplayFailed = () => Notice(Strings.T("Autoplay couldn't load similar songs."), InfoBarSeverity.Informational, Strings.T("Try Again"), Player.RetryAutoplay);
     }
 
@@ -56,6 +59,8 @@ public sealed partial class AppServices
     private static string Reason(PlayerController.LoadFailure failure)
     {
         if (failure.IsNetwork) return Strings.T("Check your internet connection.");
+        if (failure.Track.IsOwn) return App.Services.Own.Trouble(failure.Track) is { } trouble && App.Services.Own.Library.Song(failure.Track.Id) is { State: not (OwnState.Ok or OwnState.Missing) }
+            ? trouble : Strings.T("File not found.");
         var detail = (failure.Error as ProviderException)?.Detail ?? failure.Message;
         if (KnownReasons.Contains(detail)) return Strings.T(detail);
         return failure.Error switch

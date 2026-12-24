@@ -36,10 +36,15 @@ public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
         var stream = await resolver.ResolveStreamAsync(track, false, ct).ConfigureAwait(false);
         if (_opened.Count > 100) _opened.Clear();
         _opened[track.Id] = stream;
+        if (OwnAudio.IsOwn(stream) && stream.Duration > LongFile)
+        {
+            using var own = OwnAudio.Open(stream);
+            var (start, end) = await PiecesAsync(own, FlowAnalyzer.IntroPiece, stream.Duration.Value - FlowAnalyzer.TailPiece, null, ct).ConfigureAwait(false);
+            return new FlowAudio.Pieces(start, end, stream.Duration.Value - FlowAnalyzer.TailPiece, stream.Duration) { AudioId = stream.AudioId };
+        }
         if (stream.Url.IsFile)
         {
-            var file = await StorageFile.GetFileFromPathAsync(stream.Url.LocalPath);
-            using var input = await file.OpenReadAsync();
+            using var input = await OpenAsync(stream).ConfigureAwait(false);
             return new FlowAudio.Whole(await TranscodeAsync(input, null, null, ct).ConfigureAwait(false)) { AudioId = stream.AudioId };
         }
         if (stream.MimeType?.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) == true) return null;
@@ -51,6 +56,19 @@ public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
             : null;
         return new FlowAudio.Pieces(intro, tail, tailStart, length) { AudioId = stream.AudioId, IsRealLength = source.Segments is not null };
     }
+
+    /// <summary>Of a file of the listener's that is longer (seconds) only the two ends are decoded: whole, a mix of hours would
+    /// take minutes and hundreds of MB.</summary>
+    internal const double LongFile = 20 * 60;
+
+    /// <summary>The two ends of a long file.</summary>
+    internal static async Task<(float[] Start, float[] End)> PiecesAsync(IRandomAccessStream file, double until, double from, TimeSpan? stop, CancellationToken ct) =>
+        (await TranscodeAsync(file.CloneStream(), null, TimeSpan.FromSeconds(until), ct).ConfigureAwait(false),
+            await TranscodeAsync(file.CloneStream(), TimeSpan.FromSeconds(from), stop, ct).ConfigureAwait(false));
+
+    /// <summary>A file on this PC, to decode it.</summary>
+    internal static async Task<IRandomAccessStream> OpenAsync(PlayableStream stream) =>
+        OwnAudio.IsOwn(stream) ? OwnAudio.Open(stream) : await (await StorageFile.GetFileFromPathAsync(stream.Url.LocalPath)).OpenReadAsync();
 
     /// <summary>A piece of the song for a place chosen in it, from the file or the link there is: nothing is looked up. What
     /// it gives lies where the whole song decoded has it (measured with drum tracks, files and links: AAC and MP3 on the
@@ -64,8 +82,7 @@ public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
         var stop = TimeSpan.FromSeconds(stream.AudioId is { } id && PassEnd(id) is { } pass && pass.TotalSeconds > from ? Math.Min(to, pass.TotalSeconds) : to);
         if (stream.Url.IsFile)
         {
-            var file = await StorageFile.GetFileFromPathAsync(stream.Url.LocalPath);
-            using var input = await file.OpenReadAsync();
+            using var input = await OpenAsync(stream).ConfigureAwait(false);
             return await TranscodeAsync(input, start, stop, ct).ConfigureAwait(false);
         }
         if (stream.MimeType?.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) == true) return null;

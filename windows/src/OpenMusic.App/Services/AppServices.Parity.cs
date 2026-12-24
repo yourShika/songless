@@ -27,10 +27,10 @@ public sealed partial class AppServices
     }
 
     /// <summary>The service <paramref name="song"/> plays from instead of its own, if that one is there.</summary>
-    private ProviderId? PlaysFrom(Track song) => MainService.PlaysFrom(song.Provider, ShownOnly(song)) is { } from && Has(from) ? from : null;
+    private ProviderId? PlaysFrom(Track song) => song.IsOwn ? null : MainService.PlaysFrom(song.Provider, ShownOnly(song)) is { } from && Has(from) ? from : null;
 
     /// <summary><see cref="PlayerController.PlaysElsewhere"/>: not when its own audio is on this PC.</summary>
-    private bool PlaysElsewhere(Track song) => PlaysFrom(song) is not null
+    private bool PlaysElsewhere(Track song) => song.IsOwn ? OwnShare.PlaysElsewhere(Own.IsHere(song), Own.Links.Of(song)) : PlaysFrom(song) is not null
         && !(DownloadCenter.Shared.IsDownloaded(song) && DownloadCenter.Shared.Store.Get(DownloadStore.SongId(song)) is { Source: null });
 
     /// <summary>The track the player will play for a song that is still as listed: the copy from the service that plays it.

@@ -34,6 +34,8 @@ public sealed class ServiceStreamResolver : IStreamResolver
 
     public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
     {
+        // The listener's own file: no copy of it is anywhere else.
+        if (track.IsOwn) return await ServiceStreamAsync(track, forceRefresh, ct);
         if ((Local?.Invoke(track) ?? Played?.Invoke(track)) is { } local) return local;
         if (!forceRefresh && Elsewhere is { } ask && await ask(track, ct) is { } there) return there;
         return await ServiceStreamAsync(track, forceRefresh, ct);
@@ -41,7 +43,7 @@ public sealed class ServiceStreamResolver : IStreamResolver
 
     /// <summary>The service's own audio.</summary>
     public Task<PlayableStream> ServiceStreamAsync(Track track, bool forceRefresh, CancellationToken ct) =>
-        (_resolvers.GetValueOrDefault(track.Provider) ?? Fallback
+        (_resolvers.GetValueOrDefault(track.Provider) ?? (track.IsOwn ? null : Fallback)
          ?? throw ProviderException.Unplayable($"{track.Provider.DisplayName()} can't play on this PC."))
         .ResolveStreamAsync(track, forceRefresh, ct);
 }
