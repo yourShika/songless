@@ -77,6 +77,6 @@ public sealed partial class MainWindow
             return;
         }
         Log.Info("autostart: goes on playing");
-        player.Resume();
+        player.GoOn();
     }
 }

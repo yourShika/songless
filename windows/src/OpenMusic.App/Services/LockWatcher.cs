@@ -149,7 +149,7 @@ internal sealed class LockWatcher
         switch (step)
         {
             case LockHandover.Step.Resume:
-                player.Resume();
+                player.GoOn();
                 break;
             case LockHandover.Step.TakeBack:
                 _ = TakeAsync(remote!);

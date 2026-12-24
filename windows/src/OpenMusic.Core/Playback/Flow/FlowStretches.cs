@@ -66,9 +66,13 @@ public sealed class SongWaveform
     /// <summary>The loudest value of one band between two times, 0…1. Null: nothing is known there.</summary>
     public float? Peak(Func<FlowWaveform, float[]> band, double from, double to)
     {
+        // Where a finer piece has all of it, a coarse one over it would only fill up the gaps between the beats.
+        var finest = double.PositiveInfinity;
+        foreach (var piece in _pieces)
+            if (piece.Start <= from && piece.End >= to) finest = Math.Min(finest, piece.Bin);
         float? peak = null;
         foreach (var piece in _pieces)
-            if (piece.End > from && piece.Start < to) peak = Math.Max(peak ?? 0, piece.Peak(band(piece), from, to));
+            if (piece.End > from && piece.Start < to && piece.Bin <= finest) peak = Math.Max(peak ?? 0, piece.Peak(band(piece), from, to));
         return peak is { } loud ? Loudest > 0 ? Math.Min(1, loud / Loudest) : 0 : null;
     }
 

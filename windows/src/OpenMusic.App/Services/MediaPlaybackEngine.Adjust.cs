@@ -198,6 +198,7 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
     private void CueStandby()
     {
         if (_standby is not { Ready: true } standby || _flowRun is not null) return;
+        _cuedAt = null;
         var slot = 1 - _active;
         ApplyTempo(slot, standby.Track);
         var start = OwnStart(standby.Track, standby.Duration) ?? 0;

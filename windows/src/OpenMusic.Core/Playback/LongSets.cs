@@ -3,7 +3,8 @@ namespace OpenMusic.Core;
 /// <summary>
 /// Long sets and mixes pick up where they were left: a song of at least <see cref="LongSetSeconds"/>, left in the middle
 /// for something else, starts at that spot when it's played again. Played to the end, or started over by hand (Previous on
-/// it), it starts from the beginning again. The spots travel in the saved queue (<see cref="PlayerSnapshot.LongSpots"/>).
+/// it), it starts from the beginning again. A place the listener chose in it for a transition goes before its spot
+/// (<see cref="EntersAtPlace"/>). The spots travel in the saved queue (<see cref="PlayerSnapshot.LongSpots"/>).
 /// LongSets.swift is the same on the iPhone.
 /// </summary>
 public sealed partial class PlayerController
@@ -43,6 +44,8 @@ public sealed partial class PlayerController
             else ForgetLongSpot(was.Key);
             if (was.Key == key) return startAt;
         }
+        // A transition went into it already, at the place chosen for it: it plays on from there.
+        if (startAt <= 0 && _activeEngine?.HandedOffTrackId == next.Id) return startAt;
         return startAt <= 0 && _longSpots.TryGetValue(key, out var spot) ? spot : startAt;
     }
 
@@ -51,7 +54,20 @@ public sealed partial class PlayerController
     private bool StartsWhereLeft(Track next)
     {
         var key = LongSpotKey(next);
-        return _longNow?.Key != key && _longSpots.ContainsKey(key);
+        return _longNow?.Key != key && _longSpots.ContainsKey(key) && !(Current is { } current && EntersAtPlace?.Invoke(current, next) == true);
+    }
+
+    /// <summary>The app says whether a transition from the one song goes into the other at a place the listener chose.</summary>
+    public Func<Track, Track, bool>? EntersAtPlace { get; set; }
+
+    /// <summary>What was handed to the engine as the next song left out one that starts where it was left.</summary>
+    private bool _leftForSpot;
+
+    /// <summary>A transition was changed: the next song may be one to go into now, or not any more.</summary>
+    public void TransitionsChanged()
+    {
+        if (_longSpots.Count == 0 || _repeatMode == RepeatMode.One || StopsAfterThisSong) return;
+        if (NextIndex(_repeatMode == RepeatMode.All) is { } n && n != _currentIndex && StartsWhereLeft(_queue[n].Track) != _leftForSpot) UpdatePrepareNext();
     }
 
     /// <summary>Played to its end: the next time from the beginning.</summary>

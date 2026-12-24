@@ -100,7 +100,9 @@ public sealed record FlowWaveforms(FlowWaveform? Intro, FlowWaveform? Tail)
             return [FlowWaveform.Make(p.Intro, rate, 0, scaled: false), p.Tail is { } t && p.TailStart is { } ts ? FlowWaveform.Make(t, rate, ts, scaled: false) : null];
         if (audio is not FlowAudio.Whole { Samples: var s }) return [];
         var size = (int)(SongWaveform.Piece * rate);
-        return [.. Enumerable.Range(0, (s.Length + size - 1) / size).Select(i =>
-            FlowWaveform.Make(s.AsSpan(i * size, Math.Min(size, s.Length - i * size)), rate, i * SongWaveform.Piece, SongWaveform.BinOf(s.Length / rate), scaled: false))];
+        var count = (s.Length + size - 1) / size;
+        // A long song's first and last minute are looked at closely as well: most transitions are there.
+        return [.. Enumerable.Range(0, count).Select(i =>
+            FlowWaveform.Make(s.AsSpan(i * size, Math.Min(size, s.Length - i * size)), rate, i * SongWaveform.Piece, i == 0 || i >= count - 2 ? 0.02 : SongWaveform.BinOf(s.Length / rate), scaled: false))];
     }
 }

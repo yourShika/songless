@@ -898,6 +898,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             Active.PlaybackSession.Position = TimeSpan.FromSeconds(skip);
             CurrentTime = skip;
         }
+        // It waited at the place chosen in it, and its transition didn't come.
+        else if (_cuedAt is not null) Active.PlaybackSession.Position = TimeSpan.Zero;
+        _cuedAt = null;
     }
 
     private void Ramp(double from, double to, double seconds, Action? done)
@@ -1089,7 +1092,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         if (!IsCurrent(from) || _ended) return;
         switch (state)
         {
-            case MediaPlaybackState.Buffering:
+            // (paused, it may buffer too: that says nothing of playing, and no Paused would follow)
+            case MediaPlaybackState.Buffering when _wantsToPlay:
                 OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Buffering));
                 break;
             case MediaPlaybackState.Playing when _wantsToPlay:
