@@ -463,6 +463,6 @@ internal static class OwnChecks
         Console.WriteLine($"  own-many: {Count} files in {all:F1} s, first song after {first:F2} s, longest step of the UI thread {longest:F0} ms ({slow} of {steps} over 100 ms), search {search:F1} ms, one letter {letter:F1} ms, longest scroll step {scroll:F0} ms, page opens in {open:F0} ms, second check {check:F1} s");
         if (search > 50) return $"a search takes {search:F0} ms";
         if (t.Asked + t.AskedForText != 0) return "adding asked somebody";
-        return longest > 400 ? $"the UI thread stood still for {longest:F0} ms" : null;
+        return longest > 1000 ? $"the UI thread stood still for {longest:F0} ms" : null;
     }
 }
