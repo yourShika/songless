@@ -12,6 +12,10 @@ namespace OpenMusic.Core;
 public static class BeatAnalyzer
 {
     public const double MinConfidence = 0.3;
+    /// <summary>Raise it when the same song's beat comes out elsewhere, on both apps together. What an older one measured still
+    /// counts (<see cref="FlowInfo.IsCurrent"/>). 3 (2026-12-24): a beat isn't taken half a beat off any more
+    /// (<see cref="OffBeat"/>).</summary>
+    public const int Version = 3;
     /// <summary>Onset curve resolution: 128 samples at 11 025 Hz, 11.6 ms.</summary>
     internal const int Hop = 128;
     internal const double MinBpm = 70.0;
@@ -21,11 +25,14 @@ public static class BeatAnalyzer
     /// <summary>How much each repeat counts for a tempo: the lag in beats and its weight.</summary>
     private static readonly (double Beats, double Weight)[] Repeats = [(0.5, 1.4), (1, 1), (2, 0.2), (3, 0.3), (4, 0.6), (6, 0.1), (16, 0.2)];
 
-    public static BeatGrid? Analyze(ReadOnlySpan<float> samples, double sampleRate, double startTime = 0)
+    public static BeatGrid? Analyze(ReadOnlySpan<float> samples, double sampleRate, double startTime = 0) => Measure(samples, sampleRate, startTime).Grid;
+
+    /// <summary>The beat, and what analyzer 2 found where that is something else (<see cref="FlowInfo.IntroBefore"/>).</summary>
+    public static (BeatGrid? Grid, BeatGrid? Before) Measure(ReadOnlySpan<float> samples, double sampleRate, double startTime = 0)
     {
         var fps = sampleRate / Hop;
         var frames = samples.Length / Hop;
-        if (frames <= (int)(fps * 8)) return null;
+        if (frames <= (int)(fps * 8)) return default;
         var spectrum = new Spectrum(samples, frames, sampleRate);
         var onset = new double[frames];
         double sum = 0;
@@ -37,7 +44,7 @@ public static class BeatAnalyzer
             sum += s;
         }
         var mean = sum / frames;
-        if (!(mean > 1e-6)) return null;
+        if (!(mean > 1e-6)) return default;
 
         // 1. The tempo.
         var repeats = Repeat(spectrum.Flux, frames, (int)(fps * 14));
@@ -61,7 +68,7 @@ public static class BeatAnalyzer
             score *= Math.Exp(-octaves * octaves / (2 * 0.8 * 0.8));
             if (score > coarseScore) (coarseScore, coarse) = (score, lag);
         }
-        if (!(coarseScore > 0)) return null;
+        if (!(coarseScore > 0)) return default;
 
         // 2. Fine tempo and phase.
         double Comb(double period, double phase)
@@ -96,7 +103,7 @@ public static class BeatAnalyzer
                 var s = Comb(period, phase);
                 if (s > best.Score) best = (period, phase, s);
             }
-        // A loud hat between the beats can take the place of the kick: with twice the kick halfway between, that is the beat.
+        // A loud hat or a bass between the beats can take the place of the kick: then the beat is halfway.
         double Kick(double phase)
         {
             double s = 0;
@@ -106,22 +113,34 @@ public static class BeatAnalyzer
             return s / Math.Max(1, n);
         }
         var between = best.Phase + best.Period / 2 * (best.Phase < best.Period / 2 ? 1 : -1);
-        if (Kick(between) > 2 * Kick(best.Phase))
-        {
-            var kick = (Phase: between, Score: double.NegativeInfinity);
-            for (var j = -30; j <= 30; j++)
-                if (between + j * 0.1 is >= 0 and var phase && Comb(best.Period, phase) is var s && s > kick.Score) kick = (phase, s);
-            best = (best.Period, kick.Phase, kick.Score);
-        }
+        var halfway = (Phase: between, Score: double.NegativeInfinity);
+        for (var j = -30; j <= 30; j++)
+            if (between + j * 0.1 is >= 0 and var phase && Comb(best.Period, phase) is var s && s > halfway.Score) halfway = (phase, s);
+        var isKick = Kick(between) > 2 * Kick(best.Phase);
+        var isOff = OffBeat.IsOff(spectrum.Log, frames, best.Phase, best.Period, best.Score / Math.Max(halfway.Score, mean * 0.1), isKick);
         // How far the beats stand out from what lies between them, and how well a bar repeats: noise and beatless music stay
-        // near 0 on both.
-        var confidence = Math.Clamp((best.Score / mean - 1.5) / 1.5, 0, 1) * Math.Clamp((Peak(best.Period * 4) - 0.04) / 0.12, 0, 1);
+        // near 0 on both. Of the strongest onsets, also where the beat was found halfway between them: they are as steady.
+        double Confidence(double score) => Math.Clamp((score / mean - 1.5) / 1.5, 0, 1) * Math.Clamp((Peak(best.Period * 4) - 0.04) / 0.12, 0, 1);
 
-        var count = (int)((frames - best.Phase) / best.Period);
+        // 3. Loudness per beat, 4. bars, and the notes.
+        var notes = new Notes(samples, sampleRate);
+        var grid = Grid(samples, sampleRate, startTime, spectrum, notes, frames, isOff ? halfway.Phase : best.Phase, best.Period, Confidence(best.Score));
+        if (!isOff && !isKick) return (grid, null);
+        // The kick alone decided then, and how clear the beat is was read off where it was found.
+        var before = Grid(samples, sampleRate, startTime, spectrum, notes, frames, isKick ? halfway.Phase : best.Phase, best.Period, Confidence(isKick ? halfway.Score : best.Score));
+        return (grid, before == grid ? null : before);
+    }
+
+    /// <summary>The grid with a beat at <paramref name="beat"/> (in frames): its loudness and its bars.</summary>
+    private static BeatGrid? Grid(ReadOnlySpan<float> samples, double sampleRate, double startTime, Spectrum spectrum, Notes notes, int frames,
+        double beat, double period, double confidence)
+    {
+        var fps = sampleRate / Hop;
+        var count = (int)((frames - beat) / period);
         if (count < 8) return null;
-        int FrameOf(int beat) => Math.Min(frames, (int)Math.Round(best.Phase + beat * best.Period, MidpointRounding.AwayFromZero));
+        int FrameOf(int index) => Math.Min(frames, (int)Math.Round(beat + index * period, MidpointRounding.AwayFromZero));
 
-        // 3. Loudness per beat: all of it, and bass, middle and top.
+        // All of it, and bass, middle and top.
         var energy = new float[count];
         var bands = new byte[count * 3];
         for (var b = 0; b < count; b++)
@@ -138,12 +157,10 @@ public static class BeatAnalyzer
             }
         }
 
-        // 4. Bars, and the notes.
-        var notes = new Notes(samples, sampleRate);
         var (barPhase, barSure) = Bars(spectrum, notes, frames, count, FrameOf);
         return new BeatGrid
         {
-            Bpm = 60 * fps / best.Period, FirstBeat = startTime + best.Phase / fps, BarPhase = barPhase, Confidence = confidence, Energy = energy,
+            Bpm = 60 * fps / period, FirstBeat = startTime + beat / fps, BarPhase = barPhase, Confidence = confidence, Energy = energy,
             Bands = bands, Chroma = notes.Chroma(), BarSure = barSure,
         };
     }

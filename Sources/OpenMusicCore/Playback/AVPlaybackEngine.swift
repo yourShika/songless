@@ -1498,7 +1498,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 }
             }
             if let slot, slot.item === item { slot.fxPending = false }
-            guard !Task.isCancelled, slot?.flowInfo?.isDetailed != true, FlowAnalyzer.canMeasure(stream) else { return }
+            guard !Task.isCancelled, slot?.flowInfo?.isCurrent != true, FlowAnalyzer.canMeasure(stream) else { return }
             let info = await FlowAnalyzer.shared.info(for: track, stream: stream, detailed: true)
             guard !Task.isCancelled, let slot, slot.item === item else { return }
             slot.flowInfo = info
@@ -1522,7 +1522,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let audio = FlowAnalyzer.key(for: track, stream: stream)
         guard Self.flowWanted, flowMeasuringNext != audio, let a = active.track,
               Self.transition(Self.flowID(a), Self.flowID(track)) != nil,
-              FlowAnalyzer.shared.cached(track, stream: stream)?.isDetailed != true, !FlowAnalyzer.shared.hasFailed(track, stream: stream),
+              FlowAnalyzer.shared.cached(track, stream: stream)?.isCurrent != true, !FlowAnalyzer.shared.hasFailed(track, stream: stream),
               FlowAnalyzer.canMeasure(stream) else { return }
         flowMeasuringNext = audio
         diag("flow", "measuring the next song ahead: \(track.title)")
@@ -1584,11 +1584,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// another recording plays for one of them: a second device may play yet another, where moves by beats still meet the beat and
     /// these places wouldn't.
     private func settle(_ choice: TransitionChoice, _ plan: FlowPlan, _ edges: FlowEdges, from a: Track, into next: Track, nextSlot: Slot, nextStream: PlayableStream?) -> (() -> Void)? {
-        guard let write = Self.settlesTransition, !choice.hasPlace, choice.outShift != 0 || choice.inShift != 0, flowEarliest == nil, flowRetries == 0,
+        guard let write = Self.settlesTransition, choice.isCounted, flowEarliest == nil, flowRetries == 0,
               active.fx != nil, nextSlot.fx != nil,
               FlowAnalyzer.key(for: a, stream: active.stream) == Self.flowID(a), FlowAnalyzer.key(for: next, stream: nextStream) == Self.flowID(next),
-              case .known(let measuredA) = flowBeat(of: a, slot: active, stream: active.stream), measuredA.isDetailed,
-              case .known(let measuredB) = flowBeat(of: next, slot: nextSlot, stream: nextStream), measuredB.isDetailed else { return nil }
+              case .known(let measuredA) = flowBeat(of: a, slot: active, stream: active.stream), measuredA.isCurrent,
+              case .known(let measuredB) = flowBeat(of: next, slot: nextSlot, stream: nextStream), measuredB.isCurrent else { return nil }
         let adjustment = ownAdjustment(of: next, nextSlot)
         let endingA = measuredA.ending(at: ownEnd(of: active) ?? LoopedUploads.shared.pass(of: FlowAnalyzer.key(for: a, stream: active.stream)))
         let startingB = measuredB.starting(at: adjustment.trim.fitted(to: nextLength(next, nextSlot, nextStream)).start)
@@ -1680,7 +1680,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             // Planned once, then the same each time round.
             let basis = RepeatPlan.Basis(song: audioA == audioB ? audioA : audioA + ">" + audioB, choice: choice, taste: taste, effects: effects, rate: rateA,
                                          start: startB, end: ownEnd(of: active), stretchA: placeA.stretch, stretchB: placeB.stretch)
-            let isKnown = (choice.outAt == nil ? infoA.tail != nil : placeA.isReady) && (choice.inAt == nil ? infoA.intro != nil : placeB.isReady)
+            let isKnown = (choice.outAt == nil ? infoA.tail != nil : placeA.isSettled) && (choice.inAt == nil ? infoA.intro != nil : placeB.isSettled)
             plan = repeatPlan.plan(basis, info: infoA, aEnd: aEnd, isFirstTry: choice.outAt != nil || flowEarliest == nil && flowRetries == 0,
                                    isKnown: choice.hasPlace ? isKnown : nil) { made(startingB) }
         } else {
@@ -1709,7 +1709,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
 
         func measure(_ place: FlowPlace, _ audioID: String, _ stream: PlayableStream) {
-            guard !place.isReady, let start = place.stretch, !FlowAnalyzer.shared.isMeasuringStretch(audioID, start: start) else { return }
+            guard !place.isSettled, let start = place.stretch, !FlowAnalyzer.shared.isMeasuringStretch(audioID, start: start) else { return }
             placeTasks.append(Task { [weak self] in
                 await FlowAnalyzer.shared.stretch(audioID, stream: stream, start: start)
                 // The next tick plans with it; in a pause none comes.

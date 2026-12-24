@@ -166,6 +166,9 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     /// <summary>A place was chosen in one of the songs.</summary>
     [JsonIgnore] public bool HasPlace => OutAt is not null || InAt is not null;
 
+    /// <summary>Moved by beats and without a place: where it lies hangs on the beat that is found.</summary>
+    [JsonIgnore] public bool IsCounted => !HasPlace && (OutShift != 0 || InShift != 0);
+
     /// <summary>What counts of it for more than one pair of songs: places are one pair's.</summary>
     public TransitionChoice WithoutPlaces() => HasPlace || Recipe is not null ? this with { OutAt = null, InAt = null, Recipe = null } : this;
 
@@ -207,6 +210,13 @@ public sealed record FlowInfo
     /// <summary>How loud the measured pieces are, dB above −14 LUFS as the services say it (<see cref="LoudnessMeter"/>):
     /// Sound Check for songs whose service doesn't say (SoundCloud). Null: measured before it was (2026-12-16).</summary>
     [JsonPropertyName("loudness")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Loudness { get; init; }
+    /// <summary>Which analyzer measured it (<see cref="BeatAnalyzer.Version"/>). Null: one before 3 (2026-12-24).</summary>
+    [JsonPropertyName("analyzer")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Analyzer { get; init; }
+    /// <summary>The beat and the bar as they were first found, where they are found elsewhere now: a transition moved by beats
+    /// before places were kept is counted on these (<see cref="FlowTempo.Plan"/>). Null: as <see cref="Intro"/>.</summary>
+    [JsonPropertyName("introBefore")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BeatGrid? IntroBefore { get; init; }
+    /// <summary>The same at the end. Null: as <see cref="Tail"/>.</summary>
+    [JsonPropertyName("tailBefore")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BeatGrid? TailBefore { get; init; }
     /// <summary>When someone sings, as far as the song's lyrics say so (the player adds it). Null: not known.</summary>
     [JsonIgnore] public IReadOnlyList<SungLine>? Sung { get; init; }
     /// <summary>The beat around a place chosen in the song (<see cref="FlowAnalyzer.At"/> adds it). Null: none chosen, or
@@ -215,6 +225,32 @@ public sealed record FlowInfo
 
     /// <summary>Measured with bass, notes and bars (since 2026-12-14): an older one still works, with less to go by.</summary>
     [JsonIgnore] public bool IsDetailed => (Intro is null || Intro.Bands is not null) && (Tail is null || Tail.Bands is not null);
+
+    /// <summary>As this version would measure it. An older one is used until the song is measured again, which happens when
+    /// its audio is open anyway (<see cref="FlowAnalyzer.Wants"/>). A song without a clear beat has nothing to gain.</summary>
+    [JsonIgnore]
+    public bool IsCurrent => IsDetailed && (Analyzer >= BeatAnalyzer.Version || Intro?.IsTrusted != true && Tail?.IsTrusted != true);
+
+    /// <summary>The song as it was first measured.</summary>
+    [JsonIgnore]
+    internal FlowInfo AsBefore => IntroBefore is null && TailBefore is null ? this : this with { Intro = IntroBefore ?? Intro, Tail = TailBefore ?? Tail, IntroBefore = null, TailBefore = null };
+
+    /// <summary>This measurement in place of <paramref name="old"/>: what was counted on the beat then goes on being counted on
+    /// it. A rough one (<see cref="IsDetailed"/>) isn't kept, the released apps measured those again too.</summary>
+    public FlowInfo Remembering(FlowInfo? old)
+    {
+        if (old is not { IsDetailed: true }) return this;
+        return this with { IntroBefore = Kept(old.IntroBefore ?? old.Intro, Intro, IntroBefore), TailBefore = Kept(old.TailBefore ?? old.Tail, Tail, TailBefore) };
+
+        static BeatGrid? Kept(BeatGrid? first, BeatGrid? now, BeatGrid? own) => first is null ? own : now is not null && first.LiesOn(now) ? null : first;
+    }
+
+    /// <summary>How good it is, to pick between two: roughly measured, detailed, or as this version would.</summary>
+    [JsonIgnore] internal int Grade => IsCurrent ? 2 : IsDetailed ? 1 : 0;
+
+    /// <summary>What this device measured, or another device's when that is better. Moves by beats go on being counted from the
+    /// beat known here.</summary>
+    public FlowInfo Or(FlowInfo? other) => other?.Grade > Grade ? other.Remembering(this) : this;
 
     /// <summary>The tempo to show for the song: its start's, and its end's when that differs by a beat a minute or
     /// more (trusted beats only; null without any).</summary>

@@ -11,7 +11,7 @@ public static class FlowTempo
         info with
         {
             Intro = info.Intro?.Heard(rate), Tail = info.Tail?.Heard(rate), Lead = info.Lead / rate, Length = info.Length / rate,
-            Place = info.Place?.Heard(rate),
+            IntroBefore = info.IntroBefore?.Heard(rate), TailBefore = info.TailBefore?.Heard(rate), Place = info.Place?.Heard(rate),
             Sung = info.Sung?.Select(line => new SungLine(line.Start / rate, line.End / rate)).ToList(),
         };
 
@@ -19,21 +19,21 @@ public static class FlowTempo
     /// its beginning only holds as far as it was measured. Null: as it is.</summary>
     public static FlowInfo StartingAt(this FlowInfo info, double? start)
     {
-        if (start is not { } from) return info;
-        var intro = info.Intro;
-        if (intro is not null)
+        return start is { } from ? info with { Lead = from, Intro = Cut(info.Intro, from), IntroBefore = Cut(info.IntroBefore, from) } : info;
+
+        static BeatGrid? Cut(BeatGrid? intro, double from)
         {
+            if (intro is null || from > intro.TimeOfBeat(intro.Energy.Length - 8)) return null;
             // Only the first beats are passed on: the planner would skip ahead to where the music gets going otherwise.
             var count = Math.Min(intro.Energy.Length, Math.Max(0, intro.BeatAtOrAfter(from)) + 20);
-            intro = from > intro.TimeOfBeat(intro.Energy.Length - 8) ? null : intro with { Energy = intro.Energy[..count], Bands = intro.Bands is { } bands && bands.Length >= count * 3 ? bands[..(count * 3)] : null };
+            return intro with { Energy = intro.Energy[..count], Bands = intro.Bands is { } bands && bands.Length >= count * 3 ? bands[..(count * 3)] : null };
         }
-        return info with { Lead = from, Intro = intro };
     }
 
     /// <summary>The song that ends at its own <paramref name="end"/>: no beat is known there when it lies before the
     /// measured end. Null: as it is.</summary>
     public static FlowInfo EndingAt(this FlowInfo info, double? end) =>
-        end is { } to && info.Tail is { } tail && to < tail.FirstBeat + 8 * tail.Period ? info with { Tail = null } : info;
+        end is { } to && info.Tail is { } tail && to < tail.FirstBeat + 8 * tail.Period ? info with { Tail = null, TailBefore = null } : info;
 
     /// <summary>A plan made in seconds of listening, in the songs' own seconds again: A's times at A's tempo, B's at B's,
     /// and the rate the speed B's player runs at.</summary>
@@ -52,6 +52,9 @@ public static class FlowTempo
     public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double? earliest, double rateA, double rateB,
         IReadOnlyList<FlowRecipe>? recent = null, FlowTaste? taste = null, IReadOnlyList<FlowBlend>? recentBlends = null, FlowEdges? edges = null)
     {
+        // Counted on the beats it was moved on, then put on the ones found since.
+        if (choice.IsCounted && (a.TailBefore ?? b.IntroBefore) is not null)
+            return Plan(a.AsBefore, b.AsBefore, aEnd, choice, effects, earliest, rateA, rateB, recent, taste, recentBlends, edges)?.OnBeatsOf(a, b, aEnd, earliest, rateA, edges);
         var pin = FlowPin.Of(choice, edges, b.Length, rateA, rateB);
         var from = edges?.EndFor(choice) ?? aEnd;
         return from != aEnd ? BackFrom(from)?.EndingBy(aEnd) ?? BackFrom(aEnd) : BackFrom(aEnd);
@@ -67,6 +70,72 @@ public static class FlowTempo
     private static FlowPlan? EndingBy(this FlowPlan plan, double aEnd) =>
         plan.OutEnd <= aEnd ? plan : plan.OutStart > aEnd - TransitionPlaces.BeforeEnd ? null : plan with { OutEnd = aEnd };
 
+    /// <summary>A plan counted on the songs' beats as they were first found, moved to where they are found now: by no more than half
+    /// a beat, and only so far that the two songs' beats meet. The listener put these two songs together by ear, so what still
+    /// fits stays: nothing moves where both beats lie elsewhere now, and only the song whose beat does where one of them does.
+    /// Halfway between two beats it goes to the one that puts the bars together, else the next song a little later or this one a
+    /// little sooner. Nor does anything move before both songs are measured as this version does, or where no beats run
+    /// together (a fade by time, two tempos).</summary>
+    private static FlowPlan OnBeatsOf(this FlowPlan plan, FlowInfo a, FlowInfo b, double aEnd, double? earliest, double rateA, FlowEdges? edges)
+    {
+        if (!a.IsCurrent || !b.IsCurrent || a.Tail is not { IsTrusted: true } nowA || b.Intro is not { IsTrusted: true } nowB) return plan;
+        BeatGrid wasA = a.TailBefore ?? nowA, wasB = b.IntroBefore ?? nowB;
+        if (!wasA.IsTrusted || !wasB.IsTrusted || !Near(nowA.Bpm, wasA.Bpm) || !Near(nowB.Bpm, wasB.Bpm)) return plan;
+        var ratio = wasB.Bpm * plan.Rate / (wasA.Bpm * rateA);
+        var runs = Near(ratio, 1) || Near(ratio, 2) || Near(ratio, 0.5);
+        // A cut and an echo go from beat to beat, whatever the tempos.
+        var isSudden = plan.Style is TransitionStyle.Cut or TransitionStyle.Echo;
+        if (!runs && !isSudden) return plan;
+        if (!isSudden)
+        {
+            // The tempo came out a hair apart as well when the song was measured again.
+            double byA = wasA.Bpm / nowA.Bpm, by = wasB.Bpm / nowB.Bpm / byA;
+            if (Math.Abs(byA - 1) > 1e-9 || Math.Abs(by - 1) > 1e-9)
+                plan = plan with { Rate = plan.Rate * by, Beat = plan.Beat * byA, OutEnd = Math.Min(aEnd, plan.OutStart + plan.Length * byA) };
+        }
+        // As heard, on the quicker one's beats.
+        double beatA = nowA.Period / rateA, beatB = nowB.Period / plan.Rate, beat = Math.Min(beatA, beatB);
+        // Within the songs, or no further out than it was.
+        double first = Math.Min(Math.Max(edges?.StartA ?? 0, earliest ?? 0), plan.OutStart), last = Math.Max(aEnd, plan.OutEnd), from = Math.Min(edges?.StartB ?? 0, plan.InStart);
+        foreach (var outStart in (double[])[plan.OutStart, .. Beats(nowA, beatA, plan.OutStart, later: false, Near(ratio, 1) ? (nowB, plan.InStart) : null)])
+        {
+            var outEnd = plan.OutEnd + outStart - plan.OutStart;
+            // (over when the song is, it may come out a rounding later)
+            if (outStart < first || outEnd > last + 1e-6) continue;
+            foreach (var inStart in (double[])[plan.InStart, .. Beats(nowB, beatB, plan.InStart, later: true, Near(ratio, 1) ? (nowA, outStart) : null)])
+            {
+                // How much sooner B's beat comes than A's.
+                var apart = Until(nowA, outStart) * beatA - Until(nowB, inStart) * beatB;
+                apart -= Math.Round(apart / beat, MidpointRounding.AwayFromZero) * beat;
+                // (the half beat is found to a hair only)
+                var into = Math.Abs(apart) < 1e-5 ? inStart : inStart - apart * plan.Rate;
+                if (Math.Abs(apart) < beat / 8 && into >= from) return plan with { OutStart = outStart, OutEnd = Math.Min(outEnd, last), InStart = into };
+            }
+        }
+        return plan;
+
+        static bool Near(double x, double to) => Math.Abs(x - to) <= to * 0.005;
+
+        // How much of a beat it is from a time to the next beat, 0 on one.
+        static double Until(BeatGrid grid, double at) => Math.Ceiling((at - grid.FirstBeat) / grid.Period - 1e-6) - (at - grid.FirstBeat) / grid.Period;
+
+        // The beats a time may go to, the better one first; none when it lies on one.
+        double[] Beats(BeatGrid grid, double heard, double at, bool later, (BeatGrid Grid, double At)? other)
+        {
+            var x = (at - grid.FirstBeat) / grid.Period;
+            var before = (int)Math.Floor(x);
+            var past = x - before;
+            var on = beat / heard / 8;
+            if (past < on || past > 1 - on) return [];
+            if (past is < 0.4 or > 0.6) return [grid.TimeOfBeat(past < 0.5 ? before : before + 1)];
+            static int Bar(BeatGrid g, int beat) => ((beat - g.BarPhase) % 4 + 4) % 4;
+            if (other is { } o && Bar(o.Grid, FlowPin.Nearest(o.Grid, o.At)) is var bar)
+                later = Bar(grid, before) != bar && (Bar(grid, before + 1) == bar || later);
+            double[] both = [grid.TimeOfBeat(before), grid.TimeOfBeat(before + 1)];
+            return later ? [both[1], both[0]] : both;
+        }
+    }
+
     /// <summary>The places as they were chosen, not as they come back from another tempo.</summary>
     private static FlowPlan At(this FlowPlan plan, TransitionChoice choice) =>
         choice.HasPlace ? plan with { OutStart = choice.OutAt / 1000.0 ?? plan.OutStart, InStart = choice.InAt / 1000.0 ?? plan.InStart } : plan;
@@ -77,6 +146,8 @@ public static class FlowTempo
     {
         choice = choice with { Blend = null };
         if (choice is not { Style: TransitionStyle.Auto, Mix: null }) return [];
+        if (choice.IsCounted && (a.TailBefore ?? b.IntroBefore) is not null)
+            return [.. Variants(a.AsBefore, b.AsBefore, aEnd, choice, effects, rateA, rateB, taste, edges).Select(p => p.OnBeatsOf(a, b, aEnd, null, rateA, edges))];
         var pin = FlowPin.Of(choice, edges, b.Length, rateA, rateB);
         if (edges?.EndFor(choice) is { } from && from != aEnd && BackFrom(from).Select(p => p.EndingBy(aEnd)).OfType<FlowPlan>().ToList() is { Count: > 0 } moved) return moved;
         return BackFrom(aEnd);

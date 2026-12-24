@@ -33,6 +33,7 @@ public class MeasurementsTests
         static BeatsRecord Song(JsonNode pair, int at, string by) => BeatsRecord.Of(new FlowInfo
         {
             Intro = new BeatGrid { FirstBeat = (double)pair[at]!, Bpm = (double)pair[at + 2]!, Confidence = (double)pair[4]!, Bands = [] },
+            Analyzer = pair.AsArray().Count > 5 && (int)pair[at + 5]! is > 0 and var analyzer ? analyzer : null,
         }, by);
         foreach (var one in Cases["offsets"]!.AsArray())
         {
@@ -135,6 +136,50 @@ public class MeasurementsTests
         Assert.False(pc.Store.HasBulk);
         Assert.Null(pc.Sharing.BeatsOf(Song("s4", ProviderId.SoundCloud).Id));
         Assert.Null(pc.Sharing.BeatsOf(Song("s4", ProviderId.Spotify).Id));
+    }
+
+    /// <summary>A beat found by a newer analyzer takes the place of an older one's, never the other way round, and until then
+    /// the older one is used.</summary>
+    [Fact]
+    public void ANewerAnalyzersBeatTakesTheOldOnesPlace()
+    {
+        var (old, pc, phone) = (new Device(Measured.Windows), new Device(Measured.Windows), new Device(Measured.Android, givesBeats: false));
+        var id = Song("a").Id;
+        old.Measure(Song("a"), Beat(0.5));
+        old.SendTo(pc);
+        Assert.Equal(0.5, pc.Sharing.BeatsOf(id)!.Intro!.FirstBeat);
+        Assert.False(pc.Sharing.BeatsOf(id)!.IsCurrent);
+        pc.Measure(Song("a"), Beat(0.75) with { Analyzer = BeatAnalyzer.Version });
+        Assert.True(pc.Sharing.BeatsOf(id)!.IsCurrent);
+        Assert.True(pc.Store.HasBulk);
+        pc.SendTo(old);
+        Assert.Equal(0.75, old.Sharing.BeatsOf(id)!.Intro!.FirstBeat);
+        old.Measure(Song("a"), Beat(0.5));
+        Assert.Equal(0.75, old.Store.Get(MeasurementSharing.Beats).Get(id)!.Info!.Intro!.FirstBeat);
+        // Android gives none of its own, newer or not.
+        phone.Store.Get(MeasurementSharing.Beats).Set(id, BeatsRecord.Of(Beat(0.5), Measured.Windows));
+        phone.Measure(Song("a"), Beat(0.75) with { Analyzer = BeatAnalyzer.Version });
+        Assert.Equal(0.5, phone.Store.Get(MeasurementSharing.Beats).Get(id)!.Info!.Intro!.FirstBeat);
+    }
+
+    /// <summary>Where a beat is found now goes along with where it was first found, which is what an app from before reads, and
+    /// both come into this app's time.</summary>
+    [Fact]
+    public void ABeatFoundElsewhereSaysWhereItWas()
+    {
+        static FlowInfo Now(double by, bool isOff = true) => Beat(0.5 + by) with { Intro = Beat(isOff ? 0.5 + by : 0.75 + by).Intro, IntroBefore = isOff ? Beat(0.75 + by).Intro : null, Analyzer = BeatAnalyzer.Version };
+        var record = BeatsRecord.Of(Now(0), Measured.IPhone);
+        Assert.Equal((0.75, 0.5), (record.Intro!.FirstBeat, record.IntroNow!.FirstBeat));
+        Assert.Null(BeatsRecord.Of(Beat(0.5), Measured.IPhone).IntroNow);
+        var info = record.Info!;
+        Assert.Equal((0.5, 0.75), (info.Intro!.FirstBeat, info.IntroBefore!.FirstBeat));
+        var here = record.InTimeOf(new BeatOffsets(0.046, null))!.Info!;
+        Assert.Equal(0.454, here.Intro!.FirstBeat, 3);
+        Assert.Equal(0.704, here.IntroBefore!.FirstBeat, 3);
+        Assert.Null(record.InTimeOf(default));
+        // The apps are compared by the beat both looked for alike.
+        var pairs = new[] { 0, 0.01, 0.02 }.Select(by => (BeatsRecord.Of(Now(by), Measured.IPhone), BeatsRecord.Of(Now(by - 0.046, isOff: false), Measured.Windows)));
+        Assert.Equal(0.046, BeatOffsets.Between(pairs).Intro!.Value, 3);
     }
 
     [Fact]

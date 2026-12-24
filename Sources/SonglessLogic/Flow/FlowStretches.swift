@@ -12,11 +12,19 @@ public struct FlowPlace: Sendable, Equatable {
     public var stretch: TimeInterval?
     /// The beat is known, or can't be had now: the transition goes by time then. False: measure `stretch`.
     public var isReady: Bool
+    /// An older analyzer measured the piece (`BeatAnalyzer.version`): it counts, and is worth measuring again while the song's
+    /// audio is open.
+    public var isOld: Bool
 
-    public init(info: FlowInfo, stretch: TimeInterval?, isReady: Bool) {
+    /// Nothing better can be had now. Only then is a song put on the beat there: on an old one it could come half a beat beside
+    /// the other song.
+    public var isSettled: Bool { isReady && !isOld }
+
+    public init(info: FlowInfo, stretch: TimeInterval?, isReady: Bool, isOld: Bool = false) {
         self.info = info
         self.stretch = stretch
         self.isReady = isReady
+        self.isOld = isOld
     }
 }
 
@@ -80,15 +88,20 @@ public final class FlowStretches: @unchecked Sendable {
 
     /// The file: the piece used longest ago first.
     private struct Saved: Codable {
-        struct Place: Codable { var audio: String, start: TimeInterval, grid: BeatGrid? }
+        /// `analyzer`: as `FlowInfo.analyzer`.
+        struct Place: Codable { var audio: String, start: TimeInterval, grid: BeatGrid?, analyzer: Int? }
         struct Reading: Decodable { var version: Int, places: [LenientEntry<Place>] }
-        /// The analyzer's: what another one measured is measured again.
+        /// `FlowStretches.version`: another one's isn't used.
         var version: Int
         var places: [Place]
     }
 
     private struct Key: Hashable { var audio: String, start: TimeInterval }
-    private struct Kept { var grid: BeatGrid?, used: Int }
+    private struct Kept {
+        var grid: BeatGrid?, analyzer: Int?, used: Int
+        /// As `FlowInfo.isCurrent`.
+        var isCurrent: Bool { (analyzer ?? 0) >= BeatAnalyzer.version || grid?.isTrusted != true }
+    }
     private struct Failure { var at: Date, pause: Bool, link: URL }
 
     /// Read and changed with the lock.
@@ -97,6 +110,8 @@ public final class FlowStretches: @unchecked Sendable {
         var waiting = 0
     }
 
+    /// The file's, as `Measured.beatsVersion`.
+    static let version = 2
     /// The most pieces kept (about 3 KB each; the file is written whole).
     public static let most = 400
     /// What couldn't be had isn't tried again from the same link for this long.
@@ -106,7 +121,6 @@ public final class FlowStretches: @unchecked Sendable {
 
     private let lock = NSLock()
     private let file: URL?
-    private let version: Int
     private let saveDelay: Duration
     private let isPaused: @Sendable () -> Bool
     private var loaded: [Key: Kept]?
@@ -116,12 +130,9 @@ public final class FlowStretches: @unchecked Sendable {
     private var used = 0
     private var saveScheduled = false
 
-    /// - Parameters:
-    ///   - version: how beats are measured now (`BeatAnalyzer.version`).
-    ///   - isPaused: YouTube's bot check rests; a piece refused by it is asked for again once that is over.
-    public init(file: URL?, version: Int, saveDelay: Duration = .seconds(3), isPaused: @escaping @Sendable () -> Bool = { YouTubeBotCheck.isPaused }) {
+    /// - Parameter isPaused: YouTube's bot check rests; a piece refused by it is asked for again once that is over.
+    public init(file: URL?, saveDelay: Duration = .seconds(3), isPaused: @escaping @Sendable () -> Bool = { YouTubeBotCheck.isPaused }) {
         self.file = file
-        self.version = version
         self.saveDelay = saveDelay
         self.isPaused = isPaused
     }
@@ -147,7 +158,7 @@ public final class FlowStretches: @unchecked Sendable {
                 used += 1
                 loaded?[key]?.used = used
                 info.place = kept.grid
-                return FlowPlace(info: info, stretch: key.start, isReady: true)
+                return FlowPlace(info: info, stretch: key.start, isReady: true, isOld: !kept.isCurrent && !hasFailed(key, link))
             }
             return FlowPlace(info: info, stretch: key.start, isReady: hasFailed(key, link))
         }
@@ -165,8 +176,10 @@ public final class FlowStretches: @unchecked Sendable {
         let key = Key(audio: audioID, start: start)
         let found: (known: BeatGrid?, running: Measuring?, task: Task<BeatGrid?, Never>?) = lock.withLock {
             load()
-            if let kept = loaded?[key] { return (kept.grid, nil, nil) }
-            if hasFailed(key, link) { return (nil, nil, nil) }
+            // One an older analyzer measured is kept until the new one is there.
+            let kept = loaded?[key]
+            if let kept, kept.isCurrent { return (kept.grid, nil, nil) }
+            if hasFailed(key, link) { return (kept?.grid, nil, nil) }
             if let running = measuring[key] {
                 running.waiting += 1
                 return (nil, running, running.task)
@@ -174,7 +187,7 @@ public final class FlowStretches: @unchecked Sendable {
             // A link about to run out isn't begun with; the player or the preview has a new one soon enough.
             if let expiresAt, expiresAt.timeIntervalSinceNow < 60 {
                 fail(key, pause: false, link)
-                return (nil, nil, nil)
+                return (kept?.grid, nil, nil)
             }
             let own = Measuring()
             own.waiting = 1
@@ -217,18 +230,22 @@ public final class FlowStretches: @unchecked Sendable {
             paused = YouTubeBotCheck.isBotCheck(error.localizedDescription)
             diag("flow", "couldn't measure a place: \(paused ? "YouTube's bot check, measured once it's over" : error.localizedDescription)")
         }
-        lock.withLock {
+        let grid: BeatGrid? = lock.withLock {
             if measuring[key] === running { measuring[key] = nil }
-            guard let piece else { return fail(key, pause: paused, link) }
+            guard let piece else {
+                fail(key, pause: paused, link)
+                return loaded?[key]?.grid
+            }
             failed[key] = nil
             load()
             used += 1
-            loaded?[key] = Kept(grid: piece.grid, used: used)
+            loaded?[key] = Kept(grid: piece.grid, analyzer: BeatAnalyzer.version, used: used)
             if let count = loaded?.count, count > Self.most, let oldest = loaded?.min(by: { $0.value.used < $1.value.used })?.key { loaded?[oldest] = nil }
             _ = join([piece.wave], of: key.audio)
+            return piece.grid
         }
         if piece != nil { scheduleSave() }
-        return piece?.grid
+        return grid
     }
 
     /// With the lock.
@@ -250,10 +267,10 @@ public final class FlowStretches: @unchecked Sendable {
     private func load() {
         guard loaded == nil else { return }
         var all: [Key: Kept] = [:]
-        if let file, let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.Reading.self, from: data), saved.version == version {
+        if let file, let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.Reading.self, from: data), saved.version == Self.version {
             for place in saved.places.compactMap(\.value) where place.grid.map({ $0.bpm > 0 }) ?? true {
                 used += 1
-                all[Key(audio: place.audio, start: place.start)] = Kept(grid: place.grid, used: used)
+                all[Key(audio: place.audio, start: place.start)] = Kept(grid: place.grid, analyzer: place.analyzer, used: used)
             }
         }
         loaded = all
@@ -270,8 +287,8 @@ public final class FlowStretches: @unchecked Sendable {
             try? await Task.sleep(for: saveDelay)
             let saved: Saved = lock.withLock {
                 saveScheduled = false
-                let places = (loaded ?? [:]).sorted { $0.value.used < $1.value.used }.map { Saved.Place(audio: $0.key.audio, start: $0.key.start, grid: $0.value.grid) }
-                return Saved(version: version, places: places)
+                let places = (loaded ?? [:]).sorted { $0.value.used < $1.value.used }.map { Saved.Place(audio: $0.key.audio, start: $0.key.start, grid: $0.value.grid, analyzer: $0.value.analyzer) }
+                return Saved(version: Self.version, places: places)
             }
             guard let data = try? JSONEncoder().encode(saved) else { return }
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

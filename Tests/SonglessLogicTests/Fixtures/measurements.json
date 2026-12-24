@@ -1,5 +1,5 @@
 {
- "about": "What one device measured in a song, for the others (hub/PROTOCOL.md 7a, collections beats and silence). 'beats': a record and whether it can be used, with the energy it stands for. 'offsets': the first beats of songs both apps measured, [other app's, this one's, other's BPM, this one's BPM, confidence], and how far apart the apps are (null: not known). 'earlier': a grid with every time moved. 'silence': a record as a device uses it, [leading, trailing, soundEnd]. Run by windows/tests/OpenMusic.Core.Tests/MeasurementsTests.cs and Tests/SonglessHubKitTests/MeasurementsTests.swift.",
+ "about": "What one device measured in a song, for the others (hub/PROTOCOL.md 7a, collections beats and silence). 'beats': a record and whether it can be used, with the energy it stands for. 'offsets': the first beats of songs both apps measured, [other app's, this one's, other's BPM, this one's BPM, confidence, and where they differ other's analyzer, this one's], and how far apart the apps are (null: not known). 'earlier': a grid with every time moved. 'silence': a record as a device uses it, [leading, trailing, soundEnd]. Run by windows/tests/OpenMusic.Core.Tests/MeasurementsTests.cs and Tests/SonglessHubKitTests/MeasurementsTests.swift.",
  "beats": [
   {
    "name": "both ends",
@@ -33,6 +33,77 @@
     1,
     0
    ]
+  },
+  {
+   "name": "a beat found elsewhere now",
+   "json": {
+    "v": 2,
+    "by": "ios",
+    "lead": 0.12,
+    "length": 201.5,
+    "intro": {
+     "bpm": 120.0,
+     "firstBeat": 0.5,
+     "barPhase": 1,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "tail": {
+     "bpm": 120.0,
+     "firstBeat": 141.25,
+     "barPhase": 3,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "introNow": {
+     "bpm": 120.0,
+     "firstBeat": 0.25,
+     "barPhase": 2,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "tailNow": {
+     "bpm": 120.0,
+     "firstBeat": 141.5,
+     "barPhase": 0,
+     "confidence": 0.8,
+     "energy": "M4D/AA==",
+     "bands": "ChQeKDI8RlBaZG54",
+     "barSure": 0.9
+    },
+    "analyzer": 3
+   },
+   "usable": true,
+   "energy": [
+    0.04,
+    0.252,
+    1,
+    0
+   ]
+  },
+  {
+   "name": "found elsewhere, but not a beat",
+   "json": {
+    "v": 2,
+    "by": "ios",
+    "lead": 0,
+    "intro": {
+     "bpm": 120.0,
+     "firstBeat": 0.5,
+     "barPhase": 1,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "introNow": {
+     "bpm": 120.0,
+     "firstBeat": 0.25,
+     "barPhase": 4,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    },
+    "analyzer": 3
+   },
+   "usable": false
   },
   {
    "name": "no clear beat anywhere",
@@ -106,6 +177,23 @@
     }
    },
    "usable": false
+  },
+  {
+   "name": "a newer analyzer",
+   "json": {
+    "v": 2,
+    "by": "windows",
+    "lead": 0,
+    "analyzer": 3,
+    "intro": {
+     "bpm": 120.0,
+     "firstBeat": 0.5,
+     "barPhase": 1,
+     "confidence": 0.8,
+     "energy": "M4D/AA=="
+    }
+   },
+   "usable": true
   }
  ],
  "offsets": [
@@ -325,6 +413,68 @@
     ]
    ],
    "offset": 0.01200000000000001
+  },
+  {
+   "name": "a newer analyzer moved two of them by half a beat",
+   "pairs": [
+    [
+     0.546,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.297,
+     0.5,
+     120,
+     120,
+     0.8,
+     3,
+     0
+    ],
+    [
+     0.795,
+     0.5,
+     120,
+     120,
+     0.8,
+     0,
+     3
+    ]
+   ],
+   "offset": 0.046
+  },
+  {
+   "name": "half a beat apart by the same analyzer says nothing",
+   "pairs": [
+    [
+     0.546,
+     0.5,
+     120,
+     120,
+     0.8
+    ],
+    [
+     0.297,
+     0.5,
+     120,
+     120,
+     0.8,
+     3,
+     3
+    ],
+    [
+     0.795,
+     0.5,
+     120,
+     120,
+     0.8,
+     3,
+     3
+    ]
+   ],
+   "offset": null
   }
  ],
  "earlier": [

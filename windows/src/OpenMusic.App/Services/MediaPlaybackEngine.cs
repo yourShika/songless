@@ -387,7 +387,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         FlowHost.Control(_active).Clear();
         if (_track is { } playing)
         {
-            MeasureForFlow(playing, AudioOf(playing));
+            MeasureForFlow(playing, AudioOf(playing), isOpen: true);
             var ownStart = startAt <= 0 ? OwnStart(playing, Duration) : null;
             startAt = ApplySilence(playing, ownStart ?? startAt);
         }
@@ -802,7 +802,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             Lasts(IdOf(track, stream), natural);
             CueStandby();
             Log.Info($"engine: next song ready ({track.Title})");
-            MeasureForFlow(track, IdOf(track, stream));
+            MeasureForFlow(track, IdOf(track, stream), isOpen: true);
         }
         catch (Exception e)
         {

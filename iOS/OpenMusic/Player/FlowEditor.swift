@@ -100,7 +100,7 @@ final class FlowLab {
         // What a row measured counts for a transition only where the same copy will play.
         let isSame = !detailed || model.playingCopy(track, exact: true) == model.playingCopy(track, exact: false)
         var known = isSame ? info(track) : nil
-        if let known, !detailed || known.isDetailed { return .measured(known) }
+        if let known, !detailed || known.isCurrent { return .measured(known) }
         let playable = await model.flowPlayable(track, exact: detailed)
         if detailed { audio[track.id] = playable.map { FlowAnalyzer.key(for: $0.track) } }
         // The editor's songs are opened once, for all it measures and plays of them.
@@ -110,7 +110,7 @@ final class FlowLab {
         }
         if !isSame, let playable {
             known = FlowAnalyzer.shared.cached(playable.track)
-            if let known, known.isDetailed { return .measured(known) }
+            if let known, known.isCurrent { return .measured(known) }
         }
         guard let found = playable, let stream = await opened(found) else { return known.map { .measured($0) } ?? .notLoaded }
         if detailed, !Task.isCancelled { keep(stream, for: track, as: found.track) }
@@ -1146,7 +1146,7 @@ struct TransitionEditor: View {
     private var hasNoBeat: Bool { grid(true)?.isTrusted != true }
 
     /// The plan shown knows the beats it goes by, or that there are none.
-    private var isSure: Bool { around.map { $0.a.isReady && $0.b.isReady } ?? false }
+    private var isSure: Bool { around.map { $0.a.isSettled && $0.b.isSettled } ?? false }
 
     /// The piece of a song still to be measured for the place in it.
     private struct Missing: Equatable { var audio: String, start: TimeInterval }
@@ -1155,7 +1155,7 @@ struct TransitionEditor: View {
         guard let around else { return nil }
         let place = leaving ? around.a : around.b, track = leaving ? a : b
         // Not where there is nothing it can be had from.
-        guard !place.isReady, let start = place.stretch, FlowLab.shared.stream(of: track) != nil else { return nil }
+        guard !place.isSettled, let start = place.stretch, FlowLab.shared.stream(of: track) != nil else { return nil }
         return Missing(audio: FlowLab.shared.audioID(of: track), start: start)
     }
 
@@ -1177,7 +1177,7 @@ struct TransitionEditor: View {
         measuredMeanwhile = false
         known += 1
         for leaving in [true, false] {
-            guard let letGo = leaving ? toBar.a : toBar.b, let around, (leaving ? around.a : around.b).isReady else { continue }
+            guard let letGo = leaving ? toBar.a : toBar.b, let around, (leaving ? around.a : around.b).isSettled else { continue }
             if leaving { toBar.a = nil } else { toBar.b = nil }
             guard (leaving ? draft.current.outAt : draft.current.inAt) == letGo, let plan = currentPlan, let edges else { continue }
             let from = leaving ? plan.outStart : plan.inStart
@@ -1256,7 +1256,7 @@ struct TransitionEditor: View {
         if snaps, let measured {
             let there = (leaving ? next.current.outAt : next.current.inAt) ?? place
             let around = side(leaving, leaving ? measured.a : measured.b).at(there)
-            if around.isReady {
+            if around.isSettled {
                 next = draft
                 next.place(plan, edges, leaving: leaving, at: TransitionPlaces.atBar(there, grid: around.info.place), sure: sure)
             } else {

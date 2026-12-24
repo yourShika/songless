@@ -57,6 +57,15 @@ public struct BeatGrid: Codable, Sendable, Hashable {
         index - ((index - barPhase) % 4 + 4) % 4
     }
 
+    /// The same beats and bars over the same piece, as near as nobody could tell: what is counted on one comes to the same place
+    /// on the other.
+    func lies(on other: BeatGrid) -> Bool {
+        guard isTrusted == other.isTrusted, abs(energy.count - other.energy.count) <= 2 else { return false }
+        let beat = Int(max(-1e6, min(1e6, (other.firstBeat - firstBeat) / period)).rounded())
+        return abs(beat) <= 2 && (beat - barPhase + other.barPhase) % 4 == 0 && abs(time(ofBeat: beat) - other.firstBeat) < 0.02
+            && abs(time(ofBeat: beat + other.energy.count) - other.time(ofBeat: other.energy.count)) < 0.02
+    }
+
     /// Below this confidence the beat isn't clear enough to mix on.
     public static let minConfidence = 0.3
 

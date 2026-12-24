@@ -462,6 +462,12 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   device: it puts it again with `outAt` and `inAt` (and the `flow`, `recipe` or `blend` and length it came to), keeps the
   shifts for apps from before, and gives it the `updatedAt` it had plus 1 ms, so a change made anywhere meanwhile stays the later one.
   No other app writes places down by itself.
+  Shifts are counted on the songs' beats as they were when the pair was moved: a song whose beat is found elsewhere now (`introNow`,
+  `tailNow` in the collection `beats`) is planned with the first one, and only the result moves to the beat of now, by no more than half
+  a beat and only so far that the two songs' beats meet (neither song where both moved, else the one whose beat did; halfway
+  between two beats to the one that puts the bars together, else the next song later or the first one sooner). An app from
+  before 2026-12-24 reads only the first ones and plays such a pair as it always did. What the iPhone writes down is where it
+  played by this rule. Places already written down stay where they are, whatever beat is found.
   An app from before skips these fields and plays its own transition in the length `beats` says. Once it is updated it reads
   the library from revision 0 one more time (its state for the hub has no `transitionPlaces` yet), since it took such
   records without them. The hub knows nothing of this.
@@ -500,7 +506,7 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 | `speed` | song id | `{ rate, keepPitch }`: the song's own tempo, 0.5 to 2 | 5000, oldest go |
 | `canvas` | song id | the Canvas the listener chose, as in the backup's `canvas.choices.v1`: `{ "off": {} }` or `{ "video": { id, start, length, pan } }`. No record: automatic | 5000, refuses |
 | `setting` | `eq` | `{ on, preset?, gains }`: the equalizer (ten gains in dB, 32 Hz to 16 kHz), written and taken only by devices on which "Same Equalizer on All Devices" is on | 50, refuses |
-| `beats` | the audio's id, `<provider>:<track id>` | `{ v, by, intro?, tail?, lead, length? }`: Flow's beats at the song's start and end. `v` the analyzer's version (2; 1 had no `bands`, `chroma` and `barSure`), `by` the app that measured (`ios` or `windows`), `lead` and `length` in seconds, `intro`/`tail` `{ bpm, firstBeat, barPhase, confidence, energy, bands?, chroma?, barSure? }` with `energy` one byte a beat in base64: 255 times the square root of its loudness, `bands` three bytes a beat (bass, middle, top) and `chroma` 12 bytes (how much of each note is heard) in base64, `barSure` how sure the bar's first beat is | 3000, oldest go |
+| `beats` | the audio's id, `<provider>:<track id>` | `{ v, by, intro?, tail?, lead, length?, analyzer?, introNow?, tailNow? }`: Flow's beats at the song's start and end. `intro` and `tail` are the beat as it was first found; `introNow` and `tailNow`, of the same shape, where it is found now, only when that is elsewhere (since 2026-12-24: mix on these, and count a transition's shifts on the first ones, see `transition`). `v` the record's version (2; 1 had no `bands`, `chroma` and `barSure`), `analyzer` which analyzer of that version measured (3: since 2026-12-24, a beat isn't taken half a beat off any more; missing: before that), `by` the app that measured (`ios` or `windows`), `lead` and `length` in seconds, `intro`/`tail` `{ bpm, firstBeat, barPhase, confidence, energy, bands?, chroma?, barSure? }` with `energy` one byte a beat in base64: 255 times the square root of its loudness, `bands` three bytes a beat (bass, middle, top) and `chroma` 12 bytes (how much of each note is heard) in base64, `barSure` how sure the bar's first beat is | 3000, oldest go |
 | `silence` | the audio's id | `{ v, by, leading, trailing?, soundEnd?, length? }`: Skip Silence's seconds; the last two only when the whole file was measured | 4000, oldest go |
 
 A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it stands in for).
@@ -535,8 +541,9 @@ A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it st
   **Private Session**: what the apps write by themselves while music plays isn't written at all; what the listener does
   by hand is, and records of other devices still come in.
 - **`beats` and `silence`** are measurements, so a song one device measured isn't fetched and measured again on the others. A
-  device writes one only where there is none or an older `v` (for `silence` also a whole file's over a stream's two pieces),
-  uses only its own `v`, and prefers what it measured itself. They go last, at most 100 records every 10 seconds, only while
+  device writes one only where there is none, an older `v` or an older `analyzer` (for `silence` also a whole file's over a
+  stream's two pieces), uses only its own `v` (and any `analyzer`), and prefers what it measured itself unless a newer
+  analyzer measured the other. They go last, at most 100 records every 10 seconds, only while
   the hub is reached over the local network, never from a Private Session, and are in no backup. The analysis is the same on
   both apps, but their decoders may put a song's first sample some milliseconds apart. Silence measured by the other app
   therefore counts 0.05 s shorter at each end. Beats measured by the other app show the tempo at once, but are only mixed on

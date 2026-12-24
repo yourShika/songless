@@ -230,10 +230,10 @@ public sealed partial class MediaPlaybackEngine
     }
 
     /// <summary>Measures the song for Flow in the background (once; cached by the analyzer), when Flow is wanted.</summary>
-    private void MeasureForFlow(Track track, string audioId)
+    /// <param name="isOpen">A player has its audio open (<see cref="FlowAnalyzer.Wants"/>).</param>
+    private void MeasureForFlow(Track track, string audioId, bool isOpen)
     {
-        if (FlowAnalyzer is not { } analyzer || FlowWanted?.Invoke() != true) return;
-        if (analyzer.Cached(audioId) is { IsDetailed: true } || analyzer.IsMeasuring(audioId) || analyzer.HasFailed(track, audioId)) return;
+        if (FlowAnalyzer is not { } analyzer || FlowWanted?.Invoke() != true || !analyzer.Wants(track, audioId, isOpen)) return;
         // The next tick plans with it (plans are made on every tick).
         _ = analyzer.InfoAsync(track, detailed: true, audioId: audioId);
     }
@@ -274,7 +274,7 @@ public sealed partial class MediaPlaybackEngine
 
         async void Measure(FlowPlace place, string audioId, PlayableStream? stream)
         {
-            if (place is not { IsReady: false, Stretch: { } start } || stream is null || analyzer.IsMeasuringStretch(audioId, start)) return;
+            if (place is not { IsSettled: false, Stretch: { } start } || stream is null || analyzer.IsMeasuringStretch(audioId, start)) return;
             try
             {
                 // The next tick plans with it.
@@ -317,8 +317,8 @@ public sealed partial class MediaPlaybackEngine
             return;
         }
         PlanFor(current, next);
-        MeasureForFlow(current, AudioOf(current));
-        MeasureForFlow(next, NextAudioOf(next));
+        MeasureForFlow(current, AudioOf(current), isOpen: true);
+        MeasureForFlow(next, NextAudioOf(next), _standby is { Ready: true } open && open.TrackId == next.Id);
         var now = CurrentTime;
         var aEnd = duration;
         var rate = PlayingRate(current);
@@ -436,7 +436,7 @@ public sealed partial class MediaPlaybackEngine
             plan = _repeatPlan.Plan(new RepeatPlan.Basis(audioA == audioB ? audioA : $"{audioA}>{audioB}", choice, taste, effects, own, ownIn, OwnEnd(Duration),
                     placeA.Stretch, placeB.Stretch), infoA, aEnd,
                 _flowEarliest is null && _flowRetries == 0, () => Make(own),
-                choice.HasPlace ? (choice.OutAt is null ? infoA.Tail is not null : placeA.IsReady) && (choice.InAt is null ? infoA.Intro is not null : placeB.IsReady) : null);
+                choice.HasPlace ? (choice.OutAt is null ? infoA.Tail is not null : placeA.IsSettled) && (choice.InAt is null ? infoA.Intro is not null : placeB.IsSettled) : null);
             if (plan is not null && own > 0 && rateA != own) plan = plan with { Rate = plan.Rate * (rateA / own) };
         }
         else plan = Make(rateA);

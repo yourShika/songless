@@ -331,6 +331,11 @@ public class FlowExperimentalTests
         repeats.Clear();
         Round(basis);
         Assert.Equal(5, made);
+        // Measured by a newer analyzer since: planned once more, and kept.
+        info = info with { Analyzer = BeatAnalyzer.Version };
+        Round(basis);
+        Round(basis);
+        Assert.Equal(6, made);
         // Not measured: nothing to keep.
         var empty = new RepeatPlan();
         Assert.NotSame(empty.Plan(basis, new FlowInfo(), 180, true, () => Plan(info, info)! with { Why = "a" }), empty.Plan(basis, new FlowInfo(), 180, true, () => Plan(info, info)! with { Why = "b" }));
