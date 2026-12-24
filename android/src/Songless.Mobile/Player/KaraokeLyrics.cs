@@ -20,6 +20,7 @@ internal sealed class KaraokeLyrics : Panel
     private readonly Color _accent;
     private readonly Panel _now = new(), _next = new();
     private KaraokeLine? _line;
+    private readonly SteadyTime _time = new(0.5);
     private int _at = -2;
     private bool _running;
 
@@ -44,7 +45,7 @@ internal sealed class KaraokeLyrics : Panel
     private void Step()
     {
         // A tenth of a second early, so the first word starts filling on the beat.
-        var now = _player.ExactTime;
+        var now = _time.Of(_player.ExactTime, _player.IsPlaying);
         var at = KaraokeTiming.LineAt(_shown.Lyrics, now + 0.1) ?? -1;
         if (at != _at) Write(at);
         _line?.Sing(now);

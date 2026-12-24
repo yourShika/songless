@@ -16,7 +16,8 @@ internal sealed class SyncedLyrics : Panel
 
     private readonly PlayerController _player = AppModel.Current.Player;
     private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
-    private readonly Motion _follow;
+    private readonly LyricsScroll _follow;
+    private readonly SteadyTime _time = new(0.5);
     private readonly List<LyricRow> _rows = [];
     private readonly DispatcherTimer _tick;
     private int _at = -2;
@@ -26,7 +27,7 @@ internal sealed class SyncedLyrics : Panel
     public SyncedLyrics(ShownLyrics shown, string style, Color accent)
     {
         Lyrics = shown.Lyrics;
-        _follow = new Motion(this, v => _scroll.Offset = new Vector(0, v));
+        _follow = new LyricsScroll(this, _scroll);
         LyricsView.FadeEdges(_scroll);
         var column = new Stack { Margin = new Thickness(24, Above, 60, 320) };
         for (var i = 0; i < Lyrics.Lines.Count; i++)
@@ -40,9 +41,10 @@ internal sealed class SyncedLyrics : Panel
         _scroll.Content = column;
         Children.Add(_scroll);
         _scroll.AddHandler(PointerPressedEvent, (_, _) => _touched = true, RoutingStrategies.Tunnel);
-        _scroll.ScrollChanged += (_, _) =>
+        _follow.Moved += () =>
         {
-            if (_follow.IsRunning || !_touched) return;
+            if (!_touched) return;
+            _follow.Leave();
             var started = _handUntil == 0;
             _handUntil = Environment.TickCount64 + 4000;
             // All lines alike while the listener looks around.
@@ -52,9 +54,13 @@ internal sealed class SyncedLyrics : Panel
         _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Input, (_, _) => { Follow(false); Run(); });
         _tick.Stop();
         this.OnPlayer(Run, nameof(PlayerController.IsPlaying), nameof(PlayerController.State));
-        // Wound while paused: the timer stands still then.
-        this.OnPlayer(() => { if (!_tick.IsEnabled) Follow(false); }, nameof(PlayerController.CurrentTime));
-        this.While(() => Dispatcher.UIThread.Post(() => Follow(true), DispatcherPriority.Background), _tick.Stop);
+        // A jump at once: the timer stands still while paused, and Pause right after a jump stops it before it looked.
+        this.OnPlayer(() => Follow(false), nameof(PlayerController.CurrentTime));
+        // Other heights, another place: it doesn't wait for the next line.
+        void Again() => Dispatcher.UIThread.Post(() => Follow(true), DispatcherPriority.Background);
+        SizeChanged += (_, _) => Again();
+        column.SizeChanged += (_, _) => Again();
+        this.While(Again, _tick.Stop);
     }
 
     /// <summary>Moved by the listener: the same lines at other times.</summary>
@@ -70,6 +76,7 @@ internal sealed class SyncedLyrics : Panel
         if (Lyrics.Lines[line].Time is not { } time) return;
         Haptics.Selection();
         (_handUntil, _touched, _at) = (0, false, -2);
+        _time.Forget();
         if (SungNow is { } told) { told(time); return; }
         _player.Seek(time);
         if (!_player.IsPlaying) _player.Resume();
@@ -78,7 +85,7 @@ internal sealed class SyncedLyrics : Panel
     private void Follow(bool atOnce)
     {
         if (_rows is not { Count: > 0 } || Bounds.Height <= 0) return;
-        var now = Lyrics.LineIndex(_player.ExactTime + Lead) ?? -1;
+        var now = Lyrics.LineIndex(_time.Of(_player.ExactTime, _player.IsPlaying) + Lead) ?? -1;
         var byHand = _handUntil > 0;
         if (byHand && Environment.TickCount64 > _handUntil)
         {
@@ -86,14 +93,20 @@ internal sealed class SyncedLyrics : Panel
             _at = -2;
         }
         if (now == _at && !atOnce) return;
+        var next = _at != -2 && Math.Abs(now - _at) == 1;
         _at = now;
-        for (var i = 0; i < _rows.Count; i++) _rows[i].Show(i.CompareTo(now), byHand ? 0 : Math.Abs(i - Math.Max(0, now)), atOnce);
-        if (byHand) return;
         // No line yet: the top.
         var goal = now < 0 ? 0 : Math.Max(0, _rows[now].Bounds.Center.Y + Above - Bounds.Height * 0.32);
         goal = Math.Min(goal, Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height));
-        if (atOnce) { _follow.Set(goal); return; }
-        _follow.Set(_scroll.Offset.Y);
-        _follow.Spring(goal, 0.6, 1);
+        var far = !byHand && !atOnce && _follow.IsFar(goal, next);
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            // After a jump only what is still on screen changes softly; the lines there come lit.
+            var box = _rows[i].Bounds;
+            _rows[i].Show(i.CompareTo(now), byHand ? 0 : Math.Abs(i - Math.Max(0, now)), atOnce || far && !_follow.Shows(box.Top + Above, box.Bottom + Above));
+        }
+        if (byHand) return;
+        if (atOnce) _follow.Set(goal);
+        else _follow.Go(goal, next);
     }
 }

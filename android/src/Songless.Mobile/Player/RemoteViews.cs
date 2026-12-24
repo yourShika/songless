@@ -83,7 +83,9 @@ public sealed class RemoteLyricsView : Panel
     private readonly AppModel _model;
     private readonly RemoteClock _clock;
     private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
-    private readonly Motion _follow;
+    private readonly LyricsScroll _follow;
+    /// <summary>The other device answers a jump up to this much behind the place asked for (<see cref="RemoteClock"/>).</summary>
+    private readonly SteadyTime _time = new(1.2);
     private readonly DispatcherTimer _tick;
     private readonly List<(TextBlock Text, ScaleTransform Size)> _lines = [];
     private Lyrics? _lyrics;
@@ -94,7 +96,7 @@ public sealed class RemoteLyricsView : Panel
     public RemoteLyricsView(AppModel model, RemoteClock clock)
     {
         (_model, _clock) = (model, clock);
-        _follow = new Motion(this, v => _scroll.Offset = new Vector(0, v));
+        _follow = new LyricsScroll(this, _scroll);
         _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(150), DispatcherPriority.Background, (_, _) => Follow(false)) { IsEnabled = false };
         OpacityMask = new LinearGradientBrush
         {
@@ -102,7 +104,9 @@ public sealed class RemoteLyricsView : Panel
             GradientStops = { new(Colors.Transparent, 0), new(Colors.Black, 0.11), new(Colors.Black, 0.92), new(Colors.Transparent, 1) },
         };
         // Scrolling by hand stops the following for a moment.
-        _scroll.AddHandler(PointerMovedEvent, (_, e) => { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || e.Pointer.Type == PointerType.Touch) _handUntil = Environment.TickCount64 + 4000; }, RoutingStrategies.Tunnel);
+        _scroll.AddHandler(PointerMovedEvent, (_, e) => { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || e.Pointer.Type == PointerType.Touch) { _handUntil = Environment.TickCount64 + 4000; Run(); } }, RoutingStrategies.Tunnel);
+        _follow.Moved += () => { if (_handUntil > 0) _follow.Leave(); };
+        SizeChanged += (_, _) => Again();
         this.While(() => { model.Hub.Changed += Now; Now(); }, () => { model.Hub.Changed -= Now; _tick.Stop(); });
     }
 
@@ -114,9 +118,12 @@ public sealed class RemoteLyricsView : Panel
             _song = HubTracks.Key(remote.Track);
             Load(HubTracks.FromHub(remote.Track), _song);
         }
-        _tick.IsEnabled = remote.State.IsPlaying && _lyrics is not null;
+        Run();
         Follow(false);
     }
+
+    /// <summary>While it plays, and until the lines are back from where the listener looked.</summary>
+    private void Run() => _tick.IsEnabled = _lyrics is not null && (_handUntil > 0 || _model.Hub.Remote?.State.IsPlaying == true);
 
     private void Put(Control view)
     {
@@ -142,7 +149,7 @@ public sealed class RemoteLyricsView : Panel
         var column = new Stack { Margin = lyrics.IsSynced ? new Thickness(24, 140, 24, 320) : new Thickness(24, 56, 24, 60), Spacing = lyrics.IsSynced ? 0 : 14 };
         Put(_scroll);
         _scroll.Content = column;
-        _scroll.Offset = default;
+        _follow.Set(0);
         foreach (var line in lyrics.Lines)
         {
             if (!lyrics.IsSynced)
@@ -158,25 +165,31 @@ public sealed class RemoteLyricsView : Panel
                 Opacity = 0.5, RenderTransform = size, RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), Margin = new Thickness(0, 13),
             };
             _lines.Add((text, size));
-            column.Children.Add(new Press { Shrink = 1, Dim = 0.7, Child = text, OnTap = () => { if (line.Time is { } time) { Haptics.Selection(); _handUntil = 0; _clock.Seek(time); } } });
+            column.Children.Add(new Press { Shrink = 1, Dim = 0.7, Child = text, OnTap = () => { if (line.Time is { } time) { Haptics.Selection(); _handUntil = 0; Run(); _time.Forget(); _clock.Seek(time); } } });
         }
         if (lyrics.Source is { } source) column.Children.Add(Ui.Text(L.F("Lyrics: %@", source), Style.Footnote, Look.White(0.5)).Pad(0, 16, 0, 0));
         if (!lyrics.IsSynced) return;
         _lyrics = lyrics;
-        _tick.IsEnabled = _model.Hub.Remote?.State.IsPlaying == true;
-        Dispatcher.UIThread.Post(() => Follow(true), DispatcherPriority.Background);
+        Run();
+        column.SizeChanged += (_, _) => Again();
+        Again();
     }
+
+    private void Again() => Dispatcher.UIThread.Post(() => Follow(true), DispatcherPriority.Background);
 
     private void Follow(bool atOnce)
     {
-        if (_lyrics is null || _lines.Count == 0 || !IsEffectivelyVisible || _model.Hub.Remote is not { } remote) return;
-        var now = _lyrics.LineIndex(_clock.Now(remote) + 0.25) ?? -1;
+        if (_lyrics is null || _lines.Count == 0) return;
         if (_handUntil > 0)
         {
             if (Environment.TickCount64 < _handUntil) return;
             (_handUntil, _at) = (0, -2);
+            Run();
         }
+        if (!IsEffectivelyVisible || _model.Hub.Remote is not { } remote) return;
+        var now = _lyrics.LineIndex(_time.Of(_clock.Now(remote), remote.State.IsPlaying) + 0.25) ?? -1;
         if (now == _at && !atOnce) return;
+        var next = _at != -2 && Math.Abs(now - _at) == 1;
         _at = now;
         for (var i = 0; i < _lines.Count; i++)
         {
@@ -185,8 +198,7 @@ public sealed class RemoteLyricsView : Panel
         }
         var line = (Control)_lines[Math.Max(0, now)].Text.Parent!;
         var goal = now < 0 ? 0 : Math.Clamp(line.Bounds.Center.Y + 140 - Bounds.Height * 0.32, 0, Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height));
-        if (atOnce) { _follow.Set(goal); return; }
-        _follow.Set(_scroll.Offset.Y);
-        _follow.Spring(goal, 0.6, 1);
+        if (atOnce) _follow.Set(goal);
+        else _follow.Go(goal, next);
     }
 }
