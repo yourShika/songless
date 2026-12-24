@@ -22,6 +22,12 @@
     {"name": "Capitals, German", "song": {"title": "Straße nach Süden", "artists": ["Artist"], "seconds": 200}, "hit": {"title": "ARTIST - STRASSE NACH SÜDEN (Official Video)", "artists": ["Artist"], "seconds": 206, "type": "OMV"}, "same": true},
     {"name": "Capitals, Turkish", "song": {"title": "Yalnızım", "artists": ["Artist"], "seconds": 200}, "hit": {"title": "ARTIST - YALNIZIM", "artists": ["Artist"], "seconds": 206, "type": "OMV"}, "same": true},
     {"name": "Two artists, in Polish", "song": {"title": "Artist i Singer - Some Song", "artists": ["user 123"], "seconds": 200, "uploader": true}, "hit": {"title": "Some Song", "artists": ["Artist", "Singer"], "seconds": 200, "type": "ATV"}, "same": true},
-    {"name": "Two artists, in German", "song": {"title": "Artist und Singer - Some Song", "artists": ["user 123"], "seconds": 200, "uploader": true}, "hit": {"title": "Some Song", "artists": ["Artist", "Singer"], "seconds": 200, "type": "ATV"}, "same": true}
+    {"name": "Two artists, in German", "song": {"title": "Artist und Singer - Some Song", "artists": ["user 123"], "seconds": 200, "uploader": true}, "hit": {"title": "Some Song", "artists": ["Artist", "Singer"], "seconds": 200, "type": "ATV"}, "same": true},
+    {"name": "No apostrophe", "song": {"title": "Can't Stay", "artists": ["Artist"], "seconds": 200}, "hit": {"title": "Artist - Cant Stay", "artists": ["Fan Uploads"], "seconds": 201, "type": "UGC"}, "same": true},
+    {"name": "No full stops", "song": {"title": "R.I.P. Summer", "artists": ["Artist"], "seconds": 200}, "hit": {"title": "Artist - RIP Summer", "artists": ["Fan Uploads"], "seconds": 201, "type": "UGC"}, "same": true},
+    {"name": "A number and its word in one", "song": {"title": "2 AM in Lisbon", "artists": ["Artist"], "seconds": 200}, "hit": {"title": "Artist - 2AM in Lisbon", "artists": ["Fan Uploads"], "seconds": 201, "type": "UGC"}, "same": true},
+    {"name": "Brackets that belong to the name", "song": {"title": "Tonight (I'm Leaving)", "artists": ["Artist"], "seconds": 200}, "hit": {"title": "Artist - Tonight I'm Leaving", "artists": ["Fan Uploads"], "seconds": 201, "type": "UGC"}, "same": true},
+    {"name": "Polish letters left out", "song": {"title": "Żółty liść", "artists": ["Artist"], "seconds": 200}, "hit": {"title": "ARTIST - ZOLTY LISC", "artists": ["Fan Uploads"], "seconds": 201, "type": "UGC"}, "same": true},
+    {"name": "The channel of a band called The", "song": {"title": "Some Song", "artists": ["The Artists"], "seconds": 200}, "hit": {"title": "The Artists - Some Song", "artists": ["TheArtistsVEVO"], "seconds": 206, "type": "OMV"}, "same": true}
   ]
 }
