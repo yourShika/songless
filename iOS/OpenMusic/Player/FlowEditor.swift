@@ -1164,7 +1164,8 @@ struct TransitionEditor: View {
     /// Saved before the beat at a new place was known: what was saved is written once more when it is
     /// (`TransitionDraft.finished`), unless it was changed since. The page is gone by then, so all of it is taken along now.
     private func finishLater(_ kept: TransitionChoice) {
-        guard edited, !isSure, let measured, let edges, let asked, draft.current.fitted(edges).hasPlace else { return }
+        // (Known a moment ago, a place may still have to go to its bar.)
+        guard edited, !isSure || toBar.a != nil || toBar.b != nil, let measured, let edges, let asked, draft.current.fitted(edges).hasPlace else { return }
         let draft = draft, toBar = toBar, sides = Sides(side(true, measured.a), side(false, measured.b))
         let (songA, songB, model) = (songA, songB, model)
         let titles = "\(a.title) → \(b.title)"

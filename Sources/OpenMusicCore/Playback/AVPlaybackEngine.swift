@@ -481,7 +481,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
         // A standby set ready for a transition waits where the next song comes in, not at its start.
         let isAway = active.isAway(from: start)
-        active.cuedAt = nil
+        (active.cuedAt, active.seeking) = (nil, nil)
         if start > 0 || isAway {
             await active.player.seek(to: Self.cmTime(start), toleranceBefore: .zero, toleranceAfter: .zero)
             try ensureCurrent()
@@ -1314,9 +1314,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         // The next song waits at its own start, or with Skip Silence at its first sound. (Measured later, `setSilence`
         // moves it there.)
         let start = introStart(of: standby)
-        if start > 0 {
-            standby.player.seek(to: Self.cmTime(start), toleranceBefore: .zero, toleranceAfter: .zero)
-        }
+        if start > 0 { put(standby, at: start) }
     }
 
     private func maybeStartCrossfade() {
@@ -1915,7 +1913,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// It is there, and not on its way to somewhere else.
     private func waits(_ slot: Slot, at time: TimeInterval) -> Bool {
         let t = slot.player.currentTime().seconds
-        return t.isFinite && abs(t - time) < cueSlack && slot.cuedAt.map { abs($0 - time) < cueSlack } ?? true
+        return !slot.isSeeking && t.isFinite && abs(t - time) < cueSlack && slot.cuedAt.map { abs($0 - time) < cueSlack } ?? true
     }
 
     /// How far off its bar the next song may wait (s), and where it is put: a place chosen in it is kept to the millisecond.
@@ -1930,6 +1928,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private func playFromStart(_ slot: Slot) {
         let start = introStart(of: slot)
         noteHeard(slot, at: start)
+        slot.lastGoodTime = start
         let isAway = slot.isAway(from: start)
         slot.cuedAt = nil
         guard isAway else { return slot.player.play() }
@@ -1945,7 +1944,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         let isAway = slot.isAway(from: start)
         slot.cuedAt = nil
         guard isAway else { return }
-        slot.player.seek(to: Self.cmTime(start), toleranceBefore: .zero, toleranceAfter: .zero)
+        put(slot, at: start)
     }
 
     /// The next song as it waits, after a start that was called off: paused, at full volume, no effects, waiting for
@@ -2075,7 +2074,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         standby = nil
         fading = a
         flowRunning = plan
-        b.cuedAt = nil
+        (b.cuedAt, b.seeking) = (nil, nil)
         b.lastGoodTime = plan.inStart + late * plan.rate
         noteHeard(b, at: b.lastGoodTime)
         active.recoveries = 0

@@ -222,6 +222,30 @@ struct TransitionEditsTests {
         }
     }
 
+    /// The beat was known a moment before Save, but the song not on its bar yet. And a bar that belongs to the next piece has
+    /// that one measured too.
+    @MainActor @Test func aPlaceOnItsWayToTheBarGetsThere() async throws {
+        for known in [[90.0, 75], [90.0], []] {
+            var draft = Self.draft(), ready = Set(known), measured: [TimeInterval] = []
+            draft.place(try #require(Self.plan(draft)), Self.edges, leaving: true, at: 100_050, sure: true)
+            func around(_ choice: TransitionChoice) -> (a: FlowPlace, b: FlowPlace) {
+                let start = TransitionPlaces.stretchAt(Double(choice.outAt ?? 0) / 1000, length: 180)
+                var info = Self.a
+                if !ready.contains(start) { info.place = nil }
+                return (FlowPlace(info: info, stretch: start, isReady: ready.contains(start)), FlowPlace(info: Self.b, stretch: nil, isReady: true))
+            }
+            let whole = await draft.finished(toBar: (100_050, nil), Self.edges, around: around, plan: Self.plan) {
+                for piece in $0 {
+                    measured.append(piece.start)
+                    ready.insert(piece.start)
+                }
+            }
+            #expect(measured == [90.0, 75].filter { !known.contains($0) })
+            #expect(whole?.outAt == TransitionPlaces.atBar(100_050, grid: Self.a.place) && whole?.outAt == 99_100)
+            #expect(whole?.recipe != nil && whole?.isAutomaticLength == false)
+        }
+    }
+
     /// Moved since it was let go, or nothing to be had (each piece is asked for once): it stays.
     @MainActor @Test func onlyWhatWasLetGoGoesToItsBar() async throws {
         var draft = Self.draft()
