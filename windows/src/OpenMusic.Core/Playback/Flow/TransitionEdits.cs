@@ -36,13 +36,16 @@ public static class TransitionEdits
         choice.Settled(shown) with { Beats = beats };
 
     /// <summary>The other Flow with what was picked there (<paramref name="other"/>), at the same places and as long, unless
-    /// the length was Flow's.</summary>
+    /// the length was Flow's. Its way at a place stays the one it had.</summary>
     public static TransitionChoice InVersion(this TransitionChoice choice, FlowPlan? shown, TransitionChoice other, FlowVersion version)
     {
         var here = choice.Settled(shown);
         return other.WithoutPlaces() with
         {
-            Version = version, Blend = null, OutShift = 0, InShift = 0, OutAt = here.OutAt, InAt = here.InAt,
+            Version = version, OutShift = 0, InShift = 0, OutAt = here.OutAt, InAt = here.InAt,
+            // Looked at and back again, it goes as it went.
+            Recipe = here.HasPlace && version == FlowVersion.Classic ? other.Recipe : null,
+            Blend = here.HasPlace && version == FlowVersion.Experimental ? other.Blend : null,
             Beats = here.IsAutomaticLength ? other.Beats : here.Beats,
         };
     }

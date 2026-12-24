@@ -158,6 +158,7 @@ public sealed partial class TransitionEditor
                 var mix = editor._choice.Mix is { } m ? $", parts {m.Volume}/{m.EQ}/{m.Filter}/{m.Effect}{((m.CustomVolume ?? m.CustomEQ ?? m.CustomFilter) is null ? "" : " (custom curves)")}" : "";
                 Log.Info($"flow: transition saved for {from.Title} → {to.Title}: {(kept.Version == FlowVersion.Experimental ? "experimental " + (kept.Blend?.RawValue() ?? "any way") : editor._choice.Style.RawValue())}, {(kept.IsAutomaticLength ? "automatic length" : kept.Beats + " beats")}, shifts {kept.OutShift}/{kept.InShift}, places {PlacesOf(kept)}{mix}");
                 changed?.Invoke();
+                editor.FinishLater(kept, a, b);
             }
             else if (result == ContentDialogResult.Secondary)
             {
@@ -180,6 +181,22 @@ public sealed partial class TransitionEditor
                 // Whatever else went wrong. Music the listener started on another device meanwhile would be paused by this.
                 editor._rest.End(stays: S.Hub.PlaysElsewhere && !editor._playedElsewhere);
             }
+        }
+    }
+
+    /// <summary>What was saved is written once more when the beats at its places are known (<see cref="FinishedAsync"/>), unless
+    /// it was changed since.</summary>
+    private async void FinishLater(TransitionChoice saved, string a, string b)
+    {
+        try
+        {
+            if (await FinishedAsync() is not { } whole || whole == saved || S.Flow.TransitionBetween(a, b) != saved) return;
+            S.Flow.SetTransition(whole, a, b);
+            Log.Info($"flow: the saved transition for {_a.Title} → {_b.Title} goes on to its bars: {whole.Beats} beats, places {PlacesOf(whole)}");
+        }
+        catch (Exception e)
+        {
+            Log.Info($"flow: the saved transition stays as it was ({e.GetType().Name})");
         }
     }
 
@@ -1600,8 +1617,8 @@ public sealed partial class TransitionEditor
         get
         {
             if (_preview?.Songs is not { } songs) return null;
-            return (Of(songs.A), Of(songs.B));
-            static (double, double, bool) Of(MediaPlayer p) => (p.PlaybackSession.Position.TotalSeconds, p.Volume, p.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
+            return (Of(songs.A, SlotA), Of(songs.B, SlotB));
+            static (double, double, bool) Of(MediaPlayer p, int slot) => (p.PlaybackSession.Position.TotalSeconds - FlowHost.Control(slot).Delay, p.Volume, p.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
         }
     }
 
