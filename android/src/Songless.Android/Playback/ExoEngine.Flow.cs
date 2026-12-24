@@ -315,7 +315,7 @@ public sealed partial class ExoEngine
         var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(audioB)?.IntroSkip ?? 0 : 0);
         var fallback = FlowTempo.FallbackFade(end, Math.Max(_flowEarliest ?? 0, now + 0.5), choice.InAt / 1000.0 ?? plainIn, rateA, rateB);
         // Its beat couldn't be met twice, or can't be: a fade.
-        if (_flowRetries >= 2 || !choice.HasPlace && StandbyIs(next) && Other.LandsRoughly) return fallback is { } fade ? (ByClock(fade, Active, StandbyIs(next) ? Other : null), true) : null;
+        if (_flowRetries >= 2 || !choice.HasPlace && (Active.LandedRoughly || StandbyIs(next) && Other.LandsRoughly)) return fallback is { } fade ? (ByClock(fade, Active, StandbyIs(next) ? Other : null), true) : null;
         var isKnownB = beats.Cached(audioB) is not null;
         var b = isKnownB ? (entered.Info with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : new FlowInfo { Lead = plainIn, Place = entered.Info.Place };
         var taste = Taste?.Invoke(choice);

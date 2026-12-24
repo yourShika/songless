@@ -75,6 +75,9 @@ public sealed class SongSound
         Interlocked.Exchange(ref _armed, (long)(seconds * 1_000_000));
     }
 
+    /// <summary>The song is sent elsewhere before that silence began: none comes there. UI thread, before the jump.</summary>
+    public void Disarm() => Interlocked.Exchange(ref _armed, 0);
+
     /// <summary>The last jump went to where silence is armed for. Audio thread.</summary>
     private bool _arrived;
 

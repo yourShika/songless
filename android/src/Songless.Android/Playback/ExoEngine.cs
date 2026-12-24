@@ -713,6 +713,13 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
         public void SeekTo(double seconds)
         {
+            // (A start that was called off at once may have left its silence.)
+            Sound.Disarm();
+            Go(seconds);
+        }
+
+        private void Go(double seconds)
+        {
             (_ahead, _lastRaw, _from) = (0, 0, seconds);
             Jump(seconds);
         }
@@ -739,6 +746,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         /// <summary>An MP3 with a varying bit rate: after a jump it is anywhere within a fifth of a second, so nothing in it can
         /// be met. (ExoPlayer goes by the file's own rough table.)</summary>
         public bool LandsRoughly => _mp3 is { IsVarying: true };
+        /// <summary>And it did: sent somewhere since it was opened, not just to its first moments, which it meets.</summary>
+        public bool LandedRoughly => LandsRoughly && _jumped > 0.1;
 
         /// <summary>AAC says it in samples; in Opus' own head it stands at the eleventh byte, in samples of 48 kHz.</summary>
         private static double LeadOf(Format? format)
@@ -778,7 +787,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             // ExoPlayer doesn't move when it is there already: by a detour, far enough that the silence isn't taken for it.
             if (Math.Abs(Raw - seconds) < 0.1) Jump(seconds < 1 ? seconds + 0.5 : seconds - 0.5);
             Sound.ArmSilence(silence, seconds);
-            SeekTo(seconds);
+            Go(seconds);
             (_ahead, _lastRaw) = (silence, seconds);
         }
 

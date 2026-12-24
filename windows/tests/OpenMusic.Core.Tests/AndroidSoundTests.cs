@@ -199,6 +199,22 @@ public class AndroidSoundTests
     }
 
     [Fact]
+    public void A_start_called_off_at_once_leaves_no_silence_for_the_next_jump()
+    {
+        // The next song comes in close to its start; before any of the silence was given, it is sent back there.
+        var sound = Ready();
+        sound.ArmSilence(2.5, 0.023);
+        sound.Disarm();
+        sound.Continue(Rate, 2, 0);
+        Assert.Equal(0, sound.Silence);
+        Assert.Equal(0, sound.TakeSilence(Rate));
+        // Armed for that jump again: there.
+        sound.ArmSilence(2.5, 0.023);
+        sound.Continue(Rate, 2, 0);
+        Assert.Equal(2.477, sound.Silence, 0.0001);
+    }
+
+    [Fact]
     public void A_start_well_before_the_place_is_none()
     {
         var sound = Ready();
