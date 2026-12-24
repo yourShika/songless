@@ -81,7 +81,8 @@ struct StandInVersionSheet: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: copy.title).foregroundStyle(.primary).lineLimit(2)
-                Text(verbatim: [copy.artistLine, copy.duration.map(clock)].compactMap { $0 }.joined(separator: " · "))
+                // Which version and how long first: many artists cut the end off.
+                Text(verbatim: [StandInMatch.versionLabel(copy), copy.duration.map(clock), copy.artistLine].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
                     .lineLimit(1)

@@ -79,5 +79,5 @@ internal static class CantPlayShots
         if (page.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } scroll) scroll.Offset = new Vector(0, Math.Clamp(scroll.Offset.Y + by, 0, Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height)));
     }
 
-    private static void Tap(Control page, string name) => page.GetVisualDescendants().OfType<Press>().First(p => AutomationProperties.GetName(p) == name).OnTap!();
+    private static void Tap(Control page, string name) => page.GetVisualDescendants().OfType<Press>().First(p => AutomationProperties.GetName(p) is { } said && (said == name || said.StartsWith(name + ", ", StringComparison.Ordinal))).OnTap!();
 }

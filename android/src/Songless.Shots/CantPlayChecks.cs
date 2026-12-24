@@ -29,6 +29,7 @@ internal static class CantPlayChecks
         ("cant-play-sources", () => Sources(model, pump)),
         ("cant-play-version", () => Version(model, shell, pump, wait)),
         ("cant-play-page", () => Page(model, shell, pump)),
+        ("cant-play-menu", () => Menu(shell, pump)),
         ("cant-play-downloads", () => Downloads(model)),
     ];
 
@@ -256,6 +257,41 @@ internal static class CantPlayChecks
         }
     }
 
+    /// <summary>A menu whose lines take a while says so, then has them; Back from a line's own lines has the header again.</summary>
+    private static string? Menu(Shell shell, Action<double> pump)
+    {
+        try
+        {
+            var slow = new TaskCompletionSource<IReadOnlyList<MenuLine>>();
+            var header = Ui.Text("Test Header");
+            _ = Menus.ShowAsync(shell, slow.Task, header);
+            pump(0.1);
+            if (Texts().Any(t => t == L.T("Loading"))) return "it is there at once";
+            pump(0.6);
+            if (!Texts().Contains(L.T("Loading"))) return "nothing says that it looks for them";
+            var deep = new TaskCompletionSource<IReadOnlyList<MenuLine>>();
+            slow.SetResult([new("Test Line", More: () => deep.Task)]);
+            pump(0.3);
+            if (Texts().Contains(L.T("Loading")) || !Texts().Contains("Test Line") || !Texts().Contains("Test Header")) return $"found, it has {string.Join(", ", Texts())}";
+            Line("Test Line").OnTap!();
+            pump(0.6);
+            if (!Texts().Contains(L.T("Loading"))) return "a line's own lines: nothing says that it looks for them";
+            Line("Test Line").OnTap!();
+            pump(0.2);
+            deep.SetResult([new("Too Late")]);
+            pump(0.2);
+            return Texts().Contains("Test Header") && !Texts().Contains("Too Late") ? null : $"back, it has {string.Join(", ", Texts())}";
+        }
+        finally
+        {
+            shell.CloseOverlays();
+            pump(0.4);
+        }
+
+        List<string?> Texts() => shell.GetVisualDescendants().OfType<GlassMenu>().SelectMany(m => m.GetVisualDescendants().OfType<TextBlock>()).Select(t => t.Text).ToList();
+        Press Line(string text) => shell.GetVisualDescendants().OfType<GlassMenu>().Last().GetVisualDescendants().OfType<Press>().First(p => p.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text));
+    }
+
     /// <summary>The section on Playback, and the way there from a service's page.</summary>
     private static string? Page(AppModel model, Shell shell, Action<double> pump)
     {
@@ -275,6 +311,13 @@ internal static class CantPlayChecks
                 if (Texts().All(t => t.Text != L.T(title))) return $"{title} is missing";
             foreach (var old in new[] { "Play from YouTube Music Instead", "Play from SoundCloud Instead", "SoundCloud: Always Play from YouTube Music" })
                 if (Texts().Any(t => t.Text == L.T(old))) return $"{old} is still there";
+            model.SetSource(ProviderId.SoundCloud, SongSource.ThenCopy);
+            shell.CloseOverlays();
+            pump(0.5);
+            model.ShowSheet(sheet = new SettingsSheet().ToCantPlay());
+            pump(0.8);
+            var said = $"{L.T("SoundCloud Songs")}, {L.T("SoundCloud, Then YouTube Music")}";
+            if (sheet.GetVisualDescendants().OfType<Press>().All(p => AutomationProperties.GetName(p) != said)) return $"TalkBack doesn't hear \"{said}\"";
             var first = L.F("“Only This Service” is on: songs play from %@ first.", "YouTube Music");
             if (Texts().Any(t => t.Text == first && t.IsEffectivelyVisible)) return "it speaks of Only This Service without it";
             (model.Settings.MainService, model.Settings.OnlyMainService) = (ProviderId.YouTubeMusic.RawValue(), true);

@@ -48,6 +48,10 @@ public partial class Platform
     public virtual bool HasDynamicColors => false;
     /// <summary>The phone's "Remove animations".</summary>
     public virtual bool RemovesAnimations => false;
+    /// <summary>Reads something out that came up by itself, when TalkBack is on. (Avalonia tells it nothing of that.)</summary>
+    public virtual void Say(string text) { }
+    /// <summary>How long a note stays: longer when the phone is set so, or TalkBack reads it out.</summary>
+    public virtual double NoticeSeconds(double seconds, bool hasButton) => seconds;
     /// <summary>The phone's own panel for where the sound goes.</summary>
     public virtual void ShowOutputs() { }
     /// <summary>Opens Android's installer with a checked update.</summary>

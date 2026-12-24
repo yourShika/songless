@@ -16,8 +16,10 @@ public sealed partial class NowPlayingView
         _listingVersions = true;
         try
         {
-            var menu = await VersionMenu.MakeAsync(playing, playing.Id, copy => _ = App.Services.ChooseStandInAsync(copy, playing));
-            if (App.Services.Player.Current?.Id == playing.Id) menu.ShowAt(VersionChip);
+            await VersionMenu.ShowAsync(playing, playing.Id, copy => _ = App.Services.ChooseStandInAsync(copy, playing), menu =>
+            {
+                if (App.Services.Player.Current?.Id == playing.Id) menu.ShowAt(VersionChip);
+            });
         }
         finally
         {

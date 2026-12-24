@@ -246,7 +246,7 @@ Take("settings-root", 1.2, () => model.ShowSheet(new SettingsSheet()));
 Take("settings-private", 0.8, () => Tap(300, 722));
 shell.CloseOverlays(); Wait(0.5);
 Take("settings-playback", 1.2, () => { model.Player.SetSleepTimer(30); model.ShowSheet(new SettingsSheet().To("playback")); });
-Take("settings-sleep", 0.8, () => { ScrollTo(L.T("Sleep Timer")); window.GetVisualDescendants().OfType<Press>().Last(p => Avalonia.Automation.AutomationProperties.GetName(p) == L.T("Sleep Timer")).OnTap!(); });
+Take("settings-sleep", 0.8, () => { ScrollTo(L.T("Sleep Timer")); window.GetVisualDescendants().OfType<Press>().Last(p => Avalonia.Automation.AutomationProperties.GetName(p)?.StartsWith(L.T("Sleep Timer") + ",", StringComparison.Ordinal) == true).OnTap!(); });
 model.Player.CancelSleepTimer(); shell.CloseOverlays(); Wait(0.5);
 Take("settings-youtube", 1.2, () => model.ShowSheet(new SettingsSheet().To(ProviderId.YouTubeMusic)));
 shell.CloseOverlays(); Wait(0.5);

@@ -75,15 +75,14 @@ public sealed partial class SettingsPage : Page
         public string[] Also { get; init; } = [];
     }
 
+    /// <summary>What opens the page where <paramref name="part"/>, one of its <see cref="Category.Also"/>, is.</summary>
+    internal static string PlaceOf(string key, string? part) => part is not null && key == "playback" && CantPlayParts.Contains(part) ? CantPlaySection : key;
+
     private static IEnumerable<Category> Categories()
     {
         yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = ["Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Graphics", "Graphics Card or CPU", "Processor (CPU)", "Global Hotkeys"] };
         yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = ["YouTube Music", "Spotify", "SoundCloud", "Stream Format"] };
-        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Main Service", "Only This Service", "Where Songs Come From", "When a Song Can't Play", "Spotify Songs", "SoundCloud Songs", "YouTube Music Songs", "Keep Played Songs",
-            "Spotify, Then YouTube Music", "Spotify Only", "Always YouTube Music", "SoundCloud, Then YouTube Music", "SoundCloud Only", "YouTube Music, Then SoundCloud", "YouTube Music Only",
-            // What these were called before, for whoever looks for them.
-            "SoundCloud Previews", "Play from SoundCloud Instead", "Always Play from YouTube Music", "SoundCloud: Always Play from YouTube Music",
-            "Output Device", "When Someone Speaks"] };
+        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = ["Main Service", "Only This Service", "Where Songs Come From", .. CantPlayParts, "Output Device", "When Someone Speaks"] };
         yield return new("crossfade", "", T("Transitions"), CrossfadeSummary()) { Also = ["Crossfade", "Flow", "Curve", "Gapless Albums", "Fade on Play & Pause", "Skip Silence", "Soft Next", "Show Transitions on the Progress Bar", "Flow Version", "Character", "Effect Intensity", "Smart Bass Handover", "Protect Vocals", "Mind the Harmony", "Even Out Loudness", "Prefer Natural Endings"] };
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()) { Also = ["Same Equalizer on All Devices"] }; // win-eq
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = ["Clean Up Song Titles", "Sound Picture"] };
@@ -192,18 +191,19 @@ public sealed partial class SettingsPage : Page
         if (typed.Length == 0) list.Children.Add(PrivateSessionCard()); // win-n-data
         var found = Categories().Select((c, order) =>
         {
-            if (typed.Length == 0) return (c, Caption: c.Caption, Score: 0.0, order);
-            var names = c.Also.Select(p => (Name: (string?)T(p), Score: Math.Max(FuzzyMatch.Score(typed, T(p)) ?? -1, FuzzyMatch.Score(typed, p) ?? -1))).ToList();
+            if (typed.Length == 0) return (c, Caption: c.Caption, Part: (string?)null, Score: 0.0, order);
+            var names = c.Also.Select(p => (Name: (string?)p, Score: Math.Max(FuzzyMatch.Score(typed, T(p)) ?? -1, FuzzyMatch.Score(typed, p) ?? -1))).ToList();
             var title = FuzzyMatch.Score(typed, c.Title, $"{c.Caption} {c.Key}");
             var part = names.Count == 0 ? (Name: null, Score: -1.0) : names.MaxBy(n => n.Score);
             var best = Math.Max(title ?? -1, part.Score);
-            return (c, Caption: title is null || part.Score > title ? part.Name ?? c.Caption : c.Caption, Score: best, order);
+            var found = title is null || part.Score > title ? part.Name : null;
+            return (c, Caption: found is null ? c.Caption : T(found), Part: found, Score: best, order);
         }).Where(x => x.Score >= 0).OrderByDescending(x => x.Score).ThenBy(x => x.order).ToList();
         Action? first = null;
-        foreach (var (category, caption, _, _) in found)
+        foreach (var (category, caption, part, _, _) in found)
         {
             var key = category.Key;
-            void Open() => ShellPage.Current.Navigate("settings", key);
+            void Open() => ShellPage.Current.Navigate("settings", PlaceOf(key, part));
             first ??= Open;
             var row = NavCard(category.Glyph, category.Title, caption, Open);
             AutomationProperties.SetAutomationId(row, "SettingsCategory-" + key);
@@ -834,10 +834,34 @@ public sealed partial class SettingsPage : Page
             AccessibleNames.Name(right, title);
             Grid.SetColumn(right, 2);
             grid.Children.Add(right);
+            var wide = 0.0;
+            grid.SizeChanged += (_, _) => MakeRoom(grid, right, ref wide);
         }
         if (id is not null) AutomationProperties.SetAutomationId(grid, id);
         AutomationProperties.SetName(grid, title);
         return grid;
+    }
+
+    /// <summary>The words of a card keep room to be read: in a narrow window, or with large text, what is chosen stands below
+    /// them.</summary>
+    /// <param name="wide">How wide <paramref name="right"/> is beside them.</param>
+    private static void MakeRoom(Grid card, FrameworkElement right, ref double wide)
+    {
+        const double least = 190;
+        var isBelow = Grid.GetRow(right) == 1;
+        if (!isBelow) wide = right.DesiredSize.Width;
+        var room = card.ActualWidth - card.Padding.Left - card.Padding.Right - card.ColumnDefinitions[0].ActualWidth - 2 * card.ColumnSpacing - wide;
+        if (room < least == isBelow) return;
+        card.RowDefinitions.Clear();
+        if (!isBelow)
+        {
+            card.RowDefinitions.Add(new RowDefinition());
+            card.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+        card.RowSpacing = isBelow ? 0 : 10;
+        Grid.SetRow(right, isBelow ? 0 : 1);
+        Grid.SetColumn(right, isBelow ? 2 : 1);
+        right.HorizontalAlignment = isBelow ? HorizontalAlignment.Right : HorizontalAlignment.Left;
     }
 
     private static Button Plain(string text, string id, Func<Task> run)
