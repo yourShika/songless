@@ -839,6 +839,64 @@ public class TransitionPlacesTests
         Assert.False(open().NeedsEverything);
     });
 
+    /// <summary>The library was started again (or it is another hub), and an app that doesn't know places was there first: its
+    /// copy has the same time.</summary>
+    [Fact]
+    public void AnOlderAppsCopyDoesntCostThePlaces()
+    {
+        const string id = "pair:youtubeMusic:a>youtubeMusic:b";
+        var (flow, sent) = (new FlowSettings(), 0);
+        var ledger = new TransitionLedger(null, () => 5000);
+        ledger.Observe(flow);
+        flow.Changed = () => ledger.Observe(flow);
+        ledger.Apply(flow, [SharedRecords.ForTransition(id, 1000, Placed)]);
+        ledger.LocalChanged += () => sent++;
+        ledger.Apply(flow, [SharedRecords.ForTransition(id, 1000, Reduced)]);
+        Assert.Equal(Placed, flow.TransitionBetween("youtubeMusic:a", "youtubeMusic:b"));
+        // It goes out whole, just newer, and the others take it; once.
+        var again = Assert.Single(ledger.Pending(new Dictionary<string, long> { [id] = 1000 }, flow));
+        Assert.Equal((1001, 1), (again.UpdatedAt, sent));
+        Assert.Equal(Placed, SharedRecords.TransitionFrom(again.Data));
+        ledger.Apply(flow, [again]);
+        Assert.Equal((1001, 1), (ledger.Changes[id], sent));
+        // A change made there is one.
+        ledger.Apply(flow, [SharedRecords.ForTransition(id, 1002, Reduced)]);
+        Assert.Equal(Reduced, flow.TransitionBetween("youtubeMusic:a", "youtubeMusic:b"));
+        // An exact length alone is kept too; another choice of the same moment is the hub's.
+        ledger.Apply(flow, [SharedRecords.ForTransition(id, 1003, new TransitionChoice { Beats = 14 })]);
+        ledger.Apply(flow, [SharedRecords.ForTransition(id, 1003, new TransitionChoice { Beats = 16 })]);
+        Assert.Equal(14, flow.TransitionBetween("youtubeMusic:a", "youtubeMusic:b")!.Beats);
+        ledger.Apply(flow, [SharedRecords.ForTransition(id, 1004, new TransitionChoice { Beats = 8 })]);
+        Assert.Equal(8, flow.TransitionBetween("youtubeMusic:a", "youtubeMusic:b")!.Beats);
+        ledger.Apply(flow, [SharedRecords.ForTransition(id, 1004, new TransitionChoice { Beats = 4 })]);
+        Assert.Equal(4, flow.TransitionBetween("youtubeMusic:a", "youtubeMusic:b")!.Beats);
+    }
+
+    /// <summary>An app from before was installed again for a while: it kept all transitions without their places, and the
+    /// hub's state may not have been written by it.</summary>
+    [Fact]
+    public void AfterGoingBackAVersionThePlacesAreReadAgain() => WithUpdatedApp((open, hub, flow, ledger, state) =>
+    {
+        hub.CatchUp(open());
+        Assert.True(ledger.State.HasPlaces);
+        Assert.False(open().NeedsEverything);
+        var kept = JsonSerializer.SerializeToNode(ledger.State)!.AsObject();
+        Assert.True((bool)kept["places"]!);
+        // Settings as that app writes them.
+        kept.Remove("places");
+        var old = new TransitionLedger(kept.Deserialize<TransitionSyncState>());
+        var there = new FlowSettings();
+        there.PairTransitions[FlowSettings.PairKey("youtubeMusic:a", "youtubeMusic:b")] = Reduced;
+        there.PairTransitions[FlowSettings.PairKey("youtubeMusic:c", "youtubeMusic:d")] = Reduced;
+        old.Observe(there);
+        var library = new LibrarySync(new MixStore(null), new PlayLog(null), state, transitions: old, flow: there);
+        Assert.True(library.NeedsEverything);
+        hub.CatchUp(library);
+        Assert.Equal(Placed, there.TransitionBetween("youtubeMusic:a", "youtubeMusic:b"));
+        Assert.Equal(Placed, there.TransitionBetween("youtubeMusic:c", "youtubeMusic:d"));
+        Assert.False(library.NeedsEverything);
+    });
+
     [Fact]
     public void ANewAppReadsAHubOnce()
     {

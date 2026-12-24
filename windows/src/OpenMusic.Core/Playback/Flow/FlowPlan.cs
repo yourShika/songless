@@ -172,6 +172,9 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     /// <summary>What counts of it for more than one pair of songs: places are one pair's.</summary>
     public TransitionChoice WithoutPlaces() => HasPlace || Recipe is not null ? this with { OutAt = null, InAt = null, Recipe = null } : this;
 
+    /// <summary>What an app that doesn't know places and exact lengths has of it, and sends on.</summary>
+    [JsonIgnore] internal TransitionChoice ForOlderApps => WithoutPlaces() with { Beats = KnownBeats };
+
     /// <summary>What counts of it as Flow's default: no places, and a length Settings offers (any other is automatic).</summary>
     public TransitionChoice AsDefault() => WithoutPlaces() is var choice && Array.IndexOf(LengthOptions, choice.Beats) < 0 ? choice with { Beats = AutomaticBeats } : choice;
 

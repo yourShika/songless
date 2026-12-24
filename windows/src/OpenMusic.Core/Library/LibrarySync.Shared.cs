@@ -70,7 +70,8 @@ public sealed partial class LibrarySync
     /// <summary>Whether what is known of the hub was read whole by an app that knows a transition's places, its exact length and
     /// its way. One that doesn't takes the record without them and goes on past its revision, so after its update they would
     /// never come: everything is read once more then. In the state file only once such a pass is through
-    /// (<see cref="CaughtUp"/>); one that broke off is made again.</summary>
+    /// (<see cref="CaughtUp"/>); one that broke off is made again. It counts only while the transitions themselves were kept by
+    /// such an app all along (<see cref="TransitionSyncState.HasPlaces"/>).</summary>
     private bool _hasPlaces;
     /// <summary>This catch-up reads the hub's library from the start; up to where it has.</summary>
     private bool _readsAll;
@@ -101,6 +102,11 @@ public sealed partial class LibrarySync
         {
             _hasPlaces = true;
             Save();
+            if (!_transitions.State.HasPlaces)
+            {
+                _transitions.State.HasPlaces = true;
+                _flow!.Changed?.Invoke();
+            }
         }
         if (_hubHas is not { } has) return;
         _hubHas = null;

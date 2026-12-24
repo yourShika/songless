@@ -13,6 +13,9 @@ public sealed class TransitionSyncState
 {
     [JsonPropertyName("changes")] public Dictionary<string, long> Changes { get; set; } = new(StringComparer.Ordinal);
     [JsonPropertyName("removals")] public Dictionary<string, long> Removals { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>The transitions beside it are kept by an app that knows their places, and were read from a hub as such. An
+    /// app from before writes them all without the places, and drops this: <see cref="LibrarySync.NeedsEverything"/> then.</summary>
+    [JsonPropertyName("places")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HasPlaces { get; set; }
 }
 
 /// <summary>A transition picked for one song (how it goes into whatever comes next) or made in the editor for one pair.</summary>
@@ -52,6 +55,8 @@ public sealed class TransitionLedger
     private readonly Func<long> _now;
     private Dictionary<string, TransitionChoice>? _seenSongs;
     private Dictionary<string, TransitionChoice>? _seenPairs;
+    /// <summary>Something here is to be sent once more, whole (<see cref="Receive"/>).</summary>
+    private bool _isWhole;
     // Keys another device's records brought in since the last look (taken as seen, so the look can't tell they are new;
     // the cap may have pushed others out to make room for them).
     private readonly HashSet<string> _arrivedSongs = new(StringComparer.Ordinal);
@@ -211,6 +216,14 @@ public sealed class TransitionLedger
         if (!Takes(updatedAt, deleted, changed, removed)) return null;
         var seen = p.Kind == TransitionKind.Song ? _seenSongs : _seenPairs;
         var arrived = p.Kind == TransitionKind.Song ? _arrivedSongs : _arrivedPairs;
+        // The same change as it came back from an app that dropped its places or exact length (to a hub that was started
+        // again, or to another one): what is here stays, just newer, so the others get it whole again.
+        if (!deleted && updatedAt == changed && seen?.GetValueOrDefault(p.Key) is { } mine && mine != choice && mine.ForOlderApps == choice)
+        {
+            State.Changes[id] = updatedAt + 1;
+            _isWhole = true;
+            return null;
+        }
         if (deleted)
         {
             State.Changes.Remove(id);
@@ -256,15 +269,18 @@ public sealed class TransitionLedger
                 applied++;
             }
         }
+        var send = _isWhole;
+        _isWhole = false;
         // Even a record taken without changing a transition (a removal of one not here, the same one again) changed the
         // times, so the settings are saved.
-        if (taken == 0) return 0;
+        if (taken == 0 && !send) return 0;
         // Only to make room: a list a restored backup left over the cap doesn't shrink here.
         Trim(flow.Transitions, TransitionKind.Song, Math.Max(MaxSongs, songs), touched);
         Trim(flow.PairTransitions, TransitionKind.Pair, Math.Max(MaxPairs, pairs), touched);
         // What the caps pushed out only loses its time here.
         Observe(flow);
         flow.Changed?.Invoke();
+        if (send) LocalChanged?.Invoke();
         return applied;
     }
 
