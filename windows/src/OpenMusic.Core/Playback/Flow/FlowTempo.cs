@@ -3,6 +3,15 @@ namespace OpenMusic.Core;
 /// <summary>Flow for songs with a tempo or a start and end of their own. Port of Sources/SonglessLogic/Flow/FlowTempo.swift.</summary>
 public static class FlowTempo
 {
+    /// <summary>Windows: how far one player will be ahead of another at <paramref name="at"/>, when it gains
+    /// <paramref name="drift"/> a second. The positions tremble by milliseconds: the middle of the
+    /// <paramref name="readings"/> (when, and how far ahead then) counts.</summary>
+    public static double LeadAt(double at, IReadOnlyList<(double At, double Ahead)> readings, double drift)
+    {
+        var leads = readings.Select(r => r.Ahead - drift * r.At).Order().ToArray();
+        return leads[leads.Length / 2] + drift * at;
+    }
+
     /// <summary>The beat as heard when the song plays at <paramref name="rate"/>.</summary>
     private static BeatGrid Heard(this BeatGrid grid, double rate) => grid with { Bpm = grid.Bpm * rate, FirstBeat = grid.FirstBeat / rate };
 

@@ -60,7 +60,13 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
     {
         var tempo = track is null ? SongTempo.Normal : AdjustmentOf(track).Tempo;
         PitchHost.Set(slot, tempo);
-        if (_keptBend?.Slot == slot) _keptBend = null;
+        _meant[slot] = tempo;
+        if (_keptBend?.Slot == slot)
+        {
+            _keptBend = null;
+            // (it waited with its sound behind for another way back, see KeepTempo)
+            FlowHost.Control(slot).LetDelayFall();
+        }
         var session = _players[slot].PlaybackSession;
         if (session.PlaybackRate == tempo.Rate) return;
         if (slot == _active && _opened && FlowHost.Control(slot).Delay > 0.3)
@@ -74,10 +80,12 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
         session.PlaybackRate = tempo.Rate;
     }
 
+    /// <summary>The tempo each player's song was last given as its own, whatever a transition bent it to.</summary>
+    private readonly SongTempo[] _meant = [SongTempo.Normal, SongTempo.Normal];
+
     /// <summary>A song that came in with a transition less than 1 % off its own tempo keeps the tempo it came in at until
-    /// it ends, is paused or moved: going back would need a second player that takes too long to meet the first (they
-    /// drift together by under 1 % of a second each second), and one step back makes MediaPlayer go silent for a moment.
-    /// Under 1 % nobody hears the difference.</summary>
+    /// it ends, is paused or moved: nobody hears the difference, and one step back makes MediaPlayer go silent for a moment.
+    /// So does one whose way back to its own tempo didn't work (<see cref="KeepTempo"/>).</summary>
     private (int Slot, string TrackId, double Rate)? _keptBend;
 
     /// <summary>The longest bend that is kept (a share of the song's own tempo).</summary>
@@ -154,6 +162,9 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
                 Log.Info(FormattableString.Invariant($"flow: the player plays at ×{rate:F4}, told ×{session.PlaybackRate:F4}"));
                 if (!meter.IsOff()) return;
                 if (!meter.StaysOff()) continue;
+                // Nobody hears that little, the next transition goes by the measured rate (PaceOff), and a rate written on
+                // the player that sounds makes it silent for a moment.
+                if (Math.Abs(rate / meter.Told - 1) < KeptBend) return;
                 // Told the same rate again it may do nothing: a rate a hair off it is written instead (0.001 %).
                 var wanted = _keptBend is { } kept && kept.Slot == slot ? kept.Rate : track is null ? 1 : AdjustmentOf(track).Tempo.Rate;
                 session.PlaybackRate = session.PlaybackRate == wanted ? wanted * 1.00001 : wanted;
@@ -194,8 +205,15 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
             NoteOwnEnd(CurrentTime);
             // A transition that waits for its beat is planned anew; one that runs keeps its tempo until it is over.
             CancelFlowStart();
-            CancelTempoReturn(apply: false);
-            if (_flowRun is null) ApplyTempo(_active, track);
+            // Its tempo only when that is what changed: this comes for another song's settings too (and from other devices),
+            // and a song that keeps a transition's tempo would go silent for a moment.
+            var tempo = AdjustmentOf(track).Tempo;
+            if (tempo != _meant[_active])
+            {
+                CancelTempoReturn(apply: false);
+                if (_flowRun is null) ApplyTempo(_active, track);
+                else _meant[_active] = tempo;
+            }
         }
         CueStandby();
         ShowPlanInPause();
@@ -222,7 +240,7 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
     /// settled.</summary>
     private double OpenLead(double lead)
     {
-        if (!KeepsNextReady) return lead;
+        if (!KeepsNextReady || _keptBend is not null && _returnsLater is { } waits && ReferenceEquals(waits, _item)) return lead;
         if (!ReferenceEquals(_settling, _item)) (_settling, _settlingSince) = (_item, DateTime.UtcNow);
         return (DateTime.UtcNow - _settlingSince).TotalSeconds >= SettledAfter ? double.PositiveInfinity : lead;
     }
