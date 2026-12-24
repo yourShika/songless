@@ -47,6 +47,13 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
     private static double Once(string? audioId, double natural) =>
         audioId is not null && LoopedUploads.Shared.Pass(audioId) is { } pass && pass < natural ? pass : natural;
 
+    /// <summary>What a player opened is that long: the transition editor plans with the same end then
+    /// (<see cref="PairFor"/>).</summary>
+    private void Lasts(string audioId, double natural)
+    {
+        if (natural > 0 && LoopedUploads.Shared.Pass(audioId) is null) FlowAnalyzer?.Lasts(audioId, natural);
+    }
+
     /// <summary>The song's tempo on a player. A rate is only written when it changes: MediaPlayer holds the song up for a
     /// moment each time. A bend kept from a transition (<see cref="_keptBend"/>) ends with it.</summary>
     private void ApplyTempo(int slot, Track? track)

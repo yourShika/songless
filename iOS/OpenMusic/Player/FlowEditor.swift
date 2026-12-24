@@ -123,7 +123,8 @@ final class FlowLab {
 
     /// For the editor: as a transition needs it (`FlowAnalyzer.info`).
     func measure(_ track: Track, model: AppModel) async -> FlowInfo? {
-        guard case .measured(let info) = await tryMeasuring(track, model: model, detailed: true) else { return nil }
+        guard case .measured(let found) = await tryMeasuring(track, model: model, detailed: true) else { return nil }
+        let info = FlowAnalyzer.shared.sized(found, id: audioID(of: track))
         infos[track.id] = info
         return info
     }
@@ -908,11 +909,13 @@ struct TransitionEditor: View {
         let whole = min(infos.a.length ?? a.duration ?? 0, LoopedUploads.shared.pass(of: FlowLab.shared.audioID(of: a)) ?? .infinity)
         guard whole > 0 else { return nil }
         // (Skip Silence: where its long quiet ending starts, as in playback.)
-        let quiet = model.playback.settings.skipSilence ? SilenceAnalyzer.shared.cached(for: a, audioID: FlowLab.shared.audioID(of: a))?.endTime(duration: whole) : nil
+        let silence = model.playback.settings.skipSilence ? SilenceAnalyzer.shared.cached(for: a, audioID: FlowLab.shared.audioID(of: a)) : nil
         let trimA = model.player.trim(of: a).fitted(to: whole), lengthB = infos.b.length ?? b.duration, trimB = model.player.trim(of: b).fitted(to: lengthB)
         let pass = LoopedUploads.shared.pass(of: FlowLab.shared.audioID(of: b)) ?? .infinity
-        return FlowEdges(startA: trimA.start ?? 0, endA: trimA.end ?? min(whole, quiet ?? whole), startB: trimB.start ?? 0,
-                         endB: lengthB.map { trimB.end ?? min($0, pass) }, repeats: RepeatTransition.isRepeat(a.id, b.id))
+        func end(_ whole: TimeInterval) -> TimeInterval { trimA.end ?? min(whole, silence?.endTime(duration: whole) ?? whole) }
+        let moved = TransitionPlaces.movedLength(stated: FlowLab.shared.stream(of: a)?.duration ?? a.duration, real: whole)
+        return FlowEdges(startA: trimA.start ?? 0, endA: end(whole), startB: trimB.start ?? 0,
+                         endB: lengthB.map { trimB.end ?? min($0, pass) }, repeats: RepeatTransition.isRepeat(a.id, b.id), movedFrom: moved.map(end))
     }
 
     /// Where the next song starts without a beat to come in on, as in playback (its own start; Skip Silence: its first sound).
@@ -975,22 +978,33 @@ struct TransitionEditor: View {
             let (foundA, foundB) = await (ia, ib)
             guard !Task.isCancelled else { return }
             // What can't be measured goes by time, as long as it is known how long the songs are.
-            let infoA = foundA ?? FlowInfo(intro: nil, tail: nil, lead: 0, length: a.duration)
-            let infoB = foundB ?? FlowInfo(intro: nil, tail: nil, lead: plainIn(b.duration), length: b.duration)
-            // As in playback: up to the first song's own end, from the next one's own start.
-            var ownA = infoA.ending(at: model.player.trim(of: a).fitted(to: infoA.length ?? a.duration).end ?? LoopedUploads.shared.pass(of: lab.audioID(of: a)))
-            var ownB = infoB.starting(at: model.player.trim(of: b).fitted(to: infoB.length ?? b.duration).start)
-            // Two voices are kept apart, when the lyrics are here.
-            ownA.sung = SungLine.of(model.cachedLyrics(a) ?? nil)
-            ownB.sung = SungLine.of(model.cachedLyrics(b) ?? nil)
-            measured = (infoA, infoB)
-            infos = (ownA, ownB)
+            take(foundA ?? FlowInfo(intro: nil, tail: nil, lead: 0, length: a.duration),
+                 foundB ?? FlowInfo(intro: nil, tail: nil, lead: plainIn(b.duration), length: b.duration))
             loading = false
         }
         async let wa: Void = lab.openForEditor(a, model: model)
         async let wb: Void = lab.openForEditor(b, model: model)
         _ = await (wa, wb)
+        // Fetched for the picture, the songs told how long they really are: from now on it is planned with the end the player
+        // will find.
+        if let (beforeA, beforeB) = measured {
+            let (sizedA, sizedB) = (FlowAnalyzer.shared.sized(beforeA, id: lab.audioID(of: a)), FlowAnalyzer.shared.sized(beforeB, id: lab.audioID(of: b)))
+            if sizedA.length != beforeA.length || sizedB.length != beforeB.length { take(sizedA, sizedB) }
+        }
         known += 1
+    }
+
+    /// The two songs as they were measured, and as a transition is planned with them: as in playback up to the first song's own
+    /// end, from the next one's own start.
+    private func take(_ foundA: FlowInfo, _ foundB: FlowInfo) {
+        let pass = LoopedUploads.shared.pass(of: FlowLab.shared.audioID(of: a))
+        var ownA = foundA.ending(at: model.player.trim(of: a).fitted(to: foundA.length ?? a.duration).end ?? pass)
+        var ownB = foundB.starting(at: model.player.trim(of: b).fitted(to: foundB.length ?? b.duration).start)
+        // Two voices are kept apart, when the lyrics are here.
+        ownA.sung = SungLine.of(model.cachedLyrics(a) ?? nil)
+        ownB.sung = SungLine.of(model.cachedLyrics(b) ?? nil)
+        measured = (foundA, foundB)
+        infos = (ownA, ownB)
     }
 
     /// The rest of the waveforms, from files only: piece by piece, those next to the places first, while no beat is waited for.

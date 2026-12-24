@@ -9,7 +9,14 @@ namespace OpenMusic.Core;
 /// <param name="StartB">Where the listener set the next song to start, else 0. Not Skip Silence: a place may be in a quiet start.</param>
 /// <param name="EndB">Where it ends, null when that isn't known.</param>
 /// <param name="Repeats">Both are the same song.</param>
-public readonly record struct FlowEdges(double StartA, double EndA, double StartB, double? EndB, bool Repeats);
+/// <param name="MovedFrom">The end that moves by beats are counted back from (<see cref="TransitionPlaces.MovedLength"/>), null:
+/// <paramref name="EndA"/>.</param>
+public readonly record struct FlowEdges(double StartA, double EndA, double StartB, double? EndB, bool Repeats, double? MovedFrom = null)
+{
+    /// <summary>The end a choice (with the places that hold now) is planned back from. A pair moved by beats has no place of its
+    /// own: from another end it would lie on another bar than the one it was moved to.</summary>
+    public double EndFor(TransitionChoice choice) => MovedFrom is { } end && !choice.HasPlace && (choice.OutShift != 0 || choice.InShift != 0) ? end : EndA;
+}
 
 /// <summary>How far one step moves a song in the transition editor.</summary>
 public enum PlaceStep
@@ -38,6 +45,15 @@ public static class TransitionPlaces
     // Places are whole ms: a limit isn't missed by the last digit of a difference.
     private const double Hair = 1e-6;
 
+    /// <summary>The length a transition moved by beats was made with: until places were kept, the iPhone took a YouTube song to
+    /// be as long as the service says, in whole seconds, streamed or kept. Those transitions go on being counted from there on
+    /// every device, or the ones that were right on the iPhone would lie a bar off. Null: the real length, as everything else
+    /// (a service that says it to the ms is as good as the real one).</summary>
+    /// <param name="stated">What the song's stream says, else the song.</param>
+    /// <param name="real">How long it really is.</param>
+    public static double? MovedLength(double? stated, double? real) =>
+        stated is { } said && real is { } length && said > 0 && Math.Abs(said - Math.Round(said)) < 0.0005 && Math.Abs(said - length) is > 0.0005 and <= 2 ? said : null;
+
     /// <summary>A song time (s) as a place.</summary>
     public static int Ms(double seconds) => (int)Math.Clamp(Math.Round(seconds * 1000, MidpointRounding.AwayFromZero), 0, 86_400_000);
 
@@ -45,19 +61,25 @@ public static class TransitionPlaces
 
     /// <summary><paramref name="choice"/> without the places that don't hold now. Without <see cref="TransitionChoice.OutAt"/>
     /// the transition is Flow's own at the end of the song, without <see cref="TransitionChoice.InAt"/> the next song comes in
-    /// where Flow wants. What is saved stays: a place outside a start or end set later is back when that is taken away.</summary>
+    /// where Flow wants, also when moves by beats are still kept beside them (for apps that don't know places). What is saved
+    /// stays: a place outside a start or end set later is back when that is taken away.</summary>
     /// <param name="now">Where the ending song is (its own s); null in the editor.</param>
     /// <param name="need">How much of it the start of the next one takes (s).</param>
     /// <param name="passed">Its place was passed (<see cref="PlaceWatch"/>).</param>
     public static TransitionChoice Fitted(this TransitionChoice choice, FlowEdges edges, double? now = null, double need = 0, bool passed = false)
     {
+        if (!choice.HasPlace) return choice.WithoutPlaces();
         var (outAt, inAt) = (choice.OutAt / 1000.0, choice.InAt / 1000.0);
         if (inAt < edges.StartB - 0.05 - Hair || edges.EndB - inAt < NextBeforeEnd - Hair) inAt = null;
         if (outAt - edges.StartA < AfterStart - Hair || edges.EndA - outAt < BeforeEnd - Hair) outAt = null;
         if (edges.Repeats && outAt - (inAt ?? edges.StartB) < Round - Hair) outAt = null;
         if (passed || outAt < now + need) outAt = null;
-        var fitted = choice with { OutAt = outAt is null ? null : choice.OutAt, InAt = inAt is null ? null : choice.InAt };
-        return !fitted.HasPlace ? choice.WithoutPlaces() : fitted == choice ? choice : fitted;
+        var fitted = choice with
+        {
+            OutAt = outAt is null ? null : choice.OutAt, InAt = inAt is null ? null : choice.InAt,
+            OutShift = choice.OutAt is null ? choice.OutShift : 0, InShift = choice.InAt is null ? choice.InShift : 0,
+        };
+        return !fitted.HasPlace ? fitted.WithoutPlaces() : fitted == choice ? choice : fitted;
     }
 
     // MARK: What is measured

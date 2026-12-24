@@ -164,6 +164,17 @@ public struct TransitionLedger: Sendable, Equatable {
         changes[id] = max(now, last + 1)
     }
 
+    /// A pair kept with the places it plays at (`TransitionChoice.withPlaces`): nothing anyone changed, so it is only just newer
+    /// than it was. Sent to the other devices, it takes the place of what they have of it, but never of a change made there
+    /// meanwhile. Returns false when it isn't the one seen last.
+    public mutating func settle(pair key: String, _ choice: TransitionChoice) -> Bool {
+        let id = Self.id(.pair, key)
+        guard seenPairs?[key] != nil, let last = changes[id] else { return false }
+        changes[id] = last + 1
+        seenPairs?[key] = choice
+        return true
+    }
+
     private mutating func trimRemovals() {
         guard removals.count > Self.maxRemovals else { return }
         let oldest = removals.sorted { $0.value != $1.value ? $0.value < $1.value : $0.key < $1.key }

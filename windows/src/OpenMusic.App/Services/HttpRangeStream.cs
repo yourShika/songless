@@ -242,6 +242,8 @@ public sealed partial class HttpRandomAccessStream(Stream stream, string content
     };
 
     public string ContentType { get; } = contentType;
+    /// <summary>The seconds of each of its segments, for a fragmented MP4 (null: it has none, or they aren't known).</summary>
+    public IReadOnlyList<double>? Segments => stream is RemuxedStream { Layout.Pieces: { Count: > 0 } pieces } ? pieces : null;
     public bool CanRead => true;
     public bool CanWrite => false;
     public ulong Position => (ulong)stream.Position;

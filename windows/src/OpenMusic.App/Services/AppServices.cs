@@ -259,6 +259,7 @@ public sealed partial class AppServices
         Player.EntersAtPlace = (a, b) => Engine.FlowWanted?.Invoke() == true
             && Flow.ResolvedTransition(MediaPlaybackEngine.FlowId(a), MediaPlaybackEngine.FlowId(b), Player.CurrentContext)?.InAt is not null;
         Engine.HasOwnTransition = Flow.HasOwnTransition;
+        Engine.MovesAreShared = () => Hub?.SharesLibrary == true;
         // Flow on for the playlist (or album) itself: its songs blend even with Gapless Albums on.
         Engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);
         Engine.AlbumInOrder = () => Player.PlaysAlbumInOrder;

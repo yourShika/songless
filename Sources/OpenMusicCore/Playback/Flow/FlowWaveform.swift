@@ -67,6 +67,7 @@ extension FlowAnalyzer {
             do {
                 guard let source = stream.silenceSource else { return [] }
                 let pieces = try await StreamPieces.fetch(source, intro: Self.introPiece, tail: Self.tailPiece)
+                self.lasts(key, pieces.length)
                 var waves = [FlowWaveform.make(try await Self.decode(pieces.intro)[...], rate: rate, start: 0)]
                 if let data = pieces.tail, let start = pieces.tailStart {
                     waves.append(FlowWaveform.make(try await Self.decode(data)[...], rate: rate, start: start))

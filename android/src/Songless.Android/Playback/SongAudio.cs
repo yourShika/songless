@@ -1,6 +1,7 @@
 using Android.Media;
 using Java.Nio;
 using OpenMusic.Core;
+using OpenMusic.Providers.YouTube.Playback;
 using Songless.Mobile.Audio;
 
 namespace Songless.Droid.Playback;
@@ -14,8 +15,30 @@ public sealed class SongAudio : ISongAudio
 
     private SongAudio(PlayableStream stream, HttpRangeStream? http) => (_stream, _http) = (stream, http);
 
-    public static async Task<ISongAudio?> OpenAsync(PlayableStream stream, CancellationToken ct) =>
-        new SongAudio(stream, stream.Url.IsFile ? null : await HttpRangeStream.OpenAsync(stream.Url, stream.HttpHeaders, ct).ConfigureAwait(false));
+    public IReadOnlyList<double>? Segments { get; private init; }
+
+    public static async Task<ISongAudio?> OpenAsync(PlayableStream stream, CancellationToken ct)
+    {
+        if (stream.Url.IsFile) return new SongAudio(stream, null);
+        var http = await HttpRangeStream.OpenAsync(stream.Url, stream.HttpHeaders, ct).ConfigureAwait(false);
+        return new SongAudio(stream, http) { Segments = stream.MimeType?.StartsWith("audio/mp4", StringComparison.OrdinalIgnoreCase) == true ? await IndexAsync(http, ct).ConfigureAwait(false) : null };
+    }
+
+    /// <summary>The seconds of a fragmented MP4's segments, from the start of the answer that is open already.</summary>
+    private static async Task<IReadOnlyList<double>?> IndexAsync(HttpRangeStream http, CancellationToken ct)
+    {
+        try
+        {
+            var head = new byte[Math.Min(64 * 1024, http.Length)];
+            await http.ReadExactlyAsync(head, ct).ConfigureAwait(false);
+            return FragmentedMp4.ParseHead(head, out _) is { Timescale: > 0 } index ? [.. index.Fragments.Select(f => f.Duration / (double)index.Timescale)] : null;
+        }
+        catch (Exception e) when (e is IOException or HttpRequestException or ArgumentException or IndexOutOfRangeException)
+        {
+            // Measured by the service's length then.
+            return null;
+        }
+    }
 
     public unsafe float[] Decode(double from, double? to, CancellationToken ct)
     {
