@@ -18,7 +18,7 @@ public sealed partial class AndroidPlatform
         if (Access is not { IsEnabled: true } access) return seconds;
         if (access.IsTouchExplorationEnabled) seconds = Math.Max(seconds, hasButton ? 10 : 7);
         if (!OperatingSystem.IsAndroidVersionAtLeast(29)) return seconds;
-        var content = AccessibilityContentFlag.Text | (hasButton ? AccessibilityContentFlag.Controls : 0);
+        var content = ContentMode.Text | (hasButton ? ContentMode.Controls : 0);
         return Math.Max(seconds, access.GetRecommendedTimeoutMillis((int)(seconds * 1000), content) / 1000.0);
     }
 }
