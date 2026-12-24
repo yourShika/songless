@@ -104,7 +104,9 @@ public sealed class RemoteLyricsView : Panel
             GradientStops = { new(Colors.Transparent, 0), new(Colors.Black, 0.11), new(Colors.Black, 0.92), new(Colors.Transparent, 1) },
         };
         // Scrolling by hand stops the following for a moment.
-        _scroll.AddHandler(PointerMovedEvent, (_, e) => { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || e.Pointer.Type == PointerType.Touch) { _handUntil = Environment.TickCount64 + 4000; _follow.Leave(); } }, RoutingStrategies.Tunnel);
+        _scroll.AddHandler(PointerMovedEvent, (_, e) => { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || e.Pointer.Type == PointerType.Touch) { _handUntil = Environment.TickCount64 + 4000; Run(); } }, RoutingStrategies.Tunnel);
+        _follow.Moved += () => { if (_handUntil > 0) _follow.Leave(); };
+        SizeChanged += (_, _) => Again();
         this.While(() => { model.Hub.Changed += Now; Now(); }, () => { model.Hub.Changed -= Now; _tick.Stop(); });
     }
 
@@ -116,9 +118,12 @@ public sealed class RemoteLyricsView : Panel
             _song = HubTracks.Key(remote.Track);
             Load(HubTracks.FromHub(remote.Track), _song);
         }
-        _tick.IsEnabled = remote.State.IsPlaying && _lyrics is not null;
+        Run();
         Follow(false);
     }
+
+    /// <summary>While it plays, and until the lines are back from where the listener looked.</summary>
+    private void Run() => _tick.IsEnabled = _lyrics is not null && (_handUntil > 0 || _model.Hub.Remote?.State.IsPlaying == true);
 
     private void Put(Control view)
     {
@@ -160,25 +165,31 @@ public sealed class RemoteLyricsView : Panel
                 Opacity = 0.5, RenderTransform = size, RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), Margin = new Thickness(0, 13),
             };
             _lines.Add((text, size));
-            column.Children.Add(new Press { Shrink = 1, Dim = 0.7, Child = text, OnTap = () => { if (line.Time is { } time) { Haptics.Selection(); _handUntil = 0; _time.Forget(); _clock.Seek(time); } } });
+            column.Children.Add(new Press { Shrink = 1, Dim = 0.7, Child = text, OnTap = () => { if (line.Time is { } time) { Haptics.Selection(); _handUntil = 0; Run(); _time.Forget(); _clock.Seek(time); } } });
         }
         if (lyrics.Source is { } source) column.Children.Add(Ui.Text(L.F("Lyrics: %@", source), Style.Footnote, Look.White(0.5)).Pad(0, 16, 0, 0));
         if (!lyrics.IsSynced) return;
         _lyrics = lyrics;
-        _tick.IsEnabled = _model.Hub.Remote?.State.IsPlaying == true;
-        Dispatcher.UIThread.Post(() => Follow(true), DispatcherPriority.Background);
+        Run();
+        column.SizeChanged += (_, _) => Again();
+        Again();
     }
+
+    private void Again() => Dispatcher.UIThread.Post(() => Follow(true), DispatcherPriority.Background);
 
     private void Follow(bool atOnce)
     {
-        if (_lyrics is null || _lines.Count == 0 || !IsEffectivelyVisible || _model.Hub.Remote is not { } remote) return;
-        var now = _lyrics.LineIndex(_time.Of(_clock.Now(remote), remote.State.IsPlaying) + 0.25) ?? -1;
+        if (_lyrics is null || _lines.Count == 0) return;
         if (_handUntil > 0)
         {
             if (Environment.TickCount64 < _handUntil) return;
             (_handUntil, _at) = (0, -2);
+            Run();
         }
+        if (!IsEffectivelyVisible || _model.Hub.Remote is not { } remote) return;
+        var now = _lyrics.LineIndex(_time.Of(_clock.Now(remote), remote.State.IsPlaying) + 0.25) ?? -1;
         if (now == _at && !atOnce) return;
+        var next = _at != -2 && Math.Abs(now - _at) == 1;
         _at = now;
         for (var i = 0; i < _lines.Count; i++)
         {
@@ -188,6 +199,6 @@ public sealed class RemoteLyricsView : Panel
         var line = (Control)_lines[Math.Max(0, now)].Text.Parent!;
         var goal = now < 0 ? 0 : Math.Clamp(line.Bounds.Center.Y + 140 - Bounds.Height * 0.32, 0, Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height));
         if (atOnce) _follow.Set(goal);
-        else _follow.Go(goal);
+        else _follow.Go(goal, next);
     }
 }

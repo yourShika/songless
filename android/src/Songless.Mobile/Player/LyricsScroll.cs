@@ -17,22 +17,35 @@ internal sealed class LyricsScroll
     private readonly Motion _glide, _fade;
     /// <summary>Where the lines come back once they have faded.</summary>
     private double? _landing;
+    private bool _moves;
 
     public LyricsScroll(Visual owner, ScrollViewer scroll)
     {
         _scroll = scroll;
-        _glide = new Motion(owner, v => scroll.Offset = new Vector(0, v));
+        _glide = new Motion(owner, v =>
+        {
+            _moves = true;
+            scroll.Offset = new Vector(0, v);
+            _moves = false;
+        });
+        scroll.PropertyChanged += (_, e) =>
+        {
+            // Lines that got shorter push the list back to its end: nobody's finger.
+            if (_moves || e.Property != ScrollViewer.OffsetProperty || e.OldValue is Vector old && old.Y > Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height) + 0.5) return;
+            Moved?.Invoke();
+        };
         _fade = new Motion(owner, v => scroll.Opacity = v);
         _fade.Set(1);
         // The frames stop with the view: it is there when it comes back.
         owner.DetachedFromVisualTree += (_, _) => Set(_landing ?? (_glide.IsRunning ? _glide.Goal : _scroll.Offset.Y));
     }
 
-    /// <summary>It moves by itself now, or stands where it moved: not the listener's finger.</summary>
-    public bool IsOwn => _glide.IsRunning || Math.Abs(_scroll.Offset.Y - _glide.Value) < 1;
+    /// <summary>Something else moved the lines: the listener's finger, also in the middle of a glide.</summary>
+    public event Action? Moved;
 
     /// <summary>Whether <paramref name="goal"/> is too far off to glide to.</summary>
-    public bool IsFar(double goal) => Math.Abs(goal - _scroll.Offset.Y) > _scroll.Bounds.Height;
+    /// <param name="next">It is the line beside the last one: that always glides, however tall the two are on a low screen.</param>
+    public bool IsFar(double goal, bool next) => (!next || _landing is not null) && Math.Abs(goal - _scroll.Offset.Y) > _scroll.Bounds.Height;
 
     /// <summary>Whether the line is on screen now.</summary>
     public bool Shows(double top, double bottom) => bottom > _scroll.Offset.Y && top < _scroll.Offset.Y + _scroll.Bounds.Height;
@@ -44,10 +57,10 @@ internal sealed class LyricsScroll
         _glide.Set(goal);
     }
 
-    public void Go(double goal)
+    public void Go(double goal, bool next)
     {
         if (Motion.Reduced) { Set(goal); return; }
-        if (!IsFar(goal))
+        if (!IsFar(goal, next))
         {
             // Back near where they stand, before they had faded.
             if (_landing is not null) _fade.Spring(1, In, 1);
@@ -65,9 +78,10 @@ internal sealed class LyricsScroll
         _fade.Even(0, Out * _fade.Value, Land);
     }
 
-    /// <summary>The listener takes over: the lines stay where they are.</summary>
+    /// <summary>The listener takes over: the lines stay where they are, also in the middle of a glide.</summary>
     public void Leave()
     {
+        _glide.Set(_scroll.Offset.Y);
         if (_landing is null) return;
         _landing = null;
         _fade.Spring(1, In, 1);

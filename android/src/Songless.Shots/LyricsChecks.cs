@@ -29,7 +29,8 @@ internal sealed class LyricsChecks(AppModel model, Shell shell, Action<double> p
     {
         var checks = new LyricsChecks(model, shell, pump);
         return [("lyrics-jump", checks.Shown(checks.Jump)), ("lyrics-jumps-in-a-row", checks.Shown(checks.JumpsInARow)), ("lyrics-steady-line", checks.Shown(checks.SteadyLine)),
-            ("lyrics-by-hand", checks.Shown(checks.ByHand)), ("lyrics-jump-reduced", checks.Shown(checks.Reduced)), ("lyrics-jump-remote", checks.Remote)];
+            ("lyrics-by-hand", checks.Shown(checks.ByHand)), ("lyrics-pause-after-jump", checks.Shown(checks.PauseAfterJump)), ("lyrics-hand-in-glide", checks.Shown(checks.HandInGlide)),
+            ("lyrics-other-size", checks.Shown(checks.OtherSize)), ("lyrics-jump-reduced", checks.Shown(checks.Reduced)), ("lyrics-jump-remote", checks.Remote)];
     }
 
     // MARK: The checks
@@ -136,6 +137,82 @@ internal sealed class LyricsChecks(AppModel model, Shell shell, Action<double> p
         return Judge(Watch(1.5, () => { window.MouseDown(tapped, MouseButton.Left); window.MouseUp(tapped, MouseButton.Left); }), row.Index, true) is { } missed ? $"a tap on line {row.Index}: {missed}" : null;
     }
 
+    /// <summary>Pause right after a jump, before the lines had looked: they go there all the same, and then nothing runs.</summary>
+    private string? PauseAfterJump()
+    {
+        Open();
+        foreach (var (line, after) in new[] { (60, 0.0), (61, 0.02), (12, 0.05), (70, 0.12) })
+        {
+            model.Player.Resume();
+            Pump(0.3);
+            if (Judge(Watch(1.5, () => { model.Player.Seek(Time(line)); Pump(after); model.Player.Pause(); }), line, false) is { } wrong) return $"paused {after} s after a jump to line {line}: {wrong}";
+        }
+        return null;
+    }
+
+    /// <summary>The listener scrolls while the lines still glide: the finger wins at once, and the lines come back later.</summary>
+    private string? HandInGlide()
+    {
+        Open();
+        model.Player.Pause();
+        var (window, scroll) = (TopLevel.GetTopLevel(shell)!, Scroll);
+        var at = scroll.TranslatePoint(new Point(scroll.Bounds.Width - 12, scroll.Bounds.Height * 0.6), window)!.Value;
+        foreach (var line in new[] { 21, 60 })
+        {
+            model.Player.Seek(Time(20));
+            Pump(1.6);
+            // The press comes first: each input lets frames pass here.
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            model.Player.Seek(Time(line));
+            Pump(0.15);
+            if (Math.Abs(scroll.Offset.Y - Goal(line)) < 5) return $"on the way to line {line} the lines were there already: nothing was checked";
+            window.MouseWheel(at, new Vector(0, -3));
+            Pump(0.05);
+            var left = scroll.Offset.Y;
+            if (Math.Abs(left - Goal(line)) < 40) return $"on the way to line {line} the wheel moved nothing";
+            Pump(1);
+            if (Math.Abs(scroll.Offset.Y - left) > 1) return $"on the way to line {line} the lines moved on under the finger";
+            Pump(4);
+            if (Judge([Now(0)], line, false) is { } wrong) return $"back at line {line}: {wrong}";
+        }
+        return null;
+    }
+
+    /// <summary>Another width, while paused and in the middle of a jump: the line stays in its place. On a low screen two tall
+    /// lines are more than a screen apart, and the next one still glides.</summary>
+    private string? OtherSize()
+    {
+        var window = (Window)TopLevel.GetTopLevel(shell)!;
+        var (wide, high, size) = (window.Width, window.Height, model.Settings.LyricsSize);
+        try
+        {
+            Open();
+            model.Player.Pause();
+            model.Player.Seek(Time(60));
+            Pump(1.5);
+            foreach (var (w, h) in new[] { (330.0, 800.0), (412.0, 620.0), (wide, high) })
+                if (Judge(Watch(1, () => { (window.Width, window.Height) = (w, h); Pump(0.3); }), 60, false, leaps: true) is { } wrong) return $"at {w}x{h}: {wrong}";
+            if (Judge(Watch(1.5, () => { model.Player.Seek(Time(10)); Pump(0.05); window.Width = 340; Pump(0.3); }), 10, false, leaps: true) is { } missed) return $"another width in the middle of a jump: {missed}";
+
+            (window.Width, window.Height, model.Settings.LyricsSize) = (780, 340, "huge");
+            Pump(1);
+            Open(tall: true);
+            model.Player.Pause();
+            if (Goal(11) - Goal(10) <= Scroll.Bounds.Height) return "the lines are too low: nothing was checked";
+            model.Player.Seek(Time(10));
+            Pump(1.8);
+            var frames = Watch(1.5, () => model.Player.Seek(Time(11)));
+            if (frames.Any(f => f.Opacity < 1) || Math.Abs(frames[^1].Offset - Goal(11)) > 1.5) return "the next tall line didn't glide to its place";
+            return null;
+        }
+        finally
+        {
+            (window.Width, window.Height, model.Settings.LyricsSize) = (wide, high, size);
+            Pump(1);
+        }
+    }
+
     /// <summary>With the phone's animations off: straight there, nothing on the way.</summary>
     private string? Reduced()
     {
@@ -175,6 +252,19 @@ internal sealed class LyricsChecks(AppModel model, Shell shell, Action<double> p
                 var frames = Watch(1.6, () => Says(Time(line)));
                 if (Judge(frames, line, true) is { } wrong) return $"moved there, to line {line}: {wrong}";
             }
+            // Looked around while it is paused there, and it jumps: the lines come once the listener let go for a while.
+            var (window, scroll) = (TopLevel.GetTopLevel(shell)!, Scroll);
+            var at = scroll.TranslatePoint(new Point(scroll.Bounds.Width - 12, scroll.Bounds.Height * 0.6), window)!.Value;
+            Says(Time(6), false);
+            Pump(0.5);
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseMove(at + new Point(0, 3), Avalonia.Input.RawInputModifiers.LeftMouseButton);
+            window.MouseUp(at + new Point(0, 3), MouseButton.Left);
+            Says(Time(50), false);
+            Pump(1);
+            if (Math.Abs(scroll.Offset.Y - Goal(50)) < 40) return "touching the lines didn't stop them: nothing was checked";
+            Pump(4.5);
+            if (Judge([Now(0)], 50, false) is { } stayed) return $"paused there, after looking around: {stayed}";
             return null;
         }
         finally
@@ -209,11 +299,11 @@ internal sealed class LyricsChecks(AppModel model, Shell shell, Action<double> p
 
     private Track Song() => model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic).SampleTracks(12).First(t => t.Duration > 4 + Count * Step);
 
-    private void Teach(Track song)
+    private void Teach(Track song, bool tall = false)
     {
-        string Words(int i) => i % 11 == 5 ? "" : i % 7 == 3 ? $"Made-up line {i} that goes on for so long that it needs three or even four rows on a phone" : i % 5 == 1 ? $"Made-up line {i} with a second row" : $"Line {i}";
+        string Words(int i) => !tall && i % 11 == 5 ? "" : tall || i % 7 == 3 ? $"Made-up line {i} that goes on for so long that it needs three or even four rows on a phone" : i % 5 == 1 ? $"Made-up line {i} with a second row" : $"Line {i}";
         var text = string.Join('\n', Enumerable.Range(0, Count).Select(i => TimeSpan.FromSeconds(Time(i))).Select((t, i) => string.Create(CultureInfo.InvariantCulture, $"[{(int)t.TotalMinutes:00}:{t.Seconds:00}.{t.Milliseconds / 10:00}]{Words(i)}")));
-        model.Lyrics.Choose(song, new LyricsChoice(900), new LrcLibClient.Record { Id = 900, TrackName = song.Title, SyncedLyrics = text });
+        model.Lyrics.Choose(song, new LyricsChoice(tall ? 901 : 900), new LrcLibClient.Record { Id = tall ? 901 : 900, TrackName = song.Title, SyncedLyrics = text });
     }
 
     private Func<string?> Shown(Func<string?> check) => () =>
@@ -230,10 +320,10 @@ internal sealed class LyricsChecks(AppModel model, Shell shell, Action<double> p
         }
     };
 
-    private void Open()
+    private void Open(bool tall = false)
     {
         var song = Song();
-        Teach(song);
+        Teach(song, tall);
         model.Player.Play(song, new PlaybackContext(PlaybackContextKind.Search, "love"));
         Pump(0.5);
         shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork);
