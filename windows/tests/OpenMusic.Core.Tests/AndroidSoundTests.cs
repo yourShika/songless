@@ -175,4 +175,37 @@ public class AndroidSoundTests
         var song = Sine(0.2);
         Assert.Equal(song, Run(sound, song));
     }
+
+    [Theory]
+    // Where the player goes on for a place at 90 s: at it, with the AAC or MP3 packet it lies in, a buffer later.
+    [InlineData(90.0)]
+    [InlineData(89.9773)]
+    [InlineData(89.9257)]
+    [InlineData(90.05)]
+    public void The_silence_before_a_chosen_place_counts_to_the_place_wherever_its_packet_begins(double packet)
+    {
+        var sound = Ready();
+        sound.ArmSilence(2.5, 90, 0.08);
+        // Emptied first, and still on its way past another place: neither uses it up.
+        sound.Continue(Rate, 2, 0);
+        sound.Continue(Rate, 2, 89.5);
+        sound.Continue(Rate, 2, packet);
+        Assert.Equal(2.5, sound.Silence + 90 - packet, 0.0001);
+        Assert.Equal(Rate / 10, sound.TakeSilence(Rate / 10));
+        Assert.True(sound.SetSilence(2.4));
+        Assert.Equal(2.4, sound.Silence, 0.0001);
+    }
+
+    [Fact]
+    public void Anywhere_else_a_start_before_the_place_is_none()
+    {
+        var sound = Ready();
+        sound.ArmSilence(2.5, 90);
+        sound.Continue(Rate, 2, 89.9773);
+        Assert.Equal(0, sound.Silence);
+        // Less silence than the packet has before the place: none, not less than none.
+        sound.ArmSilence(0.01, 90, 0.08);
+        sound.Continue(Rate, 2, 89.95);
+        Assert.Equal(0, sound.TakeSilence(Rate));
+    }
 }

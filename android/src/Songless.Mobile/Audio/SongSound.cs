@@ -33,7 +33,7 @@ public sealed class SongSound
     private VocalReductionProcessor? _vocals;
     private FlowProcessor? _flow;
     private int _rate, _channels;
-    private double _position, _armedAt;
+    private double _position, _armedAt, _armedBefore;
     private float _gain = 1;
     private float[] _samples = [];
     private Func<double, FlowFX>? _mix;
@@ -64,9 +64,12 @@ public sealed class SongSound
     /// <summary>From the jump to <paramref name="at"/> on, this much silence (s of the song's time) comes before the song.
     /// UI thread, before the jump. The player goes on at its next whole buffer, up to 0.1 s after the place it was sent to:
     /// the silence grows by that. Where it is told to go on before that, the silence isn't used up.</summary>
-    public void ArmSilence(double seconds, double at)
+    /// <param name="packet">How far before that place it may go on as well (s), the silence shorter by it: in a compressed song
+    /// the player begins with the packet the place lies in (AAC 23 ms, MP3 26 ms), not with the place.</param>
+    public void ArmSilence(double seconds, double at, double packet = 0.002)
     {
         Volatile.Write(ref _armedAt, at);
+        Volatile.Write(ref _armedBefore, packet);
         Interlocked.Exchange(ref _armed, (long)(seconds * 1_000_000));
     }
 
@@ -196,7 +199,7 @@ public sealed class SongSound
     public void Continue(int rate, int channels, double position)
     {
         var late = position - Volatile.Read(ref _armedAt);
-        var armed = Interlocked.Read(ref _armed) != 0 && late is > -0.002 and < 0.25;
+        var armed = Interlocked.Read(ref _armed) != 0 && late < 0.25 && late > -Volatile.Read(ref _armedBefore);
         if (rate != _rate || channels != _channels || _eq is null)
         {
             (_rate, _channels) = (rate, channels);
@@ -221,7 +224,7 @@ public sealed class SongSound
         if (Interlocked.Exchange(ref _letGone, null) is { } left && Mix is null && Math.Abs(position - left.At) < 0.3) GlideFrom(left.From, position);
         _gain = Mix is { } mix ? mix(position).Gain : _gliding ? _glideFrom.Gain : 1;
         Interlocked.Exchange(ref _silent, 0);
-        Interlocked.Exchange(ref _silence, armed ? (long)((Interlocked.Read(ref _armed) / 1e6 + late) * rate) : 0);
+        Interlocked.Exchange(ref _silence, armed ? (long)(Math.Max(0, Interlocked.Read(ref _armed) / 1e6 + late) * rate) : 0);
         _arrived = armed;
     }
 

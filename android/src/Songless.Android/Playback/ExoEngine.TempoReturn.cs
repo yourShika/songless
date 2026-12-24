@@ -30,6 +30,10 @@ public sealed partial class ExoEngine
     /// <summary>Self-test: how the last return went.</summary>
     internal string TempoReturnResult { get; private set; } = "none";
 
+    /// <summary>Where the song is over: at its end, or before at the place it is left at.</summary>
+    private double? LeavesAt(Track track, double now) =>
+        _next is { } next && FlowTransition(track, next, _nextRepeats)?.OutAt / 1000.0 is { } place && place > now && !(place > Duration) ? place : Duration;
+
     private async void ReturnToOwnTempo(Deck deck, Track track)
     {
         CancelTempoReturn(apply: false);
@@ -41,7 +45,7 @@ public sealed partial class ExoEngine
             return;
         }
         var fresh = deck == _decks[0] ? _decks[1] : _decks[0];
-        if (deck != Active || deck.Stream is not { } stream || _standbyWanted is not null || Duration is { } length && length - deck.Seconds < 15)
+        if (deck != Active || deck.Stream is not { } stream || _standbyWanted is not null || LeavesAt(track, deck.Seconds) - deck.Seconds < 15)
         {
             StepToOwnTempo("no time or no stream for a second player");
             return;

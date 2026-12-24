@@ -209,7 +209,7 @@ internal static class DownloadChecks
     }
 
     /// <summary>The dispatcher's own loop for a while: its timers run there, and hardly otherwise.</summary>
-    private static void Loop(double seconds)
+    internal static void Loop(double seconds)
     {
         using var over = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
         Dispatcher.UIThread.MainLoop(over.Token);

@@ -9,7 +9,7 @@ namespace Songless.Droid.Playback;
 // The transition editor's preview: the two songs on players of their own, joined the way Flow joins them.
 public sealed partial class ExoEngine
 {
-    public ITransitionPreview MakePreview(FlowPlan plan, double around) => new Preview(this, plan, around);
+    public ITransitionPreview MakePreview(FlowPlan plan, double around, TransitionChoice choice) => new Preview(this, plan, around, choice);
 
     /// <summary>One player that is gone for good is dear to make again: the last preview's two wait for the next.</summary>
     private (Deck A, Deck B)? _previewDecks;
@@ -26,7 +26,7 @@ public sealed partial class ExoEngine
         decks.B.Clear();
     }
 
-    private sealed class Preview(ExoEngine engine, FlowPlan plan, double around) : ITransitionPreview
+    private sealed class Preview(ExoEngine engine, FlowPlan plan, double around, TransitionChoice choice) : ITransitionPreview
     {
         private const int Idle = 1; // Player.STATE_IDLE: nothing open, or it broke off
         private readonly CancellationTokenSource _stop = new();
@@ -73,6 +73,8 @@ public sealed partial class ExoEngine
             await Task.WhenAll(Open(from, a, begin, open?.A == a.Id), Open(to, b, plan.InStart, open?.B == b.Id));
             token.ThrowIfCancellationRequested();
             engine._previewOpen = (a.Id, b.Id);
+            // As in playback.
+            plan = ByClock(plan, choice, from, to);
 
             from.Sound.Mix = at => at < plan.OutStart ? plan.Before(at - plan.OutStart) : plan.Fx(at - plan.OutStart).A;
             to.Sound.Mix = at => Math.Max(0, at - plan.InStart) / plan.Rate * _rateA is var t && t >= plan.Length ? FlowFX.Neutral : plan.Fx(t).B;
@@ -86,7 +88,7 @@ public sealed partial class ExoEngine
             from.Player.PlayWhenReady = true;
             for (var waited = 0; waited < 3000 && !from.IsPlaying; waited += 15) await Task.Delay(15, token);
             double Left() => (plan.OutStart - from.Seconds) / _rateA;
-            to.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate);
+            to.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate, choice.HasPlace);
             to.Player.PlayWhenReady = true;
             _heard = true;
             _step = Timer(33, Step);

@@ -51,7 +51,7 @@ internal static class FlowChecks
             varied.Move(first: true, -4);
             for (var i = 0; i < 3; i++) varied.Move(first: false, 1);
             if (varied.Plan?.Score?.Blend != way) return $"moved, {way} became {varied.Plan?.Score?.Blend}";
-            if ((varied.Choice.OutShift, varied.Choice.InShift) != (-4, 3)) return $"moved by {varied.Choice.OutShift} and {varied.Choice.InShift}, not -4 and 3";
+            if (varied.Choice is not { OutAt: not null, InAt: not null, OutShift: 0, InShift: 0 }) return "moved, the songs have no places";
             if (Math.Abs(start - varied.Plan.OutStart - 4 * varied.Plan.Beat) > 0.01) return $"it begins {start - varied.Plan.OutStart:F2} s earlier";
             var moved = varied.Plan;
             varied.Save();
