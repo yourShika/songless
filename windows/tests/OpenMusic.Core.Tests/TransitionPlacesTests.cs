@@ -523,6 +523,25 @@ public class TransitionPlacesTests
         Assert.Equal(1500, seen);
     }
 
+    /// <summary>The place in the ending song was passed, and it has no beat to its end: the next song comes in at its own place
+    /// all the same, and something of it is left.</summary>
+    [Theory]
+    [InlineData(TransitionStyle.Auto)]
+    [InlineData(TransitionStyle.Blend)]
+    [InlineData(TransitionStyle.Filter)]
+    [InlineData(TransitionStyle.Fade)]
+    public void TheNextSongsPlaceCountsWithoutTheOther(TransitionStyle style)
+    {
+        FlowInfo a = new() { Length = 180 }, b = new() { Place = Grids["b122"], Intro = Grids["intro"], Lead = 0.4, Length = 200 };
+        foreach (var rateB in new[] { 1, 1.25 })
+        {
+            FlowPlan Plan(int beats, int inAt) => FlowTempo.Plan(a, b, 180, At(null, inAt, style, beats), true, null, 1, rateB, edges: Whole)!;
+            FlowPlan whole = Plan(0, 60397), late = Plan(32, 194000);
+            Assert.Equal((60.397, 180.0), (whole.InStart, whole.OutEnd));
+            Assert.Equal((194.0, rateB == 1 ? 10 : 8), (late.InStart, late.Beats));
+        }
+    }
+
     /// <summary>The length that was picked is the one that plays, where there is room for it.</summary>
     [Fact]
     public void EveryLengthPlaysAsPicked()

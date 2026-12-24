@@ -227,6 +227,24 @@ struct TransitionPlacesTests {
 
     private static let whole = FlowEdges(startA: 0, endA: 180, startB: 0, endB: 200, repeats: false)
 
+    /// The place in the ending song was passed, and it has no beat to its end: the next song comes in at its own place all the
+    /// same, and something of it is left.
+    @Test func theNextSongsPlaceCountsWithoutTheOther() throws {
+        let a = FlowInfo(intro: nil, tail: nil, lead: 0, length: 180)
+        var b = FlowInfo(intro: try Self.shared.get().grids["intro"], tail: nil, lead: 0.4, length: 200)
+        b.place = try Self.shared.get().grids["b122"]
+        for style in [TransitionStyle.auto, .blend, .filter, .fade] {
+            for rateB in [1, 1.25] {
+                func plan(_ beats: Int, _ inAt: Int) throws -> FlowPlan {
+                    try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(style: style, beats: beats, inAt: inAt), rateA: 1, rateB: rateB, edges: Self.whole))
+                }
+                let whole = try plan(0, 60_397), short = try plan(32, 194_000)
+                #expect(whole.inStart == 60.397 && whole.outEnd == 180, "\(style) \(rateB)")
+                #expect(short.inStart == 194 && short.inStart + short.length * short.rate <= 199.001 && short.beats == (rateB == 1 ? 10 : 8), "\(style) \(rateB): \(short.beats)")
+            }
+        }
+    }
+
     /// What Save keeps is the whole of it: planned again elsewhere (the lyrics not loaded, a place 10 ms or a bar further), it
     /// is the same way and the same length.
     @Test func whatIsKeptPlaysTheSameEverywhere() throws {
