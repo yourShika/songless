@@ -257,6 +257,33 @@ public sealed class LibraryTwoDevicesTests : IDisposable
         Assert.Empty(b.Meet().Sync.PendingMixes(out _).Concat(b.Sync.PendingPlays()));
     }
 
+    [Fact]
+    public void ANewLibraryIsReadFromItsStartEvenWhenTheConnectionEndsFirst()
+    {
+        var a = Open("a");
+        var b = Open("b");
+        a.Mixes.Create("Before", List("1"));
+        a.Meet();
+        b.Meet();
+        _hub.Reset();
+        Later();
+        var road = a.Mixes.Create("Road", List("2")).Id;
+        a.Meet();
+        // The hub says it is another library, further than the old one was; then the connection ends.
+        Assert.True(b.Sync.Answered(b.Sync.Revision, _hub.Since(0).Revision, _hub.Id));
+        b.Meet();
+        Assert.Equal("2", b.Songs(road));
+        // Closed instead: the state file still has the old library's place.
+        var c = Open("c").Meet();
+        _hub.Reset();
+        a.Meet();
+        Later();
+        a.Mixes.Add([Song("3")], road);
+        a.Meet();
+        c.Sync.Answered(c.Sync.Revision, _hub.Since(0).Revision, _hub.Id);
+        Assert.Equal("2 3", c.Start().Meet().Songs(road));
+    }
+
     /// <summary>A change as an app from before parts sends it: without <c>base</c>, from the copy it has.</summary>
     private void PutFromOldApp(Mix mix) => _hub.Put("old", [SharedRecords.ForMix(mix)]);
 

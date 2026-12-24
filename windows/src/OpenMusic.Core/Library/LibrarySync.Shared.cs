@@ -64,7 +64,10 @@ public sealed partial class LibrarySync
             return false;
         }
         StartedOver();
-        return !lower && since > 0;
+        if (lower || since == 0) return false;
+        // The connection may end before it is read: the next one finds its id known already and has to start there too.
+        Revision = 0;
+        return true;
     }
 
     /// <summary>Whether what is known of the hub was read whole by an app that knows a transition's places, its exact length and
