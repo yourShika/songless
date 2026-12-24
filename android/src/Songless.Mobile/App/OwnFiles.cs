@@ -43,8 +43,8 @@ public sealed partial class OwnFiles : IStreamResolver
 
     private readonly AppModel _model;
     private readonly DispatcherTimer _soon;
-    /// <summary>What was listed, by root and path; empty before the first check.</summary>
-    private readonly Dictionary<(string Root, string Path), OwnEntry> _entries = [];
+    /// <summary>What was listed, by root and path; empty before the first check. Changed on the UI thread, <see cref="FolderOf"/> reads it on any.</summary>
+    private readonly ConcurrentDictionary<(string Root, string Path), OwnEntry> _entries = [];
     /// <summary>Pictures and lyrics beside the music, by root and folder.</summary>
     private readonly Dictionary<(string Root, string Folder), List<OwnEntry>> _beside = [];
     private readonly HashSet<string> _unreachable = new(StringComparer.Ordinal);
@@ -62,6 +62,8 @@ public sealed partial class OwnFiles : IStreamResolver
         CoverFolder = Path.Combine(data, "own-covers");
         Library = new OwnLibrary(model.IsDemo ? null : Path.Combine(data, "own-files.json"), now: () => _together ?? Clock);
         if (Library.Problem is { } problem) Log.Info("own files: " + problem.Error);
+        // Left behind by a version that went on reading a folder that was taken out.
+        Library.DropLost();
         Library.SaveError += error => Log.Info("own files: " + error);
         Links = new OwnLinks(Library, model.SharedRecords);
         // A check takes in hundreds of songs a second: what shows them is told a few times a second.
@@ -137,6 +139,9 @@ public sealed partial class OwnFiles : IStreamResolver
         };
     }
 
+    /// <summary>The folder of a song's file as the phone last listed it: an address of the music list doesn't tell it.</summary>
+    public string? FolderOf(OwnSong song) => song.Places is [var place, ..] && _entries.TryGetValue((place.Root, place.Path), out var entry) ? entry.Folder : null;
+
     // MARK: Adding
 
     public OwnRoot? MusicListRoot => Library.Roots.FirstOrDefault(r => r.Kind == OwnRoot.LibraryList);
@@ -167,6 +172,7 @@ public sealed partial class OwnFiles : IStreamResolver
     {
         if (!Platform.Current.MayReadMusicList && !await Platform.Current.AskForMusicListAsync())
         {
+            _mayReadList = false;
             _model.Settings.OwnMusicRefused = true;
             _model.Settings.Save();
             return false;
@@ -250,7 +256,7 @@ public sealed partial class OwnFiles : IStreamResolver
 
     private void Forget(string root)
     {
-        foreach (var key in _entries.Keys.Where(k => k.Root == root).ToList()) _entries.Remove(key);
+        foreach (var key in _entries.Keys.Where(k => k.Root == root).ToList()) _entries.TryRemove(key, out _);
         foreach (var key in _beside.Keys.Where(k => k.Root == root).ToList()) _beside.Remove(key);
     }
 
@@ -277,6 +283,28 @@ public sealed partial class OwnFiles : IStreamResolver
         if (_first.IsCompleted) _first = check;
         Watch(check);
     }
+
+    /// <summary>What Android said about the music list when it was last asked.</summary>
+    private bool _mayReadList = Platform.Current.MayReadMusicList;
+
+    /// <summary>The songs of the music list can't be read because Android doesn't let Songless: after a no, or taken back later (Android
+    /// does that by itself to apps that weren't used for months).</summary>
+    public bool LacksAccess => Platform.Current.HasMusicList && MusicListRoot is not null && !Platform.Current.MayReadMusicList;
+
+    /// <summary>The app is in front again. What the listener did meanwhile shows at once, not only after the next check: access to
+    /// music given or taken in the settings, a card that is back.</summary>
+    public void CameBack()
+    {
+        var isOther = Platform.Current.MayReadMusicList != _mayReadList;
+        _mayReadList = Platform.Current.MayReadMusicList;
+        if (isOther) Tell();
+        if (IsChecking) return;
+        if (Library.Roots.Where(r => _unreachable.Contains(r.Id) || isOther && r.Kind == OwnRoot.LibraryList).ToList() is { Count: > 0 } away && DateTime.UtcNow - _checked < Rest)
+            Watch(CheckAwayAsync(away));
+        else CheckNowAndThen();
+    }
+
+    private async Task CheckAwayAsync(IReadOnlyList<OwnRoot> away) => await MatchKnownAsync((await CheckAsync(away)).Added);
 
     /// <summary>Check Now and Try Again: what the listener may have put right is read once more.</summary>
     public void CheckNow()
@@ -307,6 +335,7 @@ public sealed partial class OwnFiles : IStreamResolver
         using var stop = _reading = new CancellationTokenSource();
         var (added, notAdded, found, isFull) = (new List<string>(), new List<OwnNotAdded>(), 0, false);
         IsChecking = true;
+        _mayReadList = Platform.Current.MayReadMusicList;
         _together = Clock;
         // Many small folders are listed in no time: nothing flickers for a check that finds nothing.
         Show(byHand || again || roots.Any(r => !_entries.Keys.Any(k => k.Root == r.Id)) && Library.All.Count == 0 ? new OwnProgress(0, 0) : null);
@@ -332,11 +361,11 @@ public sealed partial class OwnFiles : IStreamResolver
             await BesideAsync();
             if (plan.Read.Count + plan.Gone.Count + plan.Back.Count > 0 || plan.Unreachable.Count > 0)
                 Log.Info($"own files: {found} listed, {plan.Read.Count} to read, {added.Count} new, {notAdded.Count} refused, {plan.Gone.Count} gone, {plan.Unreachable.Count} folders out of reach");
-            return new OwnResult(added, notAdded, found, isFull, stop.IsCancellationRequested);
+            return new OwnResult(InOrder(added), notAdded, found, isFull, stop.IsCancellationRequested);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
-            return new OwnResult(added, notAdded, found, isFull, IsCancelled: true);
+            return new OwnResult(InOrder(added), notAdded, found, isFull, IsCancelled: true);
         }
         finally
         {
@@ -348,6 +377,9 @@ public sealed partial class OwnFiles : IStreamResolver
             Tell();
         }
     }
+
+    /// <summary>Two threads finish files in any order; an album goes into a playlist in its own.</summary>
+    private List<string> InOrder(List<string> ids) => [.. OwnShelves.Sorted(ids.Distinct().Select(Library.Song).OfType<OwnSong>(), OwnSort.Album, L.Culture).Select(s => s.Id)];
 
     private void Show(OwnProgress? progress)
     {
@@ -679,11 +711,18 @@ public sealed partial class OwnFiles : IStreamResolver
         "mp3" => "audio/mpeg", "aac" => "audio/aac", "m4a" or "alac" => "audio/mp4", "webm" => "audio/webm", "mka" => "audio/x-matroska", _ => "audio/" + format,
     };
 
+    /// <summary>The song's file is there, but Android doesn't let Songless read it.</summary>
+    public bool IsNotAllowed(OwnSong song) => LacksAccess && song.State is OwnState.Ok or OwnState.Missing && song.Places.Any(p => p.Root == MusicListRoot!.Id);
+
+    /// <summary>Nothing more is known than that the song's file isn't there.</summary>
+    public bool IsJustGone(Track track) => Library.Song(track.Id) is not { } song || song.State is OwnState.Ok or OwnState.Missing && !IsNotAllowed(song);
+
     /// <summary>Why a song of the listener's didn't play.</summary>
     public string WhyNot(Track track)
     {
         if (Library.Song(track.Id) is not { } song) return L.T("The file isn't on this device, and it has no match.");
         if (IsHere(song)) return L.T("This file is damaged.");
+        if (IsNotAllowed(song)) return Reason(OwnRefusal.NoAccess);
         return Reason(song.State);
     }
 

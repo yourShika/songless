@@ -160,17 +160,22 @@ public sealed class SongAudio : ISongAudio
         if (format is "aiff" or "wma") return false;
         // Plain samples need no decoder.
         if (format == "wav") return true;
-        try
+        for (var isAgain = false; ; isAgain = true)
         {
-            using var most = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            most.CancelAfter(TimeSpan.FromSeconds(10));
-            using var audio = new SongAudio(new PlayableStream(address), null);
-            return audio.Decode(0, 1, most.Token).Length > 0;
-        }
-        catch (Exception e) when (!ct.IsCancellationRequested)
-        {
-            Songless.Mobile.App.Log.Info($"own files: {format} can't be decoded here ({e.GetType().Name})");
-            return false;
+            try
+            {
+                using var most = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                most.CancelAfter(TimeSpan.FromSeconds(10));
+                using var audio = new SongAudio(new PlayableStream(address), null);
+                return audio.Decode(0, 1, most.Token).Length > 0;
+            }
+            // Android stops an app in the background for minutes, and the time goes on meanwhile: that says nothing about the file.
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && !isAgain) { }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                Songless.Mobile.App.Log.Info($"own files: {format} can't be decoded here ({e.GetType().Name})");
+                return false;
+            }
         }
     }
 

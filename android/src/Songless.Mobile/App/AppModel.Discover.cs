@@ -110,7 +110,7 @@ public sealed partial class AppModel
         Shell.Current?.NowPlaying.Watch();
         OwnLoads.Look();
         Downloads.CameBack();
-        Own.CheckNowAndThen();
+        Own.CameBack();
         Suggestions.NewDay();
         BackfillHistory();
         Returned?.Invoke();

@@ -660,7 +660,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine,
             return;
         }
         if (!_opened || _track is not { } track) return;
-        Log.Info($"engine: {message} {error?.Cause?.Message}");
+        // Of the listener's own file only the kind of the error: its text has the file's address.
+        Log.Info($"engine: {message} {(track.IsOwn ? error?.Cause?.GetType().Name : error?.Cause?.Message)}");
         var at = deck.Seconds;
         var network = error?.ErrorCode is 2001 or 2002;
         // Once a while: the same song again with a new link, from where it stopped.

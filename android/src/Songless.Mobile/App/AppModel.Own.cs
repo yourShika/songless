@@ -23,6 +23,7 @@ public sealed partial class AppModel
         Player.MatchOf = Own.MatchOf;
         Player.OnAutoplayWithoutMatch = track => Show(L.T("There's no Autoplay after files without a match."), "infinity", L.T("Change Match…"), () => ChangeMatch(track));
         ArtworkLoader.Own = Own.CoverOf;
+        OwnGroups.FolderOf = Own.FolderOf;
         Own.Changed += ArtworkLoader.TellOwn;
         Own.Links.Changed += id =>
         {
@@ -125,7 +126,7 @@ public sealed partial class AppModel
     }
 
     private void TellLost(Track track) =>
-        Show(Own.Library.Song(track.Id) is { State: not (OwnState.Missing or OwnState.Ok) } ? Own.WhyNot(track) : L.T("The file isn't on this device, and it has no match."),
+        Show(!Own.IsJustGone(track) ? Own.WhyNot(track) : L.T("The file isn't on this device, and it has no match."),
             "questionmark.circle", L.T("Change Match…"), () => ChangeMatch(track));
 
     /// <summary>What a note says about a song of the listener's that failed.</summary>
@@ -147,7 +148,7 @@ public sealed partial class AppModel
     /// <summary>The album or the artist of a song of the listener's, inside Your Files. Nobody is asked.</summary>
     private void GoInsideOwn(Track track, bool album)
     {
-        if (Own.Library.Song(track.Id) is { } song && (album ? OwnGroups.AlbumOf(song) : (MediaItem?)OwnGroups.ArtistOf(song)) is { } group) Open(new OwnGroupPage(group));
+        if (Own.Library.Song(track.Id) is { } song && (album ? OwnGroups.AlbumOf(song, Own.Library.Shown) : (MediaItem?)OwnGroups.ArtistOf(song)) is { } group) Open(new OwnGroupPage(group));
         else Show(L.T(album ? "No album for this song" : "No artist page for this song"), album ? "square.stack" : "music.mic");
     }
 
@@ -172,20 +173,30 @@ public static class OwnGroups
 
     public static bool HasPicture(OwnSong song) => song.Cover is not null || song.Link?.Song?.Artwork is not null;
 
-    private static string? Lead(OwnSong song) => new[] { song.AlbumArtist, song.ShownArtists.FirstOrDefault() }.FirstOrDefault(a => a?.Trim().Length > 0);
-    private static string? AlbumKey(OwnSong song) => song.Album is { Length: > 0 } album ? $"{YourMusicResults.Fold(album)}\n{YourMusicResults.Fold(Lead(song) ?? "")}" : null;
+    /// <summary>The album lists of the core, as on Windows: a sampler is one album.</summary>
+    private static IReadOnlyList<OwnAlbum> Shelves(IEnumerable<OwnSong> songs) => OwnShelves.Albums(songs, L.Culture, FolderOf);
+    /// <summary>Android's own folder of a song, as far as it is known (<see cref="OwnFiles.FolderOf"/>).</summary>
+    public static Func<OwnSong, string?>? FolderOf { get; set; }
     private static IEnumerable<string> Names(OwnSong song) => song.ShownArtists.Append(song.AlbumArtist ?? "").Where(a => a.Trim().Length > 0);
 
-    public static MediaItem? AlbumOf(OwnSong song) => AlbumKey(song) is { } key ? MediaItem.Of(Album(key, [song])) : null;
+    public static bool HasAlbum(OwnSong song) => !string.IsNullOrWhiteSpace(song.Album);
+    /// <param name="all">The songs of Your Files: whose album it is, the others in it say too.</param>
+    public static MediaItem? AlbumOf(OwnSong song, IEnumerable<OwnSong> all) => HasAlbum(song) && Named(song.Album!, all).FirstOrDefault(a => a.Songs.Any(s => s.Id == song.Id)) is { } album ? MediaItem.Of(Album(album)) : null;
+    private static IReadOnlyList<OwnAlbum> Named(string title, IEnumerable<OwnSong> songs)
+    {
+        var name = SongMatching.Fold(title.Trim());
+        return Shelves(songs.Where(s => HasAlbum(s) && SongMatching.Fold(s.Album!.Trim()) == name));
+    }
+
     public static MediaItem? ArtistOf(OwnSong song) => Names(song).FirstOrDefault() is { } name ? MediaItem.Of(new Artist { ProviderID = YourMusicResults.Fold(name), Provider = ProviderId.Local, Name = name }) : null;
 
-    private static Album Album(string key, IReadOnlyList<OwnSong> songs) => new()
+    private static Album Album(OwnAlbum album) => new()
     {
-        ProviderID = key, Provider = ProviderId.Local, Title = songs[0].Album!, Artists = Lead(songs[0]) is { } lead ? [new ArtistRef(null, lead)] : [],
-        Year = songs.Select(s => s.Year).FirstOrDefault(y => y is not null), Artwork = (songs.FirstOrDefault(HasPicture) ?? songs[0]).Track.Artwork,
+        ProviderID = album.Key, Provider = ProviderId.Local, Title = album.Title, Artists = album.Artist.Length > 0 ? [new ArtistRef(null, album.Artist)] : [],
+        Year = album.Year, Artwork = (album.Songs.FirstOrDefault(HasPicture) ?? album.Songs[0]).Track.Artwork,
     };
 
-    public static List<Album> Albums(IEnumerable<OwnSong> songs) => [.. songs.GroupBy(AlbumKey).Where(g => g.Key is not null).Select(g => Album(g.Key!, [.. g]))];
+    public static List<Album> Albums(IEnumerable<OwnSong> songs) => [.. Shelves(songs).Select(Album)];
 
     public static List<Artist> Artists(IEnumerable<OwnSong> songs) =>
         [.. songs.SelectMany(s => Names(s).Select(n => (Key: YourMusicResults.Fold(n), Name: n, Song: s))).GroupBy(n => n.Key)
@@ -194,8 +205,15 @@ public static class OwnGroups
     /// <summary>An album's songs in its order; an artist's by album.</summary>
     public static List<OwnSong> Of(MediaItem group, IEnumerable<OwnSong> songs)
     {
-        var key = group switch { MediaItem.AlbumItem a => a.Album.ProviderID, MediaItem.ArtistItem a => a.Artist.ProviderID, _ => "" };
-        var mine = group is MediaItem.AlbumItem ? songs.Where(s => AlbumKey(s) == key) : songs.Where(s => Names(s).Any(n => YourMusicResults.Fold(n) == key)).OrderBy(s => s.Album is null).ThenBy(s => s.Year ?? 0).ThenBy(s => s.Album, StringComparer.CurrentCultureIgnoreCase);
-        return [.. (mine as IOrderedEnumerable<OwnSong> ?? mine.OrderBy(_ => 0)).ThenBy(s => s.Disc ?? 0).ThenBy(s => s.Number ?? 0).ThenBy(s => s.ShownTitle, StringComparer.CurrentCultureIgnoreCase)];
+        if (group is MediaItem.AlbumItem { Album: var album })
+        {
+            var named = Named(album.Title, songs);
+            // The first check may have told the folders since the page was opened: then it is the album of the same people.
+            var whose = SongMatching.Fold(album.ArtistLine);
+            return [.. (named.FirstOrDefault(a => a.Key == album.ProviderID) ?? named.FirstOrDefault(a => a.Songs.Any(s => Names(s).Any(n => whose.Contains(SongMatching.Fold(n), StringComparison.Ordinal)))))?.Songs ?? []];
+        }
+        var key = group is MediaItem.ArtistItem { Artist: var artist } ? artist.ProviderID : "";
+        return [.. songs.Where(s => Names(s).Any(n => YourMusicResults.Fold(n) == key)).OrderBy(s => s.Album is null).ThenBy(s => s.Year ?? 0).ThenBy(s => s.Album, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(s => s.Disc ?? 0).ThenBy(s => s.Number ?? 0).ThenBy(s => s.ShownTitle, StringComparer.CurrentCultureIgnoreCase)];
     }
 }

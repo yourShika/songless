@@ -117,7 +117,7 @@ public sealed partial class OwnFiles
     private async Task<OwnAnswer> FindNowAsync(OwnSong song, bool waits, CancellationToken ct)
     {
         var services = OwnMatching.Order.Where(MayBeAsked).Select(id => (id, (Func<string, CancellationToken, Task<IReadOnlyList<Track>>>)((query, c) => SearchAsync(id, query, waits, c)))).ToList();
-        var answer = await OwnMatching.AskAsync(song.Track, song.Isrc, services, ct);
+        var answer = await OwnMatching.AskAsync(song.Track, song.Isrc, services, song.IsGuessed, ct);
         // The core answers from any thread.
         return await OnUi(() =>
         {

@@ -99,7 +99,7 @@ public sealed class OwnFilesPage : Page
 
     /// <summary>The phone has a list of its music, and it isn't in yet. After a no it isn't asked for again.</summary>
     private static bool OffersMusicList => Platform.Current.HasMusicList && Own.MusicListRoot is null && (Platform.Current.MayReadMusicList || !Model.Settings.OwnMusicRefused);
-    private static bool IsRefused => Platform.Current.HasMusicList && Own.MusicListRoot is null && !OffersMusicList;
+    private static bool IsRefused => Own.LacksAccess || Platform.Current.HasMusicList && Own.MusicListRoot is null && !OffersMusicList;
 
     private static void AskForMusic()
     {

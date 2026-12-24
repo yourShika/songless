@@ -24,7 +24,7 @@ public static partial class Menus
         lines.Add(MenuLine.Gap);
         if (match is not null && Model.Own.IsHere(own)) lines.Add(new(L.F("Play from %@", match.Provider.DisplayName()), "play", () => Model.PlayMatch(own)));
         if (match is not null && Model.Can(ProviderCapabilities.Radio, match.Provider)) lines.Add(new(L.T("Start Radio"), "dot.radiowaves.left.and.right", () => Model.StartRadio(match)));
-        if (song is not null && OwnGroups.AlbumOf(song) is not null) lines.Add(new(L.T("Go to Album"), "square.stack", () => Model.GoToAlbum(own)));
+        if (song is not null && OwnGroups.HasAlbum(song)) lines.Add(new(L.T("Go to Album"), "square.stack", () => Model.GoToAlbum(own)));
         if (song is not null && OwnGroups.ArtistOf(song) is not null) lines.Add(new(L.T("Go to Artist"), "music.mic", () => Model.GoToArtist(own)));
         if (!Shell.Current.NowPlaying.IsShown && !Model.Player.TrimOf(track).IsEmpty) lines.Add(RemoveTrim(track));
         if (Model.Player.Current?.Id == track.Id) lines.Add(new(L.T("Stream Info"), "info.circle", () => Model.ShowSheet(SettingsSheet.ForStreamInfo())));

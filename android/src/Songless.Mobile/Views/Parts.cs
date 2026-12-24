@@ -191,7 +191,7 @@ public static partial class Parts
             void Find()
             {
                 var isLost = Model.Own.IsLost(track);
-                if (isLost && Model.Own.Library.Song(track.Id) is { State: not (OpenMusic.Core.Library.OwnState.Ok or OpenMusic.Core.Library.OwnState.Missing) }) lost.Text = Model.Own.WhyNot(track);
+                if (isLost) lost.Text = Model.Own.IsJustGone(track) ? L.T("File not found.") : Model.Own.WhyNot(track);
                 (lost.IsVisible, row.Opacity) = (isLost, isLost ? 0.4 : 1);
                 if (below is not null) below.IsVisible = !isLost;
             }

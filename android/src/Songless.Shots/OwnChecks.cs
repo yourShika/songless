@@ -656,13 +656,22 @@ internal static class OwnChecks
         var clock = Stopwatch.StartNew();
         var adding = t.Own.AddAsync([Platform.FolderAt(t.Folder)]);
         var (longest, first, steps, slow) = (0.0, 0.0, 0, 0);
+        // How long a tap would wait: it is behind what is being done and before what waits. A step of this loop says something else, with
+        // fast readers all ten thousand songs come in during one.
+        var asked = -1.0;
         while (!adding.IsCompleted)
         {
-            var at = clock.Elapsed.TotalMilliseconds;
+            if (asked < 0)
+            {
+                asked = clock.Elapsed.TotalMilliseconds;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    var took = clock.Elapsed.TotalMilliseconds - asked;
+                    (longest, steps, asked) = (Math.Max(longest, took), steps + 1, -1);
+                    if (took > 100) slow++;
+                }, Avalonia.Threading.DispatcherPriority.Input);
+            }
             t.Pump(0.001);
-            var took = clock.Elapsed.TotalMilliseconds - at;
-            (longest, steps) = (Math.Max(longest, took), steps + 1);
-            if (took > 100) slow++;
             if (first == 0 && t.Own.Library.All.Count > 0) first = clock.Elapsed.TotalSeconds;
         }
         var all = clock.Elapsed.TotalSeconds;
@@ -670,7 +679,8 @@ internal static class OwnChecks
         t.Pump(1.5);
         double Time(Action act) { var from = Stopwatch.StartNew(); act(); return from.Elapsed.TotalMilliseconds; }
         t.Own.Library.Search("warm");
-        var search = Enumerable.Range(0, 5).Max(i => Time(() => t.Own.Library.Search($"testton {i * 1111}")));
+        // The middle one: another program may get in the way of any single one.
+        var search = Enumerable.Range(0, 9).Select(i => Time(() => t.Own.Library.Search($"testton {i * 1111}"))).Order().ElementAt(4);
         var letter = Time(() => t.Own.Library.Search("t"));
         var scroll = 0.0;
         for (var y = 0; y < 40; y++) scroll = Math.Max(scroll, Time(() => { page.ScrollBy(3000); t.Pump(0.001); }));
@@ -678,9 +688,9 @@ internal static class OwnChecks
         clock.Restart();
         t.Check();
         var check = clock.Elapsed.TotalSeconds;
-        Console.WriteLine($"  own-many: {Count} files in {all:F1} s, first song after {first:F2} s, longest step of the UI thread {longest:F0} ms ({slow} of {steps} over 100 ms), search {search:F1} ms, one letter {letter:F1} ms, longest scroll step {scroll:F0} ms, page opens in {open:F0} ms, second check {check:F1} s");
+        Console.WriteLine($"  own-many: {Count} files in {all:F1} s, first song after {first:F2} s, a tap waits {longest:F0} ms at most ({slow} of {steps} over 100 ms), search {search:F1} ms, one letter {letter:F1} ms, longest scroll step {scroll:F0} ms, page opens in {open:F0} ms, second check {check:F1} s");
         if (search > 50) return $"a search takes {search:F0} ms";
         if (t.Asked + t.AskedForText != 0) return "adding asked somebody";
-        return longest > 1000 ? $"the UI thread stood still for {longest:F0} ms" : null;
+        return longest > 700 ? $"a tap waits {longest:F0} ms" : null;
     }
 }

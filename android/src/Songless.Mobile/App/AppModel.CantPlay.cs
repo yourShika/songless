@@ -72,7 +72,6 @@ public sealed partial class AppModel
         Player.OnPassedOver = failure =>
         {
             Log.Info($"a song from {failure.Track.Provider.RawValue()} will be skipped: {failure.Message}");
-            OwnSkips.Note(failure);
             TellCantPlay(failure);
         };
         Player.OnStandInHeard = (entry, why) => { if (entry.PlaysFor is { } song) TellCopy(song, entry.Track, why); };
