@@ -89,6 +89,10 @@ public sealed partial class TransitionEditor
     private readonly Button _previewButton = new() { Width = 40, Height = 36, Padding = new Thickness(0) };
     /// <summary>The self-test's Save or Reset (it closes the dialog itself).</summary>
     private ContentDialogResult? _forced;
+    /// <summary>While the editor is open only its preview is heard; the music goes on when it closes.</summary>
+    private readonly MusicRest _rest;
+    /// <summary>Another device played when the editor opened.</summary>
+    private bool _playedElsewhere;
 
     private TransitionEditor(Track a, Track b, TransitionChoice choice)
     {
@@ -99,6 +103,7 @@ public sealed partial class TransitionEditor
             choice = choice with { Version = FlowVersion.Classic };
         _choice = choice;
         _keptBlend = choice.Blend;
+        _rest = new MusicRest(S.Player, StopPreview);
         _dialog = new ContentDialog
         {
             Title = T("Edit Transition"),
@@ -115,6 +120,15 @@ public sealed partial class TransitionEditor
         _dialog.SecondaryButtonStyle.Setters.Add(new Setter(ContentControl.ContentTemplateProperty, Microsoft.UI.Xaml.Markup.XamlReader.Load(
             """<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" /></DataTemplate>""")));
         AutomationProperties.SetAutomationId(_dialog, "TransitionEditor");
+        // Not before: it may wait for another dialog to close.
+        _dialog.Opened += (_, _) =>
+        {
+            if (_closed.IsCancellationRequested) return;
+            var plays = S.Player.IsPlaying;
+            _playedElsewhere = S.Hub.PlaysElsewhere;
+            _rest.Begin();
+            Log.Info($"flow: transition editor open, the music {(!plays ? "didn't play" : S.Player.IsPlaying ? "plays on (in sync)" : "rests")}");
+        };
     }
 
     /// <summary>Opens the editor for <paramref name="from"/> into <paramref name="to"/>; <paramref name="changed"/> runs
@@ -154,10 +168,18 @@ public sealed partial class TransitionEditor
         }
         finally
         {
-            ShellPage.Current.SizeChanged -= editor.Shell_SizeChanged;
-            editor.StopPreview();
-            editor.CloseSongs();
-            if (Current == editor) Current = null;
+            try
+            {
+                ShellPage.Current.SizeChanged -= editor.Shell_SizeChanged;
+                editor.StopPreview();
+                editor.CloseSongs();
+            }
+            finally
+            {
+                if (Current == editor) Current = null;
+                // Whatever else went wrong. Music the listener started on another device meanwhile would be paused by this.
+                editor._rest.End(stays: S.Hub.PlaysElsewhere && !editor._playedElsewhere);
+            }
         }
     }
 
@@ -1270,7 +1292,6 @@ public sealed partial class TransitionEditor
         public List<double> Ahead { get; } = [];
         public bool SetRight { get; set; }
         public DispatcherQueueTimer? Timer { get; set; }
-        public bool Resume { get; init; }
     }
 
     /// <summary>Both songs, opened with the first preview and kept until the editor closes: playing again, a change and
@@ -1384,12 +1405,10 @@ public sealed partial class TransitionEditor
     private async Task StartPreviewAsync()
     {
         if (_plan is not { } plan) return;
-        var resume = _preview?.Resume;
-        StopPreview(resume: false);
-        var wasPlaying = resume ?? S.Player.IsPlaying;
-        if (S.Player.IsPlaying) S.Player.Pause();
+        EndRun();
+        _rest.PreviewStarts();
         var shown = Margin(plan);
-        var run = new PreviewRun { Plan = plan, Shown = shown, Resume = wasPlaying };
+        var run = new PreviewRun { Plan = plan, Shown = shown };
         _preview = run;
         SetPreviewButton(true);
         var ct = run.Cancel.Token;
@@ -1534,9 +1553,19 @@ public sealed partial class TransitionEditor
             StopPreview();
     }
 
-    private void StopPreview(bool resume = true)
+    private void StopPreview()
     {
-        if (_preview is not { } run) return;
+        if (!EndRun()) return;
+        _restart?.Stop();
+        _restart = null;
+        Log.Info("flow: preview stopped");
+        _rest.PreviewEnded();
+    }
+
+    /// <summary>What the preview plays stops; it may start over at once. False: none ran.</summary>
+    private bool EndRun()
+    {
+        if (_preview is not { } run) return false;
         _preview = null;
         run.Cancel.Cancel();
         run.Timer?.Stop();
@@ -1545,16 +1574,25 @@ public sealed partial class TransitionEditor
         FlowHost.Control(SlotB).Clear();
         _playhead.Visibility = _stripHead.Visibility = Visibility.Collapsed;
         SetPreviewButton(false);
-        if (!resume) return;
-        _restart?.Stop();
-        _restart = null;
-        Log.Info("flow: preview stopped");
-        if (run.Resume) S.Player.Resume();
+        return true;
     }
 
     // MARK: Self-test
 
 #if DEBUG
+    internal bool ProbeReady => _plan is not null;
+    internal bool ProbeQuiet => _preview is null;
+    /// <summary>What the preview's two players do now: place, volume, plays (<see cref="FlowProbe"/>).</summary>
+    internal ((double At, double Volume, bool Plays) A, (double At, double Volume, bool Plays) B)? ProbePreview
+    {
+        get
+        {
+            if (_preview?.Songs is not { } songs) return null;
+            return (Of(songs.A), Of(songs.B));
+            static (double, double, bool) Of(MediaPlayer p) => (p.PlaybackSession.Position.TotalSeconds, p.Volume, p.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
+        }
+    }
+
     /// <summary>"&lt;style&gt;", "beats &lt;n&gt;|auto", "drag length &lt;px&gt;", "move a|b &lt;steps&gt;", "drag a|b &lt;px&gt;", "page &lt;name&gt;",
     /// "mix &lt;page&gt; &lt;option&gt;", "customize", "point &lt;song&gt; &lt;index&gt; &lt;level&gt;", "done", "preview",
     /// "stop", "save", "reset", "cancel", "snap &lt;file&gt;".</summary>

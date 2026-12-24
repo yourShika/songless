@@ -683,6 +683,9 @@ public sealed partial class HubService
         if (DateTime.UtcNow - started < TimeSpan.FromMinutes(1) && _player.IsPlaying) StartedPlaying();
     }
 
+    /// <summary>Music that starts here would pause another device (not in sync, <see cref="StartedPlaying"/>).</summary>
+    public bool PlaysElsewhere => App.Services?.Sync?.IsActive != true && PlayingElsewhere() is not null;
+
     /// <summary>The other device that plays: the active one, the one controlled last, else any.</summary>
     private string? PlayingElsewhere()
     {

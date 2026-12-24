@@ -1,6 +1,7 @@
 #if DEBUG
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using OpenMusic.Core;
 
@@ -11,8 +12,10 @@ namespace OpenMusic.App.Services;
 /// <c>probe start &lt;file.csv&gt;|stop|note &lt;words&gt;</c> is <see cref="FlowProbe"/>.
 /// <c>until ready|due|silent|begun [&lt;s&gt;]|back|cross|over|playing [&lt;timeout&gt;]</c> waits for the transition: planned and
 /// the next song open; its start due; the next song running up silently; both playing for so many seconds; the song on its way
-/// back to its own tempo; a crossfade; there. <c>goto-mark &lt;s&gt;</c> goes to so many seconds before the planned transition,
-/// <c>seek-by &lt;s&gt;</c> on or back from here.
+/// back to its own tempo; a crossfade; there. <c>until edits|closed|preview|quiet</c>: the transition editor is open or not, its
+/// preview is heard or over. <c>media play|pause|next|previous</c> is Windows' media key or flyout, <c>escape</c> the Esc key in
+/// this window. <c>goto-mark &lt;s&gt;</c> goes to so many seconds before the planned transition, <c>seek-by &lt;s&gt;</c> on
+/// or back from here.
 /// <c>next-is remove|move|insert &lt;i&gt;</c> changes the song that follows (away, swapped with the one after it, the demo's
 /// i-th song before it), <c>remove-current</c> takes away the one that plays, <c>play-song &lt;i&gt;</c> plays the demo's i-th
 /// song and three more. <c>previous</c>, <c>stop</c>, <c>clear-queue</c>, and with on|off: <c>shuffle</c>, <c>autoplay</c>,
@@ -26,6 +29,11 @@ namespace OpenMusic.App.Services;
 /// </summary>
 internal static class SelfTestScenes
 {
+    private delegate bool EachWindow(nint window, nint data);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(nint parent, EachWindow each, nint data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(nint window, char[] name, int length);
+    [DllImport("user32.dll")] private static extern bool PostMessageW(nint window, uint message, nint wParam, nint lParam);
+
     public static async Task<bool> Run(string command, string arg)
     {
         var services = App.Services;
@@ -59,6 +67,21 @@ internal static class SelfTestScenes
             }
             case "goto-mark":
                 player.Seek((engine.ProbePlanned ?? throw new InvalidOperationException("no transition planned")) - double.Parse(arg, CultureInfo.InvariantCulture));
+                return true;
+            case "media":
+                // (as SystemMediaControls does it: an isolated run has none)
+                (arg switch { "play" => (Action)Transport.Play, "pause" => Transport.Pause, "next" => Transport.Next, _ => Transport.Previous })();
+                return true;
+            case "escape":
+                // Posted to the app's own window, wherever that is: nothing goes to the PC's keyboard.
+                EnumChildWindows(WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow), (child, _) =>
+                {
+                    var name = new char[64];
+                    if (!new string(name, 0, GetClassNameW(child, name, name.Length)).StartsWith("InputSite", StringComparison.Ordinal)) return true;
+                    PostMessageW(child, 0x0100, 0x1B, 0x00010001);
+                    PostMessageW(child, 0x0101, 0x1B, unchecked((nint)0xC0010001));
+                    return true;
+                }, 0);
                 return true;
             case "seek-by": player.Seek(player.CurrentTime + double.Parse(arg, CultureInfo.InvariantCulture)); return true;
             case "next-is":
@@ -131,6 +154,10 @@ internal static class SelfTestScenes
                 "cross" => now.Fade == "cross",
                 "over" => now is { Run: 0, Back: 0, Fade: "-" } && player.State == PlaybackState.Playing,
                 "playing" => player.State == PlaybackState.Playing,
+                "edits" => Controls.TransitionEditor.Current is { } open && Dialogs.Current is not null && open.ProbeReady,
+                "closed" => Controls.TransitionEditor.Current is null,
+                "preview" => Controls.TransitionEditor.Current?.ProbePreview is { } heard && (heard.A.Plays || heard.B.Plays),
+                "quiet" => Controls.TransitionEditor.Current is { ProbeQuiet: true },
                 _ => throw new ArgumentException(what),
             };
         }
