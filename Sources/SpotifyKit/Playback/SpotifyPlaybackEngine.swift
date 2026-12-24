@@ -428,7 +428,8 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             }
             return 0.5
         case .playing:
-            if sample.position > lastProgressPosition + 0.5 {
+            // Either way counts: after a seek back the song is moving too, far below where it had been.
+            if abs(sample.position - lastProgressPosition) > 0.5 {
                 lastProgressPosition = sample.position
                 lastProgressAt = now()
             } else if now() - max(lastProgressAt, resumedAt) > Self.stallLimit {
