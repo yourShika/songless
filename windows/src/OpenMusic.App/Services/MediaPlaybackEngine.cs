@@ -672,8 +672,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         ShowPlanInPause();
         // Skip Silence: the next song measured ahead, so it starts at its first sound.
         if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
-        // Sound Check: a SoundCloud song says nothing of its loudness, so it is measured ahead (with Flow's pieces).
-        if (track is { Provider: ProviderId.SoundCloud } && _normalizationEnabled && FlowAnalyzer?.Loudness(track) is null)
+        // Sound Check: a SoundCloud song or a file says nothing of its loudness, so it is measured ahead (with Flow's pieces).
+        if (track is { Provider: ProviderId.SoundCloud or ProviderId.Local } && _normalizationEnabled && FlowAnalyzer?.Loudness(track) is null)
             _ = FlowAnalyzer?.InfoAsync(track, loudness: true);
         // Repeat One's song itself: its length is known.
         if (track is null || OnDurationResolved is null || _nextRepeats) return;

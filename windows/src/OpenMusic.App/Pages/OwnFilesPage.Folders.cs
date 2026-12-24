@@ -47,7 +47,8 @@ public sealed partial class OwnFilesPage
             var remove = new Button { Content = T("Remove Folder") };
             AutomationProperties.SetAutomationId(remove, "OwnRemoveFolder");
             remove.Click += async (_, _) => await RemoveAsync(root, count);
-            var line = Own.IsAway(root) ? T("This folder can't be reached right now.") : count == 0 && Own.Reading is null ? T("No music in this folder.") : Songs(count);
+            var line = Own.IsAway(root) ? T("This folder can't be reached right now.") : count > 0 || Own.Reading is not null ? Songs(count)
+                : refused.Count(r => r.Place.Root == root.Id) is > 0 and var not ? F("{0} files not added", Count(not)) : T("No music in this folder.");
             var card = SettingsPage.Card(Own.IsAway(root) ? "\uE7BA" : "\uE8B7", root.Name, line, remove, "OwnFolder");
             AutomationProperties.SetName(remove, $"{T("Remove Folder")}: {root.Name}");
             ToolTipService.SetToolTip(card, root.Key);

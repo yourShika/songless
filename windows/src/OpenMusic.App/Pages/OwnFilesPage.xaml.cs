@@ -82,9 +82,9 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
         _result.Closed += (_, _) => _added = [];
         _header.Children.Add(_result);
 
-        foreach (var (view, text) in new[] { (View.Songs, "Songs"), (View.Albums, "Albums"), (View.Artists, "Artists"), (View.Folders, "Folders") })
+        foreach (var (view, text) in new[] { (View.Songs, T("Songs")), (View.Albums, T("Albums")), (View.Artists, T("Artists")), (View.Folders, T("Folders")) })
         {
-            var item = new SelectorBarItem { Text = T(text), Tag = view, IsSelected = view == View.Songs };
+            var item = new SelectorBarItem { Text = text, Tag = view, IsSelected = view == View.Songs };
             AutomationProperties.SetAutomationId(item, "OwnView-" + view);
             _views.Items.Add(item);
         }

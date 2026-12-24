@@ -151,7 +151,7 @@ public sealed partial class OwnFiles
                 await own.OnUiAsync(() => own.LookFor(song)).ConfigureAwait(false);
                 throw Unplayable(OwnState.Missing);
             }
-            return new PlayableStream(OwnAudio.UriOf(there)) { MimeType = OwnAudio.MimeOf(song.Format), Duration = song.Seconds > 0 ? song.Seconds : null, AudioId = track.Id };
+            return new PlayableStream(OwnAudio.UriOf(there)) { MimeType = OwnAudio.MimeOf(song.Format), Duration = song.Seconds > 0 ? song.Seconds : null, LoudnessDb = song.Loudness - LoudnessMeter.Reference, AudioId = track.Id };
         }
 
         private static ProviderException Unplayable(OwnState why) => ProviderException.Unplayable($"own file: {why}");

@@ -11,7 +11,7 @@ namespace OpenMusic.App.Services;
 /// <summary>The self-test's commands for Your Files, without a file picker and with sounds the test made itself:
 /// <c>own add &lt;path|path&gt;</c> as the page's buttons do, <c>own view Songs|Albums|Artists|Folders</c>,
 /// <c>own play|menu|match|open &lt;n&gt;</c> for the n-th song of the page, <c>own pick &lt;n&gt;</c> and <c>own ask</c> in Change Match…,
-/// <c>own card &lt;n&gt;</c>, <c>own check|state|find|hide|watch</c>, <c>own move &lt;from|to&gt;</c> and <c>own erase &lt;path&gt;</c> for a test file
+/// <c>own check|state|find|hide|watch|scroll</c>, <c>own share &lt;file&gt;</c> (the first playlist with a file), <c>own move &lt;from|to&gt;</c> and <c>own erase &lt;path&gt;</c> for a test file
 /// while it plays.</summary>
 internal static class SelfTestOwn
 {
@@ -48,6 +48,9 @@ internal static class SelfTestOwn
             case "pick": Log.Info($"selftest: own {OwnMatchDialog.Current!.Pick(n)}"); break;
             case "hide": own.Remove([Newest()[n]]); break;
             case "hidden": own.Library.Show([.. own.Library.Hidden.Select(s => s.Id)]); break;
+            case "share":
+                if (App.Services.Mixes.All.FirstOrDefault(m => m.Tracks.Any(t => t.IsOwn)) is { } mix) await PlaylistTransfer.SaveSonglessAsync(rest, mix.Title, mix.Tracks, mix);
+                break;
             case "fetch": _ = own.FetchAsync(); await Task.Delay(500); break;
             case "move": Moving(() => File.Move(rest.Split('|')[0], rest.Split('|')[1])); break;
             case "erase": Moving(() => File.Delete(rest)); break;
@@ -65,7 +68,7 @@ internal static class SelfTestOwn
         }
         var library = own.Library;
         Log.Info($"selftest: own {what} after {watch.ElapsedMilliseconds} ms: {library.Shown.Count()} songs, {library.Roots.Count} roots, {library.Refused.Count} refused ({string.Join(", ", library.Refused.GroupBy(r => r.Why).Select(g => $"{g.Key} {g.Count()}"))}), {library.Hidden.Count()} hidden, {library.Shown.Count(s => !own.IsHere(s))} away, {library.Shown.Count(s => s.Cover is not null)} with a cover, {library.Shown.Count(s => s.Link?.Song is not null)} matched; "
-            + $"player {player.State} {(player.Current is { } now ? now.IsOwn ? "an own song" : now.Provider.RawValue() : "nothing")} at {player.CurrentTime:F1} of {player.Duration:F1}{(player.Current is { IsOwn: true } t && own.Library.Song(t.Id) is { } s ? $" ({s.Format}, {s.State})" : "")}");
+            + $"player {player.State} {(player.Current is { } now ? now.IsOwn ? "an own song" : now.Provider.RawValue() : "nothing")} at {player.CurrentTime:F1} of {player.Duration:F1}{(player.Current is { IsOwn: true } t && own.Library.Song(t.Id) is { } s ? $" ({s.Format}, {s.State}, {s.Loudness?.ToString("F1", CultureInfo.InvariantCulture) ?? "-"} LUFS)" : "")}");
         return true;
 
         List<Track> Newest() => [.. OwnShelves.Sorted([.. own.Library.Shown], OwnSort.Added, OwnFiles.Culture).Select(s => s.Track)];

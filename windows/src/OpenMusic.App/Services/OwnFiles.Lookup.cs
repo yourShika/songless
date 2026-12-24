@@ -88,9 +88,22 @@ public sealed partial class OwnFiles
 
     private void StartLookup() => _services.Player.PropertyChanged += (_, e) =>
     {
-        if (e.PropertyName is nameof(PlayerController.Current) && _services.Player.Current is { IsOwn: true } now) NoteCover(now);
+        if (e.PropertyName is nameof(PlayerController.Current) or nameof(PlayerController.State))
+        {
+            KeepLoudness(_played);
+            _played = _services.Player.Current is { IsOwn: true } now ? now : null;
+            if (_played is not null) NoteCover(_played);
+        }
         if (e.PropertyName is nameof(PlayerController.State) && _services.Player is { IsPlaying: true, Current: { IsOwn: true } track }) _ = LookUpAsync(track);
     };
+
+    private Track? _played;
+
+    /// <summary>How loud a song is was measured while it played: kept with it, for its next play.</summary>
+    private void KeepLoudness(Track? track)
+    {
+        if (track is not null && Library.Song(track.Id) is { Loudness: null } && _services.FlowAnalyzer?.Loudness(track) is { } above) Library.SetLoudness(track.Id, Math.Round(above + LoudnessMeter.Reference, 2));
+    }
 
     /// <summary>The playing song is looked for, once in a month at most.</summary>
     private async Task LookUpAsync(Track track)
