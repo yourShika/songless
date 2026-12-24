@@ -176,7 +176,10 @@ public final class AudioSessionController {
     /// Local engines are the ones that play through this app's session.
     private var localEngines: [AVPlaybackEngine] {
         guard let player else { return [] }
-        return ProviderID.allCases.compactMap { player.provider(for: $0)?.playbackEngine as? AVPlaybackEngine }
+        // The listener's own files play on one of the services' engines: each counts once.
+        var seen: Set<ObjectIdentifier> = []
+        return ProviderID.everySource.compactMap { player.provider(for: $0)?.playbackEngine as? AVPlaybackEngine }
+            .filter { seen.insert(ObjectIdentifier($0)).inserted }
     }
 
     private var currentEngine: (any PlaybackEngine)? {

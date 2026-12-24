@@ -37,14 +37,14 @@ extension FlowAnalyzer {
     /// For the editor, once the places are measured: one more piece of a downloaded song's waveform, the one nearest to
     /// `place`. Piece by piece, so that a long song is never in memory whole. Nil: nothing is missing, or no more can be had.
     public func nextWave(of audioID: String, stream: PlayableStream, length: TimeInterval, near place: TimeInterval) async -> SongWaveform? {
-        guard stream.url.isFileURL, let start = wave(of: audioID).next(near: place, length: length) else { return nil }
+        guard stream.isLocal, let start = wave(of: audioID).next(near: place, length: length) else { return nil }
         let rate = Self.rate, url = stream.url
         let reading = Task.detached(priority: .utility) { () -> FlowWaveform? in
             do {
                 let samples = try await Self.decode(url, from: start, to: min(start + SongWaveform.piece, length))
                 return FlowWaveform.make(samples[...], rate: rate, start: start, bin: SongWaveform.bin(of: length, at: start))
             } catch {
-                if !Task.isCancelled { diag("flow", "waveform failed: \(error.localizedDescription)") }
+                if !Task.isCancelled { diag("flow", "waveform failed: \(stream.logged(error))") }
                 return nil
             }
         }

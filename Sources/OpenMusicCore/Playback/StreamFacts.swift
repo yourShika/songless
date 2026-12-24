@@ -26,9 +26,10 @@ public extension AVPlaybackEngine {
     /// request of its own.
     func streamFacts(for track: Track) async -> StreamFacts? {
         guard activeTrack?.id == track.id, let stream = activeStream else { return nil }
-        var facts = StreamFacts(mimeType: stream.mimeType, bitrate: stream.bitrate, loudnessDB: stream.loudnessDB,
+        var facts = StreamFacts(mimeType: stream.mimeType, bitrate: stream.bitrate,
+                                loudnessDB: stream.loudnessDB ?? OwnFileStreams.shared.loudness(of: track.id),
                                 loudnessRoomDB: activeTapGain == nil ? StreamText.roomDB(volume: Double(volume)) : nil,
-                                duration: stream.duration, isFile: stream.url.isFileURL, silence: activeSilence)
+                                duration: stream.duration, isFile: stream.isLocal, silence: activeSilence)
         guard let item = activePlayer.currentItem else { return facts }
         if facts.bitrate == nil, let indicated = item.accessLog()?.events.last?.indicatedBitrate, indicated > 0 {
             facts.bitrate = Int(indicated)
