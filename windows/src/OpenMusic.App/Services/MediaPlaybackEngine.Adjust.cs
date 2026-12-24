@@ -75,9 +75,8 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
     }
 
     /// <summary>A song that came in with a transition less than 1 % off its own tempo keeps the tempo it came in at until
-    /// it ends, is paused or moved: going back would need a second player that takes too long to meet the first (they
-    /// drift together by under 1 % of a second each second), and one step back makes MediaPlayer go silent for a moment.
-    /// Under 1 % nobody hears the difference.</summary>
+    /// it ends, is paused or moved: nobody hears the difference, and one step back makes MediaPlayer go silent for a moment.
+    /// So does one whose way back to its own tempo didn't work (<see cref="KeepTempo"/>).</summary>
     private (int Slot, string TrackId, double Rate)? _keptBend;
 
     /// <summary>The longest bend that is kept (a share of the song's own tempo).</summary>
@@ -222,7 +221,7 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
     /// settled.</summary>
     private double OpenLead(double lead)
     {
-        if (!KeepsNextReady) return lead;
+        if (!KeepsNextReady || _returnsLater is { } waits && ReferenceEquals(waits, _item)) return lead;
         if (!ReferenceEquals(_settling, _item)) (_settling, _settlingSince) = (_item, DateTime.UtcNow);
         return (DateTime.UtcNow - _settlingSince).TotalSeconds >= SettledAfter ? double.PositiveInfinity : lead;
     }
