@@ -134,7 +134,7 @@ internal sealed class FlowProbe
             var p = engine.Players[slot];
             var session = p.PlaybackSession;
             var at = p.Source is null ? -1 : session.Position.TotalSeconds;
-            var delay = FlowHost.Control(slot).Delay;
+            var delay = FlowHost.Control(slot).DelayAt(at);
             line += FormattableString.Invariant($",{at:F3},{delay:F3},{p.Volume:E4},{session.PlaybackRate:F5},{(session.PlaybackState == MediaPlaybackState.Playing ? 1 : 0)}")
                     + At(slot, 0, at - delay) + At(slot, 1, at);
         }

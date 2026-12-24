@@ -445,8 +445,11 @@ public sealed class FlowFXControl
     /// <summary>The effect has worked up to here (seconds of the song).</summary>
     public void Reached(double seconds) => Interlocked.Exchange(ref _reached, BitConverter.DoubleToInt64Bits(seconds));
 
+    /// <summary>Where that is.</summary>
+    public double ReachedTo => BitConverter.Int64BitsToDouble(Interlocked.Read(ref _reached));
+
     /// <summary>How far ahead of <paramref name="position"/> the effect is (s): what is changed now is heard then.</summary>
-    public double Ahead(double position) => Math.Clamp(BitConverter.Int64BitsToDouble(Interlocked.Read(ref _reached)) - position, 0.3, 3);
+    public double Ahead(double position) => Math.Clamp(ReachedTo - position, 0.3, 3);
 
     /// <summary>Seconds of the song its sound lies behind the player's position.</summary>
     public double Delay => BitConverter.Int64BitsToDouble(Interlocked.Read(ref _delay));
@@ -457,12 +460,53 @@ public sealed class FlowFXControl
     /// <summary>The sound lies behind by so much from the next block on (a jump: only while the song is silent).</summary>
     public void HoldBack(double seconds)
     {
+        Volatile.Write(ref _jump, null);
         Volatile.Write(ref _delayFalls, 0);
         Interlocked.Exchange(ref _delay, BitConverter.DoubleToInt64Bits(Math.Clamp(seconds, 0, FlowDelay.Longest)));
     }
 
-    /// <summary>The song plays on alone: its sound catches up.</summary>
-    public void LetDelayFall() => Volatile.Write(ref _delayFalls, 1);
+    /// <summary>The song plays on alone: its sound catches up. (A jump still to come is called off.)</summary>
+    public void LetDelayFall()
+    {
+        CallOffJump();
+        Volatile.Write(ref _delayFalls, 1);
+    }
+
+    /// <summary>The transition is over: a jump the effect hasn't got to stays out.</summary>
+    public void CallOffJump()
+    {
+        if (NextJump is { } jump) Interlocked.CompareExchange(ref _jump, null, jump);
+    }
+
+    /// <summary>One jump of the sound (<see cref="Jump"/>).</summary>
+    internal sealed record Jumping(double At, double From, double To, bool Done);
+
+    private Jumping? _jump;
+    internal Jumping? NextJump => Volatile.Read(ref _jump) is { Done: false } jump ? jump : null;
+
+    /// <summary>The sound lies behind by <paramref name="delay"/> from the player's position <paramref name="at"/> on, while
+    /// it is heard: <see cref="FlowDelay"/> fades from one place to the other there. For one that isn't held back by
+    /// itself (<see cref="DelayFalls"/>).</summary>
+    public void Jump(double at, double delay) =>
+        Volatile.Write(ref _jump, new Jumping(at, Delay, Math.Clamp(delay, 0, FlowDelay.Longest), false));
+
+    /// <summary>A jump is still to come (the effect hasn't got there).</summary>
+    public bool Jumps => NextJump is not null;
+
+    /// <summary>The player's position at which the last jump is heard.</summary>
+    public double? JumpedAt => Volatile.Read(ref _jump) is { Done: true } jump ? jump.At : null;
+
+    /// <summary>How far the sound that is heard now lies behind <paramref name="position"/>: a jump the effect has made is
+    /// heard only when the player gets there.</summary>
+    public double DelayAt(double position) => Volatile.Read(ref _jump) is { Done: true } jump && position < jump.At ? jump.From : Delay;
+
+    /// <summary>The effect made it, at <paramref name="at"/>. False: it was called off meanwhile.</summary>
+    internal bool Jumped(Jumping jump, double at)
+    {
+        if (Interlocked.CompareExchange(ref _jump, jump with { At = at, Done = true }, jump) != jump) return false;
+        Interlocked.CompareExchange(ref _delay, BitConverter.DoubleToInt64Bits(jump.To), BitConverter.DoubleToInt64Bits(jump.From));
+        return true;
+    }
 
     /// <summary>The effect, after a block in which the delay fell. Not if it was set anew meanwhile.</summary>
     internal void DelayFell(double from, double to) =>
@@ -551,18 +595,27 @@ public sealed class FlowDelay(double sampleRate, int channels)
     public const double Longest = 5;
     /// <summary>Seconds caught up per second; more while there is much to catch up.</summary>
     public const double Fall = 0.004, FastFall = 0.01;
+    /// <summary>How long a jump (<see cref="FlowFXControl.Jump"/>) takes from one place to the other (s).</summary>
+    public const double JumpTime = 0.012;
 
     private readonly double _rate = sampleRate > 0 ? sampleRate : 44100;
     private readonly int _channels = Math.Max(1, channels);
     private float[] _line = [];
     private int _write;
     private bool _used;
+    /// <summary>A jump that is being made: from how far back (frames), and how much of it is left.</summary>
+    private int _jumpFrom, _jumpLeft;
+
+    /// <summary>A jump is being made: what is held back is needed to its end.</summary>
+    public bool IsJumping => _jumpLeft > 0;
 
     /// <summary>Returns false when the sound was left alone.</summary>
-    public bool Process(Span<float> samples, FlowFXControl control)
+    /// <param name="at">Where the block begins (s of the song), for a jump; not known without it, there is none.</param>
+    public bool Process(Span<float> samples, FlowFXControl control, double at = double.NaN)
     {
+        var jump = double.IsNaN(at) ? null : control.NextJump;
         var delay = control.Delay;
-        if (delay <= 0)
+        if (delay <= 0 && jump is null && _jumpLeft == 0)
         {
             if (_used) Reset();
             return false;
@@ -576,9 +629,24 @@ public sealed class FlowDelay(double sampleRate, int channels)
         // Held, it is whole samples: the sound itself stays as it was.
         if (!falls) d = Math.Round(d);
         var frames = samples.Length / _channels;
+        var jumpTime = (int)(JumpTime * _rate);
+        var jumpAt = jump is null ? -1 : (int)Math.Max(0, Math.Round((jump.At - at) * _rate));
         for (var f = 0; f < frames; f++)
         {
             for (var c = 0; c < _channels; c++) _line[_write * _channels + c] = samples[f * _channels + c];
+            if (f == jumpAt && control.Jumped(jump!, at + f / _rate))
+            {
+                (_jumpFrom, _jumpLeft, falls) = ((int)Math.Round(d), jumpTime, false);
+                d = Math.Round(jump!.To * _rate);
+            }
+            if (_jumpLeft > 0)
+            {
+                // Two places of a song have nothing to do with each other: as loud as before with equal power.
+                var (sin, cos) = MathF.SinCos((1 - (float)_jumpLeft-- / jumpTime) * MathF.PI / 2);
+                for (var c = 0; c < _channels; c++) samples[f * _channels + c] = At(_jumpFrom, c) * cos + At((int)d, c) * sin;
+                _write = (_write + 1) % length;
+                continue;
+            }
             var back = (int)d;
             var part = (float)(d - back);
             for (var c = 0; c < _channels; c++)
@@ -606,6 +674,7 @@ public sealed class FlowDelay(double sampleRate, int channels)
     {
         Array.Clear(_line);
         _used = false;
+        _jumpLeft = 0;
     }
 }
 
