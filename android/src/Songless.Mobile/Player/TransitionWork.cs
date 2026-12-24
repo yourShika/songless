@@ -99,7 +99,8 @@ internal sealed class TransitionWork(Track a, Track b)
         await Task.WhenAll(first, second);
         // As in playback: up to the first song's own end, from the next one's own start.
         var player = AppModel.Current.Player;
-        var length = first.Result?.Length ?? a.Duration;
+        // (The end playback plans with: moves are counted back from it.)
+        var length = AppModel.Current.Beats?.LengthOf(FlowLab.AudioOf(a)) ?? first.Result?.Length ?? a.Duration;
         var ownEnd = player.TrimOf(a).FittedTo(length).End ?? LoopedUploads.Shared.Pass(FlowLab.AudioOf(a));
         var end = ownEnd ?? length ?? 0;
         // (Skip Silence: where its long quiet ending starts.)

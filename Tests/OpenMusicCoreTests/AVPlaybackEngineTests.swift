@@ -228,10 +228,27 @@ struct AVPlaybackEngineTests {
 
     @Test func doubledDirectStreamDurationFallsBackToTheCatalog() {
         #expect(AVPlaybackEngine.playableDuration(reported: 400, expected: 200) == 200)
+        // The service rounds: the audio's own length counts, as for the kept file.
+        #expect(AVPlaybackEngine.playableDuration(reported: 320.14, expected: 161) == 160.07)
+        #expect(AVPlaybackEngine.playableDuration(reported: 390, expected: 200) == 200)
         #expect(AVPlaybackEngine.playableDuration(reported: 201.5, expected: 200) == 201.5)
         #expect(AVPlaybackEngine.playableDuration(reported: 180, expected: nil) == 180)
         #expect(AVPlaybackEngine.playableDuration(reported: .nan, expected: 200) == nil)
         #expect(AVPlaybackEngine.playableDuration(reported: nil, expected: 200) == nil)
+    }
+
+    /// The editor counts a transition back from the end the player will find, also for a song measured before that was known
+    /// (it holds the service's rounded length).
+    @Test func theEditorPlansWithTheEndThePlayerFound() {
+        let analyzer = FlowAnalyzer(file: nil)
+        let measured = FlowInfo(intro: nil, tail: nil, lead: 0, length: 161)
+        #expect(analyzer.sized(measured, id: "a").length == 161)
+        analyzer.lasts("a", 160.07)
+        #expect(analyzer.sized(measured, id: "a").length == 160.07)
+        #expect(analyzer.sized(measured, id: "b").length == 161)
+        analyzer.lasts("a", 0)
+        analyzer.lasts("a", .nan)
+        #expect(analyzer.sized(measured, id: "a").length == 160.07)
     }
 
     @Test func handsOffToThePreparedTrackWithoutReloading() async throws {

@@ -845,10 +845,12 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     /// AVFoundation reports twice the real length for YouTube's fragmented MP4 audio (it adds the `mvhd`
     /// duration to the fragments'). When the reported length is far above the expected one (the service's
-    /// length for the stream, else the catalog's), trust the expected one.
+    /// length for the stream, else the catalog's), half of it is the audio's own length, to a few milliseconds. The
+    /// expected one is up to 2 s off: a transition planned back from that end came a bar later than from the kept file, in
+    /// the editor and on Windows. Trusted only when half of it fits nothing.
     static func playableDuration(reported: Double?, expected: TimeInterval?) -> TimeInterval? {
         guard let reported, reported.isFinite, reported > 0 else { return nil }
-        if let expected, expected > 0, reported > expected * 1.5 { return expected }
+        if let expected, expected > 0, reported > expected * 1.5 { return abs(reported / 2 - expected) <= 2 ? reported / 2 : expected }
         return reported
     }
 
@@ -1108,6 +1110,13 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         return d
     }
 
+    /// The transition editor plans with the end this player plans with. (Not a file that holds the song several times.)
+    private func tellLength(of slot: Slot) {
+        guard let track = slot.track, let length = duration(of: slot) else { return }
+        let id = FlowAnalyzer.key(for: track, stream: slot.stream)
+        if LoopedUploads.shared.pass(of: id) == nil { FlowAnalyzer.shared.lasts(id, length) }
+    }
+
     private func observe(_ item: AVPlayerItem, in slot: Slot) {
         let center = NotificationCenter.default
         slot.itemObservers = [
@@ -1144,7 +1153,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
                 MainActor.assumeIsolated {
                     guard let self, let slot, let current = slot.item, ObjectIdentifier(current) == itemID else { return }
                     if status == .failed { self.itemFailed(slot, message: message, connection: connection) }
-                    if status == .readyToPlay { self.applyOwnEnd(to: slot); self.clampEnd(of: slot) }
+                    if status == .readyToPlay { self.applyOwnEnd(to: slot); self.clampEnd(of: slot); self.tellLength(of: slot) }
                     if status == .readyToPlay, slot === self.standby { self.applyVolumes() }
                 }
             }
@@ -1761,7 +1770,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             return
         }
         let plan = chosen.plan, ready = chosen.ready
-        take(plan, ready: ready, from: a, into: next, placed: held.hasPlace)
+        take(plan, ready: ready, from: a, into: next, placed: held.hasPlace, choice: held, aEnd: aEnd, nextStream: nextStream)
         leadIn(plan, now: now)
         guard ready, wantsToPlay, let standby = nextSlot, standby.item?.status == .readyToPlay,
               standby.player.status == .readyToPlay else { return }
@@ -1795,12 +1804,15 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     }
 
     /// The transition as it is planned now, marked where it lies.
-    private func take(_ plan: FlowPlan, ready: Bool, from a: Track, into next: Track, placed: Bool) {
+    private func take(_ plan: FlowPlan, ready: Bool, from a: Track, into next: Track, placed: Bool, choice: TransitionChoice, aEnd: TimeInterval,
+                      nextStream: PlayableStream?) {
         if flowPlan.map({ $0.way != plan.way || abs($0.outStart - plan.outStart) > 0.5 || abs($0.inStart - plan.inStart) > 0.01 }) ?? true
             || ready != flowPlanFinal {
             diag("flow", String(format: "%@ → %@: %@ at %.2f s, %d beats, tempo ×%.3f, in at %.2f s%@", a.title, incoming(next),
                                 plan.way, plan.outStart, plan.beats, plan.rate, plan.inStart,
                                 (placed ? ", at the chosen place" : "") + (ready ? "" : " (next song still being measured)")) + (plan.why.map { "; why: \($0)" } ?? ""))
+            diag("flow", "planned " + FlowPlanner.trace(plan, aEnd: aEnd, a: FlowAnalyzer.shared.cached(a, stream: active.stream),
+                                                        b: FlowAnalyzer.shared.cached(next, stream: nextStream), choice: choice))
         }
         // (A place moved by 10 ms is another one.)
         if let cued = flowCuedAt, abs(cued - plan.inStart) > (placed ? 0.001 : 0.01) { flowCuedAt = nil }
@@ -1834,7 +1846,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             made = make()
         }
         guard let chosen = made else { return clearFlowPlanKeepingPair() }
-        take(chosen.plan, ready: chosen.ready, from: a, into: next, placed: held.hasPlace)
+        take(chosen.plan, ready: chosen.ready, from: a, into: next, placed: held.hasPlace, choice: held, aEnd: aEnd, nextStream: nextStream)
     }
 
     /// A filter that closes over some beats before the next song comes in begins before the start does. It is given to

@@ -573,6 +573,14 @@ public static class FlowPlanner
     private static int Picked(TransitionChoice choice, int? last) =>
         last is not { } end || choice.KnownBeats == choice.Beats ? choice.Beats : Math.Max(1, Math.Min(choice.Beats, end - 12));
 
+    /// <summary>Everything a plan's place depends on, for the log: the iPhone writes the same line, so held side by side two
+    /// devices' logs show where they part (the end counted back from, a grid, the moves, the rate).</summary>
+    public static string Trace(FlowPlan plan, double aEnd, FlowInfo? a, FlowInfo? b, TransitionChoice choice)
+    {
+        static string Grid(BeatGrid? g) => g is null ? "no beat" : FormattableString.Invariant($"{g.Bpm:F3} BPM, beat 0 at {g.FirstBeat:F3} s, bar on {g.BarPhase}");
+        return FormattableString.Invariant($"from A's end at {aEnd:F3} s ({Grid(a?.Tail)}) and B ({Grid(b?.Intro)}), moved {choice.OutShift} and {choice.InShift} beats: A {plan.OutStart:F3} s, B {plan.InStart:F3} s, ×{plan.Rate:F5}");
+    }
+
     /// <summary>Until when the song is at least half as loud as usual, two seconds at a time (30 s before its end at most).</summary>
     internal static double LoudUntil(BeatGrid tail, double aEnd)
     {

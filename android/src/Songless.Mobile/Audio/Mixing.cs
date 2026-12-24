@@ -78,6 +78,9 @@ public interface ISongAudio : IDisposable
     /// <summary>From <paramref name="from"/> to <paramref name="to"/> (s; null: to the end), mono at
     /// <see cref="FlowAnalyzer.Rate"/>.</summary>
     float[] Decode(double from, double? to, CancellationToken ct);
+
+    /// <summary>The seconds of each of its segments, for a stream that comes in some and says so; null: not known.</summary>
+    IReadOnlyList<double>? Segments => null;
 }
 
 /// <summary>Opens songs for measuring. A file is measured whole, a stream by its start and its end: only those parts of it
@@ -106,11 +109,10 @@ public sealed class SongDecoder(IStreamResolver streams, Func<PlayableStream, Ca
     public Task<FlowAudio?> DecodeAsync(Track track, CancellationToken ct) => WithAsync<FlowAudio>(track, (audio, stream) =>
     {
         if (stream.Url.IsFile) return new FlowAudio.Whole(audio.Decode(0, null, ct)) { AudioId = stream.AudioId };
-        var length = stream.Duration ?? track.Duration;
-        var intro = audio.Decode(0, FlowAnalyzer.IntroPiece, ct);
-        if (length is not { } total || total <= FlowAnalyzer.IntroPiece + 1) return new FlowAudio.Pieces(intro, null, null, length) { AudioId = stream.AudioId };
-        var from = Math.Max(0, total - FlowAnalyzer.TailPiece);
-        return new FlowAudio.Pieces(intro, audio.Decode(from, OpenMusic.Core.Support.LoopedUploads.Shared.Pass(stream.AudioId ?? track.Id), ct), from, length) { AudioId = stream.AudioId };
+        var (introEnd, tailStart, length) = FlowAudio.PiecesOf(audio.Segments, stream.Duration ?? track.Duration);
+        var intro = audio.Decode(0, introEnd, ct);
+        var tail = tailStart is { } from ? audio.Decode(from, OpenMusic.Core.Support.LoopedUploads.Shared.Pass(stream.AudioId ?? track.Id), ct) : null;
+        return new FlowAudio.Pieces(intro, tail, tailStart, length) { AudioId = stream.AudioId, IsRealLength = audio.Segments is { Count: > 0 } };
     }, ct);
 }
 

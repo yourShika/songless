@@ -72,6 +72,18 @@ public static class FlowTempo
         return [.. FlowComposer.Ranked(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, null, taste, pin).Plans.Select(p => p.SongTime(rateA, rateB).At(choice))];
     }
 
+    /// <summary>The rate a player is given for <paramref name="rate"/>: one that bends nobody could hear (0.05 %, 8 ms over a
+    /// transition of 16 s) is left out, since any bend at all puts MediaPlayer's sound behind its place
+    /// (<see cref="Behind"/>).</summary>
+    public static double Playable(double rate) => Math.Abs(rate - 1) <= 0.0005 ? 1 : rate;
+
+    /// <summary>How far (in the song's seconds) what is heard lies behind the place MediaPlayer gives, at
+    /// <paramref name="rate"/>. At its own tempo not at all; bent, the sound goes through a time stretcher whose delay the
+    /// place leaves out. Measured at what the players hand to Windows, against a player at ×1 (seven rates from ×0.93 to
+    /// ×1.04): 48 to 50 ms above ×1, 36 to 40 below. Not allowed for, a song that comes in bent plays that much after the
+    /// other one's beat, while every place says it is on it.</summary>
+    public static double Behind(double rate) => !(Math.Abs(rate - 1) > 0.000005) ? 0 : (rate > 1 ? 0.049 : 0.038) * rate;
+
     /// <summary><see cref="FlowPlanner.FallbackFade"/> for songs that play at a tempo of their own.</summary>
     public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB) =>
         rateA == 1 && rateB == 1

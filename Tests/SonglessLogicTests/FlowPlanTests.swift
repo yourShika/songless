@@ -17,6 +17,15 @@ import Testing
          FlowInfo(intro: grid(124, 0.1, 92), tail: grid(124, 150, 120), lead: 0.1, length: 200))
     }
 
+    /// The line two devices' logs are compared by: word for word as on Windows and Android (FlowTests.cs).
+    @Test func thePlansTraceReadsTheSameOnEveryDevice() {
+        let plan = FlowPlan(style: .blend, outStart: 100.5, outEnd: 108.5, inStart: 12.25, rate: 1.0157, beat: 0.5, beats: 16)
+        let tail = BeatGrid(bpm: 120, firstBeat: 100.125, barPhase: 2, confidence: 1, energy: [])
+        #expect(FlowPlanner.trace(plan, aEnd: 160.07, a: FlowInfo(intro: nil, tail: tail, lead: 0, length: nil), b: nil,
+                                  choice: TransitionChoice(outShift: -64, inShift: 31))
+            == "from A's end at 160.070 s (120.000 BPM, beat 0 at 100.125 s, bar on 2) and B (no beat), moved -64 and 31 beats: A 100.500 s, B 12.250 s, ×1.01570")
+    }
+
     @Test func gridArithmetic() {
         let g = BeatGrid(bpm: 120, firstBeat: 1, barPhase: 2, confidence: 0.9, energy: [])
         #expect(g.period == 0.5)

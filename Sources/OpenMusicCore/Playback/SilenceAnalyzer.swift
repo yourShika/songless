@@ -324,7 +324,7 @@ enum StreamPieces {
         }
     }
 
-    static func fetch(_ source: SilenceSource, intro: TimeInterval, tail: TimeInterval) async throws -> (intro: Data, tail: Data?, tailStart: TimeInterval?) {
+    static func fetch(_ source: SilenceSource, intro: TimeInterval, tail: TimeInterval) async throws -> (intro: Data, tail: Data?, tailStart: TimeInterval?, length: TimeInterval) {
         switch source {
         case .indexed(let url, let headers, let initRange, let indexRange):
             let (header, spans) = try await index(url, headers: headers, initRange: initRange, indexRange: indexRange)
@@ -332,10 +332,10 @@ enum StreamPieces {
             let introSpans = prefix(spans, covering: intro)
             let introData = try await piece(header: header, url: url, headers: headers, spans: introSpans)
             // A short song: its start already holds its end.
-            guard total > intro + tail / 2 else { return (introData, nil, nil) }
+            guard total > intro + tail / 2 else { return (introData, nil, nil, total) }
             let tailSpans = suffix(spans, covering: tail)
             let tailStart = total - tailSpans.reduce(0) { $0 + $1.duration }
-            return (introData, try await piece(header: header, url: url, headers: headers, spans: tailSpans), tailStart)
+            return (introData, try await piece(header: header, url: url, headers: headers, spans: tailSpans), tailStart, total)
         case .hls(let url, let headers):
             let text = String(decoding: try await get(url, headers: headers, range: nil), as: UTF8.self)
             let playlist = try HLSMediaPlaylist(text, base: url)
@@ -343,10 +343,10 @@ enum StreamPieces {
             let spans = playlist.segments.map { (range: $0, duration: $0.duration) }
             let introData = try await joined(playlist, prefix(spans, covering: intro).map(\.range), headers: headers, header: header)
             let total = playlist.segments.reduce(0) { $0 + $1.duration }
-            guard total > intro + tail / 2 else { return (introData, nil, nil) }
+            guard total > intro + tail / 2 else { return (introData, nil, nil, total) }
             let tailSpans = suffix(spans, covering: tail)
             let tailStart = total - tailSpans.reduce(0) { $0 + $1.duration }
-            return (introData, try await joined(playlist, tailSpans.map(\.range), headers: headers, header: header), tailStart)
+            return (introData, try await joined(playlist, tailSpans.map(\.range), headers: headers, header: header), tailStart, total)
         }
     }
 

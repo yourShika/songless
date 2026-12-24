@@ -338,6 +338,7 @@ public sealed partial class MediaPlaybackEngine
             var gridA = choice.OutAt is null ? FlowAnalyzer?.Cached(AudioOf(current))?.Tail : _around?.A.Info.Place;
             var gridB = choice.InAt is null ? FlowAnalyzer?.Cached(NextAudioOf(next))?.Intro : _around?.B.Info.Place;
             Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {WayOf(plan)} at {plan.OutStart:F2} s, {plan.Beats} beats, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s (A {FlowAnalyzer.Describe(gridA)}, B {FlowAnalyzer.Describe(gridB)}){(choice.HasPlace ? ", at the chosen place" : "")}{(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
+            Log.Info($"flow: planned {FlowPlanner.Trace(plan, aEnd, FlowAnalyzer?.Cached(AudioOf(current)), FlowAnalyzer?.Cached(NextAudioOf(next)), choice)}; A {FlowAnalyzer?.Origin(AudioOf(current))}, B {FlowAnalyzer?.Origin(NextAudioOf(next))}");
         }
         (_flowPlan, _flowPlanReady) = (plan, ready);
         FlowMarker.Set(FlowMark.Of(plan, current.Id, next.Id, rate));
@@ -446,7 +447,8 @@ public sealed partial class MediaPlaybackEngine
     /// <param name="infoA">Null: it can't be measured.</param>
     internal FlowPair PairFor(Track a, Track b, FlowInfo? infoA, FlowInfo? infoB)
     {
-        var length = (_track?.Id == a.Id ? Duration : null) ?? infoA?.Length ?? a.Duration;
+        // The end the player plans with when it gets there: shifts are counted back from it.
+        var length = (_track?.Id == a.Id ? Duration : null) ?? FlowAnalyzer?.LengthOf(FlowAnalyzer.Key(a)) ?? infoA?.Length ?? a.Duration;
         var ownEnd = AdjustmentOf(a).Trim.FittedTo(length).End ?? LoopedUploads.Shared.Pass(Expected(a));
         var end = ownEnd ?? length ?? 0;
         if (ownEnd is null && Style.SkipSilence && Silence?.Cached(a)?.EndTime(length) is { } quiet) end = Math.Min(end, quiet);
@@ -508,11 +510,12 @@ public sealed partial class MediaPlaybackEngine
         var a = Active;
         var b = Other;
         if (!ReferenceEquals(b.Source, standby.Item)) return;
+        plan = plan with { Rate = FlowTempo.Playable(plan.Rate) };
         // As much of B as can play before its planned beat, up to MaxRunUp of A's time; what is missing to a full run-up is
         // made up by holding its sound back.
         var rateA = PlayingRate(from);
         var runUp = Math.Min(MaxRunUp, plan.InStart / plan.Rate);
-        var byPlace = FlowHost.EffectsAvailable && (plan.OutStart - Heard(_active)) / rateA > RunUp + 0.1;
+        var byPlace = FlowHost.EffectsAvailable && (plan.OutStart - Sounding(_active)) / rateA > RunUp + 0.1;
         var early = byPlace ? Math.Max(StartEarly, RunUp - runUp) : 0;
         // By the clock only the volumes can be moved.
         if (!byPlace && plan.Score is { } score) plan = plan with { Score = score.VolumeOnly };
@@ -541,7 +544,8 @@ public sealed partial class MediaPlaybackEngine
                 controlB.Set(plan.Fx(0).B);
                 if (plan.LeadBeats > 0) _flowTimer.Start();
             }
-            var bFrom = Math.Max(0, plan.InStart - runUp * plan.Rate);
+            // (By as much further in as it will sound behind its place.)
+            var bFrom = Math.Max(0, plan.InStart - runUp * plan.Rate) + FlowTempo.Behind(plan.Rate);
             run.StartedAt = bFrom;
             // This song as fast as its player really goes: told one rate, MediaPlayer has been seen to keep the one before.
             // The next one goes as much faster or slower, so that the two stay on one beat.
@@ -550,12 +554,12 @@ public sealed partial class MediaPlaybackEngine
             run.PaceA = _pace[run.SlotA].Rate;
             if (off != 1)
                 Log.Info(FormattableString.Invariant($"flow: this song plays at ×{told * off:F4}, told ×{told:F4}: the next one ×{plan.Rate * off:F4} instead of ×{plan.Rate:F4}"));
-            b.PlaybackSession.PlaybackRate = plan.Rate * off;
+            b.PlaybackSession.PlaybackRate = FlowTempo.Playable(plan.Rate * off);
             await SeekAsync(b, bFrom, token);
             if (token.IsCancellationRequested || !ReferenceEquals(_flowRun, run) || !_wantsToPlay) return;
             // When A reaches the moment B has to start (its own rate: it may still be easing back from a bend).
             var aRate = Math.Max(0.1, a.PlaybackSession.PlaybackRate * off);
-            var target = (plan.OutStart - (runUp + early) * run.RateA - Heard(run.SlotA)) / aRate - _startLatency;
+            var target = (plan.OutStart - (runUp + early) * run.RateA - Sounding(run.SlotA)) / aRate - _startLatency;
             // Opening and seeking the next song took longer than the lead: started now it would be off the beat by as
             // much. A later bar instead (or a fade over what is left).
             if (target < -0.03)
@@ -627,7 +631,7 @@ public sealed partial class MediaPlaybackEngine
             return;
         }
         var plan = run.Plan;
-        var aPos = Heard(run.SlotA);
+        var aPos = Sounding(run.SlotA);
         var t = aPos - plan.OutStart;
         if (!run.Started)
         {
@@ -635,7 +639,7 @@ public sealed partial class MediaPlaybackEngine
             return;
         }
         Measure(run, t);
-        var bPos = Heard(run.SlotB);
+        var bPos = Sounding(run.SlotB);
         if (run.ByPlace && !run.Goes)
         {
             // The effect is about to reach the place where this song begins to go: now or never. The next song has to play,
@@ -729,7 +733,7 @@ public sealed partial class MediaPlaybackEngine
         if (elapsed < 0.15 || run.B.PlaybackSession.PlaybackState != MediaPlaybackState.Playing) return;
         var control = FlowHost.Control(run.SlotB);
         var expected = plan.InStart + t / run.RateA * plan.Rate;
-        var position = run.B.PlaybackSession.Position.TotalSeconds;
+        var position = run.B.PlaybackSession.Position.TotalSeconds - FlowTempo.Behind(run.B.PlaybackSession.PlaybackRate);
         var bPos = position - control.Delay;
         var error = (expected - bPos) / plan.Rate;
         if (run.FirstError is null)
@@ -751,7 +755,7 @@ public sealed partial class MediaPlaybackEngine
                 var ahead = run.Ahead[run.Ahead.Count / 2];
                 run.SetRight = true;
                 control.HoldBack(ahead);
-                Log.Info(FormattableString.Invariant($"flow: the next song's sound is held back {ahead / plan.Rate * 1000:F0} ms to meet the beat ({(ahead / plan.Rate - run.Early) * 1000:+0;-0} ms from what was expected)"));
+                Log.Info(FormattableString.Invariant($"flow: the next song's sound is held back {ahead / plan.Rate * 1000:F0} ms to meet the beat ({(ahead / plan.Rate - run.Early) * 1000:+0;-0} ms from what was expected){(FlowTempo.Behind(run.B.PlaybackSession.PlaybackRate) is > 0 and var behind ? $", {behind / plan.Rate * 1000:F0} ms less because it plays bent" : "")}"));
                 (bPos, error) = (position - control.Delay, (expected - position + control.Delay) / plan.Rate);
                 run.Error = error;
             }
@@ -794,7 +798,7 @@ public sealed partial class MediaPlaybackEngine
         _heardPlaying = true;
         _silence = Style.SkipSilence && _track is { } incoming ? Silence?.Cached(AudioOf(incoming)) : null;
         _pastOwnEnd = false;
-        run.LastA = Heard(run.SlotA);
+        run.LastA = Sounding(run.SlotA);
         run.AStillSince = run.Clock.Elapsed.TotalSeconds;
         // The new song is the current one: the mark is where it comes in now.
         if (_track is { } came) FlowMarker.Set(FlowMark.Of(run.Plan, run.From.Id, came.Id, run.RateA) with { Begun = true });
