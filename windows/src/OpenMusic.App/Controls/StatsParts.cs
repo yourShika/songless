@@ -12,7 +12,7 @@ namespace OpenMusic.App.Controls;
 /// <summary>Pieces Stats and the Recap both draw (iOS StatsPage.swift: ServiceBars, HourChart, listenerKind).</summary>
 internal static class StatsParts
 {
-    public static Brush ServiceBrush(ProviderId service) => (Brush)Application.Current.Resources[service switch
+    public static Brush ServiceBrush(ProviderId service) => service == ProviderId.Local ? Appearance.ThemeBrush("TextFillColorTertiaryBrush") : (Brush)Application.Current.Resources[service switch
     {
         ProviderId.Spotify => "SpotifyBrandBrush",
         ProviderId.SoundCloud => "SoundCloudBrandBrush",

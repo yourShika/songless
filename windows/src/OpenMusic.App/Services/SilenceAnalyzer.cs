@@ -1,6 +1,5 @@
 using System.Text.Json;
 using OpenMusic.Core;
-using Windows.Storage;
 
 namespace OpenMusic.App.Services;
 
@@ -126,10 +125,16 @@ public sealed class SilenceAnalyzer
         var stream = await _resolver.ResolveStreamAsync(track, false, ct).ConfigureAwait(false);
         var audioId = stream.AudioId ?? track.Id;
         const int rate = (int)FlowAnalyzer.Rate;
+        if (OwnAudio.IsOwn(stream) && stream.Duration is > FlowDecoder.LongFile and var length)
+        {
+            using var own = OwnAudio.Open(stream);
+            var (start, end) = await FlowDecoder.PiecesAsync(own, Silence.IntroPiece, length - Silence.TailPiece, null, ct).ConfigureAwait(false);
+            var (opening, close) = (Silence.Measure(start, rate), Silence.Measure(end, rate));
+            return (new SilenceInfo(opening.First ?? opening.Total, close.Last is { } sound ? Math.Max(0, close.Total - sound) : close.Total), audioId);
+        }
         if (stream.Url.IsFile)
         {
-            var file = await StorageFile.GetFileFromPathAsync(stream.Url.LocalPath);
-            using var input = await file.OpenReadAsync();
+            using var input = await FlowDecoder.OpenAsync(stream).ConfigureAwait(false);
             var whole = Silence.Measure(await FlowDecoder.TranscodeAsync(input, null, null, ct).ConfigureAwait(false), rate);
             // Silent throughout: leave it alone.
             if (whole.First is not { } first || whole.Last is not { } last) return (null, audioId);

@@ -14,17 +14,7 @@ public static class FragmentedMp4File
     public static bool Flatten(string source, string target)
     {
         using var input = File.OpenRead(source);
-        FragmentedMp4.Layout? layout;
-        try
-        {
-            layout = Read(input);
-        }
-        catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException or InvalidOperationException
-            or EndOfStreamException)
-        {
-            return false;
-        }
-        if (layout is null) return false;
+        if (LayoutOf(input) is not { } layout) return false;
         using var output = File.Create(target);
         output.Write(layout.Header);
         var buffer = new byte[1 << 18];
@@ -40,6 +30,21 @@ public static class FragmentedMp4File
             }
         }
         return true;
+    }
+
+    /// <summary>The file's flat view, for a reader that must leave the file as it is. Null when it isn't fragmented, or not
+    /// in a way that is sure to keep every sample.</summary>
+    public static FragmentedMp4.Layout? LayoutOf(Stream input)
+    {
+        try
+        {
+            return Read(input);
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException or InvalidOperationException
+            or EndOfStreamException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Makes the file at <paramref name="path"/> one every player here plays to its end: fragments are written flat, in its

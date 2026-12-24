@@ -25,7 +25,7 @@ public sealed partial class SuggestionCenter
     {
         var player = S.Player;
         var offline = !DownloadCenter.Shared.IsOnline;
-        bool Reachable(Track song) => !offline || DownloadCenter.Shared.IsDownloaded(song);
+        bool Reachable(Track song) => !offline || IsOnThisPC(song);
         var places = new List<(ContinueListening.Place Place, ContinuePlace? Shown)>();
         const ContinuePlace? NoPlace = null;
 
@@ -102,12 +102,16 @@ public sealed partial class SuggestionCenter
     private bool CanOpen(PlaybackContext list, bool offline, Track song) => list switch
     {
         { Kind: PlaybackContextKind.Playlist, Id: "downloads" } => DownloadCenter.Shared.IsDownloaded(song),
+        { Id: { } id } when id.StartsWith(OwnFiles.ContextId, StringComparison.Ordinal) => S.Own.IsHere(song),
         { Kind: PlaybackContextKind.Playlist, Id: { } id } when MixOf(id) is { } mix =>
-            mix.Tracks.Any(t => SongKey.Of(t) == SongKey.Of(song)) && (!offline || DownloadCenter.Shared.IsDownloaded(song)),
+            mix.Tracks.Any(t => SongKey.Of(t) == SongKey.Of(song)) && (!offline || IsOnThisPC(song)),
         { Kind: PlaybackContextKind.LikedSongs } => !offline,
         { Kind: PlaybackContextKind.Album or PlaybackContextKind.Playlist, Provider: { } service, Id.Length: > 0 } => !offline && S.Has(service),
         _ => false,
     };
+
+    /// <summary>It plays without the internet: downloaded, or one of the listener's files.</summary>
+    private bool IsOnThisPC(Track song) => DownloadCenter.Shared.IsDownloaded(song) || S.Own.IsHere(song);
 
     private Mix? MixOf(string context) => PlaylistRefOf(context) is { } id ? S.Mixes.Get(id) : null;
 
@@ -123,10 +127,15 @@ public sealed partial class SuggestionCenter
             PlayFrom([.. DownloadCenter.Shared.Store.All.Select(s => s.Track)], song, list);
             return;
         }
+        if (list.Id is { } own && own.StartsWith(OwnFiles.ContextId, StringComparison.Ordinal))
+        {
+            PlayFrom(S.Own.SongsOf(own), song, list);
+            return;
+        }
         if (list.Id is { } mixId && MixOf(mixId) is { } mix)
         {
             var online = DownloadCenter.Shared.IsOnline;
-            PlayFrom([.. mix.Tracks.Where(t => online || DownloadCenter.Shared.IsDownloaded(t))], song, mix.Context);
+            PlayFrom([.. mix.Tracks.Where(t => online || IsOnThisPC(t))], song, mix.Context);
             return;
         }
         if (list.Kind == PlaybackContextKind.LikedSongs)

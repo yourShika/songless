@@ -23,7 +23,7 @@ public sealed partial class HubService
 {
     private readonly AppSettings _settings;
     private readonly PlayerController _player;
-    private readonly Func<ProviderId, bool> _canPlay;
+    private readonly Func<Track, bool> _canPlay;
     private readonly DispatcherQueue _ui;
     private readonly DpapiSecretStore _secrets;
     private readonly string _secretName;
@@ -59,7 +59,7 @@ public sealed partial class HubService
     private bool _changeQueued;
     private string _lastPublished = "";
 
-    public HubService(AppSettings settings, PlayerController player, Func<ProviderId, bool> canPlay, DispatcherQueue ui, DpapiSecretStore secrets, bool demo, bool allowed,
+    public HubService(AppSettings settings, PlayerController player, Func<Track, bool> canPlay, DispatcherQueue ui, DpapiSecretStore secrets, bool demo, bool allowed,
         MixStore mixes, PlayLog playLog, TransitionLedger transitions, SharedRecordStore shared)
     {
         _shared = shared;
@@ -90,7 +90,7 @@ public sealed partial class HubService
         _libraryTimer.IsRepeating = false;
         _libraryTimer.Tick += (_, _) => _ = PushLibraryAsync(afterCatchUp: false);
         _session = new SessionKeeper(player, Path.Combine(AppServices.DataDirectory, demo ? "session-demo.txt" : "session.txt"), HubTracks.Key,
-            song => HubTracks.FromHub(song) is { } track && canPlay(track.Provider) ? track : null);
+            song => HubTracks.FromHub(song) is { } track && canPlay(track) ? track : null);
         _holdTimer = ui.CreateTimer();
         _holdTimer.IsRepeating = false;
         _holdTimer.Tick += (_, _) => RaiseChanged();
@@ -1030,7 +1030,7 @@ public sealed partial class HubService
         var index = Math.Clamp(command.Queue is { Count: > 0 } ? command.Index ?? 0 : 0, 0, Math.Max(0, list.Count - 1));
         if (list.Count == 0) return Result(data, H.CommandFailureReasons.NothingToPlay, "No song in the command.");
         var wanted = command.Track ?? list[index];
-        if (HubTracks.FromHub(wanted) is not { } track || !_canPlay(track.Provider))
+        if (HubTracks.FromHub(wanted) is not { } track || !_canPlay(track))
             return Result(data, H.CommandFailureReasons.ProviderUnavailable,
                 $"{ProviderIdExtensions.Parse(wanted.Provider)?.DisplayName() ?? wanted.Provider} can't play on this PC yet.");
         // The queue keeps the songs this PC can play, around the wanted one.
@@ -1039,7 +1039,7 @@ public sealed partial class HubService
         for (var i = 0; i < list.Count; i++)
         {
             var t = i == index ? track : HubTracks.FromHub(list[i]);
-            if (t is null || !_canPlay(t.Provider)) continue;
+            if (t is null || !_canPlay(t)) continue;
             if (i == index) at = entries.Count;
             entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = t });
         }
@@ -1179,7 +1179,7 @@ public static class HubTracks
         Title = track.Title,
         Artists = [.. track.Artists.Select(a => new H.ArtistRef { Name = a.Name, Id = a.Id })],
         Album = track.Album is { } album ? new H.AlbumRef { Title = album.Title, Id = album.Id } : null,
-        ArtworkUrl = track.Artwork?.Url(544)?.ToString() is { } url && url.StartsWith("http", StringComparison.Ordinal) ? url : null,
+        ArtworkUrl = track.Artwork?.WebUrl(544)?.ToString(),
         DurationMs = track.Duration is { } d ? (long)(d * 1000) : null,
         Extra = track.Extra.Count > 0 ? new Dictionary<string, string>(track.Extra) : null,
     });
@@ -1195,7 +1195,8 @@ public static class HubTracks
     public static Track? FromHub(H.Track track)
     {
         if (ProviderIdExtensions.Parse(track.Provider) is not { } provider || string.IsNullOrEmpty(track.Id)) return null;
-        return new Track
+        // A song from the listener's files has its cover here, when this PC has the file.
+        return OwnCover.Received(new Track
         {
             ProviderID = track.Id,
             Provider = provider,
@@ -1205,6 +1206,6 @@ public static class HubTracks
             Duration = track.DurationMs / 1000.0,
             Artwork = Uri.TryCreate(track.ArtworkUrl, UriKind.Absolute, out var art) ? Artwork.FromUrl(art) : null,
             Extra = track.Extra ?? [],
-        };
+        });
     }
 }

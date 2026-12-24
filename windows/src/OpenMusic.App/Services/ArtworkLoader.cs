@@ -45,6 +45,19 @@ public sealed class ArtworkLoader
     /// <summary>Bytes of decoded art in the cache and how many images (Debug self-test <c>memory</c>).</summary>
     public (long Bytes, int Count, long FileBytes) Usage => (_decoded.Bytes, _decoded.Count, _files.Bytes);
 
+    /// <summary>The picture of one of the listener's files (<see cref="OwnFiles.PictureOf"/>): a file, or an address on the web.</summary>
+    public static Func<Uri, (string? File, Uri? Web)?>? Own { get; set; }
+
+    /// <summary>One of the listener's files has another cover now: it is loaded again wherever it is on screen.</summary>
+    /// <param name="song">The song's <see cref="OpenMusic.Core.Track.ProviderID"/>.</param>
+    public void ForgetOwn(string song)
+    {
+        var url = OpenMusic.Core.Library.OwnCover.Address(song);
+        _files.Remove(k => k == url.AbsoluteUri);
+        _decoded.Remove(k => k.StartsWith(url + "#", StringComparison.Ordinal));
+        Art.Reload(url);
+    }
+
     private static string Key(Uri url, int pixels) => $"{url}#{pixels}";
 
     /// <summary>The image for <paramref name="url"/> at about <paramref name="pixels"/> physical pixels, from cache when it's there.</summary>
@@ -113,9 +126,29 @@ public sealed class ArtworkLoader
     {
         if (_files.Get(url.AbsoluteUri) is { } cached) return Task.FromResult<byte[]?>(cached);
         if (_downloads.TryGetValue(url, out var running)) return running;
-        var task = Fetch(url);
+        var task = OpenMusic.Core.Library.OwnCover.IsOwn(url) ? ReadOwn(url) : Fetch(url);
         if (!task.IsCompleted) _downloads[url] = task;
         return task;
+
+        async Task<byte[]?> ReadOwn(Uri u)
+        {
+            try
+            {
+                if (Own?.Invoke(u) is not { } picture) return null;
+                var there = picture.File is { } file && await Task.Run(() => File.Exists(file) ? File.ReadAllBytes(file) : null) is { } bytes ? bytes
+                    : picture.Web is { } web ? await DownloadAsync(web) : null;
+                if (there is not null) _files.Put(u.AbsoluteUri, there, there.Length);
+                return there;
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+            finally
+            {
+                _downloads.Remove(u);
+            }
+        }
 
         async Task<byte[]?> Fetch(Uri u)
         {
@@ -300,6 +333,14 @@ public sealed class ArtworkLoader
     public static async Task<RandomAccessStreamReference?> ThumbnailAsync(Uri? url)
     {
         if (url is null) return null;
+        if (OpenMusic.Core.Library.OwnCover.IsOwn(url))
+        {
+            if (await Shared.DownloadAsync(url) is not { } bytes) return null;
+            var picture = new InMemoryRandomAccessStream();
+            await picture.WriteAsync(bytes.AsBuffer());
+            picture.Seek(0);
+            return RandomAccessStreamReference.CreateFromStream(picture);
+        }
         if (!MockArtwork.IsMock(url)) return RandomAccessStreamReference.CreateFromUri(url);
         var (kind, seed) = MockArtwork.Parse(url);
         if (kind is "demo" or "art" or "portrait" && MockArtwork.DemoFile(seed) is { } file)
@@ -330,6 +371,16 @@ public sealed class ByteLru<T>(long budget) where T : class
         _order.Remove(node);
         _order.AddFirst(node);
         return node.Value.Value;
+    }
+
+    public void Remove(Func<string, bool> matches)
+    {
+        foreach (var node in _map.Where(m => matches(m.Key)).Select(m => m.Value).ToList())
+        {
+            _order.Remove(node);
+            _map.Remove(node.Value.Key);
+            Bytes -= node.Value.Bytes;
+        }
     }
 
     public void Put(string key, T value, long bytes)
@@ -441,9 +492,28 @@ public static class Art
     public static int RequestedPixels(DependencyObject d) =>
         Bucket(GetPixels(d) * (GetScale(d) is > 0 and var s ? s : (d as UIElement)?.XamlRoot?.RasterizationScale ?? 1.0));
 
+    /// <summary>What shows a cover of one of the listener's files: those can change while they are on screen.</summary>
+    private static readonly List<WeakReference<DependencyObject>> Own = [];
+
+    internal static void Reload(Uri url)
+    {
+        Own.RemoveAll(w => !w.TryGetTarget(out var d) || !OpenMusic.Core.Library.OwnCover.IsOwn(GetSource(d)));
+        foreach (var shown in Own.ToList())
+            if (shown.TryGetTarget(out var d) && GetSource(d) == url) Refresh(d);
+    }
+
+    private static void Watch(DependencyObject d)
+    {
+        foreach (var known in Own)
+            if (known.TryGetTarget(out var other) && other.Equals(d)) return;
+        if (Own.Count > 200) Own.RemoveAll(w => !w.TryGetTarget(out var other) || !OpenMusic.Core.Library.OwnCover.IsOwn(GetSource(other)));
+        Own.Add(new WeakReference<DependencyObject>(d));
+    }
+
     private static async void Refresh(DependencyObject d)
     {
         var url = GetSource(d);
+        if (OpenMusic.Core.Library.OwnCover.IsOwn(url)) Watch(d);
         if (url is null)
         {
             d.SetValue(ShownProperty, null);

@@ -871,6 +871,8 @@ public sealed partial class ShellPage : Page
             "radar" => (typeof(RadarPage), null),
             "settings" => (typeof(SettingsPage), parameter),
             "downloads" => (typeof(DownloadsPage), null),
+            "own" => (typeof(OwnFilesPage), parameter),
+            "ownlist" => (typeof(OwnListPage), parameter),
             "convert" => (typeof(ConvertPage), parameter),
             "smart" => (typeof(SmartPage), parameter),
             "floworder" => (typeof(FlowOrderPage), parameter),
@@ -959,6 +961,7 @@ public sealed partial class ShellPage : Page
             nameof(DevicesPage) or nameof(PartyPage) or nameof(SyncPage) => "devices",
             nameof(SettingsPage) => "settings",
             nameof(DownloadsPage) => "downloads",
+            nameof(OwnFilesPage) or nameof(OwnListPage) => "own",
             _ => null,
         };
         _syncingSelection = true;

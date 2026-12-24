@@ -136,6 +136,7 @@ public sealed partial class LibraryPage : Page, IRefreshable
             Tile("", "RecentlyAdded", "Recently Added", Color.FromArgb(255, 0x8C, 0x3B, 0x6E), "recent");
         }
         tiles.Children.Add(PageParts.Tile("\uE9D2", Strings.T("Stats"), Color.FromArgb(255, 0x4F, 0x7A, 0x3A), () => ShellPage.Current.Navigate("stats")));
+        tiles.Children.Add(PageParts.Tile(BrandMarks.YourFilesGlyph, Strings.T("Your Files"), Color.FromArgb(255, 0x3F, 0x62, 0x8C), () => ShellPage.Current.Navigate("own")));
         _content.Children.Add(tiles);
 
         var header = new Grid { Margin = new Thickness(0, 28, 0, 10) };

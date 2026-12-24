@@ -224,11 +224,14 @@ public sealed partial class AppServices
             _providers.Add(Spotify);
         }
         foreach (var service in _providers) Player.Register(service);
+        // The listener's own files play on the same engine; nothing else knows them as a service.
+        Player.Register(new OwnFilesProvider(Engine));
+        ProviderIdExtensions.YourFiles = () => Strings.T("Your Files");
         Player.Substitute = StandInAsync;
         Player.StandInAhead = StandInAheadAsync;
         // Another service is the Main Service, or its own only shows songs (Settings › Playback): the copy plays at once.
         Player.PlaysElsewhere = PlaysElsewhere;
-        Player.PlaysItself = song => MainService.PlaysItself(song.Provider, ShownOnly(song));
+        Player.PlaysItself = song => song.IsOwn ? OwnGoesOn(song) : MainService.PlaysItself(song.Provider, ShownOnly(song));
         ReportPlaybackProblems();
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
@@ -268,6 +271,7 @@ public sealed partial class AppServices
         WatchDefaultOutput();
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
         ReportFileProblem("Playlists", Mixes.Problem);
+        ReportFileProblem("Your Files", Mixes.OwnProblem);
         if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
         // Stats count every play (iOS AppModel: player.onTrackPlayed = log.record). History's Remove and Clear › History
         // and Statistics take them out (HistoryPage), their Undo (and a restored backup) brings them back.
@@ -287,10 +291,12 @@ public sealed partial class AppServices
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         (SharedRecords, Folders) = OpenSharedRecords(options.IsDemo);
+        Own = StartOwnFiles();
         Smart = new SmartPlaylists(this, options.IsDemo ? null : DataDirectory);
         Links = new PlaylistLinks(this, options.IsDemo ? null : DataDirectory);
         Mixes.FillsItself = id => Smart.IsSmart(id) || Links.IsLinked(id);
         Lyrics = new LyricsService(Player, SharedRecords, Settings, Private, Path.Combine(DataDirectory, options.IsDemo ? "lyrics-demo" : "lyrics"), options.IsDemo);
+        Lyrics.Own = Own;
         // Only lyrics that were loaded anyway: Flow then keeps two voices apart.
         Engine.Sung = track => SungLine.Of(Lyrics.Cached(track), Lyrics.Offset(track));
         StartPlayed();
@@ -302,7 +308,7 @@ public sealed partial class AppServices
         if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
         // Screenshots come from the demo: a made-up name there, never this PC's own.
         else if (options.IsDemo) HubService.NameOverride = DemoDeviceName;
-        Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
+        Hub = new HubService(Settings, Player, CanPlay, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
             Transitions, SharedRecords);
         Hub.Follow(PlayerViewModel);
         // While the iPhone plays, a song picked on this PC plays there.
@@ -475,6 +481,9 @@ public sealed partial class AppServices
     public async Task<CanvasClip?> CanvasAsync(Track track, CancellationToken ct)
     {
         if (!Settings.Values.Canvas || CanvasVideos is not { } videos) return null;
+        // One of the listener's files: only when they want such things looked up, and never without an artist, or it would
+        // be the video of any song of that name.
+        if (track.IsOwn && (!Own.LooksUp || track.Artists.Count == 0)) return null;
         try
         {
             return await videos.ClipAsync(track, ct);
@@ -495,7 +504,7 @@ public sealed partial class AppServices
     {
         ProviderId.Spotify => Settings.Values.SpotifyPlayback == "youtube",
         ProviderId.SoundCloud => Settings.Values.SoundCloudAlwaysYouTube,
-        _ => false,
+        ProviderId.Local or _ => false,
     };
 
     /// <summary>The next song's stand-in ahead of time (<see cref="PlayerController.StandInAhead"/>): when another service is
@@ -503,6 +512,7 @@ public sealed partial class AppServices
     /// it). The engine then prepares and measures it, so Flow and the crossfade reach it.</summary>
     private async Task<Track?> StandInAheadAsync(Track next, Track current)
     {
+        if (next.IsOwn) return PlaysElsewhere(next) ? await OwnStandInAsync(next) : null;
         var elsewhere = PlaysElsewhere(next);
         var standingIn = next.Provider == ProviderId.Spotify && Settings.Values.SpotifyFallback && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue();
         if (!elsewhere && !standingIn) return null;
@@ -518,6 +528,8 @@ public sealed partial class AppServices
     /// <c>substitute</c>). Null leaves the player to skip it.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
+        // One of the listener's files: its match or nothing, nobody is asked for a song like it.
+        if (track.IsOwn) return await OwnStandInAsync(track);
         // Asked for in the settings: no notice, the copy simply plays.
         if (error is PlaysElsewhereException)
         {
@@ -651,11 +663,15 @@ public sealed partial class AppServices
         var positions = new PositionLog();
         // In a Private Session the songs' titles stay out of the log (they're written as "(private)"): the one playing
         // and the next ones, which the engine prepares and names before they play.
+        // Those of the listener's own files never get there: a title may be the file's name.
         void HidePrivate()
         {
-            if (!IsPrivateNow) return;
-            if (Player.Current is { } current) Log.HideSong(current);
-            foreach (var next in Player.UpNext.Take(2)) Log.HideSong(next.Track);
+            if (Player.Current is { } current) Hide(current);
+            foreach (var next in Player.UpNext.Take(2)) Hide(next.Track);
+        }
+        void Hide(Track track)
+        {
+            if (IsPrivateNow || OpenMusic.Core.Library.OwnShare.IsOwnOrFor(track)) Log.HideSong(track);
         }
         Private.Changed += HidePrivate;
         Player.PropertyChanged += (_, e) =>

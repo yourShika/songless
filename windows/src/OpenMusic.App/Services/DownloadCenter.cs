@@ -89,10 +89,11 @@ public sealed partial class DownloadCenter
         services.Streams.Local = center.LocalStream;
         // What is measured is kept by the audio that plays: the same file.
         services.FlowAnalyzer.AudioOf = track => DownloadedSong.AudioIdOf(track, center.Playing(track));
-        services.Engine.DownloadBroken = (track, file) => center.MarkDamaged(track, file) || services.Played.Drop(track, file);
+        services.Engine.DownloadBroken = (track, file) => !track.IsOwn && (center.MarkDamaged(track, file) || services.Played.Drop(track, file));
         services.Player.IsOnline = () => center.IsOnline;
         services.Player.StaysOffline = () => center.SavedOnly;
-        services.Player.PlaysOffline = track => center.LocalStream(track) is not null || services.Played.Has(track);
+        services.Player.PlaysOffline = track => IsOnThisPC(track) || services.Own.MatchOf(track) is { } match && !services.Own.IsHere(track) && IsOnThisPC(match);
+        bool IsOnThisPC(Track track) => services.Own.IsHere(track) || center.LocalStream(track) is not null || services.Played.Has(track);
         center.OnlineChanged += services.Player.ConnectionChanged;
         // Download Liked Songs and Keep Downloaded once the services restored their sign-ins; songs added to a kept
         // Songless playlist (here or on another device) download too. What the services have is looked at again when
@@ -175,7 +176,7 @@ public sealed partial class DownloadCenter
     /// the song, until their rest is over (<see cref="Rests"/>).</summary>
     public int Download(IEnumerable<Track> tracks, string? what = null, bool auto = false)
     {
-        var list = tracks.Where(t => t.IsPlayable).ToList();
+        var list = CollectionDownloads.Downloadable(tracks).Where(t => t.IsPlayable).ToList();
         Smart.Claim(list);
         if (auto)
         {

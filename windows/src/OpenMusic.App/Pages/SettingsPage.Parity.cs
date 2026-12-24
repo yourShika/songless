@@ -376,6 +376,7 @@ public sealed partial class SettingsPage
             ReleaseNotices = v.ReleaseNotices,
             MainService = OpenMusic.Core.Library.MainService.Valid(v.MainService),
             OnlyMainService = v.OnlyMainService,
+            OwnLookup = v.OwnLookup,
             SameEqualizer = v.SameEqualizer,
             SongsFromDevices = v.SongsFromDevices,
             DownloadLiked = v.DownloadLiked,
@@ -430,6 +431,7 @@ public sealed partial class SettingsPage
         v.SoundCloudAlwaysYouTube = state.ShownOnly.Contains("soundcloud");
         v.MainService = state.MainService;
         v.OnlyMainService = state.OnlyMainService;
+        v.OwnLookup = state.OwnLookup;
         v.PlayedSongsLimit = state.PlayedSongsLimit;
         S.Played.Limit = state.PlayedSongsLimit * PlayedSongs.Megabyte;
         v.Accent = state.Accent;

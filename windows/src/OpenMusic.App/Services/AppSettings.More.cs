@@ -26,5 +26,10 @@ public sealed partial class AppSettings
         /// <summary>Where the songs come from; null: everywhere.</summary>
         [JsonPropertyName("smartSources")] public List<string>? SmartSources { get; set; }
         [JsonPropertyName("smartPlaylists")] public List<KeptCollection> SmartPlaylists { get; set; } = [];
+
+        /// <summary>Look Up Online in Your Files: covers, lyrics and Canvas for the listener's files (<see cref="OwnFiles"/>).</summary>
+        [JsonPropertyName("ownLookup")] public bool OwnLookup { get; set; } = true;
+        /// <summary>Get Covers and Lyrics was still at it when Songless closed: it goes on.</summary>
+        [JsonPropertyName("ownFetching")] public bool OwnFetching { get; set; }
     }
 }

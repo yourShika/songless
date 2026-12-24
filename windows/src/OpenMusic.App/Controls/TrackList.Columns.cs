@@ -244,7 +244,8 @@ public sealed partial class TrackList
     private void Artist_Click(object? sender, EventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: TrackRow row } link) return;
-        var artists = row.Track.Artists.Where(a => a.Id is not null).ToList();
+        var isOwn = row.Track.IsOwn;
+        var artists = row.Track.Artists.Where(a => isOwn || a.Id is not null).ToList();
         if (artists.Count < 2)
         {
             _ = MediaMenus.GoToArtistAsync(row.Track);
@@ -255,7 +256,11 @@ public sealed partial class TrackList
         foreach (var artist in artists)
         {
             var item = new MenuFlyoutItem { Text = artist.Name, Icon = new FontIcon { Glyph = MediaMenus.ArtistGlyph } };
-            item.Click += (_, _) => ShellPage.Current.Navigate("artist", AppServices.PageId(row.Track.Provider, artist.Id!));
+            item.Click += (_, _) =>
+            {
+                if (isOwn) _ = MediaMenus.GoToArtistAsync(row.Track, artist.Name);
+                else ShellPage.Current.Navigate("artist", AppServices.PageId(row.Track.Provider, artist.Id!));
+            };
             menu.Items.Add(item);
         }
         menu.ShowAt(link);

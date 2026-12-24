@@ -240,9 +240,13 @@ public sealed partial class TrackList : UserControl
         return mark;
     }
 
-    /// <summary>A row's service, and the others that have the same song when the list shows it once (null: none).</summary>
-    public static object? RowMarks(ProviderId? service, Track track)
+    /// <summary>A row's service, and the others that have the same song when the list shows it once (null: none). For one of the
+    /// listener's files that isn't here: the service it plays from, or what is wrong.</summary>
+    public static object? RowMarks(ProviderId? service, Track track, OwnFiles.Mark? own)
     {
+        if (own is { From: { } from }) return ServiceMark(from);
+        if (own is { Trouble: { } trouble })
+            return new TextBlock { Text = trouble.TrimEnd('.') + (track.Artists.Count > 0 ? " ·" : ""), Margin = new Thickness(0, 0, 4, 0), MaxWidth = 260, Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
         if (service is not { } id) return null;
         var also = OpenMusic.Core.Library.SameSongs.AlsoOn(track);
         return also.Count == 0 ? ServiceMark(id) : ServiceMarks([id, .. also.Where(s => s != id)]);

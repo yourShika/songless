@@ -99,7 +99,7 @@ public sealed class CollectionDownloadRow : StackPanel
     public void Update()
     {
         var center = DownloadCenter.Shared;
-        var tracks = _shown().Where(t => t.IsPlayable).ToList();
+        var tracks = CollectionDownloads.Downloadable(_shown()).Where(t => t.IsPlayable).ToList();
         var state = center.StateOf(tracks);
         Visibility = tracks.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         _status.Text = state switch

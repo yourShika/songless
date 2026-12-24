@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Your Files: the listener's own music files, as songs, albums, artists and folders. The header is one panel that moves
+     into the list on show, so that each list scrolls by itself and makes only the rows on screen (OwnFilesPage.xaml.cs). -->
+<Page
+    x:Class="OpenMusic.App.Pages.OwnFilesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:OpenMusic.App.Controls"
+    xmlns:vm="using:OpenMusic.App.ViewModels"
+    NavigationCacheMode="Enabled">
+    <Page.Resources>
+        <DataTemplate x:Key="OwnCardTemplate" x:DataType="vm:CardItem">
+            <StackPanel Width="{StaticResource CardWidth}" Padding="0,0,0,6">
+                <controls:ArtworkView Width="{StaticResource CardArtworkSize}" Height="{StaticResource CardArtworkSize}" Source="{x:Bind Artwork}" Pixels="200"
+                                      CornerRadius="{x:Bind controls:ShelfView.CardCorner(IsArtist)}" />
+                <TextBlock Text="{x:Bind Title}" Style="{StaticResource CardTwoLineTitleTextStyle}" ToolTipService.ToolTip="{x:Bind Title}" Margin="0,8,0,0" HorizontalAlignment="{x:Bind controls:ShelfView.CardAlignment(IsArtist)}" />
+                <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource CardSubtitleTextStyle}" HorizontalAlignment="{x:Bind controls:ShelfView.CardAlignment(IsArtist)}" />
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+    <Grid x:Name="Body" AllowDrop="True" Background="Transparent">
+        <controls:TrackList x:Name="SongList" Padding="28,0,28,24" />
+        <GridView
+            x:Name="CardList"
+            Padding="36,0,36,24"
+            Visibility="Collapsed"
+            SelectionMode="None"
+            IsItemClickEnabled="True"
+            ItemClick="CardList_ItemClick"
+            ItemTemplate="{StaticResource OwnCardTemplate}"
+            ItemContainerStyle="{StaticResource CardGridItemStyle}">
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+        </GridView>
+        <ScrollViewer x:Name="FolderScroll" Visibility="Collapsed">
+            <StackPanel Padding="36,0,36,24">
+                <Border x:Name="FolderHeader" />
+                <StackPanel x:Name="FolderList" Spacing="4" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

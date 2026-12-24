@@ -29,7 +29,7 @@ public sealed class DiscordPresence
         _lyrics = lyrics;
         _logOnly = logOnly;
         _allowed = logOnly || allowed && DiscordSdk.IsAvailable;
-        _status = new DiscordStatus(source, Log.Info) { LyricsOf = LyricsOf, ShowsLyrics = () => ShowsLyrics };
+        _status = new DiscordStatus(source, Log.Info) { LyricsOf = LyricsOf, ShowsLyrics = () => ShowsLyrics, MatchOf = track => App.Services.Own.MatchOf(track) };
         _status.ReachedChanged += () => StatusChanged?.Invoke();
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(250);

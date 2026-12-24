@@ -98,7 +98,7 @@ public sealed partial class SearchPage
         Empty.Visibility = EmptyNote.Visibility = Visibility.Collapsed;
         var downloads = DownloadCenter.Shared.Store.All.Select(d => d.Track).ToList();
         var results = YourMusicResults.Search(_query, services.Mixes.Sorted, services.PlayLog.Plays, services.Player.RecentlyPlayed,
-            [.. saved, .. liked.Select(MediaItem.Of)], downloads);
+            [.. saved, .. liked.Select(MediaItem.Of)], downloads, own: services.Own.Library.Search(_query).Select(s => s.Track));
         Songs.Context = new PlaybackContext(PlaybackContextKind.Search, _query);
         Songs.Rows = results.Tracks.Select((t, i) => new TrackRow(t, i)).ToList();
         SongsPanel.Visibility = results.Tracks.Count == 0 ? Visibility.Collapsed : Visibility.Visible;

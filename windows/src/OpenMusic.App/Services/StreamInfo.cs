@@ -29,6 +29,10 @@ internal static class StreamInfo
         Add("service", T("Service"), (from ?? track.Provider).DisplayName());
         if (from is { } chosen && chosen != track.Provider) Add("standin", T("Stand-In"), F("Playing from {0} instead of {1}", track.Provider.DisplayName(), chosen.DisplayName()));
 
+        // One of the listener's files, or what plays for it.
+        var file = OwnShare.IsOwnOrFor(track) ? S.Own.Library.Song(track.Chosen().Id) : null;
+        if (OwnShare.IsOwnOrFor(track)) Add("match", T("Match"), S.Own.MatchLine(track.Chosen()));
+
         // Spotify's app or Connect plays its songs itself.
         var ownEngine = track.Provider != ProviderId.Spotify;
         var stream = ownEngine ? S.Engine.StreamOf(track) : null;
@@ -36,11 +40,11 @@ internal static class StreamInfo
         var saved = stream is { Url.IsFile: true } ? DownloadCenter.Shared.Store.Get(DownloadStore.SongId(track)) : null;
         Add("from", T("Plays From"), !ownEngine ? "Spotify Connect"
             : saved is not null ? $"{T("Downloaded")} · {DownloadCenter.FormatBytes(saved.Bytes)}"
-            : stream is null ? null : T("Streamed"));
+            : track.IsOwn ? T("Your Files") : stream is null ? null : T("Streamed"));
         if (ownEngine)
         {
             Add("codec", T("Codec"), StreamText.Codec(stream?.MimeType, decoded?.Subtype) ?? T("Not known"));
-            var kbps = StreamText.Kbps(stream?.Bitrate, saved?.Bytes, stream?.Duration ?? S.Player.Duration) ?? StreamText.Kbps((int?)decoded?.Bitrate);
+            var kbps = file?.Kbps ?? StreamText.Kbps(stream?.Bitrate, saved?.Bytes, stream?.Duration ?? S.Player.Duration) ?? StreamText.Kbps((int?)decoded?.Bitrate);
             Add("bitrate", T("Bitrate"), kbps is { } k ? F("{0} kbps", k) : T("Not known"));
             if (decoded is { SampleRate: > 0 } d)
                 Add("samplerate", T("Sample Rate"), F("{0} kHz", (d.SampleRate / 1000.0).ToString("0.#", CultureInfo.CurrentCulture))

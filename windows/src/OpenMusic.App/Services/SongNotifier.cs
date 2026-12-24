@@ -150,6 +150,13 @@ internal sealed partial class SongNotifier
     private static async Task<Uri?> CoverFileAsync(Track track)
     {
         if (track.Artwork?.Url(256) is not { } url) return null;
+        if (OpenMusic.Core.Library.OwnCover.IsOwn(url))
+        {
+            if (App.Services.Own.PictureOf(url) is not { } own) return null;
+            if (own.File is { } drawn && File.Exists(drawn)) return new Uri(drawn);
+            if (own.Web is not { } web) return null;
+            url = web;
+        }
         if (url.IsFile) return url;
         try
         {

@@ -13,13 +13,16 @@ public sealed partial class ShellPage
     private FullscreenLyrics? _fullscreenLyrics;
     private AppWindowPresenter? _presenterBeforeFullscreen;
 
-    /// <summary>Stats and Downloads, below History in the sidebar.</summary>
+    /// <summary>Stats, Downloads and Your Files, below History in the sidebar.</summary>
     private void AddShellNavItems()
     {
         var downloads = new NavigationViewItem { Content = Strings.T("Downloads"), Tag = "downloads", Icon = new FontIcon { Glyph = "\uE896" } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(downloads, "NavDownloads");
         var at = Nav.MenuItems.IndexOf(NavHistory);
         Nav.MenuItems.Insert(at >= 0 ? at + 1 : Nav.MenuItems.Count, downloads);
+        var own = new NavigationViewItem { Content = Strings.T("Your Files"), Tag = "own", Icon = new FontIcon { Glyph = BrandMarks.YourFilesGlyph } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(own, "NavOwnFiles");
+        Nav.MenuItems.Insert(Nav.MenuItems.IndexOf(downloads) + 1, own);
         var stats = new NavigationViewItem { Content = Strings.T("Stats"), Tag = "stats", Icon = new FontIcon { Glyph = "\uE9D2" } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(stats, "NavStats");
         Nav.MenuItems.Insert(at >= 0 ? at + 1 : Nav.MenuItems.Count, stats);

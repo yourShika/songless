@@ -50,7 +50,7 @@
             <StackPanel x:Name="ShelfHost" />
             <TextBlock x:Name="Empty" Text="No results" Style="{StaticResource SubtitleTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,40" Visibility="Collapsed" />
             <!-- What Your Music looks through, when it found nothing. -->
-            <TextBlock x:Name="EmptyNote" Text="Your Music looks through your playlists, downloads, liked songs and everything you played." Style="{StaticResource SecondaryBodyTextStyle}" TextWrapping="Wrap" Margin="0,-32,0,40" Visibility="Collapsed" />
+            <TextBlock x:Name="EmptyNote" Text="Your Music looks through your playlists, downloads, your files, liked songs and everything you played." Style="{StaticResource SecondaryBodyTextStyle}" TextWrapping="Wrap" Margin="0,-32,0,40" Visibility="Collapsed" />
         </StackPanel>
     </ScrollViewer>
 </Page>

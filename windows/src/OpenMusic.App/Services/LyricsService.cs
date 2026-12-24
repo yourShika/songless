@@ -127,7 +127,7 @@ public sealed class LyricsService
         if (choice == LyricsChoice.Off) return null;
         var key = Key(track);
         if (_cache.TryGetValue(key, out var hit)) return hit;
-        Task<LyricsLookup.Answer> Find() => LyricsLookup.FoundAsync(track.Id, Library, async () =>
+        Task<LyricsLookup.Answer> Find() => track.IsOwn && Own is { } own ? OwnAsync(track, own) : LyricsLookup.FoundAsync(track.Id, Library, async () =>
         {
             if (_player.Provider(track.Provider) is not { } provider || !provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics)) return null;
             if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
@@ -155,6 +155,45 @@ public sealed class LyricsService
         if (answer is null) _failed = track.Id;
         else if (_failed == track.Id) _failed = null;
         return answer?.Lyrics;
+    }
+
+    /// <summary>The listener's own files (set at launch).</summary>
+    internal OwnFiles? Own { get; set; }
+
+    /// <summary>For one of the listener's files: what is beside it, what is in it with times, what is kept or on another device,
+    /// LRCLIB, its match on YouTube Music, and at last what is in it without times.</summary>
+    private async Task<LyricsLookup.Answer> OwnAsync(Track track, OwnFiles own)
+    {
+        var (beside, timed, plain) = await own.LyricsAsync(track);
+        if ((beside ?? timed) is { } here) return new(here);
+        var asked = true;
+        try
+        {
+            var found = await LyricsLookup.FoundAsync(track.Id, Library, async () =>
+            {
+                if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
+                if (asked = own.MayAskLyrics(track))
+                {
+                    if (await own.LyricsOnlineAsync(track) is { } online) return online;
+                    if (own.MatchOf(track) is { Provider: ProviderId.YouTubeMusic } match && _player.Provider(match.Provider) is { } provider
+                        && provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics) && await provider.LyricsAsync(match) is { } theirs) return Keep(track, theirs, null);
+                }
+                return null;
+            }, renews: !IsPrivate());
+            // Not asked (offline, Look Up Online off): the next time it may be.
+            return found.Lyrics is null ? new(plain, IsStandIn: !asked) : found;
+        }
+        catch (Exception e) when (plain is not null && e is not OperationCanceledException)
+        {
+            return new(plain, IsStandIn: true);
+        }
+    }
+
+    /// <summary>Lyrics found for a song that doesn't play now (Get Covers and Lyrics).</summary>
+    internal async Task KeepAsync(Track track, Lyrics lyrics)
+    {
+        if (_settings.Values.LyricsKeep && !IsPrivate() && lyrics.Lines.Count > 0) await Library.KeepAsync(track, lyrics, null, null);
+        if (_cache.TryGetValue(track.Id, out var known) && known is null) _cache.Remove(track.Id);
     }
 
     /// <summary>They stay on this PC, unless the listener doesn't want that or listens privately.</summary>

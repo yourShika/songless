@@ -37,7 +37,7 @@ public enum OwnOutcome
 /// <summary>Checking folders, as calculation only: nothing here opens a file.</summary>
 public static class OwnScan
 {
-    private static readonly HashSet<string> Endings = new(StringComparer.OrdinalIgnoreCase)
+    public static IReadOnlySet<string> Endings { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "mp3", "m4a", "m4b", "mp4", "m4p", "aac", "flac", "wav", "wave", "aif", "aiff", "aifc", "ogg", "oga", "opus", "wma", "webm", "weba", "mka", "aa", "aax",
     };

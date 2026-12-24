@@ -144,16 +144,63 @@ public sealed class AddSongsDialog
             var recent = SameSongs.NotAmong([], Unique(S.Player.RecentlyPlayed.Take(60).Select(p => p.Track))).Take(15).ToList();
             Songs(T("Recently Played"), recent);
             Songs(T("Liked Songs"), _likedRows);
+            Own();
             if (recent.Count == 0 && _likedRows.Count == 0) Hint(T("Search for songs to add them to this playlist."));
         }
         else
         {
             // Only what is known here.
-            var mine = YourMusicResults.Search(query, S.Mixes.Sorted, S.PlayLog.Plays, S.Player.RecentlyPlayed, _liked.Select(MediaItem.Of));
+            var mine = YourMusicResults.Search(query, S.Mixes.Sorted, S.PlayLog.Plays, S.Player.RecentlyPlayed, _liked.Select(MediaItem.Of), own: S.Own.Library.Search(query).Select(s => s.Track));
             Songs(T("Your Music"), [.. Unique(mine.Tracks).Take(30)]);
             Services(query);
         }
         Mark();
+    }
+
+    /// <summary>The files added last, and more of them from here: they go into Your Files and into this playlist.</summary>
+    private void Own()
+    {
+        var newest = S.Own.Library.Shown.Reverse().OrderByDescending(s => s.Added).Take(30).Select(s => s.Track).ToList();
+        Songs(T("Your Files"), newest);
+        if (newest.Count == 0) _list.Children.Add(Heading(T("Your Files")));
+        var add = Plain(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 12,
+            Children = { new FontIcon { Glyph = "\uE8E5", FontSize = 14 }, new TextBlock { Text = _isAdding ? T("Reading the files…") : T("Add Files…"), TextTrimming = TextTrimming.CharacterEllipsis } },
+        }, async () => await AddFilesAsync(await OwnFiles.PickFilesAsync()));
+        add.IsEnabled = !_isAdding;
+        AutomationProperties.SetAutomationId(add, "AddSongsFiles");
+        _list.Children.Add(add);
+        if (_said is { } said) Hint(said);
+    }
+
+    private bool _isAdding;
+    private string? _said;
+
+    internal async Task AddFilesAsync(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0 || _isAdding) return;
+        (_isAdding, _said) = (true, null);
+        Draw();
+        var ids = new List<string>();
+        try
+        {
+            var report = await S.Own.AddAsync(paths, ids);
+            if (report.Refused > 0) _said = F("{0} files not added", Count(report.Refused));
+        }
+        catch (Exception e)
+        {
+            Log.Error("add songs: files", e);
+        }
+        var tracks = ids.Distinct().Select(S.Own.Library.Track).OfType<Track>().ToList();
+        if (tracks.Count > 0 && S.Mixes.Get(_mix) is not null)
+        {
+            _added.UnionWith(tracks.Select(t => t.Id));
+            S.Mixes.Add(tracks, _mix);
+            MediaMenus.UsedMix(_mix);
+        }
+        _isAdding = false;
+        if (_open) Draw();
     }
 
     private void Services(string query)

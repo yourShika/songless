@@ -166,7 +166,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     {
         if (stream.LoudnessDb is { } said) return said;
         if (FlowAnalyzer?.Loudness(IdOf(track, stream)) is { } measured) return measured;
-        if (_normalizationEnabled && !stream.Url.IsFile) _ = FlowAnalyzer?.InfoAsync(track, loudness: true, audioId: IdOf(track, stream));
+        if (_normalizationEnabled && (!stream.Url.IsFile || OwnAudio.IsOwn(stream))) _ = FlowAnalyzer?.InfoAsync(track, loudness: true, audioId: IdOf(track, stream));
         return null;
     }
 
@@ -360,6 +360,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
                 // Another song (or this one again) was loaded meanwhile: nobody waits for this one.
                 if (gen != _generation) throw new OperationCanceledException();
                 Log.Error($"engine: couldn't open the stream for {track.Title}", e);
+                if (track.IsOwn && OwnFailed is { } tell) await tell(track, e.Data.Contains(DamageKey));
                 throw;
             }
         }
@@ -376,6 +377,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     /// file, nor without an answer at all (offline).</summary>
     private static bool LinkRefused(PlayableStream stream, Exception e) =>
         !stream.Url.IsFile && e is HttpRequestException { StatusCode: not null } or OpenMusic.Providers.YouTube.Playback.UnreachableServerException or ProviderException { Kind: ProviderErrorKind.Unplayable };
+
+    /// <summary>One of the listener's files couldn't be played; true: because of what is in it. Awaited before the player is
+    /// told, so that it knows whether the file is still there.</summary>
+    public Func<Track, bool, Task>? OwnFailed { get; set; }
 
     /// <summary>Marks an open that failed because of what is in the file (not for want of an audio device).</summary>
     private const string DamageKey = "damaged";
@@ -450,6 +455,11 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     /// </summary>
     internal static async Task<MediaSource> CreateSourceAsync(PlayableStream stream, CancellationToken ct)
     {
+        if (OwnAudio.IsOwn(stream))
+        {
+            var file = await Task.Run(() => OwnAudio.Open(stream), ct);
+            return MediaSource.CreateFromStream(file, file.ContentType);
+        }
         if (stream.HttpHeaders.Count == 0 || stream.Url.IsFile || LaunchEnvironment.Get("OPENMUSIC_STREAM_MODE") == "uri") return MediaSource.CreateFromUri(stream.Url);
         if (stream.MimeType?.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) == true)
         {
@@ -662,8 +672,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         ShowPlanInPause();
         // Skip Silence: the next song measured ahead, so it starts at its first sound.
         if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
-        // Sound Check: a SoundCloud song says nothing of its loudness, so it is measured ahead (with Flow's pieces).
-        if (track is { Provider: ProviderId.SoundCloud } && _normalizationEnabled && FlowAnalyzer?.Loudness(track) is null)
+        // Sound Check: a SoundCloud song or a file says nothing of its loudness, so it is measured ahead (with Flow's pieces).
+        if (track is { Provider: ProviderId.SoundCloud or ProviderId.Local } && _normalizationEnabled && FlowAnalyzer?.Loudness(track) is null)
             _ = FlowAnalyzer?.InfoAsync(track, loudness: true);
         // Repeat One's song itself: its length is known.
         if (track is null || OnDurationResolved is null || _nextRepeats) return;
@@ -812,6 +822,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         {
             if (gen != _standbyGeneration) return;
             DropStandby();
+            // Whether its file is there and sound is known when its turn comes; until then it isn't tried over and over.
+            if (track.IsOwn && OwnFailed is { } tell) _ = tell(track, e.Data.Contains(DamageKey));
             // A damaged download: the next tick opens the song as a stream.
             if (file is not null && e.Data.Contains(DamageKey) && DownloadBroken?.Invoke(track, file) == true)
             {
@@ -1078,12 +1090,13 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         _opened = false;
         _ticker.Stop();
         // A damaged download: the song goes on from here as a stream.
+        var isOwn = _track is { IsOwn: true };
         if (damaged && _track is { } saved && _item?.Source.Uri is { IsFile: true } file && DownloadBroken?.Invoke(saved, file) == true)
         {
             _ = Recover(saved, CurrentTime, fresh: false);
             return;
         }
-        // Once per song and minute: again from here with a new link.
+        // Once per song and minute: again from here with a new link (one of the listener's files is opened again).
         if (_track is { } track && _item?.Source.Uri?.IsFile != true
             && !(_recovered is { } last && last.TrackId == track.Id && DateTime.UtcNow - last.At < TimeSpan.FromMinutes(1)))
         {
@@ -1092,7 +1105,15 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             return;
         }
         // A stream that had already played and died a second time: as good as always the connection.
-        ReportFailed(message, network: _item?.Source.Uri?.IsFile != true);
+        if (isOwn) _ = OwnBroke(_track!, message, damaged);
+        else ReportFailed(message, network: _item?.Source.Uri?.IsFile != true);
+    }
+
+    private async Task OwnBroke(Track track, string message, bool damaged)
+    {
+        var gen = _generation;
+        if (OwnFailed is { } tell) await tell(track, damaged);
+        if (gen == _generation) ReportFailed(message, network: false);
     }
 
     private void ReportFailed(string message, bool network)

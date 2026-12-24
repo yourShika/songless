@@ -65,16 +65,16 @@ public static partial class MediaMenus
         menu.Opening += (_, _) =>
         {
             menu.Items.Clear();
+            if (OwnShare.IsOwnOrFor(track))
+            {
+                FillOwn(menu, S.Own.Library.Track(track.Chosen().Id) ?? track.Chosen(), Play, removed, inMix);
+                return;
+            }
             var service = P(track.Provider);
             var signedIn = service.IsSignedIn;
             var caps = service.Capabilities;
             var account = WriteAccount(service);
-            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () =>
-            {
-                if (play is not null) play();
-                else if (list?.Invoke() is { } l) S.Player.Play(l.Tracks, startAt: l.Index, context: l.Context);
-                else S.Player.Play(track);
-            }));
+            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", Play));
             menu.Items.Add(PlayNextItem([track], track.DisplayTitle));
             menu.Items.Add(AddToQueueItem([track], track.DisplayTitle));
             AddRemoteQueueItems(menu, [track]);
@@ -102,6 +102,13 @@ public static partial class MediaMenus
             menu.Items.Add(BlockItem(track));
         };
         return WithShellItems(menu, () => TrackShellItems([track]));
+
+        void Play()
+        {
+            if (play is not null) play();
+            else if (list?.Invoke() is { } l) S.Player.Play(l.Tracks, startAt: l.Index, context: l.Context);
+            else S.Player.Play(track);
+        }
     }
 
     /// <summary>The menu for several selected songs: what applies to all of them at once.</summary>
@@ -119,12 +126,13 @@ public static partial class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             // A service's playlist holds only its own songs: offered when they're all from one service.
             var services = tracks.Select(t => t.Provider).Distinct().ToList();
-            AddPlaylistItems(menu, tracks, services.Count == 1 ? P(services[0]) : null, here: ListKey(inMix, inPlaylist));
+            AddPlaylistItems(menu, tracks, services is [not ProviderId.Local] ? P(services[0]) : null, here: ListKey(inMix, inPlaylist));
             if (inMix is { } mixId)
                 menu.Items.Add(RemoveFromPlaylistItem(() => RemoveFromMix(tracks, mixId, removed)));
             else if (inPlaylist is { IsEditable: true } playlist && P(playlist.Provider) is { IsSignedIn: true } owner
                 && owner.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing))
                 menu.Items.Add(RemoveFromPlaylistItem(() => _ = RemoveAsync(tracks, playlist, WriteAccount(owner), removed)));
+            if (tracks.All(t => t.IsOwn && S.Own.Library.Song(t.Id) is { } own && !S.Own.Library.IsHidden(own.Id))) menu.Items.Add(RemoveOwnItem(tracks));
         };
         return WithShellItems(menu, () => TrackShellItems(tracks));
     }
@@ -253,7 +261,7 @@ public static partial class MediaMenus
     });
 
     /// <summary>Whether the current service can like songs for the account signed in now.</summary>
-    public static bool CanLikeOn(ProviderId id) => P(id) is { IsSignedIn: true } p && p.Capabilities.HasFlag(ProviderCapabilities.Like);
+    public static bool CanLikeOn(ProviderId id) => id != ProviderId.Local && P(id) is { IsSignedIn: true } p && p.Capabilities.HasFlag(ProviderCapabilities.Like);
 
     /// <summary>The song a heart is for: a stand-in playing in another service's place (<c>substituteFor</c>) is liked as
     /// the song it stands in for, on that song's service (iOS <c>Track.chosen</c>, Android <c>Original</c>).</summary>
@@ -539,13 +547,24 @@ public static partial class MediaMenus
 
     public static async Task GoToAlbumAsync(Track track)
     {
+        if (OwnShare.IsOwnOrFor(track))
+        {
+            if (!await OpenOwnAsync(track, album: true)) Shell.ShowNotice(T("This song has no album page."), InfoBarSeverity.Informational);
+            return;
+        }
         var t = track.Album?.Id is null ? await Linked(track) : track;
         if (t.Album?.Id is { } id) Shell.Navigate("album", AppServices.PageId(t.Provider, id));
         else Shell.ShowNotice(T("This song has no album page."), InfoBarSeverity.Informational);
     }
 
-    public static async Task GoToArtistAsync(Track track)
+    /// <param name="name">For one of the listener's own songs: which of its artists.</param>
+    public static async Task GoToArtistAsync(Track track, string? name = null)
     {
+        if (OwnShare.IsOwnOrFor(track))
+        {
+            if (!await OpenOwnAsync(track, album: false, name)) Shell.ShowNotice(T("This song has no artist page."), InfoBarSeverity.Informational);
+            return;
+        }
         var t = track.Artists.Any(a => a.Id is not null) ? track : await Linked(track);
         if (t.Artists.FirstOrDefault(a => a.Id is not null)?.Id is { } id) Shell.Navigate("artist", AppServices.PageId(t.Provider, id));
         else Shell.ShowNotice(T("This song has no artist page."), InfoBarSeverity.Informational);
