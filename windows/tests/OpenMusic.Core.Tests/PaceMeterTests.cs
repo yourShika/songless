@@ -90,6 +90,24 @@ public class PaceMeterTests
     }
 
     [Fact]
+    public void AStandstillRightAfterASeekIsNoSlowerRate()
+    {
+        // Seen in the app: moved to 8 s before a transition, the player stood 40 ms and then played at ×1, and was taken for
+        // one at ×0.993.
+        var meter = new PaceMeter();
+        Feed(meter, 0, 4, 10, 1, 1);
+        meter.Add(4.25, 60, 1);
+        Feed(meter, 4.5, 2.5, 60.21, 1, 1);
+        Assert.Equal(1, meter.Rate!.Value, 4);
+        Assert.False(meter.IsOff());
+        // The same when it starts.
+        meter.Clear();
+        meter.Add(20, 60, 1);
+        Feed(meter, 20.25, 2.5, 60.21, 1, 1);
+        Assert.Equal(1, meter.Rate!.Value, 4);
+    }
+
+    [Fact]
     public void OnlyTheLastSecondsCount()
     {
         // ×1.004 at first, then the rate it was told: after the window only the right one is left.

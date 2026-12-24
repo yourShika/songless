@@ -14,6 +14,8 @@ public sealed class PaceMeter
     private readonly List<(double Clock, double Position)> _samples = [];
     private double _told = double.NaN;
     private bool _wasOff;
+    /// <summary>The one sample there is may be from before the song moved on.</summary>
+    private bool _starts;
 
     /// <summary>Where the player is (<paramref name="position"/>, s of the song) at <paramref name="clock"/> (s), told
     /// to play at <paramref name="told"/>.</summary>
@@ -24,8 +26,13 @@ public sealed class PaceMeter
         {
             var (c, p) = _samples[^1];
             var jump = position - p - (clock - c) * told;
-            if (told != _told || Math.Abs(jump) > 0.06 || clock - c > 1.5 || clock <= c) _samples.Clear();
+            // (After a seek the player says "playing" and stands for some 40 ms more. That one look in 2.5 s read as 0.7 %
+            // slow, and the transition the listener had just gone to ran off the beat by as much: the first look is dropped.)
+            var moved = told != _told || Math.Abs(jump) > 0.06 || clock - c > 1.5 || clock <= c;
+            if (moved || _starts) _samples.Clear();
+            _starts = moved;
         }
+        else _starts = true;
         _told = told;
         _samples.Add((clock, position));
         while (_samples.Count > 2 && clock - _samples[0].Clock > Window) _samples.RemoveAt(0);
