@@ -158,6 +158,9 @@ import Testing
         await player.settle()
         #expect(Self.ids(player.queue).sorted() == Self.listIDs().sorted())
         if !shuffled { #expect(Self.ids(player.queue) == Self.listIDs()) }
+        // The rest, each once. The songs before are mixed with the last one of these, so a round counts from its start.
+        #expect(await round(player, 7).sorted() == Self.listIDs().dropFirst(3).sorted())
+        #expect(await round(player).sorted() == Self.listIDs().sorted())
         #expect(await round(player).sorted() == Self.listIDs().sorted())
     }
 
