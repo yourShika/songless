@@ -67,9 +67,9 @@ accounts matches downloads""".split())
 UNUSED_BUT_KEPT = {}
 # Texts that came before their pages: every key under this heading of Localizable.strings and every count under it in
 # Localizable.stringsdict, and these Windows-only ones. The apps start to use them one after the other, so used or not,
-# nothing is said about them. Empty both when Your Files is in all three apps, and what no source has shows up again.
-NOT_USED_YET = "Your Files"
-WINDOWS_NOT_USED_YET = {"Drop music files or folders here"}
+# nothing is said about them. Both are empty while no page waits for its texts, so what no source has shows up.
+NOT_USED_YET = ""
+WINDOWS_NOT_USED_YET = set()
 # A number in front of a word that is the same for every number it can have, or that has a text of its own for 1 (and
 # no word after the number in Polish). Keys as in Localizable.strings: key -> why it needs no forms.
 COUNT_WITHOUT_FORMS = {

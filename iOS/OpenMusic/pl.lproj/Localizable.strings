@@ -882,7 +882,6 @@
 
 /* Search */
 "Nothing of Yours Matches “%@”" = "Nic z Twojej muzyki nie pasuje do „%@”";
-"Your Music looks through your playlists, downloads, liked songs and everything you played." = "„Twoja muzyka” przeszukuje Twoje playlisty, pobrane, polubione utwory i całą historię odtwarzania.";
 "Playlists, Albums and Artists" = "Playlisty, albumy i wykonawcy";
 
 /* Equalizer */
@@ -2253,6 +2252,7 @@
 "No music in this folder." = "W tym folderze nie ma muzyki.";
 "This folder is already in Your Files." = "Ten folder jest już we „Własnych plikach”.";
 "Nothing new: these songs are already in Your Files." = "Nic nowego: te utwory są już we „Własnych plikach”.";
+"Your Files holds 20,000 songs at most." = "Własne pliki mieszczą najwyżej 20 000 utworów.";
 "Music on This Phone" = "Muzyka na tym telefonie";
 "Android asks next whether Songless may read the music on this phone. The files stay where they are." = "Android zapyta teraz, czy Songless może odczytać muzykę na tym telefonie. Pliki pozostaną na swoim miejscu.";
 "The file doesn't say who the artist is, so Songless doesn't look for a match by itself." = "Plik nie podaje wykonawcy, więc Songless nie szuka dopasowania samodzielnie.";

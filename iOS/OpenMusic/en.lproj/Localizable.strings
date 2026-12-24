@@ -882,7 +882,6 @@
 
 /* Search */
 "Nothing of Yours Matches “%@”" = "Nothing of Yours Matches “%@”";
-"Your Music looks through your playlists, downloads, liked songs and everything you played." = "Your Music looks through your playlists, downloads, liked songs and everything you played.";
 "Playlists, Albums and Artists" = "Playlists, Albums and Artists";
 
 /* Equalizer */
@@ -2253,6 +2252,7 @@
 "No music in this folder." = "No music in this folder.";
 "This folder is already in Your Files." = "This folder is already in Your Files.";
 "Nothing new: these songs are already in Your Files." = "Nothing new: these songs are already in Your Files.";
+"Your Files holds 20,000 songs at most." = "Your Files holds 20,000 songs at most.";
 "Music on This Phone" = "Music on This Phone";
 "Android asks next whether Songless may read the music on this phone. The files stay where they are." = "Android asks next whether Songless may read the music on this phone. The files stay where they are.";
 "The file doesn't say who the artist is, so Songless doesn't look for a match by itself." = "The file doesn't say who the artist is, so Songless doesn't look for a match by itself.";

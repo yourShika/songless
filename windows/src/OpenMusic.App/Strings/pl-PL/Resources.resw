@@ -292,10 +292,6 @@
     <value>Zamiana basu w połowie przejścia</value>
     <comment>Bass Swap in the Middle</comment>
   </data>
-  <data name="T_071CAEDA" xml:space="preserve">
-    <value>„Twoja muzyka” przeszukuje Twoje playlisty, pobrane, polubione utwory i całą historię odtwarzania.</value>
-    <comment>Your Music looks through your playlists, downloads, liked songs and everything you played.</comment>
-  </data>
   <data name="T_07272219" xml:space="preserve">
     <value>Śpiewana linijka się powiększa, a pozostałe rozmywają się tym bardziej, im są dalej.</value>
     <comment>The sung line grows, the others blur the further away they are.</comment>
@@ -991,6 +987,10 @@
   <data name="T_15D0C057" xml:space="preserve">
     <value>Twoje inne urządzenia</value>
     <comment>Your Other Devices</comment>
+  </data>
+  <data name="T_15D6B314" xml:space="preserve">
+    <value>Losowo i odkrywaj: bez nowych utworów, gdy playlista się powtarza</value>
+    <comment>Shuffle &amp; Discover: rests while the playlist repeats</comment>
   </data>
   <data name="T_15E9B96E" xml:space="preserve">
     <value>Łagodne przejście przy „Następny”</value>
@@ -9151,6 +9151,10 @@
   <data name="T_CEA0BF56" xml:space="preserve">
     <value>Szukaj więcej</value>
     <comment>Look for More</comment>
+  </data>
+  <data name="T_CEC36B99" xml:space="preserve">
+    <value>Własne pliki mieszczą najwyżej 20 000 utworów.</value>
+    <comment>Your Files holds 20,000 songs at most.</comment>
   </data>
   <data name="T_CEF76700" xml:space="preserve">
     <value>{0} nie może tego odtworzyć.</value>

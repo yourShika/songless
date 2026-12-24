@@ -292,10 +292,6 @@
     <value>Basswechsel in Übergangsmitte</value>
     <comment>Bass Swap in the Middle</comment>
   </data>
-  <data name="T_071CAEDA" xml:space="preserve">
-    <value>„Deine Musik“ durchsucht deine Playlists, Downloads, Lieblingssongs und alles, was du gehört hast.</value>
-    <comment>Your Music looks through your playlists, downloads, liked songs and everything you played.</comment>
-  </data>
   <data name="T_07272219" xml:space="preserve">
     <value>Die gesungene Zeile wird größer, die anderen verschwimmen, je weiter sie entfernt sind.</value>
     <comment>The sung line grows, the others blur the further away they are.</comment>
@@ -991,6 +987,10 @@
   <data name="T_15D0C057" xml:space="preserve">
     <value>Deine anderen Geräte</value>
     <comment>Your Other Devices</comment>
+  </data>
+  <data name="T_15D6B314" xml:space="preserve">
+    <value>Zufällig &amp; Entdecken: ruht, solange die Playlist wiederholt wird</value>
+    <comment>Shuffle &amp; Discover: rests while the playlist repeats</comment>
   </data>
   <data name="T_15E9B96E" xml:space="preserve">
     <value>Weicher Übergang bei „Nächster“</value>
@@ -9151,6 +9151,10 @@
   <data name="T_CEA0BF56" xml:space="preserve">
     <value>Nach mehr suchen</value>
     <comment>Look for More</comment>
+  </data>
+  <data name="T_CEC36B99" xml:space="preserve">
+    <value>Eigene Dateien fasst höchstens 20.000 Songs.</value>
+    <comment>Your Files holds 20,000 songs at most.</comment>
   </data>
   <data name="T_CEF76700" xml:space="preserve">
     <value>{0} konnte es nicht abspielen.</value>
