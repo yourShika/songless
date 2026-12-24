@@ -74,8 +74,10 @@ public struct Artwork: Hashable, Sendable, Codable {
         self.images = [ArtworkImage(url: url)]
     }
 
-    /// The smallest image at least `pixels` wide, else the largest one.
+    /// The smallest image at least `pixels` wide, else the largest one. A file of the listener's own has its own cover first,
+    /// whatever sizes its match's pictures have.
     public func url(minPixels pixels: Int) -> URL? {
+        if let own = images.first?.url, own.scheme == OwnCover.scheme { return own }
         let sized = images.filter { $0.width != nil }.sorted { ($0.width ?? 0) < ($1.width ?? 0) }
         if let fit = sized.first(where: { ($0.width ?? 0) >= pixels }) { return fit.url }
         return sized.last?.url ?? images.first?.url

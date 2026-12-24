@@ -101,6 +101,11 @@ import Testing
         for c in files.web {
             #expect(Artwork(images: c.images.map { ArtworkImage(url: $0.url, width: $0.width) }).webURL(minPixels: c.minPixels) == c.expect, "\(c.name)")
         }
+        // The match's picture says how wide it is, the own cover can't: it goes first all the same.
+        var own = Track(id: "local:3f0a", images: [])
+        own.artwork = Artwork(images: [ArtworkImage(url: URL(fileURLWithPath: "/x.jpg")), ArtworkImage(url: URL(string: "https://i.scdn.co/image/1")!, width: 640)])
+        let received = OwnCover.received(own).artwork
+        #expect(received?.url(minPixels: 100) == OwnCover.address("3f0a") && received?.webURL(minPixels: 100)?.host == "i.scdn.co")
         #expect(OwnCover.song(of: OwnCover.address("3f0a")) == "3f0a")
         #expect(OwnCover.song(of: URL(string: "https://cover/3f0a")) == nil && OwnCover.song(of: nil) == nil)
     }
@@ -370,7 +375,7 @@ import Testing
             String(decoding: try encoder.encode(track), as: UTF8.self),
             String(decoding: try encoder.encode(ServiceSong(track)), as: UTF8.self),
             String(decoding: try encoder.encode(#require(OwnShare.standIn(track, song.link))), as: UTF8.self),
-            String(decoding: try SharedPlaylist(mix, flow: true, songs: [:], pairs: [:], standIn: { OwnShare.standIn($0, song.link) }).encoded(), as: UTF8.self),
+            String(decoding: try SharedPlaylist(mix, flow: true, songs: [:], pairs: [:], match: { _ in OwnShare.shared(song.link) }).encoded(), as: UTF8.self),
             PlaylistFiles.writeCSV([entry, bare]), PlaylistFiles.writeM3U8(name: "Testliste", entries: [entry, bare]),
         ]
         for text in texts {

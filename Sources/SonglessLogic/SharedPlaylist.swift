@@ -66,14 +66,14 @@ public struct SharedPlaylist: Sendable, Equatable {
     /// what was picked for the first one whatever comes next. That one is written for the pair, so it changes nothing
     /// for the song in the receiver's other playlists.
     ///
-    /// A file of the listener's own never goes out: `standIn` gives the service's song in its place (`OwnShare.standIn`), and one
+    /// A file of the listener's own never goes out: `match` gives the service's song in its place (`OwnShare.shared`), and one
     /// without is counted in `notIncluded`. Its transitions stay here in both cases: the places in them are the file's.
-    public init(_ mix: Mix, flow: Bool, songs: [String: TransitionChoice], pairs: [String: TransitionChoice], standIn: (Track) -> Track? = { _ in nil }) {
+    public init(_ mix: Mix, flow: Bool, songs: [String: TransitionChoice], pairs: [String: TransitionChoice], match: (Track) -> Track? = { _ in nil }) {
         var places: [(track: Track, isStandIn: Bool)] = []
         var seen = Set<String>(), without = 0
         for track in mix.tracks {
             let isOwn = track.provider == .local
-            guard let song = isOwn ? standIn(track) : track, song.provider != .local else {
+            guard let song = isOwn ? match(track) : track, song.provider != .local else {
                 without += 1
                 continue
             }
