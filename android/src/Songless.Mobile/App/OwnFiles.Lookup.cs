@@ -319,10 +319,13 @@ public sealed partial class OwnFiles
     internal async Task<Lyrics?> LyricsFromLrcLibAsync(OwnSong song, CancellationToken ct = default)
     {
         if (!CanAsk || song.ShownArtists.FirstOrDefault(a => a.Trim().Length > 0) is not { } artist) return null;
+        var hadNone = Links.HasNone(song.Track);
         try
         {
             var lyrics = await PaceOf("lrclib").RunAsync(() => LyricsForChecks is { } asked ? asked(song)
                 : _model.Lyrics.Client().LyricsAsync(song.ShownTitle, artist, song.Album, song.Seconds > 0 ? song.Seconds : null, ct), ct);
+            // Remove Match came in between: what was found then isn't for it any more.
+            if (!hadNone && Links.HasNone(song.Track)) return null;
             if (lyrics is { Lines.Count: > 0 })
             {
                 if (song.Text is null) Library.SetText(song.Id, LrcLibClient.Source);

@@ -382,7 +382,10 @@ public sealed partial class OwnFiles
     {
         var track = song.Track;
         if (track.Artists.Count == 0) return null;
+        var hadNone = Links.HasNone(track);
         var lyrics = await _lrclib.AskAsync(() => _services.Lyrics.Client().LyricsAsync(track.Title, track.Artists[0].Name, track.Album?.Title, track.Duration, ct), ct);
+        // Remove Match came in between: what was found then isn't for it any more.
+        if (!hadNone && Links.HasNone(track)) return null;
         if (lyrics is not null) await _services.Lyrics.KeepAsync(track, lyrics);
         if (_services.IsPrivateNow) return lyrics;
         // The file's own stay what they are.

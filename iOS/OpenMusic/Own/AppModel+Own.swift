@@ -241,7 +241,8 @@ extension AppModel {
         }.value
         if let timed { return .init(timed) }
         // After Remove Match only what Get Covers and Lyrics found since is shown: the listener asked for that.
-        if hasNoMatchOnPurpose(track), [nil, OwnSong.beside, OwnSong.embedded].contains(own.library.song(track.id)?.text) { return .init(plain) }
+        func hasOnlyItsWords() -> Bool { hasNoMatchOnPurpose(track) && [nil, OwnSong.beside, OwnSong.embedded].contains(own.library.song(track.id)?.text) }
+        if hasOnlyItsWords() { return .init(plain) }
 
         var isAsked = false
         do {
@@ -256,6 +257,7 @@ extension AppModel {
                 if heard { keepLyrics(found, of: track) }
                 return found
             }
+            if hasOnlyItsWords() { return .init(plain) } // the match was removed meanwhile
             if let lyrics = answer.lyrics, !lyrics.lines.isEmpty {
                 if own.library.song(track.id)?.text == nil { own.change { $0.setText(track.id, lyrics.source ?? LRCLibClient.source) } }
                 return answer

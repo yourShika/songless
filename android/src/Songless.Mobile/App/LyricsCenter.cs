@@ -169,6 +169,7 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
                     lyrics = await provider.LyricsAsync(match);
                 return lyrics is { Lines.Count: > 0 } ? Keep(track, lyrics, null) : null;
             }, renews);
+            if (model.Own.Links.HasOnlyItsWords(track)) return new(plain); // the match was removed meanwhile
             // Nobody was asked: that is no answer, and it is asked the next time.
             return found.Lyrics is null ? new(plain, IsStandIn: !asked) : found;
         }

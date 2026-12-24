@@ -283,6 +283,7 @@ internal static class OwnChecks
         File.Copy(Path.Combine(Fixtures, "odd-texts.mp3"), Path.Combine(t.Folder, "4.mp3"));
         Wav(t.Folder, "1.wav", 1, "Testton Eins", "Testkünstler", "Testalbum");
         Wav(t.Folder, "2.wav", 2, "Testton Zwei", "Testkünstler", "Testalbum");
+        Wav(t.Folder, "3.wav", 3, "Testton Drei", "Testkünstler", "Testalbum");
         File.WriteAllText(Path.Combine(t.Folder, "2.lrc"), "Ohne Zeiten");
         t.Add();
         var inside = t.Own.Library.Shown.First(s => s.Format == "mp3");
@@ -309,10 +310,19 @@ internal static class OwnChecks
         if (Shown(one) != "Gefunden" || t.Own.Library.Song(one.Id)!.Text is null) return "a file has no lyrics from LRCLIB";
         var asked = t.AskedForText;
         t.Own.Links.Choose(one.Id, null);
-        if (t.Own.Library.Song(one.Id)!.Text is not null || t.Model.Lyrics.Knows(one.Track)) return "Remove Match left the lyrics";
+        // Asked again at once where its lyrics are open: then it is known that there are none.
+        if (t.Own.Library.Song(one.Id)!.Text is not null || t.Model.Lyrics.Cached(one.Track) is not null) return "Remove Match left the lyrics";
         if (Shown(one) is not null || t.AskedForText != asked) return "after Remove Match lyrics were looked for again";
         t.Own.Links.Forget(one.Id);
-        return Shown(one) == "Gefunden" ? null : "Match Automatically brings no lyrics back";
+        if (Shown(one) != "Gefunden") return "Match Automatically brings no lyrics back";
+        // Remove Match while LRCLIB is still being asked.
+        var three = t.Song("Testton Drei");
+        t.Text = song =>
+        {
+            t.Own.Links.Choose(song.Id, null);
+            return new Lyrics([new LyricLine(0, "Zu spät")], "LRCLIB");
+        };
+        return Shown(three) is null && t.Own.Library.Song(three.Id)!.Text is null ? null : "lyrics that come after Remove Match are kept";
     }
 
     private static string? Matching(Test t)

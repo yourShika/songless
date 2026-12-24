@@ -191,6 +191,7 @@ public sealed class LyricsService
                 }
                 return null;
             }, renews: !IsPrivate());
+            if (own.Links.HasOnlyItsWords(track)) return new(plain); // the match was removed meanwhile
             // Not asked (offline, Look Up Online off): the next time it may be.
             return found.Lyrics is null ? new(plain, IsStandIn: !asked) : found;
         }
