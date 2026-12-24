@@ -69,6 +69,8 @@ public sealed partial class LyricLineView : Grid
         Loaded += (_, _) => Subscribe(true);
         Unloaded += (_, _) => Subscribe(false);
         _text.SizeChanged += (_, _) => SyncEffects();
+        // The blurred shape has its own ink: while the music rests no next line would bring the other theme's.
+        _text.ActualThemeChanged += (_, _) => ApplyEffects(animate: false);
         SizeChanged += (_, _) => UpdateCenter();
     }
 
