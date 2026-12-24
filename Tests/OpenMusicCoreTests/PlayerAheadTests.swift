@@ -173,7 +173,8 @@ import Testing
         await player.settle()
         #expect(await waitUntil { player.current?.id == songs[2].id })
         #expect(log.asked.count == 3)
-        #expect(log.skipped.map(\.isAhead) == [false])
+        // The notice doesn't say that there is no copy.
+        #expect(log.skipped.map(\.isAhead) == [false] && log.skipped.map(\.hasNoCopy) == [false])
     }
 
     @Test func aSearchThatOutlastsTheSongIsWaitedFor() async {
