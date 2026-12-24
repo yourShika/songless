@@ -487,7 +487,7 @@ internal sealed partial class FullscreenLyrics : Grid
 
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(PlayerViewModel.ShuffleMode) or nameof(PlayerViewModel.RepeatLabel) or nameof(PlayerViewModel.HasTrack)) ShowModes();
+        if (e.PropertyName is nameof(PlayerViewModel.ShuffleMode) or nameof(PlayerViewModel.DiscoverRests) or nameof(PlayerViewModel.RepeatLabel) or nameof(PlayerViewModel.HasTrack)) ShowModes();
         if (e.PropertyName is nameof(PlayerViewModel.Volume)) ShowVolume();
         if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) or nameof(PlayerViewModel.NoLyrics) or nameof(PlayerViewModel.LyricsFailed) or nameof(PlayerViewModel.HasTrack)) LyricsChanged();
         if (e.PropertyName is nameof(PlayerViewModel.IsPlaying) && IsOpen) Wake();

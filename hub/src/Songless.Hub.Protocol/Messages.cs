@@ -62,6 +62,9 @@ public sealed record Track
     public long? DurationMs { get; init; }
     /// <summary>Provider-specific values the provider needs to play the track (for example a Spotify <c>uri</c>).</summary>
     public Dictionary<string, string>? Extra { get; init; }
+    /// <summary>In a queue: what the entry is on the device that sent it, <c>playlist</c>, <c>pick</c> (Autoplay or Shuffle
+    /// &amp; Discover brought it) or <c>listener</c> (queued by hand). Missing: something else, or an older app.</summary>
+    public string? Origin { get; init; }
 }
 
 /// <summary>A window of a device's queue: <c>tracks[index]</c> is the current track.</summary>

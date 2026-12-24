@@ -49,7 +49,12 @@ extension HubSession: HubStartsLink {
         // It stays the one shown while it loads the song.
         selectedRemote = device.id
         diag("hub", "\(songs.count) picked song(s) start on \(device.name)")
-        starts.play(songs.map { Self.sendable($0.track) }, at: index, positionMs: Int64(max(0, position) * 1000), shuffled: shuffled, on: device)
+        let sent = songs.map { entry in
+            var song = Self.sendable(entry.track)
+            song.origin = entry.part.origin
+            return song
+        }
+        starts.play(sent, at: index, positionMs: Int64(max(0, position) * 1000), shuffled: shuffled, on: device)
         return true
     }
 

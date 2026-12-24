@@ -16,8 +16,22 @@ public sealed partial class AppModel
     public void NextShuffle()
     {
         Player.ShuffleMode = Player.ShuffleMode switch { ShuffleMode.Off => ShuffleMode.On, ShuffleMode.On => ShuffleMode.Discover, _ => ShuffleMode.Off };
-        if (Player.ShuffleMode == ShuffleMode.Discover) Show(L.T("Shuffle & Discover: a new song that fits after every one or two."), "sparkles");
+        if (Player.ShuffleMode == ShuffleMode.Discover) SayDiscover();
     }
+
+    /// <summary>The repeat button: off, all, one.</summary>
+    public void NextRepeat()
+    {
+        Player.RepeatMode = Player.RepeatMode switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off };
+        if (Player.DiscoverRests) SayDiscover();
+    }
+
+    private void SayDiscover() => Show(L.T(Player.DiscoverRests ? "Shuffle & Discover: rests while the playlist repeats"
+        : "Shuffle & Discover: a new song that fits after every one or two."), "sparkles");
+
+    /// <summary>The shuffle button's name, with what it does now.</summary>
+    public string ShuffleName => L.T(Player.DiscoverRests ? "Shuffle & Discover: rests while the playlist repeats"
+        : Player.ShuffleMode == ShuffleMode.Discover ? "Shuffle & Discover" : "Shuffle");
 
     private bool _signInNoted;
 

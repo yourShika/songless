@@ -86,17 +86,23 @@ final class SyncPlayer {
     /// The part of the queue the others get, as the hub knows its songs, and the place of `index` in it.
     private func songs(around index: Int) -> ([HubTrack], Int) {
         let window = SyncWindow.of(count: player.queue.count, index: index)
-        return (player.queue[window].map { known[Self.key($0.track)] ?? HubTrack($0.track).withinLimits() }, index - window.lowerBound)
+        return (player.queue[window].map { entry in
+            var song = known[Self.key(entry.track)] ?? HubTrack(entry.track).withinLimits()
+            song.origin = entry.part.origin
+            return song
+        }, index - window.lowerBound)
     }
 
-    /// The group's songs as this player's, with those of a long queue here that the others don't have.
-    private func whole(_ queue: [HubTrack], _ index: Int) -> ([Track], Int) {
-        let songs = queue.map { Track(hub: $0) ?? Self.unknown($0) }
+    /// The group's songs as this player's, with those of a long queue here that the others don't have, and what they are in
+    /// the group's queue.
+    private func whole(_ queue: [HubTrack], _ index: Int) -> ([Track], Int, [String?]) {
+        let songs = queue.map { Track(hub: $0) ?? Self.unknown($0) }, origins = queue.map(\.origin)
         let mine = player.queue
         remember(queue)
-        guard mine.count > SyncWindow.max, let at = player.currentIndex, mine.contains(where: { known[Self.key($0.track)] != nil }) else { return (songs, index) }
+        guard mine.count > SyncWindow.max, let at = player.currentIndex, mine.contains(where: { known[Self.key($0.track)] != nil }) else { return (songs, index, origins) }
         let window = SyncWindow.of(count: mine.count, index: at)
-        return (mine[..<window.lowerBound].map(\.track) + songs + mine[window.upperBound...].map(\.track), window.lowerBound + index)
+        return (mine[..<window.lowerBound].map(\.track) + songs + mine[window.upperBound...].map(\.track), window.lowerBound + index,
+                Array(repeating: nil, count: window.lowerBound) + origins)
     }
 
     /// A song of a service this app doesn't know: it keeps its place, and doesn't play here.
@@ -123,13 +129,13 @@ final class SyncPlayer {
 extension SyncPlayer: SyncPlaying {
     func load(_ queue: [HubTrack], index: Int, positionMs: Double, plays: Bool, repeat: String) {
         wantedToPlay = false
-        let (songs, at) = whole(queue, index)
-        player.syncLoad(songs, at: at, position: positionMs / 1000, plays: plays, repeatMode: Self.mode(`repeat`))
+        let (songs, at, origins) = whole(queue, index)
+        player.syncLoad(songs, at: at, position: positionMs / 1000, plays: plays, repeatMode: Self.mode(`repeat`), origins: origins)
     }
 
     func setQueue(_ queue: [HubTrack], index: Int, repeat: String) {
-        let (songs, at) = whole(queue, index)
-        player.syncQueue(songs, at: at, repeatMode: Self.mode(`repeat`))
+        let (songs, at, origins) = whole(queue, index)
+        player.syncQueue(songs, at: at, repeatMode: Self.mode(`repeat`), origins: origins)
     }
 
     func cue(positionMs: Double, plays: Bool) {

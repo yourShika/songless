@@ -85,18 +85,20 @@ public sealed class SyncPlayer : ISyncPlayer, ISyncGate
     private (List<H.Track> Songs, int Index) Songs(int index)
     {
         var (start, end) = SyncWindow.Of(_player.Queue.Count, index);
-        return ([.. _player.Queue.Skip(start).Take(end - start).Select(e => _known.GetValueOrDefault(KeyOf(e.Track)) ?? _toHub(e.Track))], index - start);
+        return ([.. _player.Queue.Skip(start).Take(end - start).Select(e => (_known.GetValueOrDefault(KeyOf(e.Track)) ?? _toHub(e.Track)) with { Origin = PlayerController.OriginOf(e) })], index - start);
     }
 
-    /// <summary>The group's songs as this player's, with those of a long queue here that the others don't have.</summary>
-    private (List<Track> Songs, int Index) Whole(IReadOnlyList<H.Track> queue, int index)
+    /// <summary>The group's songs as this player's, with those of a long queue here that the others don't have, and what
+    /// they are in the group's queue.</summary>
+    private (List<Track> Songs, int Index, List<string?> Origins) Whole(IReadOnlyList<H.Track> queue, int index)
     {
         var songs = queue.Select(t => _fromHub(t) ?? Unknown(t)).ToList();
+        var origins = queue.Select(t => t.Origin).ToList();
         var mine = _player.Queue;
         Remember(queue);
-        if (mine.Count <= SyncWindow.Max || _player.CurrentIndex is not { } at || !mine.Any(e => _known.ContainsKey(KeyOf(e.Track)))) return (songs, index);
+        if (mine.Count <= SyncWindow.Max || _player.CurrentIndex is not { } at || !mine.Any(e => _known.ContainsKey(KeyOf(e.Track)))) return (songs, index, origins);
         var (start, end) = SyncWindow.Of(mine.Count, at);
-        return ([.. mine.Take(start).Select(e => e.Track), .. songs, .. mine.Skip(end).Select(e => e.Track)], start + index);
+        return ([.. mine.Take(start).Select(e => e.Track), .. songs, .. mine.Skip(end).Select(e => e.Track)], start + index, [.. mine.Take(start).Select(_ => (string?)null), .. origins]);
     }
 
     /// <summary>A song of a service this app doesn't know: it keeps its place, and doesn't play here.</summary>
@@ -133,14 +135,14 @@ public sealed class SyncPlayer : ISyncPlayer, ISyncGate
     void ISyncPlayer.Load(IReadOnlyList<H.Track> queue, int index, double positionMs, bool plays, string repeat)
     {
         _wantedToPlay = false;
-        var (songs, at) = Whole(queue, index);
-        _player.SyncLoad(songs, at, positionMs / 1000, plays, Mode(repeat));
+        var (songs, at, origins) = Whole(queue, index);
+        _player.SyncLoad(songs, at, positionMs / 1000, plays, Mode(repeat), origins);
     }
 
     void ISyncPlayer.SetQueue(IReadOnlyList<H.Track> queue, int index, string repeat)
     {
-        var (songs, at) = Whole(queue, index);
-        _player.SyncQueue(songs, at, Mode(repeat));
+        var (songs, at, origins) = Whole(queue, index);
+        _player.SyncQueue(songs, at, Mode(repeat), origins);
     }
 
     void ISyncPlayer.Cue(double positionMs, bool plays)

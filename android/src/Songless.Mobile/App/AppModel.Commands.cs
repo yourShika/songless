@@ -79,7 +79,7 @@ public sealed partial class AppModel
                 };
                 return Player.ShuffleMode switch
                 {
-                    ShuffleMode.On => new(L.T("Shuffle On"), "shuffle"), ShuffleMode.Discover => new(L.T("Shuffle & Discover"), "sparkles"), _ => new(L.T("Shuffle Off"), "shuffle"),
+                    ShuffleMode.On => new(L.T("Shuffle On"), "shuffle"), ShuffleMode.Discover => new(ShuffleName, "sparkles"), _ => new(L.T("Shuffle Off"), "shuffle"),
                 };
             case SonglessCommand.SetRepeat { To: var to }:
                 Player.RepeatMode = to switch

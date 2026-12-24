@@ -92,7 +92,7 @@ extension HubSession {
             for (i, song) in songs.enumerated() {
                 guard let t = i == index ? track : Track(hub: song), i == index || unavailable(t) == nil else { continue }
                 if i == index { start = entries.count }
-                entries.append(QueueEntry(track: t))
+                entries.append(QueueEntry(track: t, origin: song.origin))
             }
             guard player.cue(entries, at: start, position: position, repeatMode: repeatMode) else { return false }
         }

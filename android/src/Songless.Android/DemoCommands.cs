@@ -65,7 +65,7 @@ internal static class DemoCommands
             var on = Word(1) != "off";
             var sound = model.Engine as ExoEngine;
             // A song kept from an earlier play would come from the phone, whatever the source does.
-            void KeepsPlayed() => model.Played.Limit = DemoAudio.Late > 0 || DemoAudio.Fails || DemoAudio.Offline ? 0 : model.Settings.PlayedSongsLimit * OpenMusic.Core.Library.PlayedSongs.Megabyte;
+            void KeepsPlayed() => model.Played.Limit = DemoAudio.Late > 0 || DemoAudio.Fails || DemoAudio.Offline || DemoAudio.Server is not null ? 0 : model.Settings.PlayedSongsLimit * OpenMusic.Core.Library.PlayedSongs.Megabyte;
             Log.Info("do: " + line);
             if (words[0] is not ("wait" or "begun" or "runup" or "verdict" or "state" or "probe")) sound?.Expect();
             switch (words[0])
@@ -132,6 +132,9 @@ internal static class DemoCommands
                     break;
                 // Scenarios (ExoEngine.Scenes.cs): "scene name" starts the watching afresh, "verdict" ends it.
                 case "scene": sound?.Watch(true); Log.Info("scene: " + string.Join(' ', words.Skip(1))); break;
+                // The way back to the song's own tempo: its next n starts come too late (three to a try); "step": as a new rate at once.
+                case "latestarts": if (sound is not null) sound.TestLateStarts = (int)Number(1); break;
+                case "step": sound?.TestStep(); break;
                 case "verdict": if (sound is not null) Log.Info("verdict: " + await sound.VerdictAsync()); sound?.Watch(false); break;
                 // To n seconds before the transition that is planned, once it is.
                 case "near": if (await Until(() => FlowMarker.Mark is { Begun: false } && sound?.IsSettled == true)) { sound?.Expect(); player.Seek(FlowMarker.Mark!.Start - Number(1)); } break;
@@ -153,6 +156,7 @@ internal static class DemoCommands
                 case "clear": player.ClearUpNext(null, includingAutoplay: true); break;
                 case "late": DemoAudio.Late = Number(1); KeepsPlayed(); break;
                 case "fails": DemoAudio.Fails = on; KeepsPlayed(); break;
+                case "server": DemoAudio.Server = on ? Word(1) : null; KeepsPlayed(); break;
                 case "nobeats": DemoAudio.NoBeats = on; break;
                 // The connection gone: the app is told, and no stream comes ("saved": all the songs are on the phone).
                 case "offline": DemoAudio.Offline = on && Word(1) != "saved"; KeepsPlayed(); player.PlaysOffline = track => Word(1) == "saved" || model.Downloads.PlaysOffline(track) || model.Played.Has(track); model.Downloads.ForceOffline(on ? true : null); break;

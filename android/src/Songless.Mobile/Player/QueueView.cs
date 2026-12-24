@@ -21,6 +21,7 @@ public sealed partial class QueueView : Panel
     private readonly Stack _column = new() { Margin = new Thickness(0, 12, 0, 28) };
     private readonly ScrollViewer _scroll;
     private readonly Panel _toggles = new();
+    private Control? _shuffle;
     private bool _before, _moving;
     /// <summary>The row a finger drags now.</summary>
     private QueueRow? _dragged;
@@ -46,6 +47,8 @@ public sealed partial class QueueView : Panel
         Grid.SetRow(_scroll, 1);
         Children.Add(grid);
         AttachedToVisualTree += (_, _) => _placedFor = null;
+        // Its name only: DiscoverRests is told with every change of the queue.
+        this.OnPlayer(() => _shuffle?.Named(_model.ShuffleName), nameof(PlayerController.DiscoverRests));
         this.OnPlayer(Toggles, nameof(PlayerController.Shuffle), nameof(PlayerController.ShuffleMode), nameof(PlayerController.RepeatMode), nameof(PlayerController.Autoplay));
         this.OnPlayer(() => { if (!_moving) Write(); else _dragged?.Changed(); }, nameof(PlayerController.Queue), nameof(PlayerController.CurrentIndex), nameof(PlayerController.Current), nameof(PlayerController.Autoplay));
     }
@@ -58,9 +61,10 @@ public sealed partial class QueueView : Panel
             Child = Ui.Rounded(Ui.Icon(icon, 20, on ? Brushes.Black : Brushes.White).Center(), on ? Look.White(0.92) : Look.White(0.14), 18).Frame(height: 36),
         }.Reach(0, 6).Named(name).Grow();
         _toggles.Children.Clear();
-        _toggles.Children.Add(Ui.Row(10, One(_player.ShuffleMode == ShuffleMode.Discover ? "sparkles" : "shuffle", L.T(_player.ShuffleMode == ShuffleMode.Discover ? "Shuffle & Discover" : "Shuffle"), _player.Shuffle, _model.NextShuffle),
+        _shuffle = One(_player.ShuffleMode == ShuffleMode.Discover ? "sparkles" : "shuffle", _model.ShuffleName, _player.Shuffle, _model.NextShuffle);
+        _toggles.Children.Add(Ui.Row(10, _shuffle,
             One(_player.RepeatMode == RepeatMode.One ? "repeat.1" : "repeat", L.T("Repeat"), _player.RepeatMode != RepeatMode.Off,
-                () => _player.RepeatMode = _player.RepeatMode switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off }),
+                _model.NextRepeat),
             One("infinity", L.T("Autoplay"), _player.Autoplay, () => { _player.Autoplay = !_player.Autoplay; _model.Settings.Autoplay = _player.Autoplay; _model.Settings.Save(); })).Pad(24, 6, 24, 4));
     }
 

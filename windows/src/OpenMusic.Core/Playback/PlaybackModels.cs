@@ -83,6 +83,9 @@ public sealed record QueueEntry
     /// <see cref="PlayerController.PlaysElsewhere"/>: it comes back when the copy can't play or another service is chosen. Only
     /// written then.</summary>
     [JsonPropertyName("playsFor")] public Track? PlaysFor { get; init; }
+    /// <summary>What the entry is, when nothing else says so: <see cref="PlaylistRepeat"/>'s words, from the device that sent
+    /// it, or that the listener moved it. Only written then.</summary>
+    [JsonPropertyName("origin")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Origin { get; init; }
 
     public QueueEntry() { }
 

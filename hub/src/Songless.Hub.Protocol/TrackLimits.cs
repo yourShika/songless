@@ -3,7 +3,7 @@ namespace Songless.Hub.Protocol;
 /// <summary>
 /// A track cut to the hub's limits (PROTOCOL.md section 6 and 13), so one long value never has a whole state or queue
 /// refused: at most 20 artists, titles and names of 500 characters, no artwork address over 2048, at most 16 extra
-/// values (the first by key) of the allowed sizes, and no artist or album id over 256 characters. The track's own id is
+/// values (the first by key) of the allowed sizes, no artist or album id over 256 characters and no origin over 32. The track's own id is
 /// left as it is: a cut id would name another song. Lengths count UTF-16 code units and never split a character.
 /// Clients send tracks through it, and a hub that knows it cuts what older apps send. Swift: <c>HubTrack.withinLimits()</c>
 /// in SonglessHubKit; both run <c>Tests/SonglessLogicTests/Fixtures/hub-track-limits.json</c>.
@@ -17,6 +17,7 @@ public static class TrackLimits
     public const int MaxExtraEntries = 16;
     public const int MaxExtraKeyLength = 64;
     public const int MaxExtraValueLength = 1024;
+    public const int MaxOriginLength = 32;
 
     public static Track Fit(Track track)
     {
@@ -34,9 +35,10 @@ public static class TrackLimits
         }
         var title = track.Title is { Length: <= MaxTitleLength } fine ? fine : Cut(track.Title ?? "", MaxTitleLength);
         var artwork = track.ArtworkUrl is { Length: > MaxUrlLength } ? null : track.ArtworkUrl;
+        var origin = track.Origin is { Length: > MaxOriginLength } ? null : track.Origin;
         if (ReferenceEquals(fittedArtists, artists) && ReferenceEquals(album, track.Album) && ReferenceEquals(extra, track.Extra)
-            && ReferenceEquals(title, track.Title) && ReferenceEquals(artwork, track.ArtworkUrl)) return track;
-        return track with { Title = title, Artists = fittedArtists, Album = album, ArtworkUrl = artwork, Extra = extra };
+            && ReferenceEquals(title, track.Title) && ReferenceEquals(artwork, track.ArtworkUrl) && ReferenceEquals(origin, track.Origin)) return track;
+        return track with { Title = title, Artists = fittedArtists, Album = album, ArtworkUrl = artwork, Extra = extra, Origin = origin };
     }
 
     /// <summary>At most <paramref name="max"/> UTF-16 code units, without cutting a surrogate pair in two.</summary>

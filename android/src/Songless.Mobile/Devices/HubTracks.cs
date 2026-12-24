@@ -21,6 +21,9 @@ public static class HubTracks
         Extra = track.Extra.Where(e => e.Value.Length <= 256).ToDictionary(e => e.Key, e => e.Value) is { Count: > 0 } extra ? extra : null,
     });
 
+    /// <summary>An entry of the queue: also what it is there (<see cref="PlaylistRepeat"/>).</summary>
+    public static H.Track ToHub(QueueEntry entry) => ToHub(entry.Track) with { Origin = PlayerController.OriginOf(entry) };
+
     /// <summary>Null for a service this app doesn't have.</summary>
     public static Track? FromHub(H.Track track)
     {

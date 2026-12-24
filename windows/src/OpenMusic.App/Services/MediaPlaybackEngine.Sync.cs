@@ -33,6 +33,7 @@ public sealed partial class MediaPlaybackEngine : ITimedPlaybackEngine
             if (!value) return;
             // Also a transition both songs are heard in: the song it leads into plays, at its own tempo and level.
             StopFlowForTransport();
+            EndKeptBend("in sync");
             if (_fade?.Outgoing is not null) EndFade();
             FlowMarker.Clear();
             _silence = null;

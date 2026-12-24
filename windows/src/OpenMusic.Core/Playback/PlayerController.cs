@@ -157,9 +157,17 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         set
         {
             if (_repeatMode == value) return;
+            var rested = RepeatsPlaylist;
             _repeatMode = value;
             Raise();
+            Raise(nameof(DiscoverRests));
             QueueDidChange();
+            // The playlist doesn't repeat any more: Autoplay and Shuffle & Discover go on.
+            if (rested)
+            {
+                ExtendWithRadioIfNeeded();
+                AddDiscoveries();
+            }
         }
     }
 
@@ -697,8 +705,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _queueIsPrivate = IsPrivate;
         ResetQueueState();
         SetShuffleEnabled(shuffle);
-        RepeatMode = repeatMode;
         ReplaceQueue(entries.Select(e => e with { Track = WithKnownDuration(e.Track) }));
+        SetRepeatQuietly(repeatMode);
         CurrentIndex = null;
         Notify(PlayerChange.Queue);
         StartEntry(index, Math.Max(0, position), autoplay);
@@ -930,7 +938,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             // The new current is the first surviving entry after the old one.
             var autoplay = ShouldAutoplayOnSkip;
-            var nextUid = _queue.Skip(c + 1).FirstOrDefault(e => !doomed.Contains(e.Uid))?.Uid;
+            var nextUid = _queue.Skip(c + 1).FirstOrDefault(e => !doomed.Contains(e.Uid))?.Uid ?? AfterPick(doomed);
             MutateQueue(q => q.RemoveAll(e => doomed.Contains(e.Uid)));
             _originalRank = _originalRank?.Where(kv => !doomed.Contains(kv.Key)).ToDictionary();
             CurrentIndex = null;
@@ -978,7 +986,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         destination = Math.Clamp(destination, 0, _queue.Count);
         var currentUid = CurrentEntry?.Uid;
         var validSet = valid.ToHashSet();
-        var moving = valid.Select(i => _queue[i]).ToList();
+        var moving = valid.Select(i => _queue[i]).Select(e => PlaylistRepeat.PartOf(e) == PlaylistRepeat.Part.Pick ? e with { Origin = PlaylistRepeat.Listeners } : e).ToList();
         var remaining = _queue.Where((_, i) => !validSet.Contains(i)).ToList();
         var removedBefore = valid.Count(i => i < destination);
         remaining.InsertRange(Math.Min(destination - removedBefore, remaining.Count), moving);
@@ -1498,7 +1506,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             _originalRank = [];
             for (var r = 0; r < order.Count; r++) _originalRank.TryAdd(order[r], r);
         }
-        RepeatMode = snapshot.RepeatMode;
+        SetRepeatQuietly(snapshot.RepeatMode);
         if (snapshot.CurrentIndex is { } i && i >= 0 && i < _queue.Count)
         {
             CurrentIndex = i;
@@ -1517,6 +1525,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
         _lastTickTime = _currentTime;
         FollowLongSet(_currentTime);
+        KeepToPlaylist();
         Notify(PlayerChange.Queue);
         Notify(PlayerChange.Track);
         Notify(PlayerChange.State);
@@ -1550,6 +1559,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _loadToken++;
         var token = _loadToken;
         CancelLoad();
+        if (KeepToPlaylist())
+        {
+            index = _currentIndex ?? index;
+            Notify(PlayerChange.Queue);
+        }
         SyncStarts(index, startAt, autoplay);
 
         if (IsFromElsewhere(_queue[index]))
@@ -2093,6 +2107,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             CurrentTime = 0;
             _lastTickTime = 0;
             Duration = _queue[index].Track.Duration;
+            if (KeepToPlaylist()) Notify(PlayerChange.Queue);
             Notify(PlayerChange.Track);
             Notify(PlayerChange.Timing);
         }
@@ -2249,6 +2264,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private void QueueDidChange()
     {
+        KeepToPlaylist();
         UpdatePrepareNext();
         Notify(PlayerChange.Queue);
     }
@@ -2424,7 +2440,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Keeps the next few discoveries in Up Next, and asks for another song's radio when they run low.</summary>
     private void AddDiscoveries()
     {
-        if (LeavesQueueToOthers || !_discovers || !_shuffleEnabled || _currentIndex is not { } index || index < 0 || index >= _queue.Count) return;
+        if (LeavesQueueToOthers || !_discovers || !_shuffleEnabled || _currentIndex is not { } index || index < 0 || index >= _queue.Count || RepeatsPlaylist) return;
         var start = UpNextStartIndex;
         var places = _queue.Skip(start).Select(e => e.IsUserQueued ? ShuffleDiscovery.Place.Queued : e.IsDiscovery ? ShuffleDiscovery.Place.Discovery : ShuffleDiscovery.Place.Own).ToList();
         var since = 0;
@@ -2572,8 +2588,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private void AppendRadio(IReadOnlyList<Track> tracks, Track seed)
     {
-        // Turned off while the fetch ran: its songs don't come any more.
-        if (!_autoplay)
+        // Turned off while the fetch ran, or the playlist repeats by now: its songs don't come any more.
+        if (!_autoplay || RepeatsPlaylist)
         {
             if (_pendingRadioAdvance is not null && !StartPendingEntry()) EndQueue();
             return;
@@ -2820,6 +2836,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         Raise(nameof(Rate));
         Raise(nameof(RemembersTempo));
         Raise(nameof(CurrentTrim));
+        Raise(nameof(DiscoverRests));
     }
 
     private void Raise([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

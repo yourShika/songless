@@ -51,7 +51,7 @@ public sealed partial class HubService : IRemoteStartsLink
         // It stays the one shown while it loads the song.
         SelectedRemote = device.Id;
         Log.Info($"hub: {songs.Count} picked song(s) start on {device.Name}");
-        Starts.Play([.. songs.Select(e => Sendable(e.Track))], index, (long)(Math.Max(0, position) * 1000), shuffled ?? ShufflesThere ?? false, device);
+        Starts.Play([.. songs.Select(e => Sendable(e.Track) with { Origin = PlayerController.OriginOf(e) })], index, (long)(Math.Max(0, position) * 1000), shuffled ?? ShufflesThere ?? false, device);
         RaiseChanged();
         return true;
     }
