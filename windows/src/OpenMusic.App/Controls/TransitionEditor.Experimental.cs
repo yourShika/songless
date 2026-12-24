@@ -15,8 +15,7 @@ namespace OpenMusic.App.Controls;
 
 /// <summary>
 /// The editor's Flow Experimental part: the way it chose, named and described, what it does to both songs drawn under
-/// the deck on the same time line (volume, bass, middle, highs: read off the plan itself), why it chose it, and moving the songs
-/// by buttons. And what both Flows share: the switch between them, Play Again.
+/// the deck on the same time line (volume, bass, middle, highs: read off the plan itself), and why it chose it. And what both Flows share: the switch between them, Play Again.
 /// </summary>
 public sealed partial class TransitionEditor
 {
@@ -40,27 +39,33 @@ public sealed partial class TransitionEditor
     private readonly Expander _timing = new() { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _tempo = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _where = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.75 };
-    private Button? _unmove;
 
     /// <summary>The Flow this transition is made with.</summary>
     private FlowVersion Version => S.Flow.TasteFor(_choice) is null ? FlowVersion.Classic : FlowVersion.Experimental;
     private bool Experimental => Version == FlowVersion.Experimental;
 
-    /// <summary>What Save keeps for the two songs: the way they go together now.</summary>
-    private TransitionChoice Kept => Experimental
-        // Nothing found but the plain fade: it looks again next time, still as Flow Experimental. Not measured (yet, or
-        // offline): a way kept before stays.
-        ? _plan is { Score: not null } plan ? plan.Kept(_choice)
-            : _choice with { Version = FlowVersion.Experimental, Blend = _plan is null ? _choice.Blend : null }
-        : _choice with { Version = FlowVersion.Classic, Blend = null };
+    /// <summary>What Save keeps for the two songs: the way they go together now. Places as they were opened are left alone.</summary>
+    private TransitionChoice Kept
+    {
+        get
+        {
+            if (_choice.HasPlace && _choice == _opening) return _choice;
+            // With a place also its length and Classic's way, unless they were planned without the beat there.
+            var shown = !_choice.HasPlace || Sure ? _plan : null;
+            if (!Experimental) return (_choice with { Version = FlowVersion.Classic, Blend = null }).Completed(shown);
+            // Nothing found but the plain fade: it looks again next time, still as Flow Experimental. Not measured (yet, or
+            // offline): a way kept before stays.
+            return shown is { Score: not null } plan ? plan.Kept(_choice)
+                : (_choice with { Version = FlowVersion.Experimental, Blend = shown is null ? _choice.Blend : null }).Completed(shown);
+        }
+    }
 
-    /// <summary>The other Flow, with what was picked there before.</summary>
+    /// <summary>The other Flow, with what was picked there before, at the same places.</summary>
     private void Switch(FlowVersion version)
     {
         if (version == Version) return;
         _editing = null;
-        var choice = _other ?? (version == FlowVersion.Experimental ? new TransitionChoice()
-            : S.Flow.FlowDefault with { OutShift = 0, InShift = 0 }) with { Version = version, Blend = null };
+        var choice = _choice.InVersion(_plan, _other ?? (version == FlowVersion.Experimental ? new TransitionChoice() : S.Flow.FlowDefault), version);
         _other = _choice;
         foreach (var item in _versions.Items)
             if (item.Tag is FlowVersion tag && tag == version && _versions.SelectedItem != item) _versions.SelectedItem = item;
@@ -73,7 +78,7 @@ public sealed partial class TransitionEditor
         _again.Content = Labeled("\uE72C", T("Play Again"));
         AutomationProperties.SetName(_again, T("Play Again"));
         AutomationProperties.SetAutomationId(_again, "TransitionAgain");
-        _again.Click += (_, _) => _ = StartPreviewAsync();
+        _again.Click += (_, _) => _ = StartPreviewAsync(asked: true);
         _another.Content = Labeled("\uE8B1", T("Another Variant"));
         AutomationProperties.SetName(_another, T("Another Variant"));
         AutomationProperties.SetAutomationId(_another, "TransitionVariant");
@@ -119,10 +124,8 @@ public sealed partial class TransitionEditor
         AutomationProperties.SetAutomationId(_why, "TransitionWhy");
         _experimentalPart.Children.Add(_why);
 
-        var (nudges, reset) = Nudges("Experimental");
-        _unmove = reset;
         _timing.Header = T("Timing");
-        _timing.Content = new StackPanel { Spacing = 8, Children = { _tempo, _where, nudges } };
+        _timing.Content = new StackPanel { Spacing = 8, Children = { _tempo, _where } };
         AutomationProperties.SetAutomationId(_timing, "TransitionTiming");
         _experimentalPart.Children.Add(_timing);
     }
@@ -158,7 +161,7 @@ public sealed partial class TransitionEditor
     {
         var variants = Variants;
         if (!Experimental || variants.Count < 2) return;
-        Change(_choice with { Version = FlowVersion.Experimental, Blend = variants[(IndexOf(variants, _plan) + 1) % variants.Count].Score!.Blend });
+        Change(_choice.Settled(_plan) with { Version = FlowVersion.Experimental, Blend = variants[(IndexOf(variants, _plan) + 1) % variants.Count].Score!.Blend });
     }
 
     private void RefreshExperimental()
@@ -193,7 +196,6 @@ public sealed partial class TransitionEditor
 
         _timing.Visibility = _plan is null ? Visibility.Collapsed : Visibility.Visible;
         if (_plan is not null) (_tempo.Text, _where.Text) = (TempoText(), WhereText());
-        if (_unmove is not null) _unmove.IsEnabled = IsMoved;
         DrawStrips();
     }
 

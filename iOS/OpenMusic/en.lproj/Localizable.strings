@@ -979,6 +979,15 @@
 "Same tempo" = "Same tempo";
 "None" = "None";
 
+/* Transition editor (any place) */
+"Ending song" = "Ending song";
+"Shorter" = "Shorter";
+"Longer" = "Longer";
+"Step in beats" = "Step in beats";
+"¼ beat" = "¼ beat";
+"Tap the whole song to go to any place in it." = "Tap the whole song to go to any place in it.";
+"No beat known here: the songs go by time." = "No beat known here: the songs go by time.";
+
 /* Transition editor (deck) 2 */
 "Edit Transition" = "Edit Transition";
 

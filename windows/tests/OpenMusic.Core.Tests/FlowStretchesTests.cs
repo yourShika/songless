@@ -274,6 +274,10 @@ public class FlowStretchesTests : IDisposable
         Assert.Same(wave, wave.With(Piece(0, 0.2f, bin: 0.2)));
         Assert.Single(SongWaveform.Empty.With(Piece(0, 0.2f, bin: 0.2)).With(Piece(0, 0.2f)).Pieces);
         Assert.Equal((0.02, 0.2), (SongWaveform.BinOf(600), SongWaveform.BinOf(3600)));
+        // Where a fine piece lies in a coarse one, it alone is drawn.
+        var both = SongWaveform.Empty.With(Piece(0, 0.8f, bin: 0.2)).With(Piece(2, 0.4f));
+        Assert.Equal(0.5f, both.Peak(w => w.Full, 4, 4.1)!.Value, 3);
+        Assert.Equal(1, both.Peak(w => w.Full, 1.5, 4)!.Value, 3);
         Assert.Equal(0, SongWaveform.Empty.Loudest);
     }
 
@@ -317,7 +321,7 @@ public class FlowStretchesTests : IDisposable
     {
         var watch = new PlaceWatch();
         Assert.Equal(Placed, watch.Held("a>b", Placed, Edges, 88, 0.3));
-        watch.Pass(88);
+        Assert.True(watch.Pass(88));
         Assert.Null(watch.Held("a>b", Placed, Edges, 88.25, 0.3).OutAt);
         Assert.True(watch.Changed);
         Assert.Null(watch.Held("a>b", Placed, Edges, 87.6, 0.3).OutAt);
@@ -325,7 +329,7 @@ public class FlowStretchesTests : IDisposable
         // Without a place there is nothing to pass.
         var none = new PlaceWatch();
         none.Held("a>b", new TransitionChoice(), Edges, 88, 0.3);
-        none.Pass(88);
+        Assert.False(none.Pass(88));
         Assert.False(none.IsPassed);
     }
 

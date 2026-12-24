@@ -2095,6 +2095,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     private void UpdatePrepareNext()
     {
         if (_activeEngine is not { } engine || _needsLoad) return;
+        _leftForSpot = false;
         Track? next = null;
         var elsewhere = false;
         if (_repeatMode == RepeatMode.One)
@@ -2117,6 +2118,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         // A long set left in the middle loads at its spot: prepared, the engine would go into its beginning first.
         if (next is not null && StartsWhereLeft(next))
         {
+            _leftForSpot = true;
             engine.PrepareNext(null);
             return;
         }

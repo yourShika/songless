@@ -979,6 +979,15 @@
 "Same tempo" = "Gleiches Tempo";
 "None" = "Keiner";
 
+/* Transition editor (any place) */
+"Ending song" = "Endender Song";
+"Shorter" = "Kürzer";
+"Longer" = "Länger";
+"Step in beats" = "Schritt in Beats";
+"¼ beat" = "¼ Beat";
+"Tap the whole song to go to any place in it." = "Tippe auf den ganzen Song, um an eine beliebige Stelle zu gehen.";
+"No beat known here: the songs go by time." = "Hier ist kein Beat bekannt: Die Songs laufen nach Zeit.";
+
 /* Transition editor (deck) 2 */
 "Edit Transition" = "Übergang bearbeiten";
 

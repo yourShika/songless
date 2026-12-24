@@ -898,6 +898,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             Active.PlaybackSession.Position = TimeSpan.FromSeconds(skip);
             CurrentTime = skip;
         }
+        // It waited at the place chosen in it, and its transition didn't come.
+        else if (_cuedAt is not null) Active.PlaybackSession.Position = TimeSpan.Zero;
+        _cuedAt = null;
     }
 
     private void Ramp(double from, double to, double seconds, Action? done)

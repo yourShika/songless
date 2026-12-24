@@ -7788,6 +7788,10 @@
     <value>Dodaj kolor</value>
     <comment>Add Color</comment>
   </data>
+  <data name="T_B46B29BB" xml:space="preserve">
+    <value>Krok w bitach</value>
+    <comment>Step in beats</comment>
+  </data>
   <data name="T_B4854ECB" xml:space="preserve">
     <value>Nowe klucze</value>
     <comment>New Keys</comment>
@@ -8972,6 +8976,10 @@
     <value>Znaleziska</value>
     <comment>Finds</comment>
   </data>
+  <data name="T_D08EC058" xml:space="preserve">
+    <value>Dotknij całego utworu, aby przejść do dowolnego miejsca.</value>
+    <comment>Tap the whole song to go to any place in it.</comment>
+  </data>
   <data name="T_D0C6A0A2" xml:space="preserve">
     <value>Powtarzanie (off: wyłączone, all: wszystkie, one: jeden utwór)</value>
     <comment>Repeat (off, all or one)</comment>
@@ -9980,6 +9988,10 @@
     <value>Songless wkrótce spróbuje ponownie.</value>
     <comment>Songless tries again shortly.</comment>
   </data>
+  <data name="T_E83BEEA1" xml:space="preserve">
+    <value>¼ bitu</value>
+    <comment>¼ beat</comment>
+  </data>
   <data name="T_E83D9196" xml:space="preserve">
     <value>Strona</value>
     <comment>Page</comment>
@@ -10491,6 +10503,10 @@
   <data name="T_F4907753" xml:space="preserve">
     <value>Dzieje się to, gdy grają z Flow albo zostaną pobrane.</value>
     <comment>That happens when they play with Flow or are downloaded.</comment>
+  </data>
+  <data name="T_F4A3392E" xml:space="preserve">
+    <value>Rytm nie jest tu znany: utwory łączą się według czasu.</value>
+    <comment>No beat known here: the songs go by time.</comment>
   </data>
   <data name="T_F4A831AC" xml:space="preserve">
     <value>Strzałka w dół</value>

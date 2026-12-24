@@ -222,12 +222,13 @@ public sealed class PlaceWatch
     }
 
     /// <summary>A start at the place was called off, or the next song wasn't there: it counts as passed from
-    /// <paramref name="now"/> on.</summary>
-    public void Pass(double now)
+    /// <paramref name="now"/> on. False: none held, it was Flow's own transition.</summary>
+    public bool Pass(double now)
     {
-        if (_held.Out is null || _passedAt is not null) return;
+        if (_held.Out is null || _passedAt is not null) return false;
         _passedAt = now;
         Passed?.Invoke();
+        return true;
     }
 
     /// <summary>The songs start where they did and this one ends where it did, but for the half second an end moves by when
