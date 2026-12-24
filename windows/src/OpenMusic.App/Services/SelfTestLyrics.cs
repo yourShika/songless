@@ -197,6 +197,14 @@ internal static class SelfTestLyrics
 
     internal static async Task GrabAsync(IntPtr hwnd, string path)
     {
+        var (w, h, pixels) = Capture(hwnd);
+        await SaveAsync(path, w, h, pixels);
+        Log.Info($"selftest: grabbed {w}×{h} to {path}");
+    }
+
+    /// <summary>The window as Windows draws it (BGRA).</summary>
+    internal static (int Width, int Height, byte[] Pixels) Capture(IntPtr hwnd)
+    {
         GetClientRect(hwnd, out var rect);
         int w = rect.Right - rect.Left, h = rect.Bottom - rect.Top;
         var screen = GetDC(hwnd);
@@ -217,6 +225,11 @@ internal static class SelfTestLyrics
             DeleteDC(dc);
             ReleaseDC(hwnd, screen);
         }
+        return (w, h, pixels);
+    }
+
+    internal static async Task SaveAsync(string path, int w, int h, byte[] pixels)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
         var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
@@ -226,7 +239,6 @@ internal static class SelfTestLyrics
         stream.Seek(0);
         await stream.ReadAsync(bytes.AsBuffer(), (uint)bytes.Length, Windows.Storage.Streams.InputStreamOptions.None);
         await File.WriteAllBytesAsync(path, bytes);
-        Log.Info($"selftest: grabbed {w}×{h} to {path}");
     }
 
     [StructLayout(LayoutKind.Sequential)]

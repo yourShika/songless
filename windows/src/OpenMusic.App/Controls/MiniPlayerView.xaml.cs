@@ -43,7 +43,7 @@ public sealed partial class MiniPlayerView : UserControl
         Scrubber.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         Scrubber.ValueChanged += Scrubber_ValueChanged;
         // Behind the scrubber the cover is nearly black.
-        _ = new FlowMarkerOverlay(Scrubber, () => App.Services.Player.Current?.Id,
+        _ = new FlowMarkerOverlay(Scrubber, () => App.Services.Player.Current?.Id, () => true,
             () => ArtworkPalette.Mix(Player.Palette.Bottom, Windows.UI.Color.FromArgb(255, 0, 0, 0), 0.75));
         TracklistMarks.Attach(Scrubber);
         InitAdjust();
