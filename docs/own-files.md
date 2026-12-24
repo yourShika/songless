@@ -8,8 +8,10 @@ What never changes:
 
 - **A file is only read.** Songless never writes to one, renames it or deletes it. The only files it deletes are copies it
   made itself on the iPhone, and it asks before.
-- **A path, a file's name or a folder's name never leaves the device**: not in a song, a playlist, the hub, a backup or a
-  `.songless` file. The log has at most a song's id and its file's ending.
+- **A path never leaves the device**, and neither does a file: not in a song, a playlist, the hub, a backup or a `.songless`
+  file. The log has at most a song's id and its file's ending. Names do in one case: where the tags have no title, artist or
+  album, these come [from the file's and the folder's name](#names-from-the-file) and go wherever a song's title goes, to the
+  services' search and LRCLIB with Look Up Online, to the hub, into shared playlists.
 - **Copy protection is recognized and refused**, never worked around.
 - An own song leaves a playlist only when a listener took it out ([below](#playlists-and-older-versions)).
 
@@ -103,6 +105,10 @@ A number of two digits without a separator only goes when at least two other fil
 
 The folder's name is the album only when no file in it has one, and not for the folder the listener chose nor for one called CD 1 or Disc 2.
 
+**Albums** (`OwnShelves`, `own-albums.json`): songs with the same album and album artist. Without an album artist the folder counts too, one called CD 1
+being part of the one above: a compilation is one album, and the "Best Of" of two bands are two. When all of them are by one first artist, that is the album
+artist. Single files of a PC count as one folder. Android's music list doesn't tell folders in its addresses: the app takes them from the list, else it goes by the artist.
+
 ## Checking folders
 
 `OwnScan`, in this order; `own-scan.json` has a case for each line.
@@ -114,9 +120,12 @@ The folder's name is the album only when no file in it has one, and not for the 
 3. `settled`: places that are gone leave their song; one without any is `missing`, and keeps the last one, so that it comes back by itself.
 
 A place belongs to exactly one song. Hidden songs stay out until the listener shows them again or adds exactly that file. Files refused as `protected`
-or `damaged` aren't read again until size or time change; `unsupported`, `noAccess` and `cloud` are tried again with Check Now and Try Again.
+or `damaged` aren't read again until size or time change; `unsupported`, `noAccess` and `cloud`, and known songs that are `damaged`, are tried again with Check Now and Try Again.
 
-Checks run when the app starts, when it comes to the front (every 10 minutes at most) and with Check Now.
+Checks run when the app starts, when it comes to the front (every 10 minutes at most; on the iPhone also when something changed in its visible folder) and with Check Now.
+
+**The iPhone's copies** (`OwnCopies`): two songs never share a name, whatever their endings, since "01.lrc" belongs to both "01.mp3" and "01.m4a"; the second is "01 2".
+Choosing a file again that was changed since (its tags, its picture) replaces the copy, and lyrics beside it that are new are copied too.
 
 ## own-files.json
 
@@ -146,7 +155,8 @@ Which song of a service a file is: for its picture, lyrics and Canvas, and to pl
 - **Nobody is asked** when files are added or folders checked. A song is looked for when it plays or with Get Covers and Lyrics, only while Look Up Online is on, not in a
   Private Session, and not within 30 days after `looked` (a `looked` in the future doesn't count). Never without an artist.
 - **Order**: Spotify (when signed in), YouTube Music, SoundCloud. The first sure answer ends it.
-- **Sure**: `SongMatching.rank` is confident and the lengths are at most 3 s apart; or the ISRC is the same and the lengths are. An unknown length is never sure.
+- **Sure**: `SongMatching.rank` is confident, the titles are the same, either both albums say "live" or none, and the lengths are at most 3 s apart; or the ISRC is the same and the lengths are. An unknown length is never sure.
+  "ae" counts as "ä" (oe, ue, ss alike). For a `guessed` song "Title - Artist" is tried too, but is never more than unsure.
   **Unsure**: 40 points or more. Nothing is taken; the song stands under To Check with up to five suggestions. **None**: less.
 - `looked` is set only when every service that could be asked answered and none was sure. An error or a refusal is no answer.
 - A match changes nothing the file says.
@@ -222,7 +232,7 @@ In `Tests/SonglessLogicTests/Fixtures`. Each file's `about…` texts say what it
 | File | What |
 | --- | --- |
 | `own-tags.json`, `own-prints.json`, `own-audio/` | reading files, and the id. Made by `scripts/own-audio-fixtures.py`: change it, not them. The sounds are tones, clicks and silence, the protected files only the boxes that say so |
-| `own-names.json`, `own-scan.json` | names from the file, checking folders |
+| `own-names.json`, `own-albums.json`, `own-scan.json` | names from the file, albums, checking folders |
 | `own-matching.json`, `own-search.json`, `own-downloads.json` | matching and the limits, search, downloads |
 | `own-files.json` | the file, and the songs made from it |
 | `own-playlists.json`, `mix-merge.json` (`ownSongs`) | playlists, `mixes-own.json`, and whole stories of old and new devices |
