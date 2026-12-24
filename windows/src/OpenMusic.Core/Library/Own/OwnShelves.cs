@@ -38,15 +38,18 @@ public static class OwnShelves
     }
 
     /// <summary>The albums by name. One belongs together by its name and album artist; without one by its name and folder, so
-    /// that a compilation is one album and the "Greatest Hits" of two bands are two.</summary>
-    public static IReadOnlyList<OwnAlbum> Albums(IEnumerable<OwnSong> songs, CultureInfo culture)
+    /// that a compilation is one album and the "Greatest Hits" of two bands are two. Where nothing tells the folder, by its name and
+    /// the song's artist. Port: Sources/SonglessLogic/Own/OwnShelves.swift; both run Fixtures/own-albums.json.</summary>
+    /// <param name="folderOf">The folder of a song whose place doesn't tell it (Android's music list); null or empty: not known.</param>
+    public static IReadOnlyList<OwnAlbum> Albums(IEnumerable<OwnSong> songs, CultureInfo culture, Func<OwnSong, string?>? folderOf = null)
     {
         var groups = new Dictionary<string, List<OwnSong>>(StringComparer.Ordinal);
         var folds = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var song in songs)
         {
             if (string.IsNullOrWhiteSpace(song.Album)) continue;
-            var whose = song.AlbumArtist is { Length: > 0 } artist ? "by " + Fold(artist) : "in " + FolderOf(song);
+            var whose = song.AlbumArtist is { Length: > 0 } artist ? "by " + Fold(artist)
+                : FolderOf(song, folderOf) is { } folder ? "in " + folder : "by " + Fold(song.ShownArtists.FirstOrDefault() ?? "");
             Of(groups, $"{Fold(song.Album)}\n{whose}").Add(song);
         }
         // All by one artist: the same album as in another folder, and as with that album artist.
@@ -100,14 +103,20 @@ public static class OwnShelves
         return OwnNames.DiscOf(folder[(folder.LastIndexOf('/') + 1)..]) ?? 1;
     }
 
-    /// <summary>Where the song's first file is; the discs of one album are in it, not beside it.</summary>
-    private static string FolderOf(OwnSong song)
+    /// <summary>Where the song's first file is; the discs of one album are in it, not beside it. Null: its place doesn't tell.</summary>
+    private static string? FolderOf(OwnSong song, Func<OwnSong, string?>? folderOf)
     {
-        if (song.Places.Count == 0) return "";
-        var (root, path) = (song.Places[0].Root, song.Places[0].Path);
-        var folder = path.LastIndexOf('/') is >= 0 and var slash && !path.StartsWith("content:", StringComparison.OrdinalIgnoreCase) ? path[..slash] : "";
         // A single file is a folder of its own, but songs added one by one may still be one album.
-        if (path.Length == 0) return "";
+        if (song.Places.Count == 0 || song.Places[0].Path.Length == 0) return "";
+        var (root, path) = (song.Places[0].Root, song.Places[0].Path);
+        if (path.StartsWith("content:", StringComparison.OrdinalIgnoreCase))
+        {
+            // An address of Android's: one of the phone's storage ends with the file's path, others with a number.
+            var document = path.LastIndexOf("/document/", StringComparison.Ordinal) is >= 0 and var at ? Uri.UnescapeDataString(path[(at + 10)..]) : "";
+            path = document.Contains('/') ? document : folderOf?.Invoke(song) is { Length: > 0 } known ? known + "/" : "";
+            if (path.Length == 0) return null;
+        }
+        var folder = path.LastIndexOf('/') is >= 0 and var slash ? path[..slash] : "";
         return $"{root}/{(OwnNames.IsDisc(folder[(folder.LastIndexOf('/') + 1)..]) ? folder[..Math.Max(0, folder.LastIndexOf('/'))] : folder)}";
     }
 

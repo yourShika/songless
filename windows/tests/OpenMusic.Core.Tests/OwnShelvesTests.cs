@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using OpenMusic.Core.Library;
 
 namespace OpenMusic.Core.Tests;
@@ -28,6 +29,36 @@ public sealed class OwnShelvesTests
         Assert.Equal("a b d c", Titles(Assert.Single(OwnShelves.Albums(songs, English)).Songs));
         Assert.Equal("a b d c", Titles(OwnShelves.Sorted(songs, OwnSort.Added, English)));
         Assert.Equal("a b c d", Titles(OwnShelves.Sorted(songs, OwnSort.Title, English)));
+    }
+
+    /// <summary>The iPhone's twin (OwnShelvesTests.swift) reads the same Fixtures/own-albums.json.</summary>
+    [Fact]
+    public void AlbumsAsTheSharedCasesSay()
+    {
+        var cases = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "swift", "own-albums.json")))!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 9);
+        foreach (var c in cases)
+        {
+            var songs = c!["songs"]!.AsArray().Select(s =>
+            {
+                var path = (string)s!["path"]!;
+                var song = Song((string)s["title"]!, null, (string?)s["album"], path[(path.IndexOf('/') + 1)..], albumArtist: (string?)s["albumArtist"]);
+                return song with { Artists = [.. s["artists"]!.AsArray().Select(a => (string)a!)], Places = [song.Places[0] with { Root = path[..path.IndexOf('/')] }] };
+            }).ToList();
+            var albums = OwnShelves.Albums(songs, English).Select(a => string.Join(' ', a.Songs.Select(s => s.Title).Order())).Order(StringComparer.Ordinal);
+            var expected = c["expect"]!.AsArray().Select(a => string.Join(' ', a!.AsArray().Select(t => (string)t!)));
+            Assert.True(expected.SequenceEqual(albums), $"{(string?)c["name"]}: {string.Join(" | ", albums)}");
+        }
+    }
+
+    /// <summary>Android's music list only numbers its files; the app knows the folder from the last look at the list.</summary>
+    [Fact]
+    public void TheFolderOfTheMusicListComesFromTheApp()
+    {
+        OwnSong[] songs = [Song("a", "Ada", "Summer", "content://media/external/audio/media/1"), Song("b", "Ben", "Summer", "content://media/external/audio/media/2")];
+        Assert.Equal(2, OwnShelves.Albums(songs, English, _ => "").Count);
+        Assert.Equal("Ada, Ben", Assert.Single(OwnShelves.Albums(songs, English, _ => "Music/Summer")).Artist);
+        Assert.Equal(2, OwnShelves.Albums(songs, English, s => "Music/" + s.Title).Count);
     }
 
     [Fact]

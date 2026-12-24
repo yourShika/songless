@@ -1,0 +1,35 @@
+{
+  "about": "Which songs of Your Files are one album (docs/own-files.md, \"Names from the file\"). songs: title, artists, album, albumArtist and path (root/path, the root before the first slash). expect: the albums as lists of titles, in the order of their first songs; a song without an album is in none. android: a place as only Android writes it.",
+  "cases": [
+    { "name": "a sampler without an album artist is one album", "songs": [
+        { "title": "a", "artists": ["Ada"], "album": "Summer", "path": "r/summer/1.mp3" }, { "title": "b", "artists": ["Ben"], "album": "Summer", "path": "r/summer/2.mp3" }, { "title": "c", "artists": [], "album": "Summer", "path": "r/summer/3.mp3" }],
+      "expect": [["a", "b", "c"]] },
+    { "name": "two bands have a Best Of each", "songs": [
+        { "title": "a", "artists": ["Ada"], "album": "Best Of", "path": "r/ada/1.mp3" }, { "title": "b", "artists": ["Ben"], "album": "Best Of", "path": "r/ben/1.mp3" }],
+      "expect": [["a"], ["b"]] },
+    { "name": "discs in folders of their own, one with a guest first", "songs": [
+        { "title": "a", "artists": ["Ada", "Ben"], "album": "Live", "path": "r/live/CD1/1.mp3" }, { "title": "b", "artists": ["Cem"], "album": "Live", "path": "r/live/CD 2/1.mp3" }],
+      "expect": [["a", "b"]] },
+    { "name": "one artist, two folders", "songs": [
+        { "title": "a", "artists": ["Łucja"], "album": "Live", "path": "r/x/1.mp3" }, { "title": "b", "artists": ["LUCJA"], "album": " live", "path": "r/y/1.mp3" }],
+      "expect": [["a", "b"]] },
+    { "name": "one says the album artist, the others by one artist are the same album", "songs": [
+        { "title": "a", "artists": ["Ada"], "album": "Live", "path": "r/x/1.mp3" }, { "title": "b", "artists": ["Ben"], "album": "Live", "albumArtist": "Ada", "path": "r/z/1.mp3" }],
+      "expect": [["a", "b"]] },
+    { "name": "without an album", "songs": [
+        { "title": "a", "artists": ["Ada"], "path": "r/x/1.mp3" }, { "title": "b", "artists": ["Ada"], "album": " ", "path": "r/x/2.mp3" }, { "title": "c", "artists": ["Ada"], "album": "One", "path": "r/x/3.mp3" }],
+      "expect": [["c"]] },
+    { "name": "single files on a PC", "songs": [
+        { "title": "a", "artists": ["Ada"], "album": "Summer", "path": "r1/" }, { "title": "b", "artists": ["Ben"], "album": "Summer", "path": "r2/" }],
+      "expect": [["a", "b"]] },
+    { "name": "Android's folders", "android": true, "songs": [
+        { "title": "a", "artists": ["Ada"], "album": "Summer", "path": "r/content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2FSummer%2F1.mp3" },
+        { "title": "b", "artists": ["Ben"], "album": "Summer", "path": "r/content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2FSummer%2F2.mp3" },
+        { "title": "c", "artists": ["Cem"], "album": "Summer", "path": "r/content://com.android.externalstorage.documents/tree/primary%3AMusic/document/primary%3AMusic%2FOther%2F2.mp3" }],
+      "expect": [["a", "b"], ["c"]] },
+    { "name": "Android's music list doesn't tell the folder: by artist", "android": true, "songs": [
+        { "title": "a", "artists": ["Ada"], "album": "Best Of", "path": "r/content://media/external_primary/audio/media/41" }, { "title": "b", "artists": ["Ben"], "album": "Best Of", "path": "r/content://media/external_primary/audio/media/42" },
+        { "title": "c", "artists": ["Ada"], "album": "Best Of", "path": "r/content://media/external_primary/audio/media/43" }],
+      "expect": [["a", "c"], ["b"]] }
+  ]
+}

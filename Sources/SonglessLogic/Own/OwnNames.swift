@@ -40,12 +40,17 @@ public enum OwnNames {
     public static func album(folder: String, isRoot: Bool, albums: some Sequence<String?>) -> String? {
         let name = spaced(folder)
         guard !isRoot, !name.isEmpty, !albums.contains(where: { $0 != nil }) else { return nil }
-        let lower = name.lowercased()
-        for disc in ["cd", "disc", "disk"] where lower.hasPrefix(disc) {
+        return !isDisc(name) && says(name, .album) ? name : nil
+    }
+
+    /// "CD 1", "Disc2".
+    static func isDisc(_ folder: String) -> Bool {
+        let lower = folder.lowercased()
+        return ["cd", "disc", "disk"].contains { disc in
+            guard lower.hasPrefix(disc) else { return false }
             let number = lower.dropFirst(disc.count).trimmingCharacters(in: .whitespaces)
-            if !number.isEmpty, number.allSatisfy(isDigit) { return nil }
+            return !number.isEmpty && number.allSatisfy(isDigit)
         }
-        return says(name, .album) ? name : nil
     }
 
     private static func isDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
