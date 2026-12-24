@@ -200,6 +200,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         Active.Player.PlayWhenReady = true;
         _ticker.Start();
         Raise(new PlaybackEvent.StateChanged(PlaybackState.Playing));
+        // It ended while paused (StateChanged): on with the next one now.
+        if (Active.Player.PlaybackState == Ended) Over();
     }
 
     public void Pause()
@@ -579,6 +581,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
     private void StateChanged(Deck deck, int state)
     {
         if (deck != Active || !_opened) return;
+        // Paused is paused: a song that ends in the pause's fade (or was moved to its end) goes into the next one with Play.
+        if (state == Ended && !_wants) return;
         if (state == Ended) Over();
         else if (_wants) Raise(new PlaybackEvent.StateChanged(state == Buffering ? PlaybackState.Buffering : PlaybackState.Playing));
     }
@@ -609,7 +613,8 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         {
             _recovered = (track.Id, DateTime.UtcNow);
             var wanted = _wants;
-            Raise(new PlaybackEvent.StateChanged(PlaybackState.Buffering));
+            // Paused, it only gets its new link: nothing plays (or shows as playing) meanwhile.
+            if (wanted) Raise(new PlaybackEvent.StateChanged(PlaybackState.Buffering));
             try { await LoadAsync(track, at, wanted, true, CancellationToken.None); return; }
             catch (OperationCanceledException) { return; }
             catch (Exception e) { (message, network) = (e.Message, e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException { StatusCode: null }); }
