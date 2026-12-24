@@ -48,11 +48,21 @@ public struct DownloadedSong: Codable, Sendable, Hashable, Identifiable {
         self.canvasFile = canvasFile
     }
 
+    /// Whether the file holds another recording than the song: an 8D edit saved for it by an older version. A copy whose own
+    /// title wasn't kept counts as the right one, and so does the one the listener chose.
+    public var holdsAnotherVersion: Bool {
+        guard let copy = source, copy.extra["substituteTitle"] != nil || copy.title != track.title,
+              StandInChoices.choice(for: track.id)?.id != copy.id else { return false }
+        return !StandInRules.isSameRecording(copy, track)
+    }
+
     /// The track that plays it: the song itself, or its YouTube Music copy marked as standing in for it.
     public var playableTrack: Track {
         guard var stand = source else { return track }
         stand.extra["substituteFor"] = track.id
         stand.extra["substituteFrom"] = track.provider.rawValue
+        // Now Playing's version mark reads the copy's own title.
+        stand.extra["substituteTitle"] = stand.extra["substituteTitle"] ?? stand.title
         stand.extra["downloaded"] = "1"
         stand.extra[WebLink.key] = track.webURL?.absoluteString
         stand.title = track.title

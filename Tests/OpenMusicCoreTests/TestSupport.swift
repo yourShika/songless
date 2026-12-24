@@ -45,9 +45,10 @@ final class ManualScheduler: PlaybackScheduler {
 
 /// Scriptable engine: records commands, can hold or fail loads, and emits events on demand.
 @MainActor
-class FakeEngine: PlaybackEngine, DurationReportingEngine {
+class FakeEngine: PlaybackEngine, DurationReportingEngine, PrepareReportingEngine {
     var onEvent: (@MainActor (PlaybackEvent) -> Void)?
     var onDurationResolved: (@MainActor (_ trackID: String, _ seconds: TimeInterval) -> Void)?
+    var onPrepareFailed: (@MainActor (_ trackID: String, _ error: any Error) -> Void)?
     var volume: Float = 1
     var currentTime: TimeInterval = 0
     var duration: TimeInterval?
@@ -68,6 +69,8 @@ class FakeEngine: PlaybackEngine, DurationReportingEngine {
     var failingIDs: Set<String> = []
     /// What a load of these songs fails with instead.
     var failures: [String: any Error] = [:]
+    /// Songs in `failures` fail as the next song too, a moment after they are given.
+    var opensAhead = false
     var holdLoads = false
     private var held: [(id: String, continuation: CheckedContinuation<Void, Never>)] = []
 
@@ -108,7 +111,15 @@ class FakeEngine: PlaybackEngine, DurationReportingEngine {
     func pause() { pauses += 1; onEvent?(.state(.paused)) }
     func stop() { stops += 1; onEvent?(.state(.idle)) }
     func seek(to seconds: TimeInterval) { seeks.append(seconds); currentTime = seconds }
-    func prepareNext(_ track: Track?) { prepared.append(track?.id) }
+    func prepareNext(_ track: Track?) {
+        prepared.append(track?.id)
+        guard opensAhead, let id = track?.id, let failure = failures[id] else { return }
+        let asked = prepared.count
+        Task {
+            await Task.yield()
+            if prepared.count == asked { onPrepareFailed?(id, failure) }
+        }
+    }
 
     // Event helpers
     func tick(_ t: TimeInterval) { currentTime = t; onEvent?(.time(current: t, duration: duration)) }

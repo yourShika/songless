@@ -2132,6 +2132,10 @@
     <value>Guests in your Wi-Fi scan a code, wish for songs and vote.</value>
     <comment>Guests in your Wi-Fi scan a code, wish for songs and vote.</comment>
   </data>
+  <data name="T_3EE9F90A" xml:space="preserve">
+    <value>SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs.</value>
+    <comment>SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs.</comment>
+  </data>
   <data name="T_3EF0147F" xml:space="preserve">
     <value>Plays a song, an artist, an album or a playlist by name. Left empty, Siri asks what you want to hear.</value>
     <comment>Plays a song, an artist, an album or a playlist by name. Left empty, Siri asks what you want to hear.</comment>

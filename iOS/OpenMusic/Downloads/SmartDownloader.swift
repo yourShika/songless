@@ -294,7 +294,7 @@ final class SmartDownloader {
         let wanted = await wanted(model), free = await Self.freeBytes()
         guard runs, hold(center) == nil, center.waiting.isEmpty else { return }
         guard !wanted.order.isEmpty else { return say(.nothing) }
-        let plan = SmartDownloads.plan(order: wanted.order, smart: sizes, manual: center.downloadedIDs.subtracting(record.songs),
+        let plan = SmartDownloads.plan(order: wanted.order, smart: sizes, manual: Set(center.songs.map(\.id)).subtracting(record.songs),
                                        held: held(model), limit: limitBytes, free: free)
         let later = record.next(isFull: true)
         if plan.isFull, later > now {
@@ -336,7 +336,7 @@ final class SmartDownloader {
 
     /// The songs that play now or next: their files stay.
     private func held(_ model: AppModel) -> Set<String> {
-        Set(([model.player.current].compactMap(\.self) + model.player.upNext.prefix(2).map(\.track)).map(DownloadCenter.songID))
+        Set(([model.player.current, model.player.nextEntry?.track].compactMap(\.self) + model.player.upNext.prefix(2).map(\.track)).map(DownloadCenter.songID))
     }
 
     /// Off the main thread: iOS may take a moment to say it.

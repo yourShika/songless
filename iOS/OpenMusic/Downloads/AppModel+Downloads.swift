@@ -12,7 +12,7 @@ extension AppModel {
         player.beforeLoad = { [weak self] track in
             guard let self else { return .play(track) }
             let downloads = self.downloads
-            if let song = DownloadStore.shared.song(DownloadCenter.songID(track)) {
+            if let song = DownloadStore.shared.playableSong(DownloadCenter.songID(track)) {
                 // Its own audio: the engine plays the file. A YouTube Music copy (Spotify, SoundCloud previews) plays
                 // when offline; online the song's own service plays it, and the copy steps in if it can't.
                 if song.source != nil, !downloads.isOnline || track.extra["substituteFor"] != nil {

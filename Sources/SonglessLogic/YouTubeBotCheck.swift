@@ -105,7 +105,7 @@ public enum YouTubeBotCheck {
 
     // MARK: Playback
 
-    /// Set by the app while another service can stand in for YouTube (Settings › Playback › Play from SoundCloud Instead): then,
+    /// Set by the app while another service can stand in for YouTube (Settings › Playback › When a Song Can't Play): then,
     /// for `playerSkip` after YouTube refused a song's stream with the bot check, songs don't ask YouTube at all and
     /// go straight to their stand-in.
     nonisolated(unsafe) public static var standInsPlay = false
