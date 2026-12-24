@@ -377,10 +377,6 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine,
     /// and it isn't tried again until the controller says what comes instead.</summary>
     private bool _openFailed, _cannotPlay;
 
-    /// <summary><paramref name="next"/> is open or being opened for the first time: a transition may be shown. After a failed try
-    /// only once it is open, so no countdown comes back just to go again.</summary>
-    private bool MayComeIn(Track next) => StandbyIs(next) || !_openFailed && _standbyWanted?.Id == next.Id;
-
     /// <summary>Repeat One's song goes into its own start like into a next song only with a transition: Flow, or a
     /// crossfade (<see cref="RepeatTransition.GoesIntoItself"/>; never in sync, where the group starts it again). Whether
     /// it crossfades or goes in without a gap is decided as for a next song. Without one, nothing is opened for it and

@@ -308,7 +308,6 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _standInRetried.Clear();
         var marked = _passedOver.Count > 0;
         ForgetAhead();
-        if (marked) Notify(PlayerChange.Queue);
         _refusedCopies.Clear();
         ForgetAnswers?.Invoke(null);
         // The lists show the marks: none is left.
