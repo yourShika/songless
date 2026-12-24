@@ -174,6 +174,73 @@ struct TransitionEditsTests {
         #expect(draft.kept(Self.plan(draft), sure: false) == TransitionChoice(version: .classic, outAt: 90_000, inAt: TransitionPlaces.ms(shown.inStart)))
     }
 
+    /// Saved before the beat at the new places was known: once it is, both songs are on their bars, with way and length.
+    @MainActor @Test func savedBeforeTheBeatWasKnownItIsFinishedLater() async throws {
+        for version in FlowVersion.allCases {
+            for had in [(a: true, b: true), (a: false, b: true), (a: false, b: false)] {
+                // Let go where nothing is measured yet; `measured` counts the pieces that were waited for.
+                var ready = (a: false, b: false), measured: [Bool] = []
+                func around(_ choice: TransitionChoice) -> (a: FlowPlace, b: FlowPlace) {
+                    let held = choice.fitted(Self.edges)
+                    var (infoA, infoB) = (Self.a, Self.b)
+                    if held.outAt == nil || !ready.a || !had.a { infoA.place = nil }
+                    if held.inAt == nil || !ready.b || !had.b { infoB.place = nil }
+                    return (FlowPlace(info: infoA, stretch: held.outAt == nil ? nil : 75, isReady: held.outAt == nil || ready.a),
+                            FlowPlace(info: infoB, stretch: held.inAt == nil ? nil : 45, isReady: held.inAt == nil || ready.b))
+                }
+                func plan(_ draft: TransitionDraft) -> FlowPlan? {
+                    let known = around(draft.current)
+                    return FlowPlanner.plan(a: known.a.info, b: known.b.info, aEnd: 180, choice: draft.current.fitted(Self.edges), rateA: 1, rateB: 1,
+                                            taste: draft.version == .experimental ? FlowTaste() : nil, edges: Self.edges)
+                }
+                var draft = Self.draft(version)
+                let first = try #require(plan(draft))
+                draft.place(first, Self.edges, leaving: true, at: 90_900, sure: true)
+                draft.place(try #require(plan(draft)), Self.edges, leaving: false, at: 60_700, sure: false)
+                let saved = draft.kept(plan(draft), sure: false)
+                let whole = try #require(await draft.finished(toBar: (90_900, 60_700), Self.edges, around: around, plan: plan) { pieces in
+                    for piece in pieces {
+                        measured.append(piece.leaving)
+                        #expect(piece.start == (piece.leaving ? 75 : 45))
+                        if piece.leaving { ready.a = true } else { ready.b = true }
+                    }
+                })
+                #expect(measured == [true, false])
+                // On its bar where there is a beat, else where it was let go.
+                #expect(whole.outAt == (had.a ? TransitionPlaces.atBar(90_900, grid: Self.a.place) : 90_900))
+                #expect(whole.inAt == (had.b ? TransitionPlaces.atBar(60_700, grid: Self.b.place) : 60_700))
+                #expect(!had.a || whole.outAt != 90_900)
+                #expect(!had.b || whole.inAt != 60_700)
+                #expect(whole.version == version && whole.beats == first.beats)
+                if had.a, had.b {
+                    #expect(version == .classic ? whole.recipe != nil : whole.blend != nil)
+                } else if !had.b {
+                    // Nothing came to be known: as it was saved.
+                    #expect(whole == saved)
+                }
+            }
+        }
+    }
+
+    /// Moved since it was let go, or nothing to be had (each piece is asked for once): it stays.
+    @MainActor @Test func onlyWhatWasLetGoGoesToItsBar() async throws {
+        var draft = Self.draft()
+        draft.place(try #require(Self.plan(draft)), Self.edges, leaving: true, at: 90_900, sure: true)
+        func around(_ choice: TransitionChoice) -> (a: FlowPlace, b: FlowPlace) {
+            (FlowPlace(info: Self.a, stretch: nil, isReady: true), FlowPlace(info: Self.b, stretch: nil, isReady: true))
+        }
+        let moved = await draft.finished(toBar: (90_000, nil), Self.edges, around: around, plan: Self.plan) { _ in Issue.record("nothing to measure") }
+        #expect(moved?.outAt == 90_900)
+        var asked = 0
+        func never(_ choice: TransitionChoice) -> (a: FlowPlace, b: FlowPlace) {
+            var info = Self.a
+            info.place = nil
+            return (FlowPlace(info: info, stretch: 75, isReady: false), FlowPlace(info: Self.b, stretch: nil, isReady: true))
+        }
+        let left = await draft.finished(toBar: (90_900, nil), Self.edges, around: never, plan: Self.plan) { asked += $0.count }
+        #expect(asked == 1 && left?.outAt == 90_900)
+    }
+
     /// A song too short to be moved stays as it is.
     @Test func aSongTooShortToBeMoved() throws {
         var draft = Self.draft()

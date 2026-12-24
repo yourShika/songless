@@ -147,6 +147,13 @@ final class FlowLab {
     /// The stream there is for one of the editor's songs. Nothing is looked up for it.
     func stream(of track: Track) -> PlayableStream? { streams[track.id] }
 
+    /// The stream to finish a saved transition with, when the editor closed before it had one: the one playback asks for too.
+    func laterStream(of track: Track, audioID: String, model: AppModel) async -> PlayableStream? {
+        guard let found = await model.flowPlayable(track, exact: true), let stream = await Self.backgroundStream(found),
+              FlowAnalyzer.key(for: found.track, stream: stream) == audioID else { return nil }
+        return stream
+    }
+
     private static func isGood(_ stream: PlayableStream) -> Bool { (stream.expiresAt?.timeIntervalSinceNow ?? .infinity) > 60 }
 
     /// The song's stream for measuring, looked up as background work: it never takes YouTube's one try during a
@@ -429,8 +436,8 @@ struct TransitionEditor: View {
         }
         .background(Color(white: 0.07).ignoresSafeArea())
         .preferredColorScheme(.dark)
-        // Swiping it away would lose the changes too.
-        .interactiveDismissDisabled(edited)
+        // Swiping it away would lose the changes too. (And a point of a curve is dragged down, not the page.)
+        .interactiveDismissDisabled(edited || editing != nil)
         .confirmationDialog("Discard your changes to this transition?", isPresented: $askDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { dismiss() }
         }
@@ -594,7 +601,9 @@ struct TransitionEditor: View {
             .buttonStyle(.plain)
             .accessibilityLabel("More Options")
             Button {
+                let kept = kept
                 settings.setTransition(kept, from: songA, to: songB)
+                finishLater(kept)
                 dismiss()
             } label: {
                 Text("Save").font(.body.weight(.semibold)).padding(.horizontal, 22).frame(height: 44)
@@ -824,6 +833,16 @@ struct TransitionEditor: View {
             var effects: Bool
             var rateA: Double, rateB: Double
             var plainIn: TimeInterval
+
+            /// The same songs with what is picked for them, and what is known around its places.
+            func with(_ picked: TransitionChoice, _ around: (a: FlowPlace, b: FlowPlace)) -> Asked {
+                var asked = self
+                asked.choice = picked.fitted(edges)
+                asked.a.place = asked.choice.outAt == nil ? nil : around.a.info.place
+                asked.b.place = asked.choice.inAt == nil ? nil : around.b.info.place
+                asked.choice.version = nil
+                return asked
+            }
         }
 
         struct Answer {
@@ -848,7 +867,7 @@ struct TransitionEditor: View {
             return answer
         }
 
-        private static func make(_ q: Asked) -> Answer {
+        static func make(_ q: Asked) -> Answer {
             func plan(_ choice: TransitionChoice, varied: Bool) -> FlowPlan? {
                 FlowPlanner.plan(a: q.a, b: q.b, aEnd: q.edges.endA, choice: choice, effects: q.effects, rateA: q.rateA, rateB: q.rateB,
                                  recent: varied ? q.ways : nil, taste: q.taste, recentBlends: varied ? q.blends : nil, edges: q.edges)
@@ -902,23 +921,21 @@ struct TransitionEditor: View {
         return model.playback.settings.skipSilence ? SilenceAnalyzer.shared.cached(for: b, audioID: FlowLab.shared.audioID(of: b))?.introSkip ?? 0 : 0
     }
 
-    private var plans: PlanMemory.Answer? {
+    private var plans: PlanMemory.Answer? { asked.map(planned.plans) }
+
+    private var asked: PlanMemory.Asked? {
         guard let infos, let edges, let around else { return nil }
         let current = draft.current
-        var choice = current.fitted(edges), infoA = infos.a, infoB = infos.b
-        infoA.place = choice.outAt == nil ? nil : around.a.info.place
-        infoB.place = choice.inAt == nil ? nil : around.b.info.place
-        choice.version = nil
         let gently = version == .experimental, lab = FlowLab.shared
         // Left to Flow as it is: only then it varies its ways (`FlowVariety`).
         let varies = current.style == .auto && current.mix == nil && !draft.isMoved && current.isAutomaticLength
         // (With Reduce Vocals, or a stream that can't have filters, only the volumes move, as in playback. Flow Classic's
         // parts are drawn as they are picked, as ever.)
         let effects = !gently || (VocalReduction.shared.amount == 0 && !lab.untappable.contains(a.id) && !lab.untappable.contains(b.id))
-        return planned.plans(PlanMemory.Asked(a: infoA, b: infoB, edges: edges, choice: choice, saved: gently ? saved?.blend : nil,
-                                              taste: gently ? model.playback.settings.flowTaste : nil, blends: gently && varies ? recent.blends : nil,
-                                              ways: !gently && varies ? recent.ways : nil,
-                                              effects: effects, rateA: rates.a, rateB: rates.b, plainIn: plainIn(infos.b.length ?? b.duration)))
+        return PlanMemory.Asked(a: infos.a, b: infos.b, edges: edges, choice: current, saved: gently ? saved?.blend : nil,
+                                taste: gently ? model.playback.settings.flowTaste : nil, blends: gently && varies ? recent.blends : nil,
+                                ways: !gently && varies ? recent.ways : nil,
+                                effects: effects, rateA: rates.a, rateB: rates.b, plainIn: plainIn(infos.b.length ?? b.duration)).with(current, around)
     }
 
     /// Opens with what the two songs would play with now.
@@ -1061,6 +1078,23 @@ struct TransitionEditor: View {
 
     private var isHeld: Bool { moving != nil || holdsDeck }
 
+    /// One of the two songs, as its beats are looked up around a place in it.
+    private struct Side {
+        let track: Track, leaving: Bool
+        let info: FlowInfo, audio: String
+        var stream: PlayableStream?
+
+        /// `place`: ms, if one holds.
+        @MainActor func at(_ place: Int?) -> FlowPlace {
+            FlowAnalyzer.shared.at(info, audioID: audio, place: place.map { Double($0) / 1000 }, leaving: leaving, length: info.length ?? track.duration, stream: stream)
+        }
+    }
+
+    private func side(_ leaving: Bool, _ info: FlowInfo) -> Side {
+        let track = leaving ? a : b, lab = FlowLab.shared
+        return Side(track: track, leaving: leaving, info: info, audio: lab.audioID(of: track), stream: lab.stream(of: track))
+    }
+
     /// What is known of the songs around the places that count.
     private var around: (a: FlowPlace, b: FlowPlace)? {
         guard let measured, let edges else { return nil }
@@ -1068,11 +1102,7 @@ struct TransitionEditor: View {
         _ = known
         let held = draft.current.fitted(edges)
         if isHeld, let kept = planned.around, kept.out == held.outAt, kept.into == held.inAt { return (kept.a, kept.b) }
-        let lab = FlowLab.shared, analyzer = FlowAnalyzer.shared
-        let found = (a: analyzer.at(measured.a, audioID: lab.audioID(of: a), place: held.outAt.map { Double($0) / 1000 }, leaving: true,
-                                    length: measured.a.length ?? a.duration, stream: lab.stream(of: a)),
-                     b: analyzer.at(measured.b, audioID: lab.audioID(of: b), place: held.inAt.map { Double($0) / 1000 }, leaving: false,
-                                    length: measured.b.length ?? b.duration, stream: lab.stream(of: b)))
+        let found = (a: side(true, measured.a).at(held.outAt), b: side(false, measured.b).at(held.inAt))
         planned.around = (held.outAt, held.inAt, found.a, found.b)
         return found
     }
@@ -1131,6 +1161,52 @@ struct TransitionEditor: View {
         restartPreview()
     }
 
+    /// Saved before the beat at a new place was known: what was saved is written once more when it is
+    /// (`TransitionDraft.finished`), unless it was changed since. The page is gone by then, so all of it is taken along now.
+    private func finishLater(_ kept: TransitionChoice) {
+        guard edited, !isSure, let measured, let edges, let asked, draft.current.fitted(edges).hasPlace else { return }
+        let draft = draft, toBar = toBar, sides = Sides(side(true, measured.a), side(false, measured.b))
+        let (songA, songB, model) = (songA, songB, model)
+        let titles = "\(a.title) → \(b.title)"
+        func around(_ choice: TransitionChoice) -> (a: FlowPlace, b: FlowPlace) {
+            let held = choice.fitted(edges)
+            return (sides.a.at(held.outAt), sides.b.at(held.inAt))
+        }
+        Task {
+            let whole = await draft.finished(toBar: toBar, edges, around: around) {
+                PlanMemory.make(asked.with($0.current, around($0.current))).plan
+            } measure: { pieces in
+                // (Together with the page, which gives them up as it closes.)
+                async let a: Void = sides.measure(true, pieces.first { $0.leaving }?.start, model)
+                async let b: Void = sides.measure(false, pieces.first { !$0.leaving }?.start, model)
+                _ = await (a, b)
+            }
+            let settings = model.playback.settings
+            guard let whole, whole != kept, settings.transition(from: songA, to: songB) == kept else { return }
+            settings.setTransition(whole, from: songA, to: songB)
+            diag("flow", "the saved transition for \(titles) goes on to its bars: \(whole.beats) beats, \(whole.outAt ?? -1) > \(whole.inAt ?? -1) ms")
+        }
+    }
+
+    /// Both songs, after the page is gone.
+    @MainActor
+    private final class Sides {
+        var a: Side, b: Side
+
+        init(_ a: Side, _ b: Side) { (self.a, self.b) = (a, b) }
+
+        func measure(_ leaving: Bool, _ start: TimeInterval?, _ model: AppModel) async {
+            guard let start else { return }
+            var side = leaving ? a : b
+            if side.stream == nil {
+                side.stream = await FlowLab.shared.laterStream(of: side.track, audioID: side.audio, model: model)
+                if leaving { a = side } else { b = side }
+            }
+            guard let stream = side.stream else { return }
+            await FlowAnalyzer.shared.stretch(side.audio, stream: stream, start: start)
+        }
+    }
+
     /// What waited for the finger to be lifted.
     private func letGoOfAll() {
         if measuredMeanwhile { placesMeasured() } else { restartPreview() }
@@ -1149,10 +1225,8 @@ struct TransitionEditor: View {
         var next = draft, waits: Int?
         next.place(plan, edges, leaving: leaving, at: place, sure: sure)
         if snaps, let measured {
-            let there = (leaving ? next.current.outAt : next.current.inAt) ?? place, track = leaving ? a : b, lab = FlowLab.shared
-            let info = leaving ? measured.a : measured.b
-            let around = FlowAnalyzer.shared.at(info, audioID: lab.audioID(of: track), place: Double(there) / 1000, leaving: leaving,
-                                                length: info.length ?? track.duration, stream: lab.stream(of: track))
+            let there = (leaving ? next.current.outAt : next.current.inAt) ?? place
+            let around = side(leaving, leaving ? measured.a : measured.b).at(there)
             if around.isReady {
                 next = draft
                 next.place(plan, edges, leaving: leaving, at: TransitionPlaces.atBar(there, grid: around.info.place), sure: sure)

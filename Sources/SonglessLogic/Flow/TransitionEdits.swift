@@ -129,4 +129,41 @@ public struct TransitionDraft: Equatable, Sendable {
         if version == .experimental { kept.blend = kept.blend ?? gentle.blend } else { kept.blend = nil }
         return kept
     }
+
+    /// Saved while the beat at a new place was still being measured: what is kept once it is known, as if it had been waited
+    /// for. The places let go in the overview go on to their bar (off it the beats would clash each time), and way and length are
+    /// kept too. Where the beat can't be had, that song stays where it was let go.
+    /// - Parameters:
+    ///   - toBar: where each song was let go before the beat there was known (ms).
+    ///   - around: what is known around the places of a choice.
+    ///   - plan: the transition as it would be shown.
+    ///   - measure: waits for the pieces that begin there (s), each asked for once.
+    /// - Returns: nil: there is nothing to keep.
+    @MainActor
+    public func finished(toBar: (a: Int?, b: Int?), _ edges: FlowEdges, around: @MainActor (TransitionChoice) -> (a: FlowPlace, b: FlowPlace),
+                         plan: @MainActor (TransitionDraft) -> FlowPlan?,
+                         measure: @MainActor ([(leaving: Bool, start: TimeInterval)]) async -> Void) async -> TransitionChoice? {
+        var draft = self, toBar = toBar, asked = (a: Set<TimeInterval>(), b: Set<TimeInterval>())
+        // (On its bar a place may belong to the next piece.)
+        while true {
+            let now = around(draft.current)
+            var waits: [(leaving: Bool, start: TimeInterval)] = []
+            if !now.a.isReady, let start = now.a.stretch, asked.a.insert(start).inserted { waits.append((true, start)) }
+            if !now.b.isReady, let start = now.b.stretch, asked.b.insert(start).inserted { waits.append((false, start)) }
+            if !waits.isEmpty { await measure(waits) }
+            let before = draft
+            for leaving in [true, false] {
+                let there = around(draft.current), place = leaving ? there.a : there.b
+                guard let letGo = leaving ? toBar.a : toBar.b, place.isReady else { continue }
+                if leaving { toBar.a = nil } else { toBar.b = nil }
+                guard (leaving ? draft.current.outAt : draft.current.inAt) == letGo, let shown = plan(draft) else { continue }
+                draft.place(shown, edges, leaving: leaving, at: TransitionPlaces.atBar(letGo, grid: place.info.place), sure: false)
+            }
+            if waits.isEmpty, draft == before { break }
+        }
+        guard let shown = plan(draft) else { return nil }
+        let held = draft.current.fitted(edges), known = around(draft.current)
+        let isKnown = (held.outAt == nil || known.a.info.place != nil) && (held.inAt == nil || known.b.info.place != nil)
+        return draft.kept(shown, sure: isKnown)
+    }
 }
