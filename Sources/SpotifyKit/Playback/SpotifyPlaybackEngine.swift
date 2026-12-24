@@ -90,15 +90,18 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     /// A seek Spotify hasn't shown yet: it first tells the old place once more, and Connect is asked again only five
     /// seconds later.
     @ObservationIgnored private var sought: (place: TimeInterval, at: TimeInterval)?
+    /// Counts seeks: one still waiting to go out is dropped once a later one was asked for.
+    @ObservationIgnored private var seeks = 0
+    /// Those on their way or waiting, by their number.
+    @ObservationIgnored private var seekTasks: [Int: Task<Void, any Error>] = [:]
+    /// Seconds until Spotify is asked again.
+    @ObservationIgnored private var nextLook: TimeInterval = 0
     @ObservationIgnored private var startedAt: TimeInterval = 0
-    /// The last time Spotify's reported position moved forward. A device that says "playing" but never moves (Spotify
-    /// asleep in the background on an iPhone) is caught by this.
-    @ObservationIgnored private var lastProgressAt: TimeInterval = 0
+    @ObservationIgnored private var stall = StallWatch(at: 0)
     /// When the app last came back to the foreground. While it was away iOS froze it: requests in flight failed and no
     /// samples were taken, which must not count as Spotify stalling (that skipped songs after switching apps).
     @ObservationIgnored private var resumedAt: TimeInterval = 0
     @ObservationIgnored private var foregroundWatch: NSObjectProtocol?
-    @ObservationIgnored private var lastProgressPosition: TimeInterval = -1
     @ObservationIgnored private var failures = 0
 
     enum Keys {
@@ -182,6 +185,8 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         let generation = self.generation
         let intent = self.intent
         stopLoop()
+        // One Spotify is slow with, or told us to wait with, would hold the new song up.
+        for task in seekTasks.values { task.cancel() }
         onEvent?(.state(.loading))
 
         let active = try resolveRoute()
@@ -257,6 +262,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         generation += 1
         intent += 1
         stopLoop()
+        for task in seekTasks.values { task.cancel() }
         // A start still on its way pauses Spotify itself when it lands (see `startOrResume`).
         let wasStarted = !needsStart && isPlaying
         isPlaying = false
@@ -278,12 +284,21 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         anchorPosition = target
         anchorTime = now()
         detector?.move(to: target, at: anchorTime)
+        stall.restart(at: anchorTime)
         onEvent?(.time(current: target, duration: duration))
         if needsStart, isPlaying { seekDuringStart = target }
         guard let route, !needsStart else { return }
         sought = (target, anchorTime)
-        enqueue { [weak self] in
-            do { try await route.seek(to: target) } catch { self?.lastError = error.localizedDescription }
+        // Shortly before the end the next look can't wait: Spotify's own next song would be heard.
+        nextLook = min(nextLook, EndOfTrackDetector.nextPollInterval(position: target, duration: duration, base: min(1, route.pollInterval)))
+        seeks += 1
+        let (seek, generation) = (seeks, self.generation)
+        seekTasks[seek] = enqueue { [weak self] in
+            defer { self?.seekTasks[seek] = nil }
+            guard let self, seek == self.seeks, generation == self.generation, !self.needsStart else { return }
+            do { try await route.seek(to: target) } catch {
+                if generation == self.generation { self.lastError = error.localizedDescription }
+            }
         }
     }
 
@@ -329,7 +344,8 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             detector?.move(to: started, at: startedAt)
             scheduleVolume(immediately: true)
         }
-        beginPlaying(at: started)
+        // Moved while Spotify resumed: from there.
+        beginPlaying(at: fresh ? started : currentTime)
         if let asked = seekDuringStart {
             seekDuringStart = nil
             seek(to: asked)
@@ -360,8 +376,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         isPlaying = true
         anchorPosition = position
         anchorTime = now()
-        lastProgressAt = now()
-        lastProgressPosition = -1
+        stall = StallWatch(at: anchorTime)
         onEvent?(.state(.playing))
         startLoop()
     }
@@ -371,23 +386,25 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         watchForeground()
         guard let route else { return }
         let generation = self.generation
+        nextLook = 0.6 // first check soon after starting
         loop = Task { [weak self] in
-            var nextPoll: TimeInterval = 0.6 // first check soon after starting
             var sinceTick: TimeInterval = 0
             while !Task.isCancelled {
                 guard let self, generation == self.generation, self.isPlaying else { return }
-                let step = min(0.5, nextPoll)
+                let step = min(0.5, self.nextLook)
                 try? await Task.sleep(for: .milliseconds(Int(step * 1000)))
                 guard !Task.isCancelled, generation == self.generation, self.isPlaying else { return }
-                nextPoll -= step
+                self.nextLook -= step
                 sinceTick += step
                 if sinceTick >= 0.5 {
                     sinceTick = 0
                     self.currentTime = self.projectedTime()
                     self.onEvent?(.time(current: self.currentTime, duration: self.duration))
                 }
-                guard nextPoll <= 0.001 else { continue }
-                nextPoll = await self.poll(route: route, generation: generation)
+                guard self.nextLook <= 0.001 else { continue }
+                let wait = await self.poll(route: route, generation: generation)
+                guard !Task.isCancelled else { return }
+                self.nextLook = wait
             }
         }
     }
@@ -428,11 +445,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             }
             return 0.5
         case .playing:
-            // Either way counts: after a seek back the song is moving too, far below where it had been.
-            if abs(sample.position - lastProgressPosition) > 0.5 {
-                lastProgressPosition = sample.position
-                lastProgressAt = now()
-            } else if now() - max(lastProgressAt, resumedAt) > Self.stallLimit {
+            if stall.stands(at: sample.position, now: now(), awakeSince: resumedAt) {
                 fail(ProviderError.unplayable(Self.stallMessage))
                 return route.pollInterval
             }
@@ -444,7 +457,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             onEvent?(.time(current: currentTime, duration: duration))
             // Not there yet: asked again soon.
             let base = sought == nil ? route.pollInterval : min(1, route.pollInterval)
-            return EndOfTrackDetector.nextPollInterval(position: sample.position, duration: duration, base: base)
+            return EndOfTrackDetector.nextPollInterval(position: position, duration: duration, base: base)
         case .paused:
             // Paused from Spotify itself (or its own controls). Stop polling until the listener resumes in OpenMusic.
             isPlaying = false
@@ -500,8 +513,6 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         return t
     }
 
-    /// Seconds a "playing" track may sit still before it counts as not playing.
-    static let stallLimit: TimeInterval = 11
     #if os(iOS)
     static var stallMessage: String {
         String(localized: "Spotify isn't playing on this iPhone. Open the Spotify app once, then try again.", bundle: .app)
