@@ -1,0 +1,69 @@
+{
+ "steps": [86400, 259200, 604800],
+ "reasons": [
+  ["No copy of this song on YouTube Music to download.", true],
+  ["Keine Kopie dieses Songs auf YouTube Music zum Laden.", true],
+  ["This song only streams in pieces (HLS) and can't be downloaded.", true],
+  ["SoundCloud only has a 30-second preview of this song (Go+).", true],
+  ["VISIONOS: This video is not available; ANDROID_VR: This video is not available; IOS: This video is not available", true],
+  ["VISIONOS: Sign in to confirm your age; ANDROID_VR: Network error: no answer", true],
+  ["Nicht auf YouTube verfügbar. (VISIONOS: Video unavailable; ANDROID_VR: Video unavailable)", true],
+  ["VISIONOS: The uploader has not made this video available in your country; IOS: no playable audio", true],
+  ["Not available on YouTube. (VISIONOS: Something went wrong; ANDROID_VR: Something went wrong)", false],
+  ["Nicht auf YouTube verfügbar. (VISIONOS: Something went wrong; ANDROID_VR: Something went wrong)", false],
+  ["VISIONOS: Sign in to confirm you’re not a bot", false],
+  ["YouTube: Sign in to confirm you’re not a bot (not asked again for a few minutes)", false],
+  ["VISIONOS: Video unavailable. This content isn’t available, try again later.", false],
+  ["VISIONOS: Network error: The request timed out.; ANDROID_VR: Server error 503: busy", false],
+  ["VISIONOS: Netzwerkfehler: Zeitüberschreitung; ANDROID_VR: refused", false],
+  ["VISIONOS: no playable audio; ANDROID_VR: Too many requests. Try again in a moment.", false]
+ ],
+ "histories": [
+  {"name": "a day, three days, a week, and a week from then on", "steps": [
+   ["fail", 0, null],
+   ["rests", 86399, null, true],
+   ["rests", 86400, null, false],
+   ["fail", 86400, null],
+   ["rests", 345599, null, true],
+   ["rests", 345600, null, false],
+   ["fail", 345600, null],
+   ["rests", 950399, null, true],
+   ["rests", 950400, null, false],
+   ["fail", 950400, null],
+   ["rests", 1555199, null, true],
+   ["rests", 1555200, null, false]
+  ]},
+  {"name": "another copy is another try, and the first one still rests", "steps": [
+   ["fail", 0, null],
+   ["rests", 10, "youtubeMusic:b", false],
+   ["fail", 20, "youtubeMusic:b"],
+   ["rests", 30, "youtubeMusic:b", true],
+   ["rests", 30, null, true],
+   ["rests", 30, "youtubeMusic:c", false],
+   ["rests", 86420, "youtubeMusic:b", false]
+  ]},
+  {"name": "saved or asked for by the listener: it starts over", "steps": [
+   ["fail", 0, null],
+   ["fail", 86400, null],
+   ["fail", 86405, "youtubeMusic:b"],
+   ["forget", 86410],
+   ["rests", 86410, null, false],
+   ["rests", 86410, "youtubeMusic:b", false],
+   ["fail", 86410, null],
+   ["rests", 172809, null, true],
+   ["rests", 172810, null, false]
+  ]},
+  {"name": "a month after its rest a failure counts as the first one", "steps": [
+   ["fail", 0, null],
+   ["fail", 86400, null],
+   ["fail", 3024000, null],
+   ["rests", 3110399, null, true],
+   ["rests", 3110400, null, false]
+  ]},
+  {"name": "the clock was set back: nobody waits for the old time", "steps": [
+   ["fail", 864000, null],
+   ["rests", 0, null, false]
+  ]}
+ ],
+ "record": {"file": "{\"songs\":{\"spotify:a\":{\"times\":1,\"until\":1800000100,\"why\":\"gone\"},\"spotify:b|youtubeMusic:x\":{\"times\":9,\"until\":1800500000},\"spotify:c\":{\"times\":2,\"until\":1799999995}},\"later\":1}", "now": 1800000000, "chosen": {"spotify:b": "youtubeMusic:x"}, "resting": ["spotify:a", "spotify:b"], "withoutChoices": ["spotify:a"]}
+}

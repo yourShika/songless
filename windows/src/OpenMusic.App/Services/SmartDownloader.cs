@@ -451,7 +451,7 @@ public sealed class SmartDownloader
         // What is kept downloaded goes first, after what plays next.
         List<List<Track>> kept = [.. _center.KeptSmart.Select(SongsOf).OfType<IReadOnlyList<Track>>().Select(l => l.ToList())];
         var now = Now;
-        var leftOut = _record.Declined.Concat(_record.Failed.Where(f => f.Value > now).Select(f => f.Key)).ToHashSet(StringComparer.Ordinal);
+        var leftOut = _record.Declined.Concat(_record.Failed.Where(f => f.Value > now).Select(f => f.Key)).Concat(_center.Rests.RestingIds()).ToHashSet(StringComparer.Ordinal);
         var services = _services.Providers.Select(p => p.Id).ToHashSet();
         // A song liked on several services is saved once.
         var declined = _record.Declined.ToHashSet(StringComparer.Ordinal);

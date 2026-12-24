@@ -15,6 +15,12 @@ public enum StandInChoices {
         return all()[song]
     }
 
+    /// Every choice, read once: for whoever asks about many songs.
+    public static var everyChoice: [String: Track] {
+        lock.lock(); defer { lock.unlock() }
+        return all()
+    }
+
     /// Sets the song's copy, or with nil forgets it (back to the one found by itself).
     public static func set(_ copy: Track?, for song: String) {
         lock.lock(); defer { lock.unlock() }

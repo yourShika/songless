@@ -29,8 +29,10 @@ extension AppModel {
     /// removed). Never on the bot check: downloads pause then rather than move to SoundCloud in bulk.
     func soundCloudDownload(of track: Track, error: any Error) async throws -> (DownloadPlan, Track)? {
         guard soundCloudStandIn, track.provider == .youtubeMusic, let soundCloud,
-              let refusal = YouTubeRefusal(message: error.localizedDescription), refusal != .botCheck,
-              let stand = await soundCloud.standIn(for: track) else { return nil }
+              let refusal = YouTubeRefusal(message: error.localizedDescription), refusal != .botCheck else { return nil }
+        let refused = error, found: Track?
+        do { found = try await soundCloud.findStandIn(for: track) } catch { throw CopyNotAsked(refusal: refused) }
+        guard let stand = found else { return nil }
         let source = DownloadCenter.original(of: stand).1 ?? stand
         return (try await soundCloud.streamResolver.downloadPlan(for: source), source)
     }

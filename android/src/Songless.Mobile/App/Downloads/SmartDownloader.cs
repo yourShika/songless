@@ -399,7 +399,7 @@ public sealed class SmartDownloader
         List<List<Track>> liked = [.. Lists.Where(l => l.Key.StartsWith("liked:", StringComparison.Ordinal)).OrderBy(l => l.Key, StringComparer.Ordinal).Select(l => l.Value.Tracks.ToList())];
         List<List<Track>> playlists = sources.Contains(SmartDownloads.Playlists) ? [.. Playlists.Select(SongsOf).OfType<IReadOnlyList<Track>>().Select(l => l.ToList())] : [];
         var now = Now;
-        var leftOut = _record.Declined.Concat(_record.Failed.Where(f => f.Value > now).Select(f => f.Key)).ToHashSet(StringComparer.Ordinal);
+        var leftOut = _record.Declined.Concat(_record.Failed.Where(f => f.Value > now).Select(f => f.Key)).Concat(_center.Rests.RestingIds()).ToHashSet(StringComparer.Ordinal);
         var services = _model.Providers.Select(p => p.Id).ToHashSet();
         // A song liked on several services is saved once.
         var declined = _record.Declined.ToHashSet(StringComparer.Ordinal);

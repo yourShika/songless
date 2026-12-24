@@ -147,6 +147,7 @@ public sealed partial class DownloadCenter
             } while (continuation is not null && pages < 50 && !cts.IsCancellationRequested);
         }
         if (cts.IsCancellationRequested || !DownloadLiked) return;
+        LeaveResting(all.Where(t => t.IsPlayable));
         var copies = await CopiesAsync([.. all.Where(t => t.IsPlayable && !_queue.Failed.ContainsKey(t.Id))]);
         if (cts.IsCancellationRequested || !DownloadLiked) return;
         _leftOut = [.. all.Where(t => copies.Contains(t.Id))];

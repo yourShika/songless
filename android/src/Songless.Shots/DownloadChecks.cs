@@ -33,6 +33,8 @@ internal static class DownloadChecks
         ("downloads-failed-copies", () => FailedCopies(model, shell, pump)),
         ("downloads-any-thread", () => AnyThread(model, pump)),
         ("downloads-liked-copy", () => LikedCopy(model, pump)),
+        ("downloads-liked-rest", () => LikedRest(model, pump)),
+        ("downloads-pieces-rest", () => PiecesRest(model, pump)),
     ];
 
     private static List<Track> Songs(string name, int count) =>
@@ -546,19 +548,110 @@ internal static class DownloadChecks
         }
     }
 
+    /// <summary>A liked song that can't be saved isn't asked for again at the next start, and still counts as failed. The
+    /// listener's own download is.</summary>
+    private static string? LikedRest(AppModel model, Action<double> pump)
+    {
+        var you = model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic);
+        T Of<T>(Task<T> task)
+        {
+            while (!task.IsCompleted) pump(0.05);
+            return task.Result;
+        }
+        var song = Of(you.SearchAsync("love", SearchScope.Songs)).Tracks[0];
+        var wasLiked = you.IsLiked(song);
+        var (first, audio) = (model.Downloads, new Quick { Refuses = song.Id });
+        DownloadCenter? next = null;
+        try
+        {
+            Of(you.SetLikedAsync(song, true).ContinueWith(_ => 0));
+            model.Streams.ForAll(audio);
+            // Another check may have refused it already.
+            first.DismissFailure(song);
+            first.Rests.Forget([song.Id]);
+            first.DownloadLiked = true;
+            for (var i = 0; i < 1200 && first.StatusOf(song) != DownloadCenter.Status.Failed; i++) pump(0.05);
+            if (first.StatusOf(song) != DownloadCenter.Status.Failed) return $"the song didn't fail ({first.StatusOf(song)})";
+            first.Flush();
+            var asked = audio.Refused;
+            if (asked == 0) return "the song was never asked for";
+
+            // The next start, with what the first one left on disk (in a folder of its own: the first one still runs).
+            var folder = Directory.CreateTempSubdirectory("songless-rests-").FullName;
+            File.Copy(Path.Combine(first.Store.Folder, DownloadRestStore.FileName), Path.Combine(folder, DownloadRestStore.FileName));
+            model.Settings.LikedSynced = null;
+            next = new DownloadCenter(model, folder);
+            next.Start();
+            for (var i = 0; i < 100 && model.Settings.LikedSynced is null; i++) pump(0.05);
+            pump(1);
+            if (model.Settings.LikedSynced is null) return "the liked songs weren't looked at";
+            if (audio.Refused != asked) return $"the song was asked for again at the next start ({audio.Refused - asked} times)";
+            if (next.StatusOf(song) != DownloadCenter.Status.Failed) return $"the song doesn't count as failed any more ({next.StatusOf(song)})";
+            next.Download([song]);
+            for (var i = 0; i < 1200 && audio.Refused == asked; i++) pump(0.05);
+            return audio.Refused == asked + 1 ? null : "the listener's own download was held back";
+        }
+        finally
+        {
+            first.DownloadLiked = false;
+            next?.DismissFailure(song);
+            next?.RemoveAll();
+            next?.Flush();
+            first.DismissFailure(song);
+            first.RemoveAll();
+            Of(you.SetLikedAsync(song, wasLiked).ContinueWith(_ => 0));
+        }
+    }
+
+    /// <summary>A YouTube song that only comes in pieces rests, but not when its file only couldn't be read now.</summary>
+    private static string? PiecesRest(AppModel model, Action<double> pump)
+    {
+        var downloads = model.Downloads;
+        string? Try(Track song, bool file, bool rests)
+        {
+            model.Streams.ForAll(new InPieces { MayComeAsFile = file });
+            downloads.Download([song]);
+            for (var i = 0; i < 1200 && downloads.StatusOf(song) != DownloadCenter.Status.Failed; i++) pump(0.05);
+            if (downloads.StatusOf(song) != DownloadCenter.Status.Failed) return $"{song.Id} didn't fail ({downloads.StatusOf(song)})";
+            return downloads.Rests.RestingIds().Contains(song.Id) == rests ? null : $"{song.Id} {(rests ? "doesn't rest" : "rests")}";
+        }
+        List<Track> songs = [.. Songs("pieces", 2).Select(t => t with { Provider = ProviderId.YouTubeMusic })];
+        try { return Try(songs[0], file: false, rests: true) ?? Try(songs[1], file: true, rests: false); }
+        finally
+        {
+            foreach (var song in songs) downloads.DismissFailure(song);
+            downloads.Rests.Forget(songs.Select(t => t.Id));
+            model.Streams.ForAll(new Quick());
+        }
+    }
+
+    private sealed class InPieces : IStreamResolver
+    {
+        public bool MayComeAsFile { get; init; }
+
+        public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) =>
+            Task.FromResult(new PlayableStream(new Uri("https://pieces.invalid/song.m3u8")) { MimeType = "application/vnd.apple.mpegurl", MayComeAsFile = MayComeAsFile });
+    }
+
     internal sealed class Quick : IStreamResolver
     {
         private readonly string _file = Path.Combine(Path.GetTempPath(), "songless-checks.m4a");
         public TimeSpan Takes { get; set; }
         /// <summary>The song that can't be played.</summary>
         public string? Refuses { get; init; }
+        /// <summary>How often it was asked for.</summary>
+        public int Refused { get; private set; }
 
         public Quick() => File.WriteAllBytes(_file, new byte[20_000]);
 
         public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
         {
             if (Takes > TimeSpan.Zero) await Task.Delay(Takes, ct);
-            if (track.Id == Refuses) throw ProviderException.Unplayable("Refused");
+            if (track.Id == Refuses)
+            {
+                Refused++;
+                throw ProviderException.Unplayable("Refused");
+            }
             return new PlayableStream(new Uri(_file)) { Duration = track.Duration, MimeType = "audio/mp4" };
         }
     }

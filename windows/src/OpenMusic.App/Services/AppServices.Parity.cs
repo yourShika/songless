@@ -69,7 +69,8 @@ public sealed partial class AppServices
 
     /// <summary>The SoundCloud copy of a YouTube Music song YouTube refused (age-restricted, removed or blocked here, or
     /// the bot check on this network), with a notice saying why. Null when Play from SoundCloud Instead is off, the
-    /// failure is another kind (a network error), or SoundCloud has no copy that plays in full.</summary>
+    /// failure is another kind (a network error), or SoundCloud has no copy that plays in full. <paramref name="forDownload"/>:
+    /// throws when SoundCloud couldn't be asked.</summary>
     public async Task<Track?> SoundCloudCopyAsync(Track track, Exception error, bool forDownload = false)
     {
         if (!Settings.Values.SoundCloudStandIn || track.Provider != ProviderId.YouTubeMusic || !Has(ProviderId.SoundCloud)) return null;
@@ -77,7 +78,7 @@ public sealed partial class AppServices
         if (YouTubeRefusals.From(message) is not { } refusal) return null;
         // Downloads pause on the bot check rather than move to SoundCloud in bulk.
         if (forDownload && refusal == YouTubeRefusal.BotCheck) return null;
-        var stand = await SoundCloudStandIn.FindAsync(ProviderFor(ProviderId.SoundCloud), track, StandIns, text => Log.Info(text));
+        var stand = await SoundCloudStandIn.FindAsync(ProviderFor(ProviderId.SoundCloud), track, StandIns, text => Log.Info(text), throwFailed: forDownload);
         if (stand is null || forDownload) return stand;
         var text = refusal switch
         {
