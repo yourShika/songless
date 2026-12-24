@@ -26,6 +26,19 @@ public sealed partial class MediaPlaybackEngine
     internal void TestLoseNext() => Failed(_standby?.Item, "self-test", damaged: false);
     /// <summary>The way back to a song's own tempo finds no second player.</summary>
     internal bool TestNoWayBack { get; set; }
+    /// <summary>The song playing as a transition left it: <paramref name="bend"/> times its own tempo, its sound
+    /// <paramref name="held"/> s behind its player. Then its way back.</summary>
+    internal async Task TestWayBack(double bend, double held)
+    {
+        if (_track is not { } track || !_opened) return;
+        var (slot, player) = (_active, Active);
+        player.PlaybackSession.PlaybackRate = bend * RateOf(track);
+        await Task.Delay(700);
+        FlowHost.Control(slot).HoldBack(held);
+        await Task.Delay(2500);
+        TempoReturnResult = "none";
+        ReturnToOwnTempo(track);
+    }
     /// <summary>Where the planned transition begins (s of the song).</summary>
     internal double? ProbePlanned => _flowPlan?.OutStart;
 }

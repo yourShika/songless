@@ -18,6 +18,8 @@ public sealed class DemoAudio(string folder, bool measures = false) : IStreamRes
     public static bool Fails { get; set; }
     public static bool Offline { get; set; }
     public static bool NoBeats { get; set; }
+    /// <summary>A server on the PC that has the same songs (adb reverse): the player gets them from there, as from a service.</summary>
+    public static string? Server { get; set; }
 
     public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
     {
@@ -31,6 +33,7 @@ public sealed class DemoAudio(string folder, bool measures = false) : IStreamRes
         var seconds = Math.Clamp(track.Duration ?? 200, 5, 900);
         var path = Path.Combine(folder, $"{SeededRandom.Fnv1a(track.Id):x16}-{(int)seconds}-beat.wav");
         if (!File.Exists(path)) await Task.Run(() => Write(path, track.Id, seconds), ct);
+        if (!measures && Server is { } server) return new PlayableStream(new Uri($"{server}/{Path.GetFileName(path)}")) { Duration = seconds, MimeType = "audio/mp4" };
         return new PlayableStream(new Uri("file://" + path)) { Duration = seconds, MimeType = "audio/wav" };
     }
 

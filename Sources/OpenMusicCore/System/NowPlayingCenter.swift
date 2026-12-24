@@ -94,7 +94,8 @@ public final class NowPlayingCenter {
             elapsed: player.currentTime,
             duration: player.duration,
             isPlaying: player.state == .playing,
-            rate: player.rate,
+            // (As it plays: after a transition a song may keep the tempo it came in at for a while.)
+            rate: player.heardRate,
             queueIndex: player.currentIndex,
             queueCount: player.queue.count
         )

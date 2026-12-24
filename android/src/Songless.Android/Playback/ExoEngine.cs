@@ -199,9 +199,16 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Active.Player.Volume = 0;
             Ramp(0, 1, 0.4, null);
         }
+        // Played on before the pause's fade was over: it never stood, so nothing hid the way back to its own tempo.
+        var stillBent = resuming && Active.Player.PlayWhenReady && HeardRate is not null && _flowRun is null;
         Active.Player.PlayWhenReady = true;
         _ticker.Start();
         Raise(new PlaybackEvent.StateChanged(PlaybackState.Playing));
+        if (stillBent && _track is { } song)
+        {
+            _tempoFailed = 0;
+            KeepTempo(Active, song, "played on within the pause's fade");
+        }
         // It ended while paused (StateChanged): on with the next one now.
         if (Active.Player.PlaybackState == Ended) Over();
     }
@@ -213,14 +220,20 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         if (!_opened) return;
         // A crossfade or transition ends now: the song leaving stops, the new one stays.
         if (_fade is { Outgoing: true }) EndFade(cut: true);
-        StopFlowForTransport();
+        var fades = Style.FadeOnPause && Active.Player.PlayWhenReady;
+        StopFlowForTransport(fades);
         _ticker.Stop();
         Raise(new PlaybackEvent.Time(CurrentTime, Duration));
         Raise(new PlaybackEvent.StateChanged(PlaybackState.Paused));
-        if (Style.FadeOnPause && Active.Player.PlayWhenReady)
+        if (fades)
         {
             var deck = Active;
-            Ramp(_fade is { Outgoing: false } now ? now.Gain : 1, 0, 0.3, () => { if (deck == Active && !_wants) deck.Player.PlayWhenReady = false; });
+            Ramp(_fade is { Outgoing: false } now ? now.Gain : 1, 0, 0.3, () =>
+            {
+                if (deck != Active || _wants) return;
+                deck.Player.PlayWhenReady = false;
+                if (_opened) ApplyTempo(deck, _track);
+            });
             return;
         }
         EndFade();
@@ -323,7 +336,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             return;
         }
         // In seconds of listening.
-        var rate = RateOf(current);
+        var rate = PaceOf(Active, current);
         var left = (end - now) / rate;
         EndOnTime(left);
         if (_nextRepeats && !IntoItself(current))
@@ -370,7 +383,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
 
     private void OpenStandbyIfDue(Track next, double left, double lead)
     {
-        if (left <= lead && _standbyWanted?.Id != next.Id && _fade is not { Outgoing: true } && _flowRun is null && _tempoReturn is null && DateTime.UtcNow >= _standbyRetry) OpenStandby(next);
+        if (left <= lead && _standbyWanted?.Id != next.Id && _fade is not { Outgoing: true } && _flowRun is null && _tempoReturn is null && _tempoAgain is null && DateTime.UtcNow >= _standbyRetry) OpenStandby(next);
     }
 
     private async void OpenStandby(Track track)
@@ -448,7 +461,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         {
             // By the place in each song: the volumes in their sound, not by this app's timer.
             var curve = Style.Curve;
-            StartFade(FadeByPlace(Other, Active, seconds, RateOf(from), RateOf(_track), p =>
+            StartFade(FadeByPlace(Other, Active, seconds, PaceOf(Other, from), RateOf(_track), p =>
             {
                 var (incoming, outgoing) = curve.Gains(p);
                 return (new FlowFX { Gain = (float)outgoing }, new FlowFX { Gain = (float)incoming });
@@ -601,7 +614,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             if (_tempoReturn is { } back && back.Fresh == deck)
             {
                 CancelTempoReturn(apply: false);
-                StepToOwnTempo("the second player broke off");
+                if (_track is { } song) KeepTempo(Active, song, "the second player broke off");
             }
             else if (_flowRun is { Begun: true }) FinishFlow("the last song broke off");
             else if (_fade is { Outgoing: true }) EndFade();
@@ -803,9 +816,14 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         private float _rate = 1, _pitch = 1;
         public double Rate => _rate;
         public double Pitch => _pitch;
+        /// <summary>The tempo meant for its song when nothing bends it.</summary>
+        public SongTempo Own { get; set; } = SongTempo.Normal;
+        /// <summary>It goes on at the tempo a transition left it at (<see cref="KeepTempo"/>), until it is given one.</summary>
+        public bool KeepsBend { get; set; }
 
         public void SetTempo(double rate, bool keepPitch = true)
         {
+            KeepsBend = false;
             var (wanted, pitch) = ((float)rate, keepPitch ? 1f : (float)rate);
             if (wanted == _rate && pitch == _pitch) return;
             (_rate, _pitch) = (wanted, pitch);

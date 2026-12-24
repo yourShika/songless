@@ -23,7 +23,9 @@ namespace OpenMusic.App.Services;
 /// <c>kill-next</c> lets the opened next song's stream die, <c>stall-last</c> stops the song that is going out,
 /// <c>outside-pause</c> pauses the players behind the engine's back, as Windows does when its device goes.
 /// <c>as-next-starts pause|resume|next …</c> does so in the moment between the start of the next song and the player taking it
-/// over; <c>back-fails on|off</c> gives the song no second player to go back to its own tempo on.
+/// over; <c>back-fails on|off</c> gives the song no second player to go back to its own tempo on,
+/// <c>way-back &lt;bend&gt; &lt;held s&gt;</c> bends the song playing as a transition does and sends it back
+/// (<c>flow-gap</c> says how that went).
 /// <c>flow-sung none|all</c> is what the lyrics say, <c>flow-measure fail|work</c> lets no song be measured;
 /// <c>minimize</c> and <c>restore</c> the window.
 /// </summary>
@@ -125,6 +127,7 @@ internal static class SelfTestScenes
                 };
                 return true;
             }
+            case "way-back": await engine.TestWayBack(double.Parse(words[0], CultureInfo.InvariantCulture), double.Parse(words[1], CultureInfo.InvariantCulture)); return true;
             case "back-fails": engine.TestNoWayBack = arg != "off"; return true;
             case "outside-pause":
                 foreach (var p in engine.Players) p.Pause();

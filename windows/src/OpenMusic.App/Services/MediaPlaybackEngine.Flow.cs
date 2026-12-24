@@ -880,7 +880,7 @@ public sealed partial class MediaPlaybackEngine
         // player that sounds it would be silent for a moment (see the class); a pause, a seek or a new song hides that.
         var own = RateOf(run.Standby.Track);
         var bent = run.B.PlaybackSession.PlaybackRate;
-        if ((Math.Abs(bent - own) > 0.0005 || controlB.Delay > 0.3) && !transport && _wantsToPlay)
+        if ((bent != own || controlB.Delay > 0.3) && !transport && _wantsToPlay)
         {
             if (controlB.Delay <= 0.3 && Math.Abs(bent / own - 1) < KeptBend)
             {
@@ -1011,7 +1011,7 @@ public sealed partial class MediaPlaybackEngine
                 await Task.Delay(500, ct);
                 if (_active != slot || !ReferenceEquals(_item, item) || _flowRun is not null || !_opened) return;
                 var playing = player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
-                if (playing && _fade is null && player.Volume < Level(slot) * 0.99)
+                if (playing && _fade is null && _tempoReturn is null && player.Volume < Level(slot) * 0.99)
                 {
                     Log.Info(FormattableString.Invariant($"flow: the new song was left at volume {player.Volume:F2} after the transition, back to full"));
                     player.Volume = Level(slot);
