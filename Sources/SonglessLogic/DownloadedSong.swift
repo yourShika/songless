@@ -70,6 +70,23 @@ public struct DownloadedSong: Codable, Sendable, Hashable, Identifiable {
         return stand
     }
 
+    /// Whether the saved audio makes way for `chosen`, the version the listener picked for the song since: with a connection that
+    /// one streams, without one the saved audio plays (C#: `MakesWayFor`).
+    public func makesWay(for chosen: Track?, online: Bool) -> Bool {
+        guard online, let chosen else { return false }
+        return chosen.id != (source ?? track).id
+    }
+
+    /// What plays when `asked`, this song or a copy of it, is asked for. Its own audio: the engine finds the file. A copy from
+    /// another service (Spotify, SoundCloud previews) plays when offline; online the song's own service plays it, and the copy
+    /// steps in if that can't, unless `asked` is another version the listener picked since (`chosen`).
+    public func played(for asked: Track, online: Bool, chosen: (String) -> Track?) -> Track {
+        guard source != nil, !online || asked.extra["substituteFor"] != nil else { return asked }
+        // (The choice is only read when another copy than the saved one is asked for.)
+        if online, asked.id != source?.id, let chosen = chosen(id), chosen.id == asked.id, makesWay(for: chosen, online: online) { return asked }
+        return playableTrack
+    }
+
     /// The download a playing track belongs to, from `songs` (by the id of the song as chosen): the track's own, or the
     /// song it stands in for when the track is the saved copy (another match for the same song may differ).
     public static func lookup(playing track: Track, in songs: [String: DownloadedSong]) -> DownloadedSong? {

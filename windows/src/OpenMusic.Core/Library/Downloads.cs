@@ -37,6 +37,10 @@ public sealed record DownloadedSong
     public static string? AudioIdOf(Track track, DownloadedSong? download) =>
         (download is null ? track : download.Source ?? download.Track) is { Provider: not ProviderId.Spotify } audio ? audio.Id : null;
 
+    /// <summary>Whether the saved audio makes way for <paramref name="chosen"/>, the version the listener picked for the song since:
+    /// with a connection that one streams, without one the saved audio plays (Swift: <c>makesWay(for:online:)</c>).</summary>
+    public bool MakesWayFor(Track? chosen, bool online) => online && chosen is not null && chosen.Id != AudioId;
+
     /// <summary>What a song that is asked for is kept as: a stand-in as the song it stands in for, with the copy that plays now
     /// as its audio (iOS <c>DownloadCenter.original(of:)</c>). Any other song is itself.</summary>
     public static (Track Song, Track? Source) Parts(Track asked)
