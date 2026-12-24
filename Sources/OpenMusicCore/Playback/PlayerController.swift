@@ -1574,7 +1574,7 @@ public final class PlayerController {
         }
         let before = goingBack?.to == queue[index].uid ? queue[..<index].indices.last(where: plays) : nil
         if let before, let from = goingBack?.from { goingBack = (to: queue[before].uid, from: from) }
-        let next = before ?? ConnectionWait.next(after: index, count: queue.count, wrapping: repeatMode == .all, plays)
+        let next = before ?? ConnectionWait.next(after: index, count: queue.count, wrapping: repeatMode == .all, plays: plays)
         if reason != .again || next != nil { onLoadFailure?(queue[index].track, message) }
         if let next {
             diag("player", "offline: \(queue[index].track.title) can't play, \(queue[next].track.title) can")
