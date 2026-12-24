@@ -235,6 +235,8 @@ public sealed partial class AppModel
         // Asked for in the settings: no note, the copy simply plays.
         if (error is PlaysElsewhereException) return PlaysFrom(track) is { } from ? await CopyElsewhereAsync(track, from) : null;
         if (track.Provider == ProviderId.YouTubeMusic) return await SoundCloudCopyAsync(track, error);
+        // The version the listener picked for this song, whatever the settings say.
+        if (Choices.Choice(track.Id, Player.RefusedCopies) is { } chosen) return StandIns.StandIn(chosen, track);
         if (!TakesCopies(track)) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
         return await YouTubeCopyAsync(track);
