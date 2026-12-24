@@ -101,9 +101,15 @@ extension SoundCloudClientTests {
         #expect(SoundCloudStandIn.mark(hit("4", "Quiet Harbour [Free DL]"), for: song).extra["substituteTitle"] == "Quiet Harbour [Free DL]")
     }
 
-    @Test func whatWasKeptBeforeTheRulesIsGone() {
-        let song = "youtubeMusic:900000501"
-        UserDefaults.standard.set([song: Data()], forKey: "soundcloud.standIns.v2")
+    @Test func whatWasKeptBeforeTheRulesIsGone() throws {
+        let song = "youtubeMusic:900000501", before = "soundcloud.standIns.v2"
+        SoundCloudStandIn.remember(hit("900000502", "Quiet Harbour"), for: song)
+        #expect(SoundCloudStandIn.remembered(song) != nil)
+        let kept = try #require(UserDefaults.standard.dictionary(forKey: SoundCloudStandIn.key)?[song])
+        SoundCloudStandIn.forget(song)
+        // The same copy, found by an older version.
+        UserDefaults.standard.set([song: kept], forKey: before)
+        defer { UserDefaults.standard.removeObject(forKey: before) }
         #expect(SoundCloudStandIn.remembered(song) == nil)
         SoundCloudStandIn.remember(hit("900000502", "Quiet Harbour"), for: song)
         defer { SoundCloudStandIn.forget(song) }
