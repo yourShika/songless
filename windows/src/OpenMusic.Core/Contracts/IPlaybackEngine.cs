@@ -109,6 +109,17 @@ public interface IConfigurableAudioEngine : IPlaybackEngine
     string? OutputDeviceId { get; set; }
 }
 
+/// <summary>Optional engine feature: saying that the next song (<see cref="IPlaybackEngine.PrepareNext(Track?)"/>) can't be
+/// opened, while the one before it still plays (Swift: <c>PrepareReportingEngine</c>).</summary>
+public interface IPrepareReportingEngine : IPlaybackEngine
+{
+    /// <summary>Set by <see cref="PlayerController"/>, called on its thread: opening the prepared song with this <see cref="Track.Id"/> failed. Told
+    /// about every try of the song that is prepared now, never of one that isn't any more. After a failure that is final
+    /// (<see cref="Support.LoadFailures.IsFinal"/>) the engine doesn't try again by itself, only after another
+    /// <see cref="IPlaybackEngine.PrepareNext(Track?)"/>.</summary>
+    Action<string, Exception>? OnPrepareFailed { get; set; }
+}
+
 /// <summary>Optional engine feature: reporting a song's real length as soon as its stream is resolved, before it plays.</summary>
 public interface IDurationReportingEngine : IPlaybackEngine
 {

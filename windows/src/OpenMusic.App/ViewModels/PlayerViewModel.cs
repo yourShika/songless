@@ -67,6 +67,11 @@ public sealed partial class PlayerViewModel : ObservableObject
         _lyrics = lyrics;
         lyrics.Changed += OnLyricsChanged;
         _player.PropertyChanged += OnPlayerChanged;
+        // Also when only a mark came or went (a song that will be skipped): the queue itself is the same then.
+        _player.AddChangeHandler(change =>
+        {
+            if (change == PlayerChange.Queue) ScheduleQueueSync();
+        });
         // Settings › Now Playing › Clean Up Song Titles: the bar, Now Playing and the queue show the other title at once.
         TitleNoise.EnabledChanged += OnTitleNoiseChanged;
         FlowMarker.Changed += SyncFlowLine;
@@ -419,7 +424,9 @@ public sealed partial class PlayerViewModel : ObservableObject
         // Another list plays: its first step again.
         if (!ReferenceEquals(_shownFor, _player.CurrentContext)) (_shownFor, _upNextShown) = (_player.CurrentContext, QueueStep);
         var upNext = _player.UpNext;
-        Sync(UpNext, [.. upNext.Take(_upNextShown)], (a, b) => a == b);
+        // A copy that took a song's place reads the same: its row stays.
+        Sync(UpNext, [.. upNext.Take(_upNextShown)], (a, b) => a == b, (row, entry) => row.Reads(entry));
+        for (var i = 0; i < UpNext.Count; i++) (UpNext[i].Entry, UpNext[i].WhySkipped) = (upNext[i], App.Services?.WhySkipped(upNext[i]));
         SyncFlowLine();
         UpNextHidden = Math.Max(0, upNext.Count - _upNextShown);
         Sync(History, [.. _player.ListeningHistory.Take(30).Select(p => new QueueEntry(p.Track, context: p.Context))], (a, b) => a.Track == b.Track && a.Context == b.Context);
@@ -440,9 +447,11 @@ public sealed partial class PlayerViewModel : ObservableObject
     private void SyncFlowLine()
     {
         var mark = FlowMarker.Mark is { Begun: false } planned && planned.TrackId == _player.Current?.Id && _player.RepeatMode != RepeatMode.One ? planned : null;
+        // The first one that isn't skipped.
+        var next = UpNext.FirstOrDefault(row => !_player.IsPassedOver(row.Entry.Uid));
         for (var i = 0; i < UpNext.Count; i++)
         {
-            var shown = i == 0 && mark is not null && UpNext[i].Entry.Track.Id == mark.NextId ? mark : null;
+            var shown = mark is not null && UpNext[i] == next && next.Entry.Track.Id == mark.NextId ? mark : null;
             (UpNext[i].FlowBrief, UpNext[i].FlowLine) = shown is null ? ("", "") : (FlowText.Line(shown, way: false), FlowText.Line(shown));
         }
     }
@@ -462,21 +471,23 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     /// <summary>Changes only the rows that changed: rebuilding the whole list on every queue change made it blink, also
     /// when nothing in it was different.</summary>
-    private static void Sync(ObservableCollection<QueueRow> rows, IReadOnlyList<QueueEntry> entries, Func<QueueEntry, QueueEntry, bool> same)
+    private static void Sync(ObservableCollection<QueueRow> rows, IReadOnlyList<QueueEntry> entries, Func<QueueEntry, QueueEntry, bool> same,
+        Func<QueueRow, QueueEntry, bool>? reads = null)
     {
+        bool Same(QueueRow row, QueueEntry entry) => same(row.Entry, entry) || reads?.Invoke(row, entry) == true;
         var start = 0;
-        while (start < rows.Count && start < entries.Count && same(rows[start].Entry, entries[start])) start++;
+        while (start < rows.Count && start < entries.Count && Same(rows[start], entries[start])) start++;
         var end = 0; // rows that stay at the end
-        while (end < rows.Count - start && end < entries.Count - start && same(rows[rows.Count - 1 - end].Entry, entries[entries.Count - 1 - end])) end++;
+        while (end < rows.Count - start && end < entries.Count - start && Same(rows[rows.Count - 1 - end], entries[entries.Count - 1 - end])) end++;
         if (rows.Count - start - end <= 200 && entries.Count - start - end <= 200)
         {
             for (var i = rows.Count - end - 1; i >= start; i--)
-                if (!entries.Skip(start).Take(entries.Count - end - start).Any(e => same(rows[i].Entry, e)))
+                if (!entries.Skip(start).Take(entries.Count - end - start).Any(e => Same(rows[i], e)))
                     rows.RemoveAt(i);
             for (var i = start; i < entries.Count - end; i++)
             {
                 var from = i;
-                while (from < rows.Count - end && !same(rows[from].Entry, entries[i])) from++;
+                while (from < rows.Count - end && !Same(rows[from], entries[i])) from++;
                 if (from >= rows.Count - end) rows.Insert(i, new QueueRow(entries[i]));
                 else if (from != i) rows.Move(from, i);
             }

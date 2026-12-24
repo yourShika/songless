@@ -22,7 +22,7 @@ namespace OpenMusic.App.Services;
 /// UI thread's DispatcherQueue before <see cref="OnEvent"/> fires. Time ticks come from a DispatcherQueueTimer that
 /// runs only while playing, so a paused player costs no CPU.</para>
 /// </summary>
-public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationReportingEngine, IDisposable
+public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationReportingEngine, IPrepareReportingEngine, IDisposable
 {
     private readonly MediaPlayer[] _players = new MediaPlayer[2];
     private int _active;
@@ -60,6 +60,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     /// <summary><see cref="_next"/> is the playing song again because of Repeat One (<see cref="PrepareNext(Track?, bool)"/>),
     /// not a next queue entry that happens to be the same song.</summary>
     private bool _nextRepeats;
+    /// <summary>Looking up or opening <see cref="_next"/> failed. Final: not tried again until it is prepared anew.</summary>
+    private (string TrackId, bool Final)? _nextFailed;
     private Standby? _standby;
     private int _standbyGeneration;
     /// <summary>The song being opened early (one try per song).</summary>
@@ -114,6 +116,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     /// <summary>Measures silent starts and quiet endings (Skip Silence).</summary>
     public SilenceAnalyzer? Silence { get; set; }
     public Action<string, double>? OnDurationResolved { get; set; }
+    public Action<string, Exception>? OnPrepareFailed { get; set; }
 
     /// <summary>The player the system media controls belong to (it doesn't change; which player sounds does).</summary>
     public MediaPlayer Player => _players[0];
@@ -627,6 +630,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         EndKeptBend("moved");
         // A transition start missed before the seek may be on time again (seeking back); one seeked past is planned anew.
         (_flowRetries, _flowEarliest) = (0, null);
+        _flowFallback.Clear();
         CurrentTime = seconds;
         NoteOwnEnd(seconds);
         if (!_opened)
@@ -662,7 +666,11 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             // The mark was for the song that followed (as the iPhone's dropFlowPlan); a running transition keeps its own.
             if (_flowRun is null) FlowMarker.Clear();
             DropStandby();
+            // The wait after a failed try was for that song.
+            (_nextFailed, _standbyRetryAt) = (null, default);
         }
+        // Prepared anew: tried again.
+        else if (_nextFailed is { Final: true } failed) (_nextFailed, _standbyRetryAt) = (failed with { Final = false }, default);
         _next = track;
         ShowPlanInPause();
         // Skip Silence: the next song measured ahead, so it starts at its first sound.
@@ -684,11 +692,33 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             using (YouTubeBotCheck.Background()) stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
             if (stream.Duration is { } d) OnDurationResolved?.Invoke(track.Id, d);
         }
-        catch (Exception)
+        catch (Exception e)
         {
-            // Only a hint: the real load reports its own failure.
+            NextFailed(track, e);
         }
     }
+
+    /// <summary>The next song couldn't be looked up or opened: its transition isn't shown any more, and the controller is told
+    /// (posted: it may prepare another song from there).</summary>
+    private void NextFailed(Track track, Exception error) => _dispatcher.TryEnqueue(() =>
+    {
+        if (_next?.Id != track.Id || _nextRepeats) return;
+        var final = LoadFailures.IsFinal(error);
+        // Open by now all the same.
+        if (_standby is { Ready: true } open && open.TrackId == track.Id) return;
+        if (_nextFailed is not { Final: true })
+        {
+            _nextFailed = (track.Id, final);
+            Log.Info($"engine: the next song ({track.Title}) can't be opened ({error.GetType().Name}: {error.Message}){(final ? ", not tried again" : "")}");
+        }
+        if (_flowRun is null)
+        {
+            // No fade into a song that doesn't come; one that may still open is planned on the next tick.
+            if (final) (_flowPlan, _flowPlanReady) = (null, false);
+            if (final || FlowMarker.Mark is { Begun: false }) FlowMarker.Clear();
+        }
+        OnPrepareFailed?.Invoke(track.Id, error);
+    });
 
     // MARK: Crossfade
 
@@ -769,6 +799,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         var gen = ++_standbyGeneration;
         var player = Other;
         Uri? file = null;
+        // The service was asked (its no counts), or the player has the stream (a slow connection fails there too).
+        var asking = true;
         try
         {
             // Opened ahead, in the background (the song's own load asks YouTube when it's due).
@@ -776,6 +808,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             MediaSource source;
             using (YouTubeBotCheck.Background()) stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
             if (gen != _standbyGeneration) return;
+            asking = false;
             try
             {
                 source = await CreateSourceAsync(stream, CancellationToken.None);
@@ -785,8 +818,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
                 // A refused link: a new one, once per song (the retries after that use what is remembered).
                 _standbyRefreshed = track.Id;
                 Log.Info($"engine: the stream for {track.Title} was refused ({e.Message}), asking for a new link");
+                asking = true;
                 using (YouTubeBotCheck.Background()) stream = await _resolver.ResolveStreamAsync(track, true, CancellationToken.None);
                 if (gen != _standbyGeneration) return;
+                asking = false;
                 source = await CreateSourceAsync(stream, CancellationToken.None);
             }
             if (gen != _standbyGeneration || !ReferenceEquals(player, Other) || _fade?.Outgoing is not null || _flowRun is not null)
@@ -811,6 +846,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             Lasts(IdOf(track, stream), natural);
             CueStandby();
             Log.Info($"engine: next song ready ({track.Title})");
+            ShowPlanInPause();
             MeasureForFlow(track, IdOf(track, stream), isOpen: true);
         }
         catch (Exception e)
@@ -823,8 +859,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
                 Log.Info($"engine: the download of {track.Title} can't be played ({e.Message}), opening it as a stream");
                 return;
             }
+            NextFailed(track, asking ? e : new IOException(e.Message, e));
             // No crossfade for now: tried again in a while, else the song loads as usual when its turn comes.
-            Log.Info($"engine: couldn't open the next song early ({e.GetType().Name}), trying again in {StandbyRetry.TotalSeconds:F0} s");
+            if (!asking || !LoadFailures.IsFinal(e))
+                Log.Info($"engine: couldn't open the next song early ({e.GetType().Name}), trying again in {StandbyRetry.TotalSeconds:F0} s");
             _standbyRetryAt = DateTime.UtcNow + StandbyRetry;
         }
     }

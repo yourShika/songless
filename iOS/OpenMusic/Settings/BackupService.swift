@@ -123,6 +123,7 @@ enum BackupService {
         .init("playback.outputDeviceUID", .text, only: .windows),
         .init("playback.youtubeStandIn", .bool),
         .init("playback.soundCloudStandIn", .bool),
+        .init("playback.soundCloudFallback", .bool),
         .init("playback.keepScreenOn", .number),
         .init("playback.keepScreenOnWithLyrics", .bool, only: .iPhone),
         .init("playback.shownOnly", .strings),

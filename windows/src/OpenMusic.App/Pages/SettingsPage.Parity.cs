@@ -11,8 +11,8 @@ using static OpenMusic.App.Services.Strings;
 
 namespace OpenMusic.App.Pages;
 
-/// <summary>The iPhone's settings ported for parity: Shortcuts &amp; Links (the songless:// commands), Downloads, Play
-/// from SoundCloud Instead, Keep Screen On, the YouTube cookie fallback, the backup's settings, About's links.</summary>
+/// <summary>The iPhone's settings ported for parity: Shortcuts &amp; Links (the songless:// commands), Downloads,
+/// Keep Screen On, the YouTube cookie fallback, the backup's settings, About's links.</summary>
 public sealed partial class SettingsPage
 {
     // MARK: Shortcuts & Links
@@ -165,27 +165,9 @@ public sealed partial class SettingsPage
 
     // MARK: Playback and Now Playing
 
-    /// <summary>Play from SoundCloud Instead (iOS Settings › Playback, under When a Song Can't Play).</summary>
-    private static FrameworkElement SoundCloudStandInCard()
-    {
-        var values = S.Settings.Values;
-        return Card("\uE8AB", T("Play from SoundCloud Instead"),
-            T("When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one."),
-            Toggle(values.SoundCloudStandIn, on => { values.SoundCloudStandIn = on; S.Settings.Save(); }, "SoundCloudStandInSwitch"));
-    }
-
-    /// <summary>SoundCloud kept for its playlists and search alone (iOS: Always Play from YouTube Music): each song plays its
-    /// YouTube Music match at once, without a note.</summary>
-    private static FrameworkElement SoundCloudAlwaysYouTubeCard()
-    {
-        var values = S.Settings.Values;
-        return Card("\uE8AB", T("SoundCloud: Always Play from YouTube Music"),
-            T("Songs from these services always play from YouTube Music, at once and without a note. Their playlists, albums and search stay."),
-            Toggle(values.SoundCloudAlwaysYouTube, on => { values.SoundCloudAlwaysYouTube = on; S.Settings.Save(); }, "SoundCloudAlwaysYouTubeSwitch"));
-    }
-
     /// <summary>Main Service and Only This Service (iOS the same; <see cref="OpenMusic.Core.Library.MainService"/>).</summary>
-    private static List<FrameworkElement> MainServiceCards()
+    /// <param name="changed">One of the two did.</param>
+    private static List<FrameworkElement> MainServiceCards(Action changed)
     {
         var values = S.Settings.Values;
         var caption = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = Ui.Style("OpenMusicSecondaryCaptionStyle") };
@@ -194,6 +176,7 @@ public sealed partial class SettingsPage
             values.OnlyMainService = on;
             S.Settings.Save();
             S.MainServiceChanged();
+            changed();
         }, "OnlyMainServiceSwitch"));
         void Describe()
         {
@@ -212,6 +195,7 @@ public sealed partial class SettingsPage
             S.Settings.Save();
             Describe();
             S.MainServiceChanged();
+            changed();
         }, "MainServiceBox");
         return [Card("\uE8D6", T("Main Service"), T("A song that several services have shows as this one's."), main), only];
     }
@@ -350,6 +334,7 @@ public sealed partial class SettingsPage
             OutputDevice = v.OutputDevice,
             YouTubeStandIn = v.SpotifyFallback,
             SoundCloudStandIn = v.SoundCloudStandIn,
+            SoundCloudFallback = v.SoundCloudPreviewFallback ?? v.SpotifyFallback,
             KeepScreenOnMinutes = v.KeepScreenOnMinutes,
             Canvas = v.Canvas,
             CanvasChoices = CanvasVideos.BackupChoices(),
@@ -410,6 +395,7 @@ public sealed partial class SettingsPage
         v.OutputDevice = state.OutputDevice;
         v.SpotifyFallback = state.YouTubeStandIn;
         v.SoundCloudStandIn = state.SoundCloudStandIn;
+        v.SoundCloudPreviewFallback = state.SoundCloudFallback;
         v.KeepScreenOnMinutes = state.KeepScreenOnMinutes;
         v.Canvas = state.Canvas;
         v.FlowMarker = state.FlowMarker;

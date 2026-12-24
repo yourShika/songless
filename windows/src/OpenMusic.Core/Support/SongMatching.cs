@@ -41,7 +41,7 @@ public static class SongMatching
     // MARK: Versions
 
     /// <summary>A kind of recording that is a different song for the listener: a live take is not the studio one.</summary>
-    public enum Version { Live, Remix, Acoustic, SpedUp, Slowed, Instrumental, Demo, Cover, Extended, RadioEdit }
+    public enum Version { Live, Remix, Acoustic, SpedUp, Slowed, Instrumental, Demo, Cover, Extended, RadioEdit, EightD, BassBoosted, Mashup, Loop }
 
     private static readonly Version[] AllVersions = Enum.GetValues<Version>();
 
@@ -50,6 +50,8 @@ public static class SongMatching
     {
         Version.SpedUp => "spedUp",
         Version.RadioEdit => "radioEdit",
+        Version.EightD => "eightD",
+        Version.BassBoosted => "bassBoosted",
         _ => v.ToString().ToLowerInvariant(),
     };
 
@@ -58,26 +60,51 @@ public static class SongMatching
     {
         Version.SpedUp => "Sped Up",
         Version.RadioEdit => "Radio Edit",
+        Version.EightD => "8D",
+        Version.BassBoosted => "Bass Boosted",
         _ => v.ToString(),
     };
 
-    /// <summary>Word sequences (normalized) that mark it.</summary>
-    public static string[][] Marks(Version v) => v switch
+    /// <summary>Word sequences that mark it, as <see cref="Words"/> of <see cref="Fold"/> give them (й and ブ lose their
+    /// marks there, too). A word ending in * stands for all that begin so.</summary>
+    public static string[][] Marks(Version v) => FoldedMarks[v];
+
+    private static readonly Dictionary<Version, string[][]> FoldedMarks = AllVersions.ToDictionary(v => v,
+        v => WrittenMarks(v).Select(m => m.Split(' ').Select(Fold).ToArray()).ToArray());
+
+    private static string[] WrittenMarks(Version v) => v switch
     {
-        Version.Live => [["live"], ["en", "vivo"], ["ao", "vivo"]],
-        Version.Remix => [["remix"], ["rmx"], ["bootleg"], ["vip", "mix"], ["club", "mix"], ["flip"]],
-        Version.Acoustic => [["acoustic"], ["unplugged"], ["akustik"], ["akustisch"]],
-        Version.SpedUp => [["sped", "up"], ["speed", "up"], ["nightcore"]],
-        Version.Slowed => [["slowed"], ["reverb"]],
-        Version.Instrumental => [["instrumental"], ["karaoke"], ["off", "vocal"]],
-        Version.Demo => [["demo"]],
-        Version.Cover => [["cover"]],
-        Version.Extended => [["extended"]],
-        _ => [["radio", "edit"]],
+        Version.Live => ["live", "en vivo", "ao vivo", "en directo", "na zywo", "canlı", "концерт*", "вживую", "ライブ", "라이브"],
+        Version.Remix => ["remix", "rmx", "bootleg", "vip mix", "club mix", "flip", "ремикс*", "リミックス", "리믹스"],
+        Version.Acoustic => ["acoustic", "unplugged", "akustik", "akustisch", "акустик*", "акустическ*"],
+        Version.SpedUp => ["sped up", "speed up", "nightcore", "spedup", "ускорен*", "przyspieszon*", "beschleunigt"],
+        Version.Slowed => ["slowed", "reverb", "daycore", "замедл*", "zwolnion*", "verlangsamt"],
+        Version.Instrumental => ["instrumental", "karaoke", "off vocal", "караоке", "минусовка", "カラオケ", "노래방"],
+        Version.Demo => ["demo", "демо"],
+        Version.Cover => ["cover", "кавер*", "カバー", "커버"],
+        Version.Extended => ["extended"],
+        Version.EightD => ["8d", "9d", "12d", "16d", "24d", "32d", "3d audio", "360 audio", "8д", "16д"],
+        Version.BassBoosted => ["bass boosted", "bass boost", "bassboosted", "басс буст*", "бассбуст*"],
+        Version.Mashup => ["mashup", "mash up", "мэшап*", "мешап*"],
+        Version.Loop => ["loop", "looped", "1 hour", "one hour", "10 hours", "1 stunde", "1 godzina", "1 час"],
+        _ => ["radio edit"],
     };
 
+    /// <summary>Whether a word of a title belongs to a mark of <paramref name="version"/>.</summary>
+    private static bool IsMarkWord(string word, Version version) => Marks(version).Any(mark => mark.Any(m => Fits(m, word)));
+
+    /// <summary>A word that alone marks a version ("ремикс"), so it names nobody.</summary>
+    private static bool IsMark(string word) => AllVersions.SelectMany(Marks).Any(m => m.Length == 1 && Fits(m[0], word));
+
+    private static bool Fits(string mark, string word) =>
+        mark.EndsWith('*') ? word.StartsWith(mark.AsSpan(0, mark.Length - 1), StringComparison.Ordinal) : mark == word;
+
     /// <summary>Marks that only count in a title's extras (brackets, after " - "): "Live Forever" is not a live take.</summary>
-    private static bool NeedsExtras(Version v) => v is Version.Live or Version.Demo or Version.Cover or Version.Extended or Version.RadioEdit or Version.Slowed;
+    private static bool NeedsExtras(Version v) =>
+        v is Version.Live or Version.Demo or Version.Cover or Version.Extended or Version.RadioEdit or Version.Slowed or Version.Loop;
+
+    /// <summary>Marks an upload may have anywhere in its title ("8D Audio | Artist - Song", "Nightcore - Song").</summary>
+    internal static readonly Version[] Anywhere = [Version.EightD, Version.BassBoosted, Version.SpedUp, Version.Slowed];
 
     /// <summary>A title split into the song's name and what kind of recording it is.</summary>
     /// <param name="Which">Whose remix, which part, whose version ("Avicii Remix", "Part 2", "Taylor's Version"), as words;
@@ -92,22 +119,23 @@ public static class SongMatching
         "remix", "rmx", "mix", "bootleg", "flip", "version", "edit", "official", "original", "audio", "video", "music", "lyric", "lyrics", "visualizer",
         "hd", "hq", "4k", "free", "download", "dl", "the", "by", "album", "single", "main", "full", "lp", "studio", "standard", "explicit", "clean",
         "radio", "remaster", "remastered", "stereo", "mono", "feat", "ft", "live", "acoustic", "unplugged", "extended", "instrumental", "karaoke", "demo",
-        "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch",
+        "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch", "boosted", "hour",
     ];
 
     /// <summary>The release it is on, not another recording ("Deluxe Version", "Bonus Track Version").</summary>
     private static readonly HashSet<string> ReleaseWords = ["deluxe", "super", "expanded", "anniversary", "bonus", "track", "special", "edition", "reissue"];
 
-    private static string Which(IEnumerable<List<string>> extras)
+    /// <param name="edits">Whose edit or mix counts, too (<see cref="StandInRules"/>).</param>
+    internal static string Which(IEnumerable<List<string>> extras, bool edits = false)
     {
         var said = new List<string>();
         foreach (var words in extras)
         {
             var part = words.FindIndex(PartWords.Contains);
             if (part >= 0 && part + 1 < words.Count) said.Add(words[part + 1]);
-            else if (words.Contains("version") || Marks(Version.Remix).Any(m => Find(m, words) >= 0))
+            else if (words.Contains("version") || (edits && (words.Contains("edit") || words.Contains("mix"))) || Marks(Version.Remix).Any(m => Find(m, words) >= 0))
             {
-                var names = words.Where(w => !PlainWords.Contains(w) && !(w.Length == 4 && w.All(char.IsAsciiDigit))).ToList();
+                var names = words.Where(w => !PlainWords.Contains(w) && !IsMark(w) && !(w.Length == 4 && w.All(char.IsAsciiDigit))).ToList();
                 // "25th Anniversary Version": which anniversary isn't which recording either.
                 var isAnniversary = words.Contains("anniversary");
                 var own = names.Where(w => !ReleaseWords.Contains(w) && !(isAnniversary && (char.IsAsciiDigit(w[0]) || w is "year" or "years"))).ToList();
@@ -160,7 +188,7 @@ public static class SongMatching
         for (var i = 0; i <= words.Count - mark.Count; i++)
         {
             var same = true;
-            for (var j = 0; j < mark.Count && same; j++) same = words[i + j] == mark[j];
+            for (var j = 0; j < mark.Count && same; j++) same = Fits(mark[j], words[i + j]);
             if (same) return i;
         }
         return -1;
@@ -182,13 +210,13 @@ public static class SongMatching
     }
 
     /// <summary>What stands before and after a title's first " - ", or null.</summary>
-    private static (string Before, string After)? Cut(string title)
+    internal static (string Before, string After)? Cut(string title)
     {
         var (at, length) = Dashes.Select(d => (At: title.IndexOf(d, StringComparison.Ordinal), d.Length)).Where(d => d.At >= 0).DefaultIfEmpty((-1, 0)).Min();
         return at < 0 ? null : (title[..at], title[(at + length)..].Trim());
     }
 
-    private static string WithoutBrackets(string title)
+    internal static string WithoutBrackets(string title)
     {
         foreach (var (open, close) in new[] { ('(', ')'), ('[', ']') })
             while (title.IndexOf(open) is var a and >= 0 && title.IndexOf(close, a) is var z and >= 0) title = title.Remove(a, z - a + 1);
@@ -200,7 +228,7 @@ public static class SongMatching
 
     /// <summary>The part after a " - " tells which recording it is ("Live at Wembley", "2011 Remaster", "Single Version"),
     /// not what the song is called ("Live Forever", "1999").</summary>
-    private static bool IsNote(string after)
+    internal static bool IsNote(string after)
     {
         var words = Words(Fold(WithoutBrackets(after)));
         if (words.Count == 0 || words.Any(w => w is "remaster" or "remastered")) return true;
@@ -398,9 +426,8 @@ public static class SongMatching
             var junk = JunkPositions(folded);
             var kept = folded.Where((_, i) => !junk.Contains(i)).ToList();
             _titleWords = kept;
-            var versionWords = Versions.SelectMany(v => Marks(v).SelectMany(m => m)).ToHashSet();
             _coreWords = kept.ToHashSet();
-            _coreWords.ExceptWith(versionWords);
+            _coreWords.RemoveWhere(w => Versions.Any(v => IsMarkWord(w, v)));
             _coreWords.ExceptWith(StyleWords);
             _coreWords.ExceptWith(Joining);
             _styles = kept.Where(StyleWords.Contains).ToHashSet();
@@ -416,9 +443,9 @@ public static class SongMatching
             var candidateVersions = VersionsOf(candidate.Title);
             var candidateWords = Words(FoldWord(candidate.Title));
             var candidateJunk = JunkPositions(candidateWords);
-            var versionWords = candidateVersions.Union(Versions).SelectMany(v => Marks(v).SelectMany(m => m)).ToHashSet();
+            var versions = candidateVersions.Union(Versions).ToList();
             var words = candidateWords.Where((_, i) => !candidateJunk.Contains(i)).ToHashSet();
-            words.ExceptWith(versionWords);
+            words.RemoveWhere(w => versions.Any(v => IsMarkWord(w, v)));
             words.ExceptWith(StyleWords);
             words.ExceptWith(Joining);
             var artists = candidate.Artists.SelectMany(a => Split(a.Name)).Select(n => Words(FoldWord(n))).Where(w => w.Count > 0).ToList();
@@ -452,12 +479,12 @@ public static class SongMatching
             return value;
         }
 
-        /// <summary><see cref="Parts"/>' versions, and "slowed" or "sped up" anywhere.</summary>
+        /// <summary><see cref="Parts"/>' versions, and those that may stand anywhere (<see cref="Anywhere"/>).</summary>
         public static HashSet<Version> VersionsOf(string title)
         {
             var found = Parts(title).Versions;
             var words = Words(FoldWord(title));
-            foreach (var version in new[] { Version.Slowed, Version.SpedUp })
+            foreach (var version in Anywhere)
                 if (Marks(version).Any(m => Find(m, words) >= 0)) found.Add(version);
             return found;
         }

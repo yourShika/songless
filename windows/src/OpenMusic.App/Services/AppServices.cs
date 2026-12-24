@@ -210,6 +210,7 @@ public sealed partial class AppServices
                 PlaybackEngineFactory = resolver => { Streams.With(ProviderId.SoundCloud, resolver); return Engine; },
                 ClearWebSignIn = SoundCloudSignInWindow.ClearWebProfileAsync,
                 Log = text => Log.Info(text),
+                UnavailablePath = Path.Combine(DataDirectory, "soundcloud-unavailable.json"),
             });
             _providers.Add(SoundCloud);
             // Spotify plays through Spotify Connect (its own engine); a song Connect can't play plays its YouTube Music
@@ -229,6 +230,9 @@ public sealed partial class AppServices
         // Another service is the Main Service, or its own only shows songs (Settings › Playback): the copy plays at once.
         Player.PlaysElsewhere = PlaysElsewhere;
         Player.PlaysItself = song => MainService.PlaysItself(song.Provider, ShownOnly(song));
+        // (before the queue is restored: a copy saved by an older version is checked against it)
+        Player.ChosenCopy = StandInChoices.Choice;
+        Player.ForgetAnswers = ForgetAnswers;
         ReportPlaybackProblems();
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
@@ -515,7 +519,8 @@ public sealed partial class AppServices
 
     /// <summary>A song another service can't play (Spotify without Connect, a SoundCloud Go+ preview) from YouTube Music
     /// instead, as Settings › Playback › When a Song Can't Play says: matched by title, artist and length (iOS
-    /// <c>substitute</c>). Null leaves the player to skip it.</summary>
+    /// <c>substitute</c>). Null leaves the player to skip it: there is no copy, or the settings want none. Throws when the
+    /// other service couldn't be asked: that isn't "no copy".</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
         // Asked for in the settings: no notice, the copy simply plays.
@@ -525,18 +530,11 @@ public sealed partial class AppServices
             Log.Info(copy is null ? $"no copy of a {track.Provider.RawValue()} song elsewhere" : $"playing a {track.Provider.RawValue()} song from {copy.Provider.DisplayName()}");
             return copy;
         }
-        // YouTube refused it (age, removed, blocked, bot check): its SoundCloud copy (Play from SoundCloud Instead).
+        // The copy the listener picked for this song, whatever the settings say.
+        if (StandInChoices.Choice(track.Id) is { } chosen && !Player.RefusedCopies.Contains(chosen.Id)) return OpenMusic.Core.Library.StandIns.StandIn(chosen, track);
+        // YouTube refused it (age, removed, blocked, bot check): its SoundCloud copy.
         if (track.Provider == ProviderId.YouTubeMusic) return await SoundCloudCopyAsync(track, error);
-        var values = Settings.Values;
-        var allowed = track.Provider switch
-        {
-            ProviderId.YouTubeMusic => false,
-            // "Always YouTube Music" has no Connect to fall back from: every Spotify song plays its match.
-            ProviderId.Spotify => values.SpotifyPlayback == "youtube" || values.SpotifyFallback,
-            ProviderId.SoundCloud => values.SoundCloudAlwaysYouTube || (values.SoundCloudPreviewFallback ?? values.SpotifyFallback),
-            _ => values.SpotifyFallback,
-        };
-        if (!allowed) return null;
+        if (!MayStandIn(track.Provider)) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
         var stand = await YouTubeCopyAsync(track);
         Log.Info(stand is null
@@ -545,15 +543,29 @@ public sealed partial class AppServices
         return stand;
     }
 
+    /// <summary>Whether Settings › Playback › When a Song Can't Play lets another service play this one's songs.</summary>
+    private bool MayStandIn(ProviderId service)
+    {
+        var values = Settings.Values;
+        return service switch
+        {
+            ProviderId.YouTubeMusic => values.SoundCloudStandIn && Has(ProviderId.SoundCloud),
+            // "Always YouTube Music" has no Connect to fall back from: every Spotify song plays its match.
+            ProviderId.Spotify => values.SpotifyPlayback == "youtube" || values.SpotifyFallback,
+            ProviderId.SoundCloud => values.SoundCloudAlwaysYouTube || (values.SoundCloudPreviewFallback ?? values.SpotifyFallback),
+            _ => values.SpotifyFallback,
+        };
+    }
+
     /// <summary>The YouTube Music copy of a song from another service; throws when YouTube Music couldn't be asked.</summary>
     private async Task<Track?> YouTubeCopyAsync(Track track)
     {
-        if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true);
+        if (YouTube is { } youtube) return await youtube.MatchSongAsync(track, throwOffline: true, throwFailed: true, refused: Player.RefusedCopies);
         // The demo: the mock catalog's best match, the same way.
         var mock = ProviderFor(ProviderId.YouTubeMusic);
         var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
         var results = await mock.SearchAsync(query, SearchScope.Songs);
-        var hit = StandInChoices.Choice(track.Id) ?? OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
+        var hit = StandInChoices.Choice(track.Id) ?? OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks.Where(t => !Player.RefusedCopies.Contains(t.Id)), track, 10, minimum: 4);
         return hit is null ? null : OpenMusic.Core.Library.StandIns.StandIn(hit, track);
     }
 

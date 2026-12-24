@@ -19,6 +19,7 @@ public sealed partial class SettingsPage
         Body.Children.Add(Header("SoundCloud"));
         Body.Children.Add(soundcloud);
         Watch(ProviderId.SoundCloud, () => BuildSoundCloud(soundcloud));
+        if (App.Services.Has(ProviderId.SoundCloud)) Body.Children.Add(CantPlayRow(ProviderId.SoundCloud));
         BuildSpotifyServices();
     }
 

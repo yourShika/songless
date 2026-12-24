@@ -206,6 +206,14 @@ public sealed partial class SidePane : UserControl
     }
 
     /// <summary>The song's usual menu, with Remove from Up Next after its play actions.</summary>
+#if DEBUG
+    /// <summary>Self-test: the menu of the queue's row <paramref name="index"/>, as a right click opens it.</summary>
+    internal void TestMenu(int index)
+    {
+        if (UpNextList.ContainerFromIndex(index) is FrameworkElement at && UpNextList.Items[index] is QueueRow row) ListHelpers.ShowMenu(UpNextMenu(row), at, null);
+    }
+#endif
+
     private MenuFlyout UpNextMenu(QueueRow row)
     {
         var menu = Services.MediaMenus.ForTrack(row.Entry.Track);
@@ -239,6 +247,12 @@ public sealed partial class SidePane : UserControl
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(remove, "MenuRemoveFromQueue");
             remove.Click += (_, _) => Remove(row);
             menu.Items.Insert(Math.Min(3, menu.Items.Count), remove);
+            // It can't play and has no copy: another recording, if the listener wants one.
+            if (!row.IsSkipped) return;
+            var version = new MenuFlyoutItem { Text = Strings.T("Choose Another Version"), Icon = new FontIcon { Glyph = MediaMenus.VersionsGlyph } };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(version, "MenuChooseVersion");
+            version.Click += (_, _) => ShellPage.Current.ChooseVersion(row.Entry.PlaysFor ?? row.Entry.Track, UpNextList.ContainerFromItem(row) as FrameworkElement);
+            menu.Items.Insert(1, version);
         };
         return menu;
     }

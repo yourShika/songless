@@ -118,7 +118,7 @@ public sealed partial class PlayerController
             _originalRank = [];
             for (var r = 0; r < order.Count; r++) _originalRank.TryAdd(order[r], r);
         }
-        ReplaceQueue(kept.Queue.Select(e => e with { Track = WithKnownDuration(e.Track) }));
+        ReplaceQueue(WithoutWrongCopies(kept.Queue).Select(e => e with { Track = WithKnownDuration(e.Track) }));
         CurrentIndex = null;
         Notify(PlayerChange.Queue);
         if (fromStart) ForgetWhereLeft(kept.Current!.Track);
