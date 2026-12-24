@@ -346,8 +346,8 @@ private struct FlowLine: View {
             time
             ZStack(alignment: .top) {
                 // The countdown goes up and out as the way comes from below. Back the same way when there is no more to say.
-                line(said.soon, now == nil ? .below : now?.isRunning == true ? .above : .here)
-                line(said.running, now?.isRunning == true ? .here : .below)
+                line(said.soon, now == nil ? .below : now?.isRunning == true ? .above : .here, passes: now?.isRunning == true)
+                line(said.running, now?.isRunning == true ? .here : .below, passes: now?.isRunning == true)
             }
             .frame(maxWidth: .infinity)
             time
@@ -355,7 +355,7 @@ private struct FlowLine: View {
     }
 
     /// One of the two lines where it is now; hidden it keeps its last words, so they are still there on the way out.
-    private func line(_ now: FlowNow?, _ place: FlowWordsPlace) -> some View {
+    private func line(_ now: FlowNow?, _ place: FlowWordsPlace, passes: Bool) -> some View {
         ZStack(alignment: .top) {
             if let now {
                 Button { model.editFlow(now.mark) } label: { label(now) }
@@ -367,7 +367,7 @@ private struct FlowLine: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .modifier(FlowWordsMotion(place: place))
+        .modifier(FlowWordsMotion(place: place, passes: passes))
         .allowsHitTesting(place == .here)
         .accessibilityHidden(place != .here)
     }
@@ -430,13 +430,15 @@ private enum FlowWordsPlace { case below, here, above }
 /// they are.
 private struct FlowWordsMotion: ViewModifier {
     let place: FlowWordsPlace
+    /// Whether the other line goes as this one comes, or comes as this one goes.
+    let passes: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .opacity(place == .here ? 1 : 0)
             .offset(y: place == .here || reduceMotion ? 0 : place == .below ? FlowMarkMotion.wordsRise : -FlowMarkMotion.wordsRise)
-            .animation(.flowWords(coming: place == .here, reduceMotion), value: place)
+            .animation(passes && !reduceMotion ? .flowWordsPassing(coming: place == .here) : .flowWords(coming: place == .here, reduceMotion), value: place)
     }
 }
 
@@ -446,6 +448,14 @@ private extension Animation {
         if reduceMotion { return .linear(duration: FlowMarkMotion.calmSeconds) }
         return coming ? .timingCurve(1 / 3, 1, 2 / 3, 1, duration: FlowMarkMotion.wordsSeconds)
             : .timingCurve(1 / 3, 0, 2 / 3, 0, duration: FlowMarkMotion.wordsSeconds)
+    }
+
+    /// Two lines passing each other in the same place: the old one is nearly gone when the new one can be read (the same
+    /// shares on Windows and Android).
+    static func flowWordsPassing(coming: Bool) -> Animation {
+        let seconds = FlowMarkMotion.wordsSeconds
+        return coming ? .timingCurve(1 / 3, 1, 2 / 3, 1, duration: seconds * 0.65).delay(seconds * 0.35)
+            : .timingCurve(1 / 3, 1, 2 / 3, 1, duration: seconds * 0.6)
     }
 }
 
