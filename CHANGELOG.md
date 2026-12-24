@@ -644,6 +644,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.51.00** · 2026-12-24 · New: Flow Experimental (Beta), transitions anywhere in both songs, a Main Service so a song shows once; songs meet on the beat in more kinds of files
 - **1.50.00** · 2026-12-22 · New: A song or list you pick on the phone starts on the device that plays, such as the PC, and the phone shows when that device is paused
 - **1.49.00** · 2026-12-21 · New: Flow transitions that listen and vary, a choice of which recording stands in, the queue reorders with a finger, TalkBack, and many fixes
 - **1.48.02** · 2026-12-20 · Fix: Songs picked on the PC go on with the next one when the first can't play on the phone, and long sets picked there keep their place
