@@ -15,6 +15,7 @@ public sealed partial class AppModel
     /// the same recording first. In the demo, the sample catalog's.</summary>
     public async Task<List<Track>> StandInVersionsAsync(Track playing)
     {
+        playing = Player.SongFor(playing);
         if (YouTube is { } youtube) return await youtube.StandInVersionsAsync(playing);
         if (Provider(ProviderId.YouTubeMusic) is not { } mock) return [];
         var query = string.Join(' ', new[] { playing.Artists.FirstOrDefault()?.Name, playing.Title }.Where(s => !string.IsNullOrEmpty(s)));
@@ -35,7 +36,7 @@ public sealed partial class AppModel
         // The last song of the queue, which couldn't play: with the version picked it does.
         var stopped = Player.State == PlaybackState.Failed;
         if (!stopped && !playing.Extra.ContainsKey("substituteFor")) return;
-        var own = playing.Chosen();
+        var own = Player.SongFor(playing);
         var next = stands ?? (PlaysFrom(own) is { } from ? await CopyOrNoneAsync(own, from) : own.Provider == ProviderId.YouTubeMusic ? null : await CopyOrNoneAsync(own, ProviderId.YouTubeMusic));
         if (next is null || next.Id == playing.Id || Player.Current?.Id != playing.Id) return;
         var sameCut = Math.Abs((next.Duration ?? 0) - (playing.Duration ?? 0)) <= 3;

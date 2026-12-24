@@ -101,12 +101,11 @@ extension YouTubeMusicProvider {
     }
 
     /// The copies on YouTube Music that may stand in for a song, whatever recording they are (the version picker): the same
-    /// recording first. `playing`: the copy that stands in for it now, or the song itself when it is passed over. One
+    /// recording first. `playing`: the copy that stands in for it now, or the song itself when it is passed over (best the song, `PlayerController.song(for:)`). One
     /// search for songs, and one for videos when that found fewer than two.
     public func standInVersions(for playing: Track) async throws -> [Track] {
-        var song = playing
-        // The song's own title counts here, not the one of the copy that plays.
-        song.extra["substituteTitle"] = nil
+        // The song counts, not the copy that plays: that may be somebody's 8D edit.
+        let song = StandInMatch.original(of: playing) ?? playing
         guard let query = StandInRules.queries(song).first else { return [] }
         var found = StandInMatch.choices(try await client.search(query, scope: .songs).tracks, for: song)
         if found.count < 2, let videos = try? await client.searchVideos(query) {
