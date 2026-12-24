@@ -328,7 +328,7 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
                 if (!_resume) break;
                 _resume = false;
                 // While the transition is edited it stays quiet, and plays once the editor closes.
-                if (!_model.EditorPause.PlaysLater()) _player.Resume();
+                _player.GoOn();
                 break;
         }
     }

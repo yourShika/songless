@@ -56,7 +56,7 @@ public sealed class PreviewPlayer
         if (!_pausedMain) return;
         _pausedMain = false;
         Watch(false);
-        if (!Model.Player.IsPlaying) Model.Player.Resume();
+        if (!Model.Player.IsPlaying) Model.Player.GoOn();
     }
 
     private async void Play(Track track)
@@ -115,7 +115,7 @@ public sealed class PreviewPlayer
         _pausedMain = false;
         Watch(false);
         // Not into the transition editor, opened since: it plays once that closes.
-        if (!Model.Player.IsPlaying && !Model.EditorPause.PlaysLater()) Model.Player.Resume();
+        if (!Model.Player.IsPlaying) Model.Player.GoOn();
     }
 
     /// <summary>Follows the main player while a preview plays or the music waits for its end.</summary>

@@ -707,11 +707,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>What was heard last on another device goes on here: <paramref name="entries"/> take the queue's place (which is
     /// kept as an earlier one), paused at <paramref name="position"/>. Nothing is loaded until Play, as after
     /// <see cref="Restore"/>. With <paramref name="entries"/> null only the place in this queue changes. Not while
-    /// something plays here.</summary>
+    /// something plays here, or is only paused for the transition editor.</summary>
     public bool Cue(IReadOnlyList<QueueEntry>? entries, int index, double position, RepeatMode repeatMode)
     {
         var queue = entries ?? _queue;
-        if (IsPlaying || _sync is not null || index < 0 || index >= queue.Count) return false;
+        if (IsPlaying || Rest?.IsOwed == true || _sync is not null || index < 0 || index >= queue.Count) return false;
         if (entries is not null)
         {
             LearnCatalogDurations(entries.Select(e => e.Track).ToList());
@@ -1178,7 +1178,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     public void Pause()
     {
-        Commanded();
+        Rest?.Paused();
+        if (_sync is not null) MakesRoom?.Paused();
         _syncWaits = false;
         _sync?.Paused();
         if (IsWaitingForConnection)
@@ -1221,6 +1222,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
         if (_sync is { } sync)
         {
+            MakesRoom?.Played();
             sync.Resumes();
             return;
         }
@@ -1934,7 +1936,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (StopsAfterThisSong)
         {
             SleepTimer = SleepTimer.Off;
-            Commanded();
+            Rest?.Paused();
             // In sync this is an order, not just the song's end, which the first device to get there decides: with one that
             // was a moment earlier and plays on, the timer's stop would come to nothing.
             _syncAtEnd = false;

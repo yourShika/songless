@@ -46,6 +46,28 @@ public sealed class SessionKeeperTests : IDisposable
         }
     }
 
+    /// <summary>The phone's music only rests for the transition editor: it stays, and what was heard elsewhere isn't counted as
+    /// taken over.</summary>
+    [Fact]
+    public void Music_that_comes_back_after_the_editor_stays() => T.OnMain(async () =>
+    {
+        Device pc = new(_folder, "pc"), phone = new(_folder, "phone");
+        phone.Player.Play(T.MakeTracks(3, "mine"));
+        await phone.Player.SettleAsync();
+        phone.Keeper.Seen(500);
+        var rest = new MusicRest(phone.Player, () => { });
+        rest.Begin();
+        phone.Keeper.Seen(600);
+        pc.Player.Play(T.MakeTracks(5, "a"), startAt: 2);
+        await pc.Player.SettleAsync();
+        pc.Keeper.Seen(1000);
+        pc.Player.Pause();
+        Assert.Null(phone.Keeper.Follow(pc.State(2000), 2100));
+        Assert.Equal(("mine0", 600), (phone.Player.Current!.ProviderID, phone.Keeper.PlayedAt));
+        rest.End();
+        Assert.True(phone.Player.IsPlaying);
+    });
+
     [Fact]
     public void A_paused_song_goes_on_on_the_other_device() => T.OnMain(async () =>
     {

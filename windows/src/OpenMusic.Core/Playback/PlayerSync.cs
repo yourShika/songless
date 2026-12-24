@@ -263,7 +263,9 @@ public sealed partial class PlayerController
     {
         if (_sync is null) return;
         _syncWaits = plays;
-        if (!_syncOrdered) _sync.Starts(index, position, plays, _syncAtEnd);
+        if (_syncOrdered) return;
+        if (plays && !_syncAtEnd) MakesRoom?.Played();
+        _sync.Starts(index, position, plays, _syncAtEnd);
     }
 
     private void SyncSeeks(ISyncGate sync, double target)

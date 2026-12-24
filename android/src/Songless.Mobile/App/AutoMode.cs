@@ -153,7 +153,7 @@ public sealed class AutoMode(AppModel model)
             switch (act)
             {
                 case AutoModeTrigger.Act.Open: Show(); break;
-                case AutoModeTrigger.Act.Resume: if (model.Player is { Current: not null, IsPlaying: false } && !model.EditorPause.PlaysLater()) model.Player.Resume(); break;
+                case AutoModeTrigger.Act.Resume: if (model.Player is { Current: not null, IsPlaying: false }) model.Player.GoOn(); break;
                 default: _view?.Dismiss(); break;
             }
     }

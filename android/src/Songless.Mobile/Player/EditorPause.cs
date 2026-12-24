@@ -4,19 +4,28 @@ using OpenMusic.Core;
 namespace Songless.Mobile.PlayerViews;
 
 /// <summary>
-/// The music while the transition editor is open: paused from the moment it opens, so that only the preview is heard, and on
-/// again once it closes, if it played before. Whatever the listener does with the player meanwhile wins. In a group
-/// listening together a pause is everybody's: there the music only makes way for the preview itself. UI thread.
+/// The music while the transition editor is open. The rule is the core's (<see cref="MusicRest"/>, as on Windows); here is
+/// what only a phone has: the listener's Pause from outside the app, calls, headphones, and music carried on with another
+/// device. What the app would start by itself goes through <see cref="PlayerController.GoOn"/>. UI thread.
 /// </summary>
-internal sealed class EditorPause(PlayerController player)
+internal sealed class EditorPause
 {
-    private int _editors, _list;
-    /// <summary>The music is to play on once the editor closes (in a group: once the preview is over).</summary>
-    private bool _owed;
-    /// <summary>The listener started the music since the editor (or its last preview) paused it.</summary>
-    private bool _overruled;
-    private bool _group, _plays, _wasThere;
+    private readonly PlayerController _player;
+    private readonly MusicRest _rest;
+    private int _editors;
+    /// <summary>Another device played already when the music here was paused.</summary>
+    private bool _wasThere;
     private SleepTimer _sleep = SleepTimer.Off;
+
+    public EditorPause(PlayerController player)
+    {
+        _player = player;
+        _rest = new MusicRest(player, () => PreviewStops?.Invoke())
+        {
+            // The player gave up on the song; the listener went on with the music on another device; a call has the sound.
+            StaysQuiet = () => player.State == PlaybackState.Failed || (!_wasThere && IsThere) || PlaysAfterCall?.Invoke() == true,
+        };
+    }
 
     /// <summary>Another device plays the listener's music now.</summary>
     public Func<bool>? PlaysThere { get; init; }
@@ -25,65 +34,44 @@ internal sealed class EditorPause(PlayerController player)
     /// <summary>The preview has to end: the listener plays or pauses the music, or the phone needs the sound.</summary>
     public event Action? PreviewStops;
 
-    public bool IsOwed => _owed;
-    private bool InGroup => _group && player.IsInSync;
+    public bool IsOwed => _rest.IsOwed;
+    private bool IsThere => PlaysThere?.Invoke() == true;
 
     // MARK: The editor
 
     public void Open()
     {
         if (_editors++ > 0) return;
-        (_owed, _overruled, _group, _plays, _sleep) = (false, false, player.IsInSync, player.IsPlaying, player.SleepTimer);
-        player.PropertyChanged += Follow;
-        if (!_group) Take();
+        (_wasThere, _sleep) = (IsThere, _player.SleepTimer);
+        _player.PropertyChanged += Follow;
+        _rest.Begin();
     }
 
     public void Close()
     {
         if (_editors == 0 || --_editors > 0) return;
-        player.PropertyChanged -= Follow;
-        GiveBack();
+        _player.PropertyChanged -= Follow;
+        _rest.End();
     }
 
     /// <summary>The listener may have started the music again since the editor opened.</summary>
-    public void PreviewStarts() => Take();
-
-    public void PreviewEnds()
+    public void PreviewStarts()
     {
-        if (InGroup) GiveBack();
+        // Without an editor nothing would end the rest.
+        if (_editors == 0) return;
+        if (_player.IsPlaying) _wasThere = IsThere;
+        _rest.PreviewStarts();
     }
 
-    private void Take()
-    {
-        if (!player.IsPlaying) return;
-        _group = player.IsInSync;
-        Owe();
-        player.Pause();
-        _wasThere = PlaysThere?.Invoke() == true;
-    }
+    public void PreviewEnds() => _rest.PreviewEnded();
 
-    private void Owe() => (_owed, _overruled, _list) = (true, false, player.ListGeneration);
-
-    private void GiveBack()
-    {
-        if (!_owed) return;
-        _owed = false;
-        // Other songs were put here, or the player gave up on this one.
-        if (player.Current is null || player.ListGeneration != _list || player.State is PlaybackState.Ended or PlaybackState.Failed or PlaybackState.Idle) return;
-        // In a group since: Play would be everybody's.
-        if (player.IsInSync && !_group) return;
-        // The listener went on with the music on another device: it stays there.
-        if (!_wasThere && PlaysThere?.Invoke() == true) return;
-        if (PlaysAfterCall?.Invoke() != true) player.Resume();
-    }
-
-    // MARK: The player meanwhile
+    // MARK: The phone meanwhile
 
     /// <summary>The listener's Pause, from wherever it came. The player itself tells nobody of it: it is paused already.</summary>
     public void Paused()
     {
         if (_editors == 0) return;
-        _owed = false;
+        _rest.Paused();
         PreviewStops?.Invoke();
     }
 
@@ -93,31 +81,12 @@ internal sealed class EditorPause(PlayerController player)
         if (_editors > 0) PreviewStops?.Invoke();
     }
 
-    /// <summary>Something is about to start the music by itself (a call is over, the car connected). True: not now, it plays
-    /// once the editor closes.</summary>
-    public bool PlaysLater()
-    {
-        if (_editors == 0 || _overruled || InGroup || player.IsPlaying) return false;
-        _wasThere = PlaysThere?.Invoke() == true;
-        Owe();
-        return true;
-    }
-
     private void Follow(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PlayerController.SleepTimer))
-        {
-            var before = _sleep;
-            _sleep = player.SleepTimer;
-            // It ran out (timers may be a little early), and wasn't just switched off: that is a pause too.
-            if (_sleep.Kind == SleepTimerKind.Off && before is { Kind: SleepTimerKind.At, Deadline: { } end } && end <= DateTimeOffset.UtcNow.AddSeconds(1)) Paused();
-        }
-        if (e.PropertyName != nameof(PlayerController.IsPlaying)) return;
-        // A pause may still be on its way (the Spotify app): only a start after a stop counts.
-        var started = player.IsPlaying && !_plays;
-        _plays = player.IsPlaying;
-        if (!started || InGroup) return;
-        (_owed, _overruled) = (false, true);
-        PreviewStops?.Invoke();
+        if (e.PropertyName != nameof(PlayerController.SleepTimer)) return;
+        var before = _sleep;
+        _sleep = _player.SleepTimer;
+        // It ran out (timers may be a little early), and wasn't just switched off: that is a pause too.
+        if (_sleep.Kind == SleepTimerKind.Off && before is { Kind: SleepTimerKind.At, Deadline: { } end } && end <= DateTimeOffset.UtcNow.AddSeconds(1)) Paused();
     }
 }
