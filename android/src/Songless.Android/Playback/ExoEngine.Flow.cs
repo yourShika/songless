@@ -366,7 +366,7 @@ public sealed partial class ExoEngine
             a.Sound.HoldsUnderFull = b.Sound.HoldsUnderFull = plan.Score is not null;
             b.Player.Volume = LevelOf(b);
             b.SetTempo(plan.Rate, AdjustmentOf(to).Tempo.KeepPitch);
-            b.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate, choice.HasPlace);
+            b.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate);
             b.Player.PlayWhenReady = true;
             run.Started = true;
             _flowTimer.Start();

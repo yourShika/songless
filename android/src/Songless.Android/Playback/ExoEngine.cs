@@ -732,18 +732,12 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         /// <summary>And how far it will be once it was sent to <paramref name="seconds"/> behind silence.</summary>
         public double OffAt(double seconds) => _mp3?.AfterJump(seconds) ?? 0;
 
-        /// <summary>The longest packet, less than a detour or a jump of its own is away.</summary>
-        private const double Packet = 0.08;
-
         /// <summary>To <paramref name="seconds"/>, with silence before it (s of the song's time).</summary>
-        /// <param name="anywhere">A place someone chose: hardly ever where a packet begins. Without it such a start is given
-        /// up as too late, as it always was.</param>
-        public void CueBehindSilence(double seconds, double silence, bool anywhere = false)
+        public void CueBehindSilence(double seconds, double silence)
         {
             // ExoPlayer doesn't move when it is there already: by a detour, far enough that the silence isn't taken for it.
             if (Math.Abs(Raw - seconds) < 0.1) Jump(seconds < 1 ? seconds + 0.5 : seconds - 0.5);
-            if (anywhere) Sound.ArmSilence(silence, seconds, Packet);
-            else Sound.ArmSilence(silence, seconds);
+            Sound.ArmSilence(silence, seconds);
             SeekTo(seconds);
             (_ahead, _lastRaw) = (silence, seconds);
         }

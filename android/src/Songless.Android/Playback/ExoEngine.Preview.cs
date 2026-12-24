@@ -88,7 +88,7 @@ public sealed partial class ExoEngine
             from.Player.PlayWhenReady = true;
             for (var waited = 0; waited < 3000 && !from.IsPlaying; waited += 15) await Task.Delay(15, token);
             double Left() => (plan.OutStart - from.Seconds) / _rateA;
-            to.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate, choice.HasPlace);
+            to.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate);
             to.Player.PlayWhenReady = true;
             _heard = true;
             _step = Timer(33, Step);

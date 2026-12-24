@@ -33,7 +33,7 @@ public sealed class SongSound
     private VocalReductionProcessor? _vocals;
     private FlowProcessor? _flow;
     private int _rate, _channels;
-    private double _position, _armedAt, _armedBefore;
+    private double _position, _armedAt;
     private float _gain = 1;
     private float[] _samples = [];
     private Func<double, FlowFX>? _mix;
@@ -61,15 +61,17 @@ public sealed class SongSound
 
     // MARK: Silence before the song
 
+    /// <summary>The longest packet there is with room to spare (s): AAC has 23 ms, at half the rate 46, MP3 26, Opus 20.</summary>
+    private const double Packet = 0.08;
+
     /// <summary>From the jump to <paramref name="at"/> on, this much silence (s of the song's time) comes before the song.
     /// UI thread, before the jump. The player goes on at its next whole buffer, up to 0.1 s after the place it was sent to:
-    /// the silence grows by that. Where it is told to go on before that, the silence isn't used up.</summary>
-    /// <param name="packet">How far before that place it may go on as well (s), the silence shorter by it: in a compressed song
-    /// the player begins with the packet the place lies in (AAC 23 ms, MP3 26 ms), not with the place.</param>
-    public void ArmSilence(double seconds, double at, double packet = 0.002)
+    /// the silence grows by that. In a compressed song it goes on with the packet the place lies in instead, up to
+    /// <see cref="Packet"/> before it: the silence shrinks by that. Where it is told to go on before that, the silence isn't
+    /// used up.</summary>
+    public void ArmSilence(double seconds, double at)
     {
         Volatile.Write(ref _armedAt, at);
-        Volatile.Write(ref _armedBefore, packet);
         Interlocked.Exchange(ref _armed, (long)(seconds * 1_000_000));
     }
 
@@ -199,7 +201,7 @@ public sealed class SongSound
     public void Continue(int rate, int channels, double position)
     {
         var late = position - Volatile.Read(ref _armedAt);
-        var armed = Interlocked.Read(ref _armed) != 0 && late < 0.25 && late > -Volatile.Read(ref _armedBefore);
+        var armed = Interlocked.Read(ref _armed) != 0 && late < 0.25 && late > -Packet;
         if (rate != _rate || channels != _channels || _eq is null)
         {
             (_rate, _channels) = (rate, channels);
