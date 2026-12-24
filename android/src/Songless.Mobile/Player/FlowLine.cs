@@ -107,7 +107,7 @@ internal sealed class FlowCapsule
             }
             if (_here is null)
             {
-                if (_pieces.Count >= Most) _pieces.RemoveAt(0);
+                if (_pieces.Count >= Most) Gone(_pieces[0]);
                 _pieces.Add(_here = new Piece(_owner, _changed, Gone, song, mark.Begun, at.Start, at.End));
                 _here.Come();
             }
@@ -122,12 +122,17 @@ internal sealed class FlowCapsule
     public void Settle()
     {
         if (_pieces.Count == 0) return;
-        _pieces.RemoveAll(p => p.IsGoing);
+        for (var i = _pieces.Count - 1; i >= 0; i--) if (_pieces[i].IsGoing) Gone(_pieces[i]);
         _here?.Settle();
         _changed();
     }
 
-    private void Gone(Piece piece) => _pieces.Remove(piece);
+    private void Gone(Piece piece)
+    {
+        _pieces.Remove(piece);
+        // Its glint or its way may take longer: nothing of it is left to be drawn for.
+        piece.Settle();
+    }
 
     private void Colour(FlowMark mark)
     {
@@ -348,13 +353,14 @@ internal sealed class FlowCapsule
             var (place, open) = (Drawn, Open);
             if (open <= 0 || place.Width <= 0) return;
             var (round, ink) = (new RoundedRect(place, place.Height / 2), Mix());
-            // What was played of it at full strength, the rest quieter.
+            // What was played of it at full strength, the rest quieter. (A clip ends at whole pixels: around the capsule it
+            // keeps clear of its edges, or they would move in steps.)
             var done = Math.Clamp(played, place.X, place.Right);
             if (done > place.X)
-                using (context.PushClip(new Rect(place.X, place.Y, done - place.X, place.Height)))
+                using (context.PushClip(new Rect(place.X - 1, place.Y - 1, done - place.X + (done < place.Right ? 1 : 2), place.Height + 2)))
                 using (context.PushOpacity(open)) context.DrawRectangle(ink, null, round);
             if (done < place.Right)
-                using (context.PushClip(new Rect(done, place.Y, place.Right - done, place.Height)))
+                using (context.PushClip(new Rect(done > place.X ? done : place.X - 1, place.Y - 1, place.Right - done + (done > place.X ? 1 : 2), place.Height + 2)))
                 using (context.PushOpacity(open * 0.55)) context.DrawRectangle(ink, null, round);
             if (!_shine.IsRunning) return;
             var middle = place.X + place.Width * FlowMarkMotion.Glint(_shine.Value, Reach);
@@ -385,22 +391,29 @@ internal sealed class FlowWords : Panel
     /// <summary>For the checks: how clear each line is, and how far below its place.</summary>
     internal IEnumerable<(string? Text, double Clear, double Below)> Drawn => _lines.Where(l => l.Row.IsVisible).Select(l => (l.Text.Text, l.Row.Opacity, l.Shift.Y));
 
-    /// <param name="anew">Something else: it takes the old words' place. Otherwise only the digits change.</param>
-    public void Say(string words, bool anew, bool seen)
+    /// <param name="what">What they are about. The same: only the digits change. Something else takes the old words' place.</param>
+    public void Say(string words, string what, bool seen)
     {
-        if (_now is { } old && !anew) { old.Text.Text = words; return; }
-        var line = _lines.Find(l => !l.Row.IsVisible);
+        if (_now is { } old && old.What == what) { old.Text.Text = words; return; }
+        // Said again on the way out: they come back from where they are, instead of a second time beside themselves.
+        var line = _lines.Find(l => l.Row.IsVisible && l.What == what) ?? _lines.Find(l => !l.Row.IsVisible);
         if (line is null)
         {
             _lines.Add(line = new Line(this, _make(), _icon));
             Children.Add(line.Row);
         }
-        // Up and out: also those told to go only this moment (the song's change comes in two steps).
-        foreach (var other in _lines) if (other == _now || other.IsAtStart) other.Go(-1, seen);
-        line.Text.Text = words;
+        // Up and out: also those on their way back down (the song's change comes in two steps, now and then a frame apart).
+        var passes = false;
+        foreach (var other in _lines)
+            if (other != line && other.Row.IsVisible)
+            {
+                passes = true;
+                if (!other.IsPassed) other.Go(-1, seen);
+            }
+        (line.Text.Text, line.What) = (words, what);
         line.Row.HorizontalAlignment = HorizontalAlignment;
         (_now, var first) = (line, IsEmpty);
-        line.Come(seen);
+        line.Come(seen, passes);
         if (first) _changed();
     }
 
@@ -426,7 +439,7 @@ internal sealed class FlowWords : Panel
         private readonly FlowWords _all;
         private readonly Motion _clock;
         private (double Clear, double Below) _was = (0, FlowMarkMotion.WordsRise), _will;
-        private bool _comes, _passed;
+        private bool _comes, _passes, _calm;
         private Action? _done;
 
         public Line(FlowWords all, TextBlock text, double icon)
@@ -440,12 +453,16 @@ internal sealed class FlowWords : Panel
         public TextBlock Text { get; }
         public Stack Row { get; }
         public TranslateTransform Shift { get; } = new();
-        /// <summary>Told to go, and not a frame of it seen yet.</summary>
-        public bool IsAtStart => _clock is { IsRunning: true, Value: 0 } && !_comes;
+        /// <summary>What it says now, or said last.</summary>
+        public string? What { get; set; }
+        /// <summary>On its way up and out, past other words.</summary>
+        public bool IsPassed => !_comes && _passes;
 
-        public void Come(bool seen)
+        /// <param name="passes">Others are still there.</param>
+        public void Come(bool seen, bool passes)
         {
-            (_was, _will, _comes) = ((0, Motion.Calm ? 0 : FlowMarkMotion.WordsRise), (1, 0), true);
+            (double Clear, double Below) here = Row.IsVisible ? (Row.Opacity, Shift.Y) : (0, FlowMarkMotion.WordsRise);
+            (_was, _will, _comes, _passes) = (Motion.Calm ? (here.Clear, 0) : here, (1, 0), true, passes && !Row.IsVisible);
             Row.IsVisible = true;
             Run(seen, null);
         }
@@ -453,13 +470,14 @@ internal sealed class FlowWords : Panel
         /// <param name="way">1: back down, as it came. -1: up, past what comes.</param>
         public void Go(int way, bool seen)
         {
-            (_was, _comes, _passed) = ((Row.Opacity, Shift.Y), false, way < 0);
+            (_was, _comes, _passes) = ((Row.Opacity, Shift.Y), false, way < 0);
             _will = (0, Motion.Calm ? _was.Below : way * FlowMarkMotion.WordsRise);
             Run(seen, () => { Row.IsVisible = false; _all.Gone(); });
         }
 
         private void Run(bool seen, Action? done)
         {
+            _calm = Motion.Calm;
             Place(0);
             _done = done;
             if (seen) _clock.Clock(Motion.Calm ? FlowMarkMotion.CalmSeconds : FlowMarkMotion.WordsSeconds, done);
@@ -479,8 +497,10 @@ internal sealed class FlowWords : Panel
 
         private void Place(double at)
         {
-            // Passed by other words it goes in step with them: one movement, and never two lines at full strength on each other.
-            var part = _comes || _passed ? FlowMarkMotion.EaseOut(at) : FlowMarkMotion.EaseIn(at);
+            // They pass each other in the same line: the old words are all but gone when the new ones can be read (the same
+            // shares on Windows).
+            if (_passes && !_calm) at = _comes ? (at - 0.35) / 0.65 : at / 0.6;
+            var part = _comes || _passes ? FlowMarkMotion.EaseOut(at) : FlowMarkMotion.EaseIn(at);
             Row.Opacity = _was.Clear + (_will.Clear - _was.Clear) * part;
             Shift.Y = _was.Below + (_will.Below - _was.Below) * part;
         }
@@ -493,7 +513,6 @@ internal sealed class FlowLine : Panel
 {
     private readonly FlowWords _words;
     private readonly Action _seen;
-    private FlowMoment _moment;
     private string? _said;
     private bool _told;
 
@@ -533,15 +552,15 @@ internal sealed class FlowLine : Panel
             MaxWidth = Math.Max(0, between());
             if (words != _said)
             {
-                _words.Say(words, anew: !(now.Moment == FlowMoment.Soon && _moment == FlowMoment.Soon), seen);
+                _words.Say(words, now.Moment == FlowMoment.Soon ? "soon" : words, seen);
                 AutomationProperties.SetName(Children[0], words);
-                (_said, _moment) = (words, now.Moment);
+                _said = words;
             }
         }
         else if (shows)
         {
             _words.Quiet(seen);
-            (_said, _moment) = (null, FlowMoment.None);
+            _said = null;
         }
         if (Shows == shows) return;
         IsHitTestVisible = Shows;
@@ -568,7 +587,7 @@ internal sealed class FlowQueueLine : Panel
         Children.Add(new Press { Shrink = 0.97, HorizontalAlignment = HorizontalAlignment.Left, OnTap = () => FlowSongs.Edit(FlowMarker.Mark), Child = _words }.Reach(0, 7));
         IsVisible = false;
         Now();
-        this.While(() => { FlowMarker.Changed += Now; Now(); _told = true; }, () => { FlowMarker.Changed -= Now; _told = false; });
+        this.While(() => { FlowMarker.Changed += Now; Now(); _told = true; }, () => { FlowMarker.Changed -= Now; _told = false; Settle(); });
     }
 
     public double Tall => IsVisible ? Math.Round(16 * Ui.TextScale) + 2 : 0;
@@ -592,7 +611,7 @@ internal sealed class FlowQueueLine : Panel
             if (!_shows || ways[0] != _ways[0])
             {
                 _ways = ways;
-                _words.Say(ways[0], anew: true, seen);
+                _words.Say(ways[0], ways[0], seen);
                 AutomationProperties.SetName(Children[0], ways[0]);
                 InvalidateMeasure();
             }
@@ -617,6 +636,14 @@ internal sealed class FlowQueueLine : Panel
             if (this.FindAncestorOfType<Press>() is { } told) (ControlAutomationPeer.FromElement(told) as PressPeer)?.Refresh();
         }
         if (this.FindAncestorOfType<Press>() is { } row) AutomationProperties.SetName(row, shows ? $"{_title}, {_ways[0]}" : _title);
+    }
+
+    /// <summary>Taken out of the window on the way: at its end, or a line half gone would keep its room.</summary>
+    private void Settle()
+    {
+        if (_open.IsRunning) _open.Set(1);
+        _words.Settle();
+        Close();
     }
 
     /// <summary>Its room goes once the words are gone and the list has closed.</summary>

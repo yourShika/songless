@@ -696,6 +696,8 @@ public sealed class Scrubber : Control
         foreach (var at in _around) at.PropertyChanged -= Seen;
         _around.Clear();
         _tick?.Stop();
+        _flow.Settle();
+        Hidden?.Invoke();
     }
 
     private void Seen(object? sender, AvaloniaPropertyChangedEventArgs e)

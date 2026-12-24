@@ -59,8 +59,15 @@ internal static class FlowMotion
         public IEnumerable<T> Find<T>() => _shell.NowPlaying.GetVisualDescendants().OfType<T>();
         public (Rect Place, double Open)[] Drawn => [.. Capsule.Drawn];
 
-        /// <summary>So much later, with the frame drawn.</summary>
+        /// <summary>So much later, with the frames in between: a <see cref="Motion.Clock"/> waits for one that comes late.</summary>
         public void Later(double seconds)
+        {
+            for (; seconds > Motion.LongestStep && seconds < 1; seconds -= Frame) Next(Frame);
+            Next(seconds);
+        }
+
+        /// <summary>One frame, so much later.</summary>
+        public void Next(double seconds)
         {
             _at += seconds;
             if (_held && _model.Player.IsPlaying) Hold();
@@ -190,6 +197,29 @@ internal static class FlowMotion
         if (Watch("gone", 0.07) is { } d2) return d2;
         if (s.Drawn.Length != 0 || s.Capsule.IsMoving) return "it isn't gone after 0.4 s";
 
+        // Called off while it shines: nothing goes on running for a glint that isn't there any more.
+        var drawn = 0;
+        var shining = new FlowCapsule(s.Scrubber, () => { drawn++; s.Scrubber.InvalidateVisual(); }, () => true);
+        shining.Update(null, s.B.Id, 3);
+        shining.Update(s.Mark with { Begun = true }, s.B.Id, 3);
+        s.Later(0);
+        s.Later(0.7);
+        if (shining.Drawn.ToArray() is not [{ Open: 1 }] || !shining.IsMoving) return $"by itself it doesn't shine, there is {string.Join(' ', shining.Drawn)}";
+        shining.Update(null, s.B.Id, 3);
+        s.Later(0);
+        s.Later(0.45);
+        drawn = 0;
+        s.Later(0.2);
+        if (drawn > 0) return $"it is gone, and the bar is drawn {drawn} times for it";
+
+        // The app hangs for a moment as it comes: it goes on from there and doesn't leap.
+        s.Do(() => FlowMarker.Mark = s.Mark with { TrackId = s.B.Id, NextId = s.C.Id });
+        s.Next(Frame);
+        s.Next(0.4);
+        if (s.Drawn is not [{ Open: > 0.1 and < 0.35 }]) return $"after a frame that came late there is {string.Join(' ', s.Drawn)}";
+        s.Do(() => FlowMarker.Mark = null);
+        s.Later(0.45);
+
         // Out of sight: no movement, there at once; and the switch in Settings.
         shell.NowPlaying.IsVisible = false;
         s.Do(() => FlowMarker.Mark = s.Mark with { TrackId = s.B.Id, NextId = s.C.Id });
@@ -242,10 +272,26 @@ internal static class FlowMotion
         // Another second: only the digits.
         s.Do(() => model.Player.Seek(s.Mark.Start - 3.5));
         if (line.Words.Drawn.ToArray() is not [{ Clear: 1, Below: 0 } later] || later.Text == soon.Text) return "a second later something moves";
-        s.Do(() => s.Begin());
+        // Called off for a moment: the same words come back, from where they are.
+        s.Do(() => FlowMarker.Mark = null);
         s.Later(0.2);
-        if (line.Words.Drawn.ToArray() is not [{ Below: < 0, Clear: > 0 and < 1 } old, { Below: > 0, Clear: > 0 and < 1 } way] || old.Text != later.Text || !way.Text!.StartsWith(L.T("Flow") + " · ")) return $"beginning: {string.Join(' ', line.Words.Drawn)}";
-        s.Later(0.16);
+        if (line.Words.Drawn.ToArray() is not [{ Clear: > 0 and < 1, Below: > 0 } leaving]) return $"called off: {string.Join(' ', line.Words.Drawn)}";
+        s.Do(() => FlowMarker.Mark = s.Mark);
+        if (line.Words.Drawn.ToArray() is not [var back] || Math.Abs(back.Clear - leaving.Clear) > 0.001 || Math.Abs(back.Below - leaving.Below) > 0.001) return $"planned again: {string.Join(' ', line.Words.Drawn)}, not {leaving}";
+        s.Later(0.36);
+        if (line.Words.Drawn.ToArray() is not [{ Clear: 1, Below: 0 }]) return "planned again, they don't come back";
+        // The song follows its mark a frame later: the old words go up all the same, and are gone when the new ones can be read.
+        s.Do(() => FlowMarker.Mark = s.Mark with { Begun = true });
+        s.Next(Frame);
+        s.Do(() => s.Begin());
+        for (var t = Frame; t < 0.34; t += Frame)
+        {
+            s.Next(Frame);
+            var both = line.Words.Drawn.ToArray();
+            if (both.Length > 2 || both.Count(w => w.Clear > 0.35) > 1) return $"beginning, after {t:F2} s: {string.Join(' ', both)}";
+            if (t < 0.15 && (both is not [{ Below: < 0 } old, { Below: > 0 } way] || old.Text != later.Text || !way.Text!.StartsWith(L.T("Flow") + " · "))) return $"beginning: {string.Join(' ', both)}";
+        }
+        s.Later(0.05);
         if (line.Words.Drawn.ToArray() is not [{ Clear: 1, Below: 0 }]) return "the old words are still there";
         s.Do(() => FlowMarker.Mark = null);
         s.Later(0.25);
@@ -298,7 +344,19 @@ internal static class FlowMotion
         if (Math.Abs(Y() - closed - line.Tall) > 0.01 || below.RenderTransform is not null) return $"open, the rows are {Y() - closed:F1} lower, not {line.Tall}";
         s.Do(() => FlowMarker.Mark = null);
         if (Slide(0.37, -1) is { } d) return d;
-        return Math.Abs(Y() - closed) < 0.01 && !line.IsVisible && below.RenderTransform is null ? null : $"closed again, the rows are {Y() - closed:F1} lower";
+        if (Math.Abs(Y() - closed) > 0.01 || line.IsVisible || below.RenderTransform is not null) return $"closed again, the rows are {Y() - closed:F1} lower";
+        // Taken out of the window while it closes: its room is gone when it is back.
+        s.Do(() => FlowMarker.Mark = s.Mark);
+        s.Later(0.4);
+        s.Do(() => FlowMarker.Mark = null);
+        s.Later(0.1);
+        var list = (Panel)row.Parent!;
+        var at = rows.IndexOf(row);
+        list.Children.RemoveAt(at);
+        s.Later(0.1);
+        list.Children.Insert(at, row);
+        s.Later(0.1);
+        return !line.IsVisible && Math.Abs(Y() - closed) < 0.01 ? null : $"taken out while it closed, it keeps {Y() - closed:F1}";
     }
 
     // MARK: Pictures
@@ -307,6 +365,9 @@ internal static class FlowMotion
     public static void Pictures(string folder, Action<double> pump, AppModel model, Shell shell, IReadOnlyList<Track> songs, Window window)
     {
         const double scale = 3;
+        // From one picture straight to the next.
+        var longest = Motion.LongestStep;
+        Motion.LongestStep = 1;
         window.SetRenderScaling(scale);
         using (var s = new Stage(model, shell, pump, songs))
         {
@@ -374,6 +435,7 @@ internal static class FlowMotion
         (window.Width, window.Height) = (wide, tall);
         pump(0.3);
         window.SetRenderScaling(1);
+        Motion.LongestStep = longest;
 
         // What drawing it once leaves for the garbage collector.
         static long Cost(Stage s)
