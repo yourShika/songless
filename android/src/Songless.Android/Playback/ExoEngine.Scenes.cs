@@ -17,7 +17,9 @@ public sealed partial class ExoEngine
     internal bool Joins => _flowRun is not null;
     internal bool RunsUp => _flowRun is { Started: true, Begun: false };
     /// <summary>Nothing goes on between two songs any more.</summary>
-    internal bool IsSettled => _flowRun is null && _tempoReturn is null && _fade is null;
+    internal bool IsSettled => _flowRun is null && _tempoReturn is null && _tempoAgain is null && _fade is null;
+    /// <summary>The song's own tempo on the player that sounds, at once.</summary>
+    internal void TestStep() => ApplyTempo(Active, _track);
 
     private DispatcherTimer? _watch;
     private readonly Stopwatch _watchClock = new();
@@ -158,7 +160,7 @@ public sealed partial class ExoEngine
         if (state == PlaybackState.Playing && deck == Active && song == _track)
         {
             var ran = (deck.Seconds - from) / clock.Elapsed.TotalSeconds;
-            var (rate, level) = (RateOf(song), LevelOf(deck));
+            var (rate, level) = (PaceOf(deck, song), LevelOf(deck));
             if (Math.Abs(ran - rate) > 0.1) bad.Add(FormattableString.Invariant($"runs at {ran:F2}, not {rate:F2}"));
             if (Math.Abs(deck.Rate - rate) > 0.0005) bad.Add(FormattableString.Invariant($"tempo {deck.Rate:F3}, its own is {rate:F3}"));
             if (Math.Abs(deck.Player.Volume - level) > 0.01 || level < player.Volume - 0.01) bad.Add(FormattableString.Invariant($"volume {deck.Player.Volume:F2} of {level:F2}"));

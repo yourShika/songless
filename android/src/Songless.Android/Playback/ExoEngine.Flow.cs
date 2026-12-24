@@ -91,7 +91,7 @@ public sealed partial class ExoEngine
             // Play plans from there anyway.
             var before = (_flowEarliest, _flowRetries);
             if (choice.OutAt is not null) (_flowEarliest, _flowRetries) = (null, 0);
-            if (PlanFromHere(current, next, choice, EndOf(length), CurrentTime) is { } made) mark = FlowMark.Of(made.Plan, current.Id, next.Id, RateOf(current));
+            if (PlanFromHere(current, next, choice, EndOf(length), CurrentTime) is { } made) mark = FlowMark.Of(made.Plan, current.Id, next.Id, PaceOf(Active, current));
             (_flowEarliest, _flowRetries) = before;
         }
         FlowMarker.Mark = mark;
@@ -108,7 +108,7 @@ public sealed partial class ExoEngine
 
     /// <summary><paramref name="choice"/> with the places that count from here.</summary>
     private TransitionChoice Held(Track current, Track next, TransitionChoice choice, double end, bool pausing = false) =>
-        _places.Held(FlowSettings.PairKey(current.Id, next.Id), choice, EdgesOf(current, next, end), CurrentTime, StartNeeds * RateOf(current), pausing);
+        _places.Held(FlowSettings.PairKey(current.Id, next.Id), choice, EdgesOf(current, next, end), CurrentTime, StartNeeds * PaceOf(Active, current), pausing);
 
     /// <summary>What a start takes at least (s by the clock).</summary>
     private const double StartNeeds = 0.4;
@@ -211,7 +211,7 @@ public sealed partial class ExoEngine
         MeasureForFlow(current, AudioOf(current), isOpen: true);
         MeasureForFlow(next, NextAudioOf(next), StandbyIs(next));
         var now = CurrentTime;
-        var rate = RateOf(current);
+        var rate = PaceOf(Active, current);
         choice = Held(current, next, choice, end);
         // What was missed at a place says nothing of Flow's own ending, and the other way round.
         if (_places.Changed) (_flowEarliest, _flowRetries) = (null, 0);
@@ -247,7 +247,7 @@ public sealed partial class ExoEngine
     /// <summary><see cref="PlanFlow"/>, planned anew when its start can't be made any more from here.</summary>
     private (FlowPlan Plan, bool Ready)? PlanFromHere(Track current, Track next, TransitionChoice choice, double end, double now)
     {
-        var rate = RateOf(current);
+        var rate = PaceOf(Active, current);
         // The run-up belongs to the transition: what begins sooner than that can't be met any more.
         var made = PlanFlow(current, next, choice, end, now);
         // (One at a chosen place is met, or it was passed: <see cref="Held"/>.)
@@ -311,7 +311,7 @@ public sealed partial class ExoEngine
         if (beats.Cached(audioA) is null && choice.OutAt is null && !beats.HasFailed(current, audioA) && end - now > 8) return null;
         var (left, entered) = (LeftAt(beats, current, choice), EnteredAt(beats, next, choice));
         var a = (left.Info with { Sung = Sung?.Invoke(current) }).EndingAt(OwnEnd(Duration));
-        var (rateA, rateB) = (RateOf(current), RateOf(next));
+        var (rateA, rateB) = (PaceOf(Active, current), RateOf(next));
         var ownIn = OwnStart(next, StandbyIs(next) ? Other.Length : next.Duration);
         var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(audioB)?.IntroSkip ?? 0 : 0);
         var fallback = FlowTempo.FallbackFade(end, Math.Max(_flowEarliest ?? 0, now + 0.5), choice.InAt / 1000.0 ?? plainIn, rateA, rateB);
@@ -477,11 +477,13 @@ public sealed partial class ExoEngine
         else ReturnToOwnTempo(run.B, run.To);
     }
 
-    private void StopFlowForTransport()
+    /// <param name="fades">The song fades out first: it takes its own tempo once it stands, not while it is heard.</param>
+    private void StopFlowForTransport(bool fades = false)
     {
         if (_flowRun is { Begun: true }) FinishFlow("paused or moved", transport: true);
         else CancelFlowStart();
-        CancelTempoReturn(apply: true);
+        CancelTempoReturn(apply: !fades);
+        if (fades) Active.KeepsBend = true;
     }
 
     /// <summary>A load or a stop: everything Flow had going is dropped.</summary>
