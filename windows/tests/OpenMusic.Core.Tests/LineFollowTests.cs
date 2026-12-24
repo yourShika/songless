@@ -171,6 +171,27 @@ public class LineFollowTests
         Assert.Equal(1, follow.Opacity);
     }
 
+    [Theory]
+    [InlineData(13)]
+    [InlineData(70)]
+    public void AskedForAgainAfterAStopItStillArrives(int line)
+    {
+        // A double click: the second press stops the line on its way, and it is the same line that is wanted.
+        foreach (var after in new[] { 1, 5, 12, 25 })
+        {
+            var (follow, list) = (new LineFollow(), new List(100));
+            list.Lay(default);
+            Go(follow, list, line);
+            Run(follow, list, after);
+            follow.Stop();
+            Go(follow, list, line);
+            Run(follow, list);
+            Assert.False(follow.Moves);
+            Assert.Equal(1, follow.Opacity);
+            Assert.InRange(list.Offset - list.Place!.Value, -1, 1);
+        }
+    }
+
     [Fact]
     public void ALineThatNeverGetsARowIsGivenUp()
     {

@@ -9,7 +9,7 @@ namespace OpenMusic.App.Services;
 
 /// <summary>
 /// win-par-lyrics: the self-test's lyrics and Canvas commands. <c>lyrics-style &lt;id&gt;</c>, <c>karaoke on|off</c>,
-/// <c>vocals &lt;0…1&gt;</c>, <c>lyrics-state</c> (logs the karaoke switch and amount), <c>wait &lt;ms&gt;</c>, <c>fullscreen-lyrics on|off</c>, <c>menu-items</c> (logs an open menu, which <c>grab</c> can't see: it's its own window), <c>toggle &lt;AutomationId&gt;</c>, <c>lyrics-long</c>, <c>lyrics-jump</c>, <c>lyrics-hand</c> and <c>lyrics-trace</c> (what a seek does to the lines, frame by frame), and <c>grab &lt;png&gt;</c>: the window
+/// <c>vocals &lt;0…1&gt;</c>, <c>lyrics-state</c> (logs the karaoke switch and amount), <c>wait &lt;ms&gt;</c>, <c>fullscreen-lyrics on|off</c>, <c>menu-items</c> (logs an open menu, which <c>grab</c> can't see: it's its own window), <c>toggle &lt;AutomationId&gt;</c>, <c>lyrics-long</c>, <c>lyrics-jump</c>, <c>lyrics-hand</c>, <c>lyrics-click</c>, <c>lyrics-size &lt;id&gt;</c> and <c>lyrics-trace</c> (what a seek does to the lines, frame by frame), and <c>grab &lt;png&gt;</c>: the window
 /// as Windows draws it (PrintWindow with the full content), so composition effects, shadows, video and open dialogs show,
 /// which <c>snap</c>'s RenderTargetBitmap leaves out.
 /// </summary>
@@ -106,8 +106,10 @@ internal static class SelfTestLyrics
                 ShellPage.Current.ShowFullscreenLyrics(arg != "off");
                 return true;
             case "lyrics-long":
-                // "lyrics-long [lines]": made-up lines of very different heights, with breaks, spread over the song.
-                App.Services.Lyrics.Fake(App.Services.Player.Current!, LongLyrics(int.TryParse(arg, out var many) ? many : 96, App.Services.Player.Duration ?? App.Services.Player.Current!.Duration ?? 200));
+                // "lyrics-long [lines] [plain]": made-up lines of very different heights, with breaks, spread over the song (plain: without times).
+                var made = LongLyrics(int.TryParse(arg.Split(' ')[0], out var many) ? many : 96, App.Services.Player.Duration ?? App.Services.Player.Current!.Duration ?? 200);
+                if (arg.EndsWith(" plain", StringComparison.Ordinal)) made = made with { Lines = [.. made.Lines.Select(l => l with { Time = null })] };
+                App.Services.Lyrics.Fake(App.Services.Player.Current!, made);
                 App.Services.PlayerViewModel.LyricsFailed = true;
                 App.Services.PlayerViewModel.RetryLyrics();
                 return true;
@@ -125,10 +127,19 @@ internal static class SelfTestLyrics
                 var jumps = arg.Split(' ');
                 foreach (var to in jumps[0].Split(',').Select(int.Parse))
                 {
-                    LyricsView.TraceNote($"seek {to}");
+                    LyricsView.TraceNote($"to {to}");
                     App.Services.PlayerViewModel.Seek(App.Services.PlayerViewModel.LyricLines[to].Line.Time ?? 0);
                     if (jumps.Length > 1) await Task.Delay(int.Parse(jumps[1], System.Globalization.CultureInfo.InvariantCulture));
                 }
+                return true;
+            case "lyrics-click":
+                // "lyrics-click <line>": as a click on that line in the traced view (another device's too).
+                LyricsView.ClickLine(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            case "lyrics-size":
+                App.Services.Settings.Values.LyricsSize = arg;
+                App.Services.Settings.Save();
+                LyricsView.NotifyLookChanged();
                 return true;
             case "lyrics-debug":
                 foreach (var line in All<LyricLineView>(ShellPage.Current.XamlRoot.Content).Take(int.TryParse(arg, out var n) ? n : 12))
