@@ -33,7 +33,7 @@ public sealed partial class AppModel
                 switch (action)
                 {
                     case SonglessCommand.Transport.Play: Player.Resume(); break;
-                    case SonglessCommand.Transport.Pause: Player.Pause(); break;
+                    case SonglessCommand.Transport.Pause: Pause(); break;
                     case SonglessCommand.Transport.Toggle: Player.TogglePlayPause(); break;
                     case SonglessCommand.Transport.Next: Player.Next(); break;
                     default: Player.Previous(); break;

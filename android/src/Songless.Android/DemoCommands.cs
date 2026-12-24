@@ -72,7 +72,7 @@ internal static class DemoCommands
             {
                 case "mix": model.Play(model.Mixes.All[(int)Number(1)], 0, false); break;
                 case "play": player.Resume(); break;
-                case "pause": player.Pause(); break;
+                case "pause": model.Pause(); break;
                 // A folder with videos in place of YouTube's: adb push … /sdcard/Android/data/<app>/files/canvas
                 case "canvas": model.Canvases.Mock = Word(1) == "none" ? null : Android.App.Application.Context.GetExternalFilesDir("canvas")!.AbsolutePath; if (Word(1) is "on" or "off") model.Canvases.Turn(on); Shell.Current.NowPlaying.Reload(); break;
                 case "discord": model.Discord.Turn(on); break;

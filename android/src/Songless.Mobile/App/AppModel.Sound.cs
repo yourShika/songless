@@ -10,6 +10,26 @@ public sealed partial class AppModel
     private SongRecordStore<SongTrim>? _trims;
 
     public IMixingEngine? Mixer => Engine as IMixingEngine;
+
+    /// <summary>The music while the transition editor is open.</summary>
+    internal PlayerViews.EditorPause EditorPause
+    {
+        get
+        {
+            if (field is not null) return field;
+            field = new(Player) { PlaysThere = () => Hub.PlaysThere, PlaysAfterCall = () => Platform.Current.PlayAfterCall() };
+            field.PreviewStops += PlayerViews.FlowLab.Stop;
+            return field;
+        }
+    }
+
+    /// <summary>The listener's Pause from outside the app's own buttons (a headset, the lock screen, a link, another device):
+    /// it counts too while the transition editor has paused the music already.</summary>
+    public void Pause()
+    {
+        EditorPause.Paused();
+        Player.Pause();
+    }
     public FlowSettings Flow => Settings.Flow;
     /// <summary>The beats measured for Flow; null where nothing can be decoded.</summary>
     public FlowAnalyzer? Beats { get; internal set; }

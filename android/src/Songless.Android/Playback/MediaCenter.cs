@@ -36,6 +36,8 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
     private string? _coverFor;
     private readonly PowerManager.WakeLock _awake;
     private bool _focused, _resume, _listening;
+    /// <summary>Android took the sound for a while (a call) and says when it is back, whether something played or not.</summary>
+    private bool _away;
     private double _told;
     private DateTime _toldAt;
 
@@ -49,6 +51,15 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
     {
         _resume = false;
         if (!_player.IsPlaying) StateChanged();
+    }
+
+    /// <summary>The transition editor closed during a call: the music it paused plays once the call is over. False: no call.</summary>
+    public bool PlayAfterCall()
+    {
+        if (!_away) return false;
+        _resume = true;
+        StateChanged();
+        return true;
     }
 
     /// <summary>The media session, for Android Auto (<see cref="CarService"/>).</summary>
@@ -83,6 +94,8 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
             if (_player.IsPlaying && !IsElsewhere) _player.Pause();
             // Unplugged during a call: after it, silence instead of the loudspeaker.
             else _resume = false;
+            // The transition editor is open: its preview stops, and the music it paused stays paused.
+            _model.EditorPause.Paused();
             Listen(_player.IsPlaying);
         });
         // Paused for long: the service may go.
@@ -263,12 +276,13 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
         if (elsewhere && _focused)
         {
             _audio.AbandonAudioFocusRequest(_focus);
-            _focused = false;
+            (_focused, _away) = (false, false);
         }
         if (plays && !_focused && !elsewhere)
         {
             _focused = _audio.RequestAudioFocus(_focus) == AudioFocusRequest.Granted;
             SoundTaken = !_focused;
+            _away = false;
             // Refused (a call is on): no sound over it.
             if (!_focused)
             {
@@ -276,9 +290,11 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
                 Dispatcher.UIThread.Post(() => { if (!_focused && _player.IsPlaying && !IsElsewhere) _player.Pause(); });
             }
         }
-        if (plays) _resume = false;
-        // Headphones pulled out during a call still count: what was paused by the call stays paused.
-        var hears = plays || _resume;
+        // Played during the call too: nothing waits for its end any more.
+        if (plays) (_resume, _away) = (false, false);
+        // Headphones pulled out during a call still count: what was paused by the call stays paused. So does what the transition
+        // editor paused.
+        var hears = plays || _resume || _model.EditorPause.IsOwed;
         if (hears == _listening) return;
         _listening = hears;
         if (hears) _context.RegisterReceiver(_noisy, new IntentFilter(AudioManager.ActionAudioBecomingNoisy));
@@ -292,22 +308,27 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
         {
             // A call, a voice message: on again afterwards. (Short sounds: Android turns the music down itself.)
             // Set first: pausing tells the state at once, and that keeps the service and the headphone receiver for later.
-            case AudioFocus.LossTransient when _player.IsPlaying:
+            case AudioFocus.LossTransient:
+                _away = true;
+                _model.EditorPause.SoundTaken();
+                if (!_player.IsPlaying) break;
                 SoundTaken = true;
                 _resume = true;
                 _player.Pause();
                 break;
             case AudioFocus.Loss:
-                (_focused, _resume) = (false, false);
+                (_focused, _resume, _away) = (false, false, false);
                 SoundTaken = true;
+                _model.EditorPause.Paused();
                 if (_player.IsPlaying) _player.Pause();
                 else StateChanged();
                 break;
             case AudioFocus.Gain:
-                SoundTaken = false;
+                (SoundTaken, _away) = (false, false);
                 if (!_resume) break;
                 _resume = false;
-                _player.Resume();
+                // While the transition is edited it stays quiet, and plays once the editor closes.
+                if (!_model.EditorPause.PlaysLater()) _player.Resume();
                 break;
         }
     }
@@ -328,8 +349,8 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
             await center._model.ReadyAsync();
             center._player.Resume();
         }
-        public override void OnPause() => center._player.Pause();
-        public override void OnStop() => center._player.Pause();
+        public override void OnPause() => center._model.Pause();
+        public override void OnStop() => center._model.Pause();
         public override void OnSkipToNext() => center._player.Next();
         public override void OnSkipToPrevious() => center._player.Previous();
         public override void OnSeekTo(long pos) => center._player.Seek(pos / 1000.0);

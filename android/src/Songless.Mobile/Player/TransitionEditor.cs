@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OpenMusic.Core;
 
 namespace Songless.Mobile.PlayerViews;
@@ -29,6 +30,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
     private ScrollViewer? _chips;
     private FlowVersion? _shownVersion;
     private bool _wasStarting, _whyOpen;
+    private Sheet? _sheet;
 
     public TransitionEditor(Track a, Track b)
     {
@@ -90,6 +92,19 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        // The music waits until the sheet closes, not only until this leaves the screen: Android may end the activity behind
+        // it in the background, and nothing may start to play then.
+        if (_sheet is null && this.FindAncestorOfType<Sheet>() is { } sheet)
+        {
+            _sheet = sheet;
+            var pause = AppModel.Current.EditorPause;
+            pause.Open();
+            sheet.Closed += () =>
+            {
+                FlowLab.Close();
+                pause.Close();
+            };
+        }
         _work.Changed += Write;
         if (_work.IsLoading) _ = _work.LoadAsync();
     }
@@ -340,7 +355,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         _play.Children.Add(button);
     }
 
-    private async void Preview()
+    internal async void Preview()
     {
         if (_work.Plan is not { } plan) return;
         _failed.IsVisible = false;

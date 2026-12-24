@@ -134,33 +134,33 @@ public static class FlowLab
     // MARK: Preview
 
     private static ITransitionPreview? _preview;
-    private static bool _resume;
     private static int _previews;
 
     public static bool IsPreviewing { get; private set; }
     /// <summary>Its songs are being fetched, nothing is heard yet.</summary>
     public static bool IsStarting => IsPreviewing && Position is null;
     public static double? Position => _preview?.Position;
-    public static bool CanPreview => Model.Mixer is not null || Pretends;
+    public static bool CanPreview => Model.Mixer is not null || Pretends || Pretended is not null;
     /// <summary>For the screenshots, which have no player to preview with.</summary>
     internal static bool Pretends { get; set; }
+    /// <summary>For the checks: what plays instead of the player's own preview.</summary>
+    internal static Func<ITransitionPreview>? Pretended { get; set; }
 
-    /// <summary>Plays the transition as laid out; the player pauses meanwhile and goes on after it.</summary>
+    /// <summary>Plays the transition as laid out; the music is quiet meanwhile (<see cref="EditorPause"/>).</summary>
     /// <returns>False when the songs couldn't be loaded.</returns>
     public static async Task<bool> PreviewAsync(FlowPlan plan, Track a, Track b, double around)
     {
-        if (Model.Mixer is not { } mixer) return false;
+        if (Model.Mixer is null && Pretended is null) return false;
         var mine = ++_previews;
         _preview?.Dispose();
         _preview = null;
-        if (!IsPreviewing) _resume = Model.Player.IsPlaying;
         IsPreviewing = true;
-        if (Model.Player.IsPlaying) Model.Player.Pause();
+        Model.EditorPause.PreviewStarts();
         try
         {
             if (await PlayableAsync(a, asPlayed: true) is not { } from || await PlayableAsync(b, asPlayed: true) is not { } to) throw ProviderException.NotFound();
             if (mine != _previews) return true;
-            var preview = _preview = mixer.MakePreview(plan, around);
+            var preview = _preview = Pretended?.Invoke() ?? Model.Mixer!.MakePreview(plan, around);
             await preview.StartAsync(from, to, CancellationToken.None);
             return true;
         }
@@ -185,11 +185,10 @@ public static class FlowLab
         _previews++;
         _preview?.Dispose();
         (_preview, IsPreviewing) = (null, false);
-        if (_resume) Model.Player.Resume();
-        _resume = false;
+        Model.EditorPause.PreviewEnds();
     }
 
-    /// <summary>The editor closed: the two songs are let go too.</summary>
+    /// <summary>The editor is gone: the two songs are let go too.</summary>
     public static void Close()
     {
         Stop();

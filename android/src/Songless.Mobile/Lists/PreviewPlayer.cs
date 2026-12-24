@@ -114,7 +114,8 @@ public sealed class PreviewPlayer
         if (mine != _resume || Active is not null || !_pausedMain) return;
         _pausedMain = false;
         Watch(false);
-        if (!Model.Player.IsPlaying) Model.Player.Resume();
+        // Not into the transition editor, opened since: it plays once that closes.
+        if (!Model.Player.IsPlaying && !Model.EditorPause.PlaysLater()) Model.Player.Resume();
     }
 
     /// <summary>Follows the main player while a preview plays or the music waits for its end.</summary>
