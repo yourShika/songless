@@ -91,14 +91,11 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     /// seconds later.
     @ObservationIgnored private var sought: (place: TimeInterval, at: TimeInterval)?
     @ObservationIgnored private var startedAt: TimeInterval = 0
-    /// The last time Spotify's reported position moved forward. A device that says "playing" but never moves (Spotify
-    /// asleep in the background on an iPhone) is caught by this.
-    @ObservationIgnored private var lastProgressAt: TimeInterval = 0
+    @ObservationIgnored private var stall = StallWatch(at: 0)
     /// When the app last came back to the foreground. While it was away iOS froze it: requests in flight failed and no
     /// samples were taken, which must not count as Spotify stalling (that skipped songs after switching apps).
     @ObservationIgnored private var resumedAt: TimeInterval = 0
     @ObservationIgnored private var foregroundWatch: NSObjectProtocol?
-    @ObservationIgnored private var lastProgressPosition: TimeInterval = -1
     @ObservationIgnored private var failures = 0
 
     enum Keys {
@@ -278,6 +275,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         anchorPosition = target
         anchorTime = now()
         detector?.move(to: target, at: anchorTime)
+        stall.restart(at: anchorTime)
         onEvent?(.time(current: target, duration: duration))
         if needsStart, isPlaying { seekDuringStart = target }
         guard let route, !needsStart else { return }
@@ -329,7 +327,8 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             detector?.move(to: started, at: startedAt)
             scheduleVolume(immediately: true)
         }
-        beginPlaying(at: started)
+        // Moved while Spotify resumed: from there.
+        beginPlaying(at: fresh ? started : currentTime)
         if let asked = seekDuringStart {
             seekDuringStart = nil
             seek(to: asked)
@@ -360,8 +359,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         isPlaying = true
         anchorPosition = position
         anchorTime = now()
-        lastProgressAt = now()
-        lastProgressPosition = -1
+        stall = StallWatch(at: anchorTime)
         onEvent?(.state(.playing))
         startLoop()
     }
@@ -428,11 +426,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             }
             return 0.5
         case .playing:
-            // Either way counts: after a seek back the song is moving too, far below where it had been.
-            if abs(sample.position - lastProgressPosition) > 0.5 {
-                lastProgressPosition = sample.position
-                lastProgressAt = now()
-            } else if now() - max(lastProgressAt, resumedAt) > Self.stallLimit {
+            if stall.stands(at: sample.position, now: now(), awakeSince: resumedAt) {
                 fail(ProviderError.unplayable(Self.stallMessage))
                 return route.pollInterval
             }
@@ -500,8 +494,6 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         return t
     }
 
-    /// Seconds a "playing" track may sit still before it counts as not playing.
-    static let stallLimit: TimeInterval = 11
     #if os(iOS)
     static var stallMessage: String {
         String(localized: "Spotify isn't playing on this iPhone. Open the Spotify app once, then try again.", bundle: .app)

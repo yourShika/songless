@@ -307,9 +307,10 @@ final class FakeRoute: SpotifyPlaybackRoute, @unchecked Sendable {
 /// Plays `spotify:track:abc` and goes on telling one place, whatever it is asked.
 private struct LateRoute: SpotifyPlaybackRoute {
     var position: TimeInterval = 3
+    var resumeTakes: Duration = .zero
     var pollInterval: TimeInterval { 5 }
     func start(uri: String, at seconds: TimeInterval) async throws {}
-    func resume() async throws {}
+    func resume() async throws { try await Task.sleep(for: resumeTakes) }
     func pause() async throws {}
     func seek(to seconds: TimeInterval) async throws {}
     func setVolume(_ percent: Int) async throws {}
@@ -433,6 +434,21 @@ private struct LateRoute: SpotifyPlaybackRoute {
         // The first look comes after 0.6 s.
         try await Task.sleep(for: .seconds(1))
         #expect(engine.currentTime >= 100 && engine.currentTime < 101.5)
+        engine.stop()
+    }
+
+    /// Moved after Play, before Spotify answered it: it plays on from there, not from where Play was pressed.
+    @Test func aSeekWhileSpotifyResumesCounts() async throws {
+        let (engine, log) = engine(LateRoute(resumeTakes: .seconds(0.3)))
+        try await engine.load(track, startAt: 0, autoplay: true)
+        engine.pause()
+        engine.play()
+        engine.seek(to: 120)
+        log.places = []
+        // The first look comes 0.6 s after the answer.
+        try await Task.sleep(for: .seconds(1.8))
+        #expect(log.places.count >= 3)
+        #expect(log.places.allSatisfy { $0 >= 120 })
         engine.stop()
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import OpenMusicCore
 
 public enum RemotePlayerState: String, Sendable, Hashable {
     case playing, paused, stopped
@@ -56,6 +57,8 @@ public struct EndOfTrackDetector: Sendable {
     public private(set) var hasStarted = false
     public private(set) var last: RemoteSample?
     private var moved: (to: TimeInterval, at: TimeInterval)?
+    /// Where it was before the listener went elsewhere, until Spotify tells the new place.
+    private var left: [RemoteSample] = []
 
     public init(expectedURI: String, expectedDuration: TimeInterval?, endWindow: TimeInterval = 2.5) {
         self.expectedURI = expectedURI
@@ -65,6 +68,8 @@ public struct EndOfTrackDetector: Sendable {
 
     /// The listener went to another place in the song: going back isn't the song starting over.
     public mutating func move(to position: TimeInterval, at time: TimeInterval) {
+        if let moved, time - moved.at >= RemotePosition.patience { left = [] }
+        if let last { left.append(last) }
         moved = (position, time)
         last?.position = position
         last?.timestamp = time
@@ -74,6 +79,16 @@ public struct EndOfTrackDetector: Sendable {
         guard let moved else { return false }
         let since = sample.timestamp - moved.at
         return since >= 0 && since < 12 && sample.position >= moved.to - 2 && sample.position <= moved.to + since + 2
+    }
+
+    /// Spotify's answers lag: right after the listener went elsewhere it tells the place before that once more. From the
+    /// song's first seconds to its last ones that looked like the song starting over.
+    private func isWhereLeft(_ sample: RemoteSample) -> Bool {
+        guard let moved, sample.timestamp - moved.at < RemotePosition.patience else { return false }
+        return left.contains {
+            let played = $0.state == .playing ? max(0, sample.timestamp - $0.timestamp) : 0
+            return sample.state == $0.state && sample.position >= $0.position - 2 && sample.position <= $0.position + played + 2
+        }
     }
 
     public mutating func ingest(_ sample: RemoteSample) -> Verdict {
@@ -92,6 +107,13 @@ public struct EndOfTrackDetector: Sendable {
                 return .playing
             }
             return .waiting
+        }
+        if sample.trackURI == expectedURI {
+            if isWhereMoved(sample) {
+                left = []
+            } else if isWhereLeft(sample) {
+                return sample.state == .playing ? .playing : .paused
+            }
         }
         defer { self.last = sample }
 

@@ -97,6 +97,29 @@ import Testing
         #expect(d.ingest(s(.playing, ours, 5, at: 4)) == .playing)
     }
 
+    /// From the first seconds to the last ones, and Spotify tells the old place once more.
+    @Test func goingFromTheStartToTheEndIsNotTheEnd() {
+        for state in [RemotePlayerState.playing, .paused] {
+            var d = EndOfTrackDetector(expectedURI: ours, expectedDuration: 200)
+            _ = d.ingest(s(state, ours, 0.4, at: 0))
+            d.move(to: 100, at: 0.5)
+            d.move(to: 198, at: 1)
+            #expect(d.ingest(s(state, ours, state == .playing ? 1.9 : 0.4, at: 1.5)) == (state == .playing ? .playing : .paused))
+            // The end itself still is one.
+            #expect(d.ingest(s(state, ours, 198.4, at: 2.4)) == (state == .playing ? .playing : .paused))
+            #expect(d.ingest(s(state, ours, 0.2, at: 4.4)) == .finished)
+        }
+    }
+
+    /// Too short a way to the end to tell the two apart at once: a little later it is the song starting over.
+    @Test func startingOverRightAfterAJumpToTheEndIsSeenLater() {
+        var d = EndOfTrackDetector(expectedURI: ours, expectedDuration: 200)
+        _ = d.ingest(s(.playing, ours, 0.4, at: 0))
+        d.move(to: 199, at: 1)
+        #expect(d.ingest(s(.playing, ours, 0.5, at: 2.5)) == .playing)
+        #expect(d.ingest(s(.playing, ours, 2.2, at: 4.2)) == .finished)
+    }
+
     @Test func acceptsRelinkedTrack() {
         var d = EndOfTrackDetector(expectedURI: ours, expectedDuration: 200)
         #expect(d.ingest(s(.playing, "spotify:track:relinked", 0.5, at: 0, duration: 200.8)) == .playing)
