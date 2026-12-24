@@ -18,7 +18,7 @@ public final class FlowPreview {
     /// The last one never began: a song didn't load.
     public private(set) var hasFailed = false
 
-    /// Told when one that was heard ended by itself, or was silenced from outside (a call, the headphones unplugged).
+    /// Told when one ended by itself, failed, or was silenced from outside (a call, the headphones unplugged).
     @ObservationIgnored public var onEnd: (@MainActor () -> Void)?
     /// The first song was seen moving.
     @ObservationIgnored private var wasHeard = false
@@ -69,7 +69,7 @@ public final class FlowPreview {
             guard !Task.isCancelled else { return }
             guard bothReady else {
                 self.hasFailed = true
-                return self.stop()
+                return self.end()
             }
             let startA = max(0, plan.outStart - before)
             await pa.seek(to: CMTime(seconds: startA, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)

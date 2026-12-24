@@ -27,8 +27,11 @@ import Testing
         #expect(!tickets.isCurrent(album, picks: 3))
         #expect(tickets.isCurrent(other, picks: 3))
         // The transition editor opens now, and one more is tapped after that.
-        let opened = tickets.newest
+        tickets.editorOpens()
         let later = tickets.take(picks: 3)
-        #expect(PlayTickets.isTaken(other, by: opened) && !PlayTickets.isTaken(later, by: opened))
+        #expect(tickets.isFromBeforeEditor(other) && !tickets.isFromBeforeEditor(later))
+        // A link tapped before it turns out to be a playlist, which loads only now.
+        let linked = tickets.take(picks: 3, goesOn: true)
+        #expect(tickets.isFromBeforeEditor(linked) && tickets.isCurrent(linked, picks: 3))
     }
 }

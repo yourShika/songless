@@ -6,7 +6,7 @@ import Foundation
 /// - The editor opens: what plays here is paused, and only its preview is heard. It closes: the music plays on, if the
 ///   editor paused it.
 /// - What the listener does with the player meanwhile wins. Play, or another song: a preview ends, and the music plays.
-///   Pause: it stays paused after closing.
+///   Pause: it stays paused after closing. Music they started on another device meanwhile isn't cut off by this one's.
 /// - Nothing else starts it in between. A call that ends, the car that connects, a song chosen before that has loaded: they
 ///   only mean that it plays afterwards.
 /// - In a group a pause would stop the music for everybody: there it is paused for the preview alone.
@@ -21,21 +21,26 @@ public struct EditorPause: Equatable, Sendable {
     public private(set) var givesBack = false
     /// A preview plays, or its songs are being fetched.
     public private(set) var isPreviewing = false
+    /// Another device played already when the editor opened.
+    private var playedElsewhere = false
 
-    /// True: pause the music. `plays`: it plays, or loads to play. The same editor may say so more than once.
-    public mutating func opened(_ id: UUID, plays: Bool, inGroup: Bool) -> Bool {
-        let isNew = editor == nil
+    /// True: pause the music. `plays`: it plays, or loads to play. `elsewhere`: another device plays. The same editor may say
+    /// so more than once.
+    public mutating func opened(_ id: UUID, plays: Bool, inGroup: Bool, elsewhere: Bool = false) -> Bool {
+        let isNew = editor != id
         editor = id
         guard isNew, !inGroup else { return false }
         isQuiet = true
+        playedElsewhere = elsewhere
         if plays { givesBack = true }
         return plays
     }
 
-    /// True: the music plays on. An editor another one took the place of has nothing to say any more.
-    public mutating func closed(_ id: UUID) -> Bool {
+    /// True: the music plays on. An editor another one took the place of has nothing to say any more. `elsewhere`: another
+    /// device plays; since the editor opened, then the listener went on with the music there.
+    public mutating func closed(_ id: UUID, elsewhere: Bool = false) -> Bool {
         guard editor == id else { return false }
-        let plays = givesBack
+        let plays = givesBack && (playedElsewhere || !elsewhere)
         self = EditorPause()
         return plays
     }
@@ -64,6 +69,7 @@ public struct EditorPause: Equatable, Sendable {
     /// comes now. True: the preview has to end.
     public mutating func musicPlays() -> Bool {
         isQuiet = false
+        playedElsewhere = false
         return musicPaused()
     }
 
@@ -74,8 +80,8 @@ public struct EditorPause: Equatable, Sendable {
         return isPreviewing
     }
 
-    /// What had paused the music by itself is over (a call), or a song chosen before is here: it would play now. True: not while the editor is open, but
-    /// after it.
+    /// What had paused the music by itself is over (a call), or a song chosen before is here: it would play now. True: not
+    /// while the editor is open, but after it.
     public mutating func wouldGoOn() -> Bool {
         guard isQuiet else { return false }
         givesBack = true

@@ -90,6 +90,7 @@ public final class PartyWishes {
     private func insert(_ wish: PartyWishItem) -> Bool {
         guard wish.track.isPlayable else { return false }
         let uid: UUID?
+        player.picksWaitForEditor()
         if player.currentIndex == nil {
             // Nothing is loaded: the first wish starts the music.
             player.playHere([wish.track])

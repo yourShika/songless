@@ -110,7 +110,6 @@ public final class PlaybackSystem {
         // Also when AVPlayer already paused by itself: a call or Siri afterwards doesn't start it on the speaker.
         audioSession.outputLost()
         #endif
-        // Paused for the transition editor: neither its preview nor the music afterwards comes out of the speaker.
-        if player.isPlaying || player.isPausedForEditor { player.pauseHere() }
+        player.outputLost()
     }
 }
