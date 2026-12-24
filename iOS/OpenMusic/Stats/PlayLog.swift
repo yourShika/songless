@@ -45,6 +45,19 @@ final class PlayLog {
         if let problem = read.problem, problem.partlyRead, !problem.savesBlocked, let data = try? JSONEncoder().encode(plays) {
             try? SafeJSONFile.write(data, to: file)
         }
+        // An older version was here in between and left the plays of own files out: they come back from the log it put aside.
+        let copies = SafeJSONFile.unreadCopies(of: file)
+        if !copies.isEmpty, loadProblem?.savesBlocked != true {
+            var isWritten = true
+            for copy in copies {
+                guard let data = try? Data(contentsOf: copy), let old = try? PlayLog.decode(data).value,
+                      let all = PlayRecord.withOwn(from: old, plays, removals) else { continue }
+                plays = all
+                isWritten = false
+            }
+            if !isWritten, let data = try? JSONEncoder().encode(plays) { isWritten = (try? SafeJSONFile.write(data, to: file)) != nil }
+            if isWritten { SafeJSONFile.markRead(copies, of: file) }
+        }
         // Songless was closed right after plays were taken out, before the log itself was written: they go now.
         let counted = removals.accepted(plays)
         if counted.count != plays.count {

@@ -77,6 +77,22 @@ nonisolated enum OwnFiles {
         list(.documentsDirectory, skipping: ["Inbox"])?.filter { OwnScan.isMusic($0.path) }
     }
 
+    /// When something last came into or went out of Songless's visible folder, or a folder in it.
+    @concurrent static func documentsChanged() async -> Date? {
+        let top = URL.documentsDirectory
+        var newest = (try? FileManager.default.attributesOfItem(atPath: top.path))?[.modificationDate] as? Date
+        guard let files = FileManager.default.enumerator(atPath: top.path) else { return newest }
+        while let path = files.nextObject() as? String {
+            guard let attributes = files.fileAttributes, attributes[.type] as? FileAttributeType == .typeDirectory else { continue }
+            if path == "Inbox" || (path as NSString).lastPathComponent.hasPrefix(".") {
+                files.skipDescendants()
+            } else if let date = attributes[.modificationDate] as? Date, newest.map({ date > $0 }) ?? true {
+                newest = date
+            }
+        }
+        return newest
+    }
+
     static func seconds(_ date: Date?) -> Int64 { Int64((date ?? .distantPast).timeIntervalSince1970) }
 
     /// The place of a file that is there.
@@ -210,6 +226,8 @@ nonisolated enum OwnFiles {
         /// Its path among the copies.
         var path: String
         var size: Int64
+        /// Seconds since 1970.
+        var changed: Int64 = 0
         var siblings: Siblings
         /// The folder it lies in, for its album's name: nil for a single file.
         var folder: Folder?
@@ -231,9 +249,10 @@ nonisolated enum OwnFiles {
         // A lyrics file chosen together with its song goes with it; the folder itself can't be looked into then.
         let looseNames = Siblings(loose.map(\.lastPathComponent))
         for url in loose where OwnScan.isMusic(url.lastPathComponent) {
-            let size = scoped(url) { (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0 }
+            let facts = scoped(url) { try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) }
             let lyrics = looseNames.lyrics[stem(url.lastPathComponent)].flatMap { name in loose.first { $0.lastPathComponent == name } }
-            found.append(Source(url: url, scope: url, path: url.lastPathComponent, size: Int64(size), siblings: looseNames, lyrics: lyrics))
+            found.append(Source(url: url, scope: url, path: url.lastPathComponent, size: Int64(facts?.fileSize ?? 0), changed: seconds(facts?.contentModificationDate),
+                                siblings: looseNames, lyrics: lyrics))
         }
         for folder in chosen where isFolder(folder) {
             let name = folder.lastPathComponent
@@ -246,7 +265,7 @@ nonisolated enum OwnFiles {
                 let here = byFolder[path] ?? [], siblings = Siblings(here.map { ($0.path as NSString).lastPathComponent })
                 let place = Source.Folder(path: folder.path + "/" + path, name: path.isEmpty ? name : (path as NSString).lastPathComponent, isRoot: path.isEmpty)
                 for file in here.sorted(by: { $0.path.localizedStandardCompare($1.path) == .orderedAscending }) where OwnScan.isMusic(file.path) {
-                    found.append(Source(url: folder.appendingPathComponent(file.path), scope: folder, path: name + "/" + file.path, size: file.size,
+                    found.append(Source(url: folder.appendingPathComponent(file.path), scope: folder, path: name + "/" + file.path, size: file.size, changed: file.changed,
                                         siblings: siblings, folder: place))
                 }
             }
@@ -275,21 +294,19 @@ nonisolated enum OwnFiles {
     enum Copied: Sendable {
         /// The copy is there and was read.
         case done(Reading)
-        /// The song is here already, by its print: nothing was copied.
-        case known(String)
+        /// The song is here already, by its print: nothing was copied but the lyrics beside it.
+        case known(String, hasLyrics: Bool)
         case refused(OwnRefused.Reason)
         case full
     }
 
-    /// Copies one file under a passing name, looks whether this iPhone can play it, and only then puts it in its place.
-    /// - Parameters:
-    ///   - isKnown: whether a song with this print is here.
-    ///   - reserve: a free path among the copies, kept for this file.
-    @concurrent static func copy(_ source: Source, isKnown: @MainActor (String) -> Bool, reserve: @MainActor (Source) -> String) async -> Copied {
+    /// Copies one file under a passing name, looks whether this iPhone can play it, and only then puts it in its place. The place of
+    /// the song's copy, when the listener chose a file again that was changed since (its tags, its picture).
+    @concurrent static func copy(_ source: Source, places: Places) async -> Copied {
         let isScoped = source.scope.startAccessingSecurityScopedResource()
         defer { if isScoped { source.scope.stopAccessingSecurityScopedResource() } }
         let name = source.url.lastPathComponent
-        let looked = coordinated(source.url) { url -> OwnFile? in
+        let looked = await coordinated(source.url) { url -> OwnFile? in
             guard let bytes = OwnBytes(url) else { return nil }
             return OwnFile(bytes, place: OwnPlace(root: copies, path: source.path, size: source.size, changed: 0), fileName: name, folder: source.siblings.names)
         }
@@ -300,46 +317,55 @@ nonisolated enum OwnFiles {
         case .unsupported: return .refused(.unsupported)
         case nil: break
         }
-        if let print = file.print, await isKnown(print) { return .known(print) }
+        let folder = source.url.deletingLastPathComponent()
+        let lyrics = source.lyrics ?? source.siblings.lyrics[stem(name)].map { folder.appendingPathComponent($0) }
+        /// The copy that is replaced has lyrics beside it, which stay.
+        var hasLyrics = false
+        if let print = file.print, await places.isHere(print) {
+            // It lies in the folder the listener has in the Files app: nothing is written there.
+            guard let copy = await places.copy(print), let there = url(of: copy) else { return .known(print, hasLyrics: false) }
+            if copy.size == source.size, copy.changed == source.changed {
+                await places.keep(print)
+                guard let lyrics else { return .known(print, hasLyrics: false) }
+                return .known(print, hasLyrics: await copyLyrics(lyrics, to: there.deletingPathExtension().appendingPathExtension("lrc"), scope: source.folder == nil))
+            }
+            hasLyrics = lyricsBeside(copy) != nil
+        }
 
         let manager = FileManager.default
         let passing = unfinished.appendingPathComponent(UUID().uuidString + "." + source.url.pathExtension)
         defer { try? manager.removeItem(at: passing) }
-        switch coordinated(source.url, { url in Result { try manager.copyItem(at: url, to: passing) } }) {
+        switch await coordinated(source.url, { url in Result { try manager.copyItem(at: url, to: passing) } }) {
         case .success?: break
         case .failure(let error)?: return (error as NSError).code == NSFileWriteOutOfSpaceError ? .full : .refused(.noAccess)
         case nil: return .refused(isInCloud(source.url) ? .cloud : .noAccess)
         }
+        // Tells whether the listener's file was changed when it is chosen again.
+        try? manager.setAttributes([.modificationDate: Date(timeIntervalSince1970: TimeInterval(source.changed))], ofItemAtPath: passing.path)
         guard await isPlayable(passing) else { return .refused(.unsupported) }
         guard !Task.isCancelled else { return .refused(.noAccess) }
 
-        let path = await reserve(source), target = songs.appendingPathComponent(path)
-        do {
-            try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if manager.fileExists(atPath: target.path) { try manager.removeItem(at: target) }
-            try manager.moveItem(at: passing, to: target)
-        } catch {
-            return .refused(.noAccess)
-        }
-        let folder = source.url.deletingLastPathComponent()
-        var hasLyrics = false
-        if let lyrics = source.lyrics ?? source.siblings.lyrics[stem(name)].map({ folder.appendingPathComponent($0) }) {
-            hasLyrics = copyLyrics(lyrics, to: target.deletingPathExtension().appendingPathExtension("lrc"), scope: source.folder == nil)
+        let path = await places.reserve(source.path, file.print), target = songs.appendingPathComponent(path)
+        try? manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // In one step: what lies there is never gone without the new one being there.
+        guard rename(passing.path, target.path) == 0 else { return .refused(.noAccess) }
+        if let lyrics, await copyLyrics(lyrics, to: target.deletingPathExtension().appendingPathExtension("lrc"), scope: source.folder == nil) {
+            hasLyrics = true
         }
         guard let place = place(copies, path), let bytes = OwnBytes(target),
               let copy = OwnFile(bytes, place: place, fileName: name, folder: source.siblings.names) else { return .refused(.noAccess) }
         var cover = copy.facts.tags.picture?.data(from: bytes).flatMap(keepCover)
         if cover == nil, source.folder != nil, let picture = source.siblings.cover {
-            cover = coordinated(folder.appendingPathComponent(picture)) { keepCover($0) } ?? nil
+            cover = await coordinated(folder.appendingPathComponent(picture)) { keepCover($0) } ?? nil
         }
         return .done(Reading(file: copy, cover: cover, hasLyrics: hasLyrics))
     }
 
     /// - Parameter scope: the file was chosen by itself, so it has its own access.
-    private static func copyLyrics(_ file: URL, to target: URL, scope: Bool) -> Bool {
+    private static func copyLyrics(_ file: URL, to target: URL, scope: Bool) async -> Bool {
         let isScoped = scope && file.startAccessingSecurityScopedResource()
         defer { if isScoped { file.stopAccessingSecurityScopedResource() } }
-        let data = coordinated(file) { url -> Data? in
+        let data = await coordinated(file) { url -> Data? in
             guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= maxLyrics else { return nil }
             return try? Data(contentsOf: url)
         }
@@ -347,25 +373,39 @@ nonisolated enum OwnFiles {
         return (try? data.write(to: target, options: .atomic)) != nil
     }
 
-    /// Reads through the file coordinator: iCloud Drive and other apps' folders load the file first. Nil: it can't be had.
-    private static func coordinated<T>(_ url: URL, _ work: (URL) -> T) -> T? {
-        var problem: NSError?
-        var result: T?
-        NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &problem) { result = work($0) }
-        return result
+    /// Reads through the file coordinator: iCloud Drive and other apps' folders load the file first. Nil: it can't be had, or the
+    /// listener cancelled: that ends the waiting at once.
+    private static func coordinated<T>(_ url: URL, _ work: (URL) -> T) async -> T? {
+        // `cancel()` is the one thing of a coordinator that is made to be called from another thread.
+        nonisolated(unsafe) let coordinator = NSFileCoordinator()
+        return await withTaskCancellationHandler {
+            guard !Task.isCancelled else { return nil }
+            var problem: NSError?
+            var result: T?
+            coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &problem) { result = work($0) }
+            return result
+        } onCancel: {
+            coordinator.cancel()
+        }
     }
 
     private static func isInCloud(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true
     }
 
-    /// A path no other song has: "01.mp3", else "01 2.mp3".
-    static func freePath(_ path: String, isTaken: (String) -> Bool) -> String {
-        guard isTaken(path) else { return path }
-        let bare = (path as NSString).deletingPathExtension, ending = (path as NSString).pathExtension
-        var number = 2
-        while isTaken("\(bare) \(number).\(ending)") { number += 1 }
-        return "\(bare) \(number).\(ending)"
+    /// Which songs are here and which paths are free, for two copied at once.
+    @MainActor
+    final class Places {
+        private var copies: OwnCopies
+
+        init(_ library: OwnLibrary) { copies = OwnCopies(library, root: OwnFiles.copies) }
+
+        func song(_ print: String) -> String? { copies.song(print) }
+        func isHere(_ print: String) -> Bool { copies.song(print) != nil }
+        func copy(_ print: String) -> OwnPlace? { copies.copy(print) }
+        func reserve(_ path: String, _ print: String?) -> String { copies.reserve(path, print: print) }
+        func keep(_ print: String) { copies.keep(print) }
+        func came(_ print: String, _ id: String) { copies.came(print, id) }
     }
 
     /// Deletes Songless's copies of songs, the lyrics files beside them too. Never anything outside its own folder.

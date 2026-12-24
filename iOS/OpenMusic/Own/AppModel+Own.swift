@@ -138,10 +138,13 @@ extension AppModel {
 
     // MARK: Pages
 
+    /// Whether the file names an album, for a menu: nothing is looked for.
+    func hasOwnAlbum(_ track: Track) -> Bool { isOwn(track) && own.song(track.chosen)?.album?.isEmpty == false }
+
     /// The album in Your Files, where the file names one.
     func ownAlbum(of track: Track) -> OwnList? {
-        guard isOwn(track), let song = own.song(track.chosen), let key = OwnListing.albumKey(song), let title = song.album else { return nil }
-        return .album(key, title: title)
+        guard isOwn(track), let song = own.song(track.chosen) else { return nil }
+        return OwnListing.album(of: song, in: own.library)
     }
 
     func ownArtist(of track: Track) -> OwnList? {
@@ -225,8 +228,8 @@ extension AppModel {
 
     private func ownState(_ song: Track) -> OwnState { OwnState(isHere: own.isHere(song), match: sharedMatch(of: song)?.id) }
 
-    func noteSkipped(_ skipped: SkippedSong) {
-        if skipped.isAhead { ownSkips[skipped.uid] = ownState(skipped.track) }
+    func notePassedOver(_ uid: UUID, _ song: Track) {
+        if song.provider == .local { ownSkips[uid] = ownState(song) }
     }
 
     /// Files or matches changed. An own song of the queue that was going to be skipped is tried again before its turn once its

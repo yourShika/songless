@@ -48,6 +48,8 @@ final class OwnCenter {
         var isFull = false
         /// Every song of the selection that is here now, in its order.
         var all: [String] = []
+        /// The playlist they were chosen for.
+        var mix: UUID?
     }
 
     struct Left: Identifiable {
@@ -189,6 +191,7 @@ final class OwnCenter {
         library = read.0 ?? OwnLibrary()
         library.addRoot(OwnRoot(id: OwnFiles.copies, kind: .copies, name: "Songless"))
         library.addRoot(OwnRoot(id: OwnFiles.documents, kind: .documents, name: "Songless"))
+        library.dropLost()
         tell()
     }
 
@@ -278,8 +281,8 @@ final class OwnCenter {
         guard await hasSpace(for: sources), !Task.isCancelled else { return }
 
         run = Run(step: .copying, total: sources.count, isPaused: !isInFront)
-        let copies = Copies(library)
-        var ids = [String?](repeating: nil, count: sources.count), added = Added(), hasNoSpace = false
+        let places = OwnFiles.Places(library)
+        var ids = [String?](repeating: nil, count: sources.count), added = Added(mix: mix), hasNoSpace = false
         await withTaskGroup(of: (Int, OwnFiles.Copied).self) { group in
             var next = 0
             /// Two at once: more only makes the iPhone warm.
@@ -290,11 +293,11 @@ final class OwnCenter {
                 group.addTask(priority: .utility) { [weak self] in
                     await self?.untilInFront()
                     if Task.isCancelled { return (at, .refused(.noAccess)) }
-                    var copied = await OwnFiles.copy(source, isKnown: { copies.prints[$0] != nil }, reserve: { copies.reserve($0.path) })
+                    var copied = await OwnFiles.copy(source, places: places)
                     // Put away in the middle of it: once more, now that the app is in front again.
                     if case .refused(.noAccess) = copied, await self?.isInFront == false {
                         await self?.untilInFront()
-                        copied = await OwnFiles.copy(source, isKnown: { copies.prints[$0] != nil }, reserve: { copies.reserve($0.path) })
+                        copied = await OwnFiles.copy(source, places: places)
                     }
                     return (at, copied)
                 }
@@ -304,8 +307,9 @@ final class OwnCenter {
             while let (at, copied) = await group.next() {
                 run?.done += 1
                 switch copied {
-                case .known(let print):
-                    guard let id = copies.prints[print] else { break }
+                case .known(let print, let hasLyrics):
+                    guard let id = places.song(print) else { break }
+                    if hasLyrics { change { $0.setText(id, OwnSong.beside) } }
                     // Removed before, and chosen again.
                     if library.songs.isHidden(id) { change { $0.show([id]) } }
                     ids[at] = id
@@ -321,7 +325,7 @@ final class OwnCenter {
                         _ = await OwnFiles.delete([file.place])
                         break
                     }
-                    if let print = file.print { copies.prints[print] = id }
+                    if let print = file.print { places.came(print, id) }
                     ids[at] = id
                     if outcome == .new { added.new.append(id) } else { added.known.append(id) }
                 case .refused(let why):
@@ -352,29 +356,11 @@ final class OwnCenter {
         await matchWithKnown(added.new)
     }
 
-    /// What two copies at once have to know of each other.
-    private final class Copies {
-        /// The songs whose file is here, by their prints.
-        var prints: [String: String]
-        private var taken: Set<String>
-
-        init(_ library: OwnLibrary) {
-            let here = library.songs.all.filter(\.isHere)
-            prints = Dictionary(here.map { ($0.print, $0.id) }, uniquingKeysWith: { a, _ in a })
-            taken = Set(here.flatMap(\.places).filter { $0.root == OwnFiles.copies }.map(\.path))
-        }
-
-        /// A path no other song has. One that only lies there, from an app that ended in between, is written over.
-        func reserve(_ path: String) -> String {
-            let free = OwnFiles.freePath(path) { taken.contains($0) }
-            taken.insert(free)
-            return free
-        }
-    }
-
     /// Whether the copies fit, and the listener wants them when they are many or the first ones.
     private func hasSpace(for sources: [OwnFiles.Source]) async -> Bool {
         let bytes = await OwnFiles.bytesNeeded(sources)
+        // Cancelled while it counted: nothing is asked any more.
+        guard !Task.isCancelled else { return false }
         // The system needs some room of its own.
         if let free = OwnFiles.freeBytes(), bytes > 0, bytes + 200_000_000 > free {
             model?.show(AppModel.Toast(text: String(localized: "Not enough space on this iPhone", bundle: .app), symbol: "exclamationmark.triangle.fill"), seconds: 4)
@@ -424,9 +410,11 @@ final class OwnCenter {
     /// At launch, and when the app comes to the front after a while or something was put into its folder.
     func checkIfDue() {
         guard isKept, working == nil else { return }
-        let changed = (try? FileManager.default.attributesOfItem(atPath: URL.documentsDirectory.path))?[.modificationDate] as? Date
-        guard checkedAt.map({ Date().timeIntervalSince($0) > 600 || $0 > Date() }) ?? true || changed != documentsChanged else { return }
-        start(.check(again: false))
+        guard let checkedAt, (0...600).contains(Date().timeIntervalSince(checkedAt)) else { return start(.check(again: false)) }
+        Task {
+            guard await OwnFiles.documentsChanged() != documentsChanged, working == nil else { return }
+            start(.check(again: false))
+        }
     }
 
     /// Check Now.
@@ -436,8 +424,8 @@ final class OwnCenter {
     }
 
     private func check(again: Bool) async {
-        documentsChanged = (try? FileManager.default.attributesOfItem(atPath: URL.documentsDirectory.path))?[.modificationDate] as? Date
         checkedAt = Date()
+        documentsChanged = await OwnFiles.documentsChanged()
         let found = await Task.detached(priority: .utility) {
             let copies = OwnFiles.list(OwnFiles.songs), documents = OwnFiles.listDocuments()
             return [OwnFound(root: OwnFiles.copies, isReachable: copies != nil, files: copies?.filter { OwnScan.isMusic($0.path) } ?? []),

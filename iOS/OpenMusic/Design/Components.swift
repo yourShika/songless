@@ -381,7 +381,7 @@ struct GoToItems: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if model.ownAlbum(of: track) != nil || !model.isOwn(track) {
+        if model.hasOwnAlbum(track) || !model.isOwn(track) {
             Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
         }
         if model.ownArtist(of: track) != nil || !model.isOwn(track) {

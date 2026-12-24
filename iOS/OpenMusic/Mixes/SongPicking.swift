@@ -92,6 +92,7 @@ struct AddSongsSheet: View {
         Section {
             Button { choice = .files } label: { Label("Add Files…", systemImage: "plus") }
             OwnRunRow()
+            OwnResultRow(mix: mix.id)
             ForEach(own) { row($0, inside: inside) }
         } header: {
             Text("Your Files")

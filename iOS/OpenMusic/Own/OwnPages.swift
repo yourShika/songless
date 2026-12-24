@@ -444,13 +444,15 @@ struct OwnRunRow: View {
 }
 
 /// "780 songs added, 20 files not added", with Add to Playlist for the new ones.
-private struct OwnResultRow: View {
+struct OwnResultRow: View {
+    /// Shown where files are chosen for a playlist: only when some didn't get in, and without the way to other pages.
+    var mix: UUID?
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let own = model.own
-        if own.run == nil, let result = own.result, let text = Self.text(result) {
+        if own.run == nil, let result = own.result, mix == nil || result.mix == mix && (result.refused > 0 || result.isFull || result.isStopped), let text = Self.text(result) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
                     Text(verbatim: text).font(.subheadline.weight(.semibold))
@@ -461,12 +463,12 @@ private struct OwnResultRow: View {
                 if result.isStopped {
                     Text("Copying stopped. Choose the same files or folder again: only what's missing is copied.").font(.footnote).foregroundStyle(.secondaryText)
                 }
-                if !result.new.isEmpty {
+                if mix == nil, !result.new.isEmpty {
                     OwnPlaylistMenu(tracks: result.new.compactMap(own.library.track)).buttonStyle(.borderless).font(.subheadline).frame(minHeight: 32)
                 }
             }
             .padding(.vertical, 4)
-            if result.refused > 0 { NavigationLink(value: Route.own(.refused)) { Label("Not Added", systemImage: "exclamationmark.triangle") } }
+            if mix == nil, result.refused > 0 { NavigationLink(value: Route.own(.refused)) { Label("Not Added", systemImage: "exclamationmark.triangle") } }
         }
     }
 

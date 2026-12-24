@@ -124,6 +124,7 @@ extension AppModel {
         }
         player.onStandInHeard = { [weak self] entry, error in self?.tellCopy(entry, error) }
         player.onSkipped = { [weak self] skipped in self?.tellSkipped(skipped) }
+        player.onPassedOver = { [weak self] uid, song in self?.notePassedOver(uid, song) }
         // Without a network, and in sync.
         player.onLoadFailure = { [weak self] track, message in
             guard let self, !self.toldOutage(message) else { return }
@@ -148,7 +149,6 @@ extension AppModel {
         var toast = Toast(text: String(localized: "Skipped \(song.displayTitle): \(reason)", bundle: .app), symbol: "exclamationmark.triangle.fill")
         // (Not for a missing sign-in and the like: another version wouldn't help.)
         if song.provider == .local {
-            noteSkipped(skipped)
             toast.undo = { [weak self] in self?.ownMatching = song }
             toast.action = String(localized: "Change Match…", bundle: .app)
         } else if SkipReason.offersVersion(skipped.error) {

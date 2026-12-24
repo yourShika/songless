@@ -185,7 +185,7 @@ extension OwnCenter {
                 }
             }
         }
-        let answer = try await OwnMatching.ask(song.track, isrc: song.isrc, services)
+        let answer = try await OwnMatching.ask(song.track, isrc: song.isrc, isGuessed: song.isGuessed, services)
         if let limit = await asking.limit { noteLimit(limit) }
         // The listener may have chosen meanwhile, or gone private.
         guard let now = library.song(song.id), now.link == nil, model.isPrivateNow == false else { return answer }
