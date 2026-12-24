@@ -50,6 +50,7 @@ public static class SelfTest
         var services = App.Services;
         var parts = line.Split(' ', 2, StringSplitOptions.TrimEntries);
         var arg = parts.Length > 1 ? parts[1] : "";
+        if (parts[0] is not "wait") Controls.LyricsView.TraceNote(line);
         switch (parts[0])
         {
             case "screen": await shell.OpenScreenAsync(arg); break;

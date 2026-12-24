@@ -1,5 +1,6 @@
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
+using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -160,8 +161,15 @@ public sealed partial class LyricsView : UserControl
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) or nameof(PlayerViewModel.LyricsStatus) or nameof(PlayerViewModel.CurrentLyrics)) UpdateMode();
-        // The next song's lines come in softly, once they lie where they belong.
-        if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) && ViewModel.HasLyrics && Lines.Visibility == Visibility.Visible) Fade(Lines);
+        if (e.PropertyName is nameof(PlayerViewModel.CurrentLyrics)) StayInPlace();
+        if (e.PropertyName is not nameof(PlayerViewModel.HasLyrics) || !ViewModel.HasLyrics) return;
+        StopGlide();
+        _new = true;
+        if (Lines.Visibility != Visibility.Visible) return;
+        // The next song's lines come in softly, once they lie where they belong: the list is still scrolled as it was for
+        // the last song.
+        if (IsShown) ScrollTo(ViewModel.CurrentLyricIndex, animate: false);
+        Fade(Lines);
     }
 
     /// <summary>Karaoke (synced lyrics only) or the lines; the switch shows which.</summary>
@@ -210,7 +218,11 @@ public sealed partial class LyricsView : UserControl
         Unwatch();
         for (var node = VisualTreeHelper.GetParent(this); node is not null; node = VisualTreeHelper.GetParent(node))
             if (node is UIElement)
-                _watched.Add((node, node.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => EndKaraokeIfHidden())));
+                _watched.Add((node, node.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+                {
+                    EndKaraokeIfHidden();
+                    DispatcherQueue.TryEnqueue(() => { if (IsShown) ScrollTo(ViewModel.CurrentLyricIndex, animate: false); });
+                })));
     }
 
     private void Unwatch()
@@ -256,14 +268,24 @@ public sealed partial class LyricsView : UserControl
 
     private void Lines_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is not LyricRow row) return;
+        if (e.ClickedItem is LyricRow row) LineClicked(row);
+    }
+
+    private void LineClicked(LyricRow row)
+    {
         if (IsTiming) SungNow(row);
-        else ViewModel.SeekToLyric(row);
+        else
+        {
+            ViewModel.SeekToLyric(row);
+            // The current line again (a double click): the press stopped it on its way, and no other line follows.
+            if (row.Index == ViewModel.CurrentLyricIndex && !_follow.Moves) ScrollTo(row.Index, animate: true);
+        }
     }
 
     private void OnLyricIndexChanged(int index)
     {
-        if (Visibility == Visibility.Visible && Lines.Visibility == Visibility.Visible) ScrollTo(index, animate: true);
+        // Unseen lines are put in place when they come up again (WatchAncestors).
+        if (Lines.Visibility == Visibility.Visible && IsShown) ScrollTo(index, animate: true);
     }
 
     /// <summary>Scrolls so line <paramref name="index"/> sits at <see cref="Anchor"/> of the view.</summary>
@@ -271,76 +293,99 @@ public sealed partial class LyricsView : UserControl
     {
         if (index >= ViewModel.LyricLines.Count) return;
         // Before the first line (the song starts over, or was wound back into its intro): the top. Lyrics without times
-        // never have a line, and stay where they were scrolled to.
-        if (index < 0 && ViewModel.CurrentLyrics is not { IsSynced: true }) return;
+        // never have a line, and stay where they were scrolled to; only new ones start at the top.
+        if (index < 0 && !_new && ViewModel.CurrentLyrics is not { IsSynced: true }) return;
         FindLines();
-        if (_scroller is null || _scroller.ViewportHeight <= 0) return;
-        if (index < 0)
+        if (_scroller is not { ViewportHeight: > 0 }) return;
+        var forward = index > _aim;
+        _aim = Math.Max(-1, index);
+        // A song's lines that have just come: they fade in where they belong. (With a song that starts, its lines can come
+        // a moment before the time goes back to 0.)
+        var softly = animate && !_new && Motion.Enabled && ViewModel.HasLyrics && WindowSight.IsSeenNow();
+        if (!softly)
         {
-            MoveTo(0, animate);
-            return;
+            if (Place() is null)
+            {
+                BringIn();
+                Lines.UpdateLayout();
+            }
+            if (Place() is { } place) _scroller.ChangeView(null, place, null, true);
         }
-        if (Lines.ContainerFromIndex(index) is not UIElement container)
-        {
-            Lines.ScrollIntoView(ViewModel.LyricLines[index], ScrollIntoViewAlignment.Leading);
-            Lines.UpdateLayout();
-            if (Lines.ContainerFromIndex(index) is not UIElement retry) return;
-            container = retry;
-        }
-        var top = container.TransformToVisual((UIElement)_scroller.Content).TransformPoint(default).Y;
-        var target = Math.Max(0, top - _scroller.ViewportHeight * Anchor);
-        MoveTo(Math.Min(target, _scroller.ScrollableHeight), animate);
-    }
-
-    private void MoveTo(double target, bool animate)
-    {
-        if (animate && Motion.Enabled && WindowSight.IsSeenNow()) Glide(target);
-        else
-        {
-            StopGlide();
-            _scroller!.ChangeView(null, target, null, true);
-        }
+        _follow.Go(Look(), forward, softly);
+        ShowFollow();
         FadeEdges();
     }
 
-    // MARK: Gliding to the next line
+    // MARK: Moving to a line
 
-    private const double GlideTime = 0.6;
-    private double _glideFrom, _glideTo;
-    private long _glideStart;
-    private bool _gliding;
+    private readonly LineFollow _follow = new();
+    /// <summary>The line the view is at or on its way to; −1: the top.</summary>
+    private int _aim = -1;
+    /// <summary>Another song's lines, not drawn in their place yet.</summary>
+    private bool _new;
+    private bool _steps;
+    private long _stepped;
+
+    /// <summary>Where the scroller has to be for the line; null while the line has no row.</summary>
+    private double? Place()
+    {
+        if (_aim < 0) return 0;
+        if (_scroller is not { } scroller || Lines.ContainerFromIndex(_aim) is not UIElement row) return null;
+        var top = row.TransformToVisual((UIElement)scroller.Content).TransformPoint(default).Y;
+        return Math.Clamp(top - scroller.ViewportHeight * Anchor, 0, scroller.ScrollableHeight);
+    }
+
+    /// <summary>A translation that comes or goes makes the lines above higher or lower: the current line stays where it is,
+    /// unless the listener scrolled away from it.</summary>
+    private void StayInPlace()
+    {
+        if (_follow.Moves || !IsShown || _scroller is not { ViewportHeight: > 0 } scroller) return;
+        if (Place() is not { } place || Math.Abs(place - scroller.VerticalOffset) > 2) return;
+        DispatcherQueue.TryEnqueue(() => { if (!_follow.Moves) ScrollTo(ViewModel.CurrentLyricIndex, animate: false); });
+    }
+
+    /// <summary>Has the list make the line's row; it is there after the next layout.</summary>
+    private void BringIn() => Lines.ScrollIntoView(ViewModel.LyricLines[_aim], ScrollIntoViewAlignment.Leading);
+
+    private LineFollow.View Look() => new(_scroller!.VerticalOffset, Place(), _scroller.ViewportHeight, _scroller.ScrollableHeight);
 
     /// <summary>Moves the lines as long as their light changes, setting off and arriving softly. The scroller's own
     /// animation is over in a sixth of a second: it reads as a jerk.</summary>
-    private void Glide(double target)
+    private void Step(object? sender, object e)
     {
-        if (Math.Abs(target - _scroller!.VerticalOffset) < 1)
+        if (_scroller is not { ViewportHeight: > 0 } scroller || _aim >= ViewModel.LyricLines.Count)
         {
             StopGlide();
             return;
         }
-        if (_gliding && Math.Abs(target - _glideTo) < 1) return;
-        _glideFrom = _scroller.VerticalOffset;
-        _glideTo = target;
-        _glideStart = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (_gliding) return;
-        _gliding = true;
-        CompositionTarget.Rendering += GlideStep;
-    }
-
-    private void GlideStep(object? sender, object e)
-    {
-        var t = Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(_glideStart).TotalSeconds / GlideTime);
-        var eased = t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
-        _scroller?.ChangeView(null, _glideFrom + (_glideTo - _glideFrom) * eased, null, true);
-        if (t >= 1) StopGlide();
+        _new = false;
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var frame = _follow.Step(Look(), System.Diagnostics.Stopwatch.GetElapsedTime(_stepped, now).TotalSeconds);
+        _stepped = now;
+        if (frame.NeedsRow) BringIn();
+        if (frame.Offset is { } offset)
+        {
+            scroller.ChangeView(null, offset, null, true);
+            FadeEdges();
+        }
+        ShowFollow();
     }
 
     private void StopGlide()
     {
-        if (!_gliding) return;
-        _gliding = false;
-        CompositionTarget.Rendering -= GlideStep;
+        _follow.Stop();
+        ShowFollow();
+    }
+
+    /// <summary>The lines as strong as they are on their way, and a step every frame while there is one.</summary>
+    private void ShowFollow()
+    {
+        if (Lines.Opacity != _follow.Opacity) Lines.Opacity = _follow.Opacity;
+        if (_steps == _follow.Moves) return;
+        _steps = _follow.Moves;
+        _stepped = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (_steps) CompositionTarget.Rendering += Step;
+        else CompositionTarget.Rendering -= Step;
     }
 
     private static ScrollViewer? FindScroller(DependencyObject root)

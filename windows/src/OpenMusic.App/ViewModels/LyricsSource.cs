@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using Microsoft.UI.Dispatching;
 using H = Songless.Hub.Protocol;
 
@@ -224,12 +225,17 @@ public sealed partial class RemoteLyrics : ObservableObject, ILyricsSource
         if (LyricsFailed && _track is { } track) _ = LoadAsync(track);
     }
 
+    private double _time;
+
     private void UpdateIndex()
     {
         if (CurrentLyrics is not { IsSynced: true } lyrics || _remote is not { } remote) return;
         // A moment early, as with this PC's own songs.
-        var index = lyrics.LineIndex(App.Services.Hub.LivePosition(remote.State) + 0.25) ?? -1;
-        if (index == CurrentLyricIndex) return;
+        var time = App.Services.Hub.LivePosition(remote.State);
+        var index = lyrics.LineIndex(time + 0.25) ?? -1;
+        var jumped = LineFollow.Jumped(_time, time);
+        _time = time;
+        if (index == CurrentLyricIndex && !jumped) return;
         CurrentLyricIndex = index;
         foreach (var row in LyricLines)
         {

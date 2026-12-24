@@ -537,12 +537,17 @@ public sealed partial class PlayerViewModel : ObservableObject
         if (LyricsFailed) _ = LoadLyrics(_player.Current);
     }
 
+    private double _lyricTime;
+
     private void UpdateLyricIndex()
     {
         if (_currentLyrics is not { IsSynced: true } lyrics) return;
         // Show a line a moment early, as it reads more naturally with the singing.
-        var index = lyrics.LineIndex(_player.CurrentTime + 0.25) ?? -1;
-        if (index == CurrentLyricIndex) return;
+        var time = _player.CurrentTime;
+        var index = lyrics.LineIndex(time + 0.25) ?? -1;
+        var jumped = LineFollow.Jumped(_lyricTime, time);
+        _lyricTime = time;
+        if (index == CurrentLyricIndex && !jumped) return;
         CurrentLyricIndex = index;
         foreach (var row in LyricLines)
         {

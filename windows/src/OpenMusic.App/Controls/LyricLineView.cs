@@ -99,6 +99,8 @@ public sealed partial class LyricLineView : Grid
     private ILyricsSource Player { get; set; } = App.Services.PlayerViewModel;
 
 #if DEBUG
+    /// <summary>It shows as the sung line.</summary>
+    internal bool IsLit => _emphasis == Emphasis.Active;
     internal string DebugState => $"{_index} {_style} {_emphasis} blur {_blur:0.0} line {Opacity:0.00} text {_textHost.Opacity:0.00} a {_spriteA?.Opacity:0.00}/{_shadowA?.BlurRadius:0.0} {_spriteA?.Size} b {_spriteB?.Opacity:0.00}";
 #endif
 
