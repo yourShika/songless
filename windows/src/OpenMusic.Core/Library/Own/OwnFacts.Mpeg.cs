@@ -19,6 +19,9 @@ public sealed partial record OwnFacts
         private static readonly int[] Mp3Rates = [44100, 48000, 32000];
         private static readonly int[] AacRates = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
 
+        /// <summary>A file without a frame in its first 32 MiB has none.</summary>
+        private const int MaxSearch = 32 * 1024 * 1024;
+
         private Frame? FrameAt(long at, long end)
         {
             Span<byte> h = stackalloc byte[7];
@@ -27,7 +30,8 @@ public sealed partial record OwnFacts
             {
                 var size = (h[3] & 3) << 11 | h[4] << 3 | h[5] >> 5;
                 var rate = h[2] >> 2 & 15;
-                return size > 7 && rate < AacRates.Length ? new Frame(false, size, 1024, AacRates[rate], (h[2] & 1) << 2 | h[3] >> 6, 0) : null;
+                var channels = (h[2] & 1) << 2 | h[3] >> 6;
+                return size > 7 && rate < AacRates.Length ? new Frame(false, size, 1024, AacRates[rate], channels == 7 ? 8 : channels, 0) : null;
             }
             if ((h[1] & 0xE0) != 0xE0 || (h[1] & 6) != 2) return null;
             var (version, kbps, rateIndex) = (h[1] >> 3 & 3, h[2] >> 4, h[2] >> 2 & 3);
@@ -56,12 +60,14 @@ public sealed partial record OwnFacts
 
             Frame? first = null;
             long count = 0, said = 0;
+            // All frames of a song are of one kind; what else looks like one is chance, and a hole is only that.
+            bool Fits(Frame frame) => first is not { } f || f.IsMp3 == frame.IsMp3 && f.Rate == frame.Rate && f.Samples == frame.Samples;
             for (var at = start; at < end;)
             {
-                if (FrameAt(at, end) is not { } frame || at + frame.Size > end || (at + frame.Size < end && FrameAt(at + frame.Size, end) is null))
+                if (FrameAt(at, end) is not { } frame || !Fits(frame) || at + frame.Size > end || (at + frame.Size < end && FrameAt(at + frame.Size, end) is null))
                 {
-                    if (first is not null) break;
-                    at = bytes.Next(0xFF, at + 1, end);
+                    at = bytes.Next(0xFF, at + 1, first is null ? Math.Min(end, start + MaxSearch) : end);
+                    if (first is null && at >= start + MaxSearch) break;
                     continue;
                 }
                 if (first is null)

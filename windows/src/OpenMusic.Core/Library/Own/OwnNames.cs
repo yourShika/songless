@@ -40,7 +40,7 @@ public static partial class OwnNames
     public static string? Album(string folder, bool isRoot, IEnumerable<string?> albums)
     {
         var name = Spaced(folder);
-        return isRoot || name.Length == 0 || DiscFolder().IsMatch(name) || albums.Any(a => !string.IsNullOrEmpty(a)) ? null : name;
+        return isRoot || name.Length == 0 || DiscFolder().IsMatch(name) || albums.Any(a => !string.IsNullOrEmpty(a)) || !Says(OwnField.Album, name) ? null : name;
     }
 
     /// <summary>Whether a tag says something: "Track 01" and "Unknown Artist" don't.</summary>
@@ -75,7 +75,7 @@ public static partial class OwnNames
     [GeneratedRegex(@"^([0-9]{1,2})-([0-9]{2}) ", RegexOptions.CultureInvariant)] private static partial Regex DiscAndNumber();
     [GeneratedRegex(@"^([0-9]{1,3})[.)](?![0-9])", RegexOptions.CultureInvariant)] private static partial Regex NumberAndMark();
     [GeneratedRegex(@"^([0-9]{1,2}) ?-(?![0-9])", RegexOptions.CultureInvariant)] private static partial Regex NumberAndHyphen();
-    [GeneratedRegex(@"^([0-9]{2}) [^-–—]", RegexOptions.CultureInvariant)] private static partial Regex TwoDigits();
+    [GeneratedRegex(@"^([0-9]{2}) [^-]", RegexOptions.CultureInvariant)] private static partial Regex TwoDigits();
     [GeneratedRegex(@"^(cd|disc|disk) ?[0-9]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex DiscFolder();
     [GeneratedRegex(@"^(-|(audio ?)?track( ?[0-9]{1,3})?|(titel|ścieżka|utwór) ?[0-9]{1,3}|untitled|unbenannt)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex NoTitle();
     [GeneratedRegex(@"^(unknown( artist)?|unbekannter (interpret|künstler)|nieznany wykonawca|<unknown>|artist)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex NoArtist();

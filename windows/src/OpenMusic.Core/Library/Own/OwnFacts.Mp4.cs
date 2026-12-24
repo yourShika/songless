@@ -70,8 +70,9 @@ public sealed partial record OwnFacts
                                     foreach (var e in Boxes(box, 3).Where(b => b.Name == "trex" && b.End - b.At >= 16)) usual[bytes.Big32(e.At + 4)] = bytes.Big32(e.At + 12);
                                     break;
                                 case "udta":
-                                    foreach (var meta in Boxes(box, 3).Where(b => b.Name == "meta" && b.End - b.At > 4))
-                                        list ??= Boxes(meta.At + 4, meta.End, 4).Where(b => b.Name == "ilst").Select(b => (Box?)b).FirstOrDefault();
+                                    // QuickTime's has no version in front.
+                                    foreach (var meta in Boxes(box, 3).Where(b => b.Name == "meta" && b.End - b.At > 8))
+                                        list ??= Boxes(meta.At + (bytes.Is(meta.At + 4, "hdlr"u8) ? 0 : 4), meta.End, 4).Where(b => b.Name == "ilst").Select(b => (Box?)b).FirstOrDefault();
                                     break;
                             }
                         }
@@ -81,8 +82,9 @@ public sealed partial record OwnFacts
                         break;
                 }
             }
-            if (tracks.Any(t => t.Kind == "vide")) throw new OwnFactsException(OwnProblem.Unsupported);
-            if (tracks.FirstOrDefault(t => t.Kind == "soun") is not { } track || sound.Count == 0 || movie is not { } m) throw Damaged;
+            // A cover, or pictures for chapters, are no video.
+            if (tracks.Any(t => t.Kind == "vide" && t.Entry is not ("jpeg" or "png " or "mjpa" or "mjpb"))) throw new OwnFactsException(OwnProblem.Unsupported);
+            if (tracks.FirstOrDefault(t => t.Kind == "soun") is not { Entry.Length: > 0 } track || sound.Count == 0 || movie is not { } m) throw Damaged;
             if (list is { } tags && tags.End - tags.At <= OwnTags.MaxBlock) Try(t => ReadList(tags, t));
             double seconds;
             if (m is { Length: > 0, Scale: > 0 }) seconds = (double)m.Length / m.Scale;
@@ -121,13 +123,15 @@ public sealed partial record OwnFacts
                 if (entries is not { } list || list.End - list.At < 8) continue;
                 foreach (var entry in Boxes(list.At + 8, list.End, 7))
                 {
-                    if (entry.Name is "drms" or "drmi" or "enca") throw new OwnFactsException(OwnProblem.Protected);
-                    if (track.Kind != "soun" || entry.End - entry.At < 28) continue;
-                    // QuickTime's later versions have more numbers before the boxes.
-                    var more = bytes.Big16(entry.At + 8) switch { 1 => 16, 2 => 36, _ => 0 };
-                    if (Boxes(entry.At + 28 + more, entry.End, 8).Any(b => b.Name == "sinf")) throw new OwnFactsException(OwnProblem.Protected);
+                    if (entry.Name is "drms" or "drmi" or "enca" or "encv") throw new OwnFactsException(OwnProblem.Protected);
+                    var size = entry.End - entry.At;
+                    // Behind the numbers of a sound (QuickTime's later versions have more of them), and behind those of a picture.
+                    var more = size >= 28 ? bytes.Big16(entry.At + 8) switch { 1 => 16, 2 => 36, _ => 0 } : 0;
+                    foreach (var numbers in new[] { 28 + more, 78 })
+                        if (size > numbers && Boxes(entry.At + numbers, entry.End, 8).Any(b => b.Name == "sinf")) throw new OwnFactsException(OwnProblem.Protected);
                     if (track.Entry.Length > 0) continue;
-                    (track.Entry, track.Channels, track.Rate) = (entry.Name, bytes.Big16(entry.At + 16), bytes.Big16(entry.At + 24));
+                    track.Entry = entry.Name;
+                    if (size >= 28) (track.Channels, track.Rate) = (bytes.Big16(entry.At + 16), bytes.Big16(entry.At + 24));
                 }
             }
             return track;

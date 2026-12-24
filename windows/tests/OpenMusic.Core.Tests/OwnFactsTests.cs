@@ -123,6 +123,48 @@ public class OwnFactsTests
         }
     }
 
+    /// <summary>An MP3 with a hole in the middle and no count of its frames is as long as the frames on both sides.</summary>
+    [Fact]
+    public void AHoleInAnMp3DoesntEndIt()
+    {
+        var file = File.ReadAllBytes(Audio("plain.mp3"));
+        var facts = Read([.. file[..(file.Length / 2)], 1, 2, 3, .. file[(file.Length / 2)..]], "mp3");
+        Assert.InRange(facts.Seconds, 0.522449 - 3 * 1152 / 44100.0, 0.522449);
+    }
+
+    /// <summary>The number of channels may stand inside the sound instead of in the header: the file still plays.</summary>
+    [Fact]
+    public void AacThatDoesntSayItsChannelsIsASong()
+    {
+        var file = File.ReadAllBytes(Audio("adts.aac"));
+        for (var i = 0; i + 7 < file.Length;)
+        {
+            if (file[i] != 0xFF || (file[i + 1] & 0xF6) != 0xF0)
+            {
+                i++;
+                continue;
+            }
+            var size = (file[i + 3] & 3) << 11 | file[i + 4] << 3 | file[i + 5] >> 5;
+            file[i + 2] &= 0xFE;
+            file[i + 3] &= 0x3F;
+            i += Math.Max(size, 1);
+        }
+        var facts = Read(file, "aac");
+        Assert.Equal((null, "aac", 0), (facts.Problem, facts.Format, facts.Channels));
+    }
+
+    /// <summary>Audiobooks have pictures for their chapters in a track of their own.</summary>
+    [Fact]
+    public void PicturesForChaptersAreNoVideo()
+    {
+        var file = File.ReadAllBytes(Audio("video.mp4"));
+        Assert.Equal(OwnProblem.Unsupported, Read(file, "mp4").Problem);
+        var at = file.AsSpan().IndexOf("vide"u8);
+        var entries = at + file.AsSpan(at).IndexOf("stsd"u8);
+        "jpeg"u8.CopyTo(file.AsSpan(entries + 16));
+        Assert.NotEqual(OwnProblem.Unsupported, Read(file, "mp4").Problem);
+    }
+
     /// <summary>Whatever is in a file, reading it ends, with an answer.</summary>
     [Fact]
     public void BrokenFilesNeverThrow()

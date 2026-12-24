@@ -15,13 +15,15 @@ public sealed record OwnHit(OwnSong Song, bool IsHere);
 public sealed record OwnSearch(IReadOnlyList<Track> Own, IReadOnlyList<Track> Services, bool HasMore)
 {
     public const int Rows = 3;
+    /// <summary>Hits looked at for the rows: a word like "the" finds thousands, and each letter typed asks again.</summary>
+    private const int Looked = 500;
 
     /// <summary>Two files of one recording are one row, and a service's song goes when a file here is the same recording. One
     /// that isn't sure stays: a live version, another length, names that come from the file's name.</summary>
     /// <param name="own"><see cref="OwnLibrary.Search"/>, in its order.</param>
     public static OwnSearch Join(IReadOnlyList<OwnHit> own, IReadOnlyList<Track> services)
     {
-        var tracks = own.Select(h => h.Song.Track).ToList();
+        var tracks = own.Take(Looked).Select(h => h.Song.Track).ToList();
         var groups = SameSongs.Recordings(tracks);
         var shown = groups.Take(Rows).Select(g => g.OrderByDescending(at => own[at].IsHere).ThenByDescending(at => own[at].Song.IsLossless)
             .ThenByDescending(at => own[at].Song.Kbps ?? 0).First()).ToList();
@@ -44,7 +46,7 @@ public sealed record OwnSearch(IReadOnlyList<Track> Own, IReadOnlyList<Track> Se
             }
             rows.Add(row);
         }
-        return new OwnSearch(rows, left, groups.Count > Rows);
+        return new OwnSearch(rows, left, groups.Count > Rows || own.Count > Looked);
     }
 
     private static bool IsSame(Track own, Track theirs) => own.Duration is { } a && theirs.Duration is > 0 and var b && Math.Abs(a - b) <= SameSongs.SameLength
