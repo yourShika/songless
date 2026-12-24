@@ -226,7 +226,7 @@ public sealed partial class ExoEngine
             Log.Info(FormattableString.Invariant($"flow: {PairTitles(current, next, _nextRepeats)}: {plan.Recipe?.RawValue() ?? plan.Score?.Blend.RawValue() ?? plan.Style.RawValue()} at {plan.OutStart:F2} s for {plan.Length:F2} s, tempo ×{plan.Rate:F3}, in at {plan.InStart:F2} s{(ready ? "" : ", next song still being measured")}{(plan.Why is { } why ? $"; why: {why}" : "")}"));
         (_flowPlan, _flowPlanReady) = (plan, ready);
         FlowMarker.Mark = FlowMark.Of(plan, current.Id, next.Id, rate);
-        if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan.LeadingFrom(_flowLeads == plan.OutStart ? plan.LeadStart : now), current, next, rate, choice.OutAt is not null);
+        if (ready && StandbyIs(next) && (plan.OutStart - now) / rate <= RunUp + 0.3) StartFlow(plan.LeadingFrom(_flowLeads == plan.OutStart ? plan.LeadStart : now), current, next, rate, choice);
         else
         {
             Lead(plan, now);
@@ -306,7 +306,7 @@ public sealed partial class ExoEngine
         var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(audioB)?.IntroSkip ?? 0 : 0);
         var fallback = FlowTempo.FallbackFade(end, Math.Max(_flowEarliest ?? 0, now + 0.5), choice.InAt / 1000.0 ?? plainIn, rateA, rateB);
         // Its beat couldn't be met twice: a fade.
-        if (_flowRetries >= 2) return fallback is { } fade ? (fade, true) : null;
+        if (_flowRetries >= 2) return fallback is { } fade ? (ByClock(fade, choice, Active, Other), true) : null;
         var isKnownB = beats.Cached(audioB) is not null;
         var b = isKnownB ? (entered.Info with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : new FlowInfo { Lead = plainIn, Place = entered.Info.Place };
         var taste = Taste?.Invoke(choice);
@@ -321,16 +321,26 @@ public sealed partial class ExoEngine
         var plan = (!repeats ? Make() : _repeatPlan.Plan(new RepeatPlan.Basis(audioA == audioB ? audioA : $"{audioA}>{audioB}", choice, taste, true, rateA, ownIn, OwnEnd(Duration), left.Stretch, entered.Stretch),
             beats.Cached(audioA) ?? new FlowInfo(), end, _flowEarliest is null && _flowRetries == 0, Make, isKnown)) ?? fallback;
         if (plan is null) return null;
+        plan = ByClock(plan, choice, Active, Other);
         var isMeasured = (isKnownB || beats.HasFailed(next, audioB)) && left.IsReady && entered.IsReady
             && (choice.OutAt is null || beats.Cached(audioA) is not null || beats.HasFailed(current, audioA));
         return (plan, isMeasured || (plan.OutStart - now) / rateA <= RunUp + 1);
     }
 
+    /// <summary>The plan by the two players' own clocks, where places were chosen (<see cref="Deck.Off"/>): what is heard at
+    /// each is what was measured there. Anywhere else all is as it always was.</summary>
+    private static FlowPlan ByClock(FlowPlan plan, TransitionChoice choice, Deck a, Deck b)
+    {
+        var (offA, offB) = (choice.OutAt is null ? 0 : a.Off, choice.InAt is null ? 0 : b.OffAt(plan.InStart));
+        return offA == 0 && offB == 0 ? plan : plan with { OutStart = plan.OutStart - offA, OutEnd = plan.OutEnd - offA, InStart = Math.Max(0, plan.InStart - offB) };
+    }
+
     /// <summary>The next song starts behind silence, and the silence is set so that it comes in when this one reaches
     /// the planned beat.</summary>
-    /// <param name="atPlace">Where someone chose to leave this song.</param>
-    private async void StartFlow(FlowPlan plan, Track from, Track to, double rateA, bool atPlace)
+    /// <param name="choice">With the places someone chose, if any.</param>
+    private async void StartFlow(FlowPlan plan, Track from, Track to, double rateA, TransitionChoice choice)
     {
+        var atPlace = choice.OutAt is not null;
         var run = _flowRun = new FlowRun(plan, Active, Other, from, to, rateA, atPlace);
         var (a, b) = (run.A, run.B);
         double Left() => (plan.OutStart - a.Seconds) / rateA;
@@ -347,7 +357,7 @@ public sealed partial class ExoEngine
             a.Sound.HoldsUnderFull = b.Sound.HoldsUnderFull = plan.Score is not null;
             b.Player.Volume = LevelOf(b);
             b.SetTempo(plan.Rate, AdjustmentOf(to).Tempo.KeepPitch);
-            b.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate);
+            b.CueBehindSilence(plan.InStart, Math.Max(0, Left() - _startLatency) * plan.Rate, choice.HasPlace);
             b.Player.PlayWhenReady = true;
             run.Started = true;
             _flowTimer.Start();

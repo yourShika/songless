@@ -35,7 +35,8 @@ public interface IMixingEngine : IConfigurableAudioEngine, ISongAdjustingEngine,
     /// would play it: at their own tempos, with its listener. The two songs stay open for the next one of the same two
     /// (Play Again, another way): <see cref="ClosePreviews"/> lets them go.</summary>
     /// <param name="around">How long each is heard alone before and after it (s).</param>
-    ITransitionPreview MakePreview(FlowPlan plan, double around);
+    /// <param name="choice">With the places that hold now.</param>
+    ITransitionPreview MakePreview(FlowPlan plan, double around, TransitionChoice choice);
     void ClosePreviews();
 }
 

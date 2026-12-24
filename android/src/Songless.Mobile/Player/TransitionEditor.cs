@@ -404,7 +404,7 @@ internal sealed class TransitionEditor : Panel, IDarkSheet
         if (_work.Plan is not { } plan) return;
         _failed.IsVisible = false;
         (_toHear, _heard) = (false, plan);
-        var playing = FlowLab.PreviewAsync(plan, _work.A, _work.B, TransitionDeck.Around(plan));
+        var playing = FlowLab.PreviewAsync(plan, _work.Choice.Fitted(_work.Edges), _work.A, _work.B, TransitionDeck.Around(plan));
         _clock.Start();
         PlayButton();
         var plays = await playing;

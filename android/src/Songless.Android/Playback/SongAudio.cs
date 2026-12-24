@@ -34,8 +34,10 @@ public sealed class SongAudio : ISongAudio
         if (format is null) throw new NotSupportedException("no sound in the file");
         // An MP3 has no index: a jump in it lands where the bit rate says, up to a frame (26 ms) or, with a varying one, much
         // more beside the time it then tells. Two beats would clash by that much: for them it is read from its start, and what
-        // lies before the wanted place is dropped below.
-        if (from > 0 && !(exact && format.GetString(MediaFormat.KeyMime) == "audio/mpeg")) extractor.SeekTo((long)(from * 1e6), MediaExtractorSeekTo.PreviousSync);
+        // lies before the wanted place is dropped below. By the samples: the times count the silence the decoder cuts off.
+        var counts = from > 0 && exact && format.GetString(MediaFormat.KeyMime) == "audio/mpeg";
+        long given = 0;
+        if (from > 0 && !counts) extractor.SeekTo((long)(from * 1e6), MediaExtractorSeekTo.PreviousSync);
 
         using var codec = MediaCodec.CreateDecoderByType(format.GetString(MediaFormat.KeyMime)!);
         codec.Configure(format, null, null, MediaCodecConfigFlags.None);
@@ -76,7 +78,8 @@ public sealed class SongAudio : ISongAudio
                     using var buffer = codec.GetOutputBuffer(index)!;
                     var data = (byte*)buffer.GetDirectBufferAddress() + info.Offset;
                     // What lies before the wanted place (a seek lands on a whole packet) is left out.
-                    var skip = (int)Math.Max(0, (from - info.PresentationTimeUs / 1e6) * rate);
+                    var skip = (int)Math.Max(0, (from - (counts ? given / (double)rate : info.PresentationTimeUs / 1e6)) * rate);
+                    given += info.Size / (isFloat ? 4 : 2) / Math.Max(1, channels);
                     if (isFloat) result.Add(new ReadOnlySpan<float>(data, info.Size / 4), channels, rate, skip);
                     else result.Add(new ReadOnlySpan<short>(data, info.Size / 2), channels, rate, skip);
                 }

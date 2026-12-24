@@ -711,15 +711,37 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         public void SeekTo(double seconds)
         {
             (_ahead, _lastRaw, _from) = (0, 0, seconds);
+            Jump(seconds);
+        }
+
+        private void Jump(double seconds)
+        {
+            // Inside what is loaded it plays on in the same count, else it lands anew.
+            if (seconds < Raw || seconds > Player.BufferedPosition / 1000.0) _jumped = seconds;
+            Off = _mp3?.AfterJump(_jumped) ?? 0;
             Player.SeekTo((long)Math.Round(seconds * 1000));
         }
 
+        private Mp3Header? _mp3;
+        private double? _jumped;
+        /// <summary>How far on the song is against <see cref="Seconds"/> (s): a few hundredths in some files. Counts only where
+        /// two songs meet at places someone chose.</summary>
+        public double Off { get; private set; }
+        /// <summary>And how far it will be once it was sent to <paramref name="seconds"/> behind silence.</summary>
+        public double OffAt(double seconds) => _mp3?.AfterJump(seconds) ?? 0;
+
+        /// <summary>The longest packet, less than a detour or a jump of its own is away.</summary>
+        private const double Packet = 0.08;
+
         /// <summary>To <paramref name="seconds"/>, with silence before it (s of the song's time).</summary>
-        public void CueBehindSilence(double seconds, double silence)
+        /// <param name="anywhere">A place someone chose: hardly ever where a packet begins. Without it such a start is given
+        /// up as too late, as it always was.</param>
+        public void CueBehindSilence(double seconds, double silence, bool anywhere = false)
         {
             // ExoPlayer doesn't move when it is there already: by a detour, far enough that the silence isn't taken for it.
-            if (Math.Abs(Raw - seconds) < 0.1) Player.SeekTo((long)Math.Round((seconds < 1 ? seconds + 0.5 : seconds - 0.5) * 1000));
-            Sound.ArmSilence(silence, seconds);
+            if (Math.Abs(Raw - seconds) < 0.1) Jump(seconds < 1 ? seconds + 0.5 : seconds - 0.5);
+            if (anywhere) Sound.ArmSilence(silence, seconds, Packet);
+            else Sound.ArmSilence(silence, seconds);
             SeekTo(seconds);
             (_ahead, _lastRaw) = (silence, seconds);
         }
@@ -760,6 +782,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Clear();
             var uri = Android.Net.Uri.Parse(stream.Url.AbsoluteUri)!;
             IMediaSource source;
+            SongStart? start = null;
             if (stream.Url.IsFile)
                 source = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(_context)).CreateMediaSource(MediaItem.FromUri(uri)!)!;
             else if (stream.MimeType?.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) == true)
@@ -774,7 +797,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             {
                 _stream = await HttpRangeStream.OpenAsync(stream.Url, stream.HttpHeaders, ct);
                 ct.ThrowIfCancellationRequested();
-                source = new ProgressiveMediaSource.Factory(new StreamSource.Factory(_stream, uri)).CreateMediaSource(MediaItem.FromUri(uri)!)!;
+                source = new ProgressiveMediaSource.Factory(new StreamSource.Factory(_stream, uri, start = new SongStart())).CreateMediaSource(MediaItem.FromUri(uri)!)!;
             }
             var opening = _opening = new TaskCompletionSource();
             (LoudnessDb, Stream, SongId, AudioId) = (_engine.LoudnessOf(track, stream), stream, track.Id, stream.AudioId ?? track.Id);
@@ -785,6 +808,10 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Player.Prepare();
             using (ct.Register(() => opening.TrySetCanceled(ct))) await opening.Task;
             Length = Player.Duration > 0 ? Player.Duration / 1000.0 : stream.Duration ?? track.Duration;
+            _mp3 = stream.Url.IsFile ? SongStart.Mp3(stream.Url.LocalPath) : start?.Mp3();
+            _jumped = startAt > 0 ? startAt : null;
+            // Opened further on, the player drops what an encoder puts before a song there too.
+            Off = startAt <= 0 ? _mp3?.FromStart ?? 0 : _mp3?.OpenedAt(startAt) ?? (Player.AudioFormat is { EncoderDelay: > 0, SampleRate: > 0 } format ? (double)format.EncoderDelay / format.SampleRate : 0);
             if (OpenMusic.Core.Support.LoopedUploads.Shared.Pass(AudioId) is { } pass && pass < Length) Length = pass;
         }
 
@@ -799,6 +826,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             _stream = null;
             Sound.Forget();
             (Length, LoudnessDb, SongId, AudioId, _ahead, _lastRaw, _from) = (null, null, null, null, 0, 0, 0);
+            (_mp3, _jumped, Off) = (null, null, 0);
         }
     }
 
