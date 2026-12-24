@@ -352,6 +352,19 @@ internal sealed class ShotPlatform(string folder) : Platform
     public override bool RemovesAnimations => IsCalm;
     public override bool IsInForeground => !IsAway;
 
+    /// <summary>The phone's music list, as a plain folder; null: this phone has none.</summary>
+    public static string? MusicList { get; set; }
+    /// <summary>What Android says about reading it, and what the listener answers when asked.</summary>
+    public static bool MayReadMusic { get; set; }
+    public override bool HasMusicList => MusicList is not null;
+    public override bool MayReadMusicList => MayReadMusic;
+    public override Task<bool> AskForMusicListAsync() => Task.FromResult(MayReadMusic);
+    public override OwnListing ListOwn(OpenMusic.Core.Library.OwnRoot root, CancellationToken ct) => root.Kind != OpenMusic.Core.Library.OwnRoot.LibraryList ? base.ListOwn(root, ct)
+        : MayReadMusic && MusicList is { } folder ? base.ListOwn(root with { Kind = OpenMusic.Core.Library.OwnRoot.Folder, Key = folder }, ct) : OwnListing.Nothing;
+    public override Stream OpenOwn(OpenMusic.Core.Library.OwnRoot root, string path) => root.Kind != OpenMusic.Core.Library.OwnRoot.LibraryList ? base.OpenOwn(root, path)
+        : MayReadMusic ? base.OpenOwn(root with { Key = MusicList }, path) : throw new UnauthorizedAccessException("not allowed");
+    public override Uri OwnAddress(OpenMusic.Core.Library.OwnRoot root, string path) => base.OwnAddress(root.Kind == OpenMusic.Core.Library.OwnRoot.LibraryList ? root with { Key = MusicList } : root, path);
+
     public override Task<IReadOnlyList<string>> PickFileAsync(bool several, params string[] types)
     {
         var path = Path.Combine(Path.GetTempPath(), "songless-shots-history.json");

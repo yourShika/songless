@@ -33,6 +33,10 @@ internal static class OwnChecks
         ("own-elsewhere", () => In(model, shell, pump, wait, Elsewhere)),
         ("own-search", () => In(model, shell, pump, wait, Search)),
         ("own-many", () => In(model, shell, pump, wait, Many)),
+        ("own-order", () => In(model, shell, pump, wait, Order)),
+        ("own-access-given", () => In(model, shell, pump, wait, AccessGiven)),
+        ("own-access-back", () => In(model, shell, pump, wait, AccessBack)),
+        ("own-sampler", () => In(model, shell, pump, wait, Sampler)),
     ];
 
     private sealed class Test(AppModel model, Shell shell, Action<double> pump, Action<Task> wait, string folder)
@@ -568,6 +572,78 @@ internal static class OwnChecks
         var mine = t.Model.YourSongsAsync("Testton 3");
         t.Until(() => mine.IsCompleted);
         return mine.Result.Tracks.Any(s => s.IsOwn && s.Title == "Testton 3") ? null : "Your Music doesn't find a file";
+    }
+
+    /// <summary>"Add to Playlist" for the songs just added takes them in the order the page lists them, not as the reading went.</summary>
+    private static string? Order(Test t)
+    {
+        // The last file by name is the first song: the order of the folder isn't the album's.
+        for (var i = 1; i <= 9; i++) Wav(t.Folder, $"{10 - i}.wav", i, $"Testton {i}", "Testkünstler", "Testalbum", i);
+        if (t.Add() is not { Added.Count: 9 } result) return "not all songs came in";
+        var titles = string.Join(" ", t.Own.TracksOf(result.Added).Select(s => s.Title[^1..]));
+        return titles == "1 2 3 4 5 6 7 8 9" ? null : "a playlist gets the album as " + titles;
+    }
+
+    private static string[] Read(Test t) => [.. ((Control)t.Shell.Stack.Top).GetVisualDescendants().OfType<TextBlock>().Where(b => b.IsEffectivelyVisible).Select(b => b.Text ?? "")];
+
+    /// <summary>Access was refused and then turned on in the system's settings, where the page itself sends the listener.</summary>
+    private static string? AccessGiven(Test t)
+    {
+        var off = L.T("Access to music is off. Turn it on in the system settings, or add a folder.");
+        (ShotPlatform.MusicList, ShotPlatform.MayReadMusic) = (t.Folder, false);
+        try
+        {
+            t.Model.Open(new OwnFilesPage());
+            t.Pump(0.6);
+            var asking = t.Own.AddMusicListAsync();
+            t.Until(() => asking.IsCompleted);
+            // (What the page does itself after a no.)
+            t.Shell.Stack.Pop();
+            t.Pump(0.6);
+            t.Model.Open(new OwnFilesPage());
+            t.Pump(0.6);
+            if (!Read(t).Contains(off)) return "a no isn't shown";
+            ShotPlatform.MayReadMusic = true;
+            t.Model.CameBack();
+            t.Pump(0.6);
+            return Read(t).Contains(off) ? "access is on, and the page still says it is off" : null;
+        }
+        finally { (ShotPlatform.MusicList, ShotPlatform.MayReadMusic, t.Model.Settings.OwnMusicRefused) = (null, false, false); }
+    }
+
+    /// <summary>Android took the access back (it does so by itself after months), and the listener gives it again.</summary>
+    private static string? AccessBack(Test t)
+    {
+        Wav(t.Folder, "1.wav", 1, "Testton 1", "Testkünstler");
+        (ShotPlatform.MusicList, ShotPlatform.MayReadMusic) = (t.Folder, true);
+        try
+        {
+            var adding = t.Own.AddMusicListAsync();
+            t.Until(() => adding.IsCompleted);
+            if (t.Own.Library.Shown.Count() != 1) return "the music list isn't in";
+            ShotPlatform.MayReadMusic = false;
+            t.Check();
+            t.Model.Open(new OwnFilesPage());
+            t.Pump(0.8);
+            var said = Read(t);
+            var tells = said.Contains(L.T("Access to music is off. Turn it on in the system settings, or add a folder.")) && said.Contains(L.T("Open System Settings"));
+            ShotPlatform.MayReadMusic = true;
+            t.Model.CameBack();
+            t.Pump(1);
+            var isHere = t.Own.IsHere(t.Song("Testton 1"));
+            return tells && isHere ? null : (tells ? "" : "without access the page only says: " + string.Join(" / ", said.Where(w => w == L.T("File not found.") || w == L.T("This folder can't be reached right now."))) + "; ")
+                + (isHere ? "" : "access is back, the song still counts as gone");
+        }
+        finally { (ShotPlatform.MusicList, ShotPlatform.MayReadMusic) = (null, false); }
+    }
+
+    /// <summary>A sampler whose files name no album artist is one album, as on Windows (OwnShelves).</summary>
+    private static string? Sampler(Test t)
+    {
+        for (var i = 1; i <= 5; i++) Wav(t.Folder, $"{i}.wav", i, $"Testton {i}", $"Testkünstler {i}", "Testsampler", i);
+        t.Add();
+        var (here, windows) = (OwnGroups.Albums(t.Own.Library.Shown).Count, OwnShelves.Albums(t.Own.Library.Shown, L.Culture).Count);
+        return here == windows ? null : $"one sampler is {here} albums here and {windows} on Windows";
     }
 
     private static string? Many(Test t)
