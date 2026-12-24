@@ -247,10 +247,11 @@ public enum PlaylistFiles {
 
     /// "Artist - Title" → (Artist, Title); a name without " - " is the title.
     public static func splitName(_ name: String) -> (artist: String, title: String) {
-        let name = name.trimmingCharacters(in: .whitespaces)
+        let name = OwnText.trimmed(name)
         for separator in [" - ", " – ", " — "] {
-            if let at = name.range(of: separator), at.lowerBound > name.startIndex {
-                return (name[..<at.lowerBound].trimmingCharacters(in: .whitespaces), name[at.upperBound...].trimmingCharacters(in: .whitespaces))
+            // (as it is written: a mark behind the space doesn't make it another separator)
+            if let at = name.range(of: separator, options: .literal), at.lowerBound > name.startIndex {
+                return (OwnText.trimmed(String(name[..<at.lowerBound])), OwnText.trimmed(String(name[at.upperBound...])))
             }
         }
         return ("", name)

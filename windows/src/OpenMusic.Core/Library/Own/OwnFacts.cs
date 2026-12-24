@@ -58,7 +58,7 @@ public sealed partial record OwnFacts
             var facts = new Reader(bytes).Read();
             var length = facts.Sound.Sum(s => s.Length);
             if (!double.IsFinite(facts.Seconds) || facts.Seconds is <= 0 or >= 1e8 || length <= 0) return new() { Problem = OwnProblem.Damaged };
-            return facts with { Kbps = (int)Math.Min(int.MaxValue, Math.Floor(length * 8 / facts.Seconds / 1000 + 0.5)) };
+            return facts with { Kbps = (int)Math.Min(1_000_000, Math.Floor(length * 8 / facts.Seconds / 1000 + 0.5)) };
         }
         catch (OwnFactsException refusal)
         {

@@ -66,7 +66,8 @@ public struct OwnTags: Sendable, Equatable {
 
     mutating func take(artists values: [String]) {
         guard artists == nil else { return }
-        let names = values.prefix(100).compactMap { Self.name($0, .artist) }
+        var names: [String] = []
+        for name in values.prefix(100).compactMap({ Self.name($0, .artist) }) where !names.contains(name) { names.append(name) }
         if !names.isEmpty { artists = names }
     }
 
@@ -79,13 +80,13 @@ public struct OwnTags: Sendable, Equatable {
     }
 
     mutating func take(isrc value: String) {
-        let code = value.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        let code = String(String.UnicodeScalarView(value.unicodeScalars.filter { $0.isASCII && $0.properties.isAlphabetic || ("0"..."9").contains($0) })).uppercased()
         if isrc == nil, !code.isEmpty, code.count <= 20 { isrc = code }
     }
 
     /// Words, with times or without.
     mutating func take(words value: String) {
-        let words = value.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        let words = OwnText.lines(value)
         guard words.utf8.count <= Self.maxText, words.contains(where: { !$0.isWhitespace }) else { return }
         if Self.isTimed(words) { timedText = timedText ?? words } else { text = text ?? words }
     }
@@ -96,16 +97,17 @@ public struct OwnTags: Sendable, Equatable {
         picture = picture ?? (fitting.first { $0.kind == 3 } ?? fitting.first)?.picture
     }
 
-    /// The first line that isn't about the file ("[ar:…]") begins with "[mm:ss".
+    /// The first line that isn't about the file ("[ar:…]") or a part of the song ("[Chorus]") begins with "[mm:ss".
     private static func isTimed(_ words: String) -> Bool {
-        for line in words.split(separator: "\n") {
-            let line = line.drop { $0.isWhitespace }
+        func isDigit(_ c: Unicode.Scalar) -> Bool { ("0"..."9").contains(c) }
+        for line in words.unicodeScalars.split(separator: "\n") {
+            let line = line.drop { $0.properties.isWhitespace }
             guard line.first == "[" else { if line.isEmpty { continue } else { return false } }
             let inside = line.dropFirst()
-            guard inside.first?.isLetter != true else { continue }
-            let minutes = inside.prefix { $0.isASCII && $0.isNumber }
+            guard inside.first.map({ Character($0).isLetter }) != true, inside.first != "#" else { continue }
+            let minutes = inside.prefix(while: isDigit)
             let rest = inside.dropFirst(minutes.count)
-            return !minutes.isEmpty && rest.first == ":" && rest.dropFirst().prefix(2).count(where: { $0.isASCII && $0.isNumber }) == 2
+            return !minutes.isEmpty && rest.first == ":" && rest.dropFirst().prefix(2).count(where: isDigit) == 2
         }
         return false
     }
@@ -115,14 +117,21 @@ public struct OwnTags: Sendable, Equatable {
         return OwnNames.says(text, field) ? text : nil
     }
 
-    /// One line without what isn't shown, at most 500 characters.
+    /// One line without what isn't shown, at most 500 characters. Every kind of space is a plain one, but not one that holds
+    /// words together.
     static func line(_ value: String) -> String {
+        var text = String.UnicodeScalarView(), last: Unicode.Scalar?
         // Nothing of a text that long shows anyway.
-        let text = String(String.UnicodeScalarView(value.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars.prefix(maxLength * 8).compactMap { c in
-            if c.properties.isWhitespace { return c == "\u{A0}" ? c : " " }
-            return c.properties.generalCategory == .control ? nil : c
-        }))
-        return String(text.trimmingCharacters(in: .whitespaces).prefix(maxLength)).trimmingCharacters(in: .whitespaces)
+        for c in value.unicodeScalars.prefix(maxLength * 8) {
+            if c.properties.isWhitespace {
+                if c != "\n" || last != "\r" { text.append(c == "\u{A0}" ? c : " ") }
+            } else if c.properties.generalCategory != .control {
+                // The mark of UTF-16 read the wrong way round is no character.
+                text.append(c == "\u{FFFE}" ? "\u{FFFD}" : c)
+            }
+            last = c
+        }
+        return OwnText.trimmed(String(OwnText.trimmed(String(text)).prefix(maxLength)))
     }
 
     /// "3/12" is 3.
@@ -132,8 +141,26 @@ public struct OwnTags: Sendable, Equatable {
     }
 }
 
-/// The bytes of a text in a tag.
+/// The bytes of a text in a tag, and what is done to texts here as on Windows.
 enum OwnText {
+    /// Without spaces of any kind at both ends. (Foundation's sets have more in them, and not the same everywhere.)
+    static func trimmed(_ text: String) -> String {
+        let all = text.unicodeScalars
+        guard let first = all.firstIndex(where: { !$0.properties.isWhitespace }), let last = all.lastIndex(where: { !$0.properties.isWhitespace }) else { return "" }
+        return String(all[first...last])
+    }
+
+    /// Each kind of line break as "\n".
+    static func lines(_ text: String) -> String {
+        var out: [UInt8] = [], last: UInt8 = 0
+        out.reserveCapacity(text.utf8.count)
+        for byte in text.utf8 {
+            if byte == 13 { out.append(10) } else if byte != 10 || last != 13 { out.append(byte) }
+            last = byte
+        }
+        return String(decoding: out, as: UTF8.self)
+    }
+
     /// Latin-1; written as UTF-8 by many, and then it is that.
     static func latin(_ bytes: some Collection<UInt8>) -> String {
         String(validating: bytes, as: UTF8.self) ?? String(String.UnicodeScalarView(bytes.map { Unicode.Scalar($0) }))

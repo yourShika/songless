@@ -34,7 +34,7 @@ public sealed record YourMusicResults
     /// <summary>Lowercase without accents: "Beyoncé" and "beyonce" are the same, "Łódź" is "lodz".</summary>
     public static string Fold(string text)
     {
-        var decomposed = text.Normalize(NormalizationForm.FormD);
+        var decomposed = Whole(text).Normalize(NormalizationForm.FormD);
         var builder = new StringBuilder(decomposed.Length);
         foreach (var c in decomposed)
         {
@@ -52,6 +52,19 @@ public sealed record YourMusicResults
             });
         }
         return builder.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    /// <summary>A text that can be normalized: half a character (a broken tag, a file's name) becomes the sign for that, as it does
+    /// in Swift by itself.</summary>
+    internal static string Whole(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) i++;
+            else if (char.IsSurrogate(text[i]) || text[i] == '\uFFFE')
+                return string.Concat(text.EnumerateRunes().Select(r => r.Value == 0xFFFE ? "\uFFFD" : r.ToString()));
+        }
+        return text;
     }
 
     /// <summary>The text a song is found by: title, artists and album.</summary>

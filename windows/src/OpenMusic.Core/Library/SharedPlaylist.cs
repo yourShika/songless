@@ -75,13 +75,13 @@ public sealed record SharedPlaylist
         var songs = mix.Tracks.Take(MaxSongs).Select(Clean).OfType<Track>().ToList();
         var (tracks, between) = (songs, Between(songs, null));
         var (notIncluded, leftOut) = (0, false);
-        if (songs.Any(s => s.IsOwn))
+        if (mix.Tracks.Any(s => s.IsOwn))
         {
             leftOut = between.Keys.Any(k => Pair(k) is var (a, b) && (IsOwnId(a) || IsOwnId(b)));
             tracks = [];
             var (standIns, there) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
             // (the songs as they are: cleaned, they don't say any more what they are matched to)
-            foreach (var song in mix.Tracks.Take(MaxSongs))
+            foreach (var song in mix.Tracks)
             {
                 var match = song.IsOwn && matchOf?.Invoke(song) is { IsOwn: false } known ? Clean(known) : null;
                 if (song.IsOwn && match is null) notIncluded++;
@@ -89,7 +89,7 @@ public sealed record SharedPlaylist
                 // Once, where it is first.
                 if (!there.Add(track.Id) && (song.IsOwn || standIns.Contains(track.Id))) continue;
                 if (song.IsOwn) standIns.Add(track.Id);
-                tracks.Add(track);
+                if (tracks.Count < MaxSongs) tracks.Add(track);
             }
             between = Between(tracks, standIns);
         }

@@ -390,6 +390,23 @@ public sealed class OwnLibraryTests : IDisposable
         Assert.Equal("https://i.ytimg.com/a.jpg", library.Picture("local:b")?.Web?.AbsoluteUri);
     }
 
+    /// <summary>Windows allows half a character in a file's name, and a tag may have one: neither stops searching or saving.</summary>
+    [Fact]
+    public void HalfACharacterStopsNothing()
+    {
+        var library = new OwnLibrary(Saved, TimeSpan.Zero);
+        library.AddRoot(new OwnRoot("R", "folder", "Music", "/x"));
+        var tags = new OwnTags();
+        tags.SetArtists(["Test\uD83D\uFFFE"]);
+        const string file = "Ton \uD83D 1.mp3";
+        library.Add(new OwnFile(new OwnPlace("R", file, 1, 1), new OwnFacts { Format = "mp3", Seconds = 10, Tags = tags }, $"{1:x40}", OwnNames.Of(file, [])));
+        Assert.Equal("Ton \uFFFD 1", library.All[0].ShownTitle);
+        foreach (var query in new[] { "ton", "test\uD83D", "\uDE00 ton", "\uFFFE" }) Assert.Single(library.Search(query));
+        library.Flush();
+        Assert.Null(library.Problem);
+        Assert.Equal("Ton \uFFFD 1", new OwnLibrary(Saved).All.Single().ShownTitle);
+    }
+
     /// <summary>A thousand songs: written together, and searched at once.</summary>
     [Fact]
     public void ManySongs()

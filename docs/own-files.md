@@ -57,11 +57,11 @@ which are refused as protected without a look. In this order: protected, damaged
 | AAC in ADTS | `aac` | the same | frames of 1024 samples |
 | M4A, MP4 | `m4a`, `alac` | `ilst`: `©nam ©ART aART ©alb trkn disk ©day covr ©lyr` | `mvhd`; 0 there: the fragments' samples added up (`trun`, else `tfhd`, else `trex`), by the track's `mdhd` |
 | FLAC | `flac` | Vorbis comments, picture blocks. An ID3v2 in front is skipped, not read | `STREAMINFO` |
-| Ogg | `ogg`, `opus` | Vorbis comments | the last page's granule; Opus: less the samples skipped at the start, at 48000 whatever the header says |
-| WAV | `wav` | `LIST/INFO`, then what `id3 ` has beyond that | `fmt ` and the size of `data` |
+| Ogg | `ogg`, `opus` | Vorbis comments | the granule of the last page of the first stream; Opus: less the samples skipped at the start, at 48000 whatever the header says |
+| WAV | `wav` | `LIST/INFO`, then what `id3 ` has beyond that | `fmt ` and the size of `data`: rate times block, for packed kinds the header's bytes a second |
 | AIFF, AIFC | `aiff` | `NAME` and `AUTH`, then what `ID3 ` has beyond that | `COMM` |
 | WMA | `wma` | title, author, `WM/AlbumTitle` | the file properties: play time less preroll |
-| WebM, Matroska | `webm`, `mka` | none | `Duration` times `TimecodeScale`, the sound track's rate and channels |
+| WebM, Matroska | `webm`, `mka` | none | `Duration` times `TimecodeScale`, the first sound track's rate and channels; a broken element ends its list, all ones is a size that isn't known |
 
 `kbps` is the sound's bytes times 8 by the seconds by 1000, rounded.
 
@@ -72,16 +72,17 @@ which are refused as protected without a look. In this order: protected, damaged
   data length are understood. Frame sizes in 2.4 are 7 bits a byte; when that doesn't lead to another frame or the tag's end, but plain
   numbers do, they are plain (an old iTunes wrote them so).
 - **ID3v1** counts only when no ID3v2 block could be read. APE and Lyrics3 are recognized, so that they aren't sound, and not read.
-- **Text.** UTF-8, UTF-16 with a mark (2.4 also without: high byte first), Latin-1; Latin-1 that is valid UTF-8 is UTF-8. Line breaks in a name become spaces,
-  spaces at both ends go, at most 500 characters stay. Names of Vorbis comments count in any case.
+- **Text.** UTF-8, UTF-16 with a mark (2.4 also without: high byte first), Latin-1; Latin-1 that is valid UTF-8 is UTF-8, each of several values by
+  itself. In a name every white space character of Unicode becomes one space (a line break of two too; U+00A0 stays), control characters go, then spaces at both ends;
+  at most 500 characters stay. Half a character and U+FFFE become U+FFFD. Names of Vorbis comments count in any case.
 - **Artists.** Several only from fields that hold several: ID3v2.4 with zero bytes, several `ARTIST`, several values in `©ART`. "&" and "feat."
   stay as they are. Before 2.4 a zero byte ends the text.
-- **Numbers.** `3/12` is 3. The year is the first four digits of the date. An ISRC loses hyphens and spaces and is capital.
+- **Numbers.** `3/12` is 3. The year is the first four digits of the date. An ISRC keeps only the letters and digits of ASCII and is capital.
 - **Tags that say nothing** ("Track 01", "Unknown Artist") count as not there; the list is in `own-names.json`, `placeholders`.
 - **"Artist - " at the front of a title** that comes from a tag stays (AGENTS.md).
 - **Picture**: the front cover, else the first. An address instead of a picture isn't one. `covr`: the first.
-- **Lyrics**: `text` without times, `timedText` as LRC. `USLT`, `©lyr`, `LYRICS`, `UNSYNCEDLYRICS` and `SYNCEDLYRICS` are timed when their lines begin with
-  `[mm:ss`; line ends are `\n`. `SYLT` (only with times in ms) becomes LRC with hundredths: a line begins at the first piece and at each piece that starts with a line break.
+- **Lyrics**: `text` without times, `timedText` as LRC. `USLT`, `©lyr`, `LYRICS`, `UNSYNCEDLYRICS` and `SYNCEDLYRICS` are timed when their first line begins with
+  `[mm:ss` (lines like `[ar:…]`, `[Chorus]` or `[#…` in front don't count); line ends are `\n`. `SYLT` (only with times in ms) becomes LRC with hundredths: a line begins at the first piece and at each piece that starts with a line break.
 
 **Refused** (`problem`), and never broken by tags:
 

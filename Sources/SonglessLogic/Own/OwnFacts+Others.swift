@@ -14,7 +14,7 @@ extension OwnFacts {
     }
 
     private static func words(_ bytes: OwnBytes, _ content: Range<Int>) -> String {
-        OwnText.untilZero(bytes.read(content.lowerBound, min(content.count, OwnTags.maxLength * 8)))
+        OwnText.untilZero(bytes.read(content.lowerBound, min(content.count, OwnTags.maxText)))
     }
 
     static func wav(_ bytes: OwnBytes) throws -> OwnFacts {
@@ -28,8 +28,9 @@ extension OwnFacts {
                 guard format.count >= 14 else { return }
                 facts.channels = Int(format[2..<4].little)
                 facts.sampleRate = Int(format[4..<8].little)
-                let steady = Int(format[8..<12].little)
-                perSecond = steady > 0 ? steady : Int(format[4..<8].little) * Int(format[12..<14].little)
+                // PCM, floating point and the kind that says which in its extension have blocks of one size; the others are packed.
+                let packed = Int(format[8..<12].little), blocks = Int(format[4..<8].little) * Int(format[12..<14].little)
+                perSecond = [1, 3, 0xFFFE].contains(format[0..<2].little) && blocks > 0 || packed == 0 ? blocks : packed
             // A size of a recording that was never finished goes to the end of the file.
             case "data": if facts.sound.isEmpty { facts.sound = [content] }
             case "id3 ", "ID3 ": id3 = id3 ?? at
@@ -106,12 +107,14 @@ extension OwnFacts {
         let end = Int(size), count = OwnCount()
         var facts = OwnFacts(), hasVideo = false, hasSound = false, at = 30
         func text(_ at: Int, _ size: Int) -> String {
-            String(OwnText.utf16(bytes.read(at, min(size, OwnTags.maxLength * 8)), bigFirst: false).prefix { $0 != "\0" })
+            String(OwnText.utf16(bytes.read(at, min(size, OwnTags.maxLength * 32)), bigFirst: false).prefix { $0 != "\0" })
         }
-        while at + 24 <= end, count.next(), let size = bytes.little(at + 16, 8), size >= 24, size <= UInt64(end - at) {
-            let name = bytes.read(at, 16), content = at + 24, next = at + Int(size)
-            at = next
+        while at + 24 <= end, count.next(), let size = bytes.little(at + 16, 8) {
+            let name = bytes.read(at, 16)
             if encryption.contains(name) { throw Problem.protected }
+            guard size >= 24, size <= UInt64(end - at) else { break }
+            let content = at + 24, next = at + Int(size)
+            at = next
             switch name {
             case fileProperties:
                 if content + 64 <= next, let length = bytes.little(content + 40, 8), let leadIn = bytes.little(content + 56, 8) {

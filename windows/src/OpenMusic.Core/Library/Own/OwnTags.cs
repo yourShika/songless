@@ -43,7 +43,7 @@ public sealed partial class OwnTags
 
     internal void SetArtists(IEnumerable<string> names)
     {
-        if (Artists.Count == 0) Artists = [.. names.Select(n => Kept(OwnField.Artist, n)).OfType<string>().Distinct(StringComparer.Ordinal)];
+        if (Artists.Count == 0) Artists = [.. names.Select(n => Kept(OwnField.Artist, n)).OfType<string>().DistinctBy(n => n.Normalize(NormalizationForm.FormC), StringComparer.Ordinal)];
     }
 
     internal void SetTrack(string text) => Track ??= Number(text);
@@ -59,16 +59,16 @@ public sealed partial class OwnTags
 
     internal void SetIsrc(string text)
     {
-        text = string.Concat(text.Where(c => c != '-' && !char.IsWhiteSpace(c))).ToUpperInvariant();
-        if (text.Length is > 0 and <= MaxName) Isrc ??= text;
+        text = string.Concat(text.Where(char.IsAsciiLetterOrDigit)).ToUpperInvariant();
+        if (text.Length is > 0 and <= 20) Isrc ??= text;
     }
 
     internal void SetLyrics(string text)
     {
         text = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         if (string.IsNullOrWhiteSpace(text) || Encoding.UTF8.GetByteCount(text) > MaxText) return;
-        // The words [ar:…] and the like in front of an LRC say nothing about times.
-        var first = text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !LrcHead().IsMatch(l));
+        // [ar:…] in front of an LRC, or [Chorus], says nothing about times.
+        var first = text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !(l.Length > 1 && l[0] == '[' && (l[1] == '#' || char.IsLetter(l[1]))));
         if (first is not null && LrcTime().IsMatch(first)) TimedText ??= text;
         else Text ??= text;
     }
@@ -102,12 +102,23 @@ public sealed partial class OwnTags
 
     private static string? Kept(OwnField field, string? text) => text is not null && Name(text) is var name && OwnNames.Says(field, name) ? name : null;
 
-    /// <summary>A name in one line, without spaces at its ends, at most <see cref="MaxName"/> characters.</summary>
+    /// <summary>A name in one line without what isn't shown and without spaces at its ends, at most <see cref="MaxName"/>
+    /// characters. Every kind of space is a plain one, but not one that holds words together.</summary>
     internal static string Name(string text)
     {
-        // A field of megabytes isn't worth going through.
-        if (text.Length > 64 * MaxName) text = text[..(64 * MaxName)];
-        text = LineBreaks().Replace(text, " ").Trim();
+        var line = new StringBuilder();
+        var last = default(Rune);
+        // Nothing of a text that long shows anyway.
+        foreach (var rune in text.EnumerateRunes().Take(8 * MaxName))
+        {
+            if (Rune.IsWhiteSpace(rune))
+            {
+                if (rune.Value != '\n' || last.Value != '\r') line.Append(rune.Value == '\u00A0' ? '\u00A0' : ' ');
+            }
+            else if (!Rune.IsControl(rune)) line.Append(rune.ToString());
+            last = rune;
+        }
+        text = YourMusicResults.Whole(line.ToString()).Trim();
         if (text.Length <= MaxName) return text;
         var parts = StringInfo.ParseCombiningCharacters(text);
         return parts.Length <= MaxName ? text : text[..parts[MaxName]].TrimEnd();
@@ -118,12 +129,10 @@ public sealed partial class OwnTags
     {
         text = text.Trim();
         var end = text.AsSpan().IndexOfAnyExceptInRange('0', '9');
-        return int.TryParse(end < 0 ? text : text.AsSpan(0, end), NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : null;
+        return int.TryParse(end < 0 ? text : text.AsSpan(0, end), NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number is > 0 and < 100_000 ? number : null;
     }
 
-    [GeneratedRegex(@"\s*[\r\n]+\s*", RegexOptions.CultureInvariant)] private static partial Regex LineBreaks();
-    [GeneratedRegex(@"^\[\d+:\d\d", RegexOptions.CultureInvariant)] private static partial Regex LrcTime();
-    [GeneratedRegex(@"^\[[A-Za-z#]+:.*\]$", RegexOptions.CultureInvariant)] private static partial Regex LrcHead();
+    [GeneratedRegex(@"^\[[0-9]+:[0-9][0-9]", RegexOptions.CultureInvariant)] private static partial Regex LrcTime();
 
     // MARK: Text as files have it
 

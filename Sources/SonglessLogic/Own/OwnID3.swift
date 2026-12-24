@@ -168,12 +168,12 @@ enum OwnID3 {
         while !left.isEmpty, out.count < 100 {
             let one = left.prefix(zero(left, encoding))
             switch encoding {
-            case 0: out.append(OwnText.latin(one))
             case 1, 2:
                 let hasMark = one.starts(with: [0xFE, 0xFF]) || one.starts(with: [0xFF, 0xFE])
                 if hasMark { bigFirst = one.first == 0xFE }
                 out.append(OwnText.utf16(hasMark ? one.dropFirst(2) : one, bigFirst: bigFirst))
-            default: out.append(String(decoding: one, as: UTF8.self))
+            case 3: out.append(String(decoding: one, as: UTF8.self))
+            default: out.append(OwnText.latin(one))
             }
             left = rest(left, encoding)
         }

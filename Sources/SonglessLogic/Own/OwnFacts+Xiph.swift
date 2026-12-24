@@ -12,11 +12,11 @@ extension OwnFacts {
             let size = Int(head[1...].big), content = at + 4
             guard content + size <= bytes.length else { throw Problem.damaged }
             switch head[0] & 0x7F {
-            case 0:
-                guard let info = bytes.big(content + 10, 8), size >= 18, info >> 44 > 0 else { throw Problem.damaged }
+            case 0: if size >= 18, let info = bytes.big(content + 10, 8) {
                 facts.sampleRate = Int(info >> 44)
                 facts.channels = Int(info >> 41 & 7) + 1
-                facts.seconds = Double(info & 0xF_FFFF_FFFF) / Double(info >> 44)
+                facts.seconds = info >> 44 > 0 ? Double(info & 0xF_FFFF_FFFF) / Double(info >> 44) : 0
+            }
             case 4: if let (tags, more) = comments(bytes.read(content, size)) {
                 facts.tags.fill(from: tags)
                 pictures += more
@@ -27,6 +27,7 @@ extension OwnFacts {
             at = content + size
             isLast = head[0] & 0x80 != 0
         }
+        guard facts.sampleRate ?? 0 > 0 else { throw Problem.damaged }
         facts.format = "flac"
         facts.tags.take(pictures)
         facts.sound = [at..<bytes.length]
@@ -80,6 +81,9 @@ extension OwnFacts {
     // MARK: Ogg
 
     private struct Page {
+        /// Which of several streams in the file.
+        var serial: UInt64
+        /// Where the sound is after it.
         var granule: UInt64
         var laces: [UInt8]
         var content: Int
@@ -92,14 +96,17 @@ extension OwnFacts {
         guard head.count == 27, head.starts(with: "OggS".utf8), head[4] == 0 else { return nil }
         let laces = bytes.read(at + 27, Int(head[26])), content = at + 27 + laces.count
         let end = content + laces.reduce(0) { $0 + Int($1) }
-        return laces.count == Int(head[26]) && end <= bytes.length ? Page(granule: head[6..<14].little, laces: laces, content: content, end: end) : nil
+        return laces.count == Int(head[26]) && end <= bytes.length ? Page(serial: head[14..<18].little, granule: head[6..<14].little, laces: laces, content: content, end: end) : nil
     }
 
     static func ogg(_ bytes: OwnBytes) throws -> OwnFacts {
         // The first two packets say what it is and hold the tags.
-        var packets: [[UInt8]] = [], open: [UInt8] = [], at = 0
+        var packets: [[UInt8]] = [], open: [UInt8] = [], at = 0, serial: UInt64?
         let count = OwnCount()
         pages: while count.next(), let page = page(bytes, at) {
+            at = page.end
+            serial = serial ?? page.serial
+            guard page.serial == serial else { continue }
             var from = page.content
             for lace in page.laces {
                 open += bytes.read(from, Int(lace))
@@ -111,9 +118,8 @@ extension OwnFacts {
                 }
             }
             guard open.count <= OwnTags.maxBytes else { break }
-            at = page.end
         }
-        guard let head = packets.first else { throw Problem.damaged }
+        guard let head = packets.first, let serial else { throw Problem.damaged }
         var facts = OwnFacts(), skipped: UInt64 = 0, tagsAt = 7
         if head.starts(with: [1] + Array("vorbis".utf8)) {
             guard head.count >= 16 else { throw Problem.damaged }
@@ -131,9 +137,9 @@ extension OwnFacts {
         } else {
             throw Problem.unsupported
         }
-        guard let last = lastGranule(bytes), let rate = facts.sampleRate, rate > 0, last > skipped else { throw Problem.damaged }
+        guard packets.count == 2, let last = lastGranule(bytes, serial), let rate = facts.sampleRate, rate > 0, last > skipped else { throw Problem.damaged }
         facts.seconds = Double(last - skipped) / Double(rate)
-        if packets.count == 2, let (tags, pictures) = comments(Array(packets[1].dropFirst(tagsAt))) {
+        if let (tags, pictures) = comments(Array(packets[1].dropFirst(tagsAt))) {
             facts.tags = tags
             facts.tags.take(pictures)
         }
@@ -141,20 +147,25 @@ extension OwnFacts {
         return facts
     }
 
-    /// Where the last whole page ends in time. Looked for from the end, or every page of an hour would be read.
-    private static func lastGranule(_ bytes: OwnBytes) -> UInt64? {
-        let step = 64 * 1024
-        var end = bytes.length
-        while end > 0, bytes.length - end < 64 * step {
-            let start = max(0, end - step), some = bytes.read(start, min(step + 3, bytes.length - start))
-            var i = min(some.count - 4, end - start - 1)
-            while i >= 0 {
-                // All ones: no packet ends on that page.
-                if some[i] == 0x4F, some[i + 1] == 0x67, let page = page(bytes, start + i), page.granule <= UInt64(Int64.max) { return page.granule }
-                i -= 1
-            }
-            end = start
+    /// Where the last whole page of the stream ends in time. Looked for from the end, or every page of an hour would be read;
+    /// from the front when nothing whole is there.
+    private static func lastGranule(_ bytes: OwnBytes, _ serial: UInt64) -> UInt64? {
+        /// All ones: no packet ends on that page.
+        func granule(_ page: Page) -> UInt64? { page.serial == serial && page.granule <= UInt64(Int64.max) ? page.granule : nil }
+        // Two of the largest pages.
+        let start = max(0, bytes.length - 128 * 1024), tail = bytes.read(start, bytes.length - start)
+        for i in stride(from: tail.count - 27, through: 0, by: -1) where tail[i] == 0x4F && tail[i + 1] == 0x67 {
+            if let page = page(bytes, start + i), let last = granule(page) { return last }
         }
-        return nil
+        var at = 0, last: UInt64?
+        let count = OwnCount(maxPages)
+        while count.next(), let page = page(bytes, at) {
+            last = granule(page) ?? last
+            at = page.end
+        }
+        return last
     }
+
+    /// Pages looked at from the front: two days of sound.
+    private static let maxPages = 1_000_000
 }

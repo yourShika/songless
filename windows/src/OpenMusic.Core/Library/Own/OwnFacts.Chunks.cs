@@ -23,7 +23,11 @@ public sealed partial record OwnFacts
             }
         }
 
-        private string Latin(Chunk chunk) => OwnTags.UpToZero(OwnTags.Latin(bytes.Piece(chunk.At, Math.Min(chunk.Size, OwnTags.MaxText)) ?? []));
+        private string Latin(Chunk chunk)
+        {
+            ReadOnlySpan<byte> text = bytes.Piece(chunk.At, Math.Min(chunk.Size, OwnTags.MaxText));
+            return OwnTags.Latin(text.IndexOf((byte)0) is >= 0 and var end ? text[..end] : text);
+        }
 
         private OwnFacts Wav()
         {
@@ -58,15 +62,16 @@ public sealed partial record OwnFacts
             }
             if (id3 is { } inside && Id3At(inside.At) is { } block) ReadId3(block);
             if (form is not { } f || sound is not { } s) throw Damaged;
-            // PCM, floating point and the kind that says which in its extension; anything else is packed.
-            var perSecond = f.Kind is 1 or 3 or 0xFFFE ? f.Block * f.Rate : f.BytesASecond;
+            // PCM, floating point and the kind that says which in its extension have blocks of one size; the others are packed.
+            var blocks = f.Block * f.Rate;
+            var perSecond = f.Kind is 1 or 3 or 0xFFFE && blocks > 0 || f.BytesASecond == 0 ? blocks : f.BytesASecond;
             if (perSecond <= 0) throw Damaged;
             return new() { Format = "wav", Seconds = (double)s.Size / perSecond, SampleRate = (int)Math.Min(f.Rate, int.MaxValue), Channels = f.Channels, Tags = _tags, Sound = [new(s.At, s.Size)] };
         }
 
         private OwnFacts Aiff()
         {
-            (int Channels, long Frames, long Rate)? form = null;
+            (int Channels, long Frames, double Rate)? form = null;
             Chunk? sound = null, id3 = null;
             foreach (var chunk in Chunks(12, bytes.Length, isBig: true))
             {
@@ -76,7 +81,7 @@ public sealed partial record OwnFacts
                         // The rate is a number of 80 bits: exponent, then the digits with their one in front.
                         var exponent = (bytes.Big16(chunk.At + 8) & 0x7FFF) - 16383;
                         var digits = (ulong)bytes.Big32(chunk.At + 10) << 32 | (ulong)bytes.Big32(chunk.At + 14);
-                        form = (bytes.Big16(chunk.At), bytes.Big32(chunk.At + 2), exponent is >= 0 and < 31 ? (long)(digits >> (63 - exponent)) : 0);
+                        form = (bytes.Big16(chunk.At), bytes.Big32(chunk.At + 2), exponent is >= 0 and < 32 ? digits / Math.Pow(2, 63 - exponent) : 0);
                         break;
                     case "SSND": sound ??= chunk; break;
                     case "NAME": Try(tags => tags.SetTitle(Latin(chunk))); break;
@@ -85,8 +90,8 @@ public sealed partial record OwnFacts
                 }
             }
             if (id3 is { } inside && Id3At(inside.At) is { } block) ReadId3(block);
-            if (form is not { Rate: > 0 } f || sound is not { } s) throw Damaged;
-            return new() { Format = "aiff", Seconds = (double)f.Frames / f.Rate, SampleRate = (int)f.Rate, Channels = f.Channels, Tags = _tags, Sound = [new(s.At, s.Size)] };
+            if (form is not { Rate: >= 1 } f || sound is not { } s) throw Damaged;
+            return new() { Format = "aiff", Seconds = f.Frames / f.Rate, SampleRate = (int)Math.Min(int.MaxValue, Math.Floor(f.Rate + 0.5)), Channels = f.Channels, Tags = _tags, Sound = [new(s.At, s.Size)] };
         }
 
         // MARK: WMA
@@ -166,28 +171,29 @@ public sealed partial record OwnFacts
 
         // MARK: WebM and Matroska
 
-        /// <summary>Ids and sizes tell their own length by the zeros in front.</summary>
-        private long Variable(ref long at, long end, bool keepMark)
+        /// <summary>Ids and sizes tell their own length by the zeros in front. Null: there is none; -1: a size that wasn't known
+        /// when it was written (all ones).</summary>
+        private long? Variable(ref long at, long end, bool isId)
         {
-            if (at >= end) throw Damaged;
+            if (at >= end) return null;
             var first = bytes.Byte(at);
             var length = System.Numerics.BitOperations.LeadingZeroCount((uint)first) - 24 + 1;
-            if (length > 8 || at + length > end) throw Damaged;
-            long value = keepMark ? first : first & (1 << (8 - length)) - 1;
+            if (length > (isId ? 4 : 8) || at + length > end) return null;
+            long value = isId ? first : first & (1 << (8 - length)) - 1;
             for (var i = 1; i < length; i++) value = value << 8 | bytes.Byte(at + i);
             at += length;
-            return value;
+            return !isId && value == (1L << (7 * length)) - 1 ? -1 : value;
         }
 
         private readonly record struct Element(long Id, long At, long End);
 
+        /// <summary>A broken one ends them; what was found before it counts.</summary>
         private IEnumerable<Element> Elements(long at, long end)
         {
             while (at < end && Counts())
             {
-                var id = Variable(ref at, end, keepMark: true);
-                var size = Variable(ref at, end, keepMark: false);
-                var stop = size > end - at ? end : at + size; // one of unknown size goes on to the end
+                if (Variable(ref at, end, isId: true) is not { } id || Variable(ref at, end, isId: false) is not { } size) yield break;
+                var stop = size < 0 || size > end - at ? end : at + size;
                 yield return new Element(id, at, stop);
                 at = stop;
             }
@@ -196,8 +202,8 @@ public sealed partial record OwnFacts
         private OwnFacts Matroska()
         {
             var isWebM = false;
-            double? length = null;
-            var scale = 1_000_000L;
+            var length = 0.0;
+            var scale = 1_000_000.0;
             (int Rate, int Channels)? sound = null;
             var hasTracks = false;
             foreach (var top in Elements(0, bytes.Length))
@@ -205,7 +211,7 @@ public sealed partial record OwnFacts
                 if (top.Id == 0x1A45DFA3)
                 {
                     foreach (var e in Elements(top.At, top.End))
-                        if (e.Id == 0x4282) isWebM = bytes.Is(e.At, "webm"u8);
+                        if (e.Id == 0x4282) isWebM = OwnTags.UpToZero(System.Text.Encoding.Latin1.GetString(bytes.Piece(e.At, Math.Min(20, e.End - e.At)) ?? [])) == "webm";
                 }
                 else if (top.Id == 0x18538067)
                 {
@@ -215,55 +221,56 @@ public sealed partial record OwnFacts
                         {
                             foreach (var i in Elements(e.At, e.End))
                             {
-                                if (i.Id == 0x2AD7B1) scale = Whole(i);
-                                if (i.Id == 0x4489) length = Real(i);
+                                if (i.Id == 0x2AD7B1) scale = Whole(i) ?? scale;
+                                if (i.Id == 0x4489) length = Real(i) ?? length;
                             }
                         }
                         else if (e.Id == 0x1654AE6B)
                         {
                             hasTracks = true;
-                            foreach (var track in Elements(e.At, e.End).Where(t => t.Id == 0xAE)) sound = TrackOf(track) ?? sound;
+                            foreach (var track in Elements(e.At, e.End).Where(t => t.Id == 0xAE)) sound = TrackOf(track) is var found && sound is null ? found : sound;
                         }
                         // The sound follows: nothing of it is needed.
-                        if (hasTracks && length is not null) break;
+                        if (hasTracks && length > 0) break;
                     }
                     break;
                 }
             }
-            if (sound is not { } f || length is not { } l) throw Damaged;
-            return new() { Format = isWebM ? "webm" : "mka", Seconds = l * scale / 1e9, SampleRate = f.Rate, Channels = f.Channels, Tags = _tags, Sound = [new(0, bytes.Length)] };
+            if (sound is not { } f) throw Damaged;
+            return new() { Format = isWebM ? "webm" : "mka", Seconds = length * scale / 1e9, SampleRate = f.Rate, Channels = f.Channels, Tags = _tags, Sound = [new(0, bytes.Length)] };
         }
 
         private (int Rate, int Channels)? TrackOf(Element track)
         {
-            var kind = 0L;
+            var kind = 0UL;
             (int Rate, int Channels) sound = (8000, 1); // what holds when a file doesn't say
             foreach (var e in Elements(track.At, track.End))
             {
-                if (e.Id == 0x83) kind = Whole(e);
+                if (e.Id == 0x83) kind = Whole(e) ?? 0;
                 if (e.Id != 0xE1) continue;
                 foreach (var a in Elements(e.At, e.End))
                 {
-                    if (a.Id == 0xB5) sound.Rate = Real(a) is > 0 and < int.MaxValue and var rate ? (int)rate : 0;
-                    if (a.Id == 0x9F) sound.Channels = (int)Math.Min(int.MaxValue, Whole(a));
+                    if (a.Id == 0xB5 && Real(a) is >= 1 and <= 1e7 and var rate) sound.Rate = (int)Math.Floor(rate + 0.5);
+                    if (a.Id == 0x9F && Whole(a) is < 256 and var channels) sound.Channels = (int)channels;
                 }
             }
             if (kind == 1) throw new OwnFactsException(OwnProblem.Unsupported);
             return kind == 2 ? sound : null;
         }
 
-        private long Whole(Element e)
+        private ulong? Whole(Element e)
         {
-            var value = 0L;
-            for (var at = e.At; at < Math.Min(e.End, e.At + 7); at++) value = value << 8 | bytes.Byte(at);
+            if (e.End - e.At is < 1 or > 8) return null;
+            var value = 0UL;
+            for (var at = e.At; at < e.End; at++) value = value << 8 | bytes.Byte(at);
             return value;
         }
 
-        private double Real(Element e) => (e.End - e.At) switch
+        private double? Real(Element e) => (e.End - e.At) switch
         {
             4 => BitConverter.Int32BitsToSingle((int)bytes.Big32(e.At)),
             8 => BitConverter.Int64BitsToDouble(bytes.Big32(e.At) << 32 | bytes.Big32(e.At + 4)),
-            _ => 0,
+            _ => null,
         };
     }
 }

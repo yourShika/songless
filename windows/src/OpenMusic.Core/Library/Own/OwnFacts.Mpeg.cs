@@ -284,9 +284,23 @@ public sealed partial record OwnFacts
             }
         }
 
-        private static IEnumerable<string> Texts(ReadOnlySpan<byte> frame) => Decoded(frame[0], Shortened(frame[1..])).Split('\0');
+        /// <summary>Each value by itself: one that is Latin-1 against its frame doesn't spoil the others.</summary>
+        private static List<string> Texts(ReadOnlySpan<byte> frame)
+        {
+            var code = frame[0];
+            var rest = Shortened(frame[1..]);
+            if (code is 1 or 2) return [.. Decoded(code, rest).Split('\0')];
+            var texts = new List<string>();
+            for (int end; (end = rest.IndexOf((byte)0)) >= 0; rest = rest[(end + 1)..]) texts.Add(Decoded(code, rest[..end]));
+            texts.Add(Decoded(code, rest));
+            return texts;
+        }
 
-        private static string First(ReadOnlySpan<byte> frame) => OwnTags.UpToZero(Decoded(frame[0], Shortened(frame[1..])));
+        private static string First(ReadOnlySpan<byte> frame)
+        {
+            var text = Shortened(frame[1..]);
+            return Decoded(frame[0], ZeroOf(frame[0], text) is >= 0 and var end ? text[..end] : text);
+        }
 
         /// <summary>No name is longer; the rest isn't worth decoding.</summary>
         private static ReadOnlySpan<byte> Shortened(ReadOnlySpan<byte> text) => text.Length > 256 * 1024 ? text[..(256 * 1024)] : text;

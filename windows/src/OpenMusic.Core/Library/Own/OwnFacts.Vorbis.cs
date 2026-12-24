@@ -48,6 +48,8 @@ public sealed partial record OwnFacts
             var end = at + size;
             if (size < 32) return null;
             var kind = (int)bytes.Big32(at);
+            // An address instead of a picture isn't one.
+            if (bytes.Big32(at + 4) == 3 && bytes.Is(at + 8, "-->"u8)) return null;
             var i = at + 8 + bytes.Big32(at + 4);
             if (i + 4 > end) return null;
             i += 4 + bytes.Big32(i) + 16;
@@ -122,7 +124,7 @@ public sealed partial record OwnFacts
         private Page? PageAt(long at)
         {
             Span<byte> h = stackalloc byte[27];
-            if (!bytes.Fill(at, h) || !h[..4].SequenceEqual("OggS"u8)) return null;
+            if (!bytes.Fill(at, h) || !h[..5].SequenceEqual("OggS\0"u8)) return null;
             var laces = new byte[h[26]];
             if (!bytes.Fill(at + 27, laces)) return null;
             var body = at + 27 + laces.Length;
@@ -158,13 +160,17 @@ public sealed partial record OwnFacts
             var head = packets[0].AsSpan();
             string format;
             int rate, channels, skipped, marks;
-            if (head.StartsWith("\u0001vorbis"u8) && head.Length >= 16) (format, rate, channels, skipped, marks) = ("ogg", (int)Math.Min(int.MaxValue, BinaryPrimitives.ReadUInt32LittleEndian(head[12..])), head[11], 0, 7);
-            else if (head.StartsWith("OpusHead"u8) && head.Length >= 12) (format, rate, channels, skipped, marks) = ("opus", 48000, head[9], BinaryPrimitives.ReadUInt16LittleEndian(head[10..]), 8);
+            if (head.StartsWith("\u0001vorbis"u8) && head.Length < 16 || head.StartsWith("OpusHead"u8) && head.Length < 12) throw Damaged;
+            if (head.StartsWith("\u0001vorbis"u8)) (format, rate, channels, skipped, marks) = ("ogg", (int)Math.Min(int.MaxValue, BinaryPrimitives.ReadUInt32LittleEndian(head[12..])), head[11], 0, 7);
+            else if (head.StartsWith("OpusHead"u8)) (format, rate, channels, skipped, marks) = ("opus", 48000, head[9], BinaryPrimitives.ReadUInt16LittleEndian(head[10..]), 8);
             else throw new OwnFactsException(OwnProblem.Unsupported);
             if (packets.Count < 2 || LastGranule(serial!.Value) is not { } last || rate == 0) throw Damaged;
             if (packets[1].Length >= marks) Try(tags => ReadComments(packets[1].AsSpan(marks), tags));
             return new() { Format = format, Seconds = (double)(last - skipped) / rate, SampleRate = rate, Channels = channels, Tags = _tags, Sound = [new(0, bytes.Length)] };
         }
+
+        /// <summary>Pages looked at from the front: two days of sound.</summary>
+        private const int MaxPages = 1_000_000;
 
         /// <summary>From the end, so that the pages before aren't read; from the front when nothing whole is there.</summary>
         private long? LastGranule(long serial)
@@ -173,7 +179,8 @@ public sealed partial record OwnFacts
             for (var from = Math.Max(0, bytes.Length - 27); from >= Math.Max(0, bytes.Length - Tail); from--)
                 if (bytes.Byte(from) == (byte)'O' && PageAt(from) is { Granule: >= 0 } page && page.Serial == serial) return page.Granule;
             long? last = null;
-            for (var at = 0L; PageAt(at) is { } page; at = page.End)
+            var pages = 0;
+            for (var at = 0L; pages++ < MaxPages && PageAt(at) is { } page; at = page.End)
                 if (page.Granule >= 0 && page.Serial == serial) last = page.Granule;
             return last;
         }

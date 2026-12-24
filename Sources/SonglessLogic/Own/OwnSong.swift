@@ -354,7 +354,7 @@ public struct OwnSong: Hashable, Sendable, Identifiable {
         isGuessed = tags.title == nil || guessedArtist != nil
         seconds = facts.seconds
         format = facts.format
-        kbps = facts.kbps
+        kbps = facts.kbps.flatMap { $0 > 0 ? $0 : nil }
         sampleRate = facts.sampleRate
         channels = facts.channels
         if tags.text != nil || tags.timedText != nil {

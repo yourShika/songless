@@ -98,7 +98,7 @@ public sealed partial record OwnFacts
         /// <summary>From mvhd or mdhd: units a second, and the length in them, 0 when it isn't known.</summary>
         private (long Scale, long Length) LengthOf(Box box)
         {
-            if (bytes.Byte(box.At) != 0) return (bytes.Big32(box.At + 20), bytes.Big64(box.At + 24) is < long.MaxValue and var n ? n : 0);
+            if (bytes.Byte(box.At) == 1) return (bytes.Big32(box.At + 20), bytes.Big64(box.At + 24) is < long.MaxValue and var n ? n : 0);
             return (bytes.Big32(box.At + 12), bytes.Big32(box.At + 16) is < uint.MaxValue and var length ? length : 0);
         }
 
@@ -107,7 +107,7 @@ public sealed partial record OwnFacts
             var track = new Track();
             foreach (var part in Boxes(box, 3))
             {
-                if (part.Name == "tkhd") track.Id = bytes.Big32(part.At + (bytes.Byte(part.At) != 0 ? 20 : 12));
+                if (part.Name == "tkhd") track.Id = bytes.Big32(part.At + (bytes.Byte(part.At) == 1 ? 20 : 12));
                 if (part.Name != "mdia") continue;
                 Box? entries = null;
                 foreach (var media in Boxes(part, 4))
@@ -192,7 +192,7 @@ public sealed partial record OwnFacts
         private string TextOf(Box value)
         {
             var text = bytes.Piece(value.At, Math.Min(value.End - value.At, OwnTags.MaxText)) ?? [];
-            return bytes.Big32(value.At - 8) == 2 ? Encoding.BigEndianUnicode.GetString(text) : Encoding.UTF8.GetString(text);
+            return bytes.Big32(value.At - 8) == 2 ? Encoding.BigEndianUnicode.GetString(text) : OwnTags.Latin(text);
         }
     }
 }

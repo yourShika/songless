@@ -560,6 +560,28 @@ def build():
     whole("sound.mka", matroska(b"matroska", [AUDIO_TRACK]), "Matroska with sound only", "mka", 1.5, 48000, 2)
     add("video.webm", matroska(b"webm", [VIDEO_TRACK, AUDIO_TRACK]), "with a video track", problem="unsupported")
 
+    # Where the readers of the two apps once differed
+    add_mp3("odd-texts.mp3", "every kind of space is a plain one except one that holds words together, a line break is one, what isn't shown goes; each artist is decoded by itself and is there once; a code no version has is Latin-1",
+            id3([frame("TIT2", words("\u2003Testton\r\n1\x07\u3000\u00a0Live\u200b\t", 3), 4), frame("TPE1", b"\0Test\xfcn\0" + "Testkünstler\0Testün".encode() + b"\0Testk\xfcnstler", 4),
+                 frame("TALB", b"\x09Testalb\xfcm", 4), frame("TSRC", words("de-xx0-26-00001ä", 3), 4), frame("USLT", b"\3deu\0" + "La\r\n\u0301la\rla".encode(), 4)], 4),
+            title="Testton 1 \u00a0Live\u200b", artists=["Testün", ARTIST], album="Testalbüm", isrc="DEXX02600001", text="La\n\u0301la\nla")
+    add_mp3("half-letters.mp3", "half a character and the mark of UTF-16 the wrong way round are the sign for a broken one", id3([frame("TIT2", b"\1\xff\xfeT\0\x3d\xd8n\0"), frame("TALB", b"\1\xff\xfeA\0\xfe\xffB\0")]), title="T\ufffdn", album="A\ufffdB")
+    add_mp3("lyrics-parts.mp3", "[Chorus] in front of the times isn't a line without one", id3([frame("USLT", b"\0deu\0[Chorus]\n[#: x]\n[00:01.00]La la")]), timedText="[Chorus]\n[#: x]\n[00:01.00]La la")
+    chunked("long-info.wav", riff((b"fmt ", fmt()), (b"LIST", info((b"INAM", b"Testton 1\0\xff\xfe"), (b"IART", b"a" * 3999 + "ü".encode()))), (b"data", beeps)), "what stands behind a zero byte doesn't make a text Latin-1, nor does the place where a long one is cut", beeps, "wav", title=TITLE, artists=["a" * 500])
+    packed = l16(0x11) + l16(1) + l32(8000) + l32(4000) + l16(256) + l16(4)
+    add("packed.wav", riff((b"fmt ", packed), (b"data", beeps)), "a packed kind: the header's bytes a second, not its blocks", "wav", 1, 8000, 1, [(44, len(beeps))])
+    add("no-block.wav", riff((b"fmt ", l16(1) + l16(1) + l32(8000) + l32(16000) + l16(0) + l16(16)), (b"data", beeps)), "a block of 0 bytes: the header's bytes a second", "wav", 0.25, 8000, 1, [(44, len(beeps))])
+    add("odd-rate.aiff", riff((b"COMM", u16(1) + u32(2000) + u16(16) + u16(16383 + 12) + u64(int(8000.5 * 2 ** 51))), (b"SSND", big), form=b"AIFF", big=True), "half a sample a second", "aiff", 2000 / 8000.5, 8001, 1, [(46, len(big))])
+    parts = matroska(b"webm\0", [AUDIO_TRACK, ebml("AE", ebml("83", b"\2"), ebml("E1", ebml("9F", b"\1")))])
+    at = parts.index(bytes.fromhex("18538067")) + 4
+    whole("unknown-size.webm", parts[:at] + b"\xff" + parts[at + 4:] + b"\0\0\0", "its size wasn't known when it was written, what follows is broken; the first of two sound tracks", "webm", 1.5, 48000, 2)
+    one, other = opus([("TITLE", TITLE)]), opus([("TITLE", "Testton 2")], granule=999999, serial=8)
+    page = one.index(b"OggS", 4)
+    whole("two-streams.opus", one[:page] + other[:other.index(b"OggS", 4)] + one[page:] + other[other.rindex(b"OggS"):], "pages of another stream between its own", "opus", 0.5, 48000, 2, title=TITLE)
+    add("short-head.opus", ogg([(b"OpusHead\1\2", 0), (b"OpusTags" + comments([]), 0), (b"\xfc\xff\xfe", 960)]), "cut off in what says that it is Opus", problem="damaged")
+    head = b"fLaC" + flac_block(0, b"") + flac_block(0, streaminfo(beep)) + flac_block(6, u32(3) + u32(3) + b"-->" + u32(0) + bytes(16) + u32(9) + b"cover.png", True)
+    add("empty-info.flac", head + sound, "an empty block where the length should be, then one with it; a picture that is only an address", "flac", 0.25, 8000, 1, [(len(head), len(sound))])
+
     # Damaged
     add("empty.mp3", b"", "nothing in it", problem="damaged")
     add("text.mp3", "Das ist kein Ton, nur ein Satz.\n".encode() * 20, "text called .mp3", problem="damaged")

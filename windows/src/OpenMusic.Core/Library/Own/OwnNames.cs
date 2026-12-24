@@ -46,7 +46,7 @@ public static partial class OwnNames
     /// <summary>Whether a tag says something: "Track 01" and "Unknown Artist" don't.</summary>
     public static bool Says(OwnField field, string text)
     {
-        text = text.Trim();
+        text = YourMusicResults.Whole(text).Trim().Normalize(NormalizationForm.FormC);
         return text.Length > 0 && !(field switch
         {
             OwnField.Title => NoTitle().IsMatch(text),
@@ -64,8 +64,7 @@ public static partial class OwnNames
 
     private static string Spaced(string name)
     {
-        try { name = name.Normalize(NormalizationForm.FormC); }
-        catch (ArgumentException) { } // half a character in a file's name
+        name = YourMusicResults.Whole(name).Normalize(NormalizationForm.FormC);
         return Spaces().Replace(name.Replace('_', ' '), " ").Trim();
     }
 
@@ -77,7 +76,7 @@ public static partial class OwnNames
     [GeneratedRegex(@"^([0-9]{1,2}) ?-(?![0-9])", RegexOptions.CultureInvariant)] private static partial Regex NumberAndHyphen();
     [GeneratedRegex(@"^([0-9]{2}) [^-]", RegexOptions.CultureInvariant)] private static partial Regex TwoDigits();
     [GeneratedRegex(@"^(cd|disc|disk) ?[0-9]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex DiscFolder();
-    [GeneratedRegex(@"^(-|(audio ?)?track( ?[0-9]{1,3})?|(titel|ścieżka|utwór) ?[0-9]{1,3}|untitled|unbenannt)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex NoTitle();
+    [GeneratedRegex(@"^(-|(audio ?)?track( *[0-9]{1,3})?|(titel|ścieżka|utwór) *[0-9]{1,3}|untitled|unbenannt)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex NoTitle();
     [GeneratedRegex(@"^(unknown( artist)?|unbekannter (interpret|künstler)|nieznany wykonawca|<unknown>|artist)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex NoArtist();
     [GeneratedRegex(@"^(unknown( album)?|unbekanntes album|nieznany album|<unknown>)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex NoAlbum();
 }

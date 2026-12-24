@@ -49,27 +49,33 @@ public enum OwnNames {
     }
 
     private static func isDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
+    private static func isDigit(_ c: Unicode.Scalar) -> Bool { ("0"..."9").contains(c) }
+
+    // Names are taken apart by their scalars, as on Windows: a mark behind a separator leaves it one.
 
     /// Without the ending.
     private static func bare(_ file: String) -> String {
-        guard let dot = file.lastIndex(of: "."), dot > file.startIndex else { return spaced(file) }
-        return spaced(String(file[..<dot]))
+        guard let dot = file.unicodeScalars.lastIndex(of: "."), dot > file.startIndex else { return spaced(file) }
+        return spaced(String(file.unicodeScalars[..<dot]))
     }
 
     private static func spaced(_ name: String) -> String {
-        name.precomposedStringWithCanonicalMapping.split { $0 == "_" || $0.isWhitespace }.joined(separator: " ")
+        name.precomposedStringWithCanonicalMapping.unicodeScalars.split { $0 == "_" || $0.properties.isWhitespace }
+            .map { String($0) }.joined(separator: " ").replacingOccurrences(of: "\u{FFFE}", with: "\u{FFFD}")
     }
 
     /// Two digits, a space and something that is no hyphen.
     private static func beginsWithNumber(_ name: String) -> Bool {
+        let name = name.unicodeScalars
         let digits = name.prefix(while: isDigit), rest = name.dropFirst(digits.count)
         return digits.count == 2 && rest.first == " " && rest.dropFirst().first.map { $0 != "-" } == true
     }
 
     private static func number(_ name: String, isNumbered: Bool) -> (rest: String, track: Int?, disc: Int?) {
-        let digits = name.prefix(while: isDigit), rest = name.dropFirst(digits.count)
+        let digits = name.unicodeScalars.prefix(while: isDigit), rest = name.unicodeScalars.dropFirst(digits.count)
         guard (1...3).contains(digits.count), let first = rest.first else { return (name, nil, nil) }
-        func without(_ rest: Substring) -> String { rest.trimmingCharacters(in: .whitespaces) }
+        func without(_ rest: Substring.UnicodeScalarView) -> String { OwnText.trimmed(String(rest)) }
+        func Int(_ digits: Substring.UnicodeScalarView) -> Swift.Int? { Swift.Int(String(digits)) }
         if digits.count < 3, first == "-" {
             let second = rest.dropFirst().prefix(while: isDigit)
             if second.count == 2, rest.dropFirst(3).first == " " { return (without(rest.dropFirst(4)), Int(second), Int(digits)) }
@@ -84,7 +90,7 @@ public enum OwnNames {
     // MARK: Tags that say nothing
 
     private static let nothing: [Field: Set<String>] = [
-        .title: ["-", "track", "untitled", "unbenannt"],
+        .title: ["-", "track", "audio track", "audiotrack", "untitled", "unbenannt"],
         .artist: ["unknown artist", "unknown", "unbekannter interpret", "unbekannter künstler", "nieznany wykonawca", "<unknown>", "artist"],
         .album: ["unknown album", "unbekanntes album", "nieznany album", "unknown", "<unknown>"],
     ]
@@ -93,12 +99,12 @@ public enum OwnNames {
 
     /// Whether a tag is a name at all; "Track 01" and "Unknown Artist" aren't.
     public static func says(_ text: String, _ field: Field) -> Bool {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping.lowercased()
+        let text = OwnText.trimmed(text).precomposedStringWithCanonicalMapping.lowercased()
         guard !text.isEmpty, nothing[field]?.contains(text) != true else { return false }
         guard field == .title else { return true }
         return !numbered.contains { word in
             guard text.hasPrefix(word) else { return false }
-            let number = text.dropFirst(word.count).trimmingCharacters(in: .whitespaces)
+            let number = OwnText.trimmed(String(text.dropFirst(word.count)))
             return (1...3).contains(number.count) && number.allSatisfy(isDigit)
         }
     }
