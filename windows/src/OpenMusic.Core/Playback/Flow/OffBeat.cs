@@ -9,7 +9,7 @@ namespace OpenMusic.Core;
 /// there, and how much every other hit of the treble differs. Checked on 841 starts and ends of songs whose beats a neural
 /// tracker had found (2026-12-24), each judged by weights found without it: 79 were half a beat off with the rule before
 /// (twice the kick halfway), 28 are with this one, and no right one was moved (before 2). In 201 pieces from the middle of
-/// songs 17 were, 9 are.
+/// songs 17 were, 9 are; in 381 more, chosen after the weights were set, 33 were, 11 are.
 /// </summary>
 internal static class OffBeat
 {
@@ -20,9 +20,11 @@ internal static class OffBeat
     /// <summary>The most each comparison counts, and its weight.</summary>
     private static readonly double[] Most = [0.7, 0.4, 1.2, 0.5, 2.2, 0.3, 1.2];
     private static readonly double[] Weight = [4.5, 4.7, 2, 3.7, 2.9, 6.7, 4.4];
-    /// <summary>Moving a right grid is worse than leaving a wrong one, so only well below 0; sooner when the kick halfway is
-    /// more than twice as strong as well.</summary>
-    private const double Limit = -2.5, LimitByKick = -1;
+    /// <summary>Moving a right grid is worse than leaving a wrong one, so only well below 0. With more than twice the kick
+    /// halfway it is moved unless the rest speaks as clearly for the grid: at half the tempo of drum and bass the grid is on
+    /// the snare, and little but the kick tells (in the songs checked, a right one had more than 4.5, a wrong one less
+    /// than 0.2).</summary>
+    private const double Limit = -2.5, LimitByKick = 2.5;
 
     /// <param name="log">The loudness of each band and frame (ln(1 + 10·size)).</param>
     /// <param name="phase">The grid's first beat, in frames.</param>
@@ -31,7 +33,8 @@ internal static class OffBeat
     public static bool IsOff(float[] log, int frames, double phase, double period, double onsets, bool kick) =>
         Sure(log, frames, phase, period, onsets) < (kick ? LimitByKick : Limit);
 
-    /// <summary>How sure the grid is right: above 0 it is, below it is rather half a beat off. 0: too short to tell.</summary>
+    /// <summary>How sure the grid is right: above 0 it is, below it is rather half a beat off. 0: too short to tell
+    /// (the kick alone decides, as it did before 3).</summary>
     internal static double Sure(float[] log, int frames, double phase, double period, double onsets)
     {
         var terms = Terms(log, frames, phase, period, onsets);

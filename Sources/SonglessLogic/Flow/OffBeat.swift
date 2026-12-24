@@ -7,7 +7,8 @@ import Foundation
 /// low end hits, how much the sound changes there, and how much every other hit of the treble differs. Checked on 841
 /// starts and ends of songs whose beats a neural tracker had found (2026-12-24), each judged by weights found without it: 79
 /// were half a beat off with the rule before (twice the kick halfway), 28 are with this one, and no right one was moved
-/// (before 2). In 201 pieces from the middle of songs 17 were, 9 are.
+/// (before 2). In 201 pieces from the middle of songs 17 were, 9 are; in 381 more, chosen after the weights were
+/// set, 33 were, 11 are.
 /// Port: windows/src/OpenMusic.Core/Playback/Flow/OffBeat.cs; keep the numbers the same.
 enum OffBeat {
     private static let bands = BeatAnalyzer.bands
@@ -17,9 +18,10 @@ enum OffBeat {
     /// The most each comparison counts, and its weight.
     private static let most = [0.7, 0.4, 1.2, 0.5, 2.2, 0.3, 1.2]
     private static let weight = [4.5, 4.7, 2, 3.7, 2.9, 6.7, 4.4]
-    /// Moving a right grid is worse than leaving a wrong one, so only well below 0; sooner when the kick halfway is more
-    /// than twice as strong as well.
-    private static let limit = -2.5, limitByKick = -1.0
+    /// Moving a right grid is worse than leaving a wrong one, so only well below 0. With more than twice the kick halfway it
+    /// is moved unless the rest speaks as clearly for the grid: at half the tempo of drum and bass the grid is on the snare,
+    /// and little but the kick tells (in the songs checked, a right one had more than 4.5, a wrong one less than 0.2).
+    private static let limit = -2.5, limitByKick = 2.5
 
     /// - Parameters:
     ///   - log: the loudness of each band and frame (ln(1 + 10·size)).
@@ -30,7 +32,8 @@ enum OffBeat {
         sure(log, frames: frames, phase: phase, period: period, onsets: onsets) < (kick ? limitByKick : limit)
     }
 
-    /// How sure the grid is right: above 0 it is, below it is rather half a beat off. 0: too short to tell.
+    /// How sure the grid is right: above 0 it is, below it is rather half a beat off. 0: too short to tell (the kick
+    /// alone decides, as it did before 3).
     static func sure(_ log: [Float], frames: Int, phase: Double, period: Double, onsets: Double) -> Double {
         var sure = 0.0
         for (i, term) in terms(log, frames: frames, phase: phase, period: period, onsets: onsets).enumerated() {

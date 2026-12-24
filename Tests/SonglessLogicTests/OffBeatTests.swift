@@ -68,6 +68,16 @@ struct OffBeatTests {
         case "clap": return t < 0.12 ? noise[1000 + i] * 0.5 * exp(-t / 0.03) : 0
         case "chord": return chord(0.1)
         case "softChord": return chord(0.05)
+        case "shortKick": return t < 0.08 ? 0.8 * exp(-t / 0.03) * sin(2 * .pi * (55 * t + 1.6 * (1 - exp(-t / 0.02)))) : 0
+        // Low and even, from one kick to the next.
+        case "heldBass":
+            guard t < beat * 0.9 else { return 0 }
+            return (sin(2 * .pi * 55 * t) + 0.6 * sin(2 * .pi * 110 * t) + 0.5 * sin(2 * .pi * 165 * t)) * 0.3 * min(1, t / 0.004)
+        case "stab":
+            guard t < 0.12 else { return 0 }
+            var s = 0.0
+            for hz in [165.0, 196, 247, 330] { for h in 1..<12 { s += sin(2 * .pi * hz * Double(h) * t + Double(h)) / Double(h) } }
+            return s * 0.19 * exp(-t / 0.08) * min(1, t / 0.002)
         default:
             Issue.record("no sound \(name)")
             return 0
