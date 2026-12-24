@@ -111,4 +111,43 @@ public class PartyQueueTests
         party.Clear();
         Assert.Null(party.WishOf(player.CurrentEntry!.Uid));
     });
+
+    /// <summary>Autoplay's first song plays, after a playlist.</summary>
+    private static async Task<(PlayerController Player, PartyWishes Party)> PlayingAPick()
+    {
+        var player = new PlayerController(new ManualScheduler());
+        player.Register(new FakeProvider { RadioResult = T.MakeTracks(3, "radio") });
+        var party = new PartyWishes(player);
+        player.AddChangeHandler(change => { if (change is PlayerChange.Queue or PlayerChange.Track) party.PlayerChanged(); });
+        player.Play(T.MakeTracks(3), startAt: 2, context: new PlaybackContext(PlaybackContextKind.LikedSongs, "Liked Songs"));
+        await player.SettleAsync();
+        player.Next();
+        await player.SettleAsync();
+        Assert.True(player.CurrentEntry!.IsAutoplay);
+        return (player, party);
+    }
+
+    /// <summary>It leaves a playlist that repeats once the next one starts: no other list started.</summary>
+    [Fact]
+    public void AWishTakenOutStaysOutWhenAPickLeavesARepeatedPlaylist() => T.OnMain(async () =>
+    {
+        var (player, party) = await PlayingAPick();
+        party.Apply([Wish("1"), Wish("2")]);
+        player.Remove(player.UpNext[0].Uid);
+        player.RepeatMode = RepeatMode.All;
+        player.Next();
+        await player.SettleAsync();
+        Assert.Equal(Wish("2").Track.ProviderID, player.Current?.ProviderID);
+        Assert.DoesNotContain(player.Queue, e => e.IsAutoplay || e.Track.Id == Wish("1").Track.Id);
+    });
+
+    [Fact]
+    public void AnotherListStartedWhileAPickPlaysKeepsTheWishes() => T.OnMain(async () =>
+    {
+        var (player, party) = await PlayingAPick();
+        party.Apply([Wish("1")]);
+        player.Play(T.MakeTracks(2, "new"));
+        await player.SettleAsync();
+        Assert.Equal(Wish("1").Track.ProviderID, Next(player)[0]);
+    });
 }

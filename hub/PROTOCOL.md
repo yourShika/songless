@@ -250,16 +250,22 @@ pings, preferring the fastest round trips (`offset = serverTime + rtt/2 − loca
 | `artworkUrl` | string? | Absolute `https`/`http` URL, ≤ 2048. Pick a rendition of about 600 px. |
 | `durationMs` | int? | |
 | `extra` | `{ string: string }`?, ≤ 16 entries | What the provider needs to play it (Spotify `uri`, YouTube `setVideoId`, …) |
+| `origin` | string?, ≤ 32 | Only for a song in a queue (since 2026-12-24): what the entry is on the device that sent it. `playlist`: of a playlist (the listener's own, a service's, the liked songs), `pick`: Autoplay or Shuffle & Discover brought it, `listener`: queued by hand |
 
 From the Swift `Track`: `id` = `providerID`, `durationMs` = `duration × 1000`, `artworkUrl` = `artwork?.url(minPixels: 600)`.
 
 Over a limit the hub **cuts** a track instead of refusing the message it is in (since 2026-12-20; before, one song with 21
 artists made the whole state or queue `badRequest`): the first 20 artists, titles and names cut to 500 (never inside a
-character), an artist or album id over 256 and an `artworkUrl` over 2048 left out, `extra` without invalid entries and
+character), an artist or album id over 256, an `artworkUrl` over 2048 and an `origin` over 32 left out, `extra` without invalid entries and
 then the first 16 by key (ordinal). The `id` is never cut, it would name another song: an `id` over 256 is still
 `badRequest`. Clients cut the same way before sending, so an older hub takes their songs too (`TrackLimits.Fit`,
 `HubTrack.withinLimits()`, shared cases in `Tests/SonglessLogicTests/Fixtures/hub-track-limits.json`). An `artworkUrl`
 that isn't `http`/`https` is still refused.
+
+`origin` lets the device that takes a queue over (`playTrack`, `sync`, a queue followed as in 9a) know that a playlist
+plays: while it repeats (`repeat: "all"`), nothing but its songs and the queued ones play, so that device adds no songs of
+its own and drops the picks. Missing (an older app, an older hub, which leaves it out) or unknown, the entry counts as
+something else and Autoplay and Shuffle & Discover work as ever.
 
 ### `PlaybackState`
 

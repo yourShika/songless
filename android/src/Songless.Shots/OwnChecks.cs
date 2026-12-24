@@ -1,0 +1,468 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using OpenMusic.Core;
+using OpenMusic.Core.Library;
+using OpenMusic.Core.Mock;
+using OpenMusic.Core.Support;
+using Songless.Mobile.App;
+using Songless.Mobile.Design;
+using Songless.Mobile.Devices;
+using Songless.Mobile.Pages;
+using Songless.Mobile.Views;
+
+/// <summary>Your Files with real, small files made here: taken in without asking anybody, found again, played from the match
+/// when the file is gone, looked for once, and ten thousand of them.</summary>
+internal static class OwnChecks
+{
+    public static IEnumerable<(string, Func<string?>)> All(AppModel model, Shell shell, Action<double> pump, Action<Task> wait) =>
+    [
+        ("own-adding", () => In(model, shell, pump, wait, Adding)),
+        ("own-gone", () => In(model, shell, pump, wait, Gone)),
+        ("own-removed", () => In(model, shell, pump, wait, Removed)),
+        ("own-matching", () => In(model, shell, pump, wait, Matching)),
+        ("own-lookup", () => In(model, shell, pump, wait, Lookup)),
+        ("own-stand-in", () => In(model, shell, pump, wait, StandIn)),
+        ("own-elsewhere", () => In(model, shell, pump, wait, Elsewhere)),
+        ("own-search", () => In(model, shell, pump, wait, Search)),
+        ("own-many", () => In(model, shell, pump, wait, Many)),
+    ];
+
+    private sealed class Test(AppModel model, Shell shell, Action<double> pump, Action<Task> wait, string folder)
+    {
+        public AppModel Model => model;
+        public Shell Shell => shell;
+        public OwnFiles Own => model.Own;
+        public Action<double> Pump => pump;
+        public string Folder => folder;
+        public int Asked, AskedForText;
+        public Func<ProviderId, string, IReadOnlyList<Track>> Answer = (_, _) => [];
+        public Func<OwnSong, Lyrics?> Text = _ => null;
+        public List<string> Said { get; } = [];
+        public List<string> Logged { get; } = [];
+
+        public OwnResult? Add(params OwnRoot[] roots)
+        {
+            var adding = Own.AddAsync(roots.Length > 0 ? roots : [Platform.FolderAt(folder)]);
+            wait(adding);
+            return adding.Result;
+        }
+
+        public void Check()
+        {
+            Own.CheckNow();
+            Until(() => !Own.IsChecking);
+        }
+
+        public bool Until(Func<bool> done, double seconds = 10)
+        {
+            var end = DateTime.UtcNow.AddSeconds(seconds);
+            do pump(0.02);
+            while (!done() && DateTime.UtcNow < end);
+            return done();
+        }
+
+        public OwnSong Song(string title) => Own.Library.Shown.First(s => s.Title == title);
+    }
+
+    private static string? In(AppModel model, Shell shell, Action<double> pump, Action<Task> wait, Func<Test, string?> check)
+    {
+        var folder = Directory.CreateTempSubdirectory("songless-own-").FullName;
+        var music = Directory.CreateDirectory(Path.Combine(folder, "Geheimer Ordner")).FullName;
+        var test = new Test(model, shell, pump, wait, music);
+        var (sink, own) = (Log.Sink, model.Own);
+        void Said(Toast toast) => test.Said.Add(toast.Text);
+        model.ToastShown += Said;
+        Log.Sink = line => { lock (test.Logged) test.Logged.Add(line); sink?.Invoke(line); };
+        OwnFiles.Pace = TimeSpan.Zero;
+        _first += 20_000;
+        own.SearchForChecks = async (service, query) => { Interlocked.Increment(ref test.Asked); await Task.Delay(5); return test.Answer(service, query); };
+        own.LyricsForChecks = async song => { Interlocked.Increment(ref test.AskedForText); await Task.Delay(5); return test.Text(song); };
+        try
+        {
+            if (check(test) is { } problem) return problem;
+            lock (test.Logged)
+                return test.Logged.FirstOrDefault(l => l.Contains("Geheim", StringComparison.OrdinalIgnoreCase) || l.Contains("Testton", StringComparison.OrdinalIgnoreCase)) is { } line ? "a path or name is in the log: " + line : null;
+        }
+        finally
+        {
+            model.ToastShown -= Said;
+            Log.Sink = sink;
+            (own.SearchForChecks, own.LyricsForChecks) = (null, null);
+            model.Settings.OwnLookup = true;
+            model.Player.Pause();
+            shell.CloseOverlays();
+            while (shell.Stack.Pop()) pump(0.5);
+            foreach (var root in own.Library.Roots.ToList()) own.Remove(root);
+            own.Seen();
+            pump(0.4);
+            try { Directory.Delete(folder, true); } catch (IOException) { }
+        }
+    }
+
+    private static int _first;
+
+    // MARK: Files
+
+    /// <summary>A short WAV with tags; the number makes its sound its own.</summary>
+    internal static string Wav(string folder, string name, int number, string? title, string? artist, string? album = null, int track = 0, double seconds = 0.2)
+    {
+        // Not the sound of a song an earlier check had: what was known of it would still be.
+        number += _first;
+        byte[] Chunk(string id, byte[] data) => [.. Encoding.ASCII.GetBytes(id), .. BitConverter.GetBytes(data.Length), .. data, .. data.Length % 2 == 1 ? new byte[1] : []];
+        byte[] Text(string id, string? text) => text is null ? [] : Chunk(id, [.. Encoding.UTF8.GetBytes(text), 0]);
+        var samples = new byte[(int)(seconds * 8000) * 2];
+        for (var i = 0; i < samples.Length / 2; i++) BitConverter.TryWriteBytes(samples.AsSpan(i * 2), (short)(6000 * Math.Sin(i * (0.1 + number % 97 * 0.004))));
+        BitConverter.TryWriteBytes(samples, number);
+        byte[] format = [1, 0, 1, 0, .. BitConverter.GetBytes(8000), .. BitConverter.GetBytes(16000), 2, 0, 16, 0];
+        byte[] list = [.. Encoding.ASCII.GetBytes("INFO"), .. Text("INAM", title), .. Text("IART", artist), .. Text("IPRD", album), .. Text("ITRK", track > 0 ? track.ToString() : null)];
+        byte[] inside = [.. Encoding.ASCII.GetBytes("WAVE"), .. Chunk("fmt ", format), .. Chunk("LIST", list), .. Chunk("data", samples)];
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, name);
+        File.WriteAllBytes(path, Chunk("RIFF", inside));
+        return path;
+    }
+
+    private static string Fixtures
+    {
+        get
+        {
+            for (var at = new DirectoryInfo(AppContext.BaseDirectory); at is not null; at = at.Parent)
+                if (Path.Combine(at.FullName, "Tests", "SonglessLogicTests", "Fixtures", "own-audio") is var there && Directory.Exists(there)) return there;
+            throw new DirectoryNotFoundException("own-audio");
+        }
+    }
+
+    private static Dictionary<string, (string Hash, long Size, DateTime Changed)> State(string folder) => Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+        .ToDictionary(f => f, f => (Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))), new FileInfo(f).Length, File.GetLastWriteTimeUtc(f)));
+
+    private static bool IsSame(Dictionary<string, (string, long, DateTime)> before, string folder) => State(folder) is var now && now.Count == before.Count && now.All(n => before.TryGetValue(n.Key, out var was) && was == n.Value);
+
+    internal static Track Copy(OwnSong song, ProviderId service = ProviderId.YouTubeMusic, string? id = null, double off = 0, string? title = null) => new()
+    {
+        Provider = service, ProviderID = id ?? "copy-" + song.Key[..6], Title = title ?? song.Title, Artists = [.. song.Artists.Select(a => new ArtistRef("a", a))], Duration = song.Seconds + off,
+        Artwork = Artwork.FromUrl(MockUrl), Album = new AlbumRef("b", song.Album ?? "Album"),
+    };
+
+    private static readonly Uri MockUrl = new("https://example.com/cover.jpg");
+
+    // MARK: Checks
+
+    private static string? Adding(Test t)
+    {
+        foreach (var file in Directory.GetFiles(Fixtures)) if (!Path.GetFileName(file).StartsWith('.')) File.Copy(file, Path.Combine(t.Folder, Path.GetFileName(file)));
+        var other = Path.Combine(t.Folder, "Zweiter");
+        Wav(other, "01 Testton A.wav", 1, "Testton A", "Testkünstler", "Testalbum", 1);
+        File.WriteAllText(Path.Combine(other, "01 Testton A.lrc"), "[00:00.10]Erste Zeile\n[00:00.15]Zweite Zeile");
+        using (var picture = new SkiaSharp.SKBitmap(1400, 1400))
+        {
+            picture.Erase(SkiaSharp.SKColors.SeaGreen);
+            using var data = SkiaSharp.SKImage.FromBitmap(picture).Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            using var file = File.Create(Path.Combine(other, "cover.png"));
+            data.SaveTo(file);
+        }
+        File.WriteAllText(Path.Combine(other, "Notizen.txt"), "kein Ton");
+        var before = State(t.Folder);
+        if (t.Add() is not { } result) return "nothing came of the folder";
+        if (!IsSame(before, t.Folder)) return "a file of the listener's was changed";
+        Console.WriteLine($"  own-adding: {result.Found} found, {result.Added.Count} songs, {result.NotAdded.Count} refused: {string.Join(", ", result.NotAdded.GroupBy(n => n.Why).Select(g => $"{g.Key} {g.Count()}"))}");
+        if (result.Added.Count < 30) return $"only {result.Added.Count} songs of {result.Found} files";
+        if (result.NotAdded.All(n => n.Why != OwnRefusal.Protected)) return "a protected file wasn't recognized";
+        if (t.Asked + t.AskedForText != 0) return $"{t.Asked + t.AskedForText} requests while adding";
+        var a = t.Song("Testton A");
+        if (a.Text != OwnSong.Beside) return "the .lrc beside the file wasn't seen";
+        if (a.Cover is not { } cover || !File.Exists(Path.Combine(t.Own.CoverFolder, cover))) return "cover.png beside the file wasn't taken";
+        using (var kept = SkiaSharp.SKBitmap.Decode(Path.Combine(t.Own.CoverFolder, cover))) if (kept.Width != 1000) return $"the cover is {kept.Width} wide";
+        if (t.Own.CoverOf(a.Track.Artwork!, 300) is not { IsFile: true }) return "the cover isn't found by its address";
+        var lyrics = t.Model.Lyrics.LoadAsync(a.Track);
+        t.Until(() => lyrics.IsCompleted);
+        if (lyrics.Result is not { IsSynced: true, Lines.Count: 2 }) return "the .lrc isn't what is shown";
+        if (t.Own.Library.All.All(s => s.Cover is null || s.Id == a.Id)) return "no picture came out of a file";
+        // What leaves the device has neither the folder nor the file's name.
+        foreach (var song in t.Own.Library.All)
+        {
+            var sent = JsonSerializer.Serialize(song.Track) + JsonSerializer.Serialize(HubTracks.ToHub(song.Track));
+            if (sent.Contains("Geheim", StringComparison.Ordinal) || HubTracks.ToHub(song.Track).ArtworkUrl is not null) return "a path or the phone's own cover address leaves the device";
+        }
+        // Once more: nothing new, and nothing is read again.
+        var logged = t.Logged.Count;
+        t.Check();
+        if (t.Logged.Skip(logged).Any(l => l.Contains(" new,") && !l.Contains(", 0 new"))) return "a second check took something in again";
+        var again = t.Add();
+        return again is not null || !t.Said.Contains(L.T("This folder is already in Your Files.")) ? "the same folder went in twice" : IsSame(before, t.Folder) ? null : "a file was changed by the check";
+    }
+
+    private static string? Gone(Test t)
+    {
+        var path = Wav(t.Folder, "eins.wav", 1, "Testton 1", "Testkünstler");
+        Wav(t.Folder, "zwei.wav", 2, "Testton 2", "Testkünstler");
+        t.Add();
+        var song = t.Song("Testton 1");
+        // Renamed and moved: the same song.
+        var moved = Path.Combine(Directory.CreateDirectory(Path.Combine(t.Folder, "Unter")).FullName, "anders.wav");
+        File.Move(path, moved);
+        t.Check();
+        if (!t.Own.IsHere(song.Track) || t.Own.Library.Shown.Count(s => s.Title == "Testton 1") != 1) return "a renamed file isn't the same song";
+        File.Move(moved, path + ".weg");
+        t.Check();
+        if (t.Own.IsHere(song.Track) || !t.Own.IsLost(song.Track)) return "a file that is gone counts as here";
+        t.Said.Clear();
+        t.Model.Play([song.Track], null, 0);
+        t.Pump(0.3);
+        if (t.Model.Player.Current?.Id == song.Id || !t.Said.Contains(L.T("The file isn't on this device, and it has no match."))) return "a lost song didn't say so: " + string.Join("|", t.Said);
+        File.Move(path + ".weg", path);
+        t.Check();
+        if (!t.Own.IsHere(song.Track)) return "a file that came back isn't here";
+        // The whole folder out of reach: nothing is forgotten.
+        Directory.Move(t.Folder, t.Folder + "2");
+        t.Check();
+        var root = t.Own.Library.Roots[0];
+        if (t.Own.IsReachable(root) || t.Own.Library.Shown.Count() != 2 || t.Own.IsHere(song.Track)) return "an unreachable folder changed the list";
+        Directory.Move(t.Folder + "2", t.Folder);
+        t.Check();
+        if (!t.Own.IsReachable(root) || !t.Own.IsHere(song.Track)) return "the folder is back, the songs aren't";
+        // It goes while the app believes it is there: found out by playing.
+        File.Delete(path);
+        var resolving = t.Own.ResolveStreamAsync(song.Track, false, CancellationToken.None);
+        t.Until(() => resolving.IsCompleted);
+        return resolving.IsFaulted && !t.Own.IsHere(song.Track) ? null : "a deleted file still plays";
+    }
+
+    private static string? Removed(Test t)
+    {
+        for (var i = 1; i <= 4; i++) Wav(t.Folder, $"{i}.wav", i, $"Testton {i}", "Testkünstler");
+        t.Add();
+        var before = State(t.Folder);
+        var one = t.Song("Testton 1").Track;
+        t.Own.Hide([one]);
+        if (t.Own.Library.Shown.Count() != 3 || t.Own.Library.Hidden.Count() != 1) return "Remove from Songless hides nothing";
+        t.Check();
+        if (t.Own.Library.Shown.Count() != 3) return "a check brought a removed song back";
+        t.Own.Library.Show([one.Id]);
+        if (t.Own.Library.Shown.Count() != 4) return "Show Again shows nothing";
+        // In a playlist it stays when its folder goes.
+        var mix = t.Model.Mixes.Create("Testliste", [one]);
+        try
+        {
+            t.Own.Remove(t.Own.Library.Roots[0]);
+            if (t.Own.Library.Shown.Any()) return "the folder's songs are still in Your Files";
+            if (t.Model.Mixes.Get(mix.Id)!.Tracks.Count != 1) return "the song left the playlist with its folder";
+            if (t.Add() is not { Added.Count: 4 } or { NotAdded.Count: > 0 }) return "the folder once more adds nothing";
+            return IsSame(before, t.Folder) ? null : "removing changed a file";
+        }
+        finally { t.Model.Mixes.Delete(mix.Id); }
+    }
+
+    private static string? Matching(Test t)
+    {
+        Wav(t.Folder, "1.wav", 1, "Testton Eins", "Testkünstler", "Testalbum");
+        Wav(t.Folder, "2.wav", 2, "Testton Zwei", "Testkünstler", "Anderes Album");
+        Wav(t.Folder, "3.wav", 3, null, null);
+        t.Add();
+        var (sure, unsure) = (t.Song("Testton Eins"), t.Song("Testton Zwei"));
+        t.Answer = (service, query) => service == ProviderId.YouTubeMusic ? query.Contains("Eins") ? [Copy(sure)] : [Copy(unsure, off: 90)] : [];
+        t.Model.Play([sure.Track], null, 0);
+        if (!t.Until(() => t.Own.MatchOf(sure.Track) is not null)) return $"a sure song has no match ({t.Asked} asked)";
+        if (t.Own.Links.Of(sure.Track) is not { ByHand: false }) return "a found match counts as chosen";
+        var asked = t.Asked;
+        t.Model.Play([unsure.Track], null, 0);
+        if (!t.Until(() => t.Own.Library.Song(unsure.Id)!.Maybe.Count > 0)) return "an unsure song has no suggestions";
+        t.Pump(0.3);
+        asked = t.Asked;
+        t.Model.Play([sure.Track], null, 0);
+        t.Pump(0.4);
+        t.Model.Play([unsure.Track], null, 0);
+        t.Pump(0.6);
+        if (t.Asked != asked) return $"played again, {t.Asked - asked} more requests";
+        var nameless = t.Own.Library.Shown.First(s => s.Artists.Count == 0);
+        t.Model.Play([nameless.Track], null, 0);
+        t.Pump(0.6);
+        if (t.Asked != asked) return "a song without an artist was looked for";
+        // By hand, taken back, and by itself again.
+        t.Own.Links.Choose(sure.Id, null);
+        if (t.Own.MatchOf(sure.Track) is not null) return "Remove Match left it";
+        t.Model.Play([sure.Track], null, 0);
+        t.Pump(0.6);
+        if (t.Own.MatchOf(sure.Track) is not null) return "a removed match came back by itself";
+        t.Own.Links.Forget(sure.Id);
+        var looking = t.Own.LookAsync(sure.Track);
+        t.Until(() => looking.IsCompleted);
+        if (t.Own.MatchOf(sure.Track) is null) return "Match Automatically found nothing";
+        t.Own.Links.Choose(unsure.Id, Copy(unsure, ProviderId.SoundCloud));
+        if (t.Own.Links.Of(unsure.Track) is not { ByHand: true, Song.Provider: ProviderId.SoundCloud }) return "a chosen match isn't there";
+        // Songs the app knows anyway match without a request.
+        asked = t.Asked;
+        var known = new Track { Provider = ProviderId.Spotify, ProviderID = "known", Title = "Testton Vier", Artists = [new ArtistRef(null, "Testkünstler")], Duration = 0.2 };
+        var mix = t.Model.Mixes.Create("Testliste", [known]);
+        try
+        {
+            var more = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(t.Folder)!, "Mehr")).FullName;
+            Wav(more, "4.wav", 4, "Testton Vier", "Testkünstler");
+            t.Add(Platform.FolderAt(more));
+            if (!t.Until(() => t.Own.MatchOf(t.Song("Testton Vier").Track)?.ProviderID == "known", 3)) return "a song of a playlist wasn't recognized";
+            return t.Asked == asked ? null : "recognizing a known song asked somebody";
+        }
+        finally { t.Model.Mixes.Delete(mix.Id); }
+    }
+
+    private static string? Lookup(Test t)
+    {
+        for (var i = 1; i <= 12; i++) Wav(t.Folder, $"{i}.wav", i, $"Testton {i}", "Testkünstler", i <= 10 ? "Testalbum" : $"Album {i}", i);
+        t.Add();
+        if (t.Own.Library.Shown.Select(s => s.Added).Distinct().Count() != 1) return "songs added together have different times";
+        // Off: nobody is asked for anything, not even by playing.
+        t.Own.SetLookUp(false);
+        t.Own.StartRun();
+        t.Model.Play([t.Song("Testton 1").Track], null, 0);
+        var text = t.Model.Lyrics.LoadAsync(t.Song("Testton 1").Track);
+        t.Pump(0.8);
+        if (t.Asked + t.AskedForText != 0 || t.Own.Run is not null) return $"Look Up Online is off, and {t.Asked + t.AskedForText} requests went out";
+        t.Own.SetLookUp(true);
+        t.Model.Player.Pause();
+        // The services are asked on other threads than the library lives on.
+        var copies = t.Own.Library.Shown.ToDictionary(s => SongMatching.Query(s.Track), s => Copy(s));
+        t.Answer = (service, query) => service == ProviderId.YouTubeMusic && copies.TryGetValue(query, out var song) ? [song] : [];
+        t.Text = song => song.Title == "Testton 3" ? null : new Lyrics([new LyricLine(0, "Zeile")], "LRCLIB");
+        t.Own.StartRun();
+        if (t.Own.Run is null) return "Get Covers and Lyrics doesn't start";
+        if (!t.Until(() => t.Own.Run is null)) return "Get Covers and Lyrics doesn't end";
+        // One song an album is enough for its picture.
+        if (t.Asked > 9 || t.AskedForText != 12) return $"{t.Asked} searches for 3 albums, {t.AskedForText} questions for 12 lyrics";
+        if (!t.Said.Contains(L.F("%lld covers and %lld lyrics found", 3, 11))) return "it said: " + string.Join("|", t.Said);
+        var (asked, asked2) = (t.Asked, t.AskedForText);
+        t.Own.StartRun();
+        t.Until(() => t.Own.Run is null);
+        return t.Asked == asked && t.AskedForText == asked2 ? null : $"the second time {t.Asked - asked} searches and {t.AskedForText - asked2} for lyrics";
+    }
+
+    private static string? StandIn(Test t)
+    {
+        var path = Wav(t.Folder, "1.wav", 1, "Testton Eins", "Testkünstler", "Testalbum");
+        Wav(t.Folder, "2.wav", 2, "Testton Zwei", "Testkünstler", "Testalbum");
+        t.Add();
+        var song = t.Song("Testton Eins");
+        t.Own.Links.Choose(song.Id, t.Model.Providers.OfType<MockProvider>().First(p => p.Id == ProviderId.YouTubeMusic).SampleTracks(1)[0]);
+        t.Model.Play([song.Track], null, 0);
+        if (!t.Until(() => t.Model.Player.Current?.Id == song.Id)) return "a file that is here plays from " + t.Model.Player.Current?.Provider;
+        // Another Main Service changes nothing for files.
+        t.Model.Settings.MainService = ProviderId.SoundCloud.RawValue();
+        t.Model.UseMainService();
+        if (t.Model.Player.PlaysElsewhere!(song.Track)) return "the Main Service takes a file away";
+        t.Model.Settings.MainService = "";
+        t.Model.UseMainService();
+        File.Delete(path);
+        t.Check();
+        t.Said.Clear();
+        t.Model.Play([song.Track], null, 0);
+        if (!t.Until(() => t.Model.Player.Current is { IsOwn: false } now && now.Extra.GetValueOrDefault("substituteFor") == song.Id)) return "without its file the match doesn't play: " + t.Model.Player.Current?.Id;
+        if (t.Model.Player.Current!.Title != song.Title) return "the stand-in lost the listener's title";
+        if (t.Asked != 0) return "the stand-in was searched for";
+        if (!t.Said.Contains(L.F("The file isn't on this device. Playing from %@.", "YouTube Music"))) return "nothing said where it plays from: " + string.Join("|", t.Said);
+        if (t.Model.CanLike(t.Model.Player.Current)) return "a file's stand-in has a heart";
+        if (t.Model.Downloads.Download([t.Model.Player.Current, t.Song("Testton Zwei").Track]) != 0) return "a file of the listener's was put in the download line";
+        // Without a connection only the file counts.
+        t.Model.Downloads.ForceOffline(true);
+        try
+        {
+            if (!t.Model.PlaysOffline(t.Song("Testton Zwei").Track) || t.Model.PlaysOffline(song.Track)) return "offline: what plays is wrong";
+        }
+        finally { t.Model.Downloads.ForceOffline(null); }
+        return null;
+    }
+
+    /// <summary>What other devices, menus and shared lists get of a file.</summary>
+    private static string? Elsewhere(Test t)
+    {
+        Wav(t.Folder, "1.wav", 1, "Testton Eins", "Testkünstler", "Testalbum");
+        Wav(t.Folder, "2.wav", 2, "Testton Zwei", "Testkünstler", "Testalbum");
+        t.Add();
+        var (with, without) = (t.Song("Testton Eins"), t.Song("Testton Zwei"));
+        t.Own.Links.Choose(with.Id, Copy(with, id: "dQtestmatch"));
+        string[] Lines(OwnSong song) => [.. Menus.For(MediaItem.Of(t.Own.Now(song.Track))).Select(l => l.Text ?? "")];
+        var (mine, bare) = (Lines(with), Lines(without));
+        foreach (var never in new[] { "Download", "Like", "Other Versions" }) if (mine.Contains(L.T(never)) || bare.Contains(L.T(never))) return $"the menu has {never}";
+        foreach (var match in new[] { "Copy Link", "Share…", "Links for All Services…", "Remove Match", "Start Radio" })
+            if (!mine.Contains(L.T(match)) || bare.Contains(L.T(match))) return $"{match}: with a match {mine.Contains(L.T(match))}, without {bare.Contains(L.T(match))}";
+        foreach (var always in new[] { "Play Next", "Add to Playlist", "Go to Album", "Go to Artist", "Change Match…", "Remove from Songless", "Share as Picture…" }) if (!bare.Contains(L.T(always))) return $"the menu lacks {always}";
+        var mix = new Mix { Id = Guid.NewGuid(), Title = "Testliste", Tracks = [t.Own.Now(with.Track), without.Track], Created = DateTimeOffset.UtcNow, Updated = DateTimeOffset.UtcNow };
+        var files = Songless.Mobile.Lists.PlaylistTransfer.Write(Path.GetDirectoryName(t.Folder)!, mix, new FlowSettings(), DateTimeOffset.UtcNow, t.Own.MatchOf);
+        foreach (var file in files.Values)
+        {
+            var text = File.ReadAllText(file);
+            if (text.Contains("Geheim") || text.Contains("local:") || text.Contains("songless-own")) return Path.GetExtension(file) + " has something of the phone in it";
+        }
+        if (!File.ReadAllText(files[Songless.Mobile.Lists.PlaylistTransfer.Kind.M3U8]).Contains("dQtestmatch")) return "the list has no link of the match";
+        // Another device's song: its own cover address is made here, and what is missing says so.
+        var came = HubTracks.FromHub(HubTracks.ToHub(t.Own.Now(with.Track)))!;
+        if (came.Id != with.Id || !OwnCover.IsOwn(came.Artwork?.Url(300))) return "a file's song doesn't come back from the hub as itself";
+        if (t.Model.Hub.Unavailable(without.Track) is not null) return "a file that is here can't play for another device";
+        var far = without.Track with { ProviderID = new string('0', 40) };
+        return t.Model.Hub.Unavailable(far) is null ? "a file that isn't here plays for another device" : null;
+    }
+
+    private static string? Search(Test t)
+    {
+        for (var i = 1; i <= 5; i++) Wav(t.Folder, $"{i}.wav", i, $"Testton {i}", "Testkünstler", "Testalbum", i);
+        t.Add();
+        var page = new SearchPage();
+        t.Model.Open(page);
+        t.Pump(0.6);
+        page.Submit("Testton");
+        t.Pump(0.02);
+        string[] Words() => [.. page.GetVisualDescendants().OfType<TextBlock>().Where(b => b.IsEffectivelyVisible).Select(b => b.Text ?? "")];
+        if (Words().Count(w => w.StartsWith("Testton ", StringComparison.Ordinal)) != 3) return $"not three rows at once: {string.Join("|", Words())}";
+        t.Pump(2);
+        if (!Words().Contains(L.T("Your Files")) || !Words().Contains(L.T("See All"))) return "Your Files isn't above the results";
+        page.Submit("Testton", SearchScope.Albums);
+        t.Pump(1);
+        if (Words().Contains(L.T("Your Files"))) return "Your Files stands above albums";
+        // The same recording from a service isn't listed twice.
+        var song = t.Song("Testton 1");
+        var joined = OwnSearch.Join([new OwnHit(song, true)], [Copy(song)]);
+        if (joined.Services.Count != 0 || joined.Own.Count != 1) return "the same recording is there twice";
+        var mine = t.Model.YourSongsAsync("Testton 3");
+        t.Until(() => mine.IsCompleted);
+        return mine.Result.Tracks.Any(s => s.IsOwn && s.Title == "Testton 3") ? null : "Your Music doesn't find a file";
+    }
+
+    private static string? Many(Test t)
+    {
+        const int Count = 10_000;
+        Parallel.For(0, Count, new ParallelOptions { MaxDegreeOfParallelism = 2 }, n => Wav(Path.Combine(t.Folder, $"Testalbum {n / 10}"), $"{n % 10 + 1:00} Testton {n}.wav", n + 1, $"Testton {n}", $"Testkünstler {n / 10 % 40}", $"Testalbum {n / 10}", n % 10 + 1, 0.05));
+        t.Model.Open(new OwnFilesPage());
+        t.Pump(1);
+        var page = (OwnFilesPage)t.Shell.Stack.Top;
+        var clock = Stopwatch.StartNew();
+        var adding = t.Own.AddAsync([Platform.FolderAt(t.Folder)]);
+        var (longest, first, steps, slow) = (0.0, 0.0, 0, 0);
+        while (!adding.IsCompleted)
+        {
+            var at = clock.Elapsed.TotalMilliseconds;
+            t.Pump(0.001);
+            var took = clock.Elapsed.TotalMilliseconds - at;
+            (longest, steps) = (Math.Max(longest, took), steps + 1);
+            if (took > 100) slow++;
+            if (first == 0 && t.Own.Library.All.Count > 0) first = clock.Elapsed.TotalSeconds;
+        }
+        var all = clock.Elapsed.TotalSeconds;
+        if (adding.Result is not { } result || result.Added.Count != Count) return $"{adding.Result?.Added.Count} of {Count} songs";
+        t.Pump(1.5);
+        double Time(Action act) { var from = Stopwatch.StartNew(); act(); return from.Elapsed.TotalMilliseconds; }
+        t.Own.Library.Search("warm");
+        var search = Enumerable.Range(0, 5).Max(i => Time(() => t.Own.Library.Search($"testton {i * 1111}")));
+        var letter = Time(() => t.Own.Library.Search("t"));
+        var scroll = 0.0;
+        for (var y = 0; y < 40; y++) scroll = Math.Max(scroll, Time(() => { page.ScrollBy(3000); t.Pump(0.001); }));
+        var open = Time(() => { t.Model.Open(new OwnFilesPage()); t.Pump(0.001); });
+        clock.Restart();
+        t.Check();
+        var check = clock.Elapsed.TotalSeconds;
+        Console.WriteLine($"  own-many: {Count} files in {all:F1} s, first song after {first:F2} s, longest step of the UI thread {longest:F0} ms ({slow} of {steps} over 100 ms), search {search:F1} ms, one letter {letter:F1} ms, longest scroll step {scroll:F0} ms, page opens in {open:F0} ms, second check {check:F1} s");
+        if (search > 50) return $"a search takes {search:F0} ms";
+        if (t.Asked + t.AskedForText != 0) return "adding asked somebody";
+        return longest > 1000 ? $"the UI thread stood still for {longest:F0} ms" : null;
+    }
+}

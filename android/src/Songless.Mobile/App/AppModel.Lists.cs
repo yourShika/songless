@@ -124,12 +124,13 @@ public sealed partial class AppModel
         if (Mixes.Add(Chosen([track]), id) > 0) LastPlaylist = "mix:" + id;
     }
 
-    /// <summary>The listener's playlists and songs that match, from what is on this phone: asks no service anything.</summary>
+    /// <summary>The listener's playlists, files and songs that match, from what is on this phone: asks no service anything.</summary>
     public async Task<YourMusicResults> YourSongsAsync(string query)
     {
         var (mixes, plays, recent, liked) = (Mixes.All.ToList(), await SongFacts.Plays(), Player.RecentlyPlayed.ToList(), await Smart.LikedSongsAsync(read: false));
+        var own = Own.Library.Search(query).Take(500).Select(s => s.Track).ToList();
         // Thousands of songs: off the UI thread.
-        return await Task.Run(() => YourMusicResults.Search(query, mixes, plays, recent, liked.Select(MediaItem.Of), SongFacts.Downloads().Select(d => d.Track)));
+        return await Task.Run(() => YourMusicResults.Search(query, mixes, plays, recent, liked.Select(MediaItem.Of), SongFacts.Downloads().Select(d => d.Track), own: own));
     }
 
     /// <summary>Adds the item's songs to one of the listener's playlists on its own service.</summary>

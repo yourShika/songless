@@ -28,6 +28,8 @@
     <!-- Android's stream reader (it has no test project of its own): YouTube's file servers out of reach. -->
     <Compile Include="..\..\..\android\src\Songless.Android\Playback\HttpRangeStream.cs" Link="Android\HttpRangeStream.cs" />
     <Compile Include="..\..\..\android\src\Songless.Mobile\Audio\SongSound.cs" Link="Android\SongSound.cs" />
+    <Compile Include="..\..\..\android\src\Songless.Mobile\Audio\Mp3Header.cs" Link="Android\Mp3Header.cs" />
+    <Compile Include="..\..\..\android\src\Songless.Mobile\Audio\SongStart.cs" Link="Android\SongStart.cs" />
     <ProjectReference Include="..\..\..\hub\src\Songless.Hub.Client\Songless.Hub.Client.csproj" />
     <ProjectReference Include="..\..\..\hub\src\Songless.Hub\Songless.Hub.csproj" />
   </ItemGroup>

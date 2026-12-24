@@ -95,6 +95,16 @@ internal static class DemoCommands
                     model.TransitionMode = on ? TransitionMode.Flow : TransitionMode.None;
                     if (on && TransitionStyles.Parse(Word(1)) is { } style) { model.Flow.FlowDefault = new TransitionChoice { Style = style, Beats = (int)Number(2) }; model.Flow.Changed?.Invoke(); }
                     break;
+                // "place 90.5 30.2 14 blend": this song is left there, the next one comes in there; 0 beats: automatic. "place off".
+                case "place":
+                    if (player.Current is { } left && player.UpNext.FirstOrDefault()?.Track is { } entered)
+                        model.Flow.SetTransition(!on ? null : new TransitionChoice
+                        {
+                            Style = TransitionStyles.Parse(Word(4)) ?? TransitionStyle.Auto, Beats = (int)Number(3), Version = model.Flow.Version,
+                            OutAt = TransitionPlaces.Ms(Number(1)), InAt = TransitionPlaces.Ms(Number(2)),
+                        }, AppModel.FlowId(left), AppModel.FlowId(entered));
+                    model.Flow.Changed?.Invoke();
+                    break;
                 case "version": model.Flow.Version = Word(1) == "experimental" ? FlowVersion.Experimental : FlowVersion.Classic; model.Flow.Changed?.Invoke(); break;
                 case "repeat": player.RepeatMode = Word(1) switch { "one" => RepeatMode.One, "all" => RepeatMode.All, _ => RepeatMode.Off }; break;
                 // The song that plays once more after itself; "alone": nothing else in the queue.
@@ -134,6 +144,20 @@ internal static class DemoCommands
                     Log.Info($"do: {songs.Count} songs");
                     player.Play(songs, 0, false);
                     break;
+                // A folder with music of the test's own: adb push … /sdcard/Android/data/<app>/files/own. "own", "own check", "own play [n]",
+                // "own list" (the phone's music list, once it may be read), "own page", "own state".
+                case "own" when Word(1) == "check": model.Own.CheckNow(); break;
+                case "own" when Word(1) == "list": await model.Own.AddAsync([new OpenMusic.Core.Library.OwnRoot("library", OpenMusic.Core.Library.OwnRoot.LibraryList, "Music")]); break;
+                case "own" when Word(1) == "page": model.Open(new Songless.Mobile.Pages.OwnFilesPage()); break;
+                case "own" when Word(1) == "play": model.Play([.. model.Own.Library.Shown.OrderBy(o => o.Title, StringComparer.Ordinal).Select(o => o.Track)], null, (int)Number(2)); break;
+                case "own" when Word(1) == "state":
+                    foreach (var o in model.Own.Library.All) Log.Info(string.Create(CultureInfo.InvariantCulture, $"do: own {o.Format} {o.Seconds:F1} s, {(model.Own.IsHere(o) ? "here" : "not here")}, {o.State}, cover {(o.Cover is null ? "no" : "yes")}, loudness {o.Loudness:F1}"));
+                    foreach (var no in model.Own.Library.Refused) Log.Info($"do: own refused, {no.Why}");
+                    break;
+                case "own":
+                    var came = await model.Own.AddAsync([Platform.FolderAt(Android.App.Application.Context.GetExternalFilesDir("own")!.AbsolutePath)]);
+                    Log.Info($"do: own {came?.Found} files, {came?.Added.Count} songs, {came?.NotAdded.Count} refused");
+                    break;
                 case "by": player.Skip(Number(1)); break;
                 case "end": player.Seek(player.Duration ?? 0); break;
                 case "previous": player.Previous(); break;
@@ -145,7 +169,7 @@ internal static class DemoCommands
                 case "fails": DemoAudio.Fails = on; KeepsPlayed(); break;
                 case "nobeats": DemoAudio.NoBeats = on; break;
                 // The connection gone: the app is told, and no stream comes ("saved": all the songs are on the phone).
-                case "offline": DemoAudio.Offline = on && Word(1) != "saved"; KeepsPlayed(); player.PlaysOffline = track => Word(1) == "saved" || model.Downloads.PlaysOffline(track) || model.Played.Has(track); model.Downloads.ForceOffline(on ? true : null); break;
+                case "offline": DemoAudio.Offline = on && Word(1) != "saved"; KeepsPlayed(); player.PlaysOffline = track => Word(1) == "saved" || model.PlaysOffline(track) || model.Played.Has(track); model.Downloads.ForceOffline(on ? true : null); break;
                 case "lyrics":
                     foreach (var sung in new[] { player.Current, player.UpNext.FirstOrDefault()?.Track }.OfType<Track>())
                     {

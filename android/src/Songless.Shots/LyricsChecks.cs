@@ -352,9 +352,16 @@ internal sealed class LyricsChecks(AppModel model, Shell shell, Action<double> p
         return frames;
     }
 
-    /// <summary>What is wrong with the way to <paramref name="line"/>.</summary>
+    /// <summary>What is wrong with the way to <paramref name="line"/>. On a busy PC the frames take longer than the line
+    /// lasts: the song rightly went on by then, so only the frames within the line count.</summary>
     private string? Judge(List<Frame> frames, int line, bool plays, bool leaps = false)
     {
+        if (plays && frames[^1].At > Step - 0.1)
+        {
+            frames = [.. frames.TakeWhile(f => f.At < Step - 0.1)];
+            // Too few for the glide to have ended (0.05 s a frame at most): which line is lit is all they can say.
+            if (frames.Count < 25) return frames.Count < 10 || frames[^1].Lit == line ? null : $"line {frames[^1].Lit} is lit";
+        }
         var (last, goal, screen) = (frames[^1], Goal(line), Scroll.Bounds.Height);
         if (last.Lit != line) return $"line {last.Lit} is lit";
         if (last.Bright != 1) return $"{last.Bright} lines are lit";

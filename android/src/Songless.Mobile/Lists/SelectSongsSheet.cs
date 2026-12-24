@@ -32,6 +32,9 @@ public sealed partial class SelectSongsSheet : FormSheet
         this.While(() => { if (_tracks is null) Load(); }, () => { });
     }
 
+    /// <summary>All of them are picked to begin with.</summary>
+    public bool PicksAll { get; init; }
+
     protected override string Title => _picked.Count == 0 ? L.T("Select Songs") : L.F("%lld selected", _picked.Count);
     protected override string DoneText => "";
     protected override double BottomRoom => 110;
@@ -45,6 +48,7 @@ public sealed partial class SelectSongsSheet : FormSheet
         {
             _tracks = [.. list.Tracks.DistinctBy(t => t.Id)];
             _partial = list.IsPartial ? list : null;
+            if (PicksAll) _picked.UnionWith(_tracks.Select(t => t.Id));
         }
         Write();
     }
@@ -105,6 +109,7 @@ public sealed partial class SelectSongsSheet : FormSheet
         _actions.Children.Add(Action("text.line.first.and.arrowtriangle.forward", "Play Next", _ => Queue(Model.Player.PlayNext(Picked), "Playing Next", "text.line.first.and.arrowtriangle.forward")));
         _actions.Children.Add(Action("text.line.last.and.arrowtriangle.forward", "Add to Queue", _ => Queue(Model.Player.AddToQueue(Picked), "Added to Queue", "text.append")));
         if (_mix is { } id) _actions.Children.Add(Action("trash", "Remove from This Playlist", _ => { var gone = Picked; Close(); Model.Remove(gone, id); }, Design.Look.Red));
+        else if (_tracks?.All(t => t.IsOwn) == true && _tracks.Count > 0) _actions.Children.Add(Action("minus.circle", "Remove from Songless", _ => { var gone = Picked; Close(); Model.Own.Hide(gone); }, Design.Look.Red));
         _actions.IsEnabled = _picked.Count > 0;
     }
 

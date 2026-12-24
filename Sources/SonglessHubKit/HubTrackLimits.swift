@@ -9,6 +9,7 @@ public enum HubTrackLimits {
     public static let maxExtraEntries = 16
     public static let maxExtraKeyLength = 64
     public static let maxExtraValueLength = 1024
+    public static let maxOriginLength = 32
 
     /// At most `max` UTF-16 code units (what the hub counts), without cutting a character's scalar in two.
     public static func cut(_ text: String, _ max: Int) -> String {
@@ -28,8 +29,8 @@ public enum HubTrackLimits {
 extension HubTrack {
     /// The track cut to the hub's limits, so one long value never has a whole state or queue refused: at most 20
     /// artists, titles and names of 500 characters, no artwork address over 2048, at most 16 extra values (the first by
-    /// key) of the allowed sizes, and no artist or album id over 256 characters. The song's own id is left as it is: a
-    /// cut id would name another song. The same as the C# `TrackLimits.Fit`; both run
+    /// key) of the allowed sizes, no artist or album id over 256 characters and no origin over 32. The song's own id is
+    /// left as it is: a cut id would name another song. The same as the C# `TrackLimits.Fit`; both run
     /// `Tests/SonglessLogicTests/Fixtures/hub-track-limits.json`.
     public func withinLimits() -> HubTrack {
         typealias L = HubTrackLimits
@@ -43,6 +44,7 @@ extension HubTrack {
             track.album = HubAlbum(title: L.cut(album.title, L.maxTitleLength), id: id(album.id))
         }
         if let url = artworkUrl, url.utf16.count > L.maxUrlLength { track.artworkUrl = nil }
+        if let origin, origin.utf16.count > L.maxOriginLength { track.origin = nil }
         if let extra {
             func fits(_ key: String, _ value: String) -> Bool {
                 (1...L.maxExtraKeyLength).contains(key.utf16.count) && value.utf16.count <= L.maxExtraValueLength

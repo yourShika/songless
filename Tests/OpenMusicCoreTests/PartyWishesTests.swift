@@ -37,4 +37,40 @@ struct PartyWishesTests {
         party.clear()
         #expect(player.upNext.allSatisfy { party.wish(of: $0.uid) == nil })
     }
+
+    /// Autoplay's first song plays, after a playlist.
+    private func playingAPick() async -> (PlayerController, PartyWishes) {
+        let player = PlayerController(scheduler: ManualScheduler())
+        let provider = FakeProvider()
+        provider.radioResult = makeTracks(3, prefix: "radio")
+        player.register(provider)
+        let party = PartyWishes(player: player)
+        player.addChangeHandler { if $0 == .queue || $0 == .track { party.playerChanged() } }
+        player.play(makeTracks(3), startAt: 2, from: PlaybackContext(kind: .likedSongs, title: "Liked Songs"))
+        await player.settle()
+        player.next()
+        await player.settle()
+        #expect(player.currentEntry?.isAutoplay == true)
+        return (player, party)
+    }
+
+    /// It leaves a playlist that repeats once the next one starts: no other list started.
+    @Test func aWishTakenOutStaysOutWhenAPickLeavesARepeatedPlaylist() async throws {
+        let (player, party) = await playingAPick()
+        party.apply([wish("1"), wish("2")])
+        player.remove(try #require(player.upNext.first).uid)
+        player.repeatMode = .all
+        player.next()
+        await player.settle()
+        #expect(player.current?.id == wish("2").track.id)
+        #expect(!player.queue.contains { $0.isAutoplay || $0.track.id == wish("1").track.id })
+    }
+
+    @Test func anotherListStartedWhileAPickPlaysKeepsTheWishes() async {
+        let (player, party) = await playingAPick()
+        party.apply([wish("1")])
+        player.play(makeTracks(2, prefix: "new"))
+        await player.settle()
+        #expect(player.upNext.first?.track.id == wish("1").track.id)
+    }
 }

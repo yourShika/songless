@@ -91,6 +91,12 @@ public sealed class CanvasCenter
     public async Task<CanvasClip?> FindAsync(Track track, CancellationToken ct)
     {
         if (!IsOn) return null;
+        // A file's Canvas is its match's; without one it is looked for by name, unless the listener doesn't want that.
+        if (track.IsOwn && Choice(track) is null)
+        {
+            if (!_model.Own.LooksUp || track.Artists.All(a => a.Name.Trim().Length == 0)) return null;
+            if (_model.Own.MatchOf(track) is { Provider: ProviderId.YouTubeMusic } match) track = OpenMusic.Core.Library.OwnShare.StandIn(track, new OpenMusic.Core.Library.OwnMatch(match, false, 0)) ?? track;
+        }
         if (Mock is not null)
         {
             await Task.Delay(600, CancellationToken.None);

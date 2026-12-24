@@ -366,7 +366,7 @@ public sealed class LibraryListPage(LibraryKind kind) : Page
         var tracks = list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
         if (tracks.Count != list.Count) return list;
         var (main, offline) = (Model.MainService, Model.IsOffline);
-        return [.. SameSongs.OneRow(tracks, t => main.RowWorth(t, Model.Player.PlaysElsewhere?.Invoke(t) == true, Model.Downloads.IsDownloaded(t), offline)).Select(MediaItem.Of)];
+        return [.. SameSongs.OneRow(tracks, t => main.RowWorth(t, Model.Player.PlaysElsewhere?.Invoke(t) == true, t.IsOwn ? Model.Own.IsHere(t) : Model.Downloads.IsDownloaded(t), offline)).Select(MediaItem.Of)];
     }
 
     private Control Write()

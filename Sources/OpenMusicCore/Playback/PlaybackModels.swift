@@ -67,20 +67,24 @@ public struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
     /// The song `track` is a copy of, while it plays from there because of `PlayerController.playsElsewhere`: it comes back
     /// when the copy can't play or another service is chosen.
     public var playsFor: Track?
+    /// What the entry is, when nothing else says so: `PlaylistRepeat`'s words, from the device that sent it, or that the
+    /// listener moved it.
+    public var origin: String?
 
     public var id: UUID { uid }
 
     public init(track: Track, isAutoplay: Bool = false, isUserQueued: Bool = false, isDiscovery: Bool = false, context: PlaybackContext? = nil,
-                uid: UUID = UUID()) {
+                origin: String? = nil, uid: UUID = UUID()) {
         self.uid = uid
         self.track = track
         self.isAutoplay = isAutoplay
         self.isUserQueued = isUserQueued
         self.isDiscovery = isDiscovery
         self.context = context
+        self.origin = origin
     }
 
-    private enum CodingKeys: String, CodingKey { case uid, track, isAutoplay, isUserQueued, isDiscovery, context, playsFor }
+    private enum CodingKeys: String, CodingKey { case uid, track, isAutoplay, isUserQueued, isDiscovery, context, playsFor, origin }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -91,9 +95,10 @@ public struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
         isDiscovery = try c.decodeIfPresent(Bool.self, forKey: .isDiscovery) ?? false
         context = try c.decodeIfPresent(PlaybackContext.self, forKey: .context)
         playsFor = try c.decodeIfPresent(Track.self, forKey: .playsFor)
+        origin = try c.decodeIfPresent(String.self, forKey: .origin)
     }
 
-    /// `isDiscovery` and `playsFor` are written only when there is something to say: the JSON stays as other versions know it.
+    /// `isDiscovery`, `playsFor` and `origin` are written only when there is something to say: the JSON stays as other versions know it.
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(uid, forKey: .uid)
@@ -103,6 +108,7 @@ public struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
         if isDiscovery { try c.encode(true, forKey: .isDiscovery) }
         try c.encodeIfPresent(context, forKey: .context)
         try c.encodeIfPresent(playsFor, forKey: .playsFor)
+        try c.encodeIfPresent(origin, forKey: .origin)
     }
 }
 

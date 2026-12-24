@@ -46,10 +46,10 @@ public class MovedTransitionTests
     // MARK: The shared cases
 
     private static readonly string FixturePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "swift", "transition-moved.json");
-    private static JsonNode Shared => JsonNode.Parse(File.ReadAllText(FixturePath))!;
+    internal static JsonNode Shared => JsonNode.Parse(File.ReadAllText(FixturePath))!;
     private static JsonNode Node(TransitionChoice c) => JsonSerializer.SerializeToNode(c, FlowJsonContext.Default.TransitionChoice)!;
-    private static TransitionChoice Choice(JsonNode? json) => json!.Deserialize(FlowJsonContext.Default.TransitionChoice)!;
-    private static BeatGrid Grid(JsonNode? json) => json!.Deserialize(FlowJsonContext.Default.BeatGrid)!;
+    internal static TransitionChoice Choice(JsonNode? json) => json!.Deserialize(FlowJsonContext.Default.TransitionChoice)!;
+    internal static BeatGrid Grid(JsonNode? json) => json!.Deserialize(FlowJsonContext.Default.BeatGrid)!;
 
     private static JsonObject Expected(FlowPlan p) => new()
     {
@@ -57,7 +57,7 @@ public class MovedTransitionTests
         ["outStart"] = Math.Round(p.OutStart, 6), ["outEnd"] = Math.Round(p.OutEnd, 6), ["inStart"] = Math.Round(p.InStart, 6), ["rate"] = Math.Round(p.Rate, 9),
     };
 
-    private static void Same(JsonNode expect, FlowPlan? plan, string name)
+    internal static void Same(JsonNode expect, FlowPlan? plan, string name)
     {
         Assert.True(plan is not null, name);
         var got = Expected(plan!);

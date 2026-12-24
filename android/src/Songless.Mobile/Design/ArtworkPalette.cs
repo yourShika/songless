@@ -106,12 +106,12 @@ public sealed class ArtworkPalette : IEquatable<ArtworkPalette>
 
     private static readonly Dictionary<Uri, ArtworkPalette> Sampled = [];
 
-    public static ArtworkPalette? Cached(Artwork? artwork) => artwork?.Url(64) is { } url ? Sampled.GetValueOrDefault(url) : null;
+    public static ArtworkPalette? Cached(Artwork? artwork) => ArtworkLoader.AddressOf(artwork, 64) is { } url ? Sampled.GetValueOrDefault(url) : null;
 
     /// <summary>The cover's palette, sampled once. UI thread.</summary>
     public static async Task<ArtworkPalette?> LoadAsync(Artwork? artwork)
     {
-        if (artwork?.Url(64) is not { } url) return null;
+        if (ArtworkLoader.AddressOf(artwork, 64) is not { } url) return null;
         if (Sampled.TryGetValue(url, out var known)) return known;
         var sampled = await ArtworkLoader.Shared.SampleAsync(url);
         if (sampled is null) return null;

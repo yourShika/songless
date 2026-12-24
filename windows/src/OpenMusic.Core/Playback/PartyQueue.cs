@@ -54,6 +54,9 @@ public sealed class PartyWishes(PlayerController player)
     /// <summary>Wishes that started to play: they aren't put back later.</summary>
     private readonly HashSet<Guid> _played = [];
     private Guid? _current;
+    /// <summary>The queue around a current song that Autoplay or Shuffle &amp; Discover picked: it alone leaves a playlist that
+    /// repeats.</summary>
+    private HashSet<Guid> _besidePick = [];
     private bool _working;
 
     /// <summary>Who wished for this entry. Null for every other song.</summary>
@@ -107,7 +110,7 @@ public sealed class PartyWishes(PlayerController player)
                 _votes = votes;
                 changed |= Sort(wishes);
             }
-            _current = player.CurrentEntry?.Uid;
+            Seen();
             if (_current is { } now && _wishes.ContainsKey(now)) _played.Add(now);
             return changed;
         }
@@ -159,14 +162,21 @@ public sealed class PartyWishes(PlayerController player)
         return moved;
     }
 
+    private void Seen()
+    {
+        _current = player.CurrentEntry?.Uid;
+        var pick = player.CurrentEntry is { } entry && PlaylistRepeat.PartOf(entry) == PlaylistRepeat.Part.Pick;
+        _besidePick = pick ? player.Queue.Select(e => e.Uid).ToHashSet() : [];
+    }
+
     /// <summary>The queue or the song changed. Another list started: the wishes still waiting come after its first song,
     /// they belong to the guests. (Taken out by hand, or Up Next cleared, they are gone.) True when some were put back.</summary>
     public bool PlayerChanged()
     {
         if (_working || player.CurrentEntry is not { } current) return false;
         var uids = player.Queue.Select(e => e.Uid).ToHashSet();
-        var replaced = _current is { } was && !uids.Contains(was);
-        _current = current.Uid;
+        var replaced = _current is { } was && !uids.Contains(was) && !_besidePick.Overlaps(uids);
+        Seen();
         if (_wishes.ContainsKey(current.Uid)) _played.Add(current.Uid);
         if (!replaced) return false;
         var lost = _entries.Where(e => !uids.Contains(e.Value) && !_played.Contains(e.Value)).Select(e => _wishes[e.Value]).ToList();
@@ -196,5 +206,6 @@ public sealed class PartyWishes(PlayerController player)
         _played.Clear();
         _votes = "";
         _current = null;
+        _besidePick = [];
     }
 }

@@ -10,6 +10,12 @@ public sealed partial class ExoEngine
     /// <summary>And of the next song, as it is open on the other player, or as it will be opened.</summary>
     private string NextAudioOf(Track next) => StandbyIs(next) && Other.AudioId is { } open ? open : Expected(next);
 
+    public PlayableStream? StreamOf(string songId)
+    {
+        Deck?[] decks = [Active, Other, _previewDecks?.A, _previewDecks?.B];
+        return decks.FirstOrDefault(d => d?.SongId == songId)?.Stream;
+    }
+
     private string Expected(Track track) => Beats?.Key(track) ?? track.Id;
 
     /// <summary>What a player opened is that long: the transition editor plans with the same end then.</summary>
@@ -24,8 +30,8 @@ public sealed partial class ExoEngine
         if (!_opened || _track?.Id != track.Id || Active.Stream is not { } stream) return null;
         var format = Active.Player.AudioFormat;
         static int? Known(int? value) => value is > 0 ? value : null;
-        var isFile = stream.Url.IsFile;
+        var isFile = stream.IsLocal;
         return new StreamFacts(isFile, stream.MimeType ?? format?.SampleMimeType, format?.Codecs, Known(stream.Bitrate) ?? Known(format?.Bitrate),
-            isFile && File.Exists(stream.Url.LocalPath) ? new FileInfo(stream.Url.LocalPath).Length : null, Known(format?.SampleRate), Known(format?.ChannelCount), stream.LoudnessDb);
+            stream.Url.IsFile && File.Exists(stream.Url.LocalPath) ? new FileInfo(stream.Url.LocalPath).Length : null, Known(format?.SampleRate), Known(format?.ChannelCount), stream.LoudnessDb);
     }
 }

@@ -152,7 +152,7 @@ public sealed class MediaCenter : Java.Lang.Object, AudioManager.IOnAudioFocusCh
     {
         try
         {
-            if (track.Artwork?.Url(600) is not { } url || await ArtworkLoader.Shared.LoadAsync(url, 600) is not { } picture) return null;
+            if (ArtworkLoader.AddressOf(track.Artwork, 600) is not { } url || await ArtworkLoader.Shared.LoadAsync(url, 600) is not { } picture) return null;
             using var bytes = new MemoryStream();
             picture.Save(bytes);
             return await BitmapFactory.DecodeByteArrayAsync(bytes.GetBuffer(), 0, (int)bytes.Length);

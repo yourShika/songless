@@ -157,9 +157,17 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         set
         {
             if (_repeatMode == value) return;
+            var rested = RepeatsPlaylist;
             _repeatMode = value;
             Raise();
+            Raise(nameof(DiscoverRests));
             QueueDidChange();
+            // The playlist doesn't repeat any more: Autoplay and Shuffle & Discover go on.
+            if (rested)
+            {
+                ExtendWithRadioIfNeeded();
+                AddDiscoveries();
+            }
         }
     }
 
@@ -705,8 +713,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _queueIsPrivate = IsPrivate;
         ResetQueueState();
         SetShuffleEnabled(shuffle);
-        RepeatMode = repeatMode;
         ReplaceQueue(entries.Select(e => e with { Track = WithKnownDuration(e.Track) }));
+        SetRepeatQuietly(repeatMode);
         CurrentIndex = null;
         Notify(PlayerChange.Queue);
         StartEntry(index, Math.Max(0, position), autoplay);
@@ -951,7 +959,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             // The new current is the first surviving entry after the old one.
             var autoplay = ShouldAutoplayOnSkip;
-            var nextUid = _queue.Skip(c + 1).FirstOrDefault(e => !doomed.Contains(e.Uid))?.Uid;
+            var nextUid = _queue.Skip(c + 1).FirstOrDefault(e => !doomed.Contains(e.Uid))?.Uid ?? AfterPick(doomed);
             MutateQueue(q => q.RemoveAll(e => doomed.Contains(e.Uid)));
             _originalRank = _originalRank?.Where(kv => !doomed.Contains(kv.Key)).ToDictionary();
             CurrentIndex = null;
@@ -999,7 +1007,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         destination = Math.Clamp(destination, 0, _queue.Count);
         var currentUid = CurrentEntry?.Uid;
         var validSet = valid.ToHashSet();
-        var moving = valid.Select(i => _queue[i]).ToList();
+        var moving = valid.Select(i => _queue[i]).Select(e => PlaylistRepeat.PartOf(e) == PlaylistRepeat.Part.Pick ? e with { Origin = PlaylistRepeat.Listeners } : e).ToList();
         var remaining = _queue.Where((_, i) => !validSet.Contains(i)).ToList();
         var removedBefore = valid.Count(i => i < destination);
         remaining.InsertRange(Math.Min(destination - removedBefore, remaining.Count), moving);
@@ -1312,12 +1320,46 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         // This song is over (or was skipped) and the next one isn't there yet: back to it.
         if (_pendingRadioAdvance is { } shouldPlay) StartEntry(i, autoplay: shouldPlay);
         else if (_currentTime > OwnStart + 3 || i == 0) Seek(OwnStart);
-        else
+        else GoBack(i);
+    }
+
+    /// <summary>Goes back one entry whatever the position, and plays it as Next does: for a swipe that shows the song
+    /// before as a card (Swift <c>backOneEntry</c>).</summary>
+    public void BackOneEntry()
+    {
+        if (_currentIndex is not { } i || i == 0) return;
+        _networkFailedAt = null;
+        GoBack(i);
+    }
+
+    private void GoBack(int i)
+    {
+        Commanded();
+        LeaveRepeatOne();
+        // Pressed again before the song it went to plays: still from where the listener set out.
+        var from = _goingBack is { } back && back.To == _queue[i].Uid ? back.From : _queue[i].Uid;
+        _goingBack = (_queue[i - 1].Uid, from);
+        Go(i - 1, true);
+    }
+
+    /// <summary>The listener goes back to To, from From, and it hasn't played for <see cref="PlaysAfterBack"/> yet: if it
+    /// can't play, the song before it is next. The one after it would only take the listener back to where they came from.</summary>
+    private (Guid To, Guid From)? _goingBack;
+    private const double PlaysAfterBack = 3;
+
+    /// <summary>What plays when the current song can't. When none of the songs before can play either, it is the one the
+    /// listener came from.</summary>
+    private int? IndexAfterFailure()
+    {
+        var following = NextIndex(_repeatMode == RepeatMode.All);
+        if (_currentIndex is not { } i || _goingBack is not { } back || back.To != _queue[i].Uid) return following;
+        if (i > 0)
         {
-            Commanded();
-            LeaveRepeatOne();
-            Go(i - 1, true);
+            _goingBack = (_queue[i - 1].Uid, back.From);
+            return i - 1;
         }
+        _goingBack = null;
+        return IndexOf(back.From) ?? following;
     }
 
     public void Seek(double seconds)
@@ -1485,7 +1527,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             _originalRank = [];
             for (var r = 0; r < order.Count; r++) _originalRank.TryAdd(order[r], r);
         }
-        RepeatMode = snapshot.RepeatMode;
+        SetRepeatQuietly(snapshot.RepeatMode);
         if (snapshot.CurrentIndex is { } i && i >= 0 && i < _queue.Count)
         {
             CurrentIndex = i;
@@ -1504,6 +1546,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
         _lastTickTime = _currentTime;
         FollowLongSet(_currentTime);
+        KeepToPlaylist();
         Notify(PlayerChange.Queue);
         Notify(PlayerChange.Track);
         Notify(PlayerChange.State);
@@ -1537,6 +1580,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _loadToken++;
         var token = _loadToken;
         CancelLoad();
+        if (KeepToPlaylist())
+        {
+            index = _currentIndex ?? index;
+            Notify(PlayerChange.Queue);
+        }
         SyncStarts(index, startAt, autoplay);
 
         if (IsFromElsewhere(_queue[index]))
@@ -1771,6 +1819,17 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _consecutiveFailures = 0;
         var order = Enumerable.Range(at + 1, _queue.Count - at - 1);
         if (_repeatMode == RepeatMode.All) order = order.Concat(Enumerable.Range(0, at));
+        if (_goingBack is { } going && going.To == _queue[at].Uid)
+        {
+            var before = _queue.FindLastIndex(at, e => CanPlayOffline(e.Track));
+            if (before >= 0)
+            {
+                _goingBack = (_queue[before].Uid, going.From);
+                OnSkippedOffline?.Invoke(_queue.GetRange(before + 1, at - before).ConvertAll(e => e.Track));
+                StartEntry(before, autoplay: autoplay);
+                return;
+            }
+        }
         var next = order.FirstOrDefault(n => CanPlayOffline(_queue[n].Track), -1);
         if (next >= 0)
         {
@@ -1828,7 +1887,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         });
     }
 
-    /// <summary>Skips forward after a failed track, giving up after a few in a row (or once every entry failed), so a dead
+    /// <summary>Skips forward after a failed track (backward when the listener goes back: <see cref="_goingBack"/>), giving up after a few in a row (or once every entry failed), so a dead
     /// network or a queue of unplayable tracks can't loop forever.</summary>
     private void HandleLoadFailure(string message, int token, Exception? error = null, bool network = false)
     {
@@ -1845,7 +1904,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             _networkFailedAt = (first.Uid, _currentTime, LoadAutoplays);
         _consecutiveFailures++;
         var limit = Math.Min(YouTubeBotCheck.IsBotCheck(message) ? MaxBotCheckFailures : MaxConsecutiveFailures, _queue.Count);
-        var following = _consecutiveFailures < limit ? NextIndex(_repeatMode == RepeatMode.All) : null;
+        var following = _consecutiveFailures < limit ? IndexAfterFailure() : null;
         if (CurrentEntry?.Track is { } failed) OnLoadFailure?.Invoke(new LoadFailure(failed, message, error, network, following is not null));
         if (following is { } next)
         {
@@ -1906,6 +1965,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                 // In seconds of listening, whatever the song's tempo.
                 var delta = (current - _lastTickTime) / HeardRate;
                 if (delta > 0 && delta <= 2) _listenedSeconds += delta;
+                if (_listenedSeconds >= PlaysAfterBack) _goingBack = null;
                 _lastTickTime = current;
                 CurrentTime = current;
                 if (total is { } t && CurrentEntry is { } entry)
@@ -2068,6 +2128,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             CurrentTime = 0;
             _lastTickTime = 0;
             Duration = _queue[index].Track.Duration;
+            if (KeepToPlaylist()) Notify(PlayerChange.Queue);
             Notify(PlayerChange.Track);
             Notify(PlayerChange.Timing);
         }
@@ -2224,6 +2285,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private void QueueDidChange()
     {
+        KeepToPlaylist();
         UpdatePrepareNext();
         Notify(PlayerChange.Queue);
     }
@@ -2399,7 +2461,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Keeps the next few discoveries in Up Next, and asks for another song's radio when they run low.</summary>
     private void AddDiscoveries()
     {
-        if (LeavesQueueToOthers || !_discovers || !_shuffleEnabled || _currentIndex is not { } index || index < 0 || index >= _queue.Count) return;
+        if (LeavesQueueToOthers || !_discovers || !_shuffleEnabled || _currentIndex is not { } index || index < 0 || index >= _queue.Count || RepeatsPlaylist) return;
         var start = UpNextStartIndex;
         var places = _queue.Skip(start).Select(e => e.IsUserQueued ? ShuffleDiscovery.Place.Queued : e.IsDiscovery ? ShuffleDiscovery.Place.Discovery : ShuffleDiscovery.Place.Own).ToList();
         var since = 0;
@@ -2548,8 +2610,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private void AppendRadio(IReadOnlyList<Track> tracks, Track seed)
     {
-        // Turned off while the fetch ran: its songs don't come any more.
-        if (!_autoplay)
+        // Turned off while the fetch ran, or the playlist repeats by now: its songs don't come any more.
+        if (!_autoplay || RepeatsPlaylist)
         {
             if (_pendingRadioAdvance is not null && !StartPendingEntry()) EndQueue();
             return;
@@ -2796,6 +2858,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         Raise(nameof(Rate));
         Raise(nameof(RemembersTempo));
         Raise(nameof(CurrentTrim));
+        Raise(nameof(DiscoverRests));
     }
 
     private void Raise([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

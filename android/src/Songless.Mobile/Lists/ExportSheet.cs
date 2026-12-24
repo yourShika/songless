@@ -12,7 +12,7 @@ public sealed class ExportSheet : FormSheet
 {
     private readonly ConvertSource _source;
     private IReadOnlyDictionary<Kind, string>? _files;
-    private string _title = "", _detail = "", _problem = "";
+    private string _title = "", _detail = "", _problem = "", _missing = "";
     private bool _started;
 
     public ExportSheet(ConvertSource source)
@@ -34,7 +34,8 @@ public sealed class ExportSheet : FormSheet
             MinHeight = 62, OnTap = () => Platform.Current.ShareFile(_files[kind], Path.GetFileName(_files[kind]), PlaylistTransfer.TypeOf(kind)),
             Child = Ui.Row(12, Parts.ColorTile(symbol, color, 34), Ui.Column(2, Ui.Text(L.T(name)), Ui.Text(L.T(note), Style.Footnote, Look.Secondary, lines: 3)).Grow(), Ui.Icon("square.and.arrow.up", 20, Look.Accent)).Pad(16, 10, 16, 10),
         }.Named(L.T(name));
-        Forms.Section(into, null, L.T("The files hold names and links, no music."),
+        // What stays behind is said where the files are handed on.
+        Forms.Section(into, null, L.T("The files hold names and links, no music.") + _missing,
             File(Kind.Songless, "Songless Playlist", "For somebody else's Songless: with cover, description and transitions.", "music.note.list", Look.Accent.Color),
             File(Kind.M3U8, "M3U8 Playlist", "For other players: names and links.", "list.bullet", Look.Tint("indigo")),
             File(Kind.Csv, "CSV Spreadsheet", "For Excel, Numbers and other services.", "tablecells", Look.Tint("green")));
@@ -51,7 +52,13 @@ public sealed class ExportSheet : FormSheet
             else
             {
                 var flow = Model.SharedFlow ?? new FlowSettings();
-                _files = await Task.Run(() => PlaylistTransfer.Write(Platform.Current.ShareDirectory, mix, flow, DateTimeOffset.UtcNow));
+                // A file of the listener's goes out as its match: nobody else has the file.
+                var matches = mix.Tracks.Where(t => t.IsOwn).DistinctBy(t => t.Id).ToDictionary(t => t.Id, Model.Own.MatchOf);
+                Track? MatchOf(Track track) => matches.GetValueOrDefault(track.Id);
+                _files = await Task.Run(() => PlaylistTransfer.Write(Platform.Current.ShareDirectory, mix, flow, DateTimeOffset.UtcNow, MatchOf));
+                var shared = matches.Count == 0 ? null : SharedPlaylist.Of(mix, flow, matchOf: MatchOf);
+                if (shared is { NotIncluded: > 0 }) _missing += "\n" + L.F("%lld of your files aren't included", shared.NotIncluded);
+                if (shared is { TransitionsLeftOut: true }) _missing += "\n" + L.T("Transitions with your files aren't included.");
                 _title = mix.Title;
                 _detail = string.Join('\n', new[] { Pages.MixPage.SummaryOf(mix), note }.OfType<string>());
             }

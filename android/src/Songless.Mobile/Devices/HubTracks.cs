@@ -1,4 +1,5 @@
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using H = Songless.Hub.Protocol;
 
@@ -16,16 +17,19 @@ public static class HubTracks
         Title = track.Title,
         Artists = [.. track.Artists.Select(a => new H.ArtistRef { Name = a.Name, Id = a.Id })],
         Album = track.Album is { } album ? new H.AlbumRef { Title = album.Title, Id = album.Id } : null,
-        ArtworkUrl = track.Artwork?.Url(600)?.ToString() is { } url && url.StartsWith("http", StringComparison.Ordinal) ? url : null,
+        ArtworkUrl = track.Artwork?.WebUrl(600)?.ToString(),
         DurationMs = track.Duration is { } d ? (long)Math.Round(d * 1000) : null,
         Extra = track.Extra.Where(e => e.Value.Length <= 256).ToDictionary(e => e.Key, e => e.Value) is { Count: > 0 } extra ? extra : null,
     });
+
+    /// <summary>An entry of the queue: also what it is there (<see cref="PlaylistRepeat"/>).</summary>
+    public static H.Track ToHub(QueueEntry entry) => ToHub(entry.Track) with { Origin = PlayerController.OriginOf(entry) };
 
     /// <summary>Null for a service this app doesn't have.</summary>
     public static Track? FromHub(H.Track track)
     {
         if (ProviderIdExtensions.Parse(track.Provider) is not { } provider || string.IsNullOrEmpty(track.Id)) return null;
-        return new Track
+        return OwnCover.Received(new Track
         {
             ProviderID = track.Id,
             Provider = provider,
@@ -35,7 +39,7 @@ public static class HubTracks
             Duration = track.DurationMs / 1000.0,
             Artwork = ArtworkOf(track),
             Extra = track.Extra ?? [],
-        };
+        });
     }
 
     public static Artwork? ArtworkOf(H.Track track) => Uri.TryCreate(track.ArtworkUrl, UriKind.Absolute, out var art) ? Artwork.FromUrl(art) : null;

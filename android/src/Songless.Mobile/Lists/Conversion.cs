@@ -140,7 +140,7 @@ public sealed class Conversion
         }
         var session = Session = new ConvertSession(Source.Title, Source.Key, tracks, Model.Provider(to)!, Model.ConvertMemory, Model.ConvertJobs, line => Log.Info("convert: " + line))
         {
-            Others = IsList ? [.. Model.BrowseProviders(ProviderCapabilities.Search).Where(p => p.Id != to)] : [], SaveAsMix = IsList,
+            Others = IsList ? [.. Model.BrowseProviders(ProviderCapabilities.Search).Where(p => p.Id != to)] : [], SaveAsMix = IsList, MatchOf = Model.Own.MatchOf,
         };
         Go(Step.Matching);
         try

@@ -440,7 +440,7 @@ public sealed partial class HubService
             Volume = Platform.Current.MediaVolume is { } volume ? Math.Round(volume, 2) : null,
             Shuffle = _player.Shuffle,
             Repeat = _player.RepeatMode switch { RepeatMode.All => "all", RepeatMode.One => "one", _ => "off" },
-            Queue = new H.QueueSnapshot { Tracks = [.. queue.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track))], Index = index - start, Total = queue.Count, Start = start },
+            Queue = new H.QueueSnapshot { Tracks = [.. queue.Skip(start).Take(count).Select(HubTracks.ToHub)], Index = index - start, Total = queue.Count, Start = start },
             Liked = _model.CanLike(current) ? _model.IsLiked(current) : null,
             PlayedAt = _session.PlayedAt,
         };
@@ -539,7 +539,11 @@ public sealed partial class HubService
         command is { Index: { } index, Track: { } song } && H.QueuePlaces.Find([.. _player.Queue.Select(e => HubTracks.Key(e.Track))], index, HubTracks.Key(song)) is { } at ? _player.Queue[at] : null;
 
     /// <summary>Why a song can't play here; null when it can.</summary>
-    internal H.CommandResultData? Unavailable(Track track) => _model.Provider(track.Provider) is not { } provider
+    internal H.CommandResultData? Unavailable(Track track) => track.IsOwn
+        // A file of the listener's: from here, or its match.
+        ? _model.Own.IsHere(track) ? null : _model.Own.MatchOf(track) is { } match ? Unavailable(match)
+            : No(H.CommandFailureReasons.ProviderUnavailable, L.T("The file isn't on this device, and it has no match."))
+        : _model.Provider(track.Provider) is not { } provider
         ? No(H.CommandFailureReasons.ProviderUnavailable, L.F("%@ can't play here.", track.Provider.DisplayName()))
         : track.Provider == ProviderId.Spotify && !provider.IsSignedIn && !_model.Settings.YouTubeStandIn
             ? No(H.CommandFailureReasons.ProviderUnavailable, L.T("Spotify isn't signed in on this phone.")) : null;
@@ -558,7 +562,7 @@ public sealed partial class HubService
             {
                 if ((i == at ? track : HubTracks.FromHub(queue[i])) is not { } song) continue;
                 if (i == at) index = entries.Count;
-                entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = song });
+                entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = song, Origin = queue[i].Origin });
             }
         }
         else entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = track });

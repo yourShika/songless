@@ -63,7 +63,7 @@ public sealed class ArtistPage : Page
         if (_source is { } gone && !_hub.Loaded.Contains(gone)) _source = null;
         var artwork = (_source is { } one ? _hub.Detail(one)?.Artist.Artwork : null) ?? _hub.OriginDetail.Artist.Artwork ?? _artist.Artwork
             ?? _hub.Loaded.Select(s => _hub.Detail(s)?.Artist.Artwork).FirstOrDefault(a => a is not null);
-        if (artwork?.Url(64)?.ToString() is var picture && picture != _colored)
+        if (ArtworkLoader.AddressOf(artwork, 64)?.ToString() is var picture && picture != _colored)
         {
             _colored = picture;
             if (ArtworkPalette.Cached(artwork) is { } known) { _tint = new PageTint(known); _wash.Set(known, atOnce: true); }

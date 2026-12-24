@@ -740,7 +740,7 @@ public sealed partial class HubService
         var index = _player.CurrentIndex ?? 0;
         // Paused, more of it: the queue may go on elsewhere.
         var (start, count) = _player.IsPlaying ? H.QueuePlaces.Window(queue.Count, index, before: 5, after: 100) : H.QueuePlaces.Window(queue.Count, index, before: 20, after: 250);
-        var window = queue.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track)).ToList();
+        var window = queue.Skip(start).Take(count).Select(HubTracks.ToHub).ToList();
         return new H.PlaybackState
         {
             Track = HubTracks.ToHub(current),
@@ -1041,7 +1041,7 @@ public sealed partial class HubService
             var t = i == index ? track : HubTracks.FromHub(list[i]);
             if (t is null || !_canPlay(t)) continue;
             if (i == index) at = entries.Count;
-            entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = t });
+            entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = t, Origin = list[i].Origin });
         }
         if (command.Queue is not { Count: > 0 }) at = 0;
         double Start() => (_client?.StartPositionMs(command) ?? command.PositionMs ?? 0) / 1000.0;
@@ -1183,6 +1183,9 @@ public static class HubTracks
         DurationMs = track.Duration is { } d ? (long)(d * 1000) : null,
         Extra = track.Extra.Count > 0 ? new Dictionary<string, string>(track.Extra) : null,
     });
+
+    /// <summary>An entry of the queue: also what it is there (<see cref="PlaylistRepeat"/>).</summary>
+    public static H.Track ToHub(QueueEntry entry) => ToHub(entry.Track) with { Origin = PlayerController.OriginOf(entry) };
 
     /// <summary>The app's id of a song on the hub (<c>provider:id</c>).</summary>
     public static string Key(H.Track track) => $"{track.Provider}:{track.Id}";

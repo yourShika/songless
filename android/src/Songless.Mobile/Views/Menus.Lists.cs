@@ -73,7 +73,7 @@ public static partial class Menus
         if (mix.Tracks.Count == 0) yield break;
         yield return new(L.T("Copy to Another Service…"), "arrow.triangle.2.circlepath", () => Model.Convert(ConvertSource.Of(mix)));
         yield return new(L.T("Export Playlist File…"), "square.and.arrow.up.on.square", () => Model.Export(ConvertSource.Of(mix)));
-        yield return new(L.T("Share…"), "square.and.arrow.up", () => Platform.Current.Share(MixSharing.ShareText(mix), mix.Title));
+        yield return new(L.T("Share…"), "square.and.arrow.up", () => Platform.Current.Share(MixSharing.ShareText(mix, Model.Own.MatchOf), mix.Title));
     }
 
     // MARK: A place in Library

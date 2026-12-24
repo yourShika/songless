@@ -41,7 +41,7 @@ public sealed partial class ExoEngine
         EndFade();
         Active.Player.PlayWhenReady = false;
         var cue = _timed = new CancellationTokenSource();
-        Active.SeekTo(seconds);
+        Active.SeekTo(ByClock(Active, seconds));
         await Active.ReadyAsync(TimeSpan.FromSeconds(1));
         if (cue.IsCancellationRequested || generation != _generation || track != _track) return null;
         return true;
@@ -56,13 +56,14 @@ public sealed partial class ExoEngine
         var deck = Active;
         (_wants, _ended) = (true, false);
         deck.Player.Volume = LevelOf(deck);
-        deck.CueBehindSilence(seconds, Math.Max(0, inSeconds - _startLatency));
+        var from = ByClock(deck, seconds);
+        deck.CueBehindSilence(from, Math.Max(0, inSeconds - _startLatency));
         deck.Player.PlayWhenReady = true;
         _ticker.Start();
         Raise(new PlaybackEvent.StateChanged(PlaybackState.Playing));
         try
         {
-            if (await MeasureAsync(deck, seconds, () => inSeconds - clock.Elapsed.TotalSeconds, 1, token) is { } off)
+            if (await MeasureAsync(deck, from, () => inSeconds - clock.Elapsed.TotalSeconds, 1, token) is { } off)
                 Log.Info(FormattableString.Invariant($"engine: in time from {seconds:F2} s, the start was {off * 1000:+0;-0} ms late before it was set right"));
         }
         catch (OperationCanceledException) { }
@@ -94,7 +95,10 @@ public sealed partial class ExoEngine
         return null;
     }
 
-    public double? PreciseTime => _opened && Active.IsPlaying ? Active.Seconds : null;
+    public double? PreciseTime => _opened && Active.IsPlaying ? Active.Seconds + Active.Off : null;
+
+    /// <summary>Where the player is sent so that the song is heard from <paramref name="seconds"/> on.</summary>
+    private static double ByClock(Deck deck, double seconds) => Math.Max(0, seconds - deck.OffAt(seconds));
 
     /// <summary>How long a jump is silent (s).</summary>
     private const double SeekCost = 0.06;
@@ -104,7 +108,7 @@ public sealed partial class ExoEngine
         if (PreciseTime is not { } now) return;
         if (seconds > 0)
         {
-            Active.SeekTo(now + seconds + SeekCost);
+            Active.SeekTo(ByClock(Active, now + seconds + SeekCost));
             return;
         }
         // Too early: it waits that long. Not "paused" for anybody who listens to its state.

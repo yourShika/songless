@@ -94,7 +94,7 @@ public sealed partial class SearchPage
                 : _reading && unread.Count > 0 ? L.F("Your liked songs on %@ are still being read. More may show up in a moment.", Names(unread)) : null;
             if (found.IsEmpty && _items.Count == 0)
             {
-                var looked = L.T("Your Music looks through your playlists, downloads, liked songs and everything you played.");
+                var looked = L.T("Your Music looks through your playlists, downloads, your files, liked songs and everything you played.");
                 _body.Children.Add(Parts.Unavailable(L.F("Nothing of Yours Matches “%@”", _query), "magnifyingglass", missing is null ? looked : looked + "\n\n" + missing, null,
                     silent.Count > 0 ? [Parts.Button(L.T("Try Again"), Start)] : []));
                 return;

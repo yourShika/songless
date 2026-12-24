@@ -53,7 +53,8 @@ public sealed partial class ShellPage
                     SonglessCommand.ShuffleTo.Discover => ShuffleMode.Discover,
                     _ => player.ShuffleMode == ShuffleMode.Off ? ShuffleMode.On : ShuffleMode.Off,
                 };
-                Say(Strings.T(player.ShuffleMode switch { ShuffleMode.On => "Shuffle On", ShuffleMode.Discover => "Shuffle & Discover", _ => "Shuffle Off" }));
+                Say(Strings.T(player.ShuffleMode switch { ShuffleMode.On => "Shuffle On",
+                    ShuffleMode.Discover => player.DiscoverRests ? "Shuffle & Discover: rests while the playlist repeats" : "Shuffle & Discover", _ => "Shuffle Off" }));
                 break;
             case SonglessCommand.SetRepeat { To: var to }:
                 player.RepeatMode = to switch

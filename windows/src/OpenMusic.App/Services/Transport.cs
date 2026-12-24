@@ -222,7 +222,7 @@ public static class Transport
         // Lists that still load, to play or to follow the last one, are out of date now.
         Player.ListTakenElsewhere();
         var (start, count) = H.QueuePlaces.Window(songs.Count, index, before: 50, after: 400);
-        var queue = songs.Skip(start).Take(count).Select(e => HubTracks.ToHub(e.Track)).ToList();
+        var queue = songs.Skip(start).Take(count).Select(HubTracks.ToHub).ToList();
         _lists++;
         _sentTo = r.Device;
         _sentShuffled = shuffled;

@@ -69,6 +69,9 @@ public sealed partial class LibraryPage : Page
             }
         Body.Children.Add(Ui.Divider(74));
         Body.Children.Add(new DownloadsRow());
+        Body.Children.Add(Ui.Divider(74));
+        // Also with nothing in it, and signed out: it is the way to add some.
+        Body.Children.Add(Row("folder.fill", OwnFilesPage.Color, L.T("Your Files"), () => Model.Open(new OwnFilesPage())));
 
         Own();
         Recent();

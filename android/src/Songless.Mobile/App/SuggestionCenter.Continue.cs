@@ -20,7 +20,7 @@ public sealed partial class SuggestionCenter
 
     public event Action? PlacesChanged;
 
-    /// <summary>Whether a song plays without a connection. The downloads set it.</summary>
+    /// <summary>Whether a song plays without a connection: a download, or a file of the listener's.</summary>
     public Func<Track, bool> IsHere { get; set; } = _ => false;
 
     /// <summary>The player's place first, then newest first, then the pinned playlists. Offline only what is on the phone.</summary>

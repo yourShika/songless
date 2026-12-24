@@ -88,14 +88,14 @@ public sealed class CarService : MediaBrowserService
         switch (parentId)
         {
             case Resume:
-                return model.Player.Current is { } last ? [Item(Resume, last.DisplayTitle, last.ArtistLine, last.Artwork?.Url(300))] : [];
+                return model.Player.Current is { } last ? [Item(Resume, last.DisplayTitle, last.ArtistLine, ArtworkLoader.AddressOf(last.Artwork, 300))] : [];
             case Root:
                 List<CarItem> top = [Item(Recent, L.T("Recently Played"), null, browsable: true), Item(Liked, L.T("Liked Songs"), null)];
                 if (model.Suggestions.Mix is not null) top.Add(Item(Mix, L.T("Your Mix"), null));
                 top.Add(Item(Lists, L.T("Playlists"), null, browsable: true));
                 return top;
             case Recent:
-                return [.. model.Player.RecentlyPlayed.Take(50).Select((played, i) => Item($"{Recent}:{i}", played.Track.DisplayTitle, played.Track.ArtistLine, played.Track.Artwork?.Url(300)))];
+                return [.. model.Player.RecentlyPlayed.Take(50).Select((played, i) => Item($"{Recent}:{i}", played.Track.DisplayTitle, played.Track.ArtistLine, ArtworkLoader.AddressOf(played.Track.Artwork, 300)))];
             case Lists:
                 var lists = model.Mixes.Sorted.Select(mix => Item("own:" + mix.Id, mix.Title, "Songless", mix.Covers(300).FirstOrDefault())).ToList();
                 foreach (var service in model.LibraryProviders.ToList())
@@ -110,7 +110,7 @@ public sealed class CarService : MediaBrowserService
                     {
                         var id = $"list:{service.Id.RawValue()}:{playlist.ProviderID}";
                         Shown[id] = playlist;
-                        lists.Add(Item(id, playlist.Title, service.Id.DisplayName(), playlist.Artwork?.Url(300)));
+                        lists.Add(Item(id, playlist.Title, service.Id.DisplayName(), ArtworkLoader.AddressOf(playlist.Artwork, 300)));
                     }
                 }
                 return lists;

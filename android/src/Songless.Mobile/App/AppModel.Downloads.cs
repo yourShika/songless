@@ -13,7 +13,7 @@ public sealed partial class AppModel
     /// <summary>No connection: only saved songs play.</summary>
     public bool IsOffline => !Downloads.IsOnline;
     /// <summary>Without a connection: whether a song is on this phone (<see cref="SameSongs.WithoutCopies"/>).</summary>
-    internal Func<Track, bool>? IsHere => IsOffline ? Downloads.IsDownloaded : null;
+    internal Func<Track, bool>? IsHere => IsOffline ? track => track.IsOwn ? Own.IsHere(track) : Downloads.IsDownloaded(track) : null;
 
     /// <summary>Ties the downloads to the player: saved songs play from their files, and without a connection the others are
     /// passed over or waited for.</summary>
@@ -27,7 +27,7 @@ public sealed partial class AppModel
         ArtworkLoader.Shared.Saved = Downloads.CoverFor;
         Player.IsOnline = () => Downloads.IsOnline;
         Player.StaysOffline = () => Downloads.SavedOnly;
-        Player.PlaysOffline = track => Downloads.PlaysOffline(track) || Played.Has(track);
+        Player.PlaysOffline = track => PlaysOffline(track) || Played.Has(track);
         Player.OnAutoplayFailed = () => Show(L.T("Autoplay couldn't load more songs."), "wifi.exclamationmark");
         Downloads.OnlineChanged += () =>
         {
@@ -40,7 +40,7 @@ public sealed partial class AppModel
     /// <summary>Says so when a tapped song can't play without a connection.</summary>
     private bool NeedsConnection(IReadOnlyList<Track> tracks, int? startAt)
     {
-        if (!IsOffline || startAt is { } at && Downloads.PlaysOffline(tracks[at]) || startAt is null && tracks.Any(Downloads.PlaysOffline)) return false;
+        if (!IsOffline || startAt is { } at && PlaysOffline(tracks[at]) || startAt is null && tracks.Any(PlaysOffline)) return false;
         Show(Downloads.SavedOnly ? L.T("Saved Only is on, and this song isn't downloaded.") : L.T("You're offline, and this song isn't downloaded."), "wifi.slash");
         return true;
     }

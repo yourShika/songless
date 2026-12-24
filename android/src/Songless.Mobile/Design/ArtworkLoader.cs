@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Mock;
 using SkiaSharp;
 
@@ -13,6 +14,17 @@ namespace Songless.Mobile.Design;
 /// ArtworkPipeline).</summary>
 public sealed partial class ArtworkLoader
 {
+    /// <summary>Where the picture of one of the listener's own songs is now (<see cref="App.OwnFiles.CoverOf"/>). UI thread.</summary>
+    public static Func<Artwork, int, Uri?>? Own { get; set; }
+
+    /// <summary>Those pictures may be others now.</summary>
+    public static event Action? OwnChanged;
+    public static void TellOwn() => OwnChanged?.Invoke();
+
+    /// <summary>The address to load a cover from. Everything that shows one asks here: an own song's (<c>songless-own://</c>) says
+    /// only whose it is.</summary>
+    public static Uri? AddressOf(Artwork? artwork, int pixels) => artwork?.Url(pixels) is { } url ? OwnCover.IsOwn(url) ? Own?.Invoke(artwork, pixels) ?? artwork.WebUrl(pixels) : url : null;
+
     public static ArtworkLoader Shared { get; } = new();
 
     private const long MemoryLimit = 72L * 1024 * 1024;

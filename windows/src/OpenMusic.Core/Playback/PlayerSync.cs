@@ -96,6 +96,7 @@ public sealed partial class PlayerController
                 Resume();
             }
         }
+        if (KeepToPlaylist()) Notify(PlayerChange.Queue);
         UpdatePrepareNext();
         ExtendWithRadioIfNeeded();
     }
@@ -106,11 +107,12 @@ public sealed partial class PlayerController
 
     /// <summary>The group's queue, and its song at <paramref name="index"/> made ready at <paramref name="position"/>,
     /// silent. Entries that are there already keep their place in the listener's mind (who queued them, from where).</summary>
-    public void SyncLoad(IReadOnlyList<Track> tracks, int index, double position, bool plays, RepeatMode repeatMode)
+    /// <param name="origins">What the device that sent them knows of each song (<see cref="QueueEntry.Origin"/>).</param>
+    public void SyncLoad(IReadOnlyList<Track> tracks, int index, double position, bool plays, RepeatMode repeatMode, IReadOnlyList<string?>? origins = null)
     {
         if (index < 0 || index >= tracks.Count) return;
         if (plays && SleepsInstead(position)) plays = false;
-        var entries = Adopt(tracks);
+        var entries = Adopt(tracks, origins: origins);
         if (!entries.Any(e => IndexOf(e.Uid) is not null))
         {
             KeepEarlierQueue(entries);
@@ -128,10 +130,10 @@ public sealed partial class PlayerController
     }
 
     /// <summary>The group's queue around the song that stays.</summary>
-    public void SyncQueue(IReadOnlyList<Track> tracks, int index, RepeatMode repeatMode)
+    public void SyncQueue(IReadOnlyList<Track> tracks, int index, RepeatMode repeatMode, IReadOnlyList<string?>? origins = null)
     {
         if (index < 0 || index >= tracks.Count) return;
-        var entries = Adopt(tracks, index);
+        var entries = Adopt(tracks, index, origins);
         NotePrivate(entries);
         ReplaceQueue(entries);
         SetRepeatQuietly(repeatMode);
@@ -238,10 +240,11 @@ public sealed partial class PlayerController
         if (_repeatMode == mode) return;
         _repeatMode = mode;
         Raise(nameof(RepeatMode));
+        Raise(nameof(DiscoverRests));
     }
 
     /// <summary>The group's songs as this queue's entries.</summary>
-    private List<QueueEntry> Adopt(IReadOnlyList<Track> tracks, int? current = null)
+    private List<QueueEntry> Adopt(IReadOnlyList<Track> tracks, int? current = null, IReadOnlyList<string?>? origins = null)
     {
         LearnCatalogDurations(tracks);
         static string Key(Track track) => track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
@@ -251,7 +254,7 @@ public sealed partial class PlayerController
         {
             if (i == current && CurrentEntry is { } playing) entries.Add(playing);
             else if (here.TryGetValue(Key(tracks[i]), out var same) && same.TryDequeue(out var entry)) entries.Add(entry);
-            else entries.Add(new QueueEntry(WithKnownDuration(tracks[i])));
+            else entries.Add(new QueueEntry(WithKnownDuration(tracks[i])) { Origin = origins?.ElementAtOrDefault(i) });
         }
         return entries;
     }

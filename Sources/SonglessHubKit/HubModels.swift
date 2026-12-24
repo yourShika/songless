@@ -36,9 +36,12 @@ public struct HubTrack: Codable, Sendable, Hashable {
     public var durationMs: Int64?
     /// What the provider needs to play it (Spotify `uri`, YouTube `setVideoId`, …). At most 16 entries.
     public var extra: [String: String]?
+    /// In a queue: what the entry is on the device that sent it, `playlist`, `pick` (Autoplay or Shuffle & Discover brought
+    /// it) or `listener` (queued by hand). Nil: something else, or an older app.
+    public var origin: String?
 
     public init(id: String, provider: String, title: String, artists: [HubArtist] = [], album: HubAlbum? = nil,
-                artworkUrl: String? = nil, durationMs: Int64? = nil, extra: [String: String]? = nil) {
+                artworkUrl: String? = nil, durationMs: Int64? = nil, extra: [String: String]? = nil, origin: String? = nil) {
         self.id = id
         self.provider = provider
         self.title = title
@@ -47,6 +50,7 @@ public struct HubTrack: Codable, Sendable, Hashable {
         self.artworkUrl = artworkUrl
         self.durationMs = durationMs
         self.extra = extra
+        self.origin = origin
     }
 
     public init(from decoder: any Decoder) throws {
@@ -59,6 +63,7 @@ public struct HubTrack: Codable, Sendable, Hashable {
         artworkUrl = try c.decodeIfPresent(String.self, forKey: .artworkUrl)
         durationMs = try c.decodeIfPresent(Int64.self, forKey: .durationMs)
         extra = try c.decodeIfPresent([String: String].self, forKey: .extra)
+        origin = try c.decodeIfPresent(String.self, forKey: .origin)
     }
 
     public var artistLine: String { artists.map(\.name).joined(separator: ", ") }

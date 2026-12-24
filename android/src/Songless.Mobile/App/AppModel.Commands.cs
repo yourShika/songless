@@ -47,9 +47,9 @@ public sealed partial class AppModel
                 }
                 return null;
             case SonglessCommand.PlayPlaylist { Name: var name, Shuffle: var shuffled }:
-                return Own(name) is { } own ? PlayOwn(own, shuffled) : new(L.F("No Songless playlist called “%@”", name), "music.note.list");
+                return OwnMix(name) is { } own ? PlayOwn(own, shuffled) : new(L.F("No Songless playlist called “%@”", name), "music.note.list");
             case SonglessCommand.PlayMix { Name: var name, Service: var service, Shuffle: var shuffled }:
-                if (service is null && Own(name) is { } mix) return PlayOwn(mix, shuffled);
+                if (service is null && OwnMix(name) is { } mix) return PlayOwn(mix, shuffled);
                 if (await PlaylistNamedAsync(name, service) is not { } playlist) return new(L.F("No playlist called “%@”", name), "music.note.list");
                 return Playing(playlist, shuffled);
             case SonglessCommand.Open open: return await OpenAsync(open);
@@ -79,7 +79,7 @@ public sealed partial class AppModel
                 };
                 return Player.ShuffleMode switch
                 {
-                    ShuffleMode.On => new(L.T("Shuffle On"), "shuffle"), ShuffleMode.Discover => new(L.T("Shuffle & Discover"), "sparkles"), _ => new(L.T("Shuffle Off"), "shuffle"),
+                    ShuffleMode.On => new(L.T("Shuffle On"), "shuffle"), ShuffleMode.Discover => new(ShuffleName, "sparkles"), _ => new(L.T("Shuffle Off"), "shuffle"),
                 };
             case SonglessCommand.SetRepeat { To: var to }:
                 Player.RepeatMode = to switch
@@ -121,7 +121,7 @@ public sealed partial class AppModel
 
     private CommandAnswer Plays(string what) => new(L.F("Playing %@", what), "play.fill");
 
-    private Mix? Own(string name)
+    private Mix? OwnMix(string name)
     {
         var all = Mixes.All.ToList();
         return SonglessCommand.MatchPlaylist([.. all.Select(m => m.Title)], name) is >= 0 and var at ? all[at] : null;
@@ -254,7 +254,8 @@ public sealed partial class AppModel
         if (songs.Select(t => t.Provider).Distinct().Count() < 2) return songs;
         var (main, offline, kept) = (MainService, IsOffline, keeping is null ? null : SongKey.Of(keeping));
         var elsewhere = songs.Where(PlaysElsewhere).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-        return await Task.Run(() => SameSongs.OneRow(songs, t => (t.Id == kept ? 32 : 0) + main.RowWorth(t, elsewhere.Contains(t.Id), Downloads.IsDownloaded(t), offline)));
+        var here = songs.Where(Own.IsHere).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        return await Task.Run(() => SameSongs.OneRow(songs, t => (t.Id == kept ? 32 : 0) + main.RowWorth(t, elsewhere.Contains(t.Id), t.IsOwn ? here.Contains(t.Id) : Downloads.IsDownloaded(t), offline)));
     }
 
     /// <summary>Plays what fits the words best: a Songless playlist of that name, or the best the services find.</summary>

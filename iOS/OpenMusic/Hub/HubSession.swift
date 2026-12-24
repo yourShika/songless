@@ -620,7 +620,7 @@ final class HubSession {
         // Paused, more of it: the queue may go on elsewhere.
         let upper = min(player.queue.count, index + (playing ? HubProtocol.queueWindowAfter : HubProtocol.queueWindowAfterPaused) + 1)
         // Within the hub's limits: one song with 21 artists would have an older hub refuse the whole state.
-        let window = player.queue[lower..<upper].map { HubTrack($0.track).withinLimits() }
+        let window = player.queue[lower..<upper].map { HubTrack($0) }
         let state = HubPlaybackState(
             track: HubTrack(entry.track).withinLimits(), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
             // As fast as it is heard: a transition's bend too, as on Windows and Android.
@@ -700,7 +700,7 @@ final class HubSession {
             for (i, item) in queue.enumerated() {
                 guard let t = i == at ? track : Track(hub: item) else { continue }
                 if i == at { index = entries.count }
-                entries.append(QueueEntry(track: t))
+                entries.append(QueueEntry(track: t, origin: item.origin))
             }
         } else {
             entries = [QueueEntry(track: track)]
@@ -810,6 +810,12 @@ extension HubTrack {
                   artworkUrl: track.artwork?.webURL(minPixels: 600)?.absoluteString,
                   durationMs: track.duration.map { Int64(($0 * 1000).rounded()) },
                   extra: extra.isEmpty ? nil : extra)
+    }
+
+    /// An entry of the queue, within the hub's limits: also what it is there (`PlaylistRepeat`).
+    init(_ entry: QueueEntry) {
+        self = HubTrack(entry.track).withinLimits()
+        origin = entry.part.origin
     }
 
     var artwork: Artwork? { Artwork(url: artworkUrl.flatMap(URL.init(string:))) }
