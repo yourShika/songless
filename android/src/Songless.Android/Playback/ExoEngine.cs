@@ -283,6 +283,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         {
             CancelFlowStart();
             _flowPlanFor = null;
+            MeasurePlaces([]);
             if (_flowRun is null) FlowMarker.Mark = null;
             DropStandby();
         }

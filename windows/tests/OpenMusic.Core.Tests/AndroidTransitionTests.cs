@@ -16,52 +16,130 @@ public class AndroidTransitionTests
     private static IEnumerable<(FlowInfo A, FlowInfo B)> Unsure(int count) =>
         FlowChooserTests.Pairs(count).Where(p => p.A.Tail is not null).Select(p => (p.A with { Tail = p.A.Tail! with { Confidence = 0.1 } }, p.B));
 
+    /// <summary>As the editor has it once the beat around every place is measured: here the songs go on as they began.</summary>
+    private static TransitionPair Measured(FlowInfo a, FlowInfo b, double rateA = 1, double rateB = 1, bool repeats = false) => new(a, b, End, rateA, rateB, repeats)
+    {
+        Around = (place, first) => new((first ? a : b) with { Place = place is null ? null : first ? a.Tail : b.Intro }, null, true),
+    };
+
     [Fact]
-    public void MovingOneSongLeavesTheOtherWhereItWasPut()
+    public void MovingOneSongLeavesTheOtherWhereItIs()
     {
         var moved = 0;
         foreach (var (rateA, rateB) in new[] { (1.0, 1.0), (1.1, 0.95) })
             foreach (var (a, b) in Unsure(20).Concat(FlowChooserTests.Pairs(10)))
-            {
-                var pair = new TransitionPair(a, b, End, rateA, rateB, repeats: false);
-                var shown = pair.Plan(Automatic, Taste)!;
-                var choice = pair.Moved(Automatic, shown, Taste, first: true, -8)!;
-                var put = pair.Plan(choice, Taste)!;
-                Assert.Equal(-8, choice.OutShift);
-                Assert.Equal(shown.OutStart - 8 * pair.OutUnit(shown, true), put.OutStart, 1e-6);
-                for (var i = 1; i <= 5; i++)
+                foreach (var taste in new[] { Taste, null })
                 {
-                    var next = pair.Moved(choice, pair.Plan(choice, Taste), Taste, first: false, 1)!;
-                    Assert.Equal(-8, next.OutShift);
-                    Assert.Equal(i, next.InShift);
-                    // By the step it slides under the finger.
-                    var plan = pair.Plan(next, Taste)!;
-                    Assert.Equal(put.OutStart, plan.OutStart, 1e-6);
-                    Assert.Equal(pair.Plan(choice, Taste)!.InStart + pair.InUnit(plan, true), plan.InStart, 1e-6);
-                    Assert.Equal(shown.Score, plan.Score);
-                    choice = next;
-                    moved++;
+                    var pair = Measured(a, b, rateA, rateB);
+                    var shown = pair.Plan(Automatic, taste)!;
+                    var choice = Automatic;
+                    foreach (var (first, step, count) in new[] { (true, PlaceStep.Beat, -8), (false, PlaceStep.Beat, 1), (false, PlaceStep.Quarter, 3), (true, PlaceStep.Fine, 2), (false, PlaceStep.Bar, 6), (true, PlaceStep.Bar, -20) })
+                    {
+                        var before = pair.Plan(choice, taste)!;
+                        var next = pair.Moved(choice, before, true, first, step, count)!;
+                        var plan = pair.Plan(next, taste)!;
+                        Assert.Equal(next.OutAt!.Value / 1000.0, plan.OutStart, 1e-6);
+                        Assert.Equal(next.InAt!.Value / 1000.0, plan.InStart, 1e-6);
+                        Assert.Equal(first ? TransitionPlaces.Ms(before.InStart) : TransitionPlaces.Ms(before.OutStart), first ? next.InAt : next.OutAt);
+                        // Still the same transition, for as long.
+                        Assert.Equal((shown.Style, shown.Beats, shown.Recipe, shown.Score?.Blend), (plan.Style, plan.Beats, plan.Recipe, plan.Score?.Blend));
+                        // By the step it slid under the finger.
+                        if (step == PlaceStep.Beat && first) Assert.Equal(before.OutStart + count * pair.Step(next, plan, true), plan.OutStart, 0.002);
+                        // Back by as much, it is where it was.
+                        var back = pair.Moved(next, plan, true, first, step, -count)!;
+                        Assert.Equal(first ? TransitionPlaces.Ms(before.OutStart) : TransitionPlaces.Ms(before.InStart), first ? back.OutAt : back.InAt);
+                        choice = next;
+                        moved++;
+                    }
                 }
-            }
-        Assert.True(moved > 200, $"{moved}");
+        Assert.True(moved > 400, $"{moved}");
     }
 
     [Fact]
-    public void AMovePastTheEndStopsThereAndClassicCountsAsEver()
+    public void ThePlacesStayWhateverElseIsPicked()
+    {
+        foreach (var (a, b) in FlowChooserTests.Pairs(25))
+        {
+            var pair = Measured(a, b);
+            var shown = pair.Plan(Automatic, Taste)!;
+            var chosen = pair.Placed(pair.Placed(Automatic, shown, true, true, _ => 71_234)!, shown, true, false, _ => 33_321)!;
+            Assert.Equal((71_234, 33_321), (chosen.OutAt, chosen.InAt));
+            var others = Enumerable.Range(1, TransitionChoice.MostBeats).Append(TransitionChoice.AutomaticBeats).Select(beats => (chosen with { Beats = beats }, (FlowTaste?)Taste))
+                .Concat(pair.Variants(chosen, Taste).Select(v => (chosen with { Blend = v.Score!.Blend }, (FlowTaste?)Taste)))
+                .Concat(TransitionStyles.All.Select(style => (chosen with { Style = style, Version = FlowVersion.Classic, Blend = null, Recipe = null }, (FlowTaste?)null)))
+                .Append((TransitionPair.Across(Automatic with { Version = FlowVersion.Classic }, chosen), null));
+            foreach (var (choice, taste) in others)
+            {
+                var plan = pair.Plan(choice, taste)!;
+                Assert.Equal((71.234, 33.321), (Math.Round(plan.OutStart, 6), Math.Round(plan.InStart, 6)));
+                if (choice.Beats > 0 && plan.Style != TransitionStyle.Cut) Assert.Equal(choice.Beats, plan.Beats);
+            }
+            Assert.Equal(TransitionChoice.MostBeats, pair.Longest(chosen, Taste));
+        }
+    }
+
+    [Fact]
+    public void AMovePastTheEndStopsThere()
     {
         foreach (var (a, b) in FlowChooserTests.Pairs(15).Concat(Unsure(15)))
         {
-            var pair = new TransitionPair(a, b, End, 1.1, 1, repeats: false);
-            foreach (var taste in new[] { Taste, null })
-            {
-                var shown = pair.Plan(Automatic, taste)!;
-                var far = pair.Moved(Automatic, shown, taste, first: true, 500)!;
-                Assert.InRange(far.OutShift, 0, 100);
-                Assert.Same(far, pair.Moved(far, pair.Plan(far, taste), taste, first: true, 3));
-                Assert.Null(pair.Moved(Automatic, shown, null, first: false, 4)!.Blend);
-                Assert.Equal(4, pair.Moved(Automatic, shown, taste, first: false, 4)!.InShift);
-            }
+            var pair = Measured(a, b, 1.1);
+            var shown = pair.Plan(Automatic, Taste)!;
+            var far = pair.Moved(Automatic, shown, true, first: true, PlaceStep.Bar, 500)!;
+            Assert.Equal((int)((End - TransitionPlaces.BeforeEnd) * 1000), far.OutAt);
+            Assert.Same(far, pair.Moved(far, pair.Plan(far, Taste)!, true, first: true, PlaceStep.Beat, 3));
+            var early = pair.Moved(Automatic, shown, true, first: true, PlaceStep.Bar, -500)!;
+            Assert.Equal((int)(TransitionPlaces.AfterStart * 1000), early.OutAt);
+            Assert.Equal(0, pair.Moved(Automatic, shown, true, first: false, PlaceStep.Bar, -500)?.InAt ?? 0);
+            // Let go beside a bar: on it, and never out of what is allowed.
+            Assert.InRange(pair.AtBar(far, far.OutAt!.Value, true), 0, far.OutAt!.Value);
+            Assert.InRange(pair.AtBar(early, early.OutAt!.Value, true), early.OutAt!.Value, 180_000);
         }
+    }
+
+    [Fact]
+    public void WhatIsSavedAtAPlacePlaysTheSameWithoutTheLyrics()
+    {
+        foreach (var (a, b) in FlowChooserTests.Pairs(40))
+            foreach (var (taste, version) in new[] { (Taste, FlowVersion.Experimental), (null, FlowVersion.Classic) })
+            {
+                IReadOnlyList<SungLine> sung = [new(70, 78), new(80, 95)];
+                var pair = Measured(a with { Sung = sung }, b with { Sung = [new(20, 31)] });
+                var choice = Automatic with { Version = version, OutAt = 72_000, InAt = 30_000 };
+                var plan = pair.Plan(choice, taste)!;
+                var again = Measured(a, b).Plan(TransitionPair.Kept(choice, plan, version), taste)!;
+                Assert.Equal((plan.OutStart, plan.InStart, plan.Beats, plan.Style, plan.Recipe, plan.Score?.Blend), (again.OutStart, again.InStart, again.Beats, again.Style, again.Recipe, again.Score?.Blend));
+                // Not from a plan that was only a stand-in.
+                Assert.Equal(choice, TransitionPair.Kept(choice, plan, version, isKnown: false));
+            }
+    }
+
+    [Fact]
+    public void TheTwoFlowsShareThePlacesAndAPickedLength()
+    {
+        var experimental = new TransitionChoice { Version = FlowVersion.Experimental, Blend = FlowBlend.Silk };
+        var classic = new TransitionChoice { Version = FlowVersion.Classic, Style = TransitionStyle.Echo, Beats = 8, OutShift = 2 };
+        var moved = experimental with { OutAt = 90_000, InAt = 12_000, Beats = 14 };
+        Assert.Equal(classic with { OutAt = 90_000, InAt = 12_000, Beats = 14, OutShift = 0 }, TransitionPair.Across(classic, moved));
+        // An automatic length is each one's own; a cut has none; there and back changes nothing.
+        Assert.Equal(8, TransitionPair.Across(classic, moved with { Beats = 0 }).Beats);
+        Assert.Equal(0, TransitionPair.Across(new TransitionChoice { Style = TransitionStyle.Cut }, moved).Beats);
+        Assert.Equal(moved, TransitionPair.Across(moved, TransitionPair.Across(classic, moved)));
+    }
+
+    [Fact]
+    public void WhileAPlaceIsMeasuredTheSongsGoOnAsTheyWere()
+    {
+        var (a, b) = FlowChooserTests.Pairs(1).First();
+        var pair = new TransitionPair(a, b, End, 1, 1, repeats: false) { Around = (place, first) => new(first ? a : b, place is null ? null : 60, place is null) };
+        var shown = pair.Plan(Automatic, Taste)!;
+        var choice = pair.Placed(Automatic, shown, true, true, _ => 60_000)!;
+        var slid = pair.Slid(shown, choice);
+        Assert.Equal((60, TransitionPlaces.Ms(shown.InStart) / 1000.0, shown.Beats, shown.Score?.Blend), (slid.OutStart, slid.InStart, slid.Beats, slid.Score?.Blend));
+        // The way that was seen before goes along, not one weighed without the beat.
+        Assert.Equal(shown.Beats, choice.Beats);
+        var next = pair.Placed(choice with { Beats = 0 }, slid, false, true, _ => 70_000)!;
+        Assert.Equal((70_000, 0), (next.OutAt, next.Beats));
     }
 
     [Fact]

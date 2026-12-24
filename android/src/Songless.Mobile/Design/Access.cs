@@ -63,7 +63,7 @@ public sealed class PressPeer(Press owner) : ControlAutomationPeer(owner), IInvo
         foreach (var child in at.GetVisualChildren())
         {
             if (child is not Control { IsVisible: true } control) continue;
-            if (control is Press or Scrubber or TextBox) peers.Add(CreatePeerForElement(control));
+            if (control is Press or Scrubber or SongOverview or TextBox) peers.Add(CreatePeerForElement(control));
             else Inner(control, peers);
         }
     }
@@ -111,4 +111,20 @@ public sealed class ScrubberPeer(Scrubber owner, Func<double> length, Func<doubl
     public double LargeChange => 30;
     public double SmallChange => 10;
     public void SetValue(double value) { if (!IsReadOnly) seek(Math.Clamp(value, 0, Maximum)); }
+}
+
+/// <summary>A whole song in the transition editor: the place chosen in it, as a slider (Ending song, 1:23.45).</summary>
+internal sealed class SongOverviewPeer(SongOverview owner) : ControlAutomationPeer(owner), IRangeValueProvider
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+    protected override bool IsControlElementCore() => true;
+    protected override string? GetHelpTextCore() => owner.Said;
+
+    public bool IsReadOnly => owner.Range is null;
+    public double Minimum => owner.Range?.First ?? 0;
+    public double Maximum => owner.Range?.Last ?? 0;
+    public double Value => owner.Place;
+    public double SmallChange => owner.Beat;
+    public double LargeChange => owner.Beat * 4;
+    public void SetValue(double value) { if (!IsReadOnly) owner.Go(value); }
 }

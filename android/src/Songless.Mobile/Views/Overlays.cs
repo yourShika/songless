@@ -11,7 +11,8 @@ using Avalonia.Threading;
 namespace Songless.Mobile.Views;
 
 /// <summary>One line of a menu. A null text is the gap between groups.</summary>
-public sealed record MenuLine(string? Text, string? Symbol = null, Action? Act = null, bool Destructive = false, bool Checked = false, Func<Task<IReadOnlyList<MenuLine>>>? More = null, bool IsHeader = false)
+public sealed record MenuLine(string? Text, string? Symbol = null, Action? Act = null, bool Destructive = false, bool Checked = false, Func<Task<IReadOnlyList<MenuLine>>>? More = null, bool IsHeader = false,
+    bool IsOff = false)
 {
     public static MenuLine Gap { get; } = new((string?)null);
 }
@@ -64,7 +65,7 @@ public sealed class GlassMenu : Panel, IOverlay
                 continue;
             }
             if (line.IsHeader) { column.Children.Add(Ui.Text(line.Text, Style.Footnote, _dark ? Look.White(0.6) : Look.Secondary, Avalonia.Media.FontWeight.SemiBold).Pad(20, 8, 20, 4)); continue; }
-            var color = line.Destructive ? Look.Red : label;
+            var color = line.IsOff ? _dark ? Look.White(0.35) : Look.Tertiary : line.Destructive ? Look.Red : label;
             var row = Ui.Row(12, new Panel { Width = 24, Children = { Ui.Icon(line.Checked ? "checkmark" : line.Symbol ?? "", 20, color).Center() } },
                 Ui.Text(line.Text, Style.Body, color, lines: 2).Grow(),
                 line.More is null ? null : Ui.Icon("chevron.right", 14, _dark ? Look.White(0.5) : Look.Tertiary)).Pad(18, 0, 18, 0);
@@ -72,7 +73,7 @@ public sealed class GlassMenu : Panel, IOverlay
             row.Children[1].Margin = new Thickness(0, 5);
             column.Children.Add(new RowPress
             {
-                Child = row,
+                Child = row, IsEnabled = !line.IsOff, DisabledOpacity = 1,
                 OnTap = async () =>
                 {
                     if (line.More is { } more)

@@ -17,7 +17,7 @@ public sealed class SongAudio : ISongAudio
     public static async Task<ISongAudio?> OpenAsync(PlayableStream stream, CancellationToken ct) =>
         new SongAudio(stream, stream.Url.IsFile ? null : await HttpRangeStream.OpenAsync(stream.Url, stream.HttpHeaders, ct).ConfigureAwait(false));
 
-    public unsafe float[] Decode(double from, double? to, CancellationToken ct)
+    public unsafe float[] Decode(double from, double? to, CancellationToken ct, bool exact = false)
     {
         using var extractor = new MediaExtractor();
         using var source = _http is null ? null : new StreamData(_http.Clone());
@@ -32,7 +32,10 @@ public sealed class SongAudio : ISongAudio
             format = one;
         }
         if (format is null) throw new NotSupportedException("no sound in the file");
-        if (from > 0) extractor.SeekTo((long)(from * 1e6), MediaExtractorSeekTo.PreviousSync);
+        // An MP3 has no index: a jump in it lands where the bit rate says, up to a frame (26 ms) or, with a varying one, much
+        // more beside the time it then tells. Two beats would clash by that much: for them it is read from its start, and what
+        // lies before the wanted place is dropped below.
+        if (from > 0 && !(exact && format.GetString(MediaFormat.KeyMime) == "audio/mpeg")) extractor.SeekTo((long)(from * 1e6), MediaExtractorSeekTo.PreviousSync);
 
         using var codec = MediaCodec.CreateDecoderByType(format.GetString(MediaFormat.KeyMime)!);
         codec.Configure(format, null, null, MediaCodecConfigFlags.None);

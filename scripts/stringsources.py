@@ -206,6 +206,12 @@ def literals():
     return iphone, windows
 
 
+def android():
+    """The shapes of the Android app's literals: it reads the iPhone's Localizable.strings."""
+    return {shape(text) for f in files(ROOT / "android" / "src" / "Songless.Mobile", ".cs")
+            for text in strings(f.read_text(encoding="utf-8-sig").replace("\r\n", "\n"), False)}
+
+
 # The Windows lookups (Services/Strings.cs): the name of the method and which argument is the English text.
 LOOKUP = re.compile(r"(?<![\w.<])(?:(?:Services\.)?Strings\.)?(T|F)\(|\bStrings\.(Get|Format)\(")
 TEXT_AT = {"T": 0, "F": 0, "Get": 1, "Format": 1}
