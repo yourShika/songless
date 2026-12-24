@@ -79,7 +79,17 @@ public sealed class LyricsService
     public int Offset(Track track) => LyricsOffset.Clamped(Record(track)?.OffsetMs ?? 0);
 
     /// <summary>Which lyrics belong to the song: the same key, the same lyrics.</summary>
-    public string Key(Track track) => Choice(track) is { } choice ? $"{track.Id}|{choice.Text}" : track.Id;
+    public string Key(Track track) => Choice(track) is { } choice ? $"{track.Id}|{choice.Text}" : HasOnlyItsWords(track) ? track.Id + "|file" : track.Id;
+
+    /// <summary>One of the listener's files without a match on purpose: only its own lyrics count.</summary>
+    private bool HasOnlyItsWords(Track track) => track.IsOwn && Own?.Links.HasOnlyItsWords(track) == true;
+
+    /// <summary>One of the listener's files has another match: its lyrics are looked for anew.</summary>
+    internal void MatchChanged(string id)
+    {
+        _cache.Remove(id);
+        Changed?.Invoke(id);
+    }
 
     /// <summary>Moves the lyrics. False when it couldn't be saved (too many songs with their own settings).</summary>
     public bool SetOffset(Track track, int ms) => Set(track, (Record(track) ?? new LyricsRecord()) with { OffsetMs = LyricsOffset.Clamped(ms) is var clamped and not 0 ? clamped : null });
@@ -166,6 +176,7 @@ public sealed class LyricsService
     {
         var (beside, timed, plain) = await own.LyricsAsync(track);
         if ((beside ?? timed) is { } here) return new(here);
+        if (own.Links.HasOnlyItsWords(track)) return new(plain);
         var asked = true;
         try
         {

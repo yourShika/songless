@@ -35,11 +35,11 @@ internal sealed class OwnMatchDialog
     private CancellationTokenSource? _asking;
     private IReadOnlyList<Track> _shown = [];
 
-    private OwnMatchDialog(OwnSong song)
+    private OwnMatchDialog(Track song)
     {
-        (_id, _song) = (song.Id, song.Track);
+        (_id, _song) = (song.Id, song);
         AutomationProperties.SetLiveSetting(_now, AutomationLiveSetting.Polite);
-        _find.Text = string.Join(' ', new[] { song.ShownArtists.FirstOrDefault(), song.ShownTitle }.Where(t => !string.IsNullOrWhiteSpace(t)));
+        _find.Text = string.Join(' ', new[] { song.Artists.FirstOrDefault()?.Name, song.Title }.Where(t => !string.IsNullOrWhiteSpace(t)));
         AutomationProperties.SetName(_find, T("Search"));
         AutomationProperties.SetAutomationId(_find, "OwnMatchFind");
         _find.KeyDown += (_, e) =>
@@ -52,8 +52,10 @@ internal sealed class OwnMatchDialog
 
     public static async Task ShowAsync(Track track)
     {
-        if (Own.Library.Song(track.Id) is not { } song) return;
-        var match = new OwnMatchDialog(song);
+        // One of a playlist whose file never was on this PC has no entry here, and a match all the same.
+        var song = Own.Library.Song(track.Id);
+        track = song?.Track ?? track;
+        var match = new OwnMatchDialog(track);
         var search = new Button { Content = new FontIcon { Glyph = "\uE721", FontSize = 14 }, Height = 32 };
         AutomationProperties.SetName(search, T("Search"));
         AutomationProperties.SetAutomationId(search, "OwnMatchSearch");
@@ -82,7 +84,7 @@ internal sealed class OwnMatchDialog
         Current = match;
         Own.Changed += match.DrawNow;
         match.DrawNow();
-        match.Draw([.. song.Maybe.Select(m => m.Track).OfType<Track>()], known: true);
+        match.Draw([.. (song?.Maybe ?? []).Select(m => m.Track).OfType<Track>()], known: true);
         try { await Dialogs.ShowAsync(dialog); }
         finally
         {
@@ -98,9 +100,9 @@ internal sealed class OwnMatchDialog
 
     private void DrawNow()
     {
-        if (Own.Library.Song(_id) is not { } song) return;
-        var link = Own.Links.Of(song.Track);
-        var drawn = $"{link}|{song.Names}|{song.Looked}|{_isSearching}";
+        var song = Own.Library.Song(_id);
+        var link = Own.Links.Of(song?.Track ?? _song);
+        var drawn = $"{link}|{song?.Names}|{song?.Looked}|{_isSearching}";
         if (drawn == _drawn) return;
         _drawn = drawn;
         _now.Children.Clear();
@@ -113,14 +115,14 @@ internal sealed class OwnMatchDialog
         else
             _now.Children.Add(new TextBlock
             {
-                Text = _isSearching ? T("Loading") : link is { ByHand: true } ? $"{T("None")} · {T("Chosen by you")}" : song.Looked is not null ? T("Nothing found") : T("Not searched yet"),
+                Text = _isSearching ? T("Loading") : link is { ByHand: true } ? $"{T("None")} · {T("Chosen by you")}" : song?.Looked is not null ? T("Nothing found") : T("Not searched yet"),
                 Style = Ui.Style("OpenMusicSecondaryTextStyle"), Margin = new Thickness(0, 0, 0, 2),
             });
-        if (link is null or { ByHand: true }) actions.Children.Add(Action(T("Match Automatically"), "OwnMatchAuto", () => _ = AgainAsync()));
+        if (link is { ByHand: true } || link is null && song is not null) actions.Children.Add(Action(T("Match Automatically"), "OwnMatchAuto", () => _ = AgainAsync()));
         // The file has no names of its own: those of its match, when the listener wants them.
-        if (link?.Song is { } named && song.IsGuessed && song.Names is null)
+        if (link?.Song is { } named && song is { IsGuessed: true, Names: null })
             actions.Children.Add(Action(T("Use Title and Artist from There"), "OwnMatchNames", () => Own.Library.SetNames(_id, new OwnNamesTaken(named.Title, [.. named.Artists.Select(a => a.Name)]))));
-        if (song.Names is not null) actions.Children.Add(Action(T("Use the Names from the File"), "OwnMatchFileNames", () => Own.Library.SetNames(_id, null)));
+        if (song?.Names is not null) actions.Children.Add(Action(T("Use the Names from the File"), "OwnMatchFileNames", () => Own.Library.SetNames(_id, null)));
         if (actions.Children.Count > 0) _now.Children.Add(actions);
         if (!Own.LooksUp) _now.Children.Add(new TextBlock { Text = T("Look Up Online is off, so Songless doesn't search by itself."), Style = Ui.Style("OpenMusicSecondaryCaptionStyle") });
     }

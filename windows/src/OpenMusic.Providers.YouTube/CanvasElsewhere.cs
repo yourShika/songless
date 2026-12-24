@@ -39,6 +39,14 @@ public sealed partial class YouTubeMusicProvider
         return System.IO.File.Exists(file) ? (file, id, null) : null;
     }
 
+    /// <summary>The clip Songless found for a song isn't its any more (one of the listener's files got another match): the next
+    /// play looks again. A chosen one stays.</summary>
+    public static void ForgetCanvas(string song, string folder)
+    {
+        new CanvasIndex(Path.Combine(folder, "index.json")).Forget(song);
+        new CanvasIndex(Path.Combine(folder, "misses-3.json")).Forget(song);
+    }
+
     private static bool IsVideoId(string id) => VideoIdPattern().IsMatch(id);
 
     [GeneratedRegex("^[A-Za-z0-9_-]{11}$")]

@@ -200,6 +200,45 @@ public sealed class OwnMatchingTests : IDisposable
         Assert.All(Directory.GetFiles(_folder, "one-shared.json*"), f => Assert.DoesNotContain("Geheim", File.ReadAllText(f), StringComparison.Ordinal));
     }
 
+    /// <summary>Remove Match takes along what was looked up, and leaves what the file has.</summary>
+    [Fact]
+    public void WithoutItsMatchASongHasWhatItsFileHas()
+    {
+        long now = 1_798_000_000_000;
+        var (library, _, links) = Device("three", () => now += 1000);
+        var own = library.Track("local:a")!;
+        var changed = new List<string>();
+        links.Changed += changed.Add;
+        links.Found("local:a", Found("youtubeMusic:1"));
+        Assert.Empty(changed);
+        Assert.False(links.HasOnlyItsWords(own));
+        library.SetNames("local:a", new OwnNamesTaken("Anderer Titel", ["Andere"]));
+        library.SetText("local:a", "LRCLIB");
+        links.Choose("local:a", null);
+        Assert.Equal(["local:a"], changed);
+        Assert.Equal((null, null, "Testton 1"), (library.Song("local:a")!.Text, library.Song("local:a")!.Names, library.Song("local:a")!.ShownTitle));
+        Assert.True(links.HasOnlyItsWords(own));
+        // Get Covers and Lyrics is another matter: the listener asked.
+        library.SetText("local:a", "LRCLIB");
+        Assert.False(links.HasOnlyItsWords(own));
+        Assert.True(links.HasNone(own));
+        foreach (var mine in new[] { OwnSong.Embedded, OwnSong.Beside })
+        {
+            library.SetText("local:a", mine);
+            links.Choose("local:a", null);
+            Assert.Equal(mine, library.Song("local:a")!.Text);
+            Assert.True(links.HasOnlyItsWords(own));
+        }
+        links.Forget("local:a");
+        Assert.False(links.HasOnlyItsWords(own));
+        // One of a playlist whose file never was here can have its match taken away, too.
+        var far = own with { ProviderID = "b" };
+        links.Choose(far.Id, Found("youtubeMusic:1"));
+        Assert.Equal("youtubeMusic:1", links.Of(far)!.Song!.Id);
+        links.Choose(far.Id, null);
+        Assert.True(links.HasOnlyItsWords(far));
+    }
+
     /// <summary>A song nobody was sure of isn't looked for with every play.</summary>
     [Fact]
     public async Task ASongNobodyKnowsRests()

@@ -41,11 +41,10 @@ public static partial class MediaMenus
         if (match is not null) AddLinkItems(menu, MediaItem.Of(match));
         menu.Items.Add(ShareAsPictureItem(track));
         menu.Items.Add(BlockItem(track));
-        if (!isKnown) return;
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(Item(T("Change Match…"), MatchGlyph, "MenuChangeMatch", () => _ = OwnMatchDialog.ShowAsync(track)));
         if (match is not null) menu.Items.Add(Item(T("Remove Match"), MatchOffGlyph, "MenuRemoveMatch", () => own.Choose(track.Id, null)));
-        menu.Items.Add(RemoveOwnItem([track]));
+        if (isKnown && own.Library.Song(track.Id) is { Places.Count: > 0 }) menu.Items.Add(RemoveOwnItem([track]));
     }
 
     private static MenuFlyoutItem RemoveOwnItem(IReadOnlyList<Track> tracks) => Item(T("Remove from Songless"), RemoveOwnGlyph, "MenuRemoveOwn", () => S.Own.Remove(tracks));

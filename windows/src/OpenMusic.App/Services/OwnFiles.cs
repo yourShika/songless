@@ -595,12 +595,12 @@ public sealed partial class OwnFiles
             {
                 try
                 {
-                    if (beside is null && LrcOf(path) is { Exists: true, Length: <= MaxLrc } lrc) beside = Of(TextFile(File.ReadAllBytes(lrc.FullName)));
+                    if (beside is null && LrcOf(path) is { Exists: true, Length: <= MaxLrc } lrc) beside = TextFile(File.ReadAllBytes(lrc.FullName)) is var words ? Of(words) ?? Words(words) : null;
                     if (song.Text != OwnSong.Embedded && beside is not null) break;
                     using var bytes = OwnBytes.Open(path);
                     var tags = OwnFacts.Read(bytes, Path.GetExtension(path)).Tags;
                     timed ??= Of(tags.TimedText);
-                    plain ??= tags.Text is { } text ? new Lyrics([.. text.ReplaceLineEndings("\n").Trim().Split('\n').Select(l => new LyricLine(null, l.Trim()))], Strings.T("Your Files")) : null;
+                    plain ??= Words(tags.Text);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
@@ -610,6 +610,8 @@ public sealed partial class OwnFiles
             return (beside, timed, plain);
         });
 
+        static Lyrics? Words(string? text) => string.IsNullOrWhiteSpace(text) ? null
+            : new Lyrics([.. text.ReplaceLineEndings("\n").Trim().Split('\n').Select(l => new LyricLine(null, l.Trim()))], Strings.T("Your Files"));
         static Lyrics? Of(string? lrc) => lrc is not null && LrcLibClient.ParseLrc(lrc) is { Count: > 0 } lines ? new Lyrics(lines, Strings.T("Your Files")) : null;
     }
 

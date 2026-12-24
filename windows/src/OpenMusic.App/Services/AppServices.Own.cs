@@ -16,6 +16,11 @@ public sealed partial class AppServices
         Player.MatchOf = own.MatchOf;
         ArtworkLoader.Own = own.PictureOf;
         own.CoverChanged += ArtworkLoader.Shared.ForgetOwn;
+        own.Links.Changed += id =>
+        {
+            Lyrics.MatchChanged(id);
+            Services.CanvasVideos.MatchChanged(id);
+        };
         if (!Options.IsSnapshot) own.Start();
         return own;
     }

@@ -170,8 +170,9 @@ public sealed partial class OwnFilesPage
         _lookupText.Text = fetching is { } now
             ? S.IsPrivateNow ? T("Paused in a Private Session.")
                 : now.Until is { } until ? F("A service asked for a break. Songless goes on at {0}.", until.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture))
-                : Found(now.Covers, now.Lyrics)
+                : $"{F("{0} of {1}", Count(now.Done), Count(now.Of))} · {Found(now.Covers, now.Lyrics)}"
             : !Own.LooksUp ? T("Look Up Online is off, so Songless doesn't search by itself.")
+            : S.IsPrivateNow ? T("Paused in a Private Session.")
             : Own.Fetched is { } done ? done is (0, 0) ? T("No new covers or lyrics found.") : Found(done.Covers, done.Lyrics)
             : T("Canvas comes the first time you play a song.");
 

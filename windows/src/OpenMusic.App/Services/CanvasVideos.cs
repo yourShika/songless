@@ -70,6 +70,13 @@ internal static class CanvasVideos
     /// <summary>A choice was set: Canvas views look again.</summary>
     public static event Action? ChoicesChanged;
 
+    /// <summary>One of the listener's files has another match: the clip found with the one before goes.</summary>
+    public static void MatchChanged(string song)
+    {
+        YouTubeMusicProvider.ForgetCanvas(song, AppServices.CanvasDirectory);
+        if (App.Services.Player.Current is { } now && YouTubeMusicProvider.CanvasKey(now) == song) ChoicesChanged?.Invoke();
+    }
+
     /// <summary>The listener's other devices get it: the song whose Canvas was chosen here, and the choice (null: back to
     /// automatic).</summary>
     public static Action<string, JsonObject?>? ShareChoice { get; set; }

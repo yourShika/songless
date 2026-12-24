@@ -4,7 +4,7 @@ using OpenMusic.Core.Suggestions;
 
 namespace OpenMusic.Core.Library;
 
-// Port of Sources/SonglessHubKit/OwnLink.swift; both run Fixtures/shared-records.json, own (hub/PROTOCOL.md 7a).
+// Port of Sources/SonglessHubKit/OwnRecords.swift; both run Fixtures/shared-records.json, own (hub/PROTOCOL.md 7a).
 
 /// <summary>Which service's song a file of the listener's is, on every device the same.</summary>
 public sealed record OwnLink
@@ -73,6 +73,17 @@ public sealed class OwnLinks
     public OwnMatch? Of(Track song) =>
         song.IsOwn ? Shared(song.Id) ?? _library.Song(song.Id)?.Link ?? (_shared.RemovedAt(song.Id) is null ? OwnShare.Brought(song) : null) : null;
 
+    /// <summary>The listener chose another match, or took it away: what was looked up with the one before goes. The song's
+    /// id.</summary>
+    public event Action<string>? Changed;
+
+    /// <summary>No match, on purpose (Remove Match): nothing is looked for by itself any more.</summary>
+    public bool HasNone(Track song) => Of(song) is { Song: null };
+
+    /// <summary>Of a song that <see cref="HasNone"/> only the file's own lyrics count, unless Get Covers and Lyrics found some
+    /// since.</summary>
+    public bool HasOnlyItsWords(Track song) => HasNone(song) && _library.Song(song.Id)?.Text is (null or OwnSong.Embedded or OwnSong.Beside);
+
     /// <summary>A sure answer. It is shared only where nothing is, and not in a Private Session.</summary>
     public void Found(string id, Track song)
     {
@@ -83,13 +94,20 @@ public sealed class OwnLinks
         _shared.Set(id, OwnLink.Of(match, now));
     }
 
-    /// <summary>The listener chose a match, or none (null).</summary>
+    /// <summary>The listener chose a match, or none (null): then the names taken from it and the lyrics that were looked up go
+    /// too, and the file's own stay.</summary>
     public void Choose(string id, Track? song)
     {
         var now = _store.Now();
         var match = new OwnMatch(song, ByHand: true, now / 1000);
         _library.SetLink(id, match);
+        if (song is null)
+        {
+            _library.SetNames(id, null);
+            if (_library.Song(id)?.Text is not (null or OwnSong.Embedded or OwnSong.Beside)) _library.SetText(id, null);
+        }
         _shared.Set(id, OwnLink.Of(match, now), byHand: true);
+        Changed?.Invoke(id);
     }
 
     /// <summary>Match Automatically: the match goes, here and on every device, and the song may be looked for again.</summary>
@@ -97,6 +115,7 @@ public sealed class OwnLinks
     {
         _library.SetLink(id, null);
         _shared.Remove(id);
+        Changed?.Invoke(id);
     }
 
     /// <summary>A song that was just added: what other devices know of it counts at once.</summary>

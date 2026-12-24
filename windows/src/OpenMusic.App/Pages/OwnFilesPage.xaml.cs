@@ -130,12 +130,14 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
         {
             Own.Changed += Redraw;
             Own.Progressed += Progressed;
+            S.Private.Changed += DrawLookup;
             Redraw();
         };
         Unloaded += (_, _) =>
         {
             Own.Changed -= Redraw;
             Own.Progressed -= Progressed;
+            S.Private.Changed -= DrawLookup;
         };
     }
 
@@ -391,7 +393,7 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
         var known = Own.Library.Roots.Count;
         var report = await RunAsync(() => Own.AddAsync(paths));
         if (report is null) return;
-        if (report is { Added.Count: 0, Refused: 0, WasStopped: false })
+        if (report is { Added.Count: 0, Refused: 0, IsFull: false, WasStopped: false })
         {
             // One folder that was there already is another matter than songs that were.
             var text = report.Seen == 0 && report.There > 0 && Own.Library.Roots.Count == known ? T("This folder is already in Your Files.")
@@ -430,8 +432,9 @@ public sealed partial class OwnFilesPage : Page, IFindable, IRefreshable
     private void SayWhat(OwnFiles.Report report)
     {
         var parts = new List<string>();
-        if (report.Added.Count > 0 || report.Refused == 0) parts.Add(F("{0} songs added", Count(report.Added.Count)));
+        if (report.Added.Count > 0 || report is { Refused: 0, IsFull: false }) parts.Add(F("{0} songs added", Count(report.Added.Count)));
         if (report.Refused > 0) parts.Add(F("{0} files not added", Count(report.Refused)));
+        if (report.IsFull) parts.Add(T("Your Files holds 20,000 songs at most."));
         Say(string.Join(" · ", parts), report.IsFull || report.Added.Count == 0 ? InfoBarSeverity.Warning : report.Refused > 0 ? InfoBarSeverity.Informational : InfoBarSeverity.Success,
             [.. report.Added.Select(Own.Library.Track).OfType<Track>()], showsRefused: report.Refused > 0);
     }

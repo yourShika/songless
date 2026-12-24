@@ -199,7 +199,6 @@ public sealed partial class OwnFiles
     public void Choose(string id, Track? song)
     {
         Links.Choose(id, song);
-        if (song is null) Library.SetNames(id, null);
         Matched(id);
         _services.Player.SourcesChanged();
     }
@@ -386,8 +385,9 @@ public sealed partial class OwnFiles
         var lyrics = await _lrclib.AskAsync(() => _services.Lyrics.Client().LyricsAsync(track.Title, track.Artists[0].Name, track.Album?.Title, track.Duration, ct), ct);
         if (lyrics is not null) await _services.Lyrics.KeepAsync(track, lyrics);
         if (_services.IsPrivateNow) return lyrics;
-        if (lyrics is not null) Library.SetText(song.Id, lyrics.Source ?? LrcLibClient.Source);
-        else Library.SetTextLooked(song.Id);
+        // The file's own stay what they are.
+        if (lyrics is not null && Library.Song(song.Id)?.Text is null) Library.SetText(song.Id, lyrics.Source ?? LrcLibClient.Source);
+        else if (lyrics is null) Library.SetTextLooked(song.Id);
         return lyrics;
     }
 }

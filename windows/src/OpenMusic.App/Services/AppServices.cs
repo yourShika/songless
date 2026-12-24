@@ -481,9 +481,14 @@ public sealed partial class AppServices
     public async Task<CanvasClip?> CanvasAsync(Track track, CancellationToken ct)
     {
         if (!Settings.Values.Canvas || CanvasVideos is not { } videos) return null;
-        // One of the listener's files: only when they want such things looked up, and never without an artist, or it would
-        // be the video of any song of that name.
-        if (track.IsOwn && (!Own.LooksUp || track.Artists.Count == 0)) return null;
+        // One of the listener's files: only when they want such things looked up, not after Remove Match, and never without an
+        // artist, or it would be the video of any song of that name. A Canvas they chose is another matter.
+        if (track.IsOwn && Services.CanvasVideos.Choice(track) is null)
+        {
+            if (!Own.LooksUp || Own.Links.HasNone(track) || track.Artists.All(a => a.Name.Trim().Length == 0)) return null;
+            // A match on YouTube Music is the better thing to start from than a search.
+            if (Own.Links.Of(track) is { Song.Provider: ProviderId.YouTubeMusic } match) track = OpenMusic.Core.Library.OwnShare.StandIn(track, match) ?? track;
+        }
         try
         {
             return await videos.ClipAsync(track, ct);
