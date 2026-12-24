@@ -94,7 +94,7 @@ public sealed class CanvasCenter
         // A file's Canvas is its match's; without one it is looked for by name, unless the listener doesn't want that.
         if (track.IsOwn && Choice(track) is null)
         {
-            if (!_model.Own.LooksUp || track.Artists.All(a => a.Name.Trim().Length == 0)) return null;
+            if (!_model.Own.LooksUp || _model.Own.Links.HasNone(track) || track.Artists.All(a => a.Name.Trim().Length == 0)) return null;
             if (_model.Own.MatchOf(track) is { Provider: ProviderId.YouTubeMusic } match) track = OpenMusic.Core.Library.OwnShare.StandIn(track, new OpenMusic.Core.Library.OwnMatch(match, false, 0)) ?? track;
         }
         if (Mock is not null)
@@ -136,6 +136,13 @@ public sealed class CanvasCenter
     {
         if (Mock is null) await YouTube!.CutChosenCanvasAsync(choice, Folder, source);
         Choose(choice, track);
+    }
+
+    /// <summary>One of the listener's files has another match: the clip found with the one before goes.</summary>
+    internal void MatchChanged(string id)
+    {
+        YouTubeMusicProvider.ForgetCanvas(id, Folder);
+        if (_model.Player.Current is { } now && YouTubeMusicProvider.CanvasKey(now) == id) Changed?.Invoke();
     }
 
     // MARK: Choices

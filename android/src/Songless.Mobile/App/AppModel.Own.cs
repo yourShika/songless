@@ -23,6 +23,11 @@ public sealed partial class AppModel
         Player.OnAutoplayWithoutMatch = track => Show(L.T("There's no Autoplay after files without a match."), "infinity", L.T("Change Match…"), () => ChangeMatch(track));
         ArtworkLoader.Own = Own.CoverOf;
         Own.Changed += ArtworkLoader.TellOwn;
+        Own.Links.Changed += id =>
+        {
+            Lyrics.MatchChanged(id);
+            Canvases.MatchChanged(id);
+        };
         if (Mixes.OwnProblem is { } problem) Log.Info("own songs in playlists: " + problem.Error);
         if (Beats is { } beats) beats.Measured += (id, info) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Own.Heard(id, info.Loudness));
     }

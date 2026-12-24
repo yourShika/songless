@@ -63,13 +63,13 @@ public sealed class OwnMatchSheet : FormSheet
         {
             rows.Add(Row(match, null, L.T(link.ByHand ? "Chosen by you" : "Found automatically")));
             // Only names guessed from the file's name are worse than a service's.
-            if (song is { Names: not null }) rows.Add(Forms.Button(L.T("Use the Names from the File"), () => Own.Library.SetNames(song.Id, null), "arrow.uturn.backward"));
-            else if (song is { IsGuessed: true } && link.ByHand)
+            if (song is { IsGuessed: true, Names: null })
                 rows.Add(Forms.Button(L.T("Use Title and Artist from There"), () => Own.Library.SetNames(song.Id, new OwnNamesTaken(match.Title, [.. match.Artists.Select(a => a.Name)])), "checkmark"));
             rows.Add(Forms.Button(L.T("Remove Match"), () => { Own.Links.Choose(_song.Id, null); Write(); }, "minus.circle", Look.Red));
         }
         else rows.Add(_looking ? Ui.Row(10, new Spinner { Width = 18, Height = 18 }, Ui.Text(L.T("Looking on your services…"), Style.Body, Look.Secondary)).Pad(16, 14, 16, 14)
             : Forms.Words(link is { ByHand: true } ? $"{L.T("None")} · {L.T("Chosen by you")}" : L.T(song switch { null or { Looked: null, Maybe.Count: 0 } => "Not searched yet", { Maybe.Count: > 0 } => "None", _ => "Nothing found" }), Look.Secondary));
+        if (song is { Names: not null }) rows.Add(Forms.Button(L.T("Use the Names from the File"), () => Own.Library.SetNames(song.Id, null), "arrow.uturn.backward"));
         if (link is null or { ByHand: true } && song is not null)
             rows.Add(Forms.Button(L.T("Match Automatically"), Automatic, "wand.and.stars", Own.LooksUp && !_looking ? null : Look.Tertiary, enabled: Own.LooksUp && !_looking && HasArtist(song)));
         Forms.Section(into, L.T("Match"), song is not null && link is null && !HasArtist(song) ? L.T("The file doesn't say who the artist is, so Songless doesn't look for a match by itself.")

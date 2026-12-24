@@ -209,11 +209,15 @@ public sealed partial class OwnFiles : IStreamResolver
             _model.Show(L.T(roots.Any(r => _unreachable.Contains(r.Id)) ? "This folder can't be reached right now." : "No music in this folder."), "folder");
             return result;
         }
-        if (result.Added.Count == 0 && result.NotAdded.Count == 0) _model.Show(L.T("Nothing new: these songs are already in Your Files."), "checkmark");
+        if (result.Added.Count == 0 && result.NotAdded.Count == 0)
+            _model.Show(result.IsFull ? FullText : L.T("Nothing new: these songs are already in Your Files."), result.IsFull ? "exclamationmark.triangle" : "checkmark");
         else SetResult(result);
         _ = MatchKnownAsync(result.Added);
         return result;
     }
+
+    /// <summary>Said where songs were left out because of <see cref="OwnLibrary.MaxSongs"/>.</summary>
+    internal static string FullText => L.T("Your Files holds 20,000 songs at most.");
 
     private void SetResult(OwnResult result)
     {
@@ -222,7 +226,8 @@ public sealed partial class OwnFiles : IStreamResolver
         var added = result.Added;
         // On the page itself it stands there.
         if (Shell.Current is { } shell && shell.IsQuiet && shell.Stack.Top is Pages.OwnFilesPage) return;
-        if (added.Count > 0) _model.Show(L.F("%lld songs added", added.Count), "music.note.list", L.T("Add to Playlist"),
+        if (result.IsFull) _model.Show(FullText, "exclamationmark.triangle", L.T("Your Files"), () => _model.Open(new Pages.OwnFilesPage()));
+        else if (added.Count > 0) _model.Show(L.F("%lld songs added", added.Count), "music.note.list", L.T("Add to Playlist"),
             () => _model.ShowSheet(new Lists.SelectSongsSheet(L.T("Your Files"), () => Task.FromResult<AppModel.TrackList?>(new(TracksOf(added)))) { PicksAll = true }));
         else _model.Show(L.F("%lld files not added", result.NotAdded.Count), "exclamationmark.triangle", L.T("Your Files"), () => _model.Open(new Pages.OwnFilesPage()));
     }
@@ -317,7 +322,7 @@ public sealed partial class OwnFiles : IStreamResolver
                 .Select(l => new OwnFound(l.Root.Id, l.Listing.IsReachable, WithAway(l.Root.Id, l.Listing))), again, _ => true);
             await ReadAsync(plan.Read, byHand, stop.Token, (place, outcome, id, isBack, why) =>
             {
-                if (outcome == OwnOutcome.New || isBack || byHand && outcome == OwnOutcome.Known) added.Add(id!);
+                if (outcome == OwnOutcome.New || isBack) added.Add(id!);
                 else if (outcome == OwnOutcome.Full) isFull = true;
                 else if (outcome is null) notAdded.Add(new OwnNotAdded(NameOf(place), why));
             });
@@ -433,8 +438,8 @@ public sealed partial class OwnFiles : IStreamResolver
             done(read.Place, null, null, false, read.Why.Value);
             return;
         }
-        // Its folder was taken out earlier: for the listener it is added like a new one.
-        var isBack = file.Print is { } print && Library.Song(OwnSong.IdPrefix + print) is { Places.Count: 0 } && !Library.IsHidden(OwnSong.IdPrefix + print);
+        // Its folder was taken out earlier, or it was removed and is chosen again: for the listener it is added like a new one.
+        var isBack = file.Print is { } print && Library.Song(OwnSong.IdPrefix + print) is { } was && (Library.IsHidden(was.Id) ? byHand : was.Places.Count == 0);
         if (Library.Add(file, byHand) is not { } one)
         {
             done(read.Place, null, null, false, file.Facts.Problem switch { OwnProblem.Protected => OwnRefusal.Protected, OwnProblem.Unsupported => OwnRefusal.Unsupported, _ => OwnRefusal.Damaged });
@@ -587,8 +592,9 @@ public sealed partial class OwnFiles : IStreamResolver
         }
     }
 
-    /// <summary>The lyrics in the file or beside it: the timed ones go before what is found elsewhere, the plain ones after.</summary>
-    public async Task<(Lyrics? Timed, Lyrics? Plain)> LyricsAsync(Track track)
+    /// <summary>The lyrics in the file or beside it: those beside it and the timed ones go before what is found elsewhere, the
+    /// plain ones in it after.</summary>
+    public async Task<(Lyrics? First, Lyrics? Plain)> LyricsAsync(Track track)
     {
         // What lies beside a file is known from the first check on.
         await Task.WhenAny(_first, Task.Delay(TimeSpan.FromSeconds(5)));
@@ -599,7 +605,7 @@ public sealed partial class OwnFiles : IStreamResolver
         var name = entry?.Name ?? root.Name;
         return await Task.Run(() =>
         {
-            if (beside is not null && Of(Text(ReadAll(root, beside)), null) is { } lies) return lies.IsSynced ? (lies, null) : (null, lies);
+            if (beside is not null && Of(Text(ReadAll(root, beside)), null) is { } lies) return (lies, null);
             try
             {
                 using var bytes = new OwnBytes(Platform.Current.OpenOwn(root, place.Path));

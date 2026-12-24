@@ -16,6 +16,8 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
 {
     /// <summary>As their source times them, by <see cref="Key"/>.</summary>
     private readonly Dictionary<string, Lyrics?> _known = [];
+    /// <summary>What stands in for the answer (offline, nobody could be asked) while its song plays.</summary>
+    private readonly Dictionary<string, Lyrics?> _standIns = [];
     private readonly Dictionary<string, Task<Lyrics?>> _running = [];
     /// <summary>Set in a Private Session: gone with it.</summary>
     private readonly Dictionary<string, LyricsRecord> _unsaved = [];
@@ -38,6 +40,13 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
             foreach (var id in change.Ids)
                 if (id.IndexOf(':') is > 0 and var colon) Changed?.Invoke(id[(colon + 1)..]);
         };
+        // Coming back to the song asks again.
+        model.Player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(PlayerController.Current)) return;
+            var now = model.Player.Current?.Id;
+            foreach (var key in _standIns.Keys.Where(k => now is null || !k.StartsWith(now, StringComparison.Ordinal)).ToList()) _standIns.Remove(key);
+        };
         model.PrivacyChanged += () =>
         {
             if (model.IsPrivateNow) return;
@@ -57,6 +66,14 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
 
     /// <summary>Which lyrics belong to the song: the same key, the same lyrics.</summary>
     private string Key(Track track) => Choice(track) is { } choice ? $"{track.Id}|{choice.Text}" : track.Id;
+
+    /// <summary>One of the listener's files has another match: its lyrics are looked for anew.</summary>
+    internal void MatchChanged(string id)
+    {
+        _known.Remove(id);
+        _standIns.Remove(id);
+        Changed?.Invoke(id);
+    }
 
     public void SetOffset(Track track, int milliseconds) =>
         Set(track, (Record(track) ?? new LyricsRecord()) with { OffsetMs = LyricsOffset.Clamped(milliseconds) is var ms and not 0 ? ms : null });
@@ -93,10 +110,10 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
 
     // MARK: Finding them
 
-    public bool Knows(Track track) => Choice(track) == LyricsChoice.Off || _known.ContainsKey(Key(track));
+    public bool Knows(Track track) => Choice(track) == LyricsChoice.Off || Key(track) is var key && (_known.ContainsKey(key) || _standIns.ContainsKey(key));
 
     /// <summary>As their source times them; <see cref="Shown"/> has them as the listener wants them.</summary>
-    public Lyrics? Cached(Track track) => Choice(track) == LyricsChoice.Off ? null : _known.GetValueOrDefault(Key(track));
+    public Lyrics? Cached(Track track) => Choice(track) == LyricsChoice.Off ? null : Key(track) is var key && _known.TryGetValue(key, out var known) ? known : _standIns.GetValueOrDefault(key);
 
     /// <summary>As their source times them. Throws when they couldn't be asked for.</summary>
     public async Task<Lyrics?> LoadAsync(Track track)
@@ -126,31 +143,34 @@ public sealed partial class LyricsCenter(AppModel model, string directory)
             Keep(track, lyrics, choice.Text);
             return lyrics;
         }, Found, renews);
-        // What only stands in for the answer isn't remembered: coming back to the song asks again.
-        if (!answer.IsStandIn) _known[key] = answer.Lyrics;
+        // What only stands in for the answer isn't remembered for long: coming back to the song asks again.
+        (answer.IsStandIn ? _standIns : _known)[key] = answer.Lyrics;
         if (_known.Count > 60) _known.Remove(_known.Keys.First());
         return answer.Lyrics;
     }
 
-    /// <summary>A file's own timed lyrics go first (beside it, then in it), then what the other devices, LRCLIB and the match have,
-    /// and last the plain ones in the file. With Look Up Online off or in a Private Session nobody is asked.</summary>
+    /// <summary>A file's own lyrics go first (beside it, then the timed ones in it), then what the other devices, LRCLIB and the
+    /// match have, and last the plain ones in the file. With Look Up Online off or in a Private Session nobody is asked, nor
+    /// after Remove Match.</summary>
     private async Task<LyricsLookup.Answer> FoundForOwnAsync(Track track, bool renews)
     {
         var (timed, plain) = await model.Own.LyricsAsync(track);
         if (timed is not null) return new(timed);
+        if (model.Own.Links.HasOnlyItsWords(track)) return new(plain);
+        var asked = true;
         try
         {
             var found = await LyricsLookup.FoundAsync(track.Id, Library, async () =>
             {
                 if (await SongPacks.AskLyricsAsync(Packs, track.Id, null) is { } there) return Keep(track, there.Lyrics, null, there.At);
-                if (!model.Own.LooksUp) return null;
+                if (!(asked = model.Own.MayAskNow)) return null;
                 var lyrics = await model.Own.LyricsFromLrcLibAsync(track);
                 if (lyrics is null && model.Own.MatchOf(track) is { } match && model.Provider(match.Provider) is { } provider && provider.Capabilities.HasFlag(ProviderCapabilities.Lyrics))
                     lyrics = await provider.LyricsAsync(match);
                 return lyrics is { Lines.Count: > 0 } ? Keep(track, lyrics, null) : null;
             }, renews);
-            // Plain lyrics from elsewhere aren't better than the file's.
-            return plain is not null && found.Lyrics?.IsSynced != true ? new(plain) : found;
+            // Nobody was asked: that is no answer, and it is asked the next time.
+            return found.Lyrics is null ? new(plain, IsStandIn: !asked) : found;
         }
         catch (Exception e) when (plain is not null && e is not OperationCanceledException)
         {

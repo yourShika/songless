@@ -45,7 +45,7 @@ public static partial class Menus
         }
         lines.Add(PictureLine(own));
         if (Blocking(item) is { } blocking) lines.Add(blocking);
-        if (song is not null && !Model.Own.Library.IsHidden(own.Id))
+        if (song is { Places.Count: > 0 } && !Model.Own.Library.IsHidden(own.Id))
         {
             lines.Add(MenuLine.Gap);
             lines.Add(new(L.T("Remove from Songless"), "minus.circle", () => Model.Own.Hide([own]), Destructive: true));

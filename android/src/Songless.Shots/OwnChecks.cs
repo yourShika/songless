@@ -23,7 +23,9 @@ internal static class OwnChecks
         ("own-adding", () => In(model, shell, pump, wait, Adding)),
         ("own-gone", () => In(model, shell, pump, wait, Gone)),
         ("own-removed", () => In(model, shell, pump, wait, Removed)),
+        ("own-one-file", () => In(model, shell, pump, wait, OneFile)),
         ("own-matching", () => In(model, shell, pump, wait, Matching)),
+        ("own-lyrics", () => In(model, shell, pump, wait, Words)),
         ("own-lookup", () => In(model, shell, pump, wait, Lookup)),
         ("own-stand-in", () => In(model, shell, pump, wait, StandIn)),
         ("own-elsewhere", () => In(model, shell, pump, wait, Elsewhere)),
@@ -254,6 +256,63 @@ internal static class OwnChecks
             return IsSame(before, t.Folder) ? null : "removing changed a file";
         }
         finally { t.Model.Mixes.Delete(mix.Id); }
+    }
+
+    /// <summary>Files picked one by one: what is there already isn't added again, and a removed one comes back.</summary>
+    private static string? OneFile(Test t)
+    {
+        var path = Wav(t.Folder, "1.wav", 1, "Testton 1", "Testkünstler");
+        if (t.Add(Platform.FileAt(path)) is not { Added.Count: 1 }) return "a picked file isn't added";
+        var copy = Path.Combine(Directory.CreateDirectory(Path.Combine(t.Folder, "Kopie")).FullName, "2.wav");
+        File.Copy(path, copy);
+        t.Said.Clear();
+        if (t.Add(Platform.FileAt(copy)) is not { Added.Count: 0 }) return "the same song from another file counts as added";
+        if (!t.Said.Contains(L.T("Nothing new: these songs are already in Your Files.")) || t.Own.Library.Shown.Count() != 1) return "it said: " + string.Join("|", t.Said);
+        var song = t.Song("Testton 1");
+        t.Own.Hide([song.Track]);
+        var third = Path.Combine(t.Folder, "Kopie", "3.wav");
+        File.Copy(path, third);
+        if (t.Add(Platform.FileAt(third)) is not { Added.Count: 1 } || t.Own.Library.IsHidden(song.Id)) return "a removed song that is picked again doesn't come back";
+        return null;
+    }
+
+    /// <summary>Which lyrics a file shows, and that the ones that were looked up go with its match.</summary>
+    private static string? Words(Test t)
+    {
+        // Its only lyrics are plain ones inside the file.
+        File.Copy(Path.Combine(Fixtures, "odd-texts.mp3"), Path.Combine(t.Folder, "4.mp3"));
+        Wav(t.Folder, "1.wav", 1, "Testton Eins", "Testkünstler", "Testalbum");
+        Wav(t.Folder, "2.wav", 2, "Testton Zwei", "Testkünstler", "Testalbum");
+        File.WriteAllText(Path.Combine(t.Folder, "2.lrc"), "Ohne Zeiten");
+        t.Add();
+        var inside = t.Own.Library.Shown.First(s => s.Format == "mp3");
+        var (one, two) = (t.Song("Testton Eins"), t.Song("Testton Zwei"));
+        string? Shown(OwnSong song)
+        {
+            var asked = t.Model.Lyrics.LoadAsync(song.Track);
+            t.Until(() => asked.IsCompleted);
+            return asked.Result?.Lines[0].Text;
+        }
+        t.Text = _ => new Lyrics([new LyricLine(0, "Gefunden")], "LRCLIB");
+        if (Shown(two) != "Ohne Zeiten") return "the .lrc beside the file isn't what is shown";
+        t.Model.Play([inside.Track], null, 0);
+        t.Text = _ => throw ProviderException.Unplayable("away");
+        if (Shown(inside) is not { } plain) return "LRCLIB can't be reached, and the file's own lyrics don't show";
+        if (!t.Model.Lyrics.Knows(inside.Track) || t.Model.Lyrics.Cached(inside.Track)?.Lines[0].Text != plain) return "lyrics that stand in aren't what the page gets";
+        t.Model.Play([one.Track], null, 0);
+        t.Pump(0.3);
+        if (t.Model.Lyrics.Knows(inside.Track)) return "what stood in is still the answer after another song";
+        t.Text = _ => new Lyrics([new LyricLine(0, "Gefunden")], "LRCLIB");
+        if (Shown(inside) != "Gefunden") return "what is found doesn't go before the plain lyrics in the file";
+        // Remove Match: the lyrics go, and stay away.
+        t.Own.Links.Choose(one.Id, Copy(one));
+        if (Shown(one) != "Gefunden" || t.Own.Library.Song(one.Id)!.Text is null) return "a file has no lyrics from LRCLIB";
+        var asked = t.AskedForText;
+        t.Own.Links.Choose(one.Id, null);
+        if (t.Own.Library.Song(one.Id)!.Text is not null || t.Model.Lyrics.Knows(one.Track)) return "Remove Match left the lyrics";
+        if (Shown(one) is not null || t.AskedForText != asked) return "after Remove Match lyrics were looked for again";
+        t.Own.Links.Forget(one.Id);
+        return Shown(one) == "Gefunden" ? null : "Match Automatically brings no lyrics back";
     }
 
     private static string? Matching(Test t)

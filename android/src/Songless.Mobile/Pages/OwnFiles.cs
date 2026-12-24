@@ -381,6 +381,7 @@ public sealed class OwnFilesPage : Page
         var column = Ui.Column(0);
         if (result.Added.Count > 0)
             column.Children.Add(Ui.Row(10, Ui.Icon("checkmark.circle.fill", 20, Look.Solid(Look.Tint("green"))), Ui.Text(L.F("%lld songs added", result.Added.Count), Style.Headline, lines: 2).Grow(), Close()).Pad(16, 4, 6, 0));
+        if (result.IsFull) column.Children.Add(Forms.Words(OwnFiles.FullText, Look.Secondary));
         if (result.Added.Count > 0)
             column.Children.Add(Forms.Button(L.T("Add to Playlist"), () => { }, "text.badge.plus").Do(b => ((RowPress)b).OnTap = async () =>
             {

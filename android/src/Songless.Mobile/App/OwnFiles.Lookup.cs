@@ -60,6 +60,7 @@ public sealed partial class OwnFiles
     /// <summary>The listener allows it (Look Up Online), and isn't in a Private Session.</summary>
     public bool LooksUp => _model.Settings.OwnLookup && !_model.IsPrivateNow;
     /// <summary>Someone could be asked now.</summary>
+    internal bool MayAskNow => CanAsk;
     private bool CanAsk => LooksUp && !_model.IsOffline && DateTimeOffset.UtcNow >= _restsUntil;
 
     public void SetLookUp(bool on)
@@ -120,6 +121,8 @@ public sealed partial class OwnFiles
         // The core answers from any thread.
         return await OnUi(() =>
         {
+            // The listener may have chosen meanwhile, or gone private.
+            if (_model.IsPrivateNow || Library.Song(song.Id) is not { Link: null }) return answer;
             if (answer.Kind == OwnAnswerKind.Sure) Links.Found(song.Id, answer.Song!);
             else if (answer.IsLooked || answer.Maybe.Count > 0) Library.SetLooked(song.Id, answer.Maybe, answer.IsLooked);
             return answer;
