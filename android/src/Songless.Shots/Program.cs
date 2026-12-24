@@ -198,6 +198,7 @@ shell.Stack.Pop(); Wait(0.8);
 Take("mix", 1.8, () => model.Open(new MixPage(model.Mixes.Sorted[0].Id)));
 shell.Stack.Pop(); Wait(0.8);
 ListShots.Run(Take, Wait, model, shell);
+if (only.Count == 0 || only.Any(o => o.StartsWith("own"))) OwnShots.Run(Take, Wait, await_, model, shell);
 Take("stats", 2, () => model.Open(new StatsPage()));
 Take("stats-more", 1, () => shell.Stack.Top.ScrollBy(900));
 Take("stats-end", 1, () => shell.Stack.Top.ScrollBy(5000));

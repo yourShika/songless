@@ -31,7 +31,7 @@ internal static class AccountChecks
             ("damaged-settings", DamagedSettings),
             ("liked-once", () => LikedOnce(model, wait)),
             ("liked-rows", () => LikedRows(model, pump)),
-            ("liked-offline", () => LikedOffline(model, shell, pump, wait)) }.Concat(LyricsChecks.All(model, shell, pump)).Concat(EditorPauseChecks.All(model, shell, pump)).Concat(PlaceChecks.All(model, shell, wait)).Concat(DownloadChecks.All(model, shell, pump)))
+            ("liked-offline", () => LikedOffline(model, shell, pump, wait)) }.Concat(LyricsChecks.All(model, shell, pump)).Concat(EditorPauseChecks.All(model, shell, pump)).Concat(PlaceChecks.All(model, shell, wait)).Concat(DownloadChecks.All(model, shell, pump)).Concat(OwnChecks.All(model, shell, pump, wait)))
         {
             if (only.Count > 0 && !only.Contains(name)) continue;
             var problem = check();
