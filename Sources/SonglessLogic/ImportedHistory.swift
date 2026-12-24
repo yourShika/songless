@@ -91,7 +91,7 @@ public struct ImportedHistory: Identifiable, Hashable, Sendable {
     /// The services it came from, in the app's order.
     public var services: [ProviderID] {
         let used = Set(songs.map(\.provider))
-        return ProviderID.allCases.filter(used.contains)
+        return ProviderID.everySource.filter(used.contains)
     }
 
     // MARK: Together with the play log

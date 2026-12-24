@@ -3,7 +3,7 @@ import Foundation
 /// The listener's Main Service (Settings › Playback; C#: `MainService` in windows/src/OpenMusic.Core/Library, both run
 /// Fixtures/main-service.json): of a song several services have, its copy is the one shown. With `only` the pages that
 /// suggest music (Home, New, search, Your Mix, Release Radar) show nothing else, and other services' songs play its copy when
-/// it has one. Nothing of the listener's own (playlists, library, downloads, queue, history) is ever hidden by it.
+/// it has one. Nothing of the listener's own (playlists, library, downloads, files, queue, history) is ever hidden by it.
 public struct MainService: Hashable, Sendable {
     /// Nil: All Services, everything as each service has it.
     public var main: ProviderID?
@@ -20,11 +20,11 @@ public struct MainService: Hashable, Sendable {
     }
 
     /// What is saved, as something this version knows.
-    public static func valid(_ saved: String?) -> String { ProviderID(rawValue: saved ?? "")?.rawValue ?? allServices }
+    public static func valid(_ saved: String?) -> String { ProviderID(service: saved ?? "")?.rawValue ?? allServices }
 
     /// The choice in effect: a service that can't be used now (signed out) leaves all of them, without forgetting the choice.
     public static func of(_ saved: String?, only: Bool, usable: (ProviderID) -> Bool) -> MainService {
-        guard let main = ProviderID(rawValue: saved ?? ""), usable(main) else { return MainService() }
+        guard let main = ProviderID(service: saved ?? ""), usable(main) else { return MainService() }
         return MainService(main: main, only: only)
     }
 
@@ -45,9 +45,10 @@ public struct MainService: Hashable, Sendable {
     }
 
     /// The same for the rows as shown and played: without a connection a copy that is on this device goes before all, since no
-    /// other one plays. Online the main service's stays, as the listener asked for.
+    /// other one plays. Online the main service's stays, as the listener asked for. A file of the listener's own that is here
+    /// (`isDownloaded`) goes before all of them, online too.
     public func rowWorth(_ track: Track, playsElsewhere: Bool, isDownloaded: Bool, isOffline: Bool) -> Int {
-        worth(track, playsElsewhere: playsElsewhere, isDownloaded: isDownloaded && isOffline)
+        (isDownloaded && track.provider == .local ? 32 : 0) + worth(track, playsElsewhere: playsElsewhere, isDownloaded: isDownloaded && isOffline)
     }
 
     /// The same for what is saved by itself (`SameSongs.leftOut`): before all a copy that is on this device, then one the
@@ -57,9 +58,11 @@ public struct MainService: Hashable, Sendable {
     }
 
     /// The service a song's copy is looked for on at once, without asking its own: nil, it plays from its own. Songs are
-    /// matched into YouTube Music and SoundCloud only, so Spotify as the main service changes nothing here.
+    /// matched into YouTube Music and SoundCloud only, so Spotify as the main service changes nothing here. A file of the
+    /// listener's own always plays itself, without asking anybody.
     /// - Parameter listed: its service only shows songs here (Always YouTube Music), whatever the main one is.
     public func playsFrom(_ song: ProviderID, listed: Bool) -> ProviderID? {
+        guard song != .local else { return nil }
         if only, let main, main == .youtubeMusic || main == .soundcloud { return song == main ? nil : main }
         return listed && song != .youtubeMusic ? .youtubeMusic : nil
     }

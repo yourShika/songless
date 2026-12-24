@@ -19,7 +19,7 @@ public enum WebLink {
         switch provider {
         case .youtubeMusic: return url("https://music.youtube.com/watch", query: ["v": id])
         case .spotify: return URL(string: "https://open.spotify.com/track/\(id)")
-        case .soundcloud: return nil
+        case .soundcloud, .local: return nil
         }
     }
 
@@ -51,7 +51,7 @@ extension Album {
         switch provider {
         case .youtubeMusic: return URL(string: "https://music.youtube.com/browse/\(providerID)")
         case .spotify: return URL(string: "https://open.spotify.com/album/\(providerID)")
-        case .soundcloud: return nil
+        case .soundcloud, .local: return nil
         }
     }
 }
@@ -66,7 +66,7 @@ extension Playlist {
             let id = providerID.hasPrefix("VL") ? String(providerID.dropFirst(2)) : providerID
             return WebLink.url("https://music.youtube.com/playlist", query: ["list": id])
         case .spotify: return URL(string: "https://open.spotify.com/playlist/\(providerID)")
-        case .soundcloud: return nil
+        case .soundcloud, .local: return nil
         }
     }
 }
@@ -80,7 +80,7 @@ extension Artist {
             let id = providerID.hasPrefix("MPLA") ? String(providerID.dropFirst(4)) : providerID
             return URL(string: "https://music.youtube.com/channel/\(id)")
         case .spotify: return URL(string: "https://open.spotify.com/artist/\(providerID)")
-        case .soundcloud: return nil
+        case .soundcloud, .local: return nil
         }
     }
 }

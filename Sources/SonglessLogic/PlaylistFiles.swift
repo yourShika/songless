@@ -50,7 +50,7 @@ public struct PlaylistFileEntry: Hashable, Sendable {
             let parts = url.pathComponents
             guard let at = parts.firstIndex(of: "track"), at + 1 < parts.count else { return nil }
             return parts[at + 1]
-        case .soundcloud: return nil
+        case .soundcloud, .local: return nil
         }
     }
 
