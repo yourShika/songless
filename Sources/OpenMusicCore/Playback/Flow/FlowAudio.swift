@@ -19,6 +19,8 @@ public final class FlowAnalyzer: @unchecked Sendable {
     private let lock = NSLock()
     private var results: [String: FlowInfo] = [:]
     private var running: [String: Task<(info: FlowInfo?, reached: Bool), Never>] = [:]
+    /// How long songs really are (`lasts`).
+    private var lengths: [String: TimeInterval] = [:]
     /// Songs that couldn't be measured, and when: not tried again for `failedFor`.
     private var failed: [String: Date] = [:]
     static let failedFor: TimeInterval = 30 * 60
@@ -73,6 +75,29 @@ public final class FlowAnalyzer: @unchecked Sendable {
         return own ?? hooks?.othersToShow(id)
     }
 
+    /// How long the audio really is, by `key(for:)`, once its player opened it or its pieces were fetched. A measurement made
+    /// before that was kept holds the service's length, up to 2 s off: planned back from that end, the editor's transition
+    /// lies a bar from where the player puts it. (C#: `FlowAnalyzer.Lasts`.)
+    public func lasts(_ id: String, _ seconds: TimeInterval) {
+        guard seconds.isFinite, seconds > 0 else { return }
+        let isNew: Bool = lock.withLock {
+            if lengths.count > 3000 { lengths.removeAll() }
+            lengths[id] = seconds
+            guard let own = results[id], own.length.map({ abs($0 - seconds) >= 0.05 }) ?? true else { return false }
+            results[id]?.length = seconds
+            return true
+        }
+        if isNew { scheduleSave() }
+    }
+
+    /// The measurement with the song's real length, as far as it is known.
+    public func sized(_ info: FlowInfo, id: String) -> FlowInfo {
+        guard let real = lock.withLock({ lengths[id] }) else { return info }
+        var info = info
+        info.length = real
+        return info
+    }
+
     /// How many songs are measured.
     public var count: Int { lock.withLock { results.count } }
 
@@ -112,7 +137,6 @@ public final class FlowAnalyzer: @unchecked Sendable {
         let key = Self.key(for: track, stream: stream)
         let known = cached(id: key)
         if let known, !detailed || known.isDetailed, !loudness || own(key)?.loudness != nil { return known }
-        let length = stream.duration ?? track.duration
         let title = track.title
         // `withLock`: plain lock()/unlock() aren't allowed in async code.
         let found: (hit: FlowInfo?, task: Task<(info: FlowInfo?, reached: Bool), Never>?) = lock.withLock {
@@ -123,7 +147,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
                 do {
                     if stream.url.isFileURL { return (try await Self.measureFile(stream.url), true) }
                     guard let source = stream.silenceSource else { return (nil, true) }
-                    return (try await Self.measure(source, length: length), true)
+                    return (try await Self.measure(source), true)
                 } catch {
                     diag("flow", "couldn't measure \(title): \(error.localizedDescription)")
                     return (nil, !ConnectionErrors.isConnection(error))
@@ -140,6 +164,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
             if reached { unreached.remove(key) } else { unreached.insert(key) }
             if let info {
                 results[key] = info
+                lengths[key] = info.length
                 failed[key] = nil
             } else {
                 failed[key] = Date()
@@ -225,7 +250,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
         return meter.relativeDB
     }
 
-    static func measure(_ source: SilenceSource, length: TimeInterval?) async throws -> FlowInfo? {
+    static func measure(_ source: SilenceSource) async throws -> FlowInfo? {
         let pieces = try await StreamPieces.fetch(source, intro: introPiece, tail: tailPiece)
         let introSamples = try await decode(pieces.intro)
         let intro = BeatAnalyzer.analyze(introSamples, sampleRate: rate)
@@ -234,11 +259,11 @@ public final class FlowAnalyzer: @unchecked Sendable {
         if let data = pieces.tail, let start = pieces.tailStart {
             tailSamples = try await decode(data)
             tail = BeatAnalyzer.analyze(tailSamples, sampleRate: rate, startTime: start)
-        } else if length ?? 0 <= introPiece + 1 {
+        } else if pieces.length <= introPiece + 1 {
             // A short song: the intro piece is all of it.
             tail = intro
         }
-        return FlowInfo(intro: intro, tail: tail, lead: lead(introSamples), length: length, loudness: loudnessOf([introSamples, tailSamples]))
+        return FlowInfo(intro: intro, tail: tail, lead: lead(introSamples), length: pieces.length, loudness: loudnessOf([introSamples, tailSamples]))
     }
 
     /// Seconds before the first sample above −45 dBFS.

@@ -47,15 +47,25 @@ public static class FlowTempo
     /// heard, <paramref name="aEnd"/> and <paramref name="earliest"/> are in A's own time as ever, and so is the plan (B's
     /// rate is its player's, its own tempo included). At 1x on both sides it is the plain plan.</summary>
     /// <param name="choice">With the places that hold now (<see cref="TransitionPlaces.Fitted"/>): they are met to the ms.</param>
-    /// <param name="edges">Where the songs start and end, for places: how long the transition may be there.</param>
+    /// <param name="edges">Where the songs start and end: how long a transition may be at a place, and which end one moved by
+    /// beats is counted back from.</param>
     public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double? earliest, double rateA, double rateB,
         IReadOnlyList<FlowRecipe>? recent = null, FlowTaste? taste = null, IReadOnlyList<FlowBlend>? recentBlends = null, FlowEdges? edges = null)
     {
         var pin = FlowPin.Of(choice, edges, b.Length, rateA, rateB);
-        return rateA == 1 && rateB == 1
-            ? FlowPlanner.Plan(a, b, aEnd, choice, effects, earliest, recent, taste, recentBlends, pin)
-            : FlowPlanner.Plan(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, earliest / rateA, recent, taste, recentBlends, pin)?.SongTime(rateA, rateB).At(choice);
+        var from = edges?.EndFor(choice) ?? aEnd;
+        return from != aEnd ? BackFrom(from)?.EndingBy(aEnd) ?? BackFrom(aEnd) : BackFrom(aEnd);
+
+        FlowPlan? BackFrom(double end) => rateA == 1 && rateB == 1
+            ? FlowPlanner.Plan(a, b, end, choice, effects, earliest, recent, taste, recentBlends, pin)
+            : FlowPlanner.Plan(a.Heard(rateA), b.Heard(rateB), end / rateA, choice, effects, earliest / rateA, recent, taste, recentBlends, pin)?.SongTime(rateA, rateB).At(choice);
     }
+
+    /// <summary>A plan counted back from another end than the song's own (<see cref="FlowEdges.EndFor"/>), over when the song is.
+    /// Null: it would begin with the song's last second or later, and not be over by its end (a cut there plays whole, as it always
+    /// did).</summary>
+    private static FlowPlan? EndingBy(this FlowPlan plan, double aEnd) =>
+        plan.OutEnd <= aEnd ? plan : plan.OutStart > aEnd - TransitionPlaces.BeforeEnd ? null : plan with { OutEnd = aEnd };
 
     /// <summary>The places as they were chosen, not as they come back from another tempo.</summary>
     private static FlowPlan At(this FlowPlan plan, TransitionChoice choice) =>
@@ -68,9 +78,25 @@ public static class FlowTempo
         choice = choice with { Blend = null };
         if (choice is not { Style: TransitionStyle.Auto, Mix: null }) return [];
         var pin = FlowPin.Of(choice, edges, b.Length, rateA, rateB);
-        if (rateA == 1 && rateB == 1) return FlowComposer.Ranked(a, b, aEnd, choice, effects, null, taste, pin).Plans;
-        return [.. FlowComposer.Ranked(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, null, taste, pin).Plans.Select(p => p.SongTime(rateA, rateB).At(choice))];
+        if (edges?.EndFor(choice) is { } from && from != aEnd && BackFrom(from).Select(p => p.EndingBy(aEnd)).OfType<FlowPlan>().ToList() is { Count: > 0 } moved) return moved;
+        return BackFrom(aEnd);
+
+        IReadOnlyList<FlowPlan> BackFrom(double end) => rateA == 1 && rateB == 1
+            ? FlowComposer.Ranked(a, b, end, choice, effects, null, taste, pin).Plans
+            : [.. FlowComposer.Ranked(a.Heard(rateA), b.Heard(rateB), end / rateA, choice, effects, null, taste, pin).Plans.Select(p => p.SongTime(rateA, rateB).At(choice))];
     }
+
+    /// <summary>The rate a player is given for <paramref name="rate"/>: one that bends nobody could hear (0.05 %, 8 ms over a
+    /// transition of 16 s) is left out, since any bend at all puts MediaPlayer's sound behind its place
+    /// (<see cref="Behind"/>).</summary>
+    public static double Playable(double rate) => Math.Abs(rate - 1) <= 0.0005 ? 1 : rate;
+
+    /// <summary>How far (in the song's seconds) what is heard lies behind the place MediaPlayer gives, at
+    /// <paramref name="rate"/>. At its own tempo not at all; bent, the sound goes through a time stretcher whose delay the
+    /// place leaves out. Measured at what the players hand to Windows, against a player at ×1 (seven rates from ×0.93 to
+    /// ×1.04): 48 to 50 ms above ×1, 36 to 40 below. Not allowed for, a song that comes in bent plays that much after the
+    /// other one's beat, while every place says it is on it.</summary>
+    public static double Behind(double rate) => !(Math.Abs(rate - 1) > 0.000005) ? 0 : (rate > 1 ? 0.049 : 0.038) * rate;
 
     /// <summary><see cref="FlowPlanner.FallbackFade"/> for songs that play at a tempo of their own.</summary>
     public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB) =>

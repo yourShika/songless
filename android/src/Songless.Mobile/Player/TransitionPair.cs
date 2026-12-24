@@ -14,18 +14,24 @@ internal sealed class TransitionPair(FlowInfo a, FlowInfo b, double end, double 
     public IReadOnlyList<FlowRecipe> Recent { get; init; } = [];
     public IReadOnlyList<FlowBlend> RecentBlends { get; init; } = [];
 
+    /// <summary>The end that moves by beats are counted back from, as in playback (<see cref="FlowEdges.MovedFrom"/>).</summary>
+    public double? MovedFrom { get; init; }
+    private FlowEdges Edges => new(0, end, 0, null, repeats, MovedFrom);
+
     /// <param name="taste">Flow Experimental's settings, null for Flow Classic.</param>
     /// <param name="varied">As the next one to play: with the ways that played last. Off to compare two plans.</param>
-    public FlowPlan? Plan(TransitionChoice choice, FlowTaste? taste, bool varied = true)
+    public FlowPlan? Plan(TransitionChoice choice, FlowTaste? taste, bool varied = true) => Plan(choice, taste, varied, Edges);
+
+    private FlowPlan? Plan(TransitionChoice choice, FlowTaste? taste, bool varied, FlowEdges edges)
     {
         // (which choices vary is FlowVariety's to say, as in playback: none that was kept, picked or moved)
         varied = varied && FlowVariety.Shared.For(choice, repeats) is not null;
-        return FlowTempo.Plan(a, b, end, choice, true, null, rateA, rateB, varied ? Recent : null, taste, varied ? RecentBlends : null)
+        return FlowTempo.Plan(a, b, edges.EndA, choice, true, null, rateA, rateB, varied ? Recent : null, taste, varied ? RecentBlends : null, edges)
             // No beat to time it by: a plain fade over the last seconds, as in playback.
             ?? FlowTempo.FallbackFade(end, 0.5, b.Lead, rateA, rateB);
     }
 
-    public IReadOnlyList<FlowPlan> Variants(TransitionChoice choice, FlowTaste taste) => FlowTempo.Variants(a, b, end, choice, true, rateA, rateB, taste);
+    public IReadOnlyList<FlowPlan> Variants(TransitionChoice choice, FlowTaste taste) => FlowTempo.Variants(a, b, end, choice, true, rateA, rateB, taste, Edges);
 
     /// <summary>One step of a move, in each song's own time: what the planner counts its shifts in. Flow Experimental counts
     /// by the measured beat even where Flow Classic doesn't trust it (then half seconds).</summary>
@@ -46,7 +52,9 @@ internal sealed class TransitionPair(FlowInfo a, FlowInfo b, double end, double 
     {
         var wanted = first ? choice with { OutShift = choice.OutShift + steps } : choice with { InShift = choice.InShift + steps };
         if (taste is not null && shown?.Score is { } score) wanted = wanted with { Blend = score.Blend };
-        if (Plan(wanted, taste, varied: false) is not { } plan || Plan(wanted with { OutShift = 0, InShift = 0 }, taste, varied: false) is not { } rest) return null;
+        // (both from the same end)
+        if (Plan(wanted, taste, varied: false) is not { } plan
+            || Plan(wanted with { OutShift = 0, InShift = 0 }, taste, varied: false, Edges with { EndA = Edges.EndFor(wanted) }) is not { } rest) return null;
         // Counted from where it lies unmoved, so a move past the song's end stops there.
         wanted = wanted with
         {

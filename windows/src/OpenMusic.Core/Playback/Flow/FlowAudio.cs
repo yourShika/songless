@@ -17,7 +17,28 @@ public abstract record FlowAudio
 
     public sealed record Whole(float[] Samples) : FlowAudio;
 
-    public sealed record Pieces(float[] Intro, float[]? Tail, double? TailStart, double? Length) : FlowAudio;
+    public sealed record Pieces(float[] Intro, float[]? Tail, double? TailStart, double? Length) : FlowAudio
+    {
+        /// <summary><see cref="Length"/> is the audio's own, not what its service says (which is up to 2 s off).</summary>
+        public bool IsRealLength { get; init; }
+    }
+
+    /// <summary>Which pieces of a stream are measured: up to where its start goes, from where its end (null: the start is all
+    /// of it), and how long it really is. A stream that comes in segments (<paramref name="segments"/>: their seconds) is
+    /// measured in whole ones, as the iPhone fetches them (StreamPieces): cut elsewhere, or counted back from the service's
+    /// length, the same song's end began on another beat here, and one choice put the transition somewhere else on each
+    /// device.</summary>
+    public static (double IntroEnd, double? TailStart, double? Length) PiecesOf(IReadOnlyList<double>? segments, double? stated)
+    {
+        if (segments is not { Count: > 0 })
+            return (FlowAnalyzer.IntroPiece, stated > FlowAnalyzer.IntroPiece + 1 ? Math.Max(0, stated.Value - FlowAnalyzer.TailPiece) : null, stated);
+        var total = segments.Sum();
+        double intro = 0, tail = 0;
+        for (var i = 0; i < segments.Count && intro < FlowAnalyzer.IntroPiece; i++) intro += segments[i];
+        if (total <= FlowAnalyzer.IntroPiece + 1) return (intro, null, total);
+        for (var i = segments.Count - 1; i >= 0 && tail < FlowAnalyzer.TailPiece; i--) tail += segments[i];
+        return (intro, Math.Max(0, total - tail), total);
+    }
 }
 
 /// <summary>Decodes a song for Flow (the app's: Media Foundation). Null when it can't be measured.</summary>
@@ -110,6 +131,27 @@ public sealed partial class FlowAnalyzer
     /// <summary>What is known of the song's tempo, for a list.</summary>
     public FlowInfo? Shown(Track track) => Key(track) is var key ? Cached(key) ?? OthersToShow?.Invoke(key) : null;
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, double> _lengths = new(StringComparer.Ordinal);
+
+    /// <summary>How long the audio really is (its player opened it, or it was decoded). A measurement of a stream may hold the
+    /// service's length instead, up to 2 s off: the editor planned with that, the player with the real one, and the same
+    /// choice came a bar apart.</summary>
+    public void Lasts(string audioId, double seconds)
+    {
+        if (!(seconds > 0) || !double.IsFinite(seconds)) return;
+        if (_lengths.Count > 3000) _lengths.Clear();
+        _lengths[audioId] = seconds;
+        lock (_lock)
+        {
+            if (_results.GetValueOrDefault(audioId) is not { } own || own.Length is { } known && Math.Abs(known - seconds) < 0.05) return;
+            _results[audioId] = own with { Length = seconds };
+        }
+        ScheduleSave();
+    }
+
+    /// <summary>How long the audio is, as far as it is known: really (<see cref="Lasts"/>), else as it was measured.</summary>
+    public double? LengthOf(string audioId) => _lengths.TryGetValue(audioId, out var real) ? real : Cached(audioId)?.Length;
+
     /// <summary>What was measured on this PC itself, by <see cref="Key"/>.</summary>
     public FlowInfo? Own(string key)
     {
@@ -191,8 +233,9 @@ public sealed partial class FlowAnalyzer
                 FlowAudio.Pieces p => MeasurePieces(p.Intro, p.Tail, p.TailStart, p.Length ?? track.Duration),
                 _ => null,
             };
+            if (audio is FlowAudio.Pieces { IsRealLength: true, Length: { } real }) _lengths[heard] = real;
             if (info is not null)
-                _log?.Invoke(FormattableString.Invariant($"flow: {track.Title}: start {Describe(info.Intro)}, end {Describe(info.Tail)}, lead {info.Lead:F2} s, measured in {started.ElapsedMilliseconds} ms"));
+                _log?.Invoke(FormattableString.Invariant($"flow: {track.Title}: start {Describe(info.Intro)}, end {Describe(info.Tail)}, lead {info.Lead:F2} s, measured in {started.ElapsedMilliseconds} ms ({(audio is FlowAudio.Pieces p2 ? FormattableString.Invariant($"a stream, up to {p2.Intro.Length / Rate:F2} s and from {p2.TailStart:F2} s of {p2.Length:F2}") : FormattableString.Invariant($"a file of {info.Length:F2}"))} s)"));
         }
         catch (Exception e)
         {
@@ -238,6 +281,7 @@ public sealed partial class FlowAnalyzer
             var (waves, raw) = await Task.Run(() => (FlowWaveforms.From(audio), FlowWaveforms.Raw(audio)), ct).ConfigureAwait(false);
             if (waves is null) return null;
             key = audio.AudioId ?? track.Id;
+            if (audio is FlowAudio.Pieces { IsRealLength: true, Length: { } real }) Lasts(key, real);
             lock (_lock)
             {
                 AddLocked(key, raw);
@@ -253,6 +297,9 @@ public sealed partial class FlowAnalyzer
             return null;
         }
     }
+
+    /// <summary>Whose measurement of a song is used here, for the log.</summary>
+    public string Origin(string audioId) => Cached(audioId) is not { } info ? "not measured" : ReferenceEquals(info, Own(audioId)) ? "measured here" : "measured on another device";
 
     /// <summary>"120.0 BPM (93 %)" or "no beat".</summary>
     public static string Describe(BeatGrid? grid) =>

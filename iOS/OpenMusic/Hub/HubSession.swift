@@ -144,6 +144,7 @@ final class HubSession {
         let transitions = HubTransitions(settings: model.playback.settings)
         transitions.onLocalChange = { [weak self] in self?.library?.localChange(self?.client) }
         transitions.start()
+        AVPlaybackEngine.settlesTransition = { [weak transitions] a, b, old, placed in transitions?.settle(placed, from: a, to: b, was: old) }
         self.transitions = transitions
         model.sharedRecords.onLocalChange = { [weak self] in self?.library?.localChange(self?.client) }
         if let credentials = Keychain.codable(HubCredentials.self, for: Self.credentialsKey) {

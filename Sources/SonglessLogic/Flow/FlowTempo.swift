@@ -62,6 +62,16 @@ extension FlowPlan {
         return plan
     }
 
+    /// A plan counted back from another end than the song's own (`FlowEdges.end`), over when the song is. Nil: it would begin with
+    /// the song's last second or later, and not be over by its end (a cut there plays whole, as it always did).
+    fileprivate func ending(by aEnd: TimeInterval) -> FlowPlan? {
+        guard outEnd > aEnd else { return self }
+        guard outStart <= aEnd - TransitionPlaces.beforeEnd else { return nil }
+        var plan = self
+        plan.outEnd = aEnd
+        return plan
+    }
+
     /// The places as they were chosen, not as they come back from another tempo.
     fileprivate func at(_ choice: TransitionChoice) -> FlowPlan {
         guard choice.hasPlace else { return self }
@@ -77,18 +87,22 @@ extension FlowPlanner {
     /// in A's own time as ever, and so is the plan (B's `rate` is its player's, its own tempo included). At 1x on both
     /// sides it is the plain plan.
     /// `choice`: with the places that hold now (`TransitionChoice.fitted`): they are met to the ms. `edges`: where the songs
-    /// start and end, for places: how long the transition may be there.
+    /// start and end: how long a transition may be at a place, and which end one moved by beats is counted back from.
     public static func plan(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool = true,
                             earliest: TimeInterval? = nil, rateA: Double, rateB: Double, recent: [FlowRecipe]? = nil,
                             taste: FlowTaste? = nil, recentBlends: [FlowBlend]? = nil, edges: FlowEdges? = nil) -> FlowPlan? {
         let pin = FlowPin.of(choice, edges, lengthB: b.length, rateA: rateA, rateB: rateB)
-        guard rateA != 1 || rateB != 1 else {
-            return plan(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest, recent: recent, taste: taste,
-                        recentBlends: recentBlends, pin: pin)
+        func backFrom(_ end: TimeInterval) -> FlowPlan? {
+            guard rateA != 1 || rateB != 1 else {
+                return plan(a: a, b: b, aEnd: end, choice: choice, effects: effects, earliest: earliest, recent: recent, taste: taste,
+                            recentBlends: recentBlends, pin: pin)
+            }
+            return plan(a: a.heard(at: rateA), b: b.heard(at: rateB), aEnd: end / rateA, choice: choice, effects: effects,
+                        earliest: earliest.map { $0 / rateA }, recent: recent, taste: taste, recentBlends: recentBlends, pin: pin)?
+                .songTime(a: rateA, b: rateB).at(choice)
         }
-        return plan(a: a.heard(at: rateA), b: b.heard(at: rateB), aEnd: aEnd / rateA, choice: choice, effects: effects,
-                    earliest: earliest.map { $0 / rateA }, recent: recent, taste: taste, recentBlends: recentBlends, pin: pin)?
-            .songTime(a: rateA, b: rateB).at(choice)
+        if let from = edges?.end(for: choice), from != aEnd, let moved = backFrom(from)?.ending(by: aEnd) { return moved }
+        return backFrom(aEnd)
     }
 
     /// For the editor: every way Flow Experimental could bring these songs together, the best first, each as it would play.
@@ -99,11 +113,15 @@ extension FlowPlanner {
         var choice = choice
         choice.blend = nil
         let pin = FlowPin.of(choice, edges, lengthB: b.length, rateA: rateA, rateB: rateB)
-        guard rateA != 1 || rateB != 1 else {
-            return FlowComposer.ranked(a: a, b: b, aEnd: aEnd, choice: choice, effects: effects, earliest: nil, taste: taste, pin: pin).plans
+        func backFrom(_ end: TimeInterval) -> [FlowPlan] {
+            guard rateA != 1 || rateB != 1 else {
+                return FlowComposer.ranked(a: a, b: b, aEnd: end, choice: choice, effects: effects, earliest: nil, taste: taste, pin: pin).plans
+            }
+            return FlowComposer.ranked(a: a.heard(at: rateA), b: b.heard(at: rateB), aEnd: end / rateA, choice: choice, effects: effects, earliest: nil,
+                                       taste: taste, pin: pin).plans.map { $0.songTime(a: rateA, b: rateB).at(choice) }
         }
-        return FlowComposer.ranked(a: a.heard(at: rateA), b: b.heard(at: rateB), aEnd: aEnd / rateA, choice: choice, effects: effects, earliest: nil,
-                                   taste: taste, pin: pin).plans.map { $0.songTime(a: rateA, b: rateB).at(choice) }
+        if let from = edges?.end(for: choice), from != aEnd, case let moved = backFrom(from).compactMap({ $0.ending(by: aEnd) }), !moved.isEmpty { return moved }
+        return backFrom(aEnd)
     }
 
     /// `fallbackFade` for songs that play at a tempo of their own.

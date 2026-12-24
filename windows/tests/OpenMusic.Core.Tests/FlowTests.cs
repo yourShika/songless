@@ -556,6 +556,84 @@ public class FlowTests
         Assert.Null(FlowAnalyzer.MeasurePieces(Drums(100, 45), null, null, 200).Tail);
     }
 
+    /// <summary>A stream is measured in the whole segments the iPhone fetches, and ends where its audio does.</summary>
+    [Fact]
+    public void AStreamIsMeasuredInWholeSegments()
+    {
+        // Ten seconds each and a rest, 160.07 s; its service says 161.
+        double[] segments = [.. Enumerable.Repeat(10.0, 16), 0.07];
+        var (intro, tail, length) = FlowAudio.PiecesOf(segments, 161);
+        Assert.Equal(50, intro);
+        Assert.Equal(100, tail!.Value, 6);
+        Assert.Equal(160.07, length!.Value, 6);
+        // Fewer than are needed for both: the tail begins at the start.
+        Assert.Equal((50, 0.0, 50.0), FlowAudio.PiecesOf([.. Enumerable.Repeat(10.0, 5)], 51));
+        // So short that its start is all of it.
+        Assert.Equal((40, null, 40.0), FlowAudio.PiecesOf([.. Enumerable.Repeat(10.0, 4)], 41));
+        // Nothing known of its segments: by the service's length, as before.
+        Assert.Equal((45, 101.0, 161.0), FlowAudio.PiecesOf(null, 161));
+        Assert.Equal((45, null, 46.0), FlowAudio.PiecesOf([], 46));
+        Assert.Equal((45, null, null), FlowAudio.PiecesOf(null, null));
+    }
+
+    /// <summary>One song's end, once as its service says it (a second too late), once as the player finds it: the editor
+    /// planned with the first, the player with the second, a bar apart.</summary>
+    [Fact]
+    public async Task TheEditorPlansWithTheEndThePlayerFound()
+    {
+        var track = T.MakeTracks(1)[0];
+        var sound = Drums(120, 160.07);
+        const double stated = 161;
+        var (introEnd, tailStart, _) = FlowAudio.PiecesOf(null, stated);
+        float[] Cut(double from, double to) => sound[(int)(from * FlowAnalyzer.Rate)..Math.Min(sound.Length, (int)(to * FlowAnalyzer.Rate))];
+        var analyzer = new FlowAnalyzer(null, new FakeDecoder(_ => new FlowAudio.Pieces(Cut(0, introEnd), Cut(tailStart!.Value, stated), tailStart, stated)));
+        var info = (await analyzer.InfoAsync(track))!;
+        Assert.Equal(stated, analyzer.LengthOf(track.Id));
+        var choice = new TransitionChoice { Style = TransitionStyle.Blend, Beats = 16, OutShift = -8 };
+        var next = FlowAnalyzer.MeasureWhole(Drums(120, 100));
+        double Start(double end) => FlowPlanner.Plan(info, next, end, choice)!.OutStart;
+        Assert.InRange(Start(stated) - Start(160.07), 1.9, 2.1);
+
+        analyzer.Lasts(track.Id, 160.07);
+        Assert.Equal(160.07, analyzer.LengthOf(track.Id));
+        Assert.Equal(160.07, analyzer.Cached(track.Id)!.Length);
+        Assert.Equal(Start(160.07), Start(analyzer.LengthOf(track.Id)!.Value));
+        // What says nothing changes nothing.
+        analyzer.Lasts(track.Id, 0);
+        analyzer.Lasts(track.Id, double.NaN);
+        Assert.Equal(160.07, analyzer.LengthOf(track.Id));
+        // A song that was only opened so far.
+        analyzer.Lasts("other", 200.5);
+        Assert.Equal(200.5, analyzer.LengthOf("other"));
+        Assert.Null(analyzer.LengthOf("unknown"));
+    }
+
+    /// <summary>The line two devices' logs are compared by: word for word as the iPhone's (FlowTests.swift).</summary>
+    [Fact]
+    public void ThePlansTraceReadsTheSameOnEveryDevice()
+    {
+        BeatGrid Grid(double bpm, double first, int bar) => new() { Bpm = bpm, FirstBeat = first, BarPhase = bar, Confidence = 1, Energy = [] };
+        var plan = new FlowPlan(TransitionStyle.Blend, 100.5, 108.5, 12.25, 1.0157, 0.5, 16, TransitionMix.Of(TransitionStyle.Blend));
+        var a = new FlowInfo { Tail = Grid(120, 100.125, 2) };
+        Assert.Equal("from A's end at 160.070 s (120.000 BPM, beat 0 at 100.125 s, bar on 2) and B (no beat), moved -64 and 31 beats: A 100.500 s, B 12.250 s, ×1.01570",
+            FlowPlanner.Trace(plan, 160.07, a, null, new TransitionChoice { OutShift = -64, InShift = 31 }));
+    }
+
+    /// <summary>A bent player sounds behind the place it gives, one at its own tempo doesn't: the numbers were measured at
+    /// what the players hand to Windows. A bend too small to hear isn't given to it at all.</summary>
+    [Fact]
+    public void ABentPlayerIsAllowedItsDelay()
+    {
+        Assert.Equal(0, FlowTempo.Behind(1));
+        Assert.Equal(1, FlowTempo.Playable(0.9998));
+        Assert.Equal(1, FlowTempo.Playable(1.0005));
+        Assert.Equal(1.0157, FlowTempo.Playable(1.0157));
+        Assert.Equal(0.998, FlowTempo.Playable(0.998));
+        // Rate, and how late it was heard (ms), the player at ×1 beside it being on time.
+        foreach (var (rate, late) in new[] { (0.93, 40.0), (0.97, 36), (0.999, 37), (1.005, 48), (1.0157, 48), (1.04, 50) })
+            Assert.InRange(FlowTempo.Behind(rate) / rate * 1000 - late, -3, 3);
+    }
+
     [Fact]
     public async Task TheAnalyzerMeasuresOnceAndKeepsIt()
     {

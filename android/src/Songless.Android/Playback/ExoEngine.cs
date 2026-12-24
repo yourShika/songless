@@ -150,6 +150,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         }
         Check();
         Duration = Active.Length ?? track.Duration;
+        Lasts(Active);
         _silence = Style.SkipSilence ? Silence?.Cached(AudioOf(track)) : null;
         if (_pendingSeek is { } moved) startAt = moved;
         // From its start: from where the listener lets it start, or from its first sound.
@@ -389,6 +390,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             }
             if (generation != _standbyGeneration) return;
             (_standby, _standbyReady) = (track, true);
+            Lasts(deck);
             CueStandby();
             MeasureForFlow(track, NextAudioOf(track));
         }
