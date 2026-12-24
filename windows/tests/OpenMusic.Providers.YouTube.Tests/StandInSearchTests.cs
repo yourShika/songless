@@ -49,9 +49,12 @@ public class StandInSearchTests : IDisposable
         var song = Song(title, "Some Artist", 200, service);
         Assert.Null(await provider.MatchSongAsync(song, throwFailed: true));
         Assert.Equal(searches, Searches(handler));
-        // Known for half an hour: the look ahead and the song's turn ask once.
+        // Known for half an hour, also while YouTube can't be asked: the look ahead and the song's turn ask once.
+        YouTubeBotCheck.Note("Sign in to confirm you’re not a bot");
         Assert.Null(await provider.MatchSongAsync(song, throwFailed: true));
         Assert.Equal(searches, Searches(handler));
+        provider.ForgetNoCopy(song.Id);
+        await Assert.ThrowsAsync<ProviderException>(() => provider.MatchSongAsync(song, throwFailed: true));
     }
 
     [Fact]

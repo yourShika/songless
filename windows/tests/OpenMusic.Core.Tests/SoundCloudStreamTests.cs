@@ -76,6 +76,10 @@ public class SoundCloudStreamTests
         var (soundcloud, http) = Song("ALLOW", Link, ("hls", Adaptive, "abr_sq", false), ("progressive", Mp3, "mp3_1_0", false));
         Assert.EndsWith("/1.mp3", (await soundcloud.StreamResolver.ResolveStreamAsync(Nine, false, CancellationToken.None)).Url.AbsolutePath, StringComparison.Ordinal);
         Assert.Equal([1], Asked(http));
+        // Nor does it make a song playable that is only there encrypted.
+        (soundcloud, http) = Song("ALLOW", Link, ("hls", Adaptive, "abr_sq", false), ("ctr-encrypted-hls", Aac, "aac_160k", false));
+        await Assert.ThrowsAsync<SoundCloudUnavailable>(() => soundcloud.StreamResolver.ResolveStreamAsync(Nine, false, CancellationToken.None));
+        Assert.Empty(Asked(http));
     }
 
     [Fact]
