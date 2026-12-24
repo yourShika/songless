@@ -10,7 +10,7 @@ namespace OpenMusic.App.Services;
 /// <c>flow-audio &lt;bpm&gt; &lt;bpm&gt; …</c> (drum tracks at those tempos for the first songs of the test playlist, written
 /// where the mock resolver looks), <c>flow-play [index] [twice]</c> (plays the test playlist, that song two times in a row), <c>flow-playlist on|off</c>,
 /// <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page),
-/// <c>flow-version classic|experimental</c>, <c>flow-tip on|off</c>, <c>flow-mark [begun] &lt;start&gt; &lt;end&gt;|off</c> (marked by hand), <c>flow-colored on|off</c>, <c>flow-contrast on|off</c>, <c>flow-calm on|off</c> (as with Windows' animation effects off), <c>flow-tempo &lt;rate&gt;</c>, <c>flow-line</c>, <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
+/// <c>flow-version classic|experimental</c>, <c>flow-tip on|off</c>, <c>flow-mark [begun] &lt;start&gt; &lt;end&gt;|off</c> (marked by hand), <c>flow-colored on|off</c>, <c>flow-show on|off</c>, <c>flow-contrast on|off</c>, <c>flow-calm on|off</c> (as with Windows' animation effects off), <c>flow-tempo &lt;rate&gt;</c>, <c>flow-line</c>, <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
 /// bar's transition mark).
 /// </summary>
 internal static class SelfTestFlow
@@ -61,6 +61,11 @@ internal static class SelfTestFlow
                 return true;
             case "flow-calm":
                 Controls.Motion.TestCalm = arg != "off";
+                return true;
+            case "flow-show":
+                // Settings › Flow › Show Transitions on the Progress Bar.
+                services.Settings.Values.FlowMarker = arg != "off";
+                services.Settings.Save();
                 return true;
             case "flow-colored":
                 services.Settings.Values.SongColoredProgress = arg != "off";

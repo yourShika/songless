@@ -38,6 +38,11 @@ public static class FlowMarker
         Changed?.Invoke();
     }
 
+#if DEBUG
+    /// <summary>How many follow it: none may stay behind when a window closes.</summary>
+    internal static int Listeners => Changed?.GetInvocationList().Length ?? 0;
+#endif
+
     /// <summary>What there is to say about it right now, at the place the player shows.</summary>
     public static (FlowMoment Moment, double Seconds, double Progress) Now =>
         Mark is { } mark ? mark.At(App.Services.Player.Current?.Id, App.Services.Player.CurrentTime, App.Services.Engine.HeardRate ?? App.Services.Player.Rate)
@@ -98,6 +103,8 @@ public sealed class FlowMarkerOverlay
     private FlowMarkMotion.Place _at;
     private (Color From, Color To) _colors;
     private (string From, string To)? _coloring;
+    /// <summary>The covers of <see cref="_coloring"/> are still on their way.</summary>
+    private bool _loading;
 
     /// <param name="seen">Whether anybody sees the slider: if not, nothing moves on it.</param>
     /// <param name="ground">What lies behind the slider, for the colors (null: the window's).</param>
@@ -233,10 +240,14 @@ public sealed class FlowMarkerOverlay
             Hide();
             return;
         }
-        atOnce |= _fresh || !_seen();
+        var fresh = _fresh;
         _fresh = false;
         var song = _trackId();
-        if (!App.Services.Settings.Values.FlowMarker || FlowMarker.Mark is not { } mark || mark.Range(song) is not { } range || _slider.Maximum <= 0)
+        var wanted = App.Services.Settings.Values.FlowMarker && _slider.Maximum > 0 ? FlowMarker.Mark : null;
+        // Nothing there and nothing to come: asked with every step of the time then, so it costs nothing.
+        if (_phase == Phase.Hidden && wanted?.Range(song) is null) return;
+        atOnce |= fresh || !Moves;
+        if (wanted is not { } mark || mark.Range(song) is not { } range)
         {
             // Also just before the new song is the current one: the bar is about to jump.
             Go(quick: _bar?.Song != song || FlowMarker.Mark is { Begun: true } come && _bar is { Begun: false } && come.TrackId == song, atOnce);
@@ -245,8 +256,9 @@ public sealed class FlowMarkerOverlay
         var bar = (song!, mark.Begun);
         if (_phase != Phase.Hidden && _bar != bar)
         {
-            // The one of the song before goes first; then this one comes.
-            Go(quick: true, atOnce);
+            // The one there was goes first; then this one comes. Only where the bar jumps it has to hurry: not when a
+            // transition is over and the next one is known already.
+            Go(quick: _bar?.Song != song || mark.Begun, atOnce);
             if (_phase != Phase.Hidden) return;
         }
 
@@ -281,6 +293,12 @@ public sealed class FlowMarkerOverlay
             if (Motion.Allowed) _capsule.Move(() => _capsule.Ends(at, FlowMarkMotion.MoveSeconds));
             else Swap();
         }
+        else if (before.Phase == Phase.Going && before.At != at && !Motion.Allowed)
+        {
+            // Called back while it fades, to another place.
+            _capsule.Colors(colors.From, colors.To, FlowMarkMotion.CalmSeconds);
+            Swap();
+        }
         else Come(folded: before.Phase == Phase.Hidden, mark.Begun);
     }
 
@@ -302,11 +320,6 @@ public sealed class FlowMarkerOverlay
 
     private void Come(bool folded, bool begun)
     {
-        if (!Moves)
-        {
-            Settle();
-            return;
-        }
         var calm = !Motion.Allowed;
         if (folded)
         {
@@ -315,11 +328,9 @@ public sealed class FlowMarkerOverlay
             _capsule.Open(calm ? 1 : 0, null);
             _capsule.Ends(calm ? _at : FlowMarkMotion.Folded(_at, fromStart: begun), null);
         }
-        else _capsule.Colors(_colors.From, _colors.To, FlowMarkMotion.ColorSeconds);
+        else _capsule.Colors(_colors.From, _colors.To, calm ? FlowMarkMotion.CalmSeconds : FlowMarkMotion.ColorSeconds);
         if (calm)
         {
-            // Called back while it fades: at its place, whatever that is now.
-            _capsule.Ends(_at, null);
             _capsule.Move(() => _capsule.Strength(1, FlowMarkMotion.CalmSeconds));
             return;
         }
@@ -351,11 +362,13 @@ public sealed class FlowMarkerOverlay
         if (_phase == Phase.Hidden || _phase == Phase.Going && !atOnce && (_quick || !quick)) return;
         (_phase, _quick) = (Phase.Going, quick);
         HideTip();
-        if (atOnce || !Moves)
+        if (atOnce)
         {
             Hide();
             return;
         }
+        // A light that hasn't begun to run doesn't begin on a capsule that goes.
+        _capsule.EndGlint(running: false);
         var calm = !Motion.Allowed;
         var seconds = quick ? FlowMarkMotion.SkipSeconds : calm ? FlowMarkMotion.CalmSeconds : FlowMarkMotion.GoSeconds;
         _capsule.Move(() =>
@@ -399,6 +412,8 @@ public sealed class FlowMarkerOverlay
         if (Contrast) return (SystemColors.UIElementColor(Windows.UI.ViewManagement.UIElementType.Highlight), SystemColors.UIElementColor(Windows.UI.ViewManagement.UIElementType.WindowText));
         if (App.Services.Settings.Values.SongColoredProgress && Palette(mark.TrackId) is { } from && Palette(mark.NextId) is { } to)
             return (NowPlayingBar.TintFor(from, dark, true), NowPlayingBar.TintFor(to, dark, true));
+        // Another next song: the capsule keeps the colors it has until that one's are known, and isn't white in between.
+        if (_loading && _phase != Phase.Hidden && App.Services.Settings.Values.SongColoredProgress) return _colors;
         // As strong before the thumb as after it: fainter, it would be the grey of the slider's own line.
         var ground = _ground?.Invoke() ?? ((SolidColorBrush)Appearance.ThemeBrush("SolidBackgroundFillColorBaseBrush", _slider.ActualTheme)).Color;
         return (ink, ArtworkPalette.Mix(ground, ink, 0.8));
@@ -410,6 +425,7 @@ public sealed class FlowMarkerOverlay
             // Once for the two songs: a cover that can't be had stays unknown.
             if (_coloring is { } asked && asked == (mark.TrackId, mark.NextId)) return null;
             _coloring = (mark.TrackId, mark.NextId);
+            _loading = true;
             _ = LoadAsync(mark);
             return null;
         }
@@ -419,6 +435,9 @@ public sealed class FlowMarkerOverlay
     {
         foreach (var id in new[] { mark.TrackId, mark.NextId })
             if (FlowMarker.Song(id)?.Artwork?.Url(64) is { } url) await ArtworkPalette.LoadAsync(url);
+        // Another pair is asked for by now.
+        if (_coloring != (mark.TrackId, mark.NextId)) return;
+        _loading = false;
         Update();
     }
 
@@ -469,6 +488,6 @@ public sealed class FlowMarkerOverlay
 
     internal static FlowMarkerOverlay? Latest { get; private set; }
 
-    internal string DebugState => FormattableString.Invariant($"{_phase} {_bar}, {_at.Start:0.0}–{_at.End:0.0} of {_slider.ActualWidth:0}, {(_active ? "active" : "put away")}, tooltip {(_tip.IsOpen ? "open" : "shut")}, {_capsule.DebugState}");
+    internal string DebugState => FormattableString.Invariant($"{_phase} {_bar}, {_at.Start:0.0}–{_at.End:0.0} of {_slider.ActualWidth:0}, {(_active ? "active" : "put away")}, tooltip {(_tip.IsOpen ? "open" : "shut")}, {_capsule.DebugState}, {FlowMarker.Listeners} listen");
 #endif
 }

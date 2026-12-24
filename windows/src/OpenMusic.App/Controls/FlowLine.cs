@@ -39,7 +39,7 @@ internal sealed partial class FlowLine : Grid
         VerticalAlignment = VerticalAlignment.Center;
         Visibility = Visibility.Collapsed;
         (_words, _others) = (new Words(ink), new Words(ink));
-        _button = new HyperlinkButton { Content = new Grid { Children = { _words, _others } }, Padding = new Thickness(6, 3, 6, 4), Margin = new Thickness(-6, -4, 0, -4), MinHeight = 24, VerticalAlignment = VerticalAlignment.Center };
+        _button = new HyperlinkButton { Content = new Grid { Children = { _words, _others } }, Padding = new Thickness(6, 3, 6, 4), Margin = new Thickness(-6, -4, aside is null ? -6 : 0, -4), MinHeight = 24, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAutomationId(_button, aside is null ? "FullscreenFlow" : "NowPlayingFlow");
         _button.Click += (_, _) => FlowMarker.Edit();
         Children.Add(_button);
@@ -127,7 +127,9 @@ internal sealed partial class FlowLine : Grid
         var runs = moment == FlowMoment.Running;
         // While both play, the next song is the large title right above.
         var said = runs ? $"{T("Flow")} · {FlowText.Way(mark)}" : F("Flow in {0}", ViewModels.Format.Time(Math.Ceiling(seconds)));
-        if (_shows && runs != _runs) Swap(atOnce);
+        // (Also where the last ones are still going: the next transition can be close when one is over.)
+        var other = Visibility == Visibility.Visible && runs != _runs;
+        if (other) Swap(atOnce);
         _runs = runs;
         // The tooltip on its own: the next transition can go the same way, and a plan can change while paused.
         var line = FlowText.Line(mark);
@@ -138,10 +140,11 @@ internal sealed partial class FlowLine : Grid
             AutomationProperties.SetName(_button, said);
             ToolTipService.SetToolTip(_button, line);
         }
-        Show(true, atOnce);
+        Show(true, atOnce, come: other);
     }
 
-    private void Show(bool on, bool atOnce)
+    /// <param name="come">The words are on their way already (<see cref="Swap"/>).</param>
+    private void Show(bool on, bool atOnce, bool come = false)
     {
         if (on == _shows) return;
         _shows = on;
@@ -155,6 +158,11 @@ internal sealed partial class FlowLine : Grid
         // (Back while it still goes: from where it is.)
         if (on && Visibility == Visibility.Collapsed) _words.Place(0, FlowMarkMotion.WordsRise);
         Visibility = Visibility.Visible;
+        if (come)
+        {
+            if (_aside is not null) Words.Fade(_aside, 0, Seconds(atOnce), comes: false);
+            return;
+        }
         Move(atOnce, seconds =>
         {
             _words.Move(on ? 1 : 0, on ? 0 : FlowMarkMotion.WordsRise, seconds, comes: on);
@@ -175,17 +183,21 @@ internal sealed partial class FlowLine : Grid
         });
     }
 
+    /// <summary>How long a movement takes; null: nobody sees it, or a game needs the computer.</summary>
+    private static double? Seconds(bool atOnce) =>
+        atOnce || GameMode.Active || !WindowSight.IsSeenNow() ? null : Motion.Allowed ? FlowMarkMotion.WordsSeconds : FlowMarkMotion.CalmSeconds;
+
     private void Move(bool atOnce, Action<double?> start)
     {
         var movement = ++_movement;
-        if (atOnce || GameMode.Active || !WindowSight.IsSeenNow())
+        if (Seconds(atOnce) is not { } seconds)
         {
             start(null);
             Settle();
             return;
         }
         var batch = ElementCompositionPreview.GetElementVisual(this).Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
-        start(Motion.Allowed ? FlowMarkMotion.WordsSeconds : FlowMarkMotion.CalmSeconds);
+        start(seconds);
         batch.Completed += (_, _) =>
         {
             if (movement == _movement) Settle();
@@ -245,8 +257,13 @@ internal sealed partial class FlowLine : Grid
         {
             var visual = ElementCompositionPreview.GetElementVisual(this);
             visual.StopAnimation("Opacity");
-            visual.StopAnimation("Translation.Y");
             visual.Opacity = (float)opacity;
+            Rise(visual, y);
+        }
+
+        private static void Rise(Visual visual, double y)
+        {
+            visual.StopAnimation("Translation.Y");
             visual.Properties.InsertVector3("Translation", new Vector3(0, (float)y, 0));
         }
 
@@ -258,9 +275,9 @@ internal sealed partial class FlowLine : Grid
                 Place(opacity, y);
                 return;
             }
-            // Reduce Motion: only the fade.
+            // Reduce Motion: only the fade, from as strong as they are now.
             if (Motion.Allowed) Animate(ElementCompositionPreview.GetElementVisual(this), "Translation.Y", y, time, comes, after);
-            else if (comes) Place(ElementCompositionPreview.GetElementVisual(this).Opacity, 0);
+            else if (comes) Rise(ElementCompositionPreview.GetElementVisual(this), 0);
             Fade(this, opacity, time, comes, after);
         }
 

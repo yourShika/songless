@@ -38,6 +38,8 @@ internal sealed class FlowCapsule
     private readonly ExpressionAnimation _clear;
     private (Rectangle Track, Rectangle Value, Rectangle[] More)? _line;
     private int _movement, _light, _running;
+    /// <summary>When the light begins to run (<see cref="Environment.TickCount64"/>).</summary>
+    private long _lightAt;
 
     /// <param name="room">How far the capsule stays from the thumb's middle.</param>
     public FlowCapsule(Slider slider, Canvas host, double room)
@@ -225,6 +227,7 @@ internal sealed class FlowCapsule
         run.Duration = TimeSpan.FromSeconds(FlowMarkMotion.GlintSeconds);
         run.DelayTime = TimeSpan.FromSeconds(after);
         run.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+        _lightAt = Environment.TickCount64 + (long)(after * 1000);
         var number = ++_light;
         Watch(() => _at.StartAnimation("Glint", run), () =>
         {
@@ -244,8 +247,10 @@ internal sealed class FlowCapsule
     }
 
     /// <summary>The light is through, or isn't wanted any more.</summary>
-    public void EndGlint()
+    /// <param name="running">Also one on its way over the capsule.</param>
+    public void EndGlint(bool running = true)
     {
+        if (!running && Environment.TickCount64 >= _lightAt) return;
         _light++;
         foreach (var shape in _glint) _visual.Shapes.Remove(shape);
         _at.StopAnimation("Glint");
