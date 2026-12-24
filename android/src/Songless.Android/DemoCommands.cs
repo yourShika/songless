@@ -152,7 +152,7 @@ internal static class DemoCommands
                 case "insert": player.PlayNext([model.Mixes.All.SelectMany(m => m.Tracks).Last(t => t.Provider == ProviderId.YouTubeMusic)]); break;
                 case "clear": player.ClearUpNext(null, includingAutoplay: true); break;
                 case "late": DemoAudio.Late = Number(1); KeepsPlayed(); break;
-                case "fails": DemoAudio.Fails = on; KeepsPlayed(); break;
+                case "fails": (DemoAudio.Fails, DemoAudio.Passing) = (on, Word(1) == "passing"); KeepsPlayed(); break;
                 // The n-th song to come is one of SoundCloud's that can't play: "broken 1 copy" has the same song on YouTube
                 // Music, "broken 1" has none. "broken off": all play.
                 case "broken" when !on: DemoAudio.Broken.Clear(); break;
