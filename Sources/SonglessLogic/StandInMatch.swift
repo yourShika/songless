@@ -19,7 +19,7 @@ public enum StandInMatch {
 
     /// Kinds of recording one of the two is and the other isn't.
     public static func versionDifference(_ candidate: Track, _ target: Track) -> Set<SongMatching.Version> {
-        StandInRules.versions(candidate).symmetricDifference(StandInRules.versions(target))
+        StandInRules.versionDifference(candidate, target)
     }
 
     /// The copy that is the same recording, or nil: another one (live, remix, 8D, …) never stands in by itself, the

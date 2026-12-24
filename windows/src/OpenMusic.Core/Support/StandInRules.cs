@@ -32,18 +32,25 @@ public static partial class StandInRules
     private static readonly SongMatching.Version[] ChannelVersions = [.. AlbumVersions, SongMatching.Version.Cover];
 
     /// <summary>What kind of recording a song says it is: its title (a stand-in's own one), its channel and its album.</summary>
-    public static HashSet<SongMatching.Version> Versions(Track track) => VersionsOf(ReadingsOf(track)[0], track);
+    public static HashSet<SongMatching.Version> Versions(Track track) => VersionsOf(ReadingsOf(track)[0], track, []);
 
-    private static HashSet<SongMatching.Version> VersionsOf(Reading reading, Track track)
+    /// <param name="makers">Who made the song: a band may be called "Loop Garden" or "Cover Street Club". Any other channel says
+    /// with such a name what it uploads.</param>
+    private static HashSet<SongMatching.Version> VersionsOf(Reading reading, Track track, IEnumerable<string> makers)
     {
+        var known = makers.Select(ChannelName).ToHashSet(StringComparer.Ordinal);
         var found = SongMatching.Parts(reading.Title).Versions;
         AddMarked(found, SongMatching.Words(SongMatching.Fold(OwnTitle(track))), SongMatching.Anywhere);
         foreach (var artist in track.Artists)
         {
+            var versions = known.Contains(ChannelName(artist.Name)) ? SongMatching.Anywhere : ChannelVersions;
             var words = SongMatching.Words(SongMatching.Fold(artist.Name));
-            AddMarked(found, words, ChannelVersions);
+            AddMarked(found, words, versions);
             // "Living Room Covers".
-            AddMarked(found, [.. words.Select(w => w.Length > 4 && w[^1] == 's' ? w[..^1] : w)], ChannelVersions);
+            AddMarked(found, [.. words.Select(w => w.Length > 4 && w[^1] == 's' ? w[..^1] : w)], versions);
+            var glued = string.Concat(words);
+            foreach (var (mark, version) in GluedMarks)
+                if (glued.Contains(mark, StringComparison.Ordinal) && versions.Contains(version)) found.Add(version);
         }
         if (track.Album?.Title is { Length: > 0 } album)
         {
@@ -55,6 +62,17 @@ public static partial class StandInRules
         }
         return found;
     }
+
+    private static string ChannelName(string name) => SongMatching.Upload.Glued(SongMatching.Words(SongMatching.Fold(name)));
+
+    /// <summary>Marks in a channel's name that is written in one word ("8DSounds", "NightcoreZone").</summary>
+    private static readonly (string Mark, SongMatching.Version Version)[] GluedMarks =
+    [
+        ("8daudio", SongMatching.Version.EightD), ("8dsound", SongMatching.Version.EightD), ("8dmusic", SongMatching.Version.EightD),
+        ("8dtune", SongMatching.Version.EightD), ("8dsong", SongMatching.Version.EightD), ("nightcore", SongMatching.Version.SpedUp),
+        ("spedup", SongMatching.Version.SpedUp), ("slowed", SongMatching.Version.Slowed), ("bassboosted", SongMatching.Version.BassBoosted),
+        ("karaoke", SongMatching.Version.Instrumental),
+    ];
 
     private static void AddMarked(HashSet<SongMatching.Version> found, List<string> words, SongMatching.Version[] versions)
     {
@@ -125,6 +143,8 @@ public static partial class StandInRules
     /// <summary>A title's name without its artist, and what stands in brackets or as a note behind a dash.</summary>
     private static (string Name, List<List<string>> Extras) NameOf(string title)
     {
+        // "Some Song, Pt. 1" is "Some Song (Part 1)".
+        title = PartAtEnd().Replace(title, " ($1)");
         var extras = Brackets().Matches(SongMatching.Fold(title)).Select(m => SongMatching.Words(m.Value)).ToList();
         var name = SongMatching.Fold(Brackets().Replace(title, " "));
         while (name.LastIndexOf(" - ", StringComparison.Ordinal) is var at and > 0)
@@ -145,6 +165,9 @@ public static partial class StandInRules
 
     [GeneratedRegex(@"[(\[{][^)\]}]*[)\]}]")]
     private static partial Regex Brackets();
+
+    [GeneratedRegex(@"(?<=[^\s\-–—,]),?\s+((?:parts?|pts?|teil|vol|volume)\.?\s+(?:[0-9]+|[ivx]+))(?=\s*(?:$|[(\[{]))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PartAtEnd();
 
     private static readonly HashSet<string> StyleWords =
         ["hardstyle", "phonk", "techno", "drill", "lofi", "jersey", "rework", "remake", "house", "trap", "funk", "brazil",
@@ -182,8 +205,7 @@ public static partial class StandInRules
     /// <summary>Whether the version, the style and whose version it is agree.</summary>
     private static bool IsSameKind(Track copy, Reading asCopy, Track song, Reading asSong, out bool sameCut)
     {
-        var versions = VersionsOf(asCopy, copy);
-        var wanted = VersionsOf(asSong, song);
+        var (versions, wanted) = VersionsOfBoth(copy, asCopy, song, asSong);
         var difference = new HashSet<SongMatching.Version>(versions);
         difference.SymmetricExceptWith(wanted);
         sameCut = difference.Count == 0;
@@ -194,16 +216,37 @@ public static partial class StandInRules
         return a.SetEquals(b) || ((a.Count == 0 || b.Count == 0) && versions.Contains(SongMatching.Version.Remix) && wanted.Contains(SongMatching.Version.Remix));
     }
 
-    /// <summary>The copy's title without the names in <paramref name="artists"/>, wherever they stand.</summary>
-    private static Reading AsCopy(Track copy, List<string> artists)
+    private static (HashSet<SongMatching.Version> Copy, HashSet<SongMatching.Version> Song) VersionsOfBoth(Track copy, Reading asCopy, Track song, Reading asSong) =>
+        (VersionsOf(asCopy, copy, asSong.Artists.Concat(song.Artists.Select(a => a.Name))),
+         VersionsOf(asSong, song, (NamesUploader(song) ? copy : song).Artists.Select(a => a.Name)));
+
+    /// <summary>The copy's title without the artists of <paramref name="song"/>, wherever they stand.</summary>
+    private static Reading AsCopy(Track copy, Reading song)
     {
+        var artists = song.Artists;
         var own = copy.Artists.Concat(artists.Select(a => new ArtistRef(null, a))).ToList();
         var title = SongMatching.OwnName(OwnTitle(copy), own);
         var names = Names(copy.Artists.Select(a => a.Name));
+        // "Artist - Loop": behind the dash is the whole name of the song, not a note on the recording.
+        if (SongMatching.Cut(title) is var (first, last) && SongMatching.IsNote(last) && IsNameOf(last, song.Title)
+            && Names([SongMatching.WithoutBrackets(first)]).Select(Glued).Intersect(artists.Select(Glued)).Any()) return new(last, names);
         // "Some Song - Artist"
         if (SongMatching.Cut(title) is var (before, after) && !SongMatching.IsNote(after)
             && Names([SongMatching.WithoutBrackets(after)]).Select(Glued).Intersect(artists.Concat(names).Select(Glued)).Any()) title = before + BracketsOf(after);
         return new(title, names);
+    }
+
+    /// <summary>Whether <paramref name="text"/>, its brackets aside, is the name of the song called <paramref name="title"/>.</summary>
+    private static bool IsNameOf(string text, string title) =>
+        string.Concat(SongMatching.Words(SongMatching.Fold(SongMatching.WithoutBrackets(text)))) is { Length: > 0 } name && name == Glued(NameOf(title).Name);
+
+    /// <summary>Who made the song called <paramref name="song"/>, as an upload says in its title ("Artist - Song", "Song -
+    /// Artist"); null when it doesn't.</summary>
+    internal static string? ArtistIn(Track upload, string song)
+    {
+        if (SongMatching.Cut(OwnTitle(upload)) is not var (before, after)) return null;
+        var artist = IsNameOf(after, song) ? before : IsNameOf(before, song) && !SongMatching.IsNote(after) ? after : "";
+        return SongMatching.WithoutBrackets(artist).Trim() is { Length: > 0 } name ? name : null;
     }
 
     private static string BracketsOf(string text) => string.Concat(Brackets().Matches(text).Select(m => " " + m.Value));
@@ -229,7 +272,7 @@ public static partial class StandInRules
 
     private static Fit? FitOf(Track copy, Track song, Reading reading, double slack)
     {
-        var have = AsCopy(copy, reading.Artists);
+        var have = AsCopy(copy, reading);
         if (!IsSameKind(copy, have, song, reading, out var sameCut)) return null;
         var (name, wanted) = (NameOf(have.Title).Name, NameOf(reading.Title).Name);
         if (name.Length == 0 || wanted.Length == 0) return null;
@@ -251,12 +294,22 @@ public static partial class StandInRules
         }
         else if (!sameName)
         {
-            if (!(difference <= CloseLength) || Rest(name, wanted) is not { } rest || rest.Any(char.IsDigit) || rest.Split(' ').Any(OtherSong.Contains)) return null;
+            if (!(difference <= CloseLength) || Rest(name, wanted) is not { } rest || rest.Any(char.IsDigit) || rest.Split(' ').Any(OtherSong.Contains)
+                || NamesAKind(rest, reading.Artists)) return null;
         }
         else if (difference is null && !have.Artists.Select(Glued).Intersect(reading.Artists.Select(Glued)).Any()
                  && !reading.Artists.Any(x => SongMatching.Cut(OwnTitle(copy)) is var (before, _) && Glued(SongMatching.Normalize(before)) == Glued(x)))
             return null;
         return new Fit(artistKnown, (artistKnown ? 0 : 1, sameName ? 0 : 1, sameCut ? 0 : 1, difference is null or <= CloseLength ? 0 : 1, IsUpload(copy) ? 1 : 0, difference ?? slack));
+    }
+
+    /// <summary>"Some Song LIVE", "Some Song cover by Somebody": what is there beside the name says which recording it is. (The
+    /// artist's own name there doesn't.)</summary>
+    private static bool NamesAKind(string rest, List<string> artists)
+    {
+        foreach (var artist in artists) rest = $" {rest.Trim()} ".Replace($" {artist} ", " ", StringComparison.Ordinal);
+        var words = SongMatching.Words(rest);
+        return Enum.GetValues<SongMatching.Version>().SelectMany(SongMatching.Marks).Any(mark => SongMatching.Find(mark, words) >= 0);
     }
 
     /// <summary>What one name has more than the other, in whole words; null when neither is in the other.</summary>
@@ -291,14 +344,14 @@ public static partial class StandInRules
     public static bool IsSameKind(Track copy, Track song)
     {
         var reading = ReadingsOf(song)[0];
-        return IsSameKind(copy, AsCopy(copy, reading.Artists), song, reading, out _);
+        return IsSameKind(copy, AsCopy(copy, reading), song, reading, out _);
     }
 
     /// <summary>Whether the listener may be offered <paramref name="copy"/> for the song, whatever version it is: it has the
     /// song's name, and its artist when one is known.</summary>
     public static bool MayBeChosen(Track copy, Track song) => ReadingsOf(song).Any(reading =>
     {
-        var have = NameOf(AsCopy(copy, reading.Artists).Title).Name;
+        var have = NameOf(AsCopy(copy, reading).Title).Name;
         var want = NameOf(reading.Title).Name;
         if (have.Length == 0 || want.Length == 0) return false;
         var sameName = have == want || (Rest(have, want) is not null && (double)Math.Min(have.Length, want.Length) / Math.Max(have.Length, want.Length) >= 0.5);
@@ -310,8 +363,9 @@ public static partial class StandInRules
     /// <summary>How many kinds apart two recordings are (the cut aside), to list a song's own kind first.</summary>
     public static int VersionsApart(Track copy, Track song)
     {
-        var difference = Versions(copy);
-        difference.SymmetricExceptWith(Versions(song));
+        var reading = ReadingsOf(song)[0];
+        var (difference, wanted) = VersionsOfBoth(copy, AsCopy(copy, reading), song, reading);
+        difference.SymmetricExceptWith(wanted);
         return difference.Except(Cuts).Count();
     }
 

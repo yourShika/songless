@@ -27,11 +27,12 @@ import Testing
     }
     private let song = Track(providerID: "s", provider: .spotify, title: "Some Song", artists: [ArtistRef(name: "Artist")], duration: 200)
 
-    /// What `standInVersions(for:)` asks for: the copy that plays, without its own title.
+    /// What the app looks with when `copy` plays and its song is only known from it (a queue from before); else the queue has the
+    /// song itself (`PlayerController.song(for:)`).
+    private func asked(_ copy: Track) -> Track { StandInMatch.original(of: StandInMatch.standIn(copy, for: song))! }
+
     private func picked(from hits: [Track], playing: Track) -> [String] {
-        var asked = StandInMatch.standIn(playing, for: song)
-        asked.extra["substituteTitle"] = nil
-        return StandInMatch.choices(hits, for: asked).map(\.providerID)
+        StandInMatch.choices(hits, for: asked(playing)).map(\.providerID)
     }
 
     /// An 8D copy plays, and the listener opens the version picker to get away from it: the song itself comes first.
@@ -45,10 +46,9 @@ import Testing
         #expect(picked(from: [copy("plain", "Some Song", "Artist", type: "ATV")], playing: copy("up", "Artist - Some Song (Official Audio)", "Fan Uploads")) == ["plain"])
     }
 
-    /// "Automatic" after an edit was picked: the app looks for the song as `chosen` gives it.
-    @Test(arguments: [("Artist - Some Song (8D Audio)", "8D Tunes", 200.0), ("Some Song (Slowed)", "Artist", 240.0)])
+    /// "Automatic" after an edit was picked: the artist is read from the upload's title, not from its channel.
+    @Test(arguments: [("Artist - Some Song (8D Audio)", "8D Tunes", 200.0), ("Some Song - Artist (Slowed)", "Fan Uploads", 240.0)])
     func automaticFindsTheSongAgain(_ title: String, _ channel: String, _ seconds: Double) {
-        let playing = StandInMatch.standIn(copy("edit", title, channel, duration: seconds), for: song)
-        #expect(StandInMatch.best([copy("plain", "Some Song", "Artist", type: "ATV")], for: playing.chosen) != nil)
+        #expect(StandInMatch.best([copy("plain", "Some Song", "Artist", type: "ATV")], for: asked(copy("edit", title, channel, duration: seconds))) != nil)
     }
 }

@@ -122,7 +122,28 @@ public enum StandInRules {
     /// known. Less than `!isSameRecording`: what isn't known is no reason.
     public static func isAnotherKind(_ copy: Track, _ song: Track) -> Bool {
         let copy = heard(copy)
-        return !readings(song).contains { want in readings(copy).contains { sameKind($0, copy, want, song) != nil } }
+        return !readings(song).contains { want in readings(copy, for: want).contains { sameKind($0, copy, want, song) != nil } }
+    }
+
+    /// Kinds of recording one of the two is and the other isn't.
+    static func versionDifference(_ copy: Track, _ song: Track) -> Set<SongMatching.Version> {
+        let copy = heard(copy), song = heard(song), want = readings(song)[0]
+        let (mine, theirs) = said(copy, readings(copy, for: want)[0], song, want)
+        return mine.symmetricDifference(theirs)
+    }
+
+    /// Who made the song called `song`, as an upload says in its title ("Artist - Song", "Song - Artist"); nil when it doesn't.
+    static func artist(in upload: Track, of song: String) -> String? {
+        guard let cut = SongMatching.halves(cleaned(heard(upload).title)) else { return nil }
+        let name = Reading(people: [], name: song).base
+        let artist = isNamed(cut.after, name) ? cut.before : isNamed(cut.before, name) && !SongMatching.isNote(cut.after) ? cut.after : ""
+        let plain = SongMatching.withoutBrackets(artist).trimmingCharacters(in: .whitespaces)
+        return plain.isEmpty ? nil : plain
+    }
+
+    /// `text`, its brackets aside, is the whole of `name`.
+    private static func isNamed(_ text: String, _ name: [String]) -> Bool {
+        !name.isEmpty && SongMatching.words(Upload.fold(SongMatching.withoutBrackets(text))).joined() == name.joined()
     }
 
     /// The hit that plays for `song`, or nil when none is the same recording.
@@ -170,7 +191,7 @@ public enum StandInRules {
         }
         var best: Match?
         for want in readings(song) {
-            for have in readings(copy) {
+            for have in readings(copy, for: want) {
                 guard let match = compare(have, copy, want, song, gap: gap), match.rank > (best?.rank ?? -1) else { continue }
                 best = match
             }
@@ -180,7 +201,7 @@ public enum StandInRules {
 
     /// The kind of recording, its style, and whose version or which part it is. The cuts they differ in, or nil.
     private static func sameKind(_ have: Reading, _ copy: Track, _ want: Reading, _ song: Track) -> Set<SongMatching.Version>? {
-        let mine = said(by: song, want), theirs = said(by: copy, have)
+        let (mine, theirs) = said(copy, have, song, want)
         let difference = mine.symmetricDifference(theirs)
         guard difference.isSubset(of: StandInMatch.cuts), want.styles == have.styles else { return nil }
         if want.which != have.which {
@@ -197,16 +218,19 @@ public enum StandInRules {
         }
         let isNamed = isSomebodyOf(want.people, have.people)
         // "Artist Song", without a dash: the other one's artist and name are the whole of it.
-        if want.base == have.base {
+        if want.base.joined() == have.base.joined() {
             if isNamed { return found(knownArtist: true, sameTitle: true) }
         } else if isWhole(want.base, name: have.base, people: have.people) || isWhole(have.base, name: want.base, people: want.people) {
+            return found(knownArtist: true, sameTitle: true)
+        } else if isNamed, want.whole == have.whole {
             return found(knownArtist: true, sameTitle: true)
         } else {
             let (long, short) = want.base.count >= have.base.count ? (want.base, have.base) : (have.base, want.base)
             guard isNamed, gap <= sameLength, let at = SongMatching.find(short, in: long), short.joined().count * 2 >= long.joined().count else { return nil }
             var rest = long
             rest.removeSubrange(at..<(at + short.count))
-            return rest.contains { $0.contains(where: \.isNumber) || otherSong.contains($0) } ? nil : found(knownArtist: true, sameTitle: false)
+            guard !rest.contains(where: { $0.contains(where: \.isNumber) || otherSong.contains($0) }), !namesAKind(rest, people: want.people) else { return nil }
+            return found(knownArtist: true, sameTitle: false)
         }
         // The artist isn't known, only an uploader who isn't it.
         guard song.artists.isEmpty || isUploaderOnly(song), halves(cleaned(song.title)) == nil,
@@ -214,11 +238,21 @@ public enum StandInRules {
         return found(knownArtist: false, sameTitle: true)
     }
 
+    /// "Some Song LIVE", "Some Song cover by Somebody": what is there beside the name says which recording it is. (The artist's own
+    /// name there doesn't.)
+    private static func namesAKind(_ rest: [String], people: [[String]]) -> Bool {
+        var rest = rest
+        for name in people where !name.isEmpty {
+            while let at = SongMatching.find(name, in: rest) { rest.removeSubrange(at..<(at + name.count)) }
+        }
+        return SongMatching.Version.allCases.contains { version in version.marks.contains { SongMatching.contains(rest, $0) } }
+    }
+
     /// Whether `copy` is the song at all, whatever recording and however long: what the listener may choose from.
     static func isSameSong(_ copy: Track, _ song: Track) -> Bool {
         let isUnnamed = song.artists.isEmpty || (isUploaderOnly(song) && halves(cleaned(song.title)) == nil)
         return readings(song).contains { want in
-            readings(copy).contains { have in
+            readings(copy, for: want).contains { have in
                 if isWhole(want.base, name: have.base, people: have.people) || isWhole(have.base, name: want.base, people: want.people) { return true }
                 return StandInMatch.sameName(want.base.joined(separator: " "), have.base.joined(separator: " "))
                     && (isUnnamed || isSomebodyOf(want.people, have.people))
@@ -234,13 +268,19 @@ public enum StandInRules {
         var people: [[String]]
         /// The name's words without extras, versions and junk.
         var base: [String]
+        /// Every word of the name, those in brackets too, in one: "Tonight (I'm Leaving)" is "Tonight I'm Leaving".
+        var whole: String
         /// What the title says the recording is.
         var parts: Set<SongMatching.Version>
         var styles: Set<String>
         var which: String
 
         init(people: [String], name: String) {
+            // "Some Song, Pt. 1" is "Some Song (Part 1)".
+            let name = name.replacingOccurrences(of: StandInRules.partAtEnd, with: " ($1)", options: [.regularExpression, .caseInsensitive])
             self.people = (people + StandInRules.guests(name)).flatMap { Upload.split($0) + [$0] }.map { SongMatching.words(Upload.fold($0)) }.filter { !$0.isEmpty }
+            let all = SongMatching.words(Upload.fold(name)), noise = Upload.junkPositions(all)
+            whole = all.enumerated().filter { !noise.contains($0.offset) }.map(\.element).joined()
             let parts = SongMatching.parts(name)
             let (main, extras) = SongMatching.split(name)
             var words = parts.base.split(separator: " ").map(String.init)
@@ -255,6 +295,18 @@ public enum StandInRules {
             styles = StandInRules.styles(main).union(extras.reduce(into: Set<String>()) { $0.formUnion(StandInRules.styles($1)) })
             which = SongMatching.which(extras, alsoMixes: true)
         }
+    }
+
+    private static let partAtEnd = #"(?<=[^\s\-–—,]),?\s+((?:parts?|pts?|teil|vol|volume)\.?\s+(?:[0-9]+|[ivx]+))(?=\s*(?:$|[(\[{]))"#
+
+    /// The same for a copy of the song read as `want`. "Artist - Loop": behind the dash may be the whole name of the song, not a
+    /// note on the recording.
+    private static func readings(_ copy: Track, for want: Reading) -> [Reading] {
+        if let cut = SongMatching.halves(cleaned(copy.title)), SongMatching.isNote(cut.after), isNamed(cut.after, want.base) {
+            let before = SongMatching.withoutBrackets(cut.before), made = Reading(people: [before], name: "").people
+            if isSomebodyOf(made, want.people) { return [Reading(people: copy.artists.map(\.name) + [before], name: cut.after)] }
+        }
+        return readings(copy)
     }
 
     /// Every way to read the song's title. "Artist - Song" by a channel is that artist's song, or the other way round; by
@@ -310,7 +362,7 @@ public enum StandInRules {
     }
 
     /// Who made it isn't said for sure: a SoundCloud upload or a video, whose title may hold the artist.
-    private static func isUpload(_ track: Track) -> Bool {
+    static func isUpload(_ track: Track) -> Bool {
         track.provider == .soundcloud || (track.provider == .youtubeMusic && kind(track) != "ATV")
     }
 
@@ -330,13 +382,30 @@ public enum StandInRules {
     private static let inChannels: [SongMatching.Version] = everywhere + [.instrumental, .mashup, .loop, .cover]
     private static let inAlbums: [SongMatching.Version] = everywhere + [.instrumental, .mashup, .loop]
 
-    private static func said(by track: Track) -> Set<SongMatching.Version> { said(by: track, readings(track)[0]) }
+    /// Marks in a channel's name that is written in one word ("8DSounds", "NightcoreZone").
+    private static let gluedMarks: [(mark: String, version: SongMatching.Version)] = [
+        ("8daudio", .eightD), ("8dsound", .eightD), ("8dmusic", .eightD), ("8dtune", .eightD), ("8dsong", .eightD), ("nightcore", .spedUp),
+        ("spedup", .spedUp), ("slowed", .slowed), ("bassboosted", .bassBoosted), ("karaoke", .instrumental),
+    ]
 
-    private static func said(by track: Track, _ reading: Reading) -> Set<SongMatching.Version> {
+    private static func said(by track: Track) -> Set<SongMatching.Version> { said(by: track, readings(track)[0], makers: []) }
+
+    /// What a copy and its song say they are, each with the names the other one knows as the song's makers.
+    private static func said(_ copy: Track, _ have: Reading, _ song: Track, _ want: Reading) -> (copy: Set<SongMatching.Version>, song: Set<SongMatching.Version>) {
+        func names(_ track: Track) -> [[String]] { track.artists.map { SongMatching.words(Upload.fold($0.name)) } }
+        return (said(by: copy, have, makers: want.people + names(song)), said(by: song, want, makers: names(isUploaderOnly(song) ? copy : song)))
+    }
+
+    /// `makers`: who made the song. A band may be called "Loop Garden" or "Cover Street Club"; any other channel says with such a
+    /// name what it uploads.
+    private static func said(by track: Track, _ reading: Reading, makers: [[String]]) -> Set<SongMatching.Version> {
+        let known = Set(makers.map(Upload.glued))
         var found = titleVersions(reading, title: track.title)
         for artist in track.artists {
-            let words = SongMatching.words(Upload.fold(artist.name))
-            for version in inChannels where version.marks.contains(where: { mark in
+            let words = SongMatching.words(Upload.fold(artist.name)), glued = words.joined()
+            let versions = known.contains(Upload.glued(words)) ? everywhere : inChannels
+            for (mark, version) in gluedMarks where glued.contains(mark) && versions.contains(version) { found.insert(version) }
+            for version in versions where version.marks.contains(where: { mark in
                 SongMatching.contains(words, mark) || SongMatching.contains(words, Array(mark.dropLast()) + [(mark.last ?? "") + "s"])
             }) { found.insert(version) }
         }
@@ -390,7 +459,7 @@ public enum StandInRules {
     private static func isSame(_ a: [String], _ b: [String]) -> Bool {
         func plain(_ name: [String]) -> [String] { name.count > 1 && name[0] == "the" ? Array(name.dropFirst()) : name }
         let x = plain(a), y = plain(b)
-        if !x.isEmpty, Upload.glued(x) == Upload.glued(y) { return true }
+        if !x.isEmpty, Upload.glued(x) == Upload.glued(y) || Upload.glued(a) == Upload.glued(b) { return true }
         let (long, short) = x.count >= y.count ? (x, y) : (y, x)
         return short.joined().count >= 3 && Upload.find(short, in: long) && !long.contains("tribute")
     }
@@ -406,8 +475,8 @@ public enum StandInRules {
     }
 
     /// `title` is `name` with one of `people` in front or behind.
-    private static func isWhole(_ title: [String], name: [String], people: [[String]]) -> Bool {
-        people.contains { title == $0 + name || title == name + $0 }
+    private static func isWhole(_ title: [String], name song: [String], people: [[String]]) -> Bool {
+        people.contains { name in title.joined() == (name + song).joined() || title.joined() == (song + name).joined() }
     }
 }
 

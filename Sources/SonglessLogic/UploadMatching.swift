@@ -128,13 +128,19 @@ extension SongMatching {
         }
 
         static func fold(_ text: String) -> String {
-            text.precomposedStringWithCompatibilityMapping.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+            var folded = text.precomposedStringWithCompatibilityMapping.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+            // Letters that aren't one with an accent, as C# folds them.
+            for (letter, plain) in [("ł", "l"), ("ø", "o"), ("ß", "ss"), ("ı", "i")] where folded.contains(letter) {
+                folded = folded.replacingOccurrences(of: letter, with: plain)
+            }
+            return folded
         }
 
         /// "A, B & C feat. D" → ["A", "B", "C", "D"].
         static func split(_ names: String) -> [String] {
             var parts = [names]
-            for separator in [",", "&", "/", " x ", " X ", " feat. ", " feat ", " ft. ", " ft ", " and ", " vs. ", " vs "] {
+            for separator in [",", "&", "/", " x ", " X ", " feat. ", " feat ", " ft. ", " ft ", " featuring ", " and ", " und ", " i ", " y ", " et ", " ve ", " и ",
+                              " vs. ", " vs "] {
                 parts = parts.flatMap { $0.components(separatedBy: separator) }
             }
             return parts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }

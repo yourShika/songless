@@ -28,6 +28,10 @@ public class StandInSampleTests
         Extra = new Dictionary<string, string> { ["musicVideoType"] = "MUSIC_VIDEO_TYPE_" + type },
     };
 
+    /// <summary>What the apps look with when <paramref name="copy"/> plays and its song is only known from it (a queue from
+    /// before); else the queue has the song itself (<see cref="PlayerController.SongFor"/>).</summary>
+    private static Track Asked(Track copy, Track song) => OpenMusic.Core.Library.StandIns.SongOf(OpenMusic.Core.Library.StandIns.StandIn(copy, song))!;
+
     /// <summary>An 8D copy plays, and the listener opens the version picker to get away from it: the song itself comes first.</summary>
     [Fact]
     public void ThePickerPutsTheSongFirstNotWhatIsLikeTheCopyThatPlays()
@@ -35,7 +39,7 @@ public class StandInSampleTests
         var song = new Track { ProviderID = "s", Provider = ProviderId.Spotify, Title = "Some Song", Artists = [new ArtistRef(null, "Artist")], Duration = 200 };
         var edit = Copy("8d", "Some Song (8D Audio)", "Artist");
         var plain = Copy("plain", "Some Song", "Artist", "ATV");
-        Assert.Equal(["plain", "8d"], SongMatcher.Choices([edit, plain], OpenMusic.Core.Library.StandIns.StandIn(edit, song)).Select(t => t.ProviderID));
+        Assert.Equal(["plain", "8d"], SongMatcher.Choices([edit, plain], Asked(edit, song)).Select(t => t.ProviderID));
     }
 
     /// <summary>A copy from somebody else's channel plays: the picker offers the artist's own song, too.</summary>
@@ -43,18 +47,18 @@ public class StandInSampleTests
     public void ThePickerOffersTheArtistsSongWhileAnUploadPlays()
     {
         var song = new Track { ProviderID = "s", Provider = ProviderId.Spotify, Title = "Some Song", Artists = [new ArtistRef(null, "Artist")], Duration = 200 };
-        var playing = OpenMusic.Core.Library.StandIns.StandIn(Copy("up", "Artist - Some Song (Official Audio)", "Fan Uploads"), song);
-        Assert.Equal(["plain"], SongMatcher.Choices([Copy("plain", "Some Song", "Artist", "ATV")], playing).Select(t => t.ProviderID));
+        var asked = Asked(Copy("up", "Artist - Some Song (Official Audio)", "Fan Uploads"), song);
+        Assert.Equal(["plain"], SongMatcher.Choices([Copy("plain", "Some Song", "Artist", "ATV")], asked).Select(t => t.ProviderID));
     }
 
-    /// <summary>"Automatic" after an edit was picked: the apps look for the song as <c>Chosen()</c> gives it.</summary>
+    /// <summary>"Automatic" after an edit was picked: the artist is read from the upload's title, not from its channel.</summary>
     [Theory]
     [InlineData("Artist - Some Song (8D Audio)", "8D Tunes", 200)]
-    [InlineData("Some Song (Slowed)", "Artist", 240)]
+    [InlineData("Some Song - Artist (Slowed)", "Fan Uploads", 240)]
     public void AutomaticFindsTheSongAgain(string title, string channel, double seconds)
     {
         var song = new Track { ProviderID = "s", Provider = ProviderId.Spotify, Title = "Some Song", Artists = [new ArtistRef(null, "Artist")], Duration = 200 };
-        var playing = OpenMusic.Core.Library.StandIns.StandIn(Copy("edit", title, channel) with { Duration = seconds }, song);
-        Assert.NotNull(SongMatcher.Best([Copy("plain", "Some Song", "Artist", "ATV")], playing.Chosen(), 10));
+        var asked = Asked(Copy("edit", title, channel) with { Duration = seconds }, song);
+        Assert.NotNull(SongMatcher.Best([Copy("plain", "Some Song", "Artist", "ATV")], asked, 10));
     }
 }

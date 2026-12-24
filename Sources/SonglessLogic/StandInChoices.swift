@@ -54,8 +54,9 @@ extension StandInMatch {
                      isPlayable: true, extra: extra)
     }
 
-    /// The song `copy` stands in for, as far as the copy tells: its title and cover, and the artists the title names (those it
-    /// lists are the copy's own). Nil for a song that stands in for none.
+    /// The song `copy` stands in for, as far as the copy tells: its title and cover, and the artists the titles name (those it
+    /// lists are the copy's own). Its artists and length are the copy's only when that is the artist's own song of the same
+    /// kind. Nil for a song that stands in for none.
     public static func original(of copy: Track) -> Track? {
         guard copy.extra["substituteFor"] != nil else { return nil }
         var song = copy.chosen
@@ -65,9 +66,10 @@ extension StandInMatch {
             let name = SongMatching.words(SongMatching.Upload.fold(artist.name))
             return !name.isEmpty && SongMatching.contains(title, name)
         }
+        if song.artists.isEmpty, let artist = StandInRules.artist(in: copy, of: song.title) { song.artists = [ArtistRef(name: artist)] }
         song.album = nil
         song.duration = nil
-        return song
+        return StandInRules.isUpload(copy) || StandInRules.isAnotherKind(copy, song) ? song : copy.chosen
     }
 
     /// The words on Now Playing's version mark for a stand-in: the versions of the copy that plays ("Live", "Remix"), as its

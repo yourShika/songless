@@ -17,7 +17,7 @@ public static class SongMatching
         var b = new StringBuilder(d.Length);
         foreach (var c in d)
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) b.Append(c);
-        return b.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant().Replace('ł', 'l').Replace('ø', 'o').Replace('ß', 's');
+        return b.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant().Replace('ł', 'l').Replace('ø', 'o').Replace("ß", "ss").Replace('ı', 'i');
     }
 
     /// <summary>Letters and digits only, split into words.</summary>
@@ -76,15 +76,15 @@ public static class SongMatching
     {
         Version.Live => ["live", "en vivo", "ao vivo", "en directo", "na zywo", "canlı", "концерт*", "вживую", "ライブ", "라이브"],
         Version.Remix => ["remix", "rmx", "bootleg", "vip mix", "club mix", "flip", "ремикс*", "リミックス", "리믹스"],
-        Version.Acoustic => ["acoustic", "unplugged", "akustik", "akustisch", "акустик*", "акустическ*"],
-        Version.SpedUp => ["sped up", "speed up", "nightcore", "spedup", "ускорен*", "przyspieszon*", "beschleunigt"],
-        Version.Slowed => ["slowed", "reverb", "daycore", "замедл*", "zwolnion*", "verlangsamt"],
-        Version.Instrumental => ["instrumental", "karaoke", "off vocal", "караоке", "минусовка", "カラオケ", "노래방"],
+        Version.Acoustic => ["acoustic", "unplugged", "akustik", "akustisch", "akustyczn*", "акустик*", "акустическ*"],
+        Version.SpedUp => ["sped up", "speed up", "nightcore", "spedup", "speedup", "sped", "ускорен*", "przyspieszon*", "beschleunigt", "hızlandır*"],
+        Version.Slowed => ["slowed", "reverb", "daycore", "замедл*", "zwolnion*", "spowolnion*", "verlangsamt", "yavaşlat*"],
+        Version.Instrumental => ["instrumental", "karaoke", "off vocal", "no vocals", "backing track", "drumless", "инструментал*", "караоке", "минусовка", "カラオケ", "노래방"],
         Version.Demo => ["demo", "демо"],
         Version.Cover => ["cover", "кавер*", "カバー", "커버"],
         Version.Extended => ["extended"],
-        Version.EightD => ["8d", "9d", "12d", "16d", "24d", "32d", "3d audio", "360 audio", "8д", "16д"],
-        Version.BassBoosted => ["bass boosted", "bass boost", "bassboosted", "басс буст*", "бассбуст*"],
+        Version.EightD => ["8d", "9d", "10d", "12d", "16d", "24d", "32d", "64d", "100d", "8 d audio", "8daudio", "3d audio", "3d sound", "360 audio", "8д", "16д"],
+        Version.BassBoosted => ["bass boosted", "bass boost", "bassboosted", "extra bass", "басс буст*", "бас буст*", "бассбуст*"],
         Version.Mashup => ["mashup", "mash up", "мэшап*", "мешап*"],
         Version.Loop => ["loop", "looped", "1 hour", "one hour", "10 hours", "1 stunde", "1 godzina", "1 час"],
         _ => ["radio edit"],
@@ -119,7 +119,7 @@ public static class SongMatching
         "remix", "rmx", "mix", "bootleg", "flip", "version", "edit", "official", "original", "audio", "video", "music", "lyric", "lyrics", "visualizer",
         "hd", "hq", "4k", "free", "download", "dl", "the", "by", "album", "single", "main", "full", "lp", "studio", "standard", "explicit", "clean",
         "radio", "remaster", "remastered", "stereo", "mono", "feat", "ft", "live", "acoustic", "unplugged", "extended", "instrumental", "karaoke", "demo",
-        "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch", "boosted", "hour",
+        "cover", "sped", "speed", "up", "slowed", "reverb", "nightcore", "akustik", "akustisch", "boosted", "hour", "soundtrack", "inch",
     ];
 
     /// <summary>The release it is on, not another recording ("Deluxe Version", "Bonus Track Version").</summary>
@@ -135,7 +135,9 @@ public static class SongMatching
             if (part >= 0 && part + 1 < words.Count) said.Add(words[part + 1]);
             else if (words.Contains("version") || (edits && (words.Contains("edit") || words.Contains("mix"))) || Marks(Version.Remix).Any(m => Find(m, words) >= 0))
             {
-                var names = words.Where(w => !PlainWords.Contains(w) && !IsMark(w) && !(w.Length == 4 && w.All(char.IsAsciiDigit))).ToList();
+                // (A 7" or 12" version names the record; "Version 7" is the seventh.)
+                var names = words.Where((w, i) => !PlainWords.Contains(w) && !IsMark(w) && !(w.Length == 4 && w.All(char.IsAsciiDigit))
+                    && !(w is "7" or "12" && i + 1 < words.Count)).ToList();
                 // "25th Anniversary Version": which anniversary isn't which recording either.
                 var isAnniversary = words.Contains("anniversary");
                 var own = names.Where(w => !ReleaseWords.Contains(w) && !(isAnniversary && (char.IsAsciiDigit(w[0]) || w is "year" or "years"))).ToList();
@@ -224,7 +226,7 @@ public static class SongMatching
     }
 
     private static readonly HashSet<string> NoteWords =
-        ["version", "mix", "edit", "single", "album", "original", "mono", "stereo", "studio", "bonus", "track", "session", "sessions", "take", "recording"];
+        ["version", "mix", "edit", "single", "album", "original", "mono", "stereo", "studio", "bonus", "track", "session", "sessions", "take", "recording", "soundtrack", "inch"];
 
     /// <summary>The part after a " - " tells which recording it is ("Live at Wembley", "2011 Remaster", "Single Version"),
     /// not what the song is called ("Live Forever", "1999").</summary>
@@ -233,6 +235,8 @@ public static class SongMatching
         var words = Words(Fold(WithoutBrackets(after)));
         if (words.Count == 0 || words.Any(w => w is "remaster" or "remastered")) return true;
         if (words is ["live", "at" or "in" or "from" or "on", ..]) return true;
+        // 'From "Some Film"'
+        if (words[0] == "from" && after.AsSpan().IndexOfAny("\"“”„«") >= 0) return true;
         var left = words.ToList();
         foreach (var mark in AllVersions.SelectMany(Marks))
             while (Find(mark, left) is var i and >= 0) left.RemoveRange(i, mark.Length);
@@ -493,7 +497,7 @@ public static class SongMatching
         internal static List<string> Split(string names)
         {
             var parts = new List<string> { names };
-            foreach (var separator in new[] { ",", "&", "/", " x ", " X ", " feat. ", " feat ", " ft. ", " ft ", " and ", " vs. ", " vs " })
+            foreach (var separator in new[] { ",", "&", "/", " x ", " X ", " feat. ", " feat ", " ft. ", " ft ", " featuring ", " and ", " und ", " i ", " y ", " et ", " ve ", " и ", " vs. ", " vs " })
                 parts = [.. parts.SelectMany(p => p.Split(separator))];
             return [.. parts.Select(p => p.Trim()).Where(p => p.Length > 0)];
         }
