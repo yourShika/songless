@@ -39,7 +39,7 @@ public sealed partial class ExoEngine
 
     private void ApplyTempo(Deck deck, Track? track)
     {
-        var tempo = track is null ? SongTempo.Normal : AdjustmentOf(track).Tempo;
+        var tempo = deck.Own = track is null ? SongTempo.Normal : AdjustmentOf(track).Tempo;
         deck.SetTempo(tempo.Rate, tempo.KeepPitch);
     }
 
@@ -56,8 +56,14 @@ public sealed partial class ExoEngine
             NoteOwnEnd(CurrentTime);
             // A transition that waits for its beat is planned anew; one that runs keeps its tempo until it is over.
             CancelFlowStart();
-            CancelTempoReturn(apply: false);
-            if (_flowRun is null) ApplyTempo(Active, track);
+            // Its tempo only when that is what changed: this comes for another song's settings too, and a song that keeps a
+            // transition's tempo would lose its sound for a moment.
+            if (AdjustmentOf(track).Tempo is var tempo && tempo != Active.Own)
+            {
+                CancelTempoReturn(apply: false);
+                if (_flowRun is null) ApplyTempo(Active, track);
+                else Active.Own = tempo;
+            }
         }
         CueStandby();
         ShowPlanInPause();
@@ -116,7 +122,7 @@ public sealed partial class ExoEngine
         // Flow joins these two songs: as a DJ's, through a filter.
         var filters = _track is { } from && FlowTransition(from, next) is not null;
         CueStandby();
-        var (old, rate) = (Active, RateOf(_track));
+        var (old, rate) = (Active, PaceOf(Active, _track));
         TakeStandby();
         // Both by their place in the song, the volume inside the sound too (not by the app's timer); Flow joins these two
         // as a DJ's, through a filter. The leaving one stays up until the new one is heard.
