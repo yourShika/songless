@@ -29,8 +29,8 @@ public sealed record Mix
     /// <summary>What "Playing from …" shows and what marks the mix as the one playing.</summary>
     public PlaybackContext Context => new(PlaybackContextKind.Playlist, Title, "mix:" + Id.ToString().ToUpperInvariant());
 
-    /// <summary>The services its songs come from, in Swift's order.</summary>
-    public IReadOnlyList<ProviderId> Services => ProviderIdExtensions.Every.Where(id => Tracks.Any(t => t.Provider == id)).ToList();
+    /// <summary>Where its songs come from (the services, the listener's own files), in Swift's order.</summary>
+    public IReadOnlyList<ProviderId> Services => ProviderIdExtensions.EverySource.Where(id => Tracks.Any(t => t.Provider == id)).ToList();
 
     /// <summary>The first covers, for a mosaic.</summary>
     public IReadOnlyList<Uri> Covers(int pixels) =>
@@ -46,6 +46,8 @@ public sealed record Mix
 /// devices is merged (<see cref="MergeRemote"/>).</para>
 /// <para>What was deleted or replaced stays for a month in <c>mixes-kept.json</c> (<see cref="RecentlyDeleted"/>,
 /// <see cref="Versions"/>), on this PC only.</para>
+/// <para>The listener's own songs are kept a second time, in <c>mixes-own.json</c> (<see cref="OwnPlaylists"/>), also on this PC
+/// only: that is how they come back after a version of Songless that doesn't know them, and what says that one was taken out.</para>
 /// </summary>
 public sealed class MixStore
 {
@@ -60,6 +62,10 @@ public sealed class MixStore
     private List<Mix> _mixes = [];
     private Dictionary<Guid, DateTimeOffset> _removed = [];
     private List<KeptMix> _kept = [];
+    /// <summary>mixes-own.json, and what was written to it last.</summary>
+    private readonly JsonFileStore<Dictionary<Guid, OwnMix>>? _ownFile;
+    private Dictionary<Guid, OwnMix> _own = [];
+    private string? _ownWritten;
 
     /// <param name="clock">Now (tests); the store keeps whole seconds of it.</param>
     public MixStore(string? path, Func<DateTimeOffset>? clock = null)
@@ -79,9 +85,68 @@ public sealed class MixStore
             return ([.. list], skipped);
         }, () => _clock().ToLocalTime());
         _mixes = _file.Load() ?? [];
+        _ownFile = JsonFileStore<Dictionary<Guid, OwnMix>>.Lenient(Path.Combine(Path.GetDirectoryName(_removedPath)!, "mixes-own.json"), OwnPlaylists.Decode, () => _clock().ToLocalTime());
+        _own = _ownFile.Load() ?? [];
+        if (_ownFile.Problem is null) _ownWritten = OwnPlaylists.Encode(_own);
+        if (BringOwnBack()) WriteFile();
         // Partly read: what was read is written back at once (the file as it was is kept aside), so the next start reads
         // a clean file instead of copying it aside and telling again.
         if (Problem is { PartlyRead: true, SavesBlocked: false }) WriteFile();
+        WriteOwn();
+    }
+
+    /// <summary>Own songs that got lost since the last run go in again (<see cref="OwnPlaylists.Restored"/>), and their playlists count
+    /// as changed. Whether there were any.</summary>
+    private bool BringOwnBack()
+    {
+        var any = false;
+        for (var i = 0; i < _mixes.Count; i++)
+        {
+            if (!_own.TryGetValue(_mixes[i].Id, out var own)) continue;
+            var songs = OwnPlaylists.Restored(_mixes[i].Tracks, own);
+            if (ReferenceEquals(songs, _mixes[i].Tracks)) continue;
+            _mixes[i] = _mixes[i] with { Tracks = songs, Updated = Later(_mixes[i].Updated) };
+            any = true;
+        }
+        // Deleted meanwhile by a version that doesn't know the file. (One that is only missing may come back from the hub.)
+        foreach (var id in _own.Keys.Where(id => _removed.ContainsKey(id) && Index(id) < 0).ToList()) _own.Remove(id);
+        NoteOwn(byListener: false);
+        return any;
+    }
+
+    /// <summary>What went wrong reading mixes-own.json, for the log: the playlists themselves are all there.</summary>
+    public JsonFileProblem? OwnProblem => _ownFile?.Problem;
+
+    /// <summary>The own songs taken out of a playlist here or on another device, with the time (Unix seconds).</summary>
+    public IReadOnlyDictionary<string, long> GoneFrom(Guid id) => _own.GetValueOrDefault(id)?.Gone ?? OwnMix.Empty.Gone;
+
+    /// <summary>The one place that says what the own songs of the playlists are now. Only what the listener did here takes one out
+    /// for good; loading and other devices' versions never do.</summary>
+    private void NoteOwn(bool byListener)
+    {
+        foreach (var mix in _mixes)
+        {
+            var known = _own.GetValueOrDefault(mix.Id);
+            if (known is null && !mix.Tracks.Any(t => t.IsOwn)) continue;
+            var own = byListener && known is not null ? OwnPlaylists.Changed(known.Songs.Select(s => s.Track.Id), mix.Tracks, known.Gone, _clock()) : OwnPlaylists.Of(mix.Tracks, known?.Gone);
+            if (own.IsEmpty) _own.Remove(mix.Id);
+            else _own[mix.Id] = own;
+        }
+    }
+
+    private void WriteOwn()
+    {
+        if (_ownFile is null) return;
+        var text = OwnPlaylists.Encode(_own);
+        if (text == _ownWritten || (_ownWritten is null && _own.Count == 0)) return;
+        try
+        {
+            if (_ownFile.Save(System.Text.Encoding.UTF8.GetBytes(text))) _ownWritten = text;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            SaveError?.Invoke(e.Message);
+        }
     }
 
     /// <summary>What went wrong reading mixes.json at launch (damaged, partly read, set aside, taken from the .bak), for
@@ -226,6 +291,7 @@ public sealed class MixStore
         if (i < 0) return null;
         var mix = _mixes[i];
         _mixes.RemoveAt(i);
+        _own.Remove(id);
         // After its last change, so the removal wins over it everywhere and counts as newer than the version the hub has.
         _removed[id] = Later(mix.Updated);
         SaveRemoved();
@@ -309,13 +375,20 @@ public sealed class MixStore
 
     /// <summary>Another device's version of a playlist: taken when it is newer than this one and than its removal here.
     /// Not a change made here (<see cref="LocalChanged"/> isn't raised). Returns whether it was taken.</summary>
-    public bool ApplyRemote(Mix mix)
+    /// <param name="gone">The own songs it says a listener took out: remembered also when it isn't taken.</param>
+    public bool ApplyRemote(Mix mix, IReadOnlyList<string>? gone = null)
     {
-        if (_removed.TryGetValue(mix.Id, out var gone) && gone >= mix.Updated) return false;
+        if (_removed.TryGetValue(mix.Id, out var removed) && removed >= mix.Updated) return false;
         var i = Index(mix.Id);
         if (i >= 0)
         {
-            if (mix.Updated <= _mixes[i].Updated) return false;
+            if (mix.Updated <= _mixes[i].Updated)
+            {
+                if (gone is { Count: > 0 }) Arrived(mix, _mixes[i].Tracks, gone);
+                WriteOwn();
+                return false;
+            }
+            mix = WithOwnFrom(_mixes[i], mix);
             Keep(KeptMix.Replacing(_mixes[i], mix, _kept, _clock(), fromHub: true));
             _mixes[i] = mix;
         }
@@ -324,9 +397,34 @@ public sealed class MixStore
             _mixes.Add(mix);
             ForgetDeleted(mix.Id);
         }
+        Arrived(mix, mix.Tracks, gone ?? []);
         if (_removed.Remove(mix.Id)) SaveRemoved();
         Save(local: false);
         return true;
+    }
+
+    /// <summary>A version from another device, its own songs as this one has them: their files are here.</summary>
+    private static Mix WithOwnFrom(Mix local, Mix remote)
+    {
+        if (!remote.Tracks.Any(t => t.IsOwn)) return remote;
+        var here = local.Tracks.Where(t => t.IsOwn).DistinctBy(t => t.Id).ToDictionary(t => t.Id);
+        return here.Count == 0 ? remote : remote with { Tracks = [.. remote.Tracks.Select(t => t.IsOwn ? here.GetValueOrDefault(t.Id, t) : t)] };
+    }
+
+    /// <summary>A version from the hub was taken, merged or left: what is remembered of the playlist's own songs, before
+    /// <see cref="Save"/> looks.</summary>
+    private void Arrived(Mix remote, IReadOnlyList<Track> result, IReadOnlyList<string> gone) =>
+        _own[remote.Id] = OwnPlaylists.Arrived(GoneFrom(remote.Id), gone, SharedRecords.Version(remote), result);
+
+    /// <summary>Another device's version that isn't taken has own songs that were lost here (a version of Songless that doesn't know
+    /// them, a damaged file): they go in again, and the playlist goes back to the hub with them.</summary>
+    /// <param name="back"><see cref="MixMerge.OwnArrival.Back"/>.</param>
+    public void InsertOwn(Mix remote, IReadOnlyList<string> back)
+    {
+        var i = Index(remote.Id);
+        if (i < 0 || back.Count == 0) return;
+        _mixes[i] = _mixes[i] with { Tracks = OwnPlaylists.Inserted(_mixes[i].Tracks, remote.Tracks, back), Updated = Later(_mixes[i].Updated) };
+        Save(arrived: true);
     }
 
     /// <summary>Another device's version that lost to a newer one here when both first met on a hub.</summary>
@@ -340,17 +438,20 @@ public sealed class MixStore
     /// <summary>Another device changed a playlist that was also changed here since <paramref name="common"/>, the version
     /// both had: one playlist from both (<see cref="MixMerge"/>), newer than either, which goes back to the hub. The version
     /// here is kept.</summary>
-    public void MergeRemote(Mix remote, MixSnapshot? common)
+    /// <param name="gone">The own songs <paramref name="remote"/> says a listener took out.</param>
+    public void MergeRemote(Mix remote, MixSnapshot? common, IReadOnlyList<string>? gone = null)
     {
         var i = Index(remote.Id);
         if (i < 0) return;
         var merged = MixMerge.Merge(common, _mixes[i], remote, _clock());
-        // Nothing of this PC's to add: just the other device's version.
-        var same = MixMerge.SameContent(merged, remote) && merged.Pinned == remote.Pinned && remote.Updated > _mixes[i].Updated;
-        var next = same ? remote : merged;
+        // Nothing of this PC's to add (nor an own song taken out here that it doesn't tell of): just the other device's version.
+        var same = MixMerge.SameContent(merged, remote) && merged.Pinned == remote.Pinned && remote.Updated > _mixes[i].Updated
+            && (OwnPlaylists.ToSend(GoneFrom(remote.Id), merged.Tracks) ?? []).All(id => gone?.Contains(id) == true);
+        var next = same ? WithOwnFrom(_mixes[i], remote) : merged;
         Keep(KeptMix.Replacing(_mixes[i], next, _kept, _clock(), fromHub: true));
         _mixes[i] = next;
-        Save(local: !same);
+        Arrived(remote, next.Tracks, gone ?? []);
+        Save(local: !same, arrived: true);
     }
 
     /// <summary>Changes made here that are dated ahead of the hub's clock (this PC's is wrong) get the hub's time before they
@@ -383,6 +484,7 @@ public sealed class MixStore
             Keep(KeptMix.Deleting(_mixes[i], _kept, _clock()));
             _mixes.RemoveAt(i);
         }
+        _own.Remove(id);
         if (!_removed.TryGetValue(id, out var known) || known < at) _removed[id] = at;
         SaveRemoved();
         if (i >= 0) Save(local: false);
@@ -435,6 +537,7 @@ public sealed class MixStore
     public void Seed(IEnumerable<Mix> list)
     {
         _mixes = [.. list];
+        NoteOwn(byListener: false);
         Changed?.Invoke();
     }
 
@@ -465,8 +568,11 @@ public sealed class MixStore
         return tracks.Where(t => seen.Add(t.Id)).ToList();
     }
 
-    private void Save(bool local = true)
+    /// <param name="local">The hub should get it.</param>
+    /// <param name="arrived">It came with another device's version, nobody did it here.</param>
+    private void Save(bool local = true, bool arrived = false)
     {
+        NoteOwn(byListener: local && !arrived);
         Changed?.Invoke();
         if (local) LocalChanged?.Invoke();
         WriteFile();
@@ -475,6 +581,8 @@ public sealed class MixStore
     private void WriteFile()
     {
         if (_file is null) return;
+        // First: stopped in between, a song that was taken out is only still there.
+        WriteOwn();
         try
         {
             _file.Save(System.Text.Encoding.UTF8.GetBytes(Encode(_mixes)));

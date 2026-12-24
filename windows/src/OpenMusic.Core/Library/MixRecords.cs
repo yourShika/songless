@@ -35,12 +35,13 @@ public static class MixRecords
     /// it is too large even in parts.</summary>
     /// <param name="madeFrom">The version (Unix seconds) this PC and the hub last had in common; null for none.</param>
     /// <param name="had">The parts the hub has of it; the ones it doesn't need any more are removed.</param>
-    public static List<SharedRecord>? Pack(Mix mix, long? madeFrom = null, MixParts? had = null)
+    /// <param name="gone">The own songs a listener took out (<see cref="OwnPlaylists.ToSend"/>).</param>
+    public static List<SharedRecord>? Pack(Mix mix, long? madeFrom = null, MixParts? had = null, IReadOnlyList<string>? gone = null)
     {
         had ??= new MixParts();
         var id = SharedRecords.MixId(mix.Id);
         var updated = SharedRecords.Version(mix) * 1000;
-        var whole = SharedRecords.ForMix(mix, madeFrom);
+        var whole = SharedRecords.ForMix(mix, madeFrom, gone);
         if (Size(whole.Data!) <= SharedRecords.MaxDataLength) return [.. Surplus(id, had, new MixParts(), updated), whole];
 
         var used = new MixParts();
@@ -55,7 +56,7 @@ public static class MixRecords
                 records.Add(new SharedRecord(PartCollection, $"{id}/cover", updated, Data: cover));
                 used = used with { Cover = true };
             }
-            var bare = SharedRecords.ForMix(mix with { Cover = null }, madeFrom);
+            var bare = SharedRecords.ForMix(mix with { Cover = null }, madeFrom, gone);
             bare.Data!["coverApart"] = true;
             if (Size(bare.Data) <= SharedRecords.MaxDataLength) return [.. records, .. Surplus(id, had, used, updated), bare];
         }
@@ -92,6 +93,7 @@ public static class MixRecords
         if (mix.Pinned is { } pinned) manifest["pinned"] = pinned.ToUnixTimeMilliseconds();
         if (madeFrom is { } version) manifest["base"] = version * 1000;
         if (coverApart) manifest["coverApart"] = true;
+        if (gone is { Count: > 0 }) manifest["gone"] = SharedRecords.Ids(gone);
         if (Size(manifest) > SharedRecords.MaxDataLength) return null;
         records.Add(new SharedRecord(SharedRecords.MixCollection, id, updated, Data: manifest));
         return records;
@@ -144,7 +146,11 @@ public sealed class MixInbox
 
     /// <param name="MadeFrom">The version (Unix seconds) it was made from, when it says so.</param>
     /// <param name="CoverMissing">Its cover was too large to come along: a device keeps the one it has.</param>
-    public sealed record Taken(Outcome Outcome, Mix? Mix = null, long? MadeFrom = null, bool CoverMissing = false);
+    public sealed record Taken(Outcome Outcome, Mix? Mix = null, long? MadeFrom = null, bool CoverMissing = false)
+    {
+        /// <summary>The own songs a listener took out of it, as it says (docs/own-files.md).</summary>
+        public IReadOnlyList<string> Gone { get; init; } = [];
+    }
 
     public void TakePart(SharedRecord record)
     {
@@ -187,7 +193,7 @@ public sealed class MixInbox
             coverApart = false;
         }
         Forget(key);
-        return new(Outcome.Mix, mix, madeFrom, coverApart);
+        return new(Outcome.Mix, mix, madeFrom, coverApart) { Gone = OwnPlaylists.GoneFrom(data["gone"]) };
     }
 
     /// <summary>The playlist is here (or gone): its parts aren't needed any more.</summary>

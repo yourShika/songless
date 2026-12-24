@@ -77,6 +77,13 @@ public sealed partial class LibrarySync
     private bool _readsAll;
     private long _readUpTo;
 
+    /// <summary>All of the hub's library up to <see cref="Revision"/> was read by an app that knows the listener's own songs
+    /// (docs/own-files.md). One that doesn't leaves out those songs and their plays and goes on past them; it also writes the state
+    /// file without <c>ownReadTo</c>, so going back a version for a while is noticed too. Reading from the start is reading all.</summary>
+    private bool _ownRead = true;
+
+    private bool MissesOwn => !_ownRead && !_readsAll && Revision != 0;
+
     private bool MissesPlaces => _transitions is not null && !_hasPlaces && !_readsAll && Revision != 0;
 
     /// <summary>The hub's library, as it said last; and as the state file has it (<see cref="KeepRevision"/>).</summary>
@@ -98,6 +105,11 @@ public sealed partial class LibrarySync
     /// whatever didn't come from it; it drops what it has already, so nothing is there twice.</summary>
     public void CaughtUp()
     {
+        if (_readsAll && !_ownRead)
+        {
+            _ownRead = true;
+            Save();
+        }
         if (_readsAll && !_hasPlaces && _transitions is not null)
         {
             _hasPlaces = true;

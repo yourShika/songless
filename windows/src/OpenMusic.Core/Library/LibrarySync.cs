@@ -31,7 +31,8 @@ public static class SharedRecords
     /// <summary><c>{ title, tracks, created, updated, about?, cover?, pinned? }</c>, dates as Unix ms (<c>updated</c> whole
     /// seconds × 1000); <c>cover</c> is the JPEG as base64 (Swift's <c>Data</c>). The optional ones are left out when unset.</summary>
     /// <param name="madeFrom">The version (Unix seconds) it was made from, sent as <c>base</c> (ms); null when not known.</param>
-    public static SharedRecord ForMix(Mix mix, long? madeFrom = null)
+    /// <param name="gone">The own songs a listener took out of it (<see cref="OwnPlaylists.ToSend"/>).</param>
+    public static SharedRecord ForMix(Mix mix, long? madeFrom = null, IReadOnlyList<string>? gone = null)
     {
         var data = new JsonObject
         {
@@ -44,8 +45,11 @@ public static class SharedRecords
         if (mix.Cover is { Length: > 0 } cover) data["cover"] = Convert.ToBase64String(cover);
         if (mix.Pinned is { } pinned) data["pinned"] = pinned.ToUnixTimeMilliseconds();
         if (madeFrom is { } version) data["base"] = version * 1000;
+        if (gone is { Count: > 0 }) data["gone"] = Ids(gone);
         return new(MixCollection, MixId(mix.Id), Version(mix) * 1000, Data: data);
     }
+
+    internal static JsonArray Ids(IEnumerable<string> ids) => new([.. ids.Select(id => (JsonNode)id)]);
 
     /// <summary>A deleted playlist: <c>deleted: true</c>, no data, the removal's time.</summary>
     public static SharedRecord Removal(Guid id, DateTimeOffset at) => new(MixCollection, MixId(id), at.ToUnixTimeSeconds() * 1000, Deleted: true);
@@ -146,7 +150,8 @@ public static class SharedRecords
             ["artists"] = new JsonArray([.. track.Artists.Select(a => (JsonNode)Ref("name", a.Name, a.Id))]),
         };
         if (track.Album is { } album) node["album"] = Ref("title", album.Title, album.Id);
-        if (track.Artwork?.Url(600) is { IsAbsoluteUri: true } art && (art.Scheme == Uri.UriSchemeHttps || art.Scheme == Uri.UriSchemeHttp || Mock.MockArtwork.IsMock(art)))
+        // An own song's cover stays here; its match's goes along.
+        if ((track.Artwork?.Url(600) is { IsAbsoluteUri: true } sample && Mock.MockArtwork.IsMock(sample) ? sample : track.Artwork?.WebUrl(600)) is { } art)
             node["artworkUrl"] = art.ToString();
         if (track.Duration is { } duration) node["durationMs"] = (long)Math.Round(duration * 1000, MidpointRounding.AwayFromZero);
         var extra = track.Extra.Where(e => e.Value.Length <= 256).OrderBy(e => e.Key, StringComparer.Ordinal).ToList();
@@ -171,7 +176,7 @@ public static class SharedRecords
         if (node["extra"] is JsonObject map)
             foreach (var (key, value) in map)
                 if (String(value) is { } text) extra[key] = text;
-        return new Track
+        return OwnCover.Received(new Track
         {
             ProviderID = id,
             Provider = provider,
@@ -181,7 +186,7 @@ public static class SharedRecords
             Duration = Long(node["durationMs"]) is { } ms ? ms / 1000.0 : null,
             Artwork = Uri.TryCreate(String(node["artworkUrl"]), UriKind.Absolute, out var art) ? Artwork.FromUrl(art) : null,
             Extra = extra,
-        };
+        });
     }
 
     private static JsonObject Ref(string key, string value, string? id)
@@ -284,8 +289,9 @@ public sealed partial class LibrarySync
 
     /// <summary>A large playlist came without all of its parts (they were seen before Songless was closed, their playlist
     /// only now), or this app was updated from one that didn't know a transition's places and exact length
-    /// (<see cref="MissesPlaces"/>): everything has to be fetched from the hub once more, then it is whole.</summary>
-    public bool NeedsEverything => _inbox.Incomplete.Count > 0 || MissesPlaces;
+    /// (<see cref="MissesPlaces"/>) or the listener's own songs (<see cref="MissesOwn"/>): everything has to be fetched from the hub
+    /// once more, then it is whole.</summary>
+    public bool NeedsEverything => _inbox.Incomplete.Count > 0 || MissesPlaces || MissesOwn;
 
     /// <summary>Everything was fetched and parts are still missing; their number. The device that has them sends them again.</summary>
     public int GiveUpOnParts()
@@ -383,10 +389,18 @@ public sealed partial class LibrarySync
         var own = record.DeviceId is not null && record.DeviceId == _deviceId;
         // An app from before parts changed what it has of a playlist that went to the hub in parts.
         var unseen = MixMerge.UnseenBy(mix, taken.MadeFrom, taken.CoverMissing, _parts.GetValueOrDefault(key) ?? new MixParts());
-        if (MixMerge.ArrivalOf(mix, taken.MadeFrom, own, local, known, unseen) == MixMerge.Arrival.Merge)
-            _mixes.MergeRemote(mix, MixMerge.BaseFor(_bases.GetValueOrDefault(key) is { } common && common.Version == known ? common : null, mix, unseen));
-        else if (!_mixes.ApplyRemote(mix) && known == 0 && !own)
-            _mixes.KeepEarlier(mix);
+        var arrival = local is null ? null : MixMerge.OwnArrivalOf(mix, taken.Gone, taken.MadeFrom, own, local, known,
+            _bases.GetValueOrDefault(key) is { } common && common.Version == known ? common : null, _mixes.GoneFrom(id), unseen);
+        if (arrival is { Step: MixMerge.OwnStep.Merge })
+        {
+            _mixes.MergeRemote(mix, arrival.Base, taken.Gone);
+        }
+        else
+        {
+            var isTaken = _mixes.ApplyRemote(mix, taken.Gone);
+            if (arrival is { Step: MixMerge.OwnStep.Insert }) _mixes.InsertOwn(mix, arrival.Back);
+            if (!isTaken && known == 0 && !own) _mixes.KeepEarlier(mix);
+        }
         return HubHas(key, version, MixSnapshot.Of(mix));
     }
 
@@ -428,11 +442,13 @@ public sealed partial class LibrarySync
         leftOut = tooLarge;
         _sending.Clear();
         var records = new List<(SharedRecord Record, int Size)>();
+        // Not before everything was read once: the hub's versions may have own songs that a version from before left out here.
+        if (!_ownRead && Revision != 0) return [];
         foreach (var mix in _mixes.All)
         {
             var key = SharedRecords.MixId(mix.Id);
             if (SharedRecords.Version(mix) <= _known.GetValueOrDefault(key) || _inbox.Incomplete.Contains(key)) continue;
-            if (MixRecords.Pack(mix, _known.TryGetValue(key, out var known) ? known : null, _parts.GetValueOrDefault(key)) is not { } some)
+            if (MixRecords.Pack(mix, _known.TryGetValue(key, out var known) ? known : null, _parts.GetValueOrDefault(key), OwnPlaylists.ToSend(_mixes.GoneFrom(mix.Id), mix.Tracks)) is not { } some)
             {
                 tooLarge.Add(mix.Title);
                 continue;
@@ -534,7 +550,7 @@ public sealed partial class LibrarySync
     }
 
     // MARK: State file: { "revision": n, "library": "the hub's id of it", "mixes": { "UUID": unix seconds }, "transitions": { "song:…": unix ms },
-    // "transitionPlaces": true (HasPlaces), "bases": { "UUID": MixSnapshot }, "parts": { "UUID": { "songs": n, "cover": bool } } }
+    // "transitionPlaces": true (HasPlaces), "ownReadTo": n (_ownRead), "bases": { "UUID": MixSnapshot }, "parts": { "UUID": { "songs": n, "cover": bool } } }
 
     private void Load()
     {
@@ -543,6 +559,7 @@ public sealed partial class LibrarySync
         {
             if (JsonNode.Parse(File.ReadAllText(_statePath)) is not JsonObject root) return;
             if (root["revision"] is JsonValue r && r.TryGetValue<long>(out var revision)) Revision = _keptRevision = revision;
+            _ownRead = Revision == 0 || SharedRecords.Long(root["ownReadTo"]) == Revision;
             _libraryId = _keptLibraryId = SharedRecords.String(root["library"]);
             _hasPlaces = root["transitionPlaces"] is JsonValue p0 && p0.TryGetValue<bool>(out var places) && places && _transitions?.State.HasPlaces == true;
             if (root["mixes"] is JsonObject mixes)
@@ -572,6 +589,7 @@ public sealed partial class LibrarySync
         var mixes = new JsonObject();
         foreach (var (key, version) in _known.OrderBy(p => p.Key, StringComparer.Ordinal)) mixes[key] = version;
         var root = new JsonObject { ["revision"] = _keptRevision, ["mixes"] = mixes };
+        if (_ownRead) root["ownReadTo"] = _keptRevision;
         if (_keptLibraryId is not null) root["library"] = _keptLibraryId;
         if (_transitions is not null)
         {

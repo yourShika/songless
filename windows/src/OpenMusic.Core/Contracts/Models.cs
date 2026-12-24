@@ -6,53 +6,69 @@ namespace OpenMusic.Core;
 // Port of Sources/SonglessLogic/Models.swift (and Sources/OpenMusicCore/Contracts/Errors.swift). Types the sync server stores or relays serialize to exactly the
 // JSON Swift's JSONEncoder writes (OpenMusicJson): field names as in Swift, nil optionals left out, URLs as strings.
 
-/// <summary>The streaming services OpenMusic talks to.</summary>
+/// <summary>Where a song comes from: the streaming services, and the listener's own files (<see cref="Local"/>, docs/own-files.md),
+/// which are no service: <see cref="ProviderIdExtensions.Every"/> leaves them out.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<ProviderId>))]
 public enum ProviderId
 {
     [JsonStringEnumMemberName("youtubeMusic")] YouTubeMusic,
     [JsonStringEnumMemberName("spotify")] Spotify,
     [JsonStringEnumMemberName("soundcloud")] SoundCloud,
+    [JsonStringEnumMemberName("local")] Local,
 }
 
 public static class ProviderIdExtensions
 {
-    /// <summary>The wire and storage name: "youtubeMusic", "spotify", "soundcloud" (Swift's raw value).</summary>
+    /// <summary>The wire and storage name: "youtubeMusic", "spotify", "soundcloud", "local" (Swift's raw value).</summary>
     public static string RawValue(this ProviderId id) => id switch
     {
         ProviderId.YouTubeMusic => "youtubeMusic",
         ProviderId.Spotify => "spotify",
+        ProviderId.Local => "local",
         _ => "soundcloud",
     };
+
+    /// <summary>"Your Files" in the app's language; the app sets it.</summary>
+    public static Func<string> YourFiles { get; set; } = () => "Your Files";
 
     public static string DisplayName(this ProviderId id) => id switch
     {
         ProviderId.YouTubeMusic => "YouTube Music",
         ProviderId.Spotify => "Spotify",
+        ProviderId.Local => YourFiles(),
         _ => "SoundCloud",
     };
 
-    /// <summary>Two-letter prefix the mock catalogs put on ids ("yt", "sp", "sc").</summary>
+    /// <summary>Two-letter prefix the mock catalogs put on ids ("yt", "sp", "sc"; "lo" for own files).</summary>
     public static string Short(this ProviderId id) => id switch
     {
         ProviderId.YouTubeMusic => "yt",
         ProviderId.Spotify => "sp",
+        ProviderId.Local => "lo",
         _ => "sc",
     };
 
+    /// <summary>Where a saved or sent song is from. A name that must be a service: <see cref="ParseService"/>.</summary>
     public static ProviderId? Parse(string raw) => raw switch
     {
         "youtubeMusic" => ProviderId.YouTubeMusic,
         "spotify" => ProviderId.Spotify,
         "soundcloud" => ProviderId.SoundCloud,
+        "local" => ProviderId.Local,
         _ => null,
     };
+
+    /// <summary>A saved name that means a service (the main service, what a service is shown for): "local" isn't one.</summary>
+    public static ProviderId? ParseService(string? raw) => Parse(raw ?? "") is { } id and not ProviderId.Local ? id : null;
 
     /// <summary>The services the sync wire knows (YouTube Music and Spotify).</summary>
     public static IReadOnlyList<ProviderId> All { get; } = [ProviderId.YouTubeMusic, ProviderId.Spotify];
 
     /// <summary>Every service Songless plays, in the order Swift's <c>ProviderID.allCases</c> lists them.</summary>
     public static IReadOnlyList<ProviderId> Every { get; } = [ProviderId.YouTubeMusic, ProviderId.Spotify, ProviderId.SoundCloud];
+
+    /// <summary>Everywhere a song can be from: every service, then the listener's own files.</summary>
+    public static IReadOnlyList<ProviderId> EverySource { get; } = [.. Every, ProviderId.Local];
 }
 
 // MARK: - Artwork
@@ -94,6 +110,15 @@ public sealed record Artwork
         var fit = sized.FirstOrDefault(i => (i.Width ?? 0) >= minPixels);
         if (fit is not null) return fit.Url;
         return sized.LastOrDefault()?.Url ?? Images.FirstOrDefault()?.Url;
+    }
+
+    /// <summary><see cref="Url"/> among the addresses anybody can open: for whatever leaves the device (the hub, Discord, a
+    /// shared file). A cover from the listener's own file has another one (<see cref="Library.OwnCover"/>).</summary>
+    public Uri? WebUrl(int minPixels)
+    {
+        if (Images.All(IsWeb)) return Url(minPixels);
+        return new Artwork([.. Images.Where(IsWeb)]).Url(minPixels);
+        static bool IsWeb(ArtworkImage i) => i.Url.IsAbsoluteUri && (i.Url.Scheme == Uri.UriSchemeHttps || i.Url.Scheme == Uri.UriSchemeHttp);
     }
 
     public bool Equals(Artwork? other) => other is not null && Images.SequenceEqual(other.Images);
@@ -157,6 +182,9 @@ public sealed record Track
 
     /// <summary>"youtubeMusic:&lt;providerID&gt;", unique across services.</summary>
     [JsonIgnore] public string Id => $"{Provider.RawValue()}:{ProviderID}";
+
+    /// <summary>One of the listener's own files (docs/own-files.md).</summary>
+    [JsonIgnore] public bool IsOwn => Provider == ProviderId.Local;
 
     [JsonIgnore] public string ArtistLine => string.Join(", ", Artists.Select(a => a.Name));
 
@@ -259,6 +287,7 @@ public sealed record Playlist
             return Provider switch
             {
                 ProviderId.YouTubeMusic => ProviderID is "LM" or "VLLM",
+                ProviderId.Local => false,
                 _ => ProviderID == "collection" || ProviderID.EndsWith(":collection", StringComparison.Ordinal),
             };
         }
