@@ -32,15 +32,20 @@ public class Mp3HeaderTests
         {
             var header = Mp3Header.Of(File("Info", 7658, 576, 1440, cover: cover))!.Value;
             Assert.Equal(0.0120, header.FromStart, 0.0002);
-            Assert.Equal(0.0327, header.AfterJump(null), 0.0002);
-            Assert.Equal(0.0327 + 0.0278, header.AfterJump(121.55), 0.0002);
-            Assert.Equal(0.0577 + 0.0278, header.OpenedAt(121.55), 0.0002);
+            Assert.Equal(-0.0131, header.AfterJump(null), 0.0002);
+            Assert.Equal(-0.0131 + 0.0278, header.AfterJump(121.55), 0.0002);
+            Assert.Equal(0.0120 + 0.0278, header.OpenedAt(121.55), 0.0002);
+            Assert.False(header.IsVarying);
         }
     }
 
     [Fact]
-    public void AVaryingRateHasNoDriftToBeKnown() =>
-        Assert.Equal(1440 / 44100.0, Mp3Header.Of(File("Xing", 7658, 576, 1440))!.Value.AfterJump(121.55), 1e-9);
+    public void AVaryingRateHasNoDriftToBeKnown()
+    {
+        var header = Mp3Header.Of(File("Xing", 7658, 576, 1440))!.Value;
+        Assert.True(header.IsVarying);
+        Assert.Equal(-576 / 44100.0, header.AfterJump(121.55), 1e-9);
+    }
 
     [Fact]
     public void TheLowerRatesHaveShorterFrames()

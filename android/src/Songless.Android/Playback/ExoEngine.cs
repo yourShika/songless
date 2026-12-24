@@ -720,17 +720,39 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
         {
             // Inside what is loaded it plays on in the same count, else it lands anew.
             if (seconds < Raw || seconds > Player.BufferedPosition / 1000.0) _jumped = seconds;
-            Off = _mp3?.AfterJump(_jumped) ?? 0;
+            Off = OffAfter(_jumped);
             Player.SeekTo((long)Math.Round(seconds * 1000));
         }
 
         private Mp3Header? _mp3;
         private double? _jumped;
-        /// <summary>How far on the song is against <see cref="Seconds"/> (s): a few hundredths in some files. Counts only where
-        /// two songs meet at places someone chose.</summary>
+        /// <summary>What the encoder put before the song (s), as far as the file says so: dropped at the song's start, but not
+        /// after a jump. The song is that much late then.</summary>
+        private double _lead;
+        /// <summary>How far on the song is against <see cref="Seconds"/> (s): a few hundredths, and other ones from the start
+        /// than after a jump. Counts where two songs or two devices meet.</summary>
         public double Off { get; private set; }
         /// <summary>And how far it will be once it was sent to <paramref name="seconds"/> behind silence.</summary>
-        public double OffAt(double seconds) => _mp3?.AfterJump(seconds) ?? 0;
+        public double OffAt(double seconds) => OffAfter(seconds);
+        private double OffAfter(double? jump) => _mp3 is { } mp3 ? mp3.AfterJump(jump) : -_lead;
+        /// <summary>An MP3 with a varying bit rate: after a jump it is anywhere within a fifth of a second, so nothing in it can
+        /// be met. (ExoPlayer goes by the file's own rough table.)</summary>
+        public bool LandsRoughly => _mp3 is { IsVarying: true };
+
+        /// <summary>AAC says it in samples; in Opus' own head it stands at the eleventh byte, in samples of 48 kHz.</summary>
+        private static double LeadOf(Format? format)
+        {
+            if (format is { EncoderDelay: > 0, SampleRate: > 0 }) return (double)format.EncoderDelay / format.SampleRate;
+            if (format?.SampleMimeType != Opus || format.InitializationData is not { Count: > 0 } data) return 0;
+            var head = data[0] switch
+            {
+                IEnumerable<byte> bytes => bytes.ToArray(),
+                Java.Lang.Object array => Android.Runtime.JNIEnv.GetArray<byte>(array.Handle),
+                _ => null,
+            };
+            return head is { Length: >= 12 } ? (head[10] | head[11] << 8) / 48000.0 : 0;
+        }
+        private const string Opus = "audio/opus";
 
         /// <summary>To <paramref name="seconds"/>, with silence before it (s of the song's time).</summary>
         public void CueBehindSilence(double seconds, double silence)
@@ -808,10 +830,10 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             Player.Prepare();
             using (ct.Register(() => opening.TrySetCanceled(ct))) await opening.Task;
             Length = Player.Duration > 0 ? Player.Duration / 1000.0 : stream.Duration ?? track.Duration;
-            _mp3 = stream.Url.IsFile ? SongStart.Mp3(stream.Url.LocalPath) : start?.Mp3();
+            (_mp3, _lead) = (stream.Url.IsFile ? SongStart.Mp3(stream.Url.LocalPath) : start?.Mp3(), LeadOf(Player.AudioFormat));
             _jumped = startAt > 0 ? startAt : null;
-            // Opened further on, the player drops what an encoder puts before a song there too.
-            Off = startAt <= 0 ? _mp3?.FromStart ?? 0 : _mp3?.OpenedAt(startAt) ?? (Player.AudioFormat is { EncoderDelay: > 0, SampleRate: > 0 } format ? (double)format.EncoderDelay / format.SampleRate : 0);
+            // Opened further on, the player drops as much there as at the start; not in Opus, whose decoder does it.
+            Off = startAt <= 0 ? _mp3?.FromStart ?? 0 : _mp3?.OpenedAt(startAt) ?? (Player.AudioFormat?.SampleMimeType == Opus ? -_lead : 0);
             if (OpenMusic.Core.Support.LoopedUploads.Shared.Pass(AudioId) is { } pass && pass < Length) Length = pass;
         }
 
@@ -826,7 +848,7 @@ public sealed partial class ExoEngine : IMixingEngine, IDurationReportingEngine
             _stream = null;
             Sound.Forget();
             (Length, LoudnessDb, SongId, AudioId, _ahead, _lastRaw, _from) = (null, null, null, null, 0, 0, 0);
-            (_mp3, _jumped, Off) = (null, null, 0);
+            (_mp3, _lead, _jumped, Off) = (null, 0, null, 0);
         }
     }
 

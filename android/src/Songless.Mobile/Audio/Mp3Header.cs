@@ -4,14 +4,15 @@ namespace Songless.Mobile.Audio;
 
 /// <summary>
 /// What an MP3's first frame says about its silent start and end ("Info" or "Xing", with LAME's part), and by how much the
-/// player's clock is beside the song for it. Android's decoder holds the end's silence back after every jump, and ExoPlayer
-/// leaves both out of the length it reckons places in the file by, so a jump also lands beside by a share of its place: 0.03 s
-/// in all, 0.14 s after ten minutes. Nobody hears that in one song; two beats clash by it. (Measured with a click track.)
+/// player's clock is beside the song for it. ExoPlayer drops the silent start where it opened the song and nowhere else, and
+/// leaves both out of the length it reckons places in the file by, so a jump also lands beside by a share of its place: up to
+/// 0.05 s towards the end. Nobody hears that in one song; two beats clash by it. (Measured with click tracks in what
+/// the phone puts out.)
 /// </summary>
 /// <param name="Delay">The silence before the song (s).</param>
-/// <param name="Padding">The silence after it (s).</param>
 /// <param name="Drift">How much further on than it says a jump out of what is loaded lands, for each second of its place.</param>
-public readonly record struct Mp3Header(double Delay, double Padding, double Drift, int Rate)
+/// <param name="IsVarying">Its bit rate varies.</param>
+public readonly record struct Mp3Header(double Delay, double Drift, int Rate, bool IsVarying)
 {
     /// <summary>What the decoder drops of the song at its start besides (samples).</summary>
     private const int Decoder = 529;
@@ -19,9 +20,9 @@ public readonly record struct Mp3Header(double Delay, double Padding, double Dri
     /// <summary>How far on the song is (s) against the clock of a player that began at its start.</summary>
     public double FromStart => (double)Decoder / Rate;
     /// <summary>After a jump to <paramref name="seconds"/> (null: inside what was loaded).</summary>
-    public double AfterJump(double? seconds) => Padding + (seconds ?? 0) * Drift;
-    /// <summary>In a player opened there: it drops the silence of the start as well.</summary>
-    public double OpenedAt(double seconds) => AfterJump(seconds) + Delay + FromStart;
+    public double AfterJump(double? seconds) => (seconds ?? 0) * Drift - Delay;
+    /// <summary>In a player opened there: it drops the silence of the start there.</summary>
+    public double OpenedAt(double seconds) => FromStart + seconds * Drift;
 
     /// <param name="file">The file's first bytes. Null: no such frame, or it says nothing of silence; the clock is right then.</param>
     public static Mp3Header? Of(ReadOnlySpan<byte> file)
@@ -49,6 +50,6 @@ public readonly record struct Mp3Header(double Delay, double Padding, double Dri
         if (delay + padding == 0) return null;
         // One with a varying bit rate has a rough table instead: by how much that is beside can't be known.
         var drift = isConstant && frames > 0 ? (delay + padding) / (double)(frames * (version == 3 ? 1152 : 576)) : 0;
-        return new Mp3Header((double)delay / rate, (double)padding / rate, drift, rate);
+        return new Mp3Header((double)delay / rate, drift, rate, !isConstant);
     }
 }

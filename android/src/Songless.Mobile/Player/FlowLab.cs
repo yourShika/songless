@@ -232,7 +232,7 @@ public static class FlowLab
 
     /// <summary>Plays the transition as laid out; the music is quiet meanwhile (<see cref="EditorPause"/>).</summary>
     /// <returns>False when the songs couldn't be loaded.</returns>
-    public static async Task<bool> PreviewAsync(FlowPlan plan, TransitionChoice choice, Track a, Track b, double around)
+    public static async Task<bool> PreviewAsync(FlowPlan plan, Track a, Track b, double around)
     {
         if (Model.Mixer is null && Pretended is null) return Pretends;
         var mine = ++_previews;
@@ -244,7 +244,7 @@ public static class FlowLab
         {
             if (await PlayableAsync(a, asPlayed: true) is not { } from || await PlayableAsync(b, asPlayed: true) is not { } to) throw ProviderException.NotFound();
             if (mine != _previews) return true;
-            var preview = _preview = Pretended?.Invoke() ?? Model.Mixer!.MakePreview(plan, around, choice);
+            var preview = _preview = Pretended?.Invoke() ?? Model.Mixer!.MakePreview(plan, around);
             await preview.StartAsync(from, to, CancellationToken.None);
             return true;
         }

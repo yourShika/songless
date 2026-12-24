@@ -314,8 +314,8 @@ public sealed partial class ExoEngine
         var ownIn = OwnStart(next, StandbyIs(next) ? Other.Length : next.Duration);
         var plainIn = ownIn ?? (Style.SkipSilence ? Silence?.Cached(audioB)?.IntroSkip ?? 0 : 0);
         var fallback = FlowTempo.FallbackFade(end, Math.Max(_flowEarliest ?? 0, now + 0.5), choice.InAt / 1000.0 ?? plainIn, rateA, rateB);
-        // Its beat couldn't be met twice: a fade.
-        if (_flowRetries >= 2) return fallback is { } fade ? (ByClock(fade, choice, Active, Other), true) : null;
+        // Its beat couldn't be met twice, or can't be: a fade.
+        if (_flowRetries >= 2 || !choice.HasPlace && StandbyIs(next) && Other.LandsRoughly) return fallback is { } fade ? (ByClock(fade, Active, StandbyIs(next) ? Other : null), true) : null;
         var isKnownB = beats.Cached(audioB) is not null;
         var b = isKnownB ? (entered.Info with { Sung = Sung?.Invoke(next) }).StartingAt(ownIn) : new FlowInfo { Lead = plainIn, Place = entered.Info.Place };
         var taste = Taste?.Invoke(choice);
@@ -330,17 +330,18 @@ public sealed partial class ExoEngine
         var plan = (!repeats ? Make() : _repeatPlan.Plan(new RepeatPlan.Basis(audioA == audioB ? audioA : $"{audioA}>{audioB}", choice, taste, true, rateA, ownIn, OwnEnd(Duration), left.Stretch, entered.Stretch),
             beats.Cached(audioA) ?? new FlowInfo(), end, _flowEarliest is null && _flowRetries == 0, Make, isKnown)) ?? fallback;
         if (plan is null) return null;
-        plan = ByClock(plan, choice, Active, Other);
+        plan = ByClock(plan, Active, StandbyIs(next) ? Other : null);
         var isMeasured = (isKnownB || beats.HasFailed(next, audioB)) && left.IsReady && entered.IsReady
             && (choice.OutAt is null || beats.Cached(audioA) is not null || beats.HasFailed(current, audioA));
         return (plan, isMeasured || (plan.OutStart - now) / rateA <= RunUp + 1);
     }
 
-    /// <summary>The plan by the two players' own clocks, where places were chosen (<see cref="Deck.Off"/>): what is heard at
-    /// each is what was measured there. Anywhere else all is as it always was.</summary>
-    private static FlowPlan ByClock(FlowPlan plan, TransitionChoice choice, Deck a, Deck b)
+    /// <summary>The plan by the two players' own clocks (<see cref="Deck.Off"/>): what is heard at each place is what was
+    /// measured there.</summary>
+    /// <param name="b">Null: the next song isn't open yet.</param>
+    private static FlowPlan ByClock(FlowPlan plan, Deck a, Deck? b)
     {
-        var (offA, offB) = (choice.OutAt is null ? 0 : a.Off, choice.InAt is null ? 0 : b.OffAt(plan.InStart));
+        var (offA, offB) = (a.Off, b?.OffAt(plan.InStart) ?? 0);
         return offA == 0 && offB == 0 ? plan : plan with { OutStart = plan.OutStart - offA, OutEnd = plan.OutEnd - offA, InStart = Math.Max(0, plan.InStart - offB) };
     }
 
